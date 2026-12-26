@@ -16,7 +16,7 @@ chain's choices (`survOf`) off three events of the chain's shapes: `collBad` and
 
 namespace Pi1.Sound.Chain
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs Pi1.Sound.Rate Pi1.Rounds
+open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds
 
 variable {St : Type} (S : ChainSpec St)
 

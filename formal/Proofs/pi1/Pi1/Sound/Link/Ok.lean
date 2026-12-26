@@ -3,7 +3,7 @@ module
 
 public import Pi1.Sound.Link.Spec
 public import Pi1.Sound.Code.Sumcheck
-public import Pi1.Sound.Rate.Run
+public import PcsUse.Rate.Run
 
 /-!
 # What a channel program's successful run did, in a recorded game

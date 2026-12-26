@@ -2,8 +2,8 @@
 module
 
 public import Pi1.Complete.Bad.Hits.Engine
-public import Pi1.Sound.Rate.Count
-public import Pi1.Sound.Rate.Run
+public import PcsUse.Rate.Count
+public import PcsUse.Rate.Run
 
 /-!
 # Outputs with bad challenges, counted
@@ -11,7 +11,7 @@ public import Pi1.Sound.Rate.Run
 A wide draw of `count ≤ 5` challenges reads them off the rate of the permutation's output `y`
 (`Spec.Pi1.challengeAt (Spec.rateBytes y) k`, bytes `16 + 24k … 40 + 24k`). **`cardLe_chals`**: the outputs whose
 challenges fall in a set of `c` tuples are at most `c · 2^(1600 − 192 count)` (the soundness side's count of rate
-blocks, `Pi1.Sound.Rate.card_chals_le`, times the `2^512` capacities).
+blocks, `PcsUse.Rate.card_chals_le`, times the `2^512` capacities).
 -/
 
 @[expose] public section
@@ -21,7 +21,7 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol.Compile Pi1.Sound.Rate LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol.Compile PcsUse.Rate LeanPcs.Field
 
 /-- **The challenges of a wide draw of `count`** read off an output of the permutation. -/
 def chalsOfState (count : ℕ) (y : KeccakState) : List E :=

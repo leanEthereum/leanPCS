@@ -1,16 +1,18 @@
 module
 
 public import Spec.Membership.Layout
+public import Spec.Chain
 
 /-!
 # Membership: the transcript
 
-`crates/membership/quotient/src/transcript.rs` (`root_halves`, `halves_root`, `chain_hash`, `Chain`): a SHAKE256-320
-chain. The state is 40 bytes, first the chaining function `chainHashWith` (SHAKE256-320, leanPCS's hash) of the label.
-A challenge is the chaining function of the state and of every scalar sent since the last challenge, each a 32-byte
-big-endian word (eight zero bytes, then its 24 bytes); the digest is the new state, and its last 24 bytes (its low 192
-bits) the challenge. A 40-byte root rides the stream as two scalars (`rootHalves`). Over a permutation `π`
-(`…With`).
+`crates/membership/quotient/src/transcript.rs` (`root_halves`, `halves_root`, `Chain`): the PIOPs' one chain
+(`Spec.Chain`: the sponge with the domain byte `0x02`). The state is 40 bytes, first the chain's state of the label
+(`Chain.initWith`). A challenge is a step on the state and the stream's bytes sent since the last challenge, exactly as
+the frame's transcript holds them (a root's 40 bytes, a scalar's 24, `elementBytes`): the new state is the hash's first
+40 bytes and the challenge its last 24 (`Chain.sampleWith`); a step of two challenges (`Chain.sampleTwoWith`) reads
+the second from the rate's bytes `40 .. 64`. A 40-byte root rides the stream as two scalars (`rootHalves`). Over a
+permutation `π` (`…With`).
 -/
 
 @[expose] public section
@@ -31,38 +33,38 @@ def halvesRoot (scalars : E × E) : Option Bytes :=
     some (beBytes 8 scalars.1.c1.lane.toNat ++ beBytes 8 scalars.1.c0.lane.toNat ++ elementBytes scalars.2)
   else none
 
-/-- **The chain** (`Chain`): its 40-byte state and the scalars sent since the last challenge. -/
+/-- **The chain** (`Chain`): its 40-byte state and the stream's bytes sent since the last challenge. -/
 structure Chain where
   state : Bytes
-  pending : List E
+  pending : Bytes
   deriving Inhabited
 
 section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- **The chaining function** (`chain_hash`): SHAKE256-320 of `data` (`Spec.LeanPcs.shake256_320With`), its 40
-bytes. The chain's one hash: every state is its digest. -/
-def chainHashWith (data : Bytes) : m Bytes := LeanPcs.digestBytes <$> LeanPcs.shake256_320With π data
-
-/-- The chain on a label (`Chain::new`): the state `chainHash(label)`. -/
+/-- The chain on a label (`ProverChain::new` of `chain_seed(label)`): the chain's state of the label. -/
 def Chain.initWith (label : Bytes) : m Chain := do
-  return ⟨← chainHashWith π label, []⟩
+  return ⟨← Spec.Chain.chainStateWith π label, []⟩
 
-/-- **A challenge** (`Chain::sample`): the state `chainHash(state ‖ (0^8 ‖ x)…)` of the pending scalars `x`, and
-its last 24 bytes as an element. -/
+/-- **A challenge** (`Chain::sample_wide(1)`): the state the chain's state of `state ‖ pending`, and its last 24
+bytes as an element. -/
 def Chain.sampleWith (chain : Chain) : m (E × Chain) := do
-  let input := chain.state ++ chain.pending.flatMap fun x ↦ List.replicate 8 0 ++ elementBytes x
-  let state ← chainHashWith π input
+  let state ← Spec.Chain.chainStateWith π (chain.state ++ chain.pending)
   return (elementOfBytes (state.drop 16), ⟨state, []⟩)
+
+/-- **Two challenges of one step** (`Chain::sample_wide(2)`): the chain's hash of `state ‖ pending`, the new state its
+first 40 bytes; the first challenge the state's last 24 bytes, the second the rate's bytes `40 .. 64`. -/
+def Chain.sampleTwoWith (chain : Chain) : m ((E × E) × Chain) := do
+  let out ← Spec.Chain.chainRateWith π (chain.state ++ chain.pending)
+  let state := out.take Spec.Chain.stateBytes
+  return ((elementOfBytes (state.drop 16), elementOfBytes ((out.drop 40).take 24)), ⟨state, []⟩)
 
 end With
 
-/-- A scalar sent (`ProverChain::send`, `VerifierChain::next`): absorbed at the next challenge. -/
-def Chain.absorb (chain : Chain) (x : E) : Chain := { chain with pending := chain.pending ++ [x] }
-
-/-- The scalars sent, in order. -/
-def Chain.absorbAll (chain : Chain) (xs : List E) : Chain := xs.foldl Chain.absorb chain
+/-- Bytes sent (`ProverChain::send`, `send_root`; `VerifierChain::next`, `next_root`): absorbed at the next
+challenge. -/
+def Chain.absorb (chain : Chain) (bytes : Bytes) : Chain := { chain with pending := chain.pending ++ bytes }
 
 end Spec.Membership
 

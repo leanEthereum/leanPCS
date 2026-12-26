@@ -6,12 +6,13 @@ public import Spec.Membership.Data.Index
 /-!
 # Membership: the verifier
 
-`crates/membership/quotient/src/v5z/verifier.rs` (`label`, `stream`, `limb_coordinates`, `y3`, `reduce`,
-`embed_point`, `verify`, `Claims::pcs_claims`), `v5z/mod.rs` (`NAME`, `supported`) and the PIOP contract's function
-(`crates/membership/evm/src/v5z.rs`, `codegen.rs`'s entry).
+`crates/membership/quotient/src/v5z/verifier.rs` (`iv`, `label`, `stream`, `limb_coordinates`, `y3`, `reduce`,
+`embed_point`, `verify`, `Claims::pcs_claims`), `v5z/mod.rs` (`NAME`, `IV_TAG`, `supported`) and the PIOP contract's
+function (`crates/membership/evm/src/v5z.rs`, `codegen.rs`'s entry).
 
-**Transcript** (label `membership-v5f ‖ index root ‖ index ood ‖ resolved claim`): `W` (root, answer) → `α` → `T`
-(root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r`.
+**Transcript** (the chain on the label `membership-v5g ‖ IV ‖ resolved claim`, the IV the chain's state of
+`membership-iv-v5g ‖ index root ‖ index ood` at Keccak-f[1600], a constant of the contract): `W` (root, answer) → `α`
+→ `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r` (one step's two challenges).
 
 **Claims**, `p_k = w_k(s) / (1 + w_k(s))` (`k < h = m − 1`):
 * **witness**, on `W` at `embedPoint (c₀, p₁ … p_{h−1}, t)`, `c₀ = (t + s)/(1 + t + s)`, value
@@ -26,8 +27,8 @@ scalar has a third limb, and a degenerate challenge (a zero among `1 + w_k(s)`, 
 `1 + t + s`, `s`, `Z'(s)`). The Rust inverts one product after that check; here each inverse is taken alone, the
 same values.
 
-**The PIOP contract's function** (`verifyFrameAt`): on `claim ‖ transcript` (322 bytes: `32, 40`, the key, `msg`,
-two 40-byte roots, seven 24-byte scalars) it returns `pcs_statement` of the three claims, or reverts: input
+**The PIOP contract's function** (`verifyFrameAt`): on `claim ‖ transcript` (322 bytes: `32, 40`, the key, `msg`, then
+the stream as sent: `W`'s root (40 bytes) and answer (24), `T`'s, the five revealed values) it returns `pcs_statement` of the three claims, or reverts: input
 of another length, other lengths than `32, 40`, a nonempty `piop_key`, a proof the verifier rejects. (It also
 reverts on value, which a pure call never carries.)
 -/
@@ -39,7 +40,10 @@ namespace Spec.Membership
 open Spec.Field Spec.Keccak
 
 /-- The transcript's name (`v5z::NAME`). -/
-def name : Bytes := ascii "membership-v5f"
+def name : Bytes := ascii "membership-v5g"
+
+/-- The IV's tag (`v5z::IV_TAG`). -/
+def ivTag : Bytes := ascii "membership-iv-v5g"
 
 /-- The rows supported (`MIN_LOG_ROWS`, `MAX_LOG_ROWS`). -/
 def minLogRows : Nat := 14
@@ -88,9 +92,15 @@ def limbCoordinates : (E × E) × E :=
   let d1 := 1 + ey * ey
   ((ey * ey * d1⁻¹, ey * d0⁻¹), (d0 * d1)⁻¹)
 
-/-- **`label`**: `NAME`, the index commitment (its root, its answer), the proof frame's resolved claim. -/
+/-- **`iv`**: the chain's state of `IV_TAG`, the index commitment's root and answer, at Keccak-f[1600] (a constant of
+the contract). -/
+def iv (index : Spec.LeanPcs.Commitment) : Bytes :=
+  Id.run (Spec.Chain.chainStateWith Frame.keccakPermutation
+    (ivTag ++ Spec.LeanPcs.digestBytes index.root ++ elementBytes index.oodValue))
+
+/-- **`label`**: `NAME`, the circuit's `iv`, the proof frame's resolved claim; the seed is its chain state. -/
 def label (index : Spec.LeanPcs.Commitment) (statement : Statement) : Bytes :=
-  name ++ Spec.LeanPcs.digestBytes index.root ++ elementBytes index.oodValue ++ statement.resolvedClaim.bytes
+  name ++ iv index ++ statement.resolvedClaim.bytes
 
 /-- The statement as the Rust's types hold it: a 40-byte `msg`, a 32-byte key whose `piop_key` (its bytes
 after the 20-byte address) is empty (`key_is_empty`). -/
@@ -145,16 +155,18 @@ section With
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The reduction** over `π` (`reduce`): the stream `W` root's two scalars, `W`'s answer, `T`'s three, `X, C, S`,
-`next_u`, `next_v` read through the chain seeded by `label`, down to three claims. -/
+`next_u`, `next_v` read through the chain seeded by `label` (their bytes as sent: a root's 40, a scalar's 24), down to
+three claims. -/
 def reduceWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
     m (Option Reduced) := do
   let [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] := stream | return none
-  if !supported logRows || w0.c2 != 0 || t0.c2 != 0 then return none
+  if !supported logRows then return none
+  let some wRoot := halvesRoot (w0, w1) | return none
+  let some tRoot := halvesRoot (t0, t1) | return none
   let chain ← Chain.initWith π (label index statement)
-  let (alpha, chain) ← (chain.absorbAll [w0, w1, wOod]).sampleWith π
-  let (s, chain) ← (chain.absorbAll [t0, t1, tOod]).sampleWith π
-  let (t, chain) ← (chain.absorbAll [x, c, sum, nextU, nextV]).sampleWith π
-  let (r, _) ← chain.sampleWith π
+  let (alpha, chain) ← (chain.absorb (wRoot ++ elementBytes wOod)).sampleWith π
+  let (s, chain) ← (chain.absorb (tRoot ++ elementBytes tOod)).sampleWith π
+  let ((t, r), _) ← (chain.absorb ([x, c, sum, nextU, nextV].flatMap elementBytes)).sampleTwoWith π
   return (claimsAt logRows statement.words alpha s t r x c sum nextU nextV).map fun claims ↦
     ⟨((w0, w1), (t0, t1)), (wOod, tOod), claims, (x, c, sum)⟩
 
@@ -189,16 +201,19 @@ def Claim.bytes (claim : Claim) (on : Spec.LeanPcs.Commitment) : Bytes :=
 def Claims.pcsClaims (claims : Claims) (index : Spec.LeanPcs.Commitment) (commitments : Commitments) : List Bytes :=
   [claims.witness.bytes commitments.witness, claims.wiring.bytes index, claims.copy.bytes commitments.table]
 
-/-- The contract's input's length: the resolved claim (74), two roots (80), seven scalars (168). -/
+/-- The contract's input's length: the resolved claim (74), two commitments (64 each: a root, an answer), five
+scalars (120). -/
 def inputLen : Nat := 322
 
 /-- The statement and the stream of the contract's input (`parse`): the key and `msg` from the claim; each
-root's two scalars (`rootHalves`) then its answer, then the five other scalars. -/
+commitment's root's two scalars (`rootHalves`) then its answer, at `74` and `138`; then the five revealed values from
+`202`. -/
 def parseInput (input : Bytes) : Statement × List E :=
-  let scalar (i : Nat) : E := elementOfBytes ((input.drop (154 + 24 * i)).take 24)
-  let root (k : Nat) : E × E := rootHalves ((input.drop (74 + 40 * k)).take 40)
+  let scalar (at_ : Nat) : E := elementOfBytes ((input.drop at_).take 24)
+  let root (at_ : Nat) : E × E := rootHalves ((input.drop at_).take 40)
   (⟨(input.drop 34).take 40, (input.drop 2).take 32⟩,
-    [(root 0).1, (root 0).2, scalar 0, (root 1).1, (root 1).2, scalar 1] ++ (List.range 5).map (scalar ∘ (· + 2)))
+    [(root 74).1, (root 74).2, scalar 114, (root 138).1, (root 138).2, scalar 178] ++
+      (List.range 5).map fun i ↦ scalar (202 + 24 * i))
 
 section With
 

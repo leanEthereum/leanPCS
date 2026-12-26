@@ -13,7 +13,8 @@ use quotient::statement::{Secret, TEST_PIOP, key_of};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::prover::prove_with_seed_insecure;
-use quotient::v5z::verifier::{Openings, label, open, verify, verify_openings};
+use quotient::v5z::IV_TAG;
+use quotient::v5z::verifier::{Openings, label, open, seed, verify, verify_openings};
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::{TxKind, U256};
 
@@ -102,8 +103,8 @@ fn returned(input: &[u8]) -> Option<(Commitments, Claims)> {
     output.as_deref().and_then(|output| decode(output, LOG_ROWS))
 }
 
-/// The seed's layout is the deployed protocol's label: the name (14 bytes), the circuit's commitment, the resolved
-/// claim `32 || 40 || piop || msg`.
+/// The seed's layout is the deployed protocol's label: the name (14 bytes), the circuit's IV (the chain's seed of its
+/// tag and the circuit's commitment), the resolved claim `32 || 40 || piop || msg`; the seed is the chain's seed of it.
 #[test]
 fn label_is_the_seeds_layout() {
     let some = Commitment {
@@ -115,20 +116,28 @@ fn label_is_the_seeds_layout() {
         piop: [0x33; 32],
     };
     let claim = [&[32u8, 40][..], &statement.piop, &statement.msg].concat();
-    let expected = [NAME, &some.root, &element_bytes(some.ood), &claim].concat();
+    let iv = evm_link::chain::chain_seed(&[&[IV_TAG, &some.root[..], &element_bytes(some.ood)].concat()]);
+    let expected = [NAME, &iv, &claim].concat();
     assert_eq!(label(&some, &statement), expected);
+    assert_eq!(seed(&some, &statement), evm_link::chain::chain_seed(&[&expected]));
     assert_eq!(statement.resolved_claim()[..], claim[..]);
-    assert_eq!(NAME, b"membership-v5f");
+    assert_eq!((NAME, IV_TAG), (&b"membership-v5g"[..], &b"membership-iv-v5g"[..]));
 }
 
-/// `input` and `parse` are inverse, the frame is `claim || statement || transcript`, and the stream's layout is what
-/// [`ROOT_SCALARS`] and [`INPUTS`] say.
+/// `input` and `parse` are inverse, the frame is `claim || statement || transcript`, and the transcript is the stream
+/// as sent: `W`'s root and answer, `T`'s, then the five revealed values.
 #[test]
 fn input_round_trips() {
     let (index, statement, proof) = honest();
     assert_eq!(proof.stream.len(), stream::LEN);
     let data = input(&statement, &proof).unwrap();
     assert_eq!((data.len(), INPUT_LEN, TRANSCRIPT_LEN), (322, 322, 248));
+    let s = &proof.stream;
+    let mut expected = halves_root(&[s[stream::WITNESS_ROOT], s[stream::WITNESS_ROOT + 1]]).unwrap().to_vec();
+    expected.extend(element_bytes(s[stream::WITNESS_OOD]));
+    expected.extend(halves_root(&[s[stream::TABLE_ROOT], s[stream::TABLE_ROOT + 1]]).unwrap());
+    expected.extend(s[stream::TABLE_OOD..].iter().flat_map(|&x| element_bytes(x)));
+    assert_eq!(data[CLAIM_BYTES..], expected[..]);
     assert_eq!(parse(&data), (statement, proof.clone()));
     let pcs = rust_statement(&index, &statement, &proof).unwrap();
     let framed = frame(&statement, &proof, &pcs).unwrap();
@@ -148,10 +157,10 @@ fn the_frame_proves_the_statement() {
     let pcs = pcs_claims(index, &commitments, &claims);
     let data = frame_for(index, statement, proof);
     let gas = CHAIN.proof_frame_execution(&data).expect("a frame");
-    // The figures `AGENTS.md` quotes: 362 bytes of frame, `limits.execution` 16,462, 6,477 bytes of code.
+    // The figures `AGENTS.md` quotes: 362 bytes of frame, `limits.execution` 15,898, 6,205 bytes of code.
     assert_eq!(
         (data.len(), gas, contract(LOG_ROWS, index).code.len()),
-        (362, 16_462, 6_477)
+        (362, 15_898, 6_205)
     );
     let verified = CHAIN.leanpcs_verifier(&data, gas);
     assert!(verified.accepted);
@@ -399,8 +408,8 @@ fn v5z_bytecode_is_pinned() {
     assert_eq!(
         codes,
         [
-            "4e6ad2ba6f0af54c5e21f7faba04877f2eda9703d6cf28a7abd7efd4ffbf7566",
-            "7909328d8f7e3bda88202c043192f44be6031762c7d5015861806e60fae608a8",
+            "ca4ed86cd9df290a52df7898a4ac796ab3e7adfe87de0e88067610185bc9360a",
+            "3770e96ff1549ffb63aeb4f1c8e52742a32d1f2fe3a65df9947f1da2478baaa1",
         ]
     );
 }
@@ -434,11 +443,11 @@ fn gas_report() {
         "frame data : {} bytes, {zeros} of them zero: claim 74 (lengths 2, key 32: the address and 12 zero bytes, msg 40), statement 40, transcript {} (roots 80, scalars {})",
         data.len(),
         TRANSCRIPT_LEN,
-        SCALAR_BYTES * INPUTS
+        TRANSCRIPT_LEN - 2 * ROOT_BYTES
     );
     println!("FIELD_MUL  : {}", contract.field_muls);
     println!(
-        "SHAKE256   : {} (the transcript's chain, {} KECCAKF1600)",
+        "chain      : {} hashes (the seed and the three steps), {} KECCAKF1600",
         contract.hashes, contract.permutations
     );
     let blocks = |len: usize| primitives::hash::permutations(evm_link::wire::TAG_BYTES + len);

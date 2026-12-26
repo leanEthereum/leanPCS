@@ -11,14 +11,15 @@
 //!    (`B_0 = y h`, `B_1 = b`).
 //! 4. `T` in the kernel layout with partner lanes (`2^(m+4)` fresh words: `A_0`, `A_1`, `B_0` written into their runs
 //!    as they are made, `layout::data_columns`, then the masks, `layout::kernel_masks`), committed.
-//! 5. `s`; `X, C, S = ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s)` (`S = V + Y`), `next_u, next_v = σ_u(s), σ_v(s)`; `t, r`.
+//! 5. `s`; `X, C, S = ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s)` (`S = V + Y`), `next_u, next_v = σ_u(s), σ_v(s)`; `t, r` (one
+//!    step's two challenges).
 
 use primitives::field::{F64, F192};
 
 use super::circuit::{HalfCircuit, gamma1, pin_interpolant, pins, rows_vanishing};
 use super::index::{Index, coset, half_offset};
 use super::layout::{self, STREAM_PADDING, random_fill};
-use super::verifier::{Claims, Commitments, label, verify};
+use super::verifier::{self, Claims, Commitments, label, verify};
 use crate::circuit::anchor_values;
 use crate::domain::{chain, point};
 use crate::half::cell_at;
@@ -278,7 +279,7 @@ pub(crate) fn prove_with_randomness(
     let m = n.trailing_zeros() as usize;
     let np = n / 2;
     let key = &randomness.key;
-    let mut ps = ProverChain::new(&label(commitment, statement));
+    let mut ps = ProverChain::new(verifier::seed(commitment, statement));
 
     // 1. The columns over T', the padding rows filled, and their coefficients, W's data; W masked and committed.
     let span = tracing::info_span!("W").entered();
@@ -372,9 +373,7 @@ pub(crate) fn prove_with_randomness(
     // 5. s and the revealed values; the claims' coins.
     let s = ps.sample();
     revealed(index, &w_data, s).into_iter().for_each(|e| ps.send(e));
-    for _ in 0..2 {
-        ps.sample();
-    }
+    ps.sample_wide(2);
 
     let proof = ps.into_proof();
     let (commitments, claims) = verify(commitment, statement, &proof, circuit.log_rows).expect("a challenge to reject");

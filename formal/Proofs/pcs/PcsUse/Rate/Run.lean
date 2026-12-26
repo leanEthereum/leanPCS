@@ -1,10 +1,11 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from `Proofs/pcs/PcsUse/Sponge.lean`
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved here from `Pi1/Sound/Rate` (π1's, now
+-- every chain's wide draws). Adapted from `Proofs/pcs/PcsUse/Sponge.lean`
 -- (`mem_simEvals_of_run`, `answersOf_of_run`, `always_recorded_keccak256With`) and
 -- `LeanPcs.RpmCalls` (`pcsHashWith_lanePerm`, `pcsHashWith_eq_kit`), for the whole rate.
 module
 
-public import Pi1.Sound.Rate.Unique
-public import Pi1.Sound.Rate.Defs
+public import PcsUse.Rate.Unique
+public import PcsUse.Rate.Defs
 public import PcsUse.Sponge
 public import PcsUse.TranscriptChain
 import PcsUse.Basic
@@ -12,20 +13,19 @@ import PcsUse.Basic
 /-!
 # A wide draw computed in a game reads its transcript's rate answer
 
-π1's draw hashes the channel's absorbed bytes `x` with the chain's sponge and reads the whole rate after the last permutation
-(`Spec.Pi1.chainRateWith`). Computed in a game over the model's `π`, it is the sponge run of `x ++ [0x02]`'s padding
+A chain's draw hashes its absorbed bytes `x` with the chain's sponge and reads the whole rate after the last permutation
+(`Spec.Chain.chainRateWith`). Computed in a game over the model's `π`, it is the sponge run of `x ++ [0x02]`'s padding
 in the game's transcript (`always_recorded_chainRateWith`), its result the 136 bytes of the run's end rate
 (`rateBytes_state_symm`: the digest part, then the rest). That run's end rate is the transcript's rate answer of
-`x ++ [0x02]` unless the transcript has a capacity-bad step (`rateAnswersOf_of_run`, under
-`¬ PcsUse.CapBad`, bounded by `PcsUse.capBad_le`). So the draw's challenges are `chalAtRate` of the rate answer
-(`challengeAt_rateOf`).
+`x ++ [0x02]` unless the transcript has a capacity-bad step (`rateAnswersOf_of_run`, under `¬ PcsUse.CapBad`, bounded by
+`PcsUse.capBad_le`). So the draw's challenges are `chalAtRate` of the rate answer (`challengeAt_rateOf`).
 -/
 
 @[expose] public section
 
 open Security
 
-namespace Pi1.Sound.Rate
+namespace PcsUse.Rate
 
 open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
@@ -106,31 +106,31 @@ theorem rateBytes_state_symm (t : SpSt) : Spec.rateBytes (pcsKit.state.symm t) =
 /-! ## A wide draw computed in a game -/
 
 /-- **The chain's rate computed in a game over the model's `π` is a sponge run of its transcript**
-(`Spec.Pi1.chainRateWith`): the run of its input with the suffix byte `0x02`, its result the 136 bytes of the run's
+(`Spec.Chain.chainRateWith`): the run of its input with the suffix byte `0x02`, its result the 136 bytes of the run's
 end rate block. -/
 theorem always_recorded_chainRateWith (x : Bytes) :
-    Always (recorded (Spec.Pi1.chainRateWith Rpm.queryPermutation x)) fun p ↦
+    Always (recorded (Spec.Chain.chainRateWith Rpm.queryPermutation x)) fun p ↦
       ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [chainTag])) t ∧
         p.1 = rateOf t.1 := by
-  rw [Spec.Pi1.chainRateWith, PcsUse.recorded_map]
+  rw [Spec.Chain.chainRateWith, PcsUse.recorded_map]
   exact PcsUse.always_map ((PcsUse.TranscriptChain.always_recorded_spongeStateWith x).mono fun p ⟨t, ht, he⟩ ↦
     ⟨t, ht, by rw [he, rateBytes_state_symm]⟩)
 
 /-- **The chain's state computed in a game over the model's `π` is a sponge run of its transcript**
-(`Spec.Pi1.chainStateWith`): its result the digest part of the run's end rate block. -/
+(`Spec.Chain.chainStateWith`): its result the digest part of the run's end rate block. -/
 theorem always_recorded_chainStateWith (x : Bytes) :
-    Always (recorded (Spec.Pi1.chainStateWith Rpm.queryPermutation x)) fun p ↦
+    Always (recorded (Spec.Chain.chainStateWith Rpm.queryPermutation x)) fun p ↦
       ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [chainTag])) t ∧
         p.1 = stateOfA t.1 := by
-  rw [Spec.Pi1.chainStateWith, PcsUse.recorded_map]
+  rw [Spec.Chain.chainStateWith, PcsUse.recorded_map]
   exact PcsUse.always_map ((always_recorded_chainRateWith x).mono fun p ⟨t, ht, he⟩ ↦ ⟨t, ht, by rw [he]; rfl⟩)
 
-/-- **A wide draw's challenge is read off the rate block** (`Spec.Pi1.challengeAt`). -/
+/-- **A wide draw's challenge is read off the rate block** (`Spec.Chain.challengeAt`). -/
 theorem challengeAt_rateOf (t : SpSt) (k : ℕ) :
-    Spec.Pi1.challengeAt (Spec.rateBytes (pcsKit.state.symm t)) k = chalAtRate t.1 k := by
+    Spec.Chain.challengeAt (Spec.rateBytes (pcsKit.state.symm t)) k = chalAtRate t.1 k := by
   rw [rateBytes_state_symm]
   rfl
 
-end Pi1.Sound.Rate
+end PcsUse.Rate
 
 end

@@ -118,7 +118,7 @@ theorem shapes_length_le {deployment : Deployment} {nums : Nums} (pc : Pieces de
 theorem counts_bound {deployment : Deployment} {nums : Nums} (pc : Pieces deployment nums)
     (hd : deployment.shape ∈ shapes) (hval : deployment.Valid) (hout : OutFacts deployment.shape) :
     ∀ j < (pc.parts hd hval hout).rounds.length, ∀ s p mm, p.length = j →
-      {a : Rate.RateAns | ¬ (pc.parts hd hval hout).R.pre s p mm ∧
+      {a : PcsUse.Rate.RateAns | ¬ (pc.parts hd hval hout).R.pre s p mm ∧
         (pc.parts hd hval hout).R.post s p mm ((pc.parts hd hval hout).spec.chals j a)}.ncard ≤
         countsOf' deployment.shape nums j := by
   intro j hj s p mm hp

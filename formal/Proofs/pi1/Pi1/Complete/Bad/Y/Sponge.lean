@@ -19,7 +19,7 @@ first block XORed into the zero state (**`firstIn`**, `absorbBlockWith`), the fi
 namespace Pi1.Complete.Bad
 
 open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
-open Spec.Pi1 Pi1.Sound.Rate
+open Spec.Pi1 PcsUse.Rate
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 
 /-- **The first call's input of the chain's sponge over a message of at least a block**: its first `136` bytes XORed

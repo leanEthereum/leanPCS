@@ -22,7 +22,7 @@ namespace Pi1.Complete.Bad
 
 open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash
-open LeanPcs.Complete Pi1.Sound.Rate
+open LeanPcs.Complete PcsUse.Rate
 
 /-- **A digest's bytes** are its digest part's. -/
 theorem digestBytes_symm (v : Common.DigestBytes320) : digestBytes (pcsKit.digest.symm v) = v.toList :=

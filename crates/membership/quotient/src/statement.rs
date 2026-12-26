@@ -1,13 +1,14 @@
 // Part of this repository. Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch
 // PCS-openings-aggregation, commit 651453c6, crates/flock/src/membership.rs (`Statement`, `Secret`),
-// with the SHAKE256-320 statement (new here). MIT OR Apache-2.0; see AGENTS.md.
-//! The statement: the tag `y = h40("membership-y", x)` and a Merkle path of depth [`DEPTH`] from the leaf
-//! `h40("membership-leaf", x)` up to `root`, each node `h40("membership-node", left | right)`; the proof frame's
-//! message is `msg = h40("membership-msg", y | root)`, the one public value. `h40(tag, m)` is the EIP draft's
-//! SHAKE256-320 of `tag32 | m` (40 bytes; `evm_link::wire::h40`), one Keccak-f each (64 and 112 bytes). A consumer
-//! holds `root` and `y` and recomputes `msg` (`docs/frame.md`). The tags, not the lengths, keep these hashes apart from
-//! the other SHAKE256-320 calls of the same lengths (the transcripts' chain steps: a state's first 32 bytes would have
-//! to equal a `tag32`).
+// with the SHAKE256 statement (new here: `x`'s one hash to 80 bytes, the leaf and `y`). MIT OR Apache-2.0; see
+// AGENTS.md.
+//! The statement: `x`'s hash [`xh`] `= SHAKE256(tag32("membership-x") | x)`, its first 80 bytes, one Keccak-f: the
+//! leaf is its first 40 bytes (`h40("membership-x", x)`), the tag `y` its last 40; a Merkle path of depth [`DEPTH`]
+//! from the leaf up to `root`, each node `h40("membership-node", left | right)`; the proof frame's message is
+//! `msg = h40("membership-msg", y | root)`, the one public value. `h40(tag, m)` is the EIP draft's SHAKE256-320 of
+//! `tag32 | m` (40 bytes; `evm_link::wire::h40`), one Keccak-f each (64 and 112 bytes). A consumer holds `root` and `y`
+//! and recomputes `msg` (`docs/frame.md`). The tags keep these hashes apart from each other and from the frame's
+//! `h40`s; the transcripts' chain is another sponge (its domain byte, `evm_link::chain`).
 
 pub use evm_link::wire::{TAG_BYTES, h40, tag32};
 use primitives::field::F64;
@@ -17,13 +18,15 @@ pub const DEPTH: usize = 32;
 /// The bytes of a hash: `y`, a node, the root, a sibling, the message.
 pub const HASH_BYTES: usize = 40;
 
+/// The bytes of [`xh`]: the leaf, then `y`.
+pub const XH_BYTES: usize = 2 * HASH_BYTES;
+
 /// A hash: SHAKE256-320's 40 bytes.
 pub type Hash = [u8; HASH_BYTES];
 
-/// The tags of `y`, of a leaf, of a node and of the message: they keep the four uses apart, and apart from leanPCS's
+/// The tags of `x`'s hash, of a node and of the message: they keep the three uses apart, and apart from leanPCS's
 /// trees (untagged) and the frame's `h40`s (`leanPCS-claim`, `leanPCS-statement`).
-pub const Y_TAG: &[u8] = b"membership-y";
-pub const LEAF_TAG: &[u8] = b"membership-leaf";
+pub const X_TAG: &[u8] = b"membership-x";
 pub const NODE_TAG: &[u8] = b"membership-node";
 pub const MSG_TAG: &[u8] = b"membership-msg";
 
@@ -32,14 +35,21 @@ pub fn pair(left: &Hash, right: &Hash) -> Hash {
     h40(NODE_TAG, &[*left, *right].concat())
 }
 
-/// A leaf: `h40("membership-leaf", x)`.
-pub fn leaf(x: &[u8; 32]) -> Hash {
-    h40(LEAF_TAG, x)
+/// `x`'s hash: `SHAKE256(tag32("membership-x") | x)`, its first 80 bytes (one Keccak-f: 64 bytes in a block of 136).
+pub fn xh(x: &[u8; 32]) -> [u8; XH_BYTES] {
+    let mut out = [0; XH_BYTES];
+    primitives::hash::shake256(&[&tag32(X_TAG), x], &mut out);
+    out
 }
 
-/// The tag `y = h40("membership-y", x)`.
+/// A leaf: [`xh`]'s first 40 bytes, `h40("membership-x", x)`.
+pub fn leaf(x: &[u8; 32]) -> Hash {
+    xh(x)[..HASH_BYTES].try_into().expect("40 bytes")
+}
+
+/// The tag `y`: [`xh`]'s last 40 bytes.
 pub fn tag_of(x: &[u8; 32]) -> Hash {
-    h40(Y_TAG, x)
+    xh(x)[HASH_BYTES..].try_into().expect("40 bytes")
 }
 
 /// The frame's message `h40("membership-msg", y | root)`.
@@ -185,7 +195,8 @@ mod tests {
     }
 
     /// A known answer, computed independently (Python's `hashlib.shake_256`): `x = 00 01 .. 1f`, sibling `i` the byte
-    /// `i + 1` forty times, directions `0x5A3C96F0`. It pins the tags, the left/right order and the message's bytes.
+    /// `i + 1` forty times, directions `0x5A3C96F0`. It pins the tags, `xh`'s two halves, the left/right order and the
+    /// message's bytes.
     #[test]
     fn statement_known_answer() {
         let secret = Secret {
@@ -195,20 +206,21 @@ mod tests {
         };
         assert_eq!(
             hex(&leaf(&secret.x)),
-            "02139ab091701bab9c38da1c03c384de8ae801d4f3259594a8af4187f29bf4265070a7b4c6c3b31b"
+            "b53310988047fc600ebf3dba44c6d235f2ed07546790af1911238856df83c8ffc524dd4965d3fa0c"
         );
+        assert_eq!(leaf(&secret.x), h40(X_TAG, &secret.x));
         assert_eq!(
             hex(&secret.root()),
-            "16368b5047100f96da535beddf33373a6243dc188b2fbfbc2d1d70b0725b2b03f43e5baf312f5929"
+            "193c573aec4b4b87303bbeec2fe24448314d518ede1061c3171a38c14560244b138ad56b85f649a3"
         );
         assert_eq!(
             hex(&secret.y()),
-            "837a505042355867c00d81096b9397a4302cfb6fe2b9c4f681ee305e2d5a252c0a9a887b87888590"
+            "0980a7f1bddf8084e79ee8c2b7f67fb4c2b1bbd3f73c61fec0c70cb0d40bc405fea7f9f7962dbacd"
         );
         let statement = secret.statement_for(key_of(TEST_PIOP));
         assert_eq!(
             hex(&statement.msg),
-            "cf0c7b463eb4f46ad57c601e7461e0d68da96133f5bc134201bfb754fe1e7d26383291779745279d"
+            "7e00be28e77cb66911028d98259911a7a87e0a0057536ef6e17877063940a851179e2012a91230ba"
         );
         assert_eq!(statement.resolved_claim()[..2], [32, 40]);
         assert_eq!(statement.resolved_claim()[MSG_AT..], statement.msg);

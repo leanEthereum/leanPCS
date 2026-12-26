@@ -6,8 +6,8 @@ public import Spec.Frame.Frame
 # Recorded verifier graphs
 
 The language the PIOP contracts are compiled from, and the language of π1's recorded verifier, which π2's circuit
-compiles: a straight-line graph of operations on 256-bit EVM words, transcript steps (the chain's, `Spec.Chain`) and
-calldata reads, with the values it requires zero and nonzero, and the PCS claims whose
+compiles: a straight-line graph of operations on 256-bit EVM words, transcript steps (the chain's hash,
+`Spec.Chain`) and calldata reads, with the values it requires zero and nonzero, and the PCS claims whose
 `pcs_statement` the contract returns.
 
 The nodes are the union of the two recorders' (`crates/membership/evm/src/record.rs`'s `Node`, for membership;
@@ -17,15 +17,13 @@ calldata offsets made absolute:
 
 * `Const` (both): `const`;
 * `Statement(k)` (both), 8 bytes at `msg + 8 k`: `calldata (msg + 8 k) 8`;
-* membership's `Root(2 j)`, `Root(2 j + 1)` (root `j`'s first 16 bytes, its last 24) and `Input(i)` (24 bytes at
-  `SCALARS + 24 i`), leanVM's `Input { offset, len }` (`len` bytes at the stream's `offset`): `calldata offset len`;
+* membership's `Calldata { offset, len }` (`len` bytes at `offset`), leanVM's `Input { offset, len }` (`len` bytes at
+  the stream's `offset`): `calldata offset len`;
 * `Add`, `Mul` (both), membership's `Frobenius`: `add`, `mul`, `frob`;
 * `Seed` (both, the chain's hash (`Spec.Chain`) of the name, then the circuit's commitment or the IV, then the bytes
   before the stream): `shakeSeed` (`Graph.seedPrefix`, `Graph.seedLen`);
-* membership's `Hash(state, scalars, n)` (the chain's hash of the state's 40 bytes and `n` scalars' words):
-  `shakeAbsorb`; leanVM's `Hash(state, from, to)` (the chain's hash of the state's 40 bytes and a run of the stream):
-  `hash`;
-* `Low` (both), leanVM's `Wide`, `Bits`, `RingWeight`: `low`, `wide`, `bits`, `ringWeight`.
+* `Hash(state, from, to)` (both: the chain's hash of the state's 40 bytes and a run of the stream): `hash`;
+* `Low`, `Wide` (both), leanVM's `Bits`, `RingWeight`: `low`, `wide`, `bits`, `ringWeight`.
 
 The outputs are `codegen::Word`s (membership's `Calldata` and `Index`, leanVM's `Stream` and `Const`), and the claims
 `evm_link::LeanClaim`s of them (`crates/evm_link/src/lib.rs`). `Spec.Evm.run` gives a graph its meaning.
@@ -39,7 +37,7 @@ open Spec.Field
 
 /-- **A node** of a recorded graph; operands are indices of earlier nodes. Its value is a 256-bit EVM word (an
 element `c0 + c1 y + c2 y²` of `E` is the word `c0 + 2^64 c1 + 2^128 c2`, `ofE`), or for a hash the Keccak state
-whose rate's bytes `8 .. 40` give the word (the chain's sponge). -/
+whose rate's bytes `8 .. 40` give the word. -/
 inductive Node where
   /-- A constant of `E` (`PUSH`). -/
   | const (x : E)
@@ -52,20 +50,17 @@ inductive Node where
   | mul (a b : Nat)
   /-- `a^(2^64)`: `(c0, c1, c2) ↦ (c0, c2, c1 + c2)` by shifts and masks (membership's `Frobenius`). -/
   | frob (a : Nat)
-  /-- The transcript's step (leanVM's `Hash`): the chain's hash of the state `state`'s 40 bytes and of the
+  /-- The transcript's step (`Hash`): the chain's hash (`Spec.Chain`) of the state `state`'s 40 bytes and of the
   calldata's bytes `from .. to`. -/
   | hash (state «from» to : Nat)
-  /-- The transcript's seed (both contracts'): the chain's hash of `Graph.seedPrefix` and the calldata's first
-  `Graph.seedLen` bytes, in the sponge buffer the contract keeps (`evm_link::sponge`). -/
+  /-- The transcript's seed (`Seed`): the chain's hash of `Graph.seedPrefix` and the calldata's first `Graph.seedLen`
+  bytes, in the sponge buffer the contract keeps (`evm_link::sponge`). -/
   | shakeSeed
-  /-- The transcript's step (membership's `Hash`): the chain's hash of the state `state`'s 40 bytes and of the
-  scalars' words, in order. -/
-  | shakeAbsorb (state : Nat) (scalars : List Nat)
   /-- A state's low 192 bits: a challenge. -/
   | low (h : Nat)
   /-- Challenge `k` (`1 ≤ k < 5`) of the wide draw whose hash is the node `h`: the sponge's rate bytes
-  `16 + 24 k .. 40 + 24 k` after its last permutation, big-endian (π1-rec4's draws, π2's `γ`; the hash's code copies
-  it out of the sponge, `codegen`'s `WideWord`). -/
+  `16 + 24 k .. 40 + 24 k` after its last permutation, big-endian (π1-rec4's draws, membership's `r`, π2's `γ`; the
+  hash's code copies it out of the sponge, `codegen`'s `WideWord`). -/
   | wide (h k : Nat)
   /-- `(v >> shift) mod 2^width` of the word `v` (no mask when `width ≥ 64`). -/
   | bits (v shift width : Nat)
@@ -78,7 +73,6 @@ inductive Node where
 def Node.operands (kernels : Array (List Nat)) : Node → List Nat
   | .add a b | .mul a b => [a, b]
   | .frob a | .low a | .wide a _ | .bits a _ _ | .hash a _ _ => [a]
-  | .shakeAbsorb s scalars => s :: scalars
   | .ringWeight k _ => kernels.getD k []
   | _ => []
 

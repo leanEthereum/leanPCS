@@ -34,8 +34,8 @@ namespace Spec.Membership
 
 open Spec.Field Spec.Keccak Spec.LeanIsa
 
-/-- **A proof**: the frame's transcript (two 40-byte roots, seven 24-byte scalars), and each claim's bytes with its
-opening, in order `W`, index, `T`. -/
+/-- **A proof**: the frame's transcript (the stream as sent: `W`'s root and answer, `T`'s, five scalars), and each
+claim's bytes with its opening, in order `W`, index, `T`. -/
 structure Proof where
   transcript : Bytes
   openings : List (Bytes × Bytes)
@@ -174,7 +174,7 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let wOod := wCommitted.commitment.oodValue
   let chain ← Chain.initWith π (label indexCom statement)
-  let (alpha, chain) ← (chain.absorbAll [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod]).sampleWith π
+  let (alpha, chain) ← (chain.absorb (wRoot ++ elementBytes wOod)).sampleWith π
   -- 2–3. `h`, `q`, the correction.
   let hC := hCoefficients index u v alpha
   let (qC, ddC) := quotientCoefficients index statement.words uC vC hC alpha
@@ -189,7 +189,7 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   let some tCommitted ← Spec.LeanPcs.Prover.commit π ⟨mv + 4, Frame.logInvRate⟩ (toWords (mv + 4) tWords) | return none
   let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
   let tOod := tCommitted.commitment.oodValue
-  let (s, _) ← (chain.absorbAll [(rootHalves tRoot).1, (rootHalves tRoot).2, tOod]).sampleWith π
+  let (s, _) ← (chain.absorb (tRoot ++ elementBytes tOod)).sampleWith π
   -- 5. The values, the claims, the openings.
   let revealed := revealedAt index uC vC s
   let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
@@ -199,7 +199,7 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   let some iOpening ← Spec.LeanPcs.Prover.prove π indexCommitted (toPoint _ claims.wiring.point) | return none
   let some tOpening ← Spec.LeanPcs.Prover.prove π tCommitted (toPoint _ claims.copy.point) | return none
   let pcsClaims := claims.pcsClaims indexCom commitments
-  return some ⟨wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes,
+  return some ⟨wRoot ++ elementBytes wOod ++ tRoot ++ elementBytes tOod ++ revealed.flatMap elementBytes,
     pcsClaims.zip [wOpening, iOpening, tOpening]⟩
 
 /-- **The honest prover** over `π` with the coins `draw`, of an index, on a witness. -/

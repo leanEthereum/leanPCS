@@ -34,7 +34,7 @@
 use primitives::field::F64;
 use primitives::hash::{PI, RC, RHO, ROUNDS, STATE_LANES};
 
-use crate::statement::{DEPTH, HASH_BYTES, LEAF_TAG, MSG_TAG, MSG_WORDS, NODE_TAG, Secret, Y_TAG, tag32};
+use crate::statement::{DEPTH, HASH_BYTES, MSG_TAG, MSG_WORDS, NODE_TAG, Secret, X_TAG, XH_BYTES, tag32};
 
 /// The anchor rows, the first rows of the circuit: one a public word, then one a constant (`0`, `1`, `3`).
 pub const PUBLIC_ROWS: usize = PUBLIC_WORDS + 3;
@@ -268,13 +268,15 @@ impl Builder {
         a
     }
 
-    /// SHAKE256 of a message of 64 or 112 bytes (one block: the two lengths [`Builder::h40`] hashes, and the only
-    /// ones tested), read to 40 bytes: its bits in byte order and low bit first; the digest likewise (320 bits).
-    pub fn shake320(&mut self, message: &[Src]) -> Vec<Src> {
+    /// SHAKE256 of a message of 64 or 112 bytes (one block: the two lengths [`Builder::h40`] and [`Builder::xh`]
+    /// hash, and the only ones tested), read to `out` bytes (at most the rate, 136): its bits in byte order and low bit
+    /// first; the digest likewise.
+    pub fn shake(&mut self, message: &[Src], out: usize) -> Vec<Src> {
         assert!(
             message.len() == 8 * 64 || message.len() == 8 * 112,
             "a 64- or 112-byte message"
         );
+        assert!(out <= primitives::hash::RATE, "one block's output");
         let mut state: State = [[Src::Zero; 64]; STATE_LANES];
         for (b, &bit) in message.iter().enumerate() {
             state[b / 64][b % 64] = bit;
@@ -284,13 +286,21 @@ impl Builder {
             state[b / 64][b % 64] = Src::One;
         }
         state[16][63] = Src::One;
-        let out = self.keccak_f(state);
-        (0..8 * HASH_BYTES).map(|b| out[b / 64][b % 64]).collect()
+        let digest = self.keccak_f(state);
+        (0..8 * out).map(|b| digest[b / 64][b % 64]).collect()
     }
 
-    /// `h40(tag, m)`: [`Builder::shake320`] of `tag32 | m`, the tag's bits constants.
+    /// `h40(tag, m)`: [`Builder::shake`] of `tag32 | m` to 40 bytes, the tag's bits constants.
     pub fn h40(&mut self, tag: &[u8], message: &[Src]) -> Vec<Src> {
-        self.shake320(&[&constant_bytes(&tag32(tag))[..], message].concat())
+        self.shake(&[&constant_bytes(&tag32(tag))[..], message].concat(), HASH_BYTES)
+    }
+
+    /// `x`'s hash ([`crate::statement::xh`]): [`Builder::shake`] of `tag32("membership-x") | x` to 80 bytes, one
+    /// Keccak-f; the leaf its first 40 bytes, `y` its last 40.
+    pub fn xh(&mut self, x: &[Src]) -> (Vec<Src>, Vec<Src>) {
+        let mut leaf = self.shake(&[&constant_bytes(&tag32(X_TAG))[..], x].concat(), XH_BYTES);
+        let y = leaf.split_off(8 * HASH_BYTES);
+        (leaf, y)
     }
 
     /// Close the circuit on `2^log_rows` rows, `public[J][j]` being bit `j` of public word `J`: the packing rows
@@ -453,13 +463,12 @@ fn constant_bytes(bytes: &[u8]) -> Vec<Src> {
         .collect()
 }
 
-/// The membership statement: `y = h40("membership-y", x)`, the path from the leaf `h40("membership-leaf", x)` up to
-/// `root`, each node `h40("membership-node", left | right)`, and the message `h40("membership-msg", y | root)`.
+/// The membership statement: `x`'s hash, the leaf and `y` ([`Builder::xh`]), the path from the leaf up to `root`,
+/// each node `h40("membership-node", left | right)`, and the message `h40("membership-msg", y | root)`.
 pub fn membership() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
-    let y = b.h40(Y_TAG, &x);
-    let mut node = b.h40(LEAF_TAG, &x);
+    let (mut node, y) = b.xh(&x);
     for _ in 0..DEPTH {
         let sibling: Vec<Src> = (0..8 * HASH_BYTES).map(|_| b.input()).collect();
         let direction = b.input();
@@ -501,20 +510,25 @@ mod tests {
     use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// The circuit's `h40` is SHAKE256-320 of the tag and the message (the `sha3` crate's and the statement's), on
-    /// random 32- and 80-byte messages, every tag.
+    /// random 32- and 80-byte messages, every tag; its `xh` is the statement's, on random 32-byte `x`.
     #[test]
     fn h40_matches() {
-        for (tag, len) in [(Y_TAG, 32), (LEAF_TAG, 32), (NODE_TAG, 80), (MSG_TAG, 80)] {
+        for (tag, len) in [(X_TAG, 32), (NODE_TAG, 80), (MSG_TAG, 80)] {
             let mut b = Builder::new();
             let message: Vec<Src> = (0..8 * len).map(|_| b.input()).collect();
-            let digest = b.h40(tag, &message);
+            let digest = if tag == X_TAG {
+                let (leaf, y) = b.xh(&message);
+                [leaf, y].concat()
+            } else {
+                b.h40(tag, &message)
+            };
             let rows = b.len() - PUBLIC_ROWS - 8 * len;
             let circuit = b.finish(18, &std::array::from_fn(|_| vec![Src::Zero; WORD_BITS]));
             let mut rng = StdRng::seed_from_u64(0x4B);
             for _ in 0..4 {
                 let bytes: Vec<u8> = (0..len).map(|_| rng.next_u64() as u8).collect();
                 let v = circuit.outputs(&input_bits(&bytes));
-                let got: Vec<u8> = (0..HASH_BYTES)
+                let got: Vec<u8> = (0..digest.len() / 8)
                     .map(|byte| (0..8).fold(0u8, |acc, i| acc | read(&v, digest[8 * byte + i]) << i))
                     .collect();
                 let expected = {
@@ -522,14 +536,18 @@ mod tests {
                     let mut h = sha3::Shake256::default();
                     h.update(&tag32(tag));
                     h.update(&bytes);
-                    let mut out = [0u8; HASH_BYTES];
+                    let mut out = vec![0u8; digest.len() / 8];
                     h.finalize_xof().read(&mut out);
                     out
                 };
                 assert_eq!(got, expected);
-                assert_eq!(got, crate::statement::h40(tag, &bytes));
+                if tag == X_TAG {
+                    assert_eq!(got, crate::statement::xh(&bytes.try_into().unwrap()));
+                } else {
+                    assert_eq!(got, crate::statement::h40(tag, &bytes));
+                }
             }
-            println!("rows of h40 on a {len}-byte message: {rows}");
+            println!("rows of {tag:?} on a {len}-byte message: {rows}");
         }
     }
 

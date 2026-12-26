@@ -1,8 +1,9 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from `Proofs/pcs/PcsUse/Fs.lean`
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved here from `Pi1/Sound/Rate` (π1's, now
+-- every chain's wide draws). Adapted from `Proofs/pcs/PcsUse/Fs.lean`
 -- (`simEvals`, `answersOf`), with the whole rate of a path's end in place of its 320-bit digest.
 module
 
-public import Spec.Pi1.Transcript
+public import Spec.Chain
 public import PcsUse.Fs
 
 /-!
@@ -10,20 +11,20 @@ public import PcsUse.Fs
 
 `PcsUse.answersOf` reads, for each message whose whole sponge path a transcript of permutation queries holds, the
 320-bit digest of the path's end. π1's draws read more of it: the chain sponge's whole rate after its last permutation
-(`Spec.Pi1.chainRateWith`, 136 bytes). On states split as leanPCS's transfer splits them (`LeanPcs.pcsKit`:
+(`Spec.Chain.chainRateWith`, 136 bytes). On states split as leanPCS's transfer splits them (`LeanPcs.pcsKit`:
 a digest part of 40 bytes, the 96 more bytes of the rate, the capacity), the **rate answer** of a message is the rate
 block of its path's end: the digest part and the rest (`RateAns`).
 
 * `simRateEvals σ`, `rateEvals T`: the rooted paths' messages with their rate answers, the newest first;
   `rateAnswersOf T`: the answer of a message. Their digests are `PcsUse`'s (`simEvals_eq_map`, `answersOf_eq_map`).
 * `rateOf a`: the 136 rate bytes of an answer, digest part first; `stateOfA a`: the chain's state it leaves, its
-  digest part (`Spec.Pi1.stateBytes`); `chalAtRate a k`: the challenge `k` of a draw (`Spec.Pi1.challengeAt`) read off
-  it.
+  digest part (`Spec.Chain.stateBytes`); `chalAtRate a k`: the challenge `k` of a draw (`Spec.Chain.challengeAt`)
+  read off it.
 -/
 
 @[expose] public section
 
-namespace Pi1.Sound.Rate
+namespace PcsUse.Rate
 
 open LeanPcs Spec.LeanPcs LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol
   LeanPcs.Field
@@ -100,16 +101,16 @@ def rateOf (a : RateAns) : Bytes := a.1.toList ++ a.2.toList
 theorem length_rateOf (a : RateAns) : (rateOf a).length = 136 := by
   simp [rateOf]
 
-/-- **The state a rate answer leaves**: its first `Spec.Pi1.stateBytes = 40` bytes, the 320-bit digest. -/
-def stateOfA (a : RateAns) : Bytes := (rateOf a).take Spec.Pi1.stateBytes
+/-- **The state a rate answer leaves**: its first `Spec.Chain.stateBytes = 40` bytes, the 320-bit digest. -/
+def stateOfA (a : RateAns) : Bytes := (rateOf a).take Spec.Chain.stateBytes
 
 /-- The state a rate answer leaves is its digest part. -/
 theorem stateOfA_eq (a : RateAns) : stateOfA a = a.1.toList := by
   simp [stateOfA, rateOf]
 
-/-- **Challenge `k` of a draw**, read off a rate answer (`Spec.Pi1.challengeAt`). -/
-def chalAtRate (a : RateAns) (k : Nat) : E := Spec.Pi1.challengeAt (rateOf a) k
+/-- **Challenge `k` of a draw**, read off a rate answer (`Spec.Chain.challengeAt`). -/
+def chalAtRate (a : RateAns) (k : Nat) : E := Spec.Chain.challengeAt (rateOf a) k
 
-end Pi1.Sound.Rate
+end PcsUse.Rate
 
 end

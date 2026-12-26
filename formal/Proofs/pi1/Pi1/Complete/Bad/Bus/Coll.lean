@@ -26,7 +26,7 @@ attribute [local irreducible] instFintypeVector
 namespace Pi1.Complete.Bad
 
 open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
-open Pi1.Sound.Rate
+open PcsUse.Rate
 
 /-- **An output's digest part**: the first `40` bytes of its rate, on the kit's lanes (the SHAKE256-320 digest of the
 call that ends a hash). -/

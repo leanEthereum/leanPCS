@@ -133,9 +133,6 @@ def stepWith (g : Graph) (data : Bytes) (vals : Array Value) : Node → m Value
     Value.shake <$> Chain.spongeStateWith π Chain.chainDomain
       ((vals.getD s (.word 0)).state ++ bytesAt data fr (upto - fr))
   | .shakeSeed => Value.shake <$> Chain.spongeStateWith π Chain.chainDomain (g.seedPrefix ++ bytesAt data 0 g.seedLen)
-  | .shakeAbsorb s scalars =>
-    Value.shake <$> Chain.spongeStateWith π Chain.chainDomain
-      ((vals.getD s (.word 0)).state ++ scalars.flatMap fun i ↦ wordBytes (wordAt vals i))
   | .low h => pure (.word (wordAt vals h &&& (2 ^ 192 - 1)))
   | .wide h k => pure (.word (beNat (((vals.getD h (.word 0)).rate.drop (16 + 24 * k)).take 24)))
   | .bits v shift width => pure (.word (bitsWord (wordAt vals v) shift width))

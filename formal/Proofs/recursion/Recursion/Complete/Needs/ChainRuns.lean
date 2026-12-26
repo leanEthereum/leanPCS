@@ -34,8 +34,8 @@ open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 theorem always_recorded_schain (x : Bytes) :
     Always (recorded (Spec.Pi1.chainStateWith Rpm.queryPermutation x)) fun p ↦
       ∃ d, ChainRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = stateOf d :=
-  (Pi1.Sound.Rate.always_recorded_chainStateWith x).mono fun _ ⟨t, ht, he⟩ ↦
-    ⟨_, ⟨t, ht, rfl⟩, by rw [he, Pi1.Sound.Rate.stateOfA_eq, stateOf, Pi1.Complete.Bad.digestBytes_symm]⟩
+  (PcsUse.Rate.always_recorded_chainStateWith x).mono fun _ ⟨t, ht, he⟩ ↦
+    ⟨_, ⟨t, ht, rfl⟩, by rw [he, PcsUse.Rate.stateOfA_eq, stateOf, Pi1.Complete.Bad.digestBytes_symm]⟩
 
 /-! ## The prover's draws -/
 

@@ -47,7 +47,6 @@ def node (ws : List String) : Except String Evm.Node := do
   | "f", [a] => pure (.frob a)
   | "h", [st, fr, upto] => pure (.hash st fr upto)
   | "S", [] => pure .shakeSeed
-  | "A", st :: scalars => pure (.shakeAbsorb st scalars)
   | "l", [h] => pure (.low h)
   | "w", [h, k] => pure (.wide h k)
   | "b", [v, sh, wd] => pure (.bits v sh wd)

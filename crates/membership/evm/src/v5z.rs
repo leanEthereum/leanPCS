@@ -5,7 +5,8 @@
 // `10a632c8`), 40-byte roots; since 2026-12-19 (`docs/frame.md`) the PIOP contract of a leanPCS proof
 // frame (the EIP draft's model): its input the frame's resolved claim and transcript, the circuit's commitment in its
 // code (no storage, no owner, no `setIndexCommitment`), `pcs_statement` of its three claims returned. MIT OR
-// Apache-2.0; see AGENTS.md.
+// Apache-2.0; see AGENTS.md. Since v5g the transcript is the stream as it is sent, on the PIOPs' one chain, the circuit's
+// IV in the code.
 //! The membership verifier (`quotient::v5z::verifier::reduce`, `docs/membership.md`) as the PIOP contract of a
 //! leanPCS proof frame (the EIP draft, `docs/frame.md`), its ABI, and its deployment.
 //!
@@ -13,29 +14,31 @@
 //! `pcs_statement` of the three leanPCS claims a proof leaves ([`pcs_claims`], in order: the witness claim on `W`, the
 //! wiring claim on the circuit's commitment, the copy claim on `T`), which `LEANPCS_VERIFIER` compares with the frame's
 //! statement and the block proves; without it ([`claims_contract`]), it returns the commitments and the claims. The
-//! circuit's commitment (the wiring table's root and out-of-domain answer) is a constant of its code: one contract a
-//! circuit, so that it runs in EIP-8141's pure context (no storage).
+//! circuit's commitment (the wiring table's root and out-of-domain answer) is in its code, as the claim's fields and
+//! through the transcript's IV: one contract a circuit, so that it runs in EIP-8141's pure context (no storage).
 //!
 //! # The proof frame
 //!
 //! `data = claim || statement (40) || transcript`, [`frame`]: `claim = 32 || 40 || piop || msg` (the key the
 //! contract's address, no `piop_key`; the message the membership statement, `h40("membership-msg", y || root)`),
-//! `statement` the claims' `pcs_statement`, the transcript [`TRANSCRIPT_LEN`] (248) bytes. The contract's input is
-//! the claim then the transcript, [`INPUT_LEN`] (322) bytes:
+//! `statement` the claims' `pcs_statement`, the transcript [`TRANSCRIPT_LEN`] (248) bytes: the proof's stream as it is
+//! sent and hashed (a root's 40 bytes, a scalar's 24, big-endian). The contract's input is the claim then the
+//! transcript, [`INPUT_LEN`] (322) bytes:
 //!
-//! | bytes      | what                                                                                          |
-//! |------------|-----------------------------------------------------------------------------------------------|
-//! | `0..2`     | `32, 40`: the key's and the message's lengths                                                 |
-//! | `2..34`    | `piop`, the key: the contract's address, then 12 zero bytes (an empty `piop_key`)             |
-//! | `34..74`   | `msg`, 40 bytes                                                                               |
-//! | `74..154`  | the roots of `W`'s commitment and of `T`'s, 40 bytes each                                     |
-//! | `154..322` | the proof's seven other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `S`, `next_u`, `next_v` |
+//! | bytes      | what                                                                                |
+//! |------------|-------------------------------------------------------------------------------------|
+//! | `0..2`     | `32, 40`: the key's and the message's lengths                                       |
+//! | `2..34`    | `piop`, the key: the contract's address, then 12 zero bytes (an empty `piop_key`)   |
+//! | `34..74`   | `msg`, 40 bytes                                                                     |
+//! | `74..138`  | `W`'s commitment: its root (40 bytes), its out-of-domain answer (24)                |
+//! | `138..202` | `T`'s commitment, likewise                                                          |
+//! | `202..322` | `X`, `C`, `S`, `next_u`, `next_v`, 24 bytes each                                    |
 //!
-//! The transcript's label absorbs the whole claim (`quotient::v5z::verifier::label`: the name `membership-v5f`, the
-//! circuit's commitment, the claim) before any challenge. The contract reverts on input of another length, on value,
-//! on a claim's lengths other than `32, 40`, and on a proof the verifier rejects; otherwise it returns the statement,
-//! 40 bytes. A contract trusting the proof tests `HASCLAIM(LEANPCS_VERIFIER, p, 74)` on the claim, never the PIOP
-//! contract's.
+//! The transcript's seed absorbs the whole claim (`quotient::v5z::verifier::label`: the name `membership-v5g`, the
+//! circuit's IV, the claim) before any challenge; its three steps absorb the input's bytes `74..138`, `138..202` and
+//! `202..322`. The contract reverts on input of another length, on value, on a claim's lengths other than `32, 40`,
+//! and on a proof the verifier rejects; otherwise it returns the statement, 40 bytes. A contract trusting the proof
+//! tests `HASCLAIM(LEANPCS_VERIFIER, p, 74)` on the claim, never the PIOP contract's.
 //!
 //! **Deployment**: the creation code ([`init_code`]), no argument; one contract a circuit commitment.
 
@@ -46,31 +49,39 @@ use primitives::field::F192;
 use quotient::opening::{Claim, Commitment};
 use quotient::statement::{MSG_AT, MSG_BYTES, Statement};
 use quotient::transcript::{Proof, TranscriptError, halves_root, root_halves};
-use quotient::v5z::verifier::{Claims, Commitments, Reduced, reduce, stream};
+use quotient::v5z::verifier::{Claims, Commitments, Reduced, iv, reduce, stream};
 use quotient::v5z::{NAME, table_vars};
 use revm::primitives::Address;
 
 pub use crate::codegen::Contract;
-use crate::codegen::{CLAIM_BYTES, COMMITMENT, Ending, ROOT_BYTES, SCALAR_BYTES, SCALARS, Word, compile};
+use crate::codegen::{CLAIM_BYTES, Ending, ROOT_BYTES, SCALAR_BYTES, TRANSCRIPT, Word, compile};
 use crate::contract::Recorder;
 use crate::record::{Graph, Sym, record};
 
-/// The proof's scalars that are not roots' halves: the two out-of-domain answers and the five revealed values (v5c: `X`, `C`, `S`, `next_u`, `next_v`).
-pub const INPUTS: usize = stream::LEN - 4;
-
-/// The contract's input's length: the resolved claim, two roots, the other scalars.
-pub const INPUT_LEN: usize = SCALARS + SCALAR_BYTES * INPUTS;
+/// Where the stream holds the roots' first halves: `W`'s and `T`'s.
+const ROOTS: [usize; 2] = [stream::WITNESS_ROOT, stream::TABLE_ROOT];
 
 /// The transcript's length: the two roots and the other scalars.
-pub const TRANSCRIPT_LEN: usize = INPUT_LEN - CLAIM_BYTES;
+pub const TRANSCRIPT_LEN: usize = ROOTS.len() * ROOT_BYTES + SCALAR_BYTES * (stream::LEN - 2 * ROOTS.len());
 
-/// Where the stream holds the roots' halves.
-const ROOT_SCALARS: [usize; 4] = [
-    stream::WITNESS_ROOT,
-    stream::WITNESS_ROOT + 1,
-    stream::TABLE_ROOT,
-    stream::TABLE_ROOT + 1,
-];
+/// The contract's input's length: the resolved claim, then the transcript.
+pub const INPUT_LEN: usize = CLAIM_BYTES + TRANSCRIPT_LEN;
+
+/// Where the transcript holds the stream's scalar `j`: 24 bytes a scalar, a root's first half 16.
+const fn byte_at(j: usize) -> usize {
+    let mut at = SCALAR_BYTES * j;
+    let mut k = 0;
+    while k < ROOTS.len() {
+        if ROOTS[k] < j {
+            at -= SCALAR_BYTES - (ROOT_BYTES - SCALAR_BYTES);
+        }
+        k += 1;
+    }
+    at
+}
+
+/// Where the input holds the commitments' roots, `W`'s and `T`'s.
+const ROOT_AT: [usize; 2] = [TRANSCRIPT + byte_at(ROOTS[0]), TRANSCRIPT + byte_at(ROOTS[1])];
 
 /// The contract verifying v5z proofs against the circuit of `2^log_rows` rows committed as `index`: it returns
 /// `pcs_statement` of the three claims a proof leaves ([`pcs_claims`], [`statement`]).
@@ -107,18 +118,18 @@ fn build(log_rows: usize, index: &Commitment, returns_statement: bool) -> Contra
         graph,
         outputs,
         ending,
-        inputs,
+        read,
     } = recorded(log_rows, index, returns_statement);
-    compile(NAME, &graph, &outputs, &ending, inputs, index_words(index))
+    compile(NAME, &iv(index), &graph, &outputs, &ending, read)
 }
 
 /// What a contract is compiled from: the graph the recorder leaves, the words the contract writes (the claims'
-/// fields, or what it returns), how it ends, and how many scalars of the proof it reads.
+/// fields, or what it returns), how it ends, and the input's bytes it reads (all: [`INPUT_LEN`]).
 pub(crate) struct Recorded {
     pub(crate) graph: Graph,
     pub(crate) outputs: Vec<Word>,
     pub(crate) ending: Ending,
-    pub(crate) inputs: usize,
+    pub(crate) read: usize,
 }
 
 /// What [`contract`] is compiled from: the graph `lean5.rs` writes as Lean (`formal/Spec/Membership/Data/Graph.lean`,
@@ -132,7 +143,7 @@ fn recorded(log_rows: usize, index: &Commitment, returns_statement: bool) -> Rec
     let ((reduced, read), graph) = record(|| {
         let mut recorder = Recorder::new();
         let reduced = reduce(&mut recorder, log_rows).unwrap_or_else(|_| unreachable!("a recorder rejects nothing"));
-        (reduced, recorder.read)
+        (reduced, recorder.cursor)
     });
     let Reduced {
         roots,
@@ -141,14 +152,11 @@ fn recorded(log_rows: usize, index: &Commitment, returns_statement: bool) -> Rec
         wiring,
         copy,
     } = reduced;
-    assert_eq!(read as usize, INPUTS);
+    assert_eq!(read, INPUT_LEN);
     let node = |sym: &Sym| Word::Node(sym.0);
     let (outputs, ending) = if returns_statement {
         // A root in the input as two words: its first 32 bytes, and the word whose top 8 bytes are its last 8.
-        let root = |k: usize| {
-            let at = COMMITMENT + ROOT_BYTES * k;
-            [Word::Calldata(at), Word::Calldata(at + 32)]
-        };
+        let root = |k: usize| [Word::Calldata(ROOT_AT[k]), Word::Calldata(ROOT_AT[k] + 32)];
         let claim = |root: [Word; 2], ood: Word, (point, value): &(Vec<Sym>, Sym)| evm_link::LeanClaim {
             root,
             ood,
@@ -180,7 +188,7 @@ fn recorded(log_rows: usize, index: &Commitment, returns_statement: bool) -> Rec
         graph,
         outputs,
         ending,
-        inputs: read as usize,
+        read,
     }
 }
 
@@ -196,21 +204,26 @@ pub fn statement(index: &Commitment, commitments: &Commitments, claims: &Claims)
     pcs_claim::lean_pcs::pcs_statement(&pcs_claims(index, commitments, claims))
 }
 
-/// A proof's transcript in the frame: the two roots (40 bytes each), then the other scalars in the stream's order. A
-/// proof with a root's first scalar past 128 bits, which the Rust verifier rejects, has no transcript (`NotARoot`).
+/// A proof's transcript in the frame: its stream as it is sent and hashed, a root's 40 bytes, a scalar's 24. A proof
+/// with a root's first scalar past 128 bits, which the Rust verifier rejects, has no transcript (`NotARoot`).
 pub fn transcript(proof: &Proof) -> Result<Vec<u8>, TranscriptError> {
     let stream = &proof.stream;
-    let mut data = Vec::new();
-    for pair in ROOT_SCALARS.chunks(2) {
-        let halves = [
-            *stream.get(pair[0]).ok_or(TranscriptError::Exhausted)?,
-            *stream.get(pair[1]).ok_or(TranscriptError::Exhausted)?,
-        ];
-        data.extend(halves_root(&halves)?);
+    if stream.len() != stream::LEN {
+        return Err(if stream.len() < stream::LEN {
+            TranscriptError::Exhausted
+        } else {
+            TranscriptError::Trailing
+        });
     }
-    for (i, scalar) in stream.iter().enumerate() {
-        if !ROOT_SCALARS.contains(&i) {
-            data.extend(element_bytes(*scalar));
+    let mut data = Vec::with_capacity(TRANSCRIPT_LEN);
+    let mut j = 0;
+    while j < stream::LEN {
+        if ROOTS.contains(&j) {
+            data.extend(halves_root(&[stream[j], stream[j + 1]])?);
+            j += 2;
+        } else {
+            data.extend(element_bytes(stream[j]));
+            j += 1;
         }
     }
     Ok(data)
@@ -236,14 +249,18 @@ pub fn frame(statement: &Statement, proof: &Proof, pcs: &[u8; 40]) -> Result<Vec
 /// read).
 pub fn parse(input: &[u8]) -> (Statement, Proof) {
     assert_eq!(input.len(), INPUT_LEN);
-    let scalar = |i: usize| element_of(input[SCALARS + SCALAR_BYTES * i..][..SCALAR_BYTES].try_into().unwrap());
-    let mut stream = Vec::new();
-    for k in 0..2 {
-        let root: [u8; ROOT_BYTES] = input[COMMITMENT + ROOT_BYTES * k..][..ROOT_BYTES].try_into().unwrap();
-        stream.extend(root_halves(&root));
-        stream.push(scalar(k));
+    let mut stream = Vec::with_capacity(stream::LEN);
+    let mut j = 0;
+    while j < stream::LEN {
+        let at = TRANSCRIPT + byte_at(j);
+        if ROOTS.contains(&j) {
+            stream.extend(root_halves(input[at..at + ROOT_BYTES].try_into().unwrap()));
+            j += 2;
+        } else {
+            stream.push(element_of(input[at..at + SCALAR_BYTES].try_into().unwrap()));
+            j += 1;
+        }
     }
-    stream.extend((2..INPUTS).map(scalar));
     let statement = Statement {
         piop: input[2..MSG_AT].try_into().unwrap(),
         msg: input[MSG_AT..MSG_AT + MSG_BYTES].try_into().unwrap(),

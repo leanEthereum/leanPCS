@@ -1,9 +1,10 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from `Proofs/pcs/PcsUse/Fs.lean`
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved here from `Pi1/Sound/Rate` (π1's, now
+-- every chain's wide draws). Adapted from `Proofs/pcs/PcsUse/Fs.lean`
 -- (`StepBad`, `prEvent_stepBad_le`, `prEvent_simRun_le`, `freshBad_imp`, `fresh_le`),
 -- with the whole rate of a path's end in place of its 320-bit digest.
 module
 
-public import Pi1.Sound.Rate.Unique
+public import PcsUse.Rate.Unique
 
 /-!
 # Fresh rate answers
@@ -28,7 +29,7 @@ open Security
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace Pi1.Sound.Rate
+namespace PcsUse.Rate
 
 open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol
   LeanPcs.Field
@@ -257,6 +258,6 @@ theorem freshRate_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
       (Q : ℚ) * b / 2 ^ 1088 + (Q : ℚ) ^ 2 / 2 ^ 508 :=
   PcsUse.Pr_recorded_le_of_simRun G hG (FreshRateBad Bad) 1088 fun _ hA ↦ prEvent_simRun_freshRateBad_le Bad hb hA
 
-end Pi1.Sound.Rate
+end PcsUse.Rate
 
 end

@@ -1,7 +1,8 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved here from `Pi1/Sound/Rate` (π1's, now
+-- every chain's wide draws).
 module
 
-public import Pi1.Sound.Rate.Fresh
+public import PcsUse.Rate.Fresh
 public import PcsUse.Budget
 
 /-!
@@ -24,7 +25,7 @@ open Security
 
 open scoped ENNReal
 
-namespace Pi1.Sound.Rate
+namespace PcsUse.Rate
 
 open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm
 open Spec.Verifier.Compile
@@ -116,6 +117,6 @@ theorem freshRate_budget_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
   PcsUse.Pr_recorded_le_of_simRun G hG (FreshRateBad Bad) 1088 fun _ hA ↦
     prEvent_simRun_freshRateBad_budget_le Bad w D κ hb hD0 hfresh hany hA
 
-end Pi1.Sound.Rate
+end PcsUse.Rate
 
 end

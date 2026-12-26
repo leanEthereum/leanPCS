@@ -1,17 +1,19 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved here from `Pi1/Sound/Rate` (π1's, now
+-- every chain's wide draws).
 module
 
-public import Pi1.Sound.Rate.Defs
-public import Pi1.Sound.Rate.Unique
-public import Pi1.Sound.Rate.Fresh
-public import Pi1.Sound.Rate.Run
-public import Pi1.Sound.Rate.Count
+public import PcsUse.Rate.Defs
+public import PcsUse.Rate.Unique
+public import PcsUse.Rate.Fresh
+public import PcsUse.Rate.Run
+public import PcsUse.Rate.Count
 
 /-!
-# The freshness of a SHAKE256 sponge's whole rate
+# The freshness of a chain sponge's whole rate
 
-π1's wide draws (`Spec.Pi1.KeccakChannel.sampleWideWith`) read up to five challenges from SHAKE256's rate after its
-last permutation, bytes `16 + 24 k` to `40 + 24 k`, beyond the 320-bit digest `PcsUse.fresh_le` covers. In the
+A chain's wide draws (π1's `Spec.Pi1.KeccakChannel.sampleWideWith`, membership's `(t, r)`) read up to five challenges
+from the sponge's rate after its last permutation, bytes `16 + 24 k` to `40 + 24 k`, beyond the 320-bit digest
+`PcsUse.fresh_le` covers. In the
 random-permutation model the whole rate of a fresh path end is fresh: the two-oracle simulator answers the query
 completing a message's path with the random oracle's digest and uniform bits for the rest
 (`LeanPcs.Common.rootedAnswer2`).

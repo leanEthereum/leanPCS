@@ -23,6 +23,9 @@ public import PcsUse.Cost
 public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
+public import PcsUse.ChainBytes
+public import PcsUse.Rate
+public import PcsUse.Rate.Budget
 public import PcsUse.Chain
 public import PcsUse.TranscriptChain
 public import PcsUse.OodChain
