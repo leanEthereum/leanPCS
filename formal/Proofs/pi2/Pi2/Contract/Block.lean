@@ -700,8 +700,11 @@ theorem Sim.reduce (spec : VerifierSpec) (hreads : ∀ r ∈ spec.reads, r = .ha
   obtain ⟨_, wb⟩ := wre
   simp only at hwr ⊢
   refine Sim.bind C (Sim.nextScalar C) (fun _ ↦ by rmono) fun wo woe hwo ↦ ?_
-  refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun al ale hal ↦ ?_
-  refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun ga gae hga ↦ ?_
+  refine Sim.bind C (Sim.samplePair C) (fun _ ↦ by rmono) fun ag age hag ↦ ?_
+  obtain ⟨al, ga⟩ := ag
+  obtain ⟨ale, gae⟩ := age
+  obtain ⟨hal, hga⟩ := hag
+  simp only at hal hga ⊢
   refine Sim.bind C (Sim.nextRoot C) (fun _ ↦ by rmono) fun qr qre hqr ↦ ?_
   obtain ⟨_, qp⟩ := qr
   obtain ⟨_, qb⟩ := qre

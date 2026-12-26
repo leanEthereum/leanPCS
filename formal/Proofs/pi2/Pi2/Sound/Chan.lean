@@ -173,8 +173,10 @@ def results (d : Bytes) : Nat → List (List Nat) → List Bytes → List (List 
 /-- The channel after a run of blocks. -/
 def afterBlocks (c : Chan) : List (List Nat) → List Bytes → Chan
   | ns :: bl, rs =>
-    afterBlocks { c with cursor := c.cursor + ns.sum, absorbed := c.cursor + ns.sum,
-      state := (rs.headD c.state).take Spec.Pi1.stateBytes } bl rs.tail
+    afterBlocks
+      { c with
+        cursor := c.cursor + ns.sum, absorbed := c.cursor + ns.sum,
+        state := (rs.headD c.state).take Spec.Pi1.stateBytes } bl rs.tail
   | [], _ => c
 
 theorem afterBlocks_cursor : ∀ (c : Chan) (bl : List (List Nat)) (sts : List Bytes),
@@ -190,7 +192,8 @@ theorem runC_block (ns : List Nat) (c : Chan) (hc : c.cursor ≤ c.data.length) 
     runC (block π ns) c =
       if c.cursor + ns.sum ≤ c.data.length then
         (fun r ↦ some ((chunks c.data c.cursor ns, r),
-          { c with cursor := c.cursor + ns.sum, absorbed := c.cursor + ns.sum,
+          { c with
+            cursor := c.cursor + ns.sum, absorbed := c.cursor + ns.sum,
             state := r.take Spec.Pi1.stateBytes })) <$>
           Spec.Pi1.chainRateWith π (c.state ++ slice c.data c.absorbed (c.cursor + ns.sum))
       else pure none := by
