@@ -24,7 +24,7 @@ public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
 public import PcsUse.Chain
-public import PcsUse.ShakeChain
+public import PcsUse.TranscriptChain
 public import PcsUse.OodChain
 public import PcsUse.Honest
 public import PcsUse.Opening
@@ -69,8 +69,8 @@ random-permutation model (`Security.Rpm.Comp`, `Security.Rpm.Pr`), generic in th
   (`ZkLayout`) of leanPCS's zero-knowledge chain (`LeanPcs.Zk.Masked`), which membership's zero knowledge composes;
 * `PcsUse.Chain`: Keccak-256 runs in a transcript (leanPCS's out-of-domain coordinates: runs, challenges, their bad
   sets), and costs;
-* `PcsUse.ShakeChain`: the SHAKE256-320 chains (40-byte states): runs, counting answers by their challenges and
-  states (generic in the draw), the bad states (`2|H| + 1` digests), births in order;
+* `PcsUse.TranscriptChain`: the PIOPs' Fiat–Shamir chain (`Spec.Chain`, 40-byte states): runs, counting answers
+  by their challenges and states (generic in the draw), the bad states (`2|H| + 1` digests), births in order;
 * `PcsUse.OodChain`: the out-of-domain answer along a Fiat–Shamir chain, generic in the answers (membership's digests,
   π1's rate blocks): the extracted words are the chain's choices (`mem_survOf`) off three events, counted
   (`ncard_oodBad_le`, `ncard_lateBad_le`, paid by a potential);

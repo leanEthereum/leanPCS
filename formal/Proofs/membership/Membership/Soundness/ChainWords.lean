@@ -1,7 +1,7 @@
 module
 
 public import Membership.Soundness.ChainBad
-public import PcsUse.ShakeChain
+public import PcsUse.TranscriptChain
 
 /-!
 # The transcript off its bad answers
@@ -9,8 +9,8 @@ public import PcsUse.ShakeChain
 On a transcript with no bad answer (`allBad`) and no capacity collision (`PcsUse.CapBad`):
 
 * a message answered at the end has a step at which it is first answered (`PcsUse.Chain.born_of_answer`), a chain
-  message is born after the message whose state it starts with (`PcsUse.ShakeChain.born_before`), and that message
-  is the one its state finds (`PcsUse.ShakeChain.prevOf_eq`), as `allBad` holds `stateBad`;
+  message is born after the message whose state it starts with (`PcsUse.TranscriptChain.born_before`), and that message
+  is the one its state finds (`PcsUse.TranscriptChain.prevOf_eq`), as `allBad` holds `stateBad`;
 * the words under a root a chain message names, from the step that message is born on, are the words under it at
   the end (`known_of_named`: else the root was named before its tree, `rootBad`);
 * so, off the late fits too (`lateBad`), the words the extractor reads under a named commitment from any prefix of the
@@ -22,7 +22,7 @@ On a transcript with no bad answer (`allBad`) and no capacity collision (`PcsUse
 namespace Membership.Soundness
 
 open PcsUse.Chain (Born born_mem not_bad_of_born freshBad_mono)
-open PcsUse.ShakeChain (stateBad)
+open PcsUse.TranscriptChain (stateBad)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)

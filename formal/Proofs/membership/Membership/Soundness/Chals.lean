@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Sound.Seedings
 public import Membership.Soundness.Games
-public import PcsUse.ShakeChain
+public import PcsUse.TranscriptChain
 
 /-!
 # The challenges: five SHAKE256-320 calls
@@ -22,7 +22,7 @@ open Security
 namespace Membership.Soundness
 
 open PcsUse.Chain (cost_bind cost_mono cost_pure cost_map cost_mapM)
-open PcsUse.ShakeChain (chalOf stateOf)
+open PcsUse.TranscriptChain (chalOf stateOf)
 
 open Spec Spec.Membership Spec.Field Spec.Keccak LeanPcs.Protocol
 open Security.Frame (recorded)
@@ -73,7 +73,7 @@ theorem chalsWith_cases (index : Spec.LeanPcs.Commitment) (input : Bytes) :
       · right
         refine ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, rfl, by simpa using h2, ?_⟩
         simp [h3, Chain.initWith, Chain.sampleWith, Chain.absorbAll, Chain.absorb, chainHashWith, chalsBody, pend,
-          chalOf, PcsUse.ShakeChain.stateOf, map_eq_bind_pure_comp]
+          chalOf, PcsUse.TranscriptChain.stateOf, map_eq_bind_pure_comp]
 
 end Body
 
@@ -92,11 +92,11 @@ theorem length_pend (xs : List E) : (pend xs).length = 32 * xs.length := by
 /-- A chain message is `40 + 32 · |xs|` bytes long. -/
 theorem length_msg (d : Spec.LeanPcs.Digest320) (xs : List E) :
     (stateOf d ++ pend xs).length = 40 + 32 * xs.length := by
-  rw [List.length_append, PcsUse.ShakeChain.length_stateOf, length_pend]
+  rw [List.length_append, PcsUse.TranscriptChain.length_stateOf, length_pend]
 
 /-- The first `40` bytes of a chain message are the state. -/
 theorem take_msg (d : Spec.LeanPcs.Digest320) (xs : List E) : (stateOf d ++ pend xs).take 40 = stateOf d :=
-  List.take_left' (PcsUse.ShakeChain.length_stateOf d)
+  List.take_left' (PcsUse.TranscriptChain.length_stateOf d)
 
 /-- A chain message, tagged, starts with its state. -/
 theorem take_msg_tagged (d : Spec.LeanPcs.Digest320) (xs : List E) :
