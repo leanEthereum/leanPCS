@@ -9,7 +9,7 @@ public import Base.Evm.Words
 creation order (`go`). When every node of a graph reads only nodes before it (`Replayable.before`), a node's value is
 its operation on the final values of its operands (`vals_getD`), and so: an `add` node's word is the `XOR` of its
 operands' (`W_add`), a `mul` node's their `FIELD_MUL` (`W_mul`), and so on; a transcript node is a Keccak state
-(`vals_hash`, `vals_shakeSeed`, `vals_shakeAbsorb`). When moreover every value node
+(`vals_hash`, `vals_shakeSeed`). When moreover every value node
 reads value nodes (`Replayable.closed`), a value node's word is below `2^192` (`W_lt`), the word of its element `V`
 (`ofE_V`).
 
@@ -97,10 +97,6 @@ theorem step_congr {v₁ v₂ : Array Value} (n : Node)
   | wide a _ | hash a _ _ =>
     simp only [Node.operands, List.mem_singleton, forall_eq] at h
     simp only [step, stepWith, h]
-  | shakeAbsorb s scalars =>
-    have e : (scalars.flatMap fun i ↦ wordBytes (wordAt v₁ i)) = scalars.flatMap fun i ↦ wordBytes (wordAt v₂ i) :=
-      List.flatMap_congr fun i hi ↦ by rw [hw i (List.mem_cons_of_mem _ hi)]
-    simp only [step, stepWith, e, h s List.mem_cons_self]
   | ringWeight k n =>
     have e : ((g.kernels.getD k []).map fun i ↦ toE (wordAt v₁ i)) =
         (g.kernels.getD k []).map fun i ↦ toE (wordAt v₂ i) :=
@@ -215,13 +211,6 @@ theorem vals_shakeSeed {k : Nat} (h : L[k]? = some .shakeSeed) :
     (vals g data).getD k (.word 0) =
       .shake (Id.run (Spec.Chain.spongeStateWith keccakPerm Spec.Chain.chainDomain
         (g.seedPrefix ++ bytesAt data 0 g.seedLen))) :=
-  vals_getD hg data h
-
-/-- A `shakeAbsorb` node is the chain sponge's state of node `s`'s 40 bytes and of the words of the nodes `xs`. -/
-theorem vals_shakeAbsorb {k s : Nat} {xs : List Nat} (h : L[k]? = some (.shakeAbsorb s xs)) :
-    (vals g data).getD k (.word 0) =
-      .shake (Id.run (Spec.Chain.spongeStateWith keccakPerm Spec.Chain.chainDomain
-        (((vals g data).getD s (.word 0)).state ++ xs.flatMap fun i ↦ wordBytes (W g data i)))) :=
   vals_getD hg data h
 
 omit hg in

@@ -10,8 +10,8 @@ public import PcsUse.TranscriptChain
 # Counting rate blocks by their challenges
 
 A wide draw of `count ≤ 5` challenges reads them from disjoint 24-byte windows of the rate, bytes `16 + 24 k` to
-`40 + 24 k` (`chalAtRate`), each read as a scalar of `E` injectively (`PcsUse.ChainBytes.scalarBytes_scalarOfBytes`). So a
-rate block is its challenges and its other `136 − 24 count` bytes, and **`card_chals_le`**
+`40 + 24 k` (`chalAtRate`), each read as a scalar of `E` injectively (`PcsUse.ChainBytes.scalarBytes_scalarOfBytes`). So
+a rate block is its challenges and its other `136 − 24 count` bytes, and **`card_chals_le`**
 (`PcsUse.TranscriptChain.card_chalsAt_le`): the rate blocks whose challenges fall in a set of `c` tuples are at most
 `c · 2^(1088 − 192 count)`. With `freshRate_le`, a wide draw falls in a set of `c` tuples of `E^count` with probability
 at most `Q · c · 2^(1088 − 192 count) / 2^1088 + Q²/2^508`, `Q · c / 2^(192 count)` up to the collision term.

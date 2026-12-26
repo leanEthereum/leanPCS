@@ -18,8 +18,8 @@ block of its path's end: the digest part and the rest (`RateAns`).
 * `simRateEvals σ`, `rateEvals T`: the rooted paths' messages with their rate answers, the newest first;
   `rateAnswersOf T`: the answer of a message. Their digests are `PcsUse`'s (`simEvals_eq_map`, `answersOf_eq_map`).
 * `rateOf a`: the 136 rate bytes of an answer, digest part first; `stateOfA a`: the chain's state it leaves, its
-  digest part (`Spec.Chain.stateBytes`); `chalAtRate a k`: the challenge `k` of a draw (`Spec.Chain.challengeAt`) read off
-  it.
+  digest part (`Spec.Chain.stateBytes`); `chalAtRate a k`: the challenge `k` of a draw (`Spec.Chain.challengeAt`)
+  read off it.
 -/
 
 @[expose] public section

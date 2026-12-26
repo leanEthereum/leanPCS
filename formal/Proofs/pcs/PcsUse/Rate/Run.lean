@@ -13,13 +13,12 @@ import PcsUse.Basic
 /-!
 # A wide draw computed in a game reads its transcript's rate answer
 
-π1's draw hashes the channel's absorbed bytes `x` with the chain's sponge and reads the whole rate after the last permutation
+A chain's draw hashes its absorbed bytes `x` with the chain's sponge and reads the whole rate after the last permutation
 (`Spec.Chain.chainRateWith`). Computed in a game over the model's `π`, it is the sponge run of `x ++ [0x02]`'s padding
 in the game's transcript (`always_recorded_chainRateWith`), its result the 136 bytes of the run's end rate
 (`rateBytes_state_symm`: the digest part, then the rest). That run's end rate is the transcript's rate answer of
-`x ++ [0x02]` unless the transcript has a capacity-bad step (`rateAnswersOf_of_run`, under
-`¬ PcsUse.CapBad`, bounded by `PcsUse.capBad_le`). So the draw's challenges are `chalAtRate` of the rate answer
-(`challengeAt_rateOf`).
+`x ++ [0x02]` unless the transcript has a capacity-bad step (`rateAnswersOf_of_run`, under `¬ PcsUse.CapBad`, bounded by
+`PcsUse.capBad_le`). So the draw's challenges are `chalAtRate` of the rate answer (`challengeAt_rateOf`).
 -/
 
 @[expose] public section
