@@ -35,7 +35,7 @@ use leanvm_statement::field::{E, ONE, ZERO};
 use leanvm_statement::flock_min::walked_terminal_with;
 use leanvm_statement::keccak_flock::{KeccakWalked, structured_terminal};
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, ROOT_BYTES, keccak_seed, scalar_bytes};
+use leanvm_statement::transcript::{ChainChannel, Channel, Checks, ROOT_BYTES, chain_seed, scalar_bytes};
 use leanvm_univariate::claims::Commitment;
 use leanvm_univariate::contract::{NAME, SetupRoots, contract_iv, record_verifier, sample_stream};
 use leanvm_univariate::{KECCAK_REC4, Opening, Shape, Variant, reduce};
@@ -50,7 +50,7 @@ struct Reduced {
 
 /// The contract's chain, logging what the verifier draws and checks.
 struct Logging<'a> {
-    inner: KeccakChannel<'a>,
+    inner: ChainChannel<'a>,
     cursor: usize,
     challenges: Vec<E>,
     zeros: Vec<E>,
@@ -140,9 +140,9 @@ impl Config {
 }
 
 fn run(config: &Config, iv: &Iv, public: &[u8; 32], stream: &[u8]) -> Run {
-    let seed = keccak_seed(&NAME, iv, public);
+    let seed = chain_seed(&[&NAME, iv, public]);
     let mut channel = Logging {
-        inner: KeccakChannel::new(seed, stream, Checks::Enforce),
+        inner: ChainChannel::new(seed, stream, Checks::Enforce),
         cursor: 0,
         challenges: vec![],
         zeros: vec![],

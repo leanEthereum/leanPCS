@@ -16,7 +16,7 @@
 //! generator for any graph of nodes whose
 //! code works on their operands on the stack ([`front::Dag`]): `crates/leanvm/statement` (`src/evm/codegen.rs`) and
 //! `crates/membership/evm` (`src/codegen.rs`) give it their nodes' code, entry and outputs. [`creation_code`] deploys
-//! a contract; [`sponge`] is the code of a Keccak sponge (SHAKE256, Keccak-256) on EIP-8563's `KECCAKF1600`. With the
+//! a contract; [`sponge`] is the code of SHAKE256 on EIP-8563's `KECCAKF1600`. With the
 //! feature `machine`, [`machine`] is the EVM the contracts run on in tests: revm with `FIELD_MUL`, `KECCAKF1600` and
 //! EIP-8141's pure context.
 
@@ -49,7 +49,7 @@ pub enum Item {
     CopyConst { first: usize, words: usize, data: usize },
     /// Compute the EIP draft's `pcs_statement` ([`wire::pcs_statement`]) of a list of PCS claims and keep it to be
     /// returned ([`Ending::Statement`]): the claims' hashes `h40("leanPCS-claim", c)`, the first [`StatementSpec::given`]
-    /// copied from calldata, the others of [`StatementSpec::claims`] packed from output words and hashed, then
+    /// read from calldata, the others of [`StatementSpec::claims`] packed from output words and hashed, then
     /// `h40("leanPCS-statement", hashes)`, each `h40` SHAKE256-320 by the sponge on EIP-8563's `KECCAKF1600`
     /// ([`sponge`]). Each claim's fields are output words: the root's first 32 bytes (one word,
     /// as the claim has them), its last 8 bytes (the top 8 bytes of another word, whatever its others), the

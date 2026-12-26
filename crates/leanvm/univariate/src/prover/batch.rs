@@ -9,7 +9,7 @@
 //! size written; then the folded stacks and weights are written out and folded on.
 
 use leanvm_statement::field::E;
-use leanvm_statement::transcript::KeccakWriter;
+use leanvm_statement::transcript::ChainWriter;
 use primitives::field::{F64, F192, F192Unreduced};
 
 use super::weight::{Weight, fold_stack, zeros};
@@ -181,7 +181,7 @@ fn poly_mul(a: &[F192], b: &[F192]) -> Vec<F192> {
 /// those `a` (`h(a)` its sum): then `G̃`'s coefficients in `u_0` by interpolation (`β_1² + β_1 = 1`, no inversion). With
 /// `vars` odd the last variable is a plain round. Returns the point and each stack's value.
 pub fn prove_pairs(
-    writer: &mut KeccakWriter,
+    writer: &mut ChainWriter,
     stacks: &[(&[F64], usize)],
     weights: Vec<Weight>,
     lambda: F192,

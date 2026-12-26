@@ -33,9 +33,9 @@ _spec = importlib.util.spec_from_file_location("leanvm_univariate_params", os.pa
 uni = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(uni)
 LOGQ = uni.LOGQ
-bits, err = uni.bits, uni.err
+bits, err, stack = uni.bits, uni.err, uni.stack_vars
 
-# MEASURED (tests/circuit.rs, keccak_rec4_*_d8t): π2v11's circuit in D8t's rows of 8, π1-rec4's three claims each
+# MEASURED (tests/circuit.rs, keccak_rec4_*_d8t): π2's circuit in D8t's rows of 8, π1-rec4's three claims each
 # hashed with its tag (h40), positions used of 2^24.
 POSITIONS_D8T = {128: 15_647_848, 400: 15_910_280}
 D8T = (24, 8)  # N = 2^24, rows of 8
@@ -43,17 +43,12 @@ S32 = (23, 32)  # N = 2^23, rows of 32
 PORTS = 128  # a bound on the outside tags J (99 at 128 signatures, 102 at 400)
 
 
-def stack(words):
-    """A stack's variables, at least 16, leanPCS's smallest."""
-    return uni.stack_vars(words, floor=16)
-
-
 def pi2_rounds(log_n, row, table):
     """pi2's rounds in D8t's rows (W's fold at rho): (label, error numerator over 2^192, union). Q holds H, q's two
     digits and the zero slot G (16 slots of N). With the out-of-domain answer (`uni.OOD`) each list is two words, as the
     Lean charges it (the survivor in each of two readings)."""
     n = 1 << log_n
-    lw, lq = (2, 2) if table == uni.OOD else (table[stack(n)], table[stack(16 * n)])
+    lw, lq = uni.lists({"s1": stack(n), "s2": stack(16 * n)}, table)
     return lw, lq, [
         # Σ_V h − c(α) = Σ_p r_p / (α + p) over the N + J poles V ∪ T: nonzero unless every residue is (each pull the
         # push sent to it, each hole zero, each port's fingerprint F_J); its numerator below N + J; D vanishing on V_m

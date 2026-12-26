@@ -69,7 +69,7 @@ fn check_chain(log_width: u8) {
         "every pull equals its push"
     );
     for (m, d) in messages.iter().zip(&digests) {
-        let rate = leanvm_statement::transcript::chain_rate(m);
+        let rate = leanvm_statement::transcript::chain_rate(&[&m[..]]);
         assert_eq!(digest_bytes(&f, d)[..], rate[..40], "the state of {} bytes", m.len());
     }
     println!("{:?}", f.stats);
@@ -224,7 +224,7 @@ fn rate_lanes(log_width: u8) {
         "every pull equals its push"
     );
     for ((m, lanes), out) in cases.iter().zip(&outs) {
-        let rate = leanvm_statement::transcript::chain_rate(m);
+        let rate = leanvm_statement::transcript::chain_rate(&[&m[..]]);
         let mut bytes = vec![0u8; 8 * lanes];
         for (i, &v) in out.iter().enumerate() {
             let w = f.words[v as usize];

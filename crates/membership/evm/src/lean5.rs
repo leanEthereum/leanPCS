@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The deployed v5f contract's recorded graph as Lean data, `formal/Spec/Membership/Data/Graph.lean` (`Spec.Evm.Graph`,
-//! which `Spec.Evm.run` gives its meaning): the graph [`crate::v5z::contract`] compiles for the membership circuit's
-//! index commitment at `2^22` rows, its nodes and words in [`crate::lean_evm`]'s mapping (the one `lake exe
-//! evm-graph-diff` checks against the bytecode on revm), its claims, the seed's prefix (the transcript's name and the
-//! commitment's two words), the resolved claim's lengths and the input's.
+//! The deployed membership contract's recorded graph as Lean data, `formal/Spec/Membership/Data/Graph.lean`
+//! (`Spec.Evm.Graph`, which `Spec.Evm.run` gives its meaning): the graph [`crate::v5z::contract`] compiles for the
+//! membership circuit's index commitment at `2^22` rows, its nodes and words in [`crate::lean_evm`]'s mapping (the one
+//! `lake exe evm-graph-diff` checks against the bytecode on revm), its claims, the seed's prefix (the transcript's name
+//! and the commitment's two words), the resolved claim's lengths and the input's.
 //!
 //! `graph_lean_is_current` fails when the checked-in file is not what [`render`] writes now; `UPDATE_LEAN=1` rewrites
 //! it.

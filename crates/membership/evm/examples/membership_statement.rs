@@ -8,12 +8,12 @@
 use evm::v5z::{contract, input, pcs_claims};
 use evm_link::machine::Chain;
 use quotient::circuit::{LOG_ROWS, membership, membership_inputs};
-use quotient::statement::{DEPTH, Secret, key_of};
+use quotient::statement::{Secret, key_of};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::prover::prove;
 use quotient::v5z::verifier::open;
-use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
+use rand::{SeedableRng as _, rngs::StdRng};
 use revm::primitives::Address;
 
 fn main() {
@@ -22,16 +22,12 @@ fn main() {
     let half = HalfCircuit::of(&circuit);
     let index = Index::new(&half);
     let commitment = index.commitment();
-    let piop = Address::new([0x5c; 20]);
+    let piop = Address::new(quotient::statement::TEST_PIOP);
     let mut chain = Chain::default();
     chain.install(piop, &contract(LOG_ROWS, &commitment).code);
 
     let mut rng = StdRng::seed_from_u64(0x5EC);
-    let secret = Secret {
-        x: std::array::from_fn(|_| rng.next_u64() as u8),
-        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
-        directions: 0x5A3C_96F0,
-    };
+    let secret = Secret::random(&mut rng, Some(0x5A3C_96F0));
     let statement = secret.statement_for(key_of(piop.0.0));
     let proved = prove(
         &half,

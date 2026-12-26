@@ -16,15 +16,11 @@ use evm_link::op::{
 use evm_link::{Options, Program, Tags, sponge};
 
 use crate::evm::record::{Graph, Node};
-use crate::transcript::{CHAIN_PAD, STATE_BYTES};
-
-/// The chain's sponge state: Keccak-f's 200 bytes, where the state lives between hashes; a step absorbs its data into
-/// it from calldata, no message buffer ([`chain_code`]).
-const CHAIN_STATE: usize = sponge::STATE_BYTES;
+use crate::transcript::STATE_BYTES;
 
 /// Calldata, no selector (the verifier is a contract's only entry): the public input's four 64-bit words (big-endian
 /// each, word 0 first) at 0, then the stream from [`STREAM_AT`]. A PIOP contract of the EIP draft's proof frame
-/// ([`Entry::claim_key`], π2v11) has the resolved claim before the stream instead.
+/// ([`Entry::claim_key`], π2's) has the resolved claim before the stream instead.
 pub const STREAM_AT: usize = 32;
 
 /// The phases of what is not the verifier's arithmetic.
@@ -44,7 +40,7 @@ pub struct Entry {
     /// A check that fails jumps to the instruction after it instead of the revert, so that any calldata runs the whole
     /// code: the gas of a valid proof plus one (a `JUMPDEST`) per check.
     pub measure: bool,
-    /// A PIOP contract of the EIP draft's proof frame (π2v11, `docs/frame.md`): calldata is the resolved
+    /// A PIOP contract of the EIP draft's proof frame (π2's, `docs/frame.md`): calldata is the resolved
     /// claim `k ‖ m ‖ key ‖ msg` (`k` this, `m = 32`: the message is the public input), then the stream; the seed hashes
     /// the whole claim, and the entry checks `k` and `m`. `None`: the public input at 0, the stream at [`STREAM_AT`]
     /// (π1's own contract, not deployed: its transcript is π1's, which hashes the public input alone).
@@ -95,7 +91,7 @@ pub enum Ending {
     /// Return the EIP draft's `pcs_statement` (40 bytes, `evm_link::Item::Statement`) of the `given` claim hashes the
     /// stream starts with (40 bytes each, which the contract does not check: π2's circuit computes them), then of these
     /// claims, each packed from its fields' words (written once each) and hashed: π2's, the PIOP contract of a leanPCS
-    /// proof frame ([`Entry::claim_key`]; π2v11, `docs/frame.md`), and π1's own (not deployed).
+    /// proof frame ([`Entry::claim_key`]; `docs/frame.md`), and π1's own (not deployed).
     Statement { given: usize, claims: Vec<Claim> },
 }
 
@@ -103,7 +99,8 @@ pub enum Ending {
 struct Nodes<'a> {
     graph: &'a Graph,
     entry: &'a Entry,
-    /// Where the chain's sponge state is ([`chain_bytes`]).
+    /// Where the chain's sponge state is: Keccak-f's 200 bytes, where the state lives between hashes; a step absorbs
+    /// its data into it from calldata, no message buffer ([`chain_code`]).
     chain_at: usize,
 }
 
@@ -111,24 +108,18 @@ struct Nodes<'a> {
 /// none: the chain's state, the 40 bytes already at `at`, [`evm_link::sponge::Sponge::fresh_keeping`]), then
 /// calldata's `len` bytes from `from`, absorbed straight from calldata by the sponge whose state is at `at`; it keeps
 /// the chain's state (its first 40 bytes) for the next hash. The value is the word of the state's bytes `8 .. 40`,
-/// whose low 192 bits are the challenge (`Node::Low`). The one place the contract fixes the chain's construction (with
-/// `transcript::CHAIN_PAD`).
+/// whose low 192 bits are the challenge (`Node::Low`). The one place the contract fixes the chain's construction.
 fn chain_code(at: usize, prefix: Option<&[u8]>, from: usize, len: usize) -> Vec<Piece> {
     let mut sponge = match prefix {
         Some(prefix) => {
-            let mut sponge = sponge::Sponge::fresh(at, CHAIN_PAD);
+            let mut sponge = sponge::Sponge::fresh(at);
             sponge.absorb_const(prefix);
             sponge
         }
-        None => sponge::Sponge::fresh_keeping(at, STATE_BYTES, CHAIN_PAD),
+        None => sponge::Sponge::fresh_keeping(at, STATE_BYTES),
     };
     sponge.absorb_calldata(from, len);
     front::code([&sponge.finish()[..], &push_usize(at + STATE_BYTES - 32), &[MLOAD]].concat())
-}
-
-/// The chain's buffer's bytes: the sponge state (the message is absorbed from calldata and constants).
-fn chain_bytes() -> usize {
-    CHAIN_STATE
 }
 
 impl Dag for Nodes<'_> {
@@ -296,8 +287,8 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         _ => 0,
     });
     let chain_at = kernels.max().unwrap_or(0).next_multiple_of(32);
-    let scratch = (chain_at + chain_bytes()).next_multiple_of(32);
-    assert_chain(graph);
+    let scratch = (chain_at + sponge::STATE_BYTES).next_multiple_of(32);
+    graph.assert_chain();
     let checks = graph.zero.iter().map(|&(id, _)| (id, Check::Zero));
     let source = Source {
         dag: &Nodes { graph, entry, chain_at },
@@ -333,27 +324,6 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         checks: compiled.program.checks(),
     };
     (compiled.program, stats)
-}
-
-/// The chain's hashes form one chain in the graph's order (the seed first, each hash of the one before), so that the
-/// state each finds in the buffer is its operand's ([`chain_code`]): a hash is evaluated after its operand, and before
-/// the next hash, which needs it; and no hash absorbs 40 bytes of data (`transcript::assert_step_length`).
-fn assert_chain(graph: &Graph) {
-    let mut last = None;
-    for (id, node) in graph.nodes.iter().enumerate() {
-        match *node {
-            Node::Seed => {
-                assert!(last.is_none(), "one seed, first");
-                last = Some(id as u32);
-            }
-            Node::Hash(state, from, to) => {
-                assert_eq!(Some(state), last, "each hash of the one before");
-                crate::transcript::assert_step_length((to - from) as usize);
-                last = Some(id as u32);
-            }
-            _ => {}
-        }
-    }
 }
 
 struct Stats {

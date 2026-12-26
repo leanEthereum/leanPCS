@@ -36,7 +36,7 @@
 #[global_allocator]
 static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
-use leanvm_statement::transcript::Iv;
+use leanvm_statement::transcript::{Iv, STATE_BYTES};
 use std::collections::HashMap;
 
 use leanvm_rec::circuit::keccak::{Bit, RATE_BITS, Run, Sponge};
@@ -60,6 +60,9 @@ use support::{Audit, Force, deep, xorshift};
 /// D8t's rows.
 const W: usize = 8;
 
+/// The π1 contract IV of these instances: any constant.
+const PI1_IV: Iv = [0x11; STATE_BYTES];
+
 const LEN_A: usize = 100;
 const LEN_B: usize = 200;
 const LANES_B: usize = 13;
@@ -78,7 +81,7 @@ struct Built {
 /// first 12 lanes of the chain's rate after `b`, three lanes each, then the product, the sum and the square of
 /// elements 0 and 1.
 fn reference(a: &[u8], b: &[u8]) -> PublicInputs {
-    let rate = chain_rate(b);
+    let rate = chain_rate(&[b]);
     let lane = |l: usize| u64::from_le_bytes(rate[8 * l..8 * l + 8].try_into().expect("8 bytes"));
     let mut elements: Vec<E> = (0..4)
         .map(|i| E::new(lane(3 * i), lane(3 * i + 1), lane(3 * i + 2)))
@@ -86,7 +89,7 @@ fn reference(a: &[u8], b: &[u8]) -> PublicInputs {
     let (x, y) = (elements[0], elements[1]);
     elements.extend([x * y, x + y, y * y]);
     PublicInputs {
-        statement: chain_rate(a)[..32].try_into().expect("32 bytes"),
+        statement: chain_rate(&[a])[..32].try_into().expect("32 bytes"),
         roots: vec![],
         elements,
         claim_hashes: vec![],
@@ -187,13 +190,7 @@ impl Piop {
         let spec = Spec::of(&circuit);
         assert_eq!(spec.values(), 8 + 1, "8 fold values and σ(t)");
         let setup = Setup::new(&circuit);
-        let iv = prover::iv(
-            &[0x11; 40],
-            &circuit.digest(),
-            &setup.root(),
-            setup.ood(),
-            circuit.log_n,
-        );
+        let iv = prover::iv(&PI1_IV, &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
         Self {
             circuit,
             spec,
@@ -964,7 +961,7 @@ fn v8_constant_free() {
     );
     assert!(verify_openings(log_n, &reduced2, &roots2, &p.setup.root(), p.setup.ood(), &openings2).is_err());
     let pi1: Vec<Vec<CallWord>> = Vec::new();
-    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &[0x11; 40], &pi1);
+    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &PI1_IV, &pi1);
     assert_eq!(inst.iv, p.iv);
     let recorded = record_verifier(&p.spec);
     let data2 = calldata(&contract::claim_of(&statement2), &stream2);
@@ -1167,10 +1164,10 @@ fn v8_setup_constants() {
     );
     proved.reduced = honest_reduced;
     let pi1: Vec<Vec<CallWord>> = Vec::new();
-    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &[0x11; 40], &pi1);
+    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &PI1_IV, &pi1);
     // The contract is built for its circuit's verifier only: a spec without the circuit's κ is refused.
     let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        Instance::new(&p.circuit, &blind, p.setup.root(), p.setup.ood(), &[0x11; 40], &pi1).iv
+        Instance::new(&p.circuit, &blind, p.setup.root(), p.setup.ood(), &PI1_IV, &pi1).iv
     }));
     assert!(refused.is_err(), "an instance of a spec that drops κ");
     let recorded = record_verifier(&p.spec);

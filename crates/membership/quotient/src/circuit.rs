@@ -478,16 +478,18 @@ pub fn membership() -> Circuit {
     b.finish(LOG_ROWS, &public_words(&msg))
 }
 
+/// Bytes as free inputs, bit `i` bit `i % 8` of byte `i / 8` (as [`Builder::input`]s of a message).
+pub fn input_bits(bytes: &[u8]) -> Vec<bool> {
+    (0..8 * bytes.len())
+        .map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1)
+        .collect()
+}
+
 /// The free inputs of [`membership`] for a secret.
 pub fn membership_inputs(secret: &Secret) -> Vec<bool> {
-    let bits = |bytes: &[u8]| -> Vec<bool> {
-        (0..8 * bytes.len())
-            .map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1)
-            .collect()
-    };
-    let mut inputs = bits(&secret.x);
+    let mut inputs = input_bits(&secret.x);
     for (level, sibling) in secret.siblings.iter().enumerate() {
-        inputs.extend(bits(sibling));
+        inputs.extend(input_bits(sibling));
         inputs.push((secret.directions >> level) & 1 == 1);
     }
     inputs
@@ -511,8 +513,7 @@ mod tests {
             let mut rng = StdRng::seed_from_u64(0x4B);
             for _ in 0..4 {
                 let bytes: Vec<u8> = (0..len).map(|_| rng.next_u64() as u8).collect();
-                let inputs: Vec<bool> = (0..8 * len).map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1).collect();
-                let v = circuit.outputs(&inputs);
+                let v = circuit.outputs(&input_bits(&bytes));
                 let got: Vec<u8> = (0..HASH_BYTES)
                     .map(|byte| (0..8).fold(0u8, |acc, i| acc | read(&v, digest[8 * byte + i]) << i))
                     .collect();
@@ -543,11 +544,7 @@ mod tests {
         let circuit = membership();
         let n = circuit.rows.len();
         let mut rng = StdRng::seed_from_u64(0x3E);
-        let secret = Secret {
-            x: std::array::from_fn(|_| rng.next_u64() as u8),
-            siblings: std::array::from_fn(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
-            directions: rng.next_u64() as u32,
-        };
+        let secret = Secret::random(&mut rng, None);
         let statement = secret.statement();
         let cells = circuit.cells(&membership_inputs(&secret));
         // Every row's gate holds, and the cells are constant on every cycle of the wiring.

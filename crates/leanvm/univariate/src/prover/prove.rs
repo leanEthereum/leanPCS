@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use leanvm_statement::field::E;
 use leanvm_statement::layout::{Form, SEP_MEM, tables};
-use leanvm_statement::transcript::{Checks, KeccakChannel, KeccakWriter, keccak_seed, root_halves, statement_words};
+use leanvm_statement::transcript::{ChainChannel, ChainWriter, Checks, chain_seed, root_halves, statement_words};
 use primitives::field::{F64, F192};
 use quotient::ntt::Fill;
 
@@ -244,8 +244,8 @@ pub fn prove_streaming_with(
 
     // 0. The seed (the contract's IV binds the setup root), then the six row counts (docs/pi1.md), absorbed with
     // C1's root.
-    let seed = keccak_seed(&NAME, &contract_iv(&shape, config.variant, iv, &roots), &public);
-    let mut writer = KeccakWriter::new(seed);
+    let seed = chain_seed(&[&NAME, &contract_iv(&shape, config.variant, iv, &roots), &public]);
+    let mut writer = ChainWriter::new(seed);
     for &rows in &trace.rows {
         writer.send_integer(rows, 4);
     }
@@ -507,7 +507,7 @@ pub fn prove_streaming_with(
     // stream so far (`reduce_combined`, which reads nothing after ρ), the ring switch's weight as its 64 twisted terms.
     let lambda = F192::from(late_challenges(&mut writer).1);
     let combined: Vec<(Commitment, Combined<E>)> = {
-        let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::collect());
+        let mut channel = ChainChannel::new(seed, &writer.stream, Checks::collect());
         let c = reduce_combined(&shape, statement_words(&public), &mut channel, config.variant)
             .map_err(|e| format!("{e:?}"))?;
         channel

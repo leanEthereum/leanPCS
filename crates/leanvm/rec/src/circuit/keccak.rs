@@ -279,10 +279,10 @@ impl Sponge {
 
     /// **The transcript chain's hash** (`transcript::chain_rate`, SHAKE256) of `message`: its first `lanes` lanes after
     /// the last permutation (`5 ≤ lanes ≤ 17`: the 40-byte state, then the rest of the rate), `64 · lanes` bits in byte
-    /// order. The one place π2's circuit fixes the chain's construction (its padding byte, `transcript::CHAIN_PAD`).
+    /// order. The one place π2's circuit fixes the chain's construction (its padding byte, [`SHAKE_DOMAIN`]).
     pub fn chain_lanes(&mut self, b: &mut Builder, message: &[Bit], lanes: usize) -> Vec<Value> {
         assert!((STATE_LANES..=RATE_LANES).contains(&lanes), "the state's lanes and the rate's");
-        self.sponge_lanes(b, message, lanes, leanvm_statement::transcript::CHAIN_PAD)
+        self.sponge_lanes(b, message, lanes, SHAKE_DOMAIN)
     }
 
     /// A fresh sponge on `message` with the padding byte `pad`: its first `lanes` lanes after the last permutation.

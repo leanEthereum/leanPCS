@@ -1,5 +1,5 @@
 // Part of this repository. The node semantics are those of `leanvm_statement::evm::record` and of the SHAKE256
-// chain `leanvm_statement::transcript::KeccakChannel` (adapted there from leanVM 42422001's transcript). MIT OR
+// chain `leanvm_statement::transcript::ChainChannel` (adapted there from leanVM 42422001's transcript). MIT OR
 // Apache-2.0; see AGENTS.md.
 //! The inner verifier's graph evaluated on a real proof: every node's value, as `π2`'s witness generator needs it
 //! (docs/recursion.md, R2). A challenge's hash node holds the chain's 40-byte state, every other node an element of `E`.
@@ -59,18 +59,18 @@ pub fn evaluate(graph: &Graph, seed: [u8; STATE_BYTES], public: &[u8; 32], strea
             Node::Add(a, b) => Value::E(e(a) + e(b)),
             Node::Mul(a, b) => Value::E(e(a) * e(b)),
             Node::Seed => Value::State(seed),
-            Node::Hash(s, from, to) => {
-                let input = [&values[s as usize].state()[..], &stream[from as usize..to as usize]].concat();
-                Value::State(state_of(&chain_rate(&input)))
-            }
+            Node::Hash(s, from, to) => Value::State(state_of(&chain_rate(&[
+                &values[s as usize].state(),
+                &stream[from as usize..to as usize],
+            ]))),
             Node::Low(h) => Value::E(challenge_of(&values[h as usize].state())),
             // A wide draw's challenge `k`: the hash `h`'s sponge rate, recomputed from its input.
             Node::Wide(h, k) => {
                 let Node::Hash(s, from, to) = graph.nodes[h as usize] else {
                     panic!("a wide challenge of a hash")
                 };
-                let input = [&values[s as usize].state()[..], &stream[from as usize..to as usize]].concat();
-                Value::E(challenge_at(&chain_rate(&input), k as usize))
+                let rate = chain_rate(&[&values[s as usize].state(), &stream[from as usize..to as usize]]);
+                Value::E(challenge_at(&rate, k as usize))
             }
             Node::Bits(v, shift, width) => Value::E(<E as Scalar>::bits(e(v), shift as usize, width as usize)),
             Node::RingWeight(k, n) => {

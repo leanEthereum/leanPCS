@@ -2465,6 +2465,7 @@ name = "quotient"
 version = "0.1.0"
 dependencies = [
  "bench_harness",
+ "evm_link",
  "parallel",
  "pcs_claim",
  "primitives",

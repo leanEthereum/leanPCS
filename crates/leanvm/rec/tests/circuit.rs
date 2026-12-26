@@ -26,7 +26,7 @@ use leanvm_rec::eval::{Value, evaluate};
 use leanvm_statement::evm::record::Node;
 use leanvm_statement::field::K;
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::keccak_seed;
+use leanvm_statement::transcript::chain_seed;
 use leanvm_univariate::contract::{NAME, Recorded, record_verifier_with};
 
 fn compiled(recorded: &Recorded, iv: Iv, public: [u8; 32], stream: &[u8]) -> Compiled {
@@ -231,7 +231,7 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
         );
     }
     // The digests and the elements are the evaluator's.
-    let seed = keccak_seed(&NAME, &iv, &v.public);
+    let seed = chain_seed(&[&NAME, &iv, &v.public]);
     let values = evaluate(&c.expanded, seed, &v.public, &stream);
     for (&id, digest) in &c.digests {
         let mut bytes = [0u8; 40];
@@ -424,7 +424,7 @@ fn keccak_rec4_128_any_stream() {
         let random = leanvm_univariate::contract::sample_stream(stream.len(), 0xabcdef);
         for (label, st) in [("flipped", flipped), ("random", random)] {
             let m = compiled(&recorded, iv, v.public, &st);
-            let values = evaluate(&m.expanded, keccak_seed(&NAME, &iv, &v.public), &v.public, &st);
+            let values = evaluate(&m.expanded, chain_seed(&[&NAME, &iv, &v.public]), &v.public, &st);
             for (&id, digest) in &m.digests {
                 let mut bytes = [0u8; 40];
                 for (i, &d) in digest.iter().enumerate() {

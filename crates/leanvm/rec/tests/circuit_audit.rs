@@ -34,7 +34,7 @@ use leanvm_rec::circuit::spec::{Failure, Formula, Source};
 use leanvm_rec::eval::evaluate;
 use leanvm_statement::field::K;
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::keccak_seed;
+use leanvm_statement::transcript::chain_seed;
 use leanvm_univariate::contract::{NAME, Recorded, record_verifier_with};
 
 mod support;
@@ -276,7 +276,7 @@ fn audit(name: &str, flips: usize, log_width: u8) {
             Some(compiled(&recorded, v.public, &st, log_width))
         };
         let public = m.as_ref().map_or(&c.public, |m| &m.public);
-        let values = evaluate(&recorded.graph, keccak_seed(&NAME, &iv, &v.public), &v.public, &st);
+        let values = evaluate(&recorded.graph, chain_seed(&[&NAME, &iv, &v.public]), &v.public, &st);
         let claims = leanvm_rec::eval::call_inputs(&recorded, &values, &st);
         let lens: Vec<usize> = claims.iter().map(Vec::len).collect();
         let expected: Vec<[u8; 40]> = hashed

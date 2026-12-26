@@ -10,7 +10,7 @@ use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::time::Instant;
 
 use quotient::circuit::{membership, membership_inputs};
-use quotient::statement::{DEPTH, MSG_BYTES, RESOLVED_CLAIM_BYTES, Secret};
+use quotient::statement::{MSG_BYTES, RESOLVED_CLAIM_BYTES, Secret};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::prover::prove_with_seed_insecure;
@@ -51,11 +51,7 @@ fn main() {
     time("index (wiring table, committed)", start);
     let peak_index = peak();
 
-    let secret = Secret {
-        x: std::array::from_fn(|_| rng.next_u64() as u8),
-        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
-        directions: rng.next_u64() as u32,
-    };
+    let secret = Secret::random(&mut rng, None);
     let statement = secret.statement();
     // The proof's seed, from the test generator so that the proof digest repeats: `prove` draws a fresh one from
     // the operating system. The randomness is derived from it as `prove` derives it, in the timed stage.

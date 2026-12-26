@@ -4,31 +4,29 @@
 // outputs; with leanPCS, 40-byte roots; since 2026-12-19 (`docs/frame.md`) the PIOP contract of a leanPCS
 // proof frame: its input the frame's resolved claim and transcript, the circuit's commitment in its code, and the
 // statement `pcs_statement` of its claims returned (`evm_link::Item::Statement`); the transcript's chain
-// SHAKE256-320 on EIP-8563's `KECCAKF1600` (`evm_link::sponge`), its state in a sponge buffer of memory.
+// SHAKE256-320 on EIP-8563's `KECCAKF1600` (`evm_link::sponge`), its state in a sponge buffer of memory, the
+// stream absorbed from calldata (as `crates/leanvm/statement`'s `chain_code`).
 // MIT OR Apache-2.0; see AGENTS.md.
 //! A recorded graph as EVM bytecode: straight-line code, a value used once left on the stack and a shared one
 //! kept in a memory slot, which is reused after its last read.
 
-use evm_link::front::{self, Check, Dag, Piece, Source};
+use evm_link::front::{self, ChainNode, Check, Dag, Piece, Source};
 use evm_link::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, DUP1, DUP2, FIELD_MUL, MLOAD, MSTORE, OR, POP, PUSH0,
-    SHL, SHR, SWAP1, XOR, push, push_usize, word,
+    AND, CALLDATALOAD, CALLDATASIZE, CALLVALUE, DUP1, DUP2, FIELD_MUL, MLOAD, OR, POP, PUSH0, SHL, SHR, SWAP1, XOR,
+    push, push_usize, word,
 };
-use evm_link::sponge::{self, SHAKE_PAD};
+use evm_link::sponge::{self, Sponge};
 use evm_link::{LeanClaimWords, Options, StatementSpec};
+use primitives::hash::permutations;
+use quotient::transcript::STATE_BYTES;
 
 use crate::record::{Graph, Node};
 
-/// The transcript's memory, below the slots (`quotient::transcript`: a SHAKE256-320 chain): the seed's label (the name,
-/// the circuit's commitment, the resolved claim: from `32 − L` to 170), read in place (`evm_link::sponge::absorb`
-/// reads 31 bytes past a message and writes none of it: the padding is a constant); the sponge's state, 200 bytes at
-/// [`STATE`], whose first 40 are the chain's state from one hash to the next; a chain message (the state, then the
-/// scalars' words) at [`MESSAGE`], read likewise, within the transcript's memory.
-const STATE: usize = 0x160;
-const MESSAGE: usize = 0x240;
-const TRANSCRIPT_MEMORY: usize = 0x380;
+/// The transcript's memory, below the slots (`quotient::transcript`: a SHAKE256-320 chain): the sponge's state, 200
+/// bytes from 0, whose first [`STATE_BYTES`] are the chain's state from one hash to the next.
+const STATE: usize = 0;
 
-/// The longest transcript name the seed lays out: the low bytes of the word at 0.
+/// The longest transcript name: a word.
 const MAX_NAME: usize = 32;
 
 /// The input's first bytes, the proof frame's resolved claim `k || m || piop || msg`
@@ -84,6 +82,21 @@ struct Nodes<'a> {
     index: [[u8; 32]; 2],
 }
 
+impl Nodes<'_> {
+    /// Where calldata holds a hashed scalar, and its bytes: the low bytes of its word as the chain hashes it
+    /// (`quotient::transcript::root_halves`: a root's first 16 bytes, then its last 24; a scalar's 24).
+    fn calldata_of(&self, id: u32) -> (usize, usize) {
+        match self.graph.nodes[id as usize] {
+            Node::Root(k) => {
+                let at = COMMITMENT + ROOT_BYTES * (k as usize / 2);
+                if k % 2 == 0 { (at, 16) } else { (at + 16, SCALAR_BYTES) }
+            }
+            Node::Input(i) => (SCALARS + SCALAR_BYTES * i as usize, SCALAR_BYTES),
+            _ => panic!("a chain step absorbs the stream's scalars"),
+        }
+    }
+}
+
 impl Dag for Nodes<'_> {
     fn len(&self) -> usize {
         self.graph.nodes.len()
@@ -92,7 +105,7 @@ impl Dag for Nodes<'_> {
     fn operands(&self, id: u32) -> Vec<u32> {
         match self.graph.nodes[id as usize] {
             Node::Add(a, b) | Node::Mul(a, b) => vec![a, b],
-            Node::Hash(state, scalars, n) => [&[state][..], &scalars[..n as usize]].concat(),
+            Node::Hash(state, ..) => vec![state],
             Node::Frobenius(a) | Node::Low(a) => vec![a],
             _ => vec![],
         }
@@ -154,62 +167,34 @@ impl Dag for Nodes<'_> {
                     .concat(),
                 )
             }
-            // The label: the name, the circuit's commitment (its 40-byte root and out-of-domain answer, two constants of
-            // the code), then the resolved claim copied from the input, `L + 64 + 74` bytes from `32 − L` for a name
-            // of `L` bytes. The name is the low `L` bytes of the word at 0; the commitment's words at 32 and 64, the
-            // claim at 96. Its SHAKE256 left at `STATE`; the node's word the state's bytes `8 .. 40`.
+            // The label: the name and the circuit's commitment (its 40-byte root and out-of-domain answer, two
+            // constants of the code), then the resolved claim from calldata; its SHAKE256 left at `STATE`. The node's
+            // word: the state's bytes `8 .. 40`.
             Node::Seed => {
-                let name = self.name;
-                let label = name.len() + 64 + CLAIM_BYTES;
-                vec![
-                    bytes(&[
-                        &push(name),
-                        &[PUSH0, MSTORE],
-                        &push(&self.index[1]),
-                        &push_usize(64),
-                        &[MSTORE],
-                        &push(&self.index[0]),
-                        &push_usize(32),
-                        &[MSTORE],
-                        &push_usize(CLAIM_BYTES),
-                    ]),
-                    Piece::Calldata {
-                        offset: 0,
-                        len: CLAIM_BYTES,
-                    },
-                    bytes(&[
-                        &push_usize(96),
-                        &[CALLDATACOPY],
-                        &sponge::absorb(MAX_NAME - name.len(), label, STATE, SHAKE_PAD),
-                        &push_usize(STATE + 8),
-                        &[MLOAD],
-                    ]),
-                ]
+                let mut sponge = Sponge::fresh(STATE);
+                sponge.absorb_const(&[self.name, self.index.as_flattened()].concat());
+                sponge.absorb_calldata(0, CLAIM_BYTES);
+                front::code([&sponge.finish()[..], &push_usize(STATE + STATE_BYTES - 32), &[MLOAD]].concat())
             }
-            // The chain's step: the message, the state's 40 bytes (the sponge's first, as the step before left them:
-            // the chain is linear, so no other hash runs in between) and the scalars' words, hashed into `STATE`.
-            // Every operand reaches the stack before any is written; the state's word is dropped.
-            Node::Hash(_, _, n) => {
-                let n = n as usize;
-                let mut code: Vec<u8> = (0..n)
-                    .rev()
-                    .flat_map(|k| [&push_usize(MESSAGE + 40 + 32 * k)[..], &[MSTORE]].concat())
-                    .collect();
-                code.push(POP);
-                for at in [8, 0] {
-                    code.extend(
-                        [
-                            &push_usize(STATE + at)[..],
-                            &[MLOAD],
-                            &push_usize(MESSAGE + at),
-                            &[MSTORE],
-                        ]
-                        .concat(),
-                    );
+            // The chain's step: the state's 40 bytes (the sponge's first, as the step before left them: the chain is
+            // linear), then each scalar's word, its zero top bytes as constants and its bytes from calldata, hashed
+            // into `STATE`. The state's word is dropped.
+            Node::Hash(_, scalars, n) => {
+                let mut sponge = Sponge::fresh_keeping(STATE, STATE_BYTES);
+                for &k in &scalars[..n as usize] {
+                    let (at, len) = self.calldata_of(k);
+                    sponge.absorb_const(&[0; 32][len..]);
+                    sponge.absorb_calldata(at, len);
                 }
-                code.extend(sponge::absorb(MESSAGE, 40 + 32 * n, STATE, SHAKE_PAD));
-                code.extend([&push_usize(STATE + 8)[..], &[MLOAD]].concat());
-                front::code(code)
+                front::code(
+                    [
+                        &[POP][..],
+                        &sponge.finish(),
+                        &push_usize(STATE + STATE_BYTES - 32),
+                        &[MLOAD],
+                    ]
+                    .concat(),
+                )
             }
             Node::Low(_) => front::code([&push(&[0xff; 24])[..], &[AND]].concat()),
         }
@@ -267,26 +252,11 @@ pub fn compile(
             Word::Index(_, bytes) => front::Word::Const(bytes),
         })
         .collect();
-    // The chain is linear, which the `Hash` nodes' code assumes (each reads its state from `STATE`, where the step
-    // before left it): one `Seed`, first, each `Hash` of the `Seed` or `Hash` before it, so each state hashed once.
-    let mut last = None;
-    for (id, node) in graph.nodes.iter().enumerate() {
-        match *node {
-            Node::Seed => assert!(last.replace(id as u32).is_none(), "one seed, before every hash"),
-            Node::Hash(state, _, _) => {
-                assert_eq!(last.replace(id as u32), Some(state), "each hash of the state before it")
-            }
-            _ => {}
-        }
-    }
-    let absorbed = graph.nodes.iter().map(|node| match node {
-        Node::Hash(_, _, n) => *n as usize,
-        _ => 0,
-    });
-    assert!(
-        MESSAGE + sponge::message_extent(40 + 32 * absorbed.max().unwrap_or(0)) <= TRANSCRIPT_MEMORY,
-        "a chain message within the transcript's memory"
-    );
+    front::assert_chain(graph.nodes.iter().map(|node| match *node {
+        Node::Seed => ChainNode::Seed,
+        Node::Hash(state, ..) => ChainNode::Hash(state),
+        _ => ChainNode::Other,
+    }));
     // Not a call of the verifier: input of another length, value, a claim of other lengths than `32, 40`, or a
     // nonempty `piop_key` (the key's 12 bytes after the address, `22..34`, not all zero).
     let entry = [
@@ -317,7 +287,7 @@ pub fn compile(
             }),
         },
         outputs_tag: UNTAGGED,
-        scratch: TRANSCRIPT_MEMORY,
+        scratch: STATE + sponge::STATE_BYTES.next_multiple_of(32),
     };
     let compiled = front::compile(&source);
     let assembled = evm_link::assemble(&compiled.program, &Options::default());
@@ -333,8 +303,8 @@ pub fn compile(
         permutations: (graph.nodes.iter().zip(&compiled.uses))
             .filter(|&(_, &uses)| uses > 0)
             .map(|(node, _)| match *node {
-                Node::Seed => sponge::padded_len(name.len() + 64 + CLAIM_BYTES) / sponge::RATE,
-                Node::Hash(_, _, n) => sponge::padded_len(40 + 32 * n as usize) / sponge::RATE,
+                Node::Seed => permutations(name.len() + 64 + CLAIM_BYTES),
+                Node::Hash(_, _, n) => permutations(STATE_BYTES + 32 * n as usize),
                 _ => 0,
             })
             .sum(),

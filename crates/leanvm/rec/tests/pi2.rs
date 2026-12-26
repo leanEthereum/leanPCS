@@ -18,7 +18,7 @@
 
 mod support;
 
-use leanvm_statement::transcript::Iv;
+use leanvm_statement::transcript::{Iv, STATE_BYTES};
 use support::deep;
 
 #[global_allocator]
@@ -38,7 +38,7 @@ use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::field::E;
 use primitives::field::{F64, F192};
 
-const PI1_IV: [u8; 40] = [0x11; 40];
+const PI1_IV: Iv = [0x11; STATE_BYTES];
 
 struct Fixture {
     circuit: Circuit,

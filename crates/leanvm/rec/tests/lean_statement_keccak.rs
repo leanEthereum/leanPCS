@@ -39,7 +39,7 @@ use leanvm_rec::pi2::contract::{self, Instance, record_verifier};
 use leanvm_rec::pi2::prover::{Setup, prove, public_scalars};
 use leanvm_rec::pi2::verifier::{Spec, statement, verify};
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::{Checks, keccak256};
+use leanvm_statement::transcript::Checks;
 use leanvm_univariate::contract::{Recorded, SetupRoots, contract_iv, record_verifier_with};
 use primitives::field::F192;
 
@@ -100,7 +100,7 @@ struct Made {
     setup_ood: F192,
 }
 
-fn compile_on(recorded: &Recorded, log_width: u8, seed: usize) -> (Circuit, Vec<Vec<CallWord>>, [u8; 40]) {
+fn compile_on(recorded: &Recorded, log_width: u8, seed: usize) -> (Circuit, Vec<Vec<CallWord>>, Iv) {
     let stream: Vec<u8> = (0..recorded.stream_len)
         .map(|i| (i * (37 + 2 * seed) + 11 + seed) as u8)
         .collect();
@@ -195,7 +195,7 @@ fn call_word_text(w: &CallWord) -> String {
 fn column_hashes(c: &Circuit) -> ([u8; 32], [u8; 32]) {
     let sigma: Vec<u8> = c.sigma.iter().flat_map(|s| s.to_le_bytes()).collect();
     let kappa: Vec<u8> = c.kappa.iter().flat_map(|k| k.0.to_le_bytes()).collect();
-    (keccak256(&sigma), keccak256(&kappa))
+    (primitives::hash::hash(&sigma), primitives::hash::hash(&kappa))
 }
 
 fn header(w: &mut String, title: &str, imports: &[&str], ns: &str) {
@@ -334,7 +334,7 @@ fn render_setup(made: &[(&str, &Shape, Made)]) -> String {
     header(w, "the instances' constants", &["Spec.Pi2.Layout"], DATA);
     writeln!(w, "open Spec.Field").unwrap();
     writeln!(w).unwrap();
-    let mut ivs: Vec<(&str, [u8; 40])> = Vec::new();
+    let mut ivs: Vec<(&str, Iv)> = Vec::new();
     for (rows, shape, m) in made {
         let name = format!("setup{rows}{}", if *rows == "S32" && !shape.suffix.is_empty() { "_8" } else { shape.suffix });
         writeln!(
