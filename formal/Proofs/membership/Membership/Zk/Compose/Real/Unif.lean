@@ -62,9 +62,7 @@ def prefixG (cells : Array K) : m (Option (Prover.Committed ⟨index.vars, Spec.
 /-- `claimsWith` at an index. -/
 def claimsG (statement : Statement) (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
     m (List E × Option (Commitments × Claims)) := do
-  let (s, _) ← (chain.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tCom.root)).1, (rootHalves
-    (Spec.LeanPcs.digestBytes tCom.root)).2,
-    tCom.oodValue]).sampleWith π
+  let (s, _) ← (chain.absorb (Spec.LeanPcs.digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue)).sampleWith π
   let revealed := revealedAt index cols.uC cols.vC s
   let r ← verifyWith π indexCom statement (streamOf wCom tCom revealed) index.circuit.logRows
   return (revealed, r)
@@ -230,19 +228,14 @@ theorem indexComOfG_some (index : Index) (ic : Prover.Committed ⟨index.vars, S
 
 theorem alphaWith_run (p : KeccakState → KeccakState) (st : Statement) (c wCom : Commitment) :
     (alphaWith (m := Id) p st c wCom).run =
-      (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label c st)).run.absorbAll
-        [(rootHalves (Spec.LeanPcs.digestBytes wCom.root)).1,
-        (rootHalves (Spec.LeanPcs.digestBytes wCom.root)).2, wCom.oodValue])).run := rfl
+      (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label c st)).run.absorb (Spec.LeanPcs.digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue))).run := rfl
 
 theorem claimsG_run (p : KeccakState → KeccakState) (index : Index) (st : Statement) (indexCom wCom tCom : Commitment)
     (chain : Chain) (cols : Columns) :
     (claimsG (m := Id) p index st indexCom wCom tCom chain cols).run =
-      (revealedAt index cols.uC cols.vC (Chain.sampleWith (m := Id) p (chain.absorbAll
-          [(rootHalves (Spec.LeanPcs.digestBytes tCom.root)).1, (rootHalves (Spec.LeanPcs.digestBytes tCom.root)).2,
-            tCom.oodValue])).run.1,
+      (revealedAt index cols.uC cols.vC (Chain.sampleWith (m := Id) p (chain.absorb (Spec.LeanPcs.digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue))).run.1,
         (verifyWith (m := Id) p indexCom st (streamOf wCom tCom (revealedAt index cols.uC cols.vC
-          (Chain.sampleWith (m := Id) p (chain.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tCom.root)).1,
-            (rootHalves (Spec.LeanPcs.digestBytes tCom.root)).2, tCom.oodValue])).run.1)) index.circuit.logRows).run) :=
+          (Chain.sampleWith (m := Id) p (chain.absorb (Spec.LeanPcs.digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue))).run.1)) index.circuit.logRows).run) :=
               rfl
 
 theorem unifWTbl_eq (σ : Equiv.Perm KeccakState) (data : Array K) :
@@ -411,8 +404,9 @@ theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → Kec
     (htp : tZkLayout.point (n := tDataVars) (tPointOf cl.copy.point) = toPoint (wDataVars + 4) cl.copy.point) :
     RelTriple
       (openingsHFG (m := ProbComp) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) ic wC tC cm cl
-        (Spec.LeanPcs.digestBytes wC.commitment.root ++ Spec.LeanPcs.digestBytes tC.commitment.root ++
-          ([wC.commitment.oodValue, tC.commitment.oodValue] ++ revealed).flatMap elementBytes))
+        (Spec.LeanPcs.digestBytes wC.commitment.root ++ Spec.elementBytes wC.commitment.oodValue ++
+          Spec.LeanPcs.digestBytes tC.commitment.root ++ Spec.elementBytes tC.commitment.oodValue ++
+          revealed.flatMap Spec.elementBytes))
       (pure (some (proofOfAllG index (some ic) (some data) wC.commitment tC.commitment revealed (some (cm, cl))
         (zkProveStopH wZkLayout (M := Id) h p wC (wPointOf cl.witness.point) grindTries).run
         (indexOpenG (m := Id) h p index (some ic) (some (cm, cl))).run
@@ -503,7 +497,7 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
               some tC from rfl]
             dsimp only
             -- the claims, whose points are the layouts', and the openings
-            generalize (Chain.sampleWith (m := Id) p (ch.absorbAll _)).run.1 = s
+            generalize (Chain.sampleWith (m := Id) p (ch.absorb _)).run.1 = s
             generalize hV : (Spec.Membership.verifyWith (m := Id) p ic.commitment st _ index.circuit.logRows).run = ov
             rcases ov with _ | ⟨cm, cl⟩
             · exact relTriple_pure_pure (Or.inr rfl)

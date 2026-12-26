@@ -321,7 +321,7 @@ theorem cpT_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.le
     (hc2 : ch.pending = []) (tCom : Commitment) :
     Common.QueryCostAtMost (cpT envOps.hash envOps.perm statement index cols wC ch tCom) envCost cpTCalls := by
   unfold cpT cpTCalls
-  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := labelBlocks + 10) (b := wOpenCallsD + indexOpenCalls)
+  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := labelBlocks + 5) (b := wOpenCallsD + indexOpenCalls)
     ((claimsE_cost statement _ _ _ hc1 hc2 cols).mono
     (Nat.add_le_add_right (blocks_label_le_one hst _) 5)) fun y _ ↦ ?_
   rcases y with ⟨_, _ | ⟨cm, claims⟩⟩

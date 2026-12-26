@@ -46,14 +46,14 @@ def tailHFG2 (index : Index) (statement : Statement) {nI nW nT : Nat}
   let wOod := wCommitted.commitment.oodValue
   let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
   let tOod := tCommitted.commitment.oodValue
-  let (s, _) ← (chain.absorbAll [(rootHalves tRoot).1, (rootHalves tRoot).2, tOod]).sampleWith π
+  let (s, _) ← (chain.absorb (tRoot ++ Spec.elementBytes tOod)).sampleWith π
   let revealed := revealedAt index uC vC s
   let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
     tOod] ++ revealed
   let some (commitments, claims) ← verifyWith π indexCommitted.commitment statement stream index.circuit.logRows
     | return ((none, false), false)
   (fun r ↦ (r, tOneOf claims)) <$> openingsHFG H π indexCommitted wCommitted tCommitted commitments claims
-    (wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes)
+    (wRoot ++ Spec.elementBytes wOod ++ tRoot ++ Spec.elementBytes tOod ++ revealed.flatMap Spec.elementBytes)
 
 /-- **The reporting prover with the second report** (`proveCellsHFG`'s steps; the second report `true` where `T`'s
 data is missing, and `tOneOf` of the verifier's claims). -/
@@ -75,7 +75,7 @@ def proveCellsHFG2 (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let wOod := wCommitted.commitment.oodValue
   let chain ← Chain.initWith π (label indexCom statement)
-  let (alpha, chain) ← (chain.absorbAll [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod]).sampleWith π
+  let (alpha, chain) ← (chain.absorb (wRoot ++ Spec.elementBytes wOod)).sampleWith π
   let hC := hCoefficients index u v alpha
   let (qC, ddC) := quotientCoefficients index statement.words uC vC hC alpha
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)

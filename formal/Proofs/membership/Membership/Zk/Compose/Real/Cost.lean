@@ -154,7 +154,7 @@ theorem maskedAfterAlpha_cost (st : Statement) (index : Option (Prover.Committed
     (fun c ↦ ?_) le_rfl
   rcases c with _ | tC
   · exact (cost_bind (wOpenZ_cost _ _) (fun _ ↦ cost_pure _ 0) le_rfl).mono (by omega)
-  refine cost_bind (a := labelCalls + 10) ((claimsWithG_cost hashCost_zCost _ _ _ _ h1 h2 _).mono
+  refine cost_bind (a := labelCalls + 5) ((claimsWithG_cost hashCost_zCost _ _ _ _ h1 h2 _).mono
     (Nat.add_le_add_right hl 5)) (fun y ↦ ?_) le_rfl
   refine cost_bind (wOpenZ_cost _ _) (fun _ ↦ ?_) le_rfl
   refine cost_bind (indexOpenWithZ_cost _ _) (fun _ ↦ ?_) le_rfl

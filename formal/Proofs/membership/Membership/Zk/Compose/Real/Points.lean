@@ -83,11 +83,12 @@ theorem reduceWith_claimsAt {p : KeccakState → KeccakState} {index : Commitmen
     ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
   any_goals (simp at h; done)
   dsimp only at h
-  split at h
-  · exact absurd h (by simp)
-  · simp only [bind, pure] at h
-    obtain ⟨cl, hcl, rfl⟩ := Option.map_eq_some_iff.mp h
-    exact ⟨_, _, _, _, _, _, _, _, _, hcl⟩
+  repeat' split at h
+  all_goals first
+    | (simp at h; done)
+    | (simp only [bind, pure] at h
+       obtain ⟨cl, hcl, rfl⟩ := Option.map_eq_some_iff.mp h
+       exact ⟨_, _, _, _, _, _, _, _, _, hcl⟩)
 
 /-- **The verifier's claims are `claimsAt`'s**, at a function for the permutation. -/
 theorem verifyWith_claimsAt {p : KeccakState → KeccakState} {index : Commitment} {st : Statement} {stream : List E}

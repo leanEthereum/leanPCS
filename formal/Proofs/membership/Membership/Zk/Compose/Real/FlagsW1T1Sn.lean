@@ -57,8 +57,7 @@ noncomputable def flAfterT (statement : Statement) (idx : Option (Prover.Committ
     Option (Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) → m KFlags
   | none => pure KFlags.none
   | some tC => do
-    let (s, _) ← (ch.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).1,
-      (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).2, tC.commitment.oodValue]).sampleWith π
+    let (s, _) ← (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root ++ Spec.elementBytes tC.commitment.oodValue)).sampleWith π
     let revealed := revealedAt index cols.uC cols.vC s
     let r ← verifyWith π (indexComOfG index idx) statement (streamOf wC.commitment tC.commitment revealed)
       index.circuit.logRows
@@ -377,7 +376,7 @@ theorem envT1_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statem
   obtain ⟨idx, cols⟩ := x
   refine liftE_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
   have hlen : masks.length = zkAttempts := LeanPcs.Zk.length_of_mem_support_draws _ _ masks hmasks
-  refine LeanPcs.Zk.Calls.cost_bind (a := wCommitCallsD) (b := labelBlocks + 2)
+  refine LeanPcs.Zk.Calls.cost_bind (a := wCommitCallsD) (b := labelBlocks + 1)
     ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ _ masks).mono ?_)
     (fun r ↦ ?_) le_rfl
   · rw [hlen]
@@ -389,7 +388,7 @@ theorem envT1_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statem
   · simp only [pure_bind]
     exact Common.isWeightBound_pure _ _ _
   simp only [bind_assoc, pure_bind]
-  refine LeanPcs.Zk.Calls.cost_bind (a := labelBlocks + 2) (b := 0)
+  refine LeanPcs.Zk.Calls.cost_bind (a := labelBlocks + 1) (b := 0)
     ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (blocks_label_le_one (hsel c st w h) _) 1))
     (fun _ ↦ Common.isWeightBound_pure _ _ _) (by omega)
 
@@ -511,7 +510,7 @@ theorem preSn_cost {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
   obtain ⟨idx, cols⟩ := x
   refine liftE_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
   have hlen : masks.length = zkAttempts := LeanPcs.Zk.length_of_mem_support_draws _ _ masks hmasks
-  refine LeanPcs.Zk.Calls.cost_bind (a := wCommitCallsD) (b := labelBlocks + 2)
+  refine LeanPcs.Zk.Calls.cost_bind (a := wCommitCallsD) (b := labelBlocks + 1)
     ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ _ masks).mono ?_)
     (fun r ↦ ?_) le_rfl
   · rw [hlen]
@@ -521,7 +520,7 @@ theorem preSn_cost {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
     omega
   rcases r with _ | wC
   · exact Common.isWeightBound_pure _ _ _
-  refine LeanPcs.Zk.Calls.cost_bind (a := labelBlocks + 2) (b := 0)
+  refine LeanPcs.Zk.Calls.cost_bind (a := labelBlocks + 1) (b := 0)
     ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (blocks_label_le_one (hsel c st w h) _) 1))
     (fun _ ↦ Common.isWeightBound_pure _ _ _) (by omega)
 
@@ -559,7 +558,7 @@ theorem chalEnvSn_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (St
   have h40 : st.length = 40 := preSn_state pre sel _ ho
   dsimp only
   refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := 0)
-    (sampleWithG_cost hashCost_envOps (chainOk_absorbAll h40 rfl (by simp))) fun _ _ ↦ ?_).mono (by omega)
+    (sampleWithG_cost hashCost_envOps h40 rfl (by rw [sent_length]; omega)) fun _ _ ↦ ?_).mono (by omega)
   exact Common.isWeightBound_pure _ _ _
 
 /-- A uniform answer's challenge is in `sNear` with probability at most `2^67 / 2^192`. -/

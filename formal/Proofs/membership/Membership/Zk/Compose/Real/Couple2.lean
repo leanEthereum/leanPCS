@@ -240,9 +240,7 @@ theorem tail_flags (H : Spec.Bytes → Digest320) (p : KeccakState → KeccakSta
     (st : Statement) (ic : Committed ⟨index.vars, Spec.Frame.logInvRate⟩)
     (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (tC : Committed ⟨wDataVars + 4, Spec.Frame.logInvRate⟩)
     (cols : Columns) (alpha : E) (ch : Chain)
-    (hch : (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorbAll
-      [(rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).1,
-        (rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).2, wC.commitment.oodValue])).run = (alpha, ch)) :
+    (hch : (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorb (Spec.LeanPcs.digestBytes wC.commitment.root ++ Spec.elementBytes wC.commitment.oodValue))).run = (alpha, ch)) :
     RelTriple
       (tailHFG2 (m := ProbComp) (fun x ↦ pure (H x))
         (fun x ↦ pure (p x)) index st ic wC tC cols.uC cols.vC ch)
@@ -251,9 +249,7 @@ theorem tail_flags (H : Spec.Bytes → Digest320) (p : KeccakState → KeccakSta
   unfold tailHFG2 tailFl
   simp only [Completeness.sampleWith_pure, Completeness.verifyWith_pure, zkProveStopH_pure, indexOpenG_pure,
     pure_bind, indexComOfG_some, streamOf]
-  by_cases hsn : (Chain.sampleWith (m := Id) p (ch.absorbAll
-      [(rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).1,
-        (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).2, tC.commitment.oodValue])).run.1 ∈ sNear
+  by_cases hsn : (Chain.sampleWith (m := Id) p (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root ++ Spec.elementBytes tC.commitment.oodValue))).run.1 ∈ sNear
   · simp only [hsn, decide_true]
     exact relTriple_sn _ _
   simp only [hsn, decide_false]
@@ -263,11 +259,12 @@ theorem tail_flags (H : Spec.Bytes → Digest320) (p : KeccakState → KeccakSta
     simp only [hV]
     -- the claims at the prover's challenges
     obtain ⟨x, c, sum, nU, nV, hrev⟩ := _root_.Membership.Completeness.revealedAt_five index cols.uC cols.vC
-      (Chain.sampleWith (m := Id) p (ch.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).1,
-        (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).2, tC.commitment.oodValue])).run.1
+      (Chain.sampleWith (m := Id) p (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root ++ Spec.elementBytes tC.commitment.oodValue))).run.1
     rw [hrev, hlog] at hV
-    obtain ⟨-, -, -, hcl, -⟩ :=
+    obtain ⟨-, wR, tR, hwR, htR, hcl, -⟩ :=
       _root_.Membership.Completeness.verifyWith_spec p ic.commitment st _ _ _ _ _ _ x c sum nU nV hV
+    obtain rfl := Option.some.inj (hwR.symm.trans (Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)))
+    obtain rfl := Option.some.inj (htR.symm.trans (Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)))
     dsimp only at hcl
     rw [hch] at hcl
     dsimp only at hcl
@@ -392,12 +389,8 @@ theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakSt
               ⟨(columnsOf index cells pad.toArray).1, (columnsOf index cells pad.toArray).2,
                 coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1,
                 coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2⟩
-              (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorbAll
-                [(rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).1,
-                  (rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).2, wC.commitment.oodValue])).run.1
-              (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorbAll
-                [(rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).1,
-                  (rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).2, wC.commitment.oodValue])).run.2
+              (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorb (Spec.LeanPcs.digestBytes wC.commitment.root ++ Spec.elementBytes wC.commitment.oodValue))).run.1
+              (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorb (Spec.LeanPcs.digestBytes wC.commitment.root ++ Spec.elementBytes wC.commitment.oodValue))).run.2
               Prod.mk.eta.symm
             dsimp only at H
             exact H

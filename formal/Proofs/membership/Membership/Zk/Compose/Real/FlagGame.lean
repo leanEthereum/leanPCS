@@ -180,7 +180,7 @@ theorem toOracleComp_flGame {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option
 /-! ## The calls -/
 
 /-- The flagged run's own calls, as the masked prover's (`maskedOwn_le`). -/
-theorem flOwn_le : commitCalls + (tCommitCalls + ((labelCalls + 1) + (tCommitCalls + (2 + ((labelCalls + 4) +
+theorem flOwn_le : commitCalls + (tCommitCalls + ((labelCalls + 1) + (tCommitCalls + (1 + ((labelCalls + 4) +
     ((openCalls + foldsCalls) + (openCalls + (openCalls + foldsCalls)))))))) ≤ 2 ^ 90 := by
   simp only [commitCalls, tCommitCalls, labelCalls, openCalls, foldsCalls, LeanPcs.Zk.Calls.levelCost,
     LeanPcs.Zk.Calls.proverCosts, LeanPcs.Zk.Calls.verifierCosts, blocks, grindTries]
