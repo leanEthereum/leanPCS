@@ -9,7 +9,7 @@ public import Membership.Zk.Compose.Real.FixedBad
 /-!
 # The deployed prover's degenerate challenges in the transcript
 
-The membership chain's challenges are SHAKE256-320 answers of the transcript (`PcsUse.ShakeChain.SRun`), the
+The membership chain's challenges are SHAKE256-320 answers of the transcript (`PcsUse.TranscriptChain.ChainRun`), the
 out-of-domain points' coordinates Keccak-256 answers (`PcsUse.Chain.KRun`), each read by its `chalOf`. **`sRun_bad`**:
 a chain answer whose challenge lies in a fixed set `S` is a capacity collision or a fresh answer in `fixedBad S`
 (`PcsUse.fresh_le` bounds those), at most `|S| · 2^128` digests (`card_fixedBad_le`). In a game, recorded:
@@ -36,13 +36,13 @@ open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320 inK)
 open Membership.Soundness (pend)
 open PcsUse.Chain (KRun)
-open PcsUse.ShakeChain (SRun)
+open PcsUse.TranscriptChain (ChainRun)
 
 /-! ## A challenge in a fixed set -/
 
 /-- **A SHAKE256-320 run whose challenge lies in `S`** is a capacity collision or a fresh answer in `fixedBad S`. -/
-theorem sRun_bad {S : Finset E} {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : SRun T x d)
-    (hS : PcsUse.ShakeChain.chalOf d ∈ S) : PcsUse.CapBad T ∨ FreshBad (fixedBad S) T := by
+theorem sRun_bad {S : Finset E} {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : ChainRun T x d)
+    (hS : PcsUse.TranscriptChain.chalOf d ∈ S) : PcsUse.CapBad T ∨ FreshBad (fixedBad S) T := by
   by_contra hno
   rw [not_or] at hno
   obtain ⟨hc, hf⟩ := hno
@@ -108,8 +108,8 @@ theorem always_recorded_oodBad {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Pr
 scalars. -/
 theorem always_recorded_sampleWith' (chain : Chain) :
     Always (recorded (chain.sampleWith Rpm.queryPermutation)) fun p ↦
-      ∃ d, SRun (LeanPcs.commitQueries p.2) (chain.state ++ pend chain.pending) d ∧
-        p.1 = (PcsUse.ShakeChain.chalOf d, ⟨PcsUse.ShakeChain.stateOf d, []⟩) := by
+      ∃ d, ChainRun (LeanPcs.commitQueries p.2) (chain.state ++ pend chain.pending) d ∧
+        p.1 = (PcsUse.TranscriptChain.chalOf d, ⟨PcsUse.TranscriptChain.stateOf d, []⟩) := by
   rw [Completeness.sampleWith_eq, PcsUse.recorded_map]
   exact PcsUse.always_map ((Completeness.always_recorded_chainHash _).mono fun p ⟨d, hd, he⟩ ↦
     ⟨d, hd, by rw [he]; rfl⟩)
@@ -121,8 +121,8 @@ theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : 
     Always (recorded (verifyWith Rpm.queryPermutation index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]
         logRows)) fun p ↦ ∀ r, p.1 = some r → ∃ (α s t rr : E) (ys yt : Bytes) (ds dt : Digest320),
       claimsAt logRows st.words α s t rr x c sum nU nV = some r.2 ∧
-        SRun (LeanPcs.commitQueries p.2) ys ds ∧ s = PcsUse.ShakeChain.chalOf ds ∧
-        SRun (LeanPcs.commitQueries p.2) yt dt ∧ t = PcsUse.ShakeChain.chalOf dt := by
+        ChainRun (LeanPcs.commitQueries p.2) ys ds ∧ s = PcsUse.TranscriptChain.chalOf ds ∧
+        ChainRun (LeanPcs.commitQueries p.2) yt dt ∧ t = PcsUse.TranscriptChain.chalOf dt := by
   unfold verifyWith
   by_cases hwf : st.wellFormed = true
   swap
@@ -146,8 +146,8 @@ theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : 
   obtain ⟨d0, dα, ds, dt, dr, -, -, hs, ht, -, rfl⟩ := hb
   rw [hch]
   simp only [Option.bind_some]
-  rcases hcl : claimsAt logRows st.words (PcsUse.ShakeChain.chalOf dα) (PcsUse.ShakeChain.chalOf ds)
-      (PcsUse.ShakeChain.chalOf dt) (PcsUse.ShakeChain.chalOf dr) x c sum nU nV with _ | cl
+  rcases hcl : claimsAt logRows st.words (PcsUse.TranscriptChain.chalOf dα) (PcsUse.TranscriptChain.chalOf ds)
+      (PcsUse.TranscriptChain.chalOf dt) (PcsUse.TranscriptChain.chalOf dr) x c sum nU nV with _ | cl
   · simp only [Option.map_none, PcsUse.recorded_pure]
     intro r hr
     cases hr

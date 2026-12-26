@@ -18,7 +18,7 @@ name = "Spec"
 srcDir = ".."
 globs = ["Spec.Keccak", "Spec.Field", "Spec.LeanIsa",
   "Spec.Verifier.+", "Spec.Prover.+", "Spec.LeanPcs.+",
-  # The deployed protocols: the bytes, the EIP proof frame, ChaCha12,
+  # The deployed protocols: the bytes, the PIOPs' Fiat–Shamir chain, the EIP proof frame, ChaCha12,
   # the EVM graphs, the membership proof, the Keccak VM, π1, π2 and the recursion's deployment.
-  "Spec.Bytes", "Spec.Chacha", "Spec.Recursion",
+  "Spec.Bytes", "Spec.Chain", "Spec.Chacha", "Spec.Recursion",
   "Spec.Frame.+", "Spec.Evm.+", "Spec.Membership.+", "Spec.KeccakVm.+", "Spec.Pi1.+", "Spec.Pi2.+"]

@@ -3,7 +3,7 @@ module
 
 public import Pi1.Sound.Rate.Defs
 public import Pi1.Bytes
-public import PcsUse.ShakeChain
+public import PcsUse.TranscriptChain
 
 /-!
 # Counting rate blocks by their challenges
@@ -11,7 +11,7 @@ public import PcsUse.ShakeChain
 A wide draw of `count ≤ 5` challenges reads them from disjoint 24-byte windows of the rate, bytes `16 + 24 k` to
 `40 + 24 k` (`chalAtRate`), each read as a scalar of `E` injectively (`Pi1.Bytes.scalarBytes_scalarOfBytes`). So a
 rate block is its challenges and its other `136 − 24 count` bytes, and **`card_chals_le`**
-(`PcsUse.ShakeChain.card_chalsAt_le`): the rate blocks whose challenges fall in a set of `c` tuples are at most
+(`PcsUse.TranscriptChain.card_chalsAt_le`): the rate blocks whose challenges fall in a set of `c` tuples are at most
 `c · 2^(1088 − 192 count)`. With `freshRate_le`, a wide draw falls in a set of `c` tuples of `E^count` with probability
 at most `Q · c · 2^(1088 − 192 count) / 2^1088 + Q²/2^508`, `Q · c / 2^(192 count)` up to the collision term.
 -/
@@ -40,7 +40,7 @@ open Classical in
 `c · 2^(1088 − 192 count)`.** -/
 theorem card_chals_le {count : ℕ} (hc : count ≤ 5) (S : Finset (List E)) :
     (Finset.univ.filter fun a : RateAns ↦ chalsOf count a ∈ S).card ≤ S.card * 2 ^ (1088 - 192 * count) := by
-  have h := PcsUse.ShakeChain.card_chalsAt_le (rd := Spec.Pi1.scalarOfBytes) (fun L L' hL hL' h ↦ by
+  have h := PcsUse.TranscriptChain.card_chalsAt_le (rd := Spec.Pi1.scalarOfBytes) (fun L L' hL hL' h ↦ by
     rw [← Pi1.Bytes.scalarBytes_scalarOfBytes hL, ← Pi1.Bytes.scalarBytes_scalarOfBytes hL', h])
     rateOf_injective length_rateOf (o := 16) (c := count) (by omega) S
   rwa [show 8 * (136 - 24 * count) = 1088 - 192 * count by omega] at h

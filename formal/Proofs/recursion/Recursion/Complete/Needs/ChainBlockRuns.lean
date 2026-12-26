@@ -25,7 +25,7 @@ open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
-open PcsUse.ShakeChain (SRun stateOf chalOf length_stateOf)
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
 open Pi2.Complete.Alg (wWordsOf comBytes comBytes_length coefBytes halfBytes foldInputsOf blockInputsOf)
@@ -83,8 +83,8 @@ theorem always_recorded_tailQ_block (inst : Instance) (hf : inst.spec.fold = .bl
     (claim reads : Bytes) (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
     (hd : c.cursor = c.data.length) :
     Always (recorded (runC (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) c)) fun p ↦
-      ∀ r, p.1 = some r → ∃ d3 d4, SRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
-        SRun (LeanPcs.commitQueries p.2) (stateOf d3 ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
+      ∀ r, p.1 = some r → ∃ d3 d4, ChainRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
+        ChainRun (LeanPcs.commitQueries p.2) (stateOf d3 ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
           (blockInputsOf inst claim reads alpha gamma (chalOf d3))) d4 ∧
         r.2.data = c.data ++ comBytes qc ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
             (blockInputsOf inst claim reads alpha gamma (chalOf d3)) ++
@@ -92,8 +92,8 @@ theorem always_recorded_tailQ_block (inst : Instance) (hf : inst.spec.fold = .bl
             (blockInputsOf inst claim reads alpha gamma (chalOf d3)) (chalOf d4) := by
   have h : Always (recorded ((Option.map fun p : Unit × Chan ↦ p.2.data) <$>
       runC (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) c)) fun p ↦
-      ∃ d3 d4, SRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
-        SRun (LeanPcs.commitQueries p.2) (stateOf d3 ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
+      ∃ d3 d4, ChainRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
+        ChainRun (LeanPcs.commitQueries p.2) (stateOf d3 ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
           (blockInputsOf inst claim reads alpha gamma (chalOf d3))) d4 ∧
         p.1 = some (c.data ++ comBytes qc ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
             (blockInputsOf inst claim reads alpha gamma (chalOf d3)) ++
@@ -129,7 +129,7 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
     AlwaysR (after0 d b) fun r T ↦ ChainEv d program (mergeE r) →
       HitVB T (instOf d b) (claimOf b.choice).bytes ∨ HitA T (instOf d b).circuit := by
   unfold after0
-  refine alwaysR_lift_bind (R := fun a T ↦ ∃ d0, SRun T ((instOf d b).spec.fold.name ++ (instOf d b).iv ++
+  refine alwaysR_lift_bind (R := fun a T ↦ ∃ d0, ChainRun T ((instOf d b).spec.fold.name ++ (instOf d b).iv ++
     (claimOf b.choice).bytes) d0 ∧ a = stateOf d0) _ (always_recorded_schain _) fun seed T0 ⟨d0, h0, e0⟩ ↦ ?_
   refine alwaysR_someOr_bind (R := fun o T ↦ ∀ cm, o = some cm → ∀ A, Pi2.Sound.Answers A T →
       Pi2.Sound.honestCommitOf A (instOf d b).circuit.witnessShape
@@ -138,8 +138,8 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
     (fun T _ hc ↦ absurd hc (chainEv_stop (by decide))) fun wCom T1 hW ↦ ?_
   have hW1 := hW wCom rfl
   refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d1 d2,
-      SRun T (seed ++ (readsOf d b ++ comBytes wCom.commitment)) d1 ∧
-      SRun T (stateOf d1 ++ []) d2 ∧ o = some ((Pi1.challengeOf (stateOf d1), Pi1.challengeOf (stateOf d2)),
+      ChainRun T (seed ++ (readsOf d b ++ comBytes wCom.commitment)) d1 ∧
+      ChainRun T (stateOf d1 ++ []) d2 ∧ o = some ((Pi1.challengeOf (stateOf d1), Pi1.challengeOf (stateOf d2)),
         ({ data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
            absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } : Chan)))
     _ _ (always_recorded_midWQ _ _ _) (fun T ⟨_, _, _, _, h⟩ ↦ absurd h (by simp))
@@ -152,8 +152,8 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
       absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } rfl rfl
   unfold Pi2.Sound.runC at ht
   refine alwaysR_someOr_bind (R := fun o T ↦ ∀ r, o = some r → ∃ d3 d4,
-      SRun T (stateOf d2 ++ comBytes qCom.commitment) d3 ∧
-      SRun T (stateOf d3 ++ coefBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
+      ChainRun T (stateOf d2 ++ comBytes qCom.commitment) d3 ∧
+      ChainRun T (stateOf d3 ++ coefBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
         (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
           (Pi1.challengeOf (stateOf d2)) (chalOf d3))) d4 ∧
       r.2.data = readsOf d b ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
@@ -177,7 +177,7 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
     rw [hdata]
     simp only [List.length_append, hreads, comBytes_length, coefBytes_length, halfBytes_length hl5]
   refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d0' sts,
-      SRun T (Fold.block.name ++ (instOf d b).iv ++ (claimOf b.choice).bytes) d0' ∧
+      ChainRun T (Fold.block.name ++ (instOf d b).iv ++ (claimOf b.choice).bytes) d0' ∧
       KChain T (stateOf d0') (Pi2.Sound.segs r2.2.data 0 0 (Pi2.Sound.blocksOf .block)) sts ∧
       o = Pi2.Sound.verifyCore .block (instOf d b).spec (statementWords b.publicInput) r2.2.data sts) _ _
     (always_recorded_verifyWith _ hr hf hl _ _ _ hP) (fun T hR hc ↦ ?_) fun reduced T5 _ ↦ ?_

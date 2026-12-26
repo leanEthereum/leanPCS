@@ -1,6 +1,7 @@
 module
 
 public import Spec.LeanPcs.Prover
+public import Spec.Chain
 public import LeanPcs.Common.MonadMorphism
 public import LeanPcs.Protocol.WithHash
 
@@ -98,6 +99,16 @@ theorem shakeAbsorbWith_natural : ∀ (count : Nat) (state : KeccakState) (data 
   | count + 1, state, data => by
     simp only [shakeAbsorbWith, hbind]
     exact bind_congr fun s ↦ shakeAbsorbWith_natural count s _
+
+omit [LawfulMonad m] [LawfulMonad n] hpure in
+/-- A monad morphism commutes with the absorption of `data` into the sponge of a domain byte (`Spec.Chain`). -/
+theorem spongeAbsorbWith_natural (d : UInt8) : ∀ (count : Nat) (state : KeccakState) (data : Bytes),
+    φ (Spec.Chain.spongeAbsorbWith π d count state data) =
+      Spec.Chain.spongeAbsorbWith (fun x ↦ φ (π x)) d count state data
+  | 0, state, data => rfl
+  | count + 1, state, data => by
+    simp only [Spec.Chain.spongeAbsorbWith, hbind]
+    exact bind_congr fun s ↦ spongeAbsorbWith_natural d count s _
 
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with SHAKE256-320. -/

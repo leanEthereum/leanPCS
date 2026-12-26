@@ -15,13 +15,15 @@ over them:
 
 * `pcsHashWith π`: the hash over a permutation `π`, the sponge of the input's padding
   (`LeanPcs.Common.tagPadBytes`) read to 320 bits. On `x ++ [0x1F]` it is the statement's
-  `shake256_320With π x` (`pcsHashWith_shake`), and the first 256 bits of its answer on
-  `x ++ [0x01]` are `keccak256With π x` (`pcsHashWith_keccak`);
+  `shake256_320With π x` (`pcsHashWith_shake`), the first 256 bits of its answer on
+  `x ++ [0x01]` are `keccak256With π x` (`pcsHashWith_keccak`), and on `x ++ [0x02]` it is the
+  chain's sponge of `x` read to 320 bits (`pcsHashWith_chain`; its 40 bytes the chain's state,
+  `chainStateWith_eq_pcsHashWith`);
 * `pcsCallsOverRandomPermutation`: the calls over the lazily sampled permutation;
 * `pcsKit`: the transfer's reading of the hash (`LeanPcs.Protocol.Rpm.SpongeKit`), on states with a digest
   part of 40 bytes, with its laws (`pcsKit_laws`); `pcsCallsOverRandomPermutation` is its real world
   (`pcsCallsOverRandomPermutation_eq`);
-* `pcsBlocks`: the permutation calls of a call (`pcsBlocks_shake`, `pcsBlocks_keccak`);
+* `pcsBlocks`: the permutation calls of a call (`pcsBlocks_shake`, `pcsBlocks_keccak`, `pcsBlocks_chain`);
   `pcsDetRun`: a deterministic adversary then a computation over the calls, against the lazily
   sampled permutation, the experiment of the transfer (`LeanPcs.Sound.Rpm.Transfer`);
 * `pcsEvaluations`: the hash evaluations a transcript of permutation queries holds.
@@ -62,6 +64,33 @@ theorem pcsHashWith_shake (x : Bytes) :
     pcsHashWith π (x ++ [shakeTag]) = shake256_320With π x := by
   rw [pcsHashWith, Common.tagSplit_concat (t := shakeTag) (by decide), shake256_320With, shakeStateWith,
     shakeAbsorbWith_eq]
+
+/-- The chain's sponge (`Spec.Chain.spongeAbsorbWith`) absorbs as the sponge with its domain byte as the suffix
+byte. -/
+theorem spongeAbsorbWith_eq (d : UInt8) : ∀ (n : Nat) (s : KeccakState) (data : Bytes),
+    Spec.Chain.spongeAbsorbWith π d n s data = absorbSuffixWith d π n s data
+  | 0, _, _ => rfl
+  | n + 1, s, data => by
+    simp only [Spec.Chain.spongeAbsorbWith, absorbSuffixWith, spongeAbsorbWith_eq d n]
+
+/-- **On `x ++ [0x02]` the hash is the chain's sponge of `x`**, read to 320 bits. -/
+theorem pcsHashWith_chain (x : Bytes) :
+    pcsHashWith π (x ++ [chainTag]) = (do
+      let state ← Spec.Chain.spongeStateWith π Spec.Chain.chainDomain x
+      pure (digest320Of state)) := by
+  rw [pcsHashWith, Common.tagSplit_concat (t := chainTag) (by decide), Spec.Chain.spongeStateWith,
+    spongeAbsorbWith_eq]
+  rfl
+
+/-- The first 40 bytes of a state's rate are its first five lanes'. -/
+theorem take_rateBytes (s : KeccakState) : (Spec.rateBytes s).take 40 = Spec.LeanPcs.digestBytes (digest320Of s) :=
+  rfl
+
+/-- **The chain's state of `x` is the 40 bytes of the hash on `x ++ [0x02]`.** -/
+theorem chainStateWith_eq_pcsHashWith [LawfulMonad m] (x : Bytes) :
+    Spec.Chain.chainStateWith π x = Spec.LeanPcs.digestBytes <$> pcsHashWith π (x ++ [chainTag]) := by
+  rw [pcsHashWith_chain, Spec.Chain.chainStateWith, Spec.Chain.chainRateWith]
+  simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply, take_rateBytes]
 
 /-- **The first 256 bits of the hash on `x ++ [0x01]` are Keccak-256 of `x`.** -/
 theorem pcsHashWith_keccak [LawfulMonad m] (x : Bytes) :
@@ -216,6 +245,10 @@ theorem pcsBlocks_inl (x : Bytes) :
 /-- A SHAKE256-320 hash of `n` bytes costs `⌊n / 136⌋ + 1` permutation calls. -/
 theorem pcsBlocks_shake (x : Bytes) : pcsBlocks (.inl (x ++ [shakeTag])) = x.length / 136 + 1 := by
   rw [pcsBlocks_inl, Common.tagSplit_concat (t := shakeTag) (by decide)]
+
+/-- A chain hash of `n` bytes costs `⌊n / 136⌋ + 1` permutation calls. -/
+theorem pcsBlocks_chain (x : Bytes) : pcsBlocks (.inl (x ++ [chainTag])) = x.length / 136 + 1 := by
+  rw [pcsBlocks_inl, Common.tagSplit_concat (t := chainTag) (by decide)]
 
 /-- A Keccak-256 hash of `n` bytes costs `⌊n / 136⌋ + 1` permutation calls. -/
 theorem pcsBlocks_keccak (x : Bytes) :
