@@ -78,6 +78,11 @@ theorem noFail_sampleWith : NoFail (sampleWith (m := Rpm.Comp) Rpm.queryPermutat
   exact noFail_bind (fun _ ↦ always_pure rfl) fun _ ↦ noFail_bind (noFail_liftChan _) fun _ ↦
     noFail_bind (fun _ ↦ always_pure rfl) fun _ ↦ noFail_pure _
 
+theorem noFail_samplePairWith : NoFail (samplePairWith (m := Rpm.Comp) Rpm.queryPermutation) := by
+  unfold samplePairWith
+  exact noFail_bind (fun _ ↦ always_pure rfl) fun _ ↦ noFail_bind (noFail_liftChan _) fun _ ↦
+    noFail_bind (fun _ ↦ always_pure rfl) fun _ ↦ noFail_pure _
+
 theorem noFail_forIn {α β : Type} (f : α → β → ChanM Rpm.Comp (ForInStep β)) (hf : ∀ a b, NoFail (f a b)) :
     ∀ (l : List α) (b : β), NoFail (forIn l b f)
   | [], b => noFail_pure b
@@ -89,8 +94,7 @@ theorem noFail_forIn {α β : Type} (f : α → β → ChanM Rpm.Comp (ForInStep
     · exact noFail_forIn f hf l b'
 
 theorem noFail_midWQ (wc : Spec.LeanPcs.Commitment) : NoFail (midWQ Rpm.queryPermutation wc) :=
-  noFail_bind (noFail_send _) fun _ ↦ noFail_bind noFail_sampleWith fun _ ↦
-    noFail_bind noFail_sampleWith fun _ ↦ noFail_pure _
+  noFail_bind (noFail_send _) fun _ ↦ noFail_samplePairWith
 
 theorem noFail_tailQ (inst : Instance) (w : Array K) (claim reads : Bytes)
     (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) :

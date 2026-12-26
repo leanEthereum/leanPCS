@@ -196,6 +196,10 @@ theorem W_frob {k a : Nat} (h : L[k]? = some (.frob a)) : W g data k = frobWord 
 /-- A `low` node's word is the low 192 bits of its operand's word. -/
 theorem W_low {k a : Nat} (h : L[k]? = some (.low a)) : W g data k = W g data a &&& (2 ^ 192 - 1) := W_eq hg data h
 
+/-- A `wide` node's word is the big-endian number of its hash's rate bytes `16 + 24 j .. 40 + 24 j`. -/
+theorem W_wide {k a j : Nat} (h : L[k]? = some (.wide a j)) :
+    W g data k = beNat ((((vals g data).getD a (.word 0)).rate.drop (16 + 24 * j)).take 24) := W_eq hg data h
+
 theorem W_bits {k a s w : Nat} (h : L[k]? = some (.bits a s w)) : W g data k = bitsWord (W g data a) s w :=
   W_eq hg data h
 

@@ -130,7 +130,7 @@ structure LeafOK (data : Bytes) (I : Vals) : Prop where
   nU : V data 21 = I.nU
   nV : V data 22 = I.nV
   tc : V data 24 = I.t
-  r : V data 26 = I.r
+  r : V data 25 = I.r
 
 theorem chain_getD (x : E) (n k : Nat) (hk : k < n) : (chain x n).getD k 0 = sq^[k] x := by
   induction n generalizing x k with

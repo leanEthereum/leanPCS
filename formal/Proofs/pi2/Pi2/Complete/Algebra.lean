@@ -123,12 +123,12 @@ theorem streamOf_some {inst : Instance} {claim reads : Bytes} {w : Array K} {str
     {qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩}
     (h : streamOf g inst claim reads w = some (stream, wCom, qCom)) :
     let st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
-    let st2 := kg g (st1 ++ [])
-    let st3 := kg g (st2 ++ comBytes qCom.commitment)
+    let r1 := rg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
+    let st3 := kg g (st1 ++ comBytes qCom.commitment)
     wCom.words = stackOf _ (wWordsOf inst.circuit w) ∧
-      qCom.words = stackOf _ (qWordsOf inst.circuit w (Pi1.challengeOf st1) (Pi1.challengeOf st2)) ∧
+      qCom.words = stackOf _ (qWordsOf inst.circuit w (Pi1.challengeOf st1) (Pi1.challengeAt r1 1)) ∧
       stream = reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
-        foldTail g inst claim reads w st1 st2 st3 := by
+        foldTail g inst claim reads w st1 (Pi1.challengeAt r1 1) st3 := by
   unfold streamOf at h
   dsimp only at h
   split at h
@@ -245,10 +245,10 @@ theorem algebraFacts_values : AlgebraFacts .values := by
   obtain ⟨hwW, hqW, rfl⟩ := streamOf_some g hs'
   rw [foldTail_values g hf] at hh ⊢
   set st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
-  set st2 := kg g (st1 ++ [])
-  set st3 := kg g (st2 ++ comBytes qCom.commitment)
+  set r1 := rg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
+  set st3 := kg g (st1 ++ comBytes qCom.commitment)
   set α := Pi1.challengeOf st1
-  set γ := Pi1.challengeOf st2
+  set γ := Pi1.challengeAt r1 1
   set t := Pi1.challengeOf st3
   set x := foldInputsOf inst.circuit w t
   -- the head

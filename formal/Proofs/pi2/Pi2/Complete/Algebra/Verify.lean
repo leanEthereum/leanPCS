@@ -124,10 +124,10 @@ theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .has
       | none => none
       | some publicInput =>
         let st1 := kg g (kg g (Fold.values.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
-        let st2 := kg g (st1 ++ [])
-        let st3 := kg g (st2 ++ comBytes qc)
+        let r1 := rg g (kg g (Fold.values.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
+        let st3 := kg g (st1 ++ comBytes qc)
         let st4 := kg g (st3 ++ tailBytes x)
-        let head := honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeOf st2)
+        let head := honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeAt r1 1)
           (Pi1.challengeOf st3)
         if valuesAll inst.spec head (foldValues x).toArray (sigmaAt x) = 0 then none
         else some (valuesReduced inst.spec head (foldValues x).toArray (sigmaAt x) (Pi1.challengeOf st4)) := by
@@ -151,9 +151,9 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
     (hp : publicInputOf claim = some publicInput) :
     headOf (pg g) inst claim (reads ++ comBytes wc ++ comBytes qc ++ T) =
       let st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
-      let st2 := kg g (st1 ++ [])
-      let st3 := kg g (st2 ++ comBytes qc)
-      some (honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeOf st2) (Pi1.challengeOf st3)) := by
+      let r1 := rg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
+      let st3 := kg g (st1 ++ comBytes qc)
+      some (honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeAt r1 1) (Pi1.challengeOf st3)) := by
   unfold headOf
   simp only [hp, hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, StateT.run']
   have hrc' : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (x c) = runC x c := fun _ _ _ ↦ rfl

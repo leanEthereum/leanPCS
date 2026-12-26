@@ -48,9 +48,7 @@ def chan0 (seed reads : Bytes) : Chan := { Chan.init seed [] with data := [] ++ 
 /-- **Between `W`'s and `Q`'s commitments**: `W`'s root and answer sent, `α, γ` drawn. -/
 def midWQ (wc : Spec.LeanPcs.Commitment) : ChanM m (E × E) := do
   send (comBytes wc)
-  let alpha ← sampleWith π
-  let gamma ← sampleWith π
-  return (alpha, gamma)
+  samplePairWith π
 
 /-- **After `Q`'s commitment**: its root and answer sent, `t` drawn, the fold. -/
 def tailQ (inst : Instance) (w : Array K) (claim reads : Bytes) (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) :
@@ -92,10 +90,10 @@ omit [LawfulMonad m] in
 theorem run_failure {α : Type} (s : Chan) : ((failure : ChanM m α).run s).run = pure none := by
   simp only [StateT.run_failure, OptionT.run_failure]
 
-theorem midWQ_bind {β : Type} (c : Spec.LeanPcs.Commitment) (k : E → E → ChanM m β) :
-    (send (Spec.LeanPcs.digestBytes c.root ++ Pi1.scalarBytes c.oodValue) >>= fun _ ↦ sampleWith π >>= fun alpha ↦
-        sampleWith π >>= fun gamma ↦ k alpha gamma) = midWQ π c >>= fun ag ↦ k ag.1 ag.2 := by
-  simp only [midWQ, comBytes, bind_assoc, pure_bind]
+theorem midWQ_bind {β : Type} (c : Spec.LeanPcs.Commitment) (k : E × E → ChanM m β) :
+    (send (Spec.LeanPcs.digestBytes c.root ++ Pi1.scalarBytes c.oodValue) >>= fun _ ↦ samplePairWith π >>= k) =
+      midWQ π c >>= k := by
+  simp only [midWQ, comBytes, bind_assoc]
 
 theorem tailQ_bind {β : Type} (inst : Instance) (w : Array K) (claim reads : Bytes) (alpha gamma : E)
     (c : Spec.LeanPcs.Commitment) (b : β) :

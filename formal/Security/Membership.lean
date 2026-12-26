@@ -127,9 +127,9 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (outcome : Outcome) : Prop 
 /-- **The setup's calls**: the index's honest commitment (leanPCS's `commitCost` at its `2^24` words). -/
 def setupCalls : Nat := 5 * 2 ^ 19 + 24
 
-/-- **The frame check's calls**, of a frame that could be accepted: the challenges' `9`, two `pcs_statement`s' `2^8`
-each, sixteen openings' `2^15 − 2` each. -/
-def checkCalls : Nat := 9 + 2 ^ 8 + 16 * (2 ^ 15 - 2) + 2 ^ 8
+/-- **The frame check's calls**, of a frame that could be accepted: the chain's `5` (one a hash, two the last step's),
+two `pcs_statement`s' `2^8` each, sixteen openings' `2^15 − 2` each. -/
+def checkCalls : Nat := 5 + 2 ^ 8 + 16 * (2 ^ 15 - 2) + 2 ^ 8
 
 /-- **The game's calls** at `Q` calls of the adversary: the setup's, the adversary's, the frame check's. -/
 def gameCalls (Q : Nat) : Nat := setupCalls + Q + checkCalls
@@ -190,9 +190,10 @@ def indexTerm (Q : Nat) : Rat :=
   Security.LeanPcs.completenessBound Q + Security.LeanPcs.extractionBound (setupCalls + Q + indexOpenCalls) +
     24 / 2 ^ 192
 
-/-- **The permutation's model**: capacity collisions, in the chain's and the frame's games, and the lazy sampling. -/
+/-- **The permutation's model**: capacity collisions, in the chain's and the frame's games, and the lazy sampling (the
+last chain step's rate answer's included). -/
 def modelTerm (Q : Nat) : Rat :=
-  2 * ((gameCalls Q : Rat) * (2 * gameCalls Q) / 2 ^ 512) + 5 * ((gameCalls Q : Rat) ^ 2 / 2 ^ 508)
+  2 * ((gameCalls Q : Rat) * (2 * gameCalls Q) / 2 ^ 512) + 6 * ((gameCalls Q : Rat) ^ 2 / 2 ^ 508)
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`, the sum of its terms; with `T = Q + 2^30.65` (the
 game's calls, `gameCalls`, and the index's honest opening, `indexOpenCalls`): about `T / 2^164.2` (the chain, its

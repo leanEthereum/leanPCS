@@ -216,6 +216,7 @@ macro_rules
     | exact RMono.finishR
     | exact RMono.inputR _ _
     | exact RMono.sampleR _
+    | exact RMono.samplePairR _
     | exact RMono.nextScalarsR _ _
     | exact RMono.nextRootR _
     | exact RMono.hashWordsR _

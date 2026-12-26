@@ -152,16 +152,17 @@ def round (a : State) (rc : UInt64) : BuildM State := do
 /-- `Builder::keccak_f`: Keccak-f[1600], the `24` rounds of leanerVM's `keccakRC`. -/
 def keccakF (a : State) : BuildM State := keccakRC.foldlM round a
 
-/-- `Builder::shake320`: SHAKE256-320 of a message of one block (`L ≤ 135` bytes), its `8 L` bits in byte order
-and low bit first; SHAKE256's padding (bits `8L … 8L + 4` and `1087` one); the digest's `320` bits likewise. -/
-def shake320Block (message : Array Src) : BuildM (Array Src) := do
+/-- `Builder::shake`: SHAKE256 of a message of one block (`L ≤ 135` bytes), its `8 L` bits in byte order and low bit
+first; SHAKE256's padding (bits `8L … 8L + 4` and `1087` one); read to `out ≤ 136` bytes, the output's `8 out` bits
+likewise. -/
+def shakeBlock (message : Array Src) (out : Nat) : BuildM (Array Src) := do
   let state : State := ((List.range 1600).map fun k =>
     if k < message.size then message.getD k .zero
     else if k < message.size + 5 then .one
     else if k = 64 * 16 + 63 then .one
     else .zero).toArray
-  let out ← keccakF state
-  pure ((List.range 320).map fun k => out.getD k .zero).toArray
+  let digest ← keccakF state
+  pure ((List.range (8 * out)).map fun k => digest.getD k .zero).toArray
 
 /-- `n` free bits. -/
 def freeBits (n : Nat) : BuildM (Array Src) := do
@@ -181,7 +182,7 @@ def tagBlock (tag : List UInt8) : Array Src :=
 
 /-- One level of the path: the sibling's `320` bits and the direction bit as inputs, the ordered pair by a swap
 (`keep = ¬direction`, `left = χ(node, keep, differ) = node ⊕ (direction ∧ differ)`, `right = left ⊕ differ`,
-`differ = node ⊕ sibling`), then its hash `h40("membership-node", left ‖ right)`. -/
+`differ = node ⊕ sibling`), then its hash `h40("membership-node", left ‖ right)`, SHAKE256 read to 40 bytes. -/
 def level (node : Array Src) : BuildM (Array Src) := do
   let sibling ← freeBits 320
   let direction ← input
@@ -191,17 +192,16 @@ def level (node : Array Src) : BuildM (Array Src) := do
     let l ← chiG (node.getD i .zero) keep differ
     let r ← xorG l differ
     pure (l, r)
-  shake320Block (tagBlock Spec.Membership.nodeTag ++ (lr.map Prod.fst).toArray ++ (lr.map Prod.snd).toArray)
+  shakeBlock (tagBlock Spec.Membership.nodeTag ++ (lr.map Prod.fst).toArray ++ (lr.map Prod.snd).toArray) 40
 
-/-- The rows of `membershipT` before `finishT`: `x`, `y = h40("membership-y", x)`, the leaf
-`h40("membership-leaf", x)`, the `32` levels, the message `h40("membership-msg", y ‖ root)`; the result is the
-message's wires. -/
+/-- The rows of `membershipT` before `finishT`: `x`, its hash `xh` (SHAKE256 of `tag32("membership-x") ‖ x` read to
+80 bytes, one Keccak-f[1600]), the leaf its first `320` wires and `y` its last `320`, the `32` levels, the message
+`h40("membership-msg", y ‖ root)`; the result is the message's wires. -/
 def membershipBuild : BuildM (Array Src) := do
   let x ← freeBits 256
-  let y ← shake320Block (tagBlock Spec.Membership.yTag ++ x)
-  let leaf ← shake320Block (tagBlock Spec.Membership.leafTag ++ x)
-  let root ← (List.range PcsCircuit.depth).foldlM (fun node _ => level node) leaf
-  shake320Block (tagBlock Spec.Membership.msgTag ++ y ++ root)
+  let xh ← shakeBlock (tagBlock Spec.Membership.xTag ++ x) Spec.Membership.xhBytes
+  let root ← (List.range PcsCircuit.depth).foldlM (fun node _ => level node) (xh.toList.take 320).toArray
+  shakeBlock (tagBlock Spec.Membership.msgTag ++ (xh.toList.drop 320).toArray ++ root) 40
 
 /-- Run a builder program from a builder: its result and the grown builder. -/
 def runBuild {α : Type} (m : BuildM α) (b : Builder) : α × Builder := (m.run b).run

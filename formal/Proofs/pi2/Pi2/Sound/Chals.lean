@@ -6,8 +6,8 @@ public import Pi2.Sound.Chan
 # π2's verifier as a script
 
 At an instance whose verifier reads three claim hashes (`Algebra.hReads`), π2's reduction followed by `finish` is a
-script (`Pi2.Sound.script`): blocks of reads each ended by a challenge, then reads with no challenge, then the stream
-read whole, then the reduction read off what was read (`reduceValues_script` with the fold values, D8t:
+script (`Pi2.Sound.script`): blocks of reads each ended by a draw of the rate (its challenge `chalOf`, and `γ` the
+second of `α`'s), then reads with no challenge, then the stream read whole, then the reduction read off what was read (`reduceValues_script` with the fold values, D8t:
 `valuesBlocks`, `coreValues`; `reduceBlock_script` with the block fold, S32: `blockBlocks`, `coreBlock`).
 -/
 
@@ -25,9 +25,9 @@ def headOf (statement : List E) (h1 h2 h3 wh wt wo qh qt qo : Bytes) (alpha gamm
   ⟨statement ++ hashLimbs h1 ++ hashLimbs h2 ++ hashLimbs h3, [h1, h2, h3], [], wh ++ wt, qh ++ qt,
     Pi1.scalarOfBytes wo, Pi1.scalarOfBytes qo, alpha, gamma, t⟩
 
-/-- The blocks before `t`'s: three hashes, `W`'s root and answer, then `α`; nothing, then `γ`; `Q`'s root and answer,
-then `t`. -/
-def headBlocks : List (List Nat) := [[40, 40, 40, 16, 24, 24], [], [16, 24, 24]]
+/-- The blocks before `t`'s: three hashes, `W`'s root and answer, then `α, γ` (one rate); `Q`'s root and answer, then
+`t`. -/
+def headBlocks : List (List Nat) := [[40, 40, 40, 16, 24, 24], [16, 24, 24]]
 
 /-- **D8t's blocks**: the head's, then the eight fold values and `σ(t)`, then `ρ`. -/
 def valuesBlocks : List (List Nat) := headBlocks ++ [List.replicate 9 24]
@@ -40,15 +40,15 @@ structure ValuesView where
   rho : E
 
 /-- D8t's reads off the script's. -/
-def viewValues (statement : List E) (rs : List (List Bytes × E)) : Option ValuesView :=
+def viewValues (statement : List E) (rs : List (List Bytes × Bytes)) : Option ValuesView :=
   match rs with
-  | [([h1, h2, h3, wh, wt, wo], alpha), (_, gamma), ([qh, qt, qo], t), ([a0, a1, a2, a3, a4, a5, a6, a7, s], rho)] =>
-    some ⟨headOf statement h1 h2 h3 wh wt wo qh qt qo alpha gamma t,
-      ([a0, a1, a2, a3, a4, a5, a6, a7].map Pi1.scalarOfBytes).toArray, Pi1.scalarOfBytes s, rho⟩
+  | [([h1, h2, h3, wh, wt, wo], ag), ([qh, qt, qo], t), ([a0, a1, a2, a3, a4, a5, a6, a7, s], rho)] =>
+    some ⟨headOf statement h1 h2 h3 wh wt wo qh qt qo (chalOf ag) (Pi1.challengeAt ag 1) (chalOf t),
+      ([a0, a1, a2, a3, a4, a5, a6, a7].map Pi1.scalarOfBytes).toArray, Pi1.scalarOfBytes s, chalOf rho⟩
   | _ => none
 
 /-- **D8t's reduction read off the script's reads.** -/
-def coreValues (spec : VerifierSpec) (statement : List E) (rs : List (List Bytes × E)) (_tl : List Bytes) :
+def coreValues (spec : VerifierSpec) (statement : List E) (rs : List (List Bytes × Bytes)) (_tl : List Bytes) :
     Option Reduced :=
   (viewValues statement rs).bind fun v ↦
     if valuesAll spec v.head v.a v.sigmaT = 0 then none else some (valuesReduced spec v.head v.a v.sigmaT v.rho)
@@ -65,16 +65,18 @@ structure BlockView where
   rho : E
 
 /-- S32's reads off the script's. -/
-def viewBlock (statement : List E) (rs : List (List Bytes × E)) : Option BlockView :=
+def viewBlock (statement : List E) (rs : List (List Bytes × Bytes)) : Option BlockView :=
   match rs with
-  | [([h1, h2, h3, wh, wt, wo], alpha), (_, gamma), ([qh, qt, qo], t), ([c0, c1, c2, c3], x),
+  | [([h1, h2, h3, wh, wt, wo], ag), ([qh, qt, qo], t), ([c0, c1, c2, c3], x),
       ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15], rho)] =>
-    some ⟨headOf statement h1 h2 h3 wh wt wo qh qt qo alpha gamma t, [c0, c1, c2, c3].map Pi1.scalarOfBytes, x,
-      ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15].map Pi1.scalarOfBytes).toArray, rho⟩
+    some ⟨headOf statement h1 h2 h3 wh wt wo qh qt qo (chalOf ag) (Pi1.challengeAt ag 1) (chalOf t),
+      [c0, c1, c2, c3].map Pi1.scalarOfBytes, chalOf x,
+      ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15].map Pi1.scalarOfBytes).toArray,
+      chalOf rho⟩
   | _ => none
 
 /-- **S32's reduction read off the script's reads.** -/
-def coreBlock (spec : VerifierSpec) (statement : List E) (rs : List (List Bytes × E)) (_tl : List Bytes) :
+def coreBlock (spec : VerifierSpec) (statement : List E) (rs : List (List Bytes × Bytes)) (_tl : List Bytes) :
     Option Reduced :=
   (viewBlock statement rs).bind fun v ↦ blockTail spec v.head v.c v.x v.b v.rho
 
@@ -114,6 +116,25 @@ theorem liftOpt_finish {α : Type} (o : Option α) :
   | none => split <;> simp [runC_liftOpt]
   | some x => simp only [Option.map_some, pure_bind, runC_bind, runC_finish, runC_pure, runC_liftOpt]
 
+/-- **A challenge is read off a draw of the rate.** -/
+theorem sampleWith_eq : (sampleWith π : ChanM m E) = chalOf <$> drawRate π := by
+  refine chanM_ext fun ch ↦ ?_
+  have e : runC (chalOf <$> drawRate π) ch = (Option.map fun p ↦ (chalOf p.1, p.2)) <$> runC (drawRate π) ch := by
+    simp [runC]
+  rw [e, runC_sample, runC_drawRate]
+  unfold Spec.Pi1.chainStateWith chalOf
+  simp [Functor.map_map]
+
+/-- **`α, γ` are read off one draw of the rate.** -/
+theorem samplePairWith_eq :
+    (samplePairWith π : ChanM m (E × E)) = (fun r ↦ (chalOf r, Pi1.challengeAt r 1)) <$> drawRate π := by
+  refine chanM_ext fun ch ↦ ?_
+  have e : runC ((fun r ↦ (chalOf r, Pi1.challengeAt r 1)) <$> drawRate π) ch =
+      (Option.map fun p ↦ ((chalOf p.1, Pi1.challengeAt p.1 1), p.2)) <$> runC (drawRate π) ch := by
+    simp [runC]
+  rw [e, runC_samplePair, runC_drawRate]
+  simp [Functor.map_map]
+
 theorem nextScalars_eq (n : Nat) :
     (nextScalars n : ChanM m (List E)) = (List.map Pi1.scalarOfBytes) <$> takes (List.replicate n 24) := by
   unfold nextScalars takes
@@ -133,7 +154,8 @@ theorem reduceValues_script (spec : VerifierSpec) (hr : spec.reads = [.hash, .ha
     (do let r ← reduceAnyWith π spec statement; (finish : ChanM m Unit); pure r) =
       script π valuesBlocks [] (coreValues spec statement) := by
   unfold reduceAnyWith
-  simp only [hr, hf, reduceValuesWith_eq, hl, nextScalars_eq, replicate_eight]
+  simp only [hr, hf, reduceValuesWith_eq, hl, nextScalars_eq, replicate_eight, sampleWith_eq π,
+    samplePairWith_eq π]
   simp only [readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, bind_assoc, pure_bind,
     map_eq_bind_pure_comp, Function.comp_apply, check_finish]
   simp only [script, runBlocks, block, takes, valuesBlocks, headBlocks, List.cons_append, List.nil_append,
@@ -154,7 +176,8 @@ theorem reduceBlock_script (spec : VerifierSpec) (hr : spec.reads = [.hash, .has
     (do let r ← reduceAnyWith π spec statement; (finish : ChanM m Unit); pure r) =
       script π blockBlocks [] (coreBlock spec statement) := by
   unfold reduceAnyWith
-  simp only [hr, hf, reduceBlockWith_eq, hl, nextScalars_eq, replicate_four, replicate_sixteen]
+  simp only [hr, hf, reduceBlockWith_eq, hl, nextScalars_eq, replicate_four, replicate_sixteen, sampleWith_eq π,
+    samplePairWith_eq π]
   simp only [readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, bind_assoc, pure_bind,
     map_eq_bind_pure_comp, Function.comp_apply, liftOpt_finish]
   simp only [script, runBlocks, block, takes, blockBlocks, headBlocks, List.cons_append, List.nil_append,
@@ -176,7 +199,7 @@ def tailOf : Spec.Pi2.Fold → List Nat
   | .block => []
 
 /-- A fold's reduction read off the script's reads. -/
-def coreOf : Spec.Pi2.Fold → VerifierSpec → List E → List (List Bytes × E) → List Bytes → Option Reduced
+def coreOf : Spec.Pi2.Fold → VerifierSpec → List E → List (List Bytes × Bytes) → List Bytes → Option Reduced
   | .values => coreValues
   | .block => coreBlock
 
@@ -184,7 +207,7 @@ def coreOf : Spec.Pi2.Fold → VerifierSpec → List E → List (List Bytes × E
 fold. -/
 def streamLen (fold : Spec.Pi2.Fold) : Nat := ((blocksOf fold).map List.sum).sum + (tailOf fold).sum
 
-/-- **The verifier read off the chain's states**: the reduction, where the stream has the fold's length. -/
+/-- **The verifier read off the chain's rates**: the reduction, where the stream has the fold's length. -/
 def verifyCore (fold : Spec.Pi2.Fold) (spec : VerifierSpec) (statement : List E) (stream : Bytes) (sts : List Bytes) :
     Option Reduced :=
   if streamLen fold = stream.length then
@@ -204,8 +227,8 @@ theorem reduce_script (fold : Spec.Pi2.Fold) (spec : VerifierSpec) (hr : spec.re
   | values => exact reduceValues_script π spec hr hf hl statement
   | block => exact reduceBlock_script π spec hr hf hl statement
 
-/-- **π2's verifier is a chain of SHAKE256 calls, then arithmetic**: the seed of the claim, then the chain over the
-segments of the fold's blocks that fit in the stream, the reduction read off the chain's states
+/-- **π2's verifier is a chain of hashes, then arithmetic**: the seed of the claim, then the chain over the
+segments of the fold's blocks that fit in the stream, the reduction read off the chain's rates
 (`verifyCore`). -/
 theorem verifyWith_eq (inst : Instance) (fold : Spec.Pi2.Fold) (hr : inst.spec.reads = [.hash, .hash, .hash])
     (hf : inst.spec.fold = fold) (hl : inst.spec.logRow = foldLogRow fold) (claim stream : Bytes) :

@@ -320,8 +320,7 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
     -- 1. `W`.
     let some wCom ← liftChan (Spec.LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
     send (Spec.LeanPcs.digestBytes wCom.commitment.root ++ Pi1.scalarBytes wCom.commitment.oodValue)
-    let alpha ← sampleWith π
-    let gamma ← sampleWith π
+    let (alpha, gamma) ← samplePairWith π
     let gammas := at! (powers gamma (spec.maxGamma + 1))
     -- 2. `h` on `V_m`, its coefficients.
     let hC := limbwise (Membership.coefficients mm 0) (hValues c w alpha gammas)

@@ -36,8 +36,7 @@ def headWith (spec : VerifierSpec) (statement : List E) : ChanM m Head := do
   let p ← readPublic spec.reads statement
   let wr ← nextRoot
   let witnessOod ← nextScalar
-  let alpha ← sampleWith π
-  let gamma ← sampleWith π
+  let (alpha, gamma) ← samplePairWith π
   let qr ← nextRoot
   let quotientOod ← nextScalar
   let t ← sampleWith π

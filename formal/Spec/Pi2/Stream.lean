@@ -6,13 +6,14 @@ public import Spec.Pi2.Cantor
 # π2: the transcript's chain, over a permutation
 
 `crates/leanvm/statement/src/transcript.rs`'s `ChainChannel`, the reads π2's verifier makes (`next_scalar`,
-`next_root`, `next_integer`, `sample`, `require_nonzero`, `finish`), with every hash of the chain made of the
-permutation `π` (π1's `Pi1.chainStateWith π`, `Spec.Chain`); the deployed chain is `π = keccakPerm`.
+`next_root`, `next_integer`, `sample`, `sample_wide(2)`, `require_nonzero`, `finish`), with every hash of the chain
+made of the permutation `π` (π1's `Pi1.chainStateWith π`, `Spec.Chain`); the deployed chain is `π = keccakPerm`.
 
 The channel holds the stream, the bytes read (`cursor`), those absorbed and the state: a challenge is the state's last
-24 bytes after `state ← chain(state ‖ stream[absorbed .. cursor])` (its first 40 bytes). Scalars, roots and
-challenges are decoded as π1's channel decodes them (`Pi1.scalarOfBytes`, `Pi1.rootHeadOfBytes`, `Pi1.challengeOf`); the
-channel is π2's own (π1's `ChainChannel` is generic over the scalar for the recorder and collects its zero checks; π2's
+24 bytes after `state ← chain(state ‖ stream[absorbed .. cursor])` (its first 40 bytes); a wide draw of two (`α, γ`)
+reads the second from the same hash's rate (`Pi1.challengeAt`, its bytes `40 .. 64`). Scalars, roots and challenges
+are decoded as π1's channel decodes them (`Pi1.scalarOfBytes`, `Pi1.rootHeadOfBytes`, `Pi1.challengeOf`); the channel
+is π2's own (π1's `ChainChannel` is generic over the scalar for the recorder and collects its zero checks; π2's
 rejects at once).
 -/
 
@@ -86,6 +87,15 @@ def sampleWith (π : KeccakState → m KeccakState) : ChanM m E := do
   let state ← (Pi1.chainStateWith π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
   set { c with absorbed := c.cursor, state }
   return Pi1.challengeOf state
+
+/-- Two challenges from one hash over `π` (`sample_wide(2)`): the state's (`sampleWith`'s), then the rate's next 24
+bytes. -/
+def samplePairWith (π : KeccakState → m KeccakState) : ChanM m (E × E) := do
+  let c ← get
+  let out ← (Pi1.chainRateWith π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
+  let state := out.take Pi1.stateBytes
+  set { c with absorbed := c.cursor, state }
+  return (Pi1.challengeOf state, Pi1.challengeAt out 1)
 
 end Ops
 

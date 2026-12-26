@@ -1,15 +1,17 @@
 module
 
 public import Spec.Frame.Frame
+public import Spec.Chain
 
 /-!
 # Membership: the relation
 
-`crates/membership/quotient/src/statement.rs`: a Merkle tree of depth 32 of `h40` (`Spec.Frame.h40`, SHAKE256-320 of
-the 32-byte tag and the data, 40 bytes), four tags keeping its uses apart: a leaf `h40("membership-leaf", x)`, a node
-`h40("membership-node", left ‖ right)`, `y = h40("membership-y", x)`, and the statement's one public value, the
-message `msg = h40("membership-msg", y ‖ root)`; the statement `msg` (40 bytes) and the PIOP contract's key; the
-witness `x` (32 bytes), its siblings (40 bytes each) and directions.
+`crates/membership/quotient/src/statement.rs`: `x`'s hash `xh = SHAKE256(tag32("membership-x") ‖ x)`, its first 80
+bytes (`xhOf`, one Keccak-f[1600]): the leaf its first 40 bytes, which are `h40("membership-x", x)` (`leafOf_eq`), and
+the tag `y` its last 40; a Merkle tree of depth 32 of `h40` (`Spec.Frame.h40`, SHAKE256-320 of the 32-byte tag and the
+data, 40 bytes), each node `h40("membership-node", left ‖ right)`; the statement's one public value, the message
+`msg = h40("membership-msg", y ‖ root)`. Three tags keep the hashes apart. The statement is `msg` (40 bytes) and the
+PIOP contract's key; the witness `x` (32 bytes), its siblings (40 bytes each) and directions.
 -/
 
 @[expose] public section
@@ -21,11 +23,8 @@ open Spec.Field
 /-- The tree's depth (`DEPTH`). -/
 def depth : Nat := 32
 
-/-- The tag of `y` (`Y_TAG`). -/
-def yTag : Bytes := ascii "membership-y"
-
-/-- The tag of a leaf (`LEAF_TAG`). -/
-def leafTag : Bytes := ascii "membership-leaf"
+/-- The tag of `x`'s hash (`X_TAG`). -/
+def xTag : Bytes := ascii "membership-x"
 
 /-- The tag of a node (`NODE_TAG`). -/
 def nodeTag : Bytes := ascii "membership-node"
@@ -42,11 +41,51 @@ def msgBytes : Nat := 40
 /-- The bytes of the frame's resolved claim `32 ‖ 40 ‖ piop ‖ msg` (`RESOLVED_CLAIM_BYTES`). -/
 def claimLen : Nat := 2 + keyBytes + msgBytes
 
-/-- `y = h40("membership-y", x)` (`Secret::y`). -/
-def yOf (x : Bytes) : Bytes := Frame.h40 yTag x
+/-- The bytes of `x`'s hash, the leaf then `y` (`XH_BYTES`). -/
+def xhBytes : Nat := 80
 
-/-- A leaf `h40("membership-leaf", x)` (`statement::leaf`). -/
-def leafOf (x : Bytes) : Bytes := Frame.h40 leafTag x
+section With
+
+variable {m : Type → Type} [Monad m] (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState)
+
+/-- **`x`'s hash** over `π` (`statement::xh`): SHAKE256 (the sponge with SHAKE256's domain byte `0x1F`,
+`Spec.Chain.spongeStateWith`) of `tag32("membership-x") ‖ x`, read to `xhBytes` bytes: the rate's first 80 bytes after
+the permutation of its one block. -/
+def xhWith (x : Bytes) : m Bytes :=
+  (fun s ↦ (rateBytes s).take xhBytes) <$> Chain.spongeStateWith π 0x1F (Frame.tag32 xTag ++ x)
+
+end With
+
+/-- `x`'s hash at Keccak-f[1600]. -/
+def xhOf (x : Bytes) : Bytes := Id.run (xhWith keccakPerm x)
+
+/-- A leaf, `x`'s hash's first 40 bytes (`statement::leaf`). -/
+def leafOf (x : Bytes) : Bytes := (xhOf x).take 40
+
+/-- The tag `y`, `x`'s hash's last 40 bytes (`statement::tag_of`, `Secret::y`). -/
+def yOf (x : Bytes) : Bytes := (xhOf x).drop 40
+
+/-- The sponge with SHAKE256's domain byte `0x1F` is SHAKE256's (`Spec.LeanPcs.shakeAbsorbWith`). -/
+theorem spongeAbsorbWith_shake {m : Type → Type} [Monad m]
+    (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) : ∀ (n : Nat) (s : Spec.Keccak.KeccakState) (d : Bytes),
+      Chain.spongeAbsorbWith π 0x1F n s d = Spec.LeanPcs.shakeAbsorbWith π n s d
+  | 0, _, _ => rfl
+  | n + 1, s, d => by
+    rw [Chain.spongeAbsorbWith, Spec.LeanPcs.shakeAbsorbWith]
+    congr 1
+    funext st
+    exact spongeAbsorbWith_shake π n st _
+
+/-- **The leaf is `h40("membership-x", x)`**: the first 40 bytes of SHAKE256 of the same input. -/
+theorem leafOf_eq (x : Bytes) : leafOf x = Frame.h40 xTag x := by
+  have h : ∀ S : Spec.Keccak.KeccakState, ((rateBytes S).take xhBytes).take 40 =
+      Spec.LeanPcs.digestBytes (Spec.LeanPcs.digest320Of S) := by
+    intro S
+    simp [rateBytes, xhBytes, Spec.LeanPcs.digestBytes, List.range_succ, Spec.Keccak.wordBytes]
+  show ((rateBytes (Id.run (Chain.spongeStateWith keccakPerm 0x1F (Frame.tag32 xTag ++ x)))).take xhBytes).take 40 =
+    Spec.LeanPcs.digestBytes (Spec.LeanPcs.digest320Of
+      (Id.run (Spec.LeanPcs.shakeStateWith keccakPerm (Frame.tag32 xTag ++ x))))
+  rw [h, Chain.spongeStateWith, Spec.LeanPcs.shakeStateWith, spongeAbsorbWith_shake]
 
 /-- A node `h40("membership-node", left ‖ right)` (`statement::pair`). -/
 def pair (left right : Bytes) : Bytes := Frame.h40 nodeTag (left ++ right)

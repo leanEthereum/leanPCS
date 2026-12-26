@@ -71,8 +71,7 @@ def headOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stream
       let (scalars, hashes, publicRoots) ← readPublic inst.spec.reads (statementWords publicInput)
       let (_, witnessRoot) ← nextRoot
       let witnessOod ← nextScalar
-      let alpha ← sampleWith π
-      let gamma ← sampleWith π
+      let (alpha, gamma) ← samplePairWith π
       let (_, quotientRoot) ← nextRoot
       let quotientOod ← nextScalar
       let t ← sampleWith π
@@ -141,8 +140,7 @@ def blockXOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stre
       let _ ← readPublic inst.spec.reads (statementWords publicInput)
       let _ ← nextRoot
       let _ ← nextScalar
-      let _ ← sampleWith π
-      let _ ← sampleWith π
+      let _ ← samplePairWith π
       let _ ← nextRoot
       let _ ← nextScalar
       let _ ← sampleWith π

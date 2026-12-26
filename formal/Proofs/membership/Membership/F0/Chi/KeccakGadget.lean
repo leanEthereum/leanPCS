@@ -14,7 +14,7 @@ A state of wires *computes* a state of bits when its wire for lane `i`, bit `z` 
 lane `i` (`StateComputes`). θ (`spec_theta`), ρ and π (`rhoPi_computes`), χ (`spec_chiStep`) and ι
 (`spec_iota`) compute their bit specifications in `KeccakBits`, loop by loop (`Spec.mapM_range`, one
 gadget an index `64 i + z`); so does a round (`spec_round`) and, by induction on the round constants,
-Keccak-f[1600] (`spec_keccakF`) and SHAKE256-320 of a one-block message (`spec_shake320Block`).
+Keccak-f[1600] (`spec_keccakF`) and SHAKE256 of a one-block message, read to at most 136 bytes (`spec_shakeBlock`).
 
 The row counts: θ at most `3200` rows, χ at most `1600` (one a bit) once the state is rows, which θ
 makes it when the input's lanes `4`–`7` are rows (`MidRows`: every column but the fourth then has a row, and each
@@ -322,21 +322,21 @@ theorem spec_keccakF {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (l
       (Nat.le_refl _) fun st' b' _ ⟨h1, h2⟩ =>
         ⟨h1, fun hl => ⟨fun _ => (h2 hl).1 (har hl), fun _ => (h2 hl).1 (har hl)⟩⟩
 
-/-! ## SHAKE256-320 of a block -/
+/-! ## SHAKE256 of a block -/
 
--- Elaborating the 24 rounds' builder (`shake320Block`) recurses past the default depth (512).
+-- Elaborating the 24 rounds' builder (`shakeBlock`) recurses past the default depth (512).
 set_option maxRecDepth 10000 in
-/-- **SHAKE256-320 of a one-block message** (`Builder::shake320`), the message of `L ≤ 135` bytes: bit `k` of its
-result computes bit `k` of `PcsCircuit.ShakeBits.hash L` of the message's bits; when `low`, the message's bits
-`256 … 511` being rows, in at most `24 · 4864` rows, and its result is rows. -/
-theorem spec_shake320Block {msg : Array Src} {b : Builder} {L : Nat} (low : Bool) (hb : WF b)
-    (hL : msg.size = 8 * L) (hL135 : L ≤ 135)
+/-- **SHAKE256 of a one-block message** (`Builder::shake`), the message of `L ≤ 135` bytes, read to `out ≤ 136` bytes:
+bit `k` of its result computes bit `k` of `PcsCircuit.ShakeBits.hash L` of the message's bits; when `low`, the
+message's bits `256 … 511` being rows, in at most `24 · 4864` rows, and its result is rows. -/
+theorem spec_shakeBlock {msg : Array Src} {b : Builder} {L : Nat} (out : Nat) (hout : out ≤ 136) (low : Bool)
+    (hb : WF b) (hL : msg.size = 8 * L) (hL135 : L ≤ 135)
     (hmsg : ∀ p < 8 * L, Valid b (msg.getD p .zero))
     (hlow : low = true → 64 ≤ L ∧ ∀ p, 256 ≤ p → p < 512 → IsRow (msg.getD p .zero)) :
-    Spec (shake320Block msg) b (keccakRows low) fun out b' =>
-      ∀ k < 320, Out (low = true) (fun v => PcsCircuit.ShakeBits.hash L (fun p => read v (msg.getD p .zero)) k)
-        (out.getD k .zero) b' := by
-  unfold shake320Block
+    Spec (shakeBlock msg out) b (keccakRows low) fun res b' =>
+      ∀ k < 8 * out, Out (low = true)
+        (fun v => PcsCircuit.ShakeBits.hash L (fun p => read v (msg.getD p .zero)) k) (res.getD k .zero) b' := by
+  unfold shakeBlock
   rw [hL]
   have get0 : ∀ i < 25, ∀ z < 64, State.get (((List.range 1600).map fun k =>
       if k < 8 * L then msg.getD k .zero else if k < 8 * L + 5 then Src.one
@@ -368,9 +368,9 @@ theorem spec_shake320Block {msg : Array Src} {b : Builder} {L : Nat} (low : Bool
     rw [get0 i (by omega) z hz, ite_eq_left (by omega)]
     exact hrow _ (by omega) (by omega)
   refine (Spec.bind (k := keccakRows low) (k' := 0) (spec_keccakF low hb hs hl)
-    fun out b1 hg1 ⟨ho, hor⟩ => Spec.pure hg1.wf fun k hk => ?_).mono (by omega) fun _ _ _ h => h
+    fun dg b1 hg1 ⟨ho, hor⟩ => Spec.pure hg1.wf fun k hk => ?_).mono (by omega) fun _ _ _ h => h
   rw [map_range_getD _ _ _ _ hk]
-  have e : out.getD k .zero = out.get (k / 64) (k % 64) := by
+  have e : dg.getD k .zero = dg.get (k / 64) (k % 64) := by
     simp only [State.get]; congr 1; omega
   rw [e]
   exact ⟨fun h => hor h _ (by omega) _ (mod64_lt k), ho _ (by omega) _ (mod64_lt k)⟩

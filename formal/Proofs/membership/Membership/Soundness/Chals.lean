@@ -217,7 +217,7 @@ theorem piop_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
       obtain ⟨h3, hl⟩ := claimBytesOf_facts h
       exact cost_map _ (pcsStatement_cost claims (by omega) hl)
 
-/-- **The frame check of a frame that could be accepted makes at most `checkCalls` calls**: the challenges' `9`, two
+/-- **The frame check of a frame that could be accepted makes at most `checkCalls` calls**: the chain's `5`, two
 `pcs_statement`s' `2^8` each, sixteen openings' `verifierCallBound` each. -/
 theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt) :
     (acceptsC index attempt).QueryCostAtMost Rpm.permutationCallCost Security.Membership.checkCalls := by

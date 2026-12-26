@@ -147,8 +147,9 @@ committed, novel basis).
 
 **Transcript** `leanvm-rec-pi2v12` (S32: `leanvm-rec-pi2v12-block`), π1's chain with a 40-byte state ([`pi1.md`](pi1.md)
 §4, `evm_link::chain`): the seed the chain's state of `NAME ‖ IV ‖ resolved claim`; π1's claim hashes (five big-endian
-words each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`; then (D8t) the `2^r` fold values `w(t + ω_k)`
-and `σ(t)`, and `ρ` (S32: the block fold's stream, below). The IV, a code constant: the chain's state of
+words each); `W`'s root and answer; `α, γ` (one hash, a wide draw of two: its rate's bytes `16 .. 40` and `40 .. 64`);
+`Q`'s root and answer; `t`; then (D8t) the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (S32: the block fold's
+stream, below). The IV, a code constant: the chain's state of
 `"leanvm-rec-iv-v7" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n` (`prover::iv`; the
 digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout). The circuit's digest
 (`Circuit::digest`) is a Keccak-256, and π1's contract IV takes leanVM's 32-byte program IV, so the IV binds the width,
@@ -210,7 +211,9 @@ The rounds below are a query's error (`params/leanvm_rec_params.py`): the rounds
    `Σ_V h = c(α)`. A layout weighing a free slot by `Z` against `H` would let a dishonest port through (`G` absorbing
    the sum's error); this one weighs `G` by `x² Z³` (the negative control `identity_relations` in `tests/pi2.rs`).
 4. **The copy argument** (`α, γ`): if `w` is not a witness some residue is nonzero, and `F(α) = 0` has probability
-   `≤ (N + J)/|E|`, plus `(N + J)/|E|` for `α ∈ V ∪ T` and `1/|E|` for `γ`. The three-limb fingerprint is injective
+   `≤ (N + J)/|E|`, plus `(N + J)/|E|` for `α ∈ V ∪ T` and `1/|E|` for `γ`. One hash draws both: its bad answers are
+   those whose `α` is bad at every `γ`, and, at any other `α`, those whose `γ` is bad at it, so the errors add as for
+   two hashes, and the round is one hash. The three-limb fingerprint is injective
    on `K`-valued limbs only, so `W`'s list element must be `K`-valued on `V`: it is, since leanPCS's leaves are
    `K`-words and at rate 1/2 an `E`-codeword within the proximity radius of a `K`-valued word agrees with it on more
    than `k` positions.
