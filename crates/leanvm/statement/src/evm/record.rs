@@ -62,16 +62,12 @@ pub struct Graph {
 }
 
 impl Graph {
-    /// The transcript is one chain ([`evm_link::front::assert_chain`]), and no step absorbs 40 bytes of data
-    /// (`transcript::assert_step_length`): what the contract's chain code and π2's circuit, compiled from the graph,
-    /// assume.
+    /// The transcript is one chain ([`evm_link::front::assert_chain`]): what the contract's chain code and π2's
+    /// circuit, compiled from the graph, assume.
     pub fn assert_chain(&self) {
         evm_link::front::assert_chain(self.nodes.iter().map(|node| match *node {
             Node::Seed => ChainNode::Seed,
-            Node::Hash(state, from, to) => {
-                crate::transcript::assert_step_length((to - from) as usize);
-                ChainNode::Hash(state)
-            }
+            Node::Hash(state, ..) => ChainNode::Hash(state),
             _ => ChainNode::Other,
         }));
     }
@@ -234,7 +230,7 @@ impl Default for Recorder {
 }
 
 /// The phase of the transcript's nodes, and of the proof's reads.
-pub const TRANSCRIPT: &str = "transcript (SHAKE256 chain)";
+pub const TRANSCRIPT: &str = "transcript (the chain)";
 pub const CALLDATA: &str = "calldata reads";
 
 impl Channel<Sym> for Recorder {

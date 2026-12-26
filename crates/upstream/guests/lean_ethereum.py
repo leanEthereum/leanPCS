@@ -2455,23 +2455,24 @@ def pcs_pack(lanes, cells, n_g):
 @inline
 def pcs_statement_shape(k: Const):
     # What the hash of a statement of k claims needs: g to its whole cells of hashes, k's parity, g to the last lane,
-    # the block pairs and tail of its SHAKE256, and what it adds to the cell after the whole cells: SHAKE256's padding
-    # byte, at byte 8 when the last lane is alone in that cell. At k = 6 the input is two whole blocks, and the tail
-    # one block of padding alone.
+    # the block pairs and tail of its SHAKE256, and what it adds to the cell after the whole cells: the count byte k
+    # (at byte 8 when the last lane is alone in that cell, else at byte 0), then SHAKE256's padding byte. The input,
+    # 33 + 40 k bytes, never ends on a block, so the count is in the last block, with the padding.
     half = const(5 * k // 2)
-    whole = const((32 + 40 * k) // 136)
+    whole = const((33 + 40 * k) // 136)
     off = const(8 * (k % 2))
     j = const(2 + half - 17 * whole // 2)
-    return GEN ** half, const(k % 2), GEN ** (5 * k - 1), GEN ** (whole // 2), GEN ** (j + 9 * (whole % 2)), const(31 * 2 ** (8 * off))
+    return GEN ** half, const(k % 2), GEN ** (5 * k - 1), GEN ** (whole // 2), GEN ** (j + 9 * (whole % 2)), const(k * 2 ** (8 * off) + 31 * 2 ** (8 * off + 8))
 
 
 def pcs_statement(hl, slot, ksel):
     # The statement of k claims, ksel = g^(k - 1), from hl, the five lanes of each claim hash in order (K values): the
-    # first 40 bytes of SHAKE256 of the statement tag and the 40 k bytes, its five lanes written to slot[0..3] two a
-    # cell.
+    # first 40 bytes of SHAKE256 of the statement tag, the 40 k bytes and the count byte k, its five lanes written to
+    # slot[0..3] two a cell.
     assert log(ksel) < PCS_MAX_CLAIMS
     half_g, odd, lane_g, pairs_g, sel, pad = match(log(ksel), range(0, PCS_MAX_CLAIMS), lambda i: pcs_statement_shape(i + 1))
-    # The tag, the whole cells of the hashes, then the last lane, alone in its cell when k is odd, else a zero cell.
+    # The tag, the whole cells of the hashes, then the last lane, alone in its cell when k is odd, else a zero cell
+    # (`pad`, the count byte and the padding, added to that cell).
     msg = HeapBuf(PCS_STMT_CELLS + 3)
     msg[GEN ** 0] = PCS_STATEMENT_TAG_0
     msg[GEN] = PCS_STATEMENT_TAG_1

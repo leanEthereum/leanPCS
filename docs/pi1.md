@@ -72,22 +72,22 @@ every counter nonzero.
 
 ## 4. Transcript and the π1-rec4 shape
 
-The transcript is a SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::ChainChannel`; the hash
-`transcript::chain_rate`, SHAKE256 read as its 136-byte rate after the last permutation): a challenge is one SHAKE256 of
-the state and the bytes read since the last one; the next state is its first 40 bytes (SHAKE256-320), the challenge
-their low 192 bits (bytes `16 .. 40`). A scalar is 24 bytes; a root is its 40 bytes (`Channel::next_root`: bytes
-`0..16` a 128-bit element, then a scalar), followed by its out-of-domain answer. The public input is four big-endian
-64-bit words, the `K`-limbs of memory cells 0 and 1 (leanVM's digest words byte-reversed). The seed is
-`SHAKE256-320("leanVM-univar-v3" ‖ IV ‖ public input)`, the IV
-`SHAKE256-320("leanVM-univar-iv" ‖ program IV ‖ F's root ‖ F's answer ‖ shape bytes ‖ variant bytes)`
-(`contract::contract_iv`; the variant bytes `"keccak-vm"`, the skip and the shape's code 4): a proof of one shape or
-variant is not a proof of another. A 40-byte state makes the chain's collisions a `2^-320` event a pair of calls
-(SHAKE256's capacity is 512 bits); they cost the bound about one bit (`(Q + 2^41)²/2^313`: 156.96 bits without them,
-155.98 with them, §8). The chain is SHAKE256 as leanPCS's trees and `h40`, Keccak-f\[1600\] all the same. No tag or
-padding byte keeps a chain step apart from a Merkle node or a claim's hash: the separation rests on the lengths (no
-step absorbs exactly 40 bytes of data, so no step's input is a Merkle parent's 80 bytes: `transcript::STEP_LENGTHS`,
-[`frame.md`](frame.md) §4), on the random-permutation model, in which every SHAKE256 answer is charged against every
-other (the Lean's one permutation), and on the seed's name and IV.
+The transcript is the chain every PIOP here runs (`evm_link::chain`; `leanvm_statement::transcript::ChainChannel`):
+its hash is SHAKE256's sponge (Keccak-f\[1600\], rate 136, capacity 512) with its own domain byte `0x02` in place of
+SHAKE's `0x1F` (`chain_rate`, read as its 136-byte rate after the last permutation). A challenge is one chain hash of
+the 40-byte state and the bytes read since the last one; the next state is its first 40 bytes, the challenge their low
+192 bits (bytes `16 .. 40`). A scalar is 24 bytes; a root is its 40 bytes (`Channel::next_root`: bytes `0..16` a
+128-bit element, then a scalar), followed by its out-of-domain answer. The public input is four big-endian 64-bit
+words, the `K`-limbs of memory cells 0 and 1 (leanVM's digest words byte-reversed). The seed is the chain's state of
+`"leanVM-univar-v4" ‖ IV ‖ public input`, the IV the chain's state of
+`"leanVM-univar-iv" ‖ program IV ‖ F's root ‖ F's answer ‖ shape bytes ‖ variant bytes` (`chain_seed`,
+`contract::contract_iv`; the variant bytes `"keccak-vm"`, the skip and the shape's code 4): a proof of one shape or
+variant is not a proof of another. A 40-byte state makes the chain's collisions a `2^-320` event a pair of calls (the
+capacity is 512 bits); they cost the bound about one bit (`(Q + 2^41)²/2^313`: 156.96 bits without them, 155.98 with
+them, §8). The domain byte keeps the chain apart from leanPCS's trees, claim seeds and `h40`, which are SHAKE256 on the
+same Keccak-f\[1600\]: a message padded with one domain byte is never a message padded with another, so a chain call
+and a SHAKE256 call are distinct sponge inputs, distinct queries in the random-permutation model, at every length
+([`frame.md`](frame.md) §4).
 
 **π1-rec4** (`KECCAK_REC4`) shapes the challenges for π2, whose cost is Keccak-f (122,880 positions each in D8t):
 
@@ -99,7 +99,7 @@ other (the Lean's one permutation), and on the seed's name and IV.
   coordinate, so `r_i = c^(2^i)` (a Kronecker substitution) keeps it nonzero, at degree `2^n − 1` in `c`. Not derived:
   `β` (products of the monic `c^16 + f_τ(c)` can coincide), the ring map (the tower argument needs an independent
   `f_j` a level).
-- **Wide draws** (`Channel::sample_wide`): one SHAKE256 of the state and the bytes since the last challenge, read
+- **Wide draws** (`Channel::sample_wide`): one chain hash of the state and the bytes since the last challenge, read
   past its state: the sponge's whole rate after its last permutation (136 bytes; its first 40 are the chain's next
   state); challenge `k` is bytes `16 + 24k .. 40 + 24k`, up to five a draw (`WIDE_MAX`): challenge 0 the state's low
   192 bits, as a plain draw's, the others past the state. In the random permutation model they are uniform and

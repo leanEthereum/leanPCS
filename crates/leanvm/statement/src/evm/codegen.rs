@@ -8,6 +8,7 @@
 //! A recorded graph as EVM bytecode, one contract ([`compile`]).
 
 use crate::transcript::Iv;
+use evm_link::chain::CHAIN_DOMAIN;
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
@@ -126,20 +127,21 @@ impl Nodes<'_> {
     }
 }
 
-/// **The chain's hash** (`transcript::chain_rate`, SHAKE256) in code: the message is `prefix` (the seed's constants;
-/// none: the chain's state, the 40 bytes already at `at`, [`evm_link::sponge::Sponge::fresh_keeping`]), then
-/// calldata's `len` bytes from `from`, absorbed straight from calldata by the sponge whose state is at `at`; it keeps
-/// the chain's state (its first 40 bytes) for the next hash. The value is the word of the state's bytes `8 .. 40`,
-/// whose low 192 bits are the challenge (`Node::Low`); the word at `at + 8 + 24 k` holds challenge `k` of a wide draw
-/// in its low 192 bits ([`wide_copy`]). The one place the contract fixes the chain's construction.
+/// **The chain's hash** (`evm_link::chain::chain_rate`: SHAKE256's sponge with the domain byte
+/// [`CHAIN_DOMAIN`]) in code: the message is `prefix` (the seed's constants; none: the chain's state, the 40 bytes
+/// already at `at`, [`evm_link::sponge::Sponge::fresh_keeping`]), then calldata's `len` bytes from `from`, absorbed
+/// straight from calldata by the sponge whose state is at `at`; it keeps the chain's state (its first 40 bytes) for the
+/// next hash. The value is the word of the state's bytes `8 .. 40`, whose low 192 bits are the challenge
+/// (`Node::Low`); the word at `at + 8 + 24 k` holds challenge `k` of a wide draw in its low 192 bits ([`wide_copy`]).
+/// The one place the contract fixes the chain's construction.
 fn chain_code(at: usize, prefix: Option<&[u8]>, from: usize, len: usize) -> Vec<Piece> {
     let mut sponge = match prefix {
         Some(prefix) => {
-            let mut sponge = sponge::Sponge::fresh(at);
+            let mut sponge = sponge::Sponge::fresh(at).with_domain(CHAIN_DOMAIN);
             sponge.absorb_const(prefix);
             sponge
         }
-        None => sponge::Sponge::fresh_keeping(at, STATE_BYTES),
+        None => sponge::Sponge::fresh_keeping(at, STATE_BYTES).with_domain(CHAIN_DOMAIN),
     };
     sponge.absorb_calldata(from, len);
     front::code([&sponge.finish()[..], &push_usize(at + STATE_BYTES - 32), &[MLOAD]].concat())
