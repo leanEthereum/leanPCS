@@ -6,7 +6,7 @@ public import Membership.Soundness.PcsBound
 public import Membership.Soundness.ChainBound
 
 /-!
-# Membership v5e's knowledge soundness
+# Membership v5f's knowledge soundness
 
 The PCS layer's three bounds hold at leanPCS's extractor (`needs_holds`: `frame_le`, `pcs_le`, `chain_le`), so
 **`knowledgeSoundness_holds`**: `Security.Membership.KnowledgeSoundness membershipExtractor`, with no hypothesis: an
@@ -25,7 +25,7 @@ theorem needs_holds : Needs LeanPcs.pcsExtractor where
   pcs := pcs_le
   chain := chain_le
 
-/-- **Membership v5e's knowledge soundness.** -/
+/-- **Membership v5f's knowledge soundness.** -/
 theorem knowledgeSoundness_holds : Security.Membership.KnowledgeSoundness membershipExtractor :=
   knowledgeSoundness needs_holds
 

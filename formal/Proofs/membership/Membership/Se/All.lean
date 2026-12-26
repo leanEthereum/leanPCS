@@ -4,7 +4,7 @@ public import Membership.Se.Ideal
 public import Membership.Se.Holds
 
 /-!
-# Membership v5e's simulation-extractability
+# Membership v5f's simulation-extractability
 
 * `Ideal.lean`: knowledge soundness in the simulator's world (`idealExperiment_le`);
 * `Step.lean`, `Extend.lean`: a call of membership's simulator as a draw, then the bookkeeping of its answer; a run of

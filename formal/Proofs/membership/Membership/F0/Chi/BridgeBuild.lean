@@ -122,7 +122,7 @@ theorem sim_levelStep (node : List Spec.Membership.Src) :
     rw [← hm]
     exact (sim_shake320 _).bind_left fun o o' ho => SimR.pure ⟨o, rfl, ho⟩
 
-/-- **The membershipT rows**: the same rows and inputs, the same wires of `y` and of the root. -/
+/-- **The membershipT rows**: the same rows and inputs, the same wires of the message. -/
 theorem sim_membershipBuilder :
     SimR Spec.Membership.membershipBuilder ChiCircuit.membershipBuild
       (fun r r' => r' = (r.map srcTr).toArray) := by

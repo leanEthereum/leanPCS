@@ -211,8 +211,7 @@ theorem packed_word (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsIdx s w) (J :
   rw [hv] at hcell
   exact ((algebraMap K E).injective hcell).symm
 
-/-- **Bit `j` of public word `J` is the statement's**: bit `j % 8` of byte `8 J + 7 − j / 8` of its message
-`y ‖ root`. -/
+/-- **Bit `j` of public word `J` is the statement's**: bit `j % 8` of byte `8 J + 7 − j / 8` of its message. -/
 theorem take_drop_getD (B : List UInt8) (o i : ℕ) (hi : i < 8) :
     ((B.drop o).take 8).getD i 0 = B.getD (o + i) 0 := by
   simp [List.getD_eq_getElem?_getD, hi]

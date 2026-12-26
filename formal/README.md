@@ -3,7 +3,7 @@
 # formal/: Lean 4 statements and proofs of the deployed protocols
 
 The Lean states the deployed protocols of this commit (`Spec/`: the Rust transcribed, checked against it by the
-differential runners), their security statements (`Security/`) and proves them (`Proofs/`): membership v5e, π1-rec4,
+differential runners), their security statements (`Security/`) and proves them (`Proofs/`): membership v5f, π1-rec4,
 π2v11 in its two folds (D8t's fold values, S32's block fold) and the recursion, every PCS claim opened by leanPCS,
 every proof a proof frame of the EIP draft.
 
@@ -26,8 +26,11 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   others would stand.
 - **The model.** Every bound is at an adversary of `Q` calls of the permutation `π`, `π⁻¹` (Keccak-f[1600] as a random
   permutation, `Security/Rpm.lean`): the transcripts' Fiat–Shamir, leanPCS's trees, the setups' commitments
-  and membership's `h40` are calls of it. The relations (membership's Keccak-256 Merkle path, π1's `KvHolds`), π2's
-  circuit and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`).
+  and membership's `h40` are calls of it. The relations (membership's Merkle path and message of `h40`, SHAKE256-320
+  with the tags `membership-leaf`, `membership-node`, `membership-y`, `membership-msg`; π1's `KvHolds`), π2's circuit
+  and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`): membership's
+  tree is a SHAKE256-320 of the same padding as the transcript's and leanPCS's, but evaluated outside the games (the
+  relation, the circuit, the honest prover's cells), it makes no call of `π` and no bound charges it.
 - **The statement's hash.** `h40(tag, x)` is SHAKE256-320 of `tag32 ‖ x` (`Spec.Frame.h40With`, one sponge call,
   leanPCS's tree hash). Over `π`, two claim lists of one `pcs_statement` computed in a game of `Q` calls have
   probability at most `Q·2Q/2^512 + Q·Q/2^320 + 2Q²/2^508` (`PcsUse.statementCollision_le`: a capacity collision,
@@ -43,10 +46,12 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 - **Extractors.** Knowledge soundness states no running time: an extractor is any function of the statement, the frame
   and the log of the setup's and the adversary's queries (their coins and calls). The theorems hold at explicit
   straight-line extractors (leanPCS's takes the one table consistent with the log, membership's and π1's decode it),
-  `noncomputable` (`Classical.choice`, `Nat.find`); for membership, where most `y ‖ root` have witnesses, the
+  `noncomputable` (`Classical.choice`, `Nat.find`); for membership, where most messages have witnesses, the
   statement says "knowledge" only at that instance.
 
-**Membership v5e** (`Proofs/membership`):
+**Membership v5f** (`Proofs/membership`): the statement is the message `msg = h40("membership-msg", y ‖ root)`, `y =
+h40("membership-y", x)`, the root of a depth-32 tree of `h40("membership-leaf", x)` and `h40("membership-node", left ‖
+right)` (`Spec.Membership.Relation`); the circuit pins its five `K`-words (eight pins, `2^22` rows, `4,012,481` used).
 
 | Statement (`Security.Membership`) | Theorem | Bound | Hypotheses |
 |---|---|---|---|
@@ -55,6 +60,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
 | completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^165 + (Q+2^33)²/2^318 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 159.0 bits | `wiringCheck` |
 | zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 517/2^128 + (Q+2^35)/2^166 + (Q+2^90)²/2^397`: 152.0 bits, `2^-119` a proof, the honest proof's own degenerate challenges (`517/2^128` a proof, each charged once) the limit; `zkPreBound N = zkBound N` | `wiringCheck` |
+| the message binds `x` and the root: two witnesses of different `x` whose messages, computed in one game over `π` (`msgWith`), are equal | `Membership.Tree.msgCollision_le` (`msgRun_inj`: equal messages by runs give equal `x` and roots) | `Q·2Q/2^512 + Q·Q/2^320 + 2Q²/2^508`, a capacity or SHAKE256-320 collision (`capBad_le`, `shakeCollision_le`): 160.0 bits | none |
 
 - **`2^33` in these bounds is `Security.Membership.proofCalls`**: the calls of `π`, `π⁻¹` each proof is charged (the
   setup's, the honest prover's and the frame check's together are fewer, `Completeness.honestCalls_le`).
@@ -195,7 +201,7 @@ and runners use; it is this repository's code, maintained here. The construction
 | `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the Rust primitives' field and the kernel's product (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
 | `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, Keccak-256 runs (`PcsUse.Chain`, leanPCS's out-of-domain coordinates) and the SHAKE256-320 chain (`PcsUse.ShakeChain`, the transcripts'), honest runs and staged games (`PcsUse.Honest`), membership's masked layouts' requirements (`PcsUse.Zk.Layouts`) |
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
-| `Proofs/membership` | `eip-membership` | `Membership` | membership v5e |
+| `Proofs/membership` | `eip-membership` | `Membership` | membership v5f |
 | `Proofs/pi1` | `eip-pi1` | `Pi1` | π1-rec4, and π1 by its recorded graph |
 | `Proofs/pi2` | `eip-pi2` | `Pi2` | π2v11, both folds |
 | `Proofs/recursion` | `eip-recursion` | `Recursion` | the recursion's end theorems |
@@ -363,11 +369,11 @@ most two runners at a time; the time to start (until `main`), the wall time and 
 | Runner | Result | Start | Time | Memory |
 |---|---|---|---|---|
 | `eip-vectors` | 96 of 96 checks pass | 0.2 s | 0.03 s | 9 MB |
-| `evm-graph-diff` (membership, D8t, S32) | 43, 53, 54 cases agree (membership's graph of 525 nodes; π2's at 8 signatures, `PI2_VECTOR`'s default, 1,181 and 2,434 nodes; `Data/{D8t,S32}Graph.lean` hold the 128-signature graphs, 1,236 and 2,452) | 0.1 s | 0.1 s | 15 MB |
-| `membership-differential VECTORS --prover --index --evm FILE` | 572 cases in 8 groups agree, 0 disagree | 0.2 s | 47 s | 4.3 GB |
+| `evm-graph-diff` (membership, D8t, S32) | 42, 53, 54 cases agree (membership's graph of 486 nodes; π2's at 8 signatures, `PI2_VECTOR`'s default, 1,181 and 2,434 nodes; `Data/{D8t,S32}Graph.lean` hold the 128-signature graphs, 1,236 and 2,452) | 0.1 s | 0.1 s | 15 MB |
+| `membership-differential VECTORS --prover --index --evm FILE` | 571 cases in 8 groups agree, 0 disagree | 0.2 s | 50 s | 4.2 GB |
 | `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 551 cases in 7 groups agree, 0 disagree; the 4 honest proofs of the group `Q` (the honest prover's cases) byte for byte, the deployed circuit's included | 0.2 s | 16 min | 26 GB |
-| `membership-data-check` | the circuit and the index commitment agree | 0.4 s | 30 s | 2.9 GB |
-| `eip-check-wiring` | `wiringCheck: true` | 0.2 s | 93 s | 5.0 GB |
+| `membership-data-check` | the circuit (`4,012,481` rows used; peel: `4,194,312` terms resolved) and the index commitment agree | 0.4 s | 27 s | 2.9 GB |
+| `eip-check-wiring` | `wiringCheck: true` | 0.2 s | 60 s | 5.3 GB |
 | `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 0.7 s | 27 s | 113 MB |
 | `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | 0.4 s | 7.7 min | 5.7 GB |
 | `pi1-prover-diff DUMP` (128 signatures) | every check holds, through the whole proof, the `SHA3` rows in leanVM's interleaved order (`TraceState.ordered`) | 0.4 s | 71 min (`full` 35 min) | 65 GB |
@@ -390,7 +396,7 @@ and `pi2-witness-check` build the deployments they check when they start (about 
 The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha_vectors`, `lean5`, `lean_eip_vectors`,
 `lean_statement_keccak`, `lean_evm_graph`, `lean_graph_keccak`).
 
-## Membership v5e: knowledge soundness (`Proofs/membership`)
+## Membership v5f: knowledge soundness (`Proofs/membership`)
 
 `knowledgeSoundness_holds` (the extractor `membershipExtractor`): from `knowledgeSoundness_of_needs` and
 `needs_holds : Needs LeanPcs.pcsExtractor` (`frame_le`, `pcs_le`, `chain_le`, on `PcsUse`). Its parts:
@@ -398,7 +404,7 @@ The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha
 | Module | What it proves |
 |---|---|
 | `Membership.F1.*` | the reduction's algebra on the half domain, generic in `K ⊂ E`: the linear copy argument (`linearCopy_residues`), the merge by `Y³ ∉ K` (`merge_Y3`), the errors forced to zero by peeling under (P5z) (`errors_zero_of_peeled`), the identity on `T'`, the conic witness claim (`wRead_conic`), the rounds' bad sets (`card_round1_le5`, `card_round2_le5`, `card_conic_le`: `E1`, `D2`, `2 \|E\|`; the states, `card_state₂_le`, `card_state₄_le`), the half domain on a Cantor basis (`Params.ofCantor`) |
-| `Membership.F0.*` | the deployed circuit (`Spec.Membership.membership 22`): `beta` a Cantor basis (`isCantorBasis`, kernel evaluation), the labels (`label_eq_cellLabel`), the padded wiring (`idx_sigma`; `paddedSigma_agree`, the Rust's splice equal to the wiring of the padded rows, by reasoning on the loop), the instance `deployedParams`, its pole condition by the circuit's structure (`p5z_deployed`), cells satisfying it spelling a witness of the statement (`relation_of_sat`, Keccak-256 bit by bit) |
+| `Membership.F0.*` | the deployed circuit (`Spec.Membership.membership 22`): `beta` a Cantor basis (`isCantorBasis`, kernel evaluation), the labels (`label_eq_cellLabel`), the padded wiring (`idx_sigma`; `paddedSigma_agree`, the Rust's splice equal to the wiring of the padded rows, by reasoning on the loop), the instance `deployedParams`, its pole condition by the circuit's structure (`p5z_deployed`), cells satisfying it spelling a witness of the statement (`relation_of_sat`: SHAKE256-320 of a one-block message bit by bit, `Circ/Shake320Spec.lean`'s `shake320_bits`, the four tagged `h40`s, `Chi/Membership.lean`'s `spec_membershipBuild`; the builder's rows at most `4,127,048`) |
 | `Membership.Claims.*` | the three claims of `Spec.Membership.claimsAt` holding of `W`, the index's committed words and `T` only if F1's verifier accepts their polynomials (`accepts_of_claims`), `W` and `T` read as F1's messages (`readW`, `readT`), the committed index as F1's (`index`, the additive transform `coefficients` inverted), `Y³ ∉ K` |
 | `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them; the chain's five SHAKE256-320 calls, nine permutation calls, `PcsUse.ShakeChain`), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s terms (the game's calls `gameCalls`, the index's at leanPCS's own counts, `Honest.honest_extracted_at`; `W`'s and `T`'s level-0 lists `86`, `58` by `decide +kernel`, for the out-of-domain events); off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
 
@@ -414,7 +420,7 @@ agree, a root found after its point was asked; `lateBad`: a candidate made to fi
 `PcsUse.fresh_budget_le`): an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `OodCount`,
 `ChainBound`).
 
-## Membership v5e: completeness (`Proofs/membership`, `Membership.Completeness`)
+## Membership v5f: completeness (`Proofs/membership`, `Membership.Completeness`)
 
 `completeness_holds : wiringCheck = true → Security.Membership.Completeness`: the honest frame, made with uniform coins
 by the deployed prover of a statement it has a witness for, is rejected, or none is made, with probability at most
@@ -447,7 +453,7 @@ openings, the calls before its commitment and between it and its point (`PcsUse.
 degenerate `α`, `s` or `t`, or an opening refused) or with the frame check's `α` in `alphaBad`, at most `needsBound Q`,
 the whole bound (`zero`: a choice in scope rejected otherwise never happens); `needs_holds` proves it.
 
-## Membership v5e: zero knowledge (`Proofs/membership`, `Membership.Zk`)
+## Membership v5f: zero knowledge (`Proofs/membership`, `Membership.Zk`)
 
 `zeroKnowledge_holds`, `zeroKnowledgePre_holds` (`Compose/Holds.lean`), by
 `zeroKnowledge_both_of_steps : RealClosePre → EndClose → ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`
@@ -464,10 +470,10 @@ the verifier's points and values). The chain, its errors summing to at most `zkB
 | `layout_close` (`W`) | `hybW1` | `hybW2`: `W` simulated | proved: leanPCS's three steps for an environment (`envWWith`) in `W`'s layout |
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`Compose/End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
-| `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck` (`endClose`, `Compose/EndClose/`: `alphaFresh`, `verifierAccepts`, `freshS`, `pr_preA_sBad_le`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `191,677` padding rows, `badX ≤ 2^-126`) |
-| `envCost_holds` | | | proved: the environments make at most `2^33` calls besides the distinguisher's, for statements of at most `98` bytes (`Compose/End/Cost.lean`, the deployed shapes' counts) |
+| `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck` (`endClose`, `Compose/EndClose/`: `alphaFresh`, `verifierAccepts`, `freshS`, `pr_preA_sBad_le`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `66,941` padding rows, `badX ≤ 2^-126`) |
+| `envCost_holds` | | | proved: the environments make at most `2^33` calls besides the distinguisher's, for statements of at most `74` bytes (`Compose/End/Cost.lean`, the deployed shapes' counts) |
 
-The well-formed statements in the relation have resolved claims of `98` bytes (`resolvedClaim_length`,
+The well-formed statements in the relation have resolved claims of `74` bytes (`resolvedClaim_length`,
 `claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
 
 **`EndClose`** (`Compose/EndClose/`) rests on three statements on the honest run of `hybT2` up to the verifier's claims,
