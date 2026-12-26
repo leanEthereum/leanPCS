@@ -172,7 +172,8 @@ def streamOf (inst : Instance) (claim reads : Bytes) (w : Array K) :
     | none => none
     | some qCom =>
       let st3 := kg g (st1 ++ comBytes qCom.commitment)
-      some (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ foldTail g inst claim reads w st1 (Pi1.challengeAt r1 1) st3,
+      some (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
+        foldTail g inst claim reads w st1 (Pi1.challengeAt r1 1) st3,
         wCom, qCom)
 
 /-- A chain hash's rate's first `40` bytes are its state. -/

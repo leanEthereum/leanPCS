@@ -97,7 +97,8 @@ theorem card_tBB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (tBB d program
     exact Nat.zero_le _
   set c := Security.Recursion.circuitAt d c1
   refine (Finset.card_le_card (t := Finset.univ.filter fun e ↦ chalOf e ∈ tBadBlock c
-    (wAt c (LeanPcs.Protocol.Rpm.lookupEval H) (Spec.LeanPcs.digestOfBytes (chunk40 160 p.1))) (chalOfState (m.take 40)))
+    (wAt c (LeanPcs.Protocol.Rpm.lookupEval H) (Spec.LeanPcs.digestOfBytes (chunk40 160 p.1)))
+      (chalOfState (m.take 40)))
     fun e he ↦ ?_).trans ((card_chal_mem_le _).trans (Nat.mul_le_mul_right _ (Pi2.Complete.Alg.card_tBadBlock _ _ _)))
   obtain ⟨p', r', c', hp', hr', hc', hb⟩ := (Finset.mem_filter.mp he).2
   rw [hp] at hp'; obtain rfl := Option.some.inj hp'

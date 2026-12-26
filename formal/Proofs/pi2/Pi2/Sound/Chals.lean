@@ -7,8 +7,9 @@ public import Pi2.Sound.Chan
 
 At an instance whose verifier reads three claim hashes (`Algebra.hReads`), π2's reduction followed by `finish` is a
 script (`Pi2.Sound.script`): blocks of reads each ended by a draw of the rate (its challenge `chalOf`, and `γ` the
-second of `α`'s), then reads with no challenge, then the stream read whole, then the reduction read off what was read (`reduceValues_script` with the fold values, D8t:
-`valuesBlocks`, `coreValues`; `reduceBlock_script` with the block fold, S32: `blockBlocks`, `coreBlock`).
+second of `α`'s), then reads with no challenge, then the stream read whole, then the reduction read off what was read
+(`reduceValues_script` with the fold values, D8t: `valuesBlocks`, `coreValues`; `reduceBlock_script` with the block
+fold, S32: `blockBlocks`, `coreBlock`).
 -/
 
 @[expose] public section
