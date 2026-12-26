@@ -199,7 +199,7 @@ theorem commitment_bytes {o : Nat} (ho : o + 64 ≤ 322) :
   rw [rootBytesAt, rootAt, halvesRoot_rootHalves (by simp [hlen]; omega), Option.getD_some, scalarAt,
     Base.Keccak.elementBytes_elementOfBytes (by simp [hlen]; omega), bytesAt_eq (by omega),
     show (64 : Nat) = 40 + 24 from rfl, take_split]
-  simp [List.drop_drop, Nat.add_comm]
+  simp [List.drop_drop]
 
 /-- The revealed values' bytes are the calldata's last 120. -/
 theorem values_bytes : valuesBytes d = bytesAt d 202 120 := by

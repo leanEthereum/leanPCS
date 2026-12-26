@@ -175,9 +175,9 @@ theorem claimBytes_eq {d : Bytes} (c : Evm.Claim) (pts : List Nat) (v : Nat) (hp
   rfl
 
 /-- The index commitment's root and answer, as the contract holds them: two words. -/
-def idxHead : Nat := 0x91e1f1097f27c381aba456383d094c5330634f7582f2f577d6163c8a53e47ce1
+def idxHead : Nat := 0xb7419357c93db1ec3f4ebcd41b116dc8f21acf7dd0184f1d1fb8ae56a7cf0d04
 
-def idxTail : Nat := 0xe690abf40c96e8e1868eacf7946a73c703e670f569835b34a13e08e08905ecaa
+def idxTail : Nat := 0x00ff907227dc969b6cc9c820e6183980343efafec4aa831fcc8bef21a91bfe54
 
 theorem idx_bytes_words : wordBytes (idxHead % wordModulus) ++
     wordBytes ((idxTail % wordModulus >>> 192 <<< 192) ||| idxTail % wordModulus) = Data.indexCommitment.bytes := by
@@ -207,10 +207,10 @@ theorem words_isWord (o : Out) (ho : reduceIds = some o) :
 theorem graph_claims (o : Out) (h : outClaims o = Data.graph.claims.map fun c ↦ (c.point, c.value)) :
     Data.graph.claims = [⟨.calldata 74, .calldata 106, .node 10, o.wPt.map .node, .node o.wVal⟩,
       ⟨.const idxHead, .const idxTail, .const idxTail, o.fPt.map .node, .node o.fVal⟩,
-      ⟨.calldata 114, .calldata 146, .node 15, o.cPt.map .node, .node o.cVal⟩] := by
+      ⟨.calldata 138, .calldata 170, .node 15, o.cPt.map .node, .node o.cVal⟩] := by
   have hh : Data.graph.claims.map (fun c ↦ (c.rootHead, c.rootTail, c.ood)) =
       [(.calldata 74, .calldata 106, .node 10), (.const idxHead, .const idxTail, .const idxTail),
-        (.calldata 114, .calldata 146, .node 15)] := by decide +kernel
+        (.calldata 138, .calldata 170, .node 15)] := by decide +kernel
   generalize Data.graph.claims = l at h hh ⊢
   rcases l with _ | ⟨⟨a0, b0, o0, p0, v0⟩, _ | ⟨⟨a1, b1, o1, p1, v1⟩, _ | ⟨⟨a2, b2, o2, p2, v2⟩, _ | ⟨c3, l⟩⟩⟩⟩ <;>
     simp only [outClaims, List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false,
