@@ -69,17 +69,17 @@ theorem frame_hitA {T : LeanPcs.PermutationTranscript} {c : Circuit} {lab stream
     (hk : KChain T (stateOf d0) (Pi2.Sound.segs stream 0 0 Pi2.Sound.headBlocks) sts)
     (hh : headOfRs statement (Pi2.Sound.results stream 0 Pi2.Sound.headBlocks sts) = some h)
     (hb : h.alpha ∈ Pi2.Complete.alphaBad c) : HitA T c := by
-  have hs : Pi2.Sound.segs stream 0 0 Pi2.Sound.headBlocks =
-      [slice stream 0 184, slice stream 184 184, slice stream 184 248] := by
+  have hs : Pi2.Sound.segs stream 0 0 Pi2.Sound.headBlocks = [slice stream 0 184, slice stream 184 248] := by
     have h1 : 184 ≤ stream.length := by omega
     simp [Pi2.Sound.segs, Pi2.Sound.headBlocks, h1, hlen]
   rw [hs] at hk
-  obtain ⟨e1, r1, k1, rfl, e2, r2, k2, rfl, e3, r3, k3, rfl, rfl⟩ := hk
+  obtain ⟨s1, r1, k1, rfl, s3, r3, k3, rfl, rfl⟩ := hk
   simp only [Pi2.Sound.results, Pi2.Sound.headBlocks, Pi2.Sound.chunks, headOfRs, List.headD_cons, List.tail_cons,
     Option.some.injEq] at hh
   subst hh
-  refine ⟨lab, d0, slice stream 0 184, e1, h0, k1, by simp [slice]; omega, ?_⟩
-  rw [← challengeOf_stateOf]
+  obtain ⟨e1, c1, he1⟩ := k1.chainRun
+  refine ⟨lab, d0, slice stream 0 184, e1, h0, c1, by simp [slice]; omega, ?_⟩
+  rw [← challengeOf_stateOf, ← he1]
   exact hb
 
 /-- **The frame check, recorded**: where it draws a head, the frame parses, its claim is π2's, and the head is its
@@ -202,21 +202,22 @@ theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.
   refine alwaysR_lift_bind (R := fun a T ↦ ∃ d0, ChainRun T ((instOf d b).spec.fold.name ++ (instOf d b).iv ++
     (claimOf b.choice).bytes) d0 ∧ a = stateOf d0) _ (always_recorded_schain _) fun seed T0 ⟨d0, h0, e0⟩ ↦ ?_
   refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun wCom T1 ↦ ?_
-  refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d1 d2,
-      ChainRun T (seed ++ (readsOf d b ++ comBytes wCom.commitment)) d1 ∧
-      ChainRun T (stateOf d1 ++ []) d2 ∧ o = some ((Pi1.challengeOf (stateOf d1), Pi1.challengeOf (stateOf d2)),
+  refine alwaysR_someOr_bind (R := fun o T ↦ ∃ r1,
+      RChain T (seed ++ (readsOf d b ++ comBytes wCom.commitment)) r1 ∧
+      o = some ((Pi2.Sound.chalOf r1, Pi1.challengeAt r1 1),
         ({ data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
-           absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } : Chan)))
-    _ _ (always_recorded_midWQ _ _ _) (fun T ⟨_, _, _, _, h⟩ ↦ absurd h (by simp)) fun r1 T2 ⟨d1, d2, h1, h2, hr1⟩ ↦ ?_
+           absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := r1.take Spec.Pi1.stateBytes } :
+          Chan)))
+    _ _ (always_recorded_midWQ _ _ _) (fun T ⟨_, _, h⟩ ↦ absurd h (by simp)) fun r1' T2 ⟨r1, h1, hr1⟩ ↦ ?_
   obtain rfl := Option.some.inj hr1
   refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun qCom T3 ↦ ?_
   have ht := always_recorded_tailQ (instOf d b) hf (wOf d b) (claimOf b.choice).bytes (readsOf d b)
-    (Pi1.challengeOf (stateOf d1)) (Pi1.challengeOf (stateOf d2)) qCom.commitment
+    (Pi2.Sound.chalOf r1) (Pi1.challengeAt r1 1) qCom.commitment
     { data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
-      absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } rfl rfl
+      absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := r1.take Spec.Pi1.stateBytes } rfl rfl
   unfold Pi2.Sound.runC at ht
   refine alwaysR_someOr_bind (R := fun o T ↦ ∀ r, o = some r → ∃ d3,
-      ChainRun T (stateOf d2 ++ comBytes qCom.commitment) d3 ∧
+      ChainRun T (r1.take Spec.Pi1.stateBytes ++ comBytes qCom.commitment) d3 ∧
       r.2.data = readsOf d b ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
         Pi2.Complete.Alg.tailBytes (Pi2.Complete.Alg.foldInputsOf (instOf d b).circuit (wOf d b)
           (Pi1.challengeOf (stateOf d3)))) _ _ ht
@@ -238,8 +239,8 @@ theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.
         (chalOf d3) := by
       rw [hdata, challengeOf_stateOf]; rfl
     rw [hs] at hk hv
-    exact ⟨_, b.publicInput, readsOf d b, wCom.commitment, qCom.commitment, wOf d b, d0, d1, d2, d3, d0', sts, hreads,
-      h0.mono fun e he ↦ by simp [he], h1.mono fun e he ↦ by simp [he], h2.mono fun e he ↦ by simp [he],
+    exact ⟨_, b.publicInput, readsOf d b, wCom.commitment, qCom.commitment, wOf d b, d0, r1, d3, d0', sts, hreads,
+      h0.mono fun e he ↦ by simp [he], h1.mono fun e he ↦ by simp [he],
       h3.mono fun e he ↦ by simp [he], h0'.mono fun e he ↦ by simp [he], hk.mono fun e he ↦ by simp [he], hv.symm⟩
   exact (alwaysR_after_verify d program b hr wCom qCom r2.2.data (by omega) reduced).mono
     fun _ _ h hc ↦ Or.inr ((h hc).mono fun e he ↦ by simp [he])

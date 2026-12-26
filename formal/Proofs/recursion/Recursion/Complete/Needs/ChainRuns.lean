@@ -6,10 +6,11 @@ public import Pi1.Complete.Bad.Bus.First.Bytes
 /-!
 # π2's honest chain, recorded
 
-The chain's calls of the honest run as runs of its record (`PcsUse.TranscriptChain.ChainRun`): the chain's state
-itself (`always_recorded_schain`); the prover's draws of `α, γ` (`midWQ`, `always_recorded_midWQ`) and of `t` with the
-stream it leaves (`tailQ`, `always_recorded_tailQ`); a chain over segments (`KChain`, `always_recorded_chainK`), which
-π2's verifier is at either fold (`Pi2.Sound.verifyWith_eq`, `always_recorded_verifyWith`).
+The chain's calls of the honest run as runs of its record (`PcsUse.TranscriptChain.ChainRun`, and with its whole rate
+`RChain`): the chain's state itself (`always_recorded_schain`) or rate (`always_recorded_rchain`); the prover's draw of
+`α, γ` from one rate (`midWQ`, `always_recorded_midWQ`) and of `t` with the stream it leaves (`tailQ`,
+`always_recorded_tailQ`); a chain of rates over segments (`KChain`, `always_recorded_chainK`), which π2's verifier is at
+either fold (`Pi2.Sound.verifyWith_eq`, `always_recorded_verifyWith`).
 -/
 
 @[expose] public section
@@ -37,6 +38,38 @@ theorem always_recorded_schain (x : Bytes) :
   (PcsUse.Rate.always_recorded_chainStateWith x).mono fun _ ⟨t, ht, he⟩ ↦
     ⟨_, ⟨t, ht, rfl⟩, by rw [he, PcsUse.Rate.stateOfA_eq, stateOf, Pi1.Complete.Bad.digestBytes_symm]⟩
 
+/-- **A chain run with its rate**: the sponge run of `x` with the chain's suffix byte, `r` its final state's rate. -/
+def RChain (T : LeanPcs.PermutationTranscript) (x r : Bytes) : Prop :=
+  ∃ t, PcsUse.RunIn (PcsUse.FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.chainTag])) t ∧
+    r = PcsUse.Rate.rateOf t.1
+
+theorem RChain.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x r : Bytes} (hr : RChain T x r) :
+    RChain T' x r :=
+  let ⟨t, ht, he⟩ := hr
+  ⟨t, ht.mono fun _ hp ↦ PcsUse.FwdIn.mono h hp, he⟩
+
+/-- **A rate run is a chain run of its state**: the rate's first `40` bytes are the answer's state. -/
+theorem RChain.chainRun {T : LeanPcs.PermutationTranscript} {x r : Bytes} (h : RChain T x r) :
+    ∃ d, ChainRun T x d ∧ r.take Spec.Pi1.stateBytes = stateOf d := by
+  obtain ⟨t, ht, rfl⟩ := h
+  refine ⟨_, ⟨t, ht, rfl⟩, ?_⟩
+  change PcsUse.Rate.stateOfA t.1 = _
+  rw [PcsUse.Rate.stateOfA_eq, stateOf, Pi1.Complete.Bad.digestBytes_symm]
+
+/-- **A message's rate is unique** in a capacity-clean transcript. -/
+theorem RChain.uniq {T : LeanPcs.PermutationTranscript} (hc : ¬ PcsUse.CapBad T) {x r r' : Bytes} (h : RChain T x r)
+    (h' : RChain T x r') : r = r' := by
+  obtain ⟨t, ht, rfl⟩ := h
+  obtain ⟨t', ht', rfl⟩ := h'
+  have e := (PcsUse.Rate.rateAnswersOf_of_run hc ht).symm.trans (PcsUse.Rate.rateAnswersOf_of_run hc ht')
+  rw [Option.some.inj e]
+
+/-- **The chain's rate computed in a game is a run of its record.** -/
+theorem always_recorded_rchain (x : Bytes) :
+    Always (recorded (Spec.Pi1.chainRateWith Rpm.queryPermutation x)) fun p ↦
+      RChain (LeanPcs.commitQueries p.2) x p.1 :=
+  PcsUse.Rate.always_recorded_chainRateWith x
+
 /-! ## The prover's draws -/
 
 section Draws
@@ -51,22 +84,21 @@ theorem slice_mid4 (A1 A2 F S : Bytes) :
   rw [List.drop_left' (by simp), show A1.length + A2.length + F.length + S.length - (A1.length + A2.length) =
     (F ++ S).length by simp; omega, List.take_length]
 
-/-- **`α, γ` drawn**: the state hashed with the reads and `W`'s commitment, then the new state alone. -/
+/-- **`α, γ` drawn**: the state hashed with the reads and `W`'s commitment, both read off the rate. -/
 theorem runC_midWQ (seed reads : Bytes) (wc : Spec.LeanPcs.Commitment) :
     runC (midWQ π wc) (chan0 seed reads) = (do
-      let st1 ← Spec.Pi1.chainStateWith π (seed ++ (reads ++ comBytes wc))
-      let st2 ← Spec.Pi1.chainStateWith π (st1 ++ [])
-      pure (some ((Pi1.challengeOf st1, Pi1.challengeOf st2),
+      let r1 ← Spec.Pi1.chainRateWith π (seed ++ (reads ++ comBytes wc))
+      pure (some ((Pi2.Sound.chalOf r1, Pi1.challengeAt r1 1),
         ({ data := reads ++ comBytes wc, cursor := (reads ++ comBytes wc).length,
-           absorbed := (reads ++ comBytes wc).length, state := st2 } : Chan))) : m (Option ((E × E) × Chan))) := by
+           absorbed := (reads ++ comBytes wc).length, state := r1.take Spec.Pi1.stateBytes } : Chan))) :
+      m (Option ((E × E) × Chan))) := by
   unfold midWQ
   rw [runC_bind, Pi2.Complete.Alg.runC_send, pure_bind]
-  simp only [runC_bind, runC_sample, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply, runC_pure,
-    chan0, Chan.init, List.nil_append, Nat.zero_add]
+  simp only [Pi2.Sound.runC_samplePair, map_eq_bind_pure_comp, chan0, Chan.init, List.nil_append, Nat.zero_add]
   have e : slice (reads ++ comBytes wc) 0 (reads.length + (comBytes wc).length) = reads ++ comBytes wc :=
     Pi2.Complete.Alg.slice_all _ _ (by simp)
   rw [e]
-  simp [slice]
+  simp only [List.length_append, Function.comp_def]
 
 /-- **`t` drawn and the fold values sent**: the state hashed with `Q`'s commitment; the stream then holds the fold
 values and `σ(t)` (`Pi2.Complete.Alg.tailBytes`). -/
@@ -93,16 +125,17 @@ end Draws
 
 /-! ## Recorded -/
 
-/-- **A chain's runs**: each state the answer to the one before with its segment. -/
+/-- **A chain's runs**: each rate the run of the state before (the start, then the rate's first `40` bytes) with its
+segment. -/
 def KChain (T : LeanPcs.PermutationTranscript) : Bytes → List Bytes → List Bytes → Prop
   | _, [], sts => sts = []
   | st, seg :: segs, sts =>
-    ∃ d rest, ChainRun T (st ++ seg) d ∧ sts = stateOf d :: rest ∧ KChain T (stateOf d) segs rest
+    ∃ r rest, RChain T (st ++ seg) r ∧ sts = r :: rest ∧ KChain T (r.take Spec.Pi1.stateBytes) segs rest
 
 theorem KChain.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') :
     ∀ {st : Bytes} {segs sts : List Bytes}, KChain T st segs sts → KChain T' st segs sts
   | _, [], _, hc => hc
-  | _, _ :: _, _, ⟨d, rest, hr, he, hc⟩ => ⟨d, rest, hr.mono h, he, KChain.mono h hc⟩
+  | _, _ :: _, _, ⟨r, rest, hr, he, hc⟩ => ⟨r, rest, hr.mono h, he, KChain.mono h hc⟩
 
 /-- **A chain computed in a game is its record's runs.** -/
 theorem always_recorded_chainK :
@@ -115,32 +148,25 @@ theorem always_recorded_chainK :
     rfl
   | seg :: segs, st => by
     simp only [Pi2.Sound.chainWith]
-    refine PcsUse.always_recorded_bind (always_recorded_schain _) fun p hp ↦ ?_
-    refine PcsUse.always_recorded_bind (always_recorded_chainK segs p.1) fun q hq ↦ ?_
+    refine PcsUse.always_recorded_bind (always_recorded_rchain _) fun p hp ↦ ?_
+    refine PcsUse.always_recorded_bind (always_recorded_chainK segs (p.1.take Spec.Pi1.stateBytes)) fun q hq ↦ ?_
     rw [PcsUse.recorded_pure]
-    obtain ⟨d, hd, he⟩ := hp
-    refine ⟨d, q.1, hd.mono fun e he' ↦ ?_, by rw [he], ?_⟩
+    refine ⟨p.1, q.1, hp.mono fun e he' ↦ ?_, rfl, ?_⟩
     · simp only [List.append_nil]
       exact mem_commitQueries_append_left he'
-    · rw [← he]
-      exact hq.mono fun e he' ↦ by simp only [List.append_nil]; exact mem_commitQueries_append_right he'
+    · exact hq.mono fun e he' ↦ by simp only [List.append_nil]; exact mem_commitQueries_append_right he'
 
-/-- **`α, γ` drawn, recorded.** -/
+/-- **`α, γ` drawn, recorded**: one rate. -/
 theorem always_recorded_midWQ (seed reads : Bytes) (wc : Spec.LeanPcs.Commitment) :
     Always (recorded (runC (midWQ Rpm.queryPermutation wc) (chan0 seed reads))) fun p ↦
-      ∃ d1 d2, ChainRun (LeanPcs.commitQueries p.2) (seed ++ (reads ++ comBytes wc)) d1 ∧
-        ChainRun (LeanPcs.commitQueries p.2) (stateOf d1 ++ []) d2 ∧
-        p.1 = some ((Pi1.challengeOf (stateOf d1), Pi1.challengeOf (stateOf d2)),
+      ∃ r1, RChain (LeanPcs.commitQueries p.2) (seed ++ (reads ++ comBytes wc)) r1 ∧
+        p.1 = some ((Pi2.Sound.chalOf r1, Pi1.challengeAt r1 1),
           ({ data := reads ++ comBytes wc, cursor := (reads ++ comBytes wc).length,
-             absorbed := (reads ++ comBytes wc).length, state := stateOf d2 } : Chan)) := by
+             absorbed := (reads ++ comBytes wc).length, state := r1.take Spec.Pi1.stateBytes } : Chan)) := by
   rw [runC_midWQ]
-  refine PcsUse.always_recorded_bind (always_recorded_schain _) fun p ⟨d1, h1, e1⟩ ↦ ?_
-  refine PcsUse.always_recorded_bind (always_recorded_schain _) fun q ⟨d2, h2, e2⟩ ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_rchain _) fun p hp ↦ ?_
   rw [PcsUse.recorded_pure]
-  refine ⟨d1, d2, h1.mono fun e he ↦ mem_commitQueries_append_left he, ?_, ?_⟩
-  · rw [e1] at h2
-    exact h2.mono fun e he ↦ by simp only [List.append_nil]; exact mem_commitQueries_append_right he
-  · rw [e1, e2]
+  exact ⟨p.1, hp.mono fun e he ↦ mem_commitQueries_append_left he, rfl⟩
 
 /-- **`t` drawn and the fold sent, recorded**: the stream the channel then holds. -/
 theorem always_recorded_tailQ (inst : Instance) (hf : inst.spec.fold = .values) (w : Array K) (claim reads : Bytes)
@@ -166,7 +192,7 @@ theorem always_recorded_tailQ (inst : Instance) (hf : inst.spec.fold = .values) 
   exact Option.some.inj e3
 
 /-- **π2's verifier, recorded**, either fold: its label's run, its chain's runs over the stream's segments, the
-reduction off the chain's states. -/
+reduction off the chain's rates. -/
 theorem always_recorded_verifyWith {F : Fold} (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash])
     (hf : inst.spec.fold = F) (hl : inst.spec.logRow = Pi2.Sound.foldLogRow F) (claim stream publicInput : Bytes)
     (hp : publicInputOf claim = some publicInput) :

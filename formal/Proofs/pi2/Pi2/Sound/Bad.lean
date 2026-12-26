@@ -6,10 +6,11 @@ import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Ring
 
 /-!
-# The round of `α`, then `γ`, drawn one after the other
+# The round of `α, γ`
 
-The verifier draws `α`, then `γ` (`Spec.Pi2.reduceAnyWith`); for the Fiat–Shamir argument each draw needs its own bad
-set. Away from the poles `LCOK` at `α` is the pole sum of the residues vanishing (`lcOK_iff_poleSum`), and the
+The verifier draws `α, γ` from one hash (`Spec.Pi2.reduceAnyWith`, `samplePairWith`); the round's bad pairs are those
+whose `α` is bad at every `γ`, and, at any other `α`, those whose `γ` is bad at it (`card_roundBad_zero_le` sums them).
+Away from the poles `LCOK` at `α` is the pole sum of the residues vanishing (`lcOK_iff_poleSum`), and the
 residues are polynomials in `γ` of degree at most `d` (`Pi2.Piop.pushG`, `d = maxGamma`), so the pole sum is one in
 `γ` too (`poleG`):
 

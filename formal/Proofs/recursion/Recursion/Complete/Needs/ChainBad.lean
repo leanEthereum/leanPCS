@@ -16,9 +16,8 @@ message `m`, given the evaluations `H` before it, is bad when
 
 * `alphaB`: its challenge is a degenerate `α` (`Pi2.Complete.alphaBad`) of π2's circuit at π1's setup commitment read
   off `H` (`c1At`: leanPCS's honest commitment of π1's setup words, recomputed from `H`'s answers);
-* `tB`: `m` starts with the state of an earlier chain answer to a message (`prevOf`: the `γ`-message, whose first
-  `40` bytes are `α`'s state), and its challenge is a degenerate `t` (`Pi2.Complete.Alg.tBad`) at that `α`, at the
-  circuit `H` gives;
+* `tB`: its challenge is a degenerate `t` (`Pi2.Complete.Alg.tBad`) at the `α` of the state `m` starts with (`α, γ`'s
+  answer's), at the circuit `H` gives;
 * `leafB`: its state begins a leaf of π1's setup commitment (fixed by the program);
 * `stateBad` (`PcsUse.TranscriptChain`): a state used before it was drawn, or an answer repeated.
 
@@ -66,11 +65,10 @@ attribute [local irreducible] c1At
 def alphaB : BadSet := fun H _ e ↦
   ∃ c1, c1At d program H = some c1 ∧ chalOf e ∈ Pi2.Complete.alphaBad (Security.Recursion.circuitAt d c1)
 
-/-- **A degenerate `t`** at the `α` whose state starts the earlier message whose answer's state the message starts
-with. -/
+/-- **A degenerate `t`** at the `α` of the state the message starts with. -/
 def tB : BadSet := fun H m e ↦
-  ∃ p c1, prevOf H (m.take 40) = some p ∧ c1At d program H = some c1 ∧
-    chalOf e ∈ Pi2.Complete.Alg.tBad (Security.Recursion.circuitAt d c1) (chalOfState (p.1.take 40))
+  ∃ c1, c1At d program H = some c1 ∧
+    chalOf e ∈ Pi2.Complete.Alg.tBad (Security.Recursion.circuitAt d c1) (chalOfState (m.take 40))
 
 /-- **A state beginning a leaf** of π1's setup commitment. -/
 def leafB : BadSet := fun _ _ e ↦
@@ -111,22 +109,18 @@ theorem card_alphaB_le (hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.c
 
 open Classical in
 theorem card_tB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (tB d program H m)).card ≤ 2 ^ 28 * 2 ^ 128 := by
-  rcases hp : prevOf H (m.take 40) with _ | p
-  · rw [PcsUse.Chain.card_filter_false fun e ⟨q, _, hq, _⟩ ↦ by rw [hp] at hq; cases hq]
-    exact Nat.zero_le _
   rcases hc : c1At d program H with _ | c1
-  · rw [PcsUse.Chain.card_filter_false fun e ⟨_, c, _, hc', _⟩ ↦ by rw [hc] at hc'; cases hc']
+  · rw [PcsUse.Chain.card_filter_false fun e ⟨c, hc', _⟩ ↦ by rw [hc] at hc'; cases hc']
     exact Nat.zero_le _
   have e' : Finset.univ.filter (tB d program H m) = Finset.univ.filter fun e ↦
-      chalOf e ∈ Pi2.Complete.Alg.tBad (Security.Recursion.circuitAt d c1) (chalOfState (p.1.take 40)) :=
-    Finset.filter_congr fun e _ ↦ ⟨fun ⟨q, c, hq, hc', h⟩ ↦ by
-      rw [hp] at hq; rw [hc] at hc'
-      obtain rfl := Option.some.inj hq
+      chalOf e ∈ Pi2.Complete.Alg.tBad (Security.Recursion.circuitAt d c1) (chalOfState (m.take 40)) :=
+    Finset.filter_congr fun e _ ↦ ⟨fun ⟨c, hc', h⟩ ↦ by
+      rw [hc] at hc'
       obtain rfl := Option.some.inj hc'
-      exact h, fun h ↦ ⟨p, c1, hp, hc, h⟩⟩
+      exact h, fun h ↦ ⟨c1, hc, h⟩⟩
   rw [e']
   have h := (card_chal_mem_le
-    (Pi2.Complete.Alg.tBad (Security.Recursion.circuitAt d c1) (chalOfState (p.1.take 40)))).trans
+    (Pi2.Complete.Alg.tBad (Security.Recursion.circuitAt d c1) (chalOfState (m.take 40)))).trans
       (Nat.mul_le_mul_right (2 ^ 128) (Pi2.Complete.Alg.card_tBad _ _))
   convert h using 2
 

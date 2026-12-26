@@ -11,11 +11,11 @@ public import Spec.Pi2.Contract
 # π2's verifier, replayed against its contract's graph
 
 The deployed contract is compiled from π2's verifier recorded on a symbol (`pi2::contract::record_verifier`). Here the
-verifier is run again over node indices of the deployed graph (`Base.Evm.look`): every read of the stream is a
-calldata node at the stream's cursor, every challenge a `hash` node of the state and the bytes read since the last
-then its `low` node (and for `α, γ` its `wide` node of index `1`), every operation on scalars the node the recorder's folds give (`Base.Evm.add`, `mul`, …). The
-program follows `Spec.Pi2`'s verifier step by step, in the Rust's order where the two differ (a product's coefficient
-multiplies the product, `c · (a · b)`; `ρ`'s squares stop at `ρ^(2^(r−1))`).
+verifier is run again over node indices of the deployed graph (`Base.Evm.look`): every read of the stream is a calldata
+node at the stream's cursor, every challenge a `hash` node of the state and the bytes read since the last then its `low`
+node (and for `α, γ` its `wide` node of index `1`), every operation on scalars the node the recorder's folds give
+(`Base.Evm.add`, `mul`, …). The program follows `Spec.Pi2`'s verifier step by step, in the Rust's order where the two
+differ (a product's coefficient multiplies the product, `c · (a · b)`; `ρ`'s squares stop at `ρ^(2^(r−1))`).
 
 The replay depends on no calldata: it either finds every node and gives the claims' words and the nodes required
 nonzero, or fails. The kernel evaluates it at the deployed graphs (`Pi2.Contract.D8t`, `Pi2.Contract.S32`).

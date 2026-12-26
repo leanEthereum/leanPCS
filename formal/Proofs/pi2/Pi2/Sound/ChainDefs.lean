@@ -14,14 +14,14 @@ read off its message's rate answer (`chalsOf (chalCount j)`): `α, γ` (one hash
 `ρ` (`roundCount`: 3) or S32's `x` and `ρ` (4). Round `0`'s segment names `W`'s commitment, round `1`'s `Q`'s
 (`commitOfSeg`): as a π1 chain specification, `chainSpec`, whose lists and walk π2's chain reuses.
 
-**`roundBad`**: round `j`'s challenges in their bad set (`Pi2.Sound.BadSets`: in round `0`, `α` bad, or `γ` bad at
-`α`), from the stream read so far, the rates of the rounds before it and the words named. **`BadAt2 j`**: a message's rate answer is bad when the message is a chain message
-whose `j` previous messages and label the evaluations before it give (`walk`), π1's setup commitment the answers
-before it give (`c1Of`: the honest commitment recomputed, `honestCommitOf`), and for some choice of words among the
-candidates under the named roots, its challenges are in round `j`'s bad set at π2's instance of that commitment
-(`instOf`). **`fixedBad`**: a chain hash's answer whose state starts a leaf of π1's setup commitment (fixed by the
-program). **`allBad2`**: those, and π1's chain's other bad answers (`stateBad`, `rootBad`, `sameStateBad`, at
-`chainSpec` with nothing won, `rTriv`).
+**`roundBad`**: round `j`'s challenges in their bad set (`Pi2.Sound.BadSets`: in round `0`, `α` bad, or `γ` bad at `α`),
+from the stream read so far, the rates of the rounds before it and the words named. **`BadAt2 j`**: a message's rate
+answer is bad when the message is a chain message whose `j` previous messages and label the evaluations before it give
+(`walk`), π1's setup commitment the answers before it give (`c1Of`: the honest commitment recomputed, `honestCommitOf`),
+and for some choice of words among the candidates under the named roots, its challenges are in round `j`'s bad set at
+π2's instance of that commitment (`instOf`). **`fixedBad`**: a chain hash's answer whose state starts a leaf of π1's
+setup commitment (fixed by the program). **`allBad2`**: those, and π1's chain's other bad answers (`stateBad`,
+`rootBad`, `sameStateBad`, at `chainSpec` with nothing won, `rTriv`).
 -/
 
 @[expose] public section

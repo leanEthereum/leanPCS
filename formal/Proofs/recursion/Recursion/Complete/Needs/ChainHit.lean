@@ -12,12 +12,12 @@ A transcript that π1's setup commitment's record starts (`Tc`, with its facts `
 
 * **`HitA`**: a label's answer `d0`, then the answer `e` to `d0`'s state and a 184-byte segment (the reads, `W`'s
   root and answer), whose challenge is a degenerate `α` of the circuit at π1's setup commitment;
-* **`HitT`**: the answer `dγ` to a state alone (`γ`'s message), then the answer to `dγ`'s state and a 64-byte segment
-  (`Q`'s root and answer), whose challenge is a degenerate `t` at the first state's `α`.
+* **`HitT`**: an answer `dα` (`α, γ`'s), then the answer to `dα`'s state and a 64-byte segment (`Q`'s root and
+  answer), whose challenge is a degenerate `t` at `dα`'s `α`.
 
 **`hit_bad`**: each is a capacity collision or a fresh bad answer (`rBad`). Born after the setup's record, the message
-finds π1's setup commitment among the answers (`CommitFacts`), and for `t` the `γ`-message whose state it starts with
-(`prevOf_eq`); born inside it, it begins a leaf of π1's setup commitment (a chain message is no other hash's message,
+finds π1's setup commitment among the answers (`CommitFacts`), and for `t` its `α` in the state it starts with; born
+inside it, it begins a leaf of π1's setup commitment (a chain message is no other hash's message,
 `CommitFacts`), so the state it starts with does (`leafB` at that state's birth).
 -/
 
@@ -29,9 +29,8 @@ open Spec Spec.Pi2 LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
-open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad length_stateOf)
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf stateBad length_stateOf)
 open PcsUse.Chain (Born)
-open PcsUse.TranscriptChain (born_before prevOf_eq)
 open PcsUse.Chain (born_of_answer not_bad_of_born)
 
 variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
@@ -42,10 +41,10 @@ def HitA (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ lab d0 seg e, ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ seg) e ∧ seg.length = 184 ∧
     chalOf e ∈ Pi2.Complete.alphaBad c
 
-/-- **A degenerate `t`**: `γ`'s answer to a state alone, then the answer to `γ`'s state and a 64-byte segment, its
-challenge in `tBad c α` at the first state's `α`. -/
+/-- **A degenerate `t`**: `α, γ`'s answer, then the answer to its state and a 64-byte segment, its challenge in
+`tBad c α` at its `α`. -/
 def HitT (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
-  ∃ dα dγ seg dt, ChainRun T (stateOf dα) dγ ∧ ChainRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
+  ∃ xα dα seg dt, ChainRun T xα dα ∧ ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 64 ∧
     chalOf dt ∈ Pi2.Complete.Alg.tBad c (chalOf dα)
 
 theorem HitA.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hA : HitA T c) : HitA T'
@@ -96,7 +95,6 @@ theorem leaf_of_born {x : Bytes} {e : Digest320} {k : ℕ} (hb : Born T (x ++ [L
 /-- **A degenerate challenge of the honest chain is a capacity collision or a fresh bad answer.** -/
 theorem hit_false (h : HitA T (Security.Recursion.circuitAt d c1) ∨ HitT T (Security.Recursion.circuitAt d c1)) :
     False := by
-  have hS := rBad_stateBad d program
   have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e → answersOf T (y ++ [LeanPcs.chainTag]) = some e :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
   -- A state beginning a leaf is a bad answer at its birth.
@@ -105,7 +103,7 @@ theorem hit_false (h : HitA T (Security.Recursion.circuitAt d c1) ∨ HitT T (Se
       False := fun hr hl ↦ by
     obtain ⟨k, b⟩ := born_of_answer hf (ans hr)
     exact not_bad_of_born hf b (Or.inr (Or.inr (Or.inl hl)))
-  rcases h with ⟨lab, d0, seg, e, h0, h1, hl, hb⟩ | ⟨dα, dγ, seg, dt, hγ, ht, hl, hb⟩
+  rcases h with ⟨lab, d0, seg, e, h0, h1, hl, hb⟩ | ⟨xα, dα, seg, dt, hα, ht, hl, hb⟩
   · obtain ⟨k, b⟩ := born_of_answer hf (ans h1)
     have hx : 40 ≤ (stateOf d0 ++ seg).length := by rw [List.length_append, length_stateOf]; omega
     rcases Nat.lt_or_ge k Tc.length with hk | hk
@@ -113,23 +111,15 @@ theorem hit_false (h : HitA T (Security.Recursion.circuitAt d c1) ∨ HitT T (Se
       rw [List.take_left' (length_stateOf d0)] at this
       exact leafAt h0 this
     · exact not_bad_of_born hf b (Or.inl ⟨c1, c1At_of_born hfacts hpre hc hf hk, hb⟩)
-  · obtain ⟨kγ, bγ⟩ := born_of_answer hf (ans hγ)
-    obtain ⟨kt, bt⟩ := born_of_answer hf (ans ht)
-    have hx : 40 ≤ (stateOf dγ ++ seg).length := by rw [List.length_append, length_stateOf]; omega
+  · obtain ⟨kt, bt⟩ := born_of_answer hf (ans ht)
+    have hx : 40 ≤ (stateOf dα ++ seg).length := by rw [List.length_append, length_stateOf]; omega
     rcases Nat.lt_or_ge kt Tc.length with hk | hk
     · have := leaf_of_born hfacts hpre hc bt hk hx
-      rw [List.take_left' (length_stateOf dγ)] at this
-      exact leafAt hγ this
-    · have hγ' : Born T (stateOf dα ++ [LeanPcs.chainTag]) dγ kγ := bγ
-      have o : kγ < kt := born_before hf hS hγ' bt hx (List.take_left' (length_stateOf dγ))
-      have hp := prevOf_eq hf hS hγ' o
-      have hm : (stateOf dγ ++ seg ++ [LeanPcs.chainTag]).take 40 = stateOf dγ :=
-        take_state_tagged _ _ (length_stateOf dγ)
-      rw [← hm] at hp
-      refine not_bad_of_born hf bt (Or.inr (Or.inl ⟨_, c1, hp, c1At_of_born hfacts hpre hc hf hk, ?_⟩))
-      have hα : (stateOf dα ++ [LeanPcs.chainTag]).take 40 = stateOf dα := List.take_left' (length_stateOf dα)
-      show chalOf dt ∈ Pi2.Complete.Alg.tBad _ (chalOfState ((stateOf dα ++ [LeanPcs.chainTag]).take 40))
-      rw [hα]
+      rw [List.take_left' (length_stateOf dα)] at this
+      exact leafAt hα this
+    · refine not_bad_of_born hf bt (Or.inr (Or.inl ⟨c1, c1At_of_born hfacts hpre hc hf hk, ?_⟩))
+      show chalOf dt ∈ Pi2.Complete.Alg.tBad _ (chalOfState ((stateOf dα ++ seg ++ [LeanPcs.chainTag]).take 40))
+      rw [take_state_tagged _ _ (length_stateOf dα)]
       exact hb
 
 end Hit

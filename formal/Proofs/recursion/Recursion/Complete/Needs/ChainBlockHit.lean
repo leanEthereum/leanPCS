@@ -7,11 +7,11 @@ public import Recursion.Complete.Needs.ChainBlockBad
 # π2's honest chain at the block fold: its degenerate challenges are bad answers
 
 In a transcript that π1's setup commitment's record starts, with `W`'s honest commitment of a witness read off its
-answers (`WFacts`), the chain's `α`-message (a state, the reads, `W`'s commitment), `γ`'s and
+answers (`WFacts`), the chain's `α`-message (a state, the reads, `W`'s commitment; `α, γ` its rate's) and
 
-* **`HitTB`**: `t`'s (`γ`'s state and a 64-byte segment), its challenge a degenerate `t` at the witness and `α`;
-* **`HitXB`**: then `x`'s (`t`'s state and a 96-byte segment), its challenge a degenerate `x` at the witness, `α`, `γ`
-  and `t`.
+* **`HitTB`**: `t`'s (`α`'s state and a 64-byte segment), its challenge a degenerate `t` at the witness and `α`;
+* **`HitXB`**: then `x`'s (`t`'s state and a 96-byte segment), its challenge a degenerate `x` at the witness, `α` and
+  `t` (at any `γ`: `Pi2.Complete.Alg.xBadBlock_gamma`).
 
 **`hit_bad_block`**: such a hit, or D8t's `HitA`, is a capacity collision or a fresh bad answer (`rBadB`). Born after
 the setup's record, the message finds the chain before it (`prevOf_eq`), π1's setup commitment, and `W`'s root at byte
@@ -46,19 +46,19 @@ theorem WFacts.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e �
 
 /-- **A degenerate `t` at the block fold.** -/
 def HitTB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
-  ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα dγ : Digest320) (seg : Bytes) (dt : Digest320),
+  ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα : Digest320) (seg : Bytes) (dt : Digest320),
     s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ ChainRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
-    ChainRun T (stateOf dα ++ []) dγ ∧ ChainRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
+    ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 64 ∧
     chalOf dt ∈ tBadBlock c w (chalOf dα)
 
 /-- **A degenerate `x` at the block fold.** -/
 def HitXB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
-  ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα dγ : Digest320) (seg : Bytes) (dt : Digest320)
+  ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα : Digest320) (seg : Bytes) (dt : Digest320)
     (seg2 : Bytes) (dx : Digest320),
     s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ ChainRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
-    ChainRun T (stateOf dα ++ []) dγ ∧ ChainRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
+    ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 64 ∧
     ChainRun T (stateOf dt ++ seg2) dx ∧ seg2.length = 96 ∧
-    chalOf dx ∈ xBadBlock c w (chalOf dα) (chalOf dγ) (chalOf dt)
+    chalOf dx ∈ xBadBlock c w (chalOf dα) 0 (chalOf dt)
 
 theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : Spec.LeanPcs.Shape}
     {words : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Commitment} (h : Pi2.Sound.honestCommitOf A shape words = some c)
@@ -141,55 +141,38 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
       have := leaf_of_born hfacts hpre hc b hk hx
       rw [List.take_left' (length_stateOf _)] at this
       exact leafAt hp this
-  rcases h with hA | ⟨s0, reads, wc, w, dα, dγ, seg, dt, h0, hr, hw, kα, kγ, kt, hl, hb⟩ |
-      ⟨s0, reads, wc, w, dα, dγ, seg, dt, seg2, dx, h0, hr, hw, kα, kγ, kt, hl, kx, hl2, hb⟩
+  rcases h with hA | ⟨s0, reads, wc, w, dα, seg, dt, h0, hr, hw, kα, kt, hl, hb⟩ |
+      ⟨s0, reads, wc, w, dα, seg, dt, seg2, dx, h0, hr, hw, kα, kt, hl, kx, hl2, hb⟩
   · exact hit_false hfacts hpre hc hR (Or.inl hA)
   · obtain ⟨ka, bα⟩ := born_of_answer hf (ans kα)
-    obtain ⟨kg, bγ⟩ := born_of_answer hf (ans kγ)
     obtain ⟨k, bt⟩ := born_of_answer hf (ans kt)
     rcases Nat.lt_or_ge k Tc.length with hk | hk
-    · exact inside kγ bt hk
-    have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.chainTag]) dγ kg := bγ
-    have o1 : ka < kg := born_before hf hS' bα bγ' (by simp [length_stateOf])
-      (by simp [length_stateOf])
-    have o2 : kg < k := born_before hf hS' bγ' bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dγ))
-    have hp := prevOf_eq hf hS' bγ' o2
-    rw [← take_state_tagged (stateOf dγ) seg (length_stateOf dγ)] at hp
-    have hq := prevOf_eq hf hS' bα (o1.trans o2)
-    have hq' : (stateOf dα ++ [] ++ [LeanPcs.chainTag]).take 40 = stateOf dα := by
-      simp [List.take_left' (length_stateOf dα)]
-    rw [← hq'] at hq
-    have hwk := wAt_of_born hc hf h16 h36 hv h0 hr hw bα (o1.trans o2) bt.lt.le
-    refine not_bad_of_born hf bt (Or.inr (Or.inl ⟨_, _, wc.root, c1, hp, hq, rootOfMsg_alpha s0 reads h0 hr wc,
+    · exact inside kα bt hk
+    have o1 : ka < k := born_before hf hS' bα bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dα))
+    have hp := prevOf_eq hf hS' bα o1
+    rw [← take_state_tagged (stateOf dα) seg (length_stateOf dα)] at hp
+    have hwk := wAt_of_born hc hf h16 h36 hv h0 hr hw bα o1 bt.lt.le
+    refine not_bad_of_born hf bt (Or.inr (Or.inl ⟨_, wc.root, c1, hp, rootOfMsg_alpha s0 reads h0 hr wc,
       c1At_of_born hfacts hpre hc hR hk, ?_⟩))
-    rw [hwk, hq', ← chalOf_eq_state]
+    rw [hwk, take_state_tagged (stateOf dα) seg (length_stateOf dα), ← chalOf_eq_state]
     exact hb
   · obtain ⟨ka, bα⟩ := born_of_answer hf (ans kα)
-    obtain ⟨kg, bγ⟩ := born_of_answer hf (ans kγ)
     obtain ⟨k3, bt⟩ := born_of_answer hf (ans kt)
     obtain ⟨k, bx⟩ := born_of_answer hf (ans kx)
     rcases Nat.lt_or_ge k Tc.length with hk | hk
     · exact inside kt bx hk
-    have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.chainTag]) dγ kg := bγ
-    have o1 : ka < kg := born_before hf hS' bα bγ' (by simp [length_stateOf])
-      (by simp [length_stateOf])
-    have o2 : kg < k3 := born_before hf hS' bγ' bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dγ))
+    have o2 : ka < k3 := born_before hf hS' bα bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dα))
     have o3 : k3 < k := born_before hf hS' bt bx (by simp [length_stateOf]) (List.take_left' (length_stateOf dt))
     have hp := prevOf_eq hf hS' bt o3
     rw [← take_state_tagged (stateOf dt) seg2 (length_stateOf dt)] at hp
-    have hq := prevOf_eq hf hS' bγ' (o2.trans o3)
-    have hpt : (stateOf dγ ++ seg ++ [LeanPcs.chainTag]).take 40 = stateOf dγ :=
-      take_state_tagged (stateOf dγ) seg (length_stateOf dγ)
+    have hq := prevOf_eq hf hS' bα (o2.trans o3)
+    have hpt : (stateOf dα ++ seg ++ [LeanPcs.chainTag]).take 40 = stateOf dα :=
+      take_state_tagged (stateOf dα) seg (length_stateOf dα)
     rw [← hpt] at hq
-    have hs := prevOf_eq hf hS' bα ((o1.trans o2).trans o3)
-    have hq' : (stateOf dα ++ [] ++ [LeanPcs.chainTag]).take 40 = stateOf dα := by
-      simp [List.take_left' (length_stateOf dα)]
-    rw [← hq'] at hs
-    have hwk := wAt_of_born hc hf h16 h36 hv h0 hr hw bα ((o1.trans o2).trans o3) bx.lt.le
-    refine not_bad_of_born hf bx (Or.inr (Or.inr (Or.inl ⟨_, _, _, wc.root, c1, hp, hq, hs,
+    have hwk := wAt_of_born hc hf h16 h36 hv h0 hr hw bα (o2.trans o3) bx.lt.le
+    refine not_bad_of_born hf bx (Or.inr (Or.inr (Or.inl ⟨_, _, wc.root, c1, hp, hq,
       rootOfMsg_alpha s0 reads h0 hr wc, c1At_of_born hfacts hpre hc hR hk, ?_⟩)))
-    rw [hwk, hq', hpt, take_state_tagged (stateOf dt) seg2 (length_stateOf dt), ← chalOf_eq_state,
-      ← chalOf_eq_state, ← chalOf_eq_state]
+    rw [hwk, hpt, take_state_tagged (stateOf dt) seg2 (length_stateOf dt), ← chalOf_eq_state, ← chalOf_eq_state]
     exact hb
 
 end Hit
