@@ -5,9 +5,9 @@ public import Recursion.Complete.Needs.ChainFrame
 /-!
 # The prover's verifier refusing its own stream
 
-**`HitV`**: in a transcript, the prover's chain (its label's run, then `α`'s, `γ`'s and `t`'s) and the verifier's
-(its label's run and its chain over the honest stream's segments), the verifier's reduction off its states refused.
-**`hitV_hit`**: off capacity collisions and fresh bad answers, the verifier's states are the prover's, so its
+**`HitV`**: in a transcript, the prover's chain (its label's run, then `α, γ`'s rate and `t`'s) and the verifier's
+(its label's run and its chain of rates over the honest stream's segments), the verifier's reduction off its rates
+refused. **`hitV_hit`**: off capacity collisions and fresh bad answers, the verifier's rates are the prover's, so its
 reduction refused at a degenerate `α` or `t` (`verifyCore_refused`): a hit `HitA` or `HitT`.
 -/
 
@@ -34,10 +34,10 @@ def honestStream (c : Circuit) (reads : Bytes) (wc qc : Spec.LeanPcs.Commitment)
 
 /-- **The prover's verifier refusing its own stream, in a transcript.** -/
 def HitV (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
-  ∃ (lab publicInput reads : Bytes) (wc qc : Spec.LeanPcs.Commitment) (w : Array K) (d0 d1 d2 d3 d0' : Digest320)
-    (sts : List Bytes), reads.length = 120 ∧
-    ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ (reads ++ comBytes wc)) d1 ∧ ChainRun T (stateOf d1 ++ []) d2 ∧
-    ChainRun T (stateOf d2 ++ comBytes qc) d3 ∧ ChainRun T lab d0' ∧
+  ∃ (lab publicInput reads : Bytes) (wc qc : Spec.LeanPcs.Commitment) (w : Array K) (d0 : Digest320) (r1 : Bytes)
+    (d3 d0' : Digest320) (sts : List Bytes), reads.length = 120 ∧
+    ChainRun T lab d0 ∧ RChain T (stateOf d0 ++ (reads ++ comBytes wc)) r1 ∧
+    ChainRun T (r1.take Spec.Pi1.stateBytes ++ comBytes qc) d3 ∧ ChainRun T lab d0' ∧
     KChain T (stateOf d0') (Pi2.Sound.segs (honestStream c reads wc qc w (chalOf d3)) 0 0
       (Pi2.Sound.blocksOf .values)) sts ∧
     Pi2.Sound.verifyCore .values (VerifierSpec.of c) (statementWords publicInput)
@@ -54,7 +54,7 @@ theorem tailBytes_length {c : Circuit} (hl3 : c.logRow = 3) (w : Array K) (t : E
 theorem hitV_hit {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {T : LeanPcs.PermutationTranscript}
     {c : Circuit} (S : Pi2.Piop.Shape c) (h16 : minLogStack ≤ c.logN) (h24 : c.logN ≤ 24) (hl3 : c.logRow = 3)
     (hc : ¬ PcsUse.CapBad T) (hf : ¬ FreshBad (rBad d program) T) (h : HitV T c) : HitA T c ∨ HitT T c := by
-  obtain ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d0', sts, hreads, h0, h1, h2, h3, h0', hch, hv⟩ := h
+  obtain ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d0', sts, hreads, h0, h1, h3, h0', hch, hv⟩ := h
   have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e → answersOf T (y ++ [LeanPcs.chainTag]) = some e :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
   have uniq : ∀ {y : Bytes} {a b : Digest320}, ChainRun T y a → ChainRun T y b → a = b :=
@@ -62,29 +62,26 @@ theorem hitV_hit {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Progra
   have e0 := uniq h0' h0
   subst e0
   have hsegs : Pi2.Sound.segs (honestStream c reads wc qc w (chalOf d3)) 0 0 (Pi2.Sound.blocksOf .values) =
-      [reads ++ comBytes wc, [], comBytes qc,
+      [reads ++ comBytes wc, comBytes qc,
         Pi2.Complete.Alg.tailBytes (Pi2.Complete.Alg.foldInputsOf c w (chalOf d3))] :=
     Pi2.Complete.Alg.segs_honest _ _ _ _ hreads (comBytes_length _) (comBytes_length _) (tailBytes_length hl3 _ _)
   rw [hsegs] at hch
-  obtain ⟨e1, r1, k1, rfl, e2, r2, k2, rfl, e3, r3, k3, rfl, e4, r4, k4, rfl, rfl⟩ := hch
-  have u1 := uniq k1 h1
+  obtain ⟨s1, r1', k1, rfl, s3, r3', k3, rfl, s4, r4', k4, rfl, rfl⟩ := hch
+  have u1 := RChain.uniq hc k1 h1
   subst u1
-  have u2 := uniq k2 h2
-  subst u2
-  have u3 := uniq k3 h3
+  obtain ⟨e1, c1, he1⟩ := k1.chainRun
+  obtain ⟨e3, c3, he3⟩ := k3.chainRun
+  have u3 := uniq c3 h3
   subst u3
-  have hv' : Pi2.Sound.verifyCore .values (VerifierSpec.of c) (statementWords P)
-      (reads ++ Pi2.Complete.Alg.comBytes wc ++ Pi2.Complete.Alg.comBytes qc ++
-        Pi2.Complete.Alg.tailBytes (Pi2.Complete.Alg.foldInputsOf c w (Pi1.challengeOf (stateOf e3))))
-      [stateOf e1, stateOf e2, stateOf e3, stateOf e4] = none := by
-    rw [challengeOf_stateOf]
-    exact hv
-  rcases verifyCore_refused S h16 h24 hl3 P reads hreads wc qc w _ _ _ _ hv' with ha | ht
-  · rw [challengeOf_stateOf] at ha
-    exact Or.inl ⟨lab, d0', reads ++ comBytes wc, e1, h0', k1, by simp [hreads, comBytes_length], ha⟩
-  · rw [challengeOf_stateOf, challengeOf_stateOf] at ht
-    rw [List.append_nil] at k2
-    exact Or.inr ⟨e1, e2, comBytes qc, e3, k2, k3, comBytes_length _, ht⟩
+  have hc3 : Pi2.Sound.chalOf s3 = chalOf e3 := by rw [Pi2.Sound.chalOf, he3, challengeOf_stateOf]
+  have hc1 : Pi2.Sound.chalOf s1 = chalOf e1 := by rw [Pi2.Sound.chalOf, he1, challengeOf_stateOf]
+  rw [← hc3] at hv
+  rcases verifyCore_refused S h16 h24 hl3 P reads hreads wc qc w _ _ _ hv with ha | ht
+  · rw [hc1] at ha
+    exact Or.inl ⟨lab, d0', reads ++ comBytes wc, e1, h0', c1, by simp [hreads, comBytes_length], ha⟩
+  · rw [hc1, hc3] at ht
+    rw [he1] at c3
+    exact Or.inr ⟨_, e1, comBytes qc, e3, c1, c3, comBytes_length _, ht⟩
 
 end Recursion.Complete
 

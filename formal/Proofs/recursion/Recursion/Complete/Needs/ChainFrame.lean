@@ -6,7 +6,7 @@ public import Recursion.Complete.Needs.ChainRuns
 # The frame check's head, recorded
 
 The frame check's verifier (`verifyTWith`) draws its head by a run of blocks (`headWith_eq`): its `α` is the challenge
-of the label's answer's state hashed with the stream's first 184 bytes (`always_recorded_verifyTWith`).
+of the rate of the label's answer's state hashed with the stream's first 184 bytes (`always_recorded_verifyTWith`).
 -/
 
 @[expose] public section
@@ -24,10 +24,11 @@ open PcsUse.TranscriptChain (ChainRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample runBlocks headBlocks results afterBlocks segs)
 open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
-/-- **The head from the head's blocks' reads.** -/
-def headOfRs (statement : List E) : List (List Bytes × E) → Option Head
-  | [([h1, h2, h3, wh, wt, wo], alpha), (_, gamma), ([qh, qt, qo], t)] =>
-    some (Pi2.Sound.headOf statement h1 h2 h3 wh wt wo qh qt qo alpha gamma t)
+/-- **The head from the head's blocks' reads**: `α, γ` off the first rate, `t` off the second. -/
+def headOfRs (statement : List E) : List (List Bytes × Bytes) → Option Head
+  | [([h1, h2, h3, wh, wt, wo], ag), ([qh, qt, qo], t)] =>
+    some (Pi2.Sound.headOf statement h1 h2 h3 wh wt wo qh qt qo (Pi2.Sound.chalOf ag) (Pi1.challengeAt ag 1)
+      (Pi2.Sound.chalOf t))
   | _ => none
 
 section Head
@@ -38,7 +39,8 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m K
 theorem headWith_eq (spec : VerifierSpec) (hr : spec.reads = [.hash, .hash, .hash]) (statement : List E) :
     headWith π spec statement = runBlocks π headBlocks >>= fun rs ↦ Pi2.Piop.liftOpt (headOfRs statement rs) := by
   unfold headWith
-  simp only [hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, bind_assoc, pure_bind]
+  simp only [hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, bind_assoc, pure_bind,
+    Pi2.Sound.sampleWith_eq, Pi2.Sound.samplePairWith_eq, map_eq_bind_pure_comp, Function.comp_apply]
   simp only [runBlocks, Pi2.Sound.block, Pi2.Sound.takes, headBlocks, List.mapM_cons, List.mapM_nil, bind_assoc,
     pure_bind]
   simp only [headOfRs, Pi2.Sound.headOf, Pi2.hashLimbs]
