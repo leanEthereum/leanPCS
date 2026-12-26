@@ -13,7 +13,7 @@ import Base.Facts
 `Spec.Membership.Build.round` (one `do` block of `for` loops, filling arrays by `set!`; ρ and π by the
 forward assignment) is cut into its loops (`Q.round`, equal by definition, `round_eq`), and each
 loop is simulated by `ChiCircuit`'s `mapM` (`sim_theta`, `sim_rhoPi`, `sim_chiA`, `sim_iotaA`), so
-`sim_round`, `sim_keccakF`, `sim_shake320`: for every message, the statement's SHAKE256-320 on
+`sim_round`, `sim_keccakF`, `sim_shake`: for every message and length read, the statement's SHAKE256 on
 wires and `ChiCircuit`'s make the same rows, in the same order, and return the same wires (read by `srcTr`).
 -/
 
@@ -448,11 +448,11 @@ theorem sim_keccakF (a : WireState) (ha : a.size = 1600) :
   obtain ⟨rfl, hs⟩ := hst
   exact sim_round s hs rc
 
-/-- **SHAKE256-320 of a one-block message on wires**: the same rows, the same digest wires. -/
-theorem sim_shake320 (m : List Spec.Membership.Src) :
-    SimR (Spec.Membership.Build.shake320 m) (ChiCircuit.Builder.shake320Block (m.map srcTr).toArray)
+/-- **SHAKE256 of a one-block message on wires**: the same rows, the same output wires. -/
+theorem sim_shake (m : List Spec.Membership.Src) (out : ℕ) :
+    SimR (Spec.Membership.Build.shake m out) (ChiCircuit.Builder.shakeBlock (m.map srcTr).toArray out)
       (fun o c => c = (o.map srcTr).toArray) := by
-  unfold Spec.Membership.Build.shake320 ChiCircuit.Builder.shake320Block
+  unfold Spec.Membership.Build.shake ChiCircuit.Builder.shakeBlock
   have hst : (Array.ofFn (n := 1600) fun i : Fin 1600 =>
       if i.val < m.length then m.getD i.val Spec.Membership.Src.zero
       else if i.val < m.length + 5 then Spec.Membership.Src.one

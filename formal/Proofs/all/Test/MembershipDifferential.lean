@@ -71,7 +71,7 @@ def small14 : Circuit :=
 def toy : Circuit :=
   let build : BuildM (List Src) := do
     let x ← (List.range (8 * Frame.h40Bytes)).mapM fun _ ↦ Build.input
-    Build.shake320 (tagBlock nodeTag ++ x ++ x)
+    Build.shake (tagBlock nodeTag ++ x ++ x) 40
   let r := (build.run Builder.new).run
   finish 17 (publicWordWires r.1) r.2
 

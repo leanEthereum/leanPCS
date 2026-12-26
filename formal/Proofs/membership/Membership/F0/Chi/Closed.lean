@@ -16,7 +16,7 @@ general arguments (nothing evaluates the `2^22`-row run):
 
 * `builder_facts`: the builder's run (`qr`: the wires of the message, the builder) is `ChiCircuit`'s, read
   by `bTr` (`ChiBridge.sim_membershipBuilder`), so what `ChiCircuit.spec_membershipBuild` proves of its rows holds of
-  the Statement's: well-formed, at most `4,127,048` rows, `10528` inputs, the wires valid, and the wires hold the
+  the Statement's: well-formed, at most `4,010,312` rows, `10528` inputs, the wires valid, and the wires hold the
   bits of the message under every valuation satisfying the rows whose input bits are a secret's;
 * the packing rows (`run_packWords`): word `J`'s `63` rows `(3, bit_{62 − i}, acc)` from `start + 63 J`, the word
   the last of them.

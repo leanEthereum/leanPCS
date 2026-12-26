@@ -13,14 +13,15 @@ public import Membership.F0.Circ.Bytes
 `right = left ⊕ differ`) computes the ordered pair. `spec_level`: a level computes
 `h40("membership-node", left ‖ right)` of the ordered pair, its sibling and direction being `321` new inputs.
 `spec_levels`: `n` levels compute the path. `spec_membershipBuild`: the rows of `membershipT` before `finishT`
-compute `y = h40("membership-y", x)` and `root`, for every valuation whose input bits are a secret's, and fit in
-`4,127,048` rows.
+compute `x`'s hash (its first `320` wires the leaf, its last `320` the tag `y`), the root and the message, for every
+valuation whose input bits are a secret's, and fit in `4,010,312` rows.
 -/
 
 namespace Membership.F0.ChiCircuit
 
 open Base.Keccak (Bits)
-open PcsCircuit (bitOf hash_congr h40_bits h40_length Secret depth)
+open PcsCircuit (bitOf hash_congr h40_bits h40_length Secret depth xh_bits leaf_length y_length bitOf_take
+  bitOf_drop)
 
 open _root_.Spec.Field Builder
 
@@ -46,7 +47,7 @@ def swapBit (node sibling : Array Src) (keep : Src) (i : Nat) : BuildM (Src × S
 def levelTail (node sibling : Array Src) (direction : Src) : BuildM (Array Src) := do
   let keep ← notG direction
   let lr ← (List.range 320).mapM (swapBit node sibling keep)
-  shake320Block (tagBlock Spec.Membership.nodeTag ++ (lr.map Prod.fst).toArray ++ (lr.map Prod.snd).toArray)
+  shakeBlock (tagBlock Spec.Membership.nodeTag ++ (lr.map Prod.fst).toArray ++ (lr.map Prod.snd).toArray) 40
 
 theorem level_eq (node : Array Src) :
     level node = (freeBits 320 >>= fun sibling => input >>= fun direction => levelTail node sibling direction) :=
@@ -110,7 +111,7 @@ theorem tagBlock_valid (tag : List UInt8) (b : Builder) (q : Nat) (hq : q < 256)
 
 theorem tagBlock_size (tag : List UInt8) : (tagBlock tag).size = 256 := by simp [tagBlock]
 
-/-- The rows of a level after its inputs: the NOT, three a bit, SHAKE256-320. -/
+/-- The rows of a level after its inputs: the NOT, three a bit, SHAKE256 read to 40 bytes. -/
 def tailRows : Nat := 1 + (3 * 320 + keccakRows true)
 
 /-- **The rest of a level**: the hash of the ordered pair, rows. -/
@@ -156,7 +157,7 @@ theorem spec_levelTail {node sibling : Array Src} {direction : Src} {b : Builder
   have hsize : (tagBlock Spec.Membership.nodeTag ++ (lr.map Prod.fst).toArray ++
       (lr.map Prod.snd).toArray).size = 8 * 112 := by
     simp [tagBlock_size, hlen]
-  refine (spec_shake320Block true hg2.wf hsize (by norm_num) (fun p hp => ?_)
+  refine (spec_shakeBlock 40 (by norm_num) true hg2.wf hsize (by norm_num) (fun p hp => ?_)
     (fun _ => ⟨by norm_num, fun p h1 h2 => ?_⟩)).mono
     (Nat.le_refl _) fun out b3 hg3 hout k hk => ⟨fun _ => (hout k hk).1 rfl, (hout k hk).2.congr fun v hv => ?_⟩
   · rw [hsplit]
@@ -241,9 +242,9 @@ theorem spec_level {node : Array Src} {b : Builder} (hb : WF b)
 
 /-! ## The path -/
 
-/-- SHAKE256-320's block returns `320` wires. -/
-theorem shake320Block_size (M : Array Src) (b : Builder) : (runB (shake320Block M) b).1.size = 320 := by
-  unfold shake320Block
+/-- SHAKE256's block read to `out` bytes returns `8 out` wires. -/
+theorem shakeBlock_size (M : Array Src) (out : Nat) (b : Builder) : (runB (shakeBlock M out) b).1.size = 8 * out := by
+  unfold shakeBlock
   rw [runB_bind, runB_pure]
   simp
 
@@ -252,7 +253,7 @@ theorem level_size (node : Array Src) (b : Builder) : (runB (level node) b).1.si
   rw [level_eq, runB_bind, runB_bind]
   unfold levelTail
   rw [runB_bind, runB_bind]
-  exact shake320Block_size _ _
+  exact shakeBlock_size _ 40 _
 
 /-- `n` levels from `node`. -/
 def levelsRun (n : Nat) (node : Array Src) (b : Builder) : Array Src × Builder :=
@@ -391,11 +392,11 @@ direction (`membership_inputs`). -/
 def SecretInputs (s : Secret) (v : Nat → Bool) (ins : Array Nat) : Prop :=
   (∀ k < 256, v (ins.getD k 0) = bitOf s.x k) ∧ LevelInputs s v ins 256 depth
 
-/-- The rows of `membershipT` before `finishT`, at most: the public rows, `x`, three hashes, the path. -/
-def buildRows : Nat := publicRows + 256 + 3 * keccakRows true + depth * levelRows
+/-- The rows of `membershipT` before `finishT`, at most: the public rows, `x`, its hash and the message's, the path. -/
+def buildRows : Nat := publicRows + 256 + 2 * keccakRows true + depth * levelRows
 
-/-- `buildRows` is `4127048`. -/
-theorem buildRows_eq : buildRows = 4127048 := by decide
+/-- `buildRows` is `4010312`. -/
+theorem buildRows_eq : buildRows = 4010312 := by decide
 
 theorem wf_new : WF Builder.new :=
   ⟨by simp [Builder.new], by simp [Builder.new], fun r h => by simp [Builder.new] at h,
@@ -403,7 +404,7 @@ theorem wf_new : WF Builder.new :=
 
 theorem new_size : Builder.new.rows.size = publicRows := by simp [Builder.new]
 
-/-- The message `tag32 tag ‖ x` of the two hashes of `x`. -/
+/-- The message `tag32 tag ‖ x` of a hash of `x`. -/
 theorem msg_read {x : Array Src} (tag : List UInt8) (v : Nat → Bool) (X : List UInt8)
     (hX : ∀ k < 256, read v (x.getD k .zero) = bitOf X k) (p : Nat) (hp : p < 512) :
     read v ((tagBlock tag ++ x).getD p .zero) = tagMsg tag (bitOf X) p := by
@@ -427,6 +428,32 @@ theorem out_read {x : Array Src} {X : List UInt8} (hX : X.length = 32)
   rw [← h64]
   refine h40_bits _ _ (by omega) _ (fun p hp => ?_) k hk
   rw [msg_read tag v X hxv p (by omega), tagMsg]
+
+/-- **The SHAKE256 block of `tag32("membership-x") ‖ x` read to 80 bytes reads `x`'s hash**: wires that hold the
+block's output on the message's wires, under a satisfying valuation where `x` holds the bits of `X`, hold the bits of
+`xhOf X`. -/
+theorem xh_read {x : Array Src} {X : List UInt8} (hX : X.length = 32) (xh : Array Src) (b : Builder)
+    (hout : ∀ k < 640, Out True (fun v => PcsCircuit.ShakeBits.hash 64
+      (fun p => read v ((tagBlock Spec.Membership.xTag ++ x).getD p .zero)) k) (xh.getD k .zero) b)
+    (v : Nat → Bool) (hv : Sat v b) (hxv : ∀ k < 256, read v (x.getD k .zero) = bitOf X k) :
+    ∀ k < 640, read v (xh.getD k .zero) = bitOf (Spec.Membership.xhOf X) k := by
+  intro k hk
+  rw [(hout k hk).2.2 v hv]
+  have h64 : 32 + X.length = 64 := by rw [hX]
+  rw [← h64]
+  refine xh_bits _ (by omega) _ (fun p hp => ?_) k hk
+  rw [msg_read _ v X hxv p (by omega), tagMsg]
+
+/-- Entry `k < n` of the first `n` entries is the array's. -/
+theorem take_getD (a : Array Src) {n k : Nat} (hk : k < n) :
+    (a.toList.take n).toArray.getD k .zero = a.getD k .zero := by
+  simp only [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_take, hk, ite_true,
+    Array.getElem?_toList]
+
+/-- Entry `k` after the first `n` entries is the array's entry `n + k`. -/
+theorem drop_getD (a : Array Src) (n k : Nat) :
+    (a.toList.drop n).toArray.getD k .zero = a.getD (n + k) .zero := by
+  simp only [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_drop, Array.getElem?_toList]
 
 /-- The dummy path's `32` siblings are `40` bytes each. -/
 theorem dummyPath_length : ∀ i < depth,
@@ -469,36 +496,39 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
     · exact ⟨tagBlock_valid tag b p (by assumption), fun h => absurd h (by omega)⟩
     · rw [hxv (p - 256) (by omega)]
       exact ⟨valid_row (by unfold publicRows; omega) (by have := he.size_le; omega), fun _ => isRow_row _⟩
-  -- `y` and the leaf
-  obtain ⟨hg2, hy⟩ := spec_shake320Block (msg := tagBlock Spec.Membership.yTag ++ x) true h1wf
-    (hmsgs _) (by norm_num) (fun p hp => (hmsg _ b1 (RowsExt.refl _) p hp).1)
+  -- `x`'s hash, the leaf its first `320` wires and `y` its last `320`
+  obtain ⟨hg2, hxh⟩ := spec_shakeBlock (msg := tagBlock Spec.Membership.xTag ++ x) Spec.Membership.xhBytes
+    (by unfold Spec.Membership.xhBytes; omega) true h1wf (hmsgs _) (by norm_num)
+    (fun p hp => (hmsg _ b1 (RowsExt.refl _) p hp).1)
     (fun _ => ⟨by norm_num, fun p h1 h2 => (hmsg _ b1 (RowsExt.refl _) p h2).2 h1⟩)
-  obtain ⟨⟨y, b2⟩, hr2⟩ : ∃ r, runB (shake320Block (tagBlock Spec.Membership.yTag ++ x)) b1 = r := ⟨_, rfl⟩
-  rw [hr2] at hg2 hy
-  simp only at hg2 hy
-  obtain ⟨hg3, hleaf⟩ := spec_shake320Block (msg := tagBlock Spec.Membership.leafTag ++ x) true hg2.wf
-    (hmsgs _) (by norm_num) (fun p hp => (hmsg _ b2 hg2.ext.toRowsExt p hp).1)
-    (fun _ => ⟨by norm_num, fun p h1 h2 => (hmsg _ b2 hg2.ext.toRowsExt p h2).2 h1⟩)
-  obtain ⟨⟨leaf, b3⟩, hr3⟩ : ∃ r, runB (shake320Block (tagBlock Spec.Membership.leafTag ++ x)) b2 = r :=
+  obtain ⟨⟨xh, b2⟩, hr2⟩ : ∃ r, runB (shakeBlock (tagBlock Spec.Membership.xTag ++ x) Spec.Membership.xhBytes) b1 = r :=
     ⟨_, rfl⟩
-  rw [hr3] at hg3 hleaf
-  simp only at hg3 hleaf
+  rw [hr2] at hg2 hxh
+  simp only at hg2 hxh
+  replace hxh : ∀ k < 640, Out True (fun v => PcsCircuit.ShakeBits.hash 64
+      (fun p => read v ((tagBlock Spec.Membership.xTag ++ x).getD p .zero)) k) (xh.getD k .zero) b2 :=
+    fun k hk => hxh k (by unfold Spec.Membership.xhBytes; omega)
+  have hxh640 : xh.size = 640 := by
+    have h := shakeBlock_size (tagBlock Spec.Membership.xTag ++ x) Spec.Membership.xhBytes b1
+    rwa [hr2] at h
+  obtain ⟨leaf, hleafdef⟩ : ∃ leaf, (xh.toList.take 320).toArray = leaf := ⟨_, rfl⟩
+  obtain ⟨y, hydef⟩ : ∃ y, (xh.toList.drop 320).toArray = y := ⟨_, rfl⟩
+  have hleafD : ∀ k < 320, leaf.getD k .zero = xh.getD k .zero := fun k hk => by rw [← hleafdef]; exact take_getD xh hk
+  have hyD : ∀ k, y.getD k .zero = xh.getD (320 + k) .zero := fun k => by rw [← hydef]; exact drop_getD xh 320 k
   -- the path
-  have hleafv : ∀ k < 320, Valid b3 (leaf.getD k .zero) ∧ IsRow (leaf.getD k .zero) :=
-    fun k hk => ⟨(hleaf k hk).2.1, (hleaf k hk).1 trivial⟩
+  have hleafv : ∀ k < 320, Valid b2 (leaf.getD k .zero) ∧ IsRow (leaf.getD k .zero) :=
+    fun k hk => by rw [hleafD k hk]; exact ⟨(hxh k (by omega)).2.1, (hxh k (by omega)).1 trivial⟩
   obtain ⟨e4, w4, z4, ⟨L, hL, hLs⟩, val4, -⟩ := spec_levels ⟨[], List.replicate 32 (List.replicate 40 0), 0⟩
-    dummyPath_length (fun _ => False) depth (Nat.le_refl _) leaf (List.replicate 40 0) b3 hg3.wf (by simp) hleafv
+    dummyPath_length (fun _ => False) depth (Nat.le_refl _) leaf (List.replicate 40 0) b2 hg2.wf (by simp) hleafv
     (fun _ _ h => h.elim)
-  obtain ⟨⟨root, b4⟩, hr4⟩ : ∃ r, levelsRun depth leaf b3 = r := ⟨_, rfl⟩
+  obtain ⟨⟨root, b4⟩, hr4⟩ : ∃ r, levelsRun depth leaf b2 = r := ⟨_, rfl⟩
   rw [hr4] at e4 w4 z4 hL val4
   simp only at e4 w4 z4 hL val4
   -- the message
-  have e24 : RowsExt b2 b4 := hg3.ext.toRowsExt.trans e4
   have hy320 : y.size = 320 := by
-    have h := shake320Block_size (tagBlock Spec.Membership.yTag ++ x) b1
-    rwa [hr2] at h
+    rw [← hydef, List.size_toArray, List.length_drop, Array.length_toList, hxh640]
   have hroot320 : root.size = 320 := by
-    have h := level_size (levelsRun 31 leaf b3).1 (levelsRun 31 leaf b3).2
+    have h := level_size (levelsRun 31 leaf b2).1 (levelsRun 31 leaf b2).2
     rwa [← levelsRun_succ, show 31 + 1 = depth from rfl, hr4] at h
   have hMs : (tagBlock Spec.Membership.msgTag ++ y ++ root).size = 8 * 112 := by
     rw [Array.size_append, Array.size_append, tagBlock_size, hy320, hroot320]
@@ -512,50 +542,56 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
     · by_cases h2 : p < 576
       · rw [ite_eq_left (by omega), ite_eq_right h1, ite_eq_right h1, ite_eq_left h2]
       · rw [ite_eq_right (by omega), ite_eq_right h1, ite_eq_right h2]
-  obtain ⟨hg5, hmo⟩ := spec_shake320Block (msg := tagBlock Spec.Membership.msgTag ++ y ++ root) true w4 hMs
-    (by norm_num)
+  obtain ⟨hg5, hmo⟩ := spec_shakeBlock (msg := tagBlock Spec.Membership.msgTag ++ y ++ root) 40 (by norm_num) true w4
+    hMs (by norm_num)
     (fun p hp => by
       rw [hsplit]
       split
       · exact tagBlock_valid _ _ _ (by assumption)
       · split
-        · exact (hy (p - 256) (by omega)).2.1.of_rowsExt e24
+        · rw [hyD]; exact (hxh _ (by omega)).2.1.of_rowsExt e4
         · exact (val4 (p - 576) (by omega)).1)
     (fun _ => ⟨by norm_num, fun p h1 h2 => by
-      rw [hsplit, ite_eq_right (by omega), ite_eq_left (by omega)]
-      exact (hy (p - 256) (by omega)).1 trivial⟩)
-  obtain ⟨⟨msg, b5⟩, hr5⟩ : ∃ r, runB (shake320Block (tagBlock Spec.Membership.msgTag ++ y ++ root)) b4 = r :=
+      rw [hsplit, ite_eq_right (by omega), ite_eq_left (by omega), hyD]
+      exact (hxh _ (by omega)).1 trivial⟩)
+  obtain ⟨⟨msg, b5⟩, hr5⟩ : ∃ r, runB (shakeBlock (tagBlock Spec.Membership.msgTag ++ y ++ root) 40) b4 = r :=
     ⟨_, rfl⟩
   rw [hr5] at hg5 hmo
   simp only at hg5 hmo
   have heq : runB membershipBuild b0 = (msg, b5) := by
     unfold membershipBuild
-    rewrite [runB_bind_of hfb, runB_bind_of hr2, runB_bind_of hr3,
-      runB_bind_of (m := (List.range depth).foldlM (fun node _ => level node) leaf) (b := b3) hr4]
+    rewrite [runB_bind_of hfb, runB_bind_of hr2, hleafdef, hydef,
+      runB_bind_of (m := (List.range depth).foldlM (fun node _ => level node) leaf) (b := b2) hr4]
     exact hr5
-  have hin3 : b3.inputs = ((List.range 256).map (publicRows + ·)).toArray := by
-    rw [hg3.ext.inputs_eq, hg2.ext.inputs_eq, h1inp, hi0]; simp
-  have hin3s : b3.inputs.size = 256 := by rw [hin3]; simp
+  have hin2 : b2.inputs = ((List.range 256).map (publicRows + ·)).toArray := by
+    rw [hg2.ext.inputs_eq, h1inp, hi0]; simp
+  have hin2s : b2.inputs.size = 256 := by rw [hin2]; simp
   refine ⟨msg, b5, heq, hg5.wf, ?_, ?_, fun k hk => (hmo k hk).2.1, fun s hs v hv hin k hk => ?_⟩
-  · have := hg2.le; have := hg3.le; have := hg5.le
+  · have := hg2.le; have := hg5.le
     unfold buildRows; omega
-  · rw [hg5.ext.inputs_eq, hL, Array.size_append, hLs, hin3s]
+  · rw [hg5.ext.inputs_eq, hL, Array.size_append, hLs, hin2s]
   -- the semantics
   rw [hg5.ext.inputs_eq] at hin
   have hv4 : Sat v b4 := hv.of_rowsExt hg5.ext.toRowsExt
   have hx : ∀ k < 256, read v (x.getD k .zero) = bitOf s.x k := by
     intro k hk
-    rw [hxv k hk, read_row, ← hin.1 k hk, hL, array_append_getD, ite_eq_left (by omega), hin3,
+    rw [hxv k hk, read_row, ← hin.1 k hk, hL, array_append_getD, ite_eq_left (by omega), hin2,
       map_range_getD _ _ _ _ hk]
-  have hsat2 : Sat v b2 := hv4.of_rowsExt e24
+  have hsat2 : Sat v b2 := hv4.of_rowsExt e4
+  have hleafr : ∀ v, Sat v b2 → (∀ k < 256, read v (x.getD k .zero) = bitOf s.x k) →
+      ∀ k < 320, read v (leaf.getD k .zero) = bitOf (Spec.Membership.leafOf s.x) k := fun v hv hq k hk => by
+    rw [hleafD k hk, xh_read hs.1 xh b2 hxh v hv hq k (by omega), Spec.Membership.leafOf,
+      bitOf_take _ _ _ (by omega)]
+  have hyr : ∀ k < 320, read v (y.getD k .zero) = bitOf s.y k := fun k hk => by
+    rw [hyD, xh_read hs.1 xh b2 hxh v hsat2 hx _ (by omega), PcsCircuit.Secret.y, Spec.Membership.yOf, bitOf_drop,
+      show 8 * 40 + k = 320 + k by omega]
   have hlev := (spec_levels s hs.2 (fun v => ∀ k < 256, read v (x.getD k .zero) = bitOf s.x k) depth
-    (Nat.le_refl _) leaf (Spec.Membership.leafOf s.x) b3 hg3.wf (h40_length _ _) hleafv
-    (fun v hv hq => out_read hs.1 _ leaf b3 hleaf v hv hq)).2.2.2.2.2
+    (Nat.le_refl _) leaf (Spec.Membership.leafOf s.x) b2 hg2.wf (leaf_length _) hleafv hleafr).2.2.2.2.2
   rw [hr4] at hlev
   have hroot : ∀ k < 320, read v (root.getD k .zero) = bitOf s.root k :=
-    fun k hk => hlev v hv4 hx (by rw [hin3s]; exact hin.2) k hk
-  have hyl : s.y.length = 40 := h40_length _ _
-  have hrl : s.root.length = 40 := path_length _ _ (h40_length _ _) _
+    fun k hk => hlev v hv4 hx (by rw [hin2s]; exact hin.2) k hk
+  have hyl : s.y.length = 40 := y_length _
+  have hrl : s.root.length = 40 := path_length _ _ (leaf_length _) _
   rw [(hmo k hk).2.2 v hv, Secret.msg, Spec.Membership.msgOf]
   have h112 : 32 + (s.y ++ s.root).length = 112 := by rw [List.length_append, hyl, hrl]
   rw [← h112]
@@ -567,12 +603,12 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
   · rw [ite_eq_right h1, ite_eq_right h1, Base.Keccak.bitOf_append, hyl]
     by_cases h2 : p < 576
     · rw [ite_eq_left h2, ite_eq_left (show p - 256 < 8 * 40 by omega)]
-      exact out_read hs.1 _ y b2 hy v hsat2 hx (p - 256) (by omega)
+      exact hyr (p - 256) (by omega)
     · rw [ite_eq_right h2, ite_eq_right (show ¬ p - 256 < 8 * 40 by omega),
         show p - 256 - 8 * 40 = p - 576 by omega]
       exact hroot _ (by omega)
 
-/-- **The membershipT rows** (`membershipT` before `finishT`): well-formed, at most `4,127,048` rows,
+/-- **The membershipT rows** (`membershipT` before `finishT`): well-formed, at most `4,010,312` rows,
 `256 + 321 · 32` inputs, and, for every valuation satisfying them whose input bits are a well-formed
 secret's, the message's wires hold the bits of `msg = h40("membership-msg", y ‖ root)`. -/
 theorem spec_membershipBuild :

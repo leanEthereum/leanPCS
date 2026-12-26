@@ -13,37 +13,39 @@ Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 
 
 ## 1. Statement and circuit
 
-- **Statement** (`quotient::statement`): the tag `y = h40("membership-y", x)`, a 32-step path from the leaf
-  `h40("membership-leaf", x)` to `root`, each node `h40("membership-node", left ‖ right)`, and the frame's message
+- **Statement** (`quotient::statement`): `x`'s hash `xh = SHAKE256(tag32("membership-x") ‖ x)`, its first 80 bytes
+  (one Keccak-f): the leaf its first 40 bytes, which are `h40("membership-x", x)`, and the tag `y` its last 40; a
+  32-step path from the leaf to `root`, each node `h40("membership-node", left ‖ right)`; and the frame's message
   `msg = h40("membership-msg", y ‖ root)`, the one public value; `h40(tag, m)` the frame's SHAKE256-320 of `tag32 ‖ m`
-  ([`frame.md`](frame.md)), `x` 32 bytes, `y`, the siblings, `root` and `msg` 40: 35 hashes, one Keccak-f each (64- and
-  112-byte inputs), which a contract computes with EIP-8563's `KECCAKF1600`. Over `π` the Lean proves, each within a
-  SHAKE256-320 collision (`T²/2^320`, 160.0 bits; `Membership.Tree`, outside `EipFormal.theorems_hold`): the message
-  binds `(y, root)`, `y` binds `x`, the tree binds the leaf at a given position, and composed, a witness's message equal
-  to a consumer's, whose root is the tree's along the witness's directions from a 40-byte leaf `L`, has the consumer's
-  `y` and root and the leaf `L` (`consumer_binds`); at the fixed Keccak-f[1600] this is SHAKE256-320's collision
-  resistance, which no theorem bounds (Keccak-256's `2^128` let an attacker who inserts leaves forge a path). `L` must
-  be a real leaf: an empty slot's filler must not be the leaf of a known `x`, and a path to a filler is a preimage of
-  it, `2^320`. The tags cost nothing (constants in the circuit, one block still) and keep the four uses apart. Every
+  ([`frame.md`](frame.md)), `x` 32 bytes, `y`, the siblings, `root` and `msg` 40: 34 hashes, one Keccak-f each (64- and
+  112-byte inputs), which a contract computes with EIP-8563's `KECCAKF1600`. Over `π` the Lean proves, each within
+  about `T²/2^320` (160.0 bits; `Membership.Tree`, outside `EipFormal.theorems_hold`): the message binds `(y, root)`,
+  the leaf binds `x` (a SHAKE256-320 collision), `y` binds `x` (a collision on bytes 40 to 79 of the permutation's
+  output, `yCollision_le`), the tree binds the leaf at a given position, and composed, a witness's message equal to a
+  consumer's, whose root is the tree's along the witness's directions from a 40-byte leaf `L`, has the consumer's `y`
+  and root and the leaf `L` (`consumer_binds`); at the fixed Keccak-f[1600] this is SHAKE256's collision resistance,
+  which no theorem bounds (Keccak-256's `2^128` let an attacker who inserts leaves forge a path). `L` must be a real
+  leaf: an empty slot's filler must not be the leaf of a known `x`, and a path to a filler is a preimage of it,
+  `2^320`. The tags cost nothing (constants in the circuit, one block still) and keep the three uses apart. Every
   other SHAKE256-320 call differs in length or tag: membership's own chain steps are 152, 136, 136, 200 and 40 bytes,
   leanPCS's parents 80 (a node's `left ‖ right` untagged), its leaves 512 (level 0's 64 words) or `24 · 2^f`, `f ≤ 5`,
   and its claim seeds `90 + 24n`; the one equal-length `h40`, the frame's statement of two claims (112 bytes), has its
   own tag, and π1's and π2's chain steps, of any length, would need a state beginning with a `tag32`. `msg` is 40 bytes,
   within EIP-8141's `32 ≤ m ≤ 64`; a consumer holds `root` and `y` and recomputes it ([`frame.md`](frame.md) §5).
-- **What stays below 160 bits.** The statement's hashes are at 160 (`y` too: two leaves with one tag are a 320-bit
-  collision, and hitting one of `N` given tags a guess of `x`, `2^256/N`); the PIOP is at 157.3 bits and its zero
+- **What stays below 160 bits.** The statement's hashes are at 160 (`y` too: two `x` with one tag are a collision on
+  320 bits of one permutation's output, and hitting one of `N` given tags a guess of `x`, `2^256/N`); the PIOP is at 157.3 bits and its zero
   knowledge at 152.0 (§4, §6.7); the EIP draft's 32-byte dependency digest and leanVM aggregation's 128-bit target are
   below them (the draft's Security Considerations). **A consumer must store and compare the 40-byte root whole**:
   keying known roots by `keccak256(root)` or truncating the root to `bytes32` brings the tree back to `2^128`.
 - **Rows** (`circuit::membership`): four cells `X, Y, C, V` and one gate **`V = Y + C + X·C`**; on bits
   `Y ⊕ (C ∧ ¬X)`: Keccak's χ with `(X, Y, C) = (a[x+1], a[x], a[x+2])`, an XOR with `(0, a, b)`, a NOT with
   `(0, 1, a)`. A free input bit is a row whose three inputs are wired to its own output (`v = v + v + v²`, so
-  `v² = v`); every other row reads constants or earlier rows, so every cell is a bit. 4,012,481 rows of `2^22`.
+  `v² = v`); every other row reads constants or earlier rows, so every cell is a bit. 3,899,810 rows of `2^22`.
 - **Public values**: `msg` as five pinned `K`-words (`Statement::words`), each packed from its 64 bits by 63 Horner
   rows `(X, Y, C) = (3, b, acc)`, `V = b + 2·acc`.
 - **Anchors**: the first 8 rows, `(0, 0, c)` for the five words and the constants `0, 1, 3`; the pin fixes the
   anchor's `V` cell (`pinned_cell(k) = 4k + 3`) and its gate gives `C_k = V_k`, `C_k` on the value's cycle.
-- **Padding rows**: the 181,823 rows past the circuit (at the end of the rows' set) are random: `X, C, Y` uniform in
+- **Padding rows**: the 294,494 rows past the circuit (at the end of the rows' set) are random: `X, C, Y` uniform in
   `K`, `V = Y + C + X C`, every cell a fixed point of the wiring (`half::padded_sigma`). They make the revealed
   values uniform (§6.6).
 
@@ -274,7 +276,7 @@ the view and `B_1`: `2^-640` a call. (`MASK_EMPTY_GROUPS` on restores 8 masked l
 `(X, C, S)` is uniform on `E³` given the statement, by the padding rows, in one stage. A padding row `r` holds
 `ũ[2r] = X_r`, `ṽ[2r] = Y_r`, `ṽ[2r+1] = C_r`, `ũ[2r+1] = V_r = Y_r + C_r(1 + X_r)`; with `a, b = L_{2r}(s),
 L_{2r+1}(s)` (`L_j(s + 1) = L_{j⊕1}(s)`), a `C` word moves `(X, C, S)` by `((1 + X_r) b, a, (1 + X_r) a + b)`, affine
-given the `X` and `Y` words. Over the 181,823 rows' `C` words the map is onto `E³` (rank 9 over `K`) for `s ∉ K`, but
+given the `X` and `Y` words. Over the 294,494 rows' `C` words the map is onto `E³` (rank 9 over `K`) for `s ∉ K`, but
 for `X` words in a set of probability about `|K|^{9 − rows}`: by the two lemmas of the hiding argument (Lemma A: a
 `K`-linear map `e ↦ Σ e_i g(i)/(σ + τ_i)` is onto iff the third divided differences of `τ^k g` span; Lemma B: that
 fails iff a nonzero quadratic relation `Σ ℓ_j(τ_i) g_j(i) = r(τ_i)` holds at every row, which fixes the `X` words).

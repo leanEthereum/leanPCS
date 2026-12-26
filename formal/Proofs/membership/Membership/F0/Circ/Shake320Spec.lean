@@ -7,13 +7,14 @@ public import Base.Keccak.Sponge
 @[expose] public section
 
 /-!
-# SHAKE256-320 of a one-block message, bit by bit
+# SHAKE256 of a one-block message, bit by bit
 
 `shake320_bits`: bit `k < 320` of SHAKE256-320 (`Spec.LeanPcs.shake256_320With` at Keccak-f[1600], its digest's
 `40` bytes) of a message of `L ≤ 135` bytes is bit `k` of Keccak-f[1600] on `ShakeBits.init L` of the message's bits:
 one block, the message, `0x1F` at byte `L`, zeros, `0x80` XORed into byte `135` (`padBit_shake`), the digest the
 first five lanes, little-endian (`Base.Keccak.bitOf_digestBytes`). `h40 tag x` is SHAKE256-320 of `tag32 tag ‖ x`
-(`h40_eq_S320`).
+(`h40_eq_S320`). `shakeRate_bits`: likewise bit `k < 1088` of the rate after the one permutation
+(`Spec.Chain.spongeStateWith` at `0x1F`, as `x`'s hash `Spec.Membership.xhWith` reads it).
 -/
 
 
@@ -119,6 +120,29 @@ theorem shake320_bits (data : List UInt8) (h : data.length ≤ 135) (k : Nat) (h
   unfold S320
   rw [shake_eq data (by omega)]
   exact bitOf_digestBytes _ hk
+
+/-- Bit `p < 1088` of a state's rate bytes is bit `p % 64` of lane `p / 64`. -/
+theorem bitOf_rateBytes (s : KeccakState) {p : Nat} (hp : p < 1088) :
+    bitOf (Spec.rateBytes s) p = laneBits s (p / 64) (p % 64) := by
+  unfold Spec.rateBytes Spec.bitOf laneBits
+  rw [flatMap_chunk_getD _ (fun _ ↦ rfl) 17 _ (by omega), wordBytes_bit _ (by omega) (Nat.mod_lt _ (by decide)),
+    show p / 8 / 8 = p / 64 by omega, show 8 * (p / 8 % 8) + p % 8 = p % 64 by omega]
+
+/-- **SHAKE256 of a one-block message, its rate bit by bit**: bit `k < 1088` of the rate after the permutation. -/
+theorem shakeRate_bits (data : List UInt8) (h : data.length ≤ 135) (k : Nat) (hk : k < 1088) :
+    bitOf (Spec.rateBytes (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm 0x1F data))) k =
+      ShakeBits.hash data.length (bitOf data) k := by
+  have h0 : data.length / rate = 0 := Nat.div_eq_of_lt (by simp [rate]; omega)
+  have e : Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm 0x1F data) =
+      keccakF1600 (absorbInput (Vector.replicate 25 0) (Spec.LeanPcs.shakePadBlock data)) := by
+    simp only [Spec.Chain.spongeStateWith, Spec.Membership.spongeAbsorbWith_shake, h0]
+    rfl
+  have hS := keccakF_bits (absorbInput (Vector.replicate 25 0) (Spec.LeanPcs.shakePadBlock data)) (k / 64)
+    (by omega) (k % 64) (mod64_lt k)
+  have hI := foldl_round_congr keccakRC (absorb_bits data h) (k / 64) (by omega) (k % 64) (mod64_lt k)
+  simp only [ShakeBits.hash, KeccakBits.keccakF] at hS ⊢
+  rw [← hI, ← hS, e]
+  exact bitOf_rateBytes _ hk
 
 end Membership.F0.PcsCircuit
 

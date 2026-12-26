@@ -46,7 +46,7 @@ def freeRow : Row := ⟨.free, .free, .free⟩
 
 /-! ## The deployed circuit's padded rows -/
 
-/-- The rows the deployed circuit's gates use: the builder's rows and the `315` packing rows (`3,878,615`). -/
+/-- The rows the deployed circuit's gates use: the builder's rows and the `315` packing rows (`3,899,810`). -/
 def usedR : ℕ := qr.2.rows.size + 315
 
 /-- `usedR` is the number of built rows plus `315`. -/
