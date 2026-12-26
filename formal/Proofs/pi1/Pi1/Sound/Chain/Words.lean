@@ -17,7 +17,7 @@ the chain's choices there (**`mem_survOf`**, `PcsUse.Ood.mem_survOf`).
 
 namespace Pi1.Sound.Chain
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs Pi1.Sound.Rate Pi1.Rounds
+open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds
 open PcsUse (FreshBad)
 
 variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)

@@ -1,7 +1,8 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved here from `Pi1/Sound/Rate` (π1's, now
+-- every chain's wide draws).
 module
 
-public import Pi1.Sound.Rate.Defs
+public import PcsUse.Rate.Defs
 import PcsUse.Sponge
 
 /-!
@@ -21,7 +22,7 @@ cache; it cannot change either, for a structural reason that holds on every repl
 
 @[expose] public section
 
-namespace Pi1.Sound.Rate
+namespace PcsUse.Rate
 
 open LeanPcs LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile
@@ -218,6 +219,6 @@ theorem rateAnswersOf_take_le {T : PermutationTranscript} {k : Nat} {m : Bytes} 
     (h : rateAnswersOf (T.take k) m = some a) : rateAnswersOf T m = some a :=
   rateAnswersOf_of_mem (rateEvals_take_le T k _ (mem_of_simRates h))
 
-end Pi1.Sound.Rate
+end PcsUse.Rate
 
 end

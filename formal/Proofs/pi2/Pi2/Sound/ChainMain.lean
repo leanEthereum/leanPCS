@@ -31,7 +31,7 @@ attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 namespace Pi2.Sound
 
 open Spec Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Field
-open Pi1.Sound.Chain Pi1.Sound.Rate
+open Pi1.Sound.Chain PcsUse.Rate
 open LeanPcs (PermutationTranscript)
 open PcsUse (FreshBad answersOf RunIn FwdIn)
 open Security.Recursion (Setup instanceAt circuitAt)

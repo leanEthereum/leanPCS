@@ -252,7 +252,7 @@ fn proofs_are_pinned() {
     // Pinned at v5g: its label (the name `membership-v5g`, the circuit's IV, the proof frame's resolved claim) and the
     // PIOPs' chain fix every challenge and the masks' key; leanPCS's WHIR shape (`crates/upstream/README.md`) the
     // openings.
-    assert_eq!(hex, "1c75303f8058105d94c492124b38362cbcbb39a00a22f02987b2d33113fc6498");
+    assert_eq!(hex, "ce8bee912c8cf906dd8e03c1ffcb7389b163a0a3e12475ed2aac70723d389f47");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -746,13 +746,13 @@ fn completeness_on_membership() {
     assert_eq!(
         (root.as_str(), [ood.c0, ood.c1, ood.c2]),
         (
-            "91e1f1097f27c381aba456383d094c5330634f7582f2f577d6163c8a53e47ce1e690abf40c96e8e1",
-            [0xa13e08e08905ecaa, 0x03e670f569835b34, 0x868eacf7946a73c7]
+            "b7419357c93db1ec3f4ebcd41b116dc8f21acf7dd0184f1d1fb8ae56a7cf0d0400ff907227dc969b",
+            [0xcc8bef21a91bfe54, 0x343efafec4aa831f, 0x6cc9c820e6183980]
         ),
         "the index commitment"
     );
     assert_eq!(
-        digest, "5094625e90ae3a32cee48d1f2786bc32382f9bf344190ba40eade5cdf2811fe9",
+        digest, "d8ae0c9feb36a80e80c7ffcc22f6d47531cdd26d4e9db98e7b1407c2de2a5e1d",
         "the proof (the pruned masks, docs/membership.md; v5g's label and chain, docs/frame.md; leanPCS's WHIR shape, \
          crates/upstream/README.md)"
     );

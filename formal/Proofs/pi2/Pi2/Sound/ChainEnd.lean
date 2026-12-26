@@ -8,7 +8,7 @@ public import Pi2.Sound.ChainMain
 **`needsChain`**: at circuits of `2^(foldLogN fold)` positions, a challenge of π2's verifier's chain falls in its bad
 set (`ChainHit`) with probability at most `chainBound Q` (`NeedsChain`). The event is decided before the openings
 (`Pr_chainHit_le`); in the cut experiment's transcript it is a bad step, a fresh bad rate answer or an unstable root
-(`chainHitV_bad`), bounded on its `2^41 + Q + 2^6` calls by `PcsUse.capBad_le`, `Pi1.Sound.Rate.freshRate_le` and
+(`chainHitV_bad`), bounded on its `2^41 + Q + 2^6` calls by `PcsUse.capBad_le`, `PcsUse.Rate.freshRate_le` and
 `PcsUse.fresh_le`: a message's bad rate answers (`ncard_allBad2_le`) are the chain's (`card_chainBad2_le`: the lists
 and rounds, `chainSum_le`), π1's chain's other bad answers (`ncard_allBad_le`) and the leaves' starts
 (`length_leafHeads_le`).
@@ -22,7 +22,7 @@ attribute [local irreducible] instFintypeVector
 namespace Pi2.Sound
 
 open Spec Spec.Field Spec.Pi2 Pi2.Piop
-open Pi1.Sound.Chain Pi1.Sound.Rate
+open Pi1.Sound.Chain PcsUse.Rate
 open LeanPcs (PermutationTranscript)
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 

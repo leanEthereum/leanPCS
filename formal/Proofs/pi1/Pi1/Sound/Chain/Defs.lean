@@ -2,7 +2,7 @@
 -- (`Proofs/membership/Membership/Soundness/ChainBad.lean`) to `n` rounds and to π1's wide draws.
 module
 
-public import Pi1.Sound.Rate.Fresh
+public import PcsUse.Rate.Fresh
 public import Pi1.Rounds.Rbr
 public import PcsUse.OodChain
 
@@ -30,7 +30,7 @@ with a commitment, one without) and `B j` the rate answers turning round `j`.
 
 namespace Pi1.Sound.Chain
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs Pi1.Sound.Rate Pi1.Rounds
+open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds
 
 /-- **A commitment's words**: their number of variables and the words. -/
 abbrev Words : Type := (n : ℕ) × Vector K (2 ^ n)

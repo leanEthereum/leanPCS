@@ -4,7 +4,7 @@ module
 public import Pi1.Complete.Bad.Hits.Window
 public import Pi1.Complete.Bad.Defs
 public import Pi1.Complete.Core.Rel.Bad
-public import Pi1.Sound.Rate.Fresh
+public import PcsUse.Rate.Fresh
 
 /-!
 # The bad edges of the degenerate `β`
@@ -32,7 +32,7 @@ attribute [local irreducible] instFintypeVector
 namespace Pi1.Complete.Bad
 
 open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
-open Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Rate
+open Spec.Pi1 Spec.Pi1.Prover PcsUse.Rate
 
 /-! ## One block -/
 

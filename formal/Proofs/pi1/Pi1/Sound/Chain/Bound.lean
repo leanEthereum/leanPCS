@@ -4,8 +4,8 @@ module
 
 public import Pi1.Sound.Chain.Main
 public import Pi1.Sound.Chain.OodCount
-public import Pi1.Sound.Rate.Count
-public import Pi1.Sound.Rate.Budget
+public import PcsUse.Rate.Count
+public import PcsUse.Rate.Budget
 
 /-!
 # The chain theorem
@@ -42,7 +42,7 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Sound.Chain
 
-open Spec LeanPcs.Protocol LeanPcs Spec.LeanPcs Pi1.Sound.Rate Pi1.Rounds
+open Spec LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds
 open LeanPcs (PermutationTranscript)
 open PcsUse (FreshBad answersOf)
 

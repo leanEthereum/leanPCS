@@ -17,7 +17,7 @@ wide draw of `n ≤ 5` (a plain draw: `n = 1`) read off the rate (`Rate.chalsOf 
 
 namespace Pi1.Piop
 
-open Spec.Field Pi1.Rounds Pi1.Sound.Rate
+open Spec.Field Pi1.Rounds PcsUse.Rate
 open scoped ENNReal
 
 /-- `X / |E|` over `n ≥ 1` challenges. -/

@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Sound.CommitRun
-public import Pi1.Sound.Rate.Unique
+public import PcsUse.Rate.Unique
 import PcsUse.Honest
 import PcsUse.Prefix
 public import PcsUse.Sponge
@@ -429,7 +429,7 @@ theorem chains_replay_append (L : PcsUse.SimLog) :
   | append_singleton L₂ e ih =>
     intro c hc
     rw [← List.append_assoc, PcsUse.replay_append]
-    exact Pi1.Sound.Rate.chains_replayStep _ e c (ih c hc)
+    exact PcsUse.Rate.chains_replayStep _ e c (ih c hc)
 
 /-- **A chain of the replay** is the initial one or ends at a forward entry's answer. -/
 theorem chain_origin (L : PcsUse.SimLog) :
