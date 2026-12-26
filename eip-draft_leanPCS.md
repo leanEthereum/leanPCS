@@ -135,11 +135,11 @@ def leanpcs_verifier(input, gas) -> bool:
 
 ### Benchmarks
 
-Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the proof frame adds to its transaction: the larger of its calldata floor, 64 gas per byte of frame data, and its calldata and execution gas, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames.
+Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the proof frame adds to its transaction: the larger of its calldata floor, 64 gas per byte of frame data, and its calldata and execution gas, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames. Only Fast-Prover/High-Gas pays more than its calldata floor, so its gas depends on its claim's zero bytes; the figure takes a PIOP address with none.
 
 | Application | Frame data | Gas | PCS claims | Soundness | Zero knowledge |
 |---|---|---|---|---|---|
-| Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` hashes the member's tag and the root, which the consumer rehashes | 362 bytes | 28,168 | 3 | 157 bits | 152 bits |
+| Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 362 bytes | 28,168 | 3 | 157 bits | 152 bits |
 | Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 155 bits | none |
 | Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,978 | 6 | 155 bits | none |
 
