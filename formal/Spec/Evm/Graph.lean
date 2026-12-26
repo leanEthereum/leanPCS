@@ -20,10 +20,10 @@ calldata offsets made absolute:
 * membership's `Root(2 j)`, `Root(2 j + 1)` (root `j`'s first 16 bytes, its last 24) and `Input(i)` (24 bytes at
   `SCALARS + 24 i`), leanVM's `Input { offset, len }` (`len` bytes at the stream's `offset`): `calldata offset len`;
 * `Add`, `Mul` (both), membership's `Frobenius`: `add`, `mul`, `frob`;
-* `Seed` (both, SHAKE256-320 of the name, then the circuit's commitment or the IV, then the bytes before the stream):
-  `shakeSeed` (`Graph.seedPrefix`, `Graph.seedLen`);
-* membership's `Hash(state, scalars, n)` (SHAKE256-320 of the state's 40 bytes and `n` scalars' words):
-  `shakeAbsorb`; leanVM's `Hash(state, from, to)` (SHAKE256-320 of the state's 40 bytes and a run of the stream):
+* `Seed` (both, the chain's hash (`Spec.Chain`) of the name, then the circuit's commitment or the IV, then the bytes
+  before the stream): `shakeSeed` (`Graph.seedPrefix`, `Graph.seedLen`);
+* membership's `Hash(state, scalars, n)` (the chain's hash of the state's 40 bytes and `n` scalars' words):
+  `shakeAbsorb`; leanVM's `Hash(state, from, to)` (the chain's hash of the state's 40 bytes and a run of the stream):
   `hash`;
 * `Low` (both), leanVM's `Wide`, `Bits`, `RingWeight`: `low`, `wide`, `bits`, `ringWeight`.
 

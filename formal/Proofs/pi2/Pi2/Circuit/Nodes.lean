@@ -477,23 +477,23 @@ theorem val_of_producer {u p : Nat} (h1 : F.producerOf u = p) (h2 : p ≠ noneV)
 variable {insts : Array InstIO}
 
 /-- **A checked chain hash holds its rate**: on a satisfying witness whose message values hold `data`'s bits, the
-call's state (and rate) bits are those of Spec's SHAKE256 sponge's rate on `data`. -/
+call's state (and rate) bits are those of Spec's chain sponge's rate on `data`. -/
 theorem call_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts, I.Sound c w) {id : Nat}
     {msg : Array Bit} (h : callOk c F tr insts id msg = true) {data : Spec.Bytes} (hlen : msg.size = 8 * data.length)
     (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (bitOf data j)) :
     HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
-      (Spec.rateBytes (Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm data))) := by
+      (Spec.rateBytes (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm Spec.Chain.chainDomain data))) := by
   unfold callOk at h
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, List.mem_range, bne_iff_ne,
     ne_eq, and_assoc] at h
   obtain ⟨hchain, hd, hr, hr64, hdp, hrp⟩ := h
   have hcs := chain_sound hok hw (by decide) hchain hI hlen hmsg
   have hT : msg.size / 1088 = data.length / 136 := by omega
-  rw [shakeStateWith_eq]
+  rw [chainSponge_eq]
   -- The last instance's outputs.
   have hout : ∀ i, i / 64 < max stateLanes ((tr.rates.getD id #[]).size / 64) → i < 1088 →
       push c w ((insts.getD (tr.perm.getD id 0 + (msg.size / 1088 + 1) - 1) default).outPos (i / 64) (i % 64)) =
-        ofBool (bitOf (Spec.rateBytes (spongeAfter shakeDomain data (data.length / 136))) i) := by
+        ofBool (bitOf (Spec.rateBytes (spongeAfter Spec.Chain.chainDomain data (data.length / 136))) i) := by
     intro i hi hi'
     have := hcs (msg.size / 1088) (by omega) (i / 64) (by omega) (fun _ ↦ hi) (i % 64) (Nat.mod_lt _ (by decide))
     rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega), Option.map_some,
@@ -600,7 +600,7 @@ theorem seed_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
     (hpc : tr.publicCopy.size = 256)
     (hcall : callOk c F tr insts id (constantBits pi1Name ++ constantBits iv ++ tr.publicCopy.map Bit.v) = true) :
     HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
-      (Spec.rateBytes (Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm (Spec.Pi1.name ++ iv ++ P)))) := by
+      (Spec.rateBytes (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm Spec.Chain.chainDomain (Spec.Pi1.name ++ iv ++ P)))) := by
   obtain ⟨_, _, _, _, _, hpub⟩ := bitsCheck_spec hb
   have hC : ∀ j < (tr.publicCopy.map Bit.v).size, bitVal c F w ((tr.publicCopy.map Bit.v).getD j .zero) =
       ofBool (bitOf P j) := by
@@ -618,7 +618,7 @@ theorem seed_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
   obtain ⟨hs, hm⟩ := msg_append h12s (by rw [Array.size_map, hpc, hP.len]) h12 hC
   exact call_ok hok hw hI hcall hs hm
 
-/-- **A hash node holds its rate**: SHAKE256's on its state node's first 40 bytes `B.take 40` and the stream's bytes
+/-- **A hash node holds its rate**: the chain's on its state node's first 40 bytes `B.take 40` and the stream's bytes
 `f .. t`, the call's message being the state's bits and the stream's bits there, all hashed. -/
 theorem hash_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts, I.Sound c w)
     (hb : bitsCheck c F tr = true) {id st f t : Nat} {r : Array Nat} {B : Spec.Bytes}
@@ -627,7 +627,7 @@ theorem hash_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
     (hcall : callOk c F tr insts id ((tr.digests.getD st #[]).map Bit.v ++
       ((List.range (8 * (t - f))).map fun k ↦ streamMsgBit tr (8 * f + k)).toArray) = true) :
     HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
-      (Spec.rateBytes (Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm
+      (Spec.rateBytes (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm Spec.Chain.chainDomain
         (B.take Spec.Pi1.stateBytes ++ ((streamOf c F tr w).drop f).take (t - f))))) := by
   obtain ⟨hl, hd, hdig, -⟩ := hst
   obtain ⟨hA, hA'⟩ := digest_msgBits hl hd hdig

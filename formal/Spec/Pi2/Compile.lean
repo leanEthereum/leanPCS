@@ -7,7 +7,7 @@ public import Spec.Pi2.Compile.Keccak
 
 `crates/leanvm/rec/src/circuit/compile.rs` (`pi2`, `compile`, `compile_hashing`, `konst`, `be_bits`,
 `pair_coordinate`): π1's recorded graph (`Compile.Pi1Record`), expanded, compiled into π2's circuit in rows of 8 (D8t)
-or 32 (S32). The seed and the hashes are the transcript chain's SHAKE256 calls (`shake256Lanes`, a 40-byte state) on
+or 32 (S32). The seed and the hashes are the transcript chain's calls (`chainLanes`, a 40-byte state) on
 the template's rows; the stream's hashed bytes and the public input are free bits (a copy in a first block, an XOR
 slot of their own after it); reads, challenges (a state's bytes `16 .. 40`, a wide draw's `16 + 24k ..`), the
 statement and bit fields are packings of their bits into `K` limbs; sums and products are `E` units; constants are
@@ -193,7 +193,7 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
       | .seed =>
         let message := constantBits pi1Name ++ constantBits pi1.iv ++ publicCopy.map Bit.v
         perm := perm.insert id (← get).permutations
-        digests := digests.insert id (← shake256Lanes message stateLanes)
+        digests := digests.insert id (← chainLanes message stateLanes)
       | .hash st frm upto =>
         let mut message : Array Bit := (digests.getD st #[]).map Bit.v
         for i in [frm:upto] do
@@ -202,7 +202,7 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
             message := message.push (.v (if bitCopy.getD k noneV != noneV then bitCopy.getD k 0 else streamBit k))
         let lanes := lanesOf.getD id stateLanes
         perm := perm.insert id (← get).permutations
-        let out ← shake256Lanes message lanes
+        let out ← chainLanes message lanes
         digests := digests.insert id (out.extract 0 (64 * stateLanes))
         if lanes > stateLanes then rates := rates.insert id out
       | _ => pure ()
