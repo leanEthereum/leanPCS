@@ -7,7 +7,7 @@ public import Pi1.Complete.Bad.Bind.Chain
 # The binding's collisions
 
 The bus draw's message binds `C1`'s root to a trace through leanPCS's Merkle tree of SHAKE256-320 calls and through the
-SHAKE256 call of the bus draw. The binding fails only at an edge that confuses a digest or a capacity with an older
+chain call of the bus draw. The binding fails only at an edge that confuses a digest or a capacity with an older
 edge's (**`BindColl`**): its input is a sponge's input (its capacity the zero state's or an older output's,
 `SpongeIn`), and its output's digest part (the first `40` bytes of the rate, `digestPart`) is an older output's digest
 part or a `40`-byte window of an older input at offset `0`, `40` (a node's children) or `64` (the bus message's root),

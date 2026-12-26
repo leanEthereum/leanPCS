@@ -4,7 +4,7 @@ public import Spec.Pi2.Compile.Units
 public import Spec.Chain
 
 /-!
-# π2's compiler: Keccak-f and the SHAKE256 sponges as rows
+# π2's compiler: Keccak-f and the sponges (SHAKE256's, the chain's) as rows
 
 `crates/leanvm/rec/src/circuit/keccak8.rs` (`D8`: D8t's Keccak-f in rows of 8, a Θ row a column, a Χ row a χ row),
 `crates/leanvm/rec/src/circuit/keccak32.rs` (`S32`: rows of 32, a row a slice) and

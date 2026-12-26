@@ -176,7 +176,7 @@ theorem always_rate_take_length (d : Bytes) :
     rw [List.length_take, PcsUse.length_rateBytes]
     rfl)
 
-/-- **A chain of hashes** from a 40-byte state over segments of at most `M` bytes. -/
+/-- **A chain of chain hashes** from a 40-byte state over segments of at most `M` bytes. -/
 theorem chainWith_cost {M : Nat} : ∀ (segs : List Bytes) (st : Bytes), st.length = Spec.Pi1.stateBytes →
     (∀ seg ∈ segs, seg.length ≤ M) →
     (chainWith Rpm.queryPermutation st segs).QueryCostAtMost Rpm.permutationCallCost

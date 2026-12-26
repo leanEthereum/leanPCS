@@ -12,10 +12,10 @@ import Base.Evm.Words
 
 A writer program over the random permutation (`WriterM Security.Rpm.Comp`) calls the permutation only at its challenges,
 one
-SHAKE256 of the state and of the bytes written since the last challenge (`pending`). **`WCost p S W C`**: from every
-channel whose state is a digest and with at most `u` bytes pending, `p` draws at most `S` challenges, writes at most
-`W` bytes and makes at most `C` other calls, so its calls are at most `S · blocks(40 + u + W) + C`; it leaves a digest
-as the state and at most `u + W` bytes pending. It composes (`wcost_bind`), and holds of the writer's operations
+the chain's hash of the state and of the bytes written since the last challenge (`pending`). **`WCost p S W C`**: from
+every channel whose state is a digest and with at most `u` bytes pending, `p` draws at most `S` challenges, writes at
+most `W` bytes and makes at most `C` other calls, so its calls are at most `S · blocks(40 + u + W) + C`; it leaves a
+digest as the state and at most `u + W` bytes pending. It composes (`wcost_bind`), and holds of the writer's operations
 (`wcost_send`, `wcost_sampleW`, …) and of their loops.
 -/
 

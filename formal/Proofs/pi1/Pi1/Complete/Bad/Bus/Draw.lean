@@ -10,8 +10,8 @@ public import Pi1.Sound.Link.Trace
 
 At a function `g`, the honest run's bus draw (`busAt`) hashes, by the chain's sponge with its whole rate kept, the
 seed, the six row counts, `C1`'s root and its out-of-domain answer (`busMsg`, `40 + 24 + 40 + 24 = 128` bytes): one
-call of `g`, on the block of that message (`blockOf`), and the four challenges are read off its output (**`busAt_eq`**). The message's
-bytes `64 … 104` are `C1`'s root (`busRoot_busMsg`).
+call of `g`, on the block of that message (`blockOf`), and the four challenges are read off its output (**`busAt_eq`**).
+The message's bytes `64 … 104` are `C1`'s root (`busRoot_busMsg`).
 -/
 
 @[expose] public section

@@ -96,7 +96,8 @@ theorem hitsY : HitsD Glue.BadYAt YCol := by
     have hpd : s.pointDraw = (Glue.drawW g W 5).1 := (congrArg (·.1.1) hP).symm
     rw [hpd]
     show List.getD ((List.range 5).map
-      (challengeAt (Spec.rateBytes (Id.run (Spec.Chain.spongeStateWith (permOf g) Spec.Chain.chainDomain W.absorbing))))) 0 0 = _
+      (challengeAt (Spec.rateBytes
+        (Id.run (Spec.Chain.spongeStateWith (permOf g) Spec.Chain.chainDomain W.absorbing))))) 0 0 = _
     rw [show Id.run (Spec.Chain.spongeStateWith (permOf g) Spec.Chain.chainDomain W.absorbing) = g (x n) from hend]
     simp [chalsOfState]
   -- `Z_bad` at the deployed shape

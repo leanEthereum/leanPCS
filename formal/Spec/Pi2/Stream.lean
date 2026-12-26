@@ -3,17 +3,18 @@ module
 public import Spec.Pi2.Cantor
 
 /-!
-# π2: the transcript's SHAKE256 chain, over a permutation
+# π2: the transcript's chain, over a permutation
 
 `crates/leanvm/statement/src/transcript.rs`'s `ChainChannel`, the reads π2's verifier makes (`next_scalar`,
-`next_root`, `next_integer`, `sample`, `sample_wide(2)`, `require_nonzero`, `finish`), with every hash of the chain made of the
-permutation `π` (π1's `Pi1.chainStateWith π`, SHAKE256-320); the deployed chain is `π = keccakPerm`.
+`next_root`, `next_integer`, `sample`, `sample_wide(2)`, `require_nonzero`, `finish`), with every hash of the chain
+made of the permutation `π` (π1's `Pi1.chainStateWith π`, `Spec.Chain`); the deployed chain is `π = keccakPerm`.
 
 The channel holds the stream, the bytes read (`cursor`), those absorbed and the state: a challenge is the state's last
-24 bytes after `state ← SHAKE256-320(state ‖ stream[absorbed .. cursor])`; a wide draw of two (`α, γ`) reads the
-second from the same hash's rate (`Pi1.challengeAt`, its bytes `40 .. 64`). Scalars, roots and challenges are decoded as
-π1's channel decodes them (`Pi1.scalarOfBytes`, `Pi1.rootHeadOfBytes`, `Pi1.challengeOf`); the channel is π2's own
-(π1's `ChainChannel` is generic over the scalar for the recorder and collects its zero checks; π2's rejects at once).
+24 bytes after `state ← chain(state ‖ stream[absorbed .. cursor])` (its first 40 bytes); a wide draw of two (`α, γ`)
+reads the second from the same hash's rate (`Pi1.challengeAt`, its bytes `40 .. 64`). Scalars, roots and challenges
+are decoded as π1's channel decodes them (`Pi1.scalarOfBytes`, `Pi1.rootHeadOfBytes`, `Pi1.challengeOf`); the channel
+is π2's own (π1's `ChainChannel` is generic over the scalar for the recorder and collects its zero checks; π2's
+rejects at once).
 -/
 
 @[expose] public section

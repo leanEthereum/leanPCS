@@ -6,7 +6,7 @@ public import Spec.Frame.Frame
 # Recorded verifier graphs
 
 The language the PIOP contracts are compiled from, and the language of π1's recorded verifier, which π2's circuit
-compiles: a straight-line graph of operations on 256-bit EVM words, transcript steps (both chains SHAKE256-320) and
+compiles: a straight-line graph of operations on 256-bit EVM words, transcript steps (the chain's, `Spec.Chain`) and
 calldata reads, with the values it requires zero and nonzero, and the PCS claims whose
 `pcs_statement` the contract returns.
 
@@ -39,7 +39,7 @@ open Spec.Field
 
 /-- **A node** of a recorded graph; operands are indices of earlier nodes. Its value is a 256-bit EVM word (an
 element `c0 + c1 y + c2 y²` of `E` is the word `c0 + 2^64 c1 + 2^128 c2`, `ofE`), or for a hash the Keccak state
-whose digest's bytes `8 .. 40` give the word (SHAKE256-320). -/
+whose rate's bytes `8 .. 40` give the word (the chain's sponge). -/
 inductive Node where
   /-- A constant of `E` (`PUSH`). -/
   | const (x : E)
@@ -52,13 +52,13 @@ inductive Node where
   | mul (a b : Nat)
   /-- `a^(2^64)`: `(c0, c1, c2) ↦ (c0, c2, c1 + c2)` by shifts and masks (membership's `Frobenius`). -/
   | frob (a : Nat)
-  /-- The SHAKE256-320 transcript's step (leanVM's `Hash`): SHAKE256 of the state `state`'s 40 bytes and of the
+  /-- The transcript's step (leanVM's `Hash`): the chain's hash of the state `state`'s 40 bytes and of the
   calldata's bytes `from .. to`. -/
   | hash (state «from» to : Nat)
-  /-- The SHAKE256-320 transcript's seed (both chains'): SHAKE256 of `Graph.seedPrefix` and the calldata's first
+  /-- The transcript's seed (both contracts'): the chain's hash of `Graph.seedPrefix` and the calldata's first
   `Graph.seedLen` bytes, in the sponge buffer the contract keeps (`evm_link::sponge`). -/
   | shakeSeed
-  /-- The SHAKE256-320 transcript's step (membership's `Hash`): SHAKE256 of the state `state`'s 40 bytes and of the
+  /-- The transcript's step (membership's `Hash`): the chain's hash of the state `state`'s 40 bytes and of the
   scalars' words, in order. -/
   | shakeAbsorb (state : Nat) (scalars : List Nat)
   /-- A state's low 192 bits: a challenge. -/
