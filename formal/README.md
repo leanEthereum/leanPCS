@@ -29,8 +29,13 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   membership's frame's `pcs_statement` are calls of it. The relations (membership's Merkle path and message of `h40`,
   SHAKE256-320 with the tags `membership-leaf`, `membership-node`, `membership-y`, `membership-msg`; π1's `KvHolds`),
   π2's circuit and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`):
-  membership's tree is a SHAKE256-320 of the same padding as the transcript's and leanPCS's, but evaluated outside the
-  games (the relation, the circuit, the honest prover's cells), it makes no call of `π` and no bound charges it.
+  membership's tree is a SHAKE256-320 of the same padding as leanPCS's, but evaluated outside the games (the relation,
+  the circuit, the honest prover's cells), it makes no call of `π` and no bound charges it. In the random-oracle steps
+  the three sponges over `π` are one hash oracle on a message and its suffix byte (`LeanPcs.RomCalls`,
+  `LeanPcs.Common.Sponge320`): SHAKE256's `0x1F` (leanPCS's trees and claim seeds, `h40`), Keccak-256's `0x01`
+  (leanPCS's out-of-domain points) and the transcripts' chain's `0x02` (`Spec.Chain`, `LeanPcs.chainTag`; any other
+  input is padded with `0x06`). A chain call is never a SHAKE256 or Keccak-256 call, whatever their lengths
+  (`LeanPcs.pcsHashWith_chain`).
 - **The statement's hash.** `h40(tag, x)` is SHAKE256-320 of `tag32 ‖ x` (`Spec.Frame.h40With`, one sponge call,
   leanPCS's tree hash). Over `π`, two claim lists of one `pcs_statement` computed in a game of `Q` calls have
   probability at most `Q·2Q/2^512 + Q·Q/2^320 + 2Q²/2^508` (`PcsUse.statementCollision_le`: a capacity collision,
@@ -39,7 +44,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 - **Bits** are the worst case over every adversary and every number of calls: `−log₂ sup_T min(1, ε)/T`, `T` the
   game's calls in all (the adversary's `Q` and the honest calls the bound charges: `Q + 2^33` for membership's
   completeness and zero knowledge, `Q + 1,682,359,449 ≈ Q + 2^30.65` for its knowledge soundness, `Q + 2^41` for π1,
-  `Q + 2^42` for π2). The collisions (the transcripts' 40-byte SHAKE256 states, leanPCS's digests, the frame's `h40`)
+  `Q + 2^42` for π2). The collisions (the transcripts' 40-byte chain states, leanPCS's digests, the frame's `h40`)
   are the quadratic terms, and cost about one bit: π1 156.96 → 155.98 bits, π2 158.36 → 157.11, membership 157.98 →
   157.30 (the linear terms alone, then all). They are the Lean's charges (`(Q + 2^41)²/2^313`, `(Q + 2^42)²/2^315`),
   which reach 1 near `2^157` calls, not a 320-bit birthday bound.
@@ -567,7 +572,7 @@ circuits, `Pi2.Sound.algebra_holds`, from `Checks`), then the reduction to π1's
 | `Pi2.Piop` | π2's PIOP at the polynomial level, both folds: the linear copy argument with virtual pushes, the rounds' bad sets |
 | `Pi2.Circuit` | the compiler's circuit computes π1's recorded graph (`acceptsCheck`), the layout's checks, the ports' limbs |
 | `Pi2.Eval` | the definitions of the evaluated checks (`setupCheck`, `witnessCheck` and what they call), without proofs: the modules of `Pi2.Circuit`, `Pi2.Sound` and `Pi2.Complete` that hold them import them |
-| `Pi2.Sound` | the experiment traced, the SHAKE256 chain's bad answers, leanPCS's extraction of the openings, `algebra_holds`, `checks_of` |
+| `Pi2.Sound` | the experiment traced, the chain's bad answers, leanPCS's extraction of the openings, `algebra_holds`, `checks_of` |
 | `Pi2.Contract` | the deployed contracts (`Spec.Evm.run` of their graphs) are the verifiers: the verifier replayed against the graph in the kernel (`d8t_check`, `s32_check`) and simulated on every calldata |
 | `Recursion.Reduce`, `End`, `Main` | the reduction (`knowledgeSoundnessReduction_of`), its instance at the checks |
 
