@@ -58,7 +58,7 @@ execution, plus `PCS_GAS = 5,000` (EIP-8288's `dependency_proof_gas`, flat a fra
 `64 · len(data) + 5,000` (EIP-7976); **the larger is paid**. The 21,000 base and the per-transaction and per-frame
 costs are left out. Every figure assumes EIP-8563 as in its PR 12961 (`KECCAKF1600` at `0x21`, 60 gas: provisional).
 Membership's and Slow-Prover/Low-Gas's frames are floor-bound (their bytes set the price).
-Fast-Prover/High-Gas's standard gas is above its floor (its transcript's and statement's SHAKE256 on `KECCAKF1600`
+Fast-Prover/High-Gas's standard gas is above its floor (its transcript's chain and statement's SHAKE256 on `KECCAKF1600`
 cost more execution), so it pays the standard gas, which depends on the zero bytes of its claim (the PIOP's address
 and the public input: 12 gas each); the figures take an address of 20 nonzero bytes. The figures: `AGENTS.md`,
 "Numbers"; measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
@@ -76,14 +76,19 @@ sponge's inner collisions, 512-bit capacity, `T² / 2^508`-order); the tags diff
 of one use is an input of the other. `h40` is leanPCS's tree hash too: a statement of 12 claims hashes
 `tag32("leanPCS-statement") ‖ H_1 ‖ … ‖ H_12`, 512 bytes, the size of a level-0 leaf, so that leaf would have the
 statement as its digest. This is harmless: a commitment's root is a parent's digest (80 bytes of input), and no
-statement or claim input is 80 bytes (`32 + 40k`, `32 + 90 + 24n`). Likewise a PIOP author keeping a SHAKE256
-Fiat–Shamir chain (π1's, π2's, membership's) must make every step absorb data of a length no leanPCS hash input has
-(here no step absorbs exactly 40 bytes, so no step's input is a parent's 80 bytes; `transcript::STEP_LENGTHS`).
-Membership's statement hashes (`y`, its leaves, nodes and `msg`, [`membership.md`](membership.md) §1) are `h40`s of
-64 and 112 bytes, lengths some chain steps have too: their tags keep them apart (a step's state would have to begin
-with a `tag32`). So off that event (**160.0 bits**, the worst case over every number of calls `T` as
-`−log₂ sup min(1, ε)/T`; the enshrined target is 160) `L = L'`, and the PIOP's knowledge soundness applies
-unchanged. Order matters: a reordered, shortened or extended list is another statement.
+statement or claim input is 80 bytes (`32 + 40k`, `32 + 90 + 24n`). So off that event (**160.0 bits**, the worst
+case over every number of calls `T` as `−log₂ sup min(1, ε)/T`; the enshrined target is 160) `L = L'`, and the PIOP's
+knowledge soundness applies unchanged. Order matters: a reordered, shortened or extended list is another statement.
+
+**The chain.** The PIOPs' Fiat–Shamir chain (π1's, π2's, membership's; `evm_link::chain`) runs on the same
+Keccak-f[1600] as leanPCS's hashes and `h40`, kept apart by its padding, not by lengths: it is SHAKE256's sponge with
+its own domain byte `0x02` in place of SHAKE's `0x1F` (the byte right after the message, `0x80` in the block's last
+byte, one byte `0x82` when they meet). A padded message's last nonzero byte before `pad10*1`'s last bit is its domain
+byte, so a message padded with one domain byte is never a message padded with another: no chain input is a tree,
+claim-seed or `h40` input, at any length, and in the random-permutation model a chain call and a SHAKE256 call are
+distinct queries; a step may absorb any number of bytes. The byte follows TurboSHAKE's convention (`0x01 ..= 0x7F`:
+suffix bits, then `pad10*1`'s first bit); `0x02` is the suffix `0`, which no FIPS 202 or SP 800-185 function uses
+(Keccak-256 `0x01`, SHA-3 `0x06`, SHAKE `0x1F`, cSHAKE `0x04`, RawSHAKE `0x07`).
 
 For the recursion the contract is given π1's three hashes `H_i` (the transcript's first 120 bytes) and hashes π2's
 three claims itself: off an `h40` collision `L = (c'_1, c'_2, c'_3, c_4, c_5, c_6)` with `claim_hash(c'_i) = H_i`;
