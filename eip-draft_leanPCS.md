@@ -73,10 +73,10 @@ def claim_hash(c):
 def pcs_statement(claims):
     assert 1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT
     hashes = b"".join(claim_hash(c) for c in claims)
-    return shake256(tag32(b"leanPCS-statement") + hashes, 40)
+    return shake256(tag32(b"leanPCS-statement") + hashes + bytes([len(claims)]), 40)
 ```
 
-Each `c` is the complete `PCS_claim` encoding. Keep duplicates and do not sort. A statement is **true** if it is the result of `pcs_statement` on a list of well-formed claims that all hold.
+Each `c` is the complete `PCS_claim` encoding. Keep duplicates and do not sort. The last byte of the hashed input is the number of claims. A statement is **true** if it is the result of `pcs_statement` on a list of well-formed claims that all hold.
 
 #### The proof frame
 
@@ -141,7 +141,7 @@ Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is
 |---|---|---|---|---|---|
 | Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 362 bytes | 28,168 | 3 | 157 bits | 152 bits |
 | Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 155 bits | none |
-| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,960 | 6 | 155 bits | none |
+| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,865 | 6 | 155 bits | none |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
@@ -202,7 +202,7 @@ Changing the Merkle hash changes stored commitments. Changing the claim or state
 
 The tree uses SHAKE256. Only parents hash 80 bytes, so the input length distinguishes leaves from parents without a prefix.
 
-Claims and statements are hashed with SHAKE256 to 320 bits, the tree's hash, which gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so the hashed data starts on a word boundary in contracts and in a circuit's Keccak input. No tagged input is 80 bytes, so none is a parent's input, and the tags keep them apart from leaves of the same length.
+Claims and statements are hashed with SHAKE256 to 320 bits, the tree's hash, which gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so the hashed data starts on a word boundary in contracts and in a circuit's Keccak input. No tagged input is a tree's input: a statement's input ends with its one-byte claim count, so its length, 33 + 40k, is odd, and a claim's, 122 + 24n, is 2 mod 8; neither is 80 bytes, a parent's input, nor a multiple of 8, a leaf's. The odd length also keeps a statement's input from ending on a SHAKE256 block.
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
@@ -231,11 +231,11 @@ root                         cfb91657fdb6811fc595cea5c2faf48aa6afa670677db0e7b54
 z_0                          a0466945fbc06cdd46464a539ce2cc13899000ba7624787e
 claim_hash(c_0)              5eb39581ed6702bfe0351b3a7b7ffa019b8ac2850af80928bdb61ed3857875914fc0b6a7120ecc13
 claim_hash(c_1)              5fbcf7e1f601d6677db864eb513a1e1fab67fd6565ce603514b6ed97e458b269132473a2c3794962
-pcs_statement([c_0, c_1])    b4a4995367b8ffab710c28234ca532157bda24910274943bf071cd588e95d41445ac227832496996
-pcs_statement([c_1, c_0])    766f98c7d192c0a835d9c265ee1e59868fddd60a63f49492327987fc0d2131ac62c15a9240378502
+pcs_statement([c_0, c_1])    e7c231278fbd573505a1dc6b740905dbe19601d092e561ea6349100f87a3c129a452ac976c344f52
+pcs_statement([c_1, c_0])    c56c57aefc96f6c4a9c4a135a3ded5a05957402a628d9e0b05c606a7c6fa610d7a75566af3cfe131
 ```
 
-The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0xabffb8675399a4b4`, `0x1532a54c23280c71`, `0x3b9474029124da7b`, `0x14d4958e58cd71f0`, `0x966949327822ac45`.
+The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0x3557bd8f2731c2e7`, `0xdb0509746bdca105`, `0xea61e592d00196e1`, `0x29c1a3870f104963`, `0x524f346c97ac52a4`.
 
 The cases below use `n = 7`, `n = 24` and the maximum `n = 32`.
 
