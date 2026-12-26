@@ -3,7 +3,7 @@
 # formal/: Lean 4 statements and proofs of the deployed protocols
 
 The Lean states the deployed protocols of this commit (`Spec/`: the Rust transcribed, checked against it by the
-differential runners), their security statements (`Security/`) and proves them (`Proofs/`): membership v5f, π1-rec4,
+differential runners), their security statements (`Security/`) and proves them (`Proofs/`): membership v5g, π1-rec4,
 π2v12 in its two folds (D8t's fold values, S32's block fold) and the recursion, every PCS claim opened by leanPCS,
 every proof a proof frame of the EIP draft.
 
@@ -57,7 +57,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `noncomputable` (`Classical.choice`, `Nat.find`); for membership, where most messages have witnesses, the
   statement says "knowledge" only at that instance.
 
-**Membership v5f** (`Proofs/membership`): the statement is the message `msg = h40("membership-msg", y ‖ root)`, `x`'s
+**Membership v5g** (`Proofs/membership`): the statement is the message `msg = h40("membership-msg", y ‖ root)`, `x`'s
 hash `xh = SHAKE256(tag32("membership-x") ‖ x)` read to 80 bytes (one Keccak-f) its leaf (the first 40 bytes,
 `h40("membership-x", x)`) and `y` (the last 40), the root of a depth-32 tree of the leaf and `h40("membership-node",
 left ‖ right)` (`Spec.Membership.Relation`); the circuit pins its five `K`-words (eight pins, `2^22` rows, `3,899,810`
@@ -66,7 +66,7 @@ used).
 | Statement (`Security.Membership`) | Theorem | Bound | Hypotheses |
 |---|---|---|---|
 | the contract is the verifier; the games' verifier the deployed one, the deployed index commitment the games' honest one | `Membership.Contract.contractIsVerifier`, `modelIsDeployed` | exact: `Spec.Membership.contract` is `Spec.Evm.run` of the recorded graph `Data.graph`; the model at `Data.indexCommitment`, leanPCS's commitment with Keccak-f[1600] of the index's words (`MembershipIndexIsDeployed`) | `index` for the model (the bytecode: "Trusted") |
-| knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = chainTerm + stateTerm + frameTerm + openingsTerm + indexTerm + modelTerm`, at `g = gameCalls Q = Q + 3,146,241`: `g·(chainCount + oodCount)/2^192` (`chainCount = badAlpha·listW + (badS + badT + badR)·listW·listT`, `listW = listT = 2` words a commitment, the sole candidate fitting its out-of-domain answer in each of the word's two readings (below); `oodCount = 4·C(86,2) + 2·2·86·28` for the out-of-domain events; `2^27.81`, `2^-164.19` a call), `g(7g+2)/2^320`, `g²/2^320` (the frame's `h40`, SHAKE256-320), `3·extractionBound(Q + setupCalls + 2^9 + 3(2^15−2))`, `completenessBound Q + extractionBound(Q + setupCalls + indexOpenCalls) + 24/2^192`, `4g²/2^512 + 5g²/2^508`: 157.3 bits, the four extractions' `4·2^-160` (three openings and the index) the limit | none |
+| knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = chainTerm + stateTerm + frameTerm + openingsTerm + indexTerm + modelTerm`, at `g = gameCalls Q = Q + 3,146,237`: `g·(chainCount + oodCount)/2^192` (`chainCount = badAlpha·listW + (badS + badT + badR)·listW·listT`, `t` and `r` read off the last step's rate (`2^896` rate blocks a value, `PcsUse.Rate.freshRate_le`), `listW = listT = 2` words a commitment, the sole candidate fitting its out-of-domain answer in each of the word's two readings (below); `oodCount = 4·C(86,2) + 2·2·86·28` for the out-of-domain events; `2^27.81`, `2^-164.19` a call), `g(7g+2)/2^320`, `g²/2^320` (the frame's `h40`, SHAKE256-320), `3·extractionBound(Q + setupCalls + 2^9 + 3(2^15−2))`, `completenessBound Q + extractionBound(Q + setupCalls + indexOpenCalls) + 24/2^192`, `4g²/2^512 + 6g²/2^508`: 157.3 bits, the four extractions' `4·2^-160` (three openings and the index) the limit | none |
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
 | completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^165 + (Q+2^33)²/2^318 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 159.0 bits | `wiringCheck` |
 | zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 517/2^128 + (Q+2^35)/2^166 + (Q+2^90)²/2^397`: 152.0 bits, `2^-119` a proof, the honest proof's own degenerate challenges (`517/2^128` a proof, each charged once) the limit; `zkPreBound N = zkBound N` | `wiringCheck` |
@@ -223,7 +223,7 @@ and runners use; it is this repository's code, maintained here. The construction
 | `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the Rust primitives' field and the kernel's product (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
 | `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, Keccak-256 runs (`PcsUse.Chain`, leanPCS's out-of-domain coordinates) and the transcripts' Fiat–Shamir chain (`PcsUse.TranscriptChain`, `Spec.Chain`), the out-of-domain answer along a chain (`PcsUse.OodChain`), honest runs and staged games (`PcsUse.Honest`), membership's masked layouts' requirements (`PcsUse.Zk.Layouts`) |
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
-| `Proofs/membership` | `eip-membership` | `Membership` | membership v5f |
+| `Proofs/membership` | `eip-membership` | `Membership` | membership v5g |
 | `Proofs/pi1` | `eip-pi1` | `Pi1` | π1-rec4, and π1 by its recorded graph |
 | `Proofs/pi2` | `eip-pi2` | `Pi2` | π2v12, both folds |
 | `Proofs/recursion` | `eip-recursion` | `Recursion` | the recursion's end theorems |
@@ -417,7 +417,7 @@ and `pi2-witness-check` build the deployments they check when they start (about 
 The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha_vectors`, `lean5`, `lean_eip_vectors`,
 `lean_statement_keccak`, `lean_evm_graph`, `lean_graph_keccak`).
 
-## Membership v5f: knowledge soundness (`Proofs/membership`)
+## Membership v5g: knowledge soundness (`Proofs/membership`)
 
 `knowledgeSoundness_holds` (the extractor `membershipExtractor`): from `knowledgeSoundness_of_needs` and
 `needs_holds : Needs LeanPcs.pcsExtractor` (`frame_le`, `pcs_le`, `chain_le`, on `PcsUse`). Its parts:
@@ -427,7 +427,7 @@ The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha
 | `Membership.F1.*` | the reduction's algebra on the half domain, generic in `K ⊂ E`: the linear copy argument (`linearCopy_residues`), the merge by `Y³ ∉ K` (`merge_Y3`), the errors forced to zero by peeling under (P5z) (`errors_zero_of_peeled`), the identity on `T'`, the conic witness claim (`wRead_conic`), the rounds' bad sets (`card_round1_le5`, `card_round2_le5`, `card_conic_le`: `E1`, `D2`, `2 \|E\|`; the states, `card_state₂_le`, `card_state₄_le`), the half domain on a Cantor basis (`Params.ofCantor`) |
 | `Membership.F0.*` | the deployed circuit (`Spec.Membership.membership 22`): `beta` a Cantor basis (`isCantorBasis`, kernel evaluation), the labels (`label_eq_cellLabel`), the padded wiring (`idx_sigma`; `paddedSigma_agree`, the Rust's splice equal to the wiring of the padded rows, by reasoning on the loop), the instance `deployedParams`, its pole condition by the circuit's structure (`p5z_deployed`), cells satisfying it spelling a witness of the statement (`relation_of_sat`: SHAKE256 of a one-block message bit by bit, `Circ/Shake320Spec.lean`'s `shake320_bits` and `shakeRate_bits` (the rate's bits, `x`'s hash read to 80 bytes), `Chi/Membership.lean`'s `spec_membershipBuild`; the builder's rows at most `4,010,312`) |
 | `Membership.Claims.*` | the three claims of `Spec.Membership.claimsAt` holding of `W`, the index's committed words and `T` only if F1's verifier accepts their polynomials (`accepts_of_claims`), `W` and `T` read as F1's messages (`readW`, `readT`), the committed index as F1's (`index`, the additive transform `coefficients` inverted), `Y³ ∉ K` |
-| `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them; the chain's five SHAKE256-320 calls, nine permutation calls, `PcsUse.TranscriptChain`), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s terms (the game's calls `gameCalls`, the index's at leanPCS's own counts, `Honest.honest_extracted_at`; `W`'s and `T`'s level-0 lists `86`, `58` by `decide +kernel`, for the out-of-domain events); off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
+| `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them; the chain's four calls (the sponge with `0x02`), five permutation calls, `PcsUse.TranscriptChain`; `t` and `r` the last call's rate, `PcsUse.Rate`), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s terms (the game's calls `gameCalls`, the index's at leanPCS's own counts, `Honest.honest_extracted_at`; `W`'s and `T`'s level-0 lists `86`, `58` by `decide +kernel`, for the out-of-domain events); off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
 
 **`Needs`**, each field on `experimentT` for an adversary of at most `Q < 2^160` calls (above it `ksBound Q ≥ 1`):
 `frame` (an accepted frame whose openings are of other claims than the PIOP's: an `h40` (SHAKE256-320) collision over
@@ -439,7 +439,9 @@ the sole candidate of leanPCS's level-0 list fitting the commitment's out-of-dom
 in each of the word's two readings, "What is proved"), off the out-of-domain events (`oodBad`: two candidates made to
 agree, a root found after its point was asked; `lateBad`: a candidate made to fit late, paid by a potential,
 `PcsUse.fresh_budget_le`): an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound`, on
-`PcsUse.OodChain`).
+`PcsUse.OodChain`: `α`'s and `s`'s answers digests (`allBad`, `PcsUse.fresh_le`), the last step's rate answer `t` or `r`
+in its bad set (`wideBad`, `PcsUse.Rate.freshRate_le`, `card_wideBad_le`); a chain call and a SHAKE256 call are distinct
+queries, their suffix bytes `0x02` and `0x1F`, whatever the lengths).
 
 ## Membership v5f: completeness (`Proofs/membership`, `Membership.Completeness`)
 
