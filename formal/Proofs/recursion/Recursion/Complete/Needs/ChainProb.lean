@@ -102,9 +102,9 @@ theorem alwaysR_pre0 (adversary : Setup → Security.Rpm.Comp CompletenessChoice
 
 theorem HitV.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hV : HitV T c) : HitV T'
     c :=
-  let ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d0', sts, hreads, h0, h1, h2, h3, h0', hch, hv⟩ := hV
-  ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d0', sts, hreads, h0.mono h, h1.mono h, h2.mono h, h3.mono h,
-    h0'.mono h, hch.mono h, hv⟩
+  let ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d0', sts, hreads, h0, h1, h3, h0', hch, hv⟩ := hV
+  ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d0', sts, hreads, h0.mono h, h1.mono h, h3.mono h, h0'.mono h, hch.mono h,
+    hv⟩
 
 open Classical in
 /-- **What the chain's bound takes of a fold**: its bad answers `rBad`, at most `2^exp + mul · |H| + add` after

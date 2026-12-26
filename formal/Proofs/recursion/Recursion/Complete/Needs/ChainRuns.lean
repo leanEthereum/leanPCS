@@ -95,7 +95,10 @@ theorem runC_midWQ (seed reads : Bytes) (wc : Spec.LeanPcs.Commitment) :
   unfold midWQ
   rw [runC_bind, Pi2.Complete.Alg.runC_send, pure_bind]
   simp only [Pi2.Sound.runC_samplePair, map_eq_bind_pure_comp, chan0, Chan.init, List.nil_append, Nat.zero_add]
-  rw [map_eq_bind_pure_comp]
+  have e : slice (reads ++ comBytes wc) 0 (reads.length + (comBytes wc).length) = reads ++ comBytes wc :=
+    Pi2.Complete.Alg.slice_all _ _ (by simp)
+  rw [e]
+  simp only [List.length_append, Function.comp_def]
 
 /-- **`t` drawn and the fold values sent**: the state hashed with `Q`'s commitment; the stream then holds the fold
 values and `σ(t)` (`Pi2.Complete.Alg.tailBytes`). -/
