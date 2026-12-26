@@ -1,20 +1,20 @@
 // Part of this repository. The reduction's shape (one quotient identity at `t`, claims on the tables that hold the
-// polynomials, the Cantor digits and the extension's coordinates) follows crates/membership/quotient/src/protocol.rs (`reduce`,
-// adapted there from leanVM's `flock::quotient`, branch PCS-openings-aggregation, commit 651453c6); the transcript is
-// crates/leanvm_statement's chain (`ChainChannel`). MIT OR Apache-2.0; see AGENTS.md.
+// polynomials, the Cantor digits and the extension's coordinates) follows crates/membership/quotient/src/protocol.rs
+// (`reduce`, adapted there from leanVM's `flock::quotient`, branch PCS-openings-aggregation, commit 651453c6); the
+// transcript is crates/leanvm_statement's chain (`ChainChannel`). MIT OR Apache-2.0; see AGENTS.md.
 //! π2's verifier, generic over the scalar (`leanvm_statement::scalar::Scalar`): on `E` with the chain it is
 //! the contract's verifier in Rust ([`verify`]); on the recorder's symbol it is the graph the contract is compiled from
 //! (`pi2::contract`). See `docs/recursion.md` for the protocol (the linear copy argument with
 //! virtual pushes).
 //!
 //! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ` (one
-//! hash, a wide draw of two); `Q`'s commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (`docs/recursion.md`: the setup
-//! commits `σ` alone; `κ`, public and sparse, zero in D8t's circuits, is the verifier's own sum `κ(t) = w_m Σ_i κ_i /
-//! (t + ω_i)`, a pair of one position each). In rows of 32 (S32) the block fold replaces what follows `t`
-//! ([`Fold::Block`], `reduce_block`, `docs/recursion.md`). The copy argument is linear:
-//! on `V_m`, `h = w / (α + x) + (P_v + κ) / (α + σ)` (`P_v` every position's push: its pair's formula of its row, a
-//! port's fingerprint at a hole, its own pull at a forward), and `Σ_V h = c(α) = Σ_J F_J / (α + τ_J)` over the ports of
-//! nonzero value. At `t` the verifier computes, as fractions with one inversion at the end:
+//! hash, a wide draw of two); `Q`'s commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ`
+//! (`docs/recursion.md`: the setup commits `σ` alone; `κ`, public and sparse, zero in D8t's circuits, is the verifier's
+//! own sum `κ(t) = w_m Σ_i κ_i / (t + ω_i)`, a pair of one position each). In rows of 32 (S32) the block fold replaces
+//! what follows `t` ([`Fold::Block`], `reduce_block`, `docs/recursion.md`). The copy argument is linear: on `V_m`, `h =
+//! w / (α + x) + (P_v + κ) / (α + σ)` (`P_v` every position's push: its pair's formula of its row, a port's fingerprint
+//! at a hole, its own pull at a forward), and `Σ_V h = c(α) = Σ_J F_J / (α + τ_J)` over the ports of nonzero value. At
+//! `t` the verifier computes, as fractions with one inversion at the end:
 //!
 //! 1. the digits `w_l = w_l(t)`, `w_{l+1} = w_l^2 + w_l`, `l ≤ m`;
 //! 2. the row's cells `v_c = w(t + ω_c) = Σ_k a_k eq(k, (w_l + ω_{c >> l})_{l<r})`;

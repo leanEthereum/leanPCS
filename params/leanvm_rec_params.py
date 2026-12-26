@@ -1,5 +1,5 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-"""The recursion of docs/recursion.md on the Keccak VM: pi2v11's soundness round by round, W and Q each read as
+"""The recursion of docs/recursion.md on the Keccak VM: pi2v12's soundness round by round, W and Q each read as
 two words (the element of leanPCS's level-0 list its out-of-domain answer fits, in each of the word's two readings, as
 the Lean charges them; for comparison, over the lists), in D8t's rows of 8 (recursion Slow-Prover/Low-Gas, N = 2^24)
 and in S32's rows of 32 with the block fold (recursion Fast-Prover/High-Gas, N = 2^23), pi1-rec4's
@@ -17,7 +17,7 @@ sends sigma(t), which the setup's claim reads at t's digits directly: no rho rou
 adds pi2's error and pi1-rec4's, each with its openings charged once, and pi1's merge hazard (2^16 / |E| a query).
 
 Every figure printed is the rounds alone, not a security level: -log2 of a query's error. It has no term for the
-transcripts' collisions (one SHAKE256 chain with a 40-byte state: `(Q + 2^42)^2 / 2^315` in the Lean's
+transcripts' collisions (one chain with a 40-byte state, `evm_link::chain`: `(Q + 2^42)^2 / 2^315` in the Lean's
 `Security.Recursion.pi2Bound`, 157.1 bits in both folds; π1's `ksBound` 155.98), the worst case over every adversary
 and every number of calls T as -log2 sup eps/T (formal/README.md).
 """

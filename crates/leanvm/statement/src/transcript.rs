@@ -1,20 +1,21 @@
-// Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/verifier/src/transcript.rs:
-// its `sumcheck`, behind a `Channel` trait; new here: that trait, the chain the contract runs (`evm_link::chain`), and
-// π1-rec4's draws (squares, wide challenges, paired sumcheck rounds). MIT OR Apache-2.0; see AGENTS.md.
+// Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file
+// crates/verifier/src/transcript.rs: its `sumcheck`, behind a `Channel` trait; new here: that trait, the chain the
+// contract runs (`evm_link::chain`), and π1-rec4's draws (squares, wide challenges, paired sumcheck rounds). MIT OR
+// Apache-2.0; see AGENTS.md.
 //! Proof transport and Fiat-Shamir.
 //!
 //! A verifier reads its scalars and draws its challenges through a [`Channel`].
 //!
-//! - [`ChainChannel`] is the contract's: the proof is calldata bytes, and a challenge is one chain hash of the 40-byte
-//!   state and of the bytes read since the last challenge, exactly as they are in calldata. The chain is
+//! - [`ChainChannel`] is the contract's: the proof is calldata bytes, and a challenge is one chain hash of the
+//!   40-byte state and of the bytes read since the last challenge, exactly as they are in calldata. The chain is
 //!   `evm_link::chain` ([`chain_rate`]: SHAKE256's sponge with its own domain byte `0x02`, the one place the
 //!   construction lives; π2's contract runs it with EIP-8563's `KECCAKF1600`, π2's circuit with its Keccak-f block). A
 //!   scalar is 24 bytes, big-endian (`c2`, `c1`, `c0`); a commitment's root is its two 16-byte halves (`c1`, `c0`), so
 //!   it has one encoding. The seed is the chain hash's state of a 16-byte name, the 40-byte contract IV and the public
-//!   input's 32 bytes ([`chain_seed`]). The next state is the hash's first [`STATE_BYTES`]; the challenge is its low 192
-//!   bits (its bytes `16 .. 40`), limb 0 lowest. A wide draw ([`Channel::sample_wide`], π1-rec4's) takes up to five
-//!   challenges from one such hash: challenge `k` is the sponge's rate bytes `16 + 24k .. 40 + 24k` after its last
-//!   permutation, past the state for `k ≥ 1`.
+//!   input's 32 bytes ([`chain_seed`]). The next state is the hash's first [`STATE_BYTES`]; the challenge is its low
+//!   192 bits (its bytes `16 .. 40`), limb 0 lowest. A wide draw ([`Channel::sample_wide`]: π1-rec4's, π2's `α, γ`)
+//!   takes up to five challenges from one such hash: challenge `k` is the sponge's rate bytes `16 + 24k .. 40 + 24k`
+//!   after its last permutation, past the state for `k ≥ 1`.
 //! - [`ChainWriter`] is the prover's side of the same chain.
 //! - The recorder ([`crate::evm::record`]) is a channel too: it records the graph the contract is compiled from.
 

@@ -221,6 +221,10 @@ fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
         sponge.absorb_calldata(offset, H40_BYTES * given);
     }
     sponge.absorb_memory(sb, H40_BYTES * spec.claims.len());
+    assert!(
+        (1..=crate::wire::MAX_PCS_CLAIMS_PER_STATEMENT).contains(&spec.len()),
+        "a statement of 1 to 16 claims"
+    );
     let count = u8::try_from(spec.len()).expect("at most 16 claims");
     bytes.extend(sponge.finish_with_const(&[count]));
     bytes

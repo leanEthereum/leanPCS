@@ -325,6 +325,8 @@ impl Sponge {
                 self.code.extend(push(&word));
                 self.put(o, left[i], left[i] + 1);
                 self.flush();
+                // XORed once: a later window (the last, `104 .. 136`) may overlap this one.
+                padding[o..o + 32].fill(0);
                 while i < left.len() && left[i] < o + 32 {
                     i += 1;
                 }
@@ -638,6 +640,22 @@ mod tests {
                     }
                     for part in [Part::Memory(rest), Part::Calldata(rest), Part::Const(rest)] {
                         check(&d, kept, &[part, Part::Tail(tail)]);
+                    }
+                }
+            }
+            // Messages in two parts, so that the later blocks' words start off the multiples of 32 and the padding's
+            // windows overlap (a tail before byte 104 whose window reaches the last one, `104 .. 136`).
+            for kept in [0, 40] {
+                for a in [1, 7, 31, 33, 95, 96, 100, 135, 142] {
+                    for b in [1, 5, 31, 64, 70, 96, 97] {
+                        let d = data(kept + a + b + tail);
+                        for (x, y) in [
+                            (Part::Memory(a), Part::Memory(b)),
+                            (Part::Calldata(a), Part::Memory(b)),
+                            (Part::Memory(a), Part::Calldata(b)),
+                        ] {
+                            check(&d, kept, &[x, y, Part::Tail(tail)]);
+                        }
                     }
                 }
             }

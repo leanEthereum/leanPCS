@@ -9,16 +9,16 @@ public import Spec.Frame.Oracle
 # π2: the verifier
 
 `crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`, `at_t`, `pushes_weighted`,
-`formula_weighted`, `block_cells`, `block_atoms`, `verify`, `public_input_of`, `seed`, `statement`) and `pi2/contract.rs` (`claim_words`,
-`expected_claims`, `Instance::new`, the statement the contract returns), over `E` with the SHAKE256 chain made of a
-permutation `π` (`Stream`), the deployed chain at `π = keccakPerm` (Keccak-f[1600]).
+`formula_weighted`, `block_cells`, `block_atoms`, `verify`, `public_input_of`, `seed`, `statement`) and
+`pi2/contract.rs` (`claim_words`, `expected_claims`, `Instance::new`, the statement the contract returns), over `E` with
+the chain (`Spec.Chain`) made of a permutation `π` (`Stream`), the deployed chain at `π = keccakPerm` (Keccak-f[1600]).
 
 The stream: the public data (`Read`s: π1's claim hashes first), `W`'s root and out-of-domain answer, then `α, γ` (one
-hash, `samplePairWith`); `Q`'s, then `t`. With the fold values (D8t): the row's `2^r` fold values `a_k` and `σ(t)`,
-then `ρ`; the identity at `t` (`docs/recursion.md`) gives the claim on `Q`. With the block fold (S32, `docs/recursion.md`): `P`'s four
-coefficients (`Θ = c₁ + c₂ + c₃`), `x`, the half row's `2^(r−1)` values, then `ρ`; `σ(t)` is solved from
-`P(x) = X p₀ + Y A`. The claims: `W`, the setup (`σ`) at `t`'s digits, `Q`. The contract returns `pcs_statement` of π1's claims (their hashes from the
-stream; any other encoded from π1's calls) and π2's.
+hash, `samplePairWith`); `Q`'s, then `t`. With the fold values (D8t): the row's `2^r` fold values `a_k` and `σ(t)`, then
+`ρ`; the identity at `t` (`docs/recursion.md`) gives the claim on `Q`. With the block fold (S32, `docs/recursion.md`):
+`P`'s four coefficients (`Θ = c₁ + c₂ + c₃`), `x`, the half row's `2^(r−1)` values, then `ρ`; `σ(t)` is solved from
+`P(x) = X p₀ + Y A`. The claims: `W`, the setup (`σ`) at `t`'s digits, `Q`. The contract returns `pcs_statement` of π1's
+claims (their hashes from the stream; any other encoded from π1's calls) and π2's.
 -/
 
 @[expose] public section
@@ -421,7 +421,7 @@ def Instance.spec (inst : Instance) : VerifierSpec := VerifierSpec.of inst.circu
 /-- The IV's tag (`prover::iv`). -/
 def ivTag : Bytes := ascii "leanvm-rec-iv-v7"
 
-/-- **The IV** (`prover::iv`): SHAKE256-320 (`Pi1.chainStateWith`, 40 bytes) of `leanvm-rec-iv-v7`, π1's contract
+/-- **The IV** (`prover::iv`): the chain's state (`Pi1.chainStateWith`, 40 bytes) of `leanvm-rec-iv-v7`, π1's contract
 IV, the setup's root and out-of-domain answer, the circuit's digest and `log N`. -/
 def Instance.iv (inst : Instance) : Bytes :=
   Id.run <| Pi1.chainStateWith keccakPerm (ivTag ++ inst.pi1Iv ++ Spec.LeanPcs.digestBytes inst.setup.root ++
@@ -489,7 +489,7 @@ section Frame
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- **The verifier** over `π` (`verify`): the resolved claim π2's, the seed `SHAKE256-320(name ‖ IV ‖ claim)`, the
+/-- **The verifier** over `π` (`verify`): the resolved claim π2's, the seed, the chain's state of `name ‖ IV ‖ claim`, the
 reduction, the stream read whole. -/
 def Instance.verifyWith (inst : Instance) (claim stream : Bytes) : m (Option Reduced) := do
   match publicInputOf claim with

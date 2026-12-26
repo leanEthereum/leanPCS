@@ -87,8 +87,8 @@ as free cycles bound by the ports.
 **Layout** (`layout.rs`): values placed at cells, `σ` derived, blocks padded (`layout::pad_counts`: a region of `c` rows
 in `k` aligned blocks; the region whose next digit saves the most rows per added selector pair takes it, looking past
 digits that save nothing). **Witness**: replayed per proof from a plan made once per circuit (`circuit::plan`, about
-0.01 s), checked against the compiler's. **Fill**: at 128 signatures 15,647,848 positions of `2^24` (93.3%), at 400
-15,910,280 (94.8%: 866,936 to spare), at 8 14,392,120; S32 6,217,632 / 6,756,160 / 6,875,200 of `2^23` at 8 / 128 /
+0.01 s), checked against the compiler's. **Fill**: at 128 signatures 15,647,720 positions of `2^24` (93.3%), at 400
+15,910,144 (94.8%: 867,072 to spare), at 8 14,392,008; S32 6,217,504 / 6,756,032 / 6,875,072 of `2^23` at 8 / 128 /
 400.
 
 ## 4. S32: Keccak-f in rows of 32 (Fast-Prover/High-Gas)
@@ -259,11 +259,12 @@ The contract is the recorded Rust verifier compiled by `evm_link` (`pi2::contrac
 0x20 ‖ piop ‖ bytes(12) ‖ public input`, 66 B) and the transcript (D8t 464 B: π1's claim hashes 120, `W`'s and `Q`'s
 commitments 128, the 8 fold values and `σ(t)` 216; S32 728 B, its 20 values 480); it reverts on another length, on
 value, on lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code:
-10,223 B at 8 signatures, 10,608 at 128, 10,748 at 400 (D8t); 18,971 / 19,076 / 18,971 (S32), under EIP-170. D8t's
-frames are floor-bound, 570 B and 41,480 gas at 8, 128 and 400 signatures alike; S32's 834 B are not: 59,960 gas at 8
-and 400 signatures, 60,184 at 128 (the floor 58,376; at a PIOP address of 20 nonzero bytes: each zero byte of the claim
+10,188 B at 8 signatures, 10,573 at 128, 10,713 at 400 (D8t); 18,940 / 19,045 / 18,940 (S32), under EIP-170. D8t's
+frames are floor-bound, 570 B and 41,480 gas at 8, 128 and 400 signatures alike; S32's 834 B are not: 59,865 gas at 8
+and 400 signatures, 60,089 at 128 (the floor 58,376; at a PIOP address of 20 nonzero bytes: each zero byte of the claim
 saves 12). On EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`: the chain's state kept in place, the message
-absorbed from calldata), the transcript's chain takes 1,548 gas of execution in S32 and 1,033 in D8t; the
+absorbed from calldata), the transcript's chain takes 1,452 gas of execution in S32 and 936 in D8t (one hash for `α, γ`, its wide word copied
+out of the sponge right after the permutation: `codegen`'s `WideWord`); the
 statement (three claims written and hashed, the statement's `h40`) about 5,000.
 
 **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (94.8% in D8t); past it the

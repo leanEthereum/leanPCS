@@ -3,8 +3,9 @@
 // a recorded graph to straight-line code, a value used once left on the stack and a shared one kept in a memory slot
 // reused after its last read; here for leanVM's verifier: the transcript absorbs runs of calldata, a wide draw's
 // challenges are copied out of the sponge by their hash's code, a check is of zero or of nonzero, commitments come from
-// calldata or storage, every byte of code carries the phase it computes, and a measuring build that never reverts. The compilation and the assembly are now `crates/evm_link`'s (`front`, and
-// `assemble`), this file the code of each node, the entry and the outputs. MIT OR Apache-2.0; see AGENTS.md.
+// calldata or storage, every byte of code carries the phase it computes, and a measuring build that never reverts. The
+// compilation and the assembly are now `crates/evm_link`'s (`front`, and `assemble`), this file the code of each node,
+// the entry and the outputs. MIT OR Apache-2.0; see AGENTS.md.
 //! A recorded graph as EVM bytecode, one contract ([`compile`]).
 
 use crate::transcript::Iv;
