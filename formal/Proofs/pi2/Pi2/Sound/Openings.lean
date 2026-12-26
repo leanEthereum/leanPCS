@@ -161,6 +161,21 @@ theorem length_segs_le {s : Bytes} : ∀ (bl : List (List Nat)) (a p : Nat), (se
       omega
     · simp
 
+/-- A chain hash's rate, run: one call a block of its input. -/
+theorem rate_cost (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
+    (Spec.Pi1.chainRateWith Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
+      (LeanPcs.Sound.Calls.blocks n) :=
+  cost_mono (Pi1.Sound.Link.chainRateWith_calls d) (LeanPcs.Sound.Calls.blocks_mono h)
+
+/-- A chain hash's rate starts with a `40`-byte state. -/
+theorem always_rate_take_length (d : Bytes) :
+    Always (Spec.Pi1.chainRateWith Rpm.queryPermutation d) fun r ↦
+      (r.take Spec.Pi1.stateBytes).length = Spec.Pi1.stateBytes := by
+  unfold Spec.Chain.chainRateWith
+  exact PcsUse.always_map ((PcsUse.always_true _).mono fun s _ ↦ by
+    rw [List.length_take, PcsUse.length_rateBytes]
+    rfl)
+
 /-- **A chain of chain hashes** from a 40-byte state over segments of at most `M` bytes. -/
 theorem chainWith_cost {M : Nat} : ∀ (segs : List Bytes) (st : Bytes), st.length = Spec.Pi1.stateBytes →
     (∀ seg ∈ segs, seg.length ≤ M) →
@@ -170,10 +185,10 @@ theorem chainWith_cost {M : Nat} : ∀ (segs : List Bytes) (st : Bytes), st.leng
   | seg :: segs, st, hst, hM => by
     unfold chainWith
     rw [List.length_cons, Nat.succ_mul, Nat.add_comm]
-    refine cost_bind_always (chain_cost _ (by rw [List.length_append, hst]; have := hM seg List.mem_cons_self; omega))
-      (Pi1.Sound.Link.always_chainStateWith_length _) fun st' hst' ↦ ?_
+    refine cost_bind_always (rate_cost _ (by rw [List.length_append, hst]; have := hM seg List.mem_cons_self; omega))
+      (always_rate_take_length _) fun r hr ↦ ?_
     rw [← Nat.add_zero (segs.length * _)]
-    exact cost_bind (chainWith_cost segs st' hst' fun s hs ↦ hM s (List.mem_cons_of_mem _ hs)) fun _ ↦ cost_pure _ 0
+    exact cost_bind (chainWith_cost segs _ hr fun s hs ↦ hM s (List.mem_cons_of_mem _ hs)) fun _ ↦ cost_pure _ 0
 
 theorem blocks_le (fold : Fold) : ∀ ns ∈ blocksOf fold, ns.sum ≤ 384 := by
   cases fold <;> decide

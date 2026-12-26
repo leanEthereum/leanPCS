@@ -13,9 +13,9 @@ public import Spec.Frame.Oracle
 `expected_claims`, `Instance::new`, the statement the contract returns), over `E` with the SHAKE256 chain made of a
 permutation `π` (`Stream`), the deployed chain at `π = keccakPerm` (Keccak-f[1600]).
 
-The stream: the public data (`Read`s: π1's claim hashes first), `W`'s root and out-of-domain answer, then `α, γ`;
-`Q`'s, then `t`. With the fold values (D8t): the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ`; the identity at
-`t` (`docs/recursion.md`) gives the claim on `Q`. With the block fold (S32, `docs/recursion.md`): `P`'s four
+The stream: the public data (`Read`s: π1's claim hashes first), `W`'s root and out-of-domain answer, then `α, γ` (one
+hash, `samplePairWith`); `Q`'s, then `t`. With the fold values (D8t): the row's `2^r` fold values `a_k` and `σ(t)`,
+then `ρ`; the identity at `t` (`docs/recursion.md`) gives the claim on `Q`. With the block fold (S32, `docs/recursion.md`): `P`'s four
 coefficients (`Θ = c₁ + c₂ + c₃`), `x`, the half row's `2^(r−1)` values, then `ρ`; `σ(t)` is solved from
 `P(x) = X p₀ + Y A`. The claims: `W`, the setup (`σ`) at `t`'s digits, `Q`. The contract returns `pcs_statement` of π1's claims (their hashes from the
 stream; any other encoded from π1's calls) and π2's.
@@ -28,10 +28,10 @@ namespace Spec.Pi2
 open Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- The transcript's name with the fold values (`NAME`). -/
-def name : Bytes := ascii "leanvm-rec-pi2v11"
+def name : Bytes := ascii "leanvm-rec-pi2v12"
 
 /-- The transcript's name with the block fold (`NAME_BLOCK`). -/
-def nameBlock : Bytes := ascii "leanvm-rec-pi2v11-block"
+def nameBlock : Bytes := ascii "leanvm-rec-pi2v12-block"
 
 /-- The fold's transcript name (`Spec::name`). -/
 def Fold.name : Fold → Bytes
@@ -373,8 +373,7 @@ def reduceAnyWith (spec : VerifierSpec) (statement : List E) : ChanM m Reduced :
   let (scalars, hashes, publicRoots) ← readPublic spec.reads statement
   let (_, witnessRoot) ← nextRoot
   let witnessOod ← nextScalar
-  let alpha ← sampleWith π
-  let gamma ← sampleWith π
+  let (alpha, gamma) ← samplePairWith π
   let (_, quotientRoot) ← nextRoot
   let quotientOod ← nextScalar
   let t ← sampleWith π
@@ -420,9 +419,9 @@ structure Instance where
 def Instance.spec (inst : Instance) : VerifierSpec := VerifierSpec.of inst.circuit
 
 /-- The IV's tag (`prover::iv`). -/
-def ivTag : Bytes := ascii "leanvm-rec-iv-v6"
+def ivTag : Bytes := ascii "leanvm-rec-iv-v7"
 
-/-- **The IV** (`prover::iv`): SHAKE256-320 (`Pi1.chainStateWith`, 40 bytes) of `leanvm-rec-iv-v6`, π1's contract
+/-- **The IV** (`prover::iv`): SHAKE256-320 (`Pi1.chainStateWith`, 40 bytes) of `leanvm-rec-iv-v7`, π1's contract
 IV, the setup's root and out-of-domain answer, the circuit's digest and `log N`. -/
 def Instance.iv (inst : Instance) : Bytes :=
   Id.run <| Pi1.chainStateWith keccakPerm (ivTag ++ inst.pi1Iv ++ Spec.LeanPcs.digestBytes inst.setup.root ++

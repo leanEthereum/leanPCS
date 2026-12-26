@@ -50,7 +50,7 @@ def Viewed (fold : Fold) (d : Spec.Recursion.Deployment) (o : OutcomeF) (v : Vie
     o.reads = some ⟨some v.chain, some v.reduced, some v.verdicts⟩ ∧
     v.chain.seedMsg = fold.name ++ (instanceAt d v.st).iv ++ v.input.take claimBytesLen ∧
     v.chain.segs = segs v.stream 0 0 (blocksOf fold) ∧
-    verifyCore fold (instanceAt d v.st).spec (statementWords v.publicInput) v.stream v.chain.states =
+    verifyCore fold (instanceAt d v.st).spec (statementWords v.publicInput) v.stream v.chain.rates =
       some v.reduced ∧
     statementOf (instanceAt d v.st) v.reduced = v.statement ∧ blockOk v.statement o.attempt.openings v.verdicts
 
@@ -60,7 +60,7 @@ def ReadsOk (fold : Fold) (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop 
     r.reduced = some R → ∃ c P, r.chain = some c ∧ publicInputOf (input.take claimBytesLen) = some P ∧
       c.seedMsg = fold.name ++ (instanceAt d st).iv ++ input.take claimBytesLen ∧
       c.segs = segs (input.drop claimBytesLen) 0 0 (blocksOf fold) ∧
-      verifyCore fold (instanceAt d st).spec (statementWords P) (input.drop claimBytesLen) c.states = some R
+      verifyCore fold (instanceAt d st).spec (statementWords P) (input.drop claimBytesLen) c.rates = some R
 
 export PcsUse (always_true)
 
@@ -69,7 +69,7 @@ theorem always_reduceF (fold : Fold) (inst : Instance) (input : Bytes) :
       publicInputOf (input.take claimBytesLen) = some P ∧
       c.seedMsg = fold.name ++ inst.iv ++ input.take claimBytesLen ∧
       c.segs = segs (input.drop claimBytesLen) 0 0 (blocksOf fold) ∧
-      verifyCore fold inst.spec (statementWords P) (input.drop claimBytesLen) c.states = some R := by
+      verifyCore fold inst.spec (statementWords P) (input.drop claimBytesLen) c.rates = some R := by
   unfold reduceF
   split
   · exact fun R h ↦ by cases h
@@ -84,7 +84,7 @@ theorem always_acceptsF (fold : Fold) (d : Spec.Recursion.Deployment) (st : Setu
         publicInputOf (input.take claimBytesLen) = some P ∧
         c.seedMsg = fold.name ++ (instanceAt d st).iv ++ input.take claimBytesLen ∧
         c.segs = segs (input.drop claimBytesLen) 0 0 (blocksOf fold) ∧
-        verifyCore fold (instanceAt d st).spec (statementWords P) (input.drop claimBytesLen) c.states = some R := by
+        verifyCore fold (instanceAt d st).spec (statementWords P) (input.drop claimBytesLen) c.rates = some R := by
   unfold acceptsF
   split
   next input statement hin hst =>
@@ -95,7 +95,7 @@ theorem always_acceptsF (fold : Fold) (d : Spec.Recursion.Deployment) (st : Setu
         ∃ c P, r''.chain = some c ∧ publicInputOf (input'.take claimBytesLen) = some P ∧
           c.seedMsg = fold.name ++ (instanceAt d st).iv ++ input'.take claimBytesLen ∧
           c.segs = segs (input'.drop claimBytesLen) 0 0 (blocksOf fold) ∧
-          verifyCore fold (instanceAt d st).spec (statementWords P) (input'.drop claimBytesLen) c.states =
+          verifyCore fold (instanceAt d st).spec (statementWords P) (input'.drop claimBytesLen) c.rates =
             some R := by
       intro r' hc hr input' r'' R hin' he hR
       rw [hin] at hin'
@@ -191,7 +191,7 @@ theorem headFacts (statement : List E) {s : Bytes} (hs : 248 ≤ s.length) (alph
   qRoot := rfl
   qOod := rfl
 
-/-- **D8t's reads, viewed**: off the chain's states, the head of the stream's slices. -/
+/-- **D8t's reads, viewed**: off the chain's rates, the head of the stream's slices. -/
 theorem viewValues_results (statement : List E) (s : Bytes) (sts : List Bytes) :
     ∃ vv, viewValues statement (results s 0 valuesBlocks sts) = some vv ∧
       vv.head = headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
@@ -257,7 +257,7 @@ def Declared (d : Spec.Recursion.Deployment) (o : OutcomeF) (v : ViewF) : Prop :
 def PcsBreak (fold : Fold) (d : Spec.Recursion.Deployment) (o : OutcomeF) : Prop :=
   o.coarse.accepted d = true ∧ ∃ v, Viewed fold d o v ∧ Declared d o v ∧ ¬ ClaimsHold pcsExt d o.log v
 
-/-- **A challenge in its bad set**, off the chain's states. -/
+/-- **A challenge in its bad set**, off the chain's rates. -/
 def badHit (fold : Fold) (bad : BadSets) (inst : Instance) (statement : List E) (s : Bytes) (sts : List Bytes)
     (W : WWords inst) (Q : QWords inst) : Prop :=
   match fold with
@@ -283,7 +283,7 @@ def ChainHit (fold : Fold) (bad : BadSets) (d : Spec.Recursion.Deployment) (o : 
   o.coarse.accepted d = true ∧ ∃ v W Q, Viewed fold d o v ∧
     pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) o.log = some W ∧
     pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) o.log = some Q ∧
-    badHit fold bad (instanceAt d v.st) (statementWords v.publicInput) v.stream v.chain.states W Q
+    badHit fold bad (instanceAt d v.st) (statementWords v.publicInput) v.stream v.chain.rates W Q
 
 /-! ## Off the events, π2's part -/
 
@@ -311,7 +311,7 @@ theorem good_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algeb
     (hv : Viewed fold d o v) (hc : ClaimsHold pcsExt d o.log v)
     (hnb : ∀ W Q, pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) o.log = some W →
       pcsExt (quotientShape (instanceAt d v.st).circuit) (qCommit v.reduced) o.log = some Q →
-      ¬ badHit fold bad (instanceAt d v.st) (statementWords v.publicInput) v.stream v.chain.states W Q) :
+      ¬ badHit fold bad (instanceAt d v.st) (statementWords v.publicInput) v.stream v.chain.rates W Q) :
     Pi2Good cells pcsExt d o.coarse := by
   obtain ⟨W, Q, hW, hQ, hhW, hhS, hhQ⟩ := hc
   have hnb' := hnb W Q hW hQ
@@ -325,7 +325,7 @@ theorem good_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algeb
   split_ifs at hcore with hlen
   cases fold with
   | values =>
-    obtain ⟨vv, hvv, hhead, hsize⟩ := viewValues_results (statementWords v.publicInput) v.stream v.chain.states
+    obtain ⟨vv, hvv, hhead, hsize⟩ := viewValues_results (statementWords v.publicInput) v.stream v.chain.rates
     simp only [coreOf, coreValues, blocksOf, hvv, Option.bind_some] at hcore
     split_ifs at hcore with hall
     have hR : v.reduced = valuesReduced (instanceAt d v.st).spec vv.head vv.a vv.sigmaT vv.rho :=
@@ -344,7 +344,7 @@ theorem good_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algeb
       hW]
     exact hrun
   | block =>
-    obtain ⟨bv, hbv, hhead⟩ := viewBlock_results (statementWords v.publicInput) v.stream v.chain.states
+    obtain ⟨bv, hbv, hhead⟩ := viewBlock_results (statementWords v.publicInput) v.stream v.chain.rates
     simp only [coreOf, coreBlock, blocksOf, hbv, Option.bind_some] at hcore
     have hl : v.stream.length = 728 := hlen.symm
     have HF := headFacts (statementWords v.publicInput) (s := v.stream) (by omega) bv.head.alpha bv.head.gamma

@@ -33,22 +33,45 @@ variable {fold : Fold} {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.
 open Classical in
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
-/-- **A round's bad rate answers**: at most its bad challenges times `2^896`. -/
+/-- **A round's bad rate answers**: at most its bad challenges (round `0`'s pairs `α, γ`: `card_chals_le` at two
+challenges) times `2^896`. -/
 theorem card_rate_roundBad_le (inst : Instance) (statement : List E) (s : Bytes) (sts : List Bytes)
     (W : Option (WWords inst)) (Q : Option (QWords inst)) {j : ℕ} (hj : j < roundCount fold) :
     (Finset.univ.filter fun a : RateAns ↦
-      roundBad fold badSets inst statement s sts W Q j (chalAtRate a 0)).card ≤ roundB j * 2 ^ 896 := by
-  set S : Finset (List E) :=
-    (Finset.univ.filter (roundBad fold badSets inst statement s sts W Q j)).image fun c ↦ [c]
-  have hS : S.card ≤ roundB j :=
-    Finset.card_image_le.trans (card_roundBad_le fold inst statement s sts W Q hj)
-  calc _ ≤ (Finset.univ.filter fun a : RateAns ↦ chalsOf 1 a ∈ S).card :=
-        Finset.card_le_card fun a ha ↦ by
-          refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, Finset.mem_image.mpr ⟨chalAtRate a 0, ?_, ?_⟩⟩
-          · exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp ha).2⟩
-          · simp [chalsOf]
-    _ ≤ S.card * 2 ^ (1088 - 192 * 1) := card_chals_le (by norm_num) S
-    _ ≤ roundB j * 2 ^ 896 := Nat.mul_le_mul_right _ hS
+      roundBad fold badSets inst statement s sts W Q j (chalsOf (chalCount j) a)).card ≤ roundB j * 2 ^ 896 := by
+  rcases j with _ | j
+  · set S : Finset (List E) :=
+      (Finset.univ.filter fun p : E × E ↦ roundBad fold badSets inst statement s sts W Q 0 [p.1, p.2]).image
+        fun p ↦ [p.1, p.2]
+    have hS : S.card ≤ 2 ^ 27 * 2 ^ 192 :=
+      Finset.card_image_le.trans (card_roundBad_zero_le fold inst statement s sts W Q)
+    have e2 : ∀ a, chalsOf (chalCount 0) a = [chalAtRate a 0, chalAtRate a 1] := fun a ↦ rfl
+    calc _ ≤ (Finset.univ.filter fun a : RateAns ↦ chalsOf 2 a ∈ S).card :=
+          Finset.card_le_card fun a ha ↦ by
+            refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, Finset.mem_image.mpr
+              ⟨(chalAtRate a 0, chalAtRate a 1), ?_, ?_⟩⟩
+            · have h := (Finset.mem_filter.mp ha).2
+              rw [e2] at h
+              exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
+            · exact (e2 a).symm
+      _ ≤ S.card * 2 ^ (1088 - 192 * 2) := card_chals_le (by norm_num) S
+      _ ≤ 2 ^ 27 * 2 ^ 192 * 2 ^ (1088 - 192 * 2) := Nat.mul_le_mul_right _ hS
+      _ = roundB 0 * 2 ^ 896 := by norm_num [roundB]
+  · set S : Finset (List E) :=
+      (Finset.univ.filter fun c ↦ roundBad fold badSets inst statement s sts W Q (j + 1) [c]).image fun c ↦ [c]
+    have hS : S.card ≤ roundB (j + 1) :=
+      Finset.card_image_le.trans (card_roundBad_succ_le fold inst statement s sts W Q hj)
+    have e1 : ∀ a, chalsOf (chalCount (j + 1)) a = [chalAtRate a 0] := fun a ↦ by
+      simp [chalsOf, chalCount]
+    calc _ ≤ (Finset.univ.filter fun a : RateAns ↦ chalsOf 1 a ∈ S).card :=
+          Finset.card_le_card fun a ha ↦ by
+            refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, Finset.mem_image.mpr ⟨chalAtRate a 0, ?_, ?_⟩⟩
+            · have h := (Finset.mem_filter.mp ha).2
+              rw [e1] at h
+              exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩
+            · simp [chalsOf]
+      _ ≤ S.card * 2 ^ (1088 - 192 * 1) := card_chals_le (by norm_num) S
+      _ ≤ roundB (j + 1) * 2 ^ 896 := Nat.mul_le_mul_right _ hS
 
 open Classical in
 /-- **Round `j`'s bad answers of a message**: the walk, π1's setup commitment and the label are the message's, the
@@ -76,8 +99,8 @@ theorem card_badAt2_le {j : ℕ} (hj : j < roundCount fold) (H : RateEvals) (m :
   refine (Finset.card_le_card fun a ha ↦ ?_).trans (hlen ▸ card_forall₂_le _ _
     (forall₂_choiceList (chainSpec fold) (listBound fold) H _)
     (fun ws a ↦ roundBad fold badSets (instOf d c1) (statementWords P) (streamOf (prev.map Prod.fst ++ [m.dropLast]))
-      (prev.map fun p : Bytes × RateAns ↦ stateOfA p.2) (wordsAs _ (ws.getD 0 none)) (wordsAs _ (ws.getD 2 none)) j
-      (chalAtRate a 0)) fun ws ↦ card_rate_roundBad_le _ _ _ _ _ _ hj)
+      (prev.map fun p : Bytes × RateAns ↦ rateOf p.2) (wordsAs _ (ws.getD 0 none)) (wordsAs _ (ws.getD 1 none)) j
+      (chalsOf (chalCount j) a)) fun ws ↦ card_rate_roundBad_le _ _ _ _ _ _ hj)
   obtain ⟨_, lab', prev', hw', c1', hc', P', hP', ws, hws, hrb⟩ := (Finset.mem_filter.mp ha).2
   rw [hw] at hw'
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hw')
