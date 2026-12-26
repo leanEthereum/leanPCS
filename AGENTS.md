@@ -71,7 +71,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   their committed data; the membership proof does, without leanPCS's own zero-knowledge layout). The openings are
   leanPCS's as is; what is committed hides the witness ([`docs/membership.md`](docs/membership.md)): `W` in the `h, a`
   masked layout (`2^26` words, Theorem 1) and `T` in the kernel layout with partner lanes (`2^28`, Theorem 5), both
-  pruned to the lanes the constructions use (`W` 42 of 64, `T` 35; Lemmas 3' and 6'), and 181,823 random padding rows
+  pruned to the lanes the constructions use (`W` 42 of 64, `T` 35; Lemmas 3' and 6'), and 294,494 random padding rows
   that make the revealed `X, C, V + Y` uniform. Each masked commitment is opened once (Security notes).
 
 ## Where things are
@@ -81,12 +81,12 @@ opening a claim. Every PIOP's Fiat–Shamir is one chain with a 40-byte state (`
 the domain byte `0x02`).
 
 **Zero-knowledge Merkle membership** (SHAKE256-320, depth 32), reduced to three PCS claims by seven field elements, as
-in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (4,012,481 of `2^22` rows, the public values
+in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (3,899,810 of `2^22` rows, the public values
 packed into five pinned `K`-words, the message's), relabelled on the half domain.
 
-- `crates/membership/quotient`: the statement (`statement`: `y = h40("membership-y", x)`, the leaf
-  `h40("membership-leaf", x)`, a node `h40("membership-node", left ‖ right)`, the frame's message
-  `msg = h40("membership-msg", y ‖ root)`, 40 bytes each), the circuit (`circuit::membership`) and v5f in the module
+- `crates/membership/quotient`: the statement (`statement`: `x`'s hash `xh = SHAKE256(tag32("membership-x") ‖ x)`
+  read to 80 bytes, the leaf its first 40 (`h40("membership-x", x)`) and `y` its last 40, a node
+  `h40("membership-node", left ‖ right)`, the frame's message `msg = h40("membership-msg", y ‖ root)`, 40 bytes each), the circuit (`circuit::membership`) and v5f in the module
   `v5z` (`half::cell_at`'s placement): index (`v5z::index::Index`), pruned layouts, prover, Rust verifier
   (`v5z::verifier::reduce`), its label the frame's resolved claim (`Statement::resolved_claim`); the openings
   (`opening`); the prover's transforms (`ntt`: AVX-512, AVX2 or NEON) and kernels (`poly`).
@@ -163,7 +163,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Gas, standard / floor, **paid** | 27,110 / **28,168** = 64 · 362 + 5,000 (floor) | 37,890 / **41,480** = 64 · 570 + 5,000 (floor) | **59,960** (standard) / 58,376 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
 | Contract code (EIP-170: 24,576 B) | 6,477 B | 10,223 B | 18,971 B |
-| Circuit (used of all) | 4,012,481 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
+| Circuit (used of all) | 3,899,810 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
 | Prover, the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs) | **0.930 s** (2026-12-26, `cargo bench`, the median of 5 runs interleaved with v5e's, 0.932 s; the index's 0.27 s excluded) | **1.105 s** | **0.721 s** |
 | Prover memory (peak RSS), the EPYC | **2.38 GiB** | **3.44 GB** | **1.87 GB** |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-26, membership v5f); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.96 + 0.44) | 2.6 s (1.79 + 0.82) | 1.9 s (1.12 + 0.82) |
@@ -222,9 +222,9 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   156.96 → 155.98 bits, π2 158.36 → 157.11, membership 157.98 → 157.30 (the linear terms alone, then all). They are the
   Lean's charges (`/2^313` for π1, `/2^315` for π2), which reach 1 near `2^157` calls, not a 320-bit birthday bound. The
   statement: `h40` (SHAKE256-320) collisions, `T²/2^320`, 160.0 bits; over `π`, membership's message binds `(y, root)`,
-  its tree the leaf at a given position and `y` binds `x`, 160.0 bits each (`Membership.Tree`: `msgCollision_le`,
-  `treeCollision_le`, `h40Collision_le`, composed in `consumer_binds`; not part of `EipFormal.theorems_hold`; at the
-  fixed Keccak-f[1600], SHAKE256-320's collision resistance, which no theorem bounds). The rounds alone (`params/`,
+  its tree the leaf at a given position, and the leaf and `y` bind `x`, 160.0 bits each (`Membership.Tree`:
+  `msgCollision_le`, `treeCollision_le`, `leafCollision_le`, `yCollision_le`, composed in `consumer_binds`; not part of
+  `EipFormal.theorems_hold`; at the fixed Keccak-f[1600], SHAKE256's collision resistance, which no theorem bounds). The rounds alone (`params/`,
   openings at `2^-160` a query, two words a commitment by its out-of-domain answer, as the Lean charges them), not a
   security level: π1-rec4 159.96 bits at 128 signatures, 159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32;
   the recursion 158.94 and 158.96 at 128 signatures ([`docs/recursion.md`](docs/recursion.md)).
