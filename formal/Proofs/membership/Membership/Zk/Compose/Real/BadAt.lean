@@ -33,7 +33,7 @@ open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320 inK)
 open Spec.LeanPcs.Prover (Committed)
-open PcsUse.ShakeChain (SRun chalOf)
+open PcsUse.TranscriptChain (ChainRun chalOf)
 open Membership.Zk.W (wHides)
 
 -- The deployed index is a large computation: never unfold it.
@@ -55,12 +55,12 @@ theorem card_atSet_le : atSet.card ≤ 2 ^ 24 + 7 := by
 /-- **A second report's event of a transcript**: at every function its forward queries agree with, a SHAKE256-320
 run of it whose challenge lies in `atSet`. -/
 def EvAt (T : LeanPcs.PermutationTranscript) : Prop :=
-  ∀ f, FwdAgree f T → ∃ x d, SRun T x d ∧ chalOf d ∈ atSet
+  ∀ f, FwdAgree f T → ∃ x d, ChainRun T x d ∧ chalOf d ∈ atSet
 
 theorem EvAt.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hT : EvAt T) : EvAt T' :=
   fun f hf ↦ (hT f (hf.mono h)).imp fun _ ⟨d, hr, hd⟩ ↦ ⟨d, hr.mono h, hd⟩
 
-theorem evAt_of_sRun {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : SRun T x d)
+theorem evAt_of_sRun {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : ChainRun T x d)
     (hd : chalOf d ∈ atSet) : EvAt T := fun _ _ ↦ ⟨x, d, hr, hd⟩
 
 /-- **Such an event is a capacity collision or a fresh answer in `fixedBad atSet`.** -/

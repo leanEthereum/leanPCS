@@ -11,12 +11,13 @@ transcript a message gets its first answer `d`, bad given the evaluations `H` be
 
 * `chainBad`: the message is one of the chain's (`ChalBad`, by its length: `α`'s and `s`'s `136` bytes, `t`'s `200`,
   `r`'s `40`) and the challenge of `d` falls in the bad set of what `H` says came before it: the earlier messages of
-  the chain, found by their 40-byte states (`PcsUse.ShakeChain.prevOf`), the statement the label names
+  the chain, found by their 40-byte states (`PcsUse.TranscriptChain.prevOf`), the statement the label names
   (`stOfLabel`), the commitments the messages name (`rootAt`, and the out-of-domain answer `scalarAt x 2`), the words
   the extractor may read under them (`survOf`: the sole candidate of leanPCS's level-0 list that fits the answer on the
   out-of-domain point as far as `H` knows it, in each of two readings of the word; `listW = listT = 2`), the stream
   (`streamOf`);
-* `PcsUse.ShakeChain.stateBad`: `d`'s state starts an earlier message or the message, or `d` answers an earlier one;
+* `PcsUse.TranscriptChain.stateBad`: `d`'s state starts an earlier message or the message, or `d` answers an earlier
+  one;
 * `rootBad`: `d` is a root an earlier message or the message names (a root known before its tree);
 * `PcsUse.stableBad`: the words under known roots change;
 * `oodBad`: a coordinate's first answer makes two candidates of a reading agree (`collBad`), or a root is found after
@@ -37,7 +38,7 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 namespace Membership.Soundness
 
 open PcsUse.Chain (card_filter_mono card_filter_or card_filter_false card_exists_le)
-open PcsUse.ShakeChain (stateOf chalOf prevOf stateBad card_chalOf_mem_le card_stateBad_le)
+open PcsUse.TranscriptChain (stateOf chalOf prevOf stateBad card_chalOf_mem_le card_stateBad_le)
 open PcsUse.Ood (digestKit)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol

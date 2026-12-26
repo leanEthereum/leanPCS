@@ -6,7 +6,7 @@ module
 public import Pi1.Sound.Rate.Unique
 public import Pi1.Sound.Rate.Defs
 public import PcsUse.Sponge
-public import PcsUse.ShakeChain
+public import PcsUse.TranscriptChain
 import PcsUse.Basic
 
 /-!
@@ -113,7 +113,7 @@ theorem always_recorded_chainRateWith (x : Bytes) :
       ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t ∧
         p.1 = rateOf t.1 := by
   rw [Spec.Pi1.chainRateWith, PcsUse.recorded_map]
-  exact PcsUse.always_map ((PcsUse.ShakeChain.always_recorded_shakeStateWith x).mono fun p ⟨t, ht, he⟩ ↦
+  exact PcsUse.always_map ((PcsUse.TranscriptChain.always_recorded_shakeStateWith x).mono fun p ⟨t, ht, he⟩ ↦
     ⟨t, ht, by rw [he, rateBytes_state_symm]⟩)
 
 /-- **The chain's state computed in a game over the model's `π` is a sponge run of its transcript**

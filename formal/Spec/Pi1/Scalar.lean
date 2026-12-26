@@ -1,6 +1,6 @@
 module
 
-public import Spec.Bytes
+public import Spec.Chain
 
 /-!
 # π1: what the verifier computes on
@@ -155,8 +155,7 @@ end Generic
 /-- `GEN`: the generator `x`, limb `0`. -/
 def gen : E := ⟨K.ofLane 2, 0, 0⟩
 
-/-- `E::new(c0, c1, c2)`. -/
-def eNew (c0 c1 c2 : UInt64) : E := ⟨K.ofLane c0, K.ofLane c1, K.ofLane c2⟩
+export Spec.Chain (eNew)
 
 /-- `E::new(c0, 0, 0)`. -/
 def eK (c0 : UInt64) : E := eNew c0 0 0
