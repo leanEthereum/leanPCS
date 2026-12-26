@@ -33,7 +33,7 @@ def logRows : Nat := 22
 
 /-- The rows the deployed circuit uses (`used_rows` of `membership()`), which `Data.circuitDigest`'s check and the
 Rust's `membership_lean_data_is_current` pin. -/
-def usedRows : Nat := 4012481
+def usedRows : Nat := 3899810
 
 /-- `PUBLIC_WORDS`: the public `K`-words. -/
 def publicWords : Nat := 5
@@ -204,18 +204,18 @@ def round (a : WireState) (rc : UInt64) : BuildM WireState := do
 def keccakF (a : WireState) : BuildM WireState :=
   Spec.Keccak.keccakRC.foldlM round a
 
-/-- **SHAKE256-320 of a message of one block** on wires (`shake320`), the message of `L ≤ 135` bytes given by its
-`8 L` bits (byte order, low bit first): its bits at state bits `0 … 8L − 1` (lane `b / 64`, bit `b % 64`), SHAKE256's
-padding (`0x1F` at byte `L`: bits `8L … 8L + 4` one; `0x80` at byte `135`: bit `1087` one), one Keccak-f[1600], the
-digest its first `320` bits (lanes `0 … 4`). -/
-def shake320 (message : List Src) : BuildM (List Src) := do
+/-- **SHAKE256 of a message of one block** on wires (`shake`), the message of `L ≤ 135` bytes given by its `8 L` bits
+(byte order, low bit first), read to `out ≤ 136` bytes: its bits at state bits `0 … 8L − 1` (lane `b / 64`, bit
+`b % 64`), SHAKE256's padding (`0x1F` at byte `L`: bits `8L … 8L + 4` one; `0x80` at byte `135`: bit `1087` one), one
+Keccak-f[1600], the output its first `8 out` bits (the rate's, lanes `0 … 16`). -/
+def shake (message : List Src) (out : Nat) : BuildM (List Src) := do
   let state : WireState := Array.ofFn (n := 1600) fun i ↦
     if i.val < message.length then message.getD i.val .zero
     else if i.val < message.length + 5 then .one
     else if i.val = 64 * 16 + 63 then .one
     else .zero
-  let out ← keccakF state
-  return (List.range 320).map fun b ↦ out.getD b .zero
+  let digest ← keccakF state
+  return (List.range (8 * out)).map fun b ↦ digest.getD b .zero
 
 end Build
 
@@ -292,15 +292,16 @@ def tagBlock (tag : Bytes) : List Src :=
 /-- An empty builder: the anchor rows, idle until `finish` (`Builder::new`). -/
 def Builder.new : Builder := ⟨Array.replicate publicRows idle, #[]⟩
 
-/-- The membership statement's rows (`membership`): `x`'s `256` input bits; `y = h40("membership-y", x)` and the
-leaf `h40("membership-leaf", x)` (`shake320` of the tag's constant wires and `x`'s); each level: the sibling's `320`
-input bits, the direction's, `left = node ⊕ (direction ∧ differ)` (one χ reading `¬direction`), `right = left ⊕
-differ`, the node `h40("membership-node", left ‖ right)`; the message `h40("membership-msg", y ‖ root)`, its wires.
--/
+/-- The membership statement's rows (`membership`): `x`'s `256` input bits; `x`'s hash `xh` (`shake` of the tag's
+constant wires and `x`'s, read to `xhBytes = 80` bytes), the leaf its first `320` wires and `y` its last `320`; each
+level: the sibling's `320` input bits, the direction's, `left = node ⊕ (direction ∧ differ)` (one χ reading
+`¬direction`), `right = left ⊕ differ`, the node `h40("membership-node", left ‖ right)` (`shake` to `40` bytes); the
+message `h40("membership-msg", y ‖ root)`, its wires. -/
 def membershipBuilder : BuildM (List Src) := do
   let x ← (List.range 256).mapM fun _ ↦ Build.input
-  let y ← Build.shake320 (tagBlock yTag ++ x)
-  let mut node ← Build.shake320 (tagBlock leafTag ++ x)
+  let xh ← Build.shake (tagBlock xTag ++ x) xhBytes
+  let y := xh.drop 320
+  let mut node := xh.take 320
   for _ in [0:depth] do
     let sibling ← (List.range 320).mapM fun _ ↦ Build.input
     let direction ← Build.input
@@ -312,8 +313,8 @@ def membershipBuilder : BuildM (List Src) := do
       let l ← Build.chi (node.getD i .zero) keep differ
       right := right.push (← Build.xor l differ)
       left := left.push l
-    node ← Build.shake320 (tagBlock nodeTag ++ left.toList ++ right.toList)
-  Build.shake320 (tagBlock msgTag ++ y ++ node)
+    node ← Build.shake (tagBlock nodeTag ++ left.toList ++ right.toList) 40
+  Build.shake (tagBlock msgTag ++ y ++ node) 40
 
 /-- **The membership circuit** on `2^logRows` rows (`membership`; deployed at `logRows = 22`). -/
 def membership (logRows : Nat) : Circuit :=

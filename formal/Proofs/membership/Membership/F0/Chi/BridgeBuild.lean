@@ -35,16 +35,15 @@ def levelStep (node : List Src) : BuildM (ForInStep (List Src)) := do
   let direction ← input
   let keep ← not direction
   let lr ← forIn [:320] ((#[] : Array Src), (#[] : Array Src)) fun i lr => swapStep node sibling keep i lr
-  let node ← shake320 (tagBlock nodeTag ++ lr.1.toList ++ lr.2.toList)
+  let node ← shake (tagBlock nodeTag ++ lr.1.toList ++ lr.2.toList) 40
   pure (ForInStep.yield node)
 
 /-- The membershipT rows. -/
 def membershipBuilder : BuildM (List Src) := do
   let x ← (List.range 256).mapM fun _ => input
-  let y ← shake320 (tagBlock yTag ++ x)
-  let node ← shake320 (tagBlock leafTag ++ x)
-  let root ← forIn [:depth] node fun _ node => levelStep node
-  shake320 (tagBlock msgTag ++ y ++ root)
+  let xh ← shake (tagBlock xTag ++ x) xhBytes
+  let root ← forIn [:depth] (xh.take 320) fun _ node => levelStep node
+  shake (tagBlock msgTag ++ xh.drop 320 ++ root) 40
 
 end Q
 
@@ -120,7 +119,7 @@ theorem sim_levelStep (node : List Spec.Membership.Src) :
       rw [List.map_append, List.map_append, h.1.1, h.1.2, ← tagBlock_map, ← List.append_toArray,
         ← List.append_toArray]
     rw [← hm]
-    exact (sim_shake320 _).bind_left fun o o' ho => SimR.pure ⟨o, rfl, ho⟩
+    exact (sim_shake _ _).bind_left fun o o' ho => SimR.pure ⟨o, rfl, ho⟩
 
 /-- **The membershipT rows**: the same rows and inputs, the same wires of the message. -/
 theorem sim_membershipBuilder :
@@ -131,28 +130,27 @@ theorem sim_membershipBuilder :
   simp only [ChiCircuit.Builder.freeBits, bind_assoc, pure_bind]
   refine (simS_mapM (List.range 256) _ _ fun _ _ => sim_input).bind fun x x' hx => ?_
   subst hx
-  have hy : ((Spec.Membership.tagBlock Spec.Membership.yTag ++ x).map srcTr).toArray =
-      ChiCircuit.tagBlock Spec.Membership.yTag ++ (x.map srcTr).toArray := by
+  have hx : ((Spec.Membership.tagBlock Spec.Membership.xTag ++ x).map srcTr).toArray =
+      ChiCircuit.tagBlock Spec.Membership.xTag ++ (x.map srcTr).toArray := by
     rw [List.map_append, ← tagBlock_map, ← List.append_toArray]
-  have hl : ((Spec.Membership.tagBlock Spec.Membership.leafTag ++ x).map srcTr).toArray =
-      ChiCircuit.tagBlock Spec.Membership.leafTag ++ (x.map srcTr).toArray := by
-    rw [List.map_append, ← tagBlock_map, ← List.append_toArray]
-  rw [← hy, ← hl]
-  refine (sim_shake320 _).bind fun y y' hy' => ?_
-  subst hy'
-  refine (sim_shake320 _).bind fun leaf leaf' hl' => ?_
-  subst hl'
-  rw [forIn_range, ← depth_eq]
+  rw [← hx]
+  refine (sim_shake _ _).bind fun xh xh' hxh => ?_
+  subst hxh
+  have hleaf : ((xh.map srcTr).toArray.toList.take 320).toArray = ((xh.take 320).map srcTr).toArray := by
+    rw [List.toList_toArray, List.map_take]
+  rw [forIn_range, ← depth_eq, hleaf]
   refine (simR_forIn_foldlM (List.range Spec.Membership.depth) _ _
-    (fun s t => t = (s.map srcTr).toArray) leaf _ rfl fun _ _ s t hst => by
+    (fun s t => t = (s.map srcTr).toArray) (xh.take 320) _ rfl fun _ _ s t hst => by
       subst hst
       exact sim_levelStep s).bind fun root root' hr => ?_
   subst hr
-  have hm : ((Spec.Membership.tagBlock Spec.Membership.msgTag ++ y ++ root).map srcTr).toArray =
-      ChiCircuit.tagBlock Spec.Membership.msgTag ++ (y.map srcTr).toArray ++ (root.map srcTr).toArray := by
-    rw [List.map_append, List.map_append, ← tagBlock_map, ← List.append_toArray, ← List.append_toArray]
+  have hm : ((Spec.Membership.tagBlock Spec.Membership.msgTag ++ xh.drop 320 ++ root).map srcTr).toArray =
+      ChiCircuit.tagBlock Spec.Membership.msgTag ++ ((xh.map srcTr).toArray.toList.drop 320).toArray ++
+        (root.map srcTr).toArray := by
+    rw [List.toList_toArray, ← List.map_drop, List.map_append, List.map_append, ← tagBlock_map, ← List.append_toArray,
+      ← List.append_toArray]
   rw [← hm]
-  exact sim_shake320 _
+  exact sim_shake _ _
 
 end Membership.F0.ChiBridge
 
