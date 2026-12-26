@@ -484,7 +484,7 @@ end Generic
 /-! ## The verifier on the stream -/
 
 /-- The contract's 16-byte name (`contract::NAME`). -/
-def name : Bytes := ascii "leanVM-univar-v3"
+def name : Bytes := ascii "leanVM-univar-v4"
 
 /-- The tag the contract's IV starts with. -/
 def ivTag : Bytes := ascii "leanVM-univar-iv"
