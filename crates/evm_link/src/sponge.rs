@@ -666,7 +666,13 @@ mod tests {
             let mut sponge = Sponge::fresh(state);
             sponge.absorb_const(&tag);
             sponge.absorb_memory(message, d.len());
-            report(name, len, &sponge.finish_with_const(tail), &d, &[&tag[..], &d, tail].concat());
+            report(
+                name,
+                len,
+                &sponge.finish_with_const(tail),
+                &d,
+                &[&tag[..], &d, tail].concat(),
+            );
         };
         for n in 16..=28 {
             tagged(&format!("claim h40 n = {n}"), 32 + 90 + 24 * n, &[]);
