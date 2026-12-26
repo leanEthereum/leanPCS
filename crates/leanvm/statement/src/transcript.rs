@@ -1,20 +1,20 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/verifier/src/transcript.rs:
-// its `sumcheck`, behind a `Channel` trait; new here: that trait, the SHAKE256 chain the contract runs, adapted from
-// this repository's `crates/membership/quotient/src/transcript.rs`, and π1-rec4's draws (squares, wide challenges,
-// paired sumcheck rounds). MIT OR Apache-2.0; see AGENTS.md.
+// its `sumcheck`, behind a `Channel` trait; new here: that trait, the chain the contract runs (`evm_link::chain`), and
+// π1-rec4's draws (squares, wide challenges, paired sumcheck rounds). MIT OR Apache-2.0; see AGENTS.md.
 //! Proof transport and Fiat-Shamir.
 //!
 //! A verifier reads its scalars and draws its challenges through a [`Channel`].
 //!
-//! - [`ChainChannel`] is the contract's: the proof is calldata bytes, and a challenge is one SHAKE256 of the
-//!   40-byte state and of the bytes read since the last challenge, exactly as they are in calldata ([`chain_rate`], the
-//!   one place the construction lives: π2's contract runs it with EIP-8563's `KECCAKF1600`, π2's circuit with its
-//!   Keccak-f block). A scalar is 24 bytes, big-endian (`c2`, `c1`, `c0`); a commitment's root is its two 16-byte
-//!   halves (`c1`, `c0`), so it has one encoding. The seed is SHAKE256-320 of a 16-byte name, the 40-byte contract IV
-//!   and the public input's 32 bytes. The next state is SHAKE256-320 of the message ([`STATE_BYTES`]); the challenge is
-//!   its low 192 bits (its bytes `16 .. 40`), limb 0 lowest. A wide draw ([`Channel::sample_wide`], π1-rec4's) takes
-//!   up to five challenges from one such hash: challenge `k` is the sponge's rate bytes `16 + 24k .. 40 + 24k` after
-//!   its last permutation, past the state for `k ≥ 1`.
+//! - [`ChainChannel`] is the contract's: the proof is calldata bytes, and a challenge is one chain hash of the 40-byte
+//!   state and of the bytes read since the last challenge, exactly as they are in calldata. The chain is
+//!   `evm_link::chain` ([`chain_rate`]: SHAKE256's sponge with its own domain byte `0x02`, the one place the
+//!   construction lives; π2's contract runs it with EIP-8563's `KECCAKF1600`, π2's circuit with its Keccak-f block). A
+//!   scalar is 24 bytes, big-endian (`c2`, `c1`, `c0`); a commitment's root is its two 16-byte halves (`c1`, `c0`), so
+//!   it has one encoding. The seed is the chain hash's state of a 16-byte name, the 40-byte contract IV and the public
+//!   input's 32 bytes ([`chain_seed`]). The next state is the hash's first [`STATE_BYTES`]; the challenge is its low 192
+//!   bits (its bytes `16 .. 40`), limb 0 lowest. A wide draw ([`Channel::sample_wide`], π1-rec4's) takes up to five
+//!   challenges from one such hash: challenge `k` is the sponge's rate bytes `16 + 24k .. 40 + 24k` after its last
+//!   permutation, past the state for `k ≥ 1`.
 //! - [`ChainWriter`] is the prover's side of the same chain.
 //! - The recorder ([`crate::evm::record`]) is a channel too: it records the graph the contract is compiled from.
 
@@ -22,6 +22,7 @@ use crate::field::{E, ZERO};
 use crate::multilinear::poly_eval;
 use crate::scalar::Scalar;
 use crate::{VerifierError, require};
+pub use evm_link::chain::{STATE_BYTES, WIDE_MAX, chain_rate, chain_seed, state_of};
 use primitives::hash::RATE;
 
 /// Where the walk reads the proof and draws challenges, and where it states what it checks.
@@ -91,48 +92,19 @@ impl Draws<E> for ChainWriter {
     }
 }
 
-/// The chain's state: [`chain_rate`]'s first 40 bytes, SHAKE256-320 of the message.
-pub const STATE_BYTES: usize = 40;
-
-/// An IV the seed hashes: SHAKE256-320 of the deployment's constants ([`chain_seed`]), as the chain's states.
+/// An IV the seed hashes: the chain's seed of the deployment's constants ([`chain_seed`]), as the chain's states.
 pub type Iv = [u8; STATE_BYTES];
 
-/// No step of the chain absorbs exactly 40 bytes of data: its input, the state and the data, is then never 80 bytes, a
-/// leanPCS Merkle parent's input (the chain is the same SHAKE256 as leanPCS's hashes, with no tag between them; the
-/// separation from the trees rests on the lengths, and on the random-permutation model for the rest).
-const STEP_LENGTHS: &str = "a chain step of 40 bytes of data: the input of a leanPCS Merkle parent";
-
-/// Asserts the rule above on a chain step absorbing `data_len` bytes of data (after the 40-byte state): in
-/// [`wide_draw`], every native step's, and in `Graph::assert_chain`, the recorded graph's, from which the contract and
-/// π2's circuit are compiled.
-pub fn assert_step_length(data_len: usize) {
-    assert_ne!(data_len, STATE_BYTES, "{STEP_LENGTHS}");
-}
-
-/// The most challenges one wide draw gives ([`Channel::sample_wide`]): five of 24 bytes in the rate's bytes `16 .. 136`.
-pub const WIDE_MAX: usize = 5;
-
-/// **The chain's hash**: SHAKE256 of `parts` concatenated, its first [`RATE`] output bytes (the rate after the last
-/// permutation). The next state is its first [`STATE_BYTES`] (SHAKE256-320), the challenges its bytes
-/// `16 + 24k .. 40 + 24k` ([`challenge_at`]). Every chain step and seed goes through here.
-pub fn chain_rate(parts: &[&[u8]]) -> [u8; RATE] {
-    let mut out = [0; RATE];
-    primitives::hash::shake256(parts, &mut out);
-    out
-}
-
-/// The state a chain hash leaves: its rate's first [`STATE_BYTES`].
-pub fn state_of(out: &[u8; RATE]) -> [u8; STATE_BYTES] {
-    out[..STATE_BYTES].try_into().expect("40 bytes")
-}
-
-/// Challenge `k` of a chain hash's rate `out`: its bytes `16 + 24k .. 40 + 24k`, big-endian, limb 0 the last eight;
-/// challenge 0 is [`challenge_of`] of the state.
-pub fn challenge_at(out: &[u8; RATE], k: usize) -> E {
-    assert!(k < WIDE_MAX, "five challenges a wide draw");
-    let at = 16 + 24 * k;
-    let limb = |i: usize| u64::from_be_bytes(out[at + 16 - 8 * i..at + 24 - 8 * i].try_into().unwrap());
+/// 24 bytes as an element: big-endian, limb 0 the last eight (a scalar of the stream, a challenge).
+fn element_of(bytes: &[u8; 24]) -> E {
+    let limb = |i: usize| u64::from_be_bytes(bytes[16 - 8 * i..24 - 8 * i].try_into().expect("8 bytes"));
     E::new(limb(0), limb(1), limb(2))
+}
+
+/// Challenge `k` of a chain hash's rate `out` (`evm_link::chain::challenge_bytes`: its bytes `16 + 24k .. 40 + 24k`)
+/// as an element; challenge 0 is [`challenge_of`] of the state.
+pub fn challenge_at(out: &[u8; RATE], k: usize) -> E {
+    element_of(&evm_link::chain::challenge_bytes(out, k))
 }
 
 /// `first, first², first⁴, …`: `count` terms, each the square of the one before (no square past the last, so that a
@@ -298,14 +270,7 @@ pub fn statement_words(word: &[u8; 32]) -> [E; 4] {
 
 /// The challenge a state gives: its low 192 bits (bytes `16 .. 40`), limb 0 lowest.
 pub fn challenge_of(state: &[u8; STATE_BYTES]) -> E {
-    let limb = |i: usize| u64::from_be_bytes(state[32 - 8 * i..40 - 8 * i].try_into().unwrap());
-    E::new(limb(0), limb(1), limb(2))
-}
-
-/// The chain's seed of a label, `parts` concatenated (π1's: its 16-byte name, the 40-byte contract IV and the public
-/// input): SHAKE256-320 of it.
-pub fn chain_seed(parts: &[&[u8]]) -> [u8; STATE_BYTES] {
-    state_of(&chain_rate(parts))
+    element_of(state[16..].try_into().expect("24 bytes"))
 }
 
 /// What a [`ChainChannel`] does with the identities the verifier requires.
@@ -335,13 +300,11 @@ impl Checks {
     }
 }
 
-/// A chain step from `state` on `data`, the bytes since the last challenge: the next state and `count` challenges
-/// ([`Channel::sample_wide`]; one for [`Channel::sample`]).
+/// A chain step from `state` on `data`, the bytes since the last challenge (`evm_link::chain::step`): the next state
+/// and `count` challenges ([`Channel::sample_wide`]; one for [`Channel::sample`]).
 pub fn wide_draw(state: &[u8; STATE_BYTES], data: &[u8], count: usize) -> ([u8; STATE_BYTES], Vec<E>) {
-    assert!((1..=WIDE_MAX).contains(&count), "one to five challenges a wide draw");
-    assert_step_length(data.len());
-    let out = chain_rate(&[state, data]);
-    (state_of(&out), (0..count).map(|k| challenge_at(&out, k)).collect())
+    let (state, challenges) = evm_link::chain::step(state, data, count);
+    (state, challenges.iter().map(element_of).collect())
 }
 
 /// The contract's chain, verifier side: the stream as calldata bytes.
@@ -381,9 +344,7 @@ impl<'a> ChainChannel<'a> {
 
 impl Channel<E> for ChainChannel<'_> {
     fn next_scalar(&mut self) -> Result<E, VerifierError> {
-        let bytes = self.take::<24>()?;
-        let limb = |i: usize| u64::from_be_bytes(bytes[16 - 8 * i..24 - 8 * i].try_into().unwrap());
-        Ok(E::new(limb(0), limb(1), limb(2)))
+        Ok(element_of(&self.take::<24>()?))
     }
 
     fn next_root(&mut self) -> Result<[E; 2], VerifierError> {
@@ -505,21 +466,24 @@ mod tests {
         assert_eq!(writer.stream.len(), 24 + ROOT_BYTES + 24);
     }
 
-    /// The chain's hash is SHAKE256 (its known answer on the empty message: 64 bytes, past one 40-byte state), at every
+    /// A draw is `evm_link::chain::step`'s, its challenges read big-endian, limb 0 the last eight bytes; at every
     /// padding case (a block's last byte holding both padding bits, an exact block, several blocks) challenge 0 is the
     /// state's and the five challenges distinct; the writer and the channel agree on wide draws.
     #[test]
     fn wide_draws_extend_the_chain() {
-        let shake_empty = "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762f\
-                           d75dc4ddd8c0f200cb05019d67b592f6fc821c49479ab48640292eacb3b7c4be";
-        let hex: String = chain_rate(&[])[..64].iter().map(|b| format!("{b:02x}")).collect();
-        assert_eq!(hex, shake_empty.replace(' ', ""));
-        for len in [0usize, 1, 31, 32, 103, 104, 135, 136, 137, 271, 272, 1000] {
+        let state: [u8; STATE_BYTES] = std::array::from_fn(|i| i as u8 * 3 + 1);
+        for len in [0usize, 1, 31, 32, 40, 95, 96, 103, 104, 135, 136, 137, 271, 272, 1000] {
             let data: Vec<u8> = (0..len).map(|i| (i * 7 + 3) as u8).collect();
-            let out = chain_rate(&[&data]);
+            let (next, bytes) = evm_link::chain::step(&state, &data, WIDE_MAX);
+            let (drawn_state, drawn) = wide_draw(&state, &data, WIDE_MAX);
+            assert_eq!(drawn_state, next, "{len} bytes");
+            for (k, (x, b)) in drawn.iter().zip(&bytes).enumerate() {
+                let word = |at: usize| u64::from_be_bytes(b[at..at + 8].try_into().unwrap());
+                assert_eq!(*x, E::new(word(16), word(8), word(0)), "{len} bytes, challenge {k}");
+            }
+            let out = chain_rate(&[&state, &data]);
             assert_eq!(challenge_at(&out, 0), challenge_of(&state_of(&out)));
-            let all: Vec<E> = (0..WIDE_MAX).map(|k| challenge_at(&out, k)).collect();
-            assert!((0..WIDE_MAX).all(|j| (0..j).all(|i| all[i] != all[j])));
+            assert!((0..WIDE_MAX).all(|j| (0..j).all(|i| drawn[i] != drawn[j])));
         }
         let seed = chain_seed(&[b"leanVM-flock-gas", &[7; 40], &[9; 32]]);
         let mut writer = ChainWriter::new(seed);
