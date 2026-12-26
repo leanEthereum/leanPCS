@@ -22,7 +22,7 @@ open Spec.Field Spec.Verifier Spec.Membership
 def Membership.Claims.Holds {n : ℕ} (words : Vector K (2 ^ n)) (c : Claim) : Prop :=
   multilinearEval (words.toList.map ofK) c.point = c.value
 
-/-- The statement's pinned values: its eight words, then `0`, `1`, `3`. -/
+/-- The statement's pinned values: its five words, then `0`, `1`, `3`. -/
 def Membership.F0.stmtOf (s : Statement) : Membership.F1.Params.Stmt K := fun k ↦ anchorValues s.words k.val
 
 end

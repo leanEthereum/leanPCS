@@ -283,7 +283,7 @@ theorem path_length (s : Secret) (h0 : List UInt8) (h0l : h0.length = 40) :
   | n + 1 => by rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]; exact up_length _ _ _
 
 /-- **The path**: `n` levels compute `n` steps of `Secret.up` from the node's value, for every
-valuation whose level inputs are the secret's; `257 n` inputs, at most `n` levels' rows. -/
+valuation whose level inputs are the secret's; `321 n` inputs, at most `n` levels' rows. -/
 theorem spec_levels (s : Secret) (hsib : ∀ i < depth, (s.siblings.getD i []).length = 40)
     (Q : (Nat → Bool) → Prop) :
     ∀ (n : Nat), n ≤ depth → ∀ (node : Array Src) (h0 : List UInt8) (b : Builder), WF b → h0.length = 40 →

@@ -19,7 +19,9 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   `lean_pcs_verifier` is the reference verifier.
 - **The membership benchmark, v5f** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320
   Merkle membership proof as the PIOP contract of a proof frame (the tree, the tag `y` and the message
-  `h40("membership-msg", y ‖ root)` by `h40` with their own tags: a forged path is a 320-bit collision). Three claims
+  `h40("membership-msg", y ‖ root)` by `h40` with their own tags: over `π` the message binds `(y, root)`, the tree
+  the leaf at a given position and `y` binds `x`, each 160.0 bits, `Membership.Tree`, outside
+  `EipFormal.theorems_hold`; at the fixed Keccak-f[1600], SHAKE256-320's collision resistance). Three claims
   on two commitments and the circuit's; zero knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to
   the lanes the constructions use) and random padding rows; three revealed row values (`X, C, V + Y`) bound by one
   claim on a conic. Transcript `membership-v5f`, a SHAKE256-320 chain (40-byte state; the contract on EIP-8563's
@@ -50,8 +52,10 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   at the deployed one; the circuit itself depends on the commitment; evaluated at the deployed ones and at six others
   each). Not proved: the recursion's knowledge soundness is a reduction to π2's proved bound plus π1's Fiat–Shamir and
   `h40` collisions at the fixed Keccak-f[1600], which no theorem bounds, and its completeness leaves π1's honest run at
-  Keccak-f[1600] free; membership's simulation-extractability leaves out frames that reuse a simulated proof's
-  commitments or openings. Each statement, its bound and its scope: the README's "What is proved".
+  Keccak-f[1600] free; membership's relation evaluates `h40` at the fixed Keccak-f[1600], so from a witness of `msg`
+  to a consumer's `(y, root)` rests on SHAKE256-320's collision resistance there, which no theorem bounds (its
+  analogue over `π`: `Membership.Tree`); membership's simulation-extractability leaves out frames that reuse a
+  simulated proof's commitments or openings. Each statement, its bound and its scope: the README's "What is proved".
 
 ## What the implementation adds to the EIP draft
 
@@ -190,7 +194,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   address, the public input).
 - **The recursion's prover at 128 signatures**, before h40's and the transcripts' SHAKE256: 3.915 s on the Core Ultra
   (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords, `PIPELINE_FAST=1`), 2.007 s on the EPYC.
-- **The openings' sizes** (membership): 470.8 / 434.2 / 531.7 KiB (`W`, the index, `T`).
+- **The openings' sizes** (membership): 469.1 / 434.5 / 530.5 KiB (`W`, the index, `T`).
 - **π2's circuit** fills 93.3% of `2^24` at 128 signatures (15,647,848 positions) and 94.8% at 400 (15,910,280);
   S32 6,756,160 and 6,875,200 of `2^23` (80.5%, 82.0%);
   each of π1's claims hashed on its own with its tag. A shape that does not fit drops the last hashes, and the contract
@@ -217,8 +221,11 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   states, of leanPCS's digests, of the frame's `h40`) cost about one bit: π1-rec4 156.96 → 155.98 bits, π2 158.36 →
   157.11, membership 157.98 → 157.30 (the linear terms alone, then all). They are the Lean's charges (`/2^313` for π1,
   `/2^315` for π2), which reach 1 near `2^157` calls, not a 320-bit birthday bound. The statement: `h40` (SHAKE256-320)
-  collisions, `T²/2^320`, 160.0 bits; membership's message binds `x` and the root likewise
-  (`Membership.Tree.msgCollision_le`, 160.0 bits). The rounds alone (`params/`, openings at `2^-160` a query, two words a commitment
+  collisions, `T²/2^320`, 160.0 bits; over `π`, membership's message binds `(y, root)`, its tree the leaf at a given
+  position and `y` binds `x`, 160.0 bits each (`Membership.Tree`: `msgCollision_le`, `treeCollision_le`,
+  `h40Collision_le`; not part of `EipFormal.theorems_hold`; at the fixed Keccak-f[1600], SHAKE256-320's collision
+  resistance, which no theorem bounds). The rounds alone (`params/`, openings at `2^-160` a query, two words a
+  commitment
   by its out-of-domain answer, as the Lean charges them), not a security level: π1-rec4 159.96 bits at 128 signatures,
   159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32; the recursion 158.94 and 158.96 at 128 signatures
   ([`docs/recursion.md`](docs/recursion.md)).
@@ -241,8 +248,8 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 - **Membership**: the statement's bytes against Python's `hashlib` (`statement_known_answer`) and the circuit's `h40`
   (`h40_matches`); a consumer in the test EVM rebuilding the real frame's claim from its stored root and its `y`
   (`a_consumer_recomputes_the_message`); the conic's binding, (P5z) with v5c's owners asserted by `Index::new`, the
-  revealed values' rank at full size (`quotient/tests/v5z_hiding.rs`); the masked and pruned layouts cancel the view at full size and at
-  leanPCS's query counts (`pcs_claim::mask`'s tests).
+  revealed values' rank at full size (`quotient/tests/v5z_hiding.rs`); the masked and pruned layouts cancel the view
+  at full size and at leanPCS's query counts (`pcs_claim::mask`'s tests).
 - **The recursion**: π1's recorded graph = π1's Rust verifier on the real proofs and on streams that are no proof
   (`leanvm/rec/tests/graph.rs`, `review_recursion.rs`); π2's circuit audited from its description alone, D8t and S32,
   with targeted cheats (`circuit_audit.rs`, ignored), the compiler's rejections (`compile_rejects.rs`), the witness plan
@@ -293,6 +300,9 @@ The deployed code rests on these tests (and on the Lean, "Status"):
     run there free. π1's random-permutation bound holds for programs in scope (the deployed one is, by `pi1Setups`)
     while the reduction holds for every program; using it also needs π1's adversary to recompute π2's setup.
   - The 8-signature contracts and π2's 8-signature setups are outside the theorem (evaluated by the runners).
+  - Membership's relation evaluates `h40` at the fixed Keccak-f[1600]: from a witness of `msg` to a consumer's
+    `(y, root)` is SHAKE256-320's collision resistance there, unbounded (inherent to a circuit computing the real
+    Keccak-f); `Membership.Tree` proves its analogue over `π`, outside `EipFormal.theorems_hold`.
   - Simulation-extractability's exclusion is the simulator's own predicate: fix it in `Security`, or ask freshness of
     the statement and proof instead.
   - The evaluated checks run as compiled code, not in the kernel.

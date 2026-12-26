@@ -26,11 +26,11 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   others would stand.
 - **The model.** Every bound is at an adversary of `Q` calls of the permutation `π`, `π⁻¹` (Keccak-f[1600] as a random
   permutation, `Security/Rpm.lean`): the transcripts' Fiat–Shamir, leanPCS's trees, the setups' commitments
-  and membership's `h40` are calls of it. The relations (membership's Merkle path and message of `h40`, SHAKE256-320
-  with the tags `membership-leaf`, `membership-node`, `membership-y`, `membership-msg`; π1's `KvHolds`), π2's circuit
-  and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`): membership's
-  tree is a SHAKE256-320 of the same padding as the transcript's and leanPCS's, but evaluated outside the games (the
-  relation, the circuit, the honest prover's cells), it makes no call of `π` and no bound charges it.
+  and the frame's `pcs_statement` are calls of it. The relations (membership's Merkle path and message of `h40`,
+  SHAKE256-320 with the tags `membership-leaf`, `membership-node`, `membership-y`, `membership-msg`; π1's `KvHolds`),
+  π2's circuit and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`):
+  membership's tree is a SHAKE256-320 of the same padding as the transcript's and leanPCS's, but evaluated outside the
+  games (the relation, the circuit, the honest prover's cells), it makes no call of `π` and no bound charges it.
 - **The statement's hash.** `h40(tag, x)` is SHAKE256-320 of `tag32 ‖ x` (`Spec.Frame.h40With`, one sponge call,
   leanPCS's tree hash). Over `π`, two claim lists of one `pcs_statement` computed in a game of `Q` calls have
   probability at most `Q·2Q/2^512 + Q·Q/2^320 + 2Q²/2^508` (`PcsUse.statementCollision_le`: a capacity collision,
@@ -60,7 +60,15 @@ right)` (`Spec.Membership.Relation`); the circuit pins its five `K`-words (eight
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
 | completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^165 + (Q+2^33)²/2^318 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 159.0 bits | `wiringCheck` |
 | zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 517/2^128 + (Q+2^35)/2^166 + (Q+2^90)²/2^397`: 152.0 bits, `2^-119` a proof, the honest proof's own degenerate challenges (`517/2^128` a proof, each charged once) the limit; `zkPreBound N = zkBound N` | `wiringCheck` |
-| the message binds `x` and the root: two witnesses of different `x` whose messages, computed in one game over `π` (`msgWith`), are equal | `Membership.Tree.msgCollision_le` (`msgRun_inj`: equal messages by runs give equal `x` and roots) | `Q·2Q/2^512 + Q·Q/2^320 + 2Q²/2^508`, a capacity or SHAKE256-320 collision (`capBad_le`, `shakeCollision_le`): 160.0 bits | none |
+| over `π`, the message binds `(y, root)`: two different pairs of a 40-byte `y` and a root of one message `h40("membership-msg", y ‖ root)`, by runs of a game's transcript | `Membership.Tree.msgCollision_le` | `collisionBound Q = Q·2Q/2^512 + Q·Q/2^320 + 2Q²/2^508`, a capacity or SHAKE256-320 collision (`capBad_le`, `shakeCollision_le`): 160.0 bits | none |
+| over `π`, the tree binds the leaf at a given position: two paths of one depth and one direction bits, of 40-byte siblings, from different 40-byte leaves to one root | `Membership.Tree.treeCollision_le` (`pathRun_inj`) | `collisionBound Q`: 160.0 bits | none |
+| over `π`, `y` binds `x` (and the leaf likewise): two inputs of one `h40("membership-y", ·)` output | `Membership.Tree.h40Collision_le` | `collisionBound Q`: 160.0 bits | none |
+
+- **The binding theorems over `π` (`Membership.Tree`) are not part of `EipFormal.theorems_hold`**: the relation
+  evaluates `h40` at the fixed Keccak-f[1600], so going from a witness of `msg` to a consumer's `(y, root)` (and on to
+  a leaf at a position) rests on SHAKE256-320's collision resistance at the fixed Keccak-f[1600], which no theorem
+  bounds; these statements, and that each tree hash a game computes over `π` is such a run
+  (`always_recorded_msgWith`, `always_recorded_pathWith`), are its analogue in the model.
 
 - **`2^33` in these bounds is `Security.Membership.proofCalls`**: the calls of `π`, `π⁻¹` each proof is charged (the
   setup's, the honest prover's and the frame check's together are fewer, `Completeness.honestCalls_le`).
@@ -68,7 +76,7 @@ right)` (`Spec.Membership.Relation`); the circuit pins its five `K`-words (eight
   check's calls is answered from what a simulated proof programmed, and that predicate is the simulator's own field
   (`Simulator.fromProof`; zero knowledge does not constrain it). For the deployed simulator (`memFromProof`: an edge a
   simulated proof added, or a path it tainted) every frame that reuses a simulated proof's commitments, Merkle paths or
-  openings, such as a simulated proof under another contract address or its `W` under another `root`, is outside the
+  openings, such as a simulated proof under another contract address or its `W` under another `msg`, is outside the
   statement, not excluded by it. No freshness of the statement is asked.
 - **Zero knowledge is statistical in the model, for uniform coins** (`uniformDraw`); the deployed prover draws them
   from ChaCha12 ("Trusted").
@@ -166,7 +174,8 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
 **Trusted.** What the statements rest on beyond `Hypotheses`:
 - Keccak-f[1600] modelled as a random permutation (every bound above is in that model); for the recursion's two
   unbounded terms, π1's Fiat–Shamir and `h40`'s (SHAKE256-320's) collision resistance at the fixed Keccak-f[1600]
-  (above).
+  (above); for membership, from a witness of `msg` to a consumer's `(y, root)`, `h40`'s (SHAKE256-320's) collision
+  resistance at the fixed Keccak-f[1600], which no theorem bounds (`Membership.Tree` its analogue over `π`).
 - The deployed setup constants (membership's index, π1's two, π2's) are evaluated hypotheses (`index`, `pi1Setups`,
   `pi2Setups`) stated in the theorem (`MembershipModelIsDeployed`, `RecursionTheorems.pi1Setups`,
   `Pi2ModelIsDeployed`); π2's at 8 signatures are evaluated by `pi2-setup-check` but in no theorem. `pi1Setups` is an

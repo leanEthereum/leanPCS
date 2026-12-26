@@ -19,7 +19,10 @@ Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 
   `tag32 ‖ m` ([`frame.md`](frame.md)), `x` 32 bytes, `y`, the siblings, `root` and `msg` 40: 35 hashes, one Keccak-f
   each (64- and 112-byte inputs), which a contract computes with EIP-8563's `KECCAKF1600`. With the depth fixed, a path
   to a leaf not in the tree, or a second `(y, root)` with one `msg`, gives a SHAKE256-320 collision (`T²/2^320`, about
-  160 bits; Keccak-256's `2^128` let an attacker who inserts leaves forge a path). The tags cost nothing (constants in
+  160 bits; Keccak-256's `2^128` let an attacker who inserts leaves forge a path). The Lean proves this over `π`
+  (`Membership.Tree`: the message binds `(y, root)`, the tree the leaf at a given position, `y` binds `x`, 160.0 bits
+  each), outside `EipFormal.theorems_hold`; at the fixed Keccak-f[1600] it is SHAKE256-320's collision resistance,
+  which no theorem bounds. The tags cost nothing (constants in
   the circuit, one block still) and keep the four uses apart. Every other SHAKE256-320 call differs in length or tag:
   membership's own chain steps are 152, 136, 136, 200 and 40 bytes, leanPCS's parents 80 (a node's `left ‖ right`
   untagged), its leaves 512 (level 0's 64 words) or `24 · 2^f`, `f ≤ 5`, and its claim seeds `90 + 24n`; the one
@@ -317,7 +320,8 @@ nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s,
 
 - `quotient` (`cargo test --release -p quotient`): `statement_known_answer` (the statement's bytes, from Python's
   `hashlib`), `circuit::tests::h40_matches` (the circuit's `h40` at every tag), `claims_hold_for_a_witness` (true
-  claims, verified openings, swapped openings and each changed revealed value fail), `absorbed_errors_fail_the_copy_claim` (cheating provers
+  claims, verified openings, swapped openings and each changed revealed value fail),
+  `absorbed_errors_fail_the_copy_claim` (cheating provers
   absorbing gate, pin, copy or padding errors into `h` or `P`; the negative control refused by `Index::new`),
   `the_tables_are_laid_out` (masks where §6.4 puts them, zero lanes zero), `the_openings_rows_carry_the_masks`,
   `a_degenerate_copy_denominator_is_rejected`, `proofs_are_pinned`; `half`'s pole tests (the closed pair cancels,

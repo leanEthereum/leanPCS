@@ -8,7 +8,11 @@ public import Spec.Membership.Prover
 
 In the random-permutation model (`Security/Rpm.lean`), for the deployed membership proof (`Spec.Membership`): its PIOP
 contract run in a proof frame (`Security.Frame`), the index committed by leanPCS over the permutation (`setup`), every
-SHAKE256-320 call (the transcript, leanPCS's trees, `h40`) a call of the permutation.
+SHAKE256-320 call of the games (the transcript, leanPCS's trees, the frame's `pcs_statement`) a call of the
+permutation. The relation's `h40`s (the tree, `y`, the message) are evaluated at the fixed Keccak-f[1600]: from a
+witness of `msg` to a consumer's `(y, root)` rests on SHAKE256-320's collision resistance there, which no theorem bounds
+(over `π`, `Membership.Tree`: the message binds `(y, root)`, the tree the leaf at a given position, `y` binds `x`, each
+160.0 bits; not part of `EipFormal.theorems_hold`).
 
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
@@ -28,7 +32,7 @@ SHAKE256-320 call (the transcript, leanPCS's trees, `h40`) a call of the permuta
   answer from what a simulated proof programmed (`Simulator.fromProof`), the extractor reading the queries made before
   the check. The exclusion is the simulator's own predicate, which zero knowledge does not constrain; for the deployed
   simulator it leaves out every frame that reuses a simulated proof's commitments, Merkle paths or openings (a
-  simulated proof under another key, its `W` under another `root`): weaker than the usual notion, which asks a fresh
+  simulated proof under another key, its `W` under another `msg`): weaker than the usual notion, which asks a fresh
   statement or proof instead.
 
 The honest prover's coins are uniform words (`uniformDraw`): the deployed prover draws them from ChaCha12 under a
@@ -238,7 +242,7 @@ def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Compl
     | some proof => return (choice, ← accepts index (← honestFrame choice.statement proof))
 
 /-- **The completeness bound** at `Q` calls of the adversary: the honest run's degenerate challenges (`α`: `2^24 + 6`
-values; `s`: the `5 · 2^23 + 12` roots of the reduction's denominators; the conic's `t = 1 + s`), each a fresh
+values; `s`: at most `5 · 2^23 + 12` roots of the reduction's denominators, `5 · 2^23 + 9` with the eight pins; the conic's `t = 1 + s`), each a fresh
 SHAKE256-320 answer, about `2^-166` a call of the game, its 40-byte states reused or answers repeated (`2^-319` a pair)
 and the capacity collisions; and leanPCS's completeness for the three openings; every call of the game charged, the
 adversary's and `2^33` more (the setup's commitment, the honest prover's three commitments and three openings, about

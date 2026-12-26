@@ -49,7 +49,7 @@ def scalarAt (x : Bytes) (i : ℕ) : E := elementOfBytes ((x.drop (48 + 32 * i))
 /-- The root a chain message's first two scalars name. -/
 def rootAt (x : Bytes) : Option Digest320 := (halvesRoot (scalarAt x 0, scalarAt x 1)).map Spec.LeanPcs.digestOfBytes
 
-/-- The statement a label names: `piop`, `y`, `root` after the name, the index commitment and the lengths. -/
+/-- The statement a label names: `piop`, `msg` after the name, the index commitment and the lengths. -/
 def stOfLabel (lab : Bytes) : Statement := ⟨(lab.drop 112).take 40, (lab.drop 80).take 32⟩
 
 /-- The stream the chain's messages send: three scalars, three, five. -/
