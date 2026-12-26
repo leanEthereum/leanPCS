@@ -102,7 +102,8 @@ theorem chalsWith_natural (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     | exact hpure _
     | (refine bind_congr fun _ ↦ ?_)
     | split
-    | (simp only [hbind, hpure, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind]))
+    | (simp only [hbind, hpure, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind,
+        sampleTwoWith_natural φ hpure hbind]))
 
 /-- `checkTWith` commutes with a monad morphism applied to the permutation. -/
 theorem checkTWith_natural (index : Spec.LeanPcs.Commitment) (att : Security.Frame.Attempt) :

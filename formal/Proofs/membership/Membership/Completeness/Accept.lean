@@ -11,8 +11,9 @@ public import Membership.Completeness.Run
 gives a frame that the frame check at `g` accepts (`accId`), unless the frame's first challenge is degenerate
 (`GoodAlpha`), given the algebra (`SatHonest`, `ConsistentHonest`) and the evaluated `wiringCheck`:
 
-* the frame parses back to the statement and the prover's stream (`honest_frame_parse`, by `parse_honest`), so the
-  PIOP contract runs the prover's reduction and returns its claims (`verifyWith_spec`, `chalsWith_eq`);
+* the frame parses back to the statement and the prover's stream (`honest_frame_parse`, by `parse_honest`: the
+  transcript is the stream as sent, each root's 40 bytes then its answer's 24, then the five values), so the PIOP
+  contract runs the prover's reduction and returns its claims (`verifyWith_spec`, `chalsWith_eq`);
 * the claims hold of the committed words (`Membership.Completeness.Claims`: `W`, the index, `T` read as F1's messages,
   `T`'s message consistent off `alphaBad`), so each opening is accepted (`honest_openings_accepted`);
 * the statement the contract returns is the frame's.
@@ -50,107 +51,113 @@ theorem root_length (w : Witness) : w.root.length = 40 := by
   dsimp only
   split <;> exact pair_length _ _
 
+/-- A window of a list: the part after `P`, of `X`'s length. -/
+theorem window_of {input P X R : Bytes} (h : input = P ++ X ++ R) {i n : ℕ} (hi : P.length = i) (hn : X.length = n) :
+    (input.drop i).take n = X := by
+  subst h hi hn
+  simp
+
 /-- **The honest PIOP input parses back** to the statement and the prover's stream. -/
 theorem parse_honest (key msg wR tR : Bytes) (wo tO x c sum nU nV : E) (hk : key.length = 32)
     (hm : msg.length = 40) (hw : wR.length = 40) (ht : tR.length = 40) :
     let input := (32 :: 40 :: (key ++ msg)) ++
-      (wR ++ tR ++ ([wo, tO] ++ [x, c, sum, nU, nV]).flatMap elementBytes)
+      (wR ++ elementBytes wo ++ tR ++ elementBytes tO ++ [x, c, sum, nU, nV].flatMap elementBytes)
     input.length = inputLen ∧ input.take 2 = [32, 40] ∧
       parseInput input = (⟨msg, key⟩, [(rootHalves wR).1, (rootHalves wR).2, wo, (rootHalves tR).1,
         (rootHalves tR).2, tO, x, c, sum, nU, nV]) := by
   intro input
-  set F : Bytes := ([wo, tO] ++ [x, c, sum, nU, nV]).flatMap elementBytes with hF
-  have hFl : F.length = 168 := by simp [hF, Base.Keccak.length_elementBytes]
-  have hpre : (32 :: 40 :: (key ++ msg)).length = 74 := by simp [hk, hm]
+  set F : Bytes := [x, c, sum, nU, nV].flatMap elementBytes with hF
+  have hFl : F.length = 120 := by simp [hF, Base.Keccak.length_elementBytes]
+  have he : ∀ e : E, (elementBytes e).length = 24 := Base.Keccak.length_elementBytes
+  set P := 32 :: 40 :: (key ++ msg) with hP
+  have hpre : P.length = 74 := by simp [hP, hk, hm]
   refine ⟨by simp [input, hk, hm, hw, ht, inputLen], rfl, ?_⟩
-  have hdrop : ∀ j, input.drop (74 + j) = (wR ++ tR ++ F).drop j := fun j ↦ by
-    rw [← hpre, ← List.drop_drop, List.drop_left]
-  have hroot0 : (input.drop (74 + 40 * 0)).take 40 = wR := by
-    rw [hdrop, Nat.mul_zero, List.drop_zero, List.append_assoc, List.take_left' hw]
-  have hroot1 : (input.drop (74 + 40 * 1)).take 40 = tR := by
-    rw [hdrop, Nat.mul_one, List.append_assoc, List.drop_left' hw, List.take_left' ht]
-  have hsc : ∀ i (hi : i < 7), elementOfBytes ((input.drop (154 + 24 * i)).take 24) =
-      ([wo, tO] ++ [x, c, sum, nU, nV])[i]'(by simpa using hi) := fun i hi ↦ by
-    rw [show 154 + 24 * i = 74 + (80 + 24 * i) by omega, hdrop, show 80 + 24 * i = (wR ++ tR).length + 24 * i by
-      simp [hw, ht], ← List.drop_drop, List.drop_left]
+  have hroot0 : (input.drop 74).take 40 = wR :=
+    window_of (P := P) (R := elementBytes wo ++ tR ++ elementBytes tO ++ F) (by simp [input, hP, hF]) hpre hw
+  have hwo : (input.drop 114).take 24 = elementBytes wo :=
+    window_of (P := P ++ wR) (R := tR ++ elementBytes tO ++ F) (by simp [input, hP, hF]) (by simp [hpre, hw]) (he _)
+  have hroot1 : (input.drop 138).take 40 = tR :=
+    window_of (P := P ++ wR ++ elementBytes wo) (R := elementBytes tO ++ F) (by simp [input, hP, hF])
+      (by simp [hpre, hw, he]) ht
+  have htO : (input.drop 178).take 24 = elementBytes tO :=
+    window_of (P := P ++ wR ++ elementBytes wo ++ tR) (R := F) (by simp [input, hP, hF]) (by simp [hpre, hw, he, ht]) (he _)
+  have hPF : input = (P ++ wR ++ elementBytes wo ++ tR ++ elementBytes tO) ++ F := by simp [input, hP, hF]
+  have hPFl : (P ++ wR ++ elementBytes wo ++ tR ++ elementBytes tO).length = 202 := by simp [hpre, hw, he, ht]
+  have hsc : ∀ i (hi : i < 5), elementOfBytes ((input.drop (202 + 24 * i)).take 24) =
+      [x, c, sum, nU, nV][i]'(by simpa using hi) := fun i hi ↦ by
+    rw [hPF, ← hPFl, ← List.drop_drop, List.drop_left]
     exact Membership.Soundness.element_flatMap _ i (by simpa using hi)
   have hst : ((input.drop 34).take 40 = msg) ∧ ((input.drop 2).take 32 = key) := by
-    have e1 : input = ([32, 40] ++ key) ++ (msg ++ (wR ++ tR ++ F)) := by simp [input, hF]
-    have e3 : input = [32, 40] ++ (key ++ (msg ++ (wR ++ tR ++ F))) := by simp [input, hF]
+    have e1 : input = ([32, 40] ++ key) ++ (msg ++ (wR ++ elementBytes wo ++ tR ++ elementBytes tO ++ F)) := by
+      simp [input, hF]
+    have e3 : input = [32, 40] ++ (key ++ (msg ++ (wR ++ elementBytes wo ++ tR ++ elementBytes tO ++ F))) := by
+      simp [input, hF]
     refine ⟨?_, ?_⟩
     · rw [e1, List.drop_left' (by simp [hk]), List.take_left' hm]
     · rw [e3, List.drop_left' (by rfl), List.take_left' hk]
   unfold parseInput
-  simp only [hroot0, hroot1, hst.1, hst.2]
+  simp only [hroot0, hroot1, hwo, htO, hst.1, hst.2, Base.Keccak.elementOfBytes_elementBytes]
   have h0 := hsc 0 (by omega)
   have h1 := hsc 1 (by omega)
   have h2 := hsc 2 (by omega)
   have h3 := hsc 3 (by omega)
   have h4 := hsc 4 (by omega)
-  have h5 := hsc 5 (by omega)
-  have h6 := hsc 6 (by omega)
   simp only [Nat.mul_zero, Nat.add_zero] at h0
-  simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil, Function.comp,
-    List.cons_append, List.nil_append]
-  rw [h0, h1]
-  norm_num at h2 h3 h4 h5 h6 ⊢
-  rw [h2, h3, h4, h5, h6]
+  simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil, List.cons_append,
+    List.nil_append]
+  norm_num at h1 h2 h3 h4 ⊢
+  rw [h0, h1, h2, h3, h4]
   simp
 
 /-! ## The reduction of the honest stream -/
 
-/-- **What the verifier's success says**: the statement is well-formed, the claims are `claimsAt`'s at the chain's
-challenges, and the commitments are the roots the stream carries. -/
+/-- **What the verifier's success says**: the statement is well-formed, the roots read back from their halves, the
+claims are `claimsAt`'s at the chain's challenges, and the commitments are the roots the stream carries. -/
 theorem verifyWith_spec (g : KeccakState → KeccakState) (icom : Spec.LeanPcs.Commitment) (st : Statement)
     (w0 w1 wo t0 t1 tO x c sum nU nV : E) {commitments : Commitments} {claims : Claims}
     (h : Id.run (verifyWith (m := Id) g icom st [w0, w1, wo, t0, t1, tO, x, c, sum, nU, nV] logRows) =
       some (commitments, claims)) :
-    st.wellFormed = true ∧ w0.c2 = 0 ∧ t0.c2 = 0 ∧
-      (let p1 := Id.run (((Id.run (Chain.initWith (m := Id) g (label icom st))).absorbAll [w0, w1, wo]).sampleWith
+    st.wellFormed = true ∧ ∃ wR tR, halvesRoot (w0, w1) = some wR ∧ halvesRoot (t0, t1) = some tR ∧
+      (let p1 := Id.run (((Id.run (Chain.initWith (m := Id) g (label icom st))).absorb (wR ++ elementBytes wo)).sampleWith
           (m := Id) g)
-        let p2 := Id.run ((p1.2.absorbAll [t0, t1, tO]).sampleWith (m := Id) g)
-        let p3 := Id.run ((p2.2.absorbAll [x, c, sum, nU, nV]).sampleWith (m := Id) g)
-        let p4 := Id.run (p3.2.sampleWith (m := Id) g)
-        claimsAt logRows st.words p1.1 p2.1 p3.1 p4.1 x c sum nU nV = some claims) ∧
-      ∃ wR tR, halvesRoot (w0, w1) = some wR ∧ halvesRoot (t0, t1) = some tR ∧
-        commitments = ⟨⟨Spec.LeanPcs.digestOfBytes wR, wo⟩, ⟨Spec.LeanPcs.digestOfBytes tR, tO⟩⟩ := by
+        let p2 := Id.run ((p1.2.absorb (tR ++ elementBytes tO)).sampleWith (m := Id) g)
+        let p3 := Id.run ((p2.2.absorb ([x, c, sum, nU, nV].flatMap elementBytes)).sampleTwoWith (m := Id) g)
+        claimsAt logRows st.words p1.1 p2.1 p3.1.1 p3.1.2 x c sum nU nV = some claims) ∧
+      commitments = ⟨⟨Spec.LeanPcs.digestOfBytes wR, wo⟩, ⟨Spec.LeanPcs.digestOfBytes tR, tO⟩⟩ := by
+  have hs : supported logRows = true := by decide
   unfold verifyWith reduceWith at h
   by_cases hwf : st.wellFormed = true
-  · by_cases hc : (!supported logRows || w0.c2 != 0 || t0.c2 != 0) = true
-    · simp [hwf, hc] at h
-    · simp only [hwf, hc, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
-      have hw0 : w0.c2 = 0 := by by_contra hne; exact hc (by simp [hne])
-      have ht0 : t0.c2 = 0 := by by_contra hne; exact hc (by simp [hne])
-      simp only [Id.run_bind, Id.run_pure] at h
-      split at h
-      · rename_i reduced hred
-        obtain ⟨cl, hcl, rfl⟩ := Option.map_eq_some_iff.mp hred
+  · refine ⟨hwf, ?_⟩
+    cases hw : halvesRoot (w0, w1) with
+    | none => simp [hwf, hs, hw] at h
+    | some wR =>
+      cases ht : halvesRoot (t0, t1) with
+      | none => simp [hwf, hs, hw, ht] at h
+      | some tR =>
+        simp only [hwf, hs, hw, ht, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Id.run_bind, Id.run_pure] at h
         split at h
-        · rename_i wR hwR
-          split at h
-          · rename_i tR htR
-            obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
-            exact ⟨hwf, hw0, ht0, hcl, wR, tR, hwR, htR, rfl⟩
-          · simp at h
+        · rename_i reduced hred
+          obtain ⟨cl, hcl, rfl⟩ := Option.map_eq_some_iff.mp hred
+          simp only [hw, ht] at h
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+          exact ⟨wR, tR, rfl, rfl, hcl, rfl⟩
         · simp at h
-      · simp at h
   · simp [hwf] at h
 
 /-- **The PIOP contract's challenges on a parsed input.** -/
 theorem chalsWith_eq (g : KeccakState → KeccakState) (icom : Spec.LeanPcs.Commitment) (input : Bytes) (st : Statement)
     (w0 w1 wo t0 t1 tO x c sum nU nV : E) (hlen : input.length = inputLen) (h2 : input.take 2 = [32, 40])
     (hp : parseInput input = (st, [w0, w1, wo, t0, t1, tO, x, c, sum, nU, nV])) (hwf : st.wellFormed = true)
-    (hw0 : w0.c2 = 0) (ht0 : t0.c2 = 0) :
+    {wR tR : Bytes} (hw : halvesRoot (w0, w1) = some wR) (ht : halvesRoot (t0, t1) = some tR) :
     Id.run (Membership.Soundness.chalsWith (m := Id) g icom input) =
-      let p1 := Id.run (((Id.run (Chain.initWith (m := Id) g (label icom st))).absorbAll [w0, w1, wo]).sampleWith
+      let p1 := Id.run (((Id.run (Chain.initWith (m := Id) g (label icom st))).absorb (wR ++ elementBytes wo)).sampleWith
           (m := Id) g)
-      let p2 := Id.run ((p1.2.absorbAll [t0, t1, tO]).sampleWith (m := Id) g)
-      let p3 := Id.run ((p2.2.absorbAll [x, c, sum, nU, nV]).sampleWith (m := Id) g)
-      let p4 := Id.run (p3.2.sampleWith (m := Id) g)
-      some (p1.1, p2.1, p3.1, p4.1) := by
+      let p2 := Id.run ((p1.2.absorb (tR ++ elementBytes tO)).sampleWith (m := Id) g)
+      let p3 := Id.run ((p2.2.absorb ([x, c, sum, nU, nV].flatMap elementBytes)).sampleTwoWith (m := Id) g)
+      some (p1.1, p2.1, p3.1.1, p3.1.2) := by
   have hs : supported logRows = true := by decide
   unfold Membership.Soundness.chalsWith
-  simp only [hlen, h2, hp, hwf, hw0, ht0, hs, bne_self_eq_false, Bool.not_true, Bool.or_false,
+  simp only [hlen, h2, hp, hwf, hs, hw, ht, bne_self_eq_false, Bool.not_true, Bool.or_false,
     Bool.false_eq_true, ↓reduceIte, Id.run_bind, Id.run_pure]
 
 /-- **The PIOP contract on a parsed input** returns the verifier's claims' bytes. -/
@@ -291,7 +298,7 @@ theorem honest_parse {st : Statement} (hm : st.msg.length = 40)
     (hk : st.piop.length = 32) (hkz : (st.piop.take 32).any (· != 0) = true) {S tr : Bytes} (hS : S.length = 40)
     {wR tR : Bytes} (hwR : wR.length = 40) (htR : tR.length = 40) (wo tO x c sum nU nV : E)
     (hinput : st.resolvedClaim.bytes ++ tr = (32 :: 40 :: (st.piop ++ st.msg)) ++
-      (wR ++ tR ++ ([wo, tO] ++ [x, c, sum, nU, nV]).flatMap elementBytes)) :
+      (wR ++ elementBytes wo ++ tR ++ elementBytes tO ++ [x, c, sum, nU, nV].flatMap elementBytes)) :
     Frame.piopInput (Frame.proofFrame st.resolvedClaim S tr) = some (st.resolvedClaim.bytes ++ tr) ∧
       Frame.statement (Frame.proofFrame st.resolvedClaim S tr) = some S ∧
       (st.resolvedClaim.bytes ++ tr).length = inputLen ∧ (st.resolvedClaim.bytes ++ tr).take 2 = [32, 40] ∧
@@ -330,8 +337,8 @@ theorem honest_frame_parse (g : KeccakState → KeccakState) {st : Statement} {w
   have hm : st.msg.length = 40 := by rw [hrel.2.2.2.2]; exact PcsUse.length_h40 _ _
   obtain ⟨hk, hkz⟩ := emptyKey_facts hkey
   have hinput : st.resolvedClaim.bytes ++ proof.transcript = (32 :: 40 :: (st.piop ++ st.msg)) ++
-      (wR ++ tR ++ ([wc.commitment.oodValue, tc.commitment.oodValue] ++ [x, c, sum, nU, nV]).flatMap
-        elementBytes) := by
+      (wR ++ elementBytes wc.commitment.oodValue ++ tR ++ elementBytes tc.commitment.oodValue ++
+        [x, c, sum, nU, nV].flatMap elementBytes) := by
     rw [← hrev]
     simp [Frame.ResolvedClaim.bytes, Statement.resolvedClaim, hk, hm, proof, wR, tR]
   exact honest_parse hm hk hkz (pcsStatement_length g _) (LeanPcs.digestBytes_length _)
@@ -414,10 +421,14 @@ theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) 
   -- the verifier's success, and its first challenge not degenerate
   have hv' := hv
   simp only [streamOf, hrev, logRows_circuit, List.cons_append, List.nil_append] at hv'
-  obtain ⟨hwf, hw0, ht0, hcl, wR', tR', hwR', htR', hcomm⟩ :=
-    verifyWith_spec g ic.commitment st _ _ _ _ _ _ _ _ _ _ _ hv'
+  obtain ⟨hwf, wR', tR', hwR', htR', hcl, hcomm⟩ := verifyWith_spec g ic.commitment st _ _ _ _ _ _ _ _ _ _ _ hv'
+  have ewR : wR' = Spec.LeanPcs.digestBytes wc.commitment.root :=
+    Option.some.inj (hwR'.symm.trans (Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)))
+  have etR : tR' = Spec.LeanPcs.digestBytes tc.commitment.root :=
+    Option.some.inj (htR'.symm.trans (Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)))
+  subst ewR etR
   have hα : alphaOf g (deployedIndex ()) st ic wc ∉ alphaBad :=
-    hgood _ _ hpi (chalsWith_eq g ic.commitment _ st _ _ _ _ _ _ _ _ _ _ _ hlen h2 hparse hwf hw0 ht0)
+    hgood _ _ hpi (chalsWith_eq g ic.commitment _ st _ _ _ _ _ _ _ _ _ _ _ hlen h2 hparse hwf hwR' htR')
   -- the claims hold
   rw [tdOf_eq] at hdata
   obtain ⟨hHW, hHI, hHT⟩ := honest_claims_hold (cols_fst_size _ _) (cols_snd_size _ _) ml mh data tm

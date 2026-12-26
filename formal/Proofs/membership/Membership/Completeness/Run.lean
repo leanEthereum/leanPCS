@@ -138,10 +138,8 @@ abbrev wTableOf (padding : List K) (ml mh : Array (Array K)) : Array K :=
 /-- The chain after `W`. -/
 abbrev chainW (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
     (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩) : Chain :=
-  (Id.run (Chain.initWith (m := Id) g (label ic.commitment st))).absorbAll
-    [(rootHalves (Spec.LeanPcs.digestBytes wc.commitment.root)).1, (rootHalves (Spec.LeanPcs.digestBytes
-      wc.commitment.root)).2,
-      wc.commitment.oodValue]
+  (Id.run (Chain.initWith (m := Id) g (label ic.commitment st))).absorb
+    (Spec.LeanPcs.digestBytes wc.commitment.root ++ elementBytes wc.commitment.oodValue)
 
 /-- `α`. -/
 abbrev alphaOf (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
@@ -168,10 +166,8 @@ abbrev tMaskOf (tm : Array (Array K)) : ℕ → ℕ → Array K :=
 abbrev sOf (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
     (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩)
     (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩) : E :=
-  (Id.run (((Id.run ((chainW g index st ic wc).sampleWith (m := Id) g)).2.absorbAll
-    [(rootHalves (Spec.LeanPcs.digestBytes tc.commitment.root)).1, (rootHalves (Spec.LeanPcs.digestBytes
-      tc.commitment.root)).2,
-      tc.commitment.oodValue]).sampleWith (m := Id) g)).1
+  (Id.run (((Id.run ((chainW g index st ic wc).sampleWith (m := Id) g)).2.absorb
+    (Spec.LeanPcs.digestBytes tc.commitment.root ++ elementBytes tc.commitment.oodValue)).sampleWith (m := Id) g)).1
 
 /-- The revealed values. -/
 abbrev revOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
@@ -195,9 +191,9 @@ abbrev proofOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.v
     (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩)
     (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩) (commitments : Commitments)
     (claims : Claims) (ow oi ot : Bytes) : Proof :=
-  ⟨Spec.LeanPcs.digestBytes wc.commitment.root ++ Spec.LeanPcs.digestBytes tc.commitment.root ++
-      ([wc.commitment.oodValue, tc.commitment.oodValue] ++ revOf g index st cells padding ic wc tc).flatMap
-        elementBytes,
+  ⟨Spec.LeanPcs.digestBytes wc.commitment.root ++ elementBytes wc.commitment.oodValue ++
+      Spec.LeanPcs.digestBytes tc.commitment.root ++ elementBytes tc.commitment.oodValue ++
+      (revOf g index st cells padding ic wc tc).flatMap elementBytes,
     (claims.pcsClaims ic.commitment commitments).zip [ow, oi, ot]⟩
 
 /-- **The honest prover's run at `g`**: a property of every proof it makes, from the values its run computes. -/
