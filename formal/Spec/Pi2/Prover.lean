@@ -224,7 +224,7 @@ section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- Send bytes: the stream grows, the cursor at its end (the channel a writer, `KeccakWriter`). -/
+/-- Send bytes: the stream grows, the cursor at its end (the channel a writer, `ChainWriter`). -/
 def send (bytes : Bytes) : ChanM m Unit :=
   modify fun c ↦ { c with data := c.data ++ bytes, cursor := c.cursor + bytes.length }
 

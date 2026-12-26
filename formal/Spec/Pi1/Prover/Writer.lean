@@ -5,7 +5,7 @@ public import Spec.Pi1.Transcript
 /-!
 # π1: the prover's side of the channel
 
-`crates/leanvm/statement/src/transcript.rs`'s `KeccakWriter`: the prover writes the stream and draws the challenges
+`crates/leanvm/statement/src/transcript.rs`'s `ChainWriter`: the prover writes the stream and draws the challenges
 the verifier draws. Its state is the verifier's `KeccakChannel` with every byte written so far read
 (`cursor = stream.size`): a challenge is `KeccakChannel.sampleWith`'s, so the verifier reading the written stream
 draws the same challenges by the same function.
@@ -28,7 +28,7 @@ section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- `KeccakWriter::new(seed)`: nothing written. -/
+/-- `ChainWriter::new(seed)`: nothing written. -/
 def KeccakChannel.writer (seed : Bytes) : KeccakChannel := KeccakChannel.start seed []
 
 /-- Write bytes. -/

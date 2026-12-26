@@ -5,7 +5,7 @@ public import Spec.Pi1.Tower
 /-!
 # π1: the transcript
 
-`crates/leanvm/statement/src/transcript.rs`: the SHAKE256 chain over the stream (`KeccakChannel`), and the
+`crates/leanvm/statement/src/transcript.rs`: the SHAKE256 chain over the stream (`ChainChannel`), and the
 sumchecks every reader of a channel runs (`sumcheck`, `sumcheck_pairs`).
 
 * The stream is calldata bytes. A **scalar** is 24 bytes, big-endian (`c2`, `c1`, `c0`); a **root** is leanPCS's
@@ -147,7 +147,7 @@ end Generic
 
 /-! ## The channel -/
 
-/-- **The channel** (`KeccakChannel`): the stream, the bytes read, the bytes the state has absorbed, the state, and
+/-- **The channel** (`ChainChannel`): the stream, the bytes read, the bytes the state has absorbed, the state, and
 the values the verifier requires zero (`Checks::Collect`). -/
 structure KeccakChannel where
   stream : Array UInt8
@@ -224,7 +224,7 @@ def ChannelM.read {m : Type → Type} [Monad m] {α : Type} (f : KeccakChannel �
   | some (x, c) => set c; pure x
   | none => throw .streamExhausted
 
-/-- **`E` with the SHAKE256 chain** (`impl Scalar for E`, `impl Channel<E> for KeccakChannel`). -/
+/-- **`E` with the SHAKE256 chain** (`impl Scalar for E`, `impl Channel<E> for ChainChannel`). -/
 instance {m : Type → Type} [Monad m] : Channel E (ChannelM m) where
   const x := pure x
   add a b := pure (a + b)

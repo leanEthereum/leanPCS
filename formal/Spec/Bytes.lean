@@ -56,7 +56,7 @@ def keccak256With (data : Bytes) : m Bytes := digestBytes <$> Keccak.keccak256Wi
 end With
 
 /-- A Keccak state's rate: its 136 bytes, lanes `0 … 16` little-endian, the first 32 the digest
-(`leanvm_statement::transcript::keccak256_rate`). -/
+(`leanvm_statement::transcript::chain_rate`). -/
 def rateBytes (state : Spec.Keccak.KeccakState) : Bytes :=
   (List.range 17).flatMap fun i ↦
     Spec.Keccak.wordBytes (Spec.Keccak.F1600.lane state i)

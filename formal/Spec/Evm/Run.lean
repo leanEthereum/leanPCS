@@ -102,7 +102,7 @@ def Value.toWord : Value → Nat
   | .word w => w
   | .shake s => beNat (((rateBytes s).drop 8).take 32)
 
-/-- A hash's rate (`transcript::keccak256_rate`); nothing for a word. -/
+/-- A hash's rate (`transcript::chain_rate`); nothing for a word. -/
 def Value.rate : Value → Bytes
   | .word _ => []
   | .shake s => rateBytes s
