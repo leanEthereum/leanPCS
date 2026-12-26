@@ -590,14 +590,13 @@ theorem romGame_recordPerm {α : Type} (A : OracleComp (Common.permutationOracle
   simp [SpongeKit.postG, noPost]
 
 open Classical in
-/-- **A deterministic adversary of at most `Q` queries brings a fresh answer in the bad set with
-probability at most `Q · b / 2^320 + rpmError Q`**, in the random-permutation model. -/
-theorem prEvent_detRun_freshBad_le (Bad : BadSet)
-    {b Q : ℕ} (hb : ∀ L m, L.length < Q → Fintype.card {d // Bad L m d} ≤ b) {α : Type}
-    {A : OracleComp (Common.permutationOracleSpec KeccakState) α}
-    (hA : A.IsTotalQueryBound Q) :
-    Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[FreshBad Bad p.2.2] ≤
-      Q * ((b : ℝ≥0∞) / 2 ^ 320) + rpmError Q := by
+/-- **An event of the simulator's log, for a deterministic adversary**: bounded by `β` on the simulated run of every
+adversary of at most `Q` queries, it has probability at most `β + rpmError Q` on the adversary's logged run, in the
+random-permutation model. -/
+theorem prEvent_detRun_le_of_simRun (P : PermutationTranscript → Prop) {β : ℝ≥0∞} {Q : ℕ} {α : Type}
+    {A : OracleComp (Common.permutationOracleSpec KeccakState) α} (hA : A.IsTotalQueryBound Q)
+    (h : Pr{let w ← simRun A ((Common.SimState.init pcsKit.iv, []), ∅)}[P (w.2.1.2.map pcsKit.entryOf)] ≤ β) :
+    Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[P p.2.2] ≤ β + rpmError Q := by
   have hA' : ((simulateQ recordPerm A).run []).IsTotalQueryBound Q := by
     have h := isTotalQueryBound_recordPerm (fun a ↦ (pure a : OracleComp PermSpec α)) A [] Q
       (by simpa using hA)
@@ -607,21 +606,21 @@ theorem prEvent_detRun_freshBad_le (Bad : BadSet)
       (fun p ↦ ((p.1, p.2.2), ())) <$> (simulateQ loggedPermDet A).run ([], []) := by
     rw [pcsDetRun, loggedPermDet_recordPerm A [] []]
     simp [noPost]
-  have h1 : Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[FreshBad Bad p.2.2] =
-      Pr{let z ← pcsDetRun ((simulateQ recordPerm A).run []) noPost}[FreshBad Bad z.1.2] := by
+  have h1 : Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[P p.2.2] =
+      Pr{let z ← pcsDetRun ((simulateQ recordPerm A).run []) noPost}[P z.1.2] := by
     rw [e, prEvent_map]
   have h2 := pcsKit.detRun_le_romGame pcsKit_laws ((simulateQ recordPerm A).run []) noPost
-    (fun _ ↦ trivial) hA' (fun _ ↦ Common.isWeightBound_pure _ _ 0) (fun z ↦ FreshBad Bad z.1.2)
+    (fun _ ↦ trivial) hA' (fun _ ↦ Common.isWeightBound_pure _ _ 0) (fun z ↦ P z.1.2)
   rw [romGame_recordPerm, prEvent_map, ← pcsDetRun_eq, Nat.add_zero] at h2
   rw [h1]
-  exact h2.trans (add_le_add (prEvent_simRun_freshBad_le Bad hb hA) le_rfl)
+  exact h2.trans (add_le_add h le_rfl)
 
 /-! ## In the random-permutation model -/
 
-/-- The bound `Q · b / 2^320 + Q² / 2^508` of `Rat`, read in `ℝ≥0∞`. -/
-theorem ofReal_freshBound (Q b : ℕ) :
-    ENNReal.ofReal ((((Q : ℚ) * b / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 : ℚ)) : ℝ) =
-      Q * ((b : ℝ≥0∞) / 2 ^ 320) + rpmError Q := by
+/-- The bound `Q · b / 2^k + Q² / 2^508` of `Rat`, read in `ℝ≥0∞`. -/
+theorem ofReal_freshBound (k Q b : ℕ) :
+    ENNReal.ofReal ((((Q : ℚ) * b / 2 ^ k + (Q : ℚ) ^ 2 / 2 ^ 508 : ℚ)) : ℝ) =
+      Q * ((b : ℝ≥0∞) / 2 ^ k) + rpmError Q := by
   rw [Rpm.ofReal_ratCast_add (by positivity) (by positivity), Rpm.ofReal_ratCast_div_two_pow,
     Rpm.ofReal_ratCast_div_two_pow, rpmError]
   have hm : ENNReal.ofReal (((Q : ℚ) * b : ℚ) : ℝ) = (Q : ℝ≥0∞) * b := by
@@ -630,6 +629,33 @@ theorem ofReal_freshBound (Q b : ℕ) :
     rw [← Nat.cast_pow, Rpm.ofReal_ratCast_natCast, Nat.cast_pow]
   rw [hm, hp, ENNReal.div_eq_inv_mul, ← ENNReal.inv_pow, ENNReal.div_eq_inv_mul, ← ENNReal.inv_pow]
   ring
+
+open Classical in
+/-- **An event of the simulator's log, in a recorded game**: bounded by `Q · b / 2^k` on the simulated run of every
+adversary of at most `Q` queries, it holds of a recorded game's transcript of at most `Q` calls with probability at
+most `Q · b / 2^k + Q² / 2^508`. -/
+theorem Pr_recorded_le_of_simRun {α : Type} (G : Rpm.Comp α) {Q : ℕ}
+    (hG : G.QueryCostAtMost Rpm.permutationCallCost Q) (P : PermutationTranscript → Prop) (k : ℕ) {b : ℕ}
+    (h : ∀ A : OracleComp (Common.permutationOracleSpec KeccakState) α, A.IsTotalQueryBound Q →
+      Pr{let w ← simRun A ((Common.SimState.init pcsKit.iv, []), ∅)}[P (w.2.1.2.map pcsKit.entryOf)] ≤
+        Q * ((b : ℝ≥0∞) / 2 ^ k)) :
+    Rpm.Pr (Rpm.run (Security.Frame.recorded G)) (fun p ↦ P (commitQueries p.2)) ≤
+      (Q : ℚ) * b / 2 ^ k + (Q : ℚ) ^ 2 / 2 ^ 508 := by
+  rw [Rpm.Pr_run_le_iff _ _ (by positivity), ofReal_freshBound]
+  have h1 : Rpm.toOracleComp (Security.Frame.recorded G) =
+      (fun p ↦ (p.1, transcriptOfVcv p.2)) <$>
+        (simulateQ Common.loggedOracles (Rpm.toOracleComp G)).run [] :=
+    toOracleComp_run_interp_recordQuery G [] [] rfl
+  have hl := congrArg (fun X ↦ Pr{let w ← X}[P w.2.2]) (logged_run (Rpm.toOracleComp G) [] [])
+  simp only [prEvent_map, permutationQueriesVcv_nil] at hl
+  rw [h1, Common.runWithRandomPermutation_map, prEvent_map, Common.runWithRandomPermutation,
+    StateT.run'_eq, prEvent_map]
+  simp only [commitQueries_transcriptOfVcv]
+  rw [hl]
+  obtain ⟨A, hA, hle⟩ := exists_det_rpm (fun p ↦ pure p) (fun y ↦ P y.2.2)
+    ((Rpm.queryCostAtMost_permutationCallCost_iff G Q).1 hG)
+  simp only [bind_pure] at hle
+  exact hle.trans (prEvent_detRun_le_of_simRun P hA (h A hA))
 
 open Classical in
 /-- **Fresh answers, in the random-permutation model.** A recorded game of at most `Q` calls of
@@ -641,23 +667,8 @@ theorem fresh_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
     (Bad : BadSet) {b : ℕ}
     (hb : ∀ L m, L.length < Q → Fintype.card {d // Bad L m d} ≤ b) :
     Rpm.Pr (Rpm.run (Security.Frame.recorded G)) (fun p ↦ FreshBad Bad (commitQueries p.2)) ≤
-      (Q : ℚ) * b / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 := by
-  rw [Rpm.Pr_run_le_iff _ _ (by positivity), ofReal_freshBound]
-  have h1 : Rpm.toOracleComp (Security.Frame.recorded G) =
-      (fun p ↦ (p.1, transcriptOfVcv p.2)) <$>
-        (simulateQ Common.loggedOracles (Rpm.toOracleComp G)).run [] :=
-    toOracleComp_run_interp_recordQuery G [] [] rfl
-  have hl := congrArg (fun X ↦ Pr{let w ← X}[FreshBad Bad w.2.2])
-    (logged_run (Rpm.toOracleComp G) [] [])
-  simp only [prEvent_map, permutationQueriesVcv_nil] at hl
-  rw [h1, Common.runWithRandomPermutation_map, prEvent_map, Common.runWithRandomPermutation,
-    StateT.run'_eq, prEvent_map]
-  simp only [commitQueries_transcriptOfVcv]
-  rw [hl]
-  obtain ⟨A, hA, hle⟩ := exists_det_rpm (fun p ↦ pure p) (fun y ↦ FreshBad Bad y.2.2)
-    ((Rpm.queryCostAtMost_permutationCallCost_iff G Q).1 hG)
-  simp only [bind_pure] at hle
-  exact hle.trans (prEvent_detRun_freshBad_le Bad hb hA)
+      (Q : ℚ) * b / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 :=
+  Pr_recorded_le_of_simRun G hG (FreshBad Bad) 320 fun _ hA ↦ prEvent_simRun_freshBad_le Bad hb hA
 
 end PcsUse
 

@@ -3,16 +3,17 @@ module
 
 public import Pi1.Sound.Rate.Defs
 public import Pi1.Bytes
+public import PcsUse.ShakeChain
 
 /-!
 # Counting rate blocks by their challenges
 
 A wide draw of `count ≤ 5` challenges reads them from disjoint 24-byte windows of the rate, bytes `16 + 24 k` to
 `40 + 24 k` (`chalAtRate`), each read as a scalar of `E` injectively (`Pi1.Bytes.scalarBytes_scalarOfBytes`). So a
-rate block is its challenges and its other `136 − 24 count` bytes, and **`card_chals_le`**: the rate blocks whose
-challenges fall in a set of `c` tuples are at most `c · 2^(1088 − 192 count)`. With `freshRate_le`, a wide draw falls
-in a set of `c` tuples of `E^count` with probability at most `Q · c · 2^(1088 − 192 count) / 2^1088 + Q²/2^508`,
-`Q · c / 2^(192 count)` up to the collision term.
+rate block is its challenges and its other `136 − 24 count` bytes, and **`card_chals_le`**
+(`PcsUse.ShakeChain.card_chalsAt_le`): the rate blocks whose challenges fall in a set of `c` tuples are at most
+`c · 2^(1088 − 192 count)`. With `freshRate_le`, a wide draw falls in a set of `c` tuples of `E^count` with probability
+at most `Q · c · 2^(1088 − 192 count) / 2^1088 + Q²/2^508`, `Q · c / 2^(192 count)` up to the collision term.
 -/
 
 @[expose] public section
@@ -28,86 +29,21 @@ open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
 /-- The challenges of a wide draw of `count`, read off a rate block. -/
 def chalsOf (count : ℕ) (a : RateAns) : List E := (List.range count).map (chalAtRate a)
 
-/-- The 24-byte window challenge `k` is read from. -/
-def window (L : Bytes) (k : ℕ) : Bytes := (L.drop (16 + 24 * k)).take 24
-
-/-- The bytes of a rate block outside the windows of `count` challenges: bytes `0 … 15`, then from `16 + 24 count`. -/
-def restOf (count : ℕ) (a : RateAns) : Vector UInt8 (136 - 24 * count) :=
-  Vector.ofFn fun j ↦ ((rateOf a)[if j.val < 16 then j.val else j.val + 24 * count]?).getD 0
-
-/-- **A list of 136 bytes is its first 16 bytes, its windows and its bytes past them.** -/
-theorem eq_of_windows {count : ℕ} {L L' : Bytes}
-    (h0 : ∀ i < 16, L[i]? = L'[i]?) (h1 : ∀ i, 16 + 24 * count ≤ i → L[i]? = L'[i]?)
-    (hw : ∀ k < count, window L k = window L' k) : L = L' := by
-  refine List.ext_getElem? fun i ↦ ?_
-  by_cases ha : i < 16
-  · exact h0 i ha
-  by_cases hb : 16 + 24 * count ≤ i
-  · exact h1 i hb
-  have hk : (i - 16) / 24 < count := by omega
-  have e := congrArg (·[(i - 16) % 24]?) (hw _ hk)
-  simp only [window, List.getElem?_take, List.getElem?_drop, show (i - 16) % 24 < 24 from Nat.mod_lt _ (by omega),
-    ↓reduceIte] at e
-  have hi : 16 + 24 * ((i - 16) / 24) + (i - 16) % 24 = i := by omega
-  rwa [hi] at e
-
-theorem length_window {L : Bytes} (hL : L.length = 136) {k : ℕ} (hk : k < 5) : (window L k).length = 24 := by
-  simp only [window, List.length_take, List.length_drop, hL]
-  omega
-
 /-- A rate block is its 136 bytes. -/
 theorem rateOf_injective : Function.Injective rateOf := by
   intro a a' h
   obtain ⟨h1, h2⟩ := List.append_inj h (by simp)
   exact Prod.ext (Vector.toList_inj.mp h1) (Vector.toList_inj.mp h2)
 
-/-- **A rate block is its challenges and its other bytes.** -/
-theorem chalsOf_restOf_injective {count : ℕ} (hc : count ≤ 5) :
-    Function.Injective fun a ↦ (chalsOf count a, restOf count a) := by
-  intro a a' h
-  simp only [Prod.mk.injEq] at h
-  obtain ⟨hch, hrest⟩ := h
-  apply rateOf_injective
-  have hL := length_rateOf a
-  have hL' := length_rateOf a'
-  have hr : ∀ j < 136 - 24 * count, ((rateOf a)[if j < 16 then j else j + 24 * count]?).getD 0 =
-      ((rateOf a')[if j < 16 then j else j + 24 * count]?).getD 0 := fun j hj ↦ by
-    have := congrArg (·[j]'hj) hrest
-    simpa [restOf] using this
-  have hidx : ∀ i < 136, ((rateOf a)[i]?).getD 0 = ((rateOf a')[i]?).getD 0 → (rateOf a)[i]? = (rateOf a')[i]? :=
-    fun i hi he ↦ by
-      rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega)] at he ⊢
-      simpa using he
-  refine eq_of_windows (count := count) (fun i hi ↦ ?_) (fun i hi ↦ ?_) (fun k hk ↦ ?_)
-  · refine hidx i (by omega) ?_
-    have := hr i (by omega)
-    simpa [hi] using this
-  · by_cases hi' : i < 136
-    · refine hidx i hi' ?_
-      have := hr (i - 24 * count) (by omega)
-      simpa only [show ¬ (i - 24 * count < 16) from by omega, ↓reduceIte,
-        show i - 24 * count + 24 * count = i from by omega] using this
-    · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
-  · have e : chalAtRate a k = chalAtRate a' k := by
-      have := congrArg (·[k]?) hch
-      simpa [chalsOf, List.getElem?_map, List.getElem?_range hk] using this
-    have hw : ∀ b : RateAns, window (rateOf b) k = Spec.Pi1.scalarBytes (chalAtRate b k) := fun b ↦
-      (Pi1.Bytes.scalarBytes_scalarOfBytes (length_window (length_rateOf b) (by omega))).symm
-    rw [hw, hw, e]
-
 open Classical in
 /-- **The rate blocks whose `count ≤ 5` challenges fall in a set of `c` tuples are at most
 `c · 2^(1088 − 192 count)`.** -/
 theorem card_chals_le {count : ℕ} (hc : count ≤ 5) (S : Finset (List E)) :
     (Finset.univ.filter fun a : RateAns ↦ chalsOf count a ∈ S).card ≤ S.card * 2 ^ (1088 - 192 * count) := by
-  calc _ ≤ (S ×ˢ (Finset.univ : Finset (Vector UInt8 (136 - 24 * count)))).card :=
-        Finset.card_le_card_of_injOn (fun a ↦ (chalsOf count a, restOf count a))
-          (fun a ha ↦ Finset.mem_coe.mpr (Finset.mem_product.mpr
-            ⟨(Finset.mem_filter.mp (Finset.mem_coe.mp ha)).2, Finset.mem_univ _⟩))
-          (fun a _ a' _ h ↦ chalsOf_restOf_injective hc h)
-    _ = S.card * 2 ^ (1088 - 192 * count) := by
-        rw [Finset.card_product, Finset.card_univ, Common.card_vector_uInt8, show (256 : ℕ) = 2 ^ 8 from rfl,
-          ← pow_mul, show 8 * (136 - 24 * count) = 1088 - 192 * count by omega]
+  have h := PcsUse.ShakeChain.card_chalsAt_le (rd := Spec.Pi1.scalarOfBytes) (fun L L' hL hL' h ↦ by
+    rw [← Pi1.Bytes.scalarBytes_scalarOfBytes hL, ← Pi1.Bytes.scalarBytes_scalarOfBytes hL', h])
+    rateOf_injective length_rateOf (o := 16) (c := count) (by omega) S
+  rwa [show 8 * (136 - 24 * count) = 1088 - 192 * count by omega] at h
 
 end Pi1.Sound.Rate
 

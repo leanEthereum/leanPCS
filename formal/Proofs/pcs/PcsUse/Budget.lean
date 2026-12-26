@@ -1,5 +1,5 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The digests' version of `Pi1/Sound/Rate/Budget.lean`
--- (`stepRateBad_budget`, `freshRate_budget_le`), which uses `prEvent_simRun_budget_le` from here.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Shared with π1's rate answers
+-- (`Pi1/Sound/Rate/Budget.lean`: `prEvent_simRun_budget_le`, `step_budget`).
 module
 
 public import PcsUse.Fs
@@ -15,7 +15,8 @@ added again raises the potential by at most `κ`.
 **`fresh_budget_le`**: in a recorded game of at most `Q` calls of `π`, `π⁻¹`, from `D [] = 0`, a message gets its
 first answer in its bad set, or an answer changes, with probability at most `Q · κ / 2^320 + Q² / 2^508`. Its parts:
 `prEvent_simRun_budget_le` (`prEvent_simRun_step_le` with a potential `Φ` on the simulator's states) and
-`stepBad_budget` (the step of `StepBad` with the potential `evalPotential D`).
+`stepBad_budget` (the step of `StepBad` with the potential `evalPotential (2^320) D`, by `step_budget`: a step's event
+and potential for answers in a space of any size `N`, π1's rate blocks too).
 -/
 
 @[expose] public section
@@ -136,41 +137,52 @@ theorem keys_replayStep_of_not_fresh {σ : SimSt} {q : SpQuery} (y : SpSt)
 
 /-! ## A step, on a budget -/
 
-/-- **The potential**: `D` of the evaluations' messages, over `2^320`. -/
-noncomputable def evalPotential (D : List Bytes → ℕ) (σ : SimSt) : ℝ≥0∞ :=
-  (D ((simEvals σ).map Prod.fst) : ℝ≥0∞) / 2 ^ 320
+/-- **The potential**: `D` of the evaluations' messages, over `N`. -/
+noncomputable def evalPotential (N : ℝ≥0∞) (D : List Bytes → ℕ) (σ : SimSt) : ℝ≥0∞ :=
+  (D ((simEvals σ).map Prod.fst) : ℝ≥0∞) / N
 
 /-- The initial state has no evaluation. -/
 theorem simEvals_init : simEvals (Common.SimState.init pcsKit.iv) = [] := by
   rw [← List.length_eq_zero_iff, simEvals, List.length_map]
   exact length_simPaths_init
 
-/-- `a + b ≤ c + d` in `ℕ`, read over `2^320`. -/
-theorem div_add_div_le' {a b c d : ℕ} (h : a + b ≤ c + d) :
-    (a : ℝ≥0∞) / 2 ^ 320 + b / 2 ^ 320 ≤ c / 2 ^ 320 + d / 2 ^ 320 := by
+/-- `a + b ≤ c + d` in `ℕ`, read over `N`. -/
+theorem div_add_div_le' {N : ℝ≥0∞} {a b c d : ℕ} (h : a + b ≤ c + d) :
+    (a : ℝ≥0∞) / N + b / N ≤ c / N + d / N := by
   rw [ENNReal.div_add_div_same, ENNReal.div_add_div_same]
   exact ENNReal.div_le_div_right (by exact_mod_cast h) _
 
-/-- `a ≤ c + d` in `ℕ`, read over `2^320`. -/
-theorem div_le_div_add' {a c d : ℕ} (h : a ≤ c + d) :
-    (a : ℝ≥0∞) / 2 ^ 320 ≤ c / 2 ^ 320 + d / 2 ^ 320 := by
+/-- `a ≤ c + d` in `ℕ`, read over `N`. -/
+theorem div_le_div_add' {N : ℝ≥0∞} {a c d : ℕ} (h : a ≤ c + d) : (a : ℝ≥0∞) / N ≤ c / N + d / N := by
   rw [ENNReal.div_add_div_same]
   exact ENNReal.div_le_div_right (by exact_mod_cast h) _
 
 open Classical in
-/-- **A step brings a message its first answer in its bad set, or changes an answer, with probability at most some
-`ε`, whose sum with the potential after the step is at most the potential before plus `κ / 2^320`**:
-`ε = w H m / 2^320` at a query completing the path of a message `m` with no answer, `0` otherwise. -/
-theorem stepBad_budget (Bad : BadSet) (w : Evals → Bytes → ℕ) (D : List Bytes → ℕ) (κ : ℕ)
-    (hb : ∀ H m, Fintype.card {d // Bad H m d} ≤ w H m)
-    (hfresh : ∀ (H : Evals) m, m ∉ H.map Prod.fst → w H m + D (m :: H.map Prod.fst) ≤ D (H.map Prod.fst) + κ)
+/-- **A step brings its event with probability at most some `ε`, whose sum with the potential after the step is at
+most the potential before plus `κ / N`**, for answers in a space of `N` (`2^320` digests, π1's `2^1088` rate blocks):
+`ε = w m / N` at a query completing the path of a message `m` with no answer, where the event has probability at most
+that (`hpr`) and the potential pays for it (`hfresh`), `0` otherwise, where the event has probability `0` (`hzero`).
+-/
+theorem step_budget {N : ℝ≥0∞} (hN : N ≠ 0) (Step : SimSt → SpQuery × SpSt → Prop) (w : Bytes → ℕ)
+    (D : List Bytes → ℕ) (κ : ℕ) (q : SpQuery) (σ : SimSt) (c : Hfs.QueryCache)
+    (hfresh : ∀ m, m ∉ (simEvals σ).map Prod.fst →
+      w m + D (m :: (simEvals σ).map Prod.fst) ≤ D ((simEvals σ).map Prod.fst) + κ)
     (hany : ∀ (ks : List Bytes) m, m ∈ ks → D (m :: ks) ≤ D ks + κ)
-    (q : SpQuery) (σ : SimSt) (c : Hfs.QueryCache) (hc : pcsKit.CacheInv σ c) (hg : Good σ c) :
-    ∃ ε, ε ≠ ∞ ∧ ε ≤ evalPotential D σ + (κ : ℝ≥0∞) / 2 ^ 320 ∧
+    (hpr : ∀ x s β m, q = .forward x → Common.forwardLookup σ.edges x = none →
+      Common.chainOf σ.chains x = some (s, β) → pcsKit.pad.unpad (β ++ [Common.blockTo s x]) = some m →
+      simAnswers σ m = none →
       Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run σ)).run c}[
-        StepBad Bad σ (q, v.1.1)] ≤ ε ∧
+        Step σ (q, v.1.1)] ≤ (w m : ℝ≥0∞) / N)
+    (hzero : (¬ ∃ x s β m, q = .forward x ∧ Common.forwardLookup σ.edges x = none ∧
+      Common.chainOf σ.chains x = some (s, β) ∧ pcsKit.pad.unpad (β ++ [Common.blockTo s x]) = some m ∧
+      simAnswers σ m = none) →
+      Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run σ)).run c}[
+        Step σ (q, v.1.1)] = 0) :
+    ∃ ε, ε ≠ ∞ ∧ ε ≤ evalPotential N D σ + (κ : ℝ≥0∞) / N ∧
+      Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run σ)).run c}[
+        Step σ (q, v.1.1)] ≤ ε ∧
       ∀ v ∈ support ((simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run σ)).run c),
-        ε + evalPotential D v.1.2 ≤ evalPotential D σ + (κ : ℝ≥0∞) / 2 ^ 320 := by
+        ε + evalPotential N D v.1.2 ≤ evalPotential N D σ + (κ : ℝ≥0∞) / N := by
   have hrep : ∀ v ∈ support ((simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run
       σ)).run c), v.1.2 = Common.replayStep σ (q, v.1.1) := fun v hv ↦
     Common.simulator2_step_replay pcsKit.pad q σ (Common.fst_mem_support_of_mem_support_rom hv)
@@ -179,54 +191,71 @@ theorem stepBad_budget (Bad : BadSet) (w : Evals → Bytes → ℕ) (D : List By
       simAnswers σ m = none
   · -- the message's first answer: fresh, paid by the potential
     obtain ⟨x, s, β, m, rfl, hx, hch, hm, hans⟩ := hP
-    have hpay := hfresh _ m (not_mem_keys_of_simAnswers_eq_none hans)
-    refine ⟨(w (simEvals σ) m : ℝ≥0∞) / 2 ^ 320, ENNReal.div_ne_top (by simp) (by simp), ?_, ?_,
-      fun v hv ↦ ?_⟩
-    · exact div_le_div_add' (by omega)
-    · -- `prEvent_stepBad_fresh_le` at the one message the step answers
-      have hcm := cache_none_of_simAnswers hc hans
-      simp only [Common.simulator2, StateT.run_mk, hx, hch]
-      rw [simulateQ_bind, StateT.run_bind, Common.rootedAnswer2_run_some _ hm,
-        Common.roStep_of_none hcm]
-      simp only [bind_assoc, pure_bind, simulateQ_pure, StateT.run_pure]
-      refine (prEvent_bind_le_prEvent_of_support _ _
-        (fun u ↦ Bad (simEvals σ) m (pcsKit.digest.symm u)) _ fun u _ hu ↦ ?_).trans
-        (prEvent_digest_bad_le Bad _ m (hb _ m))
-      refine prEvent_eq_zero_of_forall_mem_support _ _ fun v hv hbad ↦ hu ?_
-      simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hv
-      obtain ⟨ec, -, rfl⟩ := hv
-      obtain ⟨x', s', β', m', hq, -, hch', hm', hcase⟩ := stepBad_imp hbad
-      cases hq
-      rw [hch] at hch'
-      cases hch'
-      rw [hm] at hm'
-      cases hm'
-      rcases hcase with ⟨-, hbad'⟩ | ⟨d₀, hd₀, -⟩
-      · exact hbad'
-      · rw [hans] at hd₀
-        cases hd₀
-    · rw [evalPotential, evalPotential, hrep v hv, keys_replayStep_some hx hch hm]
-      exact div_add_div_le' hpay
-  · -- no first answer: the event's probability is `0`, and the potential rises by at most `κ / 2^320`
-    refine ⟨0, ENNReal.zero_ne_top, zero_le, le_of_eq ?_, fun v hv ↦ ?_⟩
-    · by_cases hc' : ∃ x s β m d₀, q = .forward x ∧ Common.forwardLookup σ.edges x = none ∧
-          Common.chainOf σ.chains x = some (s, β) ∧ pcsKit.pad.unpad (β ++ [Common.blockTo s x]) = some m ∧
-          simAnswers σ m = some d₀
-      · obtain ⟨x, s, β, m, d₀, rfl, hx, hch, hm, hans⟩ := hc'
-        exact prEvent_stepBad_cached_eq_zero Bad σ c hg hx hch hm hans
-      · refine prEvent_eq_zero_of_forall_not _ _ fun v hv ↦ ?_
-        obtain ⟨x, s, β, m, hq, hx, hch, hm, hcase⟩ := stepBad_imp hv
-        rcases hans : simAnswers σ m with _ | d₀
-        · exact hP ⟨x, s, β, m, hq, hx, hch, hm, hans⟩
-        · exact hc' ⟨x, s, β, m, d₀, hq, hx, hch, hm, hans⟩
-    · rw [zero_add, evalPotential, evalPotential, hrep v hv]
-      have hle : D ((simEvals (Common.replayStep σ (q, v.1.1))).map Prod.fst) ≤ D ((simEvals σ).map Prod.fst) + κ := by
-        rcases keys_replayStep_of_not_fresh v.1.1 hP with h | ⟨m, hm, h⟩
-        · rw [h]
-          omega
-        · rw [h]
-          exact hany _ m hm
-      exact div_le_div_add' hle
+    have hpay := hfresh m (not_mem_keys_of_simAnswers_eq_none hans)
+    refine ⟨(w m : ℝ≥0∞) / N, ENNReal.div_ne_top (by simp) hN, div_le_div_add' (by omega),
+      hpr x s β m rfl hx hch hm hans, fun v hv ↦ ?_⟩
+    rw [evalPotential, evalPotential, hrep v hv, keys_replayStep_some hx hch hm]
+    exact div_add_div_le' hpay
+  · -- no first answer: the event's probability is `0`, and the potential rises by at most `κ / N`
+    refine ⟨0, ENNReal.zero_ne_top, zero_le, le_of_eq (hzero hP), fun v hv ↦ ?_⟩
+    rw [zero_add, evalPotential, evalPotential, hrep v hv]
+    have hle : D ((simEvals (Common.replayStep σ (q, v.1.1))).map Prod.fst) ≤ D ((simEvals σ).map Prod.fst) + κ := by
+      rcases keys_replayStep_of_not_fresh v.1.1 hP with h | ⟨m, hm, h⟩
+      · rw [h]
+        omega
+      · rw [h]
+        exact hany _ m hm
+    exact div_le_div_add' hle
+
+open Classical in
+/-- **A step brings a message its first answer in its bad set, or changes an answer, with probability at most some
+`ε`, whose sum with the potential after the step is at most the potential before plus `κ / 2^320`**
+(`step_budget`). -/
+theorem stepBad_budget (Bad : BadSet) (w : Evals → Bytes → ℕ) (D : List Bytes → ℕ) (κ : ℕ)
+    (hb : ∀ H m, Fintype.card {d // Bad H m d} ≤ w H m)
+    (hfresh : ∀ (H : Evals) m, m ∉ H.map Prod.fst → w H m + D (m :: H.map Prod.fst) ≤ D (H.map Prod.fst) + κ)
+    (hany : ∀ (ks : List Bytes) m, m ∈ ks → D (m :: ks) ≤ D ks + κ)
+    (q : SpQuery) (σ : SimSt) (c : Hfs.QueryCache) (hc : pcsKit.CacheInv σ c) (hg : Good σ c) :
+    ∃ ε, ε ≠ ∞ ∧ ε ≤ evalPotential (2 ^ 320) D σ + (κ : ℝ≥0∞) / 2 ^ 320 ∧
+      Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run σ)).run c}[
+        StepBad Bad σ (q, v.1.1)] ≤ ε ∧
+      ∀ v ∈ support ((simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run σ)).run c),
+        ε + evalPotential (2 ^ 320) D v.1.2 ≤ evalPotential (2 ^ 320) D σ + (κ : ℝ≥0∞) / 2 ^ 320 := by
+  refine step_budget (by simp) (StepBad Bad) (w (simEvals σ)) D κ q σ c (hfresh _) hany
+    (fun x s β m hq hx hch hm hans ↦ ?_) fun hP ↦ ?_
+  · -- `prEvent_stepBad_fresh_le` at the one message the step answers
+    subst hq
+    have hcm := cache_none_of_simAnswers hc hans
+    simp only [Common.simulator2, StateT.run_mk, hx, hch]
+    rw [simulateQ_bind, StateT.run_bind, Common.rootedAnswer2_run_some _ hm,
+      Common.roStep_of_none hcm]
+    simp only [bind_assoc, pure_bind, simulateQ_pure, StateT.run_pure]
+    refine (prEvent_bind_le_prEvent_of_support _ _
+      (fun u ↦ Bad (simEvals σ) m (pcsKit.digest.symm u)) _ fun u _ hu ↦ ?_).trans
+      (prEvent_digest_bad_le Bad _ m (hb _ m))
+    refine prEvent_eq_zero_of_forall_mem_support _ _ fun v hv hbad ↦ hu ?_
+    simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hv
+    obtain ⟨ec, -, rfl⟩ := hv
+    obtain ⟨x', s', β', m', hq, -, hch', hm', hcase⟩ := stepBad_imp hbad
+    cases hq
+    rw [hch] at hch'
+    cases hch'
+    rw [hm] at hm'
+    cases hm'
+    rcases hcase with ⟨-, hbad'⟩ | ⟨d₀, hd₀, -⟩
+    · exact hbad'
+    · rw [hans] at hd₀
+      cases hd₀
+  · by_cases hc' : ∃ x s β m d₀, q = .forward x ∧ Common.forwardLookup σ.edges x = none ∧
+        Common.chainOf σ.chains x = some (s, β) ∧ pcsKit.pad.unpad (β ++ [Common.blockTo s x]) = some m ∧
+        simAnswers σ m = some d₀
+    · obtain ⟨x, s, β, m, d₀, rfl, hx, hch, hm, hans⟩ := hc'
+      exact prEvent_stepBad_cached_eq_zero Bad σ c hg hx hch hm hans
+    · refine prEvent_eq_zero_of_forall_not _ _ fun v hv ↦ ?_
+      obtain ⟨x, s, β, m, hq, hx, hch, hm, hcase⟩ := stepBad_imp hv
+      rcases hans : simAnswers σ m with _ | d₀
+      · exact hP ⟨x, s, β, m, hq, hx, hch, hm, hans⟩
+      · exact hc' ⟨x, s, β, m, d₀, hq, hx, hch, hm, hans⟩
 
 /-! ## The game -/
 
@@ -241,7 +270,7 @@ theorem prEvent_simRun_freshBad_budget_le (Bad : BadSet) (w : Evals → Bytes �
     (hA : A.IsTotalQueryBound Q) :
     Pr{let w ← simRun A ((Common.SimState.init pcsKit.iv, []), ∅)}[
         FreshBad Bad (w.2.1.2.map pcsKit.entryOf)] ≤ Q * ((κ : ℝ≥0∞) / 2 ^ 320) := by
-  have h := prEvent_simRun_budget_le (StepBad Bad) (evalPotential D)
+  have h := prEvent_simRun_budget_le (StepBad Bad) (evalPotential (2 ^ 320) D)
     (fun q s hs ↦ stepBad_budget Bad w D κ hb hfresh hany q s.1.1 s.2 hs.2.1 hs.2.2.1) A Q hA
     ((Common.SimState.init pcsKit.iv, []), ∅)
     ⟨rfl, fun m d hd ↦ by simp at hd, simPaths_init, length_simPaths_init.le⟩
@@ -262,39 +291,9 @@ theorem fresh_budget_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
     (hfresh : ∀ (H : Evals) m, m ∉ H.map Prod.fst → w H m + D (m :: H.map Prod.fst) ≤ D (H.map Prod.fst) + κ)
     (hany : ∀ (ks : List Bytes) m, m ∈ ks → D (m :: ks) ≤ D ks + κ) :
     Rpm.Pr (Rpm.run (Security.Frame.recorded G)) (fun p ↦ FreshBad Bad (commitQueries p.2)) ≤
-      (Q : ℚ) * κ / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 := by
-  rw [Rpm.Pr_run_le_iff _ _ (by positivity), ofReal_freshBound]
-  have h1 : Rpm.toOracleComp (Security.Frame.recorded G) =
-      (fun p ↦ (p.1, transcriptOfVcv p.2)) <$>
-        (simulateQ Common.loggedOracles (Rpm.toOracleComp G)).run [] :=
-    toOracleComp_run_interp_recordQuery G [] [] rfl
-  have hl := congrArg (fun X ↦ Pr{let w ← X}[FreshBad Bad w.2.2])
-    (logged_run (Rpm.toOracleComp G) [] [])
-  simp only [prEvent_map, permutationQueriesVcv_nil] at hl
-  rw [h1, Common.runWithRandomPermutation_map, prEvent_map, Common.runWithRandomPermutation,
-    StateT.run'_eq, prEvent_map]
-  simp only [commitQueries_transcriptOfVcv]
-  rw [hl]
-  obtain ⟨A, hA, hle⟩ := exists_det_rpm (fun p ↦ pure p) (fun y ↦ FreshBad Bad y.2.2)
-    ((Rpm.queryCostAtMost_permutationCallCost_iff G Q).1 hG)
-  simp only [bind_pure] at hle
-  refine hle.trans ?_
-  -- the deterministic adversary's logged run, as `prEvent_detRun_freshBad_le`
-  have hA' : ((simulateQ recordPerm A).run []).IsTotalQueryBound Q := by
-    have h := isTotalQueryBound_recordPerm (fun a ↦ (pure a : OracleComp PermSpec _)) A [] Q
-      (by simpa using hA)
-    rw [← isTotalQueryBound_map_iff _ Prod.fst]
-    simpa [map_eq_bind_pure_comp] using h
-  have e : pcsDetRun ((simulateQ recordPerm A).run []) noPost =
-      (fun p ↦ ((p.1, p.2.2), ())) <$> (simulateQ loggedPermDet A).run ([], []) := by
-    rw [pcsDetRun, loggedPermDet_recordPerm A [] []]
-    simp [noPost]
-  have h2 := pcsKit.detRun_le_romGame pcsKit_laws ((simulateQ recordPerm A).run []) noPost
-    (fun _ ↦ trivial) hA' (fun _ ↦ Common.isWeightBound_pure _ _ 0) (fun z ↦ FreshBad Bad z.1.2)
-  rw [romGame_recordPerm, prEvent_map, ← pcsDetRun_eq, Nat.add_zero] at h2
-  rw [show Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[FreshBad Bad p.2.2] =
-      Pr{let z ← pcsDetRun ((simulateQ recordPerm A).run []) noPost}[FreshBad Bad z.1.2] by rw [e, prEvent_map]]
-  exact h2.trans (add_le_add (prEvent_simRun_freshBad_budget_le Bad w D κ hb hD0 hfresh hany hA) le_rfl)
+      (Q : ℚ) * κ / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 :=
+  Pr_recorded_le_of_simRun G hG (FreshBad Bad) 320 fun _ hA ↦
+    prEvent_simRun_freshBad_budget_le Bad w D κ hb hD0 hfresh hany hA
 
 end PcsUse
 

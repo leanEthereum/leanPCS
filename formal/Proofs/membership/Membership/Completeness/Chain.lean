@@ -35,39 +35,12 @@ open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
-open Membership.Soundness (pend length_pend)
-open PcsUse.ShakeChain (SRun stateOf chalOf prevOf stateBad born_before prevOf_eq length_stateOf)
+open Membership.Soundness (pend length_pend length_msg take_msg take_msg_tagged)
+open PcsUse.ShakeChain (SRun stateOf chalOf prevOf stateBad born_before prevOf_eq length_stateOf
+  card_chalOf_mem_le)
 open PcsUse.Chain (born_of_answer not_bad_of_born)
 
-/-! ## The chain's messages -/
-
-/-- A chain message is `40 + 32 · |xs|` bytes long. -/
-theorem length_msg (d : Digest320) (xs : List E) : (stateOf d ++ pend xs).length = 40 + 32 * xs.length := by
-  rw [List.length_append, length_stateOf, length_pend]
-
-/-- The first `40` bytes of a chain message are the state. -/
-theorem take_msg (d : Digest320) (xs : List E) : (stateOf d ++ pend xs).take 40 = stateOf d :=
-  List.take_left' (length_stateOf d)
-
-/-- A chain message, tagged, starts with its state. -/
-theorem take_msg_tagged (d : Digest320) (xs : List E) :
-    (stateOf d ++ pend xs ++ [LeanPcs.shakeTag]).take 40 = stateOf d := by
-  rw [List.take_append_of_le_length (by rw [length_msg]; omega), take_msg]
-
 /-! ## The bad answers -/
-
-open Classical in
-/-- **The answers of challenges in a set**: `2^128` a challenge. -/
-theorem card_chalOf_mem_le (S : E → Prop) :
-    (Finset.univ.filter fun d : Digest320 ↦ S (chalOf d)).card ≤ (Finset.univ.filter S).card * 2 ^ 128 := by
-  calc _ ≤ ((Finset.univ.filter S).biUnion fun e ↦ Finset.univ.filter fun d : Digest320 ↦ chalOf d = e).card :=
-        Finset.card_le_card fun d hd ↦ Finset.mem_biUnion.mpr ⟨chalOf d,
-          Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hd).2⟩,
-          Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩⟩
-    _ ≤ ∑ e ∈ Finset.univ.filter S, (Finset.univ.filter fun d : Digest320 ↦ chalOf d = e).card :=
-        Finset.card_biUnion_le
-    _ ≤ ∑ _e ∈ Finset.univ.filter S, 2 ^ 128 := Finset.sum_le_sum fun e _ ↦ PcsUse.ShakeChain.card_chalOf_eq_le e
-    _ = _ := by rw [Finset.sum_const, smul_eq_mul]
 
 /-- A degenerate `α`. -/
 def badA : BadSet := fun _ _ d ↦ chalOf d ∈ alphaBadC

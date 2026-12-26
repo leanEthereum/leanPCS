@@ -4,7 +4,7 @@ module
 
 public import Pi1.Sound.Rate.Fresh
 public import Pi1.Rounds.Rbr
-public import LeanPcs.Sound.Extractor
+public import PcsUse.OodChain
 
 /-!
 # A Fiat–Shamir chain of `n` rounds
@@ -90,37 +90,30 @@ def digests (H : RateEvals) : PcsUse.Evals := H.map fun p ↦ (p.1, p.2.digest)
 /-- The answers of rate evaluations' digests. -/
 abbrev ansOf (H : RateEvals) : Bytes → Option Digest320 := LeanPcs.Protocol.Rpm.lookupEval (digests H)
 
-/-- **The out-of-domain point of a root** at `n` variables, as far as `H` answers it. -/
-abbrev ptOf (H : RateEvals) (n : ℕ) (r : Digest320) : List (Option E) := LeanPcs.pointOf (ansOf H) n r
+/-- The digests of a prefix's rate evaluations are its evaluations. -/
+theorem lookupEval_digests (T' : LeanPcs.PermutationTranscript) :
+    LeanPcs.Protocol.Rpm.lookupEval (digests (rateEvals T')) = PcsUse.answersOf T' := by
+  unfold digests
+  rw [← pcsEvaluations_eq_map]
+  rfl
 
-/-- **The sole survivor's words**: the words of the one candidate of `W` that fits `v` on `p`, if there is one. -/
-def soleOf (shape : Spec.LeanPcs.Shape) (W : Spec.Prover.Word) (p : List (Option E)) (v : E) :
+/-- **The rate answers' kit** (`PcsUse.Ood.Kit`): a rate answer's digest, the transcript's rate evaluations. -/
+def rateKit : PcsUse.Ood.Kit RateAns where
+  dig := RateAns.digest
+  evals := rateEvals
+  look := ansOf
+  look_eq _ _ := lookupEval_map _ _ _
+  answersOf_eq T := (lookupEval_digests T).symm
+
+/-- **The words the extractor may read under a commitment**, as far as `H` answers (`PcsUse.Ood.survOf`). -/
+noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
     Set (Vector K (2 ^ shape.n)) :=
-  {w | ∃ q, LeanPcs.survivors shape.n shape.logInvRate (LeanPcs.thr0 shape) W p v = {q} ∧ q.values = w}
-
-/-- **The words the extractor may read under a commitment**, as far as `H` answers: the sole survivor's of the word
-under the root, and of the word under no answer, on the out-of-domain point as far as `H` knows it. -/
-noncomputable def survOf (shape : Spec.LeanPcs.Shape) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
-    Set (Vector K (2 ^ shape.n)) :=
-  soleOf shape (LeanPcs.wordUnder (ansOf H) shape cm.root) (ptOf H shape.n cm.root) cm.oodValue ∪
-    soleOf shape (LeanPcs.wordUnder (fun _ ↦ none) shape cm.root) (ptOf H shape.n cm.root) cm.oodValue
-
-/-- A sole survivor's words are at most one. -/
-theorem soleOf_subsingleton (shape : Spec.LeanPcs.Shape) (W : Spec.Prover.Word) (p : List (Option E))
-    (v : E) : (soleOf shape W p v).Subsingleton := by
-  rintro w ⟨q, hq, rfl⟩ w' ⟨q', hq', rfl⟩
-  rw [hq] at hq'
-  rw [Set.singleton_eq_singleton_iff.mp hq']
+  PcsUse.Ood.survOf rateKit shape H cm
 
 /-- **At most two words under a commitment.** -/
 theorem survOf_facts (shape : Spec.LeanPcs.Shape) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
-    (survOf shape H cm).Finite ∧ (survOf shape H cm).ncard ≤ 2 := by
-  have h : ∀ W, (soleOf shape W (ptOf H shape.n cm.root) cm.oodValue).Finite ∧
-      (soleOf shape W (ptOf H shape.n cm.root) cm.oodValue).ncard ≤ 1 := fun W ↦
-    ⟨(soleOf_subsingleton _ _ _ _).finite, Set.ncard_le_one_iff_subsingleton.mpr (soleOf_subsingleton _ _ _ _)⟩
-  obtain ⟨hf1, hn1⟩ := h (LeanPcs.wordUnder (ansOf H) shape cm.root)
-  obtain ⟨hf2, hn2⟩ := h (LeanPcs.wordUnder (fun _ ↦ none) shape cm.root)
-  exact ⟨hf1.union hf2, (Set.ncard_union_le _ _).trans (by omega)⟩
+    (survOf shape H cm).Finite ∧ (survOf shape H cm).ncard ≤ 2 :=
+  PcsUse.Ood.survOf_facts rateKit shape H cm
 
 /-- **Round `k`'s choices of words**, its chunk `chunk`: the words under the commitment it names (`survOf`), none
 without a commitment. -/
