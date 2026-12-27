@@ -131,7 +131,10 @@ impl GSetup {
 /// `a` and `b` of the line, from `F`'s and the setup's points: each padded with zeros to `vars - 1`, then the block
 /// coordinate (`0` for `F`, `1` for `σ`).
 fn line_ends<S: Scalar>(f_point: &[S], sigma_point: &[S], vars: usize) -> (Vec<S>, Vec<S>) {
-    assert!(f_point.len() < vars && sigma_point.len() < vars, "the claims' points fit G's blocks");
+    assert!(
+        f_point.len() < vars && sigma_point.len() < vars,
+        "the claims' points fit G's blocks"
+    );
     let end = |p: &[S], block: S| {
         let mut x = p.to_vec();
         x.resize(vars - 1, S::zero());
@@ -178,8 +181,14 @@ pub fn f_claim<S: Scalar>(spec: &Spec, call: &[CallWord], reduced: &Reduced<S>) 
         CallWord::Pair { element, coordinate } => reduced.pair_points[elements[element as usize]][coordinate as usize],
         CallWord::Root(_) | CallWord::RootTail(_) => panic!("a root in F's point or value"),
     };
-    assert!(call.len() >= 4, "a claim's root (two words), out-of-domain answer, point and value");
-    (call[3..call.len() - 1].iter().map(word).collect(), word(&call[call.len() - 1]))
+    assert!(
+        call.len() >= 4,
+        "a claim's root (two words), out-of-domain answer, point and value"
+    );
+    (
+        call[3..call.len() - 1].iter().map(word).collect(),
+        word(&call[call.len() - 1]),
+    )
 }
 
 /// What the verifier leaves: π2's reduction (its `W`'s and `Q`'s claims; its setup's is reduced into `G`'s) and `G`'s
@@ -352,7 +361,12 @@ pub fn calls(inst: &Instance, recorded: &RecordedOne) -> Vec<Claim> {
 }
 
 /// The claims the Rust verifier's reduction gives, as PCS claims: `G`'s, `W`'s, `Q`'s.
-pub fn expected_claims(inst: &Instance, recorded: &RecordedOne, reduced: &ReducedOne<E>, stream: &[u8]) -> Vec<PcsClaim> {
+pub fn expected_claims(
+    inst: &Instance,
+    recorded: &RecordedOne,
+    reduced: &ReducedOne<E>,
+    stream: &[u8],
+) -> Vec<PcsClaim> {
     expected_fields(inst, recorded, reduced, stream)
         .iter()
         .map(PcsClaim::of_words)
@@ -606,7 +620,9 @@ mod tests {
     #[test]
     fn line_coefficients_restrict_the_multilinear() {
         for n in [3usize, 5, 10, 11, 13, 16] {
-            let words: Vec<F64> = (0..1u64 << n).map(|i| F64(i.wrapping_mul(0xd1b5_4a32_d192_ed03) ^ n as u64)).collect();
+            let words: Vec<F64> = (0..1u64 << n)
+                .map(|i| F64(i.wrapping_mul(0xd1b5_4a32_d192_ed03) ^ n as u64))
+                .collect();
             let a: Vec<F192> = (0..n as u64).map(|j| element(3 * j + 1)).collect();
             let b: Vec<F192> = (0..n as u64).map(|j| element(5 * j + 2)).collect();
             let c = line_coefficients(&words, &a, &b);
@@ -623,7 +639,9 @@ mod tests {
     #[test]
     fn line_reduce_leaves_a_true_claim() {
         let n = 12usize;
-        let words: Vec<F64> = (0..1u64 << n).map(|i| F64(i.wrapping_mul(0x2545_f491_4f6c_dd1d) + 3)).collect();
+        let words: Vec<F64> = (0..1u64 << n)
+            .map(|i| F64(i.wrapping_mul(0x2545_f491_4f6c_dd1d) + 3))
+            .collect();
         let fp: Vec<E> = (0..7u64).map(|j| E::from(element(j + 40))).collect();
         let sp: Vec<E> = (0..11u64).map(|j| E::from(element(j + 90))).collect();
         let (a, b) = line_ends(&fp, &sp, n);
@@ -638,7 +656,10 @@ mod tests {
         let mut channel = ChainChannel::new([7; 40], &writer.stream, Checks::Enforce);
         let (point, value) = line_reduce(&f, &sigma, n, &mut channel).expect("read");
         channel.finish().expect("read whole");
-        assert_eq!(primitives::multilinear::mle_eval(&words, &to(&point)), F192::from(value));
+        assert_eq!(
+            primitives::multilinear::mle_eval(&words, &to(&point)),
+            F192::from(value)
+        );
         // A false value on either end leaves a false claim.
         for bad in [0, 1] {
             let (mut f2, mut s2) = (f.clone(), sigma.clone());
@@ -649,7 +670,10 @@ mod tests {
             }
             let mut channel = ChainChannel::new([7; 40], &writer.stream, Checks::Enforce);
             let (point, value) = line_reduce(&f2, &s2, n, &mut channel).expect("read");
-            assert_ne!(primitives::multilinear::mle_eval(&words, &to(&point)), F192::from(value));
+            assert_ne!(
+                primitives::multilinear::mle_eval(&words, &to(&point)),
+                F192::from(value)
+            );
         }
     }
 }

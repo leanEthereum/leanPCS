@@ -272,7 +272,10 @@ pub fn pi2_traced(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> (Compi
 /// circuit (`pi2::one_setup`), which hashes `C1`'s and `C2`'s claims and leaves `F`'s to the contract.
 pub fn pi2_traced_hashing(recorded: &Recorded, inputs: &Inputs, hashed: &[usize], log_width: u8) -> (Compiled, Trace) {
     let (compiled, trace) = compile_hashing(recorded, inputs, true, hashed, log_width);
-    assert!(compiled.finished.stats.log_n <= FIT_LOG_N, "π2's circuit fits 2^{FIT_LOG_N} positions");
+    assert!(
+        compiled.finished.stats.log_n <= FIT_LOG_N,
+        "π2's circuit fits 2^{FIT_LOG_N} positions"
+    );
     (compiled, trace.expect("kept"))
 }
 

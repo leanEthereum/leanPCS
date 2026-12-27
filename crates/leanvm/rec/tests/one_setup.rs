@@ -206,7 +206,11 @@ fn one_setup_end_to_end() {
             "the transcript's claim hashes are C1's and C2's"
         );
         let statement = one_setup::run(&code, &data).expect("the contract returns a statement");
-        assert_eq!(statement, pcs_claim::lean_pcs::pcs_statement(&block), "the five claims' statement");
+        assert_eq!(
+            statement,
+            pcs_claim::lean_pcs::pcs_statement(&block),
+            "the five claims' statement"
+        );
         assert_eq!(Some(statement), pipeline.contract_statement(&pass));
         let words = one_setup::parity(&inst, &recorded, &claim, &stream);
         println!("parity: {words} words, the contract = the Rust verifier");
@@ -226,8 +230,14 @@ fn one_setup_end_to_end() {
         let framed = contract::frame(&data, &statement);
         let chain = one_setup::chain(&code);
         let execution = chain.proof_frame_execution(&framed).expect("a proof frame");
-        assert!(chain.leanpcs_verifier(&framed, execution).accepted, "accepted with its exact gas");
-        assert!(!chain.leanpcs_verifier(&framed, execution - 1).accepted, "not with one less");
+        assert!(
+            chain.leanpcs_verifier(&framed, execution).accepted,
+            "accepted with its exact gas"
+        );
+        assert!(
+            !chain.leanpcs_verifier(&framed, execution - 1).accepted,
+            "not with one less"
+        );
         frame_attacks(&inst, &code, &framed);
         let with = contract::transaction_of(&framed, execution);
         let piop = execution - evm_link::frame::COLD_ACCOUNT_ACCESS;
@@ -293,10 +303,7 @@ fn one_setup_end_to_end() {
                 rejected += 1;
                 continue;
             };
-            if r.reduced.roots != honest.reduced.roots
-                || r.reduced.oods[0] != w_ood
-                || r.reduced.oods[1] != q_ood
-            {
+            if r.reduced.roots != honest.reduced.roots || r.reduced.oods[0] != w_ood || r.reduced.oods[1] != q_ood {
                 other_root += 1;
             } else if !holds(g.words(), &r.g) {
                 false_g += 1;

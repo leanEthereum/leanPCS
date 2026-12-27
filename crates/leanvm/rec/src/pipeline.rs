@@ -493,7 +493,15 @@ impl Pipeline {
         );
         let (public_input, values) = adapt::public_values(&public2);
         let claim = crate::pi2::contract::claim_of(&public_input);
-        let proved = prove(&self.circuit, &self.spec, &self.setup, &self.iv, &claim, &values, &witness);
+        let proved = prove(
+            &self.circuit,
+            &self.spec,
+            &self.setup,
+            &self.iv,
+            &claim,
+            &values,
+            &witness,
+        );
         match &self.g {
             None => (proved, None),
             Some(g) => {
@@ -600,12 +608,9 @@ impl Pipeline {
         };
         let compiled = match self.g {
             None => pi2(&self.recorded, &inputs, self.options.log_width),
-            Some(_) => crate::circuit::compile::pi2_with(
-                &self.recorded,
-                &inputs,
-                &one_setup::HASHED,
-                self.options.log_width,
-            ),
+            Some(_) => {
+                crate::circuit::compile::pi2_with(&self.recorded, &inputs, &one_setup::HASHED, self.options.log_width)
+            }
         };
         assert!(
             adapt::adapt(&compiled.finished.circuit).digest() == self.digest,
