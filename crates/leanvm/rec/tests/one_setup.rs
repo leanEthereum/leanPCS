@@ -326,6 +326,19 @@ fn vector_or(pipeline: &Pipeline, at_vector: bool, vector: &vectors::Vector) -> 
 }
 
 /// The proof and contract at `keccak8_rec4` by rows: the Keccak-256 of π2's stream, `G`'s root, the Keccak-256 of the
-/// openings (`G`, `W`, `Q`) and of the bytecode; the gas (`limits.execution`, standard, paid).
+/// openings (`G`, `W`, `Q`) and of the bytecode; the gas (`limits.execution`, standard, paid). Pinned 2026-12-27.
 #[rustfmt::skip]
-const PINS: &[(&str, [&str; 4], (u64, u64, u64))] = &[];
+const PINS: &[(&str, [&str; 4], (u64, u64, u64))] = &[
+    ("S32", [
+        "c430513f8b7528f266985d0e01e37479c8265985e8128b741679ff104ed61ef8",
+        "8919f1649da2fc7195f2baca5be9d92c53c42d357f6f0fe565664ae3d0dc41716695a4b1fa15e2c0",
+        "75805cdc0e870246fd2314ca457e696f6728fdaa8ac00874128cc9eb347f53ad",
+        "94ddc48bd0aa44a53e7060104e51ff7a837cc6b562d77279a9f4ad54bce560eb",
+    ], (46_906, 78_290, 111_112)),
+    ("D8t", [
+        "08166a5cb737d130997cbaeb3a053604ea180eee4b9948eaf310835c3377aade",
+        "70b53b236d655d84cf12fd8d99ffc1c84f74cfb4b833e8aeb3ab31b44240109d9685e57f10f8e884",
+        "f7e3e0ebdc4546125ae21ca1a0acb43c9477a16478b1a3549af12d1a7d40dc42",
+        "4cb13b6313483c1d292b305d98eef635b0396fb91f26abc36f47d7e3afda6a91",
+    ], (29_200, 56_744, 95_752)),
+];
