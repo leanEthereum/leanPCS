@@ -7,7 +7,8 @@ public import Spec.Membership.Verifier
 
 `crates/membership/quotient/src/v5z/verifier.rs` (`label_with`, `reduce_with`, `verify_with`, at `Variant::Plain`)
 and `v5z/mod.rs` (`Variant::Plain`: `name`, `supported`, `table_vars`). **v5p** is v5z without zero knowledge: the
-same stream, transcript and arithmetic as `Spec.Membership.claimsAt`, with
+same stream, transcript and arithmetic, stated once for both (`Spec.Membership.claimsAtWith`, `reduceBy`, `verifyBy`,
+`verifyFrameBy`), with
 
 * the transcript's name `quotient-v5p-plain` (`plainName`) in the label, in place of `membership-v5g`, with the same
   IV (`Spec.Membership.iv`: the chain's state of `membership-iv-v5g ‖ index root ‖ index ood`);
@@ -27,18 +28,16 @@ same `322`-byte input as membership's (`Spec.Membership.parseInput`). The deploy
 namespace Spec.Plain
 
 open Spec.Field Spec.Keccak
-open Spec.Membership (Statement Claims Commitments Reduced chain kernelBits gamma1 pinPoints pinWeights publicRows
-  publicWords anchorValues rowsVanishing limbCoordinates y3 halvesRoot parseInput inputLen iv)
+open Spec.Membership (Statement Claims Commitments Reduced claimsAtWith reduceBy verifyBy verifyFrameBy minLogRows iv)
 
 /-- The plain variant's transcript name (`Variant::Plain.name()`). -/
 def plainName : Bytes := ascii "quotient-v5p-plain"
 
-/-- The rows supported (`MIN_LOG_ROWS`, `Variant::Plain.max_log_rows()`). -/
-def plainMinLogRows : Nat := 14
+/-- The most rows supported (`Variant::Plain.max_log_rows()`); the fewest are membership's (`MIN_LOG_ROWS`). -/
 def plainMaxLogRows : Nat := 23
 
 /-- `Variant::Plain.supported`. -/
-def plainSupported (logRows : Nat) : Bool := decide (plainMinLogRows ≤ logRows ∧ logRows ≤ plainMaxLogRows)
+def plainSupported (logRows : Nat) : Bool := decide (minLogRows ≤ logRows ∧ logRows ≤ plainMaxLogRows)
 
 /-- The deployment of interest: `2^23` rows (the ML-DSA-87 benchmark, `crates/mldsa/circuit`). -/
 def plainLogRows : Nat := 23
@@ -49,88 +48,31 @@ def plainLabel (index : Spec.LeanPcs.Commitment) (statement : Statement) : Bytes
   plainName ++ iv index ++ statement.resolvedClaim.bytes
 
 /-- **The plain claims at the challenges** (`reduce_with(Variant::Plain, …)` after its reads), or `none` on a degenerate
-challenge: `Spec.Membership.claimsAt` with the witness point not embedded and the copy point without its `a = 0`
-coordinate. -/
+challenge: `Spec.Membership.claimsAtWith` at `plain`, the witness point not embedded and the copy point without its
+`a = 0` coordinate. -/
 def plainClaimsAt (logRows : Nat) (words : List K) (alpha s t r x c sum nextU nextV : E) : Option Claims :=
-  let m := logRows + 2
-  let h := m - 1
-  let xb := kernelBits m
-  let w := chain s (h + 1)
-  let wk (k : Nat) : E := w.getD k 0
-  let z := wk h
-  let zeta := z * s
-  let gamma := ofK (gamma1 (2 ^ h))
-  let du := (alpha + s) * (alpha + nextU)
-  let dv := (alpha + s + gamma) * (alpha + nextV)
-  let dd := du * dv
-  let denominators := (List.range h).map (fun k ↦ 1 + wk k) ++ [1 + zeta, zeta + dd] ++
-    pinPoints.map (fun p ↦ s + ofK p) ++ [1 + t + s]
-  if denominators.foldl (· * ·) 1 * s * z = 0 then none
-  else
-    let p := (List.range h).map fun k ↦ wk k * (1 + wk k)⁻¹
-    let nRest := (List.range' 1 (h - 1)).foldl (fun acc k ↦ acc * (1 + wk k)⁻¹) 1
-    let nAll := nRest * (1 + wk 0)⁻¹
-    let conicInverse := (1 + t + s)⁻¹
-    let c0 := (t + s) * conicInverse
-    let t2 := t * t
-    let witnessValue := nRest * conicInverse * ((1 + t2) * x + t2 * c + (t + t2) * sum)
-    let witnessPoint := [c0] ++ p.drop 1 ++ [t]
-    let wiringValue := nAll * ((1 + r) * nextU + r * nextV)
-    let gate := sum + c + x * c
-    let tau := rowsVanishing h
-    let zRowsNext := (List.range h).foldl (fun acc k ↦ acc + ofK (tau.getD k 0) * wk k) (ofK (tau.getD 0 0))
-    let pinInverse (k : Nat) : E := (s + ofK (pinPoints.getD k 0))⁻¹
-    let pinned := (List.range publicRows).foldl
-      (fun acc k ↦
-        if k < publicWords then acc + ofK (words.getD k 0) * ofK (pinWeights.getD k 0) * pinInverse k
-        else if anchorValues [] k = 0 then acc
-        else acc + ofK (pinWeights.getD k 0 * anchorValues [] k) * pinInverse k)
-      (x * (List.range publicRows).foldl (fun acc k ↦ acc * pinInverse k) 1)
-    let rest := x * (s + nextU) * dv + c * (s + gamma + nextV) * du + y3 * (z * pinned * dv + zRowsNext * gate)
-    let ((e0, e1), scale) := limbCoordinates
-    let copyInverse := (zeta + dd)⁻¹
-    let copyValue := scale * nAll * (1 + zeta)⁻¹ * s * rest * copyInverse
-    let copyPoint := p.take xb ++ [e0, e1] ++ p.drop xb ++ [zeta * (1 + zeta)⁻¹, dd * copyInverse]
-    some ⟨⟨witnessPoint, witnessValue⟩, ⟨p ++ [r], wiringValue⟩, ⟨copyPoint, copyValue⟩⟩
+  claimsAtWith true logRows words alpha s t r x c sum nextU nextV
 
 section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- **The plain reduction** over `π` (`reduce_with(Variant::Plain, …)`): membership's stream
-(`Spec.Membership.reduceWith`), read through the chain seeded by `plainLabel` (its bytes as sent: a root's 40, a
-scalar's 24), down to three claims. -/
+/-- **The plain reduction** over `π` (`reduce_with(Variant::Plain, …)`): `Spec.Membership.reduceBy` at `plainLabel`,
+`2^14 … 2^23` rows and `plainClaimsAt`. -/
 def plainReduceWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
-    m (Option Reduced) := do
-  let [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] := stream | return none
-  if !plainSupported logRows then return none
-  let some wRoot := halvesRoot (w0, w1) | return none
-  let some tRoot := halvesRoot (t0, t1) | return none
-  let chain ← Spec.Membership.Chain.initWith π (plainLabel index statement)
-  let (alpha, chain) ← (chain.absorb (wRoot ++ elementBytes wOod)).sampleWith π
-  let (s, chain) ← (chain.absorb (tRoot ++ elementBytes tOod)).sampleWith π
-  let ((t, r), _) ← (chain.absorb ([x, c, sum, nextU, nextV].flatMap elementBytes)).sampleTwoWith π
-  return (plainClaimsAt logRows statement.words alpha s t r x c sum nextU nextV).map fun claims ↦
-    ⟨((w0, w1), (t0, t1)), (wOod, tOod), claims, (x, c, sum)⟩
+    m (Option Reduced) :=
+  reduceBy π (plainLabel index statement) (plainSupported logRows) (plainClaimsAt logRows statement.words) stream
 
 /-- **The plain verifier down to the commitments and the three claims** over `π` (`verify_with(Variant::Plain, …)`):
-the statement well-formed, then `plainReduceWith`. -/
+`Spec.Membership.verifyBy` on `plainReduceWith`. -/
 def plainVerifyWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
-    m (Option (Commitments × Claims)) := do
-  if !statement.wellFormed then return none
-  let some reduced ← plainReduceWith π index statement stream logRows | return none
-  let some wRoot := halvesRoot reduced.roots.1 | return none
-  let some tRoot := halvesRoot reduced.roots.2 | return none
-  return some (⟨⟨Spec.LeanPcs.digestOfBytes wRoot, reduced.oods.1⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot, reduced.oods.2⟩⟩,
-    reduced.claims)
+    m (Option (Commitments × Claims)) :=
+  verifyBy statement (plainReduceWith π index statement stream logRows)
 
-/-- **The plain PIOP contract's function** over `π`, at an index commitment and a size: on `claim ‖ transcript`
-(membership's `322` bytes), the three claims' bytes (`W`'s, the index's, `T`'s), or `none` where it reverts. -/
-def plainVerifyFrameAt (index : Spec.LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) := do
-  if input.length != inputLen || input.take 2 != [32, 40] then return none
-  let (statement, stream) := parseInput input
-  let some (commitments, claims) ← plainVerifyWith π index statement stream logRows | return none
-  return some (claims.pcsClaims index commitments)
+/-- **The plain PIOP contract's function** over `π`, at an index commitment and a size: `Spec.Membership.verifyFrameBy`
+on `plainVerifyWith` (membership's `322`-byte input). -/
+def plainVerifyFrameAt (index : Spec.LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) :=
+  verifyFrameBy (fun statement stream ↦ plainVerifyWith π index statement stream logRows) index input
 
 /-- **The plain PIOP contract's function at `2^23` rows**, over `π`, at the index commitment `index`. -/
 def plainVerifyFrameWith (index : Spec.LeanPcs.Commitment) (input : Bytes) : m (Option (List Bytes)) :=

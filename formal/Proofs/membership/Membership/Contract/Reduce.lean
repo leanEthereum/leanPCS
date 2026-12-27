@@ -103,7 +103,7 @@ def claims : Claims :=
 /-- **`claimsAt` is `claims`**, off a vanishing `checkVal`. -/
 theorem claimsAt_eq : claimsAt 22 I.words I.α I.s I.t I.r I.x I.c I.sum I.nU I.nV =
     if checkVal I = 0 then none else some (claims I) := by
-  unfold claimsAt
+  unfold claimsAt claimsAtWith
   rfl
 
 end Formula

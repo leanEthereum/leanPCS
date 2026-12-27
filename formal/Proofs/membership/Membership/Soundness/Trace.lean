@@ -90,7 +90,8 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m K
 /-- The PIOP contract's function is `chalsWith` followed by `claimBytesOf`. -/
 theorem verifyFrameAt_eq (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     verifyFrameAt π index logRows input = (fun o ↦ o.bind (claimBytesOf index input)) <$> chalsWith π index input := by
-  unfold verifyFrameAt verifyWith reduceWith chalsWith claimBytesOf claimsOfInput
+  unfold verifyFrameAt verifyFrameBy verifyWith verifyBy reduceWith reduceBy chalsWith claimBytesOf
+    claimsOfInput
   by_cases h1 : (input.length != inputLen || input.take 2 != [32, 40]) = true
   · simp only [h1, ↓reduceIte, map_pure, Option.bind_none]
   · simp only [h1, Bool.false_eq_true, ↓reduceIte]

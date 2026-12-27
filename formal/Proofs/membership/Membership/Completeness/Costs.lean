@@ -167,7 +167,7 @@ theorem sampleTwoWith_cost {chain : Chain} (hc : freshChain chain) (bytes : Byte
 theorem reduceWith_cost (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf : st.wellFormed = true) (stream : List
     E) :
     (reduceWith Rpm.queryPermutation index st stream logRows).QueryCostAtMost Rpm.permutationCallCost 5 := by
-  unfold reduceWith
+  unfold reduceWith reduceBy
   rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
     ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> try exact trivial
   dsimp only
@@ -192,7 +192,7 @@ theorem reduceWith_cost (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf 
 /-- **The verifier's reduction makes at most `5` calls.** -/
 theorem verifyWith_cost (index : Spec.LeanPcs.Commitment) (st : Statement) (stream : List E) :
     (verifyWith Rpm.queryPermutation index st stream logRows).QueryCostAtMost Rpm.permutationCallCost 5 := by
-  unfold verifyWith
+  unfold verifyWith verifyBy
   by_cases hwf : st.wellFormed = true
   · simp only [hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     refine cost_bind (a := 5) (b := 0) (reduceWith_cost index hwf stream) fun o ↦ ?_
@@ -326,11 +326,11 @@ def ClaimLengths (cl : Claims) : Prop :=
 
 theorem always_verifyWith (index : Spec.LeanPcs.Commitment) (st : Statement) (stream : List E) :
     Always (verifyWith Rpm.queryPermutation index st stream logRows) fun o ↦ ∀ r, o = some r → ClaimLengths r.2 := by
-  unfold verifyWith
+  unfold verifyWith verifyBy
   split
   · exact fun r hr ↦ by cases hr
   · refine PcsUse.always_bind (P := fun o ↦ ∀ red, o = some red → ClaimLengths red.claims) ?_ fun o ho ↦ ?_
-    · unfold reduceWith
+    · unfold reduceWith reduceBy
       rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
         ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> try exact fun r hr ↦ by cases hr
       dsimp only

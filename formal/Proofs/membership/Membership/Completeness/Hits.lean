@@ -101,7 +101,7 @@ theorem reduceWith_body (index : Spec.LeanPcs.Commitment) (st : Statement) (w0 w
         Membership.Soundness.chalsBody π (label index st) (wR ++ elementBytes wOod) (tR ++ elementBytes tOod)
           ([x, c, sum, nU, nV].flatMap elementBytes) := by
   have hs : supported logRows = true := by decide
-  unfold reduceWith
+  unfold reduceWith reduceBy
   simp [hs, hw, ht, Chain.initWith, Chain.sampleWith, Chain.sampleTwoWith, Chain.absorb,
     Membership.Soundness.chalsBody, map_bind]
 
@@ -135,7 +135,7 @@ theorem always_recorded_verifyWith (index : Spec.LeanPcs.Commitment) {st : State
       Membership.Soundness.BodyRuns (LeanPcs.commitQueries p.2) (label index st) (wR ++ elementBytes wOod)
         (tR ++ elementBytes tOod) ([x, c, sum, nU, nV].flatMap elementBytes) ch ∧
         claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV = none := by
-  unfold verifyWith
+  unfold verifyWith verifyBy
   simp only [hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   rw [reduceWith_body _ _ _ (rootHalves wR).1 (rootHalves wR).2 _ (rootHalves tR).1 (rootHalves tR).2 _ _ _ _ _ _
     (by rw [Prod.mk.eta]; exact Base.Evm.halvesRoot_rootHalves hw)

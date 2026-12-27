@@ -122,7 +122,7 @@ theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : 
       claimsAt logRows st.words α s t rr x c sum nU nV = some r.2 ∧
         ChainRun (LeanPcs.commitQueries p.2) ys ds ∧ s = PcsUse.TranscriptChain.chalOf ds ∧
         ChainRun (LeanPcs.commitQueries p.2) yt dt ∧ t = PcsUse.TranscriptChain.chalOf dt := by
-  unfold verifyWith
+  unfold verifyWith verifyBy
   by_cases hwf : st.wellFormed = true
   swap
   · simp only [hwf, Bool.not_false, ↓reduceIte, PcsUse.recorded_pure]
@@ -132,7 +132,7 @@ theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : 
   rcases hw : halvesRoot (w0, w1) with _ | wR
   · have e : reduceWith Rpm.queryPermutation index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV] logRows =
         pure none := by
-      unfold reduceWith
+      unfold reduceWith reduceBy
       simp [hw, show supported logRows = true by decide]
     rw [e, pure_bind, PcsUse.recorded_pure]
     intro r hr
@@ -140,7 +140,7 @@ theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : 
   rcases ht : halvesRoot (t0, t1) with _ | tR
   · have e : reduceWith Rpm.queryPermutation index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV] logRows =
         pure none := by
-      unfold reduceWith
+      unfold reduceWith reduceBy
       simp [hw, ht, show supported logRows = true by decide]
     rw [e, pure_bind, PcsUse.recorded_pure]
     intro r hr

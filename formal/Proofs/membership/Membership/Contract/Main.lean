@@ -113,7 +113,7 @@ theorem verifyFrame_eq (d : Bytes) : verifyFrame d =
         (leafVals d).c (leafVals d).sum (leafVals d).nU (leafVals d).nV).map fun cl ↦
           Frame.pcsStatement (cl.pcsClaims Data.indexCommitment (commitmentsOf d))
     else none := by
-  unfold verifyFrame verifyFrameWith verifyFrameAt
+  unfold verifyFrame verifyFrameWith verifyFrameAt verifyFrameBy
   by_cases hlen : d.length = 322
   swap
   · simp [hlen, inputLen]
@@ -122,7 +122,7 @@ theorem verifyFrame_eq (d : Bytes) : verifyFrame d =
   · simp [hlen, h2, inputLen]
   simp only [hlen, h2, inputLen, bne_self_eq_false, Bool.false_or, Bool.false_eq_true, ↓reduceIte, true_and,
     parseInput_eq]
-  unfold verifyWith
+  unfold verifyWith verifyBy
   rw [wellFormed_iff hlen, show logRows = 22 from rfl]
   by_cases hk : ((d.drop 22).take 12).all (· == 0) = true
   swap

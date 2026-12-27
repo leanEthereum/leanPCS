@@ -54,7 +54,7 @@ theorem reduceWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statem
     (logRows : ℕ) :
     φ (reduceWith π index statement stream logRows) =
       reduceWith (fun x ↦ φ (π x)) index statement stream logRows := by
-  unfold reduceWith
+  unfold reduceWith reduceBy
   repeat' (first
     | exact hpure _
     | (refine bind_congr fun _ ↦ ?_)
@@ -67,7 +67,7 @@ theorem verifyWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statem
     (logRows : ℕ) :
     φ (verifyWith π index statement stream logRows) =
       verifyWith (fun x ↦ φ (π x)) index statement stream logRows := by
-  unfold verifyWith
+  unfold verifyWith verifyBy
   repeat' (first
     | exact hpure _
     | (refine bind_congr fun _ ↦ ?_)

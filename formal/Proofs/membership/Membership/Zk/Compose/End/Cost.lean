@@ -176,11 +176,11 @@ theorem verifyWithG_cost (index : Commitment) (statement : Statement) (stream : 
     (logRows : Nat) :
     Common.QueryCostAtMost (Spec.Membership.verifyWith F index statement stream logRows) cost
       (blocks (label index statement).length + 4) := by
-  unfold Spec.Membership.verifyWith
+  unfold Spec.Membership.verifyWith Spec.Membership.verifyBy
   split
   · exact cost_pure _ _
   refine cost_bind (a := blocks (label index statement).length + 4) (b := 0) ?_ (fun r ↦ ?_) (by omega)
-  · unfold reduceWith
+  · unfold reduceWith reduceBy
     split
     · split
       · exact cost_pure _ _

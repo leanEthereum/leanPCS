@@ -8,7 +8,9 @@ public import Spec.Membership.Data.Index
 
 `crates/membership/quotient/src/v5z/verifier.rs` (`iv`, `label`, `stream`, `limb_coordinates`, `y3`, `reduce`,
 `embed_point`, `verify`, `Claims::pcs_claims`), `v5z/mod.rs` (`NAME`, `IV_TAG`, `supported`) and the PIOP contract's
-function (`crates/membership/evm/src/v5z.rs`, `codegen.rs`'s entry).
+function (`crates/membership/evm/src/v5z.rs`, `codegen.rs`'s entry). The reduction, the verifier and the contract's
+function are stated once for both variants of `reduce_with` (`claimsAtWith`, `reduceBy`, `verifyBy`, `verifyFrameBy`),
+v5z's at its label, sizes and claims, v5p's in `Spec.Plain`.
 
 **Transcript** (the chain on the label `membership-v5g ‖ IV ‖ resolved claim`, the IV the chain's state of
 `membership-iv-v5g ‖ index root ‖ index ood` at Keccak-f[1600], a constant of the contract): `W` (root, answer) → `α`
@@ -107,8 +109,11 @@ after the 20-byte address) is empty (`key_is_empty`). -/
 def Statement.wellFormed (s : Statement) : Bool :=
   s.msg.length == 40 && s.piop.length == 32 && (s.piop.drop 20).all (· == 0)
 
-/-- **The claims at the challenges** (`reduce` after its reads), or `none` on a degenerate challenge. -/
-def claimsAt (logRows : Nat) (words : List K) (alpha s t r x c sum nextU nextV : E) : Option Claims :=
+/-- **The claims at the challenges** (`reduce_with` after its reads), or `none` on a degenerate challenge; `plain` for
+v5p (`Variant::Plain`, `Spec.Plain`): the witness point not embedded (`embedPoint`: `W` itself, not a masked layout),
+the copy point without its `a = 0` coordinate (`T` the kernel layout's `a = 0` half). -/
+def claimsAtWith (plain : Bool) (logRows : Nat) (words : List K) (alpha s t r x c sum nextU nextV : E) :
+    Option Claims :=
   let m := logRows + 2
   let h := m - 1
   let xb := kernelBits m
@@ -131,7 +136,7 @@ def claimsAt (logRows : Nat) (words : List K) (alpha s t r x c sum nextU nextV :
     let c0 := (t + s) * conicInverse
     let t2 := t * t
     let witnessValue := nRest * conicInverse * ((1 + t2) * x + t2 * c + (t + t2) * sum)
-    let witnessPoint := embedPoint ([c0] ++ p.drop 1 ++ [t])
+    let witnessPoint := if plain then [c0] ++ p.drop 1 ++ [t] else embedPoint ([c0] ++ p.drop 1 ++ [t])
     let wiringValue := nAll * ((1 + r) * nextU + r * nextV)
     let gate := sum + c + x * c
     let tau := rowsVanishing h
@@ -147,39 +152,54 @@ def claimsAt (logRows : Nat) (words : List K) (alpha s t r x c sum nextU nextV :
     let ((e0, e1), scale) := limbCoordinates
     let copyInverse := (zeta + dd)⁻¹
     let copyValue := scale * nAll * (1 + zeta)⁻¹ * s * rest * copyInverse
-    let copyPoint := p.take xb ++ [e0, e1, 0] ++ p.drop xb ++ [zeta * (1 + zeta)⁻¹, dd * copyInverse]
+    let copyPoint := p.take xb ++ (if plain then [e0, e1] else [e0, e1, 0]) ++ p.drop xb ++
+      [zeta * (1 + zeta)⁻¹, dd * copyInverse]
     some ⟨⟨witnessPoint, witnessValue⟩, ⟨p ++ [r], wiringValue⟩, ⟨copyPoint, copyValue⟩⟩
+
+/-- **v5z's claims at the challenges** (`reduce` after its reads). -/
+def claimsAt (logRows : Nat) (words : List K) (alpha s t r x c sum nextU nextV : E) : Option Claims :=
+  claimsAtWith false logRows words alpha s t r x c sum nextU nextV
 
 section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- **The reduction** over `π` (`reduce`): the stream `W` root's two scalars, `W`'s answer, `T`'s three, `X, C, S`,
-`next_u`, `next_v` read through the chain seeded by `label` (their bytes as sent: a root's 40, a scalar's 24), down to
-three claims. -/
-def reduceWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
-    m (Option Reduced) := do
+/-- **The reduction** over `π` of either variant (`reduce_with`), at its label (the seed is its chain state), whether
+it supports the size, and its claims at the challenges: the stream `W` root's two scalars, `W`'s answer, `T`'s three,
+`X, C, S`, `next_u`, `next_v` read through the chain (their bytes as sent: a root's 40, a scalar's 24), down to three
+claims. -/
+def reduceBy (label : Bytes) (supported : Bool) (claimsAt : E → E → E → E → E → E → E → E → E → Option Claims)
+    (stream : List E) : m (Option Reduced) := do
   let [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] := stream | return none
-  if !supported logRows then return none
+  if !supported then return none
   let some wRoot := halvesRoot (w0, w1) | return none
   let some tRoot := halvesRoot (t0, t1) | return none
-  let chain ← Chain.initWith π (label index statement)
+  let chain ← Chain.initWith π label
   let (alpha, chain) ← (chain.absorb (wRoot ++ elementBytes wOod)).sampleWith π
   let (s, chain) ← (chain.absorb (tRoot ++ elementBytes tOod)).sampleWith π
   let ((t, r), _) ← (chain.absorb ([x, c, sum, nextU, nextV].flatMap elementBytes)).sampleTwoWith π
-  return (claimsAt logRows statement.words alpha s t r x c sum nextU nextV).map fun claims ↦
+  return (claimsAt alpha s t r x c sum nextU nextV).map fun claims ↦
     ⟨((w0, w1), (t0, t1)), (wOod, tOod), claims, (x, c, sum)⟩
 
-/-- **The verifier down to the commitments and the three claims** over `π` (`verify`): the statement well-formed
-(`Statement.wellFormed`), then `reduceWith`. -/
-def verifyWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
-    m (Option (Commitments × Claims)) := do
+/-- **The verifier down to the commitments and the three claims** of either variant (`verify_with`), on its
+reduction `reduced` of the statement's stream: the statement well-formed (`Statement.wellFormed`), then `reduced`. -/
+def verifyBy (statement : Statement) (reduced : m (Option Reduced)) : m (Option (Commitments × Claims)) := do
   if !statement.wellFormed then return none
-  let some reduced ← reduceWith π index statement stream logRows | return none
+  let some reduced ← reduced | return none
   let some wRoot := halvesRoot reduced.roots.1 | return none
   let some tRoot := halvesRoot reduced.roots.2 | return none
   return some (⟨⟨Spec.LeanPcs.digestOfBytes wRoot, reduced.oods.1⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot, reduced.oods.2⟩⟩,
     reduced.claims)
+
+/-- **The reduction** over `π` (`reduce`): `reduceBy` at `label`, `2^14 … 2^22` rows and `claimsAt`. -/
+def reduceWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
+    m (Option Reduced) :=
+  reduceBy π (label index statement) (supported logRows) (claimsAt logRows statement.words) stream
+
+/-- **The verifier down to the commitments and the three claims** over `π` (`verify`): `verifyBy` on `reduceWith`. -/
+def verifyWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
+    m (Option (Commitments × Claims)) :=
+  verifyBy statement (reduceWith π index statement stream logRows)
 
 end With
 
@@ -219,13 +239,19 @@ section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- **The PIOP contract's function** over `π`, at an index commitment and a size: on `claim ‖ transcript`, the three
-claims' bytes (`W`'s, the index's, `T`'s), whose `pcs_statement` the contract returns, or `none` where it reverts. -/
-def verifyFrameAt (index : Spec.LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) := do
+/-- **The PIOP contract's function** of either variant over `π`, on its verifier `verify` of a statement and a stream:
+on `claim ‖ transcript` (322 bytes, `parseInput`), the three claims' bytes (`W`'s, the index's, `T`'s), whose
+`pcs_statement` the contract returns, or `none` where it reverts. -/
+def verifyFrameBy (verify : Statement → List E → m (Option (Commitments × Claims))) (index : Spec.LeanPcs.Commitment)
+    (input : Bytes) : m (Option (List Bytes)) := do
   if input.length != inputLen || input.take 2 != [32, 40] then return none
   let (statement, stream) := parseInput input
-  let some (commitments, claims) ← verifyWith π index statement stream logRows | return none
+  let some (commitments, claims) ← verify statement stream | return none
   return some (claims.pcsClaims index commitments)
+
+/-- **The PIOP contract's function** over `π`, at an index commitment and a size: `verifyFrameBy` on `verifyWith`. -/
+def verifyFrameAt (index : Spec.LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) :=
+  verifyFrameBy (fun statement stream ↦ verifyWith π index statement stream logRows) index input
 
 /-- **The deployed PIOP contract's function over `π`**, at the index commitment `index` (deployed:
 `Data.indexCommitment`), `2^22` rows: the three claims' bytes, or `none`. -/

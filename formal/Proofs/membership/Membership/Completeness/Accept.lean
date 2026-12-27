@@ -126,7 +126,7 @@ theorem verifyWith_spec (g : KeccakState → KeccakState) (icom : Spec.LeanPcs.C
         claimsAt logRows st.words p1.1 p2.1 p3.1.1 p3.1.2 x c sum nU nV = some claims) ∧
       commitments = ⟨⟨Spec.LeanPcs.digestOfBytes wR, wo⟩, ⟨Spec.LeanPcs.digestOfBytes tR, tO⟩⟩ := by
   have hs : supported logRows = true := by decide
-  unfold verifyWith reduceWith at h
+  unfold verifyWith verifyBy reduceWith reduceBy at h
   by_cases hwf : st.wellFormed = true
   · refine ⟨hwf, ?_⟩
     cases hw : halvesRoot (w0, w1) with
@@ -167,7 +167,7 @@ theorem verifyFrame_eq (g : KeccakState → KeccakState) (icom : Spec.LeanPcs.Co
     (hp : parseInput input = (st, stream)) {commitments : Commitments} {claims : Claims}
     (hv : Id.run (verifyWith (m := Id) g icom st stream logRows) = some (commitments, claims)) :
     Id.run (verifyFrameWith (m := Id) g icom input) = some (claims.pcsClaims icom commitments) := by
-  unfold verifyFrameWith verifyFrameAt
+  unfold verifyFrameWith verifyFrameAt verifyFrameBy
   simp only [hlen, h2, hp, bne_self_eq_false, Bool.false_or, Bool.false_eq_true, ↓reduceIte, Id.run_bind]
   rw [hv]
   rfl
