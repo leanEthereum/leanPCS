@@ -23,9 +23,6 @@ Every declaration of `Mldsa`'s modules depends on `propext`, `Classical.choice` 
 /-- info: 'Mldsa.Soundness.knowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Mldsa.Soundness.knowledgeSoundness
 
-/-- info: 'Mldsa.Soundness.knowledgeSoundness_pk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Mldsa.Soundness.knowledgeSoundness_pk
-
 /-- info: 'Mldsa.Soundness.knowledgeSoundness_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Mldsa.Soundness.knowledgeSoundness_bytes
 

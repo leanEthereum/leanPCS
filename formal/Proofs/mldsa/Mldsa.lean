@@ -80,10 +80,9 @@ public import Mldsa.Soundness
 - `Mldsa.Wire`: cells satisfying v5p's relation on the circuit's wiring give a valuation of the builder's sources
   satisfying its rows and equalities (an evaluated check, `deployedWireCheck`, true on the deployed key);
 - `Mldsa.Soundness`: the end theorems, `relation_of_sat` (satisfying cells spell a `μ` and a signature `verifyMu`
-  accepts) and `knowledgeSoundness`, `knowledgeSoundness_pk` (v5p's knowledge soundness at `ksBound Q`, 157.29 bits,
-  with the extracted cells spelling a `μ` whose `h40` is the frame's message and a signature valid on it, for
-  OpenSSL's public key; `Security.Mldsa`), and `knowledgeSoundness_bytes` (the signature encoded by sigEncode,
-  accepted by ML-DSA.Verify_internal on OpenSSL's public key bytes), from the evaluated checks `Checks` and
-  `pkKeyCheck`
+  accepts), `knowledgeSoundness` (v5p's knowledge soundness at `ksBound Q`, 157.29 bits, with the extracted cells
+  spelling a `μ` whose `h40` is the frame's message and a signature valid on it for the circuit's key;
+  `Security.Mldsa`) and `knowledgeSoundness_bytes` (the signature encoded by sigEncode, accepted by
+  ML-DSA.Verify_internal on OpenSSL's public key bytes), from the evaluated checks `Checks` and `pkKeyCheck`
   (`mldsa-soundness-check`).
 -/

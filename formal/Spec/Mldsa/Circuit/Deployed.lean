@@ -1,13 +1,14 @@
 module
 
 public import Spec.Mldsa.Circuit.Data
+public import Spec.Membership.Half
 
 /-!
 # ML-DSA-87's circuit for OpenSSL's key, and its evaluated check
 
-The expanded key of `Spec.Mldsa.Circuit.Data` decoded (`key`), the circuit for it (`deployed`, `build key`), and
-`deployedOkCheck`, which `lake exe mldsa-soundness-check` evaluates: the Rust's value-free assertions hold (`build`'s
-flag).
+The expanded key of `Spec.Mldsa.Circuit.Data` decoded (`key`), the circuit for it (`deployed`, `build key`), its padded
+wiring (`deployedSigma`), and `deployedOkCheck`, which `lake exe mldsa-soundness-check` evaluates: the Rust's
+value-free assertions hold (`build`'s flag).
 -/
 
 @[expose] public section
@@ -40,6 +41,10 @@ def key : ExpandedKey :=
 /-- **The circuit for OpenSSL's key** (`build key`) and its assertions' flag; a function of `()`: a compiled constant
 would be evaluated when every program importing this module starts. -/
 def deployed (_ : Unit) : Membership.Circuit × Bool := build key
+
+/-- **The circuit's padded wiring** `σ` (`paddedSigma`, `2^25` successors), on which v5p's game runs; a function of
+`()`, as `deployed`. -/
+def deployedSigma (_ : Unit) : Array Nat := paddedSigma (deployed ()).1
 
 /-- **The evaluated check** of the circuit for OpenSSL's key: the Rust's value-free assertions hold (`build`'s flag,
 the builder's final `ok`, which the gadgets' specifications take). -/

@@ -10,8 +10,8 @@ public import Security.Mldsa
 # ML-DSA-87's v5p circuit is sound: an accepted frame's extracted cells spell a valid signature
 
 The end statements of the ML-DSA-87 benchmark, for the circuit built for OpenSSL 3.6.2's key (`Spec.Mldsa.Circuit.key`,
-`deployed ()`), its padded wiring `σ = paddedSigma (deployed ()).1`, the `μ` and the signature read off numbered cells
-by `Spec.Mldsa.Circuit.muOf` and `sigOf` (`Security.Mldsa.SpellsSignature`):
+`deployed ()`), its padded wiring `σ = deployedSigma ()`, the `μ` and the signature read off numbered cells by
+`Spec.Mldsa.Circuit.muOf` and `sigOf` (`Security.Mldsa.SpellsSignature`):
 
 - **`relation_of_sat`**: cells satisfying v5p's relation on `σ` at five words (`Spec.Plain.Satisfies`) spell a `64`-byte
   `μ` and a signature that FIPS 204's Verify_internal on `μ` accepts for the circuit's key (`verifyMu (fipsKey key)`),
@@ -19,26 +19,23 @@ by `Spec.Mldsa.Circuit.muOf` and `sigOf` (`Security.Mldsa.SpellsSignature`):
   empty builder, then `Mldsa.Run.Parts.verifyMu`;
 - **`knowledgeSoundness`**: v5p's knowledge soundness for `σ` (`Plain.Soundness.knowledgeSoundness_of_checks`) with
   its relation read as ML-DSA-87 validity: an adversary of at most `Q` calls of `π`, `π⁻¹` makes an accepted frame
-  from which `plainExtractor` does not extract such cells (`Security.Mldsa.BreaksSoundness`) with probability at most
-  `Plain.Model.ksBound Q`;
-- **`knowledgeSoundness_pk`**: the same for the key FIPS 204 expands from OpenSSL's public key bytes
-  (`expandKey (pkDecode (opensslPk ()))`, which `pkKeyCheck` evaluates to be the circuit's);
-- **`knowledgeSoundness_bytes`**: the same on bytes (`Security.Mldsa.BreaksSoundnessBytes`): the extracted cells'
-  signature, encoded by FIPS 204's sigEncode, is `sigBytes` bytes that ML-DSA.Verify_internal on bytes accepts for
-  OpenSSL's public key bytes on every `M′` whose `μ = H(H(pk, 64) ‖ M′, 64)` is the cells' `μ`
+  from which `plainExtractor` does not extract such cells (`Security.Mldsa.BreaksWith (SpellsSignature (fipsKey key))`)
+  with probability at most `Plain.Model.ksBound Q`;
+- **`knowledgeSoundness_bytes`**: the same on bytes (`Security.Mldsa.BreaksWith (SpellsSignatureBytes (opensslPk ()))`):
+  the extracted cells' signature, encoded by FIPS 204's sigEncode, is `sigBytes` bytes that ML-DSA.Verify_internal on
+  bytes accepts for OpenSSL's public key bytes on every `M′` whose `μ = H(H(pk, 64) ‖ M′, 64)` is the cells' `μ`
   (`spellsSignatureBytes_of`: `Mldsa.Fips.verifyInternal_sigEncode`, `z`'s range from `zCoeffOf`, the key's length
-  from `pkKeyCheck`).
+  and its expansion to the circuit's key from `pkKeyCheck`);
+- **`modelIsDeployed`**: given the evaluated `deployedIndexCheck`, the experiment's honest index commitment with
+  Keccak-f[1600] is the deployed constant (`Security.Mldsa.IndexIsDeployed`); the PIOP contract's function
+  (`Spec.Mldsa.verifyFrame`) is by definition v5p's verifier at Keccak-f[1600] and that constant, so the model is the
+  deployment, as membership's `Membership.Contract.modelIsDeployed`.
+
+Every hypothesis is an evaluated check (`Checks`, `pkKeyCheck`, `deployedIndexCheck`), which
+`lake exe mldsa-soundness-check` evaluates on the deployed key.
 
 The frame carries only `h40("mldsa87-msg", μ)`: that the `μ` the cells spell is a consumer's rests on SHAKE256-320's
 collision resistance at the fixed Keccak-f[1600], which no theorem bounds.
-
-Every hypothesis is an evaluated check (`Checks`, `pkKeyCheck`), which `lake exe mldsa-soundness-check` evaluates on
-the deployed key.
-
-- **`modelIsDeployed`**: given the evaluated `deployedIndexCheck`, the experiment's honest index commitment with
-  Keccak-f[1600] is the deployed constant, and the PIOP contract's function (`Spec.Mldsa.verifyFrame`) is the model's
-  verifier at Keccak-f[1600] and that constant (`Security.Mldsa.ModelIsDeployed`), as membership's
-  `Membership.Contract.modelIsDeployed`.
 -/
 
 @[expose] public section
@@ -104,7 +101,7 @@ at five words spell a `64`-byte `μ` (`muOf`) and a signature (`sigOf`: `c̃`, `
 204's Verify_internal on `μ` accepts for the circuit's key, the words being `wordsOf 5 (h40("mldsa87-msg", μ))`. -/
 theorem relation_of_sat (hok : deployedOkCheck () = true) (hwire : Mldsa.Wire.deployedWireCheck () = true)
     (hkey : deployedKeyBoundCheck () = true) {words : List K} {cells : ℕ → K} (hlen : words.length = 5)
-    (hs : Spec.Plain.Satisfies (paddedSigma (deployed ()).1) words cells) :
+    (hs : Spec.Plain.Satisfies (deployedSigma ()) words cells) :
     Security.Mldsa.SpellsSignature (fipsKey key) words cells := by
   obtain ⟨hws, hpw⟩ := Mldsa.Wire.deployed_sound hwire hs
   obtain ⟨hmu, ⟨_, _, hp⟩, hpk⟩ := deployed_runPost hok hkey (valOf cells) hws
@@ -122,9 +119,9 @@ structure Checks : Prop where
   /-- The key: every `t̂[i][s] ≤ q`. -/
   keyBound : deployedKeyBoundCheck () = true
   /-- The padded wiring permutes the cells. -/
-  perm : Plain.permCheck (paddedSigma (deployed ()).1) = true
+  perm : Plain.permCheck (deployedSigma ()) = true
   /-- The padded wiring meets v5p's pole condition. -/
-  pole : Plain.poleCheck (paddedSigma (deployed ()).1) = true
+  pole : Plain.poleCheck (deployedSigma ()) = true
 
 /-- **ML-DSA-87's v5p circuit is knowledge-sound for ML-DSA-87 validity**: given the evaluated checks, an adversary of
 at most `Q` calls of `π`, `π⁻¹` on every path, whatever the index commitment, makes a frame accepted whose extracted
@@ -133,25 +130,13 @@ cells (v5p's `plainExtractor`) do not both satisfy the circuit and spell a `64`-
 accepts for the circuit's key, with probability at most `Plain.Model.ksBound Q`. -/
 theorem knowledgeSoundness (hc : Checks) (adversary : Adversary) (Q : Nat)
     (hQ : ∀ index, (adversary index).QueryCostAtMost Security.Rpm.permutationCallCost Q) :
-    Security.Rpm.Pr (Security.Rpm.run (Plain.Model.knowledgeSoundnessExperiment (paddedSigma (deployed ()).1)
-      adversary)) (Security.Mldsa.BreaksSoundness (fipsKey key) Plain.Soundness.plainExtractor) ≤
+    Security.Rpm.Pr (Security.Rpm.run (Plain.Model.knowledgeSoundnessExperiment (deployedSigma ()) adversary))
+      (Security.Mldsa.BreaksWith (Security.Mldsa.SpellsSignature (fipsKey key)) Plain.Soundness.plainExtractor) ≤
       Plain.Model.ksBound Q := by
   refine (Security.Rpm.Pr_mono _ fun o ⟨hacc, hne⟩ =>
     ⟨hacc, fun ⟨claim, hcl, hsat⟩ => hne ⟨claim, hcl, hsat, ?_⟩⟩).trans
     (Plain.Soundness.knowledgeSoundness_of_checks _ hc.perm hc.pole adversary Q hQ)
   exact relation_of_sat hc.ok hc.wire hc.keyBound (wordsOf_length _) hsat
-
-/-- **The same for OpenSSL's public key**: given also the evaluated `pkKeyCheck`, FIPS 204 expands OpenSSL's public
-key bytes (`pkDecode`, ExpandA, `NTT(t1·2^d)`) to a key `K`, and the frames' extracted cells spell signatures valid for
-`K` (as in `knowledgeSoundness`) but with probability at most `Plain.Model.ksBound Q`. -/
-theorem knowledgeSoundness_pk (hc : Checks) (hpk : pkKeyCheck () = true) :
-    ∃ fkey, Spec.Mldsa.Fips204.expandKey (Spec.Mldsa.Fips204.pkDecode (opensslPk ())) = some fkey ∧
-      ∀ (adversary : Adversary) (Q : Nat),
-        (∀ index, (adversary index).QueryCostAtMost Security.Rpm.permutationCallCost Q) →
-        Security.Rpm.Pr (Security.Rpm.run (Plain.Model.knowledgeSoundnessExperiment (paddedSigma (deployed ()).1)
-          adversary)) (Security.Mldsa.BreaksSoundness fkey Plain.Soundness.plainExtractor) ≤
-          Plain.Model.ksBound Q :=
-  ⟨fipsKey key, expandKey_of_check hpk, knowledgeSoundness hc⟩
 
 /-! ## On bytes -/
 
@@ -196,8 +181,8 @@ sigEncode is `sigBytes` bytes that ML-DSA.Verify_internal on bytes accepts for O
 with `H(H(pk, 64) ‖ M′, 64) = μ`, with probability at most `Plain.Model.ksBound Q`. -/
 theorem knowledgeSoundness_bytes (hc : Checks) (hpk : pkKeyCheck () = true) (adversary : Adversary) (Q : Nat)
     (hQ : ∀ index, (adversary index).QueryCostAtMost Security.Rpm.permutationCallCost Q) :
-    Security.Rpm.Pr (Security.Rpm.run (Plain.Model.knowledgeSoundnessExperiment (paddedSigma (deployed ()).1)
-      adversary)) (Security.Mldsa.BreaksSoundnessBytes (opensslPk ()) Plain.Soundness.plainExtractor) ≤
+    Security.Rpm.Pr (Security.Rpm.run (Plain.Model.knowledgeSoundnessExperiment (deployedSigma ()) adversary))
+      (Security.Mldsa.BreaksWith (Security.Mldsa.SpellsSignatureBytes (opensslPk ())) Plain.Soundness.plainExtractor) ≤
       Plain.Model.ksBound Q :=
   (Security.Rpm.Pr_mono _ fun _ ⟨hacc, hne⟩ =>
     ⟨hacc, fun ⟨claim, hcl, hsat, hsp⟩ => hne ⟨claim, hcl, hsat, spellsSignatureBytes_of hpk hsp⟩⟩).trans
@@ -205,11 +190,12 @@ theorem knowledgeSoundness_bytes (hc : Checks) (hpk : pkKeyCheck () = true) (adv
 
 /-! ## The model is the deployment -/
 
-/-- **`Security.Mldsa.ModelIsDeployed`**, given the evaluated `deployedIndexCheck` (`lake exe mldsa-soundness-check`):
-the deployed index commitment is the game's setup's with Keccak-f[1600] (`deployedIndexCheck_iff`), and the PIOP
-contract's function is, by definition, v5p's verifier over a permutation at Keccak-f[1600] and that commitment. -/
-theorem modelIsDeployed (h : Security.Mldsa.deployedIndexCheck () = true) : Security.Mldsa.ModelIsDeployed :=
-  ⟨Security.Mldsa.deployedIndexCheck_iff.1 h, fun _ ↦ rfl⟩
+/-- **The model is the deployment**, given the evaluated `deployedIndexCheck` (`lake exe mldsa-soundness-check`): the
+deployed index commitment is the game's setup's with Keccak-f[1600] (`Security.Mldsa.IndexIsDeployed`, by
+`deployedIndexCheck_iff`). The PIOP contract's function (`Spec.Mldsa.verifyFrame`) is by definition v5p's verifier over
+a permutation at Keccak-f[1600] and that commitment (`Plain.Model.piop`'s at the deployed data). -/
+theorem modelIsDeployed (h : Security.Mldsa.deployedIndexCheck () = true) : Security.Mldsa.IndexIsDeployed :=
+  Security.Mldsa.deployedIndexCheck_iff.1 h
 
 end Mldsa.Soundness
 

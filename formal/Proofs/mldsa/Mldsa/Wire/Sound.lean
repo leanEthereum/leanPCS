@@ -246,10 +246,10 @@ theorem wire_sound {sigma : Array ℕ} {g : Gb} {pub : List (List Src)} {words :
 mldsa-wire-check`), cells satisfying v5p's relation on its padded wiring give the valuation `valOf cells`, which
 satisfies the gadgets' state of its run, and whose packed public words are `words`. -/
 theorem deployed_sound {words : List K} {cells : ℕ → K} (h : deployedWireCheck () = true)
-    (hs : Spec.Plain.Satisfies (paddedSigma (deployed ()).1) words cells) :
+    (hs : Spec.Plain.Satisfies (deployedSigma ()) words cells) :
     Mldsa.Link.GSat (valOf cells) (deployedRun ()).2 ∧
       ∀ k < publicWords, packedWord (valOf cells) ((deployedRun ()).1.getD k []) = words.getD k 0 := by
-  rw [deployed_eq] at hs
+  rw [deployedSigma, deployed_eq] at hs
   unfold deployedWireCheck at h
   generalize deployedRun () = x at h hs ⊢
   obtain ⟨pub, g⟩ := x

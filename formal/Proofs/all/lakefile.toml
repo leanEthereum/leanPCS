@@ -211,21 +211,15 @@ root = "Test.MldsaCircuit"
 name = "plain-differential"
 root = "Test.PlainDifferential"
 
-# v5p's two checks of a circuit's padded wiring (`Plain.permCheck`, `Plain.poleCheck`), the hypotheses of
-# `Plain.Soundness.knowledgeSoundness_of_checks`, on a wiring the Rust writes
-# (`crates/mldsa/circuit/tests/lean_plain_sigma.rs`: the ML-DSA-87 circuit's).
-[[lean_exe]]
-name = "plain-pole-check"
-root = "Test.PlainPoleCheck"
-
 # ML-DSA-87's wiring (`Mldsa.Wire.deployedWireCheck`, the hypothesis of `Mldsa.Wire.deployed_sound`): on the circuit
 # for OpenSSL's key, every cell the soundness argument reads on its source's cycle of the padded wiring.
 [[lean_exe]]
 name = "mldsa-wire-check"
 root = "Test.MldsaWire"
 
-# Every hypothesis of ML-DSA-87's end theorems (`Mldsa.Soundness.Checks`, `knowledgeSoundness_pk`): the circuit, the
-# wiring, the key's bound, v5p's two checks on the Lean's padded wiring, and OpenSSL's public key expanding to the key.
+# Every hypothesis of ML-DSA-87's end theorems (`Mldsa.Soundness.Checks`, `pkKeyCheck`, `deployedIndexCheck`): the
+# circuit, the wiring, the key's bound, v5p's two checks on the Lean's padded wiring (and on a control wiring that must
+# fail the pole check), OpenSSL's public key expanding to the key, and the deployed index commitment.
 [[lean_exe]]
 name = "mldsa-soundness-check"
 root = "Test.MldsaSoundnessCheck"
