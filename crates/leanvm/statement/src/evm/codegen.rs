@@ -239,6 +239,9 @@ impl Dag for Nodes<'_> {
                     _ => (front::code(vec![POP]), None),
                 };
                 code.extend(chain_code(at, prefix, from as usize, (to - from) as usize));
+                for wide in self.wides_of(id) {
+                    code.extend(front::code(wide_copy(at, wide.k, wide.at)));
+                }
                 if let Some(&slot) = self.heads.get(&id) {
                     code.extend(front::code(
                         [&push_usize(at)[..], &[MLOAD], &push_usize(128), &[SHR], &push_usize(slot), &[MSTORE]].concat(),
@@ -361,7 +364,8 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         .enumerate()
         .map(|(i, (id, hash, k))| {
             assert!(
-                matches!(graph.nodes[hash as usize], Node::Hash(..)) && (1..WIDE_MAX).contains(&(k as usize)),
+                matches!(graph.nodes[hash as usize], Node::Hash(..) | Node::SideSeed(..) | Node::SideHash(..))
+                    && (1..WIDE_MAX).contains(&(k as usize)),
                 "a wide challenge is challenge 1 to 4 of a chain step"
             );
             WideWord {

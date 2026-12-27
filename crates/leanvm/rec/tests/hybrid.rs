@@ -420,6 +420,13 @@ const PINS: &[(&str, [&str; 5], (u64, u64, u64))] = &[
         "0c468194ae39fb0a2ec9db3f60bd4c8a0535bac381d3ab4335d1823a8a31fbfe",
         "da0b96404ffa78afe6e59697cf01019b4616901dd73e28eee5b83ce8cae89a3c",
     ], (68_668, 112_596, 161_288)),
+    ("hybrid-21", [
+        "dedb4994b82603b3e35b7c7451f7fc32a96b9f572fe9001ab32b6d25c4f432bc",
+        "ed12fc8048136aac51bb161f785904b3a86afe10ca8788c14d1515fb502662c3e5fcb1ba5dfe86d2",
+        "a55a926e0288393f6ac27af45748be88ec43559705d902850df09bda78a1786c6bb516d2e3f737f0",
+        "104502d9a95c4d8b667476c9141dacbf162cce96393e95edfa71528bf0368fb3",
+        "8e6db7d9a814967c87cee228dc7a2f88dcc54d055c2f8caa2daa066d30a4f825",
+    ], (84_894, 171_446, 331_784)),
 ];
 
 /// Crossing values a prover changes, proved as if honest (the public side is the calldata's), each leaving a false
@@ -453,9 +460,13 @@ fn crossing_attacks(
         assert!(holds.contains(&false), "computed side scalar {i} changed in π2's witness: {holds:?}");
         println!("computed value {i} changed in π2's witness: claims {holds:?}");
     }
-    // The side region's reads: the input state (a root, the first) and the segment's first and last scalars.
+    // The side region's reads: the first two (an input state, a scalar; or `C1`'s row counts), a root's if any, the
+    // last scalar.
     let first = values.len() - plan.side.reads.len();
-    for j in [first, first + 1, values.len() - 1] {
+    let root = plan.side.reads.iter().position(|r| *r == leanvm_rec::pi2::circuit::Read::Root);
+    let mut reads: Vec<usize> = [first, first + 1, values.len() - 1].into();
+    reads.extend(root.map(|r| first + r));
+    for j in reads {
         let mut bad = values.clone();
         bad[j] = match bad[j] {
             prover::PublicValue::Root(mut r) => {
@@ -463,6 +474,7 @@ fn crossing_attacks(
                 prover::PublicValue::Root(r)
             }
             prover::PublicValue::Scalar(x) => prover::PublicValue::Scalar(x + F192::ONE),
+            prover::PublicValue::Integer(x) => prover::PublicValue::Integer(x ^ 1),
             other => panic!("a side read {other:?}"),
         };
         let holds = claims_hold(&prove_with(circuit, spec, setup, iv, claim, &bad, &honest, false), setup);

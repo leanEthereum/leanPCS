@@ -427,11 +427,31 @@ fn compile_hashing(
         recorded.graph.nonzero.is_empty(),
         "π1's verifier checks nothing nonzero"
     );
+    // With a cut, a claim's word the contract has (a value it computes, a pair's coordinate of one, a segment's
+    // scalar) is the side scalar's (`CallWord::Side`, `CallWord::SidePair`), not π2's.
+    let side_word = |id: u32| -> Option<CallWord> {
+        let c = cut?;
+        if let Some((z, coordinate)) = pair_coordinate(&g, id)
+            && on_chain(z)
+        {
+            return Some(CallWord::SidePair {
+                side: c.given_elements[&z].0,
+                coordinate,
+            });
+        }
+        if on_chain(id) {
+            return Some(CallWord::Side(c.given_elements[&id].0));
+        }
+        match g.nodes[id as usize] {
+            Node::Input { offset, .. } => c.reads.get(&offset).map(|&i| CallWord::Side(i)),
+            _ => None,
+        }
+    };
     let outputs = call_words
         .iter()
         .flatten()
         .filter_map(|w| match w {
-            Word::Node(id) => Some(*id),
+            Word::Node(id) if side_word(*id).is_none() => Some(*id),
             _ => None,
         })
         .chain(zero.iter().copied())
@@ -440,9 +460,6 @@ fn compile_hashing(
         assert!(hashed_claims.is_empty(), "with a cut, the contract hashes π1's claims");
         for &id in &zero {
             assert!(!on_chain(id), "no check on chain");
-        }
-        for w in call_words.iter().flatten() {
-            assert!(!matches!(*w, Word::Node(id) if on_chain(id)), "no claim's word on chain");
         }
     }
     let live = live_until(&g, outputs, &on_chain);
@@ -474,8 +491,23 @@ fn compile_hashing(
     let mut bit_self: Vec<Option<Value>> = vec![None; 8 * stream.len()];
     let mut bit_copy: Vec<Option<Value>> = vec![None; 8 * stream.len()];
     let mut free_bits = [0usize; 2];
+    // With a cut, a segment's integer read by π2 (`C1`'s row counts, their bit fields π2's): free bits, packed into
+    // the read's limb, which a side port binds.
+    if let Some(c) = cut {
+        for (&at, &len) in &c.ints {
+            for i in at as usize..at as usize + len as usize {
+                for j in 0..8 {
+                    let v = bools.bit(&mut b, stream[i] >> j & 1 == 1);
+                    bit_self[8 * i + j] = Some(v);
+                    given.push((v, Given::StreamBit((8 * i + j) as u32)));
+                    free_bits[1] += 1;
+                }
+                hashed[i] = true;
+            }
+        }
+    }
     for (i, &byte) in stream.iter().enumerate() {
-        if !hashed[i] {
+        if !hashed[i] || bit_self[8 * i].is_some() {
             continue;
         }
         for j in 0..8 {
@@ -513,7 +545,7 @@ fn compile_hashing(
     let mut lanes_of: BTreeMap<u32, usize> = BTreeMap::new();
     for (id, node) in g.nodes.iter().enumerate() {
         if let Node::Wide(h, k) = *node
-            && live[id]
+            && in_pi2(id)
         {
             let lanes = lanes_of.entry(h).or_insert(STATE_LANES);
             *lanes = (*lanes).max(STATE_LANES + 3 * k as usize);
@@ -930,11 +962,13 @@ fn compile_hashing(
     let mut root_of: BTreeMap<usize, u32> = BTreeMap::new();
     // The roots a call the contract encodes names (a hashed claim's root is the circuit's alone).
     let encoded = |ci: &usize| !hashed_claims.contains(ci);
+    // A root in a segment is the side region's (`CallWord::SideRoot`).
+    let side_root = |at: usize| cut.and_then(|c| c.roots.get(&(at as u32)).copied());
     let named: Vec<usize> = (0..call_words.len())
         .filter(encoded)
         .flat_map(|ci| call_words[ci].iter())
         .filter_map(|w| match *w {
-            Word::Stream(at) => Some(at),
+            Word::Stream(at) if side_root(at).is_none() && (at < 32 || side_root(at - 32).is_none()) => Some(at),
             _ => None,
         })
         .collect();
@@ -968,10 +1002,15 @@ fn compile_hashing(
             words.push(match *w {
                 // A constant: the setup commitment's root and out-of-domain answer, a constant element.
                 Word::Const(bytes) => CallWord::Const(bytes),
-                Word::Stream(at) => match root_of.get(&at) {
-                    Some(&i) => CallWord::Root(i),
-                    None => CallWord::RootTail(root_of[&(at - 32)]),
+                Word::Stream(at) => match (root_of.get(&at), side_root(at)) {
+                    (Some(&i), _) => CallWord::Root(i),
+                    (None, Some(i)) => CallWord::SideRoot(i),
+                    (None, None) => match side_root(at - 32) {
+                        Some(i) => CallWord::SideRootTail(i),
+                        None => CallWord::RootTail(root_of[&(at - 32)]),
+                    },
                 },
+                Word::Node(id) if side_word(id).is_some() => side_word(id).expect("a side word"),
                 Word::Node(id) => match (g.nodes[id as usize], pair_coordinate(&g, id)) {
                     (Node::Const([c0, c1, c2]), _) => CallWord::Const(super::spec::element_word(E::new(c0, c1, c2))),
                     // π1's paired batch: a pair's coordinate, its challenge the port (univariate docs/pi1.md).

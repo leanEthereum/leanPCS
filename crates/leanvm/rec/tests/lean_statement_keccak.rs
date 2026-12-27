@@ -188,6 +188,9 @@ fn call_word_text(w: &CallWord) -> String {
         CallWord::RootTail(i) => format!(".rootTail {i}"),
         CallWord::Element(i) => format!(".element {i}"),
         CallWord::Pair { element, coordinate } => format!(".pair {element} {coordinate}"),
+        CallWord::Side(_) | CallWord::SidePair { .. } | CallWord::SideRoot(_) | CallWord::SideRootTail(_) => {
+            panic!("no hybrid cut here")
+        }
     }
 }
 

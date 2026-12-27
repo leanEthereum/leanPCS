@@ -142,6 +142,25 @@ fn claim_words<T: Copy, W: Clone>(
 ) -> Vec<Fields<W>> {
     let (_, elements) = read_indices(inst.spec);
     let roots = inst.spec.reads.iter().filter(|r| **r == Read::Root).count();
+    // A hybrid cut's side scalars: side scalar `i` is the public scalar `side_base + i`; a side root's stream offset.
+    let (side_base, side_roots) = match &inst.spec.side {
+        None => (0, std::collections::BTreeMap::new()),
+        Some(side) => {
+            let own = &inst.spec.reads[..inst.spec.reads.len() - side.reads.len()];
+            let base = 4 + own.iter().map(|r| r.scalars()).sum::<usize>();
+            let mut at = own.iter().map(|r| r.bytes()).sum::<usize>();
+            let mut scalar = 0u32;
+            let mut roots = std::collections::BTreeMap::new();
+            for r in &side.reads {
+                if *r == Read::Root {
+                    roots.insert(scalar, at);
+                }
+                scalar += r.scalars() as u32;
+                at += r.bytes();
+            }
+            (base, roots)
+        }
+    };
     let word = |w: &CallWord| match *w {
         CallWord::Const(bytes) => constant(bytes),
         CallWord::Root(i) => stream(roots_at[i as usize]),
@@ -150,6 +169,12 @@ fn claim_words<T: Copy, W: Clone>(
         CallWord::Pair { element, coordinate } => {
             scalar(reduced.pair_points[elements[element as usize]][coordinate as usize])
         }
+        CallWord::Side(i) => scalar(reduced.public[side_base + i as usize]),
+        CallWord::SidePair { side, coordinate } => {
+            scalar(reduced.pair_points[side_base + side as usize][coordinate as usize])
+        }
+        CallWord::SideRoot(i) => stream(side_roots[&i]),
+        CallWord::SideRootTail(i) => stream(side_roots[&i] + 32),
     };
     let mut out: Vec<Fields<W>> = inst
         .pi1

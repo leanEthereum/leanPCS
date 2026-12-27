@@ -117,6 +117,9 @@ pub fn circuit_text(c: &Circuit) -> String {
                 CallWord::RootTail(i) => format!(" T{i}"),
                 CallWord::Element(i) => format!(" E{i}"),
                 CallWord::Pair { element, coordinate } => format!(" Q{element}:{coordinate}"),
+                CallWord::Side(_) | CallWord::SidePair { .. } | CallWord::SideRoot(_) | CallWord::SideRootTail(_) => {
+                    panic!("no hybrid cut here")
+                }
             })
             .collect();
         writeln!(o, "call {}{words}", call.len()).unwrap();

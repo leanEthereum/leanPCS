@@ -214,6 +214,19 @@ pub enum CallWord {
         element: u32,
         coordinate: u8,
     },
+    /// A hybrid cut's side scalar `i` (`crate::side`: a segment's scalar, or a value the contract computes), as an
+    /// element's word.
+    Side(u32),
+    /// Coordinate `coordinate` of `transcript::pair_point` of side scalar `side` (a batch challenge the contract
+    /// draws).
+    SidePair {
+        side: u32,
+        coordinate: u8,
+    },
+    /// The first 32 bytes of the root whose head is side scalar `i` (a root in a segment: the side region's read).
+    SideRoot(u32),
+    /// That root's tail word.
+    SideRootTail(u32),
 }
 
 /// `CallWord::Pair`'s word: coordinate `k` of `pair_point(z)`.
@@ -442,6 +455,18 @@ impl Circuit {
                         CallWord::Pair { element, coordinate } => {
                             pair_word(public.elements[element as usize], coordinate)
                         }
+                        CallWord::Side(i) => element_word(public.side[i as usize]),
+                        CallWord::SidePair { side, coordinate } => pair_word(public.side[side as usize], coordinate),
+                        CallWord::SideRoot(i) | CallWord::SideRootTail(i) => {
+                            let (head, low) = (public.side[i as usize], public.side[i as usize + 1]);
+                            let mut root = [0u8; ROOT_BYTES];
+                            root[..16].copy_from_slice(&leanvm_statement::transcript::scalar_bytes(head)[8..]);
+                            root[16..].copy_from_slice(&leanvm_statement::transcript::scalar_bytes(low));
+                            match w {
+                                CallWord::SideRoot(_) => root[..32].try_into().expect("32 bytes"),
+                                _ => root_tail(&root),
+                            }
+                        }
                     })
                     .collect()
             })
@@ -499,6 +524,10 @@ impl Circuit {
                             Some(e) if e != x => return None,
                             _ => elements[i as usize] = Some(x),
                         }
+                    }
+                    // A hybrid cut's claims: not read back here.
+                    CallWord::Side(_) | CallWord::SidePair { .. } | CallWord::SideRoot(_) | CallWord::SideRootTail(_) => {
+                        return None;
                     }
                     CallWord::Pair { element, coordinate } => {
                         let l = word_limbs(bytes);

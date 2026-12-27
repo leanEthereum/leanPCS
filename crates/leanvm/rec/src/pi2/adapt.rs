@@ -100,7 +100,11 @@ fn public_counts(c: &spec::Circuit) -> (usize, usize) {
         match *w {
             spec::CallWord::Root(i) | spec::CallWord::RootTail(i) => see(Some(i), None),
             spec::CallWord::Element(i) | spec::CallWord::Pair { element: i, .. } => see(None, Some(i)),
-            spec::CallWord::Const(_) => {}
+            spec::CallWord::Const(_)
+            | spec::CallWord::Side(_)
+            | spec::CallWord::SidePair { .. }
+            | spec::CallWord::SideRoot(_)
+            | spec::CallWord::SideRootTail(_) => {}
         }
     }
     (roots, elements)
@@ -259,6 +263,7 @@ pub fn public_values_with(public: &spec::PublicInputs, side_reads: &[Read]) -> (
                 root[16..].copy_from_slice(&low);
                 PublicValue::Root(root)
             }
+            Read::Integer(_) => PublicValue::Integer(scalar().c0),
             other => panic!("a side read {other:?}"),
         })
         .collect();
