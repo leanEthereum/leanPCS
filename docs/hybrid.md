@@ -21,21 +21,23 @@ hashes add 15 in the deployed circuits.
 
 | | p2 (`Hybrid22`) | p5 (`Hybrid21`) |
 |---|---|---|
-| on chain | π1's claims encoded and hashed (none in π2's circuit); chain 3 … 26 (Flock's first 24 rounds) | the claims; chain 0 … 39 (seed, `C1`, skip, the 37 rounds) and 42 … 53 (the batch) |
-| π2 keeps | 75 Keccak-f (chain 0, 1, 2, 27 … 53) | 35 Keccak-f (`C2`'s call, the values at `t`) |
-| π2's positions | 4,166,784 of `2^22` (99.3%) | 2,079,776 of `2^21` (99.2%) |
-| side region (in the transcript) | 1,192 B (an input state, 24 rounds) | 4,256 B (`C1`'s call, skip, rounds; an input state, the batch) |
+| on chain | π1's claims encoded and hashed (none in π2's circuit); chain 3 … 32 (Flock's first 30 rounds) | the claims; chain 0 … 40 (seed, `C1`, skip, the 37 rounds, `C2`'s call) and 42 … 53 (the batch) |
+| π2 keeps | 69 Keccak-f (chain 0, 1, 2, 33 … 53) | 22 Keccak-f (the values at `t`) |
+| π2's positions | 3,860,800 of `2^22` (92.0%) | 1,373,152 of `2^21` (65.5%) |
+| side region (in the transcript) | 1,480 B (an input state, 30 rounds) | 5,856 B (`C1`'s call, skip, rounds, `C2`'s call; an input state, the batch) |
 
-**Why these.** π1's claims' hashes cost about 33 B of calldata a Keccak-f moved and Flock's rounds 48 B (a round is one
-Keccak-f): the cheapest. Hashing no claim in π2 takes it from 6,217,504 to 5,405,504 positions; `2^22` then needs 24
-of the 37 rounds (`hybrid.rs`'s `sweep`, `SWEEP=3-27,3-26`: 4,166,784 at 24, 4,217,760 at 23). For `2^21`, moving everything
-but `C2`'s call and the values at `t` (35 Keccak-f) fits with 17K positions to spare; keeping `C1`'s call in π2 too
-(36) misses by 37K positions (`SWEEP=0-1+2-40+42-54`: 2,134,144), the seed and `C1`'s call (37) by 85K
-(`2-40+42-54`: 2,182,624). The glue that
-stays (π1's `E` arithmetic, 2,051 + 1,437 rows of 32, its constants, packings, the later blocks' free bits) is about
-0.45M positions whatever the cut, so `2^21` needs about 86 of the 99 Keccak-f out. The next cheapest after the batch
-(95 B a Keccak-f) are `C2`'s call (123 B) and the values at `t` (129 B), each a single hash; `C2`'s call on chain instead
-of `C1`'s (`0-1+2-41+42-54`) fits with room (1,427,584) but costs 1,552 B more (431,112 gas).
+**Why these: the cheapest cuts whose contracts fit EIP-170.** π1's claims' hashes cost about 33 B of calldata a
+Keccak-f moved and Flock's rounds 48 B (a round is one Keccak-f): the cheapest. Hashing no claim in π2 takes it from
+6,217,504 to 5,405,504 positions; `2^22` then needs 24 of the 37 rounds (`hybrid.rs`'s `sweep`: 4,166,784 at 24,
+4,217,760 at 23), but π2 then fills `2^22` to 99.3% and `layout`'s padding needs 36 blocks, whose selector pairs are
+the verifier's indicators: 12.9K B of code, 30,897 B in all. The contract fits from 30 rounds on (`sweep`, the compact
+contract: 27 rounds 25,003 B, 28 25,116 B, 30 23,793 B), 18,432 gas more than 24 rounds. For `2^21`, moving
+everything but `C2`'s call and the values at `t` (35 Keccak-f) fits at 99.2% (2,079,776, `SWEEP=0-40+42-54`: 331,784
+gas) in 39 blocks, a contract of 31,183 B; keeping `C1`'s call in π2 too misses `2^21` by 37K positions
+(`0-1+2-40+42-54`: 2,134,144). The glue that stays (π1's `E` arithmetic, 2,051 + 1,437 rows of 32, its constants,
+packings, the later blocks' free bits) is about 0.45M positions whatever the cut, so no cheaper hash frees room: the
+next after the batch (95 B a Keccak-f) are `C2`'s call (123 B) and the values at `t` (129 B), each a single hash. With
+`C2`'s call on chain too, π2 is at 65.5% in 24 blocks and the contract 24,052 B: 98,304 gas more.
 
 ## 2. The mechanism and its soundness
 
@@ -98,32 +100,53 @@ EPYC 9355P (h3, shared with other agents' builds: indicative), 8 threads `taskse
 
 | | 2.b (S32) | p2 (`2^22`) | p5 (`2^21`) |
 |---|---:|---:|---:|
-| π1 to its stream / its openings | 0.100 / 0.045 s | 0.097 / 0.043 s | 0.111 / 0.043 s |
-| π2: `W`, `h`, `q`, `Q` | 0.020, 0.033, 0.217, 0.150 s | 0.011, 0.017, 0.202, 0.072 s | 0.006, 0.009, 0.120, 0.037 s |
-| π2's proof, its openings | 0.422, 0.125 s | 0.303, 0.068 s | 0.173, 0.045 s |
-| **the proofs** | **0.703 s** | **0.516 s** | **0.362 s** |
-| the aggregation of the 6 openings | 0.437 s (4.14 GB) | 0.432 s (4.14 GB) | 0.362 s (3.50 GB) |
-| **prover** | **1.14 s** | **0.95 s** | **0.72 s** |
-| peak RSS (the proofs) | 1.87 GB | 1.07 GB | 0.70 GB |
-| proof frame / transcript | 834 / 728 B | 2,394 / 2,288 B | 5,106 / 5,000 B |
-| PIOP execution | 39,065 | 70,971 | 82,294 |
-| gas: standard / floor, **paid** | **59,865** / 58,376 | 116,731 / **158,216** | 171,446 / **331,784** |
+| π1 to its stream / its openings | 0.101 / 0.044 s | 0.096 / 0.044 s | 0.097 / 0.043 s |
+| π2: `W`, `h`, `q`, `Q` | 0.022, 0.033, 0.220, 0.151 s | 0.011, 0.019, 0.130, 0.072 s | 0.006, 0.007, 0.102, 0.038 s |
+| π2's proof, its openings | 0.429, 0.124 s | 0.233, 0.070 s | 0.152, 0.041 s |
+| **the proofs** | **0.708 s** (with p5's: 0.696) | **0.449 s** | **0.340 s** |
+| the aggregation of the 6 openings | 0.435 s (4.14 GB) | 0.430 s (4.14 GB) | 0.363 s (3.50 GB) |
+| **prover** | **1.14 s** (1.13) | **0.88 s** | **0.70 s** |
+| peak RSS (the proofs) | 1.87 GB | 1.05 GB | 0.66 GB |
+| proof frame / transcript | 834 / 728 B | 2,682 / 2,576 B | 6,642 / 6,536 B |
+| PIOP execution | 39,065 | 66,437 | 93,135 |
+| gas: standard / floor, **paid** | **59,865** / 58,376 | 116,805 / **176,648** | 206,863 / **430,088** |
 | claims | 6 | 6 | 6 |
-| contract code | 18,940 B | **35,696 B** | **41,480 B** |
+| contract code (EIP-170: 24,576 B) | 18,940 B | **23,793 B** | **24,052 B** |
 
-2.b's column is its run interleaved with p5's (with p2's: 0.697 s and 0.437 s, 1.13 s). p2 at 25 rounds (the first
-measurement, 28 blocks): 0.486 s and 0.432 s, 0.92 s, for 161,288 gas: the tighter fit at 24 rounds (36 blocks) costs
-`q`'s evaluation about 0.04 s (more selector pairs a position) for 3,072 gas less. p5's aggregation is faster than six openings' usually
-are ([`pareto.md`](pareto.md) §1: a step at six, the guest's tables past `2^19` rows): π2's openings at `2^21` are
-small enough that its tables stay below.
+p5's aggregation is faster than six openings' usually are ([`pareto.md`](pareto.md) §1: a step at six, the guest's
+tables past `2^19` rows): π2's openings at `2^21` are small enough that its tables stay below. The fewer blocks of
+p2's 30 rounds make `q` cheaper than at 24 rounds (0.130 against 0.202 s; 24 rounds: 0.516 s for the proofs, 158,216
+gas, 35,696 B of straight-line code).
 
-**EIP-170.** Both contracts exceed 24,576 B (straight-line code), by 11,120 B (p2) and 16,904 B (p5). p2's: the
-indicators' denominators 12,758 B (π2 at 99.3% of `2^22` takes 36 blocks, against S32's 17: `layout::pad_counts` buys
-rows with selector pairs), the push formulas 5,497, π1's claims written and hashed 4,712, the side chain 2,948 (24
-hashes of about 123 B), the row's cells 2,367, the ports 1,583. The denominators shrink with slack (`sweep`: 10,049 B
-at 25 rounds, 161,288 gas, 33,204 B in all; 4,409 B at 33 rounds, 185,864 gas, 29,121 B). The fix: (a) a loop for a
-segment's hashes (its body once, the challenges stored to memory: about −2.8K in p2, −6.7K in p5); (b) a loop over the
-denominators of one block size, or a `pad_counts` that minimises the selector pairs under the fit (they are what grows
-at a tight fit); (c) with (a), p2 at 33 rounds is about 25.3K, so (b) is needed at any cut. p5's: denominators 11,573 B
-(39 blocks), the side chains 7,000 B; (a) and (b) bring it near S32's 19K. The gas would hardly move (a loop's control
-is a few gas an iteration).
+**The contracts within EIP-170** (24,576 B). The cut contracts are built for size (`codegen::Entry::compact`, on for a
+circuit with a side computation, off for D8t's and S32's, whose contracts and pins are unchanged):
+
+- each segment's run of equal hashes is one loop (`Node::SideRun`, `codegen::run_code`: the kept state, the bytes
+  copied, the padding stored, `KECCAKF1600`, the challenge stored; position-independent by `PC`), its challenges read
+  back (`Node::RunLow`);
+- the transcript's and the statement's sponges are p1's compact ones (`evm_link::sponge::Sponge::compact`: masks by
+  shifts, whole blocks of calldata or memory in a loop; `evm_link::Options::compact`);
+- a wide port of the side region's consecutive scalars is one loop over calldata, Horner's rule (`Node::CalldataSum`,
+  `verifier::Limbs::calldata_sum`);
+- the cut's layout takes the fewest selector pairs that fit (`layout::pad_counts_fewest_pairs`, an exact Pareto front
+  of rows against pairs, in place of the greedy).
+
+The proofs are unchanged by them (the same stream and openings; the bytecode and its execution only): p2 at 24 rounds
+went from 35,696 to 30,897 B (side chain 2,948 → 456 B, transcript 1,545 → 652, statement 4,712 → 3,501, ports and
+reads −0.4K); what is left is the indicators of a tight layout, so the round count is the lever. Their code:
+
+| p2 (30 rounds) | B | p5 | B |
+|---|---:|---:|---:|
+| indicators (denominators) | 5,599 | push formulas | 5,639 |
+| push formulas | 5,574 | indicators (denominators) | 3,541 |
+| claims written and hashed, the statement | 3,501 | claims, statement | 3,428 |
+| the row's cells (fold) | 2,367 | ports | 2,792 |
+| identity and claims | 1,379 | the row's cells | 2,367 |
+| ports, calldata reads | ~1.3K | side chains | 1,874 |
+| transcript | 652 | identity | 1,354 |
+| side chain | 510 | transcript | 665 |
+| **total** | **23,793** | **total** | **24,052** |
+
+The 2^21 cut that keeps `C2`'s call in π2 (331,784 gas) stays at 31,183 B (its denominators 11,562 B in 39 blocks):
+past EIP-170 by 6,607 B. Closing that needs the denominators themselves in a loop over a table of their constants
+(the constants are most of their bytes, so about half), or fewer blocks, which a layout at 99.2% does not allow.
