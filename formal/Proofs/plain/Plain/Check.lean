@@ -7,7 +7,7 @@ public import Spec.Plain.Circuit
 # The permutation and the pole condition of a padded wiring, as compiled checks
 
 The checks `Plain.Pole` proves sound (`permOn_of_permCheck`, `poleCondition_of_poleCheck`), defined apart from their
-proofs with Lean's core alone, so that a runner (`lake exe plain-pole-check`) compiles them without Mathlib:
+proofs with Lean's core alone, so that a runner (`lake exe mldsa-soundness-check`) compiles them without Mathlib:
 
 * **`permCheck σ`**: `σ` maps every one of the `2^25` cells into the cells, and an inverse table takes it back;
 * **`poleCheck σ`**: `half::peel`'s peeling (`Spec.Membership.peel`) as a loop on a stack, every term resolved.
