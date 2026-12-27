@@ -28,7 +28,8 @@ use crate::pi2::verifier::{Pi2Stack, Reduced, Spec, claim, public_input_of, seed
 /// first queries open again): the same proofs.
 const KEEP_CODEWORDS: bool = false;
 
-/// The setup: `σ`'s table, the push tags `ω_{σ(i)}` (`2^m` words), committed.
+/// The setup: `σ`'s table, the push tags `ω_{σ(i)}` (`2^m` words), committed, its codeword kept for every proof's
+/// opening (134 MB at `2^23` positions; 4 ms an opening less).
 pub struct Setup {
     oracle: pcs_claim::Oracle,
     words: Vec<F64>,
@@ -40,7 +41,7 @@ impl Setup {
     pub fn new(circuit: &Circuit) -> Self {
         let z = ZSpec::of(circuit);
         let words: Vec<F64> = parallel::map_collect(circuit.n(), |i| point(circuit.sigma[i] as usize));
-        let (oracle, words) = pcs_claim::lean_pcs::commit_leading(words, z.stack_vars()[2], false).into_parts();
+        let (oracle, words) = pcs_claim::lean_pcs::commit_leading(words, z.stack_vars()[2], true).into_parts();
         Self {
             oracle,
             words,
