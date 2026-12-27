@@ -9,6 +9,7 @@
 
 pub mod claims;
 pub mod contract;
+pub mod direct;
 pub mod domain;
 pub mod heap;
 pub mod prover;
