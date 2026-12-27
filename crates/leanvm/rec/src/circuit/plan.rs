@@ -283,7 +283,22 @@ impl WitnessPlan {
         log_width: u8,
         meanwhile: impl FnOnce(&Compiled) -> T + Send,
     ) -> (Compiled, WitnessPlan, T) {
-        let (compiled, trace) = pi2_traced(recorded, inputs, log_width);
+        Self::compile_hashing_with(recorded, inputs, None, log_width, meanwhile)
+    }
+
+    /// [`WitnessPlan::compile_with`], π1's claims `hashed` hashed in the circuit if given
+    /// (`super::compile::pi2_traced_hashing`), else as many as fit.
+    pub fn compile_hashing_with<T: Send>(
+        recorded: &Recorded,
+        inputs: &Inputs,
+        hashed: Option<&[usize]>,
+        log_width: u8,
+        meanwhile: impl FnOnce(&Compiled) -> T + Send,
+    ) -> (Compiled, WitnessPlan, T) {
+        let (compiled, trace) = match hashed {
+            None => pi2_traced(recorded, inputs, log_width),
+            Some(hashed) => super::compile::pi2_traced_hashing(recorded, inputs, hashed, log_width),
+        };
         let (plan, other) = std::thread::scope(|s| {
             let compiled = &compiled;
             let other = std::thread::Builder::new()

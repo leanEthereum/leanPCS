@@ -22,6 +22,7 @@ fn main() {
             log_width: log_width_from_env(),
             fast: false,
             files: false,
+            one_setup: leanvm_rec::pi2::one_setup::from_env(),
         };
         let pipeline = Pipeline::new(std::path::Path::new(&trace), options).expect("a trace");
         let pass = pipeline.prove(false, &|_| {});

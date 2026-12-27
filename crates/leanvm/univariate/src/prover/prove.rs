@@ -160,6 +160,21 @@ pub fn prove_streaming_with(
     f: Option<&super::setup::SetupCommitment>,
     on_stream: impl FnOnce(&[u8]),
 ) -> Result<(Proof, Report), String> {
+    prove_streaming_opening(trace, flock, iv, config, f, true, on_stream)
+}
+
+/// [`prove_streaming_with`], `F`'s claim opened only if `open_setup`: the same stream, and the openings of `C1` and
+/// `C2` alone otherwise (the recursion's one setup commitment, `leanvm_rec::pi2::one_setup`, proves `F`'s claim
+/// through a claim on a commitment of which `F`'s stack is a block).
+pub fn prove_streaming_opening(
+    trace: &Trace,
+    flock: FlockWitness,
+    iv: &[u8; 32],
+    config: Config,
+    f: Option<&super::setup::SetupCommitment>,
+    open_setup: bool,
+    on_stream: impl FnOnce(&[u8]),
+) -> Result<(Proof, Report), String> {
     if f.is_some() && config.garbage {
         return Err("a setup commitment made beforehand has no garbage in its unused words".into());
     }
@@ -581,6 +596,9 @@ pub fn prove_streaming_with(
     // `F` by reference (a given one serves later proofs).
     let (mut stack1, mut stack2) = (Some(stack1), Some(stack2));
     for ((c, _), &value) in combined.iter().zip(&values) {
+        if !open_setup && *c == Commitment::Setup {
+            continue;
+        }
         let taken = match c {
             Commitment::C1 => stack1.take(),
             Commitment::C2 => stack2.take(),

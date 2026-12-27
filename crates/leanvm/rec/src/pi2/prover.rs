@@ -322,7 +322,7 @@ impl Stack {
 
     /// Its one opening, of `claim`: what it holds freed as the opening is done with it, its file mapping kept for
     /// `setup`'s next proof.
-    fn open_once(self, claim: &PcsClaim, setup: &Setup) -> pcs_claim::lean_pcs::Proof {
+    pub(crate) fn open_once(self, claim: &PcsClaim, setup: &Setup) -> pcs_claim::lean_pcs::Proof {
         match self {
             Self::Heap(committed) => pcs_claim::lean_pcs::open_owned(committed, claim),
             Self::Lent(oracle, words) => {

@@ -19,7 +19,7 @@ use leanvm_statement::field::E;
 use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_univariate::Shape;
 use leanvm_univariate::contract::{Recorded, record_verifier_with};
-use leanvm_univariate::prover::prove::{Config, Proof, Report, prove_streaming_with};
+use leanvm_univariate::prover::prove::{Config, Proof, Report, prove_streaming_opening};
 use leanvm_univariate::prover::setup::SetupCommitment;
 use leanvm_univariate::prover::trace::Trace;
 use leanvm_verifier::VerifierError;
@@ -32,6 +32,7 @@ use crate::circuit::spec::{CallWord, PublicInputs};
 use crate::pi2::adapt;
 use crate::pi2::circuit::Circuit;
 use crate::pi2::contract::{self, Instance};
+use crate::pi2::one_setup::{self, GSetup, ReducedOne};
 use crate::pi2::prover::{self, Openings, Setup, open, prove, verify_openings};
 use crate::pi2::verifier::{Reduced, Spec};
 
@@ -47,6 +48,8 @@ pub struct Options {
     /// With the low-memory provers, π2's big tables in files in the system's temporary directory
     /// (`prover::Setup::map_files`: file pages, which iOS does not count and Android can drop; for phones of 4 GB).
     pub files: bool,
+    /// One setup commitment `G` for π1's `F` and π2's setup (`pi2::one_setup`, `PI2_SETUP=one`): five claims, not six.
+    pub one_setup: bool,
 }
 
 /// The per-circuit setup's times, in seconds: the trace loaded and placed; π1's setup root and recorded verifier;
@@ -73,6 +76,8 @@ pub struct Pipeline {
     pub circuit: Circuit,
     spec: Spec,
     pub setup: Setup,
+    /// With [`Options::one_setup`], `G` (`F`'s stack and `σ`'s, committed once).
+    pub g: Option<GSetup>,
     iv: Iv,
     /// π1's contract IV and its calls, which π2's contract is built from (`contract::Instance`).
     pi1_iv: Iv,
@@ -106,7 +111,10 @@ pub struct Pass {
     pub public2: PublicInputs,
     pub stream2: Vec<u8>,
     pub reduced: Reduced<E>,
+    /// With [`Options::one_setup`], the verifier's reduction with `G`'s claim.
+    pub one: Option<ReducedOne<E>>,
     pub roots2: [Hash; 2],
+    /// π2's openings: `W`'s, the setup's, `Q`'s; with [`Options::one_setup`], `G`'s, `W`'s, `Q`'s.
     pub openings: Openings,
     /// π2's prover's phases.
     pub pi2_timings: Vec<(&'static str, f64)>,
@@ -193,16 +201,31 @@ impl Pi1Side {
         })
     }
 
-    fn prove(&self, on_stream: impl FnOnce(&[u8])) -> (Proof, Report) {
-        prove1(&self.trace, self.config, &self.pi1_f, on_stream)
+    fn prove(&self, open_setup: bool, on_stream: impl FnOnce(&[u8])) -> (Proof, Report) {
+        prove1(&self.trace, self.config, &self.pi1_f, open_setup, on_stream)
     }
 }
 
-/// π1-rec4's proof with its openings; `on_stream` is called with its stream, before the openings.
-fn prove1(trace: &Trace, config: Config, pi1_f: &SetupCommitment, on_stream: impl FnOnce(&[u8])) -> (Proof, Report) {
+/// π1-rec4's proof with its openings (`F`'s if `open_setup`); `on_stream` is called with its stream, before the
+/// openings.
+fn prove1(
+    trace: &Trace,
+    config: Config,
+    pi1_f: &SetupCommitment,
+    open_setup: bool,
+    on_stream: impl FnOnce(&[u8]),
+) -> (Proof, Report) {
     tracing::info_span!("π1-rec4").in_scope(|| {
-        prove_streaming_with(trace, trace.keccak_flock(), &PROGRAM_IV, config, Some(pi1_f), on_stream)
-            .expect("π1's proof")
+        prove_streaming_opening(
+            trace,
+            trace.keccak_flock(),
+            &PROGRAM_IV,
+            config,
+            Some(pi1_f),
+            open_setup,
+            on_stream,
+        )
+        .expect("π1's proof")
     })
 }
 
@@ -212,6 +235,7 @@ struct Pi2Side {
     circuit: Circuit,
     spec: Spec,
     setup: Setup,
+    g: Option<GSetup>,
     iv: Iv,
     pi1_iv: Iv,
     calls: Vec<Vec<CallWord>>,
@@ -223,13 +247,19 @@ struct Pi2Side {
 }
 
 /// What π2's setup makes of the compiled circuit, its witness plan apart: the adapted circuit, its spec, the setup
-/// commitment, the circuit's digest and the IV.
-type Made = (Circuit, Spec, Setup, [u8; 32], Iv);
+/// commitment, the circuit's digest, the IV, and with one setup commitment `G`.
+type Made = (Circuit, Spec, Setup, [u8; 32], Iv, Option<GSetup>);
 
 impl Pi2Side {
     /// `overlapped`: the witness plan made while the rest is made of the compiled circuit (its adapted form, spec,
     /// setup commitment and IV), on two threads; the same setup.
-    fn new(recorded: &Recorded, public: [u8; 32], options: Options, overlapped: bool) -> std::io::Result<Self> {
+    fn new(
+        recorded: &Recorded,
+        public: [u8; 32],
+        options: Options,
+        overlapped: bool,
+        f_words: &[F64],
+    ) -> std::io::Result<Self> {
         // π2's circuit and its witness plan depend on π1's verifier only: compiled on a zero stream.
         let started = Instant::now();
         let zeros = vec![0u8; recorded.stream_len];
@@ -254,19 +284,27 @@ impl Pi2Side {
                 pcs_claim::lean_pcs::hold_one_coset(true);
             }
             let digest = circuit.digest();
+            if options.one_setup {
+                let g = GSetup::new(f_words, setup.words());
+                let iv = one_setup::iv(&compiled.pi1_iv, &digest, &g.root(), g.ood(), circuit.log_n);
+                return Ok((circuit, spec, setup, digest, iv, Some(g)));
+            }
             let iv = prover::iv(&compiled.pi1_iv, &digest, &setup.root(), setup.ood(), circuit.log_n);
-            Ok((circuit, spec, setup, digest, iv))
+            Ok((circuit, spec, setup, digest, iv, None))
         };
+        let hashed = options.one_setup.then_some(&one_setup::HASHED[..]);
         let (compiled, plan, planned, rest) = if overlapped {
-            let (compiled, plan, rest) = WitnessPlan::compile_with(recorded, &inputs, options.log_width, rest);
+            let (compiled, plan, rest) =
+                WitnessPlan::compile_hashing_with(recorded, &inputs, hashed, options.log_width, rest);
             (compiled, plan, started.elapsed().as_secs_f64(), rest)
         } else {
-            let (compiled, plan) = WitnessPlan::compile(recorded, &inputs, options.log_width);
+            let (compiled, plan, ()) =
+                WitnessPlan::compile_hashing_with(recorded, &inputs, hashed, options.log_width, |_| ());
             let planned = started.elapsed().as_secs_f64();
             let rest = rest(&compiled);
             (compiled, plan, planned, rest)
         };
-        let (circuit, spec, setup, digest, iv) = rest?;
+        let (circuit, spec, setup, digest, iv, g) = rest?;
         let described = format!(
             "π2's circuit: rows of {}, 2^{} positions ({} used), π1's claims hashed {:?}",
             1 << options.log_width,
@@ -280,6 +318,7 @@ impl Pi2Side {
             circuit,
             spec,
             setup,
+            g,
             iv,
             pi1_iv: compiled.pi1_iv,
             calls: compiled.finished.circuit.calls,
@@ -297,6 +336,7 @@ struct Out2 {
     public2: PublicInputs,
     stream2: Vec<u8>,
     reduced: Reduced<E>,
+    one: Option<ReducedOne<E>>,
     roots2: [Hash; 2],
     openings: Openings,
     timings: Vec<(&'static str, f64)>,
@@ -313,6 +353,7 @@ impl Pass {
             public2: out2.public2,
             stream2: out2.stream2,
             reduced: out2.reduced,
+            one: out2.one,
             roots2: out2.roots2,
             openings: out2.openings,
             pi2_timings: out2.timings,
@@ -333,7 +374,7 @@ impl Pipeline {
     /// run it on a thread with a deep stack.
     pub fn new(dir: &Path, options: Options) -> std::io::Result<Self> {
         let pi1 = Pi1Side::new(dir, options)?;
-        let pi2 = Pi2Side::new(&pi1.recorded, pi1.public, options, false)?;
+        let pi2 = Pi2Side::new(&pi1.recorded, pi1.public, options, false, &pi1.pi1_f.stack.words)?;
         Ok(Self::of(pi1, pi2, options))
     }
 
@@ -356,7 +397,7 @@ impl Pipeline {
                 .stack_size(1 << 28)
                 .spawn_scoped(s, || {
                     let mut streamed = (0.0, Vec::new());
-                    let (proof, report) = pi1.prove(|stream| {
+                    let (proof, report) = pi1.prove(!options.one_setup, |stream| {
                         streamed = (started.elapsed().as_secs_f64(), stream.to_vec());
                         mark("π1's proof to its stream");
                     });
@@ -365,7 +406,7 @@ impl Pipeline {
                     (proof, report, streamed, pi1_done)
                 })
                 .expect("a thread");
-            let pi2 = Pi2Side::new(&pi1.recorded, pi1.public, options, true);
+            let pi2 = Pi2Side::new(&pi1.recorded, pi1.public, options, true, &pi1.pi1_f.stack.words);
             (pi2, prover1.join().expect("π1's proof"))
         });
         let (proof, report, (streamed, stream), pi1_done) = first;
@@ -388,6 +429,7 @@ impl Pipeline {
             circuit: pi2.circuit,
             spec: pi2.spec,
             setup: pi2.setup,
+            g: pi2.g,
             iv: pi2.iv,
             pi1_iv: pi2.pi1_iv,
             calls: pi2.calls,
@@ -423,7 +465,7 @@ impl Pipeline {
                 self.prove2(&stream, wait, keep_witness, mark)
             });
             let mut streamed = 0.0;
-            let (proof, report) = prove1(&self.trace, self.config, &self.pi1_f, |stream| {
+            let (proof, report) = prove1(&self.trace, self.config, &self.pi1_f, self.g.is_none(), |stream| {
                 streamed = started.elapsed().as_secs_f64();
                 mark("π1's proof to its stream");
                 stream_tx.send(stream.to_vec()).expect("π2 waits")
@@ -436,6 +478,37 @@ impl Pipeline {
         });
         let total = started.elapsed().as_secs_f64();
         Pass::of(proof, report, out2, streamed, pi1_done, total)
+    }
+
+    /// π2's proof on π1's `stream`, not opened (its stacks kept, for the tests' evaluations): its witness replayed, its
+    /// proof, and with one setup commitment the line ([`one_setup::extend`]).
+    pub fn prove_pi2(&self, stream: &[u8]) -> (crate::pi2::prover::Proved, Option<ReducedOne<E>>) {
+        let (witness, public2) = adapt::replay(
+            &self.plan,
+            &Inputs {
+                program_iv: PROGRAM_IV,
+                public: self.public,
+                stream,
+            },
+        );
+        let (public_input, values) = adapt::public_values(&public2);
+        let claim = crate::pi2::contract::claim_of(&public_input);
+        let proved = prove(&self.circuit, &self.spec, &self.setup, &self.iv, &claim, &values, &witness);
+        match &self.g {
+            None => (proved, None),
+            Some(g) => {
+                let inst = one_setup::Instance::with_iv(&self.spec, g, self.iv, &self.calls);
+                let (proved, one) = one_setup::extend(proved, &inst, g, &claim);
+                (proved, Some(one))
+            }
+        }
+    }
+
+    /// With one setup commitment, the contract's instance (its IV the pipeline's).
+    pub fn one_setup_instance(&self) -> Option<one_setup::Instance<'_>> {
+        self.g
+            .as_ref()
+            .map(|g| one_setup::Instance::with_iv(&self.spec, g, self.iv, &self.calls))
     }
 
     /// π2's part of a proof, on π1's `stream`: its witness replayed, then, after `wait` (for π1's openings), its proof
@@ -475,6 +548,17 @@ impl Pipeline {
                 (prover::prove_owned(c, sp, st, iv, &claim, &values, witness), None)
             }
         });
+        // With one setup commitment, the line through `F`'s claim and the setup's, on `G`.
+        let (proved, one) = match &self.g {
+            None => (proved, None),
+            Some(g) => {
+                let lap = Instant::now();
+                let inst = one_setup::Instance::with_iv(sp, g, *iv, &self.calls);
+                let (mut proved, one) = one_setup::extend(proved, &inst, g, &claim);
+                proved.timings.push(("G: the line", lap.elapsed().as_secs_f64()));
+                (proved, Some(one))
+            }
+        };
         let proving = clock.elapsed().as_secs_f64();
         mark("π2's proof");
         let timings = proved.timings.clone();
@@ -483,7 +567,14 @@ impl Pipeline {
             prover_alloc::release();
         }
         let stream2 = proved.stream.clone();
-        let (reduced, roots2, openings) = tracing::info_span!("π2: openings").in_scope(|| open(proved, &self.setup));
+        let (reduced, roots2, openings) = tracing::info_span!("π2: openings").in_scope(|| match (&self.g, &one) {
+            (Some(g), Some(one)) => {
+                let reduced = proved.reduced.clone();
+                let (roots, openings) = one_setup::open(proved, one, &self.setup, g);
+                (reduced, roots, openings)
+            }
+            _ => open(proved, &self.setup),
+        });
         let opening = clock.elapsed().as_secs_f64();
         mark("π2's openings");
         Out2 {
@@ -491,6 +582,7 @@ impl Pipeline {
             public2,
             stream2,
             reduced,
+            one,
             roots2,
             openings,
             timings,
@@ -501,15 +593,20 @@ impl Pipeline {
     /// That `pass`'s π2 witness (kept) and public inputs are those of the circuit compiled on its π1 stream
     /// (`circuit::compile::pi2`), and that circuit the cached one. Run it on a thread with a deep stack.
     pub fn check_replay(&self, pass: &Pass) {
-        let compiled = pi2(
-            &self.recorded,
-            &Inputs {
-                program_iv: PROGRAM_IV,
-                public: self.public,
-                stream: &pass.pi1.stream,
-            },
-            self.options.log_width,
-        );
+        let inputs = Inputs {
+            program_iv: PROGRAM_IV,
+            public: self.public,
+            stream: &pass.pi1.stream,
+        };
+        let compiled = match self.g {
+            None => pi2(&self.recorded, &inputs, self.options.log_width),
+            Some(_) => crate::circuit::compile::pi2_with(
+                &self.recorded,
+                &inputs,
+                &one_setup::HASHED,
+                self.options.log_width,
+            ),
+        };
         assert!(
             adapt::adapt(&compiled.finished.circuit).digest() == self.digest,
             "the circuit is the cached one"
@@ -525,6 +622,13 @@ impl Pipeline {
     /// each with its opening.
     pub fn opened(&self, pass: &Pass) -> Vec<(PcsClaim, pcs_claim::lean_pcs::Proof)> {
         let pi1 = pass.pi1.openings.iter().map(|o| (o.claim(), o.proof.clone()));
+        if let (Some(g), Some(one)) = (&self.g, &pass.one) {
+            // π1's `C1` and `C2`, then `G`, `W`, `Q`.
+            let pi2 = one_setup::claims(self.circuit.log_n, one, &pass.roots2, g);
+            return pi1
+                .chain(pi2.into_iter().zip(pass.openings.proofs.iter().cloned()))
+                .collect();
+        }
         let pi2 = prover::claims(
             self.circuit.log_n,
             &pass.reduced,
@@ -540,6 +644,14 @@ impl Pipeline {
     /// pure context, or `None` if it reverts. The contract is compiled on the first call. Run it on a thread with a
     /// deep stack.
     pub fn contract_statement(&self, pass: &Pass) -> Option<[u8; 40]> {
+        let (public_input, _) = adapt::public_values(&pass.public2);
+        let input = contract::calldata(&contract::claim_of(&public_input), &pass.stream2);
+        if let Some(g) = &self.g {
+            let inst = one_setup::Instance::new(&self.circuit, &self.spec, g, &self.pi1_iv, &self.calls);
+            assert_eq!(inst.iv, self.iv, "the pipeline's IV");
+            let code = one_setup::compile_verifier(&inst, &one_setup::record_verifier(&inst), false).code;
+            return one_setup::run(&code, &input);
+        }
         let inst = Instance::new(
             &self.circuit,
             &self.spec,
@@ -548,13 +660,15 @@ impl Pipeline {
             &self.pi1_iv,
             &self.calls,
         );
-        let (public_input, _) = adapt::public_values(&pass.public2);
-        let input = contract::calldata(&contract::claim_of(&public_input), &pass.stream2);
         contract::run(&inst, &contract::record_verifier(&self.spec), &input)
     }
 
     /// What the block's openings prove of `pass`'s π2 claims (`prover::verify_openings`).
     pub fn verify_openings(&self, pass: &Pass) -> Result<(), VerifierError> {
+        if let (Some(g), Some(one)) = (&self.g, &pass.one) {
+            let claims = one_setup::claims(self.circuit.log_n, one, &pass.roots2, g);
+            return one_setup::verify_openings(&claims, &pass.openings);
+        }
         verify_openings(
             self.circuit.log_n,
             &pass.reduced,

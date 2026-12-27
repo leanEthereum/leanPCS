@@ -117,7 +117,7 @@ pub fn record_verifier(spec: &Spec) -> Recorded {
 }
 
 /// The public scalars' indices of the reads: each root's first half, each element.
-fn read_indices(spec: &Spec) -> (Vec<usize>, Vec<usize>) {
+pub(crate) fn read_indices(spec: &Spec) -> (Vec<usize>, Vec<usize>) {
     let (mut roots, mut elements, mut at) = (vec![], vec![], 4);
     for r in &spec.reads {
         match r {
