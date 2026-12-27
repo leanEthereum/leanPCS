@@ -12,9 +12,10 @@ once (2^-160 a query), as params/leanvm_rec_params.py prints them for the quotie
 The rounds (docs/pi2z.md section 3): the copy argument (alpha, gamma) over W's list, as the quotient pi2's (the same
 linear copy argument: N + J poles, the denominators' zeros, the fingerprints); the zerocheck and the copy sum
 (tau, lambda: one wide draw; eq at (tau, tau^2, ..., tau^(2^(m-1))) has degree 2^m - 1 in tau, its lowest monomials
-distinct, and lambda enters linearly); the sumcheck's r role rounds (degree 4) and m - r row rounds (degree 5); rho', the
-row's 2^r cells folded into W's claim (degree 2^r - 1). sigma(rho) is the setup's (a fixed table), H(rho) solved from the
-last round and asserted by H's claim: no round of their own.
+distinct, and lambda enters linearly); the sumcheck's r role rounds (degree 4) and m - r row rounds (degree 5); in D8t
+rho', the row's 2^r cells folded into W's claim (degree 2^r - 1); in S32 the block fold (a cubic, then rho' folding the
+half row's 2^(r-1) cells, degree 15). sigma(rho) is the setup's (a fixed table: read, or in S32 solved and asserted by
+the setup's claim), H(rho) solved from the last round and asserted by H's claim: no round of their own.
 """
 from fractions import Fraction
 import importlib.util
@@ -45,9 +46,16 @@ def rounds(log_n, log_row, table):
         ("zerocheck and copy sum (τ, λ): eq(τ^(2^j)) of degree 2^m − 1, λ linear", n, 1, lw * lh),
         (f"the role rounds (r = {log_row}), degree {ROLE_DEGREE}", ROLE_DEGREE, log_row, lw * lh),
         (f"the row rounds ({log_n - log_row}), degree {ROW_DEGREE}", ROW_DEGREE, log_n - log_row, lw * lh),
+    ] + ([
+        # S32: the block fold of the row's cells (P(0) + P(1) = Θ, σ(ρ) solved from P(x), the setup's claim asserting
+        # it), then the half row's values into W's claim.
+        ("the block fold: one round of degree 3 (Θ = P(0) + P(1))", 3, 1, lw * lh),
+        (f"ρ': the half row's {1 << (log_row - 1)} cells into W's claim (degree {(1 << (log_row - 1)) - 1})",
+         (1 << (log_row - 1)) - 1, 1, lw * lh),
+    ] if log_row == 5 else [
         (f"ρ': the row's {1 << log_row} cells into W's claim (degree {(1 << log_row) - 1})", (1 << log_row) - 1, 1,
          lw * lh),
-    ]
+    ])
 
 
 def main():
