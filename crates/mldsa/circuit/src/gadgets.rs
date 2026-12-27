@@ -57,14 +57,14 @@ pub struct Int {
 pub struct Gb {
     builder: Option<Builder>,
     /// Every row's output value, the anchors' left zero (the circuit's [`cells`] evaluates them).
-    pub vals: Vec<F64>,
+    pub(crate) vals: Vec<F64>,
     consts: HashMap<u64, Src>,
     /// The constants `g^w`, `g^w + 1` of a factor of weight `w` ([`Gb::int_from_bits`]).
     factors: HashMap<i128, (Src, Src)>,
     /// The squares `σ_i(y)` made so far of a cell `y`.
     squares: HashMap<u32, Vec<Src>>,
     /// Rows by what they are for ([`Gb::section`]).
-    pub sections: Vec<(String, usize)>,
+    pub(crate) sections: Vec<(String, usize)>,
     section: (String, usize),
 }
 
@@ -96,7 +96,7 @@ impl Gb {
         let mut vals = Vec::with_capacity(rows);
         vals.resize(PUBLIC_ROWS, F64::ZERO);
         Self {
-            builder: record.then(Builder::new),
+            builder: record.then(|| Builder::with_capacity(rows)),
             vals,
             consts: HashMap::new(),
             factors: HashMap::new(),
@@ -144,8 +144,7 @@ impl Gb {
     /// A free cell holding `v`: some assertion must pin it.
     pub fn free(&mut self, v: F64) -> Src {
         if let Some(b) = &mut self.builder {
-            let at = Src::Row(self.vals.len() as u32);
-            b.row(Src::Zero, at, Src::Zero);
+            b.cell();
         }
         self.push(v)
     }
@@ -397,7 +396,7 @@ impl Int {
 
 /// Every cell's value: the rows' values from a witness pass ([`Gb::vals`]), then the packing rows and the anchors
 /// evaluated over `K` (`Circuit::cells_from_outputs`).
-pub fn cells(circuit: &Circuit, mut vals: Vec<F64>) -> Vec<F64> {
+pub(crate) fn cells(circuit: &Circuit, mut vals: Vec<F64>) -> Vec<F64> {
     assert_eq!(circuit.packing.0, vals.len(), "the witness pass is the circuit's");
     vals.resize(circuit.rows.len(), F64::ZERO);
     circuit.cells_from_outputs(vals)

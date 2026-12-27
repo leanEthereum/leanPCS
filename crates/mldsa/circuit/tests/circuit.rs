@@ -6,7 +6,6 @@
 //! changed value its claims' openings fail.
 
 use mldsa_circuit::circuit::{build, setup, statement, witness_cells};
-use mldsa_circuit::gadgets::cells;
 use mldsa_circuit::vectors::openssl;
 use primitives::field::{F64, F192};
 use quotient::circuit::Circuit;
@@ -28,13 +27,14 @@ fn assert_satisfied(circuit: &Circuit, cells: &[F64]) {
 
 #[test]
 fn circuit_and_plain_proof() {
-    let (key, mu, [w0, w1]) = openssl();
-    let (mut circuit, g) = build(&key, &w0);
+    let (key, [w0, w1]) = openssl();
+    let mu = w0.mu;
+    let built = build(&key, &w0);
+    let (mut circuit, cells0) = (built.circuit, built.cells);
     println!("rows used: {} of {}", circuit.used_rows, 1usize << circuit.log_rows);
-    for (name, rows) in &g.sections {
+    for (name, rows) in &built.sections {
         println!("  {name:<28} {rows:>9}");
     }
-    let cells0 = cells(&circuit, g.vals);
     assert_satisfied(&circuit, &cells0);
     let cells1 = witness_cells(&circuit, &key, &w1);
     assert_satisfied(&circuit, &cells1);

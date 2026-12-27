@@ -40,13 +40,10 @@ fn reader<H: Default + Update + ExtendableOutput>(parts: &[&[u8]]) -> H::Reader 
 }
 
 /// `ζ^brv8(m) mod q`, `m < 256`: the NTT's twiddles (FIPS 204, Appendix B).
-pub fn zetas() -> [i64; N] {
-    let mut z = [0i64; N];
-    for (m, zm) in z.iter_mut().enumerate() {
-        let e = (m as u8).reverse_bits() as u64;
-        *zm = pow_mod(ZETA, e);
-    }
-    z
+pub fn zetas() -> &'static [i64; N] {
+    static ZETAS: std::sync::LazyLock<[i64; N]> =
+        std::sync::LazyLock::new(|| std::array::from_fn(|m| pow_mod(ZETA, (m as u8).reverse_bits().into())));
+    &ZETAS
 }
 
 fn pow_mod(b: i64, mut e: u64) -> i64 {

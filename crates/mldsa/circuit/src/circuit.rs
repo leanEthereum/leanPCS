@@ -249,11 +249,11 @@ fn run(key: &ExpandedKey, w: &Witness, record: bool) -> (Gb, [Vec<Src>; PUBLIC_W
     }
 
     g.section("NTT: z");
-    let z_hat: Vec<Vec<Int>> = z_int.into_iter().map(|p| ntt(&mut g, p, &zetas)).collect();
+    let z_hat: Vec<Vec<Int>> = z_int.into_iter().map(|p| ntt(&mut g, p, zetas)).collect();
     g.section("NTT: c");
-    let c_hat = ntt(&mut g, c_int, &zetas);
+    let c_hat = ntt(&mut g, c_int, zetas);
     g.section("NTT: w");
-    let w_hat: Vec<Vec<Int>> = w_int.into_iter().map(|p| ntt(&mut g, p, &zetas)).collect();
+    let w_hat: Vec<Vec<Int>> = w_int.into_iter().map(|p| ntt(&mut g, p, zetas)).collect();
 
     // Â∘ẑ − ĉ∘t̂ ≡ NTT(w), slot by slot.
     g.section("pointwise");
@@ -273,11 +273,24 @@ fn run(key: &ExpandedKey, w: &Witness, record: bool) -> (Gb, [Vec<Src>; PUBLIC_W
     (g, public_words(&msg))
 }
 
-/// The circuit for `key` (built with any witness: its rows do not depend on it), and the witness's row values.
-pub fn build(key: &ExpandedKey, w: &Witness) -> (Circuit, Gb) {
+/// The circuit for a key, the cells of the witness it was built with, and its rows by what they are for.
+pub struct Built {
+    pub circuit: Circuit,
+    pub cells: Vec<F64>,
+    /// Each section's rows ([`Gb::section`]).
+    pub sections: Vec<(String, usize)>,
+}
+
+/// The circuit for `key` (built with any witness under it: its rows do not depend on the witness).
+pub fn build(key: &ExpandedKey, w: &Witness) -> Built {
     let (mut g, public) = run(key, w, true);
     let circuit = g.finish(LOG_ROWS, &public);
-    (circuit, g)
+    let cells = crate::gadgets::cells(&circuit, g.vals);
+    Built {
+        circuit,
+        cells,
+        sections: g.sections,
+    }
 }
 
 /// Every cell's value for a witness, on the circuit [`build`] made for its key.

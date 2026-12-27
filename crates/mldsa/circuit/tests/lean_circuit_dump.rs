@@ -94,11 +94,12 @@ fn src_code(s: Src) -> u32 {
     }
 }
 
-/// The Keccak-256 of the Keccak-256 digests of the runs of `2^12` items, each item's words four little-endian bytes.
-fn digest(items: &[Vec<u32>]) -> [u8; 32] {
-    let runs: Vec<u8> = items
-        .chunks(1 << 12)
-        .flat_map(|run| hash(&run.iter().flatten().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>()))
+/// The Keccak-256 of the Keccak-256 digests of the runs of `2^12` items of `width` words, each word four
+/// little-endian bytes.
+fn digest(words: &[u32], width: usize) -> [u8; 32] {
+    let runs: Vec<u8> = words
+        .chunks(width << 12)
+        .flat_map(|run| hash(&run.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>()))
         .collect();
     hash(&runs)
 }
@@ -125,8 +126,8 @@ fn values_hex(values: impl Iterator<Item = i64>) -> String {
 
 /// The two files' texts: `Data.lean`'s and `Index.lean`'s.
 fn render() -> (String, String) {
-    let (key, _, [w, _]) = openssl();
-    let (mut circuit, _) = build(&key, &w);
+    let (key, [w, _]) = openssl();
+    let mut circuit = build(&key, &w).circuit;
     let Circuit {
         log_rows,
         used_rows,
@@ -138,11 +139,7 @@ fn render() -> (String, String) {
     let half = HalfCircuit::of(&circuit);
     let p = peel(&half.sigma);
     assert!(p.complete(), "the pole condition");
-    let row_words: Vec<Vec<u32>> = rows
-        .iter()
-        .map(|r| vec![src_code(r.x), src_code(r.y), src_code(r.c)])
-        .collect();
-    let words = |v: &[u32]| v.iter().map(|&x| vec![x]).collect::<Vec<_>>();
+    let row_words: Vec<u32> = rows.iter().flat_map(|r| [r.x, r.y, r.c].map(src_code)).collect();
     let mut out = String::new();
     out += HEADER;
     let t_hat = values_hex(key.t_hat.iter().flatten().copied());
@@ -180,13 +177,13 @@ fn render() -> (String, String) {
         "`half::peel`'s terms resolved at a double pole.",
         p.at_double_poles,
     );
-    out += &st("rowsDigest", "The rows' digest.", &hex(&digest(&row_words)));
-    out += &st("inputsDigest", "The inputs' digest.", &hex(&digest(&words(inputs))));
-    out += &st("sigmaDigest", "The wiring's digest.", &hex(&digest(&words(sigma))));
+    out += &st("rowsDigest", "The rows' digest.", &hex(&digest(&row_words, 3)));
+    out += &st("inputsDigest", "The inputs' digest.", &hex(&digest(inputs, 1)));
+    out += &st("sigmaDigest", "The wiring's digest.", &hex(&digest(sigma, 1)));
     out += &st(
         "paddedSigmaDigest",
         "The padded wiring's digest.",
-        &hex(&digest(&words(&half.sigma))),
+        &hex(&digest(&half.sigma, 1)),
     );
     out += "end Spec.Mldsa.Circuit.Data\n\nend\n";
     let (_, _, commitment) = setup(&mut circuit);

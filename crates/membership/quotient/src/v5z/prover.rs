@@ -281,19 +281,13 @@ pub(crate) fn prove_with_randomness(
     assert!(Variant::Zk.supported(circuit.log_rows), "2^{} rows", circuit.log_rows);
     assert_eq!(randomness.padding.len(), circuit.padding_rows().len());
     let m = n.trailing_zeros() as usize;
-    let np = n / 2;
     let key = &randomness.key;
     let mut ps = ProverChain::new(verifier::seed(commitment, statement));
 
     // 1. The columns over T', the padding rows filled, and their coefficients, W's data; W masked and committed.
     let span = tracing::info_span!("W").entered();
     let [u_vals, v_vals] = columns(circuit, cells, &randomness.padding);
-    // SAFETY: written whole by the transform.
-    let mut w_data = unsafe { pcs_claim::mapped_words(n) };
-    {
-        let (uc, vc) = w_data.split_at_mut(np);
-        ntt::coefficients_from_cols(&[&u_vals[..], &v_vals[..]], &mut [uc, vc], F64::ZERO);
-    }
+    let w_data = coefficients(&u_vals, &v_vals);
     // Its words but the trailing zero partner lane, its lanes' shapes told (zero, dense, or runs of masks).
     let w_words = tracing::info_span!("W layout").in_scope(|| layout::committed_witness(&w_data, key));
     assert_eq!(w_words.len(), 4 * n / 64 * 63, "W's words but its last lane");
@@ -321,16 +315,7 @@ pub(crate) fn prove_with_randomness(
     });
     drop(span);
     // Its lanes' shapes told: 29 zero, 7 a run of short masks at each slot's start, the rest dense.
-    let (table, proof, commitments, claims) = finish(
-        Variant::Zk,
-        ps,
-        t_words,
-        &layout::t_lane_shapes(m),
-        index,
-        &w_data,
-        commitment,
-        statement,
-    );
+    let (table, proof, commitments, claims) = finish(Variant::Zk, ps, t_words, index, &w_data, commitment, statement);
     Proved {
         proof,
         commitments,
@@ -344,21 +329,22 @@ pub(crate) fn prove_with_randomness(
     }
 }
 
-/// Steps 4's commitment and 5, shared by both variants: `T` committed and sent, `s` and the revealed values, the
-/// claims' coins; `T`, the proof, and its commitments and claims.
-#[allow(clippy::too_many_arguments)]
+/// Steps 4's commitment and 5, shared by both variants: `T` committed (its lanes' shapes told, [`layout::t_shapes`])
+/// and sent, `s` and the revealed values, the claims' coins; `T`, the proof, and its commitments and claims.
 fn finish(
     variant: Variant,
     mut ps: ProverChain,
     t_words: pcs_claim::FreshWords,
-    t_shapes: &[pcs_claim::lean_pcs::LaneShape],
     index: &Index,
     w_data: &[F64],
     commitment: &Commitment,
     statement: &Statement,
 ) -> (Committed, Proof, Commitments, Claims) {
+    // `W`'s data: the coefficients of the `4 · 2^log_rows` cells.
+    let log_rows = (w_data.len().trailing_zeros() - 2) as usize;
     let span = tracing::info_span!("T commit").entered();
-    let table = opening::commit_fresh(t_words, &commit_options(t_shapes, T_PARTS));
+    let t_shapes = layout::t_shapes(variant, log_rows + 2);
+    let table = opening::commit_fresh(t_words, &commit_options(&t_shapes, T_PARTS));
     // Returned to the system: the openings' buffers, of other sizes, would fragment it.
     prover_alloc::release();
     ps.send_root(&table.root);
@@ -369,8 +355,6 @@ fn finish(
     revealed(index, w_data, s).into_iter().for_each(|e| ps.send(e));
     ps.sample_wide(2);
     let proof = ps.into_proof();
-    // `W`'s data: the coefficients of the `4 · 2^log_rows` cells.
-    let log_rows = (w_data.len().trailing_zeros() - 2) as usize;
     let (commitments, claims) =
         verify_with(variant, commitment, statement, &proof, log_rows).expect("a challenge to reject");
     (table, proof, commitments, claims)
@@ -462,12 +446,7 @@ pub fn prove_plain(
     let span = tracing::info_span!("W").entered();
     let columns = columns(circuit, &cells, &[]);
     drop(cells);
-    // SAFETY: written whole by the transform.
-    let mut w_data = unsafe { pcs_claim::mapped_words(n) };
-    {
-        let (uc, vc) = w_data.split_at_mut(n / 2);
-        ntt::coefficients_from_cols(&[&columns[0][..], &columns[1][..]], &mut [uc, vc], F64::ZERO);
-    }
+    let w_data = coefficients(&columns[0], &columns[1]);
     let dense = [pcs_claim::lean_pcs::LaneShape::Dense; 64];
     let witness = tracing::info_span!("W commit")
         .in_scope(|| opening::commit_leading_with(w_data, m, &commit_options(&dense, W_PARTS)));
@@ -482,16 +461,7 @@ pub fn prove_plain(
     // 2, 3. h, q, T's data in the plain layout; 4. B_1, T committed.
     let (mut t_words, b1) = quotient_table(variant, circuit, index, statement, columns, w_data, alpha);
     layout::put_b1(variant, m, &mut t_words, b1);
-    let (table, proof, commitments, claims) = finish(
-        variant,
-        ps,
-        t_words,
-        &layout::t_lane_shapes_plain(m),
-        index,
-        w_data,
-        commitment,
-        statement,
-    );
+    let (table, proof, commitments, claims) = finish(variant, ps, t_words, index, w_data, commitment, statement);
     Proved {
         proof,
         commitments,
@@ -512,6 +482,16 @@ fn columns(circuit: &HalfCircuit, cells: &[F64], padding: &[[F64; 4]]) -> [Vec<F
         (u_vals[j], v_vals[j], v_vals[j + 1], u_vals[j + 1]) = (x, y, c, v);
     }
     [u_vals, v_vals]
+}
+
+/// `W`'s data: the coefficients of the columns `ũ`, `ṽ` (`n'` words each), `ũ`'s then `ṽ`'s.
+fn coefficients(u_vals: &[F64], v_vals: &[F64]) -> Vec<F64> {
+    let np = u_vals.len();
+    // SAFETY: written whole by the transform.
+    let mut w_data = unsafe { pcs_claim::mapped_words(2 * np) };
+    let (uc, vc) = w_data.split_at_mut(np);
+    ntt::coefficients_from_cols(&[u_vals, v_vals], &mut [uc, vc], F64::ZERO);
+    w_data
 }
 
 /// `(α + a)(α + b) = α^2 + α (a + b) + a b` on eight lanes: `D_u`, `D_v`'s factors.
@@ -551,7 +531,7 @@ fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, 
     assert_eq!(sigma.len(), 2 * np);
     // `point` is F_2-linear in its index's bits: tables of the label index's low 12 bits and of its high `m - 12`.
     let m = (2 * np).trailing_zeros() as usize;
-    assert!(m <= Variant::Plain.max_log_rows() + 2, "2^{m} cells");
+    assert!(m <= super::MAX_LOG_ROWS + 3, "2^{m} cells");
     let low: Vec<F64> = (0..1 << 12).map(point).collect();
     let high: Vec<F64> = (0..1usize << m.saturating_sub(12)).map(|i| point(i << 12)).collect();
     // The successor's label of the copy slot's cell at `i + l`: the `ũ`-cell there, or the `ṽ`-cell at the next point.
@@ -570,6 +550,12 @@ fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, 
         || (),
         |(), (), chunk, [h0, h1, h2]| {
             let base = chunk << 12;
+            let run = base..base + h0.len();
+            // `h = 0` where `ũ = ṽ = 0` (v5p's padding rows): no inverse to make.
+            if u_vals[run.clone()].iter().chain(&v_vals[run]).all(|x| *x == F64::ZERO) {
+                [h0, h1, h2].into_iter().for_each(|h| h.fill(F64::ZERO));
+                return;
+            }
             let steps = h0.len() / 8;
             let (mut dds, mut nums, mut prefix) = (
                 Vec::with_capacity(steps),

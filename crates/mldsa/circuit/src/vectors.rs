@@ -25,12 +25,13 @@ pub fn field(name: &str) -> Vec<u8> {
     unhex(&line[name.len() + 3..])
 }
 
-/// The expanded key, `μ` (empty context), and the witnesses of the deterministic and the hedged signature.
-pub fn openssl() -> (ExpandedKey, [u8; 64], [Witness; 2]) {
+/// The expanded key and the witnesses of the deterministic and the hedged signature, on the message's `μ` (empty
+/// context).
+pub fn openssl() -> (ExpandedKey, [Witness; 2]) {
     let pk = PublicKey::decode(&field("pk"));
     let key = ExpandedKey::of(&pk);
     let mu = mu(&pk.tr(), &message_prime(&field("msg"), b""));
     let w = ["sig_deterministic", "sig_hedged"]
         .map(|name| Witness::new(&key, &mu, &Signature::decode(&field(name)).unwrap()).expect("verifies"));
-    (key, mu, w)
+    (key, w)
 }

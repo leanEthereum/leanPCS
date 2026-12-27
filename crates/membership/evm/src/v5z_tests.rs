@@ -133,9 +133,7 @@ fn input_round_trips() {
     let data = input(&statement, &proof).unwrap();
     assert_eq!((data.len(), INPUT_LEN, TRANSCRIPT_LEN), (322, 322, 248));
     let s = &proof.stream;
-    let mut expected = halves_root(&[s[stream::WITNESS_ROOT], s[stream::WITNESS_ROOT + 1]])
-        .unwrap()
-        .to_vec();
+    let mut expected = halves_root(&[s[stream::WITNESS_ROOT], s[stream::WITNESS_ROOT + 1]]).unwrap().to_vec();
     expected.extend(element_bytes(s[stream::WITNESS_OOD]));
     expected.extend(halves_root(&[s[stream::TABLE_ROOT], s[stream::TABLE_ROOT + 1]]).unwrap());
     expected.extend(s[stream::TABLE_OOD..].iter().flat_map(|&x| element_bytes(x)));

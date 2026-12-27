@@ -16,8 +16,8 @@ use quotient::v5z::circuit::{HalfCircuit, pole_condition_holds};
 #[ignore = "writes the ML-DSA-87 circuit's padded wiring for formal/'s plain-pole-check: LEAN_PLAIN_SIGMA=OUT"]
 fn write_lean_plain_sigma() {
     let path = std::env::var("LEAN_PLAIN_SIGMA").expect("LEAN_PLAIN_SIGMA=OUT");
-    let (key, _, [w, _]) = openssl();
-    let (circuit, _) = build(&key, &w);
+    let (key, [w, _]) = openssl();
+    let circuit = build(&key, &w).circuit;
     let half = HalfCircuit::of(&circuit);
     assert_eq!(half.sigma.len(), 4 << 23, "2^23 rows");
     assert!(pole_condition_holds(&half.sigma), "the Rust's pole condition");

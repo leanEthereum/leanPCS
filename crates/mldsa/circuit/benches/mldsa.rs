@@ -28,10 +28,11 @@ fn main() {
     let peak = || bench_harness::peak_rss_bytes() as f64 / f64::powi(1024.0, 3);
     let time = |label: &str, start: Instant| println!("{label:<34}: {:>8.3} s", start.elapsed().as_secs_f64());
 
-    let (key, mu, witnesses) = openssl();
+    let (key, witnesses) = openssl();
     let start = Instant::now();
-    let (mut circuit, g) = build(&key, &witnesses[0]);
+    let built = build(&key, &witnesses[0]);
     time("setup: circuit for the key", start);
+    let mut circuit = built.circuit;
     println!(
         "{:<34}: {} of {} ({:.1}%)",
         "rows used",
@@ -39,14 +40,15 @@ fn main() {
         1usize << circuit.log_rows,
         100.0 * circuit.used_rows as f64 / (1usize << circuit.log_rows) as f64
     );
-    for (name, rows) in &g.sections {
+    for (name, rows) in &built.sections {
         println!("  {name:<32}: {rows:>9}");
     }
-    drop(g);
+    drop(built.cells);
     let start = Instant::now();
     let (half, index, commitment) = setup(&mut circuit);
     time("setup: index (wiring, committed)", start);
-    let st = statement(&mu, key_of(TEST_PIOP));
+    println!("{:<34}: {:.2} GiB", "peak memory (setup)", peak());
+    let st = statement(&witnesses[0].mu, key_of(TEST_PIOP));
 
     let mut totals = Vec::new();
     let mut last = None;

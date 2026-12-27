@@ -10,7 +10,6 @@ use evm::v5z::{TRANSCRIPT_LEN, contract_with, frame, statement as pcs_statement}
 use evm_link::frame::{COLD_ACCOUNT_ACCESS, proof_frame_gas};
 use evm_link::machine::Chain;
 use mldsa_circuit::circuit::{build, setup, statement};
-use mldsa_circuit::gadgets::cells;
 use mldsa_circuit::vectors::openssl;
 use quotient::statement::{TEST_PIOP, key_of};
 use quotient::v5z::Variant;
@@ -22,12 +21,11 @@ use revm::primitives::Address;
 #[test]
 #[ignore = "a report: the frame's gas (bench.sh)"]
 fn gas_report() {
-    let (key, mu, [w, _]) = openssl();
-    let (mut circuit, g) = build(&key, &w);
-    let cells = cells(&circuit, g.vals);
-    let (half, index, commitment) = setup(&mut circuit);
-    let st = statement(&mu, key_of(TEST_PIOP));
-    let proved = prove_plain(&half, &index, &commitment, &st, cells);
+    let (key, [w, _]) = openssl();
+    let mut built = build(&key, &w);
+    let (half, index, commitment) = setup(&mut built.circuit);
+    let st = statement(&w.mu, key_of(TEST_PIOP));
+    let proved = prove_plain(&half, &index, &commitment, &st, built.cells);
     let (commitments, claims) =
         verify_with(Variant::Plain, &commitment, &st, &proved.proof, half.log_rows).expect("accepts");
     let pcs = pcs_statement(&commitment, &commitments, &claims);

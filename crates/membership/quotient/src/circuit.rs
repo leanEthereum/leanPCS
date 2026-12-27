@@ -169,8 +169,15 @@ impl Default for Builder {
 impl Builder {
     /// A builder holding the anchor rows (made at [`Builder::finish`]).
     pub fn new() -> Self {
+        Self::with_capacity(0)
+    }
+
+    /// [`Builder::new`], room made for `rows` rows.
+    pub fn with_capacity(rows: usize) -> Self {
+        let mut all = Vec::with_capacity(rows.max(PUBLIC_ROWS));
+        all.resize(PUBLIC_ROWS, IDLE);
         Self {
-            rows: vec![IDLE; PUBLIC_ROWS],
+            rows: all,
             inputs: Vec::new(),
             equal: Vec::new(),
         }
@@ -205,6 +212,12 @@ impl Builder {
         let at = Src::Row(self.rows.len() as u32);
         self.inputs.push(self.rows.len() as u32);
         self.row(at, at, at)
+    }
+
+    /// A free cell: a row `(0, self, 0)`, `V = V`, any `K` value, which an assertion must pin ([`Builder::assert_eq`]).
+    pub fn cell(&mut self) -> Src {
+        let at = Src::Row(self.rows.len() as u32);
+        self.row(Src::Zero, at, Src::Zero)
     }
 
     /// `x`'s hash ([`crate::statement::xh`]): [`Gates::shake`] of `tag32("membership-x") | x` to 80 bytes, one

@@ -286,18 +286,25 @@ pub(crate) fn t_index(variant: Variant, m: usize, f: usize, g: usize, x: usize) 
     }
 }
 
-/// The shape of each of the plain `T`'s 64 lanes (lane `f_1 + 2 g`, its two slots `f_0` of `2^{x''bits}` words):
-/// dense in the data's groups `.. 24`, `B_1`'s group 24 a word at each slot's start (told as a run of 64), zero past.
-pub(crate) fn t_lane_shapes_plain(m: usize) -> Vec<LaneShape> {
+/// The shapes `T`'s commitment is told in `variant`'s layout: [`t_lane_shapes`], or the plain `T`'s 64 lanes (lane
+/// `f_1 + 2 g`, its two slots `f_0` of `2^{x''bits}` words): in the data's groups `.. 24`, dense at `f_1 = 0` and the
+/// first slot alone at `f_1 = 1` (slot 3 holds no limb, [`LIMB_SLOT`]); `B_1`'s group 24 a word at each slot's start
+/// (told as a run of 64); zero past.
+pub(crate) fn t_shapes(variant: Variant, m: usize) -> Vec<LaneShape> {
+    if variant == Variant::Zk {
+        return t_lane_shapes(m);
+    }
     let xb = kernel_bits(m);
+    let run = |log_period: usize, len: usize| LaneShape::Sparse {
+        log_period: log_period as u32,
+        offset: 0,
+        len,
+    };
     (0..64)
-        .map(|lane| match lane >> 1 {
-            g if g < 24 => LaneShape::Dense,
-            24 => LaneShape::Sparse {
-                log_period: xb as u32,
-                offset: 0,
-                len: 64.min(1 << xb),
-            },
+        .map(|lane| match (lane & 1, lane >> 1) {
+            (0, g) if g < 24 => LaneShape::Dense,
+            (_, g) if g < 24 => run(xb + 1, 1 << xb),
+            (_, 24) => run(xb, 64.min(1 << xb)),
             _ => LaneShape::Zero,
         })
         .collect()
@@ -492,6 +499,22 @@ mod tests {
             shapes.iter().filter(|s| matches!(s, LaneShape::Sparse { .. })).count(),
             7
         );
+        // The plain T at 2^15 words: its data and B_1.
+        let mut t = vec![F64::ZERO; 1 << (m + 3)];
+        for g in 0..24 {
+            for &f in &LIMB_SLOT {
+                for x in 0..1 << xb {
+                    t[t_index(Variant::Plain, m, f, g, x)] = F64((1 + g * 7 + f * 3 + x) as u64);
+                }
+            }
+        }
+        put_b1(Variant::Plain, m, &mut t, [F64(1), F64(2), F64(3)]);
+        let lane = t.len() / 64;
+        for (l, shape) in t_shapes(Variant::Plain, m).into_iter().enumerate() {
+            let words = &t[l * lane..(l + 1) * lane];
+            assert!(has_shape(words, shape), "plain T's lane {l}: {shape:?}");
+            assert_eq!(shape == LaneShape::Zero, words.iter().all(|w| w.is_zero()), "plain T's lane {l}");
+        }
         let data: Vec<F64> = (0..1u64 << 14).map(|i| F64(i * 31 + 5)).collect();
         let w = committed_witness(&data, &key);
         let n = (4 * data.len()).trailing_zeros() as usize;
