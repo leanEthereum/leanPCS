@@ -237,3 +237,71 @@ pub fn ring_weight_code_looped(n: usize) -> Vec<u8> {
     code.load(products);
     code.0
 }
+
+/// Review (pareto-p1): the looped kernel computes the straight-line kernel's value and `ring_tower::weight_at`'s, at
+/// every coordinate count to 40, on random operands, memory filled with garbage first.
+#[cfg(test)]
+mod review_tests {
+    use super::*;
+    use crate::evm::machine::{call, element_word};
+    use crate::field::E;
+    use evm_link::op::{RETURN, push};
+
+    #[test]
+    fn looped_ring_weight_is_the_straight_lines() {
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        for n in 1..=40usize {
+            for _ in 0..3 {
+                let mut element = || E::new(next(), next(), next());
+                let p: Vec<E> = (0..n).map(|_| element()).collect();
+                let a: Vec<E> = (0..n).map(|_| element()).collect();
+                let map: Vec<E> = (0..STAGES).map(|_| element()).collect();
+                let want = crate::ring_tower::weight_at(&p, &a, &map);
+                let garbage: Vec<[u8; 32]> = (0..scratch_words(n) + 4)
+                    .map(|_| {
+                        let mut w = [0u8; 32];
+                        for c in w.chunks_mut(8) {
+                            c.copy_from_slice(&next().to_be_bytes());
+                        }
+                        w
+                    })
+                    .collect();
+                let out_at = 32 * (scratch_words(n) + 4);
+                let mut outs = Vec::new();
+                for looped in [false, true] {
+                    let mut code = Vec::new();
+                    for (i, w) in garbage.iter().enumerate() {
+                        code.extend(push(w));
+                        code.extend(push_usize(32 * i));
+                        code.push(MSTORE);
+                    }
+                    for x in p.iter().chain(&a).chain(&map) {
+                        code.extend(push(&element_word(*x)));
+                    }
+                    code.extend(if looped {
+                        ring_weight_code_looped(n)
+                    } else {
+                        ring_weight_code(n)
+                    });
+                    code.extend(push_usize(out_at));
+                    code.push(MSTORE);
+                    code.extend(push_usize(out_at + 32));
+                    code.extend(push_usize(0));
+                    code.push(RETURN);
+                    let out = call(&code, &[], &[]).output.expect("the kernel runs");
+                    assert_eq!(&out[out_at..], &element_word(want)[..], "n = {n}, looped {looped}");
+                    outs.push(out);
+                }
+                // The same products after the stages (the chain's words differ: the loop squares past the last twist).
+                let products = 32 * (2 * n + STAGES)..32 * (2 * n + STAGES + TWISTS);
+                assert_eq!(outs[0][products.clone()], outs[1][products], "n = {n}: the same products");
+            }
+        }
+    }
+}
