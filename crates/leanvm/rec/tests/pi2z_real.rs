@@ -118,9 +118,39 @@ fn frame_attacks(inst: &Instance, recorded: &contract::Recorded, data: &[u8]) {
 }
 
 /// The proof and contract at the committed vectors, by vector and rows: Keccak-256 of the stream, the two roots, the
-/// openings' Keccak-256, the bytecode's; and the gas (`limits.execution`, standard, paid).
+/// openings' Keccak-256, the bytecode's; and the gas (`limits.execution`, standard, paid). Pinned 2026-12-27 (S32 with
+/// the block fold, transcript `leanvm-rec-pi2z-block`; D8t `leanvm-rec-pi2z`).
 #[rustfmt::skip]
-const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[];
+const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
+    ("keccak8_rec4", "S32", [
+        "c0493264d80ffa01a849a32afdc083b3ab984d27c0d731c8b321144359c1da57",
+        "bba82c18c32d029f00059f41877a803b6d6bd88c5993de0384d1d6ebc90cdc95fdb97d3850c264df",
+        "5a9b73cdee8e3348e40d35be73f89ee44704f26ff1e0c9bfc6efa783f52746c2c11ccf25e070df23",
+        "595e7d5fb2dc0ac69e701a24cf166e2d6e7ee61f9a9e814c4c35b86170242d03",
+        "d8e240513705d4cbf80425220b5dcd091e9775f71d100cab44c72ffdbc9a67bc",
+    ], (51_673, 112_113, 227_336)),
+    ("keccak8_rec4", "D8t", [
+        "f961c21012fa5d07189a3dddb306ff189ea24ab470e1f08c513cd283fe90fd57",
+        "5cbd6fa1aac0088f620026812f542ce824302e2a9daf417b3f9395f017208e0c388ceaf8c4531ae0",
+        "910e65d4cf0d3263aadb16b79f204b5f1f03c99aa2c370caf5e18cc8db2e2998d7d01527e5d14bc1",
+        "b1fd7a8af753e04f5d953cf2f89cdc3b33346bd54909aa4457f67efb7b9bb5f7",
+        "2199f0364267eef22df86ed7c12f8c5a55228a624430f51f7c538734a015d2a9",
+    ], (31_200, 90_104, 221_192)),
+    ("keccak128_rec4", "S32", [
+        "ea7dfb4f9572998c58e4eccbae6caac8de4ad74521cc8e7e447bc0399709f181",
+        "8c37abdf8406d4606e4f854205414b0b1731332518643f8d2b954fef815eb7b14517f63e18d752a7",
+        "35b03e3cea9777386c0af064d87114d42dbdc5c1674e7e46b495050afd94b7b0a374de203019c7d8",
+        "92f7a3fa68a69fce76637151a71fd2041dc829f9dab05bad525c04135539085c",
+        "a2c93d0c721f62d46ba103f4bd1c3cf444722007e0ee5e2e120e729c7d382d8e",
+    ], (51_998, 112_438, 227_336)),
+    ("keccak128_rec4", "D8t", [
+        "083eee05e47b72093df29a833c3b9e9e7638a68ffa4cd8144a79b4270cdb8592",
+        "4c61d40552b7ccdf56f771a3b7ee004b4c2ff02a0a557b472816689c79eb654cad04f631227f6bf2",
+        "070009e201d8d6f127b74b891ba21cde3ee59e67b1459c4101ae769fc7f55466596081aedf6797d0",
+        "80a43cb17717bb8a3a58949b2bc9ce5777998bb3dff927bbf380da92be0e1385",
+        "d96ed03d05b47cead082c30266ffb39be624a6ad49e8dc1ba6d5ecd16f955d80",
+    ], (31_794, 90_698, 221_192)),
+];
 
 #[test]
 #[ignore]
