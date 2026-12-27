@@ -16,13 +16,17 @@ use std::time::Instant;
 use leanvm_statement::field::E;
 use leanvm_statement::transcript::{ChainWriter, Checks, Iv, squares};
 use pcs_claim::lean_pcs::{Committed, PcsClaim, Root as Hash};
-use primitives::field::{F64, F192, F192Unreduced};
+use primitives::field::{F64, F64x8, F192, F192Unreduced, F192x8, Prod8};
 use quotient::domain::{beta, point};
 
 use super::verifier::ZSpec;
 use crate::pi2::circuit::{Circuit, Formula, Lin, NONE, Read, gamma_powers};
 use crate::pi2::prover::{Openings, PublicValue, public_scalars};
 use crate::pi2::verifier::{Pi2Stack, Reduced, Spec, claim, public_input_of, seed, verify};
+
+/// `W`'s and `H`'s codewords kept from their commitments to their openings (which otherwise encode the rows their
+/// first queries open again): the same proofs.
+const KEEP_CODEWORDS: bool = false;
 
 /// The setup: `σ`'s table, the push tags `ω_{σ(i)}` (`2^m` words), committed.
 pub struct Setup {
@@ -60,24 +64,6 @@ impl Setup {
     pub fn open(&self, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
         self.oracle.open(&self.words, claim)
     }
-}
-
-/// Every element inverted (nonzero), in runs of 4096 by one inversion each.
-fn invert(values: &mut [F192]) {
-    parallel::chunks_mut(values, 1 << 12, |_, chunk| {
-        let mut prefix = Vec::with_capacity(chunk.len());
-        let mut acc = F192::ONE;
-        for &x in chunk.iter() {
-            prefix.push(acc);
-            acc *= x;
-        }
-        let mut inv = acc.inv();
-        for (x, before) in chunk.iter_mut().zip(prefix).rev() {
-            let next = inv * *x;
-            *x = inv * before;
-            inv = next;
-        }
-    });
 }
 
 /// A proof: the stream, the roots (`W`'s, `H`'s), the commitments the openings need, the verifier's reduction.
@@ -124,10 +110,29 @@ fn sum_rounds<const N: usize>(count: usize, f: impl Fn(usize, &mut [U; N]) + Syn
 
 /// The table's lowest variable bound to `x`.
 fn fold(table: &[F192], x: F192) -> Vec<F192> {
-    parallel::map_collect(table.len() / 2, |j| {
-        let (lo, hi) = (table[2 * j], table[2 * j + 1]);
-        lo + x * (lo + hi)
-    })
+    let half = table.len() / 2;
+    if !half.is_multiple_of(8) {
+        return parallel::map_collect(half, |j| {
+            let (lo, hi) = (table[2 * j], table[2 * j + 1]);
+            lo + x * (lo + hi)
+        });
+    }
+    let x8 = F192x8::splat(x);
+    let mut out = vec![F192::ZERO; half];
+    parallel::chunks_mut(&mut out, 1 << 10, |c, chunk| {
+        for (k, block) in chunk.chunks_exact_mut(8).enumerate() {
+            let (lo, hi) = pairs8(table, (c << 7) + k);
+            block.copy_from_slice(&(lo + x8 * (lo + hi)).to_array());
+        }
+    });
+    out
+}
+
+/// The eight pairs `8b .. 8b + 8` of a table: their low and high entries, lane by lane.
+#[inline]
+fn pairs8(t: &[F192], b: usize) -> (F192x8, F192x8) {
+    let at = |k: usize| F192x8::from_array(t[k..k + 8].try_into().expect("eight"));
+    F192x8::even_odd(at(16 * b), at(16 * b + 8))
 }
 
 /// A round of the sumcheck sent and its challenge drawn: the round's polynomial is
@@ -427,7 +432,7 @@ pub fn prove(
     }
     let public = public_scalars(&public_input, values);
 
-    let witness = pcs_claim::lean_pcs::commit_leading(w.to_vec(), wv, false);
+    let witness = pcs_claim::lean_pcs::commit_leading(w.to_vec(), wv, KEEP_CODEWORDS);
     writer.send_root(&witness.root);
     writer.send(E::from(witness.ood));
     let &[alpha, gamma] = &writer.sample_wide(2)[..] else {
@@ -440,34 +445,76 @@ pub fn prove(
     let gammas = gamma_powers(gamma, circuit.max_gamma());
     let sigma = setup.words();
     let port_values = circuit.public_values(&public, gamma);
-    let pk: Vec<F64> = parallel::map_collect(n, |i| {
-        let t = circuit.sigma[i] as usize;
-        if t < n { w[t] } else { F64::ZERO }
-    });
+    // `H = (W S + P A) / (A S)`, `A = α + ω_i`, `S = α + σ_i`, `P` the value at the position's tag (a port's push
+    // apart): one pass in runs of 4096, one inversion each, writing `H`'s three limbs and `P`.
     let pe: Vec<(usize, F192)> = prepared.ports.iter().map(|&(i, j)| (i, port_values[j])).collect();
-    // `H = (W S + P A) / (A S)`, `A = α + ω_i`, `S = α + σ_i`.
-    let mut helper: Vec<F192> = parallel::map_collect(n, |i| {
-        let (a, s) = (point(i), sigma[i]);
-        F192::from(a * s) + alpha * (alpha + F192::from(a + s))
-    });
-    invert(&mut helper);
-    parallel::for_each_mut(&mut helper, |i, h| {
-        let (a, s) = (point(i), sigma[i]);
-        *h *= F192::from(w[i] * s + pk[i] * a) + alpha.mul_base(w[i] + pk[i]);
-    });
-    for &(i, p) in &pe {
-        helper[i] += p * (alpha + F192::from(sigma[i])).inv();
-    }
     let mut limbs = vec![F64::ZERO; 3 * n];
+    let mut pk = vec![F64::ZERO; n];
     {
+        // Runs of 4096 positions, eight lanes of products each, one inversion a lane; `ω_i` by its run's base and
+        // the low bits' table (`ω` is linear).
+        const RUN: usize = 1 << 12;
+        let low: Vec<F64> = (0..RUN.min(n)).map(point).collect();
+        let (alpha8, alpha2) = (F192x8::splat(alpha), F192x8::splat(alpha * alpha));
         let (l0, rest) = limbs.split_at_mut(n);
         let (l1, l2) = rest.split_at_mut(n);
-        parallel::for_each_mut(l0, |i, x| *x = F64(helper[i].c0));
-        parallel::for_each_mut(l1, |i, x| *x = F64(helper[i].c1));
-        parallel::for_each_mut(l2, |i, x| *x = F64(helper[i].c2));
+        parallel::map_reduce_chunks_mut(
+            [l0, l1, l2, &mut pk[..]],
+            [RUN; 4],
+            Vec::new,
+            || (),
+            |prefix: &mut Vec<F192x8>, _, c, [o0, o1, o2, op]| {
+                let base = c * RUN;
+                let top = point(base);
+                for (k, p) in op.iter_mut().enumerate() {
+                    let t = circuit.sigma[base + k] as usize;
+                    *p = if t < n { w[t] } else { F64::ZERO };
+                }
+                let a_s = |g: usize| -> ([F64; 8], [F64; 8]) {
+                    (
+                        std::array::from_fn(|l| top + low[8 * g + l]),
+                        sigma[base + 8 * g..base + 8 * g + 8].try_into().expect("eight"),
+                    )
+                };
+                // `(α + a)(α + s) = α² + α (a + s) + a s`.
+                let d8 = |g: usize| {
+                    let (a, s) = a_s(g);
+                    let sum = F64x8::from_array(&std::array::from_fn(|l| a[l] + s[l]));
+                    let product = F64x8::from_array(&std::array::from_fn(|l| a[l] * s[l]));
+                    alpha2 + alpha8.mul_base_unreduced(sum).reduce_lanes() + F192x8::from(product)
+                };
+                let groups = o0.len() / 8;
+                prefix.clear();
+                let mut acc = F192x8::splat(F192::ONE);
+                for g in 0..groups {
+                    prefix.push(acc);
+                    acc = acc * d8(g);
+                }
+                let mut inv = F192x8::from_array(&acc.to_array().map(F192::inv));
+                for g in (0..groups).rev() {
+                    let d_inv = inv * prefix[g];
+                    inv = inv * d8(g);
+                    let (a, s) = a_s(g);
+                    let at = 8 * g;
+                    let wp = F64x8::from_array(&std::array::from_fn(|l| w[base + at + l] + op[at + l]));
+                    let rest = F64x8::from_array(&std::array::from_fn(|l| {
+                        w[base + at + l] * s[l] + op[at + l] * a[l]
+                    }));
+                    let h = (d_inv * (alpha8.mul_base_unreduced(wp).reduce_lanes() + F192x8::from(rest))).to_array();
+                    for l in 0..8 {
+                        (o0[at + l], o1[at + l], o2[at + l]) = (F64(h[l].c0), F64(h[l].c1), F64(h[l].c2));
+                    }
+                }
+            },
+            |(), ()| (),
+        );
+        for &(i, p) in &pe {
+            let h = F192::new(l0[i].0, l1[i].0, l2[i].0) + p * (alpha + F192::from(sigma[i])).inv();
+            (l0[i], l1[i], l2[i]) = (F64(h.c0), F64(h.c1), F64(h.c2));
+        }
     }
     lap("H: pushes, helper", &mut timings);
-    let helper_committed = pcs_claim::lean_pcs::commit_leading(limbs, hv, false);
+    let helper_committed = pcs_claim::lean_pcs::commit_leading(limbs, hv, KEEP_CODEWORDS);
     writer.send_root(&helper_committed.root);
     writer.send(E::from(helper_committed.ood));
     let &[tau, lambda] = &writer.sample_wide(2)[..] else {
@@ -492,6 +539,8 @@ pub fn prove(
 
     // Round 0 (role bit 0, `β_0 = 1`): on the cube `Z = H A S + W S + A P` is zero at both ends of every pair (`H` is
     // made from `W` and `P` there), so `Z(X) = X (X + 1)(r_0 + r_1 X)`: its `X²` and `X³` coefficients alone.
+    let hw = helper_committed.words();
+    let helper = |i: usize| F192::new(hw[i].0, hw[n + i].0, hw[2 * n + i].0);
     let (q, hs) = {
         let eqlow = primitives::multilinear::eq_table(&zero_point[1..r]);
         let per_row = width / 2;
@@ -501,7 +550,7 @@ pub fn prove(
             let mut hsum = [F192::ZERO; 2];
             for jl in 0..per_row {
                 let x0 = (y << r) + 2 * jl;
-                let (h0, h1) = (helper[x0], helper[x0 + 1]);
+                let (h0, h1) = (helper(x0), helper(x0 + 1));
                 let dh = h0 + h1;
                 let ds = sigma[x0] + sigma[x0 + 1];
                 let dw = w[x0] + w[x0 + 1];
@@ -541,8 +590,10 @@ pub fn prove(
             F192::from(lo) + x.mul_base(lo + hi)
         })
     };
-    let mut h = fold(&helper, x);
-    drop(helper);
+    let mut h: Vec<F192> = parallel::map_collect(n / 2, |j| {
+        let (lo, hi) = (helper(2 * j), helper(2 * j + 1));
+        lo + x * (lo + hi)
+    });
     let mut wc = fold_k(w);
     let mut s: Vec<F192> = {
         let mut s = fold_k(sigma);
@@ -557,31 +608,75 @@ pub fn prove(
     }
     lap("sumcheck: role round 0", &mut timings);
 
-    // The other role variables, on `E` tables.
+    // The other role variables, on `E` tables, eight pairs at a time.
     for i in 1..r {
-        let eqlow = primitives::multilinear::eq_table(&zero_point[i + 1..r]);
-        let per_row = 1usize << (r - i - 1);
+        let pairs = h.len() / 2;
+        let eqrest = primitives::multilinear::eq_table(&zero_point[i + 1..]);
         let b = beta[i];
-        let [q0, q1, q2, q3, h0, h1] = sum_rounds::<6>(rows, |y, acc| {
-            let mut row = [U::ZERO; 4];
-            let mut hsum = [F192::ZERO; 2];
-            for jl in 0..per_row {
-                let j = y * per_row + jl;
+        let (q, hs) = if pairs.is_multiple_of(8) {
+            let beta8 = F64x8::from_array(&[b; 8]);
+            let base = alpha + c_id;
+            let (acc, h0, h1) = parallel::fold_reduce(
+                pairs / 8,
+                || ([Prod8::ZERO; 4], F192x8::splat(F192::ZERO), F192x8::splat(F192::ZERO)),
+                |(acc, hs0, hs1), blk| {
+                    let a0 = F192x8::from_array(&std::array::from_fn(|l| {
+                        base + F192::from(point((8 * blk + l) << (i + 1)))
+                    }));
+                    let ((h0, h1), (s0, s1)) = (pairs8(&h, blk), pairs8(&s, blk));
+                    let ((w0, w1), (p0, p1)) = (pairs8(&wc, blk), pairs8(&p, blk));
+                    let (dh, ds, dw, dp) = (h0 + h1, s0 + s1, w0 + w1, p0 + p1);
+                    let as0 = a0 * s0;
+                    let as1 = (a0.mul_unreduced(ds) ^ s0.mul_base_unreduced(beta8)).reduce_lanes();
+                    let as2 = ds.mul_base_unreduced(beta8).reduce_lanes();
+                    let z = [
+                        (h0.mul_unreduced(as0) ^ w0.mul_unreduced(s0) ^ a0.mul_unreduced(p0)).reduce_lanes(),
+                        (h0.mul_unreduced(as1)
+                            ^ dh.mul_unreduced(as0)
+                            ^ w0.mul_unreduced(ds)
+                            ^ dw.mul_unreduced(s0)
+                            ^ a0.mul_unreduced(dp)
+                            ^ p0.mul_base_unreduced(beta8))
+                        .reduce_lanes(),
+                        (h0.mul_unreduced(as2)
+                            ^ dh.mul_unreduced(as1)
+                            ^ dw.mul_unreduced(ds)
+                            ^ dp.mul_base_unreduced(beta8))
+                        .reduce_lanes(),
+                        dh * as2,
+                    ];
+                    let e = F192x8::from_array(eqrest[8 * blk..8 * blk + 8].try_into().expect("eight"));
+                    for (a, z) in acc.iter_mut().zip(z) {
+                        *a ^= e.mul_unreduced(z);
+                    }
+                    *hs0 = *hs0 + h0;
+                    *hs1 = *hs1 + dh;
+                },
+                |(mut a, x0, x1), (b, y0, y1)| {
+                    for (u, v) in a.iter_mut().zip(b) {
+                        *u ^= v;
+                    }
+                    (a, x0 + y0, x1 + y1)
+                },
+            );
+            let lanes = |v: F192x8| v.to_array().iter().fold(F192::ZERO, |a, &x| a + x);
+            (acc.map(Prod8::reduce), [lanes(h0), lanes(h1)])
+        } else {
+            let [q0, q1, q2, q3, h0, h1] = sum_rounds::<6>(pairs, |j, acc| {
                 let a0 = alpha + c_id + F192::from(point(j << (i + 1)));
                 let pair = |t: &[F192]| [t[2 * j], t[2 * j + 1]];
                 let hp = pair(&h);
-                z_cubic(eqlow[jl], hp, a0, b, pair(&s), pair(&wc), pair(&p), &mut row);
-                hsum[0] += hp[0];
-                hsum[1] += hp[0] + hp[1];
-            }
-            let e = eq_y[y];
-            for t in 0..4 {
-                acc[t] ^= mul(e, row[t].reduce());
-            }
-            acc[4] ^= U::from(hsum[0]);
-            acc[5] ^= U::from(hsum[1]);
-        });
-        let x = rounds.send(F192::ONE + zero_point[i], &[q0, q1, q2, q3], [h0, h1]);
+                let mut row = [U::ZERO; 4];
+                z_cubic(eqrest[j], hp, a0, b, pair(&s), pair(&wc), pair(&p), &mut row);
+                for t in 0..4 {
+                    acc[t] ^= row[t];
+                }
+                acc[4] ^= U::from(hp[0]);
+                acc[5] ^= U::from(hp[0] + hp[1]);
+            });
+            ([q0, q1, q2, q3], [h0, h1])
+        };
+        let x = rounds.send(F192::ONE + zero_point[i], &q, hs);
         rho.push(x);
         c_id += x.mul_base(b);
         h = fold(&h, x);
@@ -779,9 +874,19 @@ pub fn open(proved: Proved, z: &ZSpec, setup: &Setup) -> (Reduced<E>, [Hash; 2],
         ..
     } = proved;
     let all = claims(z, &reduced, &roots, &setup.root(), setup.ood());
-    let pw = pcs_claim::lean_pcs::open_owned(witness, &all[0]);
-    let ps = setup.open(&all[1]);
-    let ph = pcs_claim::lean_pcs::open_owned(helper, &all[2]);
+    let profile = std::env::var_os("PI2_PROFILE").is_some();
+    let timed = |name: &str, f: &mut dyn FnMut() -> pcs_claim::lean_pcs::Proof| {
+        let clock = Instant::now();
+        let proof = f();
+        if profile {
+            eprintln!("    open: {:7.3} s  {name}", clock.elapsed().as_secs_f64());
+        }
+        proof
+    };
+    let (mut witness, mut helper) = (Some(witness), Some(helper));
+    let pw = timed("W", &mut || pcs_claim::lean_pcs::open_owned(witness.take().expect("once"), &all[0]));
+    let ps = timed("setup", &mut || setup.open(&all[1]));
+    let ph = timed("H", &mut || pcs_claim::lean_pcs::open_owned(helper.take().expect("once"), &all[2]));
     (reduced, roots, Openings { proofs: vec![pw, ps, ph] })
 }
 
