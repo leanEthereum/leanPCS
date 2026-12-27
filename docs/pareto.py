@@ -11,7 +11,7 @@ import math
 import sys
 
 W, H = 760, 500
-LEFT, RIGHT, TOP, BOTTOM = 84, 24, 56, 64
+LEFT, RIGHT, TOP, BOTTOM = 84, 24, 72, 64
 SURFACE, INK, INK2, GRID = "#ffffff", "#191919", "#666666", "#e6e6e6"
 COLOR = {"deployed": "#257de0", "prototype": "#f47230"}
 NAME = {"deployed": "deployed (2.a, 2.b)", "prototype": "prototype"}
@@ -38,7 +38,7 @@ def main(src, out, machine):
     xstep = nice_step(max(xs), 6)
     xmax = xstep * (int(max(xs) * 1.08 / xstep) + 1)
     # Gas on a logarithmic scale (it spans more than a decade), ticks at 1, 2, 5 times a power of ten (in K).
-    ymin, ymax = min(ys) / 1.25, max(ys) * 1.25
+    ymin, ymax = min(ys) / 1.6, max(ys) * 1.25
     yticks = [m * 10**e for e in range(0, 5) for m in (1, 2, 5) if ymin <= m * 10**e <= ymax]
     pw, ph = W - LEFT - RIGHT, H - TOP - BOTTOM
     X = lambda v: LEFT + v / xmax * pw
@@ -48,8 +48,10 @@ def main(src, out, machine):
          f'<rect width="{W}" height="{H}" fill="{SURFACE}"/>',
          f'<text x="{LEFT}" y="22" font-size="15" font-weight="600" fill="{INK}">The recursion at 8 signatures: '
          f'prover time against gas</text>',
-         f'<text x="{LEFT}" y="40" fill="{INK2}">Prover = proofs from the trace + aggregation of their openings '
-         f'({esc(machine)}, 8 threads); gas = the proof frame\'s paid gas</text>']
+         f'<text x="{LEFT}" y="40" fill="{INK2}">Prover time: the proofs from the trace plus the aggregation of their '
+         f'openings ({esc(machine)}, 8 threads).</text>',
+         f'<text x="{LEFT}" y="56" fill="{INK2}">Gas: what the proof frame pays (the larger of standard and floor, '
+         f'plus PCS_GAS).</text>']
     t = 0.0
     while t <= xmax + 1e-9:
         o.append(f'<line x1="{X(t):.1f}" y1="{TOP}" x2="{X(t):.1f}" y2="{TOP + ph}" stroke="{GRID}"/>')

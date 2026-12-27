@@ -4,10 +4,11 @@
 //! **π1 on chain** (prototype p1 of the recursion's prover-time / gas frontier, `docs/pareto.md`): π1-rec4's verifier
 //! is itself the PIOP contract of a leanPCS proof frame (`docs/frame.md`), with no π2. The frame's transcript is π1's
 //! stream; the contract runs π1's verifier (`verifier::reduce`, recorded by [`crate::contract::record_verifier_with`]
-//! and compiled to straight-line EVM code by `leanvm_statement::evm::codegen`) on `claim ‖ transcript`, reverts unless
-//! every check of the recorded graph holds (the row counts' range, Flock's terminal, the batch's terminal, the ring
-//! switch, every `Checks` value), and returns the EIP draft's `pcs_statement` of π1's three claims (`C1`, `C2`, `F`),
-//! which it encodes and hashes itself (`Ending::Statement`, no given hashes).
+//! and compiled to EVM code by `leanvm_statement::evm::codegen`, its ring weight and transcript in loops:
+//! `Entry::compact`) on `claim ‖ transcript`, reverts unless every check of the recorded graph holds (the row counts'
+//! range, Flock's terminal, the batch's terminal, the ring switch, every `Checks` value), and returns the EIP draft's
+//! `pcs_statement` of π1's three claims (`C1`, `C2`, `F`), which it encodes and hashes itself (`Ending::Statement`, no
+//! given hashes).
 //!
 //! **The seed** absorbs the whole resolved claim before the first challenge (`docs/frame.md` §2): it is the chain's
 //! seed of [`NAME`] (16 bytes), π1's IV (`contract::contract_iv`: the program, `F`'s commitment, the shape, the
@@ -16,11 +17,17 @@
 //! the proof is π1-rec4's (the same rounds, the same stream layout), its prover `prover::prove::prove_seeded` with this
 //! seed ([`prove`]). π1-rec4 itself (inside π2) is unchanged.
 //!
+//! **Not deployable as built**: the contract is 69,546 B, over EIP-170's 24,576 B (and EIP-3860's 49,152 B of
+//! initcode); it cannot be split (the pure context halts every call), so it needs a larger code-size limit (EIP-7907)
+//! or a hand-written looped verifier (`docs/pareto.md`).
+//!
 //! **Calldata**: the resolved claim, then the stream (`8,720` bytes at 8 signatures). The contract reverts on input of
 //! another length, on value, on claim lengths other than `32, 32`, and on a nonempty `piop_key` (as π2's does).
 //!
 //! **Soundness.** Past the seed the rounds are π1-rec4's, so are their errors (`docs/pi1.md` §8): the rounds 159.99
-//! bits at 8 signatures, the Lean's `Security.Pi1.ksBound` 155.98 bits (155.63 by its recorded graph). The seed is one
+//! bits at 8 signatures; the contract runs π1's recorded graph, so its figure is the Lean's 155.63 bits by the recorded
+//! graph (`Security.Pi1.ksBound` + `hazardBound`; 155.98 for π1's verifier itself), for π1-rec4's seed: this seed's
+//! change is argued here, outside the Lean. The seed is one
 //! chain call as π1-rec4's (16 + 40 + 66 bytes, under the rate): it hashes the public input as π1-rec4's does, and the
 //! claim's lengths and key besides, so it only binds more; its name keeps it apart from π1-rec4's, π2's and
 //! membership's transcripts. The statement is the frame's (`docs/frame.md` §4: `h40`, 160.0 bits). The contract is the

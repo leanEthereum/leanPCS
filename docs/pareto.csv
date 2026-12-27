@@ -1,0 +1,9 @@
+label,kind,seconds,gas,pos
+2.a Slow-Prover/Low-Gas (D8t),deployed,3.438,41480,sw
+2.b Fast-Prover/High-Gas (S32),deployed,2.379,59865,sw
+p3 one setup commitment,prototype,2.119,111112,ne
+p2 hybrid π2 at 2^22,prototype,1.743,176648,ne
+p4 sumcheck π2,prototype,1.494,227336,ne
+p6 sumcheck π2 + one setup,prototype,1.226,280072,nw
+p5 hybrid π2 at 2^21,prototype,1.287,430088,ne
+p1 π1 on chain (69.5 KB of code),prototype,0.699,569864,ne

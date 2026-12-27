@@ -41,6 +41,11 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   `h40`, SHAKE256-320, 160.0), but the EIP draft's 32-byte dependency digest and leanVM's aggregation are at 128 (the
   draft's "Why 40-byte hashes and a direct key"); the PIOPs at about 155 to 157 (bits as in "Numbers"), their
   openings' extraction the limit; every transcript is the one chain with a 40-byte state (`evm_link::chain`).
+- **The prover-time / gas frontier** ([`docs/pareto.md`](docs/pareto.md), [`docs/pareto.svg`](docs/pareto.svg)): six
+  prototypes of the recursion at 8 signatures that pay more gas for a faster prover (options of the same code, not
+  deployed, not in the Lean): p1 π1 on chain (569,864 gas, its contract over EIP-170), p2/p5 hybrids (π1's chain split
+  between the contract and π2, `PI2_CUT`), p3 one setup commitment (`PI2_SETUP=one`), p4 a sumcheck π2
+  (`PI2_PIOP=sumcheck`), p6 both. Measured on the Ryzen by `docs/pareto.sh`.
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed

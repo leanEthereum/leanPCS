@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="500" viewBox="0 0 760 500" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12">
+<rect width="760" height="500" fill="#ffffff"/>
+<text x="84" y="22" font-size="15" font-weight="600" fill="#191919">The recursion at 8 signatures: prover time against gas</text>
+<text x="84" y="40" fill="#666666">Prover time: the proofs from the trace plus the aggregation of their openings (AMD Ryzen 7 PRO 8700GE, 8 threads).</text>
+<text x="84" y="56" fill="#666666">Gas: what the proof frame pays (the larger of standard and floor, plus PCS_GAS).</text>
+<line x1="84.0" y1="72" x2="84.0" y2="436" stroke="#e6e6e6"/>
+<text x="84.0" y="454" text-anchor="middle" fill="#666666">0</text>
+<line x1="247.0" y1="72" x2="247.0" y2="436" stroke="#e6e6e6"/>
+<text x="247.0" y="454" text-anchor="middle" fill="#666666">1</text>
+<line x1="410.0" y1="72" x2="410.0" y2="436" stroke="#e6e6e6"/>
+<text x="410.0" y="454" text-anchor="middle" fill="#666666">2</text>
+<line x1="573.0" y1="72" x2="573.0" y2="436" stroke="#e6e6e6"/>
+<text x="573.0" y="454" text-anchor="middle" fill="#666666">3</text>
+<line x1="736.0" y1="72" x2="736.0" y2="436" stroke="#e6e6e6"/>
+<text x="736.0" y="454" text-anchor="middle" fill="#666666">4</text>
+<line x1="84" y1="363.8" x2="736" y2="363.8" stroke="#e6e6e6"/>
+<text x="76" y="367.8" text-anchor="end" fill="#666666">50K</text>
+<line x1="84" y1="287.7" x2="736" y2="287.7" stroke="#e6e6e6"/>
+<text x="76" y="291.7" text-anchor="end" fill="#666666">100K</text>
+<line x1="84" y1="211.5" x2="736" y2="211.5" stroke="#e6e6e6"/>
+<text x="76" y="215.5" text-anchor="end" fill="#666666">200K</text>
+<line x1="84" y1="110.9" x2="736" y2="110.9" stroke="#e6e6e6"/>
+<text x="76" y="114.9" text-anchor="end" fill="#666666">500K</text>
+<line x1="84" y1="436" x2="736" y2="436" stroke="#666666"/>
+<text x="410.0" y="482" text-anchor="middle" fill="#191919">prover time (s)</text>
+<text transform="translate(20 254.0) rotate(-90)" text-anchor="middle" fill="#191919">gas paid (log scale)</text>
+<polyline points="197.9,96.5 283.8,174.6 327.5,197.5 368.1,225.2 429.4,276.1 471.8,344.1 644.4,384.4" fill="none" stroke="#666666" stroke-width="2" stroke-dasharray="4 4"/>
+<circle cx="644.4" cy="384.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>2.a Slow-Prover/Low-Gas (D8t): 3.44 s, 41,480 gas</title></circle>
+<text x="635.4" y="406.4" text-anchor="end" fill="#191919">2.a Slow-Prover/Low-Gas (D8t)</text>
+<text x="635.4" y="421.4" text-anchor="end" fill="#666666">3.44 s, 41,480 gas</text>
+<circle cx="471.8" cy="344.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>2.b Fast-Prover/High-Gas (S32): 2.38 s, 59,865 gas</title></circle>
+<text x="462.8" y="366.1" text-anchor="end" fill="#191919">2.b Fast-Prover/High-Gas (S32)</text>
+<text x="462.8" y="381.1" text-anchor="end" fill="#666666">2.38 s, 59,865 gas</text>
+<circle cx="429.4" cy="276.1" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>p3 one setup commitment: 2.12 s, 111,112 gas</title></circle>
+<text x="438.4" y="269.1" text-anchor="start" fill="#191919">p3 one setup commitment</text>
+<text x="438.4" y="284.1" text-anchor="start" fill="#666666">2.12 s, 111,112 gas</text>
+<circle cx="368.1" cy="225.2" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>p2 hybrid π2 at 2^22: 1.74 s, 176,648 gas</title></circle>
+<text x="377.1" y="218.2" text-anchor="start" fill="#191919">p2 hybrid π2 at 2^22</text>
+<text x="377.1" y="233.2" text-anchor="start" fill="#666666">1.74 s, 176,648 gas</text>
+<circle cx="327.5" cy="197.5" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>p4 sumcheck π2: 1.49 s, 227,336 gas</title></circle>
+<text x="336.5" y="190.5" text-anchor="start" fill="#191919">p4 sumcheck π2</text>
+<text x="336.5" y="205.5" text-anchor="start" fill="#666666">1.49 s, 227,336 gas</text>
+<circle cx="283.8" cy="174.6" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>p6 sumcheck π2 + one setup: 1.23 s, 280,072 gas</title></circle>
+<text x="274.8" y="167.6" text-anchor="end" fill="#191919">p6 sumcheck π2 + one setup</text>
+<text x="274.8" y="182.6" text-anchor="end" fill="#666666">1.23 s, 280,072 gas</text>
+<circle cx="293.8" cy="127.4" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>p5 hybrid π2 at 2^21: 1.29 s, 430,088 gas</title></circle>
+<text x="302.8" y="120.4" text-anchor="start" fill="#191919">p5 hybrid π2 at 2^21</text>
+<text x="302.8" y="135.4" text-anchor="start" fill="#666666">1.29 s, 430,088 gas</text>
+<circle cx="197.9" cy="96.5" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>p1 π1 on chain (69.5 KB of code): 0.70 s, 569,864 gas</title></circle>
+<text x="206.9" y="89.5" text-anchor="start" fill="#191919">p1 π1 on chain (69.5 KB of code)</text>
+<text x="206.9" y="104.5" text-anchor="start" fill="#666666">0.70 s, 569,864 gas</text>
+<circle cx="546" cy="84" r="5" fill="#257de0"/>
+<text x="556" y="88" fill="#191919">deployed (2.a, 2.b)</text>
+<circle cx="546" cy="102" r="5" fill="#f47230"/>
+<text x="556" y="106" fill="#191919">prototype</text>
+<line x1="540" y1="120" x2="552" y2="120" stroke="#666666" stroke-width="2" stroke-dasharray="4 4"/>
+<text x="556" y="124" fill="#191919">frontier</text>
+</svg>

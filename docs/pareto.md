@@ -3,8 +3,8 @@
 # The recursion's prover-time / gas frontier
 
 The recursion benchmark (8 leanXMSS signatures verified by leanVM's Keccak VM, π1-rec4, then verified on chain) in
-seven designs: the two deployed ones, Slow-Prover/Low-Gas (π2 in D8t) and Fast-Prover/High-Gas (π2 in S32), the most
-gas-efficient, and five prototypes that pay more gas for a faster prover. In every design the signatures are verified
+eight designs: the two deployed ones, Slow-Prover/Low-Gas (π2 in D8t) and Fast-Prover/High-Gas (π2 in S32), the most
+gas-efficient, and six prototypes that pay more gas for a faster prover (five on the frontier, `pareto.svg`). In every design the signatures are verified
 by leanVM (π1's proof of the Keccak VM's execution, from its real trace); what changes is how π1's proof is verified
 on chain. **Prover time** is `bench.sh`'s: the proof frame's proofs from the trace plus the aggregation of all their
 leanPCS openings into one leanVM proof (`mobile/aggregate`), 8 threads (`taskset -c 0-7`), warm medians. **Gas** is
@@ -53,92 +53,83 @@ claims: their roots, the batch's point, the values), 96 B for the batch's pairs,
 
 ## 2. The designs
 
-Expected positions (EPYC, 8 signatures; the measured ones in §3).
+Every prototype keeps π1-rec4's proof from the real trace (Keccak Fiat–Shamir, nothing specialised to XMSS), its
+leanPCS openings and the aggregation; each is an option of the same tree, the deployed proofs and contracts unchanged
+(their pins), and has a pinned end-to-end test on the real proof: the contract = its Rust verifier word for word,
+`LEANPCS_VERIFIER` accepting with exactly its `limits.execution`, the statement the one the real openings prove, every
+calldata byte flipped at bits 0 and 7 rejected, the frame's attacks rejected.
 
-| | design | what is on chain | π2 | openings | gas (expected) | prover (expected) |
-|---|---|---|---|---:|---:|---:|
-| 2.a | Slow-Prover/Low-Gas | π2's verifier | D8t, `2^24` | 6 | 41,480 | 1.49 s |
-| 2.b | Fast-Prover/High-Gas | π2's verifier | S32, `2^23` | 6 | 59,865 | 1.12 s |
-| p3 | **one setup** | π2's verifier and a line reduction of π1's `F` claim and π2's setup claim to one claim on one setup commitment | S32, `2^23` | 5 | ~100K | ~0.98 s |
-| p4 | **sumcheck π2** | a multilinear π2's verifier (zerocheck over S32's rows, a logup copy argument): no quotient `Q` | S32 rows, `2^23` | 6 | ~250K | ~0.8 s |
-| p2 | **hybrid, `2^22`** | π1's cheapest chain calls (Flock's rounds, its claims) and their checks; π2 the rest | S32, `2^22` | 6 | ~230K | ~0.85 s |
-| p5 | **hybrid, `2^21`** | p2's and the batch: most of π1's chain but its large absorbs | S32, `2^21` | 6 | ~350K | ~0.7 s |
-| p1 | **π1 on chain** | π1's verifier, as its own PIOP contract | none | 3 | ~570K | ~0.37 s |
-
-Why each should land there:
-
-- **p1, π1 on chain** (the extreme): no π2, so the prover is π1 (0.14 s) and the aggregation of π1's three openings
-  (0.23 s). The frame carries π1's 8,720-byte stream: about 570K gas at the floor (the contract's execution, π1's 99
-  Keccak-f on `KECCAKF1600` at 60 gas and its algebra, stays below). π1's seed absorbs the frame's resolved claim, so
-  this π1 has its own transcript name.
-- **p2 and p5, hybrids** (built: [`hybrid.md`](hybrid.md)): the frontier between 2.b and p1 is set by π2's `N`, which halves only when about 42 (for
-  `2^22`) or 84 (`2^21`) of π2's 117 Keccak-f leave it. The cheapest to move are the chain calls with the fewest
-  bytes a Keccak-f: π1's claims (the contract encodes and hashes them, as the fallback of
-  [`recursion.md`](recursion.md) §5 does), Flock's rounds, then the batch's pairs. The contract computes those calls
-  on `KECCAKF1600` from calldata and the checks local to them (sumcheck rounds); the values crossing the cut (chain
-  states, challenges, round values) are π2's public inputs, bound by its ports. π2 halves (0.55 s → about 0.28 s at
-  `2^22`, 0.14 s at `2^21`). Moving π1's whole chain on chain (recomputing its Fiat–Shamir there) and leaving π2 only
-  the algebra is dominated by p1: the calldata is the whole stream either way, and p1 has no π2 to prove. Moving the
-  large absorbs (the values at `t`, the slices) costs the most gas a Keccak-f and is what p1 adds over p5.
-- **p3, one setup commitment**: 6 openings cost 0.43 s to aggregate, 5 cost 0.29 s. π1's `F` and π2's setup are
-  both fixed tables, so they can be one commitment `G` (two blocks); π1's claim on `F` and π2's claim on `σ` are two
-  claims on `G` at two points, reduced to one by the line through them (the restriction of `G`'s multilinear to the
-  line, about 24 coefficients in π2's stream, one challenge). One opening fewer for about 40K gas.
-- **p4, a sumcheck π2**: a third of π2's prover is `q` on the extension coset and a third `Q`'s commitment and
-  opening, both of the quotient. A multilinear PIOP over the same rows commits `W` and a helper for its copy
-  argument and proves the rows' formulas by a zerocheck: no quotient, but its rounds and the row's values at the
-  sumcheck's point are kilobytes of calldata (`x5h-gkr`'s estimate: about 190K in D8t's rows; S32's has more values).
-
-The levers combine (p3's single setup applies to p2, p4, p5); the combinations measured are in §3.
-
-### p3 as built (`PI2_SETUP=one`, `pi2::one_setup`)
-
-`G` is one leanPCS commitment of two aligned blocks, `F`'s stack (π1's setup, zero-padded) then `σ`'s `B` coefficients
-(π2's setup): `2^24` words in S32 (both blocks `2^23`), `2^25` in D8t (`σ` at `2^24`). Its root and out-of-domain
-answer are contract constants and enter π2's IV (tag `leanvm-rec-iv-v7-one-setup`, which tells its transcripts apart;
-the name stays `leanvm-rec-pi2v12-block`). π2's circuit hashes `C1`'s and `C2`'s claims only; `F`'s point (12 batch
-challenges, its 23 coordinates their pairs) and value are π2's public data, bound by its ports (recursion.md §5).
-After π2's stream (unchanged), the line `ℓ(s) = a + s (a + b)` through `a = (p_F, 0)` and `b = (t's digits, 1)`: the
-prover sends `c_2 … c_n` of `ĝ(ℓ(s)) = Σ c_k s^k` (`c_0 = v_F`, `c_1` from `ĝ(1) = σ(t)`), the verifier draws `s*`
-on π2's chain and the claim on `G` is `(ℓ(s*), ĝ(s*))`. The statement's five claims: `C1`, `C2`, `G`, `W`, `Q`. π1 is
-unchanged (it opens `C1` and `C2` only). The prover's line: the low 10 variables by `dot_base` against the
-coefficients of their `eq` weights in `s`, the rest by two small tables (10 ms in S32, 18 ms in D8t).
-
-Soundness: `G` is the honest commitment of `F`'s and `σ`'s tables (the setup hypothesis, as both setups are today), so
-a false `F` or `σ` claim makes the true restriction differ from the sent one at `0` or `1`, and `G`'s claim holds only
-if `s*` is a root of their difference: `n/|E|` (`24/2^192`, 187.4 bits in S32; 25 in D8t). π2's other rounds, `W`'s
-and `Q`'s out-of-domain binding are unchanged; `G` needs none (fixed). π2's rounds stay `2^-165.0` a query (S32),
-159.96 bits with the openings; the Lean-style bound adds `24/2^192` to the `(2^29 + 2^18)/2^192` a call: 157.11 bits,
-the recursion about 155.4 as before.
-
-8 signatures (the trace of `keccak8_rec4.txt`), EPYC, 8 threads on cores 8–15 of a shared host (indicative: other
-agents' builds ran meanwhile), 3 interleaved runs each, medians; `tests/one_setup.rs` pins the proofs and gas.
-
-| | 2.b (S32) | p3 on S32 | 2.a (D8t) | p3 on D8t |
-|---|---:|---:|---:|---:|
-| proofs (pipeline, 5 warm passes) | 0.838 s | 0.780 s (the line 0.010) | 1.124 s | 1.159 s (0.018) |
-| π1's openings | 0.054 | 0.036 | 0.047 | 0.038 |
-| aggregation | 0.479 s (6 openings) | **0.328 s** (5) | 0.450 s (6) | **0.335 s** (5) |
-| **prover** | **1.317 s** | **1.108 s** | **1.574 s** | **1.494 s** |
-| guest rows (MUL, DEREF) | 558,127, 538,692 | 467,184, 451,293 (below `2^19`) | 562,267, 541,930 | 475,073, 458,069 |
-| peak RSS (pipeline) | 1.86 GB | 2.00 GB | 3.44 GB | 3.84 GB |
-| frame / transcript | 834 / 728 B | 1,658 / 1,552 B | 570 / 464 B | 1,418 / 1,312 B |
-| PIOP execution | 39,065 | 44,306 | 21,218 | 26,600 |
-| gas: standard / floor, paid | 59,865 / 58,376 | 78,290 / **111,112** | 37,794 / **41,480** | 56,744 / **95,752** |
-| contract code | 18,940 B | 21,260 B | 10,188 B | 12,579 B |
-
-After the review's fixes (`G`'s words are π2's setup's stack, `σ` not committed alone; the line on π2's chain resumed,
-not a second run of its verifier; the same proofs and gas), S32 again, 3 interleaved runs on a busier host: 2.b
-0.892 + 0.502 = **1.394 s**, p3 0.877 + 0.368 = **1.245 s** (the line 0.010 s); the per-circuit setup's resident
-memory 0.40 GB (2.b) against 0.47 GB (0.54 GB before the fix), the warm peak RSS 1.87 against 1.99 GB: `G`'s first block
-holds `F`'s words a second time (π1's batch reads its own `F` stack), 64 MB.
-
-The frame grows by `F`'s 13 elements (312 B), the line's `n − 1` coefficients (552 B in S32, 576 in D8t), less `F`'s
-claim hash (40 B). On an idle EPYC (§1's figures) p3 on S32 should be about 1.12 − 0.14 (aggregation) − 0.015 (π1's
-`F` opening) + 0.010 (the line) + 0.015 (`G`'s larger opening) ≈ 0.99 s.
+- **p1, π1 on chain** (`leanvm_univariate::direct`; `tests/direct.rs`, `tests/direct_pipeline.rs`). No π2: π1's
+  recorded verifier is the PIOP contract, the frame's transcript π1's 8,720-byte stream, three claims (`C1`, `C2`,
+  `F`). π1's seed absorbs the frame's resolved claim (transcript `leanVM-direct-v1`; past the seed the proof is
+  π1-rec4's). The contract's ring weight and transcript sponge are loops (`codegen::Entry::compact`), but it is
+  69,546 B: **not deployable under EIP-170** (nor EIP-3860's initcode limit), and it cannot be split (the pure context
+  halts every call); it needs a code-size limit of about 70 KB (EIP-7907) or a hand-written looped verifier.
+- **p2 and p5, hybrids** ([`hybrid.md`](hybrid.md); `leanvm_rec::side`, `PI2_CUT=22|21`, `tests/hybrid.rs`): the
+  contract recomputes chosen runs of π1's chain on `KECCAKF1600` from a side region of π2's stream and encodes and
+  hashes π1's claims; π2 (S32, block fold) proves the rest; every value crossing the cut (chain states, challenges,
+  scalars, row counts) is a π2 port. p2: the first 30 of Flock's 37 rounds on chain, π2 at `2^22`. p5: everything but
+  the values at `t`, π2 at `2^21`. The cuts were moved past the cheapest ones (24 rounds: 158,216 gas; `2^21` with
+  `C2`'s call in π2: 331,784) so that the contracts fit EIP-170: the indicators' code grows with a tight layout.
+- **p3, one setup commitment** (`pi2::one_setup`, `PI2_SETUP=one`, `tests/one_setup.rs`): π1's `F` and π2's setup
+  (`σ`) are one commitment `G` (two blocks); π1's `F` claim travels in π2's data (its point and value bound by ports),
+  and the two claims on `G` are reduced to one by the line through their points (`n − 1` coefficients, one challenge
+  on π2's chain). Five openings instead of six: the aggregation drops below its step (§1).
+- **p4, a sumcheck π2** ([`pi2z.md`](pi2z.md); `PI2_PIOP=sumcheck`, `tests/pi2z_real.rs`): the same compiled circuit
+  proved by a multilinear PIOP without quotient: `W`, then a logup helper `H = W/(α + id) + P/(α + σ)` committed after
+  `α, γ`, one sumcheck of `eq(ϱ, x)(H A S + W S + A P) + λH` (5 role rounds of degree 4, 18 row rounds of degree 5),
+  then S32's block fold. No `q` on the extension coset and no `Q`.
+- **p6, p4 with p3's single setup** (`PI2_PIOP=sumcheck PI2_SETUP=one`, `tests/pi2z_one_setup.rs`; [`pi2z.md`](pi2z.md)
+  §7): five openings.
 
 ## 3. Measured
 
-To be filled: the seven points measured in one session, interleaved, on an idle AMD Ryzen 7 PRO 8700GE (Zen 4,
-AVX-512, 8 cores; `taskset -c 0-7`, 8 threads, `RUSTFLAGS="-C target-cpu=native"`); the EPYC served the development
-and the profile of §1. `pareto.py` draws `pareto.svg` from `pareto.csv`.
+**One session on h1**, an idle AMD Ryzen 7 PRO 8700GE (Zen 4, AVX-512, 8 cores), 2026-12-27: `docs/pareto.sh`
+(`RUSTFLAGS="-C target-cpu=native"`, `taskset -c 0-7`, 8 threads, `REPEAT=3`): the eight designs interleaved, each
+run the pipeline's median of 5 warm passes (low-memory provers) and the aggregation's median of 5 warm proofs (default
+mode); medians of the 3 runs (each design's runs within 3%). Gas: the `BENCH` lines of the end-to-end tests on the
+committed `keccak8_rec4` (p1: its own committed proof from the same trace). `pareto.py` draws
+[`pareto.svg`](pareto.svg) from [`pareto.csv`](pareto.csv).
+
+| | design | prover | proofs (π1 + π2) | aggregation (openings) | paid gas | frame | contract | peak RSS proofs / aggregation |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 2.a | D8t (deployed) | 3.44 s | 2.59 (0.28 + 2.31) | 0.85 (6) | **41,480** | 570 B | 10,186 B | 3.43 / 4.15 GB |
+| 2.b | S32 (deployed) | 2.38 s | 1.54 (0.28 + 1.26) | 0.84 (6) | **59,865** | 834 B | 18,937 B | 1.86 / 4.15 GB |
+| p3 | one setup | 2.12 s | 1.54 (0.26 + 1.28) | 0.58 (5) | **111,112** | 1,658 B | 21,260 B | 2.01 / 2.96 GB |
+| p2 | hybrid, `2^22` | 1.74 s | 0.91 (0.29 + 0.62) | 0.84 (6) | **176,648** | 2,682 B | 23,793 B | 1.05 / 4.14 GB |
+| p4 | sumcheck π2 | 1.49 s | 0.66 (0.28 + 0.38) | 0.84 (6) | **227,336** | 3,474 B | 22,027 B | 1.32 / 4.14 GB |
+| p6 | sumcheck π2, one setup | **1.23 s** | 0.65 (0.26 + 0.39) | 0.58 (5) | **280,072** | 4,298 B | 24,420 B | 1.46 / 2.97 GB |
+| p5 | hybrid, `2^21` | 1.29 s | 0.64 (0.28 + 0.37) | 0.64 (6) | 430,088 | 6,642 B | 24,052 B | 0.66 / 3.50 GB |
+| p1 | π1 on chain | **0.70 s** | 0.27 (0.27 + 0) | 0.43 (3) | **569,864** | 8,826 B | **69,546 B** | 0.53 / 2.18 GB |
+
+- **The frontier** is 2.a, 2.b, p3, p2, p4, p6, p1; p5 is beaten by p6 (faster, 150K less gas). From 2.b, the
+  cheapest prover second costs about 190K gas (2.b → p6: −1.15 s for +220K), the last half second 290K (p6 → p1).
+- **Where the time went**: the levers are π2's quotient (p4: π2 1.26 → 0.38 s), π2's `N` (p2, p5) and the
+  aggregation's step at six openings (p3, p6: 0.84 → 0.58 s; p5's smaller openings also stay below it). With both,
+  p6 is π1 (0.26 s) + a sumcheck π2 (0.39 s) + five openings (0.58 s): the aggregation is now the largest part, and
+  p1's 0.70 s is π1 alone and its three openings.
+- **The gas** is the frame's bytes in every prototype (all pay the floor, `64 · frame + 5,000`): a sumcheck's rounds
+  and the row's values (p4: +2.6 KB over 2.b), π1's chain bytes moved on chain (p2: +1.8 KB, p5: +5.8 KB, p1: the
+  whole stream), the line and `F`'s claim data (p3, p6: +0.8 KB). Execution stays below the floor everywhere.
+- **The EPYC** (AMD EPYC 9355P, indicative, measured by each prototype's author interleaved with 2.b on a shared host):
+  2.b 1.12–1.14 s, p3 about 1.0–1.1, p2 0.88, p4 0.79, p6 0.68, p5 0.70, p1 0.41 s. The ordering is the Ryzen's;
+  the aggregation is a larger share there.
+
+**Soundness** (bits as AGENTS.md's "Numbers", argued for each prototype and checked by an independent adversarial
+review; none is in the Lean): p2, p3, p4, p5, p6 about 155.4 bits like 2.a and 2.b (π2's rounds 159.9–160.0 with
+their openings; p3's and p6's line `n/|E|` = 187.4 bits; p2's and p5's wide ports `9/|E|`; p4's zerocheck at
+`τ^(2^j)` of degree `2^m − 1`); p1 155.63 bits (π1's recorded graph, without the recursion's reduction and its two
+unbounded terms; its new seed is argued, outside the Lean). New setup hypotheses: p3 and p6, `G` is the honest
+commitment of `F`'s and `σ`'s tables.
+
+**Reviews** (2026-12-27, one independent reviewer each): all six **sound as built**, no critical or major finding
+but p1's contract size; the minor findings fixed (checks of `F`'s constant claim words in p3, guards in p2/p5's
+compiler and loops, a fair setup codeword in p4, documentation), and the reviewers' tests kept
+(`tests/{one_setup_review,pi2z_review,pi2z_one_setup_review,hybrid_review}.rs`, `direct.rs`'s and the compact
+sponge's).
+
+**What productionising each would take**: the Lean (each design's new rounds: p3/p6 the line and `G`'s setup check,
+p4/p6 the zerocheck and logup, p2/p5 the side chains and wide ports; p1 its seed in π1's `Spec`); the 128- and
+400-signature shapes (p2/p5's cuts are fixed chain indices at 8 signatures and must be refitted; p4/p6 fit S32's
+`2^23`, which holds 400); the contract size (p6 has 156 B to spare under EIP-170, p1 needs EIP-7907); phones (p4/p6
+have no file-mapped low-memory mode yet; p1, p2 and p5 need the least memory).
