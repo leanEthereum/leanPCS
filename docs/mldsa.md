@@ -70,9 +70,8 @@ allows `2^23` (`Variant::Plain.max_log_rows()`).
 | Gas, standard / floor, **paid** | 26,723 / **28,168** (floor) |
 | PCS claims | 3 (on `W` `2^25`, the key's index `2^25`, `T` `2^28`) |
 | Contract code | 6,278 B |
-| Prover, Apple M4 Max, 8 threads (the median of 3, 2026-12-27) | **2.12 s** (the reduction 1.45, the openings 0.62), 7.45 GiB; with the aggregation of its openings (`mobile/aggregate`, 0.43 s) 2.5 s |
-| Prover, AMD EPYC 9355P, 8 cores (`taskset -c 0-7`, the median of 5, 2026-12-26) | 1.39 s, 5.3 GiB |
-| Prover, AMD Ryzen 7 PRO 8700GE, 8 cores (2026-12-26) | 2.85 s (the reduction 2.05, the openings 0.64), 5.3 GiB |
+| Prover end to end, the proof and the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (the median of 3, 2026-12-27) | **2.5 s** = 2.12 (the witness 0.04, the reduction 1.45, the openings 0.62; 7.45 GiB) + 0.43 (2.47 GB) |
+| The proof alone, AMD EPYC 9355P and AMD Ryzen 7 PRO 8700GE, 8 cores (2026-12-26; their aggregation not measured) | 1.39 s and 2.85 s, 5.3 GiB |
 | Setup a key | the circuit 0.26 s, the index 0.65 s (the EPYC) |
 | Soundness (the Lean, v5p) | **157.29 bits** (`Plain.Soundness`, on v5g's chain; the four extractions' `4·2^-160` the limit), in the model, whose setup commits the index honestly: the deployed index commitment is that one (evaluated, `deployedIndexCheck`); the contract is tested, not proved, to be its verifier (§5) |
 
