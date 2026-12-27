@@ -9,13 +9,14 @@ a toy circuit's; the pipeline asserts the Keccak-256 prints of π1's stream and 
 
 ## Measuring
 
-`bench.sh` reproduces the EIP draft's benchmarks: membership, recursion Slow-Prover/Low-Gas and recursion
-Fast-Prover/High-Gas (leanVM at `XMSS=8` signatures, π2 in D8t and in S32). It writes leanVM `9d50c92a3`'s trace once
-(patched by `dump_keccak/apply.sh`), builds unpinned, then runs the three provers `REPEAT` times interleaved and reports
-medians: the membership figure is `cargo bench -p quotient --bench membership`'s prover total (one cold proof a run, the
-index excluded), each recursion figure the pipeline's total (`tests/pipeline.rs`, each run itself the median of 5 warm
-passes). Then it exports each benchmark's statement with the openings of its claims (`membership_statement`, a proof
-of its own; `recursion_statement`, from the same trace) and runs `mobile/aggregate` on each `REPEAT` times interleaved
+`bench.sh` reproduces the EIP draft's benchmarks, membership, recursion Slow-Prover/Low-Gas and recursion
+Fast-Prover/High-Gas (leanVM at `XMSS=8` signatures, π2 in D8t and in S32), and ML-DSA-87. It writes leanVM
+`9d50c92a3`'s trace once (patched by `dump_keccak/apply.sh`), builds unpinned, then runs the four provers `REPEAT` times
+interleaved and reports medians: the membership figure is `cargo bench -p quotient --bench membership`'s prover total
+(one cold proof a run, the index excluded), each recursion figure the pipeline's total (`tests/pipeline.rs`, each run
+itself the median of 5 warm passes), ML-DSA-87's `cargo bench -p mldsa_circuit --bench mldsa`'s (each run the median
+of 3 proofs, the setup excluded). Then it exports each benchmark's statement with the openings of its claims
+(`membership_statement` and `mldsa_statement`, a proof of their own; `recursion_statement`, from the same trace) and runs `mobile/aggregate` on each `REPEAT` times interleaved
 (every opening proven in one leanVM proof, the default memory mode, `LEANVM_NUM_THREADS` threads; each run the median
 of 5 warm proofs). Then the gas (`gas_report`, `real_end_to_end`) and the EIP's table: the prover column is the proof
 plus the aggregation, each with its median time and peak memory, then the calldata, the PIOP gas, the claims and the

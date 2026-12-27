@@ -26,10 +26,10 @@ The end statements of the ML-DSA-87 benchmark, for the circuit built for OpenSSL
   bytes accepts for OpenSSL's public key bytes on every `M′` whose `μ = H(H(pk, 64) ‖ M′, 64)` is the cells' `μ`
   (`spellsSignatureBytes_of`: `Mldsa.Fips.verifyInternal_sigEncode`, `z`'s range from `zCoeffOf`, the key's length
   and its expansion to the circuit's key from `pkKeyCheck`);
-- **`modelIsDeployed`**: given the evaluated `deployedIndexCheck`, the experiment's honest index commitment with
+- **`indexIsDeployed`**: given the evaluated `deployedIndexCheck`, the experiment's honest index commitment with
   Keccak-f[1600] is the deployed constant (`Security.Mldsa.IndexIsDeployed`); the PIOP contract's function
-  (`Spec.Mldsa.verifyFrame`) is by definition v5p's verifier at Keccak-f[1600] and that constant, so the model is the
-  deployment, as membership's `Membership.Contract.modelIsDeployed`.
+  (`Spec.Mldsa.verifyFrame`) is by definition v5p's verifier at Keccak-f[1600] and that constant (membership's
+  `Membership.Contract.modelIsDeployed` also proves its contract computes it; v5p's is tested).
 
 Every hypothesis is an evaluated check (`Checks`, `pkKeyCheck`, `deployedIndexCheck`), which
 `lake exe mldsa-soundness-check` evaluates on the deployed key.
@@ -188,13 +188,14 @@ theorem knowledgeSoundness_bytes (hc : Checks) (hpk : pkKeyCheck () = true) (adv
     ⟨hacc, fun ⟨claim, hcl, hsat, hsp⟩ => hne ⟨claim, hcl, hsat, spellsSignatureBytes_of hpk hsp⟩⟩).trans
     (knowledgeSoundness hc adversary Q hQ)
 
-/-! ## The model is the deployment -/
+/-! ## The deployed index commitment is the model's -/
 
-/-- **The model is the deployment**, given the evaluated `deployedIndexCheck` (`lake exe mldsa-soundness-check`): the
-deployed index commitment is the game's setup's with Keccak-f[1600] (`Security.Mldsa.IndexIsDeployed`, by
+/-- **The deployed index commitment is the model's**, given the evaluated `deployedIndexCheck`
+(`lake exe mldsa-soundness-check`): it is the game's setup's with Keccak-f[1600] (`Security.Mldsa.IndexIsDeployed`, by
 `deployedIndexCheck_iff`). The PIOP contract's function (`Spec.Mldsa.verifyFrame`) is by definition v5p's verifier over
-a permutation at Keccak-f[1600] and that commitment (`Plain.Model.piop`'s at the deployed data). -/
-theorem modelIsDeployed (h : Security.Mldsa.deployedIndexCheck () = true) : Security.Mldsa.IndexIsDeployed :=
+a permutation at Keccak-f[1600] and that commitment (`Plain.Model.piop`'s at the deployed data); that the contract
+computes it is tested, not proved. -/
+theorem indexIsDeployed (h : Security.Mldsa.deployedIndexCheck () = true) : Security.Mldsa.IndexIsDeployed :=
   Security.Mldsa.deployedIndexCheck_iff.1 h
 
 end Mldsa.Soundness

@@ -31,7 +31,7 @@ abbrev keccakF : Build.WireState → GbM Build.WireState := gates.keccakF
 /-- `RATE`: SHAKE256's rate in bits. -/
 def shakeRate : Nat := 1088
 
-/-- `shake256`'s padded message: the message's bits, zeros to `blocks · 1088` bits (`blocks = ⌊len / 1088⌋ + 1`),
+/-- `Gates::shake`'s padded message: the message's bits, zeros to `blocks · 1088` bits (`blocks = ⌊len / 1088⌋ + 1`),
 SHAKE256's padding with its suffix, `0x1F` at the message's end (bits `len … len + 4` one) and `0x80` in the last
 block's last byte (bit `blocks · 1088 − 1` one). -/
 def shakePad (message : Array Src) : Array Src :=
@@ -43,7 +43,7 @@ def shakePad (message : Array Src) : Array Src :=
     else if i.val = total - 1 then .one
     else .zero
 
-/-- `shake256`: SHAKE256 of `message` (its bits in byte order, low bit first; the Rust asserts whole bytes), read to
+/-- `Gates::shake`: SHAKE256 of `message` (its bits in byte order, low bit first; the Rust asserts whole bytes), read to
 `outBits ≤ 1088` bits (at most one block, asserted): each block XORed into the state (lane `b / 64`, bit `b % 64`),
 then Keccak-f[1600]; the output the state's first `outBits` bits. -/
 def shake256 (message : Array Src) (outBits : Nat) : GbM (Array Src) := do

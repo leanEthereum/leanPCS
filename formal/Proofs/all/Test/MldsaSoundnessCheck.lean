@@ -21,7 +21,7 @@ import Fast.Copy
 - `pkKeyCheck ()` (OpenSSL's public key `Data.pkHex` has `pkBytes` bytes and FIPS 204's `expandKey (pkDecode pk)` of
   it is the circuit's key);
 
-and the hypothesis of `Mldsa.Soundness.modelIsDeployed`: `Security.Mldsa.deployedIndexCheck ()`
+and the hypothesis of `Mldsa.Soundness.indexIsDeployed`: `Security.Mldsa.deployedIndexCheck ()`
 (`Security.Mldsa.IndexIsDeployed` decided, by `deployedIndexCheck_iff`: leanPCS's commitment with Keccak-f[1600] of
 `plainIndexWords σ`, by the Lean's prover, is the deployed `Spec.Mldsa.Circuit.Data.indexCommitment`, which
 `crates/mldsa/circuit/tests/lean_circuit_dump.rs` writes from `circuit::setup`). The check is defined in

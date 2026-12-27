@@ -21,7 +21,7 @@ without `val`).
 the constants built (`konst`'s cache, keyed by the constant's word) and the squares built of a cell (`squares`'s
 cache, keyed by the cell's row). `ok` records the Rust's assertions that do not depend on a value (the bounds of every
 exponent integer within `2^62`, a scaled or reduced integer nonnegative, `gt_const`'s constant within its bits,
-`squares` of a row, `int_from_bits`' lengths, `shake256`'s lengths): it stays `true` exactly when the Rust's
+`squares` of a row, `int_from_bits`' lengths, `Gates::shake`'s lengths): it stays `true` exactly when the Rust's
 recording pass would not panic on them.
 
 **The gadgets**, each a definition, as the Rust's methods: `row`, `bit`, `bits`, `free`, `assertEq`; on bits `not`,
@@ -306,7 +306,7 @@ def reduce (p : ExpInt) (q : Int) (tbits : Nat) : GbM ExpInt := do
   assertIntEq p sum
   return t
 
-/-- `reduce_scaled`: `ζ · b = t + q k`, returns `t`. -/
+/-- `reduce(scale(b, ζ))` (the NTT's butterfly, `circuit.rs`'s `ntt`): `ζ · b = t + q k`, returns `t`. -/
 def reduceScaled (b : ExpInt) (zeta : Nat) (q : Int) (tbits : Nat) : GbM ExpInt := do
   reduce (← scale b zeta) q tbits
 

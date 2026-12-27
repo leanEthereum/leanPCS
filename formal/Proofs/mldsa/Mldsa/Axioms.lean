@@ -26,5 +26,5 @@ Every declaration of `Mldsa`'s modules depends on `propext`, `Classical.choice` 
 /-- info: 'Mldsa.Soundness.knowledgeSoundness_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Mldsa.Soundness.knowledgeSoundness_bytes
 
-/-- info: 'Mldsa.Soundness.modelIsDeployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Mldsa.Soundness.modelIsDeployed
+/-- info: 'Mldsa.Soundness.indexIsDeployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Mldsa.Soundness.indexIsDeployed

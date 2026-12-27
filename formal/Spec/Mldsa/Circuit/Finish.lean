@@ -15,8 +15,9 @@ slots (`0`, `1`, `3`, then row `r` at `3 + r`), linking the larger root under th
 (`Spec.Membership.wiring`: every row's `V` cell in row order, then every reading cell in row order, roles `X, Y, C`).
 Without equalities this is membership's wiring.
 
-**`Gb::finish`** replays the gadgets' rows into a `quotient` builder (a bit row as `input`, every other as `row`:
-the same rows, the bits its inputs), asserts the recorded equalities, and closes it as membership's `finish`
+**`Gb::finish`**: the Rust's `Gb` records each row into its `quotient` builder as it goes; here the gadgets' rows are
+replayed into one at the end (a bit row as `input`, every other as `row`: the same rows, the bits its inputs), the
+recorded equalities asserted, and it is closed as membership's `finish`
 (`Spec.Membership.finish`: the packing rows, the anchors, idle rows, the random rows) with the wiring above.
 -/
 
@@ -127,14 +128,15 @@ def QBuilder.finish (logRows : Nat) (public_ : List (List Src)) (b : QBuilder) :
 def Gb.isBit (g : Gb) : Array Bool :=
   g.bitRows.foldl (fun f r ↦ f.set! r true) (Array.replicate (publicRows + g.rows.size) false)
 
-/-- `Gb::finish`'s replay step for the gadgets' row `i` (row `8 + i`): `input` if it is a bit row, else `row`. -/
+/-- The replay step for the gadgets' row `i` (row `8 + i`): `input` if it is a bit row, else `row`. -/
 def Gb.replayStep (g : Gb) (isBit : Array Bool) (b : QBuilder) (i : Nat) : QBuilder :=
   if isBit.getD (publicRows + i) false then
     { b with rows := b.rows.push ⟨.row (publicRows + i), .row (publicRows + i), .row (publicRows + i)⟩,
              inputs := b.inputs.push (publicRows + i) }
   else { b with rows := b.rows.push (g.rows.getD i idle) }
 
-/-- `Gb::finish`'s replay: a `quotient` builder holding the anchors, then every row of the gadgets in order. -/
+/-- The replay: a `quotient` builder holding the anchors, then every row of the gadgets in order (the Rust's builder at
+`Gb::finish`). -/
 def Gb.replay (g : Gb) : QBuilder :=
   (List.range g.rows.size).foldl (g.replayStep g.isBit) ⟨Array.replicate publicRows idle, #[], #[]⟩
 

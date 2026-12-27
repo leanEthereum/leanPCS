@@ -1,6 +1,6 @@
 #!/bin/sh
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-# Reproduces the EIP draft's benchmarks (eip-draft_leanPCS.md, "Benchmarks"): `sh bench.sh`.
+# Reproduces the EIP draft's benchmarks (eip-draft_leanPCS.md, "Benchmarks"), 1 and 2, and ML-DSA-87, 3: `sh bench.sh`.
 #
 # 1. Zero-knowledge SHAKE256-320 Merkle membership (v5g, docs/membership.md): the prover's time, then the
 #    contract's gas.
@@ -19,9 +19,10 @@
 # every opening of a statement is proven in one leanVM proof (`aggregate`, leanVM's aggregation, its default memory
 # mode).
 #
-# It ends with the figures of the EIP draft's table: the prover column, the proof plus the aggregation of its
-# openings; the proof's and the aggregation's times and peak memory; the calldata (the proof frame's transcript), the
-# PIOP column (the PIOP contract's execution gas in the pure context), the claims and the total.
+# It ends with the figures of the EIP draft's table, and ML-DSA-87's: the prover column, the proof plus the
+# aggregation of its openings; the proof's and the aggregation's times and peak memory; the calldata (the proof
+# frame's transcript), the PIOP column (the PIOP contract's execution gas in the pure context), the claims and the
+# total.
 #
 # It prints only the measured times and that table; every command's output goes to $BENCH_DIR/logs.
 #
@@ -159,7 +160,7 @@ grouped() { awk -v n="$1" 'BEGIN { s = ""; while (length(n) > 3) { s = "," subst
 aggregation_time() { cat "$logs"/aggregate-$1.* | awk '/^aggregated/ { for (i = 1; i <= NF; i++) if ($i == "median")
     print $(i + 3) }' | median; }
 aggregation_memory() { cat "$logs"/aggregate-$1.* | awk '/^aggregated/ { print $(NF - 1) }' | sort -g | tail -n 1; }
-# A line of the EIP draft's table (`row <label> <proof s> <proof memory> <aggregation s> <aggregation memory> <gas log>
+# A line of the table (`row <label> <proof s> <proof memory> <aggregation s> <aggregation memory> <gas log>
 # <BENCH name>`).
 row() {
     awk -v l="$1" -v p="$2" -v m="$3" -v a="$4" -v am="$5 GB" -v c="$(bench "$6" "$7" claims)" \
@@ -174,7 +175,7 @@ m_prover=$(prover_total membership)
 m_memory=$(cat "$logs"/membership.* | awk -F: '/^peak after index/ { split($2, p, "/"); printf "%.2f\n", p[3] }' |
     sort -g | tail -n 1)
 echo
-echo "== The EIP draft's table ($repeat run(s), medians; leanVM at $xmss signatures)"
+echo "== The benchmarks' table: the EIP draft's and ML-DSA-87 ($repeat run(s), medians; leanVM at $xmss signatures)"
 echo "   prover = proof + aggregation (every opening of the statement proven in one leanVM proof); peak resident memory"
 echo "   total gas = what the proof frame adds to its transaction (the larger of its calldata floor and its calldata"
 echo "   and execution gas, plus PCS_GAS); without the 21,000 base, EIP-8141's per-transaction and per-frame costs, and"

@@ -5,7 +5,7 @@
 The Lean states the deployed protocols of this commit (`Spec/`: the Rust transcribed, checked against it by the
 differential runners), their security statements (`Security/`) and proves them (`Proofs/`): membership v5g, π1-rec4,
 π2v12 in its two folds (D8t's fold values, S32's block fold) and the recursion, every PCS claim opened by leanPCS,
-every proof a proof frame of the EIP draft.
+every proof a proof frame of the EIP draft; and the ML-DSA-87 benchmark on v5p ("ML-DSA-87 and v5p").
 
 ## What is proved
 
@@ -216,7 +216,7 @@ and runners use; it is this repository's code, maintained here. The construction
 
 | Directory | Lake package | Library | Contents |
 |---|---|---|---|
-| `Spec/` | `spec` | `Spec` | computable definitions, Lean core and `Std` only: the fields (`Spec.Field`: `K`, `E`), Keccak, the ISA (`Spec.LeanIsa`), leanPCS's verifier and prover (`Spec/{Verifier,Prover}`, `Spec.LeanPcs`), `Spec.Bytes`, `Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `Spec.Chacha`, `Spec.Evm.*` (recorded graphs, `run`), `Spec.Membership.*`, `Spec.KeccakVm.*`, `Spec.Pi1.*`, `Spec.Pi2.*`, `Spec.Recursion` |
+| `Spec/` | `spec` | `Spec` | computable definitions, Lean core and `Std` only: the fields (`Spec.Field`: `K`, `E`), Keccak, the ISA (`Spec.LeanIsa`), leanPCS's verifier and prover (`Spec/{Verifier,Prover}`, `Spec.LeanPcs`), `Spec.Bytes`, `Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `Spec.Chacha`, `Spec.Evm.*` (recorded graphs, `run`), `Spec.Membership.*`, `Spec.KeccakVm.*`, `Spec.Pi1.*`, `Spec.Pi2.*`, `Spec.Recursion`, `Spec.Plain.*`, `Spec.Mldsa.*` |
 | `Security/` | `security` | `Security` | the random-permutation model (`Security.Rpm`), leanPCS's statements (`Security.LeanPcs`), and `Security.{Frame,Membership,Pi1,Recursion,Contracts,EipTheorems}`; the ML-DSA-87 benchmark's (`Security.Plain`, `Security.Mldsa`, `Security.MldsaIndex`) |
 | `Proofs/fast` | `fast` | `Fast` | the proved fast forms of the specification's Keccak and `K`'s product, swapped in for compilation (`@[csimp]`), and the copier the runners use (`Fast.Copy`) |
 | `Proofs/leanpcs` | `leanpcs` | `LeanPcs` | leanPCS's proofs and `LeanPcs.theorems_hold`: extraction (`LeanPcs.Sound`), completeness (`LeanPcs.Complete`), zero knowledge (`LeanPcs.Zk`: the chain in any masked layout and environment, `LeanPcs.Zk.Masked`, at leanPCS's own layout), on WHIR's (`LeanPcs.Protocol.Whir`), the random permutation and the sponges (`LeanPcs.Common`), the fields' facts (`LeanPcs.Field`, …), the honest prover's (`LeanPcs.WhirProver`, on `Spec.Prover`); the axiom audit (`LeanPcs.AxiomAudit`) |
@@ -255,8 +255,8 @@ systemd-run --scope -p MemoryMax=56G lake build \
   Plain Mldsa Test
 ```
 
-From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 12,205 jobs, about 3 min (182 s) on 32 threads of an AMD EPYC 9355P (its critical path,
+From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above without
+`Plain Mldsa` and every executable of `Test/` is 12,205 jobs, about 3 min (182 s) on 32 threads of an AMD EPYC 9355P (its critical path,
 through `Pi1.Ids` and `Pi1.Complete`, about 160 s). A module is rebuilt when the public part of one it imports changes:
 an edit to a comment rebuilds its module alone; a new statement in a low module (`Base.Facts`) rebuilds the 649
 modules above it, about 2 min (110 s). Build from `Proofs/all` only: Lake reads `packagesDir` of the root package alone.
@@ -279,12 +279,13 @@ file against its built imports, and takes options (`-DwarningAsError=false`).
 package by package in dependency order (`Spec`, `Security`, `Fast`, `LeanPcs`, then `Base`, `PcsUse`, `KeccakVmProofs`,
 `Membership`, `Pi1`, `Pi2`, `Recursion`, `Plain`, `Mldsa`, `EipFormal`, `Test`) and repair the first failing package
 before the next: a failure downstream of a broken module says nothing. Within a package repair first the failing modules
-none of whose imports fail. The common breakages are local by construction: - a renamed or deprecated lemma: warnings
-are errors, and the deprecation names the replacement; - a `simp only [...]` whose list lost a lemma (renamed, or its
-form changed): the error shows the goal left; - a kernel evaluation (`decide +kernel` on deployed data) or a `rfl` that
-a changed library definition slows or breaks: these sit in their own theorems, next to the data they check; - an axiom
-acquired: the package's audit (`<Package>/Axioms.lean`) fails, naming each declaration and its axioms beyond the three;
-the end theorems' axioms, pinned in the same files, show whether it reaches them.
+none of whose imports fail. The common breakages are local by construction:
+- a renamed or deprecated lemma: warnings are errors, and the deprecation names the replacement;
+- a `simp only [...]` whose list lost a lemma (renamed, or its form changed): the error shows the goal left;
+- a kernel evaluation (`decide +kernel` on deployed data) or a `rfl` that a changed library definition slows or breaks:
+  these sit in their own theorems, next to the data they check;
+- an axiom acquired: the package's audit (`<Package>/Axioms.lean`) fails, naming each declaration and its axioms
+  beyond the three; the end theorems' axioms, pinned in the same files, show whether it reaches them.
 
 **Conventions**, so that a change breaks one place, visibly:
 - `simp` without `only` only where it closes the goal; elsewhere `simp only [...]` (`simp?` gives the list) or
@@ -355,6 +356,7 @@ result is below the table.
 | `lake exe pi2-circuit-diff graph G C… \| sponge C… \| pad P \| deployed` | `Spec.Pi2.Compile`: the compiler's circuit of π1's recording `G` at each width = the Rust's, line for line (regions, blocks, ports, calls, `σ`'s hash, the digest); D8t's and S32's sponges; `pad_counts`; `deployed`: `Spec.Recursion.deploymentsAgree`, the circuit `Spec.Pi2.compile` makes of `Spec.Pi1.Data.graph` (and `graph8`) = the generated instances' (`Spec.Pi2.Data`), with their encoded claims, and π1's contract IVs = `Spec.Pi1.contractIv` | written on demand: `LEAN_CIRCUIT_OUT=DIR cargo test --release -p leanvm_rec --test lean_circuit_keccak -- --ignored` (and `--test lean_d8_circuit -- --ignored`, `--test lean_pad_counts`) |
 | `lake exe pi2-prover-diff [--open] FILE…` | `Spec.Pi2.proveWitnessWith`, `streamWith` and the witness plan, π2's honest prover, against the Rust's byte for byte: on the example vectors (the compiler's example circuit at `2^10` and `2^11` positions: the layout, the setup's root, the IV, the stream, the claims and openings); on a real proof (`keccak8_rec4`, D8t or S32): the plan's circuit, the witness and `W`'s words against the Rust's fingerprints, the public reads, the stream, with `--open` the openings | checked in: `Test/Pi2ProverVectors/` (`crates/leanvm/rec/tests/lean_pi2_prover.rs`: `lean_pi2_prover_vectors`, `lean_pi2_prover_real`) |
 | `lake exe pi2-setup-check` | π2's setup commitments computed in Lean (`Spec.Pi2.setupWords`, leanPCS's prover) = the deployed ones (`decide` of `Security.Contracts.Pi2SetupHolds`, the hypothesis `pi2Setups` at 128 signatures) | none |
+| `lake exe mldsa-soundness-check`, `mldsa-circuit-check`, `mldsa-wire-check`, `mldsa-fips204-diff`, `plain-differential VECTORS` | ML-DSA-87 and v5p: "ML-DSA-87 and v5p" below | checked in, generated by `crates/mldsa/circuit/tests/{lean_circuit_dump,lean_fips204_vectors}.rs` (`mldsa_circuit_data_is_current`, `mldsa_fips204_lean_is_current` fail when stale); `VECTORS`: `cargo run --release -p quotient --example v5z_statement_vectors -- VECTORS --plain` |
 | `lake exe pi1-setup-check TRACE` | π1's setup commitments computed in Lean from the program of leanVM's trace (`Spec.Pi1.setupWords`, leanPCS's prover) = `setupReference` and `setupBench8`, the program in scope (`decide` of `Security.Contracts.Pi1SetupsHold`, the hypothesis `pi1Setups`) | leanVM's execution trace (`bytecode.bin`, `meta.txt`), written by `bench.sh` (`LEANVM_TRACE_DUMP`), at 8 or 128 signatures |
 
 **Compiled with the fast forms.** The statement is compiled as written: `K`'s product bit by bit, the Keccak round as
@@ -418,7 +420,7 @@ A runner starts in under a second: the statement's costly constants are function
 and `pi2-witness-check` build the deployments they check when they start (about 8 s, the circuits' `σ`).
 
 The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha_vectors`, `lean5`, `lean_eip_vectors`,
-`lean_statement_keccak`, `lean_evm_graph`, `lean_graph_keccak`).
+`lean_statement_keccak`, `lean_evm_graph`, `lean_graph_keccak`, `lean_circuit_dump`, `lean_fips204_vectors`).
 
 ## Membership v5g: knowledge soundness (`Proofs/membership`)
 
@@ -632,7 +634,7 @@ Fiat–Shamir heuristic, as for π1 on its own (π2's term is a proved bound). T
 
 ## ML-DSA-87 and v5p (`Proofs/plain`, `Proofs/mldsa`)
 
-Not deployed and not part of `EipFormal.theorems_hold`: ML-DSA-87 verification (FIPS 204) as a circuit of
+Not among the EIP draft's benchmarks and not part of `EipFormal.theorems_hold`: ML-DSA-87 verification (FIPS 204) as a circuit of
 membership's gate over `K`, proven by **v5p**, membership's v5z without zero knowledge, on v5g's chain (the label
 `quotient-v5p-plain ‖ IV ‖ resolved claim`, `t` and `r` of one wide step; `docs/mldsa.md`). Each package
 audits its axioms (`Plain/Axioms.lean`, `Mldsa/Axioms.lean`: `[propext, Classical.choice, Quot.sound]`). `Spec.Plain`
@@ -648,7 +650,7 @@ from membership's.
 | cells satisfying the circuit for OpenSSL's key (`deployed ()`) at five words spell a `64`-byte `μ` and a signature (`Spec.Mldsa.Circuit.muOf`, `sigOf`: read off their wires) that FIPS 204's Verify_internal accepts on `μ`, the words `h40("mldsa87-msg", μ)`'s (`Security.Mldsa.SpellsSignature`) | `Mldsa.Soundness.relation_of_sat` | exact | `deployedOkCheck`, `deployedWireCheck`, `deployedKeyBoundCheck` |
 | an accepted frame's extracted cells satisfy the circuit and spell a `64`-byte `μ` whose `h40("mldsa87-msg", μ)`'s five words are the statement's words (the frame's message's) and a signature valid on it for the circuit's key (`Security.Mldsa.BreaksWith (SpellsSignature (fipsKey key))`) | `Mldsa.Soundness.knowledgeSoundness` | `ksBound Q`, 157.29 bits | `Checks` (the three above, `permCheck`, `poleCheck` on `deployedSigma ()` computed in Lean) |
 | on bytes: an accepted frame's extracted cells satisfy the circuit and spell a `64`-byte `μ` whose `h40("mldsa87-msg", μ)`'s five words are the statement's words and a signature whose encoding by FIPS 204's sigEncode (`Spec.Mldsa.Fips204.sigEncode`, Algorithm 26 with BitPack and HintBitPack) is `sigBytes` = 4,627 bytes that ML-DSA.Verify_internal on bytes (`Spec.Mldsa.Fips204.verifyInternal`) accepts for OpenSSL's public key `pk` on every `M′` with `H(H(pk, 64) ‖ M′, 64) = μ` (`Security.Mldsa.BreaksWith (SpellsSignatureBytes pk)`); from `knowledgeSoundness` by `Mldsa.Fips.verifyInternal_sigEncode` (sigDecode inverts sigEncode on signatures with `λ/4` bytes of `c̃`, `z` in `[−γ1 + 1, γ1]` and at most `ω` hint ones: `sigDecode_sigEncode`, `hintBitUnpack_hintBitPack`; `verifyMu` gives the first and the last, `zCoeffOf` the second) | `Mldsa.Soundness.knowledgeSoundness_bytes` | `ksBound Q`, 157.29 bits | `Checks`, `pkKeyCheck` (`pk`'s `2,592` bytes, and `expandKey (pkDecode pk)` the circuit's key) |
-| the deployed index commitment `Spec.Mldsa.Circuit.Data.indexCommitment` is the game's honest one (`Security.Mldsa.IndexIsDeployed`: leanPCS's commitment with Keccak-f[1600] of `plainIndexWords σ`); the PIOP contract's function (`Spec.Mldsa.verifyFrame`) is by definition the model's verifier at Keccak-f[1600] and that commitment | `Mldsa.Soundness.modelIsDeployed` | exact, evaluated (`deployedIndexCheck_iff`) | `deployedIndexCheck` |
+| the deployed index commitment `Spec.Mldsa.Circuit.Data.indexCommitment` is the game's honest one (`Security.Mldsa.IndexIsDeployed`: leanPCS's commitment with Keccak-f[1600] of `plainIndexWords σ`); the PIOP contract's function (`Spec.Mldsa.verifyFrame`) is by definition the model's verifier at Keccak-f[1600] and that commitment | `Mldsa.Soundness.indexIsDeployed` | exact, evaluated (`deployedIndexCheck_iff`) | `deployedIndexCheck` |
 
 `relation_of_sat` composes, along the builder's `run` (`Mldsa.Run.spec_run`): the circuit's wiring gives a valuation
 of its sources (`Mldsa.Wire`); every gadget's specification on the builder (`Mldsa.Link`) from what each piece proves
@@ -657,7 +659,7 @@ gives `w = w'_approx` (`Mldsa.Ntt`), the decomposition and UseHint, `z`'s range,
 SampleInBall (`Mldsa.Ball`), SHAKE256 (`Mldsa.Shake`); the sections (`Mldsa.Run.Inputs`, `Mldsa.Run.Hash`,
 `Mldsa.Run.Main`); and FIPS 204's `verifyMu` (`Spec.Mldsa.Fips204`) from the parts (`Mldsa.Fips.verifyMu_of_circuit`).
 
-**Evaluated** (`lake exe mldsa-soundness-check`, the AMD EPYC 9355P, 58.5 s, 5.1 GB): `pkKeyCheck` (OpenSSL's public
+**Evaluated** (`lake exe mldsa-soundness-check`, the AMD EPYC 9355P, 62 s, 5 GB): `pkKeyCheck` (OpenSSL's public
 key, `Spec.Mldsa.Circuit.Data.pkHex`, generated from the vector file: its `2,592` bytes and its expanded key) 18 ms,
 `deployedKeyBoundCheck` 0 ms, `deployedOkCheck` (the builder's value-free assertions, `build`'s flag) 1.9 s,
 `deployedWireCheck` (a cycle certificate of the wiring) 3.1 s, `permCheck` 0.6 s, `poleCheck` 2.0 s,
@@ -676,6 +678,6 @@ wiring that passes `permCheck` and fails `poleCheck`).
 **Not covered**: that the `μ` is a consumer's: the frame carries only `h40("mldsa87-msg", μ)`, so from the extracted
 `μ` to the one a consumer computed rests on SHAKE256-320's collision resistance at the fixed Keccak-f[1600], which no
 theorem bounds; the plain contract (`evm::v5z::contract_with(Variant::Plain, …)`) against its function
-`Spec.Mldsa.verifyFrame` (tested against the Rust verifier on every input bit; membership's contract is proved to be its
-verifier); every key (the `ok` flag is evaluated at the deployed key, not
+`Spec.Mldsa.verifyFrame` (tested against the Rust verifier on every input bit on a small circuit at `2^17` rows, and on
+the honest frame at `2^23`; membership's contract is proved to be its verifier); every key (the `ok` flag is evaluated at the deployed key, not
 proved for all); the random-permutation model and Fiat–Shamir, as for membership.

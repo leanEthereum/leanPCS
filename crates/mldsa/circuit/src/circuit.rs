@@ -1,9 +1,10 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The ML-DSA-87 verification circuit (`docs/mldsa.md`), built for one public key: its expanded `Â` and
 //! `t̂ = NTT(t1·2^d)` are constants of the wiring. The public value is `msg = h40("mldsa87-msg", μ)` (five `K`-words,
-//! membership's pins); the signature `(c̃, z, h)` is the witness. The circuit is satisfiable iff some signature passes
-//! FIPS 204's Verify_internal on `μ` (the external-μ form): `‖z‖∞ < γ1 − β`, at most `ω` hints, and
-//! `c̃ = H(μ ‖ w1Encode(UseHint(h, NTT⁻¹(Â∘NTT(z) − NTT(c)∘t̂))), 64)` with `c = SampleInBall(c̃)`.
+//! membership's pins); the signature `(c̃, z, h)` is the witness. The circuit is satisfiable only if some signature
+//! passes FIPS 204's Verify_internal on `μ` (the external-μ form): `‖z‖∞ < γ1 − β`, at most `ω` hints, and
+//! `c̃ = H(μ ‖ w1Encode(UseHint(h, NTT⁻¹(Â∘NTT(z) − NTT(c)∘t̂))), 64)` with `c = SampleInBall(c̃)`; and by every such
+//! signature whose SampleInBall reads within `SHAKE256(c̃)`'s first block ([`Witness::new`]).
 //!
 //! **How.** `c̃` is not an input: it is `H`'s output, from which SampleInBall makes `c`. The witness gives `w'_approx`
 //! as its decomposition `(r1, r0)` (bits, the unique one: `r1 ∈ [0, 16)`, `r0 ∈ (−γ2, γ2]`, or `[−γ2, γ2]` when
@@ -46,7 +47,7 @@ pub struct Witness {
 impl Witness {
     /// The witness of `sig` on `μ` under `key`, if it verifies, its `z` is centred (as decoded: `|z| ≤ ZMAX`, which
     /// verification checks only mod `q`), and its SampleInBall reads within the first block of `SHAKE256(c̃)` (all but
-    /// about `2^-50` of signatures; the signer re-signs the others).
+    /// about `2^-88` of signatures; the signer re-signs the others).
     pub fn new(key: &ExpandedKey, mu: &[u8; 64], sig: &Signature) -> Option<Self> {
         let trace = verify_mu(key, mu, sig)?;
         let centred = sig.z.iter().flatten().all(|x| x.abs() <= ZMAX);

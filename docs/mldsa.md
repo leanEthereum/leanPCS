@@ -20,13 +20,15 @@ benchmark. Code: `crates/mldsa/circuit` (ML-DSA-87, the circuit, its witness;
 - **Witness**: the signature `(c̃, z, h)`, which need not be hidden: hence v5p (§3).
 - **Relation**: some signature passes Verify_internal on `μ` (FIPS 204, Algorithm 8): `‖z‖∞ < γ1 − β`, at most `ω`
   hints, and `c̃ = H(μ ‖ w1Encode(UseHint(h, NTT⁻¹(Â∘NTT(z) − NTT(c)∘t̂))), 64)` with `c = SampleInBall(c̃)`.
-- **Reference**: `crates/mldsa/circuit/src/mldsa.rs`, written from FIPS 204, byte-identical to OpenSSL 3.6.2
-  (`tests/openssl.rs`: the public key from the seed, the deterministic signature, both signatures accepted).
+- **Reference**: `crates/mldsa/circuit/src/mldsa.rs`, written from FIPS 204, tested against OpenSSL 3.6.2 on one key
+  (`tests/openssl.rs`: the same public key from the seed, the same deterministic signature, both signatures
+  accepted).
 
 ## 2. Circuit (`crates/mldsa/circuit/src/{gadgets,circuit}.rs`)
 
-Membership's rows `V = Y + C + X·C` and its wiring, with one addition to `quotient::circuit::Builder`: an assertion
-`assert_eq(a, b)` puts two sources on one cycle (a union-find over the sources at `finish`). The builder `Gb` records
+Membership's rows `V = Y + C + X·C` and its wiring, with two additions to `quotient::circuit::Builder`: an assertion
+`assert_eq(a, b)` puts two sources on one cycle (a union-find over the sources at `finish`), and a free cell
+(`Builder::cell`). The builder `Gb` records
 each row's value as it goes; its Keccak-f and SHAKE256 are membership's (`quotient::circuit::Gates`, the rows they
 emit the same). A bit is an input row (`v² = v`), a free cell a row `(0, self, 0)` (`Gb::free`).
 
@@ -45,7 +47,7 @@ emit the same). A bit is an input row (`v² = v`), a free cell a row `(0, self, 
   `c̃` is not an input: it is `H`'s output.
 - **SampleInBall** on the block's 128 bytes: a 9-bit counter `i`, a one-hot count of the accepted bytes, the `t`-th
   accepted byte selected by the count and packed into a `K` word, 60 steps of a 256-wide one-hot swap. A signature
-  whose SampleInBall reads past the block (about `2^-50`) is not provable; the signer re-signs.
+  whose SampleInBall reads past the block (about `2^-88`) is not provable; the signer re-signs.
 
 Rows (`cargo test --release -p mldsa_circuit --test circuit -- --nocapture`): **5,201,163 of `2^23`** — the NTTs
 2.92M (z 1.28M, c 0.18M, w 1.46M), Keccak 1.27M (11 Keccak-f), the pointwise check 0.41M, `w`'s decomposition and
@@ -65,8 +67,8 @@ allows `2^23` (`Variant::Plain.max_log_rows()`).
 ## 4. Figures
 
 The frame, its gas, the contract's code, the soundness and the EPYC's prover: AGENTS.md, "Numbers" (the ML-DSA-87
-column). End to end on an Apple M4 Max, 8 threads (the median of 3, 2026-12-27): **2.5 s**, the proof 2.12 s (the
-witness 0.04, the reduction 1.45, the openings 0.62; peak 7.45 GiB) and the aggregation of its three openings
+column). End to end on an Apple M4 Max, 8 threads (the median of 3, 2026-12-27): **2.55 s**, the proof 2.12 s (each
+stage's median: the witness 0.04, the reduction 1.45, the openings 0.62; peak 7.45 GiB) and the aggregation of its three openings
 (`mobile/aggregate`) 0.43 s (2.47 GB). The setup a key: the circuit 0.10 s, the index 0.68 s. The three claims are on
 `W` (`2^25` words), the key's index (`2^25`) and `T` (`2^28`).
 
@@ -87,19 +89,20 @@ Each statement, its bound and its hypotheses: [`formal/README.md`](../formal/REA
   bounds (`Mldsa.Exp`), the lazy NTT is Algorithm 41 mod `q` and the pointwise check gives `w = w'_approx`
   (`Mldsa.Ntt`), the decomposition, UseHint, `z`'s range and the hints' weight (`Mldsa.Bits`), SampleInBall
   (`Mldsa.Ball`), SHAKE256 (`Mldsa.Shake`), against FIPS 204 in Lean (`Spec.Mldsa.Fips204`; `mldsa-fips204-diff`, 388
-  cases against the Rust and OpenSSL).
+  cases: 361 against the Rust and OpenSSL, 27 sigEncode round trips).
 - **The end theorems** (`Mldsa.Soundness`, stated in `Security.Mldsa`): cells satisfying the circuit for OpenSSL's key
   spell a 64-byte `μ` and a signature that FIPS 204's `verifyMu` accepts on it, the public words
   `h40("mldsa87-msg", μ)`'s (`relation_of_sat`). So an accepted frame yields, except with probability `ksBound Q`, a
   signature whose sigEncode bytes (4,627) ML-DSA.Verify_internal accepts under OpenSSL's public key for every `M′` with
   `H(H(pk, 64) ‖ M′, 64) = μ`, ML-DSA.Verify's `M′ = 0 ‖ |ctx| ‖ ctx ‖ M` among them (`knowledgeSoundness_bytes`). The
   deployed index commitment (`Spec.Mldsa.Circuit.Data.indexCommitment`, from `circuit::setup`) is the game's honest one
-  (`modelIsDeployed`, `Security.Mldsa.IndexIsDeployed`), and the contract's function `Spec.Mldsa.verifyFrame` is by
+  (`indexIsDeployed`, `Security.Mldsa.IndexIsDeployed`), and the contract's function `Spec.Mldsa.verifyFrame` is by
   definition v5p's verifier on it. Every hypothesis is an evaluated check, all true (`mldsa-soundness-check`, about
   60 s, 5 GB).
 - **Not covered**: that `μ` is the consumer's (the frame carries only `h40("mldsa87-msg", μ)`: SHAKE256-320's
   collision resistance at the fixed Keccak-f[1600], which no theorem bounds); that the plain contract computes
-  `verifyFrame` (tested against `verify_with` on every input bit, not proved as membership's is); keys other than
+  `verifyFrame` (tested against `verify_with` on every input bit on a small circuit at `2^17` rows, and on the honest
+  frame at `2^23`; not proved as membership's is); keys other than
   OpenSSL's (the builder's assertions are evaluated at that one); quantum security.
 
 ## 6. Security and use

@@ -30,7 +30,8 @@ The experiment's setup commits the circuit's index honestly over the permutation
 constant is the setup's with Keccak-f[1600], and `deployedIndexCheck` (`Security.MldsaIndex`) decides it
 (`deployedIndexCheck_iff`; evaluated by `lake exe mldsa-soundness-check`). The PIOP contract's function
 (`Spec.Mldsa.verifyFrame`) is, by its definition, v5p's verifier at Keccak-f[1600] and that constant, the model's
-verifier (`Plain.Model.piop`) at Keccak-f[1600]: so the model is the deployment once `IndexIsDeployed` holds.
+verifier (`Plain.Model.piop`) at Keccak-f[1600]: so, once `IndexIsDeployed` holds, the model is the deployment up to the
+contract computing `verifyFrame` (tested, not proved).
 -/
 
 @[expose] public section
