@@ -38,9 +38,6 @@ def fieldsOf (text : String) : List (String × String) :=
 def toHex (b : Bytes) : String :=
   String.join (b.map fun x ↦ let s := String.ofList (Nat.toDigits 16 x.toNat); if s.length = 1 then "0" ++ s else s)
 
-/-- A hexadecimal number. -/
-def hexNat (s : String) : Nat := s.toList.foldl (fun acc c ↦ 16 * acc + hexDigit c) 0
-
 /-- The words of a space-separated list. -/
 def words (s : String) : List String := (s.splitOn " ").filter (· ≠ "")
 

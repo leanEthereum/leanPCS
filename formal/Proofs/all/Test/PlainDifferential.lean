@@ -2,7 +2,7 @@
 module
 
 public import Spec.Plain.Verifier
-public import Test.Hex
+public import Test.Reduction
 public import Test.Common
 
 /-!
@@ -20,40 +20,8 @@ open Spec Spec.Membership Spec.Field Spec.Plain
 
 namespace PlainDifferential
 
-/-- A hexadecimal number. -/
-def hexNat (s : String) : Nat := s.foldl (fun acc c ↦ 16 * acc + Test.hexDigit c) 0
-
-/-- An element `c0:c1:c2` in hex. -/
-def hexE (s : String) : E :=
-  match s.splitOn ":" with
-  | [a, b, c] => E.ofLimbs (K.ofLane (hexNat a).toUInt64) (K.ofLane (hexNat b).toUInt64) (K.ofLane (hexNat c).toUInt64)
-  | _ => 0
-
-/-- A claim's tokens: `n p_1 .. p_n value`, from position `at`. -/
-def readClaim (t : Array String) (at_ : Nat) : Claim × Nat :=
-  let n := (t.getD at_ "0").toNat!
-  (⟨(List.range n).map fun i ↦ hexE (t.getD (at_ + 1 + i) ""), hexE (t.getD (at_ + 1 + n) "")⟩, at_ + n + 2)
-
-/-- An `R` line: `log_rows index_root index_ood msg LEN stream VERDICT`. -/
-def checkR (t : Array String) : Bool :=
-  let logRows := (t.getD 1 "0").toNat!
-  let index : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes (Test.unhex (t.getD 2 "")), hexE (t.getD 3 "")⟩
-  let st : Statement := ⟨Test.unhex (t.getD 4 ""), List.replicate 32 0⟩
-  let len := (t.getD 5 "0").toNat!
-  let stream := (List.range len).map fun i ↦ hexE (t.getD (6 + i) "")
-  let at_ := 6 + len
-  match plainVerify index st stream logRows, t.getD at_ "" with
-  | none, "REJECT" => true
-  | some (cs, claims), "ACCEPT" =>
-    let commitmentOk (k : Nat) (c : Spec.LeanPcs.Commitment) : Bool :=
-      Spec.LeanPcs.digestBytes c.root == Test.unhex (t.getD (at_ + 1 + 2 * k) "") &&
-          c.oodValue == hexE (t.getD (at_ + 2 + 2 * k) "")
-    let (w, next) := readClaim t (at_ + 5)
-    let (wi, next) := readClaim t next
-    let (cp, _) := readClaim t next
-    commitmentOk 0 cs.witness && commitmentOk 1 cs.table && claims.witness == w && claims.wiring == wi &&
-      claims.copy == cp
-  | _, _ => false
+/-- An `R` line, against `plainVerify`. -/
+def checkR : Array String → Bool := Test.checkRWith plainVerify
 
 end PlainDifferential
 

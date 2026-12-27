@@ -24,6 +24,17 @@ def unhex (s : String) : Spec.Bytes :=
     | _ => []
   go s.toList
 
+/-- A hexadecimal number. -/
+def hexNat (s : String) : Nat := s.foldl (fun acc c ↦ 16 * acc + hexDigit c) 0
+
+/-- An element `c0:c1:c2` of `E` in hex (`0` if malformed). -/
+def hexE (s : String) : Spec.Field.E :=
+  match s.splitOn ":" with
+  | [a, b, c] =>
+    let k (x : String) : Spec.Field.K := Spec.Field.K.ofLane (hexNat x).toUInt64
+    Spec.Field.E.ofLimbs (k a) (k b) (k c)
+  | _ => 0
+
 end Test
 
 end

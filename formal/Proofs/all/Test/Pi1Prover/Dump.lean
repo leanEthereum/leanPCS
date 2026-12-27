@@ -18,6 +18,7 @@ phase, the combined claims) and the proof (the stream, the three claims and open
 namespace Pi1Prover
 
 open Spec Spec.Pi1 Spec.Field
+open Test (hexE)
 
 /-- A line of `meta.txt`: its key and its words. -/
 abbrev Meta := List (String × List String)
@@ -35,15 +36,6 @@ def Dump.fields (d : Dump) (key : String) : List (List String) := (d.lines.filte
 
 /-- A number field. -/
 def Dump.nat (d : Dump) (key : String) : Nat := ((d.field key).headD "0").toNat!
-
-/-- A hexadecimal number. -/
-def hexNat (s : String) : Nat := s.foldl (fun acc c ↦ 16 * acc + Test.hexDigit c) 0
-
-/-- An element `c0:c1:c2` in hex. -/
-def hexE (s : String) : E :=
-  match s.splitOn ":" with
-  | [a, b, c] => E.ofLimbs (K.ofLane (hexNat a).toUInt64) (K.ofLane (hexNat b).toUInt64) (K.ofLane (hexNat c).toUInt64)
-  | _ => 0
 
 /-- An element as `c0:c1:c2` in hex. -/
 def showE (x : E) : String :=
