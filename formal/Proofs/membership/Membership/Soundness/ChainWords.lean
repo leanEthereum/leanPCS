@@ -33,11 +33,12 @@ open Spec.LeanPcs (Digest320)
 
 section Bad
 
-variable {bad₁ : Statement → WWords → E → Prop} {bad₂ : Statement → WWords → E → TWords → E → Prop}
-  {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshBad (allBad bad₁ bad₂) T)
+variable {kit : ChainKit} {bad₁ : Statement → kit.WWords → E → Prop}
+  {bad₂ : Statement → kit.WWords → E → TWords → E → Prop} {T : LeanPcs.PermutationTranscript}
+  (hf : ¬ FreshBad (allBad kit bad₁ bad₂) T)
 include hf
 
-theorem not_freshBad {X : BadSet} (hX : ∀ L m d, X L m d → allBad bad₁ bad₂ L m d) :
+theorem not_freshBad {X : BadSet} (hX : ∀ L m d, X L m d → allBad kit bad₁ bad₂ L m d) :
     ¬ FreshBad X T := fun h ↦ hf (freshBad_mono hX h)
 
 theorem not_stable : ¬ FreshBad PcsUse.stableBad T :=
@@ -45,12 +46,12 @@ theorem not_stable : ¬ FreshBad PcsUse.stableBad T :=
 
 omit hf in
 /-- `allBad` holds `stateBad`. -/
-theorem allBad_of_state : ∀ H m d, stateBad H m d → allBad bad₁ bad₂ H m d :=
+theorem allBad_of_state : ∀ H m d, stateBad H m d → allBad kit bad₁ bad₂ H m d :=
   fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inl h)))
 
 omit hf in
 /-- `allBad` holds `oodBad`. -/
-theorem allBad_of_ood : ∀ H m d, oodBad H m d → allBad bad₁ bad₂ H m d :=
+theorem allBad_of_ood : ∀ H m d, oodBad kit H m d → allBad kit bad₁ bad₂ H m d :=
   fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inr h)))
 
 
@@ -67,16 +68,16 @@ theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ 
 
 /-- **The words the extractor reads under a named commitment** are the sole survivor's there, from the naming
 message's birth on (`PcsUse.Ood.mem_survOf`). -/
-theorem mem_survOf (hl : ¬ FreshBad lateBad T) {x : Bytes} {d : Digest320} {k : ℕ}
+theorem mem_survOf (hl : ¬ FreshBad (lateBad kit) T) {x : Bytes} {d : Digest320} {k : ℕ}
     (hb : Born T (x ++ [LeanPcs.chainTag]) d k) (hx : x.length = 104) {sh : Spec.LeanPcs.Shape}
-    (hsh : sh ∈ memShapes) {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length)
+    (hsh : sh ∈ memShapes kit) {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length)
     {log : Security.Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
     {W : Vector K (2 ^ sh.n)} (hW : LeanPcs.pcsExtractor sh ⟨r, oodAt x⟩ log = some W) :
     W ∈ survOf sh (LeanPcs.pcsEvaluations (T.take j)) r (oodAt x) :=
-  PcsUse.Ood.mem_survOf PcsUse.Ood.digestKit memNamed memShapes memShapes (not_stable hf)
+  PcsUse.Ood.mem_survOf PcsUse.Ood.digestKit memNamed (memShapes kit) (memShapes kit) (not_stable hf)
     (fun m a s hb hbad ↦ hf ⟨s, hb.1, m, a, hb.2.2, Or.inl ⟨hb.2.1, allBad_of_ood _ _ _ hbad⟩⟩)
     (fun m a s hb hbad ↦ hl ⟨s, hb.1, m, a, hb.2.2, Or.inl ⟨hb.2.1, hbad⟩⟩) hb hsh (memNamed_tagged hx hr sh) hsh
-    (memShapes_facts hsh).1.n_lt hkj hjT (known_of_named hf hb hr hkj hjT) hlog htc hW
+    (memShapes_facts kit hsh).1.n_lt hkj hjT (known_of_named hf hb hr hkj hjT) hlog htc hW
 
 end Bad
 
