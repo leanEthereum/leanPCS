@@ -3,9 +3,9 @@
 //! value, so that one pass makes the circuit (when recording) and the witness.
 //!
 //! **Rows.** `mul(a, b)` is `(a, b, b)`, `sqr(a)` `(a, a, a)`, `or` `(a, a, b)`, `andn(a, b) = b ∧ ¬a` `(a, 0, b)`;
-//! XOR, NOT, χ, Keccak-f and SHAKE256 are membership's ([`Gates`]), XOR also folding `a ⊕ a`. A **bit** is
-//! membership's input row (its three inputs its own output: `v² = v`). A **free cell** is a row `(0, self, 0)`: any `K`
-//! value, which an assertion must then pin. An **assertion** `a = b` puts both sources on one cycle of the wiring
+//! XOR, NOT, χ, Keccak-f and SHAKE256 are membership's ([`Gates`]). A **bit** is membership's input row (its three
+//! inputs its own output: `v² = v`). A **free cell** is a row `(0, self, 0)` (`Builder::cell`): any `K` value, which an
+//! assertion must then pin. An **assertion** `a = b` puts both sources on one cycle of the wiring
 //! (`quotient::circuit::Builder::assert_eq`).
 //!
 //! **Exponent integers** ([`Int`]): an integer `v` is the cell `g^v`, `g = x` the generator of `K^×`, of order
@@ -76,16 +76,6 @@ impl Gates for Gb {
             b.row(x, y, c);
         }
         self.push(v)
-    }
-
-    /// Membership's XOR, folding `a ⊕ a` too.
-    fn xor(&mut self, a: Src, b: Src) -> Src {
-        match (a, b) {
-            (Src::Zero, v) | (v, Src::Zero) => v,
-            (Src::One, v) | (v, Src::One) => self.not(v),
-            _ if a == b => Src::Zero,
-            _ => self.row(Src::Zero, a, b),
-        }
     }
 }
 
