@@ -193,7 +193,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Circuit (used of all) | 3,899,810 rows of `2^22` | π2: 14,392,008 positions of `2^24` | π2: 6,217,504 of `2^23` (the block layout) | 5,201,163 rows of `2^23` |
 | Prover, the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs) | **0.930 s** (2026-12-26, `cargo bench`, the median of 5 runs interleaved with v5e's, 0.932 s; the index's 0.27 s excluded) | **1.105 s** | **0.721 s** | **1.39 s**, the proof alone (2026-12-26, before the 2026-12-27 prover changes; `cargo bench`, the median of 5) |
 | Prover memory (peak RSS), the EPYC | **2.38 GiB** | **3.44 GB** | **1.87 GB** | **5.3 GiB** |
-| The prover end to end, the proof plus the aggregation of its openings (`mobile/aggregate`; the EIP's prover table, which has no ML-DSA-87), Apple M4 Max, 8 threads (2026-12-26, membership v5f and π2v11); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.96 + 0.44) | 2.6 s (1.79 + 0.82) | 1.9 s (1.12 + 0.82) | 2.55 s (2.12 + 0.43; 2026-12-27) |
+| The prover end to end, the proof plus the aggregation of its openings (`mobile/aggregate`; the EIP's prover table), Apple M4 Max, 8 threads (2026-12-26, membership v5f and π2v11); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.96 + 0.44) | 2.6 s (1.79 + 0.82) | 1.9 s (1.12 + 0.82) | 2.55 s (2.12 + 0.43; 2026-12-27) |
 | Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas | **157.29 bits** (v5p; its contract tested, not proved, to be its verifier) |
 
 - **The Core Ultra and the Ryzen**, before membership-v5e and π2v12: membership 1.786 s and 2.181 s;

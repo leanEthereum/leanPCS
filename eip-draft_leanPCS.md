@@ -142,15 +142,16 @@ def leanpcs_verifier(input, gas) -> bool:
 | Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 362 bytes | 28,168 | 3 | 157 bits | 152 bits |
 | Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 155 bits | none |
 | Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,865 | 6 | 155 bits | none |
+| ML-DSA-87: a FIPS 204 signature valid under one fixed public key; `msg` is a hash of the signed `μ` | 362 bytes | 28,168 | 3 | 157 bits | none |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
-| Device | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas |
-|---|---|---|---|
-| Laptop (Apple M4 Max, 8 threads) | 2.4 s | 2.6 s | 1.9 s |
-| Fast phone (Galaxy S25, 2025) | 5.6 s | 6.3 s | 4.5 s |
-| Mid-range phone (Pixel 8a, 2024) | 13.0 s | 17.3 s | 12.6 s |
-| Old phone (Pixel 3a, 2019, 4 GB) | 50.9 s | 88.3 s | 46.6 s |
+| Device | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas | ML-DSA-87 |
+|---|---|---|---|---|
+| Laptop (Apple M4 Max, 8 threads) | 2.4 s | 2.6 s | 1.9 s | 2.6 s |
+| Fast phone (Galaxy S25, 2025) | 5.6 s | 6.3 s | 4.5 s | – |
+| Mid-range phone (Pixel 8a, 2024) | 13.0 s | 17.3 s | 12.6 s | – |
+| Old phone (Pixel 3a, 2019, 4 GB) | 50.9 s | 88.3 s | 46.6 s | – |
 
 ### Why one verifier with a PIOP contract
 
