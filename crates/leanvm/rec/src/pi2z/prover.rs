@@ -28,8 +28,8 @@ use crate::pi2::verifier::{Fold, Pi2Stack, Reduced, Spec, claim, public_input_of
 /// first queries open again): the same proofs.
 const KEEP_CODEWORDS: bool = false;
 
-/// The setup: `σ`'s table, the push tags `ω_{σ(i)}` (`2^m` words), committed, its codeword kept for every proof's
-/// opening (134 MB at `2^23` positions; 4 ms an opening less).
+/// The setup: `σ`'s table, the push tags `ω_{σ(i)}` (`2^m` words), committed; its tree alone kept, as the quotient
+/// π2's (each opening encodes the rows its first queries open again).
 pub struct Setup {
     oracle: pcs_claim::Oracle,
     words: Vec<F64>,
@@ -41,7 +41,7 @@ impl Setup {
     pub fn new(circuit: &Circuit) -> Self {
         let z = ZSpec::of(circuit);
         let words: Vec<F64> = parallel::map_collect(circuit.n(), |i| point(circuit.sigma[i] as usize));
-        let (oracle, words) = pcs_claim::lean_pcs::commit_leading(words, z.stack_vars()[2], true).into_parts();
+        let (oracle, words) = pcs_claim::lean_pcs::commit_leading(words, z.stack_vars()[2], false).into_parts();
         Self {
             oracle,
             words,
@@ -591,8 +591,7 @@ pub fn prove(
             acc[3] ^= U::from(hsum[1]);
         });
         // The ports' pushes (in `E`, not in `pk`): their `A P` terms.
-        let (mut z2, mut z3) = (z2, z3);
-        let _ = &mut z3;
+        let mut z2 = z2;
         for &(i, p) in &ps {
             let x0 = i & !1;
             let weight = eqlow[(x0 & (width - 1)) >> 1] * eq_y[i >> r];

@@ -104,7 +104,7 @@ with the out-of-domain events; the openings the limit), against 159.96 and 159.9
 rounds 158.99 bits at 8 signatures, 158.98 at 128** (π1-rec4's and π2's, as `params/leanvm_rec_params.py` composes
 them). Over the lists (`listHi`, 824 · 414) the zerocheck's round would be at 150.6 bits, as the quotient π2's `t` at
 148.6. The composition, π1's Fiat–Shamir at Keccak-f[1600] and the collisions are as in [`recursion.md`](recursion.md)
-§7: π2's circuit is the same, only its PIOP changes. **Completeness**: `C_d ≠ 0` and `eq(ϱ, ρ) A S + λ ≠ 0`, below
+§7: π2's circuit is the same, only its PIOP changes. **Completeness**: `C_d ≠ 0`, `eq(ϱ, ρ) A S + λ ≠ 0` and in S32 `W_p(x) ≠ 0`, below
 `2^-170`; `α` off the tags (`(α + ω_i)(α + σ_i) ≠ 0` for the prover's inversion).
 
 ## 4. Gas and the contract
@@ -120,8 +120,7 @@ At 8 signatures (`tests/pi2z_real.rs`, the committed `keccak8_rec4.txt`):
 | claims | 6 | 6 |
 | contract code (EIP-170: 24,576 B) | 22,027 B | 13,355 B |
 
-At 128 signatures the frames are the same (S32 without the block fold measured 247,304 gas at 8 and 128). Without the
-block fold S32's frame is 3,786 B, 247,304 gas.
+At 128 signatures the frames are the same (S32 227,336 gas, 22,162 B of code; D8t 221,192 gas).
 
 Floor-bound: the rounds and the cells are calldata at 64 gas a byte.
 
