@@ -102,7 +102,7 @@ theorem spec_absorb {b : Builder} {message : Array Src} {M : (Src → R) → Spe
     Spec (Gb.absorb message st blk) b fun st' b' =>
       StateComputes b' st' fun val => laneBits (absorbInput (S val) (blockOf (M val) blk)) := by
   unfold Gb.absorb
-  have ha := Spec.mapM_range (fun k => Gb.xor (st.getD k .zero) (Gb.padSrc message (Gb.rateBits * blk + k)))
+  have ha := Spec.mapM_range (fun k => Builder.xorG (st.getD k .zero) (Gb.padSrc message (Gb.rateBits * blk + k)))
     Gb.rateBits b (fun k a b' => Computes b' a fun val =>
       laneBits (S val) (k / 64) (k % 64) ^^ padBit (M val) (1088 * blk + k)) (fun _ => computes_mono _)
     (fun k hk b' he => by

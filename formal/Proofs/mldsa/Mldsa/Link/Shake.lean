@@ -99,7 +99,7 @@ theorem frame_require (b : Bool) : GFrame (Gb.require b) := GFrame.of_spec (spec
 
 /-- A Keccak round extends its state and keeps the caches. -/
 theorem frame_round (a : Build.WireState) (rc : UInt64) : GFrame (Gb.round a rc) := by
-  unfold Gb.round
+  unfold Gb.round Spec.Membership.Gates.round
   dsimp only
   repeat' first
     | intro _

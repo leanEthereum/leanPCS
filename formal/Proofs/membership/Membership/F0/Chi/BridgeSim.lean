@@ -19,8 +19,8 @@ transcribe the same Rust builder (`quotient::circuit`) with two types of sources
 rows read, its inputs kept). **`Sim tr p q R`**: run from any state `s` of a statement builder (membership's, or
 ML-DSA-87's `Gb`), `p` and `q` (from `tr s`) end in states related by `tr` and with results related by `R`;
 membership's is `SimR`, through `bTr`. Simulations compose (`Sim.bind`). The gadgets of any statement builder
-(`Spec.Membership.Gates`) simulate F0b's once their rows and XORs do (`GatesSim`: `not`, `chi`; `BridgeKeccak.lean`:
-Keccak-f[1600]); membership's do (`gatesSim`: `sim_row`, `sim_xor`; also `sim_input`). Nothing here evaluates a
+(`Spec.Membership.Gates`) simulate F0b's once their rows do (`GatesSim`: `not`, `xor`, `chi`; `BridgeKeccak.lean`:
+Keccak-f[1600]); membership's do (`gatesSim`, from `sim_row`; also `sim_input`). Nothing here evaluates a
 circuit: every lemma is about general arguments.
 -/
 
@@ -193,37 +193,34 @@ theorem sim_input : SimS bTr Spec.Membership.Build.input ChiCircuit.Builder.inpu
 
 /-! ## Gadgets on any statement builder -/
 
-/-- `not` on a row that simulates F0b's `row` is F0b's `notG`. -/
-theorem sim_notOf {σ : Type} {tr : σ → ChiCircuit.Builder} {row : Spec.Membership.Src → Spec.Membership.Src →
-      Spec.Membership.Src → StateM σ Spec.Membership.Src}
-    (h : ∀ x y c, SimS tr (row x y c) (ChiCircuit.Builder.row (srcTr x) (srcTr y) (srcTr c)))
-    (a : Spec.Membership.Src) : SimS tr (Spec.Membership.Gates.notOf row a) (ChiCircuit.Builder.notG (srcTr a)) := by
-  cases a with
-  | zero => exact Sim.pure rfl
-  | one => exact Sim.pure rfl
-  | three => exact h .zero .one .three
-  | row r => exact h .zero .one (.row r)
-  | free => exact h .zero .one .free
-
-/-- **A statement builder's gadgets `G` simulate F0b's on the XOR `xor`**, through `tr`: its rows and its XORs. -/
-structure GatesSim {σ : Type} (tr : σ → ChiCircuit.Builder) (G : Spec.Membership.Gates (StateM σ))
-    (xor : ChiCircuit.Src → ChiCircuit.Src → ChiCircuit.BuildM ChiCircuit.Src) : Prop where
+/-- **A statement builder's gadgets `G` simulate F0b's**, through `tr`, once its rows do. -/
+structure GatesSim {σ : Type} (tr : σ → ChiCircuit.Builder) (G : Spec.Membership.Gates (StateM σ)) : Prop where
   row : ∀ x y c, SimS tr (G.row x y c) (ChiCircuit.Builder.row (srcTr x) (srcTr y) (srcTr c))
-  xor : ∀ a b, SimS tr (G.xor a b) (xor (srcTr a) (srcTr b))
 
 namespace GatesSim
 
 variable {σ : Type} {tr : σ → ChiCircuit.Builder} {G : Spec.Membership.Gates (StateM σ)}
-  {xor : ChiCircuit.Src → ChiCircuit.Src → ChiCircuit.BuildM ChiCircuit.Src}
 
 /-- The gadgets' `not` is F0b's `notG`. -/
-theorem not (h : GatesSim tr G xor) (a : Spec.Membership.Src) :
-    SimS tr (G.not a) (ChiCircuit.Builder.notG (srcTr a)) :=
-  sim_notOf h.row a
+theorem not (h : GatesSim tr G) (a : Spec.Membership.Src) :
+    SimS tr (G.not a) (ChiCircuit.Builder.notG (srcTr a)) := by
+  cases a
+  all_goals first
+    | exact Sim.pure rfl
+    | exact h.row _ _ _
 
-/-- The gadgets' `chi` is F0b's on `xor`. -/
-theorem chi (h : GatesSim tr G xor) (a b c : Spec.Membership.Src) :
-    SimS tr (G.chi a b c) (ChiCircuit.Builder.chiOf xor (srcTr a) (srcTr b) (srcTr c)) := by
+/-- The gadgets' `xor` is F0b's `xorG`. -/
+theorem xor (h : GatesSim tr G) (a b : Spec.Membership.Src) :
+    SimS tr (G.xor a b) (ChiCircuit.Builder.xorG (srcTr a) (srcTr b)) := by
+  cases a <;> cases b
+  all_goals first
+    | exact Sim.pure rfl
+    | exact h.not _
+    | exact h.row _ _ _
+
+/-- The gadgets' `chi` is F0b's `chiG`. -/
+theorem chi (h : GatesSim tr G) (a b c : Spec.Membership.Src) :
+    SimS tr (G.chi a b c) (ChiCircuit.Builder.chiG (srcTr a) (srcTr b) (srcTr c)) := by
   cases b <;> cases c
   all_goals first
     | exact Sim.pure rfl
@@ -233,17 +230,12 @@ theorem chi (h : GatesSim tr G xor) (a b c : Spec.Membership.Src) :
 
 end GatesSim
 
+/-- **Membership's gadgets simulate F0b's.** -/
+theorem gatesSim : GatesSim bTr Spec.Membership.Build.gates := ⟨sim_row⟩
+
 /-- Membership's XOR is F0b's `xorG`. -/
 theorem sim_xor (a b : Spec.Membership.Src) :
-    SimS bTr (Spec.Membership.Build.xor a b) (ChiCircuit.Builder.xorG (srcTr a) (srcTr b)) := by
-  cases a <;> cases b
-  all_goals first
-    | exact Sim.pure rfl
-    | exact sim_notOf sim_row _
-    | exact sim_row _ _ _
-
-/-- **Membership's gadgets simulate F0b's**, on `xorG`. -/
-theorem gatesSim : GatesSim bTr Spec.Membership.Build.gates ChiCircuit.Builder.xorG := ⟨sim_row, sim_xor⟩
+    SimS bTr (Spec.Membership.Build.xor a b) (ChiCircuit.Builder.xorG (srcTr a) (srcTr b)) := gatesSim.xor a b
 
 /-- The two builders' `not` gates simulate each other. -/
 theorem sim_not (a : Spec.Membership.Src) :

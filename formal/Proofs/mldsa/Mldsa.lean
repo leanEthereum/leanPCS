@@ -15,7 +15,6 @@ public import Mldsa.Bits.Range
 public import Mldsa.Bits.Ripple
 public import Mldsa.Bits.Sections
 public import Mldsa.Bits.Weighted
-public import Mldsa.Circuit.KeccakSim
 public import Mldsa.Circuit.ShakeSim
 public import Mldsa.Circuit.Sim
 public import Mldsa.Exp.ExpInt

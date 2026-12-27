@@ -15,7 +15,7 @@ input bit is a row whose three inputs read its own output (`v = v + v + v²`, so
 **The builder** is transcribed step by step, in the Rust's order, since the order of the rows is the circuit: the `8`
 anchor rows first, constants folded as the Rust folds them (`not`, `xor`, `chi`), Keccak-f[1600] one row per χ bit and
 per XOR of θ, the membership statement. The gadgets and Keccak-f[1600] are the trait `Gates`'s, on any builder monad
-with a gate row and an XOR (`Gates`; ML-DSA-87's builder is another). `finish` closes it on `2^logRows` rows: the
+with a gate row (`Gates`; ML-DSA-87's builder is another). `finish` closes it on `2^logRows` rows: the
 **packing rows** after every row built (each public `K`-word from its `64` bits by `63` rows of Horner's rule,
 `(3, b, acc)`), the **anchors** in the first `8` rows (anchor `k` is `(0, 0, s_k)`, `s_k` the packed word `k` for
 `k < 5`, then the constants `0`, `1`, `3`), the last `16` rows **random rows** (`RandomShape`), and the **wiring** `σ`,
@@ -124,31 +124,10 @@ abbrev Build.WireState : Type := Array Src
 /-- Wire `(lane, z)`. -/
 def Build.WireState.at (a : Build.WireState) (lane z : Nat) : Src := a.getD (64 * lane + z) .zero
 
-namespace Gates
-
-variable {m : Type → Type} [Monad m]
-
-/-- `¬a`, a constant folded (`Gates::not`), on the gate row `row`: `(0, 1, a)`. -/
-def notOf (row : Src → Src → Src → m Src) : Src → m Src
-  | .zero => pure .one
-  | .one => pure .zero
-  | a => row .zero .one a
-
-/-- `a ⊕ b`, constants folded (`Gates::xor`, the trait's default), on the gate row `row`: `(0, a, b)`. -/
-def xorOf (row : Src → Src → Src → m Src) : Src → Src → m Src
-  | .zero, v => pure v
-  | v, .zero => pure v
-  | .one, v => notOf row v
-  | v, .one => notOf row v
-  | a, b => row .zero a b
-
-end Gates
-
-/-- **The gadgets** on a builder monad `m` (`Gates`): its gate row `(x, y, c)` (what reads its output) and its XOR,
-the trait's default unless a builder overrides it. `not`, `chi` and Keccak-f[1600] are the trait's, built on them. -/
+/-- **The gadgets** on a builder monad `m` (`Gates`): its gate row `(x, y, c)` (what reads its output). `not`, `xor`,
+`chi` and Keccak-f[1600] are the trait's, built on it. -/
 structure Gates (m : Type → Type) [Monad m] where
   row : Src → Src → Src → m Src
-  xor : Src → Src → m Src := Gates.xorOf row
 
 namespace Gates
 
@@ -156,8 +135,19 @@ variable {m : Type → Type} [Monad m] (G : Gates m)
 
 open Build (WireState)
 
-/-- `not`. -/
-def not : Src → m Src := notOf G.row
+/-- `¬a`, a constant folded (`Gates::not`): `(0, 1, a)`. -/
+def not : Src → m Src
+  | .zero => pure .one
+  | .one => pure .zero
+  | a => G.row .zero .one a
+
+/-- `a ⊕ b`, constants folded (`Gates::xor`): `(0, a, b)`. -/
+def xor : Src → Src → m Src
+  | .zero, v => pure v
+  | v, .zero => pure v
+  | .one, v => G.not v
+  | v, .one => G.not v
+  | a, b => G.row .zero a b
 
 /-- `a ⊕ (¬b ∧ c)`, Keccak's χ, in one row `(b, a, c)` unless a constant makes it cheaper (`chi`). -/
 def chi (a : Src) : Src → Src → m Src
@@ -230,7 +220,7 @@ def input : BuildM Src := do
   set { b with inputs := b.inputs.push b.rows.size }
   row (.row b.rows.size) (.row b.rows.size) (.row b.rows.size)
 
-/-- The builder's gadgets (`impl Gates for Builder`): its row, the trait's XOR. -/
+/-- The builder's gadgets (`impl Gates for Builder`): its row. -/
 def gates : Gates BuildM := { row }
 
 /-- `not`: the gadgets'. -/

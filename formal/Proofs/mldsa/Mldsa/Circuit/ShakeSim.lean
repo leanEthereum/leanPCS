@@ -1,7 +1,9 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Mldsa.Circuit.KeccakSim
+public import Mldsa.Circuit.Sim
+public import Membership.F0.Chi.BridgeKeccak
+public import Spec.Mldsa.Circuit.Keccak
 
 @[expose] public section
 
@@ -10,9 +12,10 @@ public import Mldsa.Circuit.KeccakSim
 
 `Spec.Mldsa.Circuit.Gb.shake256` (its assertion, then a `for` loop over the padded message's blocks, each XORed into
 the state bit by bit in place, then Keccak-f[1600]) against `Mldsa.Shake.Gb.shake256` (a fold over the blocks,
-`Gb.absorb` a `mapM` over the rate's bits, then `Gb.keccakF`): `sim_shake256`, for every message and output length,
-the same rows in the same order and the same output wires (read by `srcTr`). So `Mldsa.Shake`'s theorems on what
-SHAKE256's rows compute (`spec_shake256`, `spec_ctilde`, `spec_stream`, `spec_msg`) apply to the Statement's rows.
+`Gb.absorb` a `mapM` over the rate's bits, then membership's `Builder.keccakF`; Keccak-f by membership's simulation,
+`GatesSim.keccakF` at `gatesSim`): `sim_shake256`, for every message and output length, the same rows in the same
+order and the same output wires (read by `srcTr`). So `Mldsa.Shake`'s theorems on what SHAKE256's rows compute
+(`spec_shake256`, `spec_ctilde`, `spec_stream`, `spec_msg`) apply to the Statement's rows.
 -/
 
 namespace Mldsa.Circuit
@@ -85,7 +88,7 @@ theorem sim_block (m : Array Spec.Membership.Src) (k : ℕ) (hk : k < Mldsa.Shak
     rw [hrs, getD_map_srcTr, padSrc_map _ _ (by
       have : k + 1 ≤ Mldsa.Shake.Gb.blocks m.size := hk
       rw [hr] at hb ⊢; nlinarith), Nat.mul_comm Mldsa.Shake.Gb.rateBits k]
-    exact sim_xor _ _
+    exact gatesSim.xor _ _
   · obtain ⟨hw, hl⟩ := h
     simp only [List.nil_append] at hw
     have hsz : s'.size = 1600 := by rw [hw.size (by omega), hs]
@@ -108,7 +111,7 @@ theorem sim_block (m : Array Spec.Membership.Src) (k : ℕ) (hk : k < Mldsa.Shak
         congr 2
         omega
     rw [hst]
-    exact sim_keccakF s' hsz
+    exact gatesSim.keccakF s' hsz
 
 /-- **SHAKE256 on wires**: the Statement's `shake256` and `Mldsa.Shake.Gb.shake256` make the same rows and return
 the same wires. -/

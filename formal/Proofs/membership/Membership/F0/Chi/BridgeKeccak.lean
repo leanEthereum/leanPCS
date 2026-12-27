@@ -12,7 +12,7 @@ import Base.Facts
 
 A statement builder's round (`Spec.Membership.Gates.round`, one `do` block of `for` loops, filling arrays by `set!`;
 ρ and π by the forward assignment) is cut into its loops (`Q.round`, equal by definition, `round_eq`), and each loop
-is simulated by `ChiCircuit`'s `mapM` on the matching XOR (`sim_theta`, `sim_rhoPi`, `sim_chiA`, `sim_iotaA`), so
+is simulated by `ChiCircuit`'s `mapM` (`sim_theta`, `sim_rhoPi`, `sim_chiA`, `sim_iotaA`), so
 `sim_round` and `GatesSim.keccakF`: for every builder whose gadgets simulate F0b's (`GatesSim`: membership's, ML-DSA's
 `Gb`), Keccak-f[1600] on wires makes the same rows, in the same order, and returns the same wires (read by `srcTr`).
 For membership: `sim_keccakF` and `sim_shake`, SHAKE256 of a one-block message.
@@ -174,15 +174,14 @@ theorem foldl_flatMap' {α β γ : Type} (f : α → List β) (g : γ → β →
 section
 
 variable {σ : Type} {tr : σ → ChiCircuit.Builder} {G : Spec.Membership.Gates (StateM σ)}
-  {xor : ChiCircuit.Src → ChiCircuit.Src → ChiCircuit.BuildM ChiCircuit.Src}
 
 /-! ## θ -/
 
-theorem sim_thetaC (hG : GatesSim tr G xor) (a : WireState) :
+theorem sim_thetaC (hG : GatesSim tr G) (a : WireState) :
     Sim tr (Q.thetaC G a) ((List.range 320).mapM fun k =>
         [1, 2, 3, 4].foldlM
           (fun acc y =>
-            xor acc (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64 + 5 * y) (k % 64)))
+            ChiCircuit.Builder.xorG acc (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64 + 5 * y) (k % 64)))
           (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64) (k % 64)))
       (fun c cs => cs.toArray = c.map srcTr ∧ c.size = 320) := by
   rw [mapM_range_320]
@@ -203,9 +202,9 @@ theorem sim_thetaC (hG : GatesSim tr G xor) (a : WireState) :
   · obtain ⟨h1, h2⟩ := ow_end h.1 (by simpa using h.2)
     exact ⟨h1.symm, by simpa using h2⟩
 
-theorem sim_thetaD (hG : GatesSim tr G xor) (c : Array Spec.Membership.Src) :
+theorem sim_thetaD (hG : GatesSim tr G) (c : Array Spec.Membership.Src) :
     Sim tr (Q.thetaD G c) ((List.range 320).mapM fun k =>
-        xor (ChiCircuit.Builder.State.get (c.map srcTr) ((k / 64 + 4) % 5) (k % 64))
+        ChiCircuit.Builder.xorG (ChiCircuit.Builder.State.get (c.map srcTr) ((k / 64 + 4) % 5) (k % 64))
           (ChiCircuit.Builder.State.get (c.map srcTr) ((k / 64 + 1) % 5) ((k % 64 + 63) % 64)))
       (fun d ds => ds.toArray = d.map srcTr ∧ d.size = 320) := by
   rw [mapM_range_320]
@@ -222,9 +221,9 @@ theorem sim_thetaD (hG : GatesSim tr G xor) (c : Array Spec.Membership.Src) :
   · obtain ⟨h1, h2⟩ := ow_end h.1 (by simpa using h.2)
     exact ⟨h1.symm, by simpa using h2⟩
 
-theorem sim_thetaA (hG : GatesSim tr G xor) (a d : Array Spec.Membership.Src) (ha : a.size = 1600) :
+theorem sim_thetaA (hG : GatesSim tr G) (a d : Array Spec.Membership.Src) (ha : a.size = 1600) :
     Sim tr (Q.thetaA G a d) ((List.range 1600).mapM fun k =>
-        xor (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64) (k % 64))
+        ChiCircuit.Builder.xorG (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64) (k % 64))
           (ChiCircuit.Builder.State.get (d.map srcTr) (k / 64 % 5) (k % 64)))
       (fun t ts => ts.toArray = t.map srcTr ∧ t.size = 1600) := by
   rw [mapM_range_1600]
@@ -243,10 +242,10 @@ theorem sim_thetaA (hG : GatesSim tr G xor) (a d : Array Spec.Membership.Src) (h
   · obtain ⟨h1, h2⟩ := ow_end h.1 (by simpa [ha] using h.2)
     exact ⟨h1.symm, by simpa [ha] using h2⟩
 
-theorem sim_theta (hG : GatesSim tr G xor) (a : WireState) (ha : a.size = 1600) :
-    Sim tr (Q.theta G a) (ChiCircuit.Builder.thetaOf xor (a.map srcTr))
+theorem sim_theta (hG : GatesSim tr G) (a : WireState) (ha : a.size = 1600) :
+    Sim tr (Q.theta G a) (ChiCircuit.Builder.theta (a.map srcTr))
       (fun t t' => t' = t.map srcTr ∧ t.size = 1600) := by
-  unfold Q.theta ChiCircuit.Builder.thetaOf
+  unfold Q.theta ChiCircuit.Builder.theta
   refine (sim_thetaC hG a).bind fun c cs hc => ?_
   simp only [hc.1]
   refine (sim_thetaD hG c).bind fun d ds hd => ?_
@@ -353,9 +352,9 @@ theorem sim_rhoPi (a : WireState) :
 
 /-! ## χ -/
 
-theorem sim_chiA (hG : GatesSim tr G xor) (t b : WireState) (ht : t.size = 1600) :
+theorem sim_chiA (hG : GatesSim tr G) (t b : WireState) (ht : t.size = 1600) :
     Sim tr (Q.chiA G t b) ((List.range 1600).mapM fun k =>
-        ChiCircuit.Builder.chiOf xor (ChiCircuit.Builder.State.get (b.map srcTr) (k / 64) (k % 64))
+        ChiCircuit.Builder.chiG (ChiCircuit.Builder.State.get (b.map srcTr) (k / 64) (k % 64))
           (ChiCircuit.Builder.State.get (b.map srcTr) ((k / 64 % 5 + 1) % 5 + 5 * (k / 64 / 5)) (k % 64))
           (ChiCircuit.Builder.State.get (b.map srcTr) ((k / 64 % 5 + 2) % 5 + 5 * (k / 64 / 5)) (k % 64)))
       (fun s ss => ss.toArray = s.map srcTr ∧ s.size = 1600) := by
@@ -392,7 +391,7 @@ theorem sim_chiA (hG : GatesSim tr G xor) (t b : WireState) (ht : t.size = 1600)
 
 /-! ## ι -/
 
-theorem sim_iotaA (hG : GatesSim tr G xor) (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
+theorem sim_iotaA (hG : GatesSim tr G) (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
     Sim tr (Q.iotaA G a rc) (ChiCircuit.Builder.iota (a.map srcTr) rc)
       (fun s s' => s' = s.map srcTr ∧ s.size = 1600) := by
   unfold Q.iotaA ChiCircuit.Builder.iota
@@ -439,25 +438,25 @@ theorem sim_iotaA (hG : GatesSim tr G xor) (a : WireState) (ha : a.size = 1600) 
 
 /-! ## A round and Keccak-f[1600] -/
 
-theorem sim_round (hG : GatesSim tr G xor) (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
-    Sim tr (G.round a rc) (ChiCircuit.Builder.roundOf xor (a.map srcTr) rc)
+theorem sim_round (hG : GatesSim tr G) (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
+    Sim tr (G.round a rc) (ChiCircuit.Builder.round (a.map srcTr) rc)
       (fun s s' => s' = s.map srcTr ∧ s.size = 1600) := by
   rw [round_eq G]
-  unfold Q.round ChiCircuit.Builder.roundOf
+  unfold Q.round ChiCircuit.Builder.round
   refine (sim_theta hG a ha).bind fun t t' ht => ?_
   obtain ⟨rfl, hts⟩ := ht
   refine (sim_rhoPi t).bind_pure_left fun b hb => ?_
-  simp only [hb.1, ChiCircuit.Builder.chiStepOf, bind_assoc, pure_bind]
+  simp only [hb.1, ChiCircuit.Builder.chiStep, bind_assoc, pure_bind]
   exact (sim_chiA hG t b hts).bind fun s ss hs => by
     rw [hs.1]
     exact sim_iotaA hG s hs.2 rc
 
-/-- **Keccak-f[1600]**: a statement builder's and F0b's on `xor` make the same rows in the same order and return the
-same wires. -/
-theorem GatesSim.keccakF (hG : GatesSim tr G xor) (a : WireState) (ha : a.size = 1600) :
-    Sim tr (G.keccakF a) (ChiCircuit.Builder.keccakFOf xor (a.map srcTr))
+/-- **Keccak-f[1600]**: a statement builder's and F0b's make the same rows in the same order and return the same
+wires. -/
+theorem GatesSim.keccakF (hG : GatesSim tr G) (a : WireState) (ha : a.size = 1600) :
+    Sim tr (G.keccakF a) (ChiCircuit.Builder.keccakF (a.map srcTr))
       (fun s s' => s' = s.map srcTr ∧ s.size = 1600) := by
-  unfold Spec.Membership.Gates.keccakF ChiCircuit.Builder.keccakFOf
+  unfold Spec.Membership.Gates.keccakF ChiCircuit.Builder.keccakF
   refine sim_foldlM _ _ _ (fun s s' => s' = s.map srcTr ∧ s.size = 1600) a _ ⟨rfl, ha⟩
     fun rc _ s t hst => ?_
   obtain ⟨rfl, hs⟩ := hst

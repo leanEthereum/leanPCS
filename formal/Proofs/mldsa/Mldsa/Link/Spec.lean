@@ -330,30 +330,19 @@ theorem spec_not (a : Src) (g : Gb) :
     | exact spec_pure_eq fun val hv => by char2 hv
     | exact spec_row_eq fun val hv => by char2 hv
 
-/-- The last arm of `xor`: the constant zero on equal sources, else the row `(0, a, b)`. -/
-theorem spec_xorLast (a b : Src) (g : Gb) :
-    GSpecAt (if a = b then Pure.pure .zero else Gb.row .zero a b) g
-      fun o g' => ForcedR g' fun val => val o = val a + val b := by
-  by_cases h : a = b
-  · subst h
-    rw [ite_eq_left rfl]
-    exact spec_pure_eq fun val hv => by char2 hv
-  · rw [ite_eq_right h]
-    exact spec_row_eq fun val hv => by char2 hv
-
 /-- `not` read as another expression. -/
 theorem spec_not_eq (a : Src) (g : Gb) {e : (Src → K) → K} (h : ∀ val, RSat val g → 1 + val a = e val) :
     GSpecAt (Gb.not a) g fun o g' => ForcedR g' fun val => val o = e val :=
   (spec_not a g).mono fun _ _ he _ hf val hv => (hf val hv).trans (h val (hv.of_ext he))
 
-/-- **XOR**: `a + b`, its constant folding and its equal-sources arm included. -/
+/-- **XOR**: `a + b`, its constant folding included. -/
 theorem spec_xor (a b : Src) (g : Gb) :
     GSpecAt (Gb.xor a b) g fun o g' => ForcedR g' fun val => val o = val a + val b := by
   cases a <;> cases b
   all_goals first
     | exact spec_pure_eq fun val hv => by char2 hv
     | exact spec_not_eq _ g fun val hv => by char2 hv
-    | exact spec_xorLast _ _ g
+    | exact spec_row_eq fun val hv => by char2 hv
 
 /-- **AND** (`mul`): `a · b`. -/
 theorem spec_mul (a b : Src) (g : Gb) :
