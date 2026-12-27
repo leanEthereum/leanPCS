@@ -77,39 +77,30 @@ witness 0.04, the reduction 1.45, the openings 0.62; peak 7.45 GiB) and the aggr
 
 ## 5. What the Lean proves
 
+Each statement, its bound and its hypotheses: [`formal/README.md`](../formal/README.md), "ML-DSA-87 and v5p".
+
 - **v5p** (`Plain.Soundness.knowledgeSoundness_of_checks`): for any circuit whose padded wiring passes `permCheck`
-  and `poleCheck` (both proved sound; both true on the ML-DSA-87 wiring, `plain-pole-check`, 8.5 s), an accepted frame
-  yields, except with probability `ksBound` (157.29 bits at `2^23` rows), cells satisfying every gate, copy and pin.
+  and `poleCheck`, an accepted frame yields, except with probability `ksBound` (157.29 bits at `2^23` rows), cells
+  satisfying every gate, copy and pin.
 - **The circuit** (`Mldsa.*`): the Lean builder `Spec.Mldsa.Circuit` is the Rust's (`mldsa-circuit-check`: rows,
-  inputs, wiring and padded wiring by digest; 22 s, 1.8 GB); satisfying cells give a valuation of its sources
-  (`Mldsa.Wire`, the evaluated `deployedWireCheck`); and each part means what FIPS 204 says: the exponent gadgets and
-  their bounds (`Mldsa.Exp`), the lazy NTT is Algorithm 41 mod `q` and the pointwise check gives `w = w'_approx`
-  (`Mldsa.Ntt`), the decomposition and UseHint, `z`'s range, the hints' weight (`Mldsa.Bits`), SampleInBall
-  (`Mldsa.Ball`), SHAKE256 (`Mldsa.Shake`), against FIPS 204 in Lean (`Spec.Mldsa.Fips204`, `mldsa-fips204-diff`: 361
+  inputs, wiring and padded wiring by digest), and each part means what FIPS 204 says: the exponent gadgets and their
+  bounds (`Mldsa.Exp`), the lazy NTT is Algorithm 41 mod `q` and the pointwise check gives `w = w'_approx`
+  (`Mldsa.Ntt`), the decomposition, UseHint, `z`'s range and the hints' weight (`Mldsa.Bits`), SampleInBall
+  (`Mldsa.Ball`), SHAKE256 (`Mldsa.Shake`), against FIPS 204 in Lean (`Spec.Mldsa.Fips204`; `mldsa-fips204-diff`, 388
   cases against the Rust and OpenSSL).
-- **The end theorems** (`Mldsa.Soundness`, stated in `Security.Mldsa`): `relation_of_sat` — cells satisfying the circuit
-  for OpenSSL's key (`deployed ()`) spell a `64`-byte `μ` and a signature, read off their wires (`muOf`, `sigOf`: `c̃`
-  from the hash's output wires, `z` from its exponent integers, `h` from the hint bits), that FIPS 204's `verifyMu`
-  accepts on `μ`, the public words being `h40("mldsa87-msg", μ)`'s — and `knowledgeSoundness_pk`: for OpenSSL's public
-  key (`expandKey (pkDecode pk)`), an accepted frame's extracted cells, except with probability `ksBound Q` (157.29
-  bits), spell a `64`-byte `μ` whose `h40("mldsa87-msg", μ)`'s five words are the statement's words (the frame's
-  message's) and a signature valid on it — and, on bytes, `knowledgeSoundness_bytes`: except with the same probability,
-  the extracted signature encoded by FIPS 204's sigEncode (`Spec.Mldsa.Fips204.sigEncode`) is `4,627` bytes that
-  ML-DSA.Verify_internal on bytes accepts for OpenSSL's public key `pk` on every `M′` with `H(H(pk, 64) ‖ M′, 64) = μ`
-  (ML-DSA.Verify's `M′ = 0 ‖ |ctx| ‖ ctx ‖ M` among them; `Mldsa.Fips.verifyInternal_sigEncode`, sigDecode inverting
-  sigEncode on canonical signatures). Their hypotheses are evaluated checks, all true (`mldsa-soundness-check`):
-  `formal/README.md`, "ML-DSA-87 and v5p".
-- **The model is the deployment** (`Mldsa.Soundness.modelIsDeployed`, `Security.Mldsa.ModelIsDeployed`): the deployed
-  index commitment (`Spec.Mldsa.Circuit.Data.indexCommitment`, written by `lean_circuit_dump.rs` from `circuit::setup`)
-  is leanPCS's commitment with Keccak-f[1600] of the circuit's index words, as the game's setup commits them
-  (`Plain.Model.IndexIsDeployed`, decided by `deployedIndexCheck`, evaluated by `mldsa-soundness-check`: 49.3 s), and
-  the PIOP contract's function `Spec.Mldsa.verifyFrame` is the model's verifier at Keccak-f[1600] and that commitment.
-  The end theorems' hypotheses and this one: `mldsa-soundness-check`, 58.5 s, 5.1 GB.
-- **Not covered**: that the `μ` is the consumer's: the frame carries only `h40("mldsa87-msg", μ)`, so this rests on
-  SHAKE256-320's collision resistance at the fixed Keccak-f[1600], which no theorem bounds; the plain contract against
-  its function `Spec.Mldsa.verifyFrame` (membership's contract is proved equal to its verifier; v5p's,
-  `contract_with(Variant::Plain, …)`, is tested against `verify_with` on every input bit, not proved); keys other than
-  the deployed one (the builder's `ok` is evaluated there); quantum security.
+- **The end theorems** (`Mldsa.Soundness`, stated in `Security.Mldsa`): cells satisfying the circuit for OpenSSL's key
+  spell a 64-byte `μ` and a signature that FIPS 204's `verifyMu` accepts on it, the public words
+  `h40("mldsa87-msg", μ)`'s (`relation_of_sat`). So an accepted frame yields, except with probability `ksBound Q`, a
+  signature whose sigEncode bytes (4,627) ML-DSA.Verify_internal accepts under OpenSSL's public key for every `M′` with
+  `H(H(pk, 64) ‖ M′, 64) = μ`, ML-DSA.Verify's `M′ = 0 ‖ |ctx| ‖ ctx ‖ M` among them (`knowledgeSoundness_bytes`). The
+  deployed index commitment (`Spec.Mldsa.Circuit.Data.indexCommitment`, from `circuit::setup`) is the game's honest one
+  (`modelIsDeployed`, `Security.Mldsa.IndexIsDeployed`), and the contract's function `Spec.Mldsa.verifyFrame` is by
+  definition v5p's verifier on it. Every hypothesis is an evaluated check, all true (`mldsa-soundness-check`, about
+  60 s, 5 GB).
+- **Not covered**: that `μ` is the consumer's (the frame carries only `h40("mldsa87-msg", μ)`: SHAKE256-320's
+  collision resistance at the fixed Keccak-f[1600], which no theorem bounds); that the plain contract computes
+  `verifyFrame` (tested against `verify_with` on every input bit, not proved as membership's is); keys other than
+  OpenSSL's (the builder's assertions are evaluated at that one); quantum security.
 
 ## 6. Security and use
 

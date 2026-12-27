@@ -64,14 +64,13 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   Keccak-f[1600] free; membership's relation evaluates `h40` at the fixed Keccak-f[1600], so from a witness of `msg` to
   a consumer's `(y, root)` rests on SHAKE256-320's collision resistance there, which no theorem bounds (its analogue
   over `π`: `Membership.Tree`); membership's simulation-extractability leaves out frames that reuse a simulated proof's
-  commitments or openings. ML-DSA-87's (`Mldsa.Soundness`, outside `EipFormal.theorems_hold`), from five evaluated
-  checks of its circuit for OpenSSL's expanded key (the builder's assertions, the wiring, the key's bounds, v5p's
-  permutation and pole checks) and `pkKeyCheck` (OpenSSL's public key expands to it): an accepted frame's extracted
-  cells spell a 64-byte `μ` whose `h40` gives the frame's five message words, and the bytes of a signature (`sigEncode`)
-  that FIPS 204's ML-DSA.Verify_internal accepts under OpenSSL's public key for every message whose `μ` it is
-  (`knowledgeSoundness_bytes`); that `μ` being a consumer's rests on SHAKE256-320's collision resistance at the fixed
-  Keccak-f[1600], as membership's `msg`; its deployed index commitment is the model's honest one
-  (`Mldsa.Soundness.modelIsDeployed`, an evaluated check), but its contract is tested, not proved, to be its verifier.
+  commitments or openings. ML-DSA-87's (`Mldsa.Soundness`, outside `EipFormal.theorems_hold`), from six evaluated
+  checks of its circuit for OpenSSL's key (the builder's assertions, the wiring, the key's bounds, v5p's permutation and
+  pole checks, `pkKeyCheck`): an accepted frame's extracted cells spell a 64-byte `μ` (the frame's message
+  `h40("mldsa87-msg", μ)`) and a signature whose sigEncode bytes ML-DSA.Verify_internal accepts under OpenSSL's public
+  key for every `M′` of that `μ` (`knowledgeSoundness_bytes`); `μ` being a consumer's rests on SHAKE256-320's collision
+  resistance at the fixed Keccak-f[1600], as membership's `msg`; its deployed index commitment is evaluated to be the
+  model's honest one (`modelIsDeployed`), but its contract is tested, not proved, to be its verifier.
   Each statement, its bound and its scope: the README's "What is proved".
 
 ## What the implementation adds to the EIP draft
@@ -416,7 +415,7 @@ derived file lists its changes against upstream in its header.
     `crates/leanvm/statement/tests/{lean_keccak_block,lean_keccak_tables}.rs`;
   - π2: `crates/leanvm/rec/tests/{lean_graph_keccak,lean_statement_keccak,lean_evm_graph,lean_circuit_keccak,
     lean_d8_circuit,lean_pad_counts,lean_pi2_prover}.rs`;
-  - ML-DSA-87 and v5p: `crates/mldsa/circuit/tests/{lean_circuit_dump,lean_fips204_vectors,lean_plain_sigma}.rs`,
+  - ML-DSA-87 and v5p: `crates/mldsa/circuit/tests/{lean_circuit_dump,lean_fips204_vectors}.rs`,
     `crates/membership/quotient/examples/v5z_statement_vectors.rs --plain`.
 
 ## Build and test

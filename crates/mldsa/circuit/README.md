@@ -20,5 +20,5 @@ cargo bench -p mldsa_circuit --bench mldsa                           # the prove
 cargo run --release -p mldsa_circuit --example mldsa_statement -- mldsa.pcs     # the claims, for mobile/aggregate
 ```
 
-The tests `lean_circuit_dump`, `lean_fips204_vectors` and `lean_plain_sigma` write or check the inputs of `formal/`'s
-ML-DSA runners ([`formal/README.md`](../../../formal/README.md)).
+The tests `lean_circuit_dump` and `lean_fips204_vectors` write or check the inputs of `formal/`'s ML-DSA runners
+([`formal/README.md`](../../../formal/README.md)).
