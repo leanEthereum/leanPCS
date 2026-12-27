@@ -39,14 +39,15 @@ pub enum Cut {
     /// p2, π2 at `2^22`: π1's claims encoded and hashed by the contract, and the first [`P2_ROUNDS`] of Flock's
     /// rounds on chain.
     Hybrid22,
-    /// p5, π2 at `2^21`: π1's seed, `C1`'s call, Flock's skip and rounds, and the batch, on chain; π2 keeps `C2`'s
-    /// call and the values at `t` (docs/hybrid.md).
+    /// p5, π2 at `2^21`: π1's seed, `C1`'s call, Flock's skip and rounds, `C2`'s call and the batch on chain; π2
+    /// keeps the values at `t` (docs/hybrid.md). Keeping `C2`'s call in π2 too (`0..40, 42..54`) fits `2^21` at 99.2%
+    /// for 98,304 gas less, but its 39 blocks take the contract to 31,183 B, past EIP-170.
     Hybrid21,
 }
 
 /// Flock's rounds the contract computes in [`Cut::Hybrid22`]: the fewest that put π2 at `2^22` with the contract within
 /// EIP-170 (`tests/hybrid.rs`'s `sweep`: 24 put π2 at `2^22`, but π2 then fills it to 99.3% in 36 blocks, whose
-/// indicators take the contract to 31,100 B; at 30, 21 blocks and 24,291 B).
+/// indicators take the contract to 30,897 B; at 30, 21 blocks and 23,793 B).
 pub const P2_ROUNDS: usize = 30;
 
 /// π1-rec4's chain at 8 signatures (`tests/hybrid.rs`'s `survey`): the seed (0), `C1`'s call (1), Flock's skip (2,
@@ -77,7 +78,7 @@ impl Cut {
     pub fn segments(self) -> Vec<Range<usize>> {
         match self {
             Cut::Hybrid22 => vec![FIRST_ROUND..FIRST_ROUND + P2_ROUNDS],
-            Cut::Hybrid21 => vec![0..40, 42..54],
+            Cut::Hybrid21 => vec![0..41, 42..54],
         }
     }
 

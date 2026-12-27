@@ -62,6 +62,10 @@ pub enum Node {
     SideRun(u32, u32, u16, u16),
     /// The challenge (`Low`) of hash `.1` of the run `.0`.
     RunLow(u32, u16),
+    /// `Σ_k γ^k v_k` over `k < .2`, `γ` the node `.0` and `v_k` the 24-byte scalar at the calldata's byte `.1 + 24 k`
+    /// (as [`Node::Input`] reads it, but `.1` in the whole calldata): one loop in the contract (Horner's rule from the
+    /// last), the hybrid verifiers' wide ports of the side region's scalars.
+    CalldataSum(u32, u32, u16),
 }
 
 #[derive(Default)]

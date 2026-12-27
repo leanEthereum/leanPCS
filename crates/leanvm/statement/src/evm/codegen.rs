@@ -251,6 +251,29 @@ fn run_code(at: usize, from: usize, len: usize, count: usize, slots: usize) -> V
     c
 }
 
+/// **A sum over calldata's scalars** ([`Node::CalldataSum`]): `γ` on the stack, `Σ_k γ^k v_k` left, by Horner's rule
+/// from the last scalar (`acc ← acc·γ + v_k`), one loop. Position-independent: the loop's head found by `PC`.
+fn calldata_sum_code(from: usize, count: usize) -> Vec<u8> {
+    use evm_link::op::{ADD, DUP2, GT, JUMPDEST, JUMPI, PC, SUB, SWAP1};
+    const DUP3: u8 = 0x82;
+    const DUP4: u8 = 0x83;
+    const SWAP3: u8 = 0x92;
+    assert!(count >= 1 && from >= 1, "a sum of scalars past the calldata's first byte");
+    // Stack: the loop's head, the scalar's offset, the sum, γ.
+    let mut c = vec![PUSH0];
+    c.extend(push_usize(from + 24 * (count - 1)));
+    c.extend([PC]);
+    c.extend(push_usize(4));
+    c.extend([ADD, JUMPDEST, DUP4, DUP4, FIELD_MUL, DUP3, CALLDATALOAD]);
+    c.extend(push_usize(64));
+    c.extend([SHR, XOR, SWAP3, POP, SWAP1]);
+    c.extend(push_usize(24));
+    c.extend([SWAP1, SUB, SWAP1]);
+    c.extend(push_usize(from - 1));
+    c.extend([DUP3, GT, DUP2, JUMPI, POP, POP, SWAP1, POP]);
+    c
+}
+
 /// Code copying the word at `at + 8 + 24 k` of the chain's buffer (challenge `k` in its low 192 bits, the rate's bytes
 /// `16 + 24 k .. 40 + 24 k`; `k ≤ 4`: inside the rate) to `to`, the stack unchanged.
 fn wide_copy(at: usize, k: u8, to: usize) -> Vec<u8> {
@@ -266,9 +289,11 @@ impl Dag for Nodes<'_> {
         match self.graph.nodes[id as usize] {
             Node::Add(a, b) | Node::Mul(a, b) => vec![a, b],
             Node::Hash(state, _, _) | Node::Low(state) | Node::Wide(state, _) | Node::Bits(state, _, _) => vec![state],
-            Node::SideHash(state, _, _) | Node::StateHead(state) | Node::SideRun(state, ..) | Node::RunLow(state, _) => {
-                vec![state]
-            }
+            Node::SideHash(state, _, _)
+            | Node::StateHead(state)
+            | Node::SideRun(state, ..)
+            | Node::RunLow(state, _)
+            | Node::CalldataSum(state, ..) => vec![state],
             Node::RingWeight(kernel, _) => self.graph.kernels[kernel as usize].clone(),
             _ => vec![],
         }
@@ -359,6 +384,7 @@ impl Dag for Nodes<'_> {
                 }
                 front::code(code)
             }
+            Node::CalldataSum(_, from, count) => front::code(calldata_sum_code(from as usize, count as usize)),
             // Its run's word dropped, the challenge the loop stored read.
             Node::RunLow(run, i) => front::code([&[POP][..], &push_usize(self.runs[&run] + 32 * i as usize), &[MLOAD]].concat()),
             Node::Bits(_, shift, width) => {

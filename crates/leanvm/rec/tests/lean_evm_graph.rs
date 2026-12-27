@@ -64,7 +64,7 @@ fn node(n: &Node) -> String {
         Node::Wide(h, k) => format!("w {h} {k}"),
         Node::Bits(v, shift, width) => format!("b {v} {shift} {width}"),
         Node::RingWeight(k, n) => format!("r {k} {n}"),
-        Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) => panic!("no side chain in the Lean's graphs"),
+        Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) | Node::CalldataSum(..) => panic!("no side chain in the Lean's graphs"),
     }
 }
 
