@@ -106,6 +106,12 @@ struct Nodes<'a> {
     chain_at: usize,
     /// Each wide challenge ([`Node::Wide`]): its node, its hash, its index `k` and the memory word it is kept in.
     wides: Vec<WideWord>,
+    /// Each side chain's node ([`Node::SideSeed`], [`Node::SideHash`]): where its chain's sponge state is (one buffer
+    /// a side chain, so that no chain overwrites another's state, whatever order the compiler computes them in).
+    side_at: std::collections::HashMap<u32, usize>,
+    /// Each side state whose head a [`Node::StateHead`] reads: the memory word its hash's code copies the head to
+    /// (as [`WideWord`], since the next hash of its chain overwrites the buffer).
+    heads: std::collections::HashMap<u32, usize>,
 }
 
 /// **A wide challenge's word.** Challenge `k ≥ 1` of a wide draw is in the chain's buffer only until the next hash
@@ -163,6 +169,7 @@ impl Dag for Nodes<'_> {
         match self.graph.nodes[id as usize] {
             Node::Add(a, b) | Node::Mul(a, b) => vec![a, b],
             Node::Hash(state, _, _) | Node::Low(state) | Node::Wide(state, _) | Node::Bits(state, _, _) => vec![state],
+            Node::SideHash(state, _, _) | Node::StateHead(state) => vec![state],
             Node::RingWeight(kernel, _) => self.graph.kernels[kernel as usize].clone(),
             _ => vec![],
         }
@@ -223,6 +230,23 @@ impl Dag for Nodes<'_> {
                 front::code([&[POP][..], &push_usize(wide.at), &[MLOAD], &push(&[0xff; 24]), &[AND]].concat())
             }
             Node::RingWeight(_, n) => front::code(crate::evm::kernel::ring_weight_code(n as usize)),
+            // A side chain's hash (the hybrid verifiers): its own buffer, a fresh sponge of the prefix and calldata, or
+            // the state kept there and calldata; its head copied out if read.
+            Node::SideSeed(prefix, from, to) | Node::SideHash(prefix, from, to) => {
+                let at = self.side_at[&id];
+                let (mut code, prefix) = match self.graph.nodes[id as usize] {
+                    Node::SideSeed(..) => (Vec::new(), Some(&self.graph.prefixes[prefix as usize][..])),
+                    _ => (front::code(vec![POP]), None),
+                };
+                code.extend(chain_code(at, prefix, from as usize, (to - from) as usize));
+                if let Some(&slot) = self.heads.get(&id) {
+                    code.extend(front::code(
+                        [&push_usize(at)[..], &[MLOAD], &push_usize(128), &[SHR], &push_usize(slot), &[MSTORE]].concat(),
+                    ));
+                }
+                code
+            }
+            Node::StateHead(state) => front::code([&[POP][..], &push_usize(self.heads[&state]), &[MLOAD]].concat()),
             Node::Bits(_, shift, width) => {
                 let mut code = Vec::new();
                 if shift > 0 {
@@ -348,7 +372,37 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             }
         })
         .collect();
-    let scratch = wides_at + 32 * wides.len();
+    // Then a buffer for each side chain, and a word for each side state's head that is read.
+    let mut side_at: std::collections::HashMap<u32, usize> = Default::default();
+    let mut side_last: std::collections::HashMap<usize, u32> = Default::default();
+    let mut next = (wides_at + 32 * wides.len()).next_multiple_of(32);
+    for (id, node) in graph.nodes.iter().enumerate() {
+        let id = id as u32;
+        match *node {
+            Node::SideSeed(..) => {
+                side_at.insert(id, next);
+                side_last.insert(next, id);
+                next = (next + sponge::STATE_BYTES).next_multiple_of(32);
+            }
+            Node::SideHash(state, ..) => {
+                let at = *side_at.get(&state).expect("a side hash of a side state");
+                assert_eq!(side_last.insert(at, id), Some(state), "each side hash of the last state of its chain");
+                side_at.insert(id, at);
+            }
+            Node::StateHead(state) => assert!(side_at.contains_key(&state), "a head of a side state"),
+            _ => {}
+        }
+    }
+    let mut heads: std::collections::HashMap<u32, usize> = Default::default();
+    for node in &graph.nodes {
+        if let Node::StateHead(state) = *node
+            && !heads.contains_key(&state)
+        {
+            heads.insert(state, next);
+            next += 32;
+        }
+    }
+    let scratch = next;
     let checks = graph.zero.iter().map(|&(id, _)| (id, Check::Zero));
     let source = Source {
         dag: &Nodes {
@@ -356,6 +410,8 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             entry,
             chain_at,
             wides,
+            side_at,
+            heads,
         },
         entry: entry_code,
         entry_tag: ENTRY,
@@ -375,11 +431,12 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         calldata_len,
         field_muls: count(&|node| matches!(node, Node::Mul(..))),
         xors: count(&|node| matches!(node, Node::Add(..))),
-        hashes: count(&|node| matches!(node, Node::Hash(..) | Node::Seed)),
+        hashes: count(&|node| matches!(node, Node::Hash(..) | Node::Seed | Node::SideSeed(..) | Node::SideHash(..))),
         hashed_bytes: (0..n)
             .filter(|&at| used(at))
             .map(|at| match graph.nodes[at] {
-                Node::Hash(_, from, to) => STATE_BYTES + (to - from) as usize,
+                Node::Hash(_, from, to) | Node::SideHash(_, from, to) => STATE_BYTES + (to - from) as usize,
+                Node::SideSeed(prefix, from, to) => graph.prefixes[prefix as usize].len() + (to - from) as usize,
                 // The name, the IV and the bytes before the stream, which the seed reads (`Node::Seed`).
                 Node::Seed => entry.seed_len(),
                 _ => 0,

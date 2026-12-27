@@ -39,6 +39,7 @@ fn node_line(node: &Node) -> String {
         Node::Wide(h, k) => format!("V {h} {k}"),
         Node::Bits(v, s, w) => format!("B {v} {s} {w}"),
         Node::RingWeight(k, n) => format!("W {k} {n}"),
+        Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) => panic!("no side chain in the Lean's graphs"),
     }
 }
 

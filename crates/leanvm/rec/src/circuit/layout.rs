@@ -157,6 +157,7 @@ pub struct Builder {
     given: BTreeMap<Value, K>,
     pub calls: Vec<Vec<CallWord>>,
     pub hashed: Vec<u32>,
+    pub side: Option<crate::side::SideSpec>,
 }
 
 /// The finished layout: the circuit, its honest witness, and its counts.
@@ -186,6 +187,7 @@ impl Builder {
             given: BTreeMap::new(),
             calls: Vec::new(),
             hashed: Vec::new(),
+            side: None,
         }
     }
 
@@ -672,6 +674,7 @@ impl Builder {
             ports,
             calls: std::mem::take(&mut self.calls),
             hashed: std::mem::take(&mut self.hashed),
+            side: self.side.take(),
         };
         stats.pairs = circuit.pairs().len();
         stats.rows_in_blocks = padded.iter().sum();

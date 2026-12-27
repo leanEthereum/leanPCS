@@ -93,6 +93,7 @@ fn reference(a: &[u8], b: &[u8]) -> PublicInputs {
         roots: vec![],
         elements,
         claim_hashes: vec![],
+        side: vec![],
     }
 }
 

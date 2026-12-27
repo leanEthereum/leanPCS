@@ -21,6 +21,7 @@ pub mod circuit;
 pub mod eval;
 pub mod pi2;
 pub mod pipeline;
+pub mod side;
 pub mod statement;
 
 use leanvm_univariate::{KECCAK_REC4, Shape, Variant};

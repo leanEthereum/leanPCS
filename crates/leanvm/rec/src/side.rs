@@ -1,0 +1,506 @@
+// Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+//! **The hybrid verifiers** (docs/pareto.md §2, p2 and p5; docs/hybrid.md): π1-rec4's verifier split between the
+//! PIOP contract and π2. The contract computes some runs ("segments") of π1's transcript chain on `KECCAKF1600`, from
+//! the bytes they absorb, which the frame's transcript carries; π2's circuit proves the rest of π1's verifier, the
+//! values that cross the cut its public inputs, bound by ports:
+//!
+//! - **into the contract**: a segment's input state, the 40-byte state of π1's hash before it (π2's), sent in π2's
+//!   stream right before the segment's bytes, and ported in π2's circuit (five limbs, as a root);
+//! - **into π2**: each challenge drawn from a segment's hash that π2's part reads (three limbs), the segment's
+//!   last state if π2's next hash absorbs it (five limbs), and the segment's stream scalars π2's part reads (three
+//!   limbs), each port's value the contract's: computed ([`SideSpec::evaluate`], [`SideSpec::record`]) or read.
+//!
+//! π2's transcript absorbs its whole stream before its first challenge, the segments' bytes included, so every public
+//! value is fixed before `α, γ`. The contract's hashes and π2's are π1's chain, bit for bit: each segment's first hash
+//! is the chain hash of the 40 bytes the port binds to π2's state and the bytes after them, its next hashes keep their
+//! state, and π2's hash after a segment absorbs the state the contract computed (`docs/hybrid.md` §2).
+//!
+//! The public scalars of π2's verifier are the public input's four words, its reads (the side region's last: each
+//! segment's input state, a root's two scalars, then its bytes' 24-byte scalars), then the contract's computed values
+//! ([`SideSpec::outputs`]); a side scalar `i` is the public scalar `side_base + i` (`spec::Source::Side`,
+//! `spec::Source::SideRoot`).
+
+use std::collections::BTreeMap;
+use std::ops::Range;
+
+use leanvm_statement::evm::record::{Graph, Node, Sym, prefix};
+use leanvm_statement::field::E;
+use leanvm_statement::transcript::{STATE_BYTES, chain_rate, chain_seed, challenge_of, scalar_bytes, state_of};
+
+use crate::pi2::circuit::Read;
+use crate::pi2::verifier::{CLAIM_BYTES, MSG_AT};
+
+/// The cuts, by π2's size (docs/pareto.md §2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cut {
+    /// p2, π2 at `2^22`: π1's claims encoded and hashed by the contract, and the first [`P2_ROUNDS`] of Flock's
+    /// rounds on chain.
+    Hybrid22,
+    /// p5, π2 at `2^21`.
+    Hybrid21,
+}
+
+/// Flock's rounds the contract computes in [`Cut::Hybrid22`]: the fewest that put π2 at `2^22` (`tests/hybrid.rs`).
+pub const P2_ROUNDS: usize = 25;
+
+/// π1-rec4's chain: the seed (0), `C1`'s call (1), Flock's skip (2, 3), Flock's 37 rounds (4 … 40 at 8 signatures;
+/// one hash a round, 48 bytes), `C2`'s call, the values at `t`, the batch.
+const FIRST_ROUND: usize = 3;
+
+impl Cut {
+    /// `PI2_CUT`: `22` or `21`, or none (unset).
+    pub fn from_env() -> Option<Self> {
+        match std::env::var("PI2_CUT").as_deref() {
+            Err(_) => None,
+            Ok("22") => Some(Cut::Hybrid22),
+            Ok("21") => Some(Cut::Hybrid21),
+            Ok(other) => panic!("PI2_CUT={other}: 22 or 21"),
+        }
+    }
+
+    /// π2's positions: `2^log_n`.
+    pub fn log_n(self) -> u8 {
+        match self {
+            Cut::Hybrid22 => 22,
+            Cut::Hybrid21 => 21,
+        }
+    }
+
+    /// The chain's hashes the contract computes (indices in π1's chain, the seed 0), as runs.
+    pub fn segments(self) -> Vec<Range<usize>> {
+        match self {
+            Cut::Hybrid22 => vec![FIRST_ROUND..FIRST_ROUND + P2_ROUNDS],
+            Cut::Hybrid21 => vec![FIRST_ROUND..FIRST_ROUND + P2_ROUNDS],
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Cut::Hybrid22 => "hybrid-22",
+            Cut::Hybrid21 => "hybrid-21",
+        }
+    }
+}
+
+/// What the contract computes of π1's chain, as π2's verifier runs it (the circuit's [`crate::circuit::spec::Circuit`]
+/// carries it; the IV binds it through the circuit's digest).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SideSpec {
+    /// The side region's reads, the last of π2's: each segment's input state (a root's read, its 40 bytes) unless it
+    /// starts at π1's seed, then its bytes as 24-byte scalars.
+    pub reads: Vec<Read>,
+    pub segments: Vec<SideSegment>,
+    /// The values the contract computes, in order: the side scalars after the side region's.
+    pub outputs: Vec<SideOutput>,
+}
+
+/// A run of π1's chain the contract computes.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SideSegment {
+    /// If the run starts at π1's seed: the seed's constant prefix (π1's name and contract IV); its data is then the
+    /// resolved claim's message (π1's public input). Else its first hash is of the 40 bytes at `hashes[0].start` (the
+    /// input state) and the bytes after them.
+    pub seed: Option<Vec<u8>>,
+    /// Each hash's data in the side region (offsets from its start); the seed's is unused.
+    pub hashes: Vec<Range<u32>>,
+}
+
+/// A value the contract computes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SideOutput {
+    /// The challenge of hash `hash` of segment `segment` (its state's low 192 bits): one scalar.
+    Low { segment: u16, hash: u16 },
+    /// The segment's last state: two scalars, its bytes `0 .. 16` (the head) and `16 .. 40`, as a root's read.
+    State { segment: u16 },
+}
+
+/// A state's bytes `0 .. 16`, as a 16-byte read.
+fn head_of(state: &[u8; STATE_BYTES]) -> E {
+    let be = |b: &[u8]| u64::from_be_bytes(b.try_into().expect("8 bytes"));
+    E::new(be(&state[8..16]), be(&state[0..8]), 0)
+}
+
+/// The scalar of `len` (16 or 24) big-endian bytes at `at` of `bytes`, as π1's reads take it.
+pub fn scalar_at(bytes: &[u8], at: usize, len: usize) -> E {
+    let be = |b: &[u8]| u64::from_be_bytes(b.try_into().expect("8 bytes"));
+    let b = &bytes[at..at + len];
+    match len {
+        24 => E::new(be(&b[16..24]), be(&b[8..16]), be(&b[0..8])),
+        16 => E::new(be(&b[8..16]), be(&b[0..8]), 0),
+        _ => panic!("a scalar of {len} bytes"),
+    }
+}
+
+impl SideSpec {
+    /// The scalars of the side region's reads.
+    pub fn read_scalars(&self) -> usize {
+        self.reads.iter().map(|r| r.scalars()).sum()
+    }
+
+    /// The scalars the contract computes.
+    pub fn computed(&self) -> usize {
+        self.outputs
+            .iter()
+            .map(|o| match o {
+                SideOutput::Low { .. } => 1,
+                SideOutput::State { .. } => 2,
+            })
+            .sum()
+    }
+
+    /// The side region's bytes.
+    pub fn region_bytes(&self) -> usize {
+        self.reads.iter().map(|r| r.bytes()).sum()
+    }
+
+    /// Where the side region starts in π2's calldata (the resolved claim, then the stream), its reads the last of
+    /// `reads`.
+    pub fn base(&self, reads: &[Read]) -> usize {
+        let own = reads.len() - self.reads.len();
+        assert_eq!(&reads[own..], &self.reads[..], "the side region's reads are the last");
+        CLAIM_BYTES + reads[..own].iter().map(|r| r.bytes()).sum::<usize>()
+    }
+
+    /// The computed values on π2's `calldata` (the resolved claim, then the stream), the side region at `base`.
+    pub fn evaluate(&self, calldata: &[u8], base: usize) -> Vec<E> {
+        let states: Vec<Vec<[u8; STATE_BYTES]>> = self
+            .segments
+            .iter()
+            .map(|seg| {
+                let mut states: Vec<[u8; STATE_BYTES]> = Vec::with_capacity(seg.hashes.len());
+                for (k, range) in seg.hashes.iter().enumerate() {
+                    let data = &calldata[base + range.start as usize..base + range.end as usize];
+                    let state = match (k, &seg.seed) {
+                        (0, Some(prefix)) => chain_seed(&[prefix, &calldata[MSG_AT..MSG_AT + 32]]),
+                        (0, None) => state_of(&chain_rate(&[data])),
+                        _ => state_of(&chain_rate(&[&states[k - 1], data])),
+                    };
+                    states.push(state);
+                }
+                states
+            })
+            .collect();
+        self.outputs
+            .iter()
+            .flat_map(|o| match *o {
+                SideOutput::Low { segment, hash } => vec![challenge_of(&states[segment as usize][hash as usize])],
+                SideOutput::State { segment } => {
+                    let last = states[segment as usize].last().expect("a hash");
+                    vec![head_of(last), challenge_of(last)]
+                }
+            })
+            .collect()
+    }
+
+    /// The computed values on the recorder's symbol: the contract's side chains (`Node::SideSeed`,
+    /// `Node::SideHash`, one buffer each), the side region at `base`.
+    pub fn record(&self, base: usize) -> Vec<Sym> {
+        let _phase = leanvm_statement::scalar::enter("side: π1's chain segments");
+        let at = |x: u32| base as u32 + x;
+        let states: Vec<Vec<Sym>> = self
+            .segments
+            .iter()
+            .map(|seg| {
+                let mut states: Vec<Sym> = Vec::with_capacity(seg.hashes.len());
+                for (k, range) in seg.hashes.iter().enumerate() {
+                    let node = match (k, &seg.seed) {
+                        (0, Some(p)) => Node::SideSeed(prefix(p), MSG_AT as u32, MSG_AT as u32 + 32),
+                        (0, None) => Node::SideSeed(prefix(&[]), at(range.start), at(range.end)),
+                        _ => Node::SideHash(states[k - 1].0, at(range.start), at(range.end)),
+                    };
+                    states.push(Sym::new(node));
+                }
+                states
+            })
+            .collect();
+        self.outputs
+            .iter()
+            .flat_map(|o| match *o {
+                SideOutput::Low { segment, hash } => {
+                    vec![Sym::new(Node::Low(states[segment as usize][hash as usize].0))]
+                }
+                SideOutput::State { segment } => {
+                    let last = states[segment as usize].last().expect("a hash").0;
+                    vec![Sym::new(Node::StateHead(last)), Sym::new(Node::Low(last))]
+                }
+            })
+            .collect()
+    }
+
+    /// The bytes the circuit's digest hashes of it.
+    pub fn digest_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut put = |n: u64| out.extend_from_slice(&n.to_le_bytes());
+        put(self.reads.len() as u64);
+        for r in &self.reads {
+            put(r.bytes() as u64);
+        }
+        put(self.segments.len() as u64);
+        for seg in &self.segments {
+            match &seg.seed {
+                None => put(0),
+                Some(p) => {
+                    put(1 + p.len() as u64);
+                    for &b in p {
+                        put(b as u64);
+                    }
+                }
+            }
+            put(seg.hashes.len() as u64);
+            for h in &seg.hashes {
+                put(h.start as u64);
+                put(h.end as u64);
+            }
+        }
+        put(self.outputs.len() as u64);
+        for o in &self.outputs {
+            match *o {
+                SideOutput::Low { segment, hash } => {
+                    put(0);
+                    put(segment as u64);
+                    put(hash as u64);
+                }
+                SideOutput::State { segment } => {
+                    put(1);
+                    put(segment as u64);
+                }
+            }
+        }
+        out
+    }
+}
+
+/// A cut on π1's expanded graph (`circuit::compile::expand`), what the compiler needs: which nodes the contract
+/// computes, what crosses, and the prover's **extended stream**: π1's stream then a tail holding the values the
+/// contract computes and the segments' input states, from which the compiler's free words are given
+/// (`compile::Given`), so that the witness plan replays them as it replays the stream.
+#[derive(Clone, Debug)]
+pub struct CutPlan {
+    pub cut: Cut,
+    pub side: SideSpec,
+    /// The expanded graph's nodes the contract computes: the segments' hashes and their challenges.
+    pub contract: Vec<bool>,
+    /// The hashes before the segments (π2's) whose states the contract reads: each with its side scalar (the head's;
+    /// the low's the next).
+    pub exported: Vec<(u32, u32)>,
+    /// The contract's states π2's next hash absorbs: each its side scalar (the head's) and its offset in the
+    /// extended stream (40 bytes).
+    pub given_states: BTreeMap<u32, (u32, u32)>,
+    /// The contract's challenges π2 reads: each its side scalar and its offset in the extended stream (24 bytes).
+    pub given_elements: BTreeMap<u32, (u32, u32)>,
+    /// The segments' stream scalars, by their offset in π1's stream: each its side scalar.
+    pub reads: BTreeMap<u32, u32>,
+    /// Each side scalar's bytes in the extended stream: offset and length (16 or 24).
+    pub scalars: Vec<(u32, u8)>,
+    /// π1's stream and the tail.
+    pub stream_len: usize,
+    /// π1's chain: each hash's stream range (the seed's empty).
+    chain: Vec<Range<u32>>,
+    /// The tail: each segment's input state (by chain index), then each computed value's chain index and kind.
+    tail: Vec<(usize, bool)>,
+}
+
+impl CutPlan {
+    /// The plan of `cut` on π1's expanded graph `g` (its stream `stream_len` bytes). `seed_prefix`: π1's name and
+    /// contract IV, which its seed hashes before the public input.
+    pub fn new(cut: Cut, g: &Graph, stream_len: usize, seed_prefix: &[u8]) -> Self {
+        Self::with_segments(cut, cut.segments(), g, stream_len, seed_prefix)
+    }
+
+    /// [`CutPlan::new`] with other segments than the cut's (`tests/hybrid.rs`'s sweep).
+    pub fn with_segments(
+        cut: Cut,
+        segments: Vec<Range<usize>>,
+        g: &Graph,
+        stream_len: usize,
+        seed_prefix: &[u8],
+    ) -> Self {
+        let n = g.nodes.len();
+        let chain_nodes: Vec<u32> = (0..n as u32)
+            .filter(|&id| matches!(g.nodes[id as usize], Node::Seed | Node::Hash(..)))
+            .collect();
+        let chain: Vec<Range<u32>> = chain_nodes
+            .iter()
+            .map(|&id| match g.nodes[id as usize] {
+                Node::Hash(_, from, to) => from..to,
+                _ => 0..0,
+            })
+            .collect();
+        let mut contract = vec![false; n];
+        for seg in &segments {
+            assert!(seg.end <= chain.len() && seg.start < seg.end, "a segment of the chain");
+            for k in seg.clone() {
+                contract[chain_nodes[k] as usize] = true;
+            }
+        }
+        for (id, node) in g.nodes.iter().enumerate() {
+            match *node {
+                Node::Low(h) if contract[h as usize] => contract[id] = true,
+                Node::Wide(h, _) => assert!(!contract[h as usize], "no wide draw on chain"),
+                _ => {}
+            }
+        }
+        // π1's reads by offset.
+        let inputs: BTreeMap<u32, u8> = g
+            .nodes
+            .iter()
+            .filter_map(|node| match *node {
+                Node::Input { offset, len } => Some((offset, len)),
+                _ => None,
+            })
+            .collect();
+        let mut reads_list: Vec<Read> = Vec::new();
+        let mut side_segments: Vec<SideSegment> = Vec::new();
+        let mut scalars: Vec<(u32, u8)> = Vec::new();
+        let mut reads: BTreeMap<u32, u32> = BTreeMap::new();
+        let mut exported: Vec<(u32, u32)> = Vec::new();
+        let mut tail: Vec<(usize, bool)> = Vec::new();
+        let mut tail_len = 0u32;
+        let mut tail_at = |len: u32| {
+            tail_len += len;
+            stream_len as u32 + tail_len - len
+        };
+        let mut region = 0u32;
+        for seg in &segments {
+            let mut hashes: Vec<Range<u32>> = Vec::new();
+            let start = region;
+            let seed = if seg.start == 0 {
+                hashes.push(0..0);
+                Some(seed_prefix.to_vec())
+            } else {
+                // The input state: π2's hash before the segment, read as a root, right before the segment's bytes.
+                let at = tail_at(STATE_BYTES as u32);
+                exported.push((chain_nodes[seg.start - 1], scalars.len() as u32));
+                scalars.push((at, 16));
+                scalars.push((at + 16, 24));
+                tail.push((seg.start - 1, false));
+                reads_list.push(Read::Root);
+                region += STATE_BYTES as u32;
+                None
+            };
+            let first = if seed.is_some() { seg.start + 1 } else { seg.start };
+            for k in first..seg.end {
+                let range = chain[k].clone();
+                // The first hash's data starts at the input state.
+                let from = if k == seg.start { start } else { region };
+                // The hash's bytes, as π1's reads: 24-byte scalars, read in order.
+                let mut at = range.start;
+                while at < range.end {
+                    assert_eq!(inputs.get(&at), Some(&24), "a segment's bytes are 24-byte scalars");
+                    reads.insert(at, scalars.len() as u32);
+                    scalars.push((at, 24));
+                    reads_list.push(Read::Scalar);
+                    at += 24;
+                }
+                region += range.end - range.start;
+                hashes.push(from..region);
+            }
+            side_segments.push(SideSegment { seed, hashes });
+        }
+        // The computed values π2 reads: the segments' challenges, then their last states that π2's next hash absorbs.
+        let mut outputs: Vec<SideOutput> = Vec::new();
+        let mut given_elements: BTreeMap<u32, (u32, u32)> = BTreeMap::new();
+        let mut given_states: BTreeMap<u32, (u32, u32)> = BTreeMap::new();
+        let used_outside = {
+            let mut used = vec![false; n];
+            for (id, node) in g.nodes.iter().enumerate() {
+                if contract[id] {
+                    continue;
+                }
+                let ops: Vec<u32> = match *node {
+                    Node::Add(a, b) | Node::Mul(a, b) => vec![a, b],
+                    Node::Hash(s, ..) | Node::Low(s) | Node::Wide(s, _) | Node::Bits(s, ..) => vec![s],
+                    Node::RingWeight(..) => panic!("an expanded graph"),
+                    _ => vec![],
+                };
+                for o in ops {
+                    used[o as usize] = true;
+                }
+            }
+            used
+        };
+        for (s, seg) in segments.iter().enumerate() {
+            for k in seg.clone() {
+                let h = chain_nodes[k];
+                for (id, node) in g.nodes.iter().enumerate() {
+                    if matches!(*node, Node::Low(x) if x == h) && used_outside[id] {
+                        let index = scalars.len() as u32;
+                        let at = tail_at(24);
+                        scalars.push((at, 24));
+                        given_elements.insert(id as u32, (index, at));
+                        outputs.push(SideOutput::Low {
+                            segment: s as u16,
+                            hash: (k - seg.start) as u16,
+                        });
+                        tail.push((k, true));
+                    }
+                }
+            }
+            let last = chain_nodes[seg.end - 1];
+            if used_outside[last as usize] {
+                let index = scalars.len() as u32;
+                let at = tail_at(STATE_BYTES as u32);
+                scalars.push((at, 16));
+                scalars.push((at + 16, 24));
+                given_states.insert(last, (index, at));
+                outputs.push(SideOutput::State { segment: s as u16 });
+                tail.push((seg.end - 1, false));
+            }
+        }
+        let side = SideSpec {
+            reads: reads_list,
+            segments: side_segments,
+            outputs,
+        };
+        assert_eq!(side.read_scalars() + side.computed(), scalars.len(), "every side scalar");
+        Self {
+            cut,
+            side,
+            contract,
+            exported,
+            given_states,
+            given_elements,
+            reads,
+            scalars,
+            stream_len: stream_len + tail_len as usize,
+            chain,
+            tail,
+        }
+    }
+
+    /// The extended stream: π1's `stream` then the tail (the segments' input states, the computed values), from π1's
+    /// chain run on it from its seed `seed` (`transcript::chain_seed` of π1's name, contract IV and public input).
+    pub fn extended(&self, seed: [u8; STATE_BYTES], stream: &[u8]) -> Vec<u8> {
+        let mut states = vec![seed];
+        for range in &self.chain[1..] {
+            let last = *states.last().expect("the seed");
+            states.push(state_of(&chain_rate(&[
+                &last,
+                &stream[range.start as usize..range.end as usize],
+            ])));
+        }
+        let mut out = stream.to_vec();
+        for &(k, low) in &self.tail {
+            if low {
+                out.extend(scalar_bytes(challenge_of(&states[k])));
+            } else {
+                out.extend(states[k]);
+            }
+        }
+        assert_eq!(out.len(), self.stream_len, "the extended stream");
+        out
+    }
+
+    /// The side scalars on the extended stream.
+    pub fn side_values(&self, extended: &[u8]) -> Vec<E> {
+        side_values(&self.scalars, extended)
+    }
+}
+
+/// Side scalars from their bytes in the extended stream.
+pub fn side_values(scalars: &[(u32, u8)], extended: &[u8]) -> Vec<E> {
+    scalars
+        .iter()
+        .map(|&(at, len)| scalar_at(extended, at as usize, len as usize))
+        .collect()
+}

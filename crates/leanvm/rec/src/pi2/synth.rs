@@ -329,6 +329,7 @@ pub fn build(design: &Design, seed: u64) -> Built {
         kappa,
         reads,
         public,
+        side: None,
     };
     Built {
         circuit,

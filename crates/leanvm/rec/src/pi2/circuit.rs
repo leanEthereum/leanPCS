@@ -293,6 +293,9 @@ pub struct Circuit {
     pub kappa: Vec<F64>,
     pub reads: Vec<Read>,
     pub public: Vec<PublicTerm>,
+    /// A hybrid cut's side computation (`crate::side`): its side region's reads are the last of `reads`, and the
+    /// values it computes the public scalars after them.
+    pub side: Option<crate::side::SideSpec>,
 }
 
 /// No pair: the position is a forward.
@@ -311,9 +314,9 @@ impl Circuit {
         self.n() >> self.log_row
     }
 
-    /// The public scalars: the public input's four words, then the reads.
+    /// The public scalars: the public input's four words, then the reads, then a hybrid cut's computed values.
     pub fn public_scalars(&self) -> usize {
-        4 + self.reads.iter().map(|r| r.scalars()).sum::<usize>()
+        4 + self.reads.iter().map(|r| r.scalars()).sum::<usize>() + self.side.as_ref().map_or(0, |s| s.computed())
     }
 
     /// The pair covering each position, or [`NONE`].
@@ -574,6 +577,11 @@ impl Circuit {
         let kappa: Vec<u8> = self.kappa.iter().flat_map(|k| k.0.to_le_bytes()).collect();
         bytes.extend_from_slice(&primitives::hash::hash(&sigma));
         bytes.extend_from_slice(&primitives::hash::hash(&kappa));
+        // A hybrid cut's side computation (none in D8t's and S32's circuits, whose digests are unchanged).
+        if let Some(side) = &self.side {
+            bytes.extend_from_slice(b"side");
+            bytes.extend_from_slice(&side.digest_bytes());
+        }
         primitives::hash::hash(&bytes)
     }
 }

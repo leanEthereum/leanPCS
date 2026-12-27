@@ -66,6 +66,10 @@ pub const NAME: &[u8] = b"leanvm-rec-pi2v12";
 /// circuit of rows of 16).
 pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v12-block";
 
+/// The transcript's name of a hybrid verifier (`crate::side`, docs/pareto.md p2 and p5): the contract computes runs
+/// of π1's chain, whose bytes the stream carries.
+pub const NAME_HYBRID: &[u8] = b"leanvm-rec-pi2v12-hybrid";
+
 /// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, recursion
 /// Slow-Prover/Low-Gas) and the block fold in rows of 32 (S32, recursion Fast-Prover/High-Gas).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,6 +218,8 @@ pub struct Spec {
     /// With [`Fold::Block`]: each group's pairs as runs of one block whose roles are a coset of a subspace, their
     /// indicators summed by that subspace's polynomial ([`IndicatorRun`]); else every pair its own run.
     pub runs: Vec<Vec<IndicatorRun>>,
+    /// A hybrid cut's side computation (`crate::side`), which [`reduce_with`] runs after the reads.
+    pub side: Option<crate::side::SideSpec>,
 }
 
 /// Pairs of one group in one block whose roles are a coset `k + R` of a subspace `R` of the row: their indicators'
@@ -547,6 +553,7 @@ impl Spec {
             sums,
             fold: Fold::Values,
             runs: Vec::new(),
+            side: circuit.side.clone(),
         }
         .with_fold(circuit, if relative { Fold::Block } else { Fold::Values })
     }
@@ -591,6 +598,9 @@ impl Spec {
 
     /// The transcript's name: [`NAME`], or [`NAME_BLOCK`].
     pub fn name(&self) -> &'static [u8] {
+        if self.side.is_some() {
+            return NAME_HYBRID;
+        }
         match self.fold {
             Fold::Values => NAME,
             Fold::Block => NAME_BLOCK,
@@ -752,6 +762,17 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     statement: [S; 4],
     channel: &mut C,
 ) -> Result<Reduced<S>, VerifierError> {
+    reduce_with(spec, statement, channel, |_, _| panic!("a hybrid verifier: reduce_with"))
+}
+
+/// [`reduce`], a hybrid cut's computed values (`crate::side::SideSpec`) given by `side` (of the spec and the side
+/// region's calldata offset), appended to the public scalars after the reads, before `W`'s commitment.
+pub fn reduce_with<S: Limbs, C: Channel<S>>(
+    spec: &Spec,
+    statement: [S; 4],
+    channel: &mut C,
+    side: impl FnOnce(&crate::side::SideSpec, usize) -> Vec<S>,
+) -> Result<Reduced<S>, VerifierError> {
     let (m, r) = (spec.log_n, spec.log_row);
     let one = S::one();
     let mut public = statement.to_vec();
@@ -766,6 +787,9 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
                 }
             }
         }
+    }
+    if let Some(s) = &spec.side {
+        public.extend(side(s, s.base(&spec.reads)));
     }
     // Each commitment: its root, then its out-of-domain answer, which binds the root to one polynomial before the
     // challenges (docs/pcs.md).
@@ -1347,7 +1371,15 @@ pub fn verify(
 ) -> Result<(Reduced<E>, Checks), VerifierError> {
     let public_input = public_input_of(claim)?;
     let mut channel = ChainChannel::new(seed(spec, iv, claim), stream, checks);
-    let reduced = reduce(spec, statement_words(&public_input), &mut channel)?;
+    let calldata = |s: &crate::side::SideSpec, base: usize| {
+        let calldata = [claim, stream].concat();
+        // A stream too short for the side region is rejected by the reads before (`channel.finish`).
+        if calldata.len() < base + s.region_bytes() {
+            return vec![E::default(); s.computed()];
+        }
+        s.evaluate(&calldata, base)
+    };
+    let reduced = reduce_with(spec, statement_words(&public_input), &mut channel, calldata)?;
     channel.finish()?;
     Ok((reduced, channel.checks))
 }

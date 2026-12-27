@@ -47,6 +47,8 @@ pub struct Options {
     /// With the low-memory provers, π2's big tables in files in the system's temporary directory
     /// (`prover::Setup::map_files`: file pages, which iOS does not count and Android can drop; for phones of 4 GB).
     pub files: bool,
+    /// A hybrid cut (`crate::side`, docs/pareto.md p2 and p5), or none (the deployed recursion).
+    pub cut: Option<crate::side::Cut>,
 }
 
 /// The per-circuit setup's times, in seconds: the trace loaded and placed; π1's setup root and recorded verifier;
@@ -82,6 +84,8 @@ pub struct Pipeline {
     /// π2's circuit: its rows, positions, the positions used and π1's claims it hashes.
     pub described: String,
     pub times: SetupTimes,
+    /// The hybrid cut's plan, if any.
+    pub cut: Option<crate::side::CutPlan>,
 }
 
 /// One proof's times, in seconds from its start (`streamed`, `pi1_done`, `total`) or of π2's steps.
@@ -220,6 +224,7 @@ struct Pi2Side {
     /// Seconds: all of it; the circuit and plan.
     secs: f64,
     planned: f64,
+    cut: Option<crate::side::CutPlan>,
 }
 
 /// What π2's setup makes of the compiled circuit, its witness plan apart: the adapted circuit, its spec, the setup
@@ -232,7 +237,10 @@ impl Pi2Side {
     fn new(recorded: &Recorded, public: [u8; 32], options: Options, overlapped: bool) -> std::io::Result<Self> {
         // π2's circuit and its witness plan depend on π1's verifier only: compiled on a zero stream.
         let started = Instant::now();
-        let zeros = vec![0u8; recorded.stream_len];
+        let cut = options
+            .cut
+            .map(|c| crate::circuit::compile::cut_plan(recorded, &PROGRAM_IV, c));
+        let zeros = vec![0u8; cut.as_ref().map_or(recorded.stream_len, |c| c.stream_len)];
         let inputs = Inputs {
             program_iv: PROGRAM_IV,
             public,
@@ -258,17 +266,20 @@ impl Pi2Side {
             Ok((circuit, spec, setup, digest, iv))
         };
         let (compiled, plan, planned, rest) = if overlapped {
-            let (compiled, plan, rest) = WitnessPlan::compile_with(recorded, &inputs, options.log_width, rest);
+            let (compiled, plan, rest) =
+                WitnessPlan::compile_cut_with(recorded, &inputs, options.log_width, cut.as_ref(), rest);
             (compiled, plan, started.elapsed().as_secs_f64(), rest)
         } else {
-            let (compiled, plan) = WitnessPlan::compile(recorded, &inputs, options.log_width);
+            let (compiled, plan, ()) =
+                WitnessPlan::compile_cut_with(recorded, &inputs, options.log_width, cut.as_ref(), |_| ());
             let planned = started.elapsed().as_secs_f64();
             let rest = rest(&compiled);
             (compiled, plan, planned, rest)
         };
         let (circuit, spec, setup, digest, iv) = rest?;
         let described = format!(
-            "π2's circuit: rows of {}, 2^{} positions ({} used), π1's claims hashed {:?}",
+            "π2's circuit{}: rows of {}, 2^{} positions ({} used), π1's claims hashed {:?}",
+            cut.as_ref().map_or(String::new(), |c| format!(" ({})", c.cut.name())),
             1 << options.log_width,
             compiled.finished.stats.log_n,
             compiled.finished.stats.positions_used,
@@ -287,6 +298,7 @@ impl Pi2Side {
             described,
             secs,
             planned,
+            cut,
         })
     }
 }
@@ -393,6 +405,7 @@ impl Pipeline {
             calls: pi2.calls,
             digest: pi2.digest,
             described: pi2.described,
+            cut: pi2.cut,
             times: SetupTimes {
                 loaded: pi1.loaded,
                 pi1: pi1.secs,
@@ -448,6 +461,7 @@ impl Pipeline {
         mark: &(dyn Fn(&'static str) + Sync),
     ) -> Out2 {
         let clock = Instant::now();
+        let stream = &self.pi2_stream(stream);
         let (witness, public2) = adapt::replay(
             &self.plan,
             &Inputs {
@@ -456,7 +470,7 @@ impl Pipeline {
                 stream,
             },
         );
-        let (public_input, values) = adapt::public_values(&public2);
+        let (public_input, values) = self.public_values(&public2);
         let replayed = clock.elapsed().as_secs_f64();
         mark("π2's witness replayed");
         wait();
@@ -498,18 +512,39 @@ impl Pipeline {
         }
     }
 
+    /// The stream π2's witness is replayed on: π1's, or with a cut its extended stream (`side::CutPlan::extended`).
+    pub fn pi2_stream(&self, stream: &[u8]) -> Vec<u8> {
+        match &self.cut {
+            None => stream.to_vec(),
+            Some(cut) => {
+                let seed = leanvm_statement::transcript::chain_seed(&[
+                    &leanvm_univariate::contract::NAME,
+                    &self.pi1_iv,
+                    &self.public,
+                ]);
+                cut.extended(seed, stream)
+            }
+        }
+    }
+
+    /// The public input and π2's public values of `public2` (with a cut, its side region's reads too).
+    pub fn public_values(&self, public2: &PublicInputs) -> ([u8; 32], Vec<prover::PublicValue>) {
+        adapt::public_values_with(public2, self.cut.as_ref().map_or(&[][..], |c| &c.side.reads[..]))
+    }
+
     /// That `pass`'s π2 witness (kept) and public inputs are those of the circuit compiled on its π1 stream
     /// (`circuit::compile::pi2`), and that circuit the cached one. Run it on a thread with a deep stack.
     pub fn check_replay(&self, pass: &Pass) {
-        let compiled = pi2(
-            &self.recorded,
-            &Inputs {
-                program_iv: PROGRAM_IV,
-                public: self.public,
-                stream: &pass.pi1.stream,
-            },
-            self.options.log_width,
-        );
+        let stream = self.pi2_stream(&pass.pi1.stream);
+        let inputs = Inputs {
+            program_iv: PROGRAM_IV,
+            public: self.public,
+            stream: &stream,
+        };
+        let compiled = match &self.cut {
+            None => pi2(&self.recorded, &inputs, self.options.log_width),
+            Some(cut) => crate::circuit::compile::pi2_cut(&self.recorded, &inputs, self.options.log_width, cut),
+        };
         assert!(
             adapt::adapt(&compiled.finished.circuit).digest() == self.digest,
             "the circuit is the cached one"

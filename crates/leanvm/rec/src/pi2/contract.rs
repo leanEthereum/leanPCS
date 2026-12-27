@@ -40,7 +40,7 @@ use pcs_claim::lean_pcs::Root as Hash;
 use primitives::field::F192;
 
 use super::circuit::{Circuit, Read};
-use super::verifier::{CLAIM_BYTES, KEY_BYTES, Pi2Stack, Reduced, Spec, reduce, verify};
+use super::verifier::{CLAIM_BYTES, KEY_BYTES, Pi2Stack, Reduced, Spec, reduce_with, verify};
 use crate::circuit::spec::CallWord;
 
 /// What the contract is built for: the circuit's verifier, its IV, the setup's commitment, and π1's calls. Built by
@@ -99,7 +99,8 @@ pub fn record_verifier(spec: &Spec) -> Recorded {
     let ((reduced, stream_len, roots_at, reads), graph) = record(|| {
         let mut recorder = Recorder::new();
         let statement = Recorder::statement();
-        let reduced = reduce(spec, statement, &mut recorder).expect("a recorder rejects nothing");
+        let reduced = reduce_with(spec, statement, &mut recorder, |side, base| side.record(base))
+            .expect("a recorder rejects nothing");
         (
             reduced,
             recorder.cursor as usize,
