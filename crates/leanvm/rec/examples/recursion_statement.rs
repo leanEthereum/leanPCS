@@ -24,6 +24,7 @@ fn main() {
             fast: false,
             files: false,
             cut: leanvm_rec::side::Cut::from_env(),
+            one_setup: leanvm_rec::pi2::one_setup::from_env(),
         };
         let pipeline = Pipeline::new(std::path::Path::new(&trace), options).expect("a trace");
         let pass = pipeline.prove(false, &|_| {});

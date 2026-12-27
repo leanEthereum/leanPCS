@@ -47,10 +47,14 @@ pub struct Entry {
     /// the whole claim, and the entry checks `k` and `m`. `None`: the public input at 0, the stream at [`STREAM_AT`]
     /// (π1's own contract, not deployed: its transcript is π1's, which hashes the public input alone).
     pub claim_key: Option<u8>,
-    /// Built for its code's size rather than its gas (`evm_link::sponge::Sponge::compact`: the transcript's and the
-    /// side chains' sponges): the hybrid verifiers' contracts (`crates/leanvm/rec`'s `side`), whose straight-line code
-    /// would pass EIP-170. Off for D8t's and S32's: their contracts are unchanged.
+    /// Built for its code's size rather than its gas (`crate::evm::kernel::ring_weight_code_looped`, the transcript's
+    /// and the side chains' sponges `evm_link::sponge::Sponge::compact`): a contract whose straight-line code would pass
+    /// EIP-170 (π1's own proof frame's, `leanvm_univariate::direct`; the hybrid verifiers', `crates/leanvm/rec`'s
+    /// `side`). Off for D8t's and S32's: their contracts are unchanged.
     pub compact: bool,
+    /// The statement's sponges built for size too, whole blocks of the claims' memory in a loop
+    /// (`evm_link::Options::compact`): the hybrid verifiers' contracts. Off for π1's own (p1) and π2's.
+    pub compact_statement: bool,
 }
 
 impl Entry {
@@ -355,7 +359,11 @@ impl Dag for Nodes<'_> {
                 debug_assert_eq!(wide.hash, hash, "the word its hash's code copies");
                 front::code([&[POP][..], &push_usize(wide.at), &[MLOAD], &push(&[0xff; 24]), &[AND]].concat())
             }
-            Node::RingWeight(_, n) => front::code(crate::evm::kernel::ring_weight_code(n as usize)),
+            Node::RingWeight(_, n) => front::code(if self.entry.compact {
+                crate::evm::kernel::ring_weight_code_looped(n as usize)
+            } else {
+                crate::evm::kernel::ring_weight_code(n as usize)
+            }),
             // A side chain's hash (the hybrid verifiers): its own buffer, a fresh sponge of the prefix and calldata, or
             // the state kept there and calldata; its head copied out if read.
             Node::SideSeed(prefix, from, to) | Node::SideHash(prefix, from, to) => {
@@ -628,7 +636,7 @@ fn options(measure: bool, jump_width: usize, compact: bool) -> Options {
 /// ([`Ending::Return`]), or returns the statement of its claims ([`Ending::Statement`], `outputs` empty).
 pub fn compile(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> Contract {
     let (program, stats) = program(graph, outputs, ending, entry);
-    let assembled = evm_link::assemble(&program, &options(entry.measure, 3, entry.compact));
+    let assembled = evm_link::assemble(&program, &options(entry.measure, 3, entry.compact_statement));
     Contract {
         code: assembled.code,
         phase_of: assembled.tags,
@@ -690,6 +698,7 @@ mod tests {
             measure: false,
             claim_key: None,
             compact: false,
+            compact_statement: false,
         };
         let contract = compile(&graph, &outputs, &Ending::Return, &entry);
         for seed in 1..5 {

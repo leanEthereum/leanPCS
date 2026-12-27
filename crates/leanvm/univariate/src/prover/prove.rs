@@ -10,7 +10,9 @@ use std::time::Instant;
 
 use leanvm_statement::field::E;
 use leanvm_statement::layout::{Form, SEP_MEM, tables};
-use leanvm_statement::transcript::{ChainChannel, ChainWriter, Checks, chain_seed, root_halves, statement_words};
+use leanvm_statement::transcript::{
+    ChainChannel, ChainWriter, Checks, Iv, chain_seed, root_halves, statement_words,
+};
 use primitives::field::{F64, F192};
 use quotient::ntt::Fill;
 
@@ -160,6 +162,39 @@ pub fn prove_streaming_with(
     f: Option<&super::setup::SetupCommitment>,
     on_stream: impl FnOnce(&[u8]),
 ) -> Result<(Proof, Report), String> {
+    prove_streaming_opening(trace, flock, iv, config, f, true, on_stream)
+}
+
+/// [`prove_streaming_with`], `F`'s claim opened only if `open_setup`: the same stream, and the openings of `C1` and
+/// `C2` alone otherwise (the recursion's one setup commitment, `leanvm_rec::pi2::one_setup`, proves `F`'s claim
+/// through a claim on a commitment of which `F`'s stack is a block).
+pub fn prove_streaming_opening(
+    trace: &Trace,
+    flock: FlockWitness,
+    iv: &[u8; 32],
+    config: Config,
+    f: Option<&super::setup::SetupCommitment>,
+    open_setup: bool,
+    on_stream: impl FnOnce(&[u8]),
+) -> Result<(Proof, Report), String> {
+    let rec4 = |contract_iv: &Iv, public: &[u8; 32]| chain_seed(&[&NAME, contract_iv, public]);
+    prove_seeded(trace, flock, iv, config, f, rec4, open_setup, on_stream)
+}
+
+/// [`prove_streaming_opening`], the transcript's seed made by `seed` of the contract's IV (`contract::contract_iv`: the
+/// program, `F`, the shape, the variant) and the public input: π1-rec4's is the chain's seed of `contract::NAME`, the
+/// IV and the public input; `crate::direct`'s (π1 as its own proof frame's PIOP) hashes the frame's resolved claim
+/// instead. The rest of the proof is a function of the seed.
+pub fn prove_seeded(
+    trace: &Trace,
+    flock: FlockWitness,
+    iv: &[u8; 32],
+    config: Config,
+    f: Option<&super::setup::SetupCommitment>,
+    seed: impl FnOnce(&Iv, &[u8; 32]) -> Iv,
+    open_setup: bool,
+    on_stream: impl FnOnce(&[u8]),
+) -> Result<(Proof, Report), String> {
     if f.is_some() && config.garbage {
         return Err("a setup commitment made beforehand has no garbage in its unused words".into());
     }
@@ -244,7 +279,7 @@ pub fn prove_streaming_with(
 
     // 0. The seed (the contract's IV binds the setup root), then the six row counts (docs/pi1.md), absorbed with
     // C1's root.
-    let seed = chain_seed(&[&NAME, &contract_iv(&shape, config.variant, iv, &roots), &public]);
+    let seed = seed(&contract_iv(&shape, config.variant, iv, &roots), &public);
     let mut writer = ChainWriter::new(seed);
     for &rows in &trace.rows {
         writer.send_integer(rows, 4);
@@ -581,6 +616,9 @@ pub fn prove_streaming_with(
     // `F` by reference (a given one serves later proofs).
     let (mut stack1, mut stack2) = (Some(stack1), Some(stack2));
     for ((c, _), &value) in combined.iter().zip(&values) {
+        if !open_setup && *c == Commitment::Setup {
+            continue;
+        }
         let taken = match c {
             Commitment::C1 => stack1.take(),
             Commitment::C2 => stack2.take(),
@@ -631,6 +669,18 @@ pub fn verify(
     let (reduced, zero, nonzero) =
         crate::contract::rust_verifier_with(trace_shape, iv, roots, public, &proof.stream, variant)
             .map_err(|e| format!("reduce: {e:?}"))?;
+    verify_reduced(&reduced, &zero, &nonzero, roots, proof)
+}
+
+/// [`verify`] past the verifier's reduction of the stream (`reduced`, with the values it required zero and nonzero):
+/// the checks hold, and every opening proves the claim the reduction leaves, on the stream's commitments and `F`.
+pub fn verify_reduced(
+    reduced: &crate::verifier::Reduced<E>,
+    zero: &[E],
+    nonzero: &[E],
+    roots: &SetupRoots,
+    proof: &Proof,
+) -> Result<(), String> {
     if let Some(i) = zero.iter().position(|x| *x != E::default()) {
         return Err(format!("check {i} of {} required zero is not", zero.len()));
     }

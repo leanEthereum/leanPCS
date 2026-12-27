@@ -118,7 +118,7 @@ pub fn record_verifier(spec: &Spec) -> Recorded {
 }
 
 /// The public scalars' indices of the reads: each root's first half, each element.
-fn read_indices(spec: &Spec) -> (Vec<usize>, Vec<usize>) {
+pub(crate) fn read_indices(spec: &Spec) -> (Vec<usize>, Vec<usize>) {
     let (mut roots, mut elements, mut at) = (vec![], vec![], 4);
     for r in &spec.reads {
         match r {
@@ -273,6 +273,7 @@ fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
         claim_key: Some(KEY_BYTES as u8),
         // A hybrid verifier's contract is built for size (EIP-170); D8t's and S32's as before.
         compact: inst.spec.side.is_some(),
+        compact_statement: inst.spec.side.is_some(),
     }
 }
 

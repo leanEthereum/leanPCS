@@ -76,6 +76,7 @@ fn main() {
             fast,
             files: false,
             cut: leanvm_rec::side::Cut::from_env(),
+            one_setup: leanvm_rec::pi2::one_setup::from_env(),
         };
         let dir = std::path::Path::new(&trace);
         let rate = aggregate::MIN_LOG_INV_RATE;

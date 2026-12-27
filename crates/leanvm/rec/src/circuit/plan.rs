@@ -285,7 +285,19 @@ impl WitnessPlan {
         log_width: u8,
         meanwhile: impl FnOnce(&Compiled) -> T + Send,
     ) -> (Compiled, WitnessPlan, T) {
-        Self::compile_cut_with(recorded, inputs, log_width, None, meanwhile)
+        Self::compile_variant_with(recorded, inputs, None, None, log_width, meanwhile)
+    }
+
+    /// [`WitnessPlan::compile_with`], π1's claims `hashed` hashed in the circuit if given
+    /// (`super::compile::pi2_traced_hashing`), else as many as fit.
+    pub fn compile_hashing_with<T: Send>(
+        recorded: &Recorded,
+        inputs: &Inputs,
+        hashed: Option<&[usize]>,
+        log_width: u8,
+        meanwhile: impl FnOnce(&Compiled) -> T + Send,
+    ) -> (Compiled, WitnessPlan, T) {
+        Self::compile_variant_with(recorded, inputs, hashed, None, log_width, meanwhile)
     }
 
     /// [`WitnessPlan::compile_with`], with a hybrid cut (`crate::side`; `inputs.stream` the extended stream).
@@ -296,12 +308,26 @@ impl WitnessPlan {
         cut: Option<&crate::side::CutPlan>,
         meanwhile: impl FnOnce(&Compiled) -> T + Send,
     ) -> (Compiled, WitnessPlan, T) {
-        let (compiled, trace) = match cut {
-            None => pi2_traced(recorded, inputs, log_width),
-            Some(cut) => {
+        Self::compile_variant_with(recorded, inputs, None, cut, log_width, meanwhile)
+    }
+
+    /// [`WitnessPlan::compile_with`], the claims `hashed` if given (p3's one setup) or a hybrid cut (p2, p5), not both.
+    pub fn compile_variant_with<T: Send>(
+        recorded: &Recorded,
+        inputs: &Inputs,
+        hashed: Option<&[usize]>,
+        cut: Option<&crate::side::CutPlan>,
+        log_width: u8,
+        meanwhile: impl FnOnce(&Compiled) -> T + Send,
+    ) -> (Compiled, WitnessPlan, T) {
+        let (compiled, trace) = match (hashed, cut) {
+            (None, None) => pi2_traced(recorded, inputs, log_width),
+            (Some(hashed), None) => super::compile::pi2_traced_hashing(recorded, inputs, hashed, log_width),
+            (None, Some(cut)) => {
                 let (compiled, trace) = super::compile::pi2_cut_traced(recorded, inputs, log_width, cut, true);
                 (compiled, trace.expect("kept"))
             }
+            (Some(_), Some(_)) => panic!("one setup and a hybrid cut are not combined"),
         };
         let (plan, other) = std::thread::scope(|s| {
             let compiled = &compiled;
