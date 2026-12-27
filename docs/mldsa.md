@@ -37,7 +37,8 @@ emit the same). A bit is an input row (`v² = v`), a free cell a row `(0, self, 
 - **The NTTs, lazily reduced.** Each product `ζ·b` is reduced to `t ∈ [0, 2^23)` with its quotient's bits;
   `a ← a + t`, `b ← a + 2q − t` (a free cell) are left to grow (below `2^28` after 8 layers). Three groups:
   `NTT(z_j)` (7), `NTT(c)`, `NTT(w_i)` (8).
-- **The pointwise check**, a slot at a time: `Σ_j Â_ij ẑ_j + (q − t̂_i) ĉ + qM = x_i + qk`, `k`'s bits free.
+- **The pointwise check**, a slot at a time: `Σ_j Â_ij ẑ_j + (q − t̂_i) ĉ + qM = ŵ_i + qk` (`ŵ_i = NTT(w_i)`), `k`'s
+  bits free.
 - **`w`** is the witness's decomposition `(r1, e = r0 + γ2)`: `r1 < 16`, `e ≤ 2γ2`, `e = 0 ⇒ r1 = 0` make it unique
   (the integers `r1·2γ2 + r0` run over `q` consecutive values), and UseHint is a 4-bit increment or decrement.
 - **Keccak**: `c̃ = H(μ ‖ w1Encode)` (9 Keccak-f), `SHAKE256(c̃)`'s first block for SampleInBall, `h40` of `μ`.
@@ -63,17 +64,11 @@ allows `2^23` (`Variant::Plain.max_log_rows()`).
 
 ## 4. Figures
 
-| | ML-DSA-87 (v5p, `2^23` rows) |
-|---|---|
-| Proof frame | 362 B: claim 74, statement 40, transcript 248 |
-| PIOP execution (pure context) | 13,475 |
-| Gas, standard / floor, **paid** | 26,723 / **28,168** (floor) |
-| PCS claims | 3 (on `W` `2^25`, the key's index `2^25`, `T` `2^28`) |
-| Contract code | 6,278 B |
-| Prover end to end, the proof and the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (the median of 3, 2026-12-27) | **2.5 s** = 2.12 (the witness 0.04, the reduction 1.45, the openings 0.62; 7.45 GiB) + 0.43 (2.47 GB) |
-| The proof alone, AMD EPYC 9355P and AMD Ryzen 7 PRO 8700GE, 8 cores (2026-12-26; their aggregation not measured) | 1.39 s and 2.85 s, 5.3 GiB |
-| Setup a key | the circuit 0.26 s, the index 0.65 s (the EPYC) |
-| Soundness (the Lean, v5p) | **157.29 bits** (`Plain.Soundness`, on v5g's chain; the four extractions' `4·2^-160` the limit), in the model, whose setup commits the index honestly: the deployed index commitment is that one (evaluated, `deployedIndexCheck`); the contract is tested, not proved, to be its verifier (§5) |
+The frame, its gas, the contract's code, the soundness and the EPYC's prover: AGENTS.md, "Numbers" (the ML-DSA-87
+column). End to end on an Apple M4 Max, 8 threads (the median of 3, 2026-12-27): **2.5 s**, the proof 2.12 s (the
+witness 0.04, the reduction 1.45, the openings 0.62; peak 7.45 GiB) and the aggregation of its three openings
+(`mobile/aggregate`) 0.43 s (2.47 GB). The setup a key: the circuit 0.10 s, the index 0.68 s. The three claims are on
+`W` (`2^25` words), the key's index (`2^25`) and `T` (`2^28`).
 
 `cargo bench -p mldsa_circuit --bench mldsa` (the prover),
 `cargo test --release -p mldsa_circuit --test gas -- --ignored --nocapture` (the gas, on the test EVM),
@@ -120,9 +115,9 @@ allows `2^23` (`Variant::Plain.max_log_rows()`).
 
 - On Ethereum the bound is leanVM's aggregation's (128 bits) and the EIP draft's 32-byte dependency digest's, as for
   every benchmark here; the proof itself is at 157.29 bits, `h40` at 160.
-- The consumer (a smart account holding the key's PIOP contract, whose index commitment is the honest one for its key:
-  `Security.Mldsa.IndexIsDeployed`, evaluated by `mldsa-soundness-check` for OpenSSL's key, to be evaluated again for
-  another) recomputes `μ = H(tr ‖ M′)` and tests the frame's claim with `HASCLAIM(LEANPCS_VERIFIER, …)`; the frame binds
-  nothing but `h40("mldsa87-msg", μ)`, so `μ` itself only up to SHAKE256-320's collisions (§5, "Not covered").
+- The consumer, a smart account holding the key's PIOP contract, recomputes `μ = H(tr ‖ M′, 64)` and tests the frame's
+  claim with `HASCLAIM(LEANPCS_VERIFIER, …)`. The frame binds only `h40("mldsa87-msg", μ)`, so `μ` only up to
+  SHAKE256-320's collisions (§5). The contract's index commitment is evaluated to be the honest one for OpenSSL's key
+  (`Security.Mldsa.IndexIsDeployed`, `mldsa-soundness-check`); another key needs that check run again.
 - Remainders in the NTTs are not canonical (`t` and `t + q` may both satisfy the rows): sound, every later step being a
   congruence mod `q`.
