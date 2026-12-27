@@ -168,7 +168,9 @@ row() {
         printf "%-31s %6.2f s %7.3f s %7.3f s %10s %10s %8s %8s %6s %9s\n", l, p + a, p, a, m, am, d, g, c, t }'
 }
 
-m_prover=$(cat "$logs"/membership.* | awk -F: '/^prover total/ { print $2 + 0 }' | median)
+# The median of a prover benchmark's `prover total` lines (`prover_total <membership|mldsa>`).
+prover_total() { cat "$logs"/$1.* | awk -F: '/^prover total/ { print $2 + 0 }' | median; }
+m_prover=$(prover_total membership)
 m_memory=$(cat "$logs"/membership.* | awk -F: '/^peak after index/ { split($2, p, "/"); printf "%.2f\n", p[3] }' |
     sort -g | tail -n 1)
 echo
@@ -187,7 +189,7 @@ for rows in 8 32; do
     row "recursion $(variant $rows)" "$prover" "$memory GB" "$(aggregation_time $rows)" "$(aggregation_memory $rows)" \
         "$logs/leanvm-gas-$rows" leanvm
 done
-d_prover=$(cat "$logs"/mldsa.* | awk -F: '/^prover total/ { print $2 + 0 }' | median)
+d_prover=$(prover_total mldsa)
 d_memory=$(cat "$logs"/mldsa.* | awk -F: '/^peak memory/ { printf "%.2f\n", $2 }' | sort -g | tail -n 1)
 row ML-DSA-87 "$d_prover" "$d_memory GiB" "$(aggregation_time mldsa)" "$(aggregation_memory mldsa)" \
     "$logs/mldsa-gas" mldsa

@@ -47,7 +47,7 @@ fn main() {
     let start = Instant::now();
     let (half, index, commitment) = setup(&mut circuit);
     time("setup: index (wiring, committed)", start);
-    println!("{:<34}: {:.2} GiB", "peak memory (setup)", peak());
+    println!("{:<34}: {:.2} GiB", "setup: peak memory", peak());
     let st = statement(&witnesses[0].mu, key_of(TEST_PIOP));
 
     let mut totals = Vec::new();
