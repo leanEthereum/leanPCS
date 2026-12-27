@@ -1,9 +1,9 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 """The recursion's prover-time / gas frontier (docs/pareto.md) as an SVG, without dependencies.
 
-`python3 -I docs/pareto.py docs/pareto.csv docs/pareto.svg`. The CSV's columns: `label,kind,seconds,gas,pos`,
-`kind` `deployed` or `prototype`, `pos` where the label goes (`ne`, `nw`, `se`, `sw`; empty: `ne`); the points that
-no other point beats in both time and gas are joined by the frontier.
+`python3 -I docs/pareto.py docs/pareto.csv docs/pareto.svg "<machine>"`, the machine named in the caption. The CSV's
+columns: `label,kind,seconds,gas,pos`, `kind` `deployed` or `prototype`, `pos` where the label goes (`ne`, `nw`, `se`,
+`sw`; empty: `ne`); the points that no other point beats in both time and gas are joined by the frontier.
 """
 
 import csv
@@ -32,7 +32,7 @@ def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def main(src, out):
+def main(src, out, machine):
     rows = [dict(r, seconds=float(r["seconds"]), gas=float(r["gas"])) for r in csv.DictReader(open(src))]
     xs, ys = [r["seconds"] for r in rows], [r["gas"] / 1000 for r in rows]
     xstep = nice_step(max(xs), 6)
@@ -49,7 +49,7 @@ def main(src, out):
          f'<text x="{LEFT}" y="22" font-size="15" font-weight="600" fill="{INK}">The recursion at 8 signatures: '
          f'prover time against gas</text>',
          f'<text x="{LEFT}" y="40" fill="{INK2}">Prover = proofs from the trace + aggregation of their openings '
-         f'(AMD EPYC 9355P, 8 threads); gas = the proof frame\'s paid gas</text>']
+         f'({esc(machine)}, 8 threads); gas = the proof frame\'s paid gas</text>']
     t = 0.0
     while t <= xmax + 1e-9:
         o.append(f'<line x1="{X(t):.1f}" y1="{TOP}" x2="{X(t):.1f}" y2="{TOP + ph}" stroke="{GRID}"/>')
@@ -92,4 +92,4 @@ def main(src, out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3])

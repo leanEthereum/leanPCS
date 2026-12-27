@@ -93,4 +93,6 @@ The levers combine (p3's single setup applies to p2, p4, p5); the combinations m
 
 ## 3. Measured
 
-To be filled: the seven points measured in one session on one EPYC, interleaved; `pareto.py` draws `pareto.svg`.
+To be filled: the seven points measured in one session, interleaved, on an idle AMD Ryzen 7 PRO 8700GE (Zen 4,
+AVX-512, 8 cores; `taskset -c 0-7`, 8 threads, `RUSTFLAGS="-C target-cpu=native"`); the EPYC served the development
+and the profile of §1. `pareto.py` draws `pareto.svg` from `pareto.csv`.
