@@ -41,7 +41,7 @@ pub enum Cut {
 }
 
 /// Flock's rounds the contract computes in [`Cut::Hybrid22`]: the fewest that put π2 at `2^22` (`tests/hybrid.rs`).
-pub const P2_ROUNDS: usize = 25;
+pub const P2_ROUNDS: usize = 24;
 
 /// π1-rec4's chain: the seed (0), `C1`'s call (1), Flock's skip (2, 3), Flock's 37 rounds (4 … 40 at 8 signatures;
 /// one hash a round, 48 bytes), `C2`'s call, the values at `t`, the batch.
@@ -53,7 +53,7 @@ impl Cut {
         match std::env::var("PI2_CUT").as_deref() {
             Err(_) => None,
             Ok("22") => Some(Cut::Hybrid22),
-            Ok("21") => Some(Cut::Hybrid21),
+            Ok("21") => panic!("PI2_CUT=21: p5 is on the branch pareto-p5"),
             Ok(other) => panic!("PI2_CUT={other}: 22 or 21"),
         }
     }

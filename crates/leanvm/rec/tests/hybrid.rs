@@ -414,12 +414,12 @@ fn end_to_end(name: &str, cut: Cut) {
 #[rustfmt::skip]
 const PINS: &[(&str, [&str; 5], (u64, u64, u64))] = &[
     ("hybrid-22", [
-        "70c763d50ed726cfd87ab970858aa486c6550e614e1e3905246a952ff441dc94",
-        "b02d216070ec984a074a8272cdeb4d027b4d2c75c2b43a97faedb07bec2195b3fe996d089d52eb6d",
-        "44a78fb6da5f650932a0c73f5f36c1cc7553b070264d1dc86f29050f486fc20987fbbcb574690c47",
-        "0c468194ae39fb0a2ec9db3f60bd4c8a0535bac381d3ab4335d1823a8a31fbfe",
-        "da0b96404ffa78afe6e59697cf01019b4616901dd73e28eee5b83ce8cae89a3c",
-    ], (68_668, 112_596, 161_288)),
+        "c794b0869e5506bdc647d1b21c45e79bd3c9dca408518e7e1d10f27cb69d7ae8",
+        "1af3e3d5e2405e59447744813320a940df14368c9d19049dcaea526fcb5b7b7131272e6ee2629c64",
+        "5103b511e7235e8c430373eb213118a72d0552b70c1f9fe3f18df418a1581b705ba23786a96dcaaa",
+        "dac0504c3914b83ae995b22a9164d64f3455176c49f75f6c63d5ec3702253c48",
+        "be6cd633b538687d3217f98106c10ac6312da35f5c684106151926aea5a5ed00",
+    ], (73_571, 116_731, 158_216)),
 ];
 
 /// Crossing values a prover changes, proved as if honest (the public side is the calldata's), each leaving a false
