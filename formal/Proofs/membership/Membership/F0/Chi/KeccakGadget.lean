@@ -99,7 +99,7 @@ theorem spec_theta {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (hb 
     (hs : StateComputes b st S) :
     Spec (theta st) b 3200 fun st' b' =>
       StateComputes b' st' (fun v => KeccakBits.theta (S v)) ∧ (MidRows st → AllRows st') := by
-  unfold theta thetaOf
+  unfold theta
   -- the column parities
   have hc := Spec.mapM_range (fun k => [1, 2, 3, 4].foldlM
       (fun acc y => xorG acc (st.get (k / 64 + 5 * y) (k % 64))) (st.get (k / 64) (k % 64))) 320 b 4
@@ -175,7 +175,7 @@ theorem spec_chiStep {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (k
     (hs : StateComputes b st S) (hk : ∀ i < 25, ∀ z < 64, chiCost (st.get i z) ≤ kc) :
     Spec (chiStep st) b (1600 * kc) fun st' b' =>
       StateComputes b' st' (fun v => KeccakBits.chi (S v)) ∧ (AllRows st → AllRows st') := by
-  unfold chiStep chiStepOf
+  unfold chiStep
   have ha := Spec.mapM_range (fun k => chiG (st.get (k / 64) (k % 64))
       (st.get ((k / 64 % 5 + 1) % 5 + 5 * (k / 64 / 5)) (k % 64))
       (st.get ((k / 64 % 5 + 2) % 5 + 5 * (k / 64 / 5)) (k % 64))) 1600 b kc
@@ -259,7 +259,7 @@ theorem spec_round {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc 
     (hb : WF b) (hs : StateComputes b st S) (hlow : low = true → MidRows st) :
     Spec (Builder.round st rc) b (roundRows low) fun st' b' =>
       StateComputes b' st' (fun v => KeccakBits.round (S v) rc) ∧ (low = true → AllRows st') := by
-  unfold Builder.round roundOf
+  unfold Builder.round
   refine (Spec.bind (k := 3200) (k' := 1600 * chiRows low + 64) (spec_theta hb hs)
     fun a b1 hg1 ⟨ha, har⟩ => ?_).mono (by unfold roundRows; omega) fun _ _ _ h => h
   have hrp := rhoPi_computes ha
@@ -290,7 +290,7 @@ theorem spec_keccakF {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (l
         StateComputes b' st' (fun v => rcs.foldl KeccakBits.round (S v)) ∧
         (low = true → (AllRows st → AllRows st') ∧ (rcs ≠ [] → AllRows st')) by
     have := this keccakRC st S b hb hs hlow
-    unfold keccakF keccakFOf keccakRows KeccakBits.keccakF
+    unfold keccakF keccakRows KeccakBits.keccakF
     exact this.mono (by simp [keccakRC]) fun st' b' _ ⟨h1, h2⟩ =>
       ⟨h1, fun hl => (h2 hl).2 (by simp [keccakRC])⟩
   intro rcs

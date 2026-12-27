@@ -11,17 +11,18 @@ import Base.Facts
 
 A state of sources *computes* a state of bits when its source for lane `i`, bit `z` computes bit `z` of lane `i`
 (`StateComputes`). θ (`spec_theta`), ρ and π (`rhoPi_computes`, wiring), χ (`spec_chiStep`) and ι (`spec_iota`) of
-`Gb.keccakF` compute their bit specifications in `Base.Keccak.KeccakBits`, loop by loop (`Spec.mapM_range`, one
-gadget an index `64 i + z`); so does a round (`spec_round`) and, by induction on the round constants, Keccak-f
-(`spec_keccakF`). `spec_keccakF_lanes`: when the input state's sources compute the bits of a state of lanes
-`A val`, the output's compute those of `keccakF1600 (A val)` (`Base.Keccak.keccakF_bits`). The proofs follow
-membership's (`Membership.F0.ChiCircuit.spec_keccakF`), over a ring of characteristic two and without row counts.
+membership's `Builder.keccakF` (the ML-DSA circuit's) compute their bit specifications in `Base.Keccak.KeccakBits`,
+loop by loop (`Spec.mapM_range`, one gadget an index `64 i + z`); so does a round (`spec_round`) and, by induction on
+the round constants, Keccak-f (`spec_keccakF`). `spec_keccakF_lanes`: when the input state's sources compute the bits
+of a state of lanes `A val`, the output's compute those of `keccakF1600 (A val)` (`Base.Keccak.keccakF_bits`). The
+proofs follow membership's (`Membership.F0.ChiCircuit.spec_keccakF`), over a ring of characteristic two and without
+row counts.
 -/
 
 namespace Mldsa.Shake
 
 open Membership.F0.ChiCircuit
-open Membership.F0.ChiCircuit.Builder (rhoPi State notG thetaOf chiStepOf roundOf keccakFOf)
+open Membership.F0.ChiCircuit.Builder (rhoPi State notG xorG chiG)
 open Base.Keccak Spec.Keccak
 
 variable {R : Type} [CommRing R] [CharP R 2]
@@ -40,11 +41,11 @@ theorem StateComputes.congr {b : Builder} {st : State} {S S' : (Src → R) → B
 
 /-! ## θ -/
 
-/-- A chain of XORs (`foldlM` of `Gb.xor`): `init ⊕ f y₁ ⊕ f y₂ ⊕ …`. -/
+/-- A chain of XORs (`foldlM` of `xorG`): `init ⊕ f y₁ ⊕ f y₂ ⊕ …`. -/
 theorem spec_xorChain (l : List Nat) (f : Nat → Src) (F : Nat → (Src → R) → Bool) :
     ∀ (init : Src) (I : (Src → R) → Bool) (b : Builder), Computes b init I →
       (∀ y ∈ l, Computes b (f y) (F y)) →
-      Spec (l.foldlM (fun acc y => Gb.xor acc (f y)) init) b
+      Spec (l.foldlM (fun acc y => xorG acc (f y)) init) b
         (fun o b' => Computes b' o fun val => l.foldl (fun acc y => acc ^^ F y val) (I val)) := by
   induction l with
   | nil => intro init I b hi _; exact Spec.pure hi
@@ -56,11 +57,11 @@ theorem spec_xorChain (l : List Nat) (f : Nat → Src) (F : Nat → (Src → R) 
 
 /-- **θ** computes `KeccakBits.theta`. -/
 theorem spec_theta {st : State} {S : (Src → R) → Bits} {b : Builder} (hs : StateComputes b st S) :
-    Spec (Gb.theta st) b fun st' b' => StateComputes b' st' fun val => KeccakBits.theta (S val) := by
-  unfold Gb.theta thetaOf
+    Spec (Builder.theta st) b fun st' b' => StateComputes b' st' fun val => KeccakBits.theta (S val) := by
+  unfold Builder.theta
   -- the column parities
   have hc := Spec.mapM_range (fun k => [1, 2, 3, 4].foldlM
-      (fun acc y => Gb.xor acc (st.get (k / 64 + 5 * y) (k % 64))) (st.get (k / 64) (k % 64))) 320 b
+      (fun acc y => xorG acc (st.get (k / 64 + 5 * y) (k % 64))) (st.get (k / 64) (k % 64))) 320 b
     (fun k a b' => Computes b' a fun val => KeccakBits.thetaC (S val) (k / 64) (k % 64)) (fun _ => computes_mono _)
     (fun k hk b' he => spec_xorChain [1, 2, 3, 4] _ (fun y val => S val (k / 64 + 5 * y) (k % 64)) _ _ b'
       ((hs _ (by omega) _ (by omega)).of_rowsExt he)
@@ -69,7 +70,7 @@ theorem spec_theta {st : State} {S : (Src → R) → Bits} {b : Builder} (hs : S
   have hcs' := lanes_of_mapM (n := 5) (b := b1)
     (P := fun x z a b' => Computes b' a fun val => KeccakBits.thetaC (S val) x z) (by omega) hcs
   -- the mixes
-  have hd := Spec.mapM_range (fun k => Gb.xor (State.get cs.toArray ((k / 64 + 4) % 5) (k % 64))
+  have hd := Spec.mapM_range (fun k => xorG (State.get cs.toArray ((k / 64 + 4) % 5) (k % 64))
       (State.get cs.toArray ((k / 64 + 1) % 5) ((k % 64 + 63) % 64))) 320 b1
     (fun k a b' => Computes b' a fun val => KeccakBits.thetaD (S val) (k / 64) (k % 64)) (fun _ => computes_mono _)
     (fun k hk b' he => (computes_xor ((hcs' ((k / 64 + 4) % 5) (by omega) (k % 64) (by omega)).of_rowsExt he)
@@ -79,7 +80,7 @@ theorem spec_theta {st : State} {S : (Src → R) → Bits} {b : Builder} (hs : S
   have hds' := lanes_of_mapM (n := 5) (b := b2)
     (P := fun x z a b' => Computes b' a fun val => KeccakBits.thetaD (S val) x z) (by omega) hds
   -- the lanes
-  have ha := Spec.mapM_range (fun k => Gb.xor (st.get (k / 64) (k % 64))
+  have ha := Spec.mapM_range (fun k => xorG (st.get (k / 64) (k % 64))
       (State.get ds.toArray (k / 64 % 5) (k % 64))) 1600 b2
     (fun k a b' => Computes b' a fun val => KeccakBits.theta (S val) (k / 64) (k % 64)) (fun _ => computes_mono _)
     (fun k hk b' he => (computes_xor ((hs (k / 64) (by omega) (k % 64) (by omega)).of_rowsExt
@@ -105,9 +106,9 @@ theorem rhoPi_computes {st : State} {S : (Src → R) → Bits} {b : Builder} (hs
 
 /-- **χ** computes `KeccakBits.chi`. -/
 theorem spec_chiStep {st : State} {S : (Src → R) → Bits} {b : Builder} (hs : StateComputes b st S) :
-    Spec (Gb.chiStep st) b fun st' b' => StateComputes b' st' fun val => KeccakBits.chi (S val) := by
-  unfold Gb.chiStep chiStepOf
-  have ha := Spec.mapM_range (fun k => Gb.chi (st.get (k / 64) (k % 64))
+    Spec (Builder.chiStep st) b fun st' b' => StateComputes b' st' fun val => KeccakBits.chi (S val) := by
+  unfold Builder.chiStep
+  have ha := Spec.mapM_range (fun k => chiG (st.get (k / 64) (k % 64))
       (st.get ((k / 64 % 5 + 1) % 5 + 5 * (k / 64 / 5)) (k % 64))
       (st.get ((k / 64 % 5 + 2) % 5 + 5 * (k / 64 / 5)) (k % 64))) 1600 b
     (fun k a b' => Computes b' a fun val => KeccakBits.chi (S val) (k / 64) (k % 64)) (fun _ => computes_mono _)
@@ -158,17 +159,18 @@ theorem spec_iota {st : State} {S : (Src → R) → Bits} {b : Builder} (rc : UI
 
 /-- **A round** computes `KeccakBits.round`. -/
 theorem spec_round {st : State} {S : (Src → R) → Bits} {b : Builder} (rc : UInt64) (hs : StateComputes b st S) :
-    Spec (Gb.round st rc) b fun st' b' => StateComputes b' st' fun val => KeccakBits.round (S val) rc := by
-  unfold Gb.round roundOf
+    Spec (Builder.round st rc) b fun st' b' => StateComputes b' st' fun val => KeccakBits.round (S val) rc := by
+  unfold Builder.round
   refine Spec.bind (spec_theta hs) fun a b1 _ ha => ?_
   refine Spec.bind (spec_chiStep (rhoPi_computes ha)) fun c b2 _ hc => ?_
   exact spec_iota rc hc
 
-/-- **Keccak-f[1600]** (`Gb::keccak_f`) computes `KeccakBits.keccakF`, round by round. -/
+/-- **Keccak-f[1600]** (`Gates::keccak_f`) computes `KeccakBits.keccakF`, round by round. -/
 theorem spec_keccakF {st : State} {S : (Src → R) → Bits} {b : Builder} (hs : StateComputes b st S) :
-    Spec (Gb.keccakF st) b fun st' b' => StateComputes b' st' fun val => KeccakBits.keccakF (S val) := by
+    Spec (Builder.keccakF st) b fun st' b' => StateComputes b' st' fun val => KeccakBits.keccakF (S val) := by
   suffices ∀ (rcs : List UInt64) (st : State) (S : (Src → R) → Bits) (b : Builder), StateComputes b st S →
-      Spec (rcs.foldlM Gb.round st) b fun st' b' => StateComputes b' st' fun val => rcs.foldl KeccakBits.round (S val)
+      Spec (rcs.foldlM Builder.round st) b fun st' b' =>
+        StateComputes b' st' fun val => rcs.foldl KeccakBits.round (S val)
     from this keccakRC st S b hs
   intro rcs
   induction rcs with
@@ -182,7 +184,7 @@ theorem spec_keccakF {st : State} {S : (Src → R) → Bits} {b : Builder} (hs :
 those of `keccakF1600 (A val)`. -/
 theorem spec_keccakF_lanes {st : State} {A : (Src → R) → KeccakState} {b : Builder}
     (hs : StateComputes b st fun val => laneBits (A val)) :
-    Spec (Gb.keccakF st) b fun st' b' => StateComputes b' st' fun val => laneBits (keccakF1600 (A val)) :=
+    Spec (Builder.keccakF st) b fun st' b' => StateComputes b' st' fun val => laneBits (keccakF1600 (A val)) :=
   (spec_keccakF hs).mono fun _ _ _ h => h.congr fun val i hi z hz => (keccakF_bits (A val) i hi z hz).symm
 
 end Mldsa.Shake

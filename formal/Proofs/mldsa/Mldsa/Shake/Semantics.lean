@@ -22,7 +22,7 @@ valuation satisfying a later builder satisfies every earlier one (`Sat.of_rowsEx
 `Spec m b P`: from a builder past its anchors, the run of `m` only appends rows and its result satisfies `P`
 (`Spec.bind`, `Spec.mapM_range`; a fold, `Mldsa.Shake.Spec.foldlM_range`). The gadgets' values, for every
 satisfying valuation and whatever their inputs read (`spec_row`, `spec_notG`, `spec_xor`, `spec_chi`, the constant
-folding and `Gb::xor`'s `a = b` arm included): `1 + a`, `a + c`, `a + c + b·c`. On bits (`Computes b a f`: `a`
+folding included): `1 + a`, `a + c`, `a + c + b·c`. On bits (`Computes b a f`: `a`
 reads the bit `f val` under every satisfying `val`), they are NOT, XOR and χ (`computes_notG`, `computes_xor`,
 `computes_chi`). No loop-freeness is needed: these are statements about every satisfying valuation, the soundness
 direction.
@@ -31,7 +31,7 @@ direction.
 namespace Mldsa.Shake
 
 open Membership.F0.ChiCircuit
-open Membership.F0.ChiCircuit.Builder (row notG)
+open Membership.F0.ChiCircuit.Builder (row notG xorG chiG)
 open Mldsa.Bits (bitF)
 
 variable {R : Type} [CommRing R] [CharP R 2]
@@ -170,7 +170,7 @@ theorem spec_row (x y c : Src) (b : Builder) :
   have := hv.2.2 b.rows.size hb (by simp)
   simpa [Base.getD_push, gate, Bits.gate] using this
 
-/-- **NOT** (`Gb::not`): `1 + a`. -/
+/-- **NOT** (`Gates::not`): `1 + a`. -/
 theorem spec_notG (a : Src) (b : Builder) :
     Spec (notG a) b fun o b' => ∀ val : Src → R, Sat val b' → val o = 1 + val a := by
   cases a with
@@ -180,20 +180,9 @@ theorem spec_notG (a : Src) (b : Builder) :
   | row r => exact (spec_row _ _ _ b).mono fun o b' _ h val hv => by rw [h val hv, hv.1, hv.2.1]; ring
   | free => exact (spec_row _ _ _ b).mono fun o b' _ h val hv => by rw [h val hv, hv.1, hv.2.1]; ring
 
-/-- The last arm of `Gb::xor`: the constant zero when `a = c`, else the row `(0, a, c)`; `a + c` either way. -/
-theorem spec_xorLast (a c : Src) (b : Builder) :
-    Spec (if a = c then pure .zero else row .zero a c) b
-      fun o b' => ∀ val : Src → R, Sat val b' → val o = val a + val c := by
-  by_cases h : a = c
-  · subst h
-    rw [ite_eq_left rfl]
-    exact Spec.pure fun val hv => by rw [hv.1, CharTwo.add_self_eq_zero]
-  · rw [ite_eq_right h]
-    exact (spec_row _ _ _ b).mono fun o b' _ h val hv => by rw [h val hv, hv.1]; ring
-
-/-- **XOR** (`Gb::xor`): `a + c`, its constant folding and its `a = c` arm included. -/
+/-- **XOR** (`Gates::xor`): `a + c`, its constant folding included. -/
 theorem spec_xor (a c : Src) (b : Builder) :
-    Spec (Gb.xor a c) b fun o b' => ∀ val : Src → R, Sat val b' → val o = val a + val c := by
+    Spec (xorG a c) b fun o b' => ∀ val : Src → R, Sat val b' → val o = val a + val c := by
   have nz : ∀ (s : Src) (b : Builder), Spec (notG s) b fun o b' => ∀ val : Src → R, Sat val b' →
       val o = val s + val .one := fun s b =>
     (spec_notG s b).mono fun o b' _ h val hv => by rw [h val hv, hv.2.1, add_comm]
@@ -205,11 +194,11 @@ theorem spec_xor (a c : Src) (b : Builder) :
     | exact Spec.pure fun val hv => by simp only [hv.1, hv.2.1, zero_add, add_zero, CharTwo.add_self_eq_zero]
     | exact nz _ b
     | exact no _ b
-    | exact spec_xorLast _ _ b
+    | exact (spec_row _ _ _ b).mono fun o b' _ h val hv => by rw [h val hv, hv.1]; ring
 
-/-- **χ** (`Gb::chi`): `a + c + b·c`, its constant folding included. -/
+/-- **χ** (`Gates::chi`): `a + c + b·c`, its constant folding included. -/
 theorem spec_chi (a bb c : Src) (b : Builder) :
-    Spec (Gb.chi a bb c) b fun o b' => ∀ val : Src → R, Sat val b' → val o = val a + val c + val bb * val c := by
+    Spec (chiG a bb c) b fun o b' => ∀ val : Src → R, Sat val b' → val o = val a + val c + val bb * val c := by
   cases bb <;> cases c
   all_goals try first
     | exact Spec.pure fun val hv => by
@@ -218,7 +207,7 @@ theorem spec_chi (a bb c : Src) (b : Builder) :
     | exact (spec_row _ _ _ b).mono fun o b' _ h val hv => h val hv
   -- the NOT and the XOR when `c` is one
   all_goals
-    show Spec (notG _ >>= fun nb => Gb.xor a nb) b _
+    show Spec (notG _ >>= fun nb => xorG a nb) b _
     refine Spec.bind (spec_notG (R := R) _ b) fun nb b1 _ hnb =>
       (spec_xor (R := R) a nb b1).mono fun o b' he h val hv => ?_
     rw [h val hv, hnb val (hv.of_rowsExt he), hv.2.1]
@@ -233,14 +222,14 @@ theorem computes_notG {a : Src} {b : Builder} {f : (Src → R) → Bool} (ha : C
 
 /-- XOR on bits. -/
 theorem computes_xor {a c : Src} {b : Builder} {f g : (Src → R) → Bool} (ha : Computes b a f)
-    (hc : Computes b c g) : Spec (Gb.xor a c) b fun o b' => Computes b' o fun val => f val ^^ g val :=
+    (hc : Computes b c g) : Spec (xorG a c) b fun o b' => Computes b' o fun val => f val ^^ g val :=
   (spec_xor a c b).mono fun o b' he h val hv => by
     rw [h val hv, ha val (hv.of_rowsExt he), hc val (hv.of_rowsExt he), bitF_xor]
 
 /-- χ on bits: `a ⊕ (¬b ∧ c)`. -/
 theorem computes_chi {a bb c : Src} {b : Builder} {fa fb fc : (Src → R) → Bool} (ha : Computes b a fa)
     (hb : Computes b bb fb) (hc : Computes b c fc) :
-    Spec (Gb.chi a bb c) b fun o b' => Computes b' o fun val => fa val ^^ (!fb val && fc val) :=
+    Spec (chiG a bb c) b fun o b' => Computes b' o fun val => fa val ^^ (!fb val && fc val) :=
   (spec_chi a bb c b).mono fun o b' he h val hv => by
     rw [h val hv, ha val (hv.of_rowsExt he), hb val (hv.of_rowsExt he), hc val (hv.of_rowsExt he), bitF_chi]
 

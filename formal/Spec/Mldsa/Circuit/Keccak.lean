@@ -6,8 +6,8 @@ public import Spec.Mldsa.Circuit.Gb
 # ML-DSA-87's circuit: Keccak-f[1600] and SHAKE256
 
 `Gates::keccak_f`, `Gates::shake` (`crates/membership/quotient/src/circuit.rs`) on the ML-DSA builder `Gb`: membership's
-Keccak-f[1600] (`Spec.Membership.Gates.keccakF`) on `Gb`'s gadgets (`Gb.gates`, whose `xor` also folds equal sources),
-and SHAKE256 of a message of any number of bytes, read to at most one block.
+Keccak-f[1600] (`Spec.Membership.Gates.keccakF`) on `Gb`'s gadgets (`Gb.gates`), and SHAKE256 of a message of any
+number of bytes, read to at most one block.
 
 A state of wires is lane `x + 5y`, bit `z` at index `64 (x + 5y) + z` (`Spec.Membership.Build.WireState`).
 -/
@@ -21,42 +21,12 @@ open Spec.Membership
 namespace Gb
 
 /-- One round of Keccak-f[1600] with the round constant `rc` (`keccak_f`'s loop body): membership's
-(`Spec.Membership.Gates.round`) on the gadgets, written out. -/
-def round (a : Build.WireState) (rc : UInt64) : GbM Build.WireState := do
-  let mut c : Array Src := Array.replicate (5 * 64) .zero
-  for x in [0:5] do
-    for z in [0:64] do
-      let mut acc := a.at x z
-      for y in [1:5] do
-        acc ← xor acc (a.at (x + 5 * y) z)
-      c := c.set! (64 * x + z) acc
-  let cAt (x z : Nat) : Src := c.getD (64 * x + z) .zero
-  let mut d : Array Src := Array.replicate (5 * 64) .zero
-  for x in [0:5] do
-    for z in [0:64] do
-      d := d.set! (64 * x + z) (← xor (cAt ((x + 4) % 5) z) (cAt ((x + 1) % 5) ((z + 63) % 64)))
-  let mut a := a
-  for i in [0:25] do
-    for z in [0:64] do
-      a := a.set! (64 * i + z) (← xor (a.at i z) (d.getD (64 * (i % 5) + z) .zero))
-  let mut b : Build.WireState := Array.replicate 1600 .zero
-  for i in [0:25] do
-    let r := Spec.Keccak.keccakRho.getD i 0
-    for z in [0:64] do
-      b := b.set! (64 * Spec.Keccak.keccakPi i + (z + r) % 64) (a.at i z)
-  for y in [0:5] do
-    for x in [0:5] do
-      for z in [0:64] do
-        a := a.set! (64 * (x + 5 * y) + z)
-          (← chi (b.at (x + 5 * y) z) (b.at ((x + 1) % 5 + 5 * y) z) (b.at ((x + 2) % 5 + 5 * y) z))
-  for z in [0:64] do
-    if (rc >>> z.toUInt64) &&& 1 = 1 then
-      a := a.set! z (← not (a.at 0 z))
-  return a
+(`Spec.Membership.Gates.round`) on the gadgets. -/
+abbrev round : Build.WireState → UInt64 → GbM Build.WireState := gates.round
 
-/-- `keccak_f`: Keccak-f[1600] on wires, the `24` rounds (membership's, `Gates.keccakF`, on the gadgets). -/
-def keccakF (a : Build.WireState) : GbM Build.WireState :=
-  Spec.Keccak.keccakRC.foldlM round a
+/-- `keccak_f`: Keccak-f[1600] on wires, the `24` rounds (membership's, `Spec.Membership.Gates.keccakF`, on the
+gadgets). -/
+abbrev keccakF : Build.WireState → GbM Build.WireState := gates.keccakF
 
 /-- `RATE`: SHAKE256's rate in bits. -/
 def shakeRate : Nat := 1088

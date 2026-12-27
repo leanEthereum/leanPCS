@@ -12,19 +12,19 @@ public import Mldsa.Shake.Gadgets
 
 The Statement's ML-DSA circuit (`Spec.Mldsa.Circuit`, `GbM`: a state `Gb` of rows from row `8` on, bit rows,
 equalities, caches) and the proofs' builder (`Membership.F0.ChiCircuit.BuildM`, a state of rows from row `0`, the
-anchors idle, and input rows), in which `Mldsa.Shake` (`Gb.xor`, `Gb.chi`, `Gb.keccakF`, `Gb.shake256`) states what the
-rows compute. `gTr` reads a `Gb` as a builder: the `8` idle anchors, then its rows read by `rowTr`, its bit rows as
-the inputs (what `Gb::finish` replays). **`SimG p q R`** is membership's simulation (`Membership.F0.ChiBridge.Sim`)
-through `gTr`: run from any `Gb`, `p` and `q` (from `gTr g`) end in states related by `gTr` and with results related
-by `R`; its composition and loops are membership's. The gadgets are simulated (`sim_row`, `sim_xor`, `sim_require`),
-so `gatesSim`: `Gb.gates` simulates `Mldsa.Shake`'s on `Gb.xor`, and with it `not`, `chi` and Keccak-f[1600]
+anchors idle, and input rows), in which `Mldsa.Shake` (membership's `xorG`, `chiG`, `keccakF`; `Gb.shake256`) states
+what the rows compute. `gTr` reads a `Gb` as a builder: the `8` idle anchors, then its rows read by `rowTr`, its
+bit rows as the inputs (what `Gb::finish` replays). **`SimG p q R`** is membership's simulation
+(`Membership.F0.ChiBridge.Sim`) through `gTr`: run from any `Gb`, `p` and `q` (from `gTr g`) end in states related by
+`gTr` and with results related by `R`; its composition and loops are membership's. The rows are simulated (`sim_row`,
+`sim_require`), so `gatesSim`: `Gb.gates` simulates membership's gadgets, `not`, `xor`, `chi` and Keccak-f[1600]
 (`Membership.F0.ChiBridge.GatesSim`).
 -/
 
 namespace Mldsa.Circuit
 
 open Membership.F0
-open Membership.F0.ChiBridge (srcTr rowTr Sim SimS srun GatesSim sim_notOf)
+open Membership.F0.ChiBridge (srcTr rowTr Sim SimS srun GatesSim)
 open Spec.Mldsa.Circuit (Gb GbM)
 
 /-! ## Reading a `Gb` as a builder -/
@@ -58,18 +58,8 @@ theorem sim_row (x y c : Spec.Membership.Src) :
       gTr { g with rows := g.rows.push ⟨x, y, c⟩ }
     simp [gTr, Array.map_push, rowTr, Array.push_append]
 
-/-- `Gb.xor` is `Mldsa.Shake.Gb.xor` (both with the `a = b` arm). -/
-theorem sim_xor (a b : Spec.Membership.Src) :
-    SimS gTr (Gb.xor a b) (Mldsa.Shake.Gb.xor (srcTr a) (srcTr b)) := by
-  cases a <;> cases b
-  all_goals first
-    | exact Sim.pure rfl
-    | exact sim_notOf sim_row _
-    | (simp only [Gb.xor, Mldsa.Shake.Gb.xor, srcTr, Spec.Membership.Src.row.injEq, ChiCircuit.Src.row.injEq]
-       split_ifs <;> first | exact Sim.pure rfl | exact sim_row _ _ _)
-
-/-- **`Gb`'s gadgets simulate `Mldsa.Shake`'s**, on `Gb.xor`. -/
-theorem gatesSim : GatesSim gTr Gb.gates Mldsa.Shake.Gb.xor := ⟨sim_row, sim_xor⟩
+/-- **`Gb`'s gadgets simulate membership's**: its rows do. -/
+theorem gatesSim : GatesSim gTr Gb.gates := ⟨sim_row⟩
 
 /-- `Gb.require` changes no row: it is `pure ()`. -/
 theorem sim_require (b : Bool) : SimG (Gb.require b) (Pure.pure ()) fun _ _ => True := by
