@@ -91,10 +91,8 @@ fn edit(base: &dyn Fn(&str) -> Vec<u8>, spec: &str) -> Vec<u8> {
 
 /// The XOF `H` (SHAKE128 or SHAKE256) of `data`, read to `len` bytes.
 fn shake<H: Default + Update + ExtendableOutput>(data: &[u8], len: usize) -> Vec<u8> {
-    let mut h = H::default();
-    h.update(data);
     let mut out = vec![0; len];
-    h.finalize_xof().read(&mut out);
+    mldsa::reader::<H>(&[data]).read(&mut out);
     out
 }
 
@@ -136,7 +134,6 @@ fn render() -> String {
             out.push_str(&format!("trace_w {name} {r} {}\n", ints(&t.w[r])));
             out.push_str(&format!("trace_w1 {name} {r} {}\n", ints(&t.w1[r])));
         }
-        out.push_str(&format!("trace_ctilde {name} {}\n", hex(&sig.ctilde)));
         out.push_str(&format!("w1encode {name} {}\n", hex(&w1_encode(&t.w1))));
         sigs.push((name, bytes, sig));
     }
@@ -218,12 +215,13 @@ fn render() -> String {
     // `c:I:X` (`c̃[I] ^= X`).
     let mut other = mu0;
     other[0] ^= 1;
+    let z_gamma1 = format!("z:6:255:{GAMMA1}");
     for (name, _, sig) in &sigs {
         for (label, m, what) in [
             ("mu", mu0, "-"),
             ("other_mu", other, "-"),
             ("heavy_hint", mu0, "heavy"),
-            ("z_gamma1", mu0, "z:6:255:524288"),
+            ("z_gamma1", mu0, z_gamma1.as_str()),
             ("ctilde", mu0, "c:10:128"),
         ] {
             let mut s = sig.clone();
@@ -258,7 +256,6 @@ fn render() -> String {
             ));
         }
     }
-    assert_eq!(GAMMA1, 524288);
 
     // The pieces on pseudo-random inputs.
     let mut rng = Rng(0x006d_6c64_7361_3837);
@@ -287,7 +284,7 @@ fn render() -> String {
         out.push_str(&format!("ball {} {}\n", hex(&seed), ints(&sample_in_ball(&seed))));
     }
     let g2 = 2 * mldsa::GAMMA2;
-    let mut rs: Vec<i64> = vec![
+    let edges = [
         0,
         1,
         Q - 1,
@@ -299,10 +296,11 @@ fn render() -> String {
         g2 + 1,
         15 * g2,
         15 * g2 + g2 / 2,
+        16 * g2 - g2 / 2,
+        16 * g2 - g2 / 2 + 1,
+        16 * g2 - g2 / 2 - 1,
     ];
-    rs.extend([16 * g2 - g2 / 2, 16 * g2 - g2 / 2 + 1, 16 * g2 - g2 / 2 - 1]);
-    rs.extend((0..64).map(|_| (rng.next() % Q as u64) as i64));
-    for r in rs {
+    for r in edges.into_iter().chain((0..64).map(|_| (rng.next() % Q as u64) as i64)) {
         let (r1, r0) = decompose(r);
         out.push_str(&format!(
             "decompose {r} {r1} {r0} {} {}\n",

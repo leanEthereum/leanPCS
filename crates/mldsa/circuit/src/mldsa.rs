@@ -33,7 +33,7 @@ fn shake256(parts: &[&[u8]], out: &mut [u8]) {
 }
 
 /// The XOF `H` (SHAKE128 or SHAKE256) of the concatenated `parts`, to read from.
-fn reader<H: Default + Update + ExtendableOutput>(parts: &[&[u8]]) -> H::Reader {
+pub fn reader<H: Default + Update + ExtendableOutput>(parts: &[&[u8]]) -> H::Reader {
     let mut h = H::default();
     parts.iter().for_each(|p| h.update(p));
     h.finalize_xof()

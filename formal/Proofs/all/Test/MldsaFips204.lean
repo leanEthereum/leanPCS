@@ -14,8 +14,8 @@ and checks `Spec.Mldsa.Fips204` against them:
 
 * `key`: pkDecode's `t1`, ExpandA's `Â`, `t̂ = NTT(t1 · 2^d)`, `tr` and `μ` (empty context);
 * `sig`: sigDecode of OpenSSL's two signatures (`c̃`, `z`, the hint);
-* `trace`: Verify_internal's trace on them (`c`, `w'_approx`, `w'1`, `c̃'`, w1Encode), and both accepted
-  (`verifyMu`, `verifyMuTrace`, `verify`);
+* `trace`: Verify_internal's trace on them (`c`, `w'_approx`, `w'1`, `c̃'` the signature's `c̃`, w1Encode), and both
+  accepted (`verifyMu`, `verifyMuTrace`, `verify`);
 * `verify`: `verify` on bytes = the Rust's verdict: OpenSSL's signatures, another message, a context, a flipped
   key, a flipped byte of `c̃`, of `z`, of the hint's indices and counts, a cut or extended signature, an unsorted
   hint, `z` at the norm's bound; and a context of 256 bytes rejected (the Rust asserts it away);
@@ -159,7 +159,7 @@ public def main (args : List String) : IO UInt32 := do
           t.c.toList == intsAt lines ["trace_c", name] &&
           (List.range 8).all (fun r ↦ t.w[r]!.toList == intsAt lines ["trace_w", name, toString r]) &&
           (List.range 8).all (fun r ↦ t.w1[r]!.toList == intsAt lines ["trace_w1", name, toString r]) &&
-          t.ctilde == bytesAt lines ["trace_ctilde", name] &&
+          t.ctilde == bytesAt lines ["sig_ctilde", name] &&
           w1Encode t.w1 == bytesAt lines ["w1encode", name]
       traceCases := traceCases ++ [(s!"{name} trace", ok),
         (s!"{name} verifyMu", verifyMu key mu0 sig), (s!"{name} verifyMuTrace", (verifyMuTrace key mu0 sig).isSome),
