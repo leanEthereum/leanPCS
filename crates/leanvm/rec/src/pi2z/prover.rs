@@ -78,6 +78,9 @@ pub struct Proved {
 
 type U = F192Unreduced;
 
+/// The widest row the prover takes (S32's).
+const MAX_WIDTH: usize = 32;
+
 #[inline]
 fn mul(a: F192, b: F192) -> U {
     a.mul_unreduced(b)
@@ -405,6 +408,7 @@ pub fn prove(
     let prepared = &setup.prepared;
     let (m, r, n) = (circuit.log_n, circuit.log_row, circuit.n());
     let width = 1usize << r;
+    assert!(width <= MAX_WIDTH, "rows of at most {MAX_WIDTH}");
     let rows = n >> r;
     let beta = beta();
     assert_eq!(w.len(), n);
@@ -713,17 +717,23 @@ pub fn prove(
         let [q0, q1, q2, q3, q4, h0, h1] = sum_rounds::<7>(pairs, |u, acc| {
             // The kinds' pushes `Φ` on the pair's line (cubic).
             let mut phi = [F192::ZERO; 4];
+            // The pair's cells and their differences, on the stack (rows of at most 32).
+            let (mut dk, mut de) = ([F64::ZERO; MAX_WIDTH], [F192::ZERO; MAX_WIDTH]);
+            let (ck, ce): (&[F64], &[F192]) = if first {
+                let (c, c1) = (&w[(2 * u) << r..(2 * u + 1) << r], &w[(2 * u + 1) << r..(2 * u + 2) << r]);
+                (0..width).for_each(|j| dk[j] = c[j] + c1[j]);
+                (c, &[])
+            } else {
+                let c = &cells[(2 * u) * width..(2 * u + 1) * width];
+                let c1 = &cells[(2 * u + 1) * width..(2 * u + 2) * width];
+                (0..width).for_each(|j| de[j] = c[j] + c1[j]);
+                (&[], c)
+            };
             let mut on_line = |form: &Form, weight: Option<[F192; 2]>| {
                 let q = if first {
-                    let c = &w[(2 * u) << r..(2 * u + 1) << r];
-                    let c1 = &w[(2 * u + 1) << r..(2 * u + 2) << r];
-                    let d: Vec<F64> = c.iter().zip(c1).map(|(&a, &b)| a + b).collect();
-                    form.on_line_k(c, &d, &gammas)
+                    form.on_line_k(ck, &dk[..width], &gammas)
                 } else {
-                    let c = &cells[(2 * u) * width..(2 * u + 1) * width];
-                    let c1 = &cells[(2 * u + 1) * width..(2 * u + 2) * width];
-                    let d: Vec<F192> = c.iter().zip(c1).map(|(&a, &b)| a + b).collect();
-                    form.on_line(c, &d, &gammas)
+                    form.on_line(ce, &de[..width], &gammas)
                 };
                 match weight {
                     None => (0..3).for_each(|t| phi[t] += q[t]),
