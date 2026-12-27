@@ -8,7 +8,7 @@
 use mldsa_circuit::circuit::{build, setup, statement, witness_cells};
 use mldsa_circuit::vectors::openssl;
 use primitives::field::{F64, F192};
-use quotient::circuit::Circuit;
+use quotient::circuit::{Circuit, gate_k};
 use quotient::statement::{TEST_PIOP, key_of};
 use quotient::v5z::Variant;
 use quotient::v5z::prover::prove_plain;
@@ -16,7 +16,7 @@ use quotient::v5z::verifier::{open_plain, verify_openings_with, verify_with};
 
 fn assert_satisfied(circuit: &Circuit, cells: &[F64]) {
     let n = circuit.rows.len();
-    let gate = |r: usize| cells[4 * r + 1] + cells[4 * r + 2] + cells[4 * r] * cells[4 * r + 2];
+    let gate = |r: usize| gate_k(cells[4 * r], cells[4 * r + 1], cells[4 * r + 2]);
     assert_eq!((0..n).find(|&r| gate(r) != cells[4 * r + 3]), None, "a gate fails");
     assert_eq!(
         (0..4 * n).find(|&i| cells[circuit.sigma[i] as usize] != cells[i]),
