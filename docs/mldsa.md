@@ -101,8 +101,8 @@ Each statement, its bound and its hypotheses: [`formal/README.md`](../formal/REA
   60 s, 5 GB).
 - **Not covered**: that `μ` is the consumer's (the frame carries only `h40("mldsa87-msg", μ)`: SHAKE256-320's
   collision resistance at the fixed Keccak-f[1600], which no theorem bounds); that the plain contract computes
-  `verifyFrame` (tested against `verify_with` on every input bit on a small circuit at `2^17` rows, and on the honest
-  frame at `2^23`; not proved as membership's is); keys other than
+  `verifyFrame` (tested against `verify_with`: a real proof's every input bit at `2^17` rows, random and degenerate
+  inputs at every size to `2^23`, the honest frame at `2^23`; not proved as membership's is); keys other than
   OpenSSL's (the builder's assertions are evaluated at that one); quantum security.
 
 ## 6. Security and use

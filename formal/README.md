@@ -678,6 +678,7 @@ wiring that passes `permCheck` and fails `poleCheck`).
 **Not covered**: that the `μ` is a consumer's: the frame carries only `h40("mldsa87-msg", μ)`, so from the extracted
 `μ` to the one a consumer computed rests on SHAKE256-320's collision resistance at the fixed Keccak-f[1600], which no
 theorem bounds; the plain contract (`evm::v5z::contract_with(Variant::Plain, …)`) against its function
-`Spec.Mldsa.verifyFrame` (tested against the Rust verifier on every input bit on a small circuit at `2^17` rows, and on
-the honest frame at `2^23`; membership's contract is proved to be its verifier); every key (the `ok` flag is evaluated at the deployed key, not
+`Spec.Mldsa.verifyFrame` (tested against the Rust verifier: a real proof's every input bit at `2^17` rows, random and
+degenerate inputs at every size to `2^23`, the honest frame at `2^23`; membership's contract is proved to be its
+verifier); every key (the `ok` flag is evaluated at the deployed key, not
 proved for all); the random-permutation model and Fiat–Shamir, as for membership.

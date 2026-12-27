@@ -184,8 +184,10 @@ impl Builder {
     }
 
     /// Asserts that two sources hold the same value: [`Builder::finish`] puts the cells reading them on one cycle of
-    /// the wiring, so the copy argument forces their values equal. Every merged cycle keeps the unowned output cells
-    /// of its sources, so the pole condition still peels it (`half::peel`). A free source cannot be asserted.
+    /// the wiring, so the copy argument forces their values equal. A merged cycle keeps the unowned output cells of
+    /// its sources, so the pole condition still peels it (`half::peel`), unless every source is an anchor's pinned
+    /// output (`Src::Row(r)`, `r < 8`), which [`Index::new`](crate::v5z::index::Index::new) refuses. A free source
+    /// cannot be asserted.
     pub fn assert_eq(&mut self, a: Src, b: Src) {
         assert!(a != Src::Free && b != Src::Free, "a free cell is on a cycle of its own");
         if a != b {

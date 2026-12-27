@@ -153,7 +153,7 @@ fn recorded(variant: Variant, log_rows: usize, index: &Commitment, returns_state
     let ((reduced, read), graph) = record(|| {
         let mut recorder = Recorder::new();
         let reduced = reduce_with(variant, &mut recorder, log_rows)
-            .unwrap_or_else(|_| unreachable!("a recorder rejects nothing"));
+            .unwrap_or_else(|_| panic!("2^{log_rows} rows: a size {variant:?} does not support"));
         (reduced, recorder.cursor)
     });
     let Reduced {

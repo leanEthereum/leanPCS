@@ -288,9 +288,11 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   deterministic signature, both signatures accepted); the circuit satisfied by both signatures' cells, its plain proof
   verified with its openings, another `μ` or a changed value failing (`tests/circuit.rs`); its rows the Lean's
   (`lean_circuit_dump.rs`); v5p on a small circuit, pinned, with tampering (`quotient`'s
-  `v5z::tests::the_plain_variant`); the plain contract = `verify_with` on every input bit at `2^17` rows on a small
-  circuit (`evm`'s `the_plain_contract_is_its_verifier`); the ML-DSA-87 contract itself (`2^23` rows): the honest
-  frame accepted, a flipped bit rejected (`tests/gas.rs`, ignored).
+  `v5z::tests::the_plain_variant`) and against the cheating prover and broken assertions
+  (`plain_cheats_fail_the_copy_claim`); the plain contract = `verify_with` on a real proof's every input bit at `2^17`
+  rows (`evm`'s `the_plain_contract_is_its_verifier`) and at every size to `2^23` on random inputs, degenerate proofs,
+  every bit and every other length (`the_plain_contract_agrees_at_every_size`); the ML-DSA-87 contract itself: the
+  honest frame accepted, a flipped bit rejected (`tests/gas.rs`, ignored).
 - **Trusted**: the Rust provers, for completeness; Keccak-f[1600] as a random permutation; that the bytecode computes
   the recorded graph (by tests); for the membership prover's zero knowledge, ChaCha12's pseudorandomness under its
   Keccak-256 KDF's key. The deployed setup constants at 128 signatures being the honest commitments of their words

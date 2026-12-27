@@ -1248,3 +1248,131 @@ mod review_deployed {
         }
     }
 }
+
+/// v5p against the cheating prover ([`cheat`]: the errors absorbed into `h`, spilled into `B_1`, balanced) and against
+/// violated assertions: on the toy circuit a gate, a pin, a copy and padding rows' gates broken, and on a circuit with
+/// `assert_eq` (an input asserted equal to another, a free cell pinned to an input, outputs asserted constant) each
+/// assertion broken, a free cell holding a non-bit value among them; every cheat leaves the witness and wiring claims
+/// true and the copy claim false, as in v5z.
+#[test]
+fn plain_cheats_fail_the_copy_claim() {
+    use super::prover::{TablesPlain, prove_plain};
+    use cheat::Cheat;
+    let mut rng = StdRng::seed_from_u64(0xAB5);
+    let s = setup(&mut rng);
+    let truth = |index: &Index, proved: &Proved<TablesPlain>| -> [bool; 3] {
+        let c = &proved.claims;
+        [
+            (proved.tables.witness.words(), &c.witness),
+            (index.wiring(), &c.wiring),
+            (proved.tables.table.words(), &c.copy),
+        ]
+        .map(|(words, claim)| opening::evaluate(words, &claim.point) == claim.value)
+    };
+    let run = |circuit: &HalfCircuit, index: &Index, statement: &Statement, cells: &[F64], how: Cheat| {
+        let commitment = index.commitment();
+        let proved = cheat::with(how, || prove_plain(circuit, index, &commitment, statement, cells.to_vec()));
+        truth(index, &proved)
+    };
+    const CHEATS: [Cheat; 3] = [Cheat::Absorb, Cheat::AbsorbSpill, Cheat::AbsorbBalance];
+    for how in CHEATS {
+        assert_eq!(run(&s.circuit, &s.index, &s.statement, &s.cells, how), [true; 3], "{how:?}: honest");
+    }
+    let sigma = &s.circuit.sigma;
+    let cycle_of = |sigma: &[u32], start: usize| {
+        let mut cycle = vec![start];
+        let mut i = sigma[start] as usize;
+        while i != start {
+            cycle.push(i);
+            i = sigma[i] as usize;
+        }
+        cycle
+    };
+    let some_row = PUBLIC_ROWS + 256 + 9000;
+    let (r1, r2) = (s.circuit.used_rows + 1, s.circuit.used_rows + 2);
+    type Tamper<'a> = &'a dyn Fn(&mut Vec<F64>);
+    let cases: [(&str, Tamper); 6] = [
+        ("gate", &|cells| cycle_of(sigma, 4 * some_row + 3).into_iter().for_each(|i| cells[i] += F64::ONE)),
+        ("pin", &|cells| {
+            cycle_of(sigma, anchor_cell(2)).into_iter().for_each(|i| cells[i] += F64::ONE);
+            cells[pinned_cell(2)] += F64::ONE;
+        }),
+        ("copy", &|cells| cells[4 * some_row] += F64::ONE),
+        ("copy only", &|cells| {
+            cells[4 * some_row + 1] += F64::ONE;
+            cells[4 * some_row + 3] += F64::ONE;
+        }),
+        ("two padding gates", &|cells| {
+            cells[4 * r1 + 3] += F64::ONE;
+            cells[4 * r2 + 3] += F64::ONE;
+        }),
+        ("padding K gate", &|cells| {
+            cells[4 * r1] = F64(0x1234);
+            cells[4 * r1 + 2] = F64(0x77);
+            cells[4 * r1 + 3] = F64(5);
+        }),
+    ];
+    for (name, tamper) in cases {
+        let mut cells = s.cells.clone();
+        tamper(&mut cells);
+        for how in CHEATS {
+            let got = run(&s.circuit, &s.index, &s.statement, &cells, how);
+            assert_eq!(got, [true, true, false], "{name}, {how:?}");
+        }
+    }
+
+    // A circuit with assertions: an input asserted equal to another, a free cell pinned to an input, an output
+    // asserted to a constant.
+    let mut b = Builder::new();
+    let x: Vec<Src> = (0..320).map(|_| b.input()).collect();
+    let extra = b.input();
+    b.assert_eq(extra, x[0]);
+    let free = b.cell();
+    b.assert_eq(free, x[1]);
+    let diff = b.xor(extra, x[0]);
+    b.assert_eq(diff, Src::Zero);
+    let nx = b.not(x[2]);
+    let t = b.xor(x[2], nx);
+    b.assert_eq(t, Src::One);
+    let reader = b.xor(free, x[5]);
+    let digest = b.h40(crate::statement::NODE_TAG, &[&x[..], &x[..]].concat());
+    let circuit = b.finish(17, &public_words(&digest));
+    let row = |s: Src| match s {
+        Src::Row(r) => r as usize,
+        _ => unreachable!(),
+    };
+    let xb: [u8; 40] = std::array::from_fn(|i| (i as u8).wrapping_mul(37) ^ 0x5b);
+    let statement = toy_statement(&xb);
+    let bits = crate::circuit::input_bits(&xb);
+    let witness = |extra_bit: bool, free_val: F64| {
+        let mut inputs = bits.clone();
+        inputs.push(extra_bit);
+        let outs = circuit.outputs(&inputs);
+        let mut v: Vec<F64> = outs.iter().map(|&b| F64(b as u64)).collect();
+        v[row(free)] = free_val;
+        v[row(reader)] = free_val + v[row(x[5])];
+        circuit.cells_from_outputs(v)
+    };
+    let half = HalfCircuit::of(&circuit);
+    assert!(pole_condition_holds(&half.sigma));
+    let index = Index::new(&half);
+    let good = witness(bits[0], F64(bits[1] as u64));
+    assert!((0..good.len()).all(|i| good[half.sigma[i] as usize] == good[i]), "copies hold");
+    for how in [Cheat::Honest, Cheat::Absorb, Cheat::AbsorbSpill, Cheat::AbsorbBalance] {
+        assert_eq!(run(&half, &index, &statement, &good, how), [true; 3], "assert circuit honest {how:?}");
+    }
+    let bad: [(&str, Vec<F64>); 3] = [
+        ("extra != x0", witness(!bits[0], F64(bits[1] as u64))),
+        ("free != x1", witness(bits[0], F64(bits[1] as u64 ^ 1))),
+        ("free in K", witness(bits[0], F64(0xdead_beef))),
+    ];
+    for (name, cells) in &bad {
+        for how in [Cheat::Honest, Cheat::Absorb, Cheat::AbsorbSpill, Cheat::AbsorbBalance] {
+            // The honest prover may refuse cells that break the gate (a challenge the verifier rejects).
+            let proving = std::panic::AssertUnwindSafe(|| run(&half, &index, &statement, cells, how));
+            if let Ok(got) = std::panic::catch_unwind(proving) {
+                assert_eq!(got, [true, true, false], "{name}, {how:?}");
+            }
+        }
+    }
+}

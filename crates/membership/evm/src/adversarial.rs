@@ -594,3 +594,97 @@ fn gas_by_opcode() {
         }
     }
 }
+
+/// The plain contract (`contract_with(Variant::Plain, …)`) = `verify_with(Variant::Plain, …)` at every supported size,
+/// on random inputs, degenerate proofs (`next_u` solved for `ζ + D_u D_v = 0`, and one bit off), every bit flipped and
+/// every other input length at the smallest and largest sizes (the lengths and the `piop_key` reverting); v5z's
+/// contract of the same index never returns the plain statement.
+#[test]
+fn the_plain_contract_agrees_at_every_size() {
+    use crate::v5z::contract_with;
+    use quotient::v5z::Variant;
+    use quotient::v5z::verifier::verify_with;
+    let plain = Variant::Plain;
+    let mut rng = StdRng::seed_from_u64(0x9A1A);
+    let rust = |index: &Commitment, data: &[u8], log_rows: usize| -> Result<[u8; 40], VerifyError> {
+        let (statement_, proof) = parse(data);
+        let (commitments, claims) = verify_with(plain, index, &statement_, &proof, log_rows)?;
+        let [w, i, t] = plain.table_vars(log_rows);
+        assert_eq!(
+            [claims.witness.point.len(), claims.wiring.point.len(), claims.copy.point.len()],
+            [w, i, t]
+        );
+        Ok(statement(index, &commitments, &claims))
+    };
+    let mut accepted = 0;
+    for log_rows in quotient::v5z::MIN_LOG_ROWS..=plain.max_log_rows() {
+        let index = random_index(&mut rng);
+        let mut chain = Chain::default();
+        chain.install(STATEMENT_AT, &contract_with(plain, log_rows, &index).code);
+        let zk = (log_rows <= quotient::v5z::MAX_LOG_ROWS).then(|| {
+            let mut chain = Chain::default();
+            chain.install(STATEMENT_AT, &contract(log_rows, &index).code);
+            chain
+        });
+        let check = |data: &[u8]| -> bool {
+            let expected = rust(&index, data, log_rows);
+            let own = call(&chain, STATEMENT_AT, data).output;
+            assert_eq!(own, expected.ok().map(|s| s.to_vec()), "2^{log_rows} {data:02x?}");
+            if let (Some(zk), Some(own)) = (&zk, &own) {
+                assert_ne!(call(zk, STATEMENT_AT, data).output.as_ref(), Some(own), "zk == plain");
+            }
+            own.is_some()
+        };
+        let ends = log_rows == plain.max_log_rows() || log_rows == quotient::v5z::MIN_LOG_ROWS;
+        let n = if ends { 300 } else { 40 };
+        for _ in 0..n {
+            let data = random_input(&mut rng);
+            if check(&data) {
+                accepted += 1;
+            }
+        }
+        for _ in 0..6 {
+            let (statement_, mut proof) = parse(&random_input(&mut rng));
+            let at = |next_u: F192| {
+                let mut stream = proof.stream.clone();
+                stream[stream::NEXT] = next_u;
+                let proof = Proof { stream };
+                let (_, claims) = verify_with(plain, &index, &statement_, &proof, log_rows).expect("a reduction");
+                let point = &claims.copy.point;
+                let (t, kappa) = (point[point.len() - 2], point[point.len() - 1]);
+                let zeta = t * (F192::ONE + t).inv();
+                (kappa * zeta * (F192::ONE + kappa).inv(), zeta)
+            };
+            let n1 = proof.stream[stream::NEXT];
+            let n2 = n1 + F192::ONE;
+            let ((d1, zeta), (d2, _)) = (at(n1), at(n2));
+            proof.stream[stream::NEXT] = n1 + (zeta + d1) * ((n1 + n2) * (d1 + d2).inv());
+            let data = input(&statement_, &proof).unwrap();
+            assert_eq!(rust(&index, &data, log_rows).err(), Some(VerifyError::Degenerate));
+            assert!(!check(&data));
+            let mut near = data.clone();
+            near[NEXT_U_AT + 23] ^= 1;
+            assert!(check(&near));
+        }
+        if ends {
+            let base = random_input(&mut rng);
+            let honest = rust(&index, &base, log_rows).expect("a reduction");
+            for bit in 0..8 * INPUT_LEN {
+                let mut data = base.clone();
+                data[bit / 8] ^= 1 << (bit % 8);
+                if bit < 16 || PIOP_KEY.contains(&(bit / 8)) {
+                    assert_eq!(call(&chain, STATEMENT_AT, &data).output, None, "bit {bit}");
+                } else {
+                    assert!(check(&data));
+                    assert_ne!(call(&chain, STATEMENT_AT, &data).output, Some(honest.to_vec()));
+                }
+            }
+            for len in (0..=INPUT_LEN + 64).filter(|&len| len != INPUT_LEN) {
+                let mut data = base.clone();
+                data.resize(len, 0);
+                assert_eq!(call(&chain, STATEMENT_AT, &data).output, None, "{len}");
+            }
+        }
+    }
+    assert!(accepted > 100, "{accepted} accepted");
+}

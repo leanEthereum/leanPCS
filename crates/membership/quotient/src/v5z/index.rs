@@ -73,10 +73,15 @@ pub fn half_offset(m: usize, k: usize) -> F64 {
 }
 
 impl Index {
-    /// The index of `circuit`. Panics on a circuit whose wiring fails the pole condition
+    /// The index of `circuit`. Panics on a wiring that is not a permutation of the cells or fails the pole condition
     /// ([`pole_condition_holds`]), or on which the `b` correction's denominator is the zero polynomial in `α`
     /// (completeness: [`Index::b_denominator`]).
     pub fn new(circuit: &HalfCircuit) -> Self {
+        let mut seen = vec![false; circuit.sigma.len()];
+        assert!(
+            circuit.sigma.iter().all(|&c| seen.get_mut(c as usize).is_some_and(|s| !std::mem::replace(s, true))),
+            "the wiring is not a permutation of the cells"
+        );
         assert!(
             pole_condition_holds(&circuit.sigma),
             "the wiring fails v5z's pole condition: the sum would not catch every gate and pin error"
