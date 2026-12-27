@@ -65,13 +65,13 @@ stream) and π2's three. `κ` (zero in D8t and S32) is the verifier's sparse sum
 | role round 0: `Z` vanishes at both ends of each pair (`H` is made from `W`, `P`), so its `X²`, `X³` coefficients alone; the folds | 0.020 |
 | role rounds 1–4, eight pairs a step, and the folds | 0.035 |
 | row rounds: each kind of row (its formulas by role) one quadratic form of the cells weighed by `eq(ρ_k, ·)`, on the pair's line; kinds mixed where a fold joins rows of two | 0.025 |
-| **π2's proof** | **0.154** |
-| openings (`W` 0.013, the setup 0.010 (its codeword kept), `H` 0.032) | 0.057 |
+| **π2's proof** | **0.151** |
+| openings (`W` 0.013, the setup 0.014, `H` 0.032) | 0.061 |
 
 against the quotient π2's 0.429 s and 0.125 s, measured interleaved ([`pareto.md`](pareto.md) §1): no extension coset,
-no `Q` (`11N` words). The proofs from the trace (π1 0.14 s): **0.353 s** against 2.b's 0.692 s (medians of 3
-interleaved runs of 5 warm passes); with the aggregation of the six openings (0.431 s; 2.b's 0.435): **0.78 s**
-against 1.13 s. Peak RSS 1.48 GB (2.b: 1.87). In D8t's rows (`2^24`)
+no `Q` (`11N` words). The proofs from the trace (π1 0.14 s): **0.360 s** against 2.b's 0.695 s (medians of 3
+interleaved runs of 5 warm passes); with the aggregation of the six openings (0.432 s; 2.b's 0.435): **0.79 s**
+against 1.13 s. Peak RSS 1.32 GB (2.b: 1.87). In D8t's rows (`2^24`)
 π2 takes 0.31 + 0.10 s: 0.55 s from the trace, 0.99 s with the aggregation, 2.78 GB.
 
 ## 3. Soundness
