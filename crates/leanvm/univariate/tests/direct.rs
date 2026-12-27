@@ -51,10 +51,10 @@ const PIN: Option<([&str; 3], usize, (u64, u64, u64))> = Some((
     [
         "48d84af35a11165fce46cdf80cfb0118be7bce46b2d745de14cbc80a46662c12",
         "8f6a7278cacbd7a21353989d8b11ff24bae3420fb412c53c0c322cf82ff25b833dd3775a1695bb71",
-        "36f5725489219da9826e800737803caa9f71d162665e96b8d2b571c936fbd507",
+        "e610a158113114808c5afa8b1a108091c9f806a8a4bf8192e5f90c163c558cff",
     ],
-    88_530,
-    (227_636, 373_708, 569_864),
+    69_546,
+    (246_020, 392_092, 569_864),
 ));
 
 /// A real direct proof's public data: its public input, its stream and the claims its openings prove.
@@ -132,6 +132,12 @@ fn check(on: &OnChain, real: &Real, opened: Option<&[Vec<u8>]>, attacks: bool) {
     }
     let report = on.measure();
     print!("{}", report.table());
+    // `DIRECT_DUMP=<dir>`: the measuring build's code and each byte's phase, for an analysis of the code's size.
+    if let Ok(dir) = std::env::var("DIRECT_DUMP") {
+        let contract = direct::compile_verifier(&on.recorded, &on.program_iv, true);
+        std::fs::write(format!("{dir}/code.bin"), &contract.code).expect("written");
+        std::fs::write(format!("{dir}/tags.txt"), contract.phase_of.join("\n")).expect("written");
+    }
     assert_eq!(
         report.execution + evm_link::frame::COLD_ACCOUNT_ACCESS,
         execution,

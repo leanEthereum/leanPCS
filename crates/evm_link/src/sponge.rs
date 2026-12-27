@@ -27,8 +27,8 @@
 //! (`at .. at + 200`). Only zeros are stored there, in the first block, where the capacity is zero.
 
 use crate::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, KECCAKF1600, MCOPY, MLOAD, MSTORE, MSTORE8, PUSH0, XOR, push,
-    push_usize,
+    ADD, AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, DUP2, GT, JUMPDEST, JUMPI, KECCAKF1600, MCOPY, MLOAD, MSTORE,
+    MSTORE8, PC, POP, PUSH0, SHL, SHR, SWAP1, XOR, push, push_usize,
 };
 
 /// The sponge's rate, in bytes: SHAKE256's.
@@ -98,6 +98,8 @@ pub struct Sponge {
     pending: Option<usize>,
     /// The padding's first byte: [`SHAKE_PAD`], or a chain's domain byte ([`Sponge::with_domain`]).
     domain: u8,
+    /// Built for size ([`Sponge::compact`]).
+    compact: bool,
     code: Vec<u8>,
 }
 
@@ -117,6 +119,7 @@ impl Sponge {
             fresh: Some(kept),
             pending: None,
             domain: SHAKE_PAD,
+            compact: false,
             code: Vec::new(),
         }
     }
@@ -129,8 +132,62 @@ impl Sponge {
         self
     }
 
+    /// The same sponge, its code built for size rather than gas (a contract past EIP-170 otherwise: `leanvm_statement`'s
+    /// compact contracts): a partial word masked by two shifts rather than an `AND` with a pushed mask, a constant word
+    /// of few nonzero bytes (the padding) built by shifts rather than pushed whole. The same state; a few gas more.
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self
+    }
+
     fn push(&mut self, value: usize) {
         self.code.extend(push_usize(value));
+    }
+
+    /// Push a constant word: whole, or, compact, each nonzero byte shifted to its place and XORed, when shorter.
+    fn push_word(&mut self, word: &[u8]) {
+        let whole = push(word);
+        if self.compact {
+            let mut code = Vec::new();
+            for (k, (i, &b)) in word.iter().enumerate().filter(|(_, b)| **b != 0).enumerate() {
+                code.extend(push_usize(usize::from(b)));
+                if i < 31 {
+                    code.extend(push_usize(8 * (31 - i)));
+                    code.push(SHL);
+                }
+                if k > 0 {
+                    code.push(XOR);
+                }
+            }
+            if !code.is_empty() && code.len() < whole.len() {
+                self.code.extend(code);
+                return;
+            }
+        }
+        self.code.extend(whole);
+    }
+
+    /// Keep the word on top of the stack's bytes `from .. to` (of 32), zero the others: `AND` with a pushed mask, or,
+    /// compact, two shifts.
+    fn keep(&mut self, from: usize, to: usize) {
+        if !self.compact {
+            self.code.extend(push(&mask(from, to)));
+            self.code.push(AND);
+            return;
+        }
+        if from == 0 {
+            // The top bytes: shifted down and back up.
+            self.push(8 * (32 - to));
+            self.code.push(SHR);
+            self.push(8 * (32 - to));
+            self.code.push(SHL);
+        } else {
+            assert_eq!(to, 32, "a top or a bottom run of bytes");
+            self.push(8 * from);
+            self.code.push(SHL);
+            self.push(8 * from);
+            self.code.push(SHR);
+        }
     }
 
     /// The pending word into the state.
@@ -212,6 +269,15 @@ impl Sponge {
 
     fn absorb_bytes(&mut self, mut src: usize, mut len: usize, source: Source) {
         while len > 0 {
+            // Compact: two whole blocks of calldata or more at a block's start, in a loop.
+            if self.compact && self.fresh.is_none() && self.pos == 0 && matches!(source, Source::Calldata) {
+                let blocks = len / RATE;
+                if blocks >= 2 {
+                    self.calldata_blocks(src, blocks);
+                    (src, len) = (src + RATE * blocks, len - RATE * blocks);
+                    continue;
+                }
+            }
             let chunk = len.min(RATE - self.pos);
             if self.fresh.is_some() {
                 // Copied, exactly its bytes.
@@ -235,16 +301,14 @@ impl Sponge {
                         self.flush();
                         self.push(src + i + w - 32);
                         self.code.push(source.load());
-                        self.code.extend(push(&mask(32 - w, 32)));
-                        self.code.push(AND);
+                        self.keep(32 - w, 32);
                         self.put(TAIL, from, to);
                     } else {
                         // A partial word, top-aligned: window `from .. from + 32` (the padding may fold into it).
                         self.flush();
                         self.push(src + i);
                         self.code.push(source.load());
-                        self.code.extend(push(&mask(0, w)));
-                        self.code.push(AND);
+                        self.keep(0, w);
                         self.put(from, from, to);
                     }
                 }
@@ -258,6 +322,44 @@ impl Sponge {
             self.advance(chunk);
             (src, len) = (src + chunk, len - chunk);
         }
+    }
+
+    /// Compact: `blocks` whole blocks of calldata from `src`, the state's whole (after its first permutation, at a
+    /// block's start), XORed and permuted in a loop, the words as [`Sponge::absorb_bytes`] reads them (four, then the
+    /// last 8 bytes as the word ending at the block's end). Position-independent: the loop's head is found by `PC`.
+    fn calldata_blocks(&mut self, src: usize, blocks: usize) {
+        assert!(self.fresh.is_none() && self.pos == 0 && self.pending.is_none());
+        // Stack: the block's offset `s`, the loop's head `L`.
+        self.push(src);
+        self.code.push(PC);
+        self.push(4);
+        self.code.extend([ADD, JUMPDEST]);
+        for i in (0..RATE).step_by(32) {
+            let w = (RATE - i).min(32);
+            // The word's window and where it is read from, past `s`.
+            let (o, read) = if w == 32 { (i, i) } else { (TAIL, RATE - 32) };
+            self.code.push(DUP2);
+            if read > 0 {
+                self.push(read);
+                self.code.push(ADD);
+            }
+            self.code.push(CALLDATALOAD);
+            if w < 32 {
+                self.keep(32 - w, 32);
+            }
+            self.push(self.at + o);
+            self.code.push(MLOAD);
+            self.code.push(XOR);
+            self.push(self.at + o);
+            self.code.push(MSTORE);
+        }
+        self.push(self.at);
+        self.code.push(KECCAKF1600);
+        self.code.push(SWAP1);
+        self.push(RATE);
+        self.code.extend([ADD, SWAP1, DUP2]);
+        self.push(src + RATE * blocks);
+        self.code.extend([GT, DUP2, JUMPI, POP, POP]);
     }
 
     /// Absorb constant bytes: words pushed and stored (the first block) or XORed (after it; words of zeros skipped).
@@ -306,7 +408,7 @@ impl Sponge {
             let mut word = [0u8; 32];
             word.copy_from_slice(&padding[o..o + 32]);
             if word != [0; 32] {
-                self.code.extend(push(&word));
+                self.push_word(&word);
                 self.code.push(XOR);
                 padding[o..o + 32].fill(0);
             }
@@ -322,7 +424,7 @@ impl Sponge {
                 let o = left[i].min(TAIL);
                 let mut word = [0u8; 32];
                 word.copy_from_slice(&padding[o..o + 32]);
-                self.code.extend(push(&word));
+                self.push_word(&word);
                 self.put(o, left[i], left[i] + 1);
                 self.flush();
                 // XORed once: a later window (the last, `104 .. 136`) may overlap this one.
@@ -374,7 +476,7 @@ impl Sponge {
             self.code.push(CALLDATACOPY);
         }
         for o in windows {
-            self.code.extend(push(&padding[o..o + 32]));
+            self.push_word(&padding[o..o + 32]);
             self.push(self.at + o);
             self.code.push(MSTORE);
         }

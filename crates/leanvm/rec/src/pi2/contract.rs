@@ -245,6 +245,7 @@ fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
         stream_len: recorded.stream_len,
         measure,
         claim_key: Some(KEY_BYTES as u8),
+        compact: false,
     }
 }
 

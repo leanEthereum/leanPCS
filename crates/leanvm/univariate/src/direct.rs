@@ -170,6 +170,7 @@ fn entry(recorded: &Recorded, program_iv: &[u8; 32], measure: bool) -> Entry {
         stream_len: recorded.stream_len,
         measure,
         claim_key: Some(KEY_BYTES as u8),
+        compact: true,
     }
 }
 

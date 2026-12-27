@@ -47,6 +47,10 @@ pub struct Entry {
     /// the whole claim, and the entry checks `k` and `m`. `None`: the public input at 0, the stream at [`STREAM_AT`]
     /// (π1's own contract, not deployed: its transcript is π1's, which hashes the public input alone).
     pub claim_key: Option<u8>,
+    /// Built for its code's size rather than its gas (`crate::evm::kernel::ring_weight_code_looped`, the transcript's
+    /// sponge `evm_link::sponge::Sponge::compact`): a contract whose straight-line code would pass EIP-170 (π1's own
+    /// proof frame's, `leanvm_univariate::direct`). Off for π2's: its contract is unchanged.
+    pub compact: bool,
 }
 
 impl Entry {
@@ -135,7 +139,7 @@ impl Nodes<'_> {
 /// next hash. The value is the word of the state's bytes `8 .. 40`, whose low 192 bits are the challenge
 /// (`Node::Low`); the word at `at + 8 + 24 k` holds challenge `k` of a wide draw in its low 192 bits ([`wide_copy`]).
 /// The one place the contract fixes the chain's construction.
-fn chain_code(at: usize, prefix: Option<&[u8]>, from: usize, len: usize) -> Vec<Piece> {
+fn chain_code(at: usize, prefix: Option<&[u8]>, from: usize, len: usize, compact: bool) -> Vec<Piece> {
     let mut sponge = match prefix {
         Some(prefix) => {
             let mut sponge = sponge::Sponge::fresh(at).with_domain(CHAIN_DOMAIN);
@@ -144,6 +148,9 @@ fn chain_code(at: usize, prefix: Option<&[u8]>, from: usize, len: usize) -> Vec<
         }
         None => sponge::Sponge::fresh_keeping(at, STATE_BYTES).with_domain(CHAIN_DOMAIN),
     };
+    if compact {
+        sponge = sponge.compact();
+    }
     sponge.absorb_calldata(from, len);
     front::code([&sponge.finish()[..], &push_usize(at + STATE_BYTES - 32), &[MLOAD]].concat())
 }
@@ -197,7 +204,7 @@ impl Dag for Nodes<'_> {
                 let (name, iv) = (self.entry.name, &self.entry.iv);
                 assert!(name.len() <= 32, "a name of at most 32 bytes");
                 let prefix = [name, &iv[..]].concat();
-                chain_code(self.chain_at, Some(&prefix), 0, self.entry.stream_at())
+                chain_code(self.chain_at, Some(&prefix), 0, self.entry.stream_at(), self.entry.compact)
             }
             // The state is the sponge's (the previous hash's, the chain's order being the graph's): its word is
             // dropped, the state's 40 bytes kept in place as the message's start, then the stream's bytes absorbed;
@@ -209,6 +216,7 @@ impl Dag for Nodes<'_> {
                     None,
                     self.entry.stream_at() + from as usize,
                     (to - from) as usize,
+                    self.entry.compact,
                 ));
                 for wide in self.wides_of(id) {
                     code.extend(front::code(wide_copy(self.chain_at, wide.k, wide.at)));
@@ -222,7 +230,11 @@ impl Dag for Nodes<'_> {
                 debug_assert_eq!(wide.hash, hash, "the word its hash's code copies");
                 front::code([&[POP][..], &push_usize(wide.at), &[MLOAD], &push(&[0xff; 24]), &[AND]].concat())
             }
-            Node::RingWeight(_, n) => front::code(crate::evm::kernel::ring_weight_code(n as usize)),
+            Node::RingWeight(_, n) => front::code(if self.entry.compact {
+                crate::evm::kernel::ring_weight_code_looped(n as usize)
+            } else {
+                crate::evm::kernel::ring_weight_code(n as usize)
+            }),
             Node::Bits(_, shift, width) => {
                 let mut code = Vec::new();
                 if shift > 0 {
@@ -479,6 +491,7 @@ mod tests {
             stream_len: 48,
             measure: false,
             claim_key: None,
+            compact: false,
         };
         let contract = compile(&graph, &outputs, &Ending::Return, &entry);
         for seed in 1..5 {
