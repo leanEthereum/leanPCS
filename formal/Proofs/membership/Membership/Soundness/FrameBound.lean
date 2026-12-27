@@ -50,16 +50,12 @@ theorem colliding_of_mismatch {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRu
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
-/-- The frame's arithmetic. -/
-theorem frame_arith (Q : ℕ) :
-    (((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
-        ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-      (((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((Security.Membership.gameCalls Q : ℕ) : ℚ) / 2 ^ 320 +
-        ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) =
-      Security.Membership.frameTerm Q +
-        (((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
-          2 * (((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) := by
-  unfold Security.Membership.frameTerm
+/-- The frame's arithmetic, at `G` game calls and the frame's term `frame = G²/2^320` (v5g's and v5p's). -/
+theorem frame_arith (G : ℕ) (frame : ℚ) (h : frame = (G : ℚ) ^ 2 / 2 ^ 320) :
+    (((G : ℕ) : ℚ) * ((2 * G : ℕ) : ℚ) / 2 ^ 512 + ((G : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
+      (((G : ℕ) : ℚ) * ((G : ℕ) : ℚ) / 2 ^ 320 + ((G : ℕ) : ℚ) ^ 2 / 2 ^ 508) =
+      frame + (((G : ℕ) : ℚ) * ((2 * G : ℕ) : ℚ) / 2 ^ 512 + 2 * (((G : ℕ) : ℚ) ^ 2 / 2 ^ 508)) := by
+  subst h
   push_cast
   ring
 
@@ -70,7 +66,8 @@ theorem frame_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Bud
         (((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
           2 * (((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) := by
   refine (Pr_capped adversary _ fun o h ↦ h.1).trans ?_
-  rw [PcsUse.Pr_run_recorded, ← frame_arith]
+  rw [PcsUse.Pr_run_recorded,
+    ← frame_arith (Security.Membership.gameCalls Q) (Security.Membership.frameTerm Q) rfl]
   refine (PcsUse.Pr_run_le_of_always (always_experimentC adversary) fun p hp hm ↦ ?_).trans
     (PcsUse.statementCollision_le _ (experimentC_cost hb))
   obtain ⟨Lv, hL, hr⟩ := hp

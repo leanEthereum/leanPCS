@@ -78,7 +78,7 @@ theorem tPoint_eq {A B : List E} (hA : A.length = 20) (hB : B.length = 5) :
 theorem reduceWith_claimsAt {p : KeccakState → KeccakState} {index : Commitment} {st : Statement} {stream : List E}
     {red : Reduced} (h : reduceWith (m := Id) p index st stream logRows = some red) :
     ∃ α s t r x c sum nU nV : E, claimsAt logRows st.words α s t r x c sum nU nV = some red.claims := by
-  unfold reduceWith at h
+  unfold reduceWith reduceBy at h
   rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
     ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
   any_goals (simp at h; done)
@@ -94,7 +94,7 @@ theorem reduceWith_claimsAt {p : KeccakState → KeccakState} {index : Commitmen
 theorem verifyWith_claimsAt {p : KeccakState → KeccakState} {index : Commitment} {st : Statement} {stream : List E}
     {r : Commitments × Claims} (h : (Spec.Membership.verifyWith (m := Id) p index st stream logRows).run = some r) :
     ∃ α s t rr x c sum nU nV : E, claimsAt logRows st.words α s t rr x c sum nU nV = some r.2 := by
-  unfold Spec.Membership.verifyWith at h
+  unfold Spec.Membership.verifyWith Spec.Membership.verifyBy at h
   split at h
   on_goal 1 => simp at h
   simp only [Id.run_bind] at h

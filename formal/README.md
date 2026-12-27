@@ -441,10 +441,11 @@ from the words extracted under the commitments absorbed before them, `listW = li
 the sole candidate of leanPCS's level-0 list fitting the commitment's out-of-domain answer on the point as far as known,
 in each of the word's two readings, "What is proved"), off the out-of-domain events (`oodBad`: two candidates made to
 agree, a root found after its point was asked; `lateBad`: a candidate made to fit late, paid by a potential,
-`PcsUse.fresh_budget_le`): an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound`, on
-`PcsUse.OodChain`: `α`'s and `s`'s answers digests (`allBad`, `PcsUse.fresh_le`), the last step's rate answer `t` or `r`
-in its bad set (`wideBad`, `PcsUse.Rate.freshRate_le`, `card_wideBad_le`); a chain call and a SHAKE256 call are distinct
-queries, their suffix bytes `0x02` and `0x1F`, whatever the lengths).
+`PcsUse.fresh_budget_le`): an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound` (at
+a chain kit, `ChainKit`: the label's statement and `W`'s shape, v5p's too), on `PcsUse.OodChain`: `α`'s and `s`'s
+answers digests (`allBad`, `PcsUse.fresh_le`), the last step's rate answer `t` or `r` in its bad set (`wideBad`,
+`PcsUse.Rate.freshRate_le`, `card_wideBad_le`); a chain call and a SHAKE256 call are distinct queries, their suffix
+bytes `0x02` and `0x1F`, whatever the lengths).
 
 ## Membership v5g: completeness (`Proofs/membership`, `Membership.Completeness`)
 
@@ -634,7 +635,12 @@ Fiat–Shamir heuristic, as for π1 on its own (π2's term is a proved bound). T
 Not deployed and not part of `EipFormal.theorems_hold`: ML-DSA-87 verification (FIPS 204) as a circuit of
 membership's gate over `K`, proven by **v5p**, membership's v5z without zero knowledge, on v5g's chain (the label
 `quotient-v5p-plain ‖ IV ‖ resolved claim`, `t` and `r` of one wide step; `docs/mldsa.md`). Each package
-audits its axioms (`Plain/Axioms.lean`, `Mldsa/Axioms.lean`: `[propext, Classical.choice, Quot.sound]`).
+audits its axioms (`Plain/Axioms.lean`, `Mldsa/Axioms.lean`: `[propext, Classical.choice, Quot.sound]`). `Spec.Plain`
+instantiates membership's one verifier (`Spec.Membership.claimsAtWith`, `reduceBy`, `verifyBy`, `verifyFrameBy`, as
+the Rust's one `reduce_with`); v5p's soundness proof applies membership's chain bad events (at its chain kit,
+`Membership.Soundness.ChainKit`), F1's bad sets and state argument (`Membership.Soundness.bad₁Of` …
+`state₁_of_accepts`) and the bound's arithmetic, and adapts the rest (the traced experiment, the claims at `2^23` rows)
+from membership's.
 
 | Statement | Theorem | Bound | Hypotheses |
 |---|---|---|---|

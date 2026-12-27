@@ -3,6 +3,7 @@
 module
 
 public import Plain.Soundness.Core
+public import Membership.Soundness.End
 public import PcsUse.Honest
 
 /-!
@@ -12,7 +13,7 @@ public import PcsUse.Honest
 three bounds (`Needs σ`, for leanPCS's extractor `pcsExt`), `Plain.Model.KnowledgeSoundness σ` holds of the extractor
 that decodes the words `pcsExt` extracts at `W`'s commitment: a break is an accepted frame from which the extractor
 finds no witness, so one of `FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets (`extracts_of`), whose bounds add
-up to `ksBound` (`bounds_eq`); from `2^160` calls on, `ksBound` is at least one (`one_le_ksBound`).
+up to `ksBound` (membership's `bounds_eq`); from `2^160` calls on, `ksBound` is at least one (`one_le_ksBound`).
 -/
 
 @[expose] public section
@@ -23,44 +24,11 @@ open Plain.Model (gameCalls chainTerm stateTerm frameTerm openingsTerm indexTerm
 
 variable {sigma : Array Nat} (ing : Ingredients sigma) (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- The three bounds add up to `ksBound`. -/
-theorem bounds_eq (Q : Nat) :
-    (frameTerm Q +
-        (((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
-          2 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))) +
-      ((openingsTerm Q + indexTerm Q) +
-        (chainTerm Q + stateTerm Q +
-          ((((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 + ((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-            3 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)))) =
-      ksBound Q := by
-  unfold ksBound modelTerm
-  push_cast
-  ring
-
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- From `2^160` calls on, `ksBound` is at least one: the frame's term alone is. -/
-theorem one_le_ksBound {Q : Nat} (hQ : ¬ Q < 2 ^ 160) : 1 ≤ ksBound Q := by
-  have hQ' : (2 : Rat) ^ 160 ≤ (gameCalls Q : ℕ) := by
-    have : 2 ^ 160 ≤ gameCalls Q := by unfold gameCalls; omega
-    exact_mod_cast this
-  have h3 : 1 ≤ frameTerm Q := by
-    unfold frameTerm
-    rw [le_div_iff₀ (by positivity), one_mul]
-    calc (2 : Rat) ^ 320 ≤ (2 ^ 160) ^ 2 := by norm_num
-      _ ≤ _ := pow_le_pow_left₀ (by positivity) hQ' 2
-  have h2 : 0 ≤ stateTerm Q := by unfold stateTerm; positivity
-  have h1 : 0 ≤ chainTerm Q := by unfold chainTerm; positivity
-  have h4 : 0 ≤ openingsTerm Q := by
-    unfold openingsTerm Security.LeanPcs.extractionBound; positivity
-  have h5 : 0 ≤ indexTerm Q := by
-    unfold indexTerm Security.LeanPcs.extractionBound Security.LeanPcs.completenessBound
-    positivity
-  have h6 : 0 ≤ modelTerm Q := by unfold modelTerm; positivity
-  unfold ksBound
-  linarith
+/-- From `2^160` calls on, `ksBound` is at least one (`Membership.Soundness.one_le_bound`). -/
+theorem one_le_ksBound {Q : Nat} (hQ : ¬ Q < 2 ^ 160) : 1 ≤ ksBound Q :=
+  Membership.Soundness.one_le_bound (gameCalls Q) hQ (by unfold gameCalls; omega) (by unfold chainTerm; positivity)
+    (by unfold openingsTerm Security.LeanPcs.extractionBound; positivity)
+    (by unfold indexTerm Security.LeanPcs.extractionBound Security.LeanPcs.completenessBound; positivity) rfl
 
 /-- A break is one of the three events. -/
 theorem break_imp {o : TraceOutcome}
@@ -76,7 +44,8 @@ theorem knowledgeSoundness_of_needs (h : Needs sigma pcsExt) :
     Plain.Model.KnowledgeSoundness sigma (extractor pcsExt ing.decode) := by
   intro adversary Q hQ
   by_cases hQ' : Q < 2 ^ 160
-  · rw [Pr_experiment sigma adversary, ← bounds_eq Q]
+  · rw [Pr_experiment sigma adversary, ← Membership.Soundness.bounds_eq (gameCalls Q) (frameTerm Q) (openingsTerm Q)
+      (indexTerm Q) (chainTerm Q) (stateTerm Q) (modelTerm Q) (ksBound Q) rfl rfl]
     refine (Security.Rpm.Pr_mono _ fun o hb ↦ break_imp ing pcsExt hb).trans ?_
     refine (PcsUse.Pr_or_le _ _ _).trans ((add_le_add le_rfl (PcsUse.Pr_or_le _ _ _)).trans ?_)
     exact add_le_add (h.frame adversary Q hQ) (add_le_add (h.pcs adversary Q hQ (by omega))

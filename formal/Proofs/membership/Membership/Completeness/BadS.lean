@@ -67,8 +67,8 @@ theorem claimsAt_none (words : List K) {α s t r x c sum : E}
   by_cases ht : t = 1 + s
   · exact Or.inr (Or.inr ht)
   refine Or.inr (Or.inl ⟨hα, ?_⟩)
-  unfold claimsAt at h
-  simp only [logRows] at h
+  unfold claimsAt claimsAtWith at h
+  simp only [logRows, Bool.false_eq_true, ↓reduceIte] at h
   split_ifs at h with hz
   rw [Base.foldl_mul_eq_prod, one_mul] at hz
   have hw : ((List.range 23).map fun k ↦ 1 + (Spec.Membership.chain s 24).getD k 0) =

@@ -191,7 +191,8 @@ theorem claimsAt_points {words : List K} {α s t r x c sum nU nV : E} {cl : Clai
     cl.witness.point = embedPoint ([(t + s) * (1 + t + s)⁻¹] ++ (pts s).drop 1 ++ [t]) ∧
       ∃ e a b, cl.copy.point = (pts s).take 20 ++ e ++ (pts s).drop 20 ++ [a, b] ∧ e.length = 3 ∧
         a ≠ 1 ∧ b ≠ 1 := by
-  simp only [claimsAt, limbCoordinates, kernelBits, Nat.reduceAdd, Nat.reduceSub] at h
+  simp only [claimsAt, claimsAtWith, Bool.false_eq_true, ↓reduceIte, limbCoordinates, kernelBits, Nat.reduceAdd,
+    Nat.reduceSub] at h
   split at h
   · cases h
   · rename_i hne

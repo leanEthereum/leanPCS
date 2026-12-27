@@ -3,6 +3,7 @@
 module
 
 public import Plain.Soundness.Runs
+public import Membership.Soundness.FrameBound
 
 /-!
 # The frame's bound
@@ -48,21 +49,6 @@ theorem colliding_of_mismatch {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRu
   exact ⟨_, _, _, fun he ↦ hne he.symm, h1.mono fun _ ↦ PcsUse.mem_commitQueries_append_right,
     h2.mono fun _ ↦ PcsUse.mem_commitQueries_append_right⟩
 
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- The frame's arithmetic. -/
-theorem frame_arith (Q : ℕ) :
-    (((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
-        ((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-      (((gameCalls Q : ℕ) : ℚ) * ((gameCalls Q : ℕ) : ℚ) / 2 ^ 320 +
-        ((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) =
-      frameTerm Q +
-        (((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
-          2 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) := by
-  unfold frameTerm
-  push_cast
-  ring
-
 /-- **The frame's bound.** -/
 theorem frame_le (sigma : Array Nat) (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (experimentT sigma adversary)) FrameMismatch ≤
@@ -70,7 +56,7 @@ theorem frame_le (sigma : Array Nat) (adversary : Security.Membership.Adversary)
         (((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
           2 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) := by
   refine (Pr_capped sigma adversary _ fun o h ↦ h.1).trans ?_
-  rw [PcsUse.Pr_run_recorded, ← frame_arith]
+  rw [PcsUse.Pr_run_recorded, ← Membership.Soundness.frame_arith (gameCalls Q) (frameTerm Q) rfl]
   refine (PcsUse.Pr_run_le_of_always (always_experimentC sigma adversary) fun p hp hm ↦ ?_).trans
     (PcsUse.statementCollision_le _ (experimentC_cost sigma hb))
   obtain ⟨Lv, hL, hr⟩ := hp

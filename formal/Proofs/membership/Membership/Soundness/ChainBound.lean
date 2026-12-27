@@ -34,7 +34,7 @@ open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
-open Security.Membership (proofCalls)
+open Security.Membership (proofCalls listW listT)
 
 /-! ## A chain message's bytes -/
 
@@ -119,7 +119,7 @@ theorem streamOf_msg (d0 dα ds : Digest320) {w0 w1 wOod t0 t1 tOod x c' sum nU 
 
 /-- **The statement a label names is the statement.** -/
 theorem stOfLabel_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : st.wellFormed = true) :
-    stOfLabel (label index st) = st := by
+    memKit.stOfLabel (label index st) = st := by
   simp only [Statement.wellFormed, Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨⟨hm, hp⟩, -⟩ := h
   obtain ⟨msg, piop⟩ := st
@@ -130,6 +130,7 @@ theorem stOfLabel_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : 
   have e : label index ⟨msg, piop⟩ = P ++ (piop ++ msg) := by
     simp only [label, Statement.resolvedClaim, Spec.Frame.ResolvedClaim.bytes, hPdef,
       List.append_assoc, List.cons_append, List.nil_append]
+  show stOfLabel _ = _
   rw [stOfLabel, e]
   congr 1
   · rw [show 88 = 56 + 32 by rfl, ← List.drop_drop, List.drop_left' hP, List.drop_left' hp,
@@ -158,8 +159,9 @@ theorem commitQueries_prefix (L Lv : Rpm.Log) :
 
 section Ctx
 
-variable {bad₁ : Statement → WWords → E → Prop} {bad₂ : Statement → WWords → E → TWords → E → Prop}
-  {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshBad (allBad bad₁ bad₂) T)
+variable {kit : ChainKit} {bad₁ : Statement → kit.WWords → E → Prop}
+  {bad₂ : Statement → kit.WWords → E → TWords → E → Prop} {T : LeanPcs.PermutationTranscript}
+  (hf : ¬ FreshBad (allBad kit bad₁ bad₂) T)
 include hf
 
 /-- **The chain's messages are born in order**: the label's, `α`'s, `s`'s and the last step's, each starting with
@@ -177,9 +179,9 @@ theorem chain_born_order {xℓ wB tB xs : Bytes} {d0 dα ds dt : Digest320} {k0 
 /-- A message born at `k` with an answer in the chain's bad set at the evaluations before it is a bad answer: none on
 a transcript with no bad answer. -/
 theorem not_chalBad_of_born {x : Bytes} {d : Digest320} {k : ℕ} (b : Born T (x ++ [LeanPcs.chainTag]) d k)
-    (h : ChalBad bad₁ bad₂ (LeanPcs.pcsEvaluations (T.take k)) x (chalOf d)) : False := by
+    (h : ChalBad kit bad₁ bad₂ (LeanPcs.pcsEvaluations (T.take k)) x (chalOf d)) : False := by
   refine not_bad_of_born hf b (Or.inl ?_)
-  show ChalBad bad₁ bad₂ _ (x ++ [LeanPcs.chainTag]).dropLast (chalOf d)
+  show ChalBad kit bad₁ bad₂ _ (x ++ [LeanPcs.chainTag]).dropLast (chalOf d)
   rwa [List.dropLast_concat]
 
 /-- **`α`'s context**, after the label's message `xℓ` is born: the statement it names and the root `α`'s message
@@ -187,8 +189,8 @@ names. -/
 theorem ctxA_born {xℓ : Bytes} {d0 : Digest320} {k0 j : ℕ}
     (b0 : Born T (xℓ ++ [LeanPcs.chainTag]) d0 k0) (h0 : k0 < j) {wB : Bytes} {rW : Digest320}
     (hrW : rootAt (stateOf d0 ++ wB) = some rW) :
-    ctxA (LeanPcs.pcsEvaluations (T.take j)) (stateOf d0 ++ wB) =
-      some ⟨stOfLabel xℓ, rW, oodAt (stateOf d0 ++ wB), 0, rW, oodAt (stateOf d0 ++ wB), 0, []⟩ := by
+    ctxA kit (LeanPcs.pcsEvaluations (T.take j)) (stateOf d0 ++ wB) =
+      some ⟨kit.stOfLabel xℓ, rW, oodAt (stateOf d0 ++ wB), 0, rW, oodAt (stateOf d0 ++ wB), 0, []⟩ := by
   simp only [ctxA, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf allBad_of_state b0 h0, hrW,
     List.dropLast_concat]
   rfl
@@ -199,8 +201,8 @@ theorem ctxS_born {xℓ wB tB : Bytes} {d0 dα : Digest320} {k0 kα j : ℕ}
     (b0 : Born T (xℓ ++ [LeanPcs.chainTag]) d0 k0)
     (bα : Born T (stateOf d0 ++ wB ++ [LeanPcs.chainTag]) dα kα) (h0 : k0 < j) (hα : kα < j)
     {rW rT : Digest320} (hrW : rootAt (stateOf d0 ++ wB) = some rW) (hrT : rootAt (stateOf dα ++ tB) = some rT) :
-    ctxS (LeanPcs.pcsEvaluations (T.take j)) (stateOf dα ++ tB) =
-      some ⟨stOfLabel xℓ, rW, oodAt (stateOf d0 ++ wB), chalOf dα, rT, oodAt (stateOf dα ++ tB), 0, []⟩ := by
+    ctxS kit (LeanPcs.pcsEvaluations (T.take j)) (stateOf dα ++ tB) =
+      some ⟨kit.stOfLabel xℓ, rW, oodAt (stateOf d0 ++ wB), chalOf dα, rT, oodAt (stateOf dα ++ tB), 0, []⟩ := by
   simp only [ctxS, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf allBad_of_state bα hα,
     take_msg_tagged, prevOf_eq hf allBad_of_state b0 h0, List.dropLast_concat, hrW, hrT]
   rfl
@@ -213,8 +215,8 @@ theorem ctxT_born {xℓ wB tB xs : Bytes} {d0 dα ds : Digest320} {k0 kα ks j :
     (bs : Born T (stateOf dα ++ tB ++ [LeanPcs.chainTag]) ds ks) (h0 : k0 < j) (hα : kα < j)
     (hs : ks < j) {rW rT : Digest320} (hrW : rootAt (stateOf d0 ++ wB) = some rW)
     (hrT : rootAt (stateOf dα ++ tB) = some rT) :
-    ctxT (LeanPcs.pcsEvaluations (T.take j)) (stateOf ds ++ xs) =
-      some ⟨stOfLabel xℓ, rW, oodAt (stateOf d0 ++ wB), chalOf dα, rT, oodAt (stateOf dα ++ tB), chalOf ds,
+    ctxT kit (LeanPcs.pcsEvaluations (T.take j)) (stateOf ds ++ xs) =
+      some ⟨kit.stOfLabel xℓ, rW, oodAt (stateOf d0 ++ wB), chalOf dα, rT, oodAt (stateOf dα ++ tB), chalOf ds,
         streamOf (stateOf d0 ++ wB) (stateOf dα ++ tB) (stateOf ds ++ xs)⟩ := by
   simp only [ctxT, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf allBad_of_state bs hs,
     take_msg_tagged, prevOf_eq hf allBad_of_state bα hα, prevOf_eq hf allBad_of_state b0 h0,
@@ -236,9 +238,9 @@ the setup's, the adversary's and the verifier's calls: `α`'s and `s`'s on diges
 theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanPcs.commitQueries Lv) o)
     (h : ChainHit LeanPcs.pcsExtractor bad₁ bad₂ bad₃t bad₃r o) :
     PcsUse.CapBad (LeanPcs.commitQueries (o.log ++ Lv)) ∨
-      FreshBad (allBad bad₁ bad₂) (LeanPcs.commitQueries (o.log ++ Lv)) ∨
-      FreshBad lateBad (LeanPcs.commitQueries (o.log ++ Lv)) ∨
-      PcsUse.Rate.FreshRateBad (wideBad bad₃t bad₃r) (LeanPcs.commitQueries (o.log ++ Lv)) := by
+      FreshBad (allBad memKit bad₁ bad₂) (LeanPcs.commitQueries (o.log ++ Lv)) ∨
+      FreshBad (lateBad memKit) (LeanPcs.commitQueries (o.log ++ Lv)) ∨
+      PcsUse.Rate.FreshRateBad (wideBad memKit bad₃t bad₃r) (LeanPcs.commitQueries (o.log ++ Lv)) := by
   by_contra hno
   simp only [not_or] at hno
   obtain ⟨hc, hf, hl, hwb⟩ := hno
@@ -282,16 +284,16 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
   have memW : ∀ j, kα ≤ j → j ≤ T.length →
       W ∈ survOf shapeW (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes wRoot)
         (oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod))) :=
-    fun j h1 h2 ↦ mem_survOf hf hl (by simpa [List.append_assoc] using bα) (hlen d0 hw40 wOod) (by simp [memShapes])
-      hrootα h1 h2 hlog htc (by rw [oodAt_msg d0 hw40]; exact hW)
+    fun j h1 h2 ↦ mem_survOf hf hl (by simpa [List.append_assoc] using bα) (hlen d0 hw40 wOod)
+      (by simp [memShapes, memKit]) hrootα h1 h2 hlog htc (by rw [oodAt_msg d0 hw40]; exact hW)
   have memT : ∀ j, ks ≤ j → j ≤ T.length →
       Tw ∈ survOf shapeT (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes tRoot)
         (oodAt (stateOf dα ++ (tRoot ++ elementBytes tOod))) :=
-    fun j h1 h2 ↦ mem_survOf hf hl (by simpa [List.append_assoc] using bs) (hlen dα ht40 tOod) (by simp [memShapes])
-      hroots h1 h2 hlog htc (by rw [oodAt_msg dα ht40]; exact hTw)
+    fun j h1 h2 ↦ mem_survOf hf hl (by simpa [List.append_assoc] using bs) (hlen dα ht40 tOod)
+      (by simp [memShapes, memKit]) hroots h1 h2 hlog htc (by rw [oodAt_msg dα ht40]; exact hTw)
   have hstream := streamOf_msg d0 dα ds (wOod := wOod) (tOod := tOod) (x := x) (c' := c) (sum := sum) (nU := nU)
     (nV := nV) hwr htr
-  have ctxT_eq : ∀ j, kt ≤ j → ctxT (LeanPcs.pcsEvaluations (T.take j)) (stateOf ds ++ xs) =
+  have ctxT_eq : ∀ j, kt ≤ j → ctxT memKit (LeanPcs.pcsEvaluations (T.take j)) (stateOf ds ++ xs) =
       some ⟨st, Spec.LeanPcs.digestOfBytes wRoot, oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod)), chalOf dα,
         Spec.LeanPcs.digestOfBytes tRoot, oodAt (stateOf dα ++ (tRoot ++ elementBytes tOod)), chalOf ds,
         [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]⟩ := fun j hj ↦ by
@@ -339,35 +341,36 @@ end Main
 
 /-! ## The bound -/
 
-/-- The deployed rounds' count is `chainCount`: `α`'s and `s`'s on digests, `t`'s and `r`'s on the rate. -/
-theorem chainCountOf_deployed :
-    chainCountOf Security.Membership.badAlpha Security.Membership.badS +
-      wideCountOf Security.Membership.badT Security.Membership.badR = Security.Membership.chainCount := by
-  unfold chainCountOf wideCountOf Security.Membership.chainCount
+/-- The rounds' bad values, each times its commitments' words: `α`'s and `s`'s on digests, `t`'s and `r`'s on the
+rate (`chainCount`, v5g's and v5p's). -/
+theorem chainCountOf_add (b₁ b₂ b₃ b₄ : ℕ) : chainCountOf b₁ b₂ + wideCountOf b₃ b₄ =
+    b₁ * listW + b₂ * (listW * listT) + b₃ * (listW * listT) + b₄ * (listW * listT) := by
+  unfold chainCountOf wideCountOf
   ring
 
 /-- **The out-of-domain events' coordinates a call** (`Security.Membership.oodCount`) are `PcsUse.Ood`'s counts at
 the chain's shapes: `2 C(L, 2)` collisions a shape (`ncard_oodBad_le`) and `2 L · nmax` late fits a shape
 (`lateCap_add_latePot_le`), `L` leanPCS's level-0 list at `W`'s shape (the larger) and `nmax` `T`'s variables. -/
-theorem oodCount_eq : Security.Membership.oodCount = memShapes.length * (2 * (LeanPcs.listMax0 shapeW).choose 2) +
-    memShapes.length * (2 * LeanPcs.listMax0 shapeW * shapeT.n) := by
+theorem oodCount_eq : Security.Membership.oodCount =
+    (memShapes memKit).length * (2 * (LeanPcs.listMax0 shapeW).choose 2) +
+      (memShapes memKit).length * (2 * LeanPcs.listMax0 shapeW * shapeT.n) := by
   rw [listMax0_W]
   decide
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
-/-- The chain's arithmetic: `fresh_le`'s, `fresh_budget_le`'s and `freshRate_le`'s linear terms are the chain's and
-the states'. -/
-theorem chain_arith (Q : ℕ) :
-    ((Security.Membership.gameCalls Q : ℕ) : ℚ) *
-        (((chainCountOf Security.Membership.badAlpha Security.Membership.badS + 4 * 3655) * 2 ^ 128 +
-          (7 * Security.Membership.gameCalls Q + 2) : ℕ) : ℚ) / 2 ^ 320 +
-      ((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * (2 * 86 * 2 ^ 128 * 28) : ℕ) : ℚ) / 2 ^ 320 +
-      ((Security.Membership.gameCalls Q : ℕ) : ℚ) *
-        ((wideCountOf Security.Membership.badT Security.Membership.badR * 2 ^ 896 : ℕ) : ℚ) / 2 ^ 1088 =
-      Security.Membership.chainTerm Q + Security.Membership.stateTerm Q := by
-  rw [Security.Membership.chainTerm, ← chainCountOf_deployed]
-  unfold Security.Membership.stateTerm Security.Membership.oodCount
+/-- The chain's arithmetic, at `G` game calls and the rounds' bad values `b₁ … b₄`: `fresh_le`'s, `fresh_budget_le`'s
+and `freshRate_le`'s linear terms are the chain's `chain = G (count + oodCount)/2^192` and the states'
+`state = G (7G + 2)/2^320` (v5g's and v5p's). -/
+theorem chain_arith (G b₁ b₂ b₃ b₄ : ℕ) (chain state : ℚ)
+    (hc : chain = (G : ℚ) * ((b₁ * listW + b₂ * (listW * listT) + b₃ * (listW * listT) + b₄ * (listW * listT) : ℕ) +
+      Security.Membership.oodCount) / 2 ^ 192)
+    (hs : state = (G : ℚ) * (7 * G + 2) / 2 ^ 320) :
+    ((G : ℕ) : ℚ) * (((chainCountOf b₁ b₂ + 4 * 3655) * 2 ^ 128 + (7 * G + 2) : ℕ) : ℚ) / 2 ^ 320 +
+      ((G : ℕ) : ℚ) * ((2 * (2 * 86 * 2 ^ 128 * 28) : ℕ) : ℚ) / 2 ^ 320 +
+      ((G : ℕ) : ℚ) * ((wideCountOf b₃ b₄ * 2 ^ 896 : ℕ) : ℚ) / 2 ^ 1088 = chain + state := by
+  rw [hc, hs, ← chainCountOf_add]
+  unfold Security.Membership.oodCount
   push_cast
   ring
 
@@ -391,29 +394,32 @@ theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statem
   rw [PcsUse.Pr_run_recorded]
   refine (PcsUse.Pr_run_le_of_always (always_experimentC adversary)
     (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨
-      FreshBad (allBad bad₁ bad₂) (LeanPcs.commitQueries p.2) ∨
-      FreshBad lateBad (LeanPcs.commitQueries p.2) ∨
-      PcsUse.Rate.FreshRateBad (wideBad bad₃t bad₃r) (LeanPcs.commitQueries p.2)) fun p hp hm ↦ ?_).trans ?_
+      FreshBad (allBad memKit bad₁ bad₂) (LeanPcs.commitQueries p.2) ∨
+      FreshBad (lateBad memKit) (LeanPcs.commitQueries p.2) ∨
+      PcsUse.Rate.FreshRateBad (wideBad memKit bad₃t bad₃r) (LeanPcs.commitQueries p.2)) fun p hp hm ↦ ?_).trans ?_
   · obtain ⟨Lv, hL, hr⟩ := hp
     rw [hL]
     exact chainHit_bad hr hm
-  · have h1 := PcsUse.fresh_le _ (experimentC_cost hb) (allBad bad₁ bad₂)
+  · have h1 := PcsUse.fresh_le _ (experimentC_cost hb) (allBad memKit bad₁ bad₂)
       (b := (chainCountOf Security.Membership.badAlpha Security.Membership.badS + 4 * 3655) * 2 ^ 128 +
         (7 * Security.Membership.gameCalls Q + 2)) fun L m hL ↦ by
-        refine (card_allBad_le h₁ h₂ L m).trans ?_
+        refine (card_allBad_le memKit h₁ h₂ L m).trans ?_
         have : L.length ≤ Security.Membership.gameCalls Q := hL.le
         omega
-    have h2 := PcsUse.fresh_budget_le _ (experimentC_cost hb) lateBad
-      (fun H m ↦ PcsUse.Ood.lateCap memNamed memShapes (2 * 86 * 2 ^ 128) (H.map Prod.fst) m)
-      (PcsUse.Ood.latePot memNamed memShapes (2 * 86 * 2 ^ 128)) (2 * (2 * 86 * 2 ^ 128 * 28)) card_lateBad_le
+    have h2 := PcsUse.fresh_budget_le _ (experimentC_cost hb) (lateBad memKit)
+      (fun H m ↦ PcsUse.Ood.lateCap memNamed (memShapes memKit) (2 * 86 * 2 ^ 128) (H.map Prod.fst) m)
+      (PcsUse.Ood.latePot memNamed (memShapes memKit) (2 * 86 * 2 ^ 128)) (2 * (2 * 86 * 2 ^ 128 * 28))
+      (card_lateBad_le memKit)
       (by simp [PcsUse.Ood.latePot])
-      (fun H m hm ↦ PcsUse.Ood.lateCap_add_latePot_le memNamed memShapes memNamed_shape _ hm)
-      (fun ks m _ ↦ PcsUse.Ood.latePot_cons_le memNamed memShapes memNamed_shape _ m ks)
-    have h3 := PcsUse.Rate.freshRate_le _ (experimentC_cost hb) (wideBad bad₃t bad₃r)
+      (fun H m hm ↦ PcsUse.Ood.lateCap_add_latePot_le memNamed (memShapes memKit) (memNamed_shape memKit) _ hm)
+      (fun ks m _ ↦ PcsUse.Ood.latePot_cons_le memNamed (memShapes memKit) (memNamed_shape memKit) _ m ks)
+    have h3 := PcsUse.Rate.freshRate_le _ (experimentC_cost hb) (wideBad memKit bad₃t bad₃r)
       (b := wideCountOf Security.Membership.badT Security.Membership.badR * 2 ^ 896)
-      fun L m _ ↦ card_wideBad_le h₃ h₄ L m
+      fun L m _ ↦ card_wideBad_le memKit h₃ h₄ L m
     have h0 := PcsUse.capBad_le _ (experimentC_cost hb)
-    have e := chain_arith Q
+    have e := chain_arith (Security.Membership.gameCalls Q) Security.Membership.badAlpha Security.Membership.badS
+      Security.Membership.badT Security.Membership.badR (Security.Membership.chainTerm Q)
+      (Security.Membership.stateTerm Q) rfl rfl
     refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add h0 ((PcsUse.Pr_run_or_le _ _ _).trans
       (add_le_add h1 ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add h2 h3))))).trans (le_of_eq ?_))
     rw [← e]

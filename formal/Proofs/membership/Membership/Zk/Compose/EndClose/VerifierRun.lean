@@ -60,14 +60,14 @@ theorem verifyWith_stream {m : Type → Type} [Monad m] [LawfulMonad m] (π : Ke
           (b.2.absorb ([x, c, sum, nU, nV].flatMap Spec.elementBytes)).sampleTwoWith π >>= fun cc ↦
             pure (tailOf ((claimsAt logRows st.words a.1 b.1 cc.1.1 cc.1.2 x c sum nU nV).map fun claims ↦
               (⟨((w0, w1), (t0, t1)), (wO, tO), claims, (x, c, sum)⟩ : Reduced))) := by
-  unfold Spec.Membership.verifyWith
+  unfold Spec.Membership.verifyWith Spec.Membership.verifyBy
   simp only [hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   refine (bind_congr (g := fun o ↦ pure (tailOf o)) fun o ↦ ?_).trans ?_
   · rcases o with _ | reduced
     · rfl
     · rcases h1 : halvesRoot reduced.roots.1 with _ | wR <;>
         rcases h2 : halvesRoot reduced.roots.2 with _ | tR <;> simp [tailOf, h1, h2]
-  unfold Spec.Membership.reduceWith
+  unfold Spec.Membership.reduceWith Spec.Membership.reduceBy
   simp only [hs, hw, ht, Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind_assoc, pure_bind]
 
 /-- With roots' scalars that are halves, the verifier returns none only when the claims are none. -/
