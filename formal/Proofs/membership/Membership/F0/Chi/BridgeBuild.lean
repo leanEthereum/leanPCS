@@ -98,7 +98,7 @@ theorem sim_levelStep (node : List Spec.Membership.Src) :
   refine (sim_not d).bind fun keep keep' hk => ?_
   subst hk
   rw [forIn_range]
-  refine (simR_forIn (List.range 320) _ _
+  refine (sim_forIn (List.range 320) _ _
     (fun lrs (lr : Array Spec.Membership.Src × Array Spec.Membership.Src) =>
       lr.1.toList.map srcTr = lrs.map Prod.fst ∧ lr.2.toList.map srcTr = lrs.map Prod.snd)
     [] (#[], #[]) ⟨rfl, rfl⟩ fun i hi acc lr _ hlr => ?_).bind fun lr lrs h => ?_
@@ -111,7 +111,7 @@ theorem sim_levelStep (node : List Spec.Membership.Src) :
     subst hl
     refine (sim_xor _ _).bind fun r r' hr => ?_
     subst hr
-    exact SimR.pure ⟨_, rfl, by simp [hlr.1], by simp [hlr.2]⟩
+    exact Sim.pure ⟨_, rfl, by simp [hlr.1], by simp [hlr.2]⟩
   · simp only [List.nil_append] at h
     have hm : ((Spec.Membership.tagBlock Spec.Membership.nodeTag ++ lr.1.toList ++ lr.2.toList).map
         srcTr).toArray = ChiCircuit.tagBlock Spec.Membership.nodeTag ++ (lrs.map Prod.fst).toArray ++
@@ -119,7 +119,7 @@ theorem sim_levelStep (node : List Spec.Membership.Src) :
       rw [List.map_append, List.map_append, h.1.1, h.1.2, ← tagBlock_map, ← List.append_toArray,
         ← List.append_toArray]
     rw [← hm]
-    exact (sim_shake _ _).bind_left fun o o' ho => SimR.pure ⟨o, rfl, ho⟩
+    exact (sim_shake _ _).bind_left fun o o' ho => Sim.pure ⟨o, rfl, ho⟩
 
 /-- **The membershipT rows**: the same rows and inputs, the same wires of the message. -/
 theorem sim_membershipBuilder :
@@ -139,7 +139,7 @@ theorem sim_membershipBuilder :
   have hleaf : ((xh.map srcTr).toArray.toList.take 320).toArray = ((xh.take 320).map srcTr).toArray := by
     rw [List.toList_toArray, List.map_take]
   rw [forIn_range, ← depth_eq, hleaf]
-  refine (simR_forIn_foldlM (List.range Spec.Membership.depth) _ _
+  refine (sim_forIn_foldlM (List.range Spec.Membership.depth) _ _
     (fun s t => t = (s.map srcTr).toArray) (xh.take 320) _ rfl fun _ _ s t hst => by
       subst hst
       exact sim_levelStep s).bind fun root root' hr => ?_

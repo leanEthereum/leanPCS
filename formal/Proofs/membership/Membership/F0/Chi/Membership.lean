@@ -96,7 +96,7 @@ def tagMsg (tag : List UInt8) (D : Nat → Bool) (p : Nat) : Bool :=
 theorem tagBlock_read (tag : List UInt8) (v : Nat → Bool) (q : Nat) (hq : q < 256) :
     read v ((tagBlock tag).getD q .zero) = bitOf (Spec.Frame.tag32 tag) q := by
   simp only [tagBlock]
-  rw [map_range_getD _ _ _ _ hq]
+  rw [getD_map_range_toArray _ _ _ _ hq]
   simp only [bitOf]
   split <;> simp_all
 
@@ -104,7 +104,7 @@ theorem tagBlock_read (tag : List UInt8) (v : Nat → Bool) (q : Nat) (hq : q < 
 theorem tagBlock_valid (tag : List UInt8) (b : Builder) (q : Nat) (hq : q < 256) :
     Valid b ((tagBlock tag).getD q .zero) := by
   simp only [tagBlock]
-  rw [map_range_getD _ _ _ _ hq]
+  rw [getD_map_range_toArray _ _ _ _ hq]
   split
   · exact valid_one b
   · exact valid_zero b
@@ -207,7 +207,7 @@ theorem spec_level {node : Array Src} {b : Builder} (hb : WF b)
       ((((List.range 320).map fun k => Src.row (b.rows.size + k)).toArray).getD i .zero) ∧
       IsRow ((((List.range 320).map fun k => Src.row (b.rows.size + k)).toArray).getD i .zero) := by
     intro i hi
-    rw [map_range_getD _ _ _ _ hi]
+    rw [getD_map_range_toArray _ _ _ _ hi]
     exact ⟨valid_row (by unfold publicRows at hs ⊢; omega) (by omega), isRow_row _⟩
   have hdir : Valid b1.addInput (.row b1.rows.size) ∧ IsRow (.row b1.rows.size) :=
     ⟨valid_row (by unfold publicRows at hs ⊢; omega) (by omega), isRow_row _⟩
@@ -227,7 +227,7 @@ theorem spec_level {node : Array Src} {b : Builder} (hb : WF b)
     refine hash_congr (fun p hp => ?_) k hk
     simp only [tagMsg, pairBits]
     have hread : ∀ q < 320, read v ((((List.range 320).map fun k => Src.row (b.rows.size + k)).toArray).getD q
-        .zero) = v (b.rows.size + q) := fun q hq => by rw [map_range_getD _ _ _ _ hq]; rfl
+        .zero) = v (b.rows.size + q) := fun q hq => by rw [getD_map_range_toArray _ _ _ _ hq]; rfl
     have hd : read v (Src.row b1.rows.size) = v (b.rows.size + 320) := by simp [h1size]
     rw [hd]
     split
@@ -324,7 +324,7 @@ theorem spec_levels (s : Secret) (hsib : ∀ i < depth, (s.siblings.getD i []).l
     have hnew : ∀ p < 321, (runB (level nd) bn).2.inputs.getD (b.inputs.size + 321 * n + p) 0 =
         bn.rows.size + p := by
       intro p hp
-      rw [inp2, array_append_getD, ite_eq_right (by omega), map_range_getD _ _ _ _ (by omega)]
+      rw [inp2, array_append_getD, ite_eq_right (by omega), getD_map_range_toArray _ _ _ _ (by omega)]
       omega
     have hin' : LevelInputs s v bn.inputs b.inputs.size n := by
       intro i hi
@@ -482,7 +482,7 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
   -- `x`: the input rows `8 … 263`
   have hxs : (((List.range 256).map fun k => Src.row (publicRows + k)).toArray).size = 256 := by simp
   have hxv : ∀ k < 256, (((List.range 256).map fun k => Src.row (publicRows + k)).toArray).getD k .zero =
-      .row (publicRows + k) := fun k hk => map_range_getD _ _ _ _ hk
+      .row (publicRows + k) := fun k hk => getD_map_range_toArray _ _ _ _ hk
   obtain ⟨x, hxdef⟩ : ∃ x, ((List.range 256).map fun k => Src.row (publicRows + k)).toArray = x := ⟨_, rfl⟩
   rw [hxdef] at hxs hxv hfb
   have hmsgs : ∀ tag : List UInt8, (tagBlock tag ++ x).size = 8 * 64 := fun tag => by
@@ -576,7 +576,7 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
   have hx : ∀ k < 256, read v (x.getD k .zero) = bitOf s.x k := by
     intro k hk
     rw [hxv k hk, read_row, ← hin.1 k hk, hL, array_append_getD, ite_eq_left (by omega), hin2,
-      map_range_getD _ _ _ _ hk]
+      getD_map_range_toArray _ _ _ _ hk]
   have hsat2 : Sat v b2 := hv4.of_rowsExt e4
   have hleafr : ∀ v, Sat v b2 → (∀ k < 256, read v (x.getD k .zero) = bitOf s.x k) →
       ∀ k < 320, read v (leaf.getD k .zero) = bitOf (Spec.Membership.leafOf s.x) k := fun v hv hq k hk => by

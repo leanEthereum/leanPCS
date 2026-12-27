@@ -13,15 +13,15 @@ public import Mathlib.Data.List.Nodup
 /-!
 # The two builders, step by step: the simulation
 
-The statement's circuit (`Spec.Membership`, `formal/Spec/Membership/Circuit.lean`) and `ChiCircuit`
-(`Defs.lean`) transcribe the same Rust builder
-(`quotient::circuit`) with two types of sources (`Spec.Membership.Src`, `ChiCircuit.Src`, the same five
-constructors). `srcTr` reads one as the other, `rowTr` a row, `bTr` a builder (its rows read, its
-inputs kept). **`SimR p q R`**: run from any statement builder `b`, `p` and `q` (from `bTr b`) end in
-builders related by `bTr` and with results related by `R`. Each gate is simulated (`sim_row`,
-`sim_input`, `sim_not`, `sim_xor`, `sim_chi`), simulations compose (`SimR.bind`), and lists of
-steps simulate (`simR_mapM`, `simR_forIn`). Nothing here evaluates a circuit: every lemma is about
-general arguments.
+The statement's circuit (`Spec.Membership`, `formal/Spec/Membership/Circuit.lean`) and `ChiCircuit` (`Defs.lean`)
+transcribe the same Rust builder (`quotient::circuit`) with two types of sources (`Spec.Membership.Src`,
+`ChiCircuit.Src`, the same five constructors). `srcTr` reads one as the other, `rowTr` a row, `bTr` a builder (its
+rows read, its inputs kept). **`Sim tr p q R`**: run from any state `s` of a statement builder (membership's, or
+ML-DSA-87's `Gb`), `p` and `q` (from `tr s`) end in states related by `tr` and with results related by `R`;
+membership's is `SimR`, through `bTr`. Simulations compose (`Sim.bind`). The gadgets of any statement builder
+(`Spec.Membership.Gates`) simulate F0b's once their rows and XORs do (`GatesSim`: `not`, `chi`; `BridgeKeccak.lean`:
+Keccak-f[1600]); membership's do (`gatesSim`: `sim_row`, `sim_xor`; also `sim_input`). Nothing here evaluates a
+circuit: every lemma is about general arguments.
 -/
 
 namespace Membership.F0.ChiBridge
@@ -75,9 +75,16 @@ theorem bTr_new : bTr Spec.Membership.Builder.new = ChiCircuit.Builder.new := by
 
 /-! ## Runs and the simulation -/
 
+/-- Run a program of a state monad from a state. -/
+def srun {σ α : Type} (p : StateM σ α) (s : σ) : α × σ := (p.run s).run
+
 /-- Run a statement builder program from a builder. -/
-def qrun {α : Type} (p : Spec.Membership.BuildM α) (b : Spec.Membership.Builder) :
-    α × Spec.Membership.Builder := (p.run b).run
+abbrev qrun {α : Type} (p : Spec.Membership.BuildM α) (b : Spec.Membership.Builder) :
+    α × Spec.Membership.Builder := srun p b
+
+/-- Running a bind runs the first program, then the second from its state. -/
+theorem srun_bind {σ α β : Type} (p : StateM σ α) (f : α → StateM σ β) (s : σ) :
+    srun (p >>= f) s = srun (f (srun p s).1) (srun p s).2 := rfl
 
 /-- Running a bind runs the first program, then the second from its builder. -/
 theorem qrun_bind {α β : Type} (p : Spec.Membership.BuildM α) (f : α → Spec.Membership.BuildM β)
@@ -95,65 +102,75 @@ theorem crun_bind {α β : Type} (p : ChiCircuit.BuildM α) (f : α → ChiCircu
 theorem crun_pure {α : Type} (a : α) (b : ChiCircuit.Builder) :
     ChiCircuit.runBuild (pure a : ChiCircuit.BuildM α) b = (a, b) := rfl
 
-/-- **`q` simulates `p`**: from every statement builder `b`, the run of `q` from `bTr b` ends in
-`bTr` of the run of `p`'s builder, the two results related by `R`. -/
-def SimR {α β : Type} (p : Spec.Membership.BuildM α) (q : ChiCircuit.BuildM β) (R : α → β → Prop) :
-    Prop :=
-  ∀ b, R (qrun p b).1 (ChiCircuit.runBuild q (bTr b)).1 ∧
-    (ChiCircuit.runBuild q (bTr b)).2 = bTr (qrun p b).2
+/-- **`q` simulates `p` through `tr`**: from every state `s` of a statement builder, the run of `q` from `tr s` ends
+in `tr` of the run of `p`'s state, the two results related by `R`. -/
+def Sim {σ α β : Type} (tr : σ → ChiCircuit.Builder) (p : StateM σ α) (q : ChiCircuit.BuildM β)
+    (R : α → β → Prop) : Prop :=
+  ∀ s, R (srun p s).1 (ChiCircuit.runBuild q (tr s)).1 ∧ (ChiCircuit.runBuild q (tr s)).2 = tr (srun p s).2
 
-theorem SimR.bind {α β γ δ : Type} {p : Spec.Membership.BuildM α} {q : ChiCircuit.BuildM β}
-    {R : α → β → Prop} {p' : α → Spec.Membership.BuildM γ} {q' : β → ChiCircuit.BuildM δ}
-    {R' : γ → δ → Prop} (h : SimR p q R) (h' : ∀ a c, R a c → SimR (p' a) (q' c) R') :
-    SimR (p >>= p') (q >>= q') R' := by
-  intro b
-  obtain ⟨h1, h2⟩ := h b
-  obtain ⟨h3, h4⟩ := h' _ _ h1 (qrun p b).2
-  rw [qrun_bind, crun_bind, h2]
+/-- The simulation of membership's statement builder, through `bTr`. -/
+abbrev SimR {α β : Type} (p : Spec.Membership.BuildM α) (q : ChiCircuit.BuildM β) (R : α → β → Prop) : Prop :=
+  Sim bTr p q R
+
+/-- A simulation whose results are read by `srcTr`. -/
+abbrev SimS {σ : Type} (tr : σ → ChiCircuit.Builder) (p : StateM σ Spec.Membership.Src)
+    (q : ChiCircuit.BuildM ChiCircuit.Src) : Prop :=
+  Sim tr p q fun a c => c = srcTr a
+
+section
+
+variable {σ : Type} {tr : σ → ChiCircuit.Builder}
+
+theorem Sim.bind {α β γ δ : Type} {p : StateM σ α} {q : ChiCircuit.BuildM β}
+    {R : α → β → Prop} {p' : α → StateM σ γ} {q' : β → ChiCircuit.BuildM δ}
+    {R' : γ → δ → Prop} (h : Sim tr p q R) (h' : ∀ a c, R a c → Sim tr (p' a) (q' c) R') :
+    Sim tr (p >>= p') (q >>= q') R' := by
+  intro s
+  obtain ⟨h1, h2⟩ := h s
+  obtain ⟨h3, h4⟩ := h' _ _ h1 (srun p s).2
+  rw [srun_bind, crun_bind, h2]
   exact ⟨h3, h4⟩
 
-theorem SimR.pure {α β : Type} {R : α → β → Prop} {a : α} {c : β} (h : R a c) :
-    SimR (Pure.pure a : Spec.Membership.BuildM α) (Pure.pure c : ChiCircuit.BuildM β) R :=
+theorem Sim.pure {α β : Type} {R : α → β → Prop} {a : α} {c : β} (h : R a c) :
+    Sim tr (Pure.pure a : StateM σ α) (Pure.pure c : ChiCircuit.BuildM β) R :=
   fun _ => ⟨h, rfl⟩
 
-theorem SimR.mono {α β : Type} {p : Spec.Membership.BuildM α} {q : ChiCircuit.BuildM β}
-    {R R' : α → β → Prop} (h : SimR p q R) (h' : ∀ a c, R a c → R' a c) : SimR p q R' :=
-  fun b => ⟨h' _ _ (h b).1, (h b).2⟩
+theorem Sim.mono {α β : Type} {p : StateM σ α} {q : ChiCircuit.BuildM β}
+    {R R' : α → β → Prop} (h : Sim tr p q R) (h' : ∀ a c, R a c → R' a c) : Sim tr p q R' :=
+  fun s => ⟨h' _ _ (h s).1, (h s).2⟩
 
 /-- A statement step against `pure` on F0b's side. -/
-theorem SimR.bind_left {α β γ : Type} {p : Spec.Membership.BuildM α} {q : ChiCircuit.BuildM β}
-    {R : α → β → Prop} {p' : α → Spec.Membership.BuildM γ} {R' : γ → β → Prop} (h : SimR p q R)
-    (h' : ∀ a c, R a c → SimR (p' a) (Pure.pure c) R') : SimR (p >>= p') q R' := by
+theorem Sim.bind_left {α β γ : Type} {p : StateM σ α} {q : ChiCircuit.BuildM β}
+    {R : α → β → Prop} {p' : α → StateM σ γ} {R' : γ → β → Prop} (h : Sim tr p q R)
+    (h' : ∀ a c, R a c → Sim tr (p' a) (Pure.pure c) R') : Sim tr (p >>= p') q R' := by
   rw [← bind_pure q]
   exact h.bind h'
 
 /-- A statement step simulated by a pure value, then the rest. -/
-theorem SimR.bind_pure_left {α β γ δ : Type} {p : Spec.Membership.BuildM α} {c : β}
-    {R : α → β → Prop} {p' : α → Spec.Membership.BuildM γ} {q : ChiCircuit.BuildM δ}
-    {R' : γ → δ → Prop} (h : SimR p (Pure.pure c) R) (h' : ∀ a, R a c → SimR (p' a) q R') :
-    SimR (p >>= p') q R' := by
-  intro b
-  obtain ⟨h1, h2⟩ := h b
+theorem Sim.bind_pure_left {α β γ δ : Type} {p : StateM σ α} {c : β}
+    {R : α → β → Prop} {p' : α → StateM σ γ} {q : ChiCircuit.BuildM δ}
+    {R' : γ → δ → Prop} (h : Sim tr p (Pure.pure c) R) (h' : ∀ a, R a c → Sim tr (p' a) q R') :
+    Sim tr (p >>= p') q R' := by
+  intro s
+  obtain ⟨h1, h2⟩ := h s
   rw [crun_pure] at h1 h2
   simp only at h1 h2
-  rw [qrun_bind, h2]
+  rw [srun_bind, h2]
   exact h' _ h1 _
 
 /-- F0b's result mapped. -/
-theorem SimR.pure_map {α β γ : Type} {p : Spec.Membership.BuildM α} {q : ChiCircuit.BuildM β}
-    {R : α → β → Prop} {R' : α → γ → Prop} (f : β → γ) (h : SimR p q R)
-    (h' : ∀ a c, R a c → R' a (f c)) : SimR p (f <$> q) R' := by
+theorem Sim.pure_map {α β γ : Type} {p : StateM σ α} {q : ChiCircuit.BuildM β}
+    {R : α → β → Prop} {R' : α → γ → Prop} (f : β → γ) (h : Sim tr p q R)
+    (h' : ∀ a c, R a c → R' a (f c)) : Sim tr p (f <$> q) R' := by
   rw [map_eq_pure_bind, ← bind_pure p]
-  exact h.bind fun a c hac => SimR.pure (h' a c hac)
+  exact h.bind fun a c hac => Sim.pure (h' a c hac)
 
-/-- A simulation whose results are read by `srcTr`. -/
-abbrev SimS (p : Spec.Membership.BuildM Spec.Membership.Src) (q : ChiCircuit.BuildM ChiCircuit.Src) : Prop :=
-  SimR p q fun a c => c = srcTr a
+end
 
 /-! ## The gates -/
 
 theorem sim_row (x y c : Spec.Membership.Src) :
-    SimS (Spec.Membership.Build.row x y c) (ChiCircuit.Builder.row (srcTr x) (srcTr y) (srcTr c)) := by
+    SimS bTr (Spec.Membership.Build.row x y c) (ChiCircuit.Builder.row (srcTr x) (srcTr y) (srcTr c)) := by
   intro b
   refine ⟨?_, ?_⟩
   · show ChiCircuit.Src.row (b.rows.map rowTr).size = srcTr (.row b.rows.size)
@@ -163,7 +180,7 @@ theorem sim_row (x y c : Spec.Membership.Src) :
     simp [bTr, Array.map_push, rowTr]
 
 /-- The two builders' `input` gates simulate each other. -/
-theorem sim_input : SimS Spec.Membership.Build.input ChiCircuit.Builder.input := by
+theorem sim_input : SimS bTr Spec.Membership.Build.input ChiCircuit.Builder.input := by
   intro b
   refine ⟨?_, ?_⟩
   · show ChiCircuit.Src.row (b.rows.map rowTr).size = srcTr (.row b.rows.size)
@@ -174,33 +191,68 @@ theorem sim_input : SimS Spec.Membership.Build.input ChiCircuit.Builder.input :=
         b.inputs.push b.rows.size⟩
     simp [bTr, Array.map_push, rowTr]
 
-/-- The two builders' `not` gates simulate each other. -/
-theorem sim_not (a : Spec.Membership.Src) : SimS (Spec.Membership.Build.not a) (ChiCircuit.Builder.notG (srcTr a)) := by
-  cases a with
-  | zero => exact SimR.pure rfl
-  | one => exact SimR.pure rfl
-  | three => exact sim_row .zero .one .three
-  | row r => exact sim_row .zero .one (.row r)
-  | free => exact sim_row .zero .one .free
+/-! ## Gadgets on any statement builder -/
 
-/-- The two builders' `xor` gates simulate each other. -/
+/-- `not` on a row that simulates F0b's `row` is F0b's `notG`. -/
+theorem sim_notOf {σ : Type} {tr : σ → ChiCircuit.Builder} {row : Spec.Membership.Src → Spec.Membership.Src →
+      Spec.Membership.Src → StateM σ Spec.Membership.Src}
+    (h : ∀ x y c, SimS tr (row x y c) (ChiCircuit.Builder.row (srcTr x) (srcTr y) (srcTr c)))
+    (a : Spec.Membership.Src) : SimS tr (Spec.Membership.Gates.notOf row a) (ChiCircuit.Builder.notG (srcTr a)) := by
+  cases a with
+  | zero => exact Sim.pure rfl
+  | one => exact Sim.pure rfl
+  | three => exact h .zero .one .three
+  | row r => exact h .zero .one (.row r)
+  | free => exact h .zero .one .free
+
+/-- **A statement builder's gadgets `G` simulate F0b's on the XOR `xor`**, through `tr`: its rows and its XORs. -/
+structure GatesSim {σ : Type} (tr : σ → ChiCircuit.Builder) (G : Spec.Membership.Gates (StateM σ))
+    (xor : ChiCircuit.Src → ChiCircuit.Src → ChiCircuit.BuildM ChiCircuit.Src) : Prop where
+  row : ∀ x y c, SimS tr (G.row x y c) (ChiCircuit.Builder.row (srcTr x) (srcTr y) (srcTr c))
+  xor : ∀ a b, SimS tr (G.xor a b) (xor (srcTr a) (srcTr b))
+
+namespace GatesSim
+
+variable {σ : Type} {tr : σ → ChiCircuit.Builder} {G : Spec.Membership.Gates (StateM σ)}
+  {xor : ChiCircuit.Src → ChiCircuit.Src → ChiCircuit.BuildM ChiCircuit.Src}
+
+/-- The gadgets' `not` is F0b's `notG`. -/
+theorem not (h : GatesSim tr G xor) (a : Spec.Membership.Src) :
+    SimS tr (G.not a) (ChiCircuit.Builder.notG (srcTr a)) :=
+  sim_notOf h.row a
+
+/-- The gadgets' `chi` is F0b's on `xor`. -/
+theorem chi (h : GatesSim tr G xor) (a b c : Spec.Membership.Src) :
+    SimS tr (G.chi a b c) (ChiCircuit.Builder.chiOf xor (srcTr a) (srcTr b) (srcTr c)) := by
+  cases b <;> cases c
+  all_goals first
+    | exact Sim.pure rfl
+    | exact h.xor _ _
+    | exact (h.not _).bind fun _ _ h' => h' ▸ h.xor _ _
+    | exact h.row _ _ _
+
+end GatesSim
+
+/-- Membership's XOR is F0b's `xorG`. -/
 theorem sim_xor (a b : Spec.Membership.Src) :
-    SimS (Spec.Membership.Build.xor a b) (ChiCircuit.Builder.xorG (srcTr a) (srcTr b)) := by
+    SimS bTr (Spec.Membership.Build.xor a b) (ChiCircuit.Builder.xorG (srcTr a) (srcTr b)) := by
   cases a <;> cases b
   all_goals first
-    | exact SimR.pure rfl
-    | exact sim_not _
+    | exact Sim.pure rfl
+    | exact sim_notOf sim_row _
     | exact sim_row _ _ _
+
+/-- **Membership's gadgets simulate F0b's**, on `xorG`. -/
+theorem gatesSim : GatesSim bTr Spec.Membership.Build.gates ChiCircuit.Builder.xorG := ⟨sim_row, sim_xor⟩
+
+/-- The two builders' `not` gates simulate each other. -/
+theorem sim_not (a : Spec.Membership.Src) :
+    SimS bTr (Spec.Membership.Build.not a) (ChiCircuit.Builder.notG (srcTr a)) := gatesSim.not a
 
 /-- The two builders' `chi` gates simulate each other. -/
 theorem sim_chi (a b c : Spec.Membership.Src) :
-    SimS (Spec.Membership.Build.chi a b c) (ChiCircuit.Builder.chiG (srcTr a) (srcTr b) (srcTr c)) := by
-  cases b <;> cases c
-  all_goals first
-    | exact SimR.pure rfl
-    | exact sim_xor _ _
-    | exact (sim_not _).bind fun _ _ h => h ▸ sim_xor _ _
-    | exact sim_row _ _ _
+    SimS bTr (Spec.Membership.Build.chi a b c) (ChiCircuit.Builder.chiG (srcTr a) (srcTr b) (srcTr c)) :=
+  gatesSim.chi a b c
 
 end Membership.F0.ChiBridge
 

@@ -2,6 +2,7 @@
 module
 
 public import Mldsa.Shake.Gadgets
+public import Membership.F0.Chi.Semantics
 public import Mldsa.Bits.Gadgets
 public import Mathlib.Algebra.CharP.Two
 import Base.Facts
@@ -15,8 +16,8 @@ The meaning of a builder is relational, over any commutative ring `R` of charact
 `E`): a valuation `val` of the sources *satisfies* a builder (`Sat val b`) when it reads the constants zero and one
 as `0` and `1` and every row from the anchors on holds its gate's value, `V = Y + C + X·C`. Only the rows' values
 are constrained, not their shape: an input row `(r, r, r)` makes `V = V²`, a free cell `(0, r, 0)` nothing, so the
-whole ML-DSA circuit's rows may be satisfied this way. A gadget only appends rows (`RowsExt`), so a valuation
-satisfying a later builder satisfies every earlier one (`Sat.of_rowsExt`).
+whole ML-DSA circuit's rows may be satisfied this way. A gadget only appends rows (membership's `RowsExt`), so a
+valuation satisfying a later builder satisfies every earlier one (`Sat.of_rowsExt`).
 
 `Spec m b P`: from a builder past its anchors, the run of `m` only appends rows and its result satisfies `P`
 (`Spec.bind`, `Spec.mapM_range`; a fold, `Mldsa.Shake.Spec.foldlM_range`). The gadgets' values, for every
@@ -51,19 +52,6 @@ theorem bitF_chi (a b c : Bool) :
   cases a <;> cases b <;> cases c <;> simp [bitF, CharTwo.add_self_eq_zero]
 
 /-! ## Satisfying valuations -/
-
-/-- `b'` has the rows of `b` first. -/
-structure RowsExt (b b' : Builder) : Prop where
-  size_le : b.rows.size ≤ b'.rows.size
-  rows_eq : ∀ r < b.rows.size, b'.rows.getD r .idle = b.rows.getD r .idle
-
-/-- `RowsExt` is reflexive. -/
-theorem RowsExt.refl (b : Builder) : RowsExt b b := ⟨Nat.le_refl _, fun _ _ => rfl⟩
-
-/-- `RowsExt` is transitive. -/
-theorem RowsExt.trans {b b' b'' : Builder} (h : RowsExt b b') (h' : RowsExt b' b'') : RowsExt b b'' :=
-  ⟨Nat.le_trans h.size_le h'.size_le,
-    fun r hr => (h'.rows_eq r (Nat.lt_of_lt_of_le hr h.size_le)).trans (h.rows_eq r hr)⟩
 
 /-- The gate's value, `V = Y + C + X·C`, of a row under `val`. -/
 def gate (val : Src → R) (r : Row) : R := Bits.gate (val r.x) (val r.y) (val r.c)

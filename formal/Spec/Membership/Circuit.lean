@@ -5,21 +5,22 @@ public import Spec.Membership.Relation
 /-!
 # Membership: the circuit
 
-`crates/membership/quotient/src/circuit.rs` (`Src`, `Row`, `RandomShape`, `Builder`, `Builder::finish`,
+`crates/membership/quotient/src/circuit.rs` (`Src`, `Row`, `RandomShape`, `Gates`, `Builder`, `Builder::finish`,
 `membership`, `membership_inputs`, `public_words`, `Circuit::outputs`, `Circuit::cells`, `anchor_values`).
 
 **The gate.** A row has four cells `X, Y, C, V` and says `V = Y + C + X·C`; on bits that is `Y ⊕ (C ∧ ¬X)`:
 Keccak's χ with `(X, Y, C) = (a[x+1], a[x], a[x+2])`, an XOR with `(0, a, b)`, a NOT with `(0, 1, a)`. A free
 input bit is a row whose three inputs read its own output (`v = v + v + v²`, so `v² = v`).
 
-**The builder** is transcribed step by step, in the Rust's order, since the order of the rows is the circuit: the
-`8` anchor rows first, constants folded as the Rust folds them (`not`, `xor`, `chi`), Keccak-f[1600] one row per
-χ bit and per XOR of θ, the membership statement. `finish` closes it on `2^logRows` rows: the **packing rows**
-after every row built (each public `K`-word from its `64` bits by `63` rows of Horner's rule, `(3, b, acc)`), the
-**anchors** in the first `8` rows (anchor `k` is `(0, 0, s_k)`, `s_k` the packed word `k` for `k < 5`, then the
-constants `0`, `1`, `3`), the last `16` rows **random rows** (`RandomShape`), and the **wiring** `σ`, each cell to
-the next of its cycle, a cycle being a source (a constant, or a row's `V` cell) and the cells reading it, in cell
-order; a free cell is its own cycle.
+**The builder** is transcribed step by step, in the Rust's order, since the order of the rows is the circuit: the `8`
+anchor rows first, constants folded as the Rust folds them (`not`, `xor`, `chi`), Keccak-f[1600] one row per χ bit and
+per XOR of θ, the membership statement. The gadgets and Keccak-f[1600] are the trait `Gates`'s, on any builder monad
+with a gate row and an XOR (`Gates`; ML-DSA-87's builder is another). `finish` closes it on `2^logRows` rows: the
+**packing rows** after every row built (each public `K`-word from its `64` bits by `63` rows of Horner's rule,
+`(3, b, acc)`), the **anchors** in the first `8` rows (anchor `k` is `(0, 0, s_k)`, `s_k` the packed word `k` for
+`k < 5`, then the constants `0`, `1`, `3`), the last `16` rows **random rows** (`RandomShape`), and the **wiring** `σ`,
+each cell to the next of its cycle, a cycle being a source (a constant, or a row's `V` cell) and the cells reading it,
+in cell order; a free cell is its own cycle.
 -/
 
 @[expose] public section
@@ -115,6 +116,98 @@ structure Circuit where
   packing : Nat × Nat
   deriving Inhabited
 
+/-! ## The gadgets -/
+
+/-- A Keccak state of wires: lane `x + 5y`, bit `z` at index `64 (x + 5y) + z`. -/
+abbrev Build.WireState : Type := Array Src
+
+/-- Wire `(lane, z)`. -/
+def Build.WireState.at (a : Build.WireState) (lane z : Nat) : Src := a.getD (64 * lane + z) .zero
+
+namespace Gates
+
+variable {m : Type → Type} [Monad m]
+
+/-- `¬a`, a constant folded (`Gates::not`), on the gate row `row`: `(0, 1, a)`. -/
+def notOf (row : Src → Src → Src → m Src) : Src → m Src
+  | .zero => pure .one
+  | .one => pure .zero
+  | a => row .zero .one a
+
+/-- `a ⊕ b`, constants folded (`Gates::xor`, the trait's default), on the gate row `row`: `(0, a, b)`. -/
+def xorOf (row : Src → Src → Src → m Src) : Src → Src → m Src
+  | .zero, v => pure v
+  | v, .zero => pure v
+  | .one, v => notOf row v
+  | v, .one => notOf row v
+  | a, b => row .zero a b
+
+end Gates
+
+/-- **The gadgets** on a builder monad `m` (`Gates`): its gate row `(x, y, c)` (what reads its output) and its XOR,
+the trait's default unless a builder overrides it. `not`, `chi` and Keccak-f[1600] are the trait's, built on them. -/
+structure Gates (m : Type → Type) [Monad m] where
+  row : Src → Src → Src → m Src
+  xor : Src → Src → m Src := Gates.xorOf row
+
+namespace Gates
+
+variable {m : Type → Type} [Monad m] (G : Gates m)
+
+open Build (WireState)
+
+/-- `not`. -/
+def not : Src → m Src := notOf G.row
+
+/-- `a ⊕ (¬b ∧ c)`, Keccak's χ, in one row `(b, a, c)` unless a constant makes it cheaper (`chi`). -/
+def chi (a : Src) : Src → Src → m Src
+  | .one, _ => pure a
+  | _, .zero => pure a
+  | .zero, c => G.xor a c
+  | b, .one => do G.xor a (← G.not b)
+  | b, c => G.row b a c
+
+/-- One round of Keccak-f[1600] with the round constant `rc` (`keccak_f`), the rows in the Rust's order: θ's
+column parities, its `d`, each lane XORed with its `d`; ρ and π as wiring; χ, one row a bit, `y`, `x`, `z`; ι, a
+NOT where `rc` has a one. -/
+def round (a : WireState) (rc : UInt64) : m WireState := do
+  let mut c : Array Src := Array.replicate (5 * 64) .zero
+  for x in [0:5] do
+    for z in [0:64] do
+      let mut acc := a.at x z
+      for y in [1:5] do
+        acc ← G.xor acc (a.at (x + 5 * y) z)
+      c := c.set! (64 * x + z) acc
+  let cAt (x z : Nat) : Src := c.getD (64 * x + z) .zero
+  let mut d : Array Src := Array.replicate (5 * 64) .zero
+  for x in [0:5] do
+    for z in [0:64] do
+      d := d.set! (64 * x + z) (← G.xor (cAt ((x + 4) % 5) z) (cAt ((x + 1) % 5) ((z + 63) % 64)))
+  let mut a := a
+  for i in [0:25] do
+    for z in [0:64] do
+      a := a.set! (64 * i + z) (← G.xor (a.at i z) (d.getD (64 * (i % 5) + z) .zero))
+  let mut b : WireState := Array.replicate 1600 .zero
+  for i in [0:25] do
+    let r := Spec.Keccak.keccakRho.getD i 0
+    for z in [0:64] do
+      b := b.set! (64 * Spec.Keccak.keccakPi i + (z + r) % 64) (a.at i z)
+  for y in [0:5] do
+    for x in [0:5] do
+      for z in [0:64] do
+        a := a.set! (64 * (x + 5 * y) + z)
+          (← G.chi (b.at (x + 5 * y) z) (b.at ((x + 1) % 5 + 5 * y) z) (b.at ((x + 2) % 5 + 5 * y) z))
+  for z in [0:64] do
+    if (rc >>> z.toUInt64) &&& 1 = 1 then
+      a := a.set! z (← G.not (a.at 0 z))
+  return a
+
+/-- **Keccak-f[1600]** on wires: the `24` rounds (`keccak_f`). -/
+def keccakF (a : WireState) : m WireState :=
+  Spec.Keccak.keccakRC.foldlM G.round a
+
+end Gates
+
 /-! ## The builder -/
 
 /-- The builder's state: the rows so far and the input rows. -/
@@ -137,72 +230,20 @@ def input : BuildM Src := do
   set { b with inputs := b.inputs.push b.rows.size }
   row (.row b.rows.size) (.row b.rows.size) (.row b.rows.size)
 
-/-- `¬a`, a constant folded (`not`): `(0, 1, a)`. -/
-def not : Src → BuildM Src
-  | .zero => pure .one
-  | .one => pure .zero
-  | a => row .zero .one a
+/-- The builder's gadgets (`impl Gates for Builder`): its row, the trait's XOR. -/
+def gates : Gates BuildM := { row }
 
-/-- `a ⊕ b`, constants folded (`xor`): `(0, a, b)`. -/
-def xor : Src → Src → BuildM Src
-  | .zero, v => pure v
-  | v, .zero => pure v
-  | .one, v => not v
-  | v, .one => not v
-  | a, b => row .zero a b
+/-- `not`: the gadgets'. -/
+abbrev not : Src → BuildM Src := gates.not
 
-/-- `a ⊕ (¬b ∧ c)`, Keccak's χ, in one row `(b, a, c)` unless a constant makes it cheaper (`chi`). -/
-def chi (a : Src) : Src → Src → BuildM Src
-  | .one, _ => pure a
-  | _, .zero => pure a
-  | .zero, c => xor a c
-  | b, .one => do xor a (← not b)
-  | b, c => row b a c
+/-- `xor`: the gadgets'. -/
+abbrev xor : Src → Src → BuildM Src := gates.xor
 
-/-- A Keccak state of wires: lane `x + 5y`, bit `z` at index `64 (x + 5y) + z`. -/
-abbrev WireState : Type := Array Src
+/-- `chi`: the gadgets'. -/
+abbrev chi : Src → Src → Src → BuildM Src := gates.chi
 
-/-- Wire `(lane, z)`. -/
-def WireState.at (a : WireState) (lane z : Nat) : Src := a.getD (64 * lane + z) .zero
-
-/-- One round of Keccak-f[1600] with the round constant `rc` (`keccak_f`), the rows in the Rust's order: θ's
-column parities, its `d`, each lane XORed with its `d`; ρ and π as wiring; χ, one row a bit, `y`, `x`, `z`; ι, a
-NOT where `rc` has a one. -/
-def round (a : WireState) (rc : UInt64) : BuildM WireState := do
-  let mut c : Array Src := Array.replicate (5 * 64) .zero
-  for x in [0:5] do
-    for z in [0:64] do
-      let mut acc := a.at x z
-      for y in [1:5] do
-        acc ← xor acc (a.at (x + 5 * y) z)
-      c := c.set! (64 * x + z) acc
-  let cAt (x z : Nat) : Src := c.getD (64 * x + z) .zero
-  let mut d : Array Src := Array.replicate (5 * 64) .zero
-  for x in [0:5] do
-    for z in [0:64] do
-      d := d.set! (64 * x + z) (← xor (cAt ((x + 4) % 5) z) (cAt ((x + 1) % 5) ((z + 63) % 64)))
-  let mut a := a
-  for i in [0:25] do
-    for z in [0:64] do
-      a := a.set! (64 * i + z) (← xor (a.at i z) (d.getD (64 * (i % 5) + z) .zero))
-  let mut b : WireState := Array.replicate 1600 .zero
-  for i in [0:25] do
-    let r := Spec.Keccak.keccakRho.getD i 0
-    for z in [0:64] do
-      b := b.set! (64 * Spec.Keccak.keccakPi i + (z + r) % 64) (a.at i z)
-  for y in [0:5] do
-    for x in [0:5] do
-      for z in [0:64] do
-        a := a.set! (64 * (x + 5 * y) + z)
-          (← chi (b.at (x + 5 * y) z) (b.at ((x + 1) % 5 + 5 * y) z) (b.at ((x + 2) % 5 + 5 * y) z))
-  for z in [0:64] do
-    if (rc >>> z.toUInt64) &&& 1 = 1 then
-      a := a.set! z (← not (a.at 0 z))
-  return a
-
-/-- **Keccak-f[1600]** on wires: the `24` rounds (`keccak_f`). -/
-def keccakF (a : WireState) : BuildM WireState :=
-  Spec.Keccak.keccakRC.foldlM round a
+/-- `keccak_f`: the gadgets'. -/
+abbrev keccakF : WireState → BuildM WireState := gates.keccakF
 
 /-- **SHAKE256 of a message of one block** on wires (`shake`), the message of `L ≤ 135` bytes given by its `8 L` bits
 (byte order, low bit first), read to `out ≤ 136` bytes: its bits at state bits `0 … 8L − 1` (lane `b / 64`, bit

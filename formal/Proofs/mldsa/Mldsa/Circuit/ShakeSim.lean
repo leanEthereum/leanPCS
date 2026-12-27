@@ -18,7 +18,7 @@ SHAKE256's rows compute (`spec_shake256`, `spec_ctilde`, `spec_stream`, `spec_ms
 namespace Mldsa.Circuit
 
 open Membership.F0
-open Membership.F0.ChiBridge (srcTr Ow ow_init forIn_range getD_map_srcTr)
+open Membership.F0.ChiBridge (srcTr Ow ow_init forIn_range getD_map_srcTr Sim sim_fill sim_forIn_foldlM)
 open Spec.Membership.Build (WireState)
 open Spec.Mldsa.Circuit (GbM)
 
@@ -78,7 +78,7 @@ theorem sim_block (m : Array Spec.Membership.Src) (k : ℕ) (hk : k < Mldsa.Shak
   unfold Mldsa.Shake.Gb.block Mldsa.Shake.Gb.absorb QG.absorbG
   have hr : Mldsa.Shake.Gb.rateBits = 1088 := rfl
   simp only [show Spec.Mldsa.Circuit.Gb.shakeRate = Mldsa.Shake.Gb.rateBits from rfl, bind_assoc, pure_bind]
-  refine (simG_fill Mldsa.Shake.Gb.rateBits s 0 (by omega) (fun b => b) (fun b => by omega) _ _
+  refine (sim_fill Mldsa.Shake.Gb.rateBits s 0 (by omega) (fun b => b) (fun b => by omega) _ _
     ?_ [] rfl s (ow_init s)).bind fun s' rate h => ?_
   · intro b hb acc r hlen hrow
     have hrs : r.getD b .zero = s.getD b .zero := hrow.getD (by omega)
@@ -122,13 +122,13 @@ theorem sim_shake256 (m : Array Spec.Membership.Src) (outBits : ℕ) :
   rw [forIn_range, shakePad_size, show 1088 * Mldsa.Shake.Gb.blocks m.size / Spec.Mldsa.Circuit.Gb.shakeRate =
     Mldsa.Shake.Gb.blocks m.size by simp [Spec.Mldsa.Circuit.Gb.shakeRate]]
   simp only [Array.size_map]
-  refine SimG.bind (R := fun s t => t = s.map srcTr ∧ s.size = 1600) ?_ fun s t hst => SimG.pure ?_
-  · refine simG_forIn_foldlM _ _ _ (fun s t => t = s.map srcTr ∧ s.size = 1600)
+  refine Sim.bind (R := fun s t => t = s.map srcTr ∧ s.size = 1600) ?_ fun s t hst => Sim.pure ?_
+  · refine sim_forIn_foldlM _ _ _ (fun s t => t = s.map srcTr ∧ s.size = 1600)
       (Array.replicate 1600 Spec.Membership.Src.zero) Mldsa.Shake.Gb.zeroState
       ⟨by simp [Mldsa.Shake.Gb.zeroState], by simp⟩ fun k hk s t hst => ?_
     obtain ⟨rfl, hs⟩ := hst
     rw [← bind_assoc, ← bind_pure (Mldsa.Shake.Gb.block _ _ _)]
-    exact (sim_block m k (List.mem_range.mp hk) s hs).bind fun s' t' h => SimG.pure ⟨s', rfl, h⟩
+    exact (sim_block m k (List.mem_range.mp hk) s hs).bind fun s' t' h => Sim.pure ⟨s', rfl, h⟩
   · obtain ⟨rfl, hs⟩ := hst
     apply Array.ext (by simp)
     intro j h1 h2

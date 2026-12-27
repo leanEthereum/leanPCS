@@ -25,9 +25,9 @@ exponent integer within `2^62`, a scaled or reduced integer nonnegative, `gt_con
 recording pass would not panic on them.
 
 **The gadgets**, each a definition, as the Rust's methods: `row`, `bit`, `bits`, `free`, `assertEq`; on bits `not`,
-`xor`, `mul` (AND), `sqr`, `or`, `andn` (`b ∧ ¬a`), `mux`, `chi`, `gt`, `gtConst`, `any`, `pack`; the constants
-`konst` (Horner's rule on `1` and `3`); the exponent integers `intFromBits`, `intBits`, `add`, `addConst`, `squares`,
-`scale`, `assertIntEq`, `reduceScaled`, `reduce`, `subLazy`.
+`xor`, `chi` (membership's `Gates` on `row` and `xor`, `gates`), `mul` (AND), `sqr`, `or`, `andn` (`b ∧ ¬a`), `mux`,
+`gt`, `gtConst`, `any`, `pack`; the constants `konst` (Horner's rule on `1` and `3`); the exponent integers
+`intFromBits`, `intBits`, `add`, `addConst`, `squares`, `scale`, `assertIntEq`, `reduceScaled`, `reduce`, `subLazy`.
 -/
 
 @[expose] public section
@@ -112,19 +112,19 @@ def assertEq (a b : Src) : GbM Unit :=
 
 /-! ## Bits and words -/
 
-/-- `not`: `(0, 1, a)`, constants folded. -/
-def not : Src → GbM Src
-  | .zero => pure .one
-  | .one => pure .zero
-  | a => row .zero .one a
+/-- `not`: membership's (`Gates::not`), `(0, 1, a)`, constants folded. -/
+abbrev not : Src → GbM Src := Gates.notOf row
 
-/-- `xor`: `(0, a, b)`, constants and equal sources folded. -/
+/-- `xor` (`impl Gates for Gb`): `(0, a, b)`, constants and equal sources folded. -/
 def xor : Src → Src → GbM Src
   | .zero, v => pure v
   | v, .zero => pure v
   | .one, v => not v
   | v, .one => not v
   | a, b => if a = b then pure .zero else row .zero a b
+
+/-- The gadgets (`impl Gates for Gb`): `row` and `xor`. -/
+def gates : Gates GbM := { row, xor }
 
 /-- `mul`: `a · b`, AND on bits, `(a, b, b)`. -/
 def mul : Src → Src → GbM Src
@@ -166,13 +166,8 @@ def mux (s x0 x1 : Src) : GbM Src :=
       let d ← xor x0 x1
       row s x1 d
 
-/-- `chi`: Keccak's χ, `a ⊕ (¬b ∧ c)`, one row `(b, a, c)` unless a constant makes it cheaper. -/
-def chi (a : Src) : Src → Src → GbM Src
-  | .one, _ => pure a
-  | _, .zero => pure a
-  | .zero, c => xor a c
-  | b, .one => do xor a (← not b)
-  | b, c => row b a c
+/-- `chi`: Keccak's χ, `a ⊕ (¬b ∧ c)` (`Gates::chi`). -/
+abbrev chi : Src → Src → Src → GbM Src := gates.chi
 
 /-- `gt`: `x > y` on bit vectors of one length, low bit first (pairs past the shorter one ignored): per bit
 `e = a ⊕ b`, `gt ← mux(e, gt, a)`. -/

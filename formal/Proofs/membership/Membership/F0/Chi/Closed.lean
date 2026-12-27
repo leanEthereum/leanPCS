@@ -68,7 +68,7 @@ theorem builder_facts : ChiCircuit.WF (bTr qr.2) ∧ (bTr qr.2).rows.size ≤ Ch
           ChiCircuit.read v (srcTr (qr.1.getD k .zero)) = PcsCircuit.bitOf s.msg k := by
   obtain ⟨msg, bf, he, hwf, hsize, hin, hval, hsem⟩ := ChiCircuit.spec_membershipBuild
   have hs := sim_membershipBuilder Builder.new
-  rw [bTr_new, ← qr_def] at hs
+  rw [bTr_new, show srun membershipBuilder Builder.new = qr from qr_def.symm] at hs
   have he' : ChiCircuit.runBuild ChiCircuit.membershipBuild ChiCircuit.Builder.new = (msg, bf) := he
   rw [he'] at hs
   have h2 : bTr qr.2 = bf := hs.2.symm
