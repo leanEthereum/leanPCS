@@ -18,7 +18,7 @@ use leanvm_rec::pi2::circuit::{Circuit, NONE};
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{PublicValue, iv, public_scalars};
 use leanvm_rec::pi2::synth::{self, Built, Design};
-use leanvm_rec::pi2::verifier::{Spec, verify};
+use leanvm_rec::pi2::verifier::{Fold, Spec, verify};
 use leanvm_rec::pi2z::prover::{Setup, claims, claims_hold, open, prove, verify_openings};
 use leanvm_statement::evm::machine::element_word;
 use primitives::field::{F64, F192};
@@ -35,7 +35,7 @@ struct Fixture {
     iv: Iv,
 }
 
-fn built(design: &Design) -> Fixture {
+fn built(design: &Design, fold: Fold) -> Fixture {
     let Built {
         circuit,
         witness,
@@ -47,7 +47,7 @@ fn built(design: &Design) -> Fixture {
     circuit
         .check(&witness, &public, F192::new(0x1234, 0x5678, 0x9abc))
         .expect("the witness satisfies the circuit");
-    let spec = Spec::of(&circuit).with_sumcheck(&circuit);
+    let spec = Spec::of(&circuit).with_fold(&circuit, fold).with_sumcheck(&circuit);
     let setup = Setup::new(&circuit);
     let iv = iv(&PI1_IV, &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
     Fixture {
@@ -93,8 +93,8 @@ fn proof(f: &Fixture, public_input: &[u8; 32], values: &[PublicValue], w: &[F64]
     claims_hold(&proved, &f.setup)
 }
 
-fn honest_and_mutated(design: Design, mutations: usize) {
-    let f = built(&design);
+fn honest_and_mutated(design: Design, fold: Fold, mutations: usize) {
+    let f = built(&design, fold);
     let z = f.spec.sumcheck.clone().expect("the sumcheck spec");
     let claim = contract::claim_of(&f.public_input);
     let proved = prove(&f.circuit, &f.spec, &f.setup, &f.iv, &claim, &f.values, &f.witness, true);
@@ -102,7 +102,7 @@ fn honest_and_mutated(design: Design, mutations: usize) {
     let stream = proved.stream.clone();
     assert_eq!(
         stream.len(),
-        f.circuit.reads.iter().map(|r| r.bytes()).sum::<usize>() + 64 + z.stream_bytes()
+        f.circuit.reads.iter().map(|r| r.bytes()).sum::<usize>() + 64 + z.stream_bytes(fold)
     );
     println!(
         "2^{} positions, rows of {}: {} pairs, {} formulas; stream {} B; {:?}",
@@ -164,12 +164,18 @@ fn honest_and_mutated(design: Design, mutations: usize) {
 
 #[test]
 fn small_d16v() {
-    deep(|| honest_and_mutated(synth::small_d16v(11), 24));
+    deep(|| honest_and_mutated(synth::small_d16v(11), Fold::Values, 24));
 }
 
 #[test]
 fn small_block() {
-    deep(|| honest_and_mutated(synth::small_block(11), 24));
+    deep(|| honest_and_mutated(synth::small_block(11), Fold::Values, 24));
+}
+
+/// The block fold of the row's cells (S32's), on the small circuit whose products are in halves of the row.
+#[test]
+fn small_block_fold() {
+    deep(|| honest_and_mutated(synth::small_block(11), Fold::Block, 24));
 }
 
 /// π1's claims for a small circuit (as `tests/pi2.rs`'s).
@@ -191,10 +197,9 @@ fn small_pi1() -> Vec<Vec<CallWord>> {
     ]
 }
 
-#[test]
-fn contract_d16v() {
-    deep(|| {
-        let f = built(&synth::small_d16v(11));
+fn contract_checks(design: Design, fold: Fold) {
+    deep(move || {
+        let f = built(&design, fold);
         let z = f.spec.sumcheck.clone().expect("the sumcheck spec");
         let pi1 = small_pi1();
         let inst = Instance::new(&f.circuit, &f.spec, f.setup.root(), f.setup.ood(), &PI1_IV, &pi1);
@@ -228,7 +233,30 @@ fn contract_d16v() {
         }
         assert_eq!(contract::run(&inst, &recorded, &data[..data.len() - 1]), None);
         assert_eq!(contract::run(&inst, &recorded, &[&data[..], &[0]].concat()), None);
+        if fold == Fold::Block {
+            let mut zeroed = stream.clone();
+            let b_at = stream.len() - 24 * (1 << (f.circuit.log_row - 1));
+            zeroed[b_at..].fill(0);
+            assert_eq!(
+                verify(&f.spec, &f.iv, &claim, &zeroed, Checks::Enforce).err(),
+                Some(leanvm_statement::VerifierError::RecDegenerate),
+                "a zero half row"
+            );
+            assert_eq!(contract::run(&inst, &recorded, &calldata(&claim, &zeroed)), None, "a zero half row: reverted");
+        }
         let report = contract::measure(&inst, &recorded);
-        print!("{}", report.table("small d16v, sumcheck π2"));
+        print!("{}", report.table("small circuit, sumcheck π2"));
     });
+}
+
+#[test]
+fn contract_d16v() {
+    contract_checks(synth::small_d16v(11), Fold::Values);
+}
+
+/// The block fold's contract = its Rust verifier word for word; a zero half row (`W_p = 0`, the `σ(ρ)` solve's
+/// denominator) rejected by both.
+#[test]
+fn contract_block() {
+    contract_checks(synth::small_block(11), Fold::Block);
 }

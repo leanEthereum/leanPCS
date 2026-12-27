@@ -27,10 +27,12 @@ use primitives::field::{F64, F192};
 use quotient::domain::beta;
 
 use crate::pi2::circuit::{Circuit, Formula};
-use crate::pi2::verifier::{Limbs, Reduced, Spec, extension, formula, inverse, public_side};
+use crate::pi2::verifier::{Fold, Limbs, Reduced, Spec, extension, formula, formula_weighted, inverse, public_side};
 
-/// The transcript's name: one for every row width (the IV binds the circuit's digest, its width first).
+/// The transcript's name: one for every row width (the IV binds the circuit's digest, its width first), and with the
+/// block fold of the row's cells ([`Fold::Block`], S32's) its own.
 pub const NAME: &[u8] = b"leanvm-rec-pi2z";
+pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2z-block";
 
 /// The summand's degree in a role variable (`eq · H · A · S`) and in a row variable (`eq · A · sel · F`, `F` of degree
 /// two in the cells).
@@ -95,10 +97,15 @@ impl ZSpec {
         [self.log_n.max(min), (self.log_n + 2).max(min), self.log_n.max(min)]
     }
 
-    /// The stream after `W`'s commitment: `H`'s commitment (64 B), the rounds, the cells and `σ(ρ)`.
-    pub fn stream_bytes(&self) -> usize {
+    /// The stream after `W`'s commitment: `H`'s commitment (64 B), the rounds, then the cells and `σ(ρ)`, or with the
+    /// block fold the cubic's four coefficients and the half row's cells.
+    pub fn stream_bytes(&self, fold: Fold) -> usize {
         let (m, r) = (self.log_n, self.log_row);
-        64 + 24 * (r * ROLE_DEGREE + (m - r) * ROW_DEGREE + (1 << r) + 1)
+        let cells = match fold {
+            Fold::Values => (1 << r) + 1,
+            Fold::Block => 4 + (1 << (r - 1)),
+        };
+        64 + 24 * (r * ROLE_DEGREE + (m - r) * ROW_DEGREE + cells)
     }
 }
 
@@ -160,8 +167,16 @@ impl<'a, S: Scalar> Selectors<'a, S> {
 }
 
 /// `P(ρ_k, ρ_y)` from the row's cells `v_j = W(j, ρ_y)` and `eq(ρ_k, ·)`: `Σ_k eq_k v_k (1 + Σ_{p: role k} sel_p) +
-/// Σ_g F_g(v) Σ_{p ∈ g} eq_{role_p} sel_p`.
-pub fn pushes_at<S: Limbs>(z: &ZSpec, eqk: &[S], rho_y: &[S], v: &[S], gammas: &[S]) -> S {
+/// Σ_g F_g(v) Σ_{p ∈ g} eq_{role_p} sel_p`. With `weighted = Some((u, k))` (the block fold), the formulas'
+/// bilinear form at `(p, u) = (v, u)`, their constants weighed `k` (`pi2::verifier::formula_weighted`).
+pub fn pushes_at<S: Limbs>(
+    z: &ZSpec,
+    eqk: &[S],
+    rho_y: &[S],
+    v: &[S],
+    gammas: &[S],
+    weighted: Option<(&[S], S)>,
+) -> S {
     let _phase = enter("pi2z: the pushes at the point");
     let one = S::one();
     let mut sel = Selectors::new(rho_y);
@@ -175,9 +190,24 @@ pub fn pushes_at<S: Limbs>(z: &ZSpec, eqk: &[S], rho_y: &[S], v: &[S], gammas: &
             .uses
             .iter()
             .fold(S::zero(), |acc, &(role, b, s)| acc + eqk[role] * sel.block(b, s));
-        acc += weight * formula(&g.formula, &|c| v[c], gammas);
+        let value = match weighted {
+            None => formula(&g.formula, &|c| v[c], gammas),
+            Some((u, k)) => formula_weighted(&g.formula, &|c| v[c], &|c| u[c], gammas, k),
+        };
+        acc += weight * value;
     }
     acc
+}
+
+/// The block fold's cells at `μ = x` from the half row's values `b` (S32's, `pi2::verifier::Fold::Block`): both halves
+/// of the row `u` are `b`, the weighted cells `p` are `(1 + x) b` on the first half and `x b` on the second, the
+/// constants weighed `1 + x`. `P(μ) = S Σ_j eq_j p_j + A P_w(p, u)` is then a cubic with `P(0) + P(1)` the last check's
+/// `W(ρ) S + A P(ρ)`: every product the formulas read is of two cells of one half (`Spec::block_diagonal`).
+pub fn block_cells<S: Scalar>(b: &[S], x: S) -> (Vec<S>, Vec<S>, S) {
+    let k = S::one() + x;
+    let u = [b, b].concat();
+    let p = b.iter().map(|&v| k * v).chain(b.iter().map(|&v| x * v)).collect();
+    (p, u, k)
 }
 
 /// `κ(ρ) = Σ_i κ_i eq(ρ, i)`.
@@ -219,34 +249,57 @@ pub fn reduce_rest<S: Limbs, C: Channel<S>>(
     };
     let (rho_k, claim) = sumcheck(channel, claim, ROLE_DEGREE + 1, &vec![None; r])?;
     let (rho_y, last) = sumcheck(channel, claim, ROW_DEGREE + 1, &vec![None; m - r])?;
-    let v = channel.next_scalars(1 << r)?;
-    let sigma = channel.next_scalar()?;
-    let fold = channel.sample();
-
-    let _phase = enter("pi2z: the last check and the claims");
     let rho: Vec<S> = [&rho_k[..], &rho_y[..]].concat();
     let eqk = eq_table(&rho_k);
-    let w_at = (0..1 << r).fold(S::zero(), |acc, j| acc + eqk[j] * v[j]);
-    let pushes = pushes_at(z, &eqk, &rho_y, &v, &gammas) + kappa_at(z, &rho);
     let a = rho
         .iter()
         .zip(beta())
         .fold(alpha, |acc, (&x, &b)| acc + base::<S>(b) * x);
-    let s = alpha + sigma;
     let eq_at = zero_point
         .iter()
         .zip(&rho)
         .fold(one, |acc, (&p, &x)| acc * (one + p + x));
-    // `last = eq (H A S + W S + A P) + λ H`, solved for `H(ρ)`.
-    let numerator = last + eq_at * (w_at * s + a * pushes);
+    // The cells, `σ(ρ)` and `last`'s `Θ = W(ρ) S + A P(ρ)`: with the values, `v` and `σ(ρ)` read; with the block fold,
+    // the cubic `P` (`Θ = P(0) + P(1)`), `x`, the half row `b(x)`, and `σ(ρ)` solved from `P(x)`.
+    let (cells, top, sigma, theta) = match spec.fold {
+        Fold::Values => {
+            let v = channel.next_scalars(1 << r)?;
+            let sigma = channel.next_scalar()?;
+            let _phase = enter("pi2z: the last check and the claims");
+            let w_at = (0..1 << r).fold(S::zero(), |acc, j| acc + eqk[j] * v[j]);
+            let pushes = pushes_at(z, &eqk, &rho_y, &v, &gammas, None) + kappa_at(z, &rho);
+            let theta = w_at * (alpha + sigma) + a * pushes;
+            (v, None, sigma, theta)
+        }
+        Fold::Block => {
+            let c = channel.next_scalars(4)?;
+            let theta = c[1] + c[2] + c[3];
+            let x = channel.sample();
+            let b = channel.next_scalars(1 << (r - 1))?;
+            let _phase = enter("pi2z: the last check and the claims");
+            let (p, u, k) = block_cells(&b, x);
+            let w_at = (0..1 << r).fold(S::zero(), |acc, j| acc + eqk[j] * p[j]);
+            let pushes = pushes_at(z, &eqk, &rho_y, &p, &gammas, Some((&u, k))) + k * kappa_at(z, &rho);
+            // `P(x) = (α + σ(ρ)) W_p + A P_w`: solved for `σ(ρ)`.
+            let at_x = c[0] + x * (c[1] + x * (c[2] + x * c[3]));
+            channel.require_nonzero(w_at, VerifierError::RecDegenerate)?;
+            let sigma = alpha + (at_x + a * pushes) * inverse(w_at);
+            (b, Some(x), sigma, theta)
+        }
+    };
+    let fold = channel.sample();
+    let s = alpha + sigma;
+    // `last = eq (H A S + Θ) + λ H`, solved for `H(ρ)`.
+    let numerator = last + eq_at * theta;
     let denominator = eq_at * a * s + lambda;
     channel.require_nonzero(denominator, VerifierError::RecDegenerate)?;
     let helper = numerator * inverse(denominator);
 
     let [wv, hv, sv] = z.stack_vars();
-    let rhos = squares(fold, r);
-    let mut cells = v;
-    for l in (0..r).rev() {
+    let folded = cells.len().trailing_zeros() as usize;
+    let rhos = squares(fold, folded);
+    let mut cells = cells;
+    for l in (0..folded).rev() {
         let half = 1 << l;
         for j in 0..half {
             cells[j] = cells[j] + rhos[l] * (cells[j] + cells[j + half]);
@@ -268,7 +321,7 @@ pub fn reduce_rest<S: Limbs, C: Channel<S>>(
         public,
         roots: [witness_root, helper_root],
         oods: [witness_ood, helper_ood],
-        witness: (pad([&rhos[..], &rho_y[..]].concat(), wv), cells[0]),
+        witness: (pad([&rhos[..], top.as_slice(), &rho_y[..]].concat(), wv), cells[0]),
         quotient: (
             pad([&rho[..], &[ext(y0), ext(y1)]].concat(), hv),
             ext(scale) * helper,

@@ -22,7 +22,7 @@ use quotient::domain::{beta, point};
 use super::verifier::ZSpec;
 use crate::pi2::circuit::{Circuit, Formula, Lin, NONE, Read, gamma_powers};
 use crate::pi2::prover::{Openings, PublicValue, public_scalars};
-use crate::pi2::verifier::{Pi2Stack, Reduced, Spec, claim, public_input_of, seed, verify};
+use crate::pi2::verifier::{Fold, Pi2Stack, Reduced, Spec, claim, public_input_of, seed, verify};
 
 /// `W`'s and `H`'s codewords kept from their commitments to their openings (which otherwise encode the rows their
 /// first queries open again): the same proofs.
@@ -407,6 +407,7 @@ pub fn prove(
 ) -> Proved {
     let z = spec.sumcheck.as_deref().expect("the sumcheck π2's spec");
     let prepared = &setup.prepared;
+    let max_gamma = circuit.max_gamma();
     let (m, r, n) = (circuit.log_n, circuit.log_row, circuit.n());
     let width = 1usize << r;
     assert!(width <= MAX_WIDTH, "rows of at most {MAX_WIDTH}");
@@ -823,10 +824,15 @@ pub fn prove(
     lap("sumcheck: row rounds", &mut timings);
 
     let Rounds { mut writer, .. } = rounds;
-    for &v in &cells[..width] {
-        writer.send(E::from(v));
+    match spec.fold {
+        Fold::Values => {
+            for &v in &cells[..width] {
+                writer.send(E::from(v));
+            }
+            writer.send(E::from(s[0] + alpha));
+        }
+        Fold::Block => block_fold(z, &mut writer, &cells[..width], &rho, [alpha, gamma, s[0]], max_gamma),
     }
-    writer.send(E::from(s[0] + alpha));
     let _fold = writer.sample();
     let stream = writer.stream;
     let (reduced, _) = verify(spec, iv, claim, &stream, Checks::Enforce).expect("the verifier accepts its own stream");
@@ -847,6 +853,62 @@ pub fn prove(
         );
     }
     proved
+}
+
+/// The monomial coefficients of the polynomial of degree `< xs.len()` through `(xs[i], ys[i])`.
+fn coefficients(xs: &[F192], ys: &[F192]) -> Vec<F192> {
+    let n = xs.len();
+    let mut out = vec![F192::ZERO; n];
+    for i in 0..n {
+        let (mut basis, mut denominator) = (vec![F192::ONE], F192::ONE);
+        for j in (0..n).filter(|&j| j != i) {
+            let mut next = vec![F192::ZERO; basis.len() + 1];
+            for (k, &b) in basis.iter().enumerate() {
+                next[k] += b * xs[j];
+                next[k + 1] += b;
+            }
+            basis = next;
+            denominator *= xs[i] + xs[j];
+        }
+        let scale = ys[i] * denominator.inv();
+        for (o, b) in out.iter_mut().zip(basis) {
+            *o += scale * b;
+        }
+    }
+    out
+}
+
+/// The block fold's stream after the sumcheck (`super::verifier`, `Fold::Block`): the cubic `P(μ) = S W_p + A P_w`
+/// on the half row's line `b(μ)` (the verifier's own last check at four points, interpolated), `x`, `b(x)`.
+fn block_fold(z: &ZSpec, writer: &mut ChainWriter, v: &[F192], rho: &[F192], [alpha, gamma, s]: [F192; 3], max_gamma: usize) {
+    use super::verifier::{block_cells, eq_table, kappa_at, pushes_at};
+    let r = z.log_row;
+    let half = 1usize << (r - 1);
+    let e = |x: F192| E::from(x);
+    let rho: Vec<E> = rho.iter().map(|&x| e(x)).collect();
+    let (rho_k, rho_y) = rho.split_at(r);
+    let eqk = eq_table(rho_k);
+    let gammas = leanvm_statement::scalar::powers(e(gamma), max_gamma + 1);
+    let a = rho
+        .iter()
+        .zip(beta())
+        .fold(e(alpha), |acc, (&x, &b)| acc + E::new(b.0, 0, 0) * x);
+    let kappa = kappa_at(z, &rho);
+    let b_at = |mu: E| -> Vec<E> { (0..half).map(|j| e(v[j]) + mu * (e(v[j]) + e(v[j + half]))).collect() };
+    let p_at = |mu: E| -> E {
+        let (p, u, k) = block_cells(&b_at(mu), mu);
+        let w_p = (0..1 << r).fold(E::default(), |acc, j| acc + eqk[j] * p[j]);
+        e(s) * w_p + a * (pushes_at(z, &eqk, rho_y, &p, &gammas, Some((&u, k))) + k * kappa)
+    };
+    let one = E::new(1, 0, 0);
+    let g = E::new(2, 0, 0);
+    let xs = [E::default(), one, g, g + one];
+    let ys = xs.map(p_at);
+    let c = coefficients(&xs.map(F192::from), &ys.map(F192::from));
+    c.iter().for_each(|&x| writer.send(e(x)));
+    let x = writer.sample();
+    debug_assert_eq!(e(c[0]) + x * (e(c[1]) + x * (e(c[2]) + x * e(c[3]))), p_at(x), "the block fold's cubic");
+    b_at(x).into_iter().for_each(|y| writer.send(y));
 }
 
 /// π2's claims in the contract's order (`W`, the setup, `H`), each a leanPCS claim on its commitment.
