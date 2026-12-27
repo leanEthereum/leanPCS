@@ -820,7 +820,9 @@ pub fn pad_counts_fewest_pairs(count: &[usize], regions: &[Region]) -> Vec<usize
     for (r, &c) in count.iter().enumerate() {
         let roles = regions[r].roles.iter().filter(|f| **f != Formula::Forward).count();
         let port = regions[r].roles.iter().any(|f| matches!(f, Formula::Port(_)));
-        let options: Vec<usize> = if port || roles == 0 {
+        // A region whose formulas push constants (the `one` region) is not padded: its padding rows would push them.
+        let constant = (regions[r].roles.iter()).any(|f| matches!(f, Formula::Expr(p) if p.constant != K(0)));
+        let options: Vec<usize> = if port || roles == 0 || constant {
             vec![c]
         } else {
             (c.count_ones().min(1)..=c.count_ones()).map(|k| pad(c, k)).collect()

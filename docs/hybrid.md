@@ -81,7 +81,7 @@ claims are the ones the contract encodes. π1-rec4's soundness then applies unch
 fingerprint is injective but for at most nine `γ` (its degree in `γ`), so the `γ` term is `9/|E|` (2^-188.8) instead of
 `1/|E|`; the block fold and `ρ` rounds unchanged (190.4, 188.1 bits). The contract's chain is exact (no error). The
 openings' extraction (`2^-160` each) stays the limit and π1-rec4's own soundness (155.63 bits by its recorded graph)
-the composition's: **about 155.4 bits, as 2.b**, with the same unbounded terms (π1's Fiat–Shamir at Keccak-f[1600],
+the composition's: **about 155.4 bits, as 2.b (argued, not in the Lean)**, with the same unbounded terms (π1's Fiat–Shamir at Keccak-f[1600],
 `h40` collisions there). Not in the Lean: the cut is new code (`formal/` states the deployed circuits).
 
 **Tests** (`tests/hybrid.rs`, `PI2_CUT=22|21`): the circuit checked on the extended stream (π1's stream and a tail of

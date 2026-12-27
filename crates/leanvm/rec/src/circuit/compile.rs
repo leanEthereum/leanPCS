@@ -1001,7 +1001,22 @@ fn compile_hashing(
     }
     let mut side_scalars: Vec<(u32, u8)> = Vec::new();
     if let Some(c) = cut {
-        // The segments' scalars π2 reads (free limbs: no hash of π2's absorbs them), bound to the side region's.
+        // The segments' scalars π2 reads (free limbs: no hash of π2's absorbs them), bound to the side region's: every
+        // read of a segment's bytes π2 uses is one, or a value would sit unbound.
+        let segment_bytes: Vec<(u32, u32)> = (g.nodes.iter().enumerate())
+            .filter_map(|(id, node)| match *node {
+                Node::Hash(_, from, to) if on_chain(id as u32) => Some((from, to)),
+                _ => None,
+            })
+            .collect();
+        for (id, node) in g.nodes.iter().enumerate() {
+            if let Node::Input { offset, .. } = *node
+                && in_pi2(id)
+                && segment_bytes.iter().any(|&(from, to)| (from..to).contains(&offset))
+            {
+                assert!(c.reads.contains_key(&offset), "π2's read at {offset} of a segment is a side read");
+            }
+        }
         for (id, node) in g.nodes.iter().enumerate() {
             if let Node::Input { offset, .. } = *node
                 && in_pi2(id)
