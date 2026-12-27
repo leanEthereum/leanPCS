@@ -446,3 +446,46 @@ fn direct_gas_by_shape() {
         );
     }
 }
+
+/// Review (pareto-p1): π1-rec4's committed proof at the same trace (its seed the public input's alone) is no direct
+/// proof, and the honest direct proof under another key (the same code at another address: another `piop_id`) is
+/// rejected: the contract returns no statement of the proofs' claims.
+#[test]
+fn review_rec4_proof_and_other_key_rejected() {
+    let (v, real) = committed();
+    let on = on_chain(&v);
+    vectors::deep(move || {
+        let rec4 = vectors::committed("keccak8_rec4");
+        assert_eq!(rec4.shape, v.shape, "the same trace's shape");
+        assert_eq!(rec4.stream().len(), real.stream.len());
+        let rec4_claims: Vec<PcsClaim> = rec4.claims.iter().map(|c| PcsClaim::decode(c).expect("a claim")).collect();
+        let input = direct::calldata(&claim_of(&rec4.public), rec4.stream());
+        match on.run(&input) {
+            None => println!("π1-rec4's proof in a direct frame: reverted"),
+            Some(s) => {
+                assert_ne!(s, pcs_claim::lean_pcs::pcs_statement(&rec4_claims), "π1-rec4's claims");
+                println!("π1-rec4's proof in a direct frame: another statement");
+            }
+        }
+        assert!(
+            direct::rust_verifier(&on.recorded, &on.program_iv, &claim_of(&rec4.public), rec4.stream(), Checks::Enforce)
+                .is_err(),
+            "the Rust verifier rejects π1-rec4's proof"
+        );
+        for at in [0usize, 7, 19] {
+            let mut key = direct::PIOP;
+            key[at] ^= 0x01;
+            let claim = direct::resolved_claim(&key, &real.public);
+            let out = on.run(&direct::calldata(&claim, &real.stream));
+            assert!(
+                out.is_none() || out != Some(pcs_claim::lean_pcs::pcs_statement(&real.claims)),
+                "another key, byte {at}"
+            );
+            assert!(
+                direct::rust_verifier(&on.recorded, &on.program_iv, &claim, &real.stream, Checks::Enforce).is_err(),
+                "the Rust verifier, another key, byte {at}"
+            );
+        }
+        println!("π1-rec4's proof and another key rejected");
+    });
+}

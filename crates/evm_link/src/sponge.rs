@@ -591,6 +591,11 @@ mod tests {
 
     /// [`run`] with `domain` as the padding's first byte ([`Sponge::with_domain`]).
     fn run_with(data: &[u8], kept: usize, parts: &[Part], domain: u8) -> Vec<u8> {
+        run_full(data, kept, parts, domain, false)
+    }
+
+    /// [`run_with`], the sponge [`Sponge::compact`] if `compact`.
+    fn run_full(data: &[u8], kept: usize, parts: &[Part], domain: u8, compact: bool) -> Vec<u8> {
         let mut code = Vec::new();
         for at in (0..MEMORY).step_by(32) {
             let word: Vec<u8> = (at..at + 32).map(pattern).collect();
@@ -607,6 +612,9 @@ mod tests {
         );
         code.extend([&push_usize(kept)[..], &[PUSH0], &push_usize(AT), &[CALLDATACOPY]].concat());
         let mut sponge = Sponge::fresh_keeping(AT, kept).with_domain(domain);
+        if compact {
+            sponge = sponge.compact();
+        }
         let mut at = kept;
         let mut tail: &[u8] = &[];
         for &part in parts {
@@ -628,14 +636,38 @@ mod tests {
     /// The sponge's state is FIPS 202's (its rate SHAKE256's output), and no other byte of memory changed (the
     /// message's included).
     fn check(data: &[u8], kept: usize, parts: &[Part]) {
-        let out = run(data, kept, parts);
-        let mut expected: Vec<u8> = (0..MEMORY).map(pattern).collect();
-        expected[SRC + kept..SRC + data.len()].copy_from_slice(&data[kept..]);
-        expected[AT..AT + STATE_BYTES].copy_from_slice(&reference(data));
-        assert_eq!(out, expected, "{} bytes, {kept} kept, {parts:?}", data.len());
-        let mut shake = [0; RATE];
-        primitives::hash::shake256(&[data], &mut shake);
-        assert_eq!(out[AT..AT + RATE], shake);
+        // Review (pareto-p1): the compact sponge too, the same state and memory.
+        for compact in [false, true] {
+            let out = run_full(data, kept, parts, SHAKE_PAD, compact);
+            let mut expected: Vec<u8> = (0..MEMORY).map(pattern).collect();
+            expected[SRC + kept..SRC + data.len()].copy_from_slice(&data[kept..]);
+            expected[AT..AT + STATE_BYTES].copy_from_slice(&reference(data));
+            assert_eq!(out, expected, "{} bytes, {kept} kept, {parts:?}, compact {compact}", data.len());
+            let mut shake = [0; RATE];
+            primitives::hash::shake256(&[data], &mut shake);
+            assert_eq!(out[AT..AT + RATE], shake);
+        }
+    }
+
+    /// Review (pareto-p1): the compact sponge's calldata loop (two whole blocks or more at a block's start), at every
+    /// length to past six blocks, kept or not, after constants or memory ending anywhere in a block.
+    #[test]
+    fn compact_long_calldata() {
+        for len in 0..=6 * RATE + 2 {
+            for kept in [0, 1, 40, 135] {
+                if kept > len {
+                    continue;
+                }
+                let rest = len - kept;
+                check(&data(len), kept, &[Part::Calldata(rest)]);
+                for head in [1usize, 31, 32, 100, 136, 137] {
+                    if head <= rest {
+                        check(&data(len), kept, &[Part::Const(head), Part::Calldata(rest - head)]);
+                        check(&data(len), kept, &[Part::Memory(head), Part::Calldata(rest - head)]);
+                    }
+                }
+            }
+        }
     }
 
     fn data(len: usize) -> Vec<u8> {
@@ -667,7 +699,7 @@ mod tests {
     #[test]
     fn the_chain_sponge_is_the_chain() {
         let domain = crate::chain::CHAIN_DOMAIN;
-        for len in [40usize, 41, 95, 96, 134, 135, 136, 137, 175, 176, 271, 272, 400] {
+        for len in [40usize, 41, 95, 96, 134, 135, 136, 137, 175, 176, 271, 272, 400, 407, 408, 409, 543, 544, 680, 1000] {
             let d = data(len);
             let seed = vec![Part::Const(len.min(56)), Part::Calldata(len - len.min(56))];
             for (kept, mut parts) in [(0, seed), (40, vec![Part::Calldata(len - 40)])] {
@@ -678,6 +710,8 @@ mod tests {
                 expected[AT..AT + RATE].copy_from_slice(&crate::chain::chain_rate(&[&d]));
                 expected[AT + RATE..AT + STATE_BYTES].copy_from_slice(&out[AT + RATE..AT + STATE_BYTES]);
                 assert_eq!(out, expected, "{len} bytes, {kept} kept");
+                // Review (pareto-p1): the compact sponge leaves the same memory.
+                assert_eq!(run_full(&d, kept, &parts, domain, true), out, "{len} bytes, {kept} kept, compact");
             }
         }
     }
