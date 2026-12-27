@@ -212,7 +212,7 @@ fn trace_to_recursion() {
                 warm_anon = warm_anon.max(pass_anon);
             }
             let l = out.laps;
-            let laps: Vec<(&str, f64)> = vec![
+            let mut laps: Vec<(&str, f64)> = vec![
                 ("π1-rec4: proof, to its stream", l.streamed),
                 (
                     "π1-rec4: its openings (π2's witness replayed meanwhile)",
@@ -223,6 +223,8 @@ fn trace_to_recursion() {
                 ("π2: openings", l.opening),
                 ("total", total),
             ];
+            // π2's proof by its prover's phases (a profile; they sum to about "π2: proof").
+            laps.extend(out.pi2_timings.iter().map(|&(name, secs)| (name, secs)));
 
             // Outside the timing: the first pass's witness and public inputs are the compiler's on its stream, and its
             // circuit the cached one; π2's openings verify; the proofs are the first's.
