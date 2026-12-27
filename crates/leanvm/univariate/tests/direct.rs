@@ -412,3 +412,31 @@ fn false_public_input(on: &OnChain, proof: &Proof, public: &[u8; 32]) {
     }
     println!("a false public input: rejected (no statement of the honest claims, no claim the openings prove)");
 }
+
+/// The contract at the committed π1-rec4 vectors' shapes (8, 128 and 400 signatures): its gas does not depend on the
+/// stream's values, so a sample stream of the shape's length gives the PIOP's execution and the frame's floor.
+#[test]
+#[ignore]
+fn direct_gas_by_shape() {
+    for name in ["keccak8_rec4", "keccak128_rec4", "keccak_rec4"] {
+        let v = vectors::committed(name);
+        let on = on_chain(&v);
+        let report = vectors::deep(move || (on.measure(), on.recorded.stream_len, on.code.len()));
+        let (report, stream_len, code) = report;
+        // A sample frame of the shape (nonzero sample bytes: the standard gas of a real frame is lower by 12 a zero
+        // byte of its claim and transcript).
+        let input = direct::calldata(&claim_of(&[0x5a; 32]), &leanvm_statement::evm::deploy::sample_stream(stream_len, 7));
+        let framed = direct::frame(&input, &[0x77; 40]);
+        let gas =
+            evm_link::frame::proof_frame_gas(&framed, report.execution + evm_link::frame::COLD_ACCOUNT_ACCESS);
+        println!(
+            "{name} (rows {:?}): stream {stream_len} B, frame {} B, PIOP {}, code {code} B; standard {}, floor {}, paid {}",
+            v.shape.table_rows,
+            framed.len(),
+            report.execution,
+            gas.standard,
+            gas.floor,
+            gas.total
+        );
+    }
+}

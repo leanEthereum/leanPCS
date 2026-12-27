@@ -18,6 +18,16 @@
 //!
 //! **Calldata**: the resolved claim, then the stream (`8,720` bytes at 8 signatures). The contract reverts on input of
 //! another length, on value, on claim lengths other than `32, 32`, and on a nonempty `piop_key` (as π2's does).
+//!
+//! **Soundness.** Past the seed the rounds are π1-rec4's, so are their errors (`docs/pi1.md` §8): the rounds 159.99
+//! bits at 8 signatures, the Lean's `Security.Pi1.ksBound` 155.98 bits (155.63 by its recorded graph). The seed is one
+//! chain call as π1-rec4's (16 + 40 + 66 bytes, under the rate): it hashes the public input as π1-rec4's does, and the
+//! claim's lengths and key besides, so it only binds more; its name keeps it apart from π1-rec4's, π2's and
+//! membership's transcripts. The statement is the frame's (`docs/frame.md` §4: `h40`, 160.0 bits). The contract is the
+//! Rust verifier ([`OnChain::parity`]: the claims' words and every value it checks, word for word, on the real proof).
+//! Unlike the recursion, no circuit computes π1's Fiat–Shamir at the fixed Keccak-f\[1600\]: the chain runs on
+//! `KECCAKF1600` as every PIOP's here, in the random-permutation model, so π1's bound is the statement's without the
+//! recursion's reduction and its unbounded terms.
 
 use evm_link::LeanClaim as Fields;
 use leanvm_statement::VerifierError;
