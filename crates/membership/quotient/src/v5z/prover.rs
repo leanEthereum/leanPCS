@@ -307,15 +307,15 @@ pub(crate) fn prove_with_randomness(
 
     let (mut t_words, b1) = quotient_table(Variant::Zk, circuit, index, statement, [u_vals, v_vals], &w_data, alpha);
 
-    // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
+    // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed (its lanes' shapes told: 29 zero, 7 a
+    // run of short masks at each slot's start, the rest dense), then step 5.
     let span = tracing::info_span!("T").entered();
     tracing::info_span!("T layout").in_scope(|| {
         layout::put_b1(Variant::Zk, m, &mut t_words, b1);
         layout::kernel_masks(m, &mut t_words, key);
     });
-    drop(span);
-    // Its lanes' shapes told: 29 zero, 7 a run of short masks at each slot's start, the rest dense.
     let (table, proof, commitments, claims) = finish(Variant::Zk, ps, t_words, index, &w_data, commitment, statement);
+    drop(span);
     Proved {
         proof,
         commitments,
@@ -390,7 +390,7 @@ fn quotient_table(
 
     // 2. h on T', then its coefficients.
     let span = tracing::info_span!("h").entered();
-    h_values(circuit, &u_vals, &v_vals, alpha, &mut hc);
+    h_values(variant, circuit, &u_vals, &v_vals, alpha, &mut hc);
     {
         let [h0, h1, h2] = &mut hc;
         cheat::absorb(
@@ -523,7 +523,14 @@ fn points8() -> Kx8 {
 /// `h = (ũ S_u D_v + ṽ⁺ S_v D_u) / (D_u D_v)` on `T'` (`ṽ⁺(y) = ṽ(y + 1)`, `S_v = y + 1 + γ + σ_v`), three limb
 /// columns of `n'` words: one inverse a run of `2^12` points (Montgomery's trick on eight lanes). `σ_u`, `σ_v` on `T'`
 /// are the circuit's wiring's labels (`point(label_index(σ(cell)))`), the index's polynomials' values there.
-fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, hc: &mut [&mut [F64]; 3]) {
+fn h_values(
+    variant: Variant,
+    circuit: &HalfCircuit,
+    u_vals: &[F64],
+    v_vals: &[F64],
+    alpha: F192,
+    hc: &mut [&mut [F64]; 3],
+) {
     let np = u_vals.len();
     let pair8 = Pair8::new(alpha);
     let (gamma8, points8) = (Kx8::splat(gamma1(np)), points8());
@@ -551,8 +558,10 @@ fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, 
         |(), (), chunk, [h0, h1, h2]| {
             let base = chunk << 12;
             let run = base..base + h0.len();
-            // `h = 0` where `ũ = ṽ = 0` (v5p's padding rows): no inverse to make.
-            if u_vals[run.clone()].iter().chain(&v_vals[run]).all(|x| *x == F64::ZERO) {
+            // `h = 0` where `ũ = ṽ = 0` (v5p's padding rows): no inverse to make. Not in v5z, whose prover's time
+            // should not depend on the witness's zeros.
+            let plain = variant == Variant::Plain;
+            if plain && u_vals[run.clone()].iter().chain(&v_vals[run]).all(|x| *x == F64::ZERO) {
                 [h0, h1, h2].into_iter().for_each(|h| h.fill(F64::ZERO));
                 return;
             }
