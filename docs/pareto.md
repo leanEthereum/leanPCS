@@ -91,6 +91,52 @@ Why each should land there:
 
 The levers combine (p3's single setup applies to p2, p4, p5); the combinations measured are in §3.
 
+### p3 as built (`PI2_SETUP=one`, `pi2::one_setup`)
+
+`G` is one leanPCS commitment of two aligned blocks, `F`'s stack (π1's setup, zero-padded) then `σ`'s `B` coefficients
+(π2's setup): `2^24` words in S32 (both blocks `2^23`), `2^25` in D8t (`σ` at `2^24`). Its root and out-of-domain
+answer are contract constants and enter π2's IV (tag `leanvm-rec-iv-v7-one-setup`, which tells its transcripts apart;
+the name stays `leanvm-rec-pi2v12-block`). π2's circuit hashes `C1`'s and `C2`'s claims only; `F`'s point (12 batch
+challenges, its 23 coordinates their pairs) and value are π2's public data, bound by its ports (recursion.md §5).
+After π2's stream (unchanged), the line `ℓ(s) = a + s (a + b)` through `a = (p_F, 0)` and `b = (t's digits, 1)`: the
+prover sends `c_2 … c_n` of `ĝ(ℓ(s)) = Σ c_k s^k` (`c_0 = v_F`, `c_1` from `ĝ(1) = σ(t)`), the verifier draws `s*`
+on π2's chain and the claim on `G` is `(ℓ(s*), ĝ(s*))`. The statement's five claims: `C1`, `C2`, `G`, `W`, `Q`. π1 is
+unchanged (it opens `C1` and `C2` only). The prover's line: the low 10 variables by `dot_base` against the
+coefficients of their `eq` weights in `s`, the rest by two small tables (10 ms in S32, 18 ms in D8t).
+
+Soundness: `G` is the honest commitment of `F`'s and `σ`'s tables (the setup hypothesis, as both setups are today), so
+a false `F` or `σ` claim makes the true restriction differ from the sent one at `0` or `1`, and `G`'s claim holds only
+if `s*` is a root of their difference: `n/|E|` (`24/2^192`, 187.4 bits in S32; 25 in D8t). π2's other rounds, `W`'s
+and `Q`'s out-of-domain binding are unchanged; `G` needs none (fixed). π2's rounds stay `2^-165.0` a query (S32),
+159.96 bits with the openings; the Lean-style bound adds `24/2^192` to the `(2^29 + 2^18)/2^192` a call: 157.11 bits,
+the recursion about 155.4 as before.
+
+8 signatures (the trace of `keccak8_rec4.txt`), EPYC, 8 threads on cores 8–15 of a shared host (indicative: other
+agents' builds ran meanwhile), 3 interleaved runs each, medians; `tests/one_setup.rs` pins the proofs and gas.
+
+| | 2.b (S32) | p3 on S32 | 2.a (D8t) | p3 on D8t |
+|---|---:|---:|---:|---:|
+| proofs (pipeline, 5 warm passes) | 0.838 s | 0.780 s (the line 0.010) | 1.124 s | 1.159 s (0.018) |
+| π1's openings | 0.054 | 0.036 | 0.047 | 0.038 |
+| aggregation | 0.479 s (6 openings) | **0.328 s** (5) | 0.450 s (6) | **0.335 s** (5) |
+| **prover** | **1.317 s** | **1.108 s** | **1.574 s** | **1.494 s** |
+| guest rows (MUL, DEREF) | 558,127, 538,692 | 467,184, 451,293 (below `2^19`) | 562,267, 541,930 | 475,073, 458,069 |
+| peak RSS (pipeline) | 1.86 GB | 2.00 GB | 3.44 GB | 3.84 GB |
+| frame / transcript | 834 / 728 B | 1,658 / 1,552 B | 570 / 464 B | 1,418 / 1,312 B |
+| PIOP execution | 39,065 | 44,306 | 21,218 | 26,600 |
+| gas: standard / floor, paid | 59,865 / 58,376 | 78,290 / **111,112** | 37,794 / **41,480** | 56,744 / **95,752** |
+| contract code | 18,940 B | 21,260 B | 10,188 B | 12,579 B |
+
+After the review's fixes (`G`'s words are π2's setup's stack, `σ` not committed alone; the line on π2's chain resumed,
+not a second run of its verifier; the same proofs and gas), S32 again, 3 interleaved runs on a busier host: 2.b
+0.892 + 0.502 = **1.394 s**, p3 0.877 + 0.368 = **1.245 s** (the line 0.010 s); the per-circuit setup's resident
+memory 0.40 GB (2.b) against 0.47 GB (0.54 GB before the fix), the warm peak RSS 1.87 against 1.99 GB: `G`'s first block
+holds `F`'s words a second time (π1's batch reads its own `F` stack), 64 MB.
+
+The frame grows by `F`'s 13 elements (312 B), the line's `n − 1` coefficients (552 B in S32, 576 in D8t), less `F`'s
+claim hash (40 B). On an idle EPYC (§1's figures) p3 on S32 should be about 1.12 − 0.14 (aggregation) − 0.015 (π1's
+`F` opening) + 0.010 (the line) + 0.015 (`G`'s larger opening) ≈ 0.99 s.
+
 ## 3. Measured
 
 To be filled: the seven points measured in one session on one EPYC, interleaved; `pareto.py` draws `pareto.svg`.
