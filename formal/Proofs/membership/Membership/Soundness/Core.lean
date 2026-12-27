@@ -117,6 +117,130 @@ theorem witnessCommitment_eq {data input : Bytes} (hin : Spec.Frame.piopInput da
     claimsOfInput_spec h
   simp [witnessCommitment, hin, hs, hw]
 
+/-! ## F1's bad sets -/
+
+section Bad
+
+variable {P : Params K} (I : Index P) {Wt Tt : Type} (readW : Wt → Msg₁ P) (readT : Tt → Msg₂ P E)
+
+/-- The revealed values a stream carries: `(X, C, S)`, `next_u`, `next_v`, its scalars `6 … 10`. -/
+def revealed (stream : List E) : (Fin 3 → E) × E × E :=
+  (![stream.getD 6 0, stream.getD 7 0, stream.getD 8 0], stream.getD 9 0, stream.getD 10 0)
+
+/-- `α` turning `State₁` true, at F1's index `I` and the reading `readW` of `W`'s words (v5g's and v5p's). -/
+def bad₁Of (st : Statement) (W : Wt) (α : E) : Prop :=
+  ¬ State₁ (F0.stmtOf st) (readW W) ∧ State₂ y3 I (F0.stmtOf st) (readW W) α
+
+/-- `s` turning `State₃` true. -/
+def bad₂Of (st : Statement) (W : Wt) (α : E) (T : Tt) (s : E) : Prop :=
+  ¬ State₃ y3 I (F0.stmtOf st) (readW W) α (readT T) ∧ State₄ y3 I (F0.stmtOf st) (readW W) α (readT T) s
+
+/-- `t` passing the conic witness claim on a wrong revealed triple. -/
+def bad₃tOf (_st : Statement) (W : Wt) (_α : E) (_T : Tt) (s : E) (stream : List E) (t : E) : Prop :=
+  Membership.F1.trueTriple (readW W).1 s ≠ (revealed stream).1 ∧ 1 + t + s ≠ 0 ∧
+    Membership.F1.wRead (Membership.F1.conicC0 t s) t s (Membership.F1.trueVals (readW W).1 s) =
+      Membership.F1.wRead (Membership.F1.conicC0 t s) t s (Membership.F1.expand (revealed stream).1)
+
+/-- `r` passing the wiring claim on wrong `next_u, next_v`. -/
+def bad₃rOf (_st : Statement) (_W : Wt) (_α : E) (_T : Tt) (s : E) (stream : List E) (r : E) : Prop :=
+  ¬ ((revealed stream).2.1 = (Membership.F1.mapE I.sigmaU).eval s ∧
+      (revealed stream).2.2 = (Membership.F1.mapE I.sigmaV).eval s) ∧
+    (1 + r) * (Membership.F1.mapE I.sigmaU).eval s + r * (Membership.F1.mapE I.sigmaV).eval s =
+      (1 + r) * (revealed stream).2.1 + r * (revealed stream).2.2
+
+open Classical
+
+/-- At most `3 · 2^(n+2) + 4` values of `α` are bad, on `2^n` rows (`E1 ≤ 3 |cells| + 4`). -/
+theorem card_bad₁Of_le {n : ℕ} (hR : P.R'.card = 2 ^ n) (p5z : P.P5z) (hY : y3 ∉ Set.range (algebraMap K E))
+    (st : Statement) (W : Wt) : (Finset.univ.filter (bad₁Of I readW st W)).card ≤ 3 * 2 ^ (n + 2) + 4 := by
+  by_cases h : State₁ (F0.stmtOf st) (readW W)
+  · rw [Finset.card_eq_zero.mpr]; · omega
+    exact Finset.filter_eq_empty_iff.mpr fun α _ hb ↦ hb.1 h
+  · refine (Finset.card_le_card fun α hα ↦ ?_).trans
+      ((Membership.F1.card_state₂_le y3 p5z hY I (F0.stmtOf st) (readW W) h).trans ?_)
+    · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hα ⊢
+      exact hα.2
+    · have := Membership.F1.E1_le (P := P)
+      rw [Membership.F1.card_cells, hR] at this
+      rw [pow_succ, pow_succ]
+      omega
+
+/-- At most `2^(n+3)` values of `s` are bad, on `2^n` rows (`D2 = 4 |T'|`). -/
+theorem card_bad₂Of_le {n : ℕ} (hR : P.R'.card = 2 ^ n) (st : Statement) (W : Wt) (α : E) (T : Tt) :
+    (Finset.univ.filter (bad₂Of I readW readT st W α T)).card ≤ 2 ^ (n + 3) := by
+  by_cases h : State₃ y3 I (F0.stmtOf st) (readW W) α (readT T)
+  · rw [Finset.card_eq_zero.mpr]; · exact Nat.zero_le _
+    exact Finset.filter_eq_empty_iff.mpr fun s _ hb ↦ hb.1 h
+  · refine (Finset.card_le_card fun s hs ↦ ?_).trans
+      ((Membership.F1.card_state₄_le y3 I (F0.stmtOf st) (readW W) α (readT T) h).trans ?_)
+    · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hs ⊢
+      exact hs.2
+    · unfold Membership.F1.D2
+      rw [Membership.F1.card_T', hR, pow_succ, pow_succ, pow_succ]
+      omega
+
+/-- At most `badT = 2` values of `t` are bad. -/
+theorem card_bad₃tOf_le (st : Statement) (W : Wt) (α : E) (T : Tt) (s : E) (stream : List E) :
+    (Finset.univ.filter (bad₃tOf readW st W α T s stream)).card ≤ Security.Membership.badT := by
+  by_cases hv : Membership.F1.trueTriple (readW W).1 s = (revealed stream).1
+  · rw [Finset.card_eq_zero.mpr]; · norm_num
+    exact Finset.filter_eq_empty_iff.mpr fun t _ hb ↦ hb.1 hv
+  · have hxy : Membership.F1.trueVals (readW W).1 s 0 ≠ Membership.F1.expand (revealed stream).1 0 ∨
+        Membership.F1.trueVals (readW W).1 s 1 + Membership.F1.trueVals (readW W).1 s 2 ≠
+          Membership.F1.expand (revealed stream).1 1 + Membership.F1.expand (revealed stream).1 2 ∨
+        Membership.F1.trueVals (readW W).1 s 3 ≠ Membership.F1.expand (revealed stream).1 3 := by
+      by_contra hcon
+      push Not at hcon
+      apply hv
+      funext i
+      fin_cases i
+      · exact hcon.1
+      · exact hcon.2.2
+      · simpa [Membership.F1.trueVals, Membership.F1.expand, Membership.F1.trueTriple] using hcon.2.1
+    refine (Finset.card_le_card fun t ht ↦ ?_).trans (Membership.F1.card_conic_le s _ _ hxy)
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ht ⊢
+    exact ht.2
+
+/-- At most `badR = 1` value of `r` is bad. -/
+theorem card_bad₃rOf_le (st : Statement) (W : Wt) (α : E) (T : Tt) (s : E) (stream : List E) :
+    (Finset.univ.filter (bad₃rOf I st W α T s stream)).card ≤ Security.Membership.badR := by
+  by_cases hn : (revealed stream).2.1 = (Membership.F1.mapE I.sigmaU).eval s ∧
+      (revealed stream).2.2 = (Membership.F1.mapE I.sigmaV).eval s
+  · rw [Finset.card_eq_zero.mpr]; · norm_num
+    exact Finset.filter_eq_empty_iff.mpr fun r _ hb ↦ hb.1 hn
+  · refine (Finset.card_le_card fun r hr ↦ ?_).trans (Membership.F1.card_wiring_le _ _ _ _ hn)
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hr ⊢
+    exact hr.2
+
+/-- **F1's verifier accepting off the bad sets gives `State₁`**: on the revealed values `X, C, S, next_u, next_v` of
+the stream, each state back to `State₁` holds (`Rounds.lean`'s steps). -/
+theorem state₁_of_accepts {st : Statement} {W : Wt} {T : Tt} {α s t r x c sum nU nV : E} {stream : List E}
+    (hacc : Membership.F1.Accepts y3 I (F0.stmtOf st) (readW W).1 (readT T).1 α s ![x, c, sum] nU nV t r)
+    (hbad : ¬ (bad₁Of I readW st W α ∨ bad₂Of I readW readT st W α T s ∨ bad₃tOf readW st W α T s stream t ∨
+      bad₃rOf I st W α T s stream r))
+    (hrev : revealed stream = (![x, c, sum], nU, nV)) : State₁ (F0.stmtOf st) (readW W) := by
+  have hS4 : State₄ y3 I (F0.stmtOf st) (readW W) α (readT T) s := by
+    by_contra h4
+    have hc5 : ¬ Membership.F1.ConsistentAt y3 I (F0.stmtOf st) (readW W).1 (readT T).1 α s :=
+      fun h' ↦ h4 (Or.inr h')
+    obtain ⟨⟨hts, hw⟩, hwir, hcopy⟩ := hacc
+    by_cases hv3 : Membership.F1.trueTriple (readW W).1 s = ![x, c, sum]
+    · by_cases hn : nU = (Membership.F1.mapE I.sigmaU).eval s ∧ nV = (Membership.F1.mapE I.sigmaV).eval s
+      · refine hc5 ((Membership.F1.copyCheck_true y3 I (F0.stmtOf st) (readW W).1 (readT T).1 α s).mp ?_)
+        rw [hv3, ← hn.1, ← hn.2]
+        exact hcopy
+      · exact hbad (Or.inr (Or.inr (Or.inr ⟨by rw [hrev]; exact hn, by rw [hrev]; exact hwir⟩)))
+    · exact hbad (Or.inr (Or.inr (Or.inl ⟨by rw [hrev]; exact hv3, hts, by rw [hrev]; exact hw⟩)))
+  have hS3 : State₃ y3 I (F0.stmtOf st) (readW W) α (readT T) := by
+    by_contra h3
+    exact hbad (Or.inr (Or.inl ⟨h3, hS4⟩))
+  rcases hS3 with h1 | hcons
+  · exact h1
+  · by_contra h1
+    exact hbad (Or.inl ⟨h1, Or.inr ⟨readT T, hcons⟩⟩)
+
+end Bad
+
 /-! ## The ingredients -/
 
 /-- **What the circuit and the claims give** (F0, `Membership.Claims`). -/
@@ -151,102 +275,35 @@ noncomputable def Ingredients.decode (W : WWords) : Witness :=
 
 /-! ## The bad sets -/
 
-/-- `α` turning `State₁` true. -/
-def bad₁ (st : Statement) (W : WWords) (α : E) : Prop :=
-  ¬ State₁ (F0.stmtOf st) (ing.readW W) ∧ State₂ y3 ing.I (F0.stmtOf st) (ing.readW W) α
-
-/-- `s` turning `State₃` true. -/
-def bad₂ (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E) : Prop :=
-  ¬ State₃ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) ∧
-    State₄ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) s
-
-/-- The revealed values a stream carries: `(X, C, S)`, `next_u`, `next_v`, its scalars `6 … 10`. -/
-def revealed (stream : List E) : (Fin 3 → E) × E × E :=
-  (![stream.getD 6 0, stream.getD 7 0, stream.getD 8 0], stream.getD 9 0, stream.getD 10 0)
-
-/-- `t` passing the conic witness claim on a wrong revealed triple. -/
-def bad₃t (_st : Statement) (W : WWords) (_α : E) (_T : TWords) (s : E) (stream : List E) (t : E) : Prop :=
-  Membership.F1.trueTriple (ing.readW W).1 s ≠ (revealed stream).1 ∧ 1 + t + s ≠ 0 ∧
-    Membership.F1.wRead (Membership.F1.conicC0 t s) t s (Membership.F1.trueVals (ing.readW W).1 s) =
-      Membership.F1.wRead (Membership.F1.conicC0 t s) t s (Membership.F1.expand (revealed stream).1)
-
-/-- `r` passing the wiring claim on wrong `next_u, next_v`. -/
-def bad₃r (_st : Statement) (_W : WWords) (_α : E) (_T : TWords) (s : E) (stream : List E) (r : E) : Prop :=
-  ¬ ((revealed stream).2.1 = (Membership.F1.mapE ing.I.sigmaU).eval s ∧
-      (revealed stream).2.2 = (Membership.F1.mapE ing.I.sigmaV).eval s) ∧
-    (1 + r) * (Membership.F1.mapE ing.I.sigmaU).eval s + r * (Membership.F1.mapE ing.I.sigmaV).eval s =
-      (1 + r) * (revealed stream).2.1 + r * (revealed stream).2.2
-
-theorem card_cells_eq : Fintype.card (Cell ing.P.R') = 2 ^ 24 := by
-  rw [Membership.F1.card_cells, ing.hR]; norm_num
+/-- F1's bad sets at the ingredients' index and readings (`bad₁Of` to `bad₃rOf`). -/
+abbrev bad₁ : Statement → WWords → E → Prop := bad₁Of ing.I ing.readW
+abbrev bad₂ : Statement → WWords → E → TWords → E → Prop := bad₂Of ing.I ing.readW ing.readT
+abbrev bad₃t : Statement → WWords → E → TWords → E → List E → E → Prop := bad₃tOf ing.readW
+abbrev bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop := bad₃rOf ing.I
 
 open Classical in
 /-- At most `badAlpha = 3 · 2^24 + 4` values of `α` are bad. -/
 theorem card_bad₁ (st : Statement) (W : WWords) :
-    (Finset.univ.filter (bad₁ ing st W)).card ≤ Security.Membership.badAlpha := by
-  by_cases h : State₁ (F0.stmtOf st) (ing.readW W)
-  · rw [Finset.card_eq_zero.mpr]; · norm_num
-    exact Finset.filter_eq_empty_iff.mpr fun α _ hb ↦ hb.1 h
-  · refine (Finset.card_le_card fun α hα ↦ ?_).trans
-      ((Membership.F1.card_state₂_le y3 ing.p5z ing.hY ing.I (F0.stmtOf st) (ing.readW W) h).trans ?_)
-    · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hα ⊢
-      exact hα.2
-    · have := Membership.F1.E1_le (P := ing.P)
-      rw [card_cells_eq] at this
-      unfold Security.Membership.badAlpha
-      omega
+    (Finset.univ.filter (bad₁ ing st W)).card ≤ Security.Membership.badAlpha :=
+  card_bad₁Of_le ing.I ing.readW ing.hR ing.p5z ing.hY st W
 
 open Classical in
 /-- At most `badS = 2^25` values of `s` are bad. -/
 theorem card_bad₂ (st : Statement) (W : WWords) (α : E) (T : TWords) :
-    (Finset.univ.filter (bad₂ ing st W α T)).card ≤ Security.Membership.badS := by
-  by_cases h : State₃ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T)
-  · rw [Finset.card_eq_zero.mpr]; · norm_num
-    exact Finset.filter_eq_empty_iff.mpr fun s _ hb ↦ hb.1 h
-  · refine (Finset.card_le_card fun s hs ↦ ?_).trans
-      ((Membership.F1.card_state₄_le y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) h).trans ?_)
-    · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hs ⊢
-      exact hs.2
-    · unfold Membership.F1.D2
-      rw [Membership.F1.card_T', ing.hR]; norm_num [Security.Membership.badS]
+    (Finset.univ.filter (bad₂ ing st W α T)).card ≤ Security.Membership.badS :=
+  card_bad₂Of_le ing.I ing.readW ing.readT ing.hR st W α T
 
 open Classical in
 /-- At most `badT = 2` values of `t` are bad. -/
 theorem card_bad₃t (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E) (stream : List E) :
-    (Finset.univ.filter (bad₃t ing st W α T s stream)).card ≤ Security.Membership.badT := by
-  by_cases hv : Membership.F1.trueTriple (ing.readW W).1 s = (revealed stream).1
-  · rw [Finset.card_eq_zero.mpr]; · norm_num
-    exact Finset.filter_eq_empty_iff.mpr fun t _ hb ↦ hb.1 hv
-  · have hxy : Membership.F1.trueVals (ing.readW W).1 s 0 ≠ Membership.F1.expand (revealed stream).1 0 ∨
-        Membership.F1.trueVals (ing.readW W).1 s 1 + Membership.F1.trueVals (ing.readW W).1 s 2 ≠
-          Membership.F1.expand (revealed stream).1 1 + Membership.F1.expand (revealed stream).1 2 ∨
-        Membership.F1.trueVals (ing.readW W).1 s 3 ≠ Membership.F1.expand (revealed stream).1 3 := by
-      by_contra hcon
-      push Not at hcon
-      apply hv
-      funext i
-      fin_cases i
-      · exact hcon.1
-      · exact hcon.2.2
-      · simpa [Membership.F1.trueVals, Membership.F1.expand, Membership.F1.trueTriple] using hcon.2.1
-    refine (Finset.card_le_card fun t ht ↦ ?_).trans (Membership.F1.card_conic_le s _ _ hxy)
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ht ⊢
-    exact ht.2
+    (Finset.univ.filter (bad₃t ing st W α T s stream)).card ≤ Security.Membership.badT :=
+  card_bad₃tOf_le ing.readW st W α T s stream
 
 open Classical in
 /-- At most `badR = 1` value of `r` is bad. -/
 theorem card_bad₃r (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E) (stream : List E) :
-    (Finset.univ.filter (bad₃r ing st W α T s stream)).card ≤ Security.Membership.badR := by
-  by_cases hn : (revealed stream).2.1 = (Membership.F1.mapE ing.I.sigmaU).eval s ∧
-      (revealed stream).2.2 = (Membership.F1.mapE ing.I.sigmaV).eval s
-  · rw [Finset.card_eq_zero.mpr]; · norm_num
-    exact Finset.filter_eq_empty_iff.mpr fun r _ hb ↦ hb.1 hn
-  · refine (Finset.card_le_card fun r hr ↦ ?_).trans
-      (Membership.F1.card_wiring_le _ _ _ _ hn)
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hr ⊢
-    exact hr.2
-
-/-! ## The argument -/
+    (Finset.univ.filter (bad₃r ing st W α T s stream)).card ≤ Security.Membership.badR :=
+  card_bad₃rOf_le ing.I st W α T s stream
 
 variable (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
@@ -288,28 +345,7 @@ theorem extracts_of {o : TraceOutcome} (hacc : o.accepted = true) (hf : ¬ Frame
       bad₃r ing st W α T s v.parsed.2 r) := fun hb ↦ hc ⟨hacc, v, W, T, hv, hW, hT, hb⟩
   have hrev : revealed v.parsed.2 = (![x, c, sum], nU, nV) := by
     simp [View.parsed, hs, revealed]
-  have hS4 : State₄ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) s := by
-    by_contra h4
-    have hc5 : ¬ Membership.F1.ConsistentAt y3 ing.I (F0.stmtOf st) (ing.readW W).1 (ing.readT T).1 α s :=
-      fun h' ↦ h4 (Or.inr h')
-    obtain ⟨⟨hts, hw⟩, hwir, hcopy⟩ := hacc5
-    by_cases hv3 : Membership.F1.trueTriple (ing.readW W).1 s = ![x, c, sum]
-    · by_cases hn : nU = (Membership.F1.mapE ing.I.sigmaU).eval s ∧ nV = (Membership.F1.mapE ing.I.sigmaV).eval s
-      · refine hc5
-          ((Membership.F1.copyCheck_true y3 ing.I (F0.stmtOf st) (ing.readW W).1 (ing.readT T).1 α s).mp ?_)
-        rw [hv3, ← hn.1, ← hn.2]
-        exact hcopy
-      · exact hbad (Or.inr (Or.inr (Or.inr ⟨by rw [hrev]; exact hn, by rw [hrev]; exact hwir⟩)))
-    · exact hbad (Or.inr (Or.inr (Or.inl ⟨by rw [hrev]; exact hv3, hts, by rw [hrev]; exact hw⟩)))
-  have hS3 : State₃ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) := by
-    by_contra h3
-    exact hbad (Or.inr (Or.inl ⟨h3, hS4⟩))
-  have hS1 : State₁ (F0.stmtOf st) (ing.readW W) := by
-    rcases hS3 with h1 | hcons
-    · exact h1
-    · by_contra h1
-      exact hbad (Or.inl ⟨h1, Or.inr ⟨ing.readT T, hcons⟩⟩)
-  exact ing.relation st hy _ hS1
+  exact ing.relation st hy _ (state₁_of_accepts ing.I ing.readW ing.readT hacc5 hbad hrev)
 
 end Membership.Soundness
 
