@@ -52,7 +52,7 @@ fn one_setup_g_is_f_and_sigma() {
         let vf = PcsClaim::decode(&vector.claims[2]).expect("F's claim");
         let f_vars = vf.n as usize;
         let n = g.vars();
-        let words = g.words();
+        let words = g.words(&pipeline.setup);
         assert_eq!(words.len(), 1 << n, "G's words, whole");
         let block = 1usize << (n - 1);
         let sv = pipeline.setup.words().len();
@@ -71,7 +71,10 @@ fn one_setup_g_is_f_and_sigma() {
             sv.trailing_zeros() as usize,
             false,
         );
-        assert_eq!(s_alone.root, pipeline.setup.root(), "G's second block is what the setup's root commits");
+        // π2's setup made alone (as 2.a and 2.b commit it): its words are G's second block, its root that block's.
+        let sigma_alone = leanvm_rec::pi2::prover::Setup::with_memory(&pipeline.circuit, pipeline.setup.memory);
+        assert_eq!(sigma_alone.words(), pipeline.setup.words(), "σ's words");
+        assert_eq!(s_alone.root, sigma_alone.root(), "G's second block is what the setup's root commits");
         println!("G (2^{n}): F's block commits to F's root, σ's to the setup's, zeros elsewhere");
 
         // F's call: F's root and out-of-domain answer as constants.

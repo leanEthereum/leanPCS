@@ -258,7 +258,7 @@ impl Pi2Side {
         public: [u8; 32],
         options: Options,
         overlapped: bool,
-        f_words: &[F64],
+        pi1_f: &SetupCommitment,
     ) -> std::io::Result<Self> {
         // π2's circuit and its witness plan depend on π1's verifier only: compiled on a zero stream.
         let started = Instant::now();
@@ -277,15 +277,23 @@ impl Pi2Side {
             } else {
                 prover::Memory::Low
             };
-            let mut setup = Setup::with_memory(&circuit, memory);
+            // With one setup commitment, `σ` not committed alone: `G` (`F`'s stack and `σ`'s) holds its words.
+            let (mut setup, g) = if options.one_setup {
+                assert_eq!(compiled.finished.circuit.hashed, [0, 1], "F's claim (π1's third) is the encoded one");
+                let mut setup = Setup::uncommitted(&circuit, memory);
+                let roots = pi1_f.roots();
+                let g = GSetup::new(roots.f, roots.f_ood.into(), &pi1_f.stack.words, &mut setup);
+                (setup, Some(g))
+            } else {
+                (Setup::with_memory(&circuit, memory), None)
+            };
             if options.files && !options.fast {
                 setup.map_files(&std::env::temp_dir())?;
                 // The openings' deeper commitments a coset at a time (process-wide).
                 pcs_claim::lean_pcs::hold_one_coset(true);
             }
             let digest = circuit.digest();
-            if options.one_setup {
-                let g = GSetup::new(f_words, setup.words());
+            if let Some(g) = g {
                 let iv = one_setup::iv(&compiled.pi1_iv, &digest, &g.root(), g.ood(), circuit.log_n);
                 return Ok((circuit, spec, setup, digest, iv, Some(g)));
             }
@@ -374,7 +382,7 @@ impl Pipeline {
     /// run it on a thread with a deep stack.
     pub fn new(dir: &Path, options: Options) -> std::io::Result<Self> {
         let pi1 = Pi1Side::new(dir, options)?;
-        let pi2 = Pi2Side::new(&pi1.recorded, pi1.public, options, false, &pi1.pi1_f.stack.words)?;
+        let pi2 = Pi2Side::new(&pi1.recorded, pi1.public, options, false, &pi1.pi1_f)?;
         Ok(Self::of(pi1, pi2, options))
     }
 
@@ -406,7 +414,7 @@ impl Pipeline {
                     (proof, report, streamed, pi1_done)
                 })
                 .expect("a thread");
-            let pi2 = Pi2Side::new(&pi1.recorded, pi1.public, options, true, &pi1.pi1_f.stack.words);
+            let pi2 = Pi2Side::new(&pi1.recorded, pi1.public, options, true, &pi1.pi1_f);
             (pi2, prover1.join().expect("π1's proof"))
         });
         let (proof, report, (streamed, stream), pi1_done) = first;
@@ -506,7 +514,7 @@ impl Pipeline {
             None => (proved, None),
             Some(g) => {
                 let inst = one_setup::Instance::with_iv(&self.spec, g, self.iv, &self.calls);
-                let (proved, one) = one_setup::extend(proved, &inst, g, &claim);
+                let (proved, one) = one_setup::extend(proved, &inst, g, &self.setup);
                 (proved, Some(one))
             }
         }
@@ -562,7 +570,7 @@ impl Pipeline {
             Some(g) => {
                 let lap = Instant::now();
                 let inst = one_setup::Instance::with_iv(sp, g, *iv, &self.calls);
-                let (mut proved, one) = one_setup::extend(proved, &inst, g, &claim);
+                let (mut proved, one) = one_setup::extend(proved, &inst, g, &self.setup);
                 proved.timings.push(("G: the line", lap.elapsed().as_secs_f64()));
                 (proved, Some(one))
             }

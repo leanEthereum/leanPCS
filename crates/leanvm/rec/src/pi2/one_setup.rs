@@ -29,7 +29,7 @@ use leanvm_statement::evm::machine::{Chain, VERIFIER, element_word};
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
 use leanvm_statement::scalar::Scalar;
-use leanvm_statement::transcript::{ChainChannel, Channel, Checks, Iv, PAYLOAD_BYTES, scalar_bytes, statement_words};
+use leanvm_statement::transcript::{ChainChannel, Channel, Checks, Iv, PAYLOAD_BYTES, statement_words};
 use pcs_claim::Oracle;
 use pcs_claim::lean_pcs::{PcsClaim, Root as Hash};
 use primitives::field::{F64, F192, Weights8, dot_base};
@@ -77,22 +77,28 @@ pub fn g_vars(f_vars: usize, sigma_vars: usize) -> usize {
 }
 
 /// `G` committed: `F`'s stack (π1's setup, zero-padded to the block) then `σ`'s `B` coefficients (π2's setup's
-/// words), its tree kept and its codeword not (as π2's setup).
+/// words), its tree kept and its codeword not (as π2's setup). Its words are π2's setup's stack
+/// (`prover::Setup::adopt`): one copy of `σ`'s words, and no commitment of `σ` alone.
 pub struct GSetup {
     oracle: Oracle,
-    words: Vec<F64>,
+    /// `F`'s commitment (π1's IV binds it), which `F`'s call must name.
+    f_root: Hash,
+    f_ood: F192,
 }
 
 impl GSetup {
-    /// `f_words`: `F`'s stack's words (`2^{f_vars}`); `sigma_words`: π2's setup's (`prover::Setup::words`).
-    pub fn new(f_words: &[F64], sigma_words: &[F64]) -> Self {
+    /// `F`'s commitment and stack's words (`2^{f_vars}`); π2's setup, [`Setup::uncommitted`], whose words (`σ`'s) are
+    /// then `G`'s second block ([`Setup::adopt`]).
+    pub fn new(f_root: Hash, f_ood: F192, f_words: &[F64], setup: &mut Setup) -> Self {
+        let sigma_words = setup.words();
         let block = f_words.len().max(sigma_words.len()).next_power_of_two();
         let mut words = vec![F64::ZERO; 2 * block];
         words[..f_words.len()].copy_from_slice(f_words);
         words[block..block + sigma_words.len()].copy_from_slice(sigma_words);
         let vars = (2 * block).trailing_zeros() as usize;
         let (oracle, words) = pcs_claim::lean_pcs::commit_leading(words, vars, false).into_parts();
-        Self { oracle, words }
+        setup.adopt(words, block);
+        Self { oracle, f_root, f_ood }
     }
 
     pub fn vars(&self) -> usize {
@@ -107,12 +113,15 @@ impl GSetup {
         self.oracle.ood
     }
 
-    pub fn words(&self) -> &[F64] {
-        &self.words
+    /// `G`'s words: `setup`'s stack (the one [`GSetup::new`] was made with).
+    pub fn words<'s>(&self, setup: &'s Setup) -> &'s [F64] {
+        let words = setup.stack_words();
+        assert_eq!(words.len(), 1 << self.vars(), "G's words, the setup's stack");
+        words
     }
 
-    pub fn open(&self, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
-        self.oracle.open(&self.words, claim)
+    pub fn open(&self, setup: &Setup, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
+        self.oracle.open(self.words(setup), claim)
     }
 
     /// The PCS claim on `G` at `(point, value)`.
@@ -246,6 +255,17 @@ impl<'a> Instance<'a> {
     /// per-circuit setup has it).
     pub fn with_iv(spec: &'a Spec, g: &GSetup, iv: Iv, calls: &'a [Vec<CallWord>]) -> Self {
         assert_eq!(calls.len(), 1, "F's call, encoded");
+        // The call is `F`'s: its root and out-of-domain answer are constants, `F`'s commitment (which π1's IV binds and
+        // `G`'s first block commits), the words `f_claim` skips. `C1`'s and `C2`'s roots are stream words.
+        assert_eq!(
+            calls[0][..3],
+            [
+                CallWord::Const(g.f_root[..32].try_into().expect("32 bytes")),
+                CallWord::Const(root_tail(&g.f_root)),
+                CallWord::Const(element_word(g.f_ood.into())),
+            ],
+            "the encoded call is F's claim"
+        );
         assert_eq!(
             spec.reads.iter().filter(|r| **r == Read::Hash).count(),
             HASHED.len(),
@@ -533,24 +553,34 @@ pub fn line_coefficients(words: &[F64], a: &[F192], b: &[F192]) -> Vec<F192> {
 }
 
 /// The prover's line: π2's proof `proved` (its stream through `ρ`) extended by the coefficients `c_2 … c_n` of `G`'s
-/// restriction to the line through `F`'s claim and the setup's; its reduction and `G`'s claim, the verifier's own on
-/// the whole stream.
-pub fn extend(mut proved: Proved, inst: &Instance, g: &GSetup, claim: &[u8]) -> (Proved, ReducedOne<E>) {
+/// restriction to the line through `F`'s claim and the setup's, on π2's chain resumed at its stream's end; `s*` drawn
+/// on it, and `G`'s claim, the verifier's own (`line_reduce`).
+pub fn extend(mut proved: Proved, inst: &Instance, g: &GSetup, setup: &Setup) -> (Proved, ReducedOne<E>) {
     let f = f_claim(inst.spec, inst.f_call, &proved.reduced);
     let (a, b) = line_ends(&f.0, &proved.reduced.setup.0, g.vars());
-    let to = |x: Vec<E>| -> Vec<F192> { x.into_iter().map(F192::from).collect() };
-    let c = line_coefficients(g.words(), &to(a), &to(b));
-    debug_assert_eq!(E::from(c[0]), f.1, "ĝ(0) is F's claim's value");
+    let to = |x: &[E]| -> Vec<F192> { x.iter().map(|&y| F192::from(y)).collect() };
+    let c: Vec<E> = line_coefficients(g.words(setup), &to(&a), &to(&b))
+        .into_iter()
+        .map(E::from)
+        .collect();
+    debug_assert_eq!(c[0], f.1, "ĝ(0) is F's claim's value");
     debug_assert_eq!(
-        E::from(c.iter().fold(F192::ZERO, |acc, &x| acc + x)),
+        c.iter().fold(E::default(), |acc, &x| acc + x),
         proved.reduced.setup.1,
         "ĝ(1) is the setup's"
     );
+    let chain = &mut proved.chain;
     for &x in &c[2..] {
-        proved.stream.extend(scalar_bytes(E::from(x)));
+        chain.send(x);
     }
-    let (reduced, _) = verify(inst, claim, &proved.stream, Checks::Enforce).expect("the verifier accepts the stream");
-    proved.reduced = reduced.reduced.clone();
+    let s = chain.sample();
+    proved.stream.clone_from(&chain.stream);
+    let value = c.iter().rev().fold(E::default(), |acc, &x| acc * s + x);
+    let point = a.iter().zip(&b).map(|(&x, &y)| x + s * (x + y)).collect();
+    let reduced = ReducedOne {
+        reduced: proved.reduced.clone(),
+        g: (point, value),
+    };
     (proved, reduced)
 }
 
@@ -585,7 +615,7 @@ pub fn open(proved: Proved, reduced: &ReducedOne<E>, setup: &Setup, g: &GSetup) 
         quotient,
         ..
     } = proved;
-    let pg = g.open(&all[0]);
+    let pg = g.open(setup, &all[0]);
     let pw = witness.open_once(&all[1], setup);
     let pq = quotient.open_once(&all[2], setup);
     (

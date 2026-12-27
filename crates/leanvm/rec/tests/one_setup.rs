@@ -181,7 +181,7 @@ fn one_setup_end_to_end() {
             // `G`'s first block is `F`'s stack: `F`'s claim holds on it.
             let mut point = vf.point.clone();
             point.resize(g.vars(), F192::ZERO);
-            assert_eq!(primitives::multilinear::mle_eval(g.words(), &point), vf.value);
+            assert_eq!(primitives::multilinear::mle_eval(g.words(&pipeline.setup), &point), vf.value);
         }
 
         // The contract.
@@ -303,21 +303,24 @@ fn one_setup_end_to_end() {
                 rejected += 1;
                 continue;
             };
-            if r.reduced.roots != honest.reduced.roots || r.reduced.oods[0] != w_ood || r.reduced.oods[1] != q_ood {
-                other_root += 1;
-            } else if !holds(g.words(), &r.g) {
-                false_g += 1;
-            } else if !holds(proved.witness.words(), &r.reduced.witness) {
-                false_w += 1;
-            } else if !holds(proved.quotient.words(), &r.reduced.quotient) {
-                false_q += 1;
-            } else {
-                panic!("stream byte {at} flipped: every claim holds");
-            }
+            // Each claim on its own: on another root (W's, Q's), or false on its stack.
+            let w_root = r.reduced.roots[0] != honest.reduced.roots[0] || r.reduced.oods[0] != w_ood;
+            let q_root = r.reduced.roots[1] != honest.reduced.roots[1] || r.reduced.oods[1] != q_ood;
+            let g_false = !holds(g.words(&pipeline.setup), &r.g);
+            let w_false = !w_root && !holds(proved.witness.words(), &r.reduced.witness);
+            let q_false = !q_root && !holds(proved.quotient.words(), &r.reduced.quotient);
+            assert!(
+                w_root || q_root || g_false || w_false || q_false,
+                "stream byte {at} flipped: every claim holds"
+            );
+            other_root += usize::from(w_root || q_root);
+            false_g += usize::from(g_false);
+            false_w += usize::from(w_false);
+            false_q += usize::from(q_false);
         }
         println!(
-            "every one of {} stream bytes flipped: {rejected} rejected, {other_root} on another root, a false claim on \
-             G {false_g}, W {false_w}, Q {false_q}",
+            "every one of {} stream bytes flipped: {rejected} rejected, {other_root} with a claim on another root; false \
+             claims (each counted): G {false_g}, W {false_w}, Q {false_q}",
             stream.len()
         );
     });

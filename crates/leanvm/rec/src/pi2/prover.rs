@@ -137,9 +137,12 @@ pub struct Setup {
     /// `κ` on `D` (`Memory::Fast`), or its novel coefficients (`Memory::Low`); empty if `κ` is zero.
     pub kappa_on_d: Vec<F64>,
     kappa_novel: Vec<F64>,
-    /// The stack's commitment and its words (`σ`'s `B` coefficients, `2^m`, its leading lanes).
-    oracle: Oracle,
+    /// The stack's commitment and its words (`σ`'s `B` coefficients, `2^m`, its leading lanes). With one setup
+    /// commitment (`one_setup`), no commitment of its own, and the words `G`'s whole stack, `σ`'s from `at`
+    /// ([`Setup::adopt`]).
+    oracle: Option<Oracle>,
     words: Words,
+    at: usize,
     /// `Q`'s stack, which a proof's openings hand back once done with it, for the next proof to build its own `Q` in:
     /// every word of it is written again (`11 N` words held, 1.5 GB at `2^24`
     /// positions, kept between proofs).
@@ -161,6 +164,16 @@ impl Setup {
 
     /// [`Self::new`], for proofs keeping what `memory` says.
     pub fn with_memory(circuit: &Circuit, memory: Memory) -> Self {
+        Self::made(circuit, memory, true)
+    }
+
+    /// [`Self::with_memory`] without `σ`'s own commitment: with one setup commitment (`one_setup::GSetup`), whose
+    /// stack then holds `σ`'s words ([`Setup::adopt`]). [`Setup::root`], [`Setup::ood`] and [`Setup::open`] panic.
+    pub fn uncommitted(circuit: &Circuit, memory: Memory) -> Self {
+        Self::made(circuit, memory, false)
+    }
+
+    fn made(circuit: &Circuit, memory: Memory, commit: bool) -> Self {
         let (m, n) = (circuit.log_n, circuit.n());
         let sigma_on_v: Vec<F64> = parallel::map_collect(n, |i| point(circuit.sigma[i] as usize));
         let sigma = ntt::coefficients_cols_of(&[&sigma_on_v], F64::ZERO)
@@ -179,7 +192,12 @@ impl Setup {
         debug_assert_eq!(words.len(), n);
         // Its tree alone kept, not its codeword (537 MB at `2^24` positions, for the prover's whole life): every proof's
         // opening encodes the rows its first queries open again (about 10 ms on AVX2).
-        let (oracle, words) = pcs_claim::lean_pcs::commit_leading(words, stack_vars(m)[2], false).into_parts();
+        let (oracle, words) = if commit {
+            let (oracle, words) = pcs_claim::lean_pcs::commit_leading(words, stack_vars(m)[2], false).into_parts();
+            (Some(oracle), words)
+        } else {
+            (None, words)
+        };
         let offset = extension_offset(m);
         // With `Memory::Low`, `σ` and `κ` on `D` are made again each proof, coset by coset, from the stack's words
         // (`κ`'s from its coefficients, kept).
@@ -198,6 +216,7 @@ impl Setup {
             kappa_novel: if fast { Vec::new() } else { kappa },
             oracle,
             words: Words::Heap(words),
+            at: 0,
             spare: Mutex::new(Vec::new()),
             memory,
             files: None,
@@ -219,7 +238,7 @@ impl Setup {
         let n = self.sigma_on_v.len();
         let m = n.trailing_zeros() as usize;
         if self.sigma_on_d.is_empty() {
-            let novel = b_coefficients(&self.words[..n]);
+            let novel = b_coefficients(&self.words()[..n]);
             let mut on_d = SharedWords::new(2 * n, dir)?;
             on_extension_into(&novel, m, extension_offset(m), &mut on_d);
             self.sigma_on_d = Words::Shared(on_d);
@@ -271,23 +290,42 @@ impl Setup {
         }
     }
 
+    fn oracle(&self) -> &Oracle {
+        self.oracle.as_ref().expect("the setup's own commitment (not with one setup commitment)")
+    }
+
     pub fn root(&self) -> Hash {
-        self.oracle.root
+        self.oracle().root
     }
 
     /// The setup commitment's out-of-domain answer.
     pub fn ood(&self) -> F192 {
-        self.oracle.ood
+        self.oracle().ood
     }
 
     /// The stack's words (`σ`'s `B` coefficients, `2^m`, its leading lanes).
     pub fn words(&self) -> &[F64] {
+        &self.words[self.at..self.at + self.sigma_on_v.len()]
+    }
+
+    /// The whole stack the words are in: `σ`'s, or with one setup commitment `G`'s ([`Setup::adopt`]).
+    pub fn stack_words(&self) -> &[F64] {
         &self.words
+    }
+
+    /// With one setup commitment: `stack` (`G`'s words) holds `σ`'s words from `at` on, and replaces them (one copy of
+    /// `σ`'s words kept, `G`'s). The setup must be [`Setup::uncommitted`] and its words on the heap.
+    pub fn adopt(&mut self, stack: Vec<F64>, at: usize) {
+        assert!(self.oracle.is_none() && matches!(self.words, Words::Heap(_)), "an uncommitted setup's words");
+        let n = self.sigma_on_v.len();
+        assert!(stack[at..].len() >= n && stack[at..at + n] == self.words[..n], "σ's words at `at`");
+        self.words = Words::Heap(stack);
+        self.at = at;
     }
 
     /// The opening of `claim` on the setup commitment, which stays for the next proofs.
     pub fn open(&self, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
-        self.oracle.open(&self.words, claim)
+        self.oracle().open(&self.words, claim)
     }
 }
 
@@ -383,6 +421,8 @@ pub struct Proved {
     pub reduced: Reduced<E>,
     /// Seconds per step.
     pub timings: Vec<(&'static str, f64)>,
+    /// The chain at the stream's end (after its last challenge), for a protocol that goes on (`one_setup::extend`).
+    pub chain: ChainWriter,
 }
 
 /// The holes whose port does not hold: each hole `i` whose push (its pair's formula of its row, the port's fingerprint)
@@ -1626,7 +1666,7 @@ fn prove_inner(
     }
     lap("t: the values", &mut timings);
 
-    let stream = writer.stream;
+    let stream = writer.stream.clone();
     let (reduced, _) = super::verifier::verify(spec, iv, claim, &stream, Checks::Enforce)
         .expect("the verifier accepts its own stream");
     Proved {
@@ -1636,6 +1676,7 @@ fn prove_inner(
         quotient: quotient_committed,
         reduced,
         timings,
+        chain: writer,
     }
 }
 
