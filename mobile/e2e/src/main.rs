@@ -75,6 +75,7 @@ fn main() {
             log_width: log_width_from_env(),
             fast,
             files: false,
+            cut: leanvm_rec::side::Cut::from_env(),
             one_setup: leanvm_rec::pi2::one_setup::from_env(),
         };
         let dir = std::path::Path::new(&trace);

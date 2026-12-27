@@ -48,9 +48,13 @@ pub struct Entry {
     /// (π1's own contract, not deployed: its transcript is π1's, which hashes the public input alone).
     pub claim_key: Option<u8>,
     /// Built for its code's size rather than its gas (`crate::evm::kernel::ring_weight_code_looped`, the transcript's
-    /// sponge `evm_link::sponge::Sponge::compact`): a contract whose straight-line code would pass EIP-170 (π1's own
-    /// proof frame's, `leanvm_univariate::direct`). Off for π2's: its contract is unchanged.
+    /// and the side chains' sponges `evm_link::sponge::Sponge::compact`): a contract whose straight-line code would pass
+    /// EIP-170 (π1's own proof frame's, `leanvm_univariate::direct`; the hybrid verifiers', `crates/leanvm/rec`'s
+    /// `side`). Off for D8t's and S32's: their contracts are unchanged.
     pub compact: bool,
+    /// The statement's sponges built for size too, whole blocks of the claims' memory in a loop
+    /// (`evm_link::Options::compact`): the hybrid verifiers' contracts. Off for π1's own (p1) and π2's.
+    pub compact_statement: bool,
 }
 
 impl Entry {
@@ -110,6 +114,14 @@ struct Nodes<'a> {
     chain_at: usize,
     /// Each wide challenge ([`Node::Wide`]): its node, its hash, its index `k` and the memory word it is kept in.
     wides: Vec<WideWord>,
+    /// Each side chain's node ([`Node::SideSeed`], [`Node::SideHash`]): where its chain's sponge state is (one buffer
+    /// a side chain, so that no chain overwrites another's state, whatever order the compiler computes them in).
+    side_at: std::collections::HashMap<u32, usize>,
+    /// Each side state whose head a [`Node::StateHead`] reads: the memory word its hash's code copies the head to
+    /// (as [`WideWord`], since the next hash of its chain overwrites the buffer).
+    heads: std::collections::HashMap<u32, usize>,
+    /// Each side run ([`Node::SideRun`]): the memory words its loop stores its challenges to.
+    runs: std::collections::HashMap<u32, usize>,
 }
 
 /// **A wide challenge's word.** Challenge `k ≥ 1` of a wide draw is in the chain's buffer only until the next hash
@@ -155,6 +167,118 @@ fn chain_code(at: usize, prefix: Option<&[u8]>, from: usize, len: usize, compact
     front::code([&sponge.finish()[..], &push_usize(at + STATE_BYTES - 32), &[MLOAD]].concat())
 }
 
+/// **A side run's loop** ([`Node::SideRun`]): `count` chain hashes, hash `i` of the state kept in the buffer at `at`
+/// and the calldata's `len` bytes from `from + i·len` (one block if `len < 96`, else two, `len - 96` a multiple of
+/// 32), each challenge (its state's bytes `16 .. 40`) stored to the word `slots + 32 i`; the value the last state's
+/// word, as [`chain_code`]'s. The same sponge as [`chain_code`]'s (the chain's hash: a fresh sponge of the kept state
+/// and the bytes, the domain byte and `0x80` padding): the buffer's bytes past the state zeroed (a copy from past the
+/// calldata's end), the bytes copied, the padding stored. Position-independent: the loop's head is found by `PC`.
+fn run_code(at: usize, from: usize, len: usize, count: usize, slots: usize) -> Vec<u8> {
+    use evm_link::op::{ADD, CALLDATACOPY, GT, JUMPDEST, JUMPI, KECCAKF1600, MSTORE8, PC, SWAP1};
+    const DUP3: u8 = 0x82;
+    const DUP4: u8 = 0x83;
+    const SWAP2: u8 = 0x91;
+    const RATE: usize = 136;
+    assert!(len < RATE - STATE_BYTES || ((len - 96) % 32 == 0 && len - 96 < RATE - 1), "one block or two");
+    let mut c = vec![POP];
+    // Stack: the loop's head, the challenge's word, the bytes' offset.
+    c.extend(push_usize(from));
+    c.extend(push_usize(slots));
+    c.extend([PC]);
+    c.extend(push_usize(4));
+    c.extend([ADD, JUMPDEST]);
+    // The first block: the kept state, zeros, the bytes.
+    c.extend(push_usize(sponge::STATE_BYTES - STATE_BYTES));
+    c.extend(push_usize(u32::MAX as usize));
+    c.extend(push_usize(at + STATE_BYTES));
+    c.push(CALLDATACOPY);
+    c.extend(push_usize(len.min(RATE - STATE_BYTES)));
+    c.push(DUP4);
+    c.extend(push_usize(at + STATE_BYTES));
+    c.push(CALLDATACOPY);
+    let pad = |c: &mut Vec<u8>, p: usize| {
+        if p == RATE - 1 {
+            c.extend(push_usize((CHAIN_DOMAIN | 0x80) as usize));
+            c.extend(push_usize(at + p));
+            c.push(MSTORE8);
+        } else {
+            let mut word = [0u8; 32];
+            word[0] = CHAIN_DOMAIN;
+            c.extend(push_usize(at + p));
+            c.push(MLOAD);
+            c.extend(push(&word));
+            c.push(XOR);
+            c.extend(push_usize(at + p));
+            c.push(MSTORE);
+            c.extend(push_usize(at + RATE - 32));
+            c.push(MLOAD);
+            c.extend(push_usize(0x80));
+            c.push(XOR);
+            c.extend(push_usize(at + RATE - 32));
+            c.push(MSTORE);
+        }
+    };
+    if len < RATE - STATE_BYTES {
+        pad(&mut c, STATE_BYTES + len);
+    } else {
+        c.extend(push_usize(at));
+        c.push(KECCAKF1600);
+        // The second block: its words XORed in.
+        for w in 0..(len - 96) / 32 {
+            c.push(DUP3);
+            c.extend(push_usize(96 + 32 * w));
+            c.extend([ADD, CALLDATALOAD]);
+            c.extend(push_usize(at + 32 * w));
+            c.extend([MLOAD, XOR]);
+            c.extend(push_usize(at + 32 * w));
+            c.push(MSTORE);
+        }
+        pad(&mut c, len - 96);
+    }
+    c.extend(push_usize(at));
+    c.push(KECCAKF1600);
+    // The challenge, stored.
+    c.extend(push_usize(at + STATE_BYTES - 32));
+    c.push(MLOAD);
+    c.extend(push(&[0xff; 24]));
+    c.extend([AND, DUP3, MSTORE]);
+    // The next word and bytes; again while bytes are left.
+    c.push(SWAP1);
+    c.extend(push_usize(32));
+    c.extend([ADD, SWAP1, SWAP2]);
+    c.extend(push_usize(len));
+    c.extend([ADD, SWAP2, DUP3]);
+    c.extend(push_usize(from + len * count));
+    c.extend([GT, evm_link::op::DUP2, JUMPI, POP, POP, POP]);
+    c.extend(push_usize(at + STATE_BYTES - 32));
+    c.push(MLOAD);
+    c
+}
+
+/// **A sum over calldata's scalars** ([`Node::CalldataSum`]): `γ` on the stack, `Σ_k γ^k v_k` left, by Horner's rule
+/// from the last scalar (`acc ← acc·γ + v_k`), one loop. Position-independent: the loop's head found by `PC`.
+fn calldata_sum_code(from: usize, count: usize) -> Vec<u8> {
+    use evm_link::op::{ADD, DUP2, GT, JUMPDEST, JUMPI, PC, SUB, SWAP1};
+    const DUP3: u8 = 0x82;
+    const DUP4: u8 = 0x83;
+    const SWAP3: u8 = 0x92;
+    // The loop's offset goes down to `from - 24`, which must not wrap.
+    assert!(count >= 1 && from >= 24, "a sum of scalars past the calldata's first 24 bytes");
+    // Stack: the loop's head, the scalar's offset, the sum, γ.
+    let mut c = vec![PUSH0];
+    c.extend(push_usize(from + 24 * (count - 1)));
+    c.extend([PC]);
+    c.extend(push_usize(4));
+    c.extend([ADD, JUMPDEST, DUP4, DUP4, FIELD_MUL, DUP3, CALLDATALOAD]);
+    c.extend(push_usize(64));
+    c.extend([SHR, XOR, SWAP3, POP, SWAP1]);
+    c.extend(push_usize(24));
+    c.extend([SWAP1, SUB, SWAP1]);
+    c.extend(push_usize(from - 1));
+    c.extend([DUP3, GT, DUP2, JUMPI, POP, POP, SWAP1, POP]);
+    c
+}
+
 /// Code copying the word at `at + 8 + 24 k` of the chain's buffer (challenge `k` in its low 192 bits, the rate's bytes
 /// `16 + 24 k .. 40 + 24 k`; `k ≤ 4`: inside the rate) to `to`, the stack unchanged.
 fn wide_copy(at: usize, k: u8, to: usize) -> Vec<u8> {
@@ -170,6 +294,11 @@ impl Dag for Nodes<'_> {
         match self.graph.nodes[id as usize] {
             Node::Add(a, b) | Node::Mul(a, b) => vec![a, b],
             Node::Hash(state, _, _) | Node::Low(state) | Node::Wide(state, _) | Node::Bits(state, _, _) => vec![state],
+            Node::SideHash(state, _, _)
+            | Node::StateHead(state)
+            | Node::SideRun(state, ..)
+            | Node::RunLow(state, _)
+            | Node::CalldataSum(state, ..) => vec![state],
             Node::RingWeight(kernel, _) => self.graph.kernels[kernel as usize].clone(),
             _ => vec![],
         }
@@ -235,6 +364,38 @@ impl Dag for Nodes<'_> {
             } else {
                 crate::evm::kernel::ring_weight_code(n as usize)
             }),
+            // A side chain's hash (the hybrid verifiers): its own buffer, a fresh sponge of the prefix and calldata, or
+            // the state kept there and calldata; its head copied out if read.
+            Node::SideSeed(prefix, from, to) | Node::SideHash(prefix, from, to) => {
+                let at = self.side_at[&id];
+                let (mut code, prefix) = match self.graph.nodes[id as usize] {
+                    Node::SideSeed(..) => (Vec::new(), Some(&self.graph.prefixes[prefix as usize][..])),
+                    _ => (front::code(vec![POP]), None),
+                };
+                code.extend(chain_code(at, prefix, from as usize, (to - from) as usize, self.entry.compact));
+                for wide in self.wides_of(id) {
+                    code.extend(front::code(wide_copy(at, wide.k, wide.at)));
+                }
+                if let Some(&slot) = self.heads.get(&id) {
+                    code.extend(front::code(
+                        [&push_usize(at)[..], &[MLOAD], &push_usize(128), &[SHR], &push_usize(slot), &[MSTORE]].concat(),
+                    ));
+                }
+                code
+            }
+            Node::StateHead(state) => front::code([&[POP][..], &push_usize(self.heads[&state]), &[MLOAD]].concat()),
+            // A side run: one loop of its hashes ([`run_code`]), its head copied out if read.
+            Node::SideRun(_, from, len, count) => {
+                let at = self.side_at[&id];
+                let mut code = run_code(at, from as usize, len as usize, count as usize, self.runs[&id]);
+                if let Some(&slot) = self.heads.get(&id) {
+                    code.extend([&push_usize(at)[..], &[MLOAD], &push_usize(128), &[SHR], &push_usize(slot), &[MSTORE]].concat());
+                }
+                front::code(code)
+            }
+            Node::CalldataSum(_, from, count) => front::code(calldata_sum_code(from as usize, count as usize)),
+            // Its run's word dropped, the challenge the loop stored read.
+            Node::RunLow(run, i) => front::code([&[POP][..], &push_usize(self.runs[&run] + 32 * i as usize), &[MLOAD]].concat()),
             Node::Bits(_, shift, width) => {
                 let mut code = Vec::new();
                 if shift > 0 {
@@ -349,7 +510,8 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         .enumerate()
         .map(|(i, (id, hash, k))| {
             assert!(
-                matches!(graph.nodes[hash as usize], Node::Hash(..)) && (1..WIDE_MAX).contains(&(k as usize)),
+                matches!(graph.nodes[hash as usize], Node::Hash(..) | Node::SideSeed(..) | Node::SideHash(..))
+                    && (1..WIDE_MAX).contains(&(k as usize)),
                 "a wide challenge is challenge 1 to 4 of a chain step"
             );
             WideWord {
@@ -360,7 +522,44 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             }
         })
         .collect();
-    let scratch = wides_at + 32 * wides.len();
+    // Then a buffer for each side chain, and a word for each side state's head that is read.
+    let mut side_at: std::collections::HashMap<u32, usize> = Default::default();
+    let mut side_last: std::collections::HashMap<usize, u32> = Default::default();
+    let mut next = (wides_at + 32 * wides.len()).next_multiple_of(32);
+    for (id, node) in graph.nodes.iter().enumerate() {
+        let id = id as u32;
+        match *node {
+            Node::SideSeed(..) => {
+                side_at.insert(id, next);
+                side_last.insert(next, id);
+                next = (next + sponge::STATE_BYTES).next_multiple_of(32);
+            }
+            Node::SideHash(state, ..) | Node::SideRun(state, ..) => {
+                let at = *side_at.get(&state).expect("a side hash of a side state");
+                assert_eq!(side_last.insert(at, id), Some(state), "each side hash of the last state of its chain");
+                side_at.insert(id, at);
+            }
+            Node::StateHead(state) => assert!(side_at.contains_key(&state), "a head of a side state"),
+            _ => {}
+        }
+    }
+    let mut heads: std::collections::HashMap<u32, usize> = Default::default();
+    for node in &graph.nodes {
+        if let Node::StateHead(state) = *node
+            && !heads.contains_key(&state)
+        {
+            heads.insert(state, next);
+            next += 32;
+        }
+    }
+    let mut runs: std::collections::HashMap<u32, usize> = Default::default();
+    for (id, node) in graph.nodes.iter().enumerate() {
+        if let Node::SideRun(_, _, _, count) = *node {
+            runs.insert(id as u32, next);
+            next += 32 * count as usize;
+        }
+    }
+    let scratch = next;
     let checks = graph.zero.iter().map(|&(id, _)| (id, Check::Zero));
     let source = Source {
         dag: &Nodes {
@@ -368,6 +567,9 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             entry,
             chain_at,
             wides,
+            side_at,
+            heads,
+            runs,
         },
         entry: entry_code,
         entry_tag: ENTRY,
@@ -387,11 +589,14 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         calldata_len,
         field_muls: count(&|node| matches!(node, Node::Mul(..))),
         xors: count(&|node| matches!(node, Node::Add(..))),
-        hashes: count(&|node| matches!(node, Node::Hash(..) | Node::Seed)),
+        hashes: count(&|node| {
+            matches!(node, Node::Hash(..) | Node::Seed | Node::SideSeed(..) | Node::SideHash(..) | Node::SideRun(..))
+        }),
         hashed_bytes: (0..n)
             .filter(|&at| used(at))
             .map(|at| match graph.nodes[at] {
-                Node::Hash(_, from, to) => STATE_BYTES + (to - from) as usize,
+                Node::Hash(_, from, to) | Node::SideHash(_, from, to) => STATE_BYTES + (to - from) as usize,
+                Node::SideSeed(prefix, from, to) => graph.prefixes[prefix as usize].len() + (to - from) as usize,
                 // The name, the IV and the bytes before the stream, which the seed reads (`Node::Seed`).
                 Node::Seed => entry.seed_len(),
                 _ => 0,
@@ -412,10 +617,11 @@ struct Stats {
     checks: usize,
 }
 
-fn options(measure: bool, jump_width: usize) -> Options {
+fn options(measure: bool, jump_width: usize, compact: bool) -> Options {
     Options {
         jump_width,
         measure,
+        compact,
         tags: Tags {
             measure: MEASURE,
             ending: CALLS,
@@ -430,7 +636,7 @@ fn options(measure: bool, jump_width: usize) -> Options {
 /// ([`Ending::Return`]), or returns the statement of its claims ([`Ending::Statement`], `outputs` empty).
 pub fn compile(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> Contract {
     let (program, stats) = program(graph, outputs, ending, entry);
-    let assembled = evm_link::assemble(&program, &options(entry.measure, 3));
+    let assembled = evm_link::assemble(&program, &options(entry.measure, 3, entry.compact_statement));
     Contract {
         code: assembled.code,
         phase_of: assembled.tags,
@@ -492,6 +698,7 @@ mod tests {
             measure: false,
             claim_key: None,
             compact: false,
+            compact_statement: false,
         };
         let contract = compile(&graph, &outputs, &Ending::Return, &entry);
         for seed in 1..5 {

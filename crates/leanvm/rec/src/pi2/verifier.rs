@@ -66,6 +66,10 @@ pub const NAME: &[u8] = b"leanvm-rec-pi2v12";
 /// circuit of rows of 16).
 pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v12-block";
 
+/// The transcript's name of a hybrid verifier (`crate::side`, docs/pareto.md p2 and p5): the contract computes runs
+/// of π1's chain, whose bytes the stream carries.
+pub const NAME_HYBRID: &[u8] = b"leanvm-rec-pi2v12-hybrid";
+
 /// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, recursion
 /// Slow-Prover/Low-Gas) and the block fold in rows of 32 (S32, recursion Fast-Prover/High-Gas).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,6 +218,10 @@ pub struct Spec {
     /// With [`Fold::Block`]: each group's pairs as runs of one block whose roles are a coset of a subspace, their
     /// indicators summed by that subspace's polynomial ([`IndicatorRun`]); else every pair its own run.
     pub runs: Vec<Vec<IndicatorRun>>,
+    /// A hybrid cut's side computation (`crate::side`), which [`reduce_with`] runs after the reads.
+    pub side: Option<crate::side::SideSpec>,
+    /// The sumcheck π2 (`crate::pi2z`, `docs/pi2z.md`): after `α, γ` the stream is its ([`Spec::with_sumcheck`]).
+    pub sumcheck: Option<std::sync::Arc<crate::pi2z::verifier::ZSpec>>,
 }
 
 /// Pairs of one group in one block whose roles are a coset `k + R` of a subspace `R` of the row: their indicators'
@@ -547,6 +555,8 @@ impl Spec {
             sums,
             fold: Fold::Values,
             runs: Vec::new(),
+            side: circuit.side.clone(),
+            sumcheck: None,
         }
         .with_fold(circuit, if relative { Fold::Block } else { Fold::Values })
     }
@@ -589,8 +599,23 @@ impl Spec {
         self
     }
 
-    /// The transcript's name: [`NAME`], or [`NAME_BLOCK`].
+    /// The verifier of the sumcheck π2 on `circuit` (`crate::pi2z`): the same public side, its own stream after `α, γ`.
+    pub fn with_sumcheck(mut self, circuit: &Circuit) -> Self {
+        self.sumcheck = Some(std::sync::Arc::new(crate::pi2z::verifier::ZSpec::of(circuit)));
+        self
+    }
+
+    /// The transcript's name: [`NAME`], or [`NAME_BLOCK`] (the sumcheck π2's, `pi2z::verifier::NAME`).
     pub fn name(&self) -> &'static [u8] {
+        if self.side.is_some() {
+            return NAME_HYBRID;
+        }
+        if self.sumcheck.is_some() {
+            return match self.fold {
+                Fold::Values => crate::pi2z::verifier::NAME,
+                Fold::Block => crate::pi2z::verifier::NAME_BLOCK,
+            };
+        }
         match self.fold {
             Fold::Values => NAME,
             Fold::Block => NAME_BLOCK,
@@ -695,6 +720,14 @@ pub fn formula<S: Scalar>(f: &Formula, cell: &dyn Fn(usize) -> S, gammas: &[S]) 
 /// `Node::Bits(x, 128, 64)`: one `SHR` each in the contract (a 64-bit field takes no mask).
 pub trait Limbs: Scalar {
     fn shifted(self) -> [Self; 2];
+
+    /// `Σ_k γ^k v_k`, `v_k` the 24-byte scalar at the calldata's byte `from + 24 k` (`generic` computes it from the
+    /// read scalars): on the recorder's symbol one loop in the contract (`Node::CalldataSum`, a hybrid verifier's wide
+    /// port of its side region's scalars).
+    fn calldata_sum(gamma: Self, from: usize, count: usize, generic: impl FnOnce() -> Self) -> Self {
+        let _ = (gamma, from, count);
+        generic()
+    }
 }
 
 impl Limbs for E {
@@ -706,6 +739,10 @@ impl Limbs for E {
 impl Limbs for leanvm_statement::evm::record::Sym {
     fn shifted(self) -> [Self; 2] {
         [self.bits(64, 64), self.bits(128, 64)]
+    }
+
+    fn calldata_sum(gamma: Self, from: usize, count: usize, _: impl FnOnce() -> Self) -> Self {
+        Self::new(leanvm_statement::evm::record::Node::CalldataSum(gamma.0, from as u32, count as u16))
     }
 }
 
@@ -752,6 +789,17 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     statement: [S; 4],
     channel: &mut C,
 ) -> Result<Reduced<S>, VerifierError> {
+    reduce_with(spec, statement, channel, |_, _| panic!("a hybrid verifier: reduce_with"))
+}
+
+/// [`reduce`], a hybrid cut's computed values (`crate::side::SideSpec`) given by `side` (of the spec and the side
+/// region's calldata offset), appended to the public scalars after the reads, before `W`'s commitment.
+pub fn reduce_with<S: Limbs, C: Channel<S>>(
+    spec: &Spec,
+    statement: [S; 4],
+    channel: &mut C,
+    side: impl FnOnce(&crate::side::SideSpec, usize) -> Vec<S>,
+) -> Result<Reduced<S>, VerifierError> {
     let (m, r) = (spec.log_n, spec.log_row);
     let one = S::one();
     let mut public = statement.to_vec();
@@ -767,6 +815,9 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
             }
         }
     }
+    if let Some(s) = &spec.side {
+        public.extend(side(s, s.base(&spec.reads)));
+    }
     // Each commitment: its root, then its out-of-domain answer, which binds the root to one polynomial before the
     // challenges (docs/pcs.md).
     let witness_root = channel.next_root()?;
@@ -775,6 +826,10 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let &[alpha, gamma] = &channel.sample_wide(2)[..] else {
         unreachable!("a wide draw of two")
     };
+    if let Some(z) = &spec.sumcheck {
+        let rest = crate::pi2z::verifier::reduce_rest;
+        return rest(spec, z, public, witness_root, witness_ood, alpha, gamma, channel);
+    }
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
     let t = channel.sample();
@@ -943,11 +998,43 @@ fn block_vanishing<S: Limbs>(spec: &Spec, t: S) -> Vec<S> {
 }
 
 /// The public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`: `N ← N d + D F`, `D ← D d`.
-fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (S, S) {
+pub(crate) fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (S, S) {
     let _phase = enter("pi2: public side (ports)");
+    // A hybrid verifier's side region: each 24-byte scalar's calldata offset, by its public scalar's index.
+    let side_scalars: std::collections::BTreeMap<usize, usize> = match &spec.side {
+        None => Default::default(),
+        Some(side) => {
+            let (mut index, mut at) = (4, crate::pi2::verifier::CLAIM_BYTES);
+            let own = spec.reads.len() - side.reads.len();
+            let mut out = std::collections::BTreeMap::new();
+            for (k, r) in spec.reads.iter().enumerate() {
+                if k >= own && *r == Read::Scalar {
+                    out.insert(index, at);
+                }
+                index += r.scalars();
+                at += r.bytes();
+            }
+            out
+        }
+    };
+    // A wide port of consecutive side scalars, contiguous in calldata, its terms `γ^k v_k`: one loop.
+    let wide = |l: &Lin| -> Option<(usize, usize)> {
+        let (_, first) = *l.terms.first()?;
+        let from = *side_scalars.get(&(first as usize))?;
+        let ok = l.constant.is_none()
+            && l.terms.len() >= 2
+            && l.terms.iter().enumerate().all(|(k, &(c, cell))| {
+                c == Coeff::gamma(k as u8) && side_scalars.get(&(cell as usize)) == Some(&(from + 24 * k))
+            });
+        ok.then_some((from, l.terms.len()))
+    };
     let mut terms = spec.port_terms.iter().map(|j| {
+        let generic = || lin(&j.value, &|c| public[c], gammas);
         (
-            lin(&j.value, &|c| public[c], gammas),
+            match wide(&j.value) {
+                Some((from, count)) => S::calldata_sum(gammas[1], from, count, generic),
+                None => generic(),
+            },
             alpha + base::<S>(point(j.tag as usize)),
         )
     });
@@ -1111,7 +1198,13 @@ pub fn pushes_bilinear<S: Limbs>(spec: &Spec, at: &AtT<S>, p: &[S], q: &[S]) -> 
 
 /// A formula's value as [`formula_bilinear`]'s with its constant terms weighed `k`: for a product
 /// `(a(u) + a_c)(b(u) + b_c)`, `a(p) b(q) + b_c a(p) + a_c b(p) + k a_c b_c`.
-fn formula_weighted<S: Scalar>(f: &Formula, p: &dyn Fn(usize) -> S, q: &dyn Fn(usize) -> S, gammas: &[S], k: S) -> S {
+pub(crate) fn formula_weighted<S: Scalar>(
+    f: &Formula,
+    p: &dyn Fn(usize) -> S,
+    q: &dyn Fn(usize) -> S,
+    gammas: &[S],
+    k: S,
+) -> S {
     let bare = |l: &Lin| Lin {
         terms: l.terms.clone(),
         constant: None,
@@ -1347,7 +1440,15 @@ pub fn verify(
 ) -> Result<(Reduced<E>, Checks), VerifierError> {
     let public_input = public_input_of(claim)?;
     let mut channel = ChainChannel::new(seed(spec, iv, claim), stream, checks);
-    let reduced = reduce(spec, statement_words(&public_input), &mut channel)?;
+    let calldata = |s: &crate::side::SideSpec, base: usize| {
+        let calldata = [claim, stream].concat();
+        // A stream too short for the side region is rejected by the reads before (`channel.finish`).
+        if calldata.len() < base + s.region_bytes() {
+            return vec![E::default(); s.computed()];
+        }
+        s.evaluate(&calldata, base)
+    };
+    let reduced = reduce_with(spec, statement_words(&public_input), &mut channel, calldata)?;
     channel.finish()?;
     Ok((reduced, channel.checks))
 }

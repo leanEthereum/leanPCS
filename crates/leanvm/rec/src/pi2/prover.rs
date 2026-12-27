@@ -1393,7 +1393,15 @@ fn prove_inner(
             other => panic!("a public value of another kind than its read: {other:?}"),
         }
     }
-    let public = public_scalars(public_input, values);
+    let mut public = public_scalars(public_input, values);
+    // A hybrid cut's computed values, from the calldata so far (`crate::side`).
+    if let Some(side) = &spec.side {
+        public.extend(
+            side.evaluate(&[claim, &writer.stream[..]].concat(), side.base(&spec.reads))
+                .into_iter()
+                .map(F192::from),
+        );
+    }
 
     // With `Setup::map_files`, `W`, `h` and `Q` in files there (the honest prover's alone).
     let files = setup.files.as_deref().filter(|_| cheat == Cheat::None);

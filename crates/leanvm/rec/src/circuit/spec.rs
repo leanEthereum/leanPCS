@@ -168,15 +168,24 @@ pub enum Source {
     /// verifier took in closed form (`docs/recursion.md`, lever 3c). π2v2's verifier reads no zero port (`docs/recursion.md`); the
     /// padding stays, so that the circuit (and its setup) is the same.
     Pad,
+    /// A hybrid cut's side scalar `i` (`crate::side`): an element, three limbs.
+    Side(u32),
+    /// A hybrid cut's 40-byte state, its side scalars `i` (bytes `0 .. 16`) and `i + 1` (bytes `16 .. 40`): five limbs,
+    /// as a root's ([`root_limbs`]).
+    SideRoot(u32),
+    /// A hybrid cut's side scalars `i .. i + count`, elements, in one port: `3 count` limbs, whose fingerprint is
+    /// `Σ_k γ^k (L_{3k} + Y L_{3k+1} + Y² L_{3k+2})` (`pi2::adapt::port_formula`).
+    SideWide(u32, u8),
 }
 
 impl Source {
     pub fn limbs(self) -> usize {
         match self {
             Source::Statement => 4,
-            Source::Root(_) => ROOT_BYTES / 8,
+            Source::Root(_) | Source::SideRoot(_) => ROOT_BYTES / 8,
             Source::ClaimHash(_) => PAYLOAD_WORDS,
-            Source::Element(_) | Source::Zero | Source::Pad => 3,
+            Source::Element(_) | Source::Zero | Source::Pad | Source::Side(_) => 3,
+            Source::SideWide(_, count) => 3 * count as usize,
         }
     }
 }
@@ -205,6 +214,19 @@ pub enum CallWord {
         element: u32,
         coordinate: u8,
     },
+    /// A hybrid cut's side scalar `i` (`crate::side`: a segment's scalar, or a value the contract computes), as an
+    /// element's word.
+    Side(u32),
+    /// Coordinate `coordinate` of `transcript::pair_point` of side scalar `side` (a batch challenge the contract
+    /// draws).
+    SidePair {
+        side: u32,
+        coordinate: u8,
+    },
+    /// The first 32 bytes of the root whose head is side scalar `i` (a root in a segment: the side region's read).
+    SideRoot(u32),
+    /// That root's tail word.
+    SideRootTail(u32),
 }
 
 /// `CallWord::Pair`'s word: coordinate `k` of `pair_point(z)`.
@@ -224,6 +246,8 @@ pub struct PublicInputs {
     /// The hashes `h40("leanPCS-claim", claim)` (40 bytes each) of `π1`'s claims hashed in the circuit
     /// ([`Circuit::hashed`], in order): what π2's transcript carries and its statement hashes.
     pub claim_hashes: Vec<[u8; PAYLOAD_BYTES]>,
+    /// A hybrid cut's side scalars (`crate::side`): the side region's reads, then the contract's computed values.
+    pub side: Vec<E>,
 }
 
 /// `bytes`' `L` limbs in order: limb `l` the big-endian `u64` of bytes `8l..8l+8`.
@@ -296,6 +320,8 @@ pub struct Circuit {
     /// (`docs/frame.md`; `docs/recursion.md`). As many of `compile::hashed_claims` as fit,
     /// the last dropped first.
     pub hashed: Vec<u32>,
+    /// A hybrid cut's side computation (`crate::side`): what the contract computes of π1's chain.
+    pub side: Option<crate::side::SideSpec>,
 }
 
 /// Why a witness is not accepted (the first failure found).
@@ -398,6 +424,18 @@ impl Circuit {
                     vec![x.c0, x.c1, x.c2]
                 }
                 Source::Zero | Source::Pad => vec![0; 3],
+                Source::Side(i) => {
+                    let x = public.side[i as usize];
+                    vec![x.c0, x.c1, x.c2]
+                }
+                Source::SideRoot(i) => {
+                    let (head, low) = (public.side[i as usize], public.side[i as usize + 1]);
+                    vec![low.c0, low.c1, low.c2, head.c0, head.c1]
+                }
+                Source::SideWide(i, count) => public.side[i as usize..i as usize + count as usize]
+                    .iter()
+                    .flat_map(|x| [x.c0, x.c1, x.c2])
+                    .collect(),
             })
             .collect()
     }
@@ -416,6 +454,18 @@ impl Circuit {
                         CallWord::Element(i) => element_word(public.elements[i as usize]),
                         CallWord::Pair { element, coordinate } => {
                             pair_word(public.elements[element as usize], coordinate)
+                        }
+                        CallWord::Side(i) => element_word(public.side[i as usize]),
+                        CallWord::SidePair { side, coordinate } => pair_word(public.side[side as usize], coordinate),
+                        CallWord::SideRoot(i) | CallWord::SideRootTail(i) => {
+                            let (head, low) = (public.side[i as usize], public.side[i as usize + 1]);
+                            let mut root = [0u8; ROOT_BYTES];
+                            root[..16].copy_from_slice(&leanvm_statement::transcript::scalar_bytes(head)[8..]);
+                            root[16..].copy_from_slice(&leanvm_statement::transcript::scalar_bytes(low));
+                            match w {
+                                CallWord::SideRoot(_) => root[..32].try_into().expect("32 bytes"),
+                                _ => root_tail(&root),
+                            }
                         }
                     })
                     .collect()
@@ -475,6 +525,10 @@ impl Circuit {
                             _ => elements[i as usize] = Some(x),
                         }
                     }
+                    // A hybrid cut's claims: not read back here.
+                    CallWord::Side(_) | CallWord::SidePair { .. } | CallWord::SideRoot(_) | CallWord::SideRootTail(_) => {
+                        return None;
+                    }
                     CallWord::Pair { element, coordinate } => {
                         let l = word_limbs(bytes);
                         if l[3] != 0 {
@@ -513,6 +567,7 @@ impl Circuit {
                 .collect::<Option<_>>()?,
             elements: elements.into_iter().collect::<Option<_>>()?,
             claim_hashes: Vec::new(),
+            side: Vec::new(),
         })
     }
 
@@ -725,6 +780,7 @@ pub fn example() -> (Circuit, Witness, PublicInputs) {
         }],
         calls: vec![vec![CallWord::Const([7; 32]), CallWord::Element(0)]],
         hashed: vec![],
+        side: None,
     };
     let v = K(6) * K(6) + K(4);
     let mut w = vec![K(0); 32];
@@ -736,6 +792,7 @@ pub fn example() -> (Circuit, Witness, PublicInputs) {
         roots: vec![],
         elements: vec![E::new(v.0, 0, 0)],
         claim_hashes: vec![],
+        side: vec![],
     };
     (circuit, w, public)
 }

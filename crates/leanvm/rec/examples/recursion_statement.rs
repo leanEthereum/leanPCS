@@ -4,7 +4,8 @@
 //! contract returns on the proof's input in EIP-8141's pure context.
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo run --release -p leanvm_rec --example recursion_statement -- leanvm.pcs`
-//! (`PI2_ROWS=32` for S32's rows, recursion Fast-Prover/High-Gas; D8t's, Slow-Prover/Low-Gas, by default).
+//! (`PI2_ROWS=32` for S32's rows, recursion Fast-Prover/High-Gas; D8t's, Slow-Prover/Low-Gas, by default; with
+//! `PI2_CUT=22|21`, the hybrid cuts of docs/pareto.md, p2 and p5).
 
 use leanvm_rec::circuit::compile::log_width_from_env;
 use leanvm_rec::pipeline::{Options, Pipeline};
@@ -22,6 +23,7 @@ fn main() {
             log_width: log_width_from_env(),
             fast: false,
             files: false,
+            cut: leanvm_rec::side::Cut::from_env(),
             one_setup: leanvm_rec::pi2::one_setup::from_env(),
         };
         let pipeline = Pipeline::new(std::path::Path::new(&trace), options).expect("a trace");

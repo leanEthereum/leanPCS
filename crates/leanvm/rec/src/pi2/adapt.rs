@@ -40,6 +40,20 @@ pub fn port_formula(limbs: &[u8]) -> Formula {
             Coeff::gamma(1),
             Coeff { gamma: 1, ..y },
         ],
+        // A hybrid cut's wide port: `Σ_k γ^k (L_{3k} + Y L_{3k+1} + Y² L_{3k+2})`.
+        n if n % 3 == 0 && n >= 6 => (0..n / 3)
+            .flat_map(|k| {
+                let g = k as u8;
+                [
+                    Coeff::gamma(g),
+                    Coeff { gamma: g, ..y },
+                    Coeff {
+                        gamma: g,
+                        ..Coeff::e(F192::Y * F192::Y)
+                    },
+                ]
+            })
+            .collect(),
         n => panic!("a port of {n} limbs"),
     };
     Formula::linear(Lin {
@@ -86,7 +100,11 @@ fn public_counts(c: &spec::Circuit) -> (usize, usize) {
         match *w {
             spec::CallWord::Root(i) | spec::CallWord::RootTail(i) => see(Some(i), None),
             spec::CallWord::Element(i) | spec::CallWord::Pair { element: i, .. } => see(None, Some(i)),
-            spec::CallWord::Const(_) => {}
+            spec::CallWord::Const(_)
+            | spec::CallWord::Side(_)
+            | spec::CallWord::SidePair { .. }
+            | spec::CallWord::SideRoot(_)
+            | spec::CallWord::SideRootTail(_) => {}
         }
     }
     (roots, elements)
@@ -135,16 +153,21 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
     let (roots, elements) = public_counts(c);
     // The hashed claims' hashes (in order), then the stream's roots and elements.
     let hashes = c.hashed.len();
+    // A hybrid cut's side region last (`crate::side`).
+    let side_reads = c.side.as_ref().map_or(vec![], |s| s.reads.clone());
     let reads = [
         vec![Read::Hash; hashes],
         vec![Read::Root; roots],
         vec![Read::Scalar; elements],
+        side_reads,
     ]
     .concat();
     let words = leanvm_statement::transcript::PAYLOAD_WORDS;
     let root_at = |i: u32| (4 + words * hashes + 2 * i as usize) as u16;
     let element_at = |i: u32| (4 + words * hashes + 2 * roots + i as usize) as u16;
     let hash_at = |i: u32| (4 + words * i as usize) as u16;
+    // Side scalar `i` is the public scalar `side_at(i)`: the side region's reads, then the computed values.
+    let side_at = |i: u32| (4 + words * hashes + 2 * roots + elements + i as usize) as u16;
     let y = Coeff::e(F192::Y);
     let public = c
         .ports
@@ -172,6 +195,12 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
                 ],
                 spec::Source::Element(i) => vec![(Coeff::ONE, element_at(i))],
                 spec::Source::Zero | spec::Source::Pad => vec![],
+                spec::Source::Side(i) => vec![(Coeff::ONE, side_at(i))],
+                // As a root: its bytes `16..40` + γ its bytes `0..16`.
+                spec::Source::SideRoot(i) => vec![(Coeff::ONE, side_at(i) + 1), (Coeff::gamma(1), side_at(i))],
+                spec::Source::SideWide(i, count) => (0..count)
+                    .map(|k| (Coeff::gamma(k), side_at(i + k as u32)))
+                    .collect(),
             };
             PublicTerm {
                 tag: (n + j) as u32,
@@ -192,6 +221,7 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
         kappa,
         reads,
         public,
+        side: c.side.clone(),
     }
 }
 
@@ -206,8 +236,37 @@ pub fn replay(plan: &WitnessPlan, inputs: &Inputs) -> (Vec<F64>, spec::PublicInp
     plan.witness_with(inputs, |k| F64(k.0))
 }
 
-/// The public input and the public values: the hashed claims' hashes, the roots (40 bytes each), then the elements.
+/// The public input and the public values: the hashed claims' hashes, the roots (40 bytes each), then the elements;
+/// with a hybrid cut, then its side region's reads (`side_reads`: `SideSpec::reads`).
 pub fn public_values(public: &spec::PublicInputs) -> ([u8; 32], Vec<PublicValue>) {
+    public_values_with(public, &[])
+}
+
+/// [`public_values`] of a circuit whose side region's reads are `side_reads` (`SideSpec::reads`, read from the
+/// public inputs' side scalars).
+pub fn public_values_with(public: &spec::PublicInputs, side_reads: &[Read]) -> ([u8; 32], Vec<PublicValue>) {
+    let mut side = public.side.iter();
+    let mut scalar = || *side.next().expect("a side scalar");
+    let side_values: Vec<PublicValue> = side_reads
+        .iter()
+        .map(|r| match r {
+            Read::Scalar => {
+                let x = scalar();
+                PublicValue::Scalar(F192::new(x.c0, x.c1, x.c2))
+            }
+            Read::Root => {
+                let (head, low) = (scalar(), scalar());
+                let head = leanvm_statement::transcript::scalar_bytes(head);
+                let low = leanvm_statement::transcript::scalar_bytes(low);
+                let mut root = [0u8; 40];
+                root[..16].copy_from_slice(&head[8..]);
+                root[16..].copy_from_slice(&low);
+                PublicValue::Root(root)
+            }
+            Read::Integer(_) => PublicValue::Integer(scalar().c0),
+            other => panic!("a side read {other:?}"),
+        })
+        .collect();
     let values = (public.claim_hashes.iter())
         .map(|&h| PublicValue::Hash(h))
         .chain(public.roots.iter().map(|&r| PublicValue::Root(r)))
@@ -217,6 +276,7 @@ pub fn public_values(public: &spec::PublicInputs) -> ([u8; 32], Vec<PublicValue>
                 .iter()
                 .map(|x| PublicValue::Scalar(F192::new(x.c0, x.c1, x.c2))),
         )
+        .chain(side_values)
         .collect();
     (public.statement, values)
 }

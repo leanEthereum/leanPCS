@@ -1,9 +1,11 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! **One setup commitment** (the prototype p3 of `docs/pareto.md`): π1's setup `F` and π2's setup (`σ`'s `B`
-//! coefficients) are both fixed tables, committed as ONE leanPCS commitment `G`, two aligned blocks of one stack
-//! (`F`'s stack, zero-padded, then `σ`'s; [`GSetup`]), made once per circuit; its root and out-of-domain answer are
-//! constants of the contract (and of π2's IV, [`iv`]). The proof frame then proves five claims, not six: π1's `C1` and
-//! `C2` (hashed in π2's circuit, as in 2.a and 2.b), `G`'s, π2's `W` and `Q`.
+//! **One setup commitment** (the prototypes p3 and p6 of `docs/pareto.md`): π1's setup `F` and π2's setup are both
+//! fixed tables, committed as ONE leanPCS commitment `G`, two aligned blocks of one stack (`F`'s stack, zero-padded,
+//! then π2's setup's words: the quotient π2's `σ`'s `B` coefficients in p3, the sumcheck π2's `σ` table in p6,
+//! `crate::pi2z`; [`GSetup`]), made once per circuit; its root and out-of-domain answer are constants of the contract
+//! (and of π2's IV, [`iv`]). The proof frame then proves five claims, not six: π1's `C1` and `C2` (hashed in π2's
+//! circuit, as in 2.a and 2.b), `G`'s, π2's `W`, and `Q` (p3) or the sumcheck π2's helper `H` (p6). The line from
+//! `F`'s claim to the setup's is the same in both ([`prove_line`], [`line_reduce`]).
 //!
 //! - π2's circuit hashes `C1`'s and `C2`'s claims only (`compile::pi2_traced_hashing(.., &[0, 1], ..)`): `F`'s claim
 //!   (its point, a prefix of π1's batch point, as the paired batch's challenges, and its value) is public data of π2,
@@ -76,9 +78,35 @@ pub fn g_vars(f_vars: usize, sigma_vars: usize) -> usize {
     f_vars.max(sigma_vars) + 1
 }
 
-/// `G` committed: `F`'s stack (π1's setup, zero-padded to the block) then `σ`'s `B` coefficients (π2's setup's
-/// words), its tree kept and its codeword not (as π2's setup). Its words are π2's setup's stack
-/// (`prover::Setup::adopt`): one copy of `σ`'s words, and no commitment of `σ` alone.
+/// π2's setup as `G`'s second block: the quotient π2's (`prover::Setup`, `σ`'s `B` coefficients) or the sumcheck π2's
+/// (`pi2z::prover::Setup`, `σ`'s table: p6), its words adopted by `G`'s stack ([`GSetup::new`]).
+pub trait SetupStack {
+    /// `σ`'s words, the block.
+    fn sigma_words(&self) -> &[F64];
+    /// The whole stack they are in (`G`'s, once adopted).
+    fn stack_words(&self) -> &[F64];
+    /// `stack` (`G`'s words) holds `σ`'s words from `at` on, and replaces them.
+    fn adopt(&mut self, stack: Vec<F64>, at: usize);
+}
+
+impl SetupStack for Setup {
+    fn sigma_words(&self) -> &[F64] {
+        self.words()
+    }
+
+    fn stack_words(&self) -> &[F64] {
+        Setup::stack_words(self)
+    }
+
+    fn adopt(&mut self, stack: Vec<F64>, at: usize) {
+        Setup::adopt(self, stack, at)
+    }
+}
+
+/// `G` committed: `F`'s stack (π1's setup, zero-padded to the block) then π2's setup's words (the quotient π2's `σ`'s
+/// `B` coefficients, p3; the sumcheck π2's `σ` table, p6: [`SetupStack`]), its tree kept and its codeword not (as
+/// π2's setup). Its words are π2's setup's stack (`prover::Setup::adopt`, `pi2z::prover::Setup`'s): one copy of `σ`'s
+/// words, and no commitment of `σ` alone.
 pub struct GSetup {
     oracle: Oracle,
     /// `F`'s commitment (π1's IV binds it), which `F`'s call must name.
@@ -89,8 +117,8 @@ pub struct GSetup {
 impl GSetup {
     /// `F`'s commitment and stack's words (`2^{f_vars}`); π2's setup, [`Setup::uncommitted`], whose words (`σ`'s) are
     /// then `G`'s second block ([`Setup::adopt`]).
-    pub fn new(f_root: Hash, f_ood: F192, f_words: &[F64], setup: &mut Setup) -> Self {
-        let sigma_words = setup.words();
+    pub fn new(f_root: Hash, f_ood: F192, f_words: &[F64], setup: &mut impl SetupStack) -> Self {
+        let sigma_words = setup.sigma_words();
         let block = f_words.len().max(sigma_words.len()).next_power_of_two();
         let mut words = vec![F64::ZERO; 2 * block];
         words[..f_words.len()].copy_from_slice(f_words);
@@ -114,13 +142,13 @@ impl GSetup {
     }
 
     /// `G`'s words: `setup`'s stack (the one [`GSetup::new`] was made with).
-    pub fn words<'s>(&self, setup: &'s Setup) -> &'s [F64] {
+    pub fn words<'s>(&self, setup: &'s impl SetupStack) -> &'s [F64] {
         let words = setup.stack_words();
         assert_eq!(words.len(), 1 << self.vars(), "G's words, the setup's stack");
         words
     }
 
-    pub fn open(&self, setup: &Setup, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
+    pub fn open(&self, setup: &impl SetupStack, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
         self.oracle.open(self.words(setup), claim)
     }
 
@@ -139,7 +167,7 @@ impl GSetup {
 
 /// `a` and `b` of the line, from `F`'s and the setup's points: each padded with zeros to `vars - 1`, then the block
 /// coordinate (`0` for `F`, `1` for `σ`).
-fn line_ends<S: Scalar>(f_point: &[S], sigma_point: &[S], vars: usize) -> (Vec<S>, Vec<S>) {
+pub(crate) fn line_ends<S: Scalar>(f_point: &[S], sigma_point: &[S], vars: usize) -> (Vec<S>, Vec<S>) {
     assert!(
         f_point.len() < vars && sigma_point.len() < vars,
         "the claims' points fit G's blocks"
@@ -189,6 +217,9 @@ pub fn f_claim<S: Scalar>(spec: &Spec, call: &[CallWord], reduced: &Reduced<S>) 
         CallWord::Element(i) => reduced.public[elements[i as usize]],
         CallWord::Pair { element, coordinate } => reduced.pair_points[elements[element as usize]][coordinate as usize],
         CallWord::Root(_) | CallWord::RootTail(_) => panic!("a root in F's point or value"),
+        CallWord::Side(_) | CallWord::SidePair { .. } | CallWord::SideRoot(_) | CallWord::SideRootTail(_) => {
+            panic!("no hybrid cut with one setup")
+        }
     };
     assert!(
         call.len() >= 4,
@@ -416,6 +447,8 @@ fn entry(inst: &Instance, recorded: &RecordedOne, measure: bool) -> Entry {
         stream_len: recorded.stream_len,
         measure,
         claim_key: Some(KEY_BYTES as u8),
+        compact: false,
+        compact_statement: false,
     }
 }
 
@@ -557,31 +590,41 @@ pub fn line_coefficients(words: &[F64], a: &[F192], b: &[F192]) -> Vec<F192> {
 /// on it, and `G`'s claim, the verifier's own (`line_reduce`).
 pub fn extend(mut proved: Proved, inst: &Instance, g: &GSetup, setup: &Setup) -> (Proved, ReducedOne<E>) {
     let f = f_claim(inst.spec, inst.f_call, &proved.reduced);
-    let (a, b) = line_ends(&f.0, &proved.reduced.setup.0, g.vars());
-    let to = |x: &[E]| -> Vec<F192> { x.iter().map(|&y| F192::from(y)).collect() };
-    let c: Vec<E> = line_coefficients(g.words(setup), &to(&a), &to(&b))
-        .into_iter()
-        .map(E::from)
-        .collect();
-    debug_assert_eq!(c[0], f.1, "ĝ(0) is F's claim's value");
-    debug_assert_eq!(
-        c.iter().fold(E::default(), |acc, &x| acc + x),
-        proved.reduced.setup.1,
-        "ĝ(1) is the setup's"
-    );
-    let chain = &mut proved.chain;
-    for &x in &c[2..] {
-        chain.send(x);
-    }
-    let s = chain.sample();
-    proved.stream.clone_from(&chain.stream);
-    let value = c.iter().rev().fold(E::default(), |acc, &x| acc * s + x);
-    let point = a.iter().zip(&b).map(|(&x, &y)| x + s * (x + y)).collect();
+    let g_claim = prove_line(&mut proved.chain, g.words(setup), &f, &proved.reduced.setup, g.vars(), true);
+    proved.stream.clone_from(&proved.chain.stream);
     let reduced = ReducedOne {
         reduced: proved.reduced.clone(),
-        g: (point, value),
+        g: g_claim,
     };
     (proved, reduced)
+}
+
+/// The prover's line on `G` (`G`'s words `words`, `vars` variables) from `F`'s claim `f` to the setup's claim `setup`,
+/// on π2's chain `writer`: `ĝ`'s coefficients past the first two sent, `s` drawn; `G`'s claim at the line's `s`. With
+/// `check`, `ĝ(0)` and `ĝ(1)` asserted the two claims' values (debug builds). Both π2s' (`pi2::one_setup::extend`, p3;
+/// `pi2z::prover::prove_line`, p6).
+pub fn prove_line(
+    writer: &mut leanvm_statement::transcript::ChainWriter,
+    words: &[F64],
+    f: &(Vec<E>, E),
+    setup: &(Vec<E>, E),
+    vars: usize,
+    check: bool,
+) -> (Vec<E>, E) {
+    let (a, b) = line_ends(&f.0, &setup.0, vars);
+    let to = |x: &[E]| -> Vec<F192> { x.iter().map(|&y| F192::from(y)).collect() };
+    let (a, b) = (to(&a), to(&b));
+    let c = line_coefficients(words, &a, &b);
+    debug_assert!(!check || E::from(c[0]) == f.1, "ĝ(0) is F's claim's value");
+    debug_assert!(
+        !check || E::from(c.iter().fold(F192::ZERO, |acc, &x| acc + x)) == setup.1,
+        "ĝ(1) is the setup's"
+    );
+    c[2..].iter().for_each(|&x| writer.send(E::from(x)));
+    let s = F192::from(writer.sample());
+    let point = a.iter().zip(&b).map(|(&x, &y)| E::from(x + s * (x + y))).collect();
+    let value = c.iter().rev().fold(F192::ZERO, |acc, &k| acc * s + k);
+    (point, E::from(value))
 }
 
 /// The claims of a proof in the statement's order after π1's two: `G`'s, `W`'s, `Q`'s.

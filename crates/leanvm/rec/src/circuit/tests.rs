@@ -25,6 +25,7 @@ fn no_public() -> PublicInputs {
         roots: vec![],
         elements: vec![],
         claim_hashes: vec![],
+        side: vec![],
     }
 }
 

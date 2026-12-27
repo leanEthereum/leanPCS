@@ -46,6 +46,26 @@ pub enum Node {
     /// The ring switch's weight at a point (`crate::evm::kernel`): kernel `.0` of [`Graph::kernels`], `.1`
     /// coordinates.
     RingWeight(u32, u8),
+    /// A **side chain**'s first hash (the hybrid verifiers of `crates/leanvm/rec`'s `side`, docs/pareto.md): the
+    /// chain's hash (`transcript::chain_rate`) of the constant prefix [`Graph::prefixes`]`[.0]` then the calldata's
+    /// bytes `.1 .. .2` (offsets in the whole calldata), a 40-byte state; its value as [`Node::Hash`]'s. A side chain
+    /// is not the transcript: its hashes are kept apart from it ([`Graph::assert_chain`] does not see them).
+    SideSeed(u32, u32, u32),
+    /// A side chain's next hash: of the side state `.0` (a [`Node::SideSeed`] or [`Node::SideHash`], the last of its
+    /// chain) and the calldata's bytes `.1 .. .2`.
+    SideHash(u32, u32, u32),
+    /// The first 16 bytes of the side state `.0`, a 128-bit big-endian integer (as a 16-byte [`Node::Input`]).
+    StateHead(u32),
+    /// A run of `.3` side hashes after the side state `.0`, hash `i` of the calldata's bytes `.1 + i·.2 .. .1 + (i+1)·.2`
+    /// (its state kept): one loop in the contract ([`Node::RunLow`] its challenges). Its value is its last state's, as
+    /// [`Node::SideHash`]'s.
+    SideRun(u32, u32, u16, u16),
+    /// The challenge (`Low`) of hash `.1` of the run `.0`.
+    RunLow(u32, u16),
+    /// `Σ_k γ^k v_k` over `k < .2`, `γ` the node `.0` and `v_k` the 24-byte scalar at the calldata's byte `.1 + 24 k`
+    /// (as [`Node::Input`] reads it, but `.1` in the whole calldata): one loop in the contract (Horner's rule from the
+    /// last), the hybrid verifiers' wide ports of the side region's scalars.
+    CalldataSum(u32, u32, u16),
 }
 
 #[derive(Default)]
@@ -59,6 +79,8 @@ pub struct Graph {
     pub nonzero: Vec<(u32, VerifierError)>,
     /// Each [`Node::RingWeight`]'s operands: the point, `1 + r`, the map.
     pub kernels: Vec<Vec<u32>>,
+    /// The constant prefixes of the side chains' first hashes ([`Node::SideSeed`]).
+    pub prefixes: Vec<Vec<u8>>,
 }
 
 impl Graph {
@@ -82,6 +104,17 @@ pub fn record<R>(f: impl FnOnce() -> R) -> (R, Graph) {
     GRAPH.take();
     let result = f();
     (result, GRAPH.take())
+}
+
+/// Register a side chain's constant prefix ([`Node::SideSeed`]): its index in [`Graph::prefixes`].
+pub fn prefix(bytes: &[u8]) -> u32 {
+    GRAPH.with_borrow_mut(|graph| match graph.prefixes.iter().position(|p| p == bytes) {
+        Some(i) => i as u32,
+        None => {
+            graph.prefixes.push(bytes.to_vec());
+            graph.prefixes.len() as u32 - 1
+        }
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

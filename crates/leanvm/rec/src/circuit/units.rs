@@ -354,14 +354,15 @@ impl Arith {
 
 /// Ports: a row whose roles `0..L` forward the limbs and whose last role pushes `Σ γ^l limb_l` outside.
 pub struct Ports {
-    /// Ports of 3 and 4 limbs, made first; of 5 (a root, a frame payload), made when first asked for.
-    units: [Option<Units>; 3],
+    /// Ports of 3 and 4 limbs, made first; of 5 (a root, a frame payload), and of more (a hybrid cut's wide ports),
+    /// made when first asked for.
+    units: Vec<Option<Units>>,
 }
 
 impl Ports {
     pub fn new(b: &mut Builder) -> Self {
         let mut ports = Self {
-            units: [None, None, None],
+            units: (0..b.width()).map(|_| None).collect(),
         };
         ports.units_of(b, 3);
         ports.units_of(b, 4);
@@ -369,7 +370,7 @@ impl Ports {
     }
 
     fn units_of(&mut self, b: &mut Builder, limbs: usize) -> &mut Units {
-        self.units[limbs - 3].get_or_insert_with(|| {
+        self.units[limbs].get_or_insert_with(|| {
             let w = b.width();
             let mut roles = forwards(w);
             roles[w - 1] = Formula::Port((0..limbs as u8).collect());

@@ -171,6 +171,7 @@ fn entry(recorded: &Recorded, program_iv: &[u8; 32], measure: bool) -> Entry {
         measure,
         claim_key: Some(KEY_BYTES as u8),
         compact: true,
+        compact_statement: false,
     }
 }
 

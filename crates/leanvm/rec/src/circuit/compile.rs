@@ -44,6 +44,7 @@ use super::keccak::{Bit, Constants, SHAKE320_LANES, STATE_LANES, Sponge};
 use super::layout::{Builder, Finished, Value};
 use super::spec::{CallWord, PublicInputs, Source};
 use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
+use crate::side::CutPlan;
 
 /// π1's claims (their indices among `calls(recorded)`, increasing) that π2's circuit hashes, at most: each claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit with the EIP draft's
 /// tag, `h40("leanPCS-claim", claim)`, a public word ([`Source::ClaimHash`]) that π2's transcript carries and its
@@ -158,6 +159,7 @@ pub fn expand(graph: &Graph) -> (Graph, Vec<u32>) {
                     let n = n as usize;
                     ring_tower::weight_at(&ops[..n], &ops[n..2 * n], &ops[2 * n..])
                 }
+                Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) | Node::CalldataSum(..) => panic!("π1's graph has no side chain"),
             };
             map.push(s);
         }
@@ -197,6 +199,10 @@ pub struct Compiled {
     pub free_bits: [usize; 2],
     /// The stream offsets of the roots the circuit ports (those a call the contract encodes names), in order.
     pub roots_at: Vec<usize>,
+    /// The stream's length: π1's, or with a cut the extended stream's (`crate::side::CutPlan::extended`).
+    pub stream_len: usize,
+    /// With a cut, each side scalar's bytes in the extended stream (`CutPlan::scalars`).
+    pub side_scalars: Vec<(u32, u8)>,
 }
 
 /// The values of a big-endian integer of `nbytes` bytes starting at byte `first`, as `(exponent, bit)`.
@@ -271,7 +277,7 @@ pub fn pi2_traced(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> (Compi
 /// [`pi2_traced`] with π1's claims `hashed` hashed in it (it must fit `2^FIT_LOG_N`): the one setup commitment's
 /// circuit (`pi2::one_setup`), which hashes `C1`'s and `C2`'s claims and leaves `F`'s to the contract.
 pub fn pi2_traced_hashing(recorded: &Recorded, inputs: &Inputs, hashed: &[usize], log_width: u8) -> (Compiled, Trace) {
-    let (compiled, trace) = compile_hashing(recorded, inputs, true, hashed, log_width);
+    let (compiled, trace) = compile_hashing(recorded, inputs, true, hashed, log_width, None);
     assert!(
         compiled.finished.stats.log_n <= FIT_LOG_N,
         "π2's circuit fits 2^{FIT_LOG_N} positions"
@@ -281,7 +287,56 @@ pub fn pi2_traced_hashing(recorded: &Recorded, inputs: &Inputs, hashed: &[usize]
 
 /// `recorded` compiled with π1's claims `hashed` hashed in it, whether it fits or not: for the layouts' counts.
 pub fn pi2_with(recorded: &Recorded, inputs: &Inputs, hashed: &[usize], log_width: u8) -> Compiled {
-    compile_hashing(recorded, inputs, false, hashed, log_width).0
+    compile_hashing(recorded, inputs, false, hashed, log_width, None).0
+}
+
+/// π2's circuit for a hybrid cut (`crate::side`, docs/pareto.md p2 and p5): the contract encodes and hashes π1's
+/// claims (none hashed here) and computes the cut's runs of π1's chain; `inputs.stream` is the extended stream
+/// (`CutPlan::extended`). Panics unless it fits the cut's `2^log_n` positions.
+pub fn pi2_cut(recorded: &Recorded, inputs: &Inputs, log_width: u8, cut: &CutPlan) -> Compiled {
+    pi2_cut_traced(recorded, inputs, log_width, cut, false).0
+}
+
+/// [`pi2_cut`], whether it fits or not: for the cuts' counts.
+pub fn pi2_with_cut(recorded: &Recorded, inputs: &Inputs, log_width: u8, cut: &CutPlan) -> Compiled {
+    compile_hashing(recorded, inputs, false, &[], log_width, Some(cut)).0
+}
+
+/// [`pi2_cut`], with its [`Trace`] if `keep`.
+pub fn pi2_cut_traced(
+    recorded: &Recorded,
+    inputs: &Inputs,
+    log_width: u8,
+    cut: &CutPlan,
+    keep: bool,
+) -> (Compiled, Option<Trace>) {
+    let (compiled, trace) = compile_hashing(recorded, inputs, keep, &[], log_width, Some(cut));
+    let stats = &compiled.finished.stats;
+    assert!(
+        stats.log_n <= cut.cut.log_n(),
+        "the cut's circuit does not fit 2^{}: 2^{} ({} positions used)",
+        cut.cut.log_n(),
+        stats.log_n,
+        stats.positions_used
+    );
+    (compiled, trace)
+}
+
+/// The cut's plan for `recorded` (π1's program IV `program_iv`).
+pub fn cut_plan(recorded: &Recorded, program_iv: &[u8; 32], cut: crate::side::Cut) -> CutPlan {
+    cut_plan_with(recorded, program_iv, cut, cut.segments())
+}
+
+/// [`cut_plan`] with other segments of π1's chain than the cut's.
+pub fn cut_plan_with(
+    recorded: &Recorded,
+    program_iv: &[u8; 32],
+    cut: crate::side::Cut,
+    segments: Vec<std::ops::Range<usize>>,
+) -> CutPlan {
+    let (g, _) = expand(&recorded.graph);
+    let prefix = [&NAME[..], &recorded.iv(program_iv)[..]].concat();
+    CutPlan::with_segments(cut, segments, &g, recorded.stream_len, &prefix)
 }
 
 /// Where a given word (a free value's, a self-referential slot's) comes from: the inputs' bits and bytes.
@@ -338,7 +393,7 @@ fn compile(
     let claims = calls(recorded).len();
     let mut hashed: Vec<usize> = HASHED_CLAIMS.into_iter().filter(|&ci| ci < claims).collect();
     loop {
-        let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed, log_width);
+        let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed, log_width, None);
         let stats = &compiled.finished.stats;
         if stats.log_n <= FIT_LOG_N && stats.positions_used <= max_positions {
             return (compiled, trace);
@@ -362,12 +417,15 @@ fn compile_hashing(
     keep: bool,
     hashed_claims: &[usize],
     log_width: u8,
+    cut: Option<&CutPlan>,
 ) -> (Compiled, Option<Trace>) {
     let mut given: Vec<(Value, Given)> = Vec::new();
     let (g, map) = expand(&recorded.graph);
     let pi1_iv = recorded.iv(&inputs.program_iv);
     let stream = inputs.stream;
-    assert_eq!(stream.len(), recorded.stream_len);
+    assert_eq!(stream.len(), cut.map_or(recorded.stream_len, |c| c.stream_len));
+    // With a cut, the nodes the contract computes (`crate::side`): π2 takes the values it reads of them as given.
+    let on_chain = |id: u32| cut.is_some_and(|c| c.contract[id as usize]);
     // Each π1 claim's words in the claim's order: its root, its out-of-domain answer, its point, its value.
     let call_words: Vec<Vec<Word>> = calls(recorded).iter().map(|claim| claim.words()).collect();
     let mapped = |w: &Word| match *w {
@@ -380,15 +438,44 @@ fn compile_hashing(
         recorded.graph.nonzero.is_empty(),
         "π1's verifier checks nothing nonzero"
     );
+    // With a cut, a claim's word the contract has (a value it computes, a pair's coordinate of one, a segment's
+    // scalar) is the side scalar's (`CallWord::Side`, `CallWord::SidePair`), not π2's.
+    let side_word = |id: u32| -> Option<CallWord> {
+        let c = cut?;
+        if let Some((z, coordinate)) = pair_coordinate(&g, id)
+            && on_chain(z)
+        {
+            return Some(CallWord::SidePair {
+                side: c.given_elements[&z].0,
+                coordinate,
+            });
+        }
+        if on_chain(id) {
+            return Some(CallWord::Side(c.given_elements[&id].0));
+        }
+        match g.nodes[id as usize] {
+            Node::Input { offset, .. } => c.reads.get(&offset).map(|&i| CallWord::Side(i)),
+            _ => None,
+        }
+    };
     let outputs = call_words
         .iter()
         .flatten()
         .filter_map(|w| match w {
-            Word::Node(id) => Some(*id),
+            Word::Node(id) if side_word(*id).is_none() => Some(*id),
             _ => None,
         })
-        .chain(zero.iter().copied());
-    let live = live(&g, outputs);
+        .chain(zero.iter().copied())
+        .chain(cut.into_iter().flat_map(|c| c.exported.iter().map(|&(h, _)| h)));
+    if cut.is_some() {
+        assert!(hashed_claims.is_empty(), "with a cut, the contract hashes π1's claims");
+        for &id in &zero {
+            assert!(!on_chain(id), "no check on chain");
+        }
+    }
+    let live = live_until(&g, outputs, &on_chain);
+    // Compiled in π2's circuit: live, and not the contract's.
+    let in_pi2 = |id: usize| live[id] && !on_chain(id as u32);
 
     let mut b = Builder::new(log_width);
     let mut sponge = Sponge::new(&mut b);
@@ -403,7 +490,7 @@ fn compile_hashing(
     let mut first_block = vec![false; stream.len()];
     for (id, node) in g.nodes.iter().enumerate() {
         if let Node::Hash(_, from, to) = *node
-            && live[id]
+            && in_pi2(id)
         {
             let (from, to) = (from as usize, to as usize);
             hashed[from..to].fill(true);
@@ -415,8 +502,23 @@ fn compile_hashing(
     let mut bit_self: Vec<Option<Value>> = vec![None; 8 * stream.len()];
     let mut bit_copy: Vec<Option<Value>> = vec![None; 8 * stream.len()];
     let mut free_bits = [0usize; 2];
+    // With a cut, a segment's integer read by π2 (`C1`'s row counts, their bit fields π2's): free bits, packed into
+    // the read's limb, which a side port binds.
+    if let Some(c) = cut {
+        for (&at, &len) in &c.ints {
+            for i in at as usize..at as usize + len as usize {
+                for j in 0..8 {
+                    let v = bools.bit(&mut b, stream[i] >> j & 1 == 1);
+                    bit_self[8 * i + j] = Some(v);
+                    given.push((v, Given::StreamBit((8 * i + j) as u32)));
+                    free_bits[1] += 1;
+                }
+                hashed[i] = true;
+            }
+        }
+    }
     for (i, &byte) in stream.iter().enumerate() {
-        if !hashed[i] {
+        if !hashed[i] || bit_self[8 * i].is_some() {
             continue;
         }
         for j in 0..8 {
@@ -454,7 +556,7 @@ fn compile_hashing(
     let mut lanes_of: BTreeMap<u32, usize> = BTreeMap::new();
     for (id, node) in g.nodes.iter().enumerate() {
         if let Node::Wide(h, k) = *node
-            && live[id]
+            && in_pi2(id)
         {
             let lanes = lanes_of.entry(h).or_insert(STATE_LANES);
             *lanes = (*lanes).max(STATE_LANES + 3 * k as usize);
@@ -468,17 +570,43 @@ fn compile_hashing(
             .flat_map(|byte| (0..8).map(move |j| if byte >> j & 1 == 1 { Bit::One } else { Bit::Zero }))
             .collect()
     };
+    // The contract's states π2's hashes absorb: free bits of the extended stream's tail, packed into a five-limb port
+    // as a root (`Source::SideRoot`).
+    let mut side_ports: Vec<(Vec<Value>, Source)> = Vec::new();
     for (id, node) in g.nodes.iter().enumerate() {
         match *node {
-            Node::Seed if live[id] => {
+            Node::Seed if in_pi2(id) => {
                 let mut message = constant_bits(&NAME);
                 message.extend(constant_bits(&pi1_iv));
                 message.extend(public_copy.iter().map(|&c| Bit::V(c)));
                 digests.insert(id as u32, sponge.chain_lanes(&mut b, &message, STATE_LANES));
             }
-            Node::Hash(s, from, to) if live[id] => {
-                let state = &digests[&s];
-                let mut message: Vec<Bit> = state.iter().map(|&v| Bit::V(v)).collect();
+            Node::Hash(s, from, to) if in_pi2(id) => {
+                let mut message: Vec<Bit> = match cut.and_then(|c| c.given_states.get(&s)) {
+                    None => digests[&s].iter().map(|&v| Bit::V(v)).collect(),
+                    Some(&(index, at)) => {
+                        let at = at as usize;
+                        let (bits, copies): (Vec<Value>, Vec<Value>) = (0..8 * STATE_BYTES)
+                            .map(|k| {
+                                let (v, c) = bools.bit_and_copy(&mut b, stream[at + k / 8] >> (k % 8) & 1 == 1);
+                                given.push((v, Given::StreamBit((8 * at + k) as u32)));
+                                free_bits[1] += 1;
+                                (v, c)
+                            })
+                            .unzip();
+                        let limbs: Vec<Value> = (0..ROOT_BYTES / 8)
+                            .map(|l| {
+                                packer.pack(
+                                    &mut b,
+                                    &mut sponge.constants,
+                                    &be_bits(&|i| bits[i], ROOT_BYTES - 8 - 8 * l, 8),
+                                )
+                            })
+                            .collect();
+                        side_ports.push((limbs, Source::SideRoot(index)));
+                        copies.into_iter().map(Bit::V).collect()
+                    }
+                };
                 for i in from as usize..to as usize {
                     for j in 0..8 {
                         let k = 8 * i + j;
@@ -509,7 +637,7 @@ fn compile_hashing(
     // Uses left of each node, for choosing which operand ends at a unit.
     let mut uses = vec![0usize; g.nodes.len()];
     for (id, node) in g.nodes.iter().enumerate() {
-        if !live[id] {
+        if !in_pi2(id) {
             continue;
         }
         if let Node::Add(a, c) | Node::Mul(a, c) = *node {
@@ -528,6 +656,22 @@ fn compile_hashing(
             continue;
         }
         let id = id as u32;
+        // A challenge the contract computes: free limbs of the extended stream's tail, ported (`Source::Side`).
+        if on_chain(id) {
+            if let Some(&(index, at)) = cut.and_then(|c| c.given_elements.get(&id)) {
+                let bytes = &stream[at as usize..at as usize + 24];
+                let be = |r: &[u8]| r.iter().fold(0u64, |acc, &x| acc << 8 | x as u64);
+                let words = [be(&bytes[16..24]), be(&bytes[8..16]), be(&bytes[0..8])];
+                let l = words.map(|w| b.free(K(w)));
+                for (limb, &v) in l.iter().enumerate() {
+                    given.push((v, Given::Limb { offset: at, limb: limb as u8 }));
+                }
+                side_ports.push((l.to_vec(), Source::Side(index)));
+                limbs.insert(id, l);
+                endable.insert(id, false);
+            }
+            continue;
+        }
         let zero_pair = |b: &mut Builder, consts: &mut Constants| [consts.fresh(b, K(0)), consts.fresh(b, K(0))];
         let (l, can_end): (Limbs, bool) = match *node {
             Node::Const([c0, c1, c2]) => (
@@ -659,6 +803,7 @@ fn compile_hashing(
             }
             Node::Seed | Node::Hash(..) => continue,
             Node::RingWeight(..) => unreachable!("expanded"),
+            Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) | Node::CalldataSum(..) => unreachable!("π1's graph"),
         };
         limbs.insert(id, l);
         endable.insert(id, can_end);
@@ -828,11 +973,13 @@ fn compile_hashing(
     let mut root_of: BTreeMap<usize, u32> = BTreeMap::new();
     // The roots a call the contract encodes names (a hashed claim's root is the circuit's alone).
     let encoded = |ci: &usize| !hashed_claims.contains(ci);
+    // A root in a segment is the side region's (`CallWord::SideRoot`).
+    let side_root = |at: usize| cut.and_then(|c| c.roots.get(&(at as u32)).copied());
     let named: Vec<usize> = (0..call_words.len())
         .filter(encoded)
         .flat_map(|ci| call_words[ci].iter())
         .filter_map(|w| match *w {
-            Word::Stream(at) => Some(at),
+            Word::Stream(at) if side_root(at).is_none() && (at < 32 || side_root(at - 32).is_none()) => Some(at),
             _ => None,
         })
         .collect();
@@ -866,10 +1013,15 @@ fn compile_hashing(
             words.push(match *w {
                 // A constant: the setup commitment's root and out-of-domain answer, a constant element.
                 Word::Const(bytes) => CallWord::Const(bytes),
-                Word::Stream(at) => match root_of.get(&at) {
-                    Some(&i) => CallWord::Root(i),
-                    None => CallWord::RootTail(root_of[&(at - 32)]),
+                Word::Stream(at) => match (root_of.get(&at), side_root(at)) {
+                    (Some(&i), _) => CallWord::Root(i),
+                    (None, Some(i)) => CallWord::SideRoot(i),
+                    (None, None) => match side_root(at - 32) {
+                        Some(i) => CallWord::SideRootTail(i),
+                        None => CallWord::RootTail(root_of[&(at - 32)]),
+                    },
                 },
+                Word::Node(id) if side_word(id).is_some() => side_word(id).expect("a side word"),
                 Word::Node(id) => match (g.nodes[id as usize], pair_coordinate(&g, id)) {
                     (Node::Const([c0, c1, c2]), _) => CallWord::Const(super::spec::element_word(E::new(c0, c1, c2))),
                     // π1's paired batch: a pair's coordinate, its challenge the port (univariate docs/pi1.md).
@@ -896,6 +1048,73 @@ fn compile_hashing(
     }
     for (e, &id) in element_nodes.iter().enumerate() {
         ports.port(&mut b, &limbs[&id], Source::Element(e as u32));
+    }
+    let mut side_scalars: Vec<(u32, u8)> = Vec::new();
+    if let Some(c) = cut {
+        // The segments' scalars π2 reads (free limbs: no hash of π2's absorbs them), bound to the side region's: every
+        // read of a segment's bytes π2 uses is one, or a value would sit unbound.
+        let segment_bytes: Vec<(u32, u32)> = (g.nodes.iter().enumerate())
+            .filter_map(|(id, node)| match *node {
+                Node::Hash(_, from, to) if on_chain(id as u32) => Some((from, to)),
+                _ => None,
+            })
+            .collect();
+        for (id, node) in g.nodes.iter().enumerate() {
+            if let Node::Input { offset, .. } = *node
+                && in_pi2(id)
+                && segment_bytes.iter().any(|&(from, to)| (from..to).contains(&offset))
+            {
+                assert!(c.reads.contains_key(&offset), "π2's read at {offset} of a segment is a side read");
+            }
+        }
+        for (id, node) in g.nodes.iter().enumerate() {
+            if let Node::Input { offset, .. } = *node
+                && in_pi2(id)
+                && let Some(&index) = c.reads.get(&offset)
+            {
+                side_ports.push((limbs[&(id as u32)].to_vec(), Source::Side(index)));
+            }
+        }
+        // The segments' input states, π2's: its hashes' states packed as roots.
+        for &(h, index) in &c.exported {
+            let d = &digests[&h];
+            let root: Vec<Value> = (0..ROOT_BYTES / 8)
+                .map(|l| packer.pack(&mut b, &mut sponge.constants, &be_bits(&|i| d[i], ROOT_BYTES - 8 - 8 * l, 8)))
+                .collect();
+            side_ports.push((root, Source::SideRoot(index)));
+        }
+        // The side elements in wide ports: runs of consecutive side scalars, up to a row's worth each.
+        let wide = (b.width() - 1) / 3;
+        let (mut elements, others): (Vec<_>, Vec<_>) =
+            side_ports.into_iter().partition(|(_, s)| matches!(s, Source::Side(_)));
+        elements.sort_by_key(|(_, s)| match s {
+            Source::Side(i) => *i,
+            _ => unreachable!(),
+        });
+        let index = |s: &Source| match s {
+            Source::Side(i) => *i,
+            _ => unreachable!(),
+        };
+        let mut k = 0;
+        while k < elements.len() {
+            let first = index(&elements[k].1);
+            let mut end = k + 1;
+            while end < elements.len() && end - k < wide && index(&elements[end].1) == first + (end - k) as u32 {
+                end += 1;
+            }
+            if end - k == 1 {
+                ports.port(&mut b, &elements[k].0, elements[k].1);
+            } else {
+                let limbs: Vec<Value> = elements[k..end].iter().flat_map(|(l, _)| l.iter().copied()).collect();
+                ports.port(&mut b, &limbs, Source::SideWide(first, (end - k) as u8));
+            }
+            k = end;
+        }
+        for (limbs, source) in &others {
+            ports.port(&mut b, limbs, *source);
+        }
+        b.side = Some(c.side.clone());
+        side_scalars = c.scalars.clone();
     }
     b.calls = circuit_calls;
     b.hashed = hashed_claims.iter().map(|&ci| ci as u32).collect();
@@ -929,7 +1148,10 @@ fn compile_hashing(
             roots,
             elements,
             claim_hashes,
+            side: crate::side::side_values(&side_scalars, stream),
         },
+        stream_len: stream.len(),
+        side_scalars,
         finished,
         pi1_iv,
         expanded: g,
@@ -956,15 +1178,21 @@ fn operands(graph: &Graph, node: Node) -> Vec<u32> {
         Node::Low(h) | Node::Wide(h, _) | Node::Bits(h, _, _) => vec![h],
         Node::RingWeight(k, _) => graph.kernels[k as usize].clone(),
         Node::Const(_) | Node::Statement(_) | Node::Input { .. } | Node::Seed => vec![],
+        Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) | Node::CalldataSum(..) => panic!("π1's graph has no side chain"),
     }
 }
 
 /// The nodes `outputs` read, through their operands.
 pub fn live(graph: &Graph, outputs: impl IntoIterator<Item = u32>) -> Vec<bool> {
+    live_until(graph, outputs, &|_| false)
+}
+
+/// [`live`], not reading through the nodes `stop` (they are live, their operands not for them).
+fn live_until(graph: &Graph, outputs: impl IntoIterator<Item = u32>, stop: &dyn Fn(u32) -> bool) -> Vec<bool> {
     let mut live = vec![false; graph.nodes.len()];
     let mut stack: Vec<u32> = outputs.into_iter().collect();
     while let Some(id) = stack.pop() {
-        if std::mem::replace(&mut live[id as usize], true) {
+        if std::mem::replace(&mut live[id as usize], true) || stop(id) {
             continue;
         }
         stack.extend(operands(graph, graph.nodes[id as usize]));

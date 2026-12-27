@@ -157,6 +157,7 @@ pub struct Builder {
     given: BTreeMap<Value, K>,
     pub calls: Vec<Vec<CallWord>>,
     pub hashed: Vec<u32>,
+    pub side: Option<crate::side::SideSpec>,
 }
 
 /// The finished layout: the circuit, its honest witness, and its counts.
@@ -186,6 +187,7 @@ impl Builder {
             given: BTreeMap::new(),
             calls: Vec::new(),
             hashed: Vec::new(),
+            side: None,
         }
     }
 
@@ -488,7 +490,13 @@ impl Builder {
         for &r in &self.row_region {
             count[r as usize] += 1;
         }
-        let padded = pad_counts(&count, &self.regions);
+        // A hybrid cut's circuit (`crate::side`) takes the fewest selector pairs (its contract within EIP-170); D8t's
+        // and S32's the greedy's, as deployed.
+        let padded = if self.side.is_some() {
+            pad_counts_fewest_pairs(&count, &self.regions)
+        } else {
+            pad_counts(&count, &self.regions)
+        };
         // A padding row pushes its formulas' constants, which no pull takes: so a region with a constant formula (the
         // `one` region, `keccak::Constants::close`) must not be padded, or the copy argument would not hold.
         for (r, region) in self.regions.iter().enumerate() {
@@ -672,6 +680,7 @@ impl Builder {
             ports,
             calls: std::mem::take(&mut self.calls),
             hashed: std::mem::take(&mut self.hashed),
+            side: self.side.take(),
         };
         stats.pairs = circuit.pairs().len();
         stats.rows_in_blocks = padded.iter().sum();
@@ -798,6 +807,50 @@ pub fn pad_counts(count: &[usize], regions: &[Region]) -> Vec<usize> {
         k[best] = step(best, k[best]).0;
     }
     count.iter().zip(&k).map(|(&c, &k)| pad(c, k)).collect()
+}
+
+/// Each region's rows padded to the fewest selector pairs (each block of a region a pair per role that is not a
+/// forward) within the `2^L` rows the unpadded layout needs: exactly, over each region's digit counts (a Pareto front
+/// of rows against pairs, region by region). Port regions are not padded. The hybrid cuts' layouts (`crate::side`),
+/// whose circuits fill `2^L` closely: the verifier's indicators are a fraction a pair.
+pub fn pad_counts_fewest_pairs(count: &[usize], regions: &[Region]) -> Vec<usize> {
+    let total: usize = count.iter().sum();
+    let budget = total.max(1).next_power_of_two();
+    let mut front: Vec<(usize, usize, Vec<usize>)> = vec![(0, 0, Vec::new())];
+    for (r, &c) in count.iter().enumerate() {
+        let roles = regions[r].roles.iter().filter(|f| **f != Formula::Forward).count();
+        let port = regions[r].roles.iter().any(|f| matches!(f, Formula::Port(_)));
+        // A region whose formulas push constants (the `one` region) is not padded: its padding rows would push them.
+        let constant = (regions[r].roles.iter()).any(|f| matches!(f, Formula::Expr(p) if p.constant != K(0)));
+        let options: Vec<usize> = if port || roles == 0 || constant {
+            vec![c]
+        } else {
+            (c.count_ones().min(1)..=c.count_ones()).map(|k| pad(c, k)).collect()
+        };
+        let mut next: Vec<(usize, usize, Vec<usize>)> = Vec::new();
+        for (rows, pairs, chosen) in &front {
+            for &o in &options {
+                if rows + o <= budget {
+                    let mut chosen = chosen.clone();
+                    chosen.push(o);
+                    next.push((rows + o, pairs + roles * o.count_ones() as usize, chosen));
+                }
+            }
+        }
+        next.sort_by_key(|e| (e.0, e.1));
+        let mut best = usize::MAX;
+        next.retain(|e| {
+            let keep = e.1 < best;
+            best = best.min(e.1);
+            keep
+        });
+        front = next;
+    }
+    front
+        .into_iter()
+        .min_by_key(|e| (e.1, e.0))
+        .expect("the unpadded layout fits")
+        .2
 }
 
 /// Units of `size` consecutive roles, packed `per_row` to a row of one region: the next free unit.

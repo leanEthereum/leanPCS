@@ -134,6 +134,7 @@ fn trace_to_recursion() {
             log_width,
             fast,
             files,
+            cut: leanvm_rec::side::Cut::from_env(),
             one_setup: leanvm_rec::pi2::one_setup::from_env(),
         };
         let pipeline = Pipeline::new(std::path::Path::new(&dir), options).expect("a trace");

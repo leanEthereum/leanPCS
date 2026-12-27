@@ -77,6 +77,9 @@ fn source_text(s: Source) -> String {
         Source::Zero => "Z".into(),
         Source::Pad => "P".into(),
         Source::ClaimHash(i) => format!("H {i}"),
+        Source::Side(i) => format!("X {i}"),
+        Source::SideRoot(i) => format!("XR {i}"),
+        Source::SideWide(i, n) => format!("XW {i} {n}"),
     }
 }
 
@@ -114,6 +117,9 @@ pub fn circuit_text(c: &Circuit) -> String {
                 CallWord::RootTail(i) => format!(" T{i}"),
                 CallWord::Element(i) => format!(" E{i}"),
                 CallWord::Pair { element, coordinate } => format!(" Q{element}:{coordinate}"),
+                CallWord::Side(_) | CallWord::SidePair { .. } | CallWord::SideRoot(_) | CallWord::SideRootTail(_) => {
+                    panic!("no hybrid cut here")
+                }
             })
             .collect();
         writeln!(o, "call {}{words}", call.len()).unwrap();
@@ -406,6 +412,7 @@ impl<'a> Audit<'a> {
                 }
                 Source::Element(i) => public.elements[i as usize] = E::new(limbs[0], limbs[1], limbs[2]),
                 Source::Zero | Source::Pad => {}
+                Source::Side(_) | Source::SideRoot(_) | Source::SideWide(..) => panic!("no hybrid cut here"),
             }
         }
         public

@@ -130,6 +130,7 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
             Source::Zero => "Z".to_string(),
             Source::Pad => "D".to_string(),
             Source::ClaimHash(i) => format!("H{i}"),
+            Source::Side(_) | Source::SideRoot(_) | Source::SideWide(..) => panic!("no hybrid cut in the Lean's circuits"),
         };
         writeln!(out, "PORT {} {source}", p.position).unwrap();
     }
@@ -142,6 +143,9 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
                 CallWord::RootTail(i) => format!("T{i}"),
                 CallWord::Element(i) => format!("L{i}"),
                 CallWord::Pair { element, coordinate } => format!("P{element}:{coordinate}"),
+                CallWord::Side(_) | CallWord::SidePair { .. } | CallWord::SideRoot(_) | CallWord::SideRootTail(_) => {
+                    panic!("no hybrid cut here")
+                }
             })
             .collect();
         writeln!(out, "CALL {}", words.join(" ")).unwrap();

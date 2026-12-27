@@ -40,7 +40,7 @@ use pcs_claim::lean_pcs::Root as Hash;
 use primitives::field::F192;
 
 use super::circuit::{Circuit, Read};
-use super::verifier::{CLAIM_BYTES, KEY_BYTES, Pi2Stack, Reduced, Spec, reduce, verify};
+use super::verifier::{CLAIM_BYTES, KEY_BYTES, Pi2Stack, Reduced, Spec, reduce_with, verify};
 use crate::circuit::spec::CallWord;
 
 /// What the contract is built for: the circuit's verifier, its IV, the setup's commitment, and π1's calls. Built by
@@ -99,7 +99,8 @@ pub fn record_verifier(spec: &Spec) -> Recorded {
     let ((reduced, stream_len, roots_at, reads), graph) = record(|| {
         let mut recorder = Recorder::new();
         let statement = Recorder::statement();
-        let reduced = reduce(spec, statement, &mut recorder).expect("a recorder rejects nothing");
+        let reduced = reduce_with(spec, statement, &mut recorder, |side, base| side.record(base))
+            .expect("a recorder rejects nothing");
         (
             reduced,
             recorder.cursor as usize,
@@ -141,6 +142,25 @@ fn claim_words<T: Copy, W: Clone>(
 ) -> Vec<Fields<W>> {
     let (_, elements) = read_indices(inst.spec);
     let roots = inst.spec.reads.iter().filter(|r| **r == Read::Root).count();
+    // A hybrid cut's side scalars: side scalar `i` is the public scalar `side_base + i`; a side root's stream offset.
+    let (side_base, side_roots) = match &inst.spec.side {
+        None => (0, std::collections::BTreeMap::new()),
+        Some(side) => {
+            let own = &inst.spec.reads[..inst.spec.reads.len() - side.reads.len()];
+            let base = 4 + own.iter().map(|r| r.scalars()).sum::<usize>();
+            let mut at = own.iter().map(|r| r.bytes()).sum::<usize>();
+            let mut scalar = 0u32;
+            let mut roots = std::collections::BTreeMap::new();
+            for r in &side.reads {
+                if *r == Read::Root {
+                    roots.insert(scalar, at);
+                }
+                scalar += r.scalars() as u32;
+                at += r.bytes();
+            }
+            (base, roots)
+        }
+    };
     let word = |w: &CallWord| match *w {
         CallWord::Const(bytes) => constant(bytes),
         CallWord::Root(i) => stream(roots_at[i as usize]),
@@ -149,6 +169,12 @@ fn claim_words<T: Copy, W: Clone>(
         CallWord::Pair { element, coordinate } => {
             scalar(reduced.pair_points[elements[element as usize]][coordinate as usize])
         }
+        CallWord::Side(i) => scalar(reduced.public[side_base + i as usize]),
+        CallWord::SidePair { side, coordinate } => {
+            scalar(reduced.pair_points[side_base + side as usize][coordinate as usize])
+        }
+        CallWord::SideRoot(i) => stream(side_roots[&i]),
+        CallWord::SideRootTail(i) => stream(side_roots[&i] + 32),
     };
     let mut out: Vec<Fields<W>> = inst
         .pi1
@@ -245,7 +271,9 @@ fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
         stream_len: recorded.stream_len,
         measure,
         claim_key: Some(KEY_BYTES as u8),
-        compact: false,
+        // A hybrid verifier's contract is built for size (EIP-170); D8t's and S32's as before.
+        compact: inst.spec.side.is_some(),
+        compact_statement: inst.spec.side.is_some(),
     }
 }
 

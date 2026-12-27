@@ -10,6 +10,9 @@
 //! its witness replayed while π1's openings run, then its proof waits for them (overlapping them was no faster, on x86
 //! and on phones: `docs/prover.md`). [`Pipeline::opened`] lists a proof's six
 //! claims with their openings, [`Pipeline::contract_statement`] runs π2's contract on it (`examples/recursion_statement.rs`).
+//!
+//! With `PI2_PIOP=sumcheck` ([`crate::pi2z::from_env`]), π2 is the sumcheck π2 (`crate::pi2z`, `docs/pi2z.md`) on the
+//! same circuit: its setup, proof and openings ([`Pi2Setup::Sumcheck`]); the contract is `pi2::contract`'s.
 
 use leanvm_statement::transcript::Iv;
 use std::path::Path;
@@ -48,6 +51,8 @@ pub struct Options {
     /// With the low-memory provers, π2's big tables in files in the system's temporary directory
     /// (`prover::Setup::map_files`: file pages, which iOS does not count and Android can drop; for phones of 4 GB).
     pub files: bool,
+    /// A hybrid cut (`crate::side`, docs/pareto.md p2 and p5), or none (the deployed recursion).
+    pub cut: Option<crate::side::Cut>,
     /// One setup commitment `G` for π1's `F` and π2's setup (`pi2::one_setup`, `PI2_SETUP=one`): five claims, not six.
     pub one_setup: bool,
 }
@@ -60,6 +65,36 @@ pub struct SetupTimes {
     pub pi1: f64,
     pub pi2: f64,
     pub planned: f64,
+}
+
+/// π2's setup commitment and what its prover keeps: the quotient π2's (`pi2::prover`) or the sumcheck π2's
+/// (`pi2z::prover`).
+pub enum Pi2Setup {
+    Quotient(Setup),
+    Sumcheck(crate::pi2z::prover::Setup),
+}
+
+impl Pi2Setup {
+    /// π2's own setup commitment's root. **Panics with one setup commitment** ([`Options::one_setup`]: p3, and p6 with
+    /// the sumcheck π2): π2's setup is then `G`'s stack, whose commitment is [`Pipeline::g`]'s (`GSetup::root`).
+    pub fn root(&self) -> Hash {
+        match self {
+            Self::Quotient(s) => s.root(),
+            Self::Sumcheck(s) => s.root(),
+        }
+    }
+
+    /// π2's own setup commitment's out-of-domain answer. Panics with one setup commitment, as [`Pi2Setup::root`].
+    pub fn ood(&self) -> primitives::field::F192 {
+        match self {
+            Self::Quotient(s) => s.ood(),
+            Self::Sumcheck(s) => s.ood(),
+        }
+    }
+
+    fn has_files(&self) -> bool {
+        matches!(self, Self::Quotient(s) if s.has_files())
+    }
 }
 
 /// The per-circuit setup, and the trace it proves.
@@ -75,7 +110,7 @@ pub struct Pipeline {
     plan: WitnessPlan,
     pub circuit: Circuit,
     spec: Spec,
-    pub setup: Setup,
+    pub setup: Pi2Setup,
     /// With [`Options::one_setup`], `G` (`F`'s stack and `σ`'s, committed once).
     pub g: Option<GSetup>,
     iv: Iv,
@@ -87,6 +122,8 @@ pub struct Pipeline {
     /// π2's circuit: its rows, positions, the positions used and π1's claims it hashes.
     pub described: String,
     pub times: SetupTimes,
+    /// The hybrid cut's plan, if any.
+    pub cut: Option<crate::side::CutPlan>,
 }
 
 /// One proof's times, in seconds from its start (`streamed`, `pi1_done`, `total`) or of π2's steps.
@@ -234,7 +271,7 @@ struct Pi2Side {
     plan: WitnessPlan,
     circuit: Circuit,
     spec: Spec,
-    setup: Setup,
+    setup: Pi2Setup,
     g: Option<GSetup>,
     iv: Iv,
     pi1_iv: Iv,
@@ -244,11 +281,12 @@ struct Pi2Side {
     /// Seconds: all of it; the circuit and plan.
     secs: f64,
     planned: f64,
+    cut: Option<crate::side::CutPlan>,
 }
 
 /// What π2's setup makes of the compiled circuit, its witness plan apart: the adapted circuit, its spec, the setup
 /// commitment, the circuit's digest, the IV, and with one setup commitment `G`.
-type Made = (Circuit, Spec, Setup, [u8; 32], Iv, Option<GSetup>);
+type Made = (Circuit, Spec, Pi2Setup, [u8; 32], Iv, Option<GSetup>);
 
 impl Pi2Side {
     /// `overlapped`: the witness plan made while the rest is made of the compiled circuit (its adapted form, spec,
@@ -262,7 +300,10 @@ impl Pi2Side {
     ) -> std::io::Result<Self> {
         // π2's circuit and its witness plan depend on π1's verifier only: compiled on a zero stream.
         let started = Instant::now();
-        let zeros = vec![0u8; recorded.stream_len];
+        let cut = options
+            .cut
+            .map(|c| crate::circuit::compile::cut_plan(recorded, &PROGRAM_IV, c));
+        let zeros = vec![0u8; cut.as_ref().map_or(recorded.stream_len, |c| c.stream_len)];
         let inputs = Inputs {
             program_iv: PROGRAM_IV,
             public,
@@ -271,6 +312,26 @@ impl Pi2Side {
         // What the setup makes of the compiled circuit, its witness plan apart.
         let rest = |compiled: &Compiled| -> std::io::Result<Made> {
             let circuit = adapt::adapt(&compiled.finished.circuit);
+            if crate::pi2z::from_env() {
+                let spec = Spec::of(&circuit).with_sumcheck(&circuit);
+                let digest = circuit.digest();
+                if options.one_setup {
+                    // p6: `G` is `F`'s stack and σ's table (not committed alone), as p3's with the quotient π2.
+                    assert_eq!(
+                        compiled.finished.circuit.hashed,
+                        [0, 1],
+                        "F's claim (π1's third) is the encoded one"
+                    );
+                    let mut setup = crate::pi2z::prover::Setup::uncommitted(&circuit);
+                    let roots = pi1_f.roots();
+                    let g = GSetup::new(roots.f, roots.f_ood.into(), &pi1_f.stack.words, &mut setup);
+                    let iv = one_setup::iv(&compiled.pi1_iv, &digest, &g.root(), g.ood(), circuit.log_n);
+                    return Ok((circuit, spec, Pi2Setup::Sumcheck(setup), digest, iv, Some(g)));
+                }
+                let setup = crate::pi2z::prover::Setup::new(&circuit);
+                let iv = prover::iv(&compiled.pi1_iv, &digest, &setup.root(), setup.ood(), circuit.log_n);
+                return Ok((circuit, spec, Pi2Setup::Sumcheck(setup), digest, iv, None));
+            }
             let spec = Spec::of(&circuit);
             let memory = if options.fast {
                 prover::Memory::Fast
@@ -299,26 +360,27 @@ impl Pi2Side {
             let digest = circuit.digest();
             if let Some(g) = g {
                 let iv = one_setup::iv(&compiled.pi1_iv, &digest, &g.root(), g.ood(), circuit.log_n);
-                return Ok((circuit, spec, setup, digest, iv, Some(g)));
+                return Ok((circuit, spec, Pi2Setup::Quotient(setup), digest, iv, Some(g)));
             }
             let iv = prover::iv(&compiled.pi1_iv, &digest, &setup.root(), setup.ood(), circuit.log_n);
-            Ok((circuit, spec, setup, digest, iv, None))
+            Ok((circuit, spec, Pi2Setup::Quotient(setup), digest, iv, None))
         };
         let hashed = options.one_setup.then_some(&one_setup::HASHED[..]);
         let (compiled, plan, planned, rest) = if overlapped {
             let (compiled, plan, rest) =
-                WitnessPlan::compile_hashing_with(recorded, &inputs, hashed, options.log_width, rest);
+                WitnessPlan::compile_variant_with(recorded, &inputs, hashed, cut.as_ref(), options.log_width, rest);
             (compiled, plan, started.elapsed().as_secs_f64(), rest)
         } else {
             let (compiled, plan, ()) =
-                WitnessPlan::compile_hashing_with(recorded, &inputs, hashed, options.log_width, |_| ());
+                WitnessPlan::compile_variant_with(recorded, &inputs, hashed, cut.as_ref(), options.log_width, |_| ());
             let planned = started.elapsed().as_secs_f64();
             let rest = rest(&compiled);
             (compiled, plan, planned, rest)
         };
         let (circuit, spec, setup, digest, iv, g) = rest?;
         let described = format!(
-            "π2's circuit: rows of {}, 2^{} positions ({} used), π1's claims hashed {:?}",
+            "π2's circuit{}: rows of {}, 2^{} positions ({} used), π1's claims hashed {:?}",
+            cut.as_ref().map_or(String::new(), |c| format!(" ({})", c.cut.name())),
             1 << options.log_width,
             compiled.finished.stats.log_n,
             compiled.finished.stats.positions_used,
@@ -338,6 +400,7 @@ impl Pi2Side {
             described,
             secs,
             planned,
+            cut,
         })
     }
 }
@@ -447,6 +510,7 @@ impl Pipeline {
             calls: pi2.calls,
             digest: pi2.digest,
             described: pi2.described,
+            cut: pi2.cut,
             times: SetupTimes {
                 loaded: pi1.loaded,
                 pi1: pi1.secs,
@@ -505,10 +569,13 @@ impl Pipeline {
         );
         let (public_input, values) = adapt::public_values(&public2);
         let claim = crate::pi2::contract::claim_of(&public_input);
+        let Pi2Setup::Quotient(setup) = &self.setup else {
+            panic!("the quotient π2's proof (p3)")
+        };
         let proved = prove(
             &self.circuit,
             &self.spec,
-            &self.setup,
+            setup,
             &self.iv,
             &claim,
             &values,
@@ -518,10 +585,55 @@ impl Pipeline {
             None => (proved, None),
             Some(g) => {
                 let inst = one_setup::Instance::with_iv(&self.spec, g, self.iv, &self.calls);
-                let (proved, one) = one_setup::extend(proved, &inst, g, &self.setup);
+                let (proved, one) = one_setup::extend(proved, &inst, g, setup);
                 (proved, Some(one))
             }
         }
+    }
+
+    /// The quotient π2's setup (`pi2::prover::Setup`; with one setup commitment its stack is `G`'s words). Panics for
+    /// the sumcheck π2's.
+    pub fn quotient_setup(&self) -> &Setup {
+        match &self.setup {
+            Pi2Setup::Quotient(setup) => setup,
+            Pi2Setup::Sumcheck(_) => panic!("the quotient π2's setup"),
+        }
+    }
+
+    /// The sumcheck π2's setup (`pi2z::prover::Setup`; with one setup commitment its stack is `G`'s words). Panics for
+    /// the quotient π2's.
+    pub fn sumcheck_setup(&self) -> &crate::pi2z::prover::Setup {
+        match &self.setup {
+            Pi2Setup::Sumcheck(setup) => setup,
+            Pi2Setup::Quotient(_) => panic!("the sumcheck π2's setup"),
+        }
+    }
+
+    /// The sumcheck π2's proof (`crate::pi2z`) on π1's `stream`, not opened (its tables kept, for the tests'
+    /// evaluations), with one setup commitment the line on `G` ending it (p6).
+    pub fn prove_pi2z(&self, stream: &[u8]) -> crate::pi2z::prover::Proved {
+        let (witness, public2) = adapt::replay(
+            &self.plan,
+            &Inputs {
+                program_iv: PROGRAM_IV,
+                public: self.public,
+                stream,
+            },
+        );
+        let (public_input, values) = adapt::public_values(&public2);
+        let claim = crate::pi2::contract::claim_of(&public_input);
+        let line = self.g.as_ref().map(|g| (g, &self.calls[0][..]));
+        crate::pi2z::prover::prove_line(
+            &self.circuit,
+            &self.spec,
+            self.sumcheck_setup(),
+            &self.iv,
+            &claim,
+            &values,
+            &witness,
+            true,
+            line,
+        )
     }
 
     /// With one setup commitment, the contract's instance (its IV the pipeline's).
@@ -541,6 +653,7 @@ impl Pipeline {
         mark: &(dyn Fn(&'static str) + Sync),
     ) -> Out2 {
         let clock = Instant::now();
+        let stream = &self.pi2_stream(stream);
         let (witness, public2) = adapt::replay(
             &self.plan,
             &Inputs {
@@ -549,7 +662,7 @@ impl Pipeline {
                 stream,
             },
         );
-        let (public_input, values) = adapt::public_values(&public2);
+        let (public_input, values) = self.public_values(&public2);
         let replayed = clock.elapsed().as_secs_f64();
         mark("π2's witness replayed");
         wait();
@@ -559,7 +672,13 @@ impl Pipeline {
         }
         let clock = Instant::now();
         let claim = crate::pi2::contract::claim_of(&public_input);
-        let (c, sp, st, iv) = (&self.circuit, &self.spec, &self.setup, &self.iv);
+        if let Pi2Setup::Sumcheck(st) = &self.setup {
+            return self.prove2_sumcheck(st, &claim, &values, witness, public2, keep_witness, replayed, mark);
+        }
+        let Pi2Setup::Quotient(st) = &self.setup else {
+            unreachable!("the quotient π2's setup")
+        };
+        let (c, sp, iv) = (&self.circuit, &self.spec, &self.iv);
         // Unless kept, the witness is the prover's, which frees it once read (134 MB at `2^24` positions).
         let (proved, witness) = tracing::info_span!("π2: proof").in_scope(|| {
             if keep_witness {
@@ -574,7 +693,7 @@ impl Pipeline {
             Some(g) => {
                 let lap = Instant::now();
                 let inst = one_setup::Instance::with_iv(sp, g, *iv, &self.calls);
-                let (mut proved, one) = one_setup::extend(proved, &inst, g, &self.setup);
+                let (mut proved, one) = one_setup::extend(proved, &inst, g, st);
                 proved.timings.push(("G: the line", lap.elapsed().as_secs_f64()));
                 (proved, Some(one))
             }
@@ -590,10 +709,10 @@ impl Pipeline {
         let (reduced, roots2, openings) = tracing::info_span!("π2: openings").in_scope(|| match (&self.g, &one) {
             (Some(g), Some(one)) => {
                 let reduced = proved.reduced.clone();
-                let (roots, openings) = one_setup::open(proved, one, &self.setup, g);
+                let (roots, openings) = one_setup::open(proved, one, st, g);
                 (reduced, roots, openings)
             }
-            _ => open(proved, &self.setup),
+            _ => open(proved, st),
         });
         let opening = clock.elapsed().as_secs_f64();
         mark("π2's openings");
@@ -610,17 +729,116 @@ impl Pipeline {
         }
     }
 
+    /// The stream π2's witness is replayed on: π1's, or with a cut its extended stream (`side::CutPlan::extended`).
+    pub fn pi2_stream(&self, stream: &[u8]) -> Vec<u8> {
+        match &self.cut {
+            None => stream.to_vec(),
+            Some(cut) => {
+                let seed = leanvm_statement::transcript::chain_seed(&[
+                    &leanvm_univariate::contract::NAME,
+                    &self.pi1_iv,
+                    &self.public,
+                ]);
+                cut.extended(seed, stream)
+            }
+        }
+    }
+
+    /// [`Pipeline::prove2`] for the sumcheck π2 (`crate::pi2z`): its proof (unchecked, as the quotient π2's
+    /// `prove_owned`: the witness is the replayed one) and its openings.
+    #[allow(clippy::too_many_arguments)]
+    fn prove2_sumcheck(
+        &self,
+        setup: &crate::pi2z::prover::Setup,
+        claim: &[u8],
+        values: &[prover::PublicValue],
+        witness: Vec<F64>,
+        public2: PublicInputs,
+        keep_witness: bool,
+        replayed: f64,
+        mark: &(dyn Fn(&'static str) + Sync),
+    ) -> Out2 {
+        use crate::pi2z::prover as z;
+        let clock = Instant::now();
+        let (c, sp, iv) = (&self.circuit, &self.spec, &self.iv);
+        // With one setup commitment (p6), the line through `F`'s claim and the setup's on `G` ends π2's stream.
+        let line = self.g.as_ref().map(|g| (g, &self.calls[0][..]));
+        let proved = tracing::info_span!("π2: proof")
+            .in_scope(|| z::prove_line(c, sp, setup, iv, claim, values, &witness, false, line));
+        let proving = clock.elapsed().as_secs_f64();
+        mark("π2's proof");
+        let timings = proved.timings.clone();
+        let clock = Instant::now();
+        let stream2 = proved.stream.clone();
+        let zspec = sp.sumcheck.as_deref().expect("the sumcheck spec");
+        let one = proved.g.clone().map(|g| ReducedOne {
+            reduced: proved.reduced.clone(),
+            g,
+        });
+        let (reduced, roots2, openings) = tracing::info_span!("π2: openings").in_scope(|| match &self.g {
+            Some(g) => {
+                let reduced = proved.reduced.clone();
+                let (roots, openings) = z::open_line(proved, zspec, setup, g);
+                (reduced, roots, openings)
+            }
+            None => z::open(proved, zspec, setup),
+        });
+        let opening = clock.elapsed().as_secs_f64();
+        mark("π2's openings");
+        Out2 {
+            witness: keep_witness.then_some(witness),
+            public2,
+            stream2,
+            reduced,
+            one,
+            roots2,
+            openings,
+            timings,
+            laps: [replayed, proving, opening],
+        }
+    }
+
+    /// π2's claims of `pass`, in the contract's order (`W`, the setup, `Q` or `H`; with one setup commitment `G`, `W`,
+    /// `Q`).
+    fn claims2(&self, pass: &Pass) -> Vec<PcsClaim> {
+        if let (Some(g), Some(one)) = (&self.g, &pass.one) {
+            // After π1's `C1` and `C2`: `G`, `W`, `Q` (p3) or `H` (p6).
+            return match &self.setup {
+                Pi2Setup::Quotient(_) => one_setup::claims(self.circuit.log_n, one, &pass.roots2, g),
+                Pi2Setup::Sumcheck(_) => {
+                    let z = self.spec.sumcheck.as_deref().expect("the sumcheck spec");
+                    crate::pi2z::prover::claims_line(z, one, &pass.roots2, g)
+                }
+            };
+        }
+        let (root, ood) = (self.setup.root(), self.setup.ood());
+        match &self.setup {
+            Pi2Setup::Quotient(_) => prover::claims(self.circuit.log_n, &pass.reduced, &pass.roots2, &root, ood),
+            Pi2Setup::Sumcheck(_) => {
+                let z = self.spec.sumcheck.as_deref().expect("the sumcheck spec");
+                crate::pi2z::prover::claims(z, &pass.reduced, &pass.roots2, &root, ood)
+            }
+        }
+    }
+
+    /// The public input and π2's public values of `public2` (with a cut, its side region's reads too).
+    pub fn public_values(&self, public2: &PublicInputs) -> ([u8; 32], Vec<prover::PublicValue>) {
+        adapt::public_values_with(public2, self.cut.as_ref().map_or(&[][..], |c| &c.side.reads[..]))
+    }
+
     /// That `pass`'s π2 witness (kept) and public inputs are those of the circuit compiled on its π1 stream
     /// (`circuit::compile::pi2`), and that circuit the cached one. Run it on a thread with a deep stack.
     pub fn check_replay(&self, pass: &Pass) {
+        let stream = self.pi2_stream(&pass.pi1.stream);
         let inputs = Inputs {
             program_iv: PROGRAM_IV,
             public: self.public,
-            stream: &pass.pi1.stream,
+            stream: &stream,
         };
-        let compiled = match self.g {
-            None => pi2(&self.recorded, &inputs, self.options.log_width),
-            Some(_) => {
+        let compiled = match (&self.cut, &self.g) {
+            (Some(cut), _) => crate::circuit::compile::pi2_cut(&self.recorded, &inputs, self.options.log_width, cut),
+            (None, None) => pi2(&self.recorded, &inputs, self.options.log_width),
+            (None, Some(_)) => {
                 crate::circuit::compile::pi2_with(&self.recorded, &inputs, &one_setup::HASHED, self.options.log_width)
             }
         };
@@ -639,20 +857,7 @@ impl Pipeline {
     /// each with its opening.
     pub fn opened(&self, pass: &Pass) -> Vec<(PcsClaim, pcs_claim::lean_pcs::Proof)> {
         let pi1 = pass.pi1.openings.iter().map(|o| (o.claim(), o.proof.clone()));
-        if let (Some(g), Some(one)) = (&self.g, &pass.one) {
-            // π1's `C1` and `C2`, then `G`, `W`, `Q`.
-            let pi2 = one_setup::claims(self.circuit.log_n, one, &pass.roots2, g);
-            return pi1
-                .chain(pi2.into_iter().zip(pass.openings.proofs.iter().cloned()))
-                .collect();
-        }
-        let pi2 = prover::claims(
-            self.circuit.log_n,
-            &pass.reduced,
-            &pass.roots2,
-            &self.setup.root(),
-            self.setup.ood(),
-        );
+        let pi2 = self.claims2(pass);
         pi1.chain(pi2.into_iter().zip(pass.openings.proofs.iter().cloned()))
             .collect()
     }
@@ -682,9 +887,13 @@ impl Pipeline {
 
     /// What the block's openings prove of `pass`'s π2 claims (`prover::verify_openings`).
     pub fn verify_openings(&self, pass: &Pass) -> Result<(), VerifierError> {
-        if let (Some(g), Some(one)) = (&self.g, &pass.one) {
-            let claims = one_setup::claims(self.circuit.log_n, one, &pass.roots2, g);
-            return one_setup::verify_openings(&claims, &pass.openings);
+        if self.g.is_some() {
+            return one_setup::verify_openings(&self.claims2(pass), &pass.openings);
+        }
+        if let Pi2Setup::Sumcheck(_) = &self.setup {
+            let z = self.spec.sumcheck.as_deref().expect("the sumcheck spec");
+            let (root, ood) = (self.setup.root(), self.setup.ood());
+            return crate::pi2z::prover::verify_openings(z, &pass.reduced, &pass.roots2, &root, ood, &pass.openings);
         }
         verify_openings(
             self.circuit.log_n,

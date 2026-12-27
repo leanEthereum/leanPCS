@@ -270,10 +270,10 @@ impl Sponge {
     fn absorb_bytes(&mut self, mut src: usize, mut len: usize, source: Source) {
         while len > 0 {
             // Compact: two whole blocks of calldata or more at a block's start, in a loop.
-            if self.compact && self.fresh.is_none() && self.pos == 0 && matches!(source, Source::Calldata) {
+            if self.compact && self.fresh.is_none() && self.pos == 0 {
                 let blocks = len / RATE;
                 if blocks >= 2 {
-                    self.calldata_blocks(src, blocks);
+                    self.calldata_blocks(src, blocks, source);
                     (src, len) = (src + RATE * blocks, len - RATE * blocks);
                     continue;
                 }
@@ -327,7 +327,7 @@ impl Sponge {
     /// Compact: `blocks` whole blocks of calldata from `src`, the state's whole (after its first permutation, at a
     /// block's start), XORed and permuted in a loop, the words as [`Sponge::absorb_bytes`] reads them (four, then the
     /// last 8 bytes as the word ending at the block's end). Position-independent: the loop's head is found by `PC`.
-    fn calldata_blocks(&mut self, src: usize, blocks: usize) {
+    fn calldata_blocks(&mut self, src: usize, blocks: usize, source: Source) {
         assert!(self.fresh.is_none() && self.pos == 0 && self.pending.is_none());
         // Stack: the block's offset `s`, the loop's head `L`.
         self.push(src);
@@ -343,7 +343,7 @@ impl Sponge {
                 self.push(read);
                 self.code.push(ADD);
             }
-            self.code.push(CALLDATALOAD);
+            self.code.push(source.load());
             if w < 32 {
                 self.keep(32 - w, 32);
             }

@@ -146,6 +146,7 @@ fn one_setup_end_to_end() {
             log_width,
             fast: false,
             files: false,
+            cut: None,
             one_setup: true,
         };
         let pipeline = Pipeline::new(std::path::Path::new(&dir), options).expect("a trace");
@@ -182,7 +183,7 @@ fn one_setup_end_to_end() {
             let mut point = vf.point.clone();
             point.resize(g.vars(), F192::ZERO);
             assert_eq!(
-                primitives::multilinear::mle_eval(g.words(&pipeline.setup), &point),
+                primitives::multilinear::mle_eval(g.words(pipeline.quotient_setup()), &point),
                 vf.value
             );
         }
@@ -309,7 +310,7 @@ fn one_setup_end_to_end() {
             // Each claim on its own: on another root (W's, Q's), or false on its stack.
             let w_root = r.reduced.roots[0] != honest.reduced.roots[0] || r.reduced.oods[0] != w_ood;
             let q_root = r.reduced.roots[1] != honest.reduced.roots[1] || r.reduced.oods[1] != q_ood;
-            let g_false = !holds(g.words(&pipeline.setup), &r.g);
+            let g_false = !holds(g.words(pipeline.quotient_setup()), &r.g);
             let w_false = !w_root && !holds(proved.witness.words(), &r.reduced.witness);
             let q_false = !q_root && !holds(proved.quotient.words(), &r.reduced.quotient);
             assert!(

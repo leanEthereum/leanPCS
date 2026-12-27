@@ -264,6 +264,8 @@ pub struct WitnessPlan {
     elements: Vec<[u32; 3]>,
     /// The hashed claims' digests' limbs' slots.
     claim_hashes: Vec<[u32; leanvm_statement::transcript::PAYLOAD_WORDS]>,
+    /// With a hybrid cut, each side scalar's bytes in the extended stream (`crate::side`).
+    side_scalars: Vec<(u32, u8)>,
 }
 
 impl WitnessPlan {
@@ -283,7 +285,7 @@ impl WitnessPlan {
         log_width: u8,
         meanwhile: impl FnOnce(&Compiled) -> T + Send,
     ) -> (Compiled, WitnessPlan, T) {
-        Self::compile_hashing_with(recorded, inputs, None, log_width, meanwhile)
+        Self::compile_variant_with(recorded, inputs, None, None, log_width, meanwhile)
     }
 
     /// [`WitnessPlan::compile_with`], π1's claims `hashed` hashed in the circuit if given
@@ -295,9 +297,37 @@ impl WitnessPlan {
         log_width: u8,
         meanwhile: impl FnOnce(&Compiled) -> T + Send,
     ) -> (Compiled, WitnessPlan, T) {
-        let (compiled, trace) = match hashed {
-            None => pi2_traced(recorded, inputs, log_width),
-            Some(hashed) => super::compile::pi2_traced_hashing(recorded, inputs, hashed, log_width),
+        Self::compile_variant_with(recorded, inputs, hashed, None, log_width, meanwhile)
+    }
+
+    /// [`WitnessPlan::compile_with`], with a hybrid cut (`crate::side`; `inputs.stream` the extended stream).
+    pub fn compile_cut_with<T: Send>(
+        recorded: &Recorded,
+        inputs: &Inputs,
+        log_width: u8,
+        cut: Option<&crate::side::CutPlan>,
+        meanwhile: impl FnOnce(&Compiled) -> T + Send,
+    ) -> (Compiled, WitnessPlan, T) {
+        Self::compile_variant_with(recorded, inputs, None, cut, log_width, meanwhile)
+    }
+
+    /// [`WitnessPlan::compile_with`], the claims `hashed` if given (p3's one setup) or a hybrid cut (p2, p5), not both.
+    pub fn compile_variant_with<T: Send>(
+        recorded: &Recorded,
+        inputs: &Inputs,
+        hashed: Option<&[usize]>,
+        cut: Option<&crate::side::CutPlan>,
+        log_width: u8,
+        meanwhile: impl FnOnce(&Compiled) -> T + Send,
+    ) -> (Compiled, WitnessPlan, T) {
+        let (compiled, trace) = match (hashed, cut) {
+            (None, None) => pi2_traced(recorded, inputs, log_width),
+            (Some(hashed), None) => super::compile::pi2_traced_hashing(recorded, inputs, hashed, log_width),
+            (None, Some(cut)) => {
+                let (compiled, trace) = super::compile::pi2_cut_traced(recorded, inputs, log_width, cut, true);
+                (compiled, trace.expect("kept"))
+            }
+            (Some(_), Some(_)) => panic!("one setup and a hybrid cut are not combined"),
         };
         let (plan, other) = std::thread::scope(|s| {
             let compiled = &compiled;
@@ -333,7 +363,7 @@ impl WitnessPlan {
         .1
     }
 
-    fn of(compiled: &Compiled, trace: super::compile::Trace, recorded: &Recorded, program_iv: [u8; 32]) -> Self {
+    fn of(compiled: &Compiled, trace: super::compile::Trace, _recorded: &Recorded, program_iv: [u8; 32]) -> Self {
         let it = &trace.internals;
         let w = it.width;
         let log_width = compiled.finished.circuit.log_width;
@@ -697,7 +727,7 @@ impl WitnessPlan {
             log_n: compiled.finished.circuit.log_n,
             log_width,
             program_iv,
-            stream_len: recorded.stream_len,
+            stream_len: compiled.stream_len,
             roots_at: compiled.roots_at.clone(),
             slots: slots as usize,
             ops,
@@ -710,6 +740,7 @@ impl WitnessPlan {
             outer,
             elements,
             claim_hashes,
+            side_scalars: compiled.side_scalars.clone(),
         }
     }
 
@@ -885,6 +916,7 @@ impl WitnessPlan {
                     hash
                 })
                 .collect(),
+            side: crate::side::side_values(&self.side_scalars, stream),
         };
         (witness, public)
     }
