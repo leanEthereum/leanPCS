@@ -12,6 +12,8 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
   block, Fiat–Shamir shape, soundness, prover.
 - [`recursion.md`](recursion.md): π2v11: the circuit compiler, D8t and S32, the linear copy argument with virtual
   pushes, the block fold of recursion Fast-Prover/High-Gas, soundness, the contract.
+- [`stark-note.tex`](stark-note.tex): the circuit and the STARK from first principles (membership's PIOP without
+  zero knowledge; `pdflatex` it).
 - [`prover.md`](prover.md): how the provers are measured, their memory modes, where their time goes.
 - [`pareto.md`](pareto.md): the recursion's prover-time / gas frontier: the profile, six prototype designs (p1–p6),
   the measured points and their plot ([`pareto.svg`](pareto.svg)).

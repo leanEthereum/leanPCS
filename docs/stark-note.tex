@@ -1,0 +1,145 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{parskip}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.4em}
+\pagestyle{plain}
+\newcommand{\K}{\mathbb{K}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ut}{\tilde u}
+\newcommand{\vt}{\tilde v}
+\newtheorem*{definition}{Definition}
+\begin{document}
+
+\begin{center}
+{\Large\bfseries The circuit and the STARK}\\[2pt]
+(membership's PIOP, \texttt{docs/membership.md}, without its zero-knowledge layer)
+\end{center}
+
+\section{Fields}
+\begin{itemize}
+\item $\K = \mathrm{GF}(2^{64})$: every value of the circuit is an element of $\K$.
+\item $\E = \K[Y]/(Y^3 + Y + 1)$, a field of $2^{192}$ elements containing $\K$: every random challenge is drawn in $\E$.
+  A nonzero polynomial of degree $d$ over $\E$ vanishes at a random point of $\E$ with probability at most
+  $d/2^{192}$. Note $Y^3 = Y + 1 \notin \K$.
+\end{itemize}
+
+\section{The circuit}
+
+\begin{definition}[Circuit]
+A circuit with $n = 2^m$ rows consists of:
+\begin{enumerate}
+\item \textbf{Cells.} Each row $r$ has four cells $X_r, Y_r, C_r, V_r$: $4n$ cells in all.
+\item \textbf{The gate}, the same for every row: \quad $V_r = Y_r + C_r + X_r \cdot C_r$.
+\item \textbf{The wiring}: a permutation $\sigma$ of the $4n$ cells. Its cycles group cells that must hold equal values.
+\item \textbf{The pins}: a set of cells $p_1, \dots, p_k$ and the public values $v_1, \dots, v_k \in \K$ they must hold.
+\end{enumerate}
+The rows, the wiring and the pins' positions are fixed when the circuit is built; only the pinned values $v_i$
+(the public input) change from proof to proof.
+\end{definition}
+
+\begin{definition}[Witness]
+An assignment $w$ of a value $w(c) \in \K$ to each of the $4n$ cells.
+It \emph{satisfies} the circuit if every row satisfies the gate, $w(c) = w(\sigma(c))$ for every cell $c$
+(so every cycle holds one value), and $w(p_i) = v_i$ for every pin.
+\end{definition}
+
+The statement proven is: \emph{``I know a witness that satisfies this circuit with these public values.''}
+
+\textbf{What one gate expresses.} On values $0,1$ the gate is $V = Y \oplus (C \wedge \neg X)$: Keccak's $\chi$
+($X, Y, C$ three neighbouring bits), XOR ($X = 0$), NOT ($X = 0$, $Y = 1$). With $Y = C$ (by wiring) it is the
+product $V = X \cdot C$. A cell is a \emph{free input} when its row's three inputs are wired to its own output:
+then $v = v + v + v^2$, so $v^2 = v$, a bit. Constants come from pinned cells.
+
+\section{From tables to polynomials}
+
+\textbf{Domain.} The $4n$ cells are labelled by the points of an additive subspace $L \subset \K$ of size $4n$, spanned
+by a fixed basis $\beta_0 = 1, \beta_1, \dots, \beta_{m+1}$. Let $D = \mathrm{span}(\beta_0, \dots, \beta_m)$ (size
+$2n$), $R = \mathrm{span}(\beta_1, \dots, \beta_m)$ (size $n$) and $\gamma = \beta_{m+1}$, so $L = D \cup (D + \gamma)$
+and $D = R \cup (R + 1)$.
+
+\textbf{Columns.} The witness is stored in two polynomials $\ut, \vt$ of degree $< 2n$, defined by their values on
+$D$. The row $r$ sits at the point $y_r \in R$ and its neighbour $y_r + 1$:
+\[ X_r = \ut(y_r), \quad Y_r = \vt(y_r), \quad C_r = \vt(y_r + 1), \quad V_r = \ut(y_r + 1). \]
+The cell holding $\ut(y)$ has label $y$; the cell holding $\vt(y)$ has label $y + \gamma$.
+
+\textbf{Index.} The wiring becomes two public polynomials of degree $< 2n$: $\sigma_u(y)$ is the label of the cell
+that follows (under $\sigma$) the cell holding $\ut(y)$, and $\sigma_v(y)$ the label of the cell that follows the cell
+holding $\vt(y + 1)$. They are committed once per circuit (the \emph{index}).
+
+\section{The constraints as one identity}
+
+\textbf{Copies.} For a random $\alpha \in \E$ and a label map $\ell$, the rational function
+\[ A(\alpha) \;=\; \sum_{c} \Big( \frac{w(c)}{\alpha + \ell(c)} + \frac{w(c)}{\alpha + \ell(\sigma(c))} \Big)
+   \;=\; \sum_{c} \frac{w(c) + w(\sigma^{-1}(c))}{\alpha + \ell(c)} \]
+is zero exactly when $w(c) = w(\sigma^{-1}(c))$ for every cell, i.e.\ when the wiring holds (distinct labels give
+independent poles; in characteristic 2, $+$ is $-$). Grouping the two cells of each point $y \in D$, the term of
+$\ut(y)$ is $\ut(y)\, S_u / D_u$ with $S_u = y + \sigma_u(y)$ and $D_u = (\alpha + y)(\alpha + \sigma_u(y))$, and
+likewise for $\vt(y+1)$ with $S_v, D_v$.
+
+\textbf{Gates and pins.} The gate error of the row at $y$ is $G(y) = \vt(y) + \ut(y+1) + \vt(y+1) + \ut(y)\vt(y+1)$,
+zero iff the gate holds. A pin at point $p$ has error $\ut(p) + v(p)$, with $v$ the public values' interpolant. Their
+weighted sum $B(\alpha)$ is added to $A(\alpha)$ multiplied by $Y^3$: since $1$ and $Y^3$ are independent over
+$\K(\alpha)$, $A + Y^3 B = 0$ forces $A = 0$ and $B = 0$.
+(Under a \emph{pole condition} on the wiring, checked once when the circuit is built, $B = 0$ forces every gate and pin
+error to zero.)
+
+\textbf{The identity.} Let $Z_D$ vanish on $D$. The prover finds polynomials $h$ (degree $\le 2n-2$) and $q$ (degree
+$< 4n$) with
+\[ Z_D\, q \;=\; h\, D_u D_v \;+\; \ut\, S_u D_v \;+\; \vt(y{+}1)\, S_v D_u
+   \;+\; Y^3 \Big[ \tfrac{Z_D}{Z_P}(\ut + v)\, D_v + Z_{R+1}\, G \Big] \]
+($Z_P$ vanishes on the pins' points, $Z_{R+1}$ on $R+1$, so the pin term lives on the pins and the gate term on the
+rows). On $D$ the left side is zero, so $h(y)$ is the sum of point $y$'s terms of $A + Y^3 B$. Then:
+\begin{itemize}
+\item a polynomial of degree $< |D| - 1$ sums to zero over the additive subspace $D$, so $\sum_{y \in D} h(y) = 0$,
+  which is exactly $A(\alpha) + Y^3 B(\alpha) = 0$;
+\item such $h$ and $q$ exist iff the witness satisfies the circuit (for all but few $\alpha$).
+\end{itemize}
+
+\section{The protocol}
+\begin{enumerate}
+\item \textbf{Commit the witness.} The prover commits $W$: the coefficients of $\ut, \vt$ ($4n$ values of $\K$).
+\item \textbf{Challenge $\alpha \in \E$.} The prover computes $h, q$ and commits $T$: the coefficients of $q$ and of
+  $P = y \cdot h$. ($P$ has degree $< 2n$ and the identity at $y = 0$ forces $P(0) = 0$, so $h = P/y$ has degree $\le 2n - 2$.)
+\item \textbf{Challenge $s \in \E$.} The prover sends five values:
+  $X = \ut(s)$, $C = \vt(s+1)$, $S = \ut(s+1) + \vt(s)$, $\sigma_u(s)$, $\sigma_v(s)$.
+  From them and public data the verifier computes every term of the identity at $s$ except $q(s)$ and $P(s)$; in
+  particular $G(s) = S + C + X C$.
+\item \textbf{Challenges $t, r \in \E$.} The verifier reduces what it relied on to three evaluation claims:
+  \begin{itemize}
+  \item on $W$: one evaluation at a point depending on $s, t$ returns a fixed combination of $X, C, S$ whose three
+     coefficients are independent polynomials in $t$, so one claim binds all three values;
+  \item on the index: one evaluation returns $(1+r)\,\sigma_u(s) + r\,\sigma_v(s)$, binding both;
+  \item on $T$: one evaluation returns $Z_D(s)\, q(s) + \frac{(D_u D_v)(s)}{s} P(s)$, and the verifier sets its
+     expected value to the rest of the identity at $s$: this is the identity checked at $s$.
+  \end{itemize}
+\end{enumerate}
+
+\textbf{Soundness.} If the witness does not satisfy the circuit, the identity is false and the polynomial behind it
+(degree $\le 8n$) vanishes at the random $s$ with probability $\le 8n/2^{192}$; each other challenge adds a similar
+term. For membership ($n = 2^{22}$) the rounds cost about $2^{-164}$ per attempt.
+
+\section{Commitments and claims (leanPCS)}
+Each commitment ($W$, the index, $T$) is a leanPCS commitment of a table of $\K$-values: a Merkle tree of its
+Reed--Solomon encoding (WHIR over $\E$, rate $1/2$), hashed with SHAKE256 to 40 bytes, plus one \emph{out-of-domain
+answer} (the table's value at a point derived from the root), which binds the root to a single table. In the additive
+polynomial basis, the value of a polynomial at $s$ is the multilinear extension of its coefficient table at a point
+computed from $s$; so each claim above is a leanPCS claim (root, answer, point, value), proven by a leanPCS opening
+proof at 160-bit security.
+
+\section{Fiat--Shamir}
+The challenges $\alpha, s, t, r$ are hashes of the transcript: a Keccak sponge with a 40-byte state and its own domain
+byte. It is seeded with the protocol's name, the index's commitment and the public input, and absorbs each message
+(the roots and answers of $W$ and $T$, then the five values) before the challenge that follows it.
+
+\section{On chain}
+The proof frame carries the public input, the transcript (the two commitments and the five values) and a 40-byte
+hash of the three claims, the \emph{statement}. A contract, one per circuit, redoes the Fiat--Shamir hashing, computes
+the three claims and returns the statement; the frame is accepted iff it equals the frame's. The three opening proofs
+are not on chain: the prover proves them in one leanVM proof (a STARK of the opening verifier), which the block
+aggregates. The membership benchmark is this protocol plus zero knowledge (masked commitments and random padding rows).
+
+\end{document}
