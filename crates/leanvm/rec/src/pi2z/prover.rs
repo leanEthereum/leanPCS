@@ -124,7 +124,7 @@ fn fold(table: &[F192], x: F192) -> Vec<F192> {
     let x8 = F192x8::splat(x);
     let mut out = vec![F192::ZERO; half];
     parallel::chunks_mut(&mut out, 1 << 10, |c, chunk| {
-        for (k, block) in chunk.chunks_exact_mut(8).enumerate() {
+        for (k, block) in chunk.as_chunks_mut::<8>().0.iter_mut().enumerate() {
             let (lo, hi) = pairs8(table, (c << 7) + k);
             block.copy_from_slice(&(lo + x8 * (lo + hi)).to_array());
         }
@@ -147,6 +147,9 @@ struct Rounds {
     prefix: F192,
     claim: F192,
     lambda: F192,
+    /// The witness is one (`prove`'s `check`): each round's sum is then the claim. (The pushes are taken from `w` at the
+    /// tags in the role rounds and from the rows' formulas in the row rounds, which differ for a `w` that is not one.)
+    honest: bool,
 }
 
 impl Rounds {
@@ -159,9 +162,8 @@ impl Rounds {
         }
         c[0] += self.lambda * h[0];
         c[1] += self.lambda * h[1];
-        debug_assert_eq!(
-            c[1..].iter().fold(F192::ZERO, |a, &x| a + x),
-            self.claim,
+        debug_assert!(
+            !self.honest || c[1..].iter().fold(F192::ZERO, |a, &x| a + x) == self.claim,
             "the round's sum is the claim"
         );
         self.writer.send(E::from(c[0]));
@@ -177,7 +179,16 @@ impl Rounds {
 /// lines through the pair's values. Its four coefficients, unreduced, weighed by `weight`.
 #[allow(clippy::too_many_arguments)]
 #[inline]
-fn z_cubic(weight: F192, h: [F192; 2], a0: F192, beta: F64, s: [F192; 2], w: [F192; 2], p: [F192; 2], acc: &mut [U; 4]) {
+fn z_cubic(
+    weight: F192,
+    h: [F192; 2],
+    a0: F192,
+    beta: F64,
+    s: [F192; 2],
+    w: [F192; 2],
+    p: [F192; 2],
+    acc: &mut [U; 4],
+) {
     let (dh, ds, dw, dp) = (h[0] + h[1], s[0] + s[1], w[0] + w[1], p[0] + p[1]);
     let as0 = a0 * s[0];
     let as1 = (mul(a0, ds) ^ mulk(s[0], beta)).reduce();
@@ -235,7 +246,11 @@ impl Form {
         Self {
             constant,
             linear: linear.into_iter().enumerate().filter(|(_, c)| !c.is_zero()).collect(),
-            simple: simple.into_iter().filter(|(_, c)| !c.is_zero()).map(|((a, b), c)| (a, b, c)).collect(),
+            simple: simple
+                .into_iter()
+                .filter(|(_, c)| !c.is_zero())
+                .map(|((a, b), c)| (a, b, c))
+                .collect(),
             general,
         }
     }
@@ -503,9 +518,7 @@ pub fn prove(
                     let (a, s) = a_s(g);
                     let at = 8 * g;
                     let wp = F64x8::from_array(&std::array::from_fn(|l| w[base + at + l] + op[at + l]));
-                    let rest = F64x8::from_array(&std::array::from_fn(|l| {
-                        w[base + at + l] * s[l] + op[at + l] * a[l]
-                    }));
+                    let rest = F64x8::from_array(&std::array::from_fn(|l| w[base + at + l] * s[l] + op[at + l] * a[l]));
                     let h = (d_inv * (alpha8.mul_base_unreduced(wp).reduce_lanes() + F192x8::from(rest))).to_array();
                     for l in 0..8 {
                         (o0[at + l], o1[at + l], o2[at + l]) = (F64(h[l].c0), F64(h[l].c1), F64(h[l].c2));
@@ -539,6 +552,7 @@ pub fn prove(
         prefix: F192::ONE,
         claim: lambda * public_side,
         lambda,
+        honest: check,
     };
     let mut rho: Vec<F192> = Vec::with_capacity(m);
     let mut c_id = F192::ZERO;
@@ -722,7 +736,10 @@ pub fn prove(
             // The pair's cells and their differences, on the stack (rows of at most 32).
             let (mut dk, mut de) = ([F64::ZERO; MAX_WIDTH], [F192::ZERO; MAX_WIDTH]);
             let (ck, ce): (&[F64], &[F192]) = if first {
-                let (c, c1) = (&w[(2 * u) << r..(2 * u + 1) << r], &w[(2 * u + 1) << r..(2 * u + 2) << r]);
+                let (c, c1) = (
+                    &w[(2 * u) << r..(2 * u + 1) << r],
+                    &w[(2 * u + 1) << r..(2 * u + 2) << r],
+                );
                 (0..width).for_each(|j| dk[j] = c[j] + c1[j]);
                 (c, &[])
             } else {
@@ -880,7 +897,14 @@ fn coefficients(xs: &[F192], ys: &[F192]) -> Vec<F192> {
 
 /// The block fold's stream after the sumcheck (`super::verifier`, `Fold::Block`): the cubic `P(μ) = S W_p + A P_w`
 /// on the half row's line `b(μ)` (the verifier's own last check at four points, interpolated), `x`, `b(x)`.
-fn block_fold(z: &ZSpec, writer: &mut ChainWriter, v: &[F192], rho: &[F192], [alpha, gamma, s]: [F192; 3], max_gamma: usize) {
+fn block_fold(
+    z: &ZSpec,
+    writer: &mut ChainWriter,
+    v: &[F192],
+    rho: &[F192],
+    [alpha, gamma, s]: [F192; 3],
+    max_gamma: usize,
+) {
     use super::verifier::{block_cells, eq_table, kappa_at, pushes_at};
     let r = z.log_row;
     let half = 1usize << (r - 1);
@@ -907,7 +931,11 @@ fn block_fold(z: &ZSpec, writer: &mut ChainWriter, v: &[F192], rho: &[F192], [al
     let c = coefficients(&xs.map(F192::from), &ys.map(F192::from));
     c.iter().for_each(|&x| writer.send(e(x)));
     let x = writer.sample();
-    debug_assert_eq!(e(c[0]) + x * (e(c[1]) + x * (e(c[2]) + x * e(c[3]))), p_at(x), "the block fold's cubic");
+    debug_assert_eq!(
+        e(c[0]) + x * (e(c[1]) + x * (e(c[2]) + x * e(c[3]))),
+        p_at(x),
+        "the block fold's cubic"
+    );
     b_at(x).into_iter().for_each(|y| writer.send(y));
 }
 
@@ -957,10 +985,20 @@ pub fn open(proved: Proved, z: &ZSpec, setup: &Setup) -> (Reduced<E>, [Hash; 2],
         proof
     };
     let (mut witness, mut helper) = (Some(witness), Some(helper));
-    let pw = timed("W", &mut || pcs_claim::lean_pcs::open_owned(witness.take().expect("once"), &all[0]));
+    let pw = timed("W", &mut || {
+        pcs_claim::lean_pcs::open_owned(witness.take().expect("once"), &all[0])
+    });
     let ps = timed("setup", &mut || setup.open(&all[1]));
-    let ph = timed("H", &mut || pcs_claim::lean_pcs::open_owned(helper.take().expect("once"), &all[2]));
-    (reduced, roots, Openings { proofs: vec![pw, ps, ph] })
+    let ph = timed("H", &mut || {
+        pcs_claim::lean_pcs::open_owned(helper.take().expect("once"), &all[2])
+    });
+    (
+        reduced,
+        roots,
+        Openings {
+            proofs: vec![pw, ps, ph],
+        },
+    )
 }
 
 /// What the openings prove of π2's three claims (`pcs_claim::lean_pcs::verify_claim`).

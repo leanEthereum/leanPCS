@@ -66,8 +66,16 @@ fn statement_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded
     let mut b = block.to_vec();
     b.push(block[0].clone());
     assert!(!ok(&b), "a claim appended");
-    assert_eq!(contract::run(inst, recorded, &[data, &[0]].concat()), None, "one byte more");
-    assert_eq!(contract::run(inst, recorded, &data[..data.len() - 1]), None, "one byte less");
+    assert_eq!(
+        contract::run(inst, recorded, &[data, &[0]].concat()),
+        None,
+        "one byte more"
+    );
+    assert_eq!(
+        contract::run(inst, recorded, &data[..data.len() - 1]),
+        None,
+        "one byte less"
+    );
     let mut reverted = 0;
     for at in 0..data.len() {
         for bit in [0, 7] {
@@ -120,8 +128,10 @@ fn frame_attacks(inst: &Instance, recorded: &contract::Recorded, data: &[u8]) {
 /// The proof and contract at the committed vectors, by vector and rows: Keccak-256 of the stream, the two roots, the
 /// openings' Keccak-256, the bytecode's; and the gas (`limits.execution`, standard, paid). Pinned 2026-12-27 (S32 with
 /// the block fold, transcript `leanvm-rec-pi2z-block`; D8t `leanvm-rec-pi2z`).
+type Pin = (&'static str, &'static str, [&'static str; 5], (u64, u64, u64));
+
 #[rustfmt::skip]
-const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
+const PINS: &[Pin] = &[
     ("keccak8_rec4", "S32", [
         "c0493264d80ffa01a849a32afdc083b3ab984d27c0d731c8b321144359c1da57",
         "bba82c18c32d029f00059f41877a803b6d6bd88c5993de0384d1d6ebc90cdc95fdb97d3850c264df",
@@ -186,7 +196,11 @@ fn end_to_end(name: &str) {
     circuit
         .check(&witness, &public, F192::new(3, 5, 7))
         .expect("the adapted circuit holds");
-    let rows = if circuit.log_row == S32_LOG_WIDTH as usize { "S32" } else { "D8t" };
+    let rows = if circuit.log_row == S32_LOG_WIDTH as usize {
+        "S32"
+    } else {
+        "D8t"
+    };
     let spec = Spec::of(&circuit).with_sumcheck(&circuit);
     let z = spec.sumcheck.clone().expect("the sumcheck spec");
     let uses: usize = z.groups.iter().map(|g| g.uses.len()).sum();
@@ -201,7 +215,10 @@ fn end_to_end(name: &str) {
     );
     let setup = Setup::new(&circuit);
     let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &pi1_iv, &calls);
-    assert_eq!(inst.iv, iv(&pi1_iv, &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n));
+    assert_eq!(
+        inst.iv,
+        iv(&pi1_iv, &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n)
+    );
 
     let claim = contract::claim_of(&public_input);
     let start = std::time::Instant::now();
@@ -210,7 +227,11 @@ fn end_to_end(name: &str) {
     for (step, s) in &proved.timings {
         println!("   {s:>7.3} s  {step}");
     }
-    assert_eq!(claims_hold(&proved, &setup), vec![true; 3], "the claims hold on the tables");
+    assert_eq!(
+        claims_hold(&proved, &setup),
+        vec![true; 3],
+        "the claims hold on the tables"
+    );
     let stream = proved.stream.clone();
     let start = std::time::Instant::now();
     let (reduced, roots, openings) = open(proved, &z, &setup);
@@ -218,7 +239,10 @@ fn end_to_end(name: &str) {
     println!("prove {proving:.3} s, open {opening:.3} s; {}", peak_memory());
     println!("pi2z stream keccak {}", hex(&primitives::hash::hash(&stream)));
     println!("pi2z roots {} {}", hex(&roots[0]), hex(&roots[1]));
-    println!("pi2z openings keccak {}", hex(&primitives::hash::hash(&openings.proofs.concat())));
+    println!(
+        "pi2z openings keccak {}",
+        hex(&primitives::hash::hash(&openings.proofs.concat()))
+    );
     println!(
         "pi2z openings W, setup, H: {:?} bytes",
         openings.proofs.iter().map(|p| p.len()).collect::<Vec<_>>()
@@ -233,7 +257,11 @@ fn end_to_end(name: &str) {
     let block: Vec<PcsClaim> = pi1_claims.iter().chain(&pi2_claims).cloned().collect();
     let expected = contract::expected_claims(&inst, &recorded, &reduced, &stream);
     let hashed = block.len() - expected.len();
-    assert_eq!(&block[hashed..], &expected[..], "the claims from π2's reduction are the block's");
+    assert_eq!(
+        &block[hashed..],
+        &expected[..],
+        "the claims from π2's reduction are the block's"
+    );
     assert_eq!(
         leanvm_rec::pi2::verifier::claim_hashes(&spec, &stream),
         block[..hashed]
@@ -244,7 +272,10 @@ fn end_to_end(name: &str) {
     );
     let data = calldata(&claim, &stream);
     let statement = contract::run(&inst, &recorded, &data).expect("the contract returns a statement");
-    assert_eq!(statement, leanvm_rec::pi2::verifier::statement(&spec, &stream, &expected));
+    assert_eq!(
+        statement,
+        leanvm_rec::pi2::verifier::statement(&spec, &stream, &expected)
+    );
     assert!(contract::accepts(&inst, &recorded, &data, &block));
     println!("pi2z statement {}", hex(&statement));
     let words = contract::parity(&inst, &recorded, &claim, &stream);
@@ -254,10 +285,16 @@ fn end_to_end(name: &str) {
     let (accepted, execution) = contract::frame_execution(&inst, &recorded, &framed);
     assert!(accepted, "LEANPCS_VERIFIER accepts the frame with its exact gas");
     assert!(
-        !contract::chain(&inst, &recorded).leanpcs_verifier(&framed, execution - 1).accepted,
+        !contract::chain(&inst, &recorded)
+            .leanpcs_verifier(&framed, execution - 1)
+            .accepted,
         "and not with one gas less"
     );
-    let pi2_opened: Vec<(PcsClaim, Vec<u8>)> = pi2_claims.iter().cloned().zip(openings.proofs.iter().cloned()).collect();
+    let pi2_opened: Vec<(PcsClaim, Vec<u8>)> = pi2_claims
+        .iter()
+        .cloned()
+        .zip(openings.proofs.iter().cloned())
+        .collect();
     let proves = |b: &[PcsClaim]| {
         let pi1 = b.len() - pi2_opened.len();
         evm_link::frame::block_proves(
@@ -266,7 +303,10 @@ fn end_to_end(name: &str) {
             |i, bytes| i < pi1 || pcs_claim::lean_pcs::verify(bytes, &pi2_opened[i - pi1].1),
         )
     };
-    assert!(proves(&block), "the block proves the statement by the six claims' openings");
+    assert!(
+        proves(&block),
+        "the block proves the statement by the six claims' openings"
+    );
     let mut wrong = block.clone();
     wrong[4].value += F192::ONE;
     assert!(!proves(&wrong), "a π2 claim changed: its opening does not prove it");
@@ -277,14 +317,25 @@ fn end_to_end(name: &str) {
     let pair_of = circuit.pair_of();
     let at = (0..bad.len())
         .rev()
-        .find(|&i| bad[i] != F64::ZERO && pair_of[i] != leanvm_rec::pi2::circuit::NONE && circuit.sigma[i] as usize != i)
+        .find(|&i| {
+            bad[i] != F64::ZERO && pair_of[i] != leanvm_rec::pi2::circuit::NONE && circuit.sigma[i] as usize != i
+        })
         .expect("a value an expression slot pushes on");
     bad[at] += F64(1);
     let proved = prove(&circuit, &spec, &setup, &inst.iv, &claim, &values, &bad, false);
     assert!(claims_hold(&proved, &setup).contains(&false), "a broken witness");
     let mut other = public_input;
     other[0] ^= 1;
-    let proved = prove(&circuit, &spec, &setup, &inst.iv, &contract::claim_of(&other), &values, &witness, false);
+    let proved = prove(
+        &circuit,
+        &spec,
+        &setup,
+        &inst.iv,
+        &contract::claim_of(&other),
+        &values,
+        &witness,
+        false,
+    );
     assert!(claims_hold(&proved, &setup).contains(&false), "another public input");
     println!("false statements leave a false claim");
 
@@ -304,7 +355,11 @@ fn end_to_end(name: &str) {
     let report = contract::measure(&inst, &recorded);
     print!("{}", report.table(&format!("{name} × {rows}, sumcheck π2")));
     let code = contract::compile_verifier(&inst, &recorded, false).code;
-    println!("pi2z bytecode keccak {} ({} B; EIP-170: at most 24,576)", hex(&primitives::hash::hash(&code)), code.len());
+    println!(
+        "pi2z bytecode keccak {} ({} B; EIP-170: at most 24,576)",
+        hex(&primitives::hash::hash(&code)),
+        code.len()
+    );
     println!(
         "BENCH pi2z-{rows} frame={} calldata={} piop={piop} claims={} standard={} total={} code={}",
         framed.len(),

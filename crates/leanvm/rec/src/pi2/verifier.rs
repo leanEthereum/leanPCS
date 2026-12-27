@@ -1130,7 +1130,13 @@ pub fn pushes_bilinear<S: Limbs>(spec: &Spec, at: &AtT<S>, p: &[S], q: &[S]) -> 
 
 /// A formula's value as [`formula_bilinear`]'s with its constant terms weighed `k`: for a product
 /// `(a(u) + a_c)(b(u) + b_c)`, `a(p) b(q) + b_c a(p) + a_c b(p) + k a_c b_c`.
-pub(crate) fn formula_weighted<S: Scalar>(f: &Formula, p: &dyn Fn(usize) -> S, q: &dyn Fn(usize) -> S, gammas: &[S], k: S) -> S {
+pub(crate) fn formula_weighted<S: Scalar>(
+    f: &Formula,
+    p: &dyn Fn(usize) -> S,
+    q: &dyn Fn(usize) -> S,
+    gammas: &[S],
+    k: S,
+) -> S {
     let bare = |l: &Lin| Lin {
         terms: l.terms.clone(),
         constant: None,

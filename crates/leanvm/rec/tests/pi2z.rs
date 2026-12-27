@@ -97,7 +97,9 @@ fn honest_and_mutated(design: Design, fold: Fold, mutations: usize) {
     let f = built(&design, fold);
     let z = f.spec.sumcheck.clone().expect("the sumcheck spec");
     let claim = contract::claim_of(&f.public_input);
-    let proved = prove(&f.circuit, &f.spec, &f.setup, &f.iv, &claim, &f.values, &f.witness, true);
+    let proved = prove(
+        &f.circuit, &f.spec, &f.setup, &f.iv, &claim, &f.values, &f.witness, true,
+    );
     assert_eq!(claims_hold(&proved, &f.setup), vec![true; 3], "the honest claims hold");
     let stream = proved.stream.clone();
     assert_eq!(
@@ -206,11 +208,18 @@ fn contract_checks(design: Design, fold: Fold) {
         assert_eq!(inst.iv, f.iv);
         let recorded = record_verifier(&f.spec);
         let claim = contract::claim_of(&f.public_input);
-        let proved = prove(&f.circuit, &f.spec, &f.setup, &f.iv, &claim, &f.values, &f.witness, true);
+        let proved = prove(
+            &f.circuit, &f.spec, &f.setup, &f.iv, &claim, &f.values, &f.witness, true,
+        );
         let stream = proved.stream.clone();
         assert_eq!(stream.len(), recorded.stream_len);
         let words = contract::parity(&inst, &recorded, &claim, &stream);
-        contract::parity(&inst, &recorded, &contract::claim_of(&[0x5a; 32]), &sample_stream(stream.len(), 7));
+        contract::parity(
+            &inst,
+            &recorded,
+            &contract::claim_of(&[0x5a; 32]),
+            &sample_stream(stream.len(), 7),
+        );
         println!("parity: {words} words");
         let (reduced, roots, openings) = open(proved, &z, &f.setup);
         assert_eq!(
@@ -229,7 +238,10 @@ fn contract_checks(design: Design, fold: Fold) {
         for at in (0..data.len()).step_by(13).chain([data.len() - 1]) {
             let mut bad = data.clone();
             bad[at] ^= 1;
-            assert!(!contract::accepts(&inst, &recorded, &bad, &block), "calldata byte {at} flipped");
+            assert!(
+                !contract::accepts(&inst, &recorded, &bad, &block),
+                "calldata byte {at} flipped"
+            );
         }
         assert_eq!(contract::run(&inst, &recorded, &data[..data.len() - 1]), None);
         assert_eq!(contract::run(&inst, &recorded, &[&data[..], &[0]].concat()), None);
@@ -242,7 +254,11 @@ fn contract_checks(design: Design, fold: Fold) {
                 Some(leanvm_statement::VerifierError::RecDegenerate),
                 "a zero half row"
             );
-            assert_eq!(contract::run(&inst, &recorded, &calldata(&claim, &zeroed)), None, "a zero half row: reverted");
+            assert_eq!(
+                contract::run(&inst, &recorded, &calldata(&claim, &zeroed)),
+                None,
+                "a zero half row: reverted"
+            );
         }
         let report = contract::measure(&inst, &recorded);
         print!("{}", report.table("small circuit, sumcheck π2"));

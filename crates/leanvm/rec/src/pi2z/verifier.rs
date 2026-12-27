@@ -169,14 +169,7 @@ impl<'a, S: Scalar> Selectors<'a, S> {
 /// `P(ρ_k, ρ_y)` from the row's cells `v_j = W(j, ρ_y)` and `eq(ρ_k, ·)`: `Σ_k eq_k v_k (1 + Σ_{p: role k} sel_p) +
 /// Σ_g F_g(v) Σ_{p ∈ g} eq_{role_p} sel_p`. With `weighted = Some((u, k))` (the block fold), the formulas'
 /// bilinear form at `(p, u) = (v, u)`, their constants weighed `k` (`pi2::verifier::formula_weighted`).
-pub fn pushes_at<S: Limbs>(
-    z: &ZSpec,
-    eqk: &[S],
-    rho_y: &[S],
-    v: &[S],
-    gammas: &[S],
-    weighted: Option<(&[S], S)>,
-) -> S {
+pub fn pushes_at<S: Limbs>(z: &ZSpec, eqk: &[S], rho_y: &[S], v: &[S], gammas: &[S], weighted: Option<(&[S], S)>) -> S {
     let _phase = enter("pi2z: the pushes at the point");
     let one = S::one();
     let mut sel = Selectors::new(rho_y);
@@ -322,10 +315,7 @@ pub fn reduce_rest<S: Limbs, C: Channel<S>>(
         roots: [witness_root, helper_root],
         oods: [witness_ood, helper_ood],
         witness: (pad([&rhos[..], top.as_slice(), &rho_y[..]].concat(), wv), cells[0]),
-        quotient: (
-            pad([&rho[..], &[ext(y0), ext(y1)]].concat(), hv),
-            ext(scale) * helper,
-        ),
+        quotient: (pad([&rho[..], &[ext(y0), ext(y1)]].concat(), hv), ext(scale) * helper),
         setup: (pad(rho, sv), sigma),
     })
 }
