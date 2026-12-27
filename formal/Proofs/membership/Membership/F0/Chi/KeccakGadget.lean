@@ -64,23 +64,6 @@ theorem Spec.mapM_range {α : Type} (f : Nat → BuildM α) (n : Nat) (b : Build
   have := has i hi' hi
   simpa using this
 
-theorem get_toArray {l : List Src} {i z : Nat} (h : 64 * i + z < l.length) :
-    State.get l.toArray i z = l[64 * i + z] := toArray_getD_of_lt _ _ _ h
-
-theorem div64 {i z : Nat} (hz : z < 64) : (64 * i + z) / 64 = i := by omega
-theorem mod64 {i z : Nat} (hz : z < 64) : (64 * i + z) % 64 = z := by omega
-
-/-- The results of a loop over `64 n` indices, element `k` satisfying `P (k / 64) (k % 64)`, as a
-state of lanes: bit `z` of lane `i` satisfies `P i z`. -/
-theorem lanes_of_mapM {l : List Src} {n : Nat} {b : Builder} {P : Nat → Nat → Src → Builder → Prop}
-    (hlen : l.length = 64 * n) (h : ∀ k (hk : k < l.length), P (k / 64) (k % 64) l[k] b) :
-    ∀ i < n, ∀ z < 64, P i z (State.get l.toArray i z) b := by
-  intro i hi z hz
-  have hk : 64 * i + z < l.length := by rw [hlen]; omega
-  rw [get_toArray hk]
-  have := h _ hk
-  rwa [div64 hz, mod64 hz] at this
-
 /-! ## θ -/
 
 /-- A chain of XORs (`foldlM` of `xorG`): `init ⊕ f y₁ ⊕ f y₂ ⊕ …`, a row if `init` or one of the `f y` is. -/
@@ -174,14 +157,14 @@ theorem rhoPi_computes {st : State} {S : (Nat → Bool) → Bits} {b : Builder} 
   intro j hj z hz
   have hk : 64 * j + z < 1600 := by omega
   simp only [rhoPi, State.get]
-  rw [map_range_getD _ _ _ _ hk, div64 hz, mod64 hz]
+  rw [getD_map_range_toArray _ _ _ _ hk, div64 hz, mod64 hz]
   exact hs _ (piInv_lt j hj) _ (mod64_lt _)
 
 theorem rhoPi_allRows {st : State} (h : AllRows st) : AllRows (rhoPi st) := by
   intro j hj z hz
   have hk : 64 * j + z < 1600 := by omega
   simp only [rhoPi, State.get]
-  rw [map_range_getD _ _ _ _ hk, div64 hz, mod64 hz]
+  rw [getD_map_range_toArray _ _ _ _ hk, div64 hz, mod64 hz]
   exact h _ (piInv_lt j hj) _ (mod64_lt _)
 
 /-! ## χ -/
@@ -241,7 +224,7 @@ theorem spec_iota {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc :
       if i = 0 then ls.getD z .zero else st.get i z := by
     intro i hi z hz
     simp only [State.get]
-    rw [map_range_getD _ _ _ _ (by omega)]
+    rw [getD_map_range_toArray _ _ _ _ (by omega)]
     by_cases h0 : i = 0
     · subst h0; simp only [Nat.mul_zero, Nat.zero_add, hz, ite_true]; exact Base.toArray_getD _ _ _
     · have : ¬ 64 * i + z < 64 := by omega
@@ -345,7 +328,7 @@ theorem spec_shakeBlock {msg : Array Src} {b : Builder} {L : Nat} (out : Nat) (h
       else if 64 * i + z = 64 * 16 + 63 then Src.one else Src.zero := by
     intro i hi z hz
     simp only [State.get]
-    rw [map_range_getD _ _ _ _ (by omega)]
+    rw [getD_map_range_toArray _ _ _ _ (by omega)]
   have hs : StateComputes b (((List.range 1600).map fun k =>
       if k < 8 * L then msg.getD k .zero else if k < 8 * L + 5 then Src.one
       else if k = 64 * 16 + 63 then Src.one else Src.zero).toArray)
@@ -369,7 +352,7 @@ theorem spec_shakeBlock {msg : Array Src} {b : Builder} {L : Nat} (out : Nat) (h
     exact hrow _ (by omega) (by omega)
   refine (Spec.bind (k := keccakRows low) (k' := 0) (spec_keccakF low hb hs hl)
     fun dg b1 hg1 ⟨ho, hor⟩ => Spec.pure hg1.wf fun k hk => ?_).mono (by omega) fun _ _ _ h => h
-  rw [map_range_getD _ _ _ _ hk]
+  rw [getD_map_range_toArray _ _ _ _ hk]
   have e : dg.getD k .zero = dg.get (k / 64) (k % 64) := by
     simp only [State.get]; congr 1; omega
   rw [e]

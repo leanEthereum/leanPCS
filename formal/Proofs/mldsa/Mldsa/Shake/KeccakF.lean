@@ -38,32 +38,6 @@ theorem StateComputes.congr {b : Builder} {st : State} {S S' : (Src → R) → B
     (h : ∀ val, BitsEq (S val) (S' val)) : StateComputes b st S' :=
   fun i hi z hz => (hs i hi z hz).congr fun val _ => h val i hi z hz
 
-/-- Lane `i`, bit `z` of a list's state. -/
-theorem get_toArray {l : List Src} {i z : Nat} (h : 64 * i + z < l.length) :
-    State.get l.toArray i z = l[64 * i + z] := by
-  simp [State.get, Array.getD_eq_getD_getElem?, h]
-
-/-- An in-range entry of a mapped range's array. -/
-theorem getD_map_range_toArray {α : Type} (f : Nat → α) (n k : Nat) (d : α) (h : k < n) :
-    ((List.range n).map f).toArray.getD k d = f k := by
-  simp [Array.getD_eq_getD_getElem?, h]
-
-/-- `(64 i + z) / 64 = i`, `z < 64`. -/
-theorem div64 {i z : Nat} (hz : z < 64) : (64 * i + z) / 64 = i := by omega
-/-- `(64 i + z) % 64 = z`, `z < 64`. -/
-theorem mod64 {i z : Nat} (hz : z < 64) : (64 * i + z) % 64 = z := by omega
-
-/-- The results of a loop over `64 n` indices, element `k` satisfying `P (k / 64) (k % 64)`, as a state of lanes:
-bit `z` of lane `i` satisfies `P i z`. -/
-theorem lanes_of_mapM {l : List Src} {n : Nat} {b : Builder} {P : Nat → Nat → Src → Builder → Prop}
-    (hlen : l.length = 64 * n) (h : ∀ k (hk : k < l.length), P (k / 64) (k % 64) l[k] b) :
-    ∀ i < n, ∀ z < 64, P i z (State.get l.toArray i z) b := by
-  intro i hi z hz
-  have hk : 64 * i + z < l.length := by rw [hlen]; omega
-  rw [get_toArray hk]
-  have := h _ hk
-  rwa [div64 hz, mod64 hz] at this
-
 /-! ## θ -/
 
 /-- A chain of XORs (`foldlM` of `Gb.xor`): `init ⊕ f y₁ ⊕ f y₂ ⊕ …`. -/
@@ -149,8 +123,8 @@ theorem spec_chiStep {st : State} {S : (Src → R) → Bits} {b : Builder} (hs :
 
 /-- **ι** computes `KeccakBits.iota`. -/
 theorem spec_iota {st : State} {S : (Src → R) → Bits} {b : Builder} (rc : UInt64) (hs : StateComputes b st S) :
-    Spec (Gb.iota st rc) b fun st' b' => StateComputes b' st' fun val => KeccakBits.iota rc (S val) := by
-  unfold Gb.iota
+    Spec (Builder.iota st rc) b fun st' b' => StateComputes b' st' fun val => KeccakBits.iota rc (S val) := by
+  unfold Builder.iota
   have ha := Spec.mapM_range (fun z => if rc.toNat.testBit z then notG (st.get 0 z) else pure (st.get 0 z))
     64 b (fun z a b' => Computes b' a fun val => KeccakBits.iota rc (S val) 0 z) (fun _ => computes_mono _)
     (fun z hz b' he => by

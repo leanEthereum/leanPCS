@@ -14,10 +14,10 @@ a state of rows): `Gb::finish` replays every row of a `Gb` into `quotient::circu
 `Builder::input`, any other row as `Builder::row`), which is the builder `BuildM` transcribes, so a row of `Gb` is a row
 of that builder at the same index.
 
-Against membership's gadgets (`Membership.F0.ChiCircuit.Builder`): `Gb::not` is `Builder::not` (`notG`, reused) and
-ρ and π are wiring as there (`rhoPi`, reused); `Gb::xor` has one more arm, `a = b` gives the constant zero, so its
-rows, and those of `Gb::chi` and `Gb::keccak_f` built on it, differ when a source repeats (`Gb.xor`, `Gb.chi`,
-`Gb.theta`, `Gb.chiStep`, `Gb.iota`, `Gb.round`, `Gb.keccakF`, the loops in the Rust's order). `Gb.shake256`:
+Against membership's gadgets (`Membership.F0.ChiCircuit.Builder`): `Gb::not` is `Builder::not` (`notG`, reused), ρ
+and π are wiring and ι reads no XOR, as there (`rhoPi`, `iota`, reused); `Gb::xor` has one more arm, `a = b` gives the
+constant zero, so its rows, and those of `Gb::chi` and `Gb::keccak_f` built on it, differ when a source repeats
+(`Gb.xor`, `Gb.chi`, `Gb.theta`, `Gb.chiStep`, `Gb.round`, `Gb.keccakF`, the loops in the Rust's order). `Gb.shake256`:
 SHAKE256 of a message of bits (byte order, low bit first), pad10*1 with SHAKE's suffix (`padSrc`: ones at bits
 `len … len + 4` and at bit `1088 · blocks − 1`, `blocks = len / 1088 + 1`), each `1088`-bit block XORed into the
 rate lanes one bit at a time (`Gb.absorb`), Keccak-f after each block, the first `outBits` bits of the state read.
@@ -27,7 +27,7 @@ What these rows compute: `Mldsa.Shake.KeccakF`, `Mldsa.Shake.Shake256`.
 namespace Mldsa.Shake
 
 open Membership.F0.ChiCircuit
-open Membership.F0.ChiCircuit.Builder (row notG rhoPi State)
+open Membership.F0.ChiCircuit.Builder (row notG rhoPi iota State)
 open Spec.Keccak (keccakRC)
 
 namespace Gb
@@ -72,13 +72,6 @@ def chiStep (b : State) : BuildM State := do
     chi (b.get (k / 64) (k % 64)) (b.get ((k / 64 % 5 + 1) % 5 + 5 * (k / 64 / 5)) (k % 64))
       (b.get ((k / 64 % 5 + 2) % 5 + 5 * (k / 64 / 5)) (k % 64))
   pure a.toArray
-
-/-- ι: a NOT where the round constant has a one, lane `0` only. -/
-def iota (a : State) (rc : UInt64) : BuildM State := do
-  let lane ← (List.range 64).mapM fun z =>
-    if rc.toNat.testBit z then notG (a.get 0 z) else pure (a.get 0 z)
-  let lane := lane.toArray
-  pure ((List.range 1600).map fun k => if k < 64 then lane.getD k .zero else a.getD k .zero).toArray
 
 /-- One round: θ, ρ and π, χ, ι. -/
 def round (a : State) (rc : UInt64) : BuildM State := do

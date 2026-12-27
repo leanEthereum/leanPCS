@@ -149,7 +149,8 @@ theorem ow_end {c₀ s : Array Spec.Membership.Src} {acc : List ChiCircuit.Src} 
 
 /-! ## θ -/
 
-theorem forIn_range_1_5 {β : Type} (init : β) (f : ℕ → β → Spec.Membership.BuildM (ForInStep β)) :
+/-- A `for` loop over `[1:5]` is one over `[1, 2, 3, 4]`, in any monad. -/
+theorem forIn_range_1_5 {m : Type → Type} [Monad m] {β : Type} (init : β) (f : ℕ → β → m (ForInStep β)) :
     forIn [1:5] init f = forIn [1, 2, 3, 4] init f := by
   rw [Std.Legacy.Range.forIn_eq_forIn_range']
   rfl

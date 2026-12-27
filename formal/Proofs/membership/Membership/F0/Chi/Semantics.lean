@@ -36,9 +36,29 @@ theorem toArray_getD_of_lt {α : Type} (l : List α) (d : α) (k : Nat) (h : k <
   simp [Array.getD_eq_getD_getElem?, h]
 
 /-- Entry `k < n` of `((List.range n).map f).toArray` is `f k`. -/
-theorem map_range_getD {α : Type} (f : Nat → α) (n k : Nat) (d : α) (h : k < n) :
+theorem getD_map_range_toArray {α : Type} (f : Nat → α) (n k : Nat) (d : α) (h : k < n) :
     ((List.range n).map f).toArray.getD k d = f k := by
   simp [Array.getD_eq_getD_getElem?, h]
+
+/-- Lane `i`, bit `z` of a list's state. -/
+theorem get_toArray {l : List Src} {i z : Nat} (h : 64 * i + z < l.length) :
+    State.get l.toArray i z = l[64 * i + z] := toArray_getD_of_lt _ _ _ h
+
+/-- `(64 i + z) / 64 = i`, `z < 64`. -/
+theorem div64 {i z : Nat} (hz : z < 64) : (64 * i + z) / 64 = i := by omega
+/-- `(64 i + z) % 64 = z`, `z < 64`. -/
+theorem mod64 {i z : Nat} (hz : z < 64) : (64 * i + z) % 64 = z := by omega
+
+/-- The results of a loop over `64 n` indices, element `k` satisfying `P (k / 64) (k % 64)`, as a
+state of lanes: bit `z` of lane `i` satisfies `P i z`. -/
+theorem lanes_of_mapM {l : List Src} {n : Nat} {b : Builder} {P : Nat → Nat → Src → Builder → Prop}
+    (hlen : l.length = 64 * n) (h : ∀ k (hk : k < l.length), P (k / 64) (k % 64) l[k] b) :
+    ∀ i < n, ∀ z < 64, P i z (State.get l.toArray i z) b := by
+  intro i hi z hz
+  have hk : 64 * i + z < l.length := by rw [hlen]; omega
+  rw [get_toArray hk]
+  have := h _ hk
+  rwa [div64 hz, mod64 hz] at this
 
 /-! ## Values -/
 

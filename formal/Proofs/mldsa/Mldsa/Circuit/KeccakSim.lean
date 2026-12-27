@@ -23,9 +23,9 @@ the same wires (read by `srcTr`). The proofs are membership's (`Membership.F0.Ch
 namespace Mldsa.Circuit
 
 open Membership.F0
-open Membership.F0.ChiBridge (srcTr Ow ow_init forIn_range getD_map_srcTr get_map mapM_range_320 mapM_range_1600
-  mapM_range_1600' ow_end rhoPiWrites foldl_flatMap' size_foldl_set getD_foldl_set_of_mem rhoPiWrites_nodup
-  rhoPiWrites_mem)
+open Membership.F0.ChiBridge (srcTr Ow ow_init forIn_range forIn_range_1_5 getD_map_srcTr get_map mapM_range_320
+  mapM_range_1600 mapM_range_1600' ow_end rhoPiWrites foldl_flatMap' size_foldl_set getD_foldl_set_of_mem
+  rhoPiWrites_nodup rhoPiWrites_mem)
 open Spec.Membership.Build (WireState)
 open Spec.Mldsa.Circuit (GbM)
 
@@ -127,11 +127,6 @@ theorem round_eq (a : WireState) (rc : UInt64) : Spec.Mldsa.Circuit.Gb.round a r
 
 /-! ## θ -/
 
-theorem forIn_range_1_5G {β : Type} (init : β) (f : ℕ → β → GbM (ForInStep β)) :
-    forIn [1:5] init f = forIn [1, 2, 3, 4] init f := by
-  rw [Std.Legacy.Range.forIn_eq_forIn_range']
-  rfl
-
 theorem sim_thetaC (a : WireState) :
     SimG (QG.thetaC a) ((List.range 320).mapM fun k =>
         [1, 2, 3, 4].foldlM
@@ -148,7 +143,7 @@ theorem sim_thetaC (a : WireState) :
     have e2 : (64 * x + z) % 64 = z := by omega
     simp only [e1, e2]
     unfold QG.thetaCBody
-    rw [forIn_range_1_5G]
+    rw [forIn_range_1_5]
     refine simG_forIn_foldlM [1, 2, 3, 4] _ _ (fun s t => t = srcTr s) _ _ (get_map a x z)
       fun y _ s t hst => ?_
     subst hst
@@ -282,9 +277,9 @@ theorem sim_chiA (t b : WireState) (ht : t.size = 1600) :
 /-! ## ι -/
 
 theorem sim_iotaA (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
-    SimG (QG.iotaA a rc) (Mldsa.Shake.Gb.iota (a.map srcTr) rc)
+    SimG (QG.iotaA a rc) (ChiCircuit.Builder.iota (a.map srcTr) rc)
       (fun s s' => s' = s.map srcTr ∧ s.size = 1600) := by
-  unfold QG.iotaA Mldsa.Shake.Gb.iota
+  unfold QG.iotaA ChiCircuit.Builder.iota
   rw [forIn_range, ← bind_pure (forIn (List.range 64) a _)]
   refine (simG_forIn (List.range 64) _ _ (Ow a) [] a (ow_init a)
     fun i hi acc s hlen hs => ?_).bind fun s lane h => SimG.pure ?_
