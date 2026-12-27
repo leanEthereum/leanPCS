@@ -214,6 +214,8 @@ pub struct Spec {
     /// With [`Fold::Block`]: each group's pairs as runs of one block whose roles are a coset of a subspace, their
     /// indicators summed by that subspace's polynomial ([`IndicatorRun`]); else every pair its own run.
     pub runs: Vec<Vec<IndicatorRun>>,
+    /// The sumcheck π2 (`crate::pi2z`, `docs/pi2z.md`): after `α, γ` the stream is its ([`Spec::with_sumcheck`]).
+    pub sumcheck: Option<std::sync::Arc<crate::pi2z::verifier::ZSpec>>,
 }
 
 /// Pairs of one group in one block whose roles are a coset `k + R` of a subspace `R` of the row: their indicators'
@@ -547,6 +549,7 @@ impl Spec {
             sums,
             fold: Fold::Values,
             runs: Vec::new(),
+            sumcheck: None,
         }
         .with_fold(circuit, if relative { Fold::Block } else { Fold::Values })
     }
@@ -589,8 +592,17 @@ impl Spec {
         self
     }
 
-    /// The transcript's name: [`NAME`], or [`NAME_BLOCK`].
+    /// The verifier of the sumcheck π2 on `circuit` (`crate::pi2z`): the same public side, its own stream after `α, γ`.
+    pub fn with_sumcheck(mut self, circuit: &Circuit) -> Self {
+        self.sumcheck = Some(std::sync::Arc::new(crate::pi2z::verifier::ZSpec::of(circuit)));
+        self
+    }
+
+    /// The transcript's name: [`NAME`], or [`NAME_BLOCK`] (the sumcheck π2's, `pi2z::verifier::NAME`).
     pub fn name(&self) -> &'static [u8] {
+        if self.sumcheck.is_some() {
+            return crate::pi2z::verifier::NAME;
+        }
         match self.fold {
             Fold::Values => NAME,
             Fold::Block => NAME_BLOCK,
@@ -775,6 +787,10 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     let &[alpha, gamma] = &channel.sample_wide(2)[..] else {
         unreachable!("a wide draw of two")
     };
+    if let Some(z) = &spec.sumcheck {
+        let rest = crate::pi2z::verifier::reduce_rest;
+        return rest(spec, z, public, witness_root, witness_ood, alpha, gamma, channel);
+    }
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
     let t = channel.sample();
@@ -943,7 +959,7 @@ fn block_vanishing<S: Limbs>(spec: &Spec, t: S) -> Vec<S> {
 }
 
 /// The public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`: `N ← N d + D F`, `D ← D d`.
-fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (S, S) {
+pub(crate) fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (S, S) {
     let _phase = enter("pi2: public side (ports)");
     let mut terms = spec.port_terms.iter().map(|j| {
         (

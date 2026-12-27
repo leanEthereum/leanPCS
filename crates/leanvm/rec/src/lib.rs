@@ -12,6 +12,7 @@
 //! - [`circuit`]: `π2`'s circuit (D8t, rows of 8) and its witness, compiled from the graph; `circuit::spec` is the
 //!   PIOP's interface (docs/recursion.md).
 //! - [`pi2`]: `π2`'s PIOP: prover, verifier, contract.
+//! - [`pi2z`]: a sumcheck `π2` on the same circuit (`docs/pi2z.md`), its verifier in `pi2`'s contract.
 //! - [`statement`]: the EIP draft's claim hashes and statement (`h40`, `pcs_statement`), which π2 returns.
 //! - [`pipeline`]: the recursion end to end, from a Keccak VM trace to π2's proof and openings.
 
@@ -20,6 +21,7 @@
 pub mod circuit;
 pub mod eval;
 pub mod pi2;
+pub mod pi2z;
 pub mod pipeline;
 pub mod statement;
 
