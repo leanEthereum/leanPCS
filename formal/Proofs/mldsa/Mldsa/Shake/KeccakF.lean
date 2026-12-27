@@ -21,7 +21,7 @@ membership's (`Membership.F0.ChiCircuit.spec_keccakF`), over a ring of character
 namespace Mldsa.Shake
 
 open Membership.F0.ChiCircuit
-open Membership.F0.ChiCircuit.Builder (rhoPi State notG)
+open Membership.F0.ChiCircuit.Builder (rhoPi State notG thetaOf chiStepOf roundOf keccakFOf)
 open Base.Keccak Spec.Keccak
 
 variable {R : Type} [CommRing R] [CharP R 2]
@@ -57,7 +57,7 @@ theorem spec_xorChain (l : List Nat) (f : Nat → Src) (F : Nat → (Src → R) 
 /-- **θ** computes `KeccakBits.theta`. -/
 theorem spec_theta {st : State} {S : (Src → R) → Bits} {b : Builder} (hs : StateComputes b st S) :
     Spec (Gb.theta st) b fun st' b' => StateComputes b' st' fun val => KeccakBits.theta (S val) := by
-  unfold Gb.theta
+  unfold Gb.theta thetaOf
   -- the column parities
   have hc := Spec.mapM_range (fun k => [1, 2, 3, 4].foldlM
       (fun acc y => Gb.xor acc (st.get (k / 64 + 5 * y) (k % 64))) (st.get (k / 64) (k % 64))) 320 b
@@ -106,7 +106,7 @@ theorem rhoPi_computes {st : State} {S : (Src → R) → Bits} {b : Builder} (hs
 /-- **χ** computes `KeccakBits.chi`. -/
 theorem spec_chiStep {st : State} {S : (Src → R) → Bits} {b : Builder} (hs : StateComputes b st S) :
     Spec (Gb.chiStep st) b fun st' b' => StateComputes b' st' fun val => KeccakBits.chi (S val) := by
-  unfold Gb.chiStep
+  unfold Gb.chiStep chiStepOf
   have ha := Spec.mapM_range (fun k => Gb.chi (st.get (k / 64) (k % 64))
       (st.get ((k / 64 % 5 + 1) % 5 + 5 * (k / 64 / 5)) (k % 64))
       (st.get ((k / 64 % 5 + 2) % 5 + 5 * (k / 64 / 5)) (k % 64))) 1600 b
@@ -159,7 +159,7 @@ theorem spec_iota {st : State} {S : (Src → R) → Bits} {b : Builder} (rc : UI
 /-- **A round** computes `KeccakBits.round`. -/
 theorem spec_round {st : State} {S : (Src → R) → Bits} {b : Builder} (rc : UInt64) (hs : StateComputes b st S) :
     Spec (Gb.round st rc) b fun st' b' => StateComputes b' st' fun val => KeccakBits.round (S val) rc := by
-  unfold Gb.round
+  unfold Gb.round roundOf
   refine Spec.bind (spec_theta hs) fun a b1 _ ha => ?_
   refine Spec.bind (spec_chiStep (rhoPi_computes ha)) fun c b2 _ hc => ?_
   exact spec_iota rc hc

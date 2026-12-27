@@ -8,9 +8,10 @@ public import Membership.F0.Chi.BridgeSim
 /-!
 # Loops
 
-The statement's builder writes its loops as `for` loops over ranges, filling arrays by `set!`; `ChiCircuit`'s
-maps over `List.range`. `simR_forIn` simulates a `for` loop by a `mapM`, step by step, through an
-invariant on the results so far; `simR_forIn_foldlM` and `simR_foldlM` do the same for a fold.
+The statement's builders write their loops as `for` loops over ranges, filling arrays by `set!`; `ChiCircuit`'s
+maps over `List.range`. `sim_forIn` simulates a `for` loop by a `mapM`, step by step, through an invariant on the
+results so far; `sim_forIn_foldlM` and `sim_foldlM` do the same for a fold, `sim_fill` and `sim_fill2` for arrays filled
+by blocks of `64`.
 `Ow c₀ acc c`: the array `c` is `c₀` with its first entries overwritten by `acc` (read by `srcTr`);
 `mapM_range_mul` splits a `mapM` over `range (A * B)` into `A` blocks of `B`.
 -/
@@ -19,16 +20,21 @@ namespace Membership.F0.ChiBridge
 
 /-! ## Lists of steps -/
 
-theorem simR_mapM {α β γ : Type} (l : List γ) (g : γ → Spec.Membership.BuildM α)
-    (g' : γ → ChiCircuit.BuildM β) (R : α → β → Prop) (h : ∀ x ∈ l, SimR (g x) (g' x) R) :
-    SimR (l.mapM g) (l.mapM g') (List.Forall₂ R) := by
+section
+
+variable {σ : Type} {tr : σ → ChiCircuit.Builder}
+
+/-- `mapM` of simulated steps, the results related elementwise. -/
+theorem sim_mapM {α β γ : Type} (l : List γ) (g : γ → StateM σ α)
+    (g' : γ → ChiCircuit.BuildM β) (R : α → β → Prop) (h : ∀ x ∈ l, Sim tr (g x) (g' x) R) :
+    Sim tr (l.mapM g) (l.mapM g') (List.Forall₂ R) := by
   induction l with
-  | nil => exact SimR.pure List.Forall₂.nil
+  | nil => exact Sim.pure List.Forall₂.nil
   | cons x l ih =>
     simp only [List.mapM_cons]
     exact (h x (List.mem_cons_self ..)).bind fun a c hac =>
       (ih fun y hy => h y (List.mem_cons_of_mem _ hy)).bind fun as cs has =>
-        SimR.pure (List.Forall₂.cons hac has)
+        Sim.pure (List.Forall₂.cons hac has)
 
 theorem forall₂_srcTr {as : List Spec.Membership.Src} {cs : List ChiCircuit.Src}
     (h : List.Forall₂ (fun a c => c = srcTr a) as cs) : cs = as.map srcTr := by
@@ -37,23 +43,23 @@ theorem forall₂_srcTr {as : List Spec.Membership.Src} {cs : List ChiCircuit.Sr
   | cons h _ ih => simp [h, ih]
 
 /-- `mapM` over a list preserves the simulation, the results related by `srcTr`. -/
-theorem simS_mapM {γ : Type} (l : List γ) (g : γ → Spec.Membership.BuildM Spec.Membership.Src)
-    (g' : γ → ChiCircuit.BuildM ChiCircuit.Src) (h : ∀ x ∈ l, SimS (g x) (g' x)) :
-    SimR (l.mapM g) (l.mapM g') (fun as cs => cs = as.map srcTr) :=
-  (simR_mapM l g g' _ h).mono fun _ _ h => forall₂_srcTr h
+theorem simS_mapM {γ : Type} (l : List γ) (g : γ → StateM σ Spec.Membership.Src)
+    (g' : γ → ChiCircuit.BuildM ChiCircuit.Src) (h : ∀ x ∈ l, SimS tr (g x) (g' x)) :
+    Sim tr (l.mapM g) (l.mapM g') (fun as cs => cs = as.map srcTr) :=
+  (sim_mapM l g g' _ h).mono fun _ _ h => forall₂_srcTr h
 
 /-- **A `for` loop simulated by a `mapM`**, through an invariant `Inv` on the results so far and
 the loop's state. -/
-theorem simR_forIn {β γ δ : Type} (l : List δ) (F : δ → β → Spec.Membership.BuildM (ForInStep β))
+theorem sim_forIn {β γ δ : Type} (l : List δ) (F : δ → β → StateM σ (ForInStep β))
     (g : δ → ChiCircuit.BuildM γ) (Inv : List γ → β → Prop) :
     ∀ (acc : List γ) (init : β), Inv acc init →
       (∀ i (hi : i < l.length) (acc' : List γ) (s : β), acc'.length = acc.length + i → Inv acc' s →
-        SimR (F l[i] s) (g l[i]) (fun st v => ∃ s', st = .yield s' ∧ Inv (acc' ++ [v]) s')) →
-      SimR (forIn l init F) (l.mapM g) (fun s vs => Inv (acc ++ vs) s ∧ vs.length = l.length) := by
+        Sim tr (F l[i] s) (g l[i]) (fun st v => ∃ s', st = .yield s' ∧ Inv (acc' ++ [v]) s')) →
+      Sim tr (forIn l init F) (l.mapM g) (fun s vs => Inv (acc ++ vs) s ∧ vs.length = l.length) := by
   induction l with
   | nil =>
     intro acc init hinit _
-    exact SimR.pure (by simpa using hinit)
+    exact Sim.pure (by simpa using hinit)
   | cons x l ih =>
     intro acc init hinit hstep
     rw [List.forIn_cons, List.mapM_cons]
@@ -61,20 +67,20 @@ theorem simR_forIn {β γ δ : Type} (l : List δ) (F : δ → β → Spec.Membe
     subst hst
     have hrest := ih (acc ++ [v]) s' hinv fun i hi acc' s hlen hs =>
       hstep (i + 1) (by simp; omega) acc' s (by simp at hlen; omega) hs
-    have : SimR (forIn l s' F) (l.mapM g >>= fun vs => pure (v :: vs))
+    have : Sim tr (forIn l s' F) (l.mapM g >>= fun vs => pure (v :: vs))
         (fun s vs => Inv (acc ++ vs) s ∧ vs.length = (x :: l).length) := by
       rw [← bind_pure (forIn l s' F)]
-      exact hrest.bind fun s vs h => SimR.pure (by simpa using h)
+      exact hrest.bind fun s vs h => Sim.pure (by simpa using h)
     exact this
 
 /-- **A `for` loop simulated by a fold**, the states related by `R`. -/
-theorem simR_forIn_foldlM {β γ δ : Type} (l : List δ) (F : δ → β → Spec.Membership.BuildM (ForInStep β))
+theorem sim_forIn_foldlM {β γ δ : Type} (l : List δ) (F : δ → β → StateM σ (ForInStep β))
     (g : γ → δ → ChiCircuit.BuildM γ) (R : β → γ → Prop) :
     ∀ (init : β) (init' : γ), R init init' →
-      (∀ x ∈ l, ∀ s t, R s t → SimR (F x s) (g t x) (fun st t' => ∃ s', st = .yield s' ∧ R s' t')) →
-      SimR (forIn l init F) (l.foldlM g init') R := by
+      (∀ x ∈ l, ∀ s t, R s t → Sim tr (F x s) (g t x) (fun st t' => ∃ s', st = .yield s' ∧ R s' t')) →
+      Sim tr (forIn l init F) (l.foldlM g init') R := by
   induction l with
-  | nil => intro init init' h _; exact SimR.pure h
+  | nil => intro init init' h _; exact Sim.pure h
   | cons x l ih =>
     intro init init' h hstep
     rw [List.forIn_cons, List.foldlM_cons]
@@ -83,18 +89,20 @@ theorem simR_forIn_foldlM {β γ δ : Type} (l : List δ) (F : δ → β → Spe
     exact ih s' t hr fun y hy => hstep y (List.mem_cons_of_mem _ hy)
 
 /-- **A fold simulated by a fold**. -/
-theorem simR_foldlM {β γ δ : Type} (l : List δ) (f : β → δ → Spec.Membership.BuildM β)
+theorem sim_foldlM {β γ δ : Type} (l : List δ) (f : β → δ → StateM σ β)
     (g : γ → δ → ChiCircuit.BuildM γ) (R : β → γ → Prop) :
     ∀ (init : β) (init' : γ), R init init' →
-      (∀ x ∈ l, ∀ s t, R s t → SimR (f s x) (g t x) R) →
-      SimR (l.foldlM f init) (l.foldlM g init') R := by
+      (∀ x ∈ l, ∀ s t, R s t → Sim tr (f s x) (g t x) R) →
+      Sim tr (l.foldlM f init) (l.foldlM g init') R := by
   induction l with
-  | nil => intro init init' h _; exact SimR.pure h
+  | nil => intro init init' h _; exact Sim.pure h
   | cons x l ih =>
     intro init init' h hstep
     rw [List.foldlM_cons, List.foldlM_cons]
     exact (hstep x (List.mem_cons_self ..) init init' h).bind fun s t hr =>
       ih s t hr fun y hy => hstep y (List.mem_cons_of_mem _ hy)
+
+end
 
 /-! ## `mapM` over `range (A * B)` -/
 
@@ -182,24 +190,28 @@ theorem forIn_range {m : Type → Type} [Monad m] {β : Type} (n : ℕ) (init : 
   rw [Std.Legacy.Range.forIn_eq_forIn_range']
   simp [Std.Legacy.Range.size, List.range_eq_range']
 
-/-- **Filling `64` entries from `o`**, the `z`-th the result of `body z` on the array so far. -/
-theorem sim_fill1 (c₀ : Array Spec.Membership.Src) (o : ℕ) (ho : o + 64 ≤ c₀.size)
+section
+
+variable {σ : Type} {tr : σ → ChiCircuit.Builder}
+
+/-- **Filling `n` entries from `o`**, the `z`-th the result of `body z` on the array so far. -/
+theorem sim_fill (n : ℕ) (c₀ : Array Spec.Membership.Src) (o : ℕ) (ho : o + n ≤ c₀.size)
     (pos : ℕ → ℕ) (hpos : ∀ z, pos z = o + z)
-    (body : ℕ → Array Spec.Membership.Src → Spec.Membership.BuildM Spec.Membership.Src)
+    (body : ℕ → Array Spec.Membership.Src → StateM σ Spec.Membership.Src)
     (G : ℕ → ChiCircuit.BuildM ChiCircuit.Src)
-    (hbody : ∀ z < 64, ∀ acc s, acc.length = o + z → Ow c₀ acc s → SimS (body z s) (G z))
+    (hbody : ∀ z < n, ∀ acc s, acc.length = o + z → Ow c₀ acc s → SimS tr (body z s) (G z))
     (acc₀ : List ChiCircuit.Src) (hacc : acc₀.length = o) (s₀ : Array Spec.Membership.Src)
     (hs₀ : Ow c₀ acc₀ s₀) :
-    SimR (forIn [:64] s₀ fun z s => do
+    Sim tr (forIn [:n] s₀ fun z s => do
         let v ← body z s
         pure (ForInStep.yield (s.set! (pos z) v)))
-      ((List.range 64).mapM G) (fun s vs => Ow c₀ (acc₀ ++ vs) s ∧ vs.length = 64) := by
+      ((List.range n).mapM G) (fun s vs => Ow c₀ (acc₀ ++ vs) s ∧ vs.length = n) := by
   rw [forIn_range]
-  refine (simR_forIn (List.range 64) _ G (Ow c₀) acc₀ s₀ hs₀ fun i hi acc s hlen hs => ?_).mono
+  refine (sim_forIn (List.range n) _ G (Ow c₀) acc₀ s₀ hs₀ fun i hi acc s hlen hs => ?_).mono
     fun s vs h => ⟨h.1, by simpa using h.2⟩
   simp only [List.length_range] at hi
   simp only [List.getElem_range]
-  refine (hbody i hi acc s (by omega) hs).bind_left fun v c hvc => SimR.pure ⟨_, rfl, ?_⟩
+  refine (hbody i hi acc s (by omega) hs).bind_left fun v c hvc => Sim.pure ⟨_, rfl, ?_⟩
   subst hvc
   rw [hpos, show o + i = acc.length by omega]
   exact hs.set (by omega) v
@@ -207,13 +219,13 @@ theorem sim_fill1 (c₀ : Array Spec.Membership.Src) (o : ℕ) (ho : o + 64 ≤ 
 /-- **Filling `A` blocks of `64` entries from `base`**. -/
 theorem sim_fill2 (A : ℕ) (c₀ : Array Spec.Membership.Src) (base : ℕ) (hA : base + 64 * A ≤ c₀.size)
     (pos : ℕ → ℕ → ℕ) (hpos : ∀ x z, pos x z = base + (64 * x + z))
-    (body : ℕ → ℕ → Array Spec.Membership.Src → Spec.Membership.BuildM Spec.Membership.Src)
+    (body : ℕ → ℕ → Array Spec.Membership.Src → StateM σ Spec.Membership.Src)
     (G : ℕ → ℕ → ChiCircuit.BuildM ChiCircuit.Src)
     (hbody : ∀ x < A, ∀ z < 64, ∀ acc s, acc.length = base + (64 * x + z) → Ow c₀ acc s →
-      SimS (body x z s) (G x z))
+      SimS tr (body x z s) (G x z))
     (acc₀ : List ChiCircuit.Src) (hacc : acc₀.length = base) (s₀ : Array Spec.Membership.Src)
     (hs₀ : Ow c₀ acc₀ s₀) :
-    SimR (forIn [:A] s₀ fun x s => do
+    Sim tr (forIn [:A] s₀ fun x s => do
         let s ← forIn [:64] s fun z s => do
           let v ← body x z s
           pure (ForInStep.yield (s.set! (pos x z) v))
@@ -221,22 +233,25 @@ theorem sim_fill2 (A : ℕ) (c₀ : Array Spec.Membership.Src) (base : ℕ) (hA 
       ((List.range A).mapM fun x => (List.range 64).mapM (G x))
       (fun s vss => Ow c₀ (acc₀ ++ vss.flatten) s ∧ vss.flatten.length = 64 * A) := by
   rw [forIn_range]
-  refine (simR_forIn (List.range A) _ _
+  refine (sim_forIn (List.range A) _ _
     (fun vss s => Ow c₀ (acc₀ ++ vss.flatten) s ∧ vss.flatten.length = 64 * vss.length) [] s₀
     ⟨by simpa using hs₀, by simp⟩ fun i hi acc s hlen hs => ?_).mono
     fun s vss h => ⟨by simpa using h.1.1, by simpa [h.2] using h.1.2⟩
   simp only [List.length_range] at hi
   simp only [List.length_nil, Nat.zero_add] at hlen
   simp only [List.getElem_range]
-  refine (sim_fill1 c₀ (base + 64 * i) (by
+  refine (sim_fill 64 c₀ (base + 64 * i) (by
       have : i + 1 ≤ A := hi
-      nlinarith) (pos i) (fun z => by rw [hpos]; ring)
-    (body i) (G i) (fun z hz acc' s' hl hs' => hbody i hi z hz acc' s' (by rw [hl]; ring) hs')
+      omega) (pos i) (fun z => by rw [hpos]; omega)
+    (body i) (G i) (fun z hz acc' s' hl hs' => hbody i hi z hz acc' s' (by rw [hl]; omega) hs')
     (acc₀ ++ acc.flatten) (by simp [hacc, hs.2, hlen]) s hs.1).bind_left
-    fun s' vs h => SimR.pure ⟨s', rfl, ?_, ?_⟩
+    fun s' vs h => Sim.pure ⟨s', rfl, ?_, ?_⟩
   · simpa [List.append_assoc] using h.1
-  · simp [hs.2, h.2, hlen]
+  · simp only [List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil,
+      List.length_append, hs.2, h.2, hlen, List.length_singleton]
     ring
+
+end
 
 end Membership.F0.ChiBridge
 

@@ -92,18 +92,24 @@ def xorG : Src → Src → BuildM Src
   | v, .one => notG v
   | a, b => row .zero a b
 
-/-- `Gates::chi`: `a ⊕ (¬b ∧ c)`, Keccak's χ, in one row `(b, a, c)` unless a constant makes it cheaper. -/
-def chiG (a b c : Src) : BuildM Src :=
+/-- `Gates::chi` on the XOR `xor`: `a ⊕ (¬b ∧ c)`, Keccak's χ, in one row `(b, a, c)` unless a constant makes it
+cheaper. -/
+def chiOf (xor : Src → Src → BuildM Src) (a b c : Src) : BuildM Src :=
   match b, c with
   | .one, _ => pure a
   | _, .zero => pure a
-  | .zero, _ => xorG a c
+  | .zero, _ => xor a c
   | _, .one => do
     let notB ← notG b
-    xorG a notB
+    xor a notB
   | _, _ => row b a c
 
-/-! ## Keccak-f[1600] -/
+/-- `Gates::chi` on `xorG`. -/
+abbrev chiG : Src → Src → Src → BuildM Src := chiOf xorG
+
+/-! ## Keccak-f[1600]
+
+On an XOR `xor` (membership's `xorG`, or ML-DSA's, which folds more), as `Gates::keccak_f` on a builder's `xor`. -/
 
 /-- A Keccak state of wires: lane `i = x + 5y`, bit `z` at index `64 i + z`. -/
 abbrev State := Array Src
@@ -111,16 +117,20 @@ abbrev State := Array Src
 /-- Bit `z` of lane `i`. -/
 def State.get (a : State) (i z : Nat) : Src := a.getD (64 * i + z) .zero
 
+section
+
+variable (xor : Src → Src → BuildM Src)
+
 /-- θ: the column parities (`c`, each a chain of four XORs), their mixes (`d`), then each lane XORed with its
 column's mix; the loops in the Rust's order (`x`, then `z`, then `y`). -/
-def theta (a : State) : BuildM State := do
+def thetaOf (a : State) : BuildM State := do
   let c ← (List.range 320).mapM fun k =>
-    [1, 2, 3, 4].foldlM (fun acc y => xorG acc (a.get (k / 64 + 5 * y) (k % 64))) (a.get (k / 64) (k % 64))
+    [1, 2, 3, 4].foldlM (fun acc y => xor acc (a.get (k / 64 + 5 * y) (k % 64))) (a.get (k / 64) (k % 64))
   let c := c.toArray
   let d ← (List.range 320).mapM fun k =>
-    xorG (State.get c ((k / 64 + 4) % 5) (k % 64)) (State.get c ((k / 64 + 1) % 5) ((k % 64 + 63) % 64))
+    xor (State.get c ((k / 64 + 4) % 5) (k % 64)) (State.get c ((k / 64 + 1) % 5) ((k % 64 + 63) % 64))
   let d := d.toArray
-  let a ← (List.range 1600).mapM fun k => xorG (a.get (k / 64) (k % 64)) (State.get d (k / 64 % 5) (k % 64))
+  let a ← (List.range 1600).mapM fun k => xor (a.get (k / 64) (k % 64)) (State.get d (k / 64 % 5) (k % 64))
   pure a.toArray
 
 /-- ρ and π, wiring only: lane `j` bit `z` reads lane `piInv j` bit `z - rho (piInv j)` (mod `64`). -/
@@ -128,10 +138,10 @@ def rhoPi (a : State) : State :=
   ((List.range 1600).map fun k =>
     a.get (Base.Keccak.piInv (k / 64)) ((k % 64 + 64 - Base.Keccak.rho (Base.Keccak.piInv (k / 64))) % 64)).toArray
 
-/-- χ: one row a bit, in the Rust's order (`y`, then `x`, then `z`, that is `64 i + z`). -/
-def chiStep (b : State) : BuildM State := do
+/-- χ: one gadget a bit, in the Rust's order (`y`, then `x`, then `z`, that is `64 i + z`). -/
+def chiStepOf (b : State) : BuildM State := do
   let a ← (List.range 1600).mapM fun k =>
-    chiG (b.get (k / 64) (k % 64)) (b.get ((k / 64 % 5 + 1) % 5 + 5 * (k / 64 / 5)) (k % 64))
+    chiOf xor (b.get (k / 64) (k % 64)) (b.get ((k / 64 % 5 + 1) % 5 + 5 * (k / 64 / 5)) (k % 64))
       (b.get ((k / 64 % 5 + 2) % 5 + 5 * (k / 64 / 5)) (k % 64))
   pure a.toArray
 
@@ -143,14 +153,28 @@ def iota (a : State) (rc : UInt64) : BuildM State := do
   pure ((List.range 1600).map fun k => if k < 64 then lane.getD k .zero else a.getD k .zero).toArray
 
 /-- One round: θ, ρ and π, χ, ι. -/
-def round (a : State) (rc : UInt64) : BuildM State := do
-  let a ← theta a
+def roundOf (a : State) (rc : UInt64) : BuildM State := do
+  let a ← thetaOf xor a
   let b := rhoPi a
-  let a ← chiStep b
+  let a ← chiStepOf xor b
   iota a rc
 
 /-- `Gates::keccak_f`: Keccak-f[1600], the `24` rounds of leanerVM's `keccakRC`. -/
-def keccakF (a : State) : BuildM State := keccakRC.foldlM round a
+def keccakFOf (a : State) : BuildM State := keccakRC.foldlM (roundOf xor) a
+
+end
+
+/-- θ on `xorG`. -/
+abbrev theta : State → BuildM State := thetaOf xorG
+
+/-- χ on `xorG`. -/
+abbrev chiStep : State → BuildM State := chiStepOf xorG
+
+/-- A round on `xorG`. -/
+abbrev round : State → UInt64 → BuildM State := roundOf xorG
+
+/-- Keccak-f[1600] on `xorG`. -/
+abbrev keccakF : State → BuildM State := keccakFOf xorG
 
 /-- `Gates::shake`: SHAKE256 of a message of one block (`L ≤ 135` bytes), its `8 L` bits in byte order and low bit
 first; SHAKE256's padding (bits `8L … 8L + 4` and `1087` one); read to `out ≤ 136` bytes, the output's `8 out` bits

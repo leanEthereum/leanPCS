@@ -6,8 +6,8 @@ public import Spec.Mldsa.Circuit.Gb
 # ML-DSA-87's circuit: Keccak-f[1600] and SHAKE256
 
 `Gates::keccak_f`, `Gates::shake` (`crates/membership/quotient/src/circuit.rs`) on the ML-DSA builder `Gb`: membership's
-rows of Keccak-f[1600] (`Spec.Membership.Build.round`) built with the gadgets' `xor`, `not` and `chi` (whose `xor` also
-folds equal sources), and SHAKE256 of a message of any number of bytes, read to at most one block.
+Keccak-f[1600] (`Spec.Membership.Gates.keccakF`) on `Gb`'s gadgets (`Gb.gates`, whose `xor` also folds equal sources),
+and SHAKE256 of a message of any number of bytes, read to at most one block.
 
 A state of wires is lane `x + 5y`, bit `z` at index `64 (x + 5y) + z` (`Spec.Membership.Build.WireState`).
 -/
@@ -20,9 +20,8 @@ open Spec.Membership
 
 namespace Gb
 
-/-- One round of Keccak-f[1600] with the round constant `rc` (`keccak_f`'s loop body), the rows in the Rust's order:
-θ's column parities, its `d`, each lane XORed with its `d`; ρ and π as wiring; χ, one row a bit, `y`, `x`, `z`; ι, a
-NOT where `rc` has a one. -/
+/-- One round of Keccak-f[1600] with the round constant `rc` (`keccak_f`'s loop body): membership's
+(`Spec.Membership.Gates.round`) on the gadgets, written out. -/
 def round (a : Build.WireState) (rc : UInt64) : GbM Build.WireState := do
   let mut c : Array Src := Array.replicate (5 * 64) .zero
   for x in [0:5] do
@@ -55,7 +54,7 @@ def round (a : Build.WireState) (rc : UInt64) : GbM Build.WireState := do
       a := a.set! z (← not (a.at 0 z))
   return a
 
-/-- `keccak_f`: Keccak-f[1600] on wires, the `24` rounds. -/
+/-- `keccak_f`: Keccak-f[1600] on wires, the `24` rounds (membership's, `Gates.keccakF`, on the gadgets). -/
 def keccakF (a : Build.WireState) : GbM Build.WireState :=
   Spec.Keccak.keccakRC.foldlM round a
 
