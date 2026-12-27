@@ -78,7 +78,7 @@ pub fn evaluate(graph: &Graph, seed: [u8; STATE_BYTES], public: &[u8; 32], strea
                 let n = n as usize;
                 Value::E(ring_tower::weight_at(&ops[..n], &ops[n..2 * n], &ops[2 * n..]))
             }
-            Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) => panic!("π1's graph has no side chain"),
+            Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) => panic!("π1's graph has no side chain"),
         };
         values.push(value);
     }

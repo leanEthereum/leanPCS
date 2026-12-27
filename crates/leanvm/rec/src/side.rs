@@ -40,8 +40,10 @@ pub enum Cut {
     Hybrid21,
 }
 
-/// Flock's rounds the contract computes in [`Cut::Hybrid22`]: the fewest that put π2 at `2^22` (`tests/hybrid.rs`).
-pub const P2_ROUNDS: usize = 24;
+/// Flock's rounds the contract computes in [`Cut::Hybrid22`]: the fewest that put π2 at `2^22` with the contract within
+/// EIP-170 (`tests/hybrid.rs`'s `sweep`: 24 put π2 at `2^22`, but π2 then fills it to 99.3% in 36 blocks, whose
+/// indicators take the contract to 31,100 B; at 30, 21 blocks and 24,291 B).
+pub const P2_ROUNDS: usize = 30;
 
 /// π1-rec4's chain: the seed (0), `C1`'s call (1), Flock's skip (2, 3), Flock's 37 rounds (4 … 40 at 8 signatures;
 /// one hash a round, 48 bytes), `C2`'s call, the values at `t`, the batch.
@@ -112,6 +114,12 @@ pub enum SideOutput {
     Low { segment: u16, hash: u16 },
     /// The segment's last state: two scalars, its bytes `0 .. 16` (the head) and `16 .. 40`, as a root's read.
     State { segment: u16 },
+}
+
+/// Whether hashes of `len` bytes after a kept state can be a side run's (`Node::SideRun`): one block, or two whose
+/// second is whole words.
+fn run_length(len: u32) -> bool {
+    len < 96 || ((len - 96) % 32 == 0 && len - 96 < 135)
 }
 
 /// A state's bytes `0 .. 16`, as a 16-byte read.
@@ -197,31 +205,52 @@ impl SideSpec {
     pub fn record(&self, base: usize) -> Vec<Sym> {
         let _phase = leanvm_statement::scalar::enter("side: π1's chain segments");
         let at = |x: u32| base as u32 + x;
-        let states: Vec<Vec<Sym>> = self
+        // Each hash's node, or its run's and its index in it: runs of two or more hashes of one length after a
+        // segment's first, one loop each in the contract (`Node::SideRun`).
+        let states: Vec<Vec<(Sym, Option<u16>)>> = self
             .segments
             .iter()
             .map(|seg| {
-                let mut states: Vec<Sym> = Vec::with_capacity(seg.hashes.len());
-                for (k, range) in seg.hashes.iter().enumerate() {
+                let mut states: Vec<(Sym, Option<u16>)> = Vec::with_capacity(seg.hashes.len());
+                let len = |k: usize| seg.hashes[k].end - seg.hashes[k].start;
+                let mut k = 0;
+                while k < seg.hashes.len() {
+                    let range = &seg.hashes[k];
+                    let mut end = k + 1;
+                    if k > 0 && run_length(len(k)) {
+                        while end < seg.hashes.len() && len(end) == len(k) {
+                            end += 1;
+                        }
+                    }
+                    if end - k >= 2 {
+                        let node = Node::SideRun(states[k - 1].0.0, at(range.start), len(k) as u16, (end - k) as u16);
+                        let run = Sym::new(node);
+                        states.extend((0..end - k).map(|i| (run, Some(i as u16))));
+                        k = end;
+                        continue;
+                    }
                     let node = match (k, &seg.seed) {
                         (0, Some(p)) => Node::SideSeed(prefix(p), MSG_AT as u32, MSG_AT as u32 + 32),
                         (0, None) => Node::SideSeed(prefix(&[]), at(range.start), at(range.end)),
-                        _ => Node::SideHash(states[k - 1].0, at(range.start), at(range.end)),
+                        _ => Node::SideHash(states[k - 1].0.0, at(range.start), at(range.end)),
                     };
-                    states.push(Sym::new(node));
+                    states.push((Sym::new(node), None));
+                    k += 1;
                 }
                 states
             })
             .collect();
+        let low = |(state, i): (Sym, Option<u16>)| match i {
+            None => Sym::new(Node::Low(state.0)),
+            Some(i) => Sym::new(Node::RunLow(state.0, i)),
+        };
         self.outputs
             .iter()
             .flat_map(|o| match *o {
-                SideOutput::Low { segment, hash } => {
-                    vec![Sym::new(Node::Low(states[segment as usize][hash as usize].0))]
-                }
+                SideOutput::Low { segment, hash } => vec![low(states[segment as usize][hash as usize])],
                 SideOutput::State { segment } => {
-                    let last = states[segment as usize].last().expect("a hash").0;
-                    vec![Sym::new(Node::StateHead(last)), Sym::new(Node::Low(last))]
+                    let last = *states[segment as usize].last().expect("a hash");
+                    vec![Sym::new(Node::StateHead(last.0.0)), low(last)]
                 }
             })
             .collect()

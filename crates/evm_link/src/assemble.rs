@@ -128,7 +128,7 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
                     ];
                     out.put(&bytes.concat(), tag);
                 }
-                Item::Statement(spec) => out.put(&statement(spec, &memory), tag),
+                Item::Statement(spec) => out.put(&statement(spec, &memory, options.compact), tag),
                 Item::FailIf => check(&mut out, tag),
             }
         }
@@ -202,7 +202,8 @@ impl Regions {
 /// past it, onto the places of the hashes after it, not yet written), then the statement hashed, the given hashes
 /// absorbed from calldata, then the computed ones from `hashes`, then the count `k` (one byte, a constant of the
 /// contract folded into the padding's constant): its 40 bytes left at `state`.
-fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
+fn statement(spec: &StatementSpec, memory: &Memory, compact: bool) -> Vec<u8> {
+    let fresh = |at: usize| if compact { Sponge::fresh(at).compact() } else { Sponge::fresh(at) };
     let pack = memory.pack;
     let regions = Regions::of(spec);
     let (state, sb) = (pack + regions.state, pack + regions.hashes);
@@ -210,12 +211,12 @@ fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
     for (j, words) in spec.claims.iter().enumerate() {
         let header = [VERSION, words.point.len() as u8];
         bytes.extend(pack_claim(words, pack + 32, memory, &header));
-        let mut sponge = Sponge::fresh(sb + H40_BYTES * j);
+        let mut sponge = fresh(sb + H40_BYTES * j);
         sponge.absorb_const(&tag32(CLAIM_TAG));
         sponge.absorb_memory(pack + 62, words.claim_len());
         bytes.extend(sponge.finish());
     }
-    let mut sponge = Sponge::fresh(state);
+    let mut sponge = fresh(state);
     sponge.absorb_const(&tag32(STATEMENT_TAG));
     if let Some((offset, given)) = spec.given {
         sponge.absorb_calldata(offset, H40_BYTES * given);

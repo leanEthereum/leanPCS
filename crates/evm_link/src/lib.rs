@@ -213,6 +213,8 @@ pub struct Options {
     /// runs the whole code: the gas of a valid proof plus one per check.
     pub measure: bool,
     pub tags: Tags,
+    /// The statement's sponges built for size (`sponge::Sponge::compact`): the hybrid verifiers' contracts.
+    pub compact: bool,
 }
 
 impl Default for Options {
@@ -221,6 +223,7 @@ impl Default for Options {
             jump_width: 2,
             measure: false,
             tags: Tags::default(),
+            compact: false,
         }
     }
 }

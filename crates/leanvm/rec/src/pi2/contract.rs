@@ -246,6 +246,8 @@ fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
         stream_len: recorded.stream_len,
         measure,
         claim_key: Some(KEY_BYTES as u8),
+        // A hybrid verifier's contract is built for size (EIP-170); D8t's and S32's as before.
+        compact: inst.spec.side.is_some(),
     }
 }
 
