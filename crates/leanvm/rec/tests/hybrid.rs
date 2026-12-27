@@ -388,9 +388,7 @@ fn end_to_end(name: &str, cut: Cut) {
         with.total,
         code.len()
     );
-    if code.len() > 24_576 {
-        println!("EIP-170: the contract is {} B, {} B over (docs/hybrid.md: the fix)", code.len(), code.len() - 24_576);
-    }
+    assert!(code.len() <= 24_576, "EIP-170: the contract is {} B", code.len());
     if let Some((_, prints, gas)) = PINS.iter().find(|p| p.0 == cut.name()) {
         assert_eq!(
             [
@@ -414,12 +412,12 @@ fn end_to_end(name: &str, cut: Cut) {
 #[rustfmt::skip]
 const PINS: &[(&str, [&str; 5], (u64, u64, u64))] = &[
     ("hybrid-22", [
-        "c794b0869e5506bdc647d1b21c45e79bd3c9dca408518e7e1d10f27cb69d7ae8",
-        "1af3e3d5e2405e59447744813320a940df14368c9d19049dcaea526fcb5b7b7131272e6ee2629c64",
-        "5103b511e7235e8c430373eb213118a72d0552b70c1f9fe3f18df418a1581b705ba23786a96dcaaa",
-        "dac0504c3914b83ae995b22a9164d64f3455176c49f75f6c63d5ec3702253c48",
-        "be6cd633b538687d3217f98106c10ac6312da35f5c684106151926aea5a5ed00",
-    ], (73_571, 116_731, 158_216)),
+        "78abd12bec74473c37d6231427653ba4cd07d75fd8b9c188f8c750aeb36c4100",
+        "c6c38e8030754374bd6f81db35fd19e0ef29122a6efb06e956d3617d3d497c61084d8998a51df80e",
+        "2971ede0376961ebbe37945b198f8a15ac136e51dcd6849dd5309379c06e7df0a30cb9e5b3d89051",
+        "2477c44601983347f40f5dd7c8132f0c8622aac92e7c191550102dd3eb9c0f1d",
+        "e1a61220cea37a259162cf4f99c380a939f7afdebbc580431e83f215c6709463",
+    ], (66_175, 113_943, 176_648)),
     ("hybrid-21", [
         "dedb4994b82603b3e35b7c7451f7fc32a96b9f572fe9001ab32b6d25c4f432bc",
         "ed12fc8048136aac51bb161f785904b3a86afe10ca8788c14d1515fb502662c3e5fcb1ba5dfe86d2",

@@ -56,6 +56,12 @@ pub enum Node {
     SideHash(u32, u32, u32),
     /// The first 16 bytes of the side state `.0`, a 128-bit big-endian integer (as a 16-byte [`Node::Input`]).
     StateHead(u32),
+    /// A run of `.3` side hashes after the side state `.0`, hash `i` of the calldata's bytes `.1 + i·.2 .. .1 + (i+1)·.2`
+    /// (its state kept): one loop in the contract ([`Node::RunLow`] its challenges). Its value is its last state's, as
+    /// [`Node::SideHash`]'s.
+    SideRun(u32, u32, u16, u16),
+    /// The challenge (`Low`) of hash `.1` of the run `.0`.
+    RunLow(u32, u16),
 }
 
 #[derive(Default)]
