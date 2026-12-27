@@ -3,6 +3,7 @@ module
 
 public import Mldsa.Shake.KeccakF
 public import Mldsa.Shake.Sponge
+import Membership.F0.Chi.Semantics
 
 @[expose] public section
 
@@ -48,11 +49,6 @@ theorem Spec.foldlM_range {α : Type} (f : α → Nat → BuildM α) (I : Nat �
 
 /-- The rate is `1088` bits. -/
 theorem rateBits_eq : Gb.rateBits = 1088 := rfl
-
-/-- An in-range entry of a list's array. -/
-theorem toArray_getD_of_lt' {α : Type} {l : List α} {k : Nat} {d : α} (h : k < l.length) :
-    l.toArray.getD k d = l[k] := by
-  simp [Array.getD_eq_getD_getElem?, h]
 
 /-- Entry `k` of a state is lane `k / 64`'s bit `k % 64`. -/
 theorem state_getD {st : State} {k : Nat} : st.getD k .zero = st.get (k / 64) (k % 64) := by
@@ -119,7 +115,7 @@ theorem spec_absorb {b : Builder} {message : Array Src} {M : (Src → R) → Spe
   rw [getD_map_range_toArray _ _ _ _ (by omega), rateBits_eq]
   rw [rateBits_eq] at hlen1
   by_cases h17 : 64 * i + z < 1088
-  · rw [ite_eq_left h17, toArray_getD_of_lt' (by omega)]
+  · rw [ite_eq_left h17, toArray_getD_of_lt _ _ _ (by omega)]
     refine (hr _ (by omega)).congr fun val _ => ?_
     rw [laneBits_absorbInput _ _ hi hz, decide_eq_true (show i < 17 by omega), Bool.true_and,
       bitOf_blockOf _ (by rw [hm.2.1 val]; exact hblk) (by omega), div64 hz, mod64 hz]

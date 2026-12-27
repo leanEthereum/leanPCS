@@ -348,10 +348,6 @@ theorem hintWeight_eq_hintIdx (h : Hint) : hintWeight h = (hintIdx h k).length :
 theorem ones_pairwise (r : Vector Bool 256) : (ones r).Pairwise (· < ·) :=
   List.pairwise_lt_range.filter _
 
-/-- Every entry of `ones r` is below `256`. -/
-theorem lt_of_mem_ones {r : Vector Bool 256} {j : Nat} (hj : j ∈ ones r) : j < 256 :=
-  List.mem_range.1 (List.mem_filter.1 hj).1
-
 /-- `v` with the entries at `L` set, in order (`setIfInBounds`). -/
 def setAll (v : Vector Bool 256) (L : List Nat) : Vector Bool 256 := L.foldl (fun v j ↦ v.setIfInBounds j true) v
 

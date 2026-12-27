@@ -4,6 +4,7 @@ module
 public import Mldsa.Run.Inputs.H
 public import Mldsa.Fips.Encode
 public import Mldsa.Ntt.Bounds
+import Base.Facts
 
 /-!
 # The circuit's input section "w: decompose, UseHint"
@@ -28,6 +29,7 @@ zero), its exponent integer `int_from_bits(r1 ‖ e, 2γ2 · 2^k ‖ 2^k, q − 
 namespace Mldsa.Run
 
 open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open Base (getD_set! getD_push getD_append)
 
 /-! ## The ripple's cells, a step at a time -/
 
@@ -74,23 +76,6 @@ theorem AllBits.mapR {g : Gb} {xs : Array Src} (hb : AllBits g xs) {val : Src �
   intro y hy
   obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hy
   exact hb val hv x (Array.mem_toList_iff.1 hx)
-
-/-- `set!` within bounds, read back. -/
-theorem getD_set! {α : Type} (a : Array α) {k : Nat} (j : Nat) (x d : α) (hk : k < a.size) :
-    (a.set! k x).getD j d = if j = k then x else a.getD j d := by
-  by_cases hj : j = k
-  · subst hj
-    simp [Array.getD_eq_getD_getElem?, hk]
-  · simp [Array.getD_eq_getD_getElem?, hj, Ne.symm hj]
-
-/-- `push`, read below the old size. -/
-theorem getD_push_lt {α : Type} (a : Array α) (x d : α) {j : Nat} (hj : j < a.size) :
-    (a.push x).getD j d = a.getD j d := by
-  simp [Array.getD_eq_getD_getElem?, Array.getElem?_push, Nat.ne_of_lt hj]
-
-/-- `push`, read at the old size. -/
-theorem getD_push_size {α : Type} (a : Array α) (x d : α) : (a.push x).getD a.size d = x := by
-  simp [Array.getD_eq_getD_getElem?]
 
 /-- The values of an array's wires, read by `getD`, are the wires' values (`.zero` reading `0`). -/
 theorem getD_map_val {val : Src → K} (hv0 : val .zero = 0) (xs : Array Src) (k : Nat) :
@@ -194,12 +179,14 @@ theorem spec_ripple (r1b : Array Src) (hr1s : r1b.size = 4) (g : Gb) :
     rw [hb' val hv, ← hrk, ← Bits.andnG_eq]
     exact hd2
   · show val ((inc.set! k x1).getD j .zero) = _ ∧ val ((dec.set! k x2).getD j .zero) = _
-    rw [getD_set! inc j x1 .zero (by omega), getD_set! dec j x2 .zero (by omega)]
-    split_ifs with hjk
+    rw [getD_set!, getD_set!]
+    by_cases hjk : k = j
     · subst hjk
-      rw [hi3, hd3, hx1 val hva, hx2 val hvc, Bits.xorG_eq, Bits.xorG_eq, hrk]
+      rw [ite_eq_left ⟨rfl, by omega⟩, ite_eq_left ⟨rfl, by omega⟩, hi3, hd3, hx1 val hva, hx2 val hvc, Bits.xorG_eq,
+        Bits.xorG_eq, hrk]
       exact ⟨rfl, rfl⟩
-    · exact hj j (by omega)
+    · rw [ite_eq_right fun h => hjk h.1, ite_eq_right fun h => hjk h.1]
+      exact hj j (by omega)
 
 /-- **The output loop of `wCoeff`**: its four wires read, under every valuation satisfying the rows,
 `mux(h, r1_k, mux(positive, dec_k, inc_k))` of the wires' values. -/
@@ -221,9 +208,9 @@ theorem spec_useHintOut (h pos : Src) (r1b inc dec : Array Src) (g : Gb) :
   intro j hj
   have hva := hv.of_ext heb
   rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
-  · rw [getD_push_lt _ _ _ (by omega)]
+  · rw [getD_push, ite_eq_right (by omega)]
     exact hO val (hva.of_ext hea) j hj
-  · rw [← hos, getD_push_size, ho val hv, hmv val hva, Bits.muxG_eq, Bits.muxG_eq, hos]
+  · rw [← hos, getD_push, ite_eq_left rfl, ho val hv, hmv val hva, Bits.muxG_eq, Bits.muxG_eq, hos]
 
 /-- **One coefficient of `w`** (its hint wire `h` a bit under the rows): four output wires, bits under the rows, and
 `WCoeffOk` under every valuation satisfying the final state. -/
@@ -342,16 +329,6 @@ theorem WCoeffOk.congr {val : Src → K} {h : Src} {x : ExpInt} {o o' : Nat → 
   obtain ⟨hlo, hhi, w, hH, hb⟩ := hw
   exact ⟨hlo, hhi, w, hH, fun k hk => by rw [← ho k hk]; exact hb k hk⟩
 
-/-- `++`, read in its left part. -/
-theorem getD_append_left {α : Type} (a b : Array α) {p : Nat} (hp : p < a.size) (d : α) :
-    (a ++ b).getD p d = a.getD p d := by
-  simp [Array.getD_eq_getD_getElem?, Array.getElem?_append_left hp]
-
-/-- `++`, read in its right part. -/
-theorem getD_append_right {α : Type} (a b : Array α) (k : Nat) (d : α) :
-    (a ++ b).getD (a.size + k) d = b.getD k d := by
-  simp [Array.getD_eq_getD_getElem?, Array.getElem?_append_right]
-
 /-- The hint wire of coefficient `(i, n)`. -/
 abbrev hAt (hBits : Array (Array Src)) (i n : Nat) : Src := (hBits.getD i #[]).getD n .zero
 
@@ -403,12 +380,13 @@ theorem spec_wRow (hBits : Array (Array Src)) (i : Nat) (w1 : Array Src) (g : Gb
   · intro val hv
     show WCoeffOk val _ ((poly.push wx).getD m default) fun k => (w1' ++ out).getD (w1.size + 4 * m + k) .zero
     rcases Nat.lt_succ_iff_lt_or_eq.1 hm with hm | rfl
-    · rw [getD_push_lt _ _ _ (by omega)]
-      exact (hok m hm val (hv.of_ext he'')).congr fun k hk => (getD_append_left _ _ (by omega) _).symm
-    · have hpush : (poly.push wx).getD m default = wx := by rw [← hs2']; exact getD_push_size _ _ _
+    · rw [getD_push, ite_eq_right (by omega)]
+      exact (hok m hm val (hv.of_ext he'')).congr fun k hk =>
+        ((getD_append _ _ _ _).trans (ite_eq_left (by omega))).symm
+    · have hpush : (poly.push wx).getD m default = wx := by rw [← hs2', getD_push, ite_eq_left rfl]
       rw [hpush]
       refine (hwok val hv).congr fun k _ => ?_
-      rw [← hs1', getD_append_right]
+      rw [← hs1', getD_append, ite_eq_right (by omega), Nat.add_sub_cancel_left]
 
 /-- **The section "w: decompose, UseHint"** (the hint wires bits): `8 × 256` exponent integers with bounds
 `Mldsa.Ntt.wIn` and `8192` output wires, bits; under every valuation satisfying the final state, polynomials `w` whose
@@ -448,10 +426,10 @@ theorem spec_wInts (hBits : Array (Array Src)) (g : Gb) (hh : HintBits g hBits) 
     · show ((wInt.push poly).getD i' #[]).size = 256 ∧ ∀ n < 256, Forced g'' fun val =>
         WCoeffOk val _ (((wInt.push poly).getD i' #[]).getD n default) fun k => w1n.getD (4 * (256 * i' + n) + k) .zero
       rcases Nat.lt_succ_iff_lt_or_eq.1 hi' with hi' | rfl
-      · rw [getD_push_lt _ _ _ (by omega)]
+      · rw [getD_push, ite_eq_right (by omega)]
         refine ⟨(hok i' hi').1, fun n hn val hv => ((hok i' hi').2 n hn val (hv.of_ext he'')).congr fun k hk => ?_⟩
         exact (getD_of_prefix hpre (by omega) _).symm
-      · have hpush : (wInt.push poly).getD i' #[] = poly := by rw [← hs1']; exact getD_push_size _ _ _
+      · have hpush : (wInt.push poly).getD i' #[] = poly := by rw [← hs1', getD_push, ite_eq_left rfl]
         rw [hpush]
         refine ⟨hn2, fun n hn val hv => (hokn n hn val hv).congr fun k _ => ?_⟩
         rw [hs2']

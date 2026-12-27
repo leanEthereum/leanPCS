@@ -20,7 +20,7 @@ messages whose meaning is forced by every satisfying valuation (`Forced`, assert
 - `Spell g msg M L`: the wires `msg` are bits under the rows (`AllBits`) and, under every valuation satisfying `g`,
   spell the `L` bytes `M val` (wire `p` bit `p % 8` of byte `p / 8`). From bits alone the wires spell the bytes they
   read, `readBytes msg L val` (`msgForcedR_readBytes`), and any `M` they spell is that (`Spell.readBytes_eq`,
-  `bytes_ext_of_length`); so `Mldsa.Link`'s statement on `readBytes` carries over (`spec_shake256_spell`).
+  `Mldsa.Link.bytes_ext`); so `Mldsa.Link`'s statement on `readBytes` carries over (`spec_shake256_spell`).
 - **`spec_ctilde`**: the `512` wires of `c̃` spell `Mldsa.Shake.shake256 (Mu val ++ W val) 64` when `μ`'s wires spell
   `Mu val` and `w1`'s spell `W val` (another part proves that `w1`'s wires spell `w1Encode (w1Of h w)`);
 - **`spec_stream`**: the `1088` wires of the stream spell `Mldsa.Shake.shake256 (C val) 136` from `c̃`'s spelling `C`;
@@ -75,20 +75,6 @@ theorem allBits_of_getD {g : Gb} {xs : Array Src}
   have := h k hk val hv
   rwa [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hk, Option.getD_some] at this
 
-/-- **Two byte strings of one length with the same bits are equal.** -/
-theorem bytes_ext_of_length {a b : Spec.Bytes} {L : Nat} (ha : a.length = L) (hb : b.length = L)
-    (h : ∀ p < 8 * L, Spec.bitOf a p = Spec.bitOf b p) : a = b := by
-  refine List.ext_getElem (ha.trans hb.symm) fun j hja hjb => ?_
-  refine UInt8.toNat_inj.mp (Nat.eq_of_testBit_eq fun t => ?_)
-  by_cases ht : t < 8
-  · have := h (8 * j + t) (by omega)
-    simp only [Spec.bitOf] at this
-    rwa [show (8 * j + t) / 8 = j by omega, show (8 * j + t) % 8 = t by omega, List.getD_eq_getElem _ _ hja,
-      List.getD_eq_getElem _ _ hjb] at this
-  · have h8 : ∀ x : UInt8, x.toNat < 2 ^ t := fun x =>
-      lt_of_lt_of_le x.toNat_lt (Nat.pow_le_pow_right (by decide) (by omega))
-    rw [Nat.testBit_lt_two_pow (h8 _), Nat.testBit_lt_two_pow (h8 _)]
-
 /-! ## Wires spelling bytes -/
 
 /-- **The wires `msg` spell the `L` bytes `M val`**: `8L` wires, bits under the rows, and wire `p` reads bit `p` of
@@ -127,7 +113,8 @@ theorem msgForcedR_readBytes {g : Gb} {msg : Array Src} {L : Nat} (hs : msg.size
 /-- **The bytes the wires spell are the bytes they read**, under every satisfying valuation. -/
 theorem Spell.readBytes_eq {g : Gb} {msg : Array Src} {M : (Src → K) → Spec.Bytes} {L : Nat}
     (hm : Spell g msg M L) {val : Src → K} (hv : GSat val g) : readBytes msg L val = M val :=
-  bytes_ext_of_length (readBytes_length msg L val) (hm.length val) fun p hp => by
+  bytes_ext ((readBytes_length msg L val).trans (hm.length val).symm) fun p hp => by
+    rw [readBytes_length] at hp
     rw [readBytes, Membership.F0.PcsCircuit.bitOf_bytesOfBits _ _ _ hp, hm.spell p hp val hv, decide_bitF]
 
 /-- A concatenation of spelling wires spells the concatenation. -/

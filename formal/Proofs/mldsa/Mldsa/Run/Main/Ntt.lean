@@ -48,10 +48,6 @@ theorem spec_ntt_forced (a : Array ExpInt) (ha : a.size = 256) (lo₀ hi₀ : �
   · exact (spec_ntt_layers a ha g).mono fun _ _ he _ ⟨_, _, h8, hsz, _⟩ hok =>
       ⟨h8 ▸ hsz 8 le_rfl, fun val hv => absurd (hb (he.ok hok) val (hv.of_ext he)) hs⟩
 
-/-- An entry below the size is `getD`'s. -/
-theorem getElem_eq_getD {α : Type} (a : Array α) {i : ℕ} (hi : i < a.size) (d : α) : a[i] = a.getD i d := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hi, Option.getD_some]
-
 /-- **`Array.mapM` of a gadget**: element `i`'s result satisfies `P i` (kept by extensions). -/
 theorem GSpecAt.mapM_array {α δ : Type} (a : Array δ) (f : δ → GbM α) (P : ℕ → α → Gb → Prop)
     (hP : ∀ i, Mono (P i)) (g : Gb) (h : ∀ i (hi : i < a.size) g', Ext g g' → GSpecAt (f a[i]) g' (P i)) :
@@ -66,8 +62,9 @@ theorem GSpecAt.mapM_array {α δ : Type} (a : Array δ) (f : δ → GbM α) (P 
 theorem mapM_getD {P : ℕ → Array ExpInt → Gb → Prop} {bs : Array (Array ExpInt)} {g : Gb} {m : ℕ}
     (hsz : bs.size = m) (h : ∀ i (hi : i < bs.size), P i bs[i] g) {j : ℕ} (hj : j < m) :
     P j (bs.getD j #[]) g := by
-  rw [← getElem_eq_getD bs (hsz ▸ hj)]
-  exact h j (hsz ▸ hj)
+  have hj' : j < bs.size := hsz ▸ hj
+  rw [← Array.getElem_eq_getD (h := hj') #[]]
+  exact h j hj'
 
 /-! ## The NTT groups and the pointwise check -/
 
@@ -114,7 +111,7 @@ theorem spec_nttPointwise (key : ExpandedKey) (hkey : ∀ i < kRows, ∀ s < nCo
   refine (GSpecAt.mapM_array zInt Gb.ntt (fun j => NttOut (zInt.getD j #[])) (fun j => NttOut.mono _) g
     fun j hj g' he => ?_).bind fun zHat g1 he1 _ ⟨hzs, hzH⟩ => ?_
   · have hj7 : j < 7 := hz.1 ▸ hj
-    rw [getElem_eq_getD zInt hj #[]]
+    rw [Array.getElem_eq_getD (h := hj) #[]]
     exact spec_ntt_forced _ (hz.2 j hj7) _ _ hzi.1 hzi.2 g'
       fun hok val hv n hn => hzb (he.ok hok) val (hv.of_ext he) j hj7 n hn
   refine (spec_ntt_forced cInt hc _ _ hci.1 hci.2 g1 fun hok val hv =>
@@ -123,7 +120,7 @@ theorem spec_nttPointwise (key : ExpandedKey) (hkey : ∀ i < kRows, ∀ s < nCo
     fun i hi g' he => ?_).bind fun wHat g3 he3 _ ⟨hws, hwH⟩ => ?_
   · have hi8 : i < 8 := hw.1 ▸ hi
     have he' := (he1.trans he2).trans he
-    rw [getElem_eq_getD wInt hi #[]]
+    rw [Array.getElem_eq_getD (h := hi) #[]]
     exact spec_ntt_forced _ (hw.2 i hi8) _ _ hwi.1 hwi.2 g'
       fun hok val hv n hn => hwb (he'.ok hok) val (hv.of_ext he') i hi8 n hn
   refine (spec_pointwise key zHat cHat wHat hkey g3).mono fun _ g4 he4 _ hpw hok val hv => ?_

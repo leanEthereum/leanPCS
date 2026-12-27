@@ -152,20 +152,13 @@ theorem bitOf_blockOf (data : Spec.Bytes) {b i : Nat} (hb : b ≤ data.length / 
     · rw [ite_eq_left h3, ite_eq_left (show 1088 * q + i = 1088 * (q + 1) - 1 by omega)]
     rw [ite_eq_right h3, ite_eq_right (show ¬ 1088 * q + i = 1088 * (q + 1) - 1 by omega)]
 
-/-- Bit `i < 1088` of a state's rate bytes is the state's. -/
-theorem bitOf_rateBytes (s : KeccakState) {i : Nat} (hi : i < 1088) :
-    bitOf (Spec.rateBytes s) i = laneBits s (i / 64) (i % 64) := by
-  unfold bitOf Spec.rateBytes laneBits
-  rw [flatMap_chunk_getD _ (fun _ ↦ rfl) 17 _ (by omega), wordBytes_bit _ (by omega) (by omega),
-    show i / 8 / 8 = i / 64 by omega, show 8 * (i / 8 % 8) + i % 8 = i % 64 by omega]
-
 /-- **SHAKE256's output, bit by bit**: bit `k < 8 n` of `shake256 data n` is the final state's bit. -/
 theorem bitOf_shake256 (data : Spec.Bytes) {n k : Nat} (hn : n ≤ 136) (hk : k < 8 * n) :
     bitOf (shake256 data n) k = laneBits (shakeState data) (k / 64) (k % 64) := by
   have e : bitOf (shake256 data n) k = bitOf (Spec.rateBytes (shakeState data)) k := by
     unfold shake256 bitOf
     simp only [List.getD_eq_getElem?_getD, List.getElem?_take, show k / 8 < n by omega, ↓reduceIte]
-  rw [e, bitOf_rateBytes _ (by omega)]
+  rw [e, Membership.F0.PcsCircuit.bitOf_rateBytes _ (by omega)]
 
 /-- `shake256 data n` has `n` bytes (`n ≤ 136`). -/
 theorem shake256_length (data : Spec.Bytes) {n : Nat} (hn : n ≤ 136) : (shake256 data n).length = n := by

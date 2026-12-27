@@ -5,6 +5,7 @@ public import Mldsa.Link.Exp
 public import Mldsa.Ntt.Bounds
 public import Mldsa.Ntt.Pointwise
 public import Spec.Mldsa.Circuit.Verify
+import Base.Facts
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.IntervalCases
@@ -32,6 +33,7 @@ namespace Mldsa.Link
 
 open Spec.Field Spec.Membership Spec.Mldsa.Circuit
 open Mldsa.Ntt (zIdx len)
+open Base (getD_set!_ne getD_set!_eq)
 
 /-! ## One butterfly -/
 
@@ -140,16 +142,6 @@ def LayerInv (l : ℕ) (A : Array ExpInt) (cur : ℕ) (arr : Array ExpInt) (g : 
     Forced g fun val => BflyR val (Mldsa.Ntt.zetas (zIdx l j)) (A.getD j default) (A.getD (j + len l) default)
       (arr.getD j default) (arr.getD (j + len l) default))
 
-/-- `set!` changes no other entry. -/
-theorem getD_set!_ne {α : Type} [Inhabited α] (arr : Array α) {i p : ℕ} (v : α) (h : p ≠ i) :
-    (arr.set! i v).getD p default = arr.getD p default := by
-  simp [Array.getD_eq_getD_getElem?, Array.set!, Ne.symm h]
-
-/-- `set!` writes its entry. -/
-theorem getD_set!_eq {α : Type} [Inhabited α] (arr : Array α) {i : ℕ} (v : α) (h : i < arr.size) :
-    (arr.set! i v).getD i default = v := by
-  simp [Array.getD_eq_getD_getElem?, Array.set!, h]
-
 /-- **A block's loop** (`j` over the block's lower half): from the layer's invariant at the block's start to the next
 block's. -/
 theorem spec_jloop {l : ℕ} (hl : l < 8) (A : Array ExpInt) (blk : ℕ) (hblk : blk < 2 ^ l) (m : ℕ)
@@ -195,7 +187,7 @@ theorem spec_jloop {l : ℕ} (hl : l < 8) (A : Array ExpInt) (blk : ℕ) (hblk :
       have hpj : p ≠ j := fun h => hnd (by subst h; left; exact ⟨htop, by omega⟩)
       have hpjl : p ≠ j + len l := fun h => hnd (by
         subst h; right; exact ⟨fun h' => top_add_len_ne h' htop rfl, by omega, by omega⟩)
-      rw [getD_set!_ne _ _ hpj, getD_set!_ne _ _ hpjl]
+      rw [getD_set!_ne _ _ _ hpj.symm, getD_set!_ne _ _ _ hpjl.symm]
       refine hun p hp' fun hd => hnd ?_
       rcases hd with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩
       · exact Or.inl ⟨h1, by omega⟩
@@ -204,13 +196,14 @@ theorem spec_jloop {l : ℕ} (hl : l < 8) (A : Array ExpInt) (blk : ℕ) (hblk :
       by_cases hjj : j' = j
       · subst hjj
         have hsz' : (s.set! (j' + len l) hi).size = 256 := by simp [hsz]
-        rw [getD_set!_eq _ _ (by omega), getD_set!_ne _ _ (by omega), getD_set!_eq _ _ (by omega)]
+        rw [getD_set!_eq _ _ _ (by omega), getD_set!_ne _ _ _ (by omega), getD_set!_eq _ _ _ (by omega)]
         exact bflyR_of he3 he4 hred hsub hadd hok
       · have hj'lt : j' < j := by omega
         have h1 : j' ≠ j + len l := by omega
         have h2 : j' + len l ≠ j := top_add_len_ne htop htop'
         have h3 : j' + len l ≠ j + len l := by omega
-        rw [getD_set!_ne _ _ hjj, getD_set!_ne _ _ h1, getD_set!_ne _ _ h2, getD_set!_ne _ _ h3]
+        rw [getD_set!_ne _ _ _ (Ne.symm hjj), getD_set!_ne _ _ _ h1.symm, getD_set!_ne _ _ _ h2.symm,
+          getD_set!_ne _ _ _ h3.symm]
         obtain ⟨hb, hf⟩ := hdone (he2.ok (he3.ok (he4.ok hok))) j' hj' htop' hj'lt
         exact ⟨hb, (hf.of_ext he2).of_ext he3 |>.of_ext he4⟩
   · obtain ⟨hsz, hun, hdone⟩ := h

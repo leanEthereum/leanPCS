@@ -3,6 +3,7 @@ module
 
 public import Mldsa.Run.Hash.Steps
 public import Mldsa.Ntt.Lazy
+import Base.Facts
 
 /-!
 # SampleInBall and `c`'s exponent integers on the builder
@@ -77,12 +78,6 @@ theorem cInt_value {a b : K} (ha : a * a = a) (hb : b * b = b) {v : Int} (hv : v
   revert h
   rcases hv with rfl | rfl | rfl <;> cases α <;> cases β <;> decide
 
-/-- Entry `j` of `push`. -/
-theorem getD_push' {α : Type} (a : Array α) (x d : α) (j : Nat) :
-    (a.push x).getD j d = if j = a.size then x else a.getD j d := by
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_push]
-  split <;> rfl
-
 /-- **An exponent integer of a `c` wire**: for every coefficient `v ∈ {−1, 0, 1}` whose code the wire reads, the
 integer's bounds are `[0, q]` and it holds `cRep v`. -/
 def CIntOk (val : Src → K) (code : Src) (x : ExpInt) : Prop :=
@@ -112,7 +107,7 @@ theorem spec_cInts (cCode : Array Src) (g : Gb) :
   have hv3 := hv4.of_ext he4
   have hv2 := hv3.of_ext he3
   have hv1 := hv2.of_ext he2
-  rw [getD_push']
+  rw [Base.getD_push]
   by_cases hjk : j = out.size
   · rw [ite_eq_left hjk]
     intro v hv3' hcode

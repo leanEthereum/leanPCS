@@ -2,6 +2,7 @@
 module
 
 public import Mldsa.Exp.ExpInt
+import Mathlib.Algebra.BigOperators.Ring.List
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
@@ -67,14 +68,9 @@ theorem sum_pow_two (n : ℕ) : ((List.range n).map fun i ↦ (2 : ℤ) ^ i).sum
       List.sum_nil, pow_succ]
     ring
 
-/-- `Σ s·x = s · Σ x`. -/
-theorem sum_map_mul (s : ℤ) : ∀ l : List ℤ, (l.map (s * ·)).sum = s * l.sum
-  | [] => by simp
-  | x :: l => by rw [List.map_cons, List.sum_cons, List.sum_cons, sum_map_mul s l, mul_add]
-
 /-- The weights `s·2^i` sum to `s(2^n − 1)`. -/
 theorem binWeights_sum (s : ℤ) (n : ℕ) : (binWeights s n).sum = s * (2 ^ n - 1) := by
-  rw [binWeights, sum_map_mul, sum_pow_two]
+  simp only [binWeights, List.map_map, Function.comp_def, List.sum_map_mul_left, sum_pow_two]
 
 /-- The weights of `binary s bits` are `binWeights s (length bits)`. -/
 theorem map_snd_binary (s : ℤ) (bits : List K) : (binary s bits).map Prod.snd = binWeights s bits.length :=

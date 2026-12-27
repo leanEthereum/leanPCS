@@ -20,7 +20,6 @@ semantics (`Mldsa.Link`: `GSpecAt`, `Forced`, `ForcedR`):
 - `bitB`: a wire's value read as a bit; `wireBytes val ws`: the bytes the wires `ws` spell (eight a byte, low bit first,
   FIPS 204's BitsToBytes of their bits), `bitOf_wireBytes`; `msgForcedR_wireBytes`: bit wires are a message of their
   bytes in `Mldsa.Link`'s sense (`Mldsa.Link.MsgForcedR`), what `Mldsa.Link`'s SHAKE256 specification takes;
-  `bytes_ext`: byte strings with the same bits are equal;
 - `hintOf`: the hint (`Spec.Mldsa.Fips204.Hint`) the hint wires spell; `exists_vector`: per-coefficient witnesses
   gathered into polynomials;
 - `bitsValue_zip_bitF`, `bitsValue_bitPairs`: `Mldsa.Exp`'s integer of bits (`Mldsa.Exp.ExpInt.bitsValue`) is
@@ -165,23 +164,6 @@ theorem msgForcedR_wireBytes {g : Gb} {ws : Array Src} {L : Nat} (hs : ws.size =
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hp', Option.getD_some]
     exact Array.getElem_mem hp'
   exact hb val hv _ hmem
-
-/-- Bit `j < 8` of byte `i` of a byte string. -/
-theorem bitOf_byte (a : Spec.Bytes) (i j : Nat) (hj : j < 8) :
-    Spec.bitOf a (8 * i + j) = (a.getD i 0).toNat.testBit j := by
-  rw [Spec.bitOf, show (8 * i + j) / 8 = i by omega, show (8 * i + j) % 8 = j by omega]
-
-/-- **Byte strings of one length with the same bits are equal.** -/
-theorem bytes_ext {a b : Spec.Bytes} (hl : a.length = b.length)
-    (h : ∀ p < 8 * a.length, Spec.bitOf a p = Spec.bitOf b p) : a = b := by
-  refine List.ext_getElem hl fun i h1 h2 => UInt8.toNat_inj.mp (Nat.eq_of_testBit_eq fun j => ?_)
-  by_cases hj : j < 8
-  · have e := h (8 * i + j) (by omega)
-    rw [bitOf_byte a i j hj, bitOf_byte b i j hj, List.getD_eq_getElem _ _ h1, List.getD_eq_getElem _ _ h2] at e
-    exact e
-  · have hlt : ∀ u : UInt8, u.toNat < 2 ^ j := fun u =>
-      lt_of_lt_of_le u.toNat_lt (Nat.pow_le_pow_right (by omega) (by omega))
-    rw [Nat.testBit_lt_two_pow (hlt _), Nat.testBit_lt_two_pow (hlt _)]
 
 /-! ## The hint the wires spell, and polynomials of per-coefficient witnesses -/
 

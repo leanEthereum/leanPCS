@@ -77,12 +77,6 @@ theorem foldl_hom {α β γ : Type} (φ : α → β) (g : α → γ → α) (G :
     rw [List.foldl_cons, List.foldl_cons, ← h a x List.mem_cons_self]
     exact foldl_hom φ g G l (g a x) fun a y hy ↦ h a y (List.mem_cons_of_mem x hy)
 
-/-- A fold over a `flatMap` is a fold of folds. -/
-theorem foldl_flatMap' {α β γ : Type} (g : α → γ → α) (h : β → List γ) :
-    ∀ (l : List β) (a : α), (l.flatMap h).foldl g a = l.foldl (fun a b ↦ (h b).foldl g a) a
-  | [], _ => rfl
-  | b :: l, a => by rw [List.flatMap_cons, List.foldl_append, List.foldl_cons, foldl_flatMap' g h l]
-
 /-! ## A layer: butterflies on disjoint pairs -/
 
 /-- A butterfly on `(j, j + len)` in `ℤ_q`: `v1 j (f j) (f (j + len))` at `j`, `v2 j (f j) (f (j + len))` at
@@ -142,14 +136,6 @@ theorem foldl_pairs (len : Nat) (hlen : 0 < len) (v1 v2 : Nat → Zq → Zq → 
               · exact h4 (by omega)
               · exact h3 ⟨hl, hm⟩
             simp [h1, h2, h3, h4, e]
-
-/-- A fold whose steps agree on the list's elements. -/
-theorem foldl_ext' {α γ : Type} (g g' : α → γ → α) :
-    ∀ (l : List γ) (a : α), (∀ a, ∀ x ∈ l, g a x = g' a x) → l.foldl g a = l.foldl g' a
-  | [], _, _ => rfl
-  | x :: l, a, h => by
-    rw [List.foldl_cons, List.foldl_cons, h a x List.mem_cons_self]
-    exact foldl_ext' g g' l _ fun a y hy ↦ h a y (List.mem_cons_of_mem x hy)
 
 /-! ## The pairs of a layer -/
 
@@ -284,11 +270,11 @@ theorem toZ_inttButterfly (z : Int) (len j : Nat) (w : Poly) (hlen : 0 < len) (h
 theorem nttLayer_eq (w : Poly) (ℓ : Nat) :
     nttLayer w ℓ = (pairs (2 ^ ℓ) (2 ^ (7 - ℓ))).foldl
       (fun w j ↦ nttButterfly (zetas[2 ^ ℓ + j / (2 * 2 ^ (7 - ℓ))]!) (2 ^ (7 - ℓ)) w j) w := by
-  rw [pairs, foldl_flatMap']
+  rw [pairs, List.foldl_flatMap]
   unfold nttLayer
-  refine foldl_ext' _ _ _ _ fun w b _ ↦ ?_
+  refine List.foldl_ext _ _ _ fun w b _ ↦ ?_
   rw [List.foldl_map]
-  refine foldl_ext' _ _ _ _ fun w i hi ↦ ?_
+  refine List.foldl_ext _ _ _ fun w i hi ↦ ?_
   rw [List.mem_range] at hi
   rw [pair_block hi]
 
@@ -296,11 +282,11 @@ theorem nttLayer_eq (w : Poly) (ℓ : Nat) :
 theorem inttLayer_eq (w : Poly) (ℓ : Nat) :
     inttLayer w ℓ = (pairs (2 ^ (7 - ℓ)) (2 ^ ℓ)).foldl
       (fun w j ↦ inttButterfly (-zetas[2 ^ (8 - ℓ) - 1 - j / (2 * 2 ^ ℓ)]!) (2 ^ ℓ) w j) w := by
-  rw [pairs, foldl_flatMap']
+  rw [pairs, List.foldl_flatMap]
   unfold inttLayer
-  refine foldl_ext' _ _ _ _ fun w b _ ↦ ?_
+  refine List.foldl_ext _ _ _ fun w b _ ↦ ?_
   rw [List.foldl_map]
-  refine foldl_ext' _ _ _ _ fun w i hi ↦ ?_
+  refine List.foldl_ext _ _ _ fun w i hi ↦ ?_
   rw [List.mem_range] at hi
   rw [pair_block hi]
 

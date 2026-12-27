@@ -5,6 +5,7 @@ public import Mldsa.Link.Spec
 public import Mldsa.Circuit.ShakeSim
 public import Mldsa.Shake.Shake256
 public import Spec.Mldsa.Circuit.Verify
+import Membership.F0.Chi.BridgeBuild
 
 /-!
 # Keccak-f[1600] and SHAKE256 on the builder, from `Mldsa.Shake` through `Mldsa.Circuit`'s simulation
@@ -23,7 +24,8 @@ rows (`SimG`, read through `gTr`). Here:
 - **`spec_keccakF`** (lanes, `Mldsa.Shake.spec_keccakF_lanes`), **`spec_shake256_bits`**, **`spec_shake256`**
   (`Mldsa.Shake.spec_shake256`): for a message whose sources read the bits of `M val` under every valuation satisfying
   the rows (`MsgForcedR`), the output's sources read SHAKE256's; `msgForcedR_constantBits` for the circuit's
-  messages (`c̃ = H(μ ‖ w1)`, the stream `H(c̃)`, `h40("mldsa87-msg", μ)`).
+  messages (`c̃ = H(μ ‖ w1)`, the stream `H(c̃)`, `h40("mldsa87-msg", μ)`);
+- `bytes_ext`: byte strings of one length with the same bits are equal.
 -/
 
 @[expose] public section
@@ -213,16 +215,6 @@ theorem MsgForcedR.toComputes {g : Gb} {msg : Array Src} {M : (Src → K) → Sp
     rw [Membership.F0.ChiBridge.getD_map_srcTr]
     exact computes_of_forcedR (hm.2.2 p hp)⟩
 
-/-- Bit `i < 8` of a byte, as `constant_bits` reads it. -/
-theorem byte_bit (b : UInt8) {i : Nat} (hi : i < 8) :
-    (b >>> i.toUInt8 &&& 1 = 1) ↔ b.toNat.testBit i = true := by
-  have hs : (i.toUInt8).toNat % 8 = i := by
-    simp [Nat.toUInt8]
-    omega
-  rw [Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_iff, ← UInt8.toNat_inj, UInt8.toNat_and,
-    UInt8.toNat_shiftRight, hs, show UInt8.toNat 1 = 1 from rfl,
-    Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow]
-
 /-- The constant bits of a byte string (`constant_bits`) spell it. -/
 theorem msgForcedR_constantBits (g : Gb) (bytes : Spec.Bytes) :
     MsgForcedR g (constantBits bytes) (fun _ => bytes) bytes.length := by
@@ -230,7 +222,7 @@ theorem msgForcedR_constantBits (g : Gb) (bytes : Spec.Bytes) :
   simp only [constantBits, Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, hp, ite_true,
     Option.map_some, Option.getD_some]
   simp only [Spec.bitOf]
-  have hb := byte_bit (bytes.getD (p / 8) 0) (Nat.mod_lt p (by omega : 8 > 0))
+  have hb := ChiBridge.u8_bit (bytes.getD (p / 8) 0) (p % 8) (Nat.mod_lt p (by omega : 8 > 0))
   split
   · next h => rw [hv.one, hb.1 h]; rfl
   · next h => rw [hv.zero, show (bytes.getD (p / 8) 0).toNat.testBit (p % 8) = false from
@@ -268,6 +260,25 @@ theorem spec_shake256 {g : Gb} {msg : Array Src} {M : (Src → K) → Spec.Bytes
     (by rw [← Membership.F0.ChiBridge.getD_map_srcTr]; exact hk k hk') val hv
   simp only [comp_srcOf_srcTr] at this
   exact this
+
+/-! ## Bytes as bits -/
+
+/-- Bit `j < 8` of byte `i` of a byte string. -/
+theorem bitOf_byte (a : Spec.Bytes) (i j : Nat) (hj : j < 8) :
+    Spec.bitOf a (8 * i + j) = (a.getD i 0).toNat.testBit j := by
+  rw [Spec.bitOf, show (8 * i + j) / 8 = i by omega, show (8 * i + j) % 8 = j by omega]
+
+/-- **Byte strings of one length with the same bits are equal.** -/
+theorem bytes_ext {a b : Spec.Bytes} (hl : a.length = b.length)
+    (h : ∀ p < 8 * a.length, Spec.bitOf a p = Spec.bitOf b p) : a = b := by
+  refine List.ext_getElem hl fun i h1 h2 => UInt8.toNat_inj.mp (Nat.eq_of_testBit_eq fun j => ?_)
+  by_cases hj : j < 8
+  · have e := h (8 * i + j) (by omega)
+    rw [bitOf_byte a i j hj, bitOf_byte b i j hj, List.getD_eq_getElem _ _ h1, List.getD_eq_getElem _ _ h2] at e
+    exact e
+  · have hlt : ∀ u : UInt8, u.toNat < 2 ^ j := fun u =>
+      lt_of_lt_of_le u.toNat_lt (Nat.pow_le_pow_right (by omega) (by omega))
+    rw [Nat.testBit_lt_two_pow (hlt _), Nat.testBit_lt_two_pow (hlt _)]
 
 end Mldsa.Link
 

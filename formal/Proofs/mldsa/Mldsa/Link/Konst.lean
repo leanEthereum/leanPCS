@@ -82,14 +82,6 @@ theorem horner_sum (b : ℕ → K) (i k : Nat) :
 theorem shiftRight_mod_two (w i : Nat) : ((w >>> i) % 2 = 1) = (w.testBit i = true) := by
   rw [Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow, decide_eq_true_iff]
 
-/-- The top bit of a nonzero number is set. -/
-theorem testBit_log2 {w : Nat} (hw : w ≠ 0) : w.testBit (Nat.log2 w) = true := by
-  rw [Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_iff]
-  have h1 : 2 ^ Nat.log2 w ≤ w := Nat.log2_self_le hw
-  have h2 : w < 2 ^ (Nat.log2 w + 1) := Nat.lt_log2_self
-  rw [pow_succ] at h2
-  rw [Nat.div_eq_of_lt_le (k := 1) (by omega) (by omega)]
-
 /-- `get` reads the state and changes nothing. -/
 theorem spec_get (g : Gb) : GSpecAt (get : GbM Gb) g fun x g' => x = g ∧ g' = g :=
   fun hc => ⟨Ext.refl g, hc, rfl, rfl⟩
@@ -137,7 +129,7 @@ theorem spec_konst (c : K) (g : Gb) :
   · intro val hv
     show val .one = _
     rw [hv.one, Nat.zero_add, Finset.sum_range_one, pow_zero, mul_one, Nat.sub_zero, Nat.add_zero, htop, topBit,
-      testBit_log2 hw0]
+      Nat.testBit_log2 hw0]
     rfl
   · intro i _ hi acc g' _ hacc
     refine (spec_row _ _ _ g').bind fun o g'' he _ ⟨_, hf⟩ => GSpecAt.pure ⟨o, rfl, fun val hv => ?_⟩
