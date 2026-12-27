@@ -127,6 +127,12 @@ agents' builds ran meanwhile), 3 interleaved runs each, medians; `tests/one_setu
 | gas: standard / floor, paid | 59,865 / 58,376 | 78,290 / **111,112** | 37,794 / **41,480** | 56,744 / **95,752** |
 | contract code | 18,940 B | 21,260 B | 10,188 B | 12,579 B |
 
+After the review's fixes (`G`'s words are π2's setup's stack, `σ` not committed alone; the line on π2's chain resumed,
+not a second run of its verifier; the same proofs and gas), S32 again, 3 interleaved runs on a busier host: 2.b
+0.892 + 0.502 = **1.394 s**, p3 0.877 + 0.368 = **1.245 s** (the line 0.010 s); the per-circuit setup's resident
+memory 0.40 GB (2.b) against 0.47 GB (0.54 GB before the fix), the warm peak RSS 1.87 against 1.99 GB: `G`'s first block
+holds `F`'s words a second time (π1's batch reads its own `F` stack), 64 MB.
+
 The frame grows by `F`'s 13 elements (312 B), the line's `n − 1` coefficients (552 B in S32, 576 in D8t), less `F`'s
 claim hash (40 B). On an idle EPYC (§1's figures) p3 on S32 should be about 1.12 − 0.14 (aggregation) − 0.015 (π1's
 `F` opening) + 0.010 (the line) + 0.015 (`G`'s larger opening) ≈ 0.99 s.

@@ -181,7 +181,10 @@ fn one_setup_end_to_end() {
             // `G`'s first block is `F`'s stack: `F`'s claim holds on it.
             let mut point = vf.point.clone();
             point.resize(g.vars(), F192::ZERO);
-            assert_eq!(primitives::multilinear::mle_eval(g.words(&pipeline.setup), &point), vf.value);
+            assert_eq!(
+                primitives::multilinear::mle_eval(g.words(&pipeline.setup), &point),
+                vf.value
+            );
         }
 
         // The contract.

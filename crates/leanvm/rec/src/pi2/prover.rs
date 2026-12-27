@@ -291,7 +291,9 @@ impl Setup {
     }
 
     fn oracle(&self) -> &Oracle {
-        self.oracle.as_ref().expect("the setup's own commitment (not with one setup commitment)")
+        self.oracle
+            .as_ref()
+            .expect("the setup's own commitment (not with one setup commitment)")
     }
 
     pub fn root(&self) -> Hash {
@@ -316,9 +318,15 @@ impl Setup {
     /// With one setup commitment: `stack` (`G`'s words) holds `σ`'s words from `at` on, and replaces them (one copy of
     /// `σ`'s words kept, `G`'s). The setup must be [`Setup::uncommitted`] and its words on the heap.
     pub fn adopt(&mut self, stack: Vec<F64>, at: usize) {
-        assert!(self.oracle.is_none() && matches!(self.words, Words::Heap(_)), "an uncommitted setup's words");
+        assert!(
+            self.oracle.is_none() && matches!(self.words, Words::Heap(_)),
+            "an uncommitted setup's words"
+        );
         let n = self.sigma_on_v.len();
-        assert!(stack[at..].len() >= n && stack[at..at + n] == self.words[..n], "σ's words at `at`");
+        assert!(
+            stack[at..].len() >= n && stack[at..at + n] == self.words[..n],
+            "σ's words at `at`"
+        );
         self.words = Words::Heap(stack);
         self.at = at;
     }

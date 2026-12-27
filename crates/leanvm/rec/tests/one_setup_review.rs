@@ -62,19 +62,27 @@ fn one_setup_g_is_f_and_sigma() {
         let f_alone = pcs_claim::lean_pcs::commit_leading(words[..1 << f_vars].to_vec(), f_vars, false);
         assert_eq!(f_alone.root, vf.root, "G's first block is what F's root commits");
         assert_eq!(f_alone.ood, vf.ood, "and its out-of-domain answer");
-        assert!(words[1 << f_vars..block].iter().all(|&w| w == F64::ZERO), "F's block zero past F's stack");
-        // The second: the setup's.
-        assert_eq!(&words[block..block + sv], pipeline.setup.words(), "G's second block is σ's");
-        assert!(words[block + sv..].iter().all(|&w| w == F64::ZERO), "zero past σ's");
-        let s_alone = pcs_claim::lean_pcs::commit_leading(
-            words[block..block + sv].to_vec(),
-            sv.trailing_zeros() as usize,
-            false,
+        assert!(
+            words[1 << f_vars..block].iter().all(|&w| w == F64::ZERO),
+            "F's block zero past F's stack"
         );
+        // The second: the setup's.
+        assert_eq!(
+            &words[block..block + sv],
+            pipeline.setup.words(),
+            "G's second block is σ's"
+        );
+        assert!(words[block + sv..].iter().all(|&w| w == F64::ZERO), "zero past σ's");
+        let s_alone =
+            pcs_claim::lean_pcs::commit_leading(words[block..block + sv].to_vec(), sv.trailing_zeros() as usize, false);
         // π2's setup made alone (as 2.a and 2.b commit it): its words are G's second block, its root that block's.
         let sigma_alone = leanvm_rec::pi2::prover::Setup::with_memory(&pipeline.circuit, pipeline.setup.memory);
         assert_eq!(sigma_alone.words(), pipeline.setup.words(), "σ's words");
-        assert_eq!(s_alone.root, sigma_alone.root(), "G's second block is what the setup's root commits");
+        assert_eq!(
+            s_alone.root,
+            sigma_alone.root(),
+            "G's second block is what the setup's root commits"
+        );
         println!("G (2^{n}): F's block commits to F's root, σ's to the setup's, zeros elsewhere");
 
         // F's call: F's root and out-of-domain answer as constants.
@@ -83,14 +91,21 @@ fn one_setup_g_is_f_and_sigma() {
         assert_eq!(call.len(), 4 + f_vars, "F's call: root (2), ood, F's point, value");
         assert_eq!(call[0], CallWord::Const(vf.root[..32].try_into().unwrap()), "F's root");
         assert_eq!(call[1], CallWord::Const(root_tail(&vf.root)), "F's root's tail");
-        assert_eq!(call[2], CallWord::Const(element_word(vf.ood.into())), "F's out-of-domain answer");
+        assert_eq!(
+            call[2],
+            CallWord::Const(element_word(vf.ood.into())),
+            "F's out-of-domain answer"
+        );
         let pairs = call[3..call.len() - 1]
             .iter()
             .filter(|w| matches!(w, CallWord::Pair { .. }))
             .count();
         let elements = call[3..].iter().filter(|w| matches!(w, CallWord::Element(_))).count();
         println!("F's call: {pairs} pair coordinates, {elements} elements (the value and the plain challenges)");
-        assert!(matches!(call[call.len() - 1], CallWord::Element(_)), "F's value is a port");
+        assert!(
+            matches!(call[call.len() - 1], CallWord::Element(_)),
+            "F's value is a port"
+        );
 
         // G's claim on the honest proof: the line through F's and the setup's points.
         let pass = pipeline.prove(false, &|_| {});

@@ -279,7 +279,11 @@ impl Pi2Side {
             };
             // With one setup commitment, `σ` not committed alone: `G` (`F`'s stack and `σ`'s) holds its words.
             let (mut setup, g) = if options.one_setup {
-                assert_eq!(compiled.finished.circuit.hashed, [0, 1], "F's claim (π1's third) is the encoded one");
+                assert_eq!(
+                    compiled.finished.circuit.hashed,
+                    [0, 1],
+                    "F's claim (π1's third) is the encoded one"
+                );
                 let mut setup = Setup::uncommitted(&circuit, memory);
                 let roots = pi1_f.roots();
                 let g = GSetup::new(roots.f, roots.f_ood.into(), &pi1_f.stack.words, &mut setup);
