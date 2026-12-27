@@ -162,11 +162,26 @@ pub fn prove_streaming_with(
     f: Option<&super::setup::SetupCommitment>,
     on_stream: impl FnOnce(&[u8]),
 ) -> Result<(Proof, Report), String> {
-    let rec4 = |contract_iv: &Iv, public: &[u8; 32]| chain_seed(&[&NAME, contract_iv, public]);
-    prove_seeded(trace, flock, iv, config, f, rec4, on_stream)
+    prove_streaming_opening(trace, flock, iv, config, f, true, on_stream)
 }
 
-/// [`prove_streaming_with`], the transcript's seed made by `seed` of the contract's IV (`contract::contract_iv`: the
+/// [`prove_streaming_with`], `F`'s claim opened only if `open_setup`: the same stream, and the openings of `C1` and
+/// `C2` alone otherwise (the recursion's one setup commitment, `leanvm_rec::pi2::one_setup`, proves `F`'s claim
+/// through a claim on a commitment of which `F`'s stack is a block).
+pub fn prove_streaming_opening(
+    trace: &Trace,
+    flock: FlockWitness,
+    iv: &[u8; 32],
+    config: Config,
+    f: Option<&super::setup::SetupCommitment>,
+    open_setup: bool,
+    on_stream: impl FnOnce(&[u8]),
+) -> Result<(Proof, Report), String> {
+    let rec4 = |contract_iv: &Iv, public: &[u8; 32]| chain_seed(&[&NAME, contract_iv, public]);
+    prove_seeded(trace, flock, iv, config, f, rec4, open_setup, on_stream)
+}
+
+/// [`prove_streaming_opening`], the transcript's seed made by `seed` of the contract's IV (`contract::contract_iv`: the
 /// program, `F`, the shape, the variant) and the public input: π1-rec4's is the chain's seed of `contract::NAME`, the
 /// IV and the public input; `crate::direct`'s (π1 as its own proof frame's PIOP) hashes the frame's resolved claim
 /// instead. The rest of the proof is a function of the seed.
@@ -177,6 +192,7 @@ pub fn prove_seeded(
     config: Config,
     f: Option<&super::setup::SetupCommitment>,
     seed: impl FnOnce(&Iv, &[u8; 32]) -> Iv,
+    open_setup: bool,
     on_stream: impl FnOnce(&[u8]),
 ) -> Result<(Proof, Report), String> {
     if f.is_some() && config.garbage {
@@ -600,6 +616,9 @@ pub fn prove_seeded(
     // `F` by reference (a given one serves later proofs).
     let (mut stack1, mut stack2) = (Some(stack1), Some(stack2));
     for ((c, _), &value) in combined.iter().zip(&values) {
+        if !open_setup && *c == Commitment::Setup {
+            continue;
+        }
         let taken = match c {
             Commitment::C1 => stack1.take(),
             Commitment::C2 => stack2.take(),

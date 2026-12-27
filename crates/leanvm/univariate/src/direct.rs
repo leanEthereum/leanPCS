@@ -121,7 +121,7 @@ pub fn prove(
     on_stream: impl FnOnce(&[u8]),
 ) -> Result<(Proof, Report), String> {
     let seed = |pi1_iv: &Iv, public: &[u8; 32]| seed(pi1_iv, &resolved_claim(key, public));
-    prove_seeded(trace, flock, program_iv, config, f, seed, on_stream)
+    prove_seeded(trace, flock, program_iv, config, f, seed, true, on_stream)
 }
 
 /// The Rust verifier, the contract's in Rust: `claim` the resolved claim (rejected unless this PIOP's), `stream` the

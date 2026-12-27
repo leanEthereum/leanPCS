@@ -13,6 +13,7 @@
 pub mod adapt;
 pub mod circuit;
 pub mod contract;
+pub mod one_setup;
 pub mod prover;
 pub mod synth;
 pub mod verifier;
