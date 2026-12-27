@@ -220,6 +220,8 @@ pub struct Spec {
     pub runs: Vec<Vec<IndicatorRun>>,
     /// A hybrid cut's side computation (`crate::side`), which [`reduce_with`] runs after the reads.
     pub side: Option<crate::side::SideSpec>,
+    /// The sumcheck π2 (`crate::pi2z`, `docs/pi2z.md`): after `α, γ` the stream is its ([`Spec::with_sumcheck`]).
+    pub sumcheck: Option<std::sync::Arc<crate::pi2z::verifier::ZSpec>>,
 }
 
 /// Pairs of one group in one block whose roles are a coset `k + R` of a subspace `R` of the row: their indicators'
@@ -554,6 +556,7 @@ impl Spec {
             fold: Fold::Values,
             runs: Vec::new(),
             side: circuit.side.clone(),
+            sumcheck: None,
         }
         .with_fold(circuit, if relative { Fold::Block } else { Fold::Values })
     }
@@ -596,10 +599,22 @@ impl Spec {
         self
     }
 
-    /// The transcript's name: [`NAME`], or [`NAME_BLOCK`].
+    /// The verifier of the sumcheck π2 on `circuit` (`crate::pi2z`): the same public side, its own stream after `α, γ`.
+    pub fn with_sumcheck(mut self, circuit: &Circuit) -> Self {
+        self.sumcheck = Some(std::sync::Arc::new(crate::pi2z::verifier::ZSpec::of(circuit)));
+        self
+    }
+
+    /// The transcript's name: [`NAME`], or [`NAME_BLOCK`] (the sumcheck π2's, `pi2z::verifier::NAME`).
     pub fn name(&self) -> &'static [u8] {
         if self.side.is_some() {
             return NAME_HYBRID;
+        }
+        if self.sumcheck.is_some() {
+            return match self.fold {
+                Fold::Values => crate::pi2z::verifier::NAME,
+                Fold::Block => crate::pi2z::verifier::NAME_BLOCK,
+            };
         }
         match self.fold {
             Fold::Values => NAME,
@@ -811,6 +826,10 @@ pub fn reduce_with<S: Limbs, C: Channel<S>>(
     let &[alpha, gamma] = &channel.sample_wide(2)[..] else {
         unreachable!("a wide draw of two")
     };
+    if let Some(z) = &spec.sumcheck {
+        let rest = crate::pi2z::verifier::reduce_rest;
+        return rest(spec, z, public, witness_root, witness_ood, alpha, gamma, channel);
+    }
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
     let t = channel.sample();
@@ -979,7 +998,7 @@ fn block_vanishing<S: Limbs>(spec: &Spec, t: S) -> Vec<S> {
 }
 
 /// The public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`: `N ← N d + D F`, `D ← D d`.
-fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (S, S) {
+pub(crate) fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (S, S) {
     let _phase = enter("pi2: public side (ports)");
     // A hybrid verifier's side region: each 24-byte scalar's calldata offset, by its public scalar's index.
     let side_scalars: std::collections::BTreeMap<usize, usize> = match &spec.side {
@@ -1179,7 +1198,13 @@ pub fn pushes_bilinear<S: Limbs>(spec: &Spec, at: &AtT<S>, p: &[S], q: &[S]) -> 
 
 /// A formula's value as [`formula_bilinear`]'s with its constant terms weighed `k`: for a product
 /// `(a(u) + a_c)(b(u) + b_c)`, `a(p) b(q) + b_c a(p) + a_c b(p) + k a_c b_c`.
-fn formula_weighted<S: Scalar>(f: &Formula, p: &dyn Fn(usize) -> S, q: &dyn Fn(usize) -> S, gammas: &[S], k: S) -> S {
+pub(crate) fn formula_weighted<S: Scalar>(
+    f: &Formula,
+    p: &dyn Fn(usize) -> S,
+    q: &dyn Fn(usize) -> S,
+    gammas: &[S],
+    k: S,
+) -> S {
     let bare = |l: &Lin| Lin {
         terms: l.terms.clone(),
         constant: None,
