@@ -25,7 +25,7 @@ PI2_VECTOR=keccak128_rec4 cargo test --release -p leanvm_rec --test pi2_real -- 
 cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture dropped_claim_end_to_end   # F's claim encoded
 cargo test --release -p leanvm_rec --test circuit_audit -- --ignored --nocapture   # the circuit audited, targeted cheats
 LEANVM_TRACE=<trace dir> cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture   # trace → π1 → π2, timed
-PI2_ROWS=32 PI2_CUT=22 cargo test --release -p leanvm_rec --test hybrid -- --ignored --nocapture hybrid_end_to_end   # p2 (21: p5), docs/hybrid.md
+PI2_ROWS=32 PI2_CUT=22 cargo test --release -p leanvm_rec --test hybrid -- --ignored --nocapture hybrid_end_to_end   # p2, docs/hybrid.md
 ```
 
 `real_end_to_end` proves π2 on the real π1-rec4 proof, verifies its openings, and runs `LEANPCS_VERIFIER` on the

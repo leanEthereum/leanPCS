@@ -51,7 +51,7 @@ pub struct Options {
     /// With the low-memory provers, π2's big tables in files in the system's temporary directory
     /// (`prover::Setup::map_files`: file pages, which iOS does not count and Android can drop; for phones of 4 GB).
     pub files: bool,
-    /// A hybrid cut (`crate::side`, docs/pareto.md p2 and p5), or none (the deployed recursion).
+    /// A hybrid cut (`crate::side`, docs/pareto.md p2), or none (the deployed recursion).
     pub cut: Option<crate::side::Cut>,
     /// One setup commitment `G` for π1's `F` and π2's setup (`pi2::one_setup`, `PI2_SETUP=one`): five claims, not six.
     pub one_setup: bool,
@@ -302,7 +302,7 @@ impl Pi2Side {
         let started = Instant::now();
         let cut = options
             .cut
-            .map(|c| crate::circuit::compile::cut_plan(recorded, &PROGRAM_IV, c));
+            .map(|c| crate::circuit::compile::cut_plan(recorded, c));
         let zeros = vec![0u8; cut.as_ref().map_or(recorded.stream_len, |c| c.stream_len)];
         let inputs = Inputs {
             program_iv: PROGRAM_IV,

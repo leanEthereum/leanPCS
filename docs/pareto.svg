@@ -43,9 +43,6 @@
 <circle cx="283.8" cy="174.6" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>p6 sumcheck π2 + one setup: 1.23 s, 280,072 gas</title></circle>
 <text x="274.8" y="167.6" text-anchor="end" fill="#191919">p6 sumcheck π2 + one setup</text>
 <text x="274.8" y="182.6" text-anchor="end" fill="#666666">1.23 s, 280,072 gas</text>
-<circle cx="293.8" cy="127.4" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>p5 hybrid π2 at 2^21: 1.29 s, 430,088 gas</title></circle>
-<text x="302.8" y="120.4" text-anchor="start" fill="#191919">p5 hybrid π2 at 2^21</text>
-<text x="302.8" y="135.4" text-anchor="start" fill="#666666">1.29 s, 430,088 gas</text>
 <circle cx="197.9" cy="96.5" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>p1 π1 on chain (69.5 KB of code): 0.70 s, 569,864 gas</title></circle>
 <text x="206.9" y="89.5" text-anchor="start" fill="#191919">p1 π1 on chain (69.5 KB of code)</text>
 <text x="206.9" y="104.5" text-anchor="start" fill="#666666">0.70 s, 569,864 gas</text>

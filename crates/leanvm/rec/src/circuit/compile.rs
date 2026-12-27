@@ -290,7 +290,7 @@ pub fn pi2_with(recorded: &Recorded, inputs: &Inputs, hashed: &[usize], log_widt
     compile_hashing(recorded, inputs, false, hashed, log_width, None).0
 }
 
-/// π2's circuit for a hybrid cut (`crate::side`, docs/pareto.md p2 and p5): the contract encodes and hashes π1's
+/// π2's circuit for a hybrid cut (`crate::side`, docs/pareto.md p2): the contract encodes and hashes π1's
 /// claims (none hashed here) and computes the cut's runs of π1's chain; `inputs.stream` is the extended stream
 /// (`CutPlan::extended`). Panics unless it fits the cut's `2^log_n` positions.
 pub fn pi2_cut(recorded: &Recorded, inputs: &Inputs, log_width: u8, cut: &CutPlan) -> Compiled {
@@ -322,21 +322,15 @@ pub fn pi2_cut_traced(
     (compiled, trace)
 }
 
-/// The cut's plan for `recorded` (π1's program IV `program_iv`).
-pub fn cut_plan(recorded: &Recorded, program_iv: &[u8; 32], cut: crate::side::Cut) -> CutPlan {
-    cut_plan_with(recorded, program_iv, cut, cut.segments())
+/// The cut's plan for `recorded`.
+pub fn cut_plan(recorded: &Recorded, cut: crate::side::Cut) -> CutPlan {
+    cut_plan_with(recorded, cut, cut.segments())
 }
 
 /// [`cut_plan`] with other segments of π1's chain than the cut's.
-pub fn cut_plan_with(
-    recorded: &Recorded,
-    program_iv: &[u8; 32],
-    cut: crate::side::Cut,
-    segments: Vec<std::ops::Range<usize>>,
-) -> CutPlan {
+pub fn cut_plan_with(recorded: &Recorded, cut: crate::side::Cut, segments: Vec<std::ops::Range<usize>>) -> CutPlan {
     let (g, _) = expand(&recorded.graph);
-    let prefix = [&NAME[..], &recorded.iv(program_iv)[..]].concat();
-    CutPlan::with_segments(cut, segments, &g, recorded.stream_len, &prefix)
+    CutPlan::with_segments(cut, segments, &g, recorded.stream_len)
 }
 
 /// Where a given word (a free value's, a self-referential slot's) comes from: the inputs' bits and bytes.
@@ -502,23 +496,8 @@ fn compile_hashing(
     let mut bit_self: Vec<Option<Value>> = vec![None; 8 * stream.len()];
     let mut bit_copy: Vec<Option<Value>> = vec![None; 8 * stream.len()];
     let mut free_bits = [0usize; 2];
-    // With a cut, a segment's integer read by π2 (`C1`'s row counts, their bit fields π2's): free bits, packed into
-    // the read's limb, which a side port binds.
-    if let Some(c) = cut {
-        for (&at, &len) in &c.ints {
-            for i in at as usize..at as usize + len as usize {
-                for j in 0..8 {
-                    let v = bools.bit(&mut b, stream[i] >> j & 1 == 1);
-                    bit_self[8 * i + j] = Some(v);
-                    given.push((v, Given::StreamBit((8 * i + j) as u32)));
-                    free_bits[1] += 1;
-                }
-                hashed[i] = true;
-            }
-        }
-    }
     for (i, &byte) in stream.iter().enumerate() {
-        if !hashed[i] || bit_self[8 * i].is_some() {
+        if !hashed[i] {
             continue;
         }
         for j in 0..8 {
@@ -973,13 +952,11 @@ fn compile_hashing(
     let mut root_of: BTreeMap<usize, u32> = BTreeMap::new();
     // The roots a call the contract encodes names (a hashed claim's root is the circuit's alone).
     let encoded = |ci: &usize| !hashed_claims.contains(ci);
-    // A root in a segment is the side region's (`CallWord::SideRoot`).
-    let side_root = |at: usize| cut.and_then(|c| c.roots.get(&(at as u32)).copied());
     let named: Vec<usize> = (0..call_words.len())
         .filter(encoded)
         .flat_map(|ci| call_words[ci].iter())
         .filter_map(|w| match *w {
-            Word::Stream(at) if side_root(at).is_none() && (at < 32 || side_root(at - 32).is_none()) => Some(at),
+            Word::Stream(at) => Some(at),
             _ => None,
         })
         .collect();
@@ -1013,13 +990,9 @@ fn compile_hashing(
             words.push(match *w {
                 // A constant: the setup commitment's root and out-of-domain answer, a constant element.
                 Word::Const(bytes) => CallWord::Const(bytes),
-                Word::Stream(at) => match (root_of.get(&at), side_root(at)) {
-                    (Some(&i), _) => CallWord::Root(i),
-                    (None, Some(i)) => CallWord::SideRoot(i),
-                    (None, None) => match side_root(at - 32) {
-                        Some(i) => CallWord::SideRootTail(i),
-                        None => CallWord::RootTail(root_of[&(at - 32)]),
-                    },
+                Word::Stream(at) => match root_of.get(&at) {
+                    Some(&i) => CallWord::Root(i),
+                    None => CallWord::RootTail(root_of[&(at - 32)]),
                 },
                 Word::Node(id) if side_word(id).is_some() => side_word(id).expect("a side word"),
                 Word::Node(id) => match (g.nodes[id as usize], pair_coordinate(&g, id)) {

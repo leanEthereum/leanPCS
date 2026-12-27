@@ -364,18 +364,15 @@ impl Dag for Nodes<'_> {
             } else {
                 crate::evm::kernel::ring_weight_code(n as usize)
             }),
-            // A side chain's hash (the hybrid verifiers): its own buffer, a fresh sponge of the prefix and calldata, or
-            // the state kept there and calldata; its head copied out if read.
-            Node::SideSeed(prefix, from, to) | Node::SideHash(prefix, from, to) => {
+            // A side chain's hash (the hybrid verifier): its own buffer, a fresh sponge of calldata, or the state kept
+            // there and calldata; its head copied out if read.
+            Node::SideSeed(from, to) | Node::SideHash(_, from, to) => {
                 let at = self.side_at[&id];
                 let (mut code, prefix) = match self.graph.nodes[id as usize] {
-                    Node::SideSeed(..) => (Vec::new(), Some(&self.graph.prefixes[prefix as usize][..])),
+                    Node::SideSeed(..) => (Vec::new(), Some(&[][..])),
                     _ => (front::code(vec![POP]), None),
                 };
                 code.extend(chain_code(at, prefix, from as usize, (to - from) as usize, self.entry.compact));
-                for wide in self.wides_of(id) {
-                    code.extend(front::code(wide_copy(at, wide.k, wide.at)));
-                }
                 if let Some(&slot) = self.heads.get(&id) {
                     code.extend(front::code(
                         [&push_usize(at)[..], &[MLOAD], &push_usize(128), &[SHR], &push_usize(slot), &[MSTORE]].concat(),
@@ -510,8 +507,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         .enumerate()
         .map(|(i, (id, hash, k))| {
             assert!(
-                matches!(graph.nodes[hash as usize], Node::Hash(..) | Node::SideSeed(..) | Node::SideHash(..))
-                    && (1..WIDE_MAX).contains(&(k as usize)),
+                matches!(graph.nodes[hash as usize], Node::Hash(..)) && (1..WIDE_MAX).contains(&(k as usize)),
                 "a wide challenge is challenge 1 to 4 of a chain step"
             );
             WideWord {
@@ -596,7 +592,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             .filter(|&at| used(at))
             .map(|at| match graph.nodes[at] {
                 Node::Hash(_, from, to) | Node::SideHash(_, from, to) => STATE_BYTES + (to - from) as usize,
-                Node::SideSeed(prefix, from, to) => graph.prefixes[prefix as usize].len() + (to - from) as usize,
+                Node::SideSeed(from, to) => (to - from) as usize,
                 // The name, the IV and the bytes before the stream, which the seed reads (`Node::Seed`).
                 Node::Seed => entry.seed_len(),
                 _ => 0,

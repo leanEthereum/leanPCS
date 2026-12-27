@@ -143,7 +143,7 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
                 CallWord::RootTail(i) => format!("T{i}"),
                 CallWord::Element(i) => format!("L{i}"),
                 CallWord::Pair { element, coordinate } => format!("P{element}:{coordinate}"),
-                CallWord::Side(_) | CallWord::SidePair { .. } | CallWord::SideRoot(_) | CallWord::SideRootTail(_) => {
+                CallWord::Side(_) | CallWord::SidePair { .. } => {
                     panic!("no hybrid cut here")
                 }
             })

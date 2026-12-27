@@ -47,10 +47,10 @@ pub enum Node {
     /// coordinates.
     RingWeight(u32, u8),
     /// A **side chain**'s first hash (the hybrid verifiers of `crates/leanvm/rec`'s `side`, docs/pareto.md): the
-    /// chain's hash (`transcript::chain_rate`) of the constant prefix [`Graph::prefixes`]`[.0]` then the calldata's
-    /// bytes `.1 .. .2` (offsets in the whole calldata), a 40-byte state; its value as [`Node::Hash`]'s. A side chain
-    /// is not the transcript: its hashes are kept apart from it ([`Graph::assert_chain`] does not see them).
-    SideSeed(u32, u32, u32),
+    /// chain's hash (`transcript::chain_rate`) of the calldata's bytes `.0 .. .1` (offsets in the whole calldata: the
+    /// input state's 40 bytes, then the data), a 40-byte state; its value as [`Node::Hash`]'s. A side chain is not the
+    /// transcript: its hashes are kept apart from it ([`Graph::assert_chain`] does not see them).
+    SideSeed(u32, u32),
     /// A side chain's next hash: of the side state `.0` (a [`Node::SideSeed`] or [`Node::SideHash`], the last of its
     /// chain) and the calldata's bytes `.1 .. .2`.
     SideHash(u32, u32, u32),
@@ -79,8 +79,6 @@ pub struct Graph {
     pub nonzero: Vec<(u32, VerifierError)>,
     /// Each [`Node::RingWeight`]'s operands: the point, `1 + r`, the map.
     pub kernels: Vec<Vec<u32>>,
-    /// The constant prefixes of the side chains' first hashes ([`Node::SideSeed`]).
-    pub prefixes: Vec<Vec<u8>>,
 }
 
 impl Graph {
@@ -104,17 +102,6 @@ pub fn record<R>(f: impl FnOnce() -> R) -> (R, Graph) {
     GRAPH.take();
     let result = f();
     (result, GRAPH.take())
-}
-
-/// Register a side chain's constant prefix ([`Node::SideSeed`]): its index in [`Graph::prefixes`].
-pub fn prefix(bytes: &[u8]) -> u32 {
-    GRAPH.with_borrow_mut(|graph| match graph.prefixes.iter().position(|p| p == bytes) {
-        Some(i) => i as u32,
-        None => {
-            graph.prefixes.push(bytes.to_vec());
-            graph.prefixes.len() as u32 - 1
-        }
-    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

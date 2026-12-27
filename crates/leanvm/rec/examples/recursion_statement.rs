@@ -5,7 +5,7 @@
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo run --release -p leanvm_rec --example recursion_statement -- leanvm.pcs`
 //! (`PI2_ROWS=32` for S32's rows, recursion Fast-Prover/High-Gas; D8t's, Slow-Prover/Low-Gas, by default; with
-//! `PI2_CUT=22|21`, the hybrid cuts of docs/pareto.md, p2 and p5).
+//! `PI2_CUT=22`, the hybrid cut of docs/pareto.md, p2).
 
 use leanvm_rec::circuit::compile::log_width_from_env;
 use leanvm_rec::pipeline::{Options, Pipeline};

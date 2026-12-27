@@ -66,7 +66,7 @@ pub const NAME: &[u8] = b"leanvm-rec-pi2v12";
 /// circuit of rows of 16).
 pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v12-block";
 
-/// The transcript's name of a hybrid verifier (`crate::side`, docs/pareto.md p2 and p5): the contract computes runs
+/// The transcript's name of a hybrid verifier (`crate::side`, docs/pareto.md p2): the contract computes runs
 /// of π1's chain, whose bytes the stream carries.
 pub const NAME_HYBRID: &[u8] = b"leanvm-rec-pi2v12-hybrid";
 

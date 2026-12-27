@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! An adversarial review of the hybrid verifiers (docs/hybrid.md, `leanvm_rec::side`), on the committed real proof at
-//! 8 signatures, for the cut `PI2_CUT=22|21` (default 22). π2's circuit is checked exactly
+//! An adversarial review of the hybrid verifier (docs/hybrid.md, `leanvm_rec::side`), on the committed real proof at
+//! 8 signatures, for the cut `PI2_CUT=22`. π2's circuit is checked exactly
 //! (`spec::Circuit::check`: every push and every port's limbs against the public values), with π2's witness replayed
 //! by the witness plan:
 //!
@@ -9,13 +9,12 @@
 //!   alone: π2's witness is unchanged (π2 does not use the byte) or the circuit rejects it against the honest public
 //!   values. So no value π2 uses of the contract's side is free. Then each segment's input state changed in the public
 //!   values alone (the contract's side), π2's witness honest: rejected. (At 8 signatures every flip of a byte π2 uses
-//!   is rejected; the side scalars π2 reads nothing of are, in p5, `C1`'s and `C2`'s roots and out-of-domain answers:
-//!   claim words only.)
-//! - `false_transcripts`: every read of π1's stream inside a segment (a 24-byte scalar, a root, a row count), bytes
+//!   is rejected.)
+//! - `false_transcripts`: every read of π1's stream inside a segment (a 24-byte scalar), bytes
 //!   flipped, the chain recomputed (an honest contract on the false transcript): π2's circuit holds on π2's witness
 //!   and its own public values exactly when π1's Rust verifier's checks hold.
 //!
-//! `PI2_CUT=21 cargo test --release -p leanvm_rec --test hybrid_review -- --ignored --nocapture --test-threads 1`
+//! `cargo test --release -p leanvm_rec --test hybrid_review -- --ignored --nocapture --test-threads 1`
 
 #[global_allocator]
 static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
@@ -46,7 +45,7 @@ fn setup(cut: Cut) -> Setup {
     let v = vectors::committed("keccak8_rec4");
     let roots = vectors::setup_roots(&v);
     let recorded = leanvm_univariate::contract::record_verifier_with(&v.shape, vectors::variant_of(&v.config), &roots);
-    let plan = cut_plan(&recorded, &PROGRAM_IV, cut);
+    let plan = cut_plan(&recorded, cut);
     let seed = chain_seed(&[&leanvm_univariate::contract::NAME, &recorded.iv(&PROGRAM_IV), &v.public]);
     let extended = plan.extended(seed, v.stream());
     let inputs = Inputs {
@@ -213,13 +212,8 @@ fn false_transcripts() {
         let flips: Vec<(usize, u8)> = reads
             .iter()
             .flat_map(|&(at, len)| {
-                // Every byte of a short integer (C1's row counts), else the first, a middle and the last byte.
-                let picks: Vec<usize> = if len <= 8 {
-                    (0..len).collect()
-                } else {
-                    vec![0, len / 2, len - 1]
-                };
-                picks.into_iter().map(move |k| (at + k, 0u8))
+                // The first, a middle and the last byte.
+                [0, len / 2, len - 1].into_iter().map(move |k| (at + k, 0u8))
             })
             .collect();
         println!(

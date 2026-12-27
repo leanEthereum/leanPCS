@@ -217,7 +217,7 @@ pub fn f_claim<S: Scalar>(spec: &Spec, call: &[CallWord], reduced: &Reduced<S>) 
         CallWord::Element(i) => reduced.public[elements[i as usize]],
         CallWord::Pair { element, coordinate } => reduced.pair_points[elements[element as usize]][coordinate as usize],
         CallWord::Root(_) | CallWord::RootTail(_) => panic!("a root in F's point or value"),
-        CallWord::Side(_) | CallWord::SidePair { .. } | CallWord::SideRoot(_) | CallWord::SideRootTail(_) => {
+        CallWord::Side(_) | CallWord::SidePair { .. } => {
             panic!("no hybrid cut with one setup")
         }
     };

@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! **The hybrid verifiers** (docs/pareto.md §2, p2 and p5; docs/hybrid.md): π1-rec4's verifier split between the
+//! **The hybrid verifier** (docs/pareto.md §2, p2; docs/hybrid.md): π1-rec4's verifier split between the
 //! PIOP contract and π2. The contract computes some runs ("segments") of π1's transcript chain on `KECCAKF1600`, from
 //! the bytes they absorb, which the frame's transcript carries; π2's circuit proves the rest of π1's verifier, the
 //! values that cross the cut its public inputs, bound by ports:
@@ -23,26 +23,21 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use leanvm_statement::evm::record::{Graph, Node, Sym, prefix};
+use leanvm_statement::evm::record::{Graph, Node, Sym};
 use leanvm_statement::field::E;
 use leanvm_statement::transcript::{
-    STATE_BYTES, chain_rate, chain_seed, challenge_at, challenge_of, scalar_bytes, state_of,
+    STATE_BYTES, chain_rate, challenge_of, scalar_bytes, state_of,
 };
-use primitives::hash::RATE;
 
 use crate::pi2::circuit::Read;
-use crate::pi2::verifier::{CLAIM_BYTES, MSG_AT};
+use crate::pi2::verifier::CLAIM_BYTES;
 
-/// The cuts, by π2's size (docs/pareto.md §2).
+/// The cut, by π2's size (docs/pareto.md §2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cut {
     /// p2, π2 at `2^22`: π1's claims encoded and hashed by the contract, and the first [`P2_ROUNDS`] of Flock's
     /// rounds on chain.
     Hybrid22,
-    /// p5, π2 at `2^21`: π1's seed, `C1`'s call, Flock's skip and rounds, `C2`'s call and the batch on chain; π2
-    /// keeps the values at `t` (docs/hybrid.md). Keeping `C2`'s call in π2 too (`0..40, 42..54`) fits `2^21` at 99.2%
-    /// for 98,304 gas less, but its 39 blocks take the contract to 31,183 B, past EIP-170.
-    Hybrid21,
 }
 
 /// Flock's rounds the contract computes in [`Cut::Hybrid22`]: the fewest that put π2 at `2^22` with the contract within
@@ -56,13 +51,12 @@ pub const P2_ROUNDS: usize = 30;
 const FIRST_ROUND: usize = 3;
 
 impl Cut {
-    /// `PI2_CUT`: `22` or `21`, or none (unset).
+    /// `PI2_CUT`: `22`, or none (unset).
     pub fn from_env() -> Option<Self> {
         match std::env::var("PI2_CUT").as_deref() {
             Err(_) => None,
             Ok("22") => Some(Cut::Hybrid22),
-            Ok("21") => Some(Cut::Hybrid21),
-            Ok(other) => panic!("PI2_CUT={other}: 22 or 21"),
+            Ok(other) => panic!("PI2_CUT={other}: 22"),
         }
     }
 
@@ -70,22 +64,19 @@ impl Cut {
     pub fn log_n(self) -> u8 {
         match self {
             Cut::Hybrid22 => 22,
-            Cut::Hybrid21 => 21,
         }
     }
 
-    /// The chain's hashes the contract computes (indices in π1's chain, the seed 0), as runs.
+    /// The chain's hashes the contract computes (indices in π1's chain, the seed 0, which is π2's), as runs.
     pub fn segments(self) -> Vec<Range<usize>> {
         match self {
             Cut::Hybrid22 => vec![FIRST_ROUND..FIRST_ROUND + P2_ROUNDS],
-            Cut::Hybrid21 => vec![0..41, 42..54],
         }
     }
 
     pub fn name(self) -> &'static str {
         match self {
             Cut::Hybrid22 => "hybrid-22",
-            Cut::Hybrid21 => "hybrid-21",
         }
     }
 }
@@ -94,8 +85,8 @@ impl Cut {
 /// carries it; the IV binds it through the circuit's digest).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SideSpec {
-    /// The side region's reads, the last of π2's: each segment's input state (a root's read, its 40 bytes) unless it
-    /// starts at π1's seed, then its bytes as 24-byte scalars.
+    /// The side region's reads, the last of π2's: each segment's input state (a root's read, its 40 bytes), then its
+    /// bytes as 24-byte scalars.
     pub reads: Vec<Read>,
     pub segments: Vec<SideSegment>,
     /// The values the contract computes, in order: the side scalars after the side region's.
@@ -105,20 +96,16 @@ pub struct SideSpec {
 /// A run of π1's chain the contract computes.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SideSegment {
-    /// If the run starts at π1's seed: the seed's constant prefix (π1's name and contract IV); its data is then the
-    /// resolved claim's message (π1's public input). Else its first hash is of the 40 bytes at `hashes[0].start` (the
-    /// input state) and the bytes after them.
-    pub seed: Option<Vec<u8>>,
-    /// Each hash's data in the side region (offsets from its start); the seed's is unused.
+    /// Each hash's data in the side region (offsets from its start): the first hash's is the 40 bytes of the input
+    /// state and the bytes after them.
     pub hashes: Vec<Range<u32>>,
 }
 
 /// A value the contract computes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SideOutput {
-    /// Challenge `k` of hash `hash` of segment `segment` (`k = 0`: its state's low 192 bits; else of a wide draw, the
-    /// rate's bytes `16 + 24k .. 40 + 24k`): one scalar.
-    Low { segment: u16, hash: u16, k: u8 },
+    /// The challenge of hash `hash` of segment `segment` (its state's low 192 bits): one scalar.
+    Low { segment: u16, hash: u16 },
     /// The segment's last state: two scalars, its bytes `0 .. 16` (the head) and `16 .. 40`, as a root's read.
     State { segment: u16 },
 }
@@ -142,8 +129,7 @@ pub fn scalar_at(bytes: &[u8], at: usize, len: usize) -> E {
     match len {
         24 => E::new(be(&b[16..24]), be(&b[8..16]), be(&b[0..8])),
         16 => E::new(be(&b[8..16]), be(&b[0..8]), 0),
-        // An integer of at most 8 bytes.
-        _ => E::new(b.iter().fold(0u64, |acc, &x| acc << 8 | x as u64), 0, 0),
+        _ => panic!("a scalar of 16 or 24 bytes"),
     }
 }
 
@@ -179,23 +165,19 @@ impl SideSpec {
 
     /// The computed values on π2's `calldata` (the resolved claim, then the stream), the side region at `base`.
     pub fn evaluate(&self, calldata: &[u8], base: usize) -> Vec<E> {
-        // Each hash's state and rate (the seed's rate unused: no wide draw of it).
-        let states: Vec<Vec<([u8; STATE_BYTES], [u8; RATE])>> = self
+        // Each hash's state.
+        let states: Vec<Vec<[u8; STATE_BYTES]>> = self
             .segments
             .iter()
             .map(|seg| {
-                let mut states: Vec<([u8; STATE_BYTES], [u8; RATE])> = Vec::with_capacity(seg.hashes.len());
+                let mut states: Vec<[u8; STATE_BYTES]> = Vec::with_capacity(seg.hashes.len());
                 for (k, range) in seg.hashes.iter().enumerate() {
                     let data = &calldata[base + range.start as usize..base + range.end as usize];
-                    let rate = match (k, &seg.seed) {
-                        (0, Some(prefix)) => {
-                            states.push((chain_seed(&[prefix, &calldata[MSG_AT..MSG_AT + 32]]), [0; RATE]));
-                            continue;
-                        }
-                        (0, None) => chain_rate(&[data]),
-                        _ => chain_rate(&[&states[k - 1].0, data]),
+                    let rate = match k {
+                        0 => chain_rate(&[data]),
+                        _ => chain_rate(&[&states[k - 1], data]),
                     };
-                    states.push((state_of(&rate), rate));
+                    states.push(state_of(&rate));
                 }
                 states
             })
@@ -203,12 +185,9 @@ impl SideSpec {
         self.outputs
             .iter()
             .flat_map(|o| match *o {
-                SideOutput::Low { segment, hash, k } => {
-                    let (state, rate) = &states[segment as usize][hash as usize];
-                    vec![if k == 0 { challenge_of(state) } else { challenge_at(rate, k as usize) }]
-                }
+                SideOutput::Low { segment, hash } => vec![challenge_of(&states[segment as usize][hash as usize])],
                 SideOutput::State { segment } => {
-                    let (last, _) = states[segment as usize].last().expect("a hash");
+                    let last = states[segment as usize].last().expect("a hash");
                     vec![head_of(last), challenge_of(last)]
                 }
             })
@@ -225,22 +204,15 @@ impl SideSpec {
         let states: Vec<Vec<(Sym, Option<u16>)>> = self
             .segments
             .iter()
-            .enumerate()
-            .map(|(si, seg)| {
+            .map(|seg| {
                 let mut states: Vec<(Sym, Option<u16>)> = Vec::with_capacity(seg.hashes.len());
-                // A hash with a wide draw is no run's (its challenges past the first are copied from its buffer).
-                let wide = |k: usize| {
-                    self.outputs.iter().any(|o| {
-                        matches!(*o, SideOutput::Low { segment, hash, k: w } if segment as usize == si && hash as usize == k && w > 0)
-                    })
-                };
                 let len = |k: usize| seg.hashes[k].end - seg.hashes[k].start;
                 let mut k = 0;
                 while k < seg.hashes.len() {
                     let range = &seg.hashes[k];
                     let mut end = k + 1;
-                    if k > 0 && run_length(len(k)) && !wide(k) {
-                        while end < seg.hashes.len() && len(end) == len(k) && !wide(end) {
+                    if k > 0 && run_length(len(k)) {
+                        while end < seg.hashes.len() && len(end) == len(k) {
                             end += 1;
                         }
                     }
@@ -251,9 +223,8 @@ impl SideSpec {
                         k = end;
                         continue;
                     }
-                    let node = match (k, &seg.seed) {
-                        (0, Some(p)) => Node::SideSeed(prefix(p), MSG_AT as u32, MSG_AT as u32 + 32),
-                        (0, None) => Node::SideSeed(prefix(&[]), at(range.start), at(range.end)),
+                    let node = match k {
+                        0 => Node::SideSeed(at(range.start), at(range.end)),
                         _ => Node::SideHash(states[k - 1].0.0, at(range.start), at(range.end)),
                     };
                     states.push((Sym::new(node), None));
@@ -269,15 +240,7 @@ impl SideSpec {
         self.outputs
             .iter()
             .flat_map(|o| match *o {
-                SideOutput::Low { segment, hash, k } => {
-                    let state = states[segment as usize][hash as usize];
-                    if k == 0 {
-                        vec![low(state)]
-                    } else {
-                        assert!(state.1.is_none(), "a wide draw of a hash outside a run");
-                        vec![Sym::new(Node::Wide(state.0.0, k))]
-                    }
-                }
+                SideOutput::Low { segment, hash } => vec![low(states[segment as usize][hash as usize])],
                 SideOutput::State { segment } => {
                     let last = *states[segment as usize].last().expect("a hash");
                     vec![Sym::new(Node::StateHead(last.0.0)), low(last)]
@@ -296,15 +259,8 @@ impl SideSpec {
         }
         put(self.segments.len() as u64);
         for seg in &self.segments {
-            match &seg.seed {
-                None => put(0),
-                Some(p) => {
-                    put(1 + p.len() as u64);
-                    for &b in p {
-                        put(b as u64);
-                    }
-                }
-            }
+            // A segment's start: 0, from an input state (the only kind: kept so that the digest is unchanged).
+            put(0);
             put(seg.hashes.len() as u64);
             for h in &seg.hashes {
                 put(h.start as u64);
@@ -314,13 +270,10 @@ impl SideSpec {
         put(self.outputs.len() as u64);
         for o in &self.outputs {
             match *o {
-                SideOutput::Low { segment, hash, k } => {
-                    put(if k == 0 { 0 } else { 2 });
+                SideOutput::Low { segment, hash } => {
+                    put(0);
                     put(segment as u64);
                     put(hash as u64);
-                    if k > 0 {
-                        put(k as u64);
-                    }
                 }
                 SideOutput::State { segment } => {
                     put(1);
@@ -352,26 +305,21 @@ pub struct CutPlan {
     pub given_elements: BTreeMap<u32, (u32, u32)>,
     /// The segments' stream scalars, by their offset in π1's stream: each its side scalar.
     pub reads: BTreeMap<u32, u32>,
-    /// The segments' roots (π1's `C2`'s, in p5), by their offset in π1's stream: each its side scalar (its head's).
-    pub roots: BTreeMap<u32, u32>,
-    /// The segments' integers (`C1`'s row counts, in p5), by their offset: each its length.
-    pub ints: BTreeMap<u32, u8>,
     /// Each side scalar's bytes in the extended stream: offset and length (16 or 24).
     pub scalars: Vec<(u32, u8)>,
     /// π1's stream and the tail.
     pub stream_len: usize,
     /// π1's chain: each hash's stream range (the seed's empty).
     chain: Vec<Range<u32>>,
-    /// The tail: each segment's input state, then each computed value: a chain index and a kind (0 its state, 40
-    /// bytes; `1 + k` its challenge `k`, 24 bytes).
-    tail: Vec<(usize, u8)>,
+    /// The tail: each segment's input state, then each computed value: a chain index and whether it is the challenge
+    /// (24 bytes) or the state (40 bytes).
+    tail: Vec<(usize, bool)>,
 }
 
 impl CutPlan {
-    /// The plan of `cut` on π1's expanded graph `g` (its stream `stream_len` bytes). `seed_prefix`: π1's name and
-    /// contract IV, which its seed hashes before the public input.
-    pub fn new(cut: Cut, g: &Graph, stream_len: usize, seed_prefix: &[u8]) -> Self {
-        Self::with_segments(cut, cut.segments(), g, stream_len, seed_prefix)
+    /// The plan of `cut` on π1's expanded graph `g` (its stream `stream_len` bytes).
+    pub fn new(cut: Cut, g: &Graph, stream_len: usize) -> Self {
+        Self::with_segments(cut, cut.segments(), g, stream_len)
     }
 
     /// [`CutPlan::new`] with other segments than the cut's (`tests/hybrid.rs`'s sweep).
@@ -380,7 +328,6 @@ impl CutPlan {
         segments: Vec<Range<usize>>,
         g: &Graph,
         stream_len: usize,
-        seed_prefix: &[u8],
     ) -> Self {
         let n = g.nodes.len();
         let chain_nodes: Vec<u32> = (0..n as u32)
@@ -395,7 +342,7 @@ impl CutPlan {
             .collect();
         let mut contract = vec![false; n];
         for seg in &segments {
-            assert!(seg.end <= chain.len() && seg.start < seg.end, "a segment of the chain");
+            assert!(seg.end <= chain.len() && 0 < seg.start && seg.start < seg.end, "a segment of the chain after the seed");
         }
         for pair in segments.windows(2) {
             // Adjacent segments are one (its first hash would take its state from π2, which does not compute it).
@@ -407,10 +354,10 @@ impl CutPlan {
             }
         }
         for (id, node) in g.nodes.iter().enumerate() {
-            if let Node::Low(h) | Node::Wide(h, _) = *node
-                && contract[h as usize]
-            {
-                contract[id] = true;
+            match *node {
+                Node::Low(h) if contract[h as usize] => contract[id] = true,
+                Node::Wide(h, _) => assert!(!contract[h as usize], "no wide draw on chain"),
+                _ => {}
             }
         }
         // π1's reads by offset.
@@ -426,10 +373,8 @@ impl CutPlan {
         let mut side_segments: Vec<SideSegment> = Vec::new();
         let mut scalars: Vec<(u32, u8)> = Vec::new();
         let mut reads: BTreeMap<u32, u32> = BTreeMap::new();
-        let mut roots: BTreeMap<u32, u32> = BTreeMap::new();
-        let mut ints: BTreeMap<u32, u8> = BTreeMap::new();
         let mut exported: Vec<(u32, u32)> = Vec::new();
-        let mut tail: Vec<(usize, u8)> = Vec::new();
+        let mut tail: Vec<(usize, bool)> = Vec::new();
         let mut tail_len = 0u32;
         let mut tail_at = |len: u32| {
             tail_len += len;
@@ -439,22 +384,15 @@ impl CutPlan {
         for seg in &segments {
             let mut hashes: Vec<Range<u32>> = Vec::new();
             let start = region;
-            let seed = if seg.start == 0 {
-                hashes.push(0..0);
-                Some(seed_prefix.to_vec())
-            } else {
-                // The input state: π2's hash before the segment, read as a root, right before the segment's bytes.
-                let at = tail_at(STATE_BYTES as u32);
-                exported.push((chain_nodes[seg.start - 1], scalars.len() as u32));
-                scalars.push((at, 16));
-                scalars.push((at + 16, 24));
-                tail.push((seg.start - 1, 0));
-                reads_list.push(Read::Root);
-                region += STATE_BYTES as u32;
-                None
-            };
-            let first = if seed.is_some() { seg.start + 1 } else { seg.start };
-            for k in first..seg.end {
+            // The input state: π2's hash before the segment, read as a root, right before the segment's bytes.
+            let at = tail_at(STATE_BYTES as u32);
+            exported.push((chain_nodes[seg.start - 1], scalars.len() as u32));
+            scalars.push((at, 16));
+            scalars.push((at + 16, 24));
+            tail.push((seg.start - 1, false));
+            reads_list.push(Read::Root);
+            region += STATE_BYTES as u32;
+            for k in seg.clone() {
                 let range = chain[k].clone();
                 // The first hash's data starts at the input state.
                 let from = if k == seg.start { start } else { region };
@@ -468,30 +406,13 @@ impl CutPlan {
                             reads_list.push(Read::Scalar);
                             at += 24;
                         }
-                        // A root (`C2`'s): its bytes `0 .. 16`, then `16 .. 40`.
-                        Some(&16) => {
-                            assert_eq!(inputs.get(&(at + 16)), Some(&24), "a root's read");
-                            roots.insert(at, scalars.len() as u32);
-                            scalars.push((at, 16));
-                            scalars.push((at + 16, 24));
-                            reads_list.push(Read::Root);
-                            at += STATE_BYTES as u32;
-                        }
-                        // An integer (`C1`'s row counts, 4 bytes): its bits are π2's (`compile`).
-                        Some(&len) if len <= 8 => {
-                            reads.insert(at, scalars.len() as u32);
-                            ints.insert(at, len);
-                            scalars.push((at, len));
-                            reads_list.push(Read::Integer(len));
-                            at += len as u32;
-                        }
                         other => panic!("a segment's read at {at}: {other:?}"),
                     }
                 }
                 region += range.end - range.start;
                 hashes.push(from..region);
             }
-            side_segments.push(SideSegment { seed, hashes });
+            side_segments.push(SideSegment { hashes });
         }
         // The computed values π2 reads: the segments' challenges, then their last states that π2's next hash absorbs.
         let mut outputs: Vec<SideOutput> = Vec::new();
@@ -519,11 +440,9 @@ impl CutPlan {
             for k in seg.clone() {
                 let h = chain_nodes[k];
                 for (id, node) in g.nodes.iter().enumerate() {
-                    let draw = match *node {
-                        Node::Low(x) if x == h => 0,
-                        Node::Wide(x, w) if x == h => w,
-                        _ => continue,
-                    };
+                    if !matches!(*node, Node::Low(x) if x == h) {
+                        continue;
+                    }
                     let index = scalars.len() as u32;
                     let at = tail_at(24);
                     scalars.push((at, 24));
@@ -531,9 +450,8 @@ impl CutPlan {
                     outputs.push(SideOutput::Low {
                         segment: s as u16,
                         hash: (k - seg.start) as u16,
-                        k: draw,
                     });
-                    tail.push((k, 1 + draw));
+                    tail.push((k, true));
                 }
             }
             let last = chain_nodes[seg.end - 1];
@@ -544,7 +462,7 @@ impl CutPlan {
                 scalars.push((at + 16, 24));
                 given_states.insert(last, (index, at));
                 outputs.push(SideOutput::State { segment: s as u16 });
-                tail.push((seg.end - 1, 0));
+                tail.push((seg.end - 1, false));
             }
         }
         let side = SideSpec {
@@ -561,8 +479,6 @@ impl CutPlan {
             given_states,
             given_elements,
             reads,
-            roots,
-            ints,
             scalars,
             stream_len: stream_len + tail_len as usize,
             chain,
@@ -573,19 +489,17 @@ impl CutPlan {
     /// The extended stream: π1's `stream` then the tail (the segments' input states, the computed values), from π1's
     /// chain run on it from its seed `seed` (`transcript::chain_seed` of π1's name, contract IV and public input).
     pub fn extended(&self, seed: [u8; STATE_BYTES], stream: &[u8]) -> Vec<u8> {
-        let mut states = vec![(seed, [0u8; RATE])];
+        let mut states = vec![seed];
         for range in &self.chain[1..] {
-            let last = states.last().expect("the seed").0;
-            let rate = chain_rate(&[&last, &stream[range.start as usize..range.end as usize]]);
-            states.push((state_of(&rate), rate));
+            let last = *states.last().expect("the seed");
+            states.push(state_of(&chain_rate(&[&last, &stream[range.start as usize..range.end as usize]])));
         }
         let mut out = stream.to_vec();
-        for &(k, kind) in &self.tail {
-            let (state, rate) = &states[k];
-            match kind {
-                0 => out.extend(state),
-                1 => out.extend(scalar_bytes(challenge_of(state))),
-                w => out.extend(scalar_bytes(challenge_at(rate, w as usize - 1))),
+        for &(k, low) in &self.tail {
+            if low {
+                out.extend(scalar_bytes(challenge_of(&states[k])));
+            } else {
+                out.extend(states[k]);
             }
         }
         assert_eq!(out.len(), self.stream_len, "the extended stream");

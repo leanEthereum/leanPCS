@@ -21,7 +21,7 @@ quiet() { log=$1; shift; "$@" > "$log" 2>&1 || { echo "pareto.sh: failed; see $l
 
 # The designs: name, the environment of the recursion pipeline (`direct` for p1, which has no π2), and the gas test
 # (`environment|cargo arguments`).
-designs="2a 2b p1 p2 p3 p4 p5 p6"
+designs="2a 2b p1 p2 p3 p4 p6"
 envs() {
     case $1 in
         2a) echo PI2_ROWS=8 ;;
@@ -30,7 +30,6 @@ envs() {
         p2) echo PI2_ROWS=32 PI2_CUT=22 ;;
         p3) echo PI2_ROWS=32 PI2_SETUP=one ;;
         p4) echo PI2_ROWS=32 PI2_PIOP=sumcheck ;;
-        p5) echo PI2_ROWS=32 PI2_CUT=21 ;;
         p6) echo PI2_ROWS=32 PI2_PIOP=sumcheck PI2_SETUP=one ;;
     esac
 }
@@ -43,7 +42,6 @@ gas() {
         p2) echo "$v PI2_CUT=22|-p leanvm_rec --test hybrid -- --ignored --nocapture hybrid_end_to_end" ;;
         p3) echo "$v PI2_ROWS=32|-p leanvm_rec --test one_setup -- --ignored --nocapture" ;;
         p4) echo "$v PI2_ROWS=32|-p leanvm_rec --test pi2z_real -- --ignored --nocapture" ;;
-        p5) echo "$v PI2_CUT=21|-p leanvm_rec --test hybrid -- --ignored --nocapture hybrid_end_to_end" ;;
         p6) echo "$v PI2_ROWS=32 PI2_PIOP=sumcheck|-p leanvm_rec --test pi2z_one_setup -- --ignored --nocapture" ;;
     esac
 }

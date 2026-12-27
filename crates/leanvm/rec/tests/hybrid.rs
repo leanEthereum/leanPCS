@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The hybrid verifiers (docs/pareto.md p2 and p5, docs/hybrid.md; `leanvm_rec::side`): π1-rec4's chain partly on
+//! The hybrid verifier (docs/pareto.md p2, docs/hybrid.md; `leanvm_rec::side`): π1-rec4's chain partly on
 //! chain, π2 (S32's rows, the block fold) the rest, on the committed real proof at 8 signatures.
 //!
 //! - `survey`: π1's chain (each hash's bytes) and π2's size with π1's claims hashed or not.
-//! - `hybrid_end_to_end` (`PI2_CUT=22|21`, default 22): the circuit compiled on the extended stream and checked,
+//! - `hybrid_end_to_end` (`PI2_CUT=22`, the default): the circuit compiled on the extended stream and checked,
 //!   π2's proof, its openings verified by `lean_pcs_verifier`, the contract returning the statement of exactly the
 //!   six claims the openings prove (π1's three, the vector's; π2's three), the contract = the Rust verifier word for
 //!   word, every calldata byte flipped at bits 0 and 7 rejected, the frame's attacks rejected, `LEANPCS_VERIFIER`
@@ -160,7 +160,7 @@ fn sweep() {
         println!("   rows: {}", rows(&base));
         for segments in spec {
             let (a, b) = (segments[0].start, segments.last().unwrap().end);
-            let plan = leanvm_rec::circuit::compile::cut_plan_with(&recorded, &PROGRAM_IV, Cut::Hybrid22, segments);
+            let plan = leanvm_rec::circuit::compile::cut_plan_with(&recorded, Cut::Hybrid22, segments);
             let extended = plan.extended(seed, &stream);
             let inputs = Inputs {
                 program_iv: PROGRAM_IV,
@@ -203,7 +203,7 @@ fn compiled(name: &str, cut: Cut) -> (vectors::Vector, leanvm_univariate::contra
     let v = vectors::committed(name);
     let roots = vectors::setup_roots(&v);
     let recorded = leanvm_univariate::contract::record_verifier_with(&v.shape, vectors::variant_of(&v.config), &roots);
-    let plan = cut_plan(&recorded, &PROGRAM_IV, cut);
+    let plan = cut_plan(&recorded, cut);
     let seed = chain_seed(&[&leanvm_univariate::contract::NAME, &recorded.iv(&PROGRAM_IV), &v.public]);
     let extended = plan.extended(seed, v.stream());
     let c = pi2_cut(
@@ -407,7 +407,7 @@ fn end_to_end(name: &str, cut: Cut) {
     }
 }
 
-/// π2's proof and contract for each cut at 8 signatures: the Keccak-256 of the stream, the two roots, the Keccak-256
+/// π2's proof and contract for the cut at 8 signatures: the Keccak-256 of the stream, the two roots, the Keccak-256
 /// of the openings and of the bytecode; the gas (`limits.execution`, standard, paid).
 #[rustfmt::skip]
 const PINS: &[(&str, [&str; 5], (u64, u64, u64))] = &[
@@ -418,13 +418,6 @@ const PINS: &[(&str, [&str; 5], (u64, u64, u64))] = &[
         "2477c44601983347f40f5dd7c8132f0c8622aac92e7c191550102dd3eb9c0f1d",
         "6cf772036dd52beec2a3cb3a7407d8702293e517eaf4578d42a6cde24334a513",
     ], (69_037, 116_805, 176_648)),
-    ("hybrid-21", [
-        "dbff838aae5eea6a08956d542b2654508a1d30717317d4d70625957378ebf094",
-        "05561fb3eb5b16dd95c18af82c1ca6e47118408ae339c474886e13919f14980f62043fc64d08c727",
-        "eb91cd50cc34c197b8bc40779a5965d5617ebc2dfbbb55493684f816012bbc755dd3cd8b1d4677e7",
-        "7fde2a36d6b6adfa72c77cac94fe6e14505a5d247070f6836c0be3badc0a3a81",
-        "c33a545633dae59eedcb4ae41cf58e3a768e7cbd43f8eb97e6ea8885c8dc4369",
-    ], (95_735, 206_863, 430_088)),
 ];
 
 /// Crossing values a prover changes, proved as if honest (the public side is the calldata's), each leaving a false
@@ -458,13 +451,9 @@ fn crossing_attacks(
         assert!(holds.contains(&false), "computed side scalar {i} changed in π2's witness: {holds:?}");
         println!("computed value {i} changed in π2's witness: claims {holds:?}");
     }
-    // The side region's reads: the first two (an input state, a scalar; or `C1`'s row counts), a root's if any, the
-    // last scalar.
+    // The side region's reads: the first two (an input state, a scalar), the last scalar.
     let first = values.len() - plan.side.reads.len();
-    let root = plan.side.reads.iter().position(|r| *r == leanvm_rec::pi2::circuit::Read::Root);
-    let mut reads: Vec<usize> = [first, first + 1, values.len() - 1].into();
-    reads.extend(root.map(|r| first + r));
-    for j in reads {
+    for j in [first, first + 1, values.len() - 1] {
         let mut bad = values.clone();
         bad[j] = match bad[j] {
             prover::PublicValue::Root(mut r) => {
@@ -472,7 +461,6 @@ fn crossing_attacks(
                 prover::PublicValue::Root(r)
             }
             prover::PublicValue::Scalar(x) => prover::PublicValue::Scalar(x + F192::ONE),
-            prover::PublicValue::Integer(x) => prover::PublicValue::Integer(x ^ 1),
             other => panic!("a side read {other:?}"),
         };
         let holds = claims_hold(&prove_with(circuit, spec, setup, iv, claim, &bad, &honest, false), setup);

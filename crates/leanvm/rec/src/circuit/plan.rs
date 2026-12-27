@@ -311,7 +311,7 @@ impl WitnessPlan {
         Self::compile_variant_with(recorded, inputs, None, cut, log_width, meanwhile)
     }
 
-    /// [`WitnessPlan::compile_with`], the claims `hashed` if given (p3's one setup) or a hybrid cut (p2, p5), not both.
+    /// [`WitnessPlan::compile_with`], the claims `hashed` if given (p3's one setup) or a hybrid cut (p2), not both.
     pub fn compile_variant_with<T: Send>(
         recorded: &Recorded,
         inputs: &Inputs,
