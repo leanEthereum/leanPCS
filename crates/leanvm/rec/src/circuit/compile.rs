@@ -159,7 +159,7 @@ pub fn expand(graph: &Graph) -> (Graph, Vec<u32>) {
                     let n = n as usize;
                     ring_tower::weight_at(&ops[..n], &ops[n..2 * n], &ops[2 * n..])
                 }
-                Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) => panic!("π1's graph has no side chain"),
+                Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) | Node::CalldataSum(..) => panic!("π1's graph has no side chain"),
             };
             map.push(s);
         }
@@ -760,7 +760,7 @@ fn compile_hashing(
             }
             Node::Seed | Node::Hash(..) => continue,
             Node::RingWeight(..) => unreachable!("expanded"),
-            Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) => unreachable!("π1's graph"),
+            Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) | Node::CalldataSum(..) => unreachable!("π1's graph"),
         };
         limbs.insert(id, l);
         endable.insert(id, can_end);
@@ -1113,7 +1113,7 @@ fn operands(graph: &Graph, node: Node) -> Vec<u32> {
         Node::Low(h) | Node::Wide(h, _) | Node::Bits(h, _, _) => vec![h],
         Node::RingWeight(k, _) => graph.kernels[k as usize].clone(),
         Node::Const(_) | Node::Statement(_) | Node::Input { .. } | Node::Seed => vec![],
-        Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) => panic!("π1's graph has no side chain"),
+        Node::SideSeed(..) | Node::SideHash(..) | Node::StateHead(_) | Node::SideRun(..) | Node::RunLow(..) | Node::CalldataSum(..) => panic!("π1's graph has no side chain"),
     }
 }
 

@@ -705,6 +705,14 @@ pub fn formula<S: Scalar>(f: &Formula, cell: &dyn Fn(usize) -> S, gammas: &[S]) 
 /// `Node::Bits(x, 128, 64)`: one `SHR` each in the contract (a 64-bit field takes no mask).
 pub trait Limbs: Scalar {
     fn shifted(self) -> [Self; 2];
+
+    /// `Σ_k γ^k v_k`, `v_k` the 24-byte scalar at the calldata's byte `from + 24 k` (`generic` computes it from the
+    /// read scalars): on the recorder's symbol one loop in the contract (`Node::CalldataSum`, a hybrid verifier's wide
+    /// port of its side region's scalars).
+    fn calldata_sum(gamma: Self, from: usize, count: usize, generic: impl FnOnce() -> Self) -> Self {
+        let _ = (gamma, from, count);
+        generic()
+    }
 }
 
 impl Limbs for E {
@@ -716,6 +724,10 @@ impl Limbs for E {
 impl Limbs for leanvm_statement::evm::record::Sym {
     fn shifted(self) -> [Self; 2] {
         [self.bits(64, 64), self.bits(128, 64)]
+    }
+
+    fn calldata_sum(gamma: Self, from: usize, count: usize, _: impl FnOnce() -> Self) -> Self {
+        Self::new(leanvm_statement::evm::record::Node::CalldataSum(gamma.0, from as u32, count as u16))
     }
 }
 
@@ -969,9 +981,41 @@ fn block_vanishing<S: Limbs>(spec: &Spec, t: S) -> Vec<S> {
 /// The public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`: `N ← N d + D F`, `D ← D d`.
 fn public_side<S: Limbs>(spec: &Spec, public: &[S], alpha: S, gammas: &[S]) -> (S, S) {
     let _phase = enter("pi2: public side (ports)");
+    // A hybrid verifier's side region: each 24-byte scalar's calldata offset, by its public scalar's index.
+    let side_scalars: std::collections::BTreeMap<usize, usize> = match &spec.side {
+        None => Default::default(),
+        Some(side) => {
+            let (mut index, mut at) = (4, crate::pi2::verifier::CLAIM_BYTES);
+            let own = spec.reads.len() - side.reads.len();
+            let mut out = std::collections::BTreeMap::new();
+            for (k, r) in spec.reads.iter().enumerate() {
+                if k >= own && *r == Read::Scalar {
+                    out.insert(index, at);
+                }
+                index += r.scalars();
+                at += r.bytes();
+            }
+            out
+        }
+    };
+    // A wide port of consecutive side scalars, contiguous in calldata, its terms `γ^k v_k`: one loop.
+    let wide = |l: &Lin| -> Option<(usize, usize)> {
+        let (_, first) = *l.terms.first()?;
+        let from = *side_scalars.get(&(first as usize))?;
+        let ok = l.constant.is_none()
+            && l.terms.len() >= 2
+            && l.terms.iter().enumerate().all(|(k, &(c, cell))| {
+                c == Coeff::gamma(k as u8) && side_scalars.get(&(cell as usize)) == Some(&(from + 24 * k))
+            });
+        ok.then_some((from, l.terms.len()))
+    };
     let mut terms = spec.port_terms.iter().map(|j| {
+        let generic = || lin(&j.value, &|c| public[c], gammas);
         (
-            lin(&j.value, &|c| public[c], gammas),
+            match wide(&j.value) {
+                Some((from, count)) => S::calldata_sum(gammas[1], from, count, generic),
+                None => generic(),
+            },
             alpha + base::<S>(point(j.tag as usize)),
         )
     });

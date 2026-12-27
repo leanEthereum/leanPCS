@@ -42,7 +42,7 @@ pub enum Cut {
 
 /// Flock's rounds the contract computes in [`Cut::Hybrid22`]: the fewest that put π2 at `2^22` with the contract within
 /// EIP-170 (`tests/hybrid.rs`'s `sweep`: 24 put π2 at `2^22`, but π2 then fills it to 99.3% in 36 blocks, whose
-/// indicators take the contract to 31,100 B; at 30, 21 blocks and 24,291 B).
+/// indicators take the contract to 30,897 B; at 30, 21 blocks and 23,793 B).
 pub const P2_ROUNDS: usize = 30;
 
 /// π1-rec4's chain: the seed (0), `C1`'s call (1), Flock's skip (2, 3), Flock's 37 rounds (4 … 40 at 8 signatures;

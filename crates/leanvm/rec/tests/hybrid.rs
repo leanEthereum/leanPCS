@@ -416,8 +416,8 @@ const PINS: &[(&str, [&str; 5], (u64, u64, u64))] = &[
         "c6c38e8030754374bd6f81db35fd19e0ef29122a6efb06e956d3617d3d497c61084d8998a51df80e",
         "2971ede0376961ebbe37945b198f8a15ac136e51dcd6849dd5309379c06e7df0a30cb9e5b3d89051",
         "2477c44601983347f40f5dd7c8132f0c8622aac92e7c191550102dd3eb9c0f1d",
-        "e1a61220cea37a259162cf4f99c380a939f7afdebbc580431e83f215c6709463",
-    ], (66_175, 113_943, 176_648)),
+        "6cf772036dd52beec2a3cb3a7407d8702293e517eaf4578d42a6cde24334a513",
+    ], (69_037, 116_805, 176_648)),
 ];
 
 /// Crossing values a prover changes, proved as if honest (the public side is the calldata's), each leaving a false
