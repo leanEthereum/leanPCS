@@ -258,7 +258,8 @@ fn calldata_sum_code(from: usize, count: usize) -> Vec<u8> {
     const DUP3: u8 = 0x82;
     const DUP4: u8 = 0x83;
     const SWAP3: u8 = 0x92;
-    assert!(count >= 1 && from >= 1, "a sum of scalars past the calldata's first byte");
+    // The loop's offset goes down to `from - 24`, which must not wrap.
+    assert!(count >= 1 && from >= 24, "a sum of scalars past the calldata's first 24 bytes");
     // Stack: the loop's head, the scalar's offset, the sum, γ.
     let mut c = vec![PUSH0];
     c.extend(push_usize(from + 24 * (count - 1)));

@@ -396,6 +396,12 @@ impl CutPlan {
         let mut contract = vec![false; n];
         for seg in &segments {
             assert!(seg.end <= chain.len() && seg.start < seg.end, "a segment of the chain");
+        }
+        for pair in segments.windows(2) {
+            // Adjacent segments are one (its first hash would take its state from π2, which does not compute it).
+            assert!(pair[0].end < pair[1].start, "segments in order, not adjacent: {:?}", pair);
+        }
+        for seg in &segments {
             for k in seg.clone() {
                 contract[chain_nodes[k] as usize] = true;
             }
