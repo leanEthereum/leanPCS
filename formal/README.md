@@ -252,7 +252,7 @@ lake update && lake exe cache get          # once: clones every dependency into 
 export LEAN_NUM_THREADS=32
 systemd-run --scope -p MemoryMax=56G lake build \
   Spec Security Fast LeanPcs Base PcsUse KeccakVmProofs KeccakVmProofsTest Membership Pi1 Pi2 Recursion EipFormal \
-  Test
+  Plain Mldsa Test
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
