@@ -246,30 +246,6 @@ end Main
 
 /-! ## The bound -/
 
-/-- The rounds' count is `chainCount`: `α`'s and `s`'s on digests, `t`'s and `r`'s on the rate. -/
-theorem chainCountOf_deployed :
-    chainCountOf badAlpha badS +
-      wideCountOf badT badR = chainCount := by
-  unfold chainCountOf wideCountOf chainCount
-  ring
-
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 2048 in
-/-- The chain's arithmetic: `fresh_le`'s, `fresh_budget_le`'s and `freshRate_le`'s linear terms are the chain's and
-the states'. -/
-theorem chain_arith (Q : ℕ) :
-    ((gameCalls Q : ℕ) : ℚ) *
-        (((chainCountOf badAlpha badS + 4 * 3655) * 2 ^ 128 +
-          (7 * gameCalls Q + 2) : ℕ) : ℚ) / 2 ^ 320 +
-      ((gameCalls Q : ℕ) : ℚ) * ((2 * (2 * 86 * 2 ^ 128 * 28) : ℕ) : ℚ) / 2 ^ 320 +
-      ((gameCalls Q : ℕ) : ℚ) *
-        ((wideCountOf badT badR * 2 ^ 896 : ℕ) : ℚ) / 2 ^ 1088 =
-      chainTerm Q + stateTerm Q := by
-  rw [chainTerm, ← chainCountOf_deployed]
-  unfold stateTerm oodCount
-  push_cast
-  ring
-
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
 open Classical in
@@ -312,7 +288,8 @@ theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statem
       (b := wideCountOf badT badR * 2 ^ 896)
       fun L m _ ↦ card_wideBad_le h₃ h₄ L m
     have h0 := PcsUse.capBad_le _ (experimentC_cost sigma hb)
-    have e := chain_arith Q
+    have e := Membership.Soundness.chain_arith (gameCalls Q) badAlpha badS badT badR (chainTerm Q) (stateTerm Q)
+      rfl rfl
     refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add h0 ((PcsUse.Pr_run_or_le _ _ _).trans
       (add_le_add h1 ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add h2 h3))))).trans (le_of_eq ?_))
     rw [← e]

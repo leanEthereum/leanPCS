@@ -34,7 +34,7 @@ open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
-open Security.Membership (proofCalls)
+open Security.Membership (proofCalls listW listT)
 
 /-! ## A chain message's bytes -/
 
@@ -339,11 +339,11 @@ end Main
 
 /-! ## The bound -/
 
-/-- The deployed rounds' count is `chainCount`: `α`'s and `s`'s on digests, `t`'s and `r`'s on the rate. -/
-theorem chainCountOf_deployed :
-    chainCountOf Security.Membership.badAlpha Security.Membership.badS +
-      wideCountOf Security.Membership.badT Security.Membership.badR = Security.Membership.chainCount := by
-  unfold chainCountOf wideCountOf Security.Membership.chainCount
+/-- The rounds' bad values, each times its commitments' words: `α`'s and `s`'s on digests, `t`'s and `r`'s on the
+rate (`chainCount`, v5g's and v5p's). -/
+theorem chainCountOf_add (b₁ b₂ b₃ b₄ : ℕ) : chainCountOf b₁ b₂ + wideCountOf b₃ b₄ =
+    b₁ * listW + b₂ * (listW * listT) + b₃ * (listW * listT) + b₄ * (listW * listT) := by
+  unfold chainCountOf wideCountOf
   ring
 
 /-- **The out-of-domain events' coordinates a call** (`Security.Membership.oodCount`) are `PcsUse.Ood`'s counts at
@@ -356,18 +356,18 @@ theorem oodCount_eq : Security.Membership.oodCount = memShapes.length * (2 * (Le
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
-/-- The chain's arithmetic: `fresh_le`'s, `fresh_budget_le`'s and `freshRate_le`'s linear terms are the chain's and
-the states'. -/
-theorem chain_arith (Q : ℕ) :
-    ((Security.Membership.gameCalls Q : ℕ) : ℚ) *
-        (((chainCountOf Security.Membership.badAlpha Security.Membership.badS + 4 * 3655) * 2 ^ 128 +
-          (7 * Security.Membership.gameCalls Q + 2) : ℕ) : ℚ) / 2 ^ 320 +
-      ((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * (2 * 86 * 2 ^ 128 * 28) : ℕ) : ℚ) / 2 ^ 320 +
-      ((Security.Membership.gameCalls Q : ℕ) : ℚ) *
-        ((wideCountOf Security.Membership.badT Security.Membership.badR * 2 ^ 896 : ℕ) : ℚ) / 2 ^ 1088 =
-      Security.Membership.chainTerm Q + Security.Membership.stateTerm Q := by
-  rw [Security.Membership.chainTerm, ← chainCountOf_deployed]
-  unfold Security.Membership.stateTerm Security.Membership.oodCount
+/-- The chain's arithmetic, at `G` game calls and the rounds' bad values `b₁ … b₄`: `fresh_le`'s, `fresh_budget_le`'s
+and `freshRate_le`'s linear terms are the chain's `chain = G (count + oodCount)/2^192` and the states'
+`state = G (7G + 2)/2^320` (v5g's and v5p's). -/
+theorem chain_arith (G b₁ b₂ b₃ b₄ : ℕ) (chain state : ℚ)
+    (hc : chain = (G : ℚ) * ((b₁ * listW + b₂ * (listW * listT) + b₃ * (listW * listT) + b₄ * (listW * listT) : ℕ) +
+      Security.Membership.oodCount) / 2 ^ 192)
+    (hs : state = (G : ℚ) * (7 * G + 2) / 2 ^ 320) :
+    ((G : ℕ) : ℚ) * (((chainCountOf b₁ b₂ + 4 * 3655) * 2 ^ 128 + (7 * G + 2) : ℕ) : ℚ) / 2 ^ 320 +
+      ((G : ℕ) : ℚ) * ((2 * (2 * 86 * 2 ^ 128 * 28) : ℕ) : ℚ) / 2 ^ 320 +
+      ((G : ℕ) : ℚ) * ((wideCountOf b₃ b₄ * 2 ^ 896 : ℕ) : ℚ) / 2 ^ 1088 = chain + state := by
+  rw [hc, hs, ← chainCountOf_add]
+  unfold Security.Membership.oodCount
   push_cast
   ring
 
@@ -413,7 +413,9 @@ theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statem
       (b := wideCountOf Security.Membership.badT Security.Membership.badR * 2 ^ 896)
       fun L m _ ↦ card_wideBad_le h₃ h₄ L m
     have h0 := PcsUse.capBad_le _ (experimentC_cost hb)
-    have e := chain_arith Q
+    have e := chain_arith (Security.Membership.gameCalls Q) Security.Membership.badAlpha Security.Membership.badS
+      Security.Membership.badT Security.Membership.badR (Security.Membership.chainTerm Q)
+      (Security.Membership.stateTerm Q) rfl rfl
     refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add h0 ((PcsUse.Pr_run_or_le _ _ _).trans
       (add_le_add h1 ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add h2 h3))))).trans (le_of_eq ?_))
     rw [← e]

@@ -49,14 +49,8 @@ export Membership.Soundness (shapeT TWords)
 
 /-! ## The view of a traced outcome -/
 
-/-- **What the verifier saw** of a traced outcome. -/
-structure View where
-  index : Spec.LeanPcs.Commitment
-  input : Bytes
-  statement : Bytes
-  reads : FrameReads
-  commitments : Commitments
-  claims : Claims
+/- Membership's: what the verifier saw of a traced outcome (`View`), its claims' bytes and its parsed input. -/
+export Membership.Soundness (View View.claimBytes View.parsed)
 
 /-- The view, where every part of it exists. -/
 def TraceOutcome.view (o : TraceOutcome) : Option View :=
@@ -64,12 +58,6 @@ def TraceOutcome.view (o : TraceOutcome) : Option View :=
   | some index, some input, some statement, some reads =>
     (claimsOfInput index input reads.chals).map fun p ↦ ⟨index, input, statement, reads, p.1, p.2⟩
   | _, _, _, _ => none
-
-/-- The PIOP's claims' bytes, in a view. -/
-def View.claimBytes (v : View) : List Bytes := v.claims.pcsClaims v.index v.commitments
-
-/-- The PIOP's statement and stream, in a view. -/
-def View.parsed (v : View) : Statement × List E := parseInput v.input
 
 /-- **An accepted traced outcome has a view**, with the PIOP's input and statement the frame's and the challenges'
 claims the PIOP's. -/

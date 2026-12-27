@@ -17,48 +17,50 @@ up to `ksBound` (`bounds_eq`); from `2^160` calls on, `ksBound` is at least one 
 
 namespace Membership.Soundness
 
-open Security.Membership (gameCalls)
+open Security.Membership (gameCalls frameTerm openingsTerm indexTerm chainTerm stateTerm modelTerm ksBound)
 
 variable (ing : Ingredients) (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
-/-- The three bounds add up to `ksBound`. -/
-theorem bounds_eq (Q : Nat) :
-    (Security.Membership.frameTerm Q +
-        (((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
-          2 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))) +
-      ((Security.Membership.openingsTerm Q + Security.Membership.indexTerm Q) +
-        (Security.Membership.chainTerm Q + Security.Membership.stateTerm Q +
-          ((((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 + ((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-            3 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)))) =
-      Security.Membership.ksBound Q := by
-  unfold Security.Membership.ksBound Security.Membership.modelTerm
+/-- **The three bounds add up to the knowledge-soundness bound** `ks`, the sum of its terms, at `G` game calls: the
+frame's (`frame_le`), the PCS layer's and the chain's (`chain_le`) with their shares of the model's term
+`2 G · 2G/2^512 + 6 G²/2^508` (v5g's `Security.Membership.ksBound`, v5p's `Plain.Model.ksBound`). -/
+theorem bounds_eq (G : ℕ) (frame openings index chain state model ks : ℚ)
+    (hm : model = 2 * ((G : ℚ) * (2 * G) / 2 ^ 512) + 6 * ((G : ℚ) ^ 2 / 2 ^ 508))
+    (hks : ks = chain + state + frame + openings + index + model) :
+    (frame + (((G : ℕ) : ℚ) * ((2 * G : ℕ) : ℚ) / 2 ^ 512 + 2 * (((G : ℕ) : ℚ) ^ 2 / 2 ^ 508))) +
+      ((openings + index) + (chain + state +
+        ((((G : ℕ) : ℚ) * ((2 * G : ℕ) : ℚ) / 2 ^ 512 + ((G : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
+          3 * (((G : ℕ) : ℚ) ^ 2 / 2 ^ 508)))) = ks := by
+  subst hm hks
   push_cast
   ring
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
-/-- From `2^160` calls on, `ksBound` is at least one: the frame's term alone is. -/
-theorem one_le_ksBound {Q : Nat} (hQ : ¬ Q < 2 ^ 160) : 1 ≤ Security.Membership.ksBound Q := by
-  have hQ' : (2 : Rat) ^ 160 ≤ (gameCalls Q : ℕ) := by
-    have : 2 ^ 160 ≤ gameCalls Q := by unfold gameCalls; omega
-    exact_mod_cast this
-  have h3 : 1 ≤ Security.Membership.frameTerm Q := by
-    unfold Security.Membership.frameTerm
+/-- **From `2^160` calls on, the bound is at least one**: at `G ≥ Q` game calls the frame's term `G²/2^320` alone is,
+the others nonnegative (the states' `G (7G + 2)/2^320` and the model's as in `bounds_eq`). -/
+theorem one_le_bound {Q : ℕ} (G : ℕ) (hQ : ¬ Q < 2 ^ 160) (hG : Q ≤ G) {openings index chain ks : ℚ} (h1 : 0 ≤ chain)
+    (h4 : 0 ≤ openings) (h5 : 0 ≤ index)
+    (hks : ks = chain + (G : ℚ) * (7 * G + 2) / 2 ^ 320 + (G : ℚ) ^ 2 / 2 ^ 320 + openings + index +
+      (2 * ((G : ℚ) * (2 * G) / 2 ^ 512) + 6 * ((G : ℚ) ^ 2 / 2 ^ 508))) :
+    1 ≤ ks := by
+  have hQ' : (2 : Rat) ^ 160 ≤ G := by exact_mod_cast (show 2 ^ 160 ≤ G by omega)
+  have h3 : 1 ≤ (G : ℚ) ^ 2 / 2 ^ 320 := by
     rw [le_div_iff₀ (by positivity), one_mul]
     calc (2 : Rat) ^ 320 ≤ (2 ^ 160) ^ 2 := by norm_num
       _ ≤ _ := pow_le_pow_left₀ (by positivity) hQ' 2
-  have h2 : 0 ≤ Security.Membership.stateTerm Q := by unfold Security.Membership.stateTerm; positivity
-  have h1 : 0 ≤ Security.Membership.chainTerm Q := by unfold Security.Membership.chainTerm; positivity
-  have h4 : 0 ≤ Security.Membership.openingsTerm Q := by
-    unfold Security.Membership.openingsTerm Security.LeanPcs.extractionBound; positivity
-  have h5 : 0 ≤ Security.Membership.indexTerm Q := by
-    unfold Security.Membership.indexTerm Security.LeanPcs.extractionBound Security.LeanPcs.completenessBound
-    positivity
-  have h6 : 0 ≤ Security.Membership.modelTerm Q := by unfold Security.Membership.modelTerm; positivity
-  unfold Security.Membership.ksBound
+  have h2 : 0 ≤ (G : ℚ) * (7 * G + 2) / 2 ^ 320 := by positivity
+  have h6 : 0 ≤ 2 * ((G : ℚ) * (2 * G) / 2 ^ 512) + 6 * ((G : ℚ) ^ 2 / 2 ^ 508) := by positivity
+  subst hks
   linarith
+
+/-- From `2^160` calls on, `ksBound` is at least one. -/
+theorem one_le_ksBound {Q : Nat} (hQ : ¬ Q < 2 ^ 160) : 1 ≤ ksBound Q :=
+  one_le_bound (gameCalls Q) hQ (by unfold gameCalls; omega) (by unfold chainTerm; positivity)
+    (by unfold openingsTerm Security.LeanPcs.extractionBound; positivity)
+    (by unfold indexTerm Security.LeanPcs.extractionBound Security.LeanPcs.completenessBound; positivity) rfl
 
 /-- A break is one of the three events. -/
 theorem break_imp {o : TraceOutcome}
@@ -74,7 +76,8 @@ theorem knowledgeSoundness_of_needs (h : Needs pcsExt) :
     Security.Membership.KnowledgeSoundness (extractor pcsExt ing.decode) := by
   intro adversary Q hQ
   by_cases hQ' : Q < 2 ^ 160
-  · rw [Pr_experiment adversary, ← bounds_eq Q]
+  · rw [Pr_experiment adversary, ← bounds_eq (gameCalls Q) (frameTerm Q) (openingsTerm Q) (indexTerm Q) (chainTerm Q)
+      (stateTerm Q) (modelTerm Q) (ksBound Q) rfl rfl]
     refine (Security.Rpm.Pr_mono _ fun o hb ↦ break_imp ing pcsExt hb).trans ?_
     refine (PcsUse.Pr_or_le _ _ _).trans ((add_le_add le_rfl (PcsUse.Pr_or_le _ _ _)).trans ?_)
     exact add_le_add (h.frame adversary Q hQ) (add_le_add (h.pcs adversary Q hQ (by omega))
