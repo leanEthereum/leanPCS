@@ -3,6 +3,10 @@
 // AGENTS.md.
 //! The opcodes the generated code uses, `PUSH` of numbers, and a field element as a word.
 
+pub const ADD: u8 = 0x01;
+pub const SUB: u8 = 0x03;
+pub const LT: u8 = 0x10;
+pub const GT: u8 = 0x11;
 pub const EQ: u8 = 0x14;
 pub const ISZERO: u8 = 0x15;
 pub const AND: u8 = 0x16;
@@ -28,7 +32,10 @@ pub const MSTORE: u8 = 0x52;
 pub const MSTORE8: u8 = 0x53;
 pub const MCOPY: u8 = 0x5e;
 pub const SLOAD: u8 = 0x54;
+pub const JUMP: u8 = 0x56;
 pub const JUMPI: u8 = 0x57;
+/// `PC`: the address of this instruction (position-independent loops: `codegen`'s compact contracts).
+pub const PC: u8 = 0x58;
 pub const JUMPDEST: u8 = 0x5b;
 pub const PUSH0: u8 = 0x5f;
 pub const DUP1: u8 = 0x80;

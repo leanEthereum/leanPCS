@@ -232,7 +232,7 @@ pub fn rust_verifier_with(
 }
 
 /// The claims, as words, for the Rust verifier's reduction of `stream`.
-fn expected_words(reduced: &Reduced<E>, recorded: &Recorded, stream: &[u8]) -> Vec<Fields<[u8; 32]>> {
+pub fn expected_words(recorded: &Recorded, reduced: &Reduced<E>, stream: &[u8]) -> Vec<Fields<[u8; 32]>> {
     // The stream's word at `at`, as `CALLDATALOAD` reads it (zeros past the stream's end).
     let root = |at: usize| -> [u8; 32] { std::array::from_fn(|i| stream.get(at + i).copied().unwrap_or(0)) };
     claims_with(recorded, reduced, root, |b| b, element_word)
@@ -241,7 +241,7 @@ fn expected_words(reduced: &Reduced<E>, recorded: &Recorded, stream: &[u8]) -> V
 /// The PCS claims a proof's stream gives (the Rust verifier's reduction of it), in order: what π2's statement commits
 /// to, and what the block's openings must prove.
 pub fn expected_claims(recorded: &Recorded, reduced: &Reduced<E>, stream: &[u8]) -> Vec<pcs_claim::lean_pcs::PcsClaim> {
-    expected_words(reduced, recorded, stream)
+    expected_words(recorded, reduced, stream)
         .iter()
         .map(pcs_claim::lean_pcs::PcsClaim::of_words)
         .collect()
