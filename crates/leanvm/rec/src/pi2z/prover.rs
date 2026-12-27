@@ -5,8 +5,10 @@
 //! 2. every position's push `P` and the helper `H = W / (α + id) + P / (α + σ)` (one batched inversion), committed as
 //!    three limbs; `τ, λ`;
 //! 3. the sumcheck of `g = eq(ϱ, ·)(H A S + W S + A P) + λ H` (`ϱ_j = τ^{2^j}`): the role variables on the tables
-//!    (`P` a table), then the row variables, the pushes as the rows' formulas of their cells, mixed by the
-//!    multilinear indicators of the rows' kinds where a fold mixes rows of two kinds ([`Kinds`]);
+//!    (`P` a table: each position's push is the value at its tag, a port's its public term), the first by `Z`'s
+//!    zeros on the cube; then the row variables, the pushes as the rows' formulas of their cells (each kind of row one
+//!    quadratic form weighed by `eq(ρ_k, ·)`, [`Form`]), mixed by the multilinear indicators of the rows' kinds where a
+//!    fold mixes rows of two kinds ([`Mix`]);
 //! 4. the row's cells at the point and `σ(ρ)`; `ρ'`; the three claims, one opening each.
 
 use std::time::Instant;
@@ -14,11 +16,11 @@ use std::time::Instant;
 use leanvm_statement::field::E;
 use leanvm_statement::transcript::{ChainWriter, Checks, Iv, squares};
 use pcs_claim::lean_pcs::{Committed, PcsClaim, Root as Hash};
-use primitives::field::{F64, F192};
-use quotient::domain::point;
+use primitives::field::{F64, F192, F192Unreduced};
+use quotient::domain::{beta, point};
 
-use super::verifier::{ROLE_DEGREE, ROW_DEGREE, ZSpec};
-use crate::pi2::circuit::{Circuit, Formula, NONE, Read, gamma_powers};
+use super::verifier::ZSpec;
+use crate::pi2::circuit::{Circuit, Formula, Lin, NONE, Read, gamma_powers};
 use crate::pi2::prover::{Openings, PublicValue, public_scalars};
 use crate::pi2::verifier::{Pi2Stack, Reduced, Spec, claim, public_input_of, seed, verify};
 
@@ -26,6 +28,8 @@ use crate::pi2::verifier::{Pi2Stack, Reduced, Spec, claim, public_input_of, seed
 pub struct Setup {
     oracle: pcs_claim::Oracle,
     words: Vec<F64>,
+    /// The rows' kinds, the ports' positions.
+    prepared: Prepared,
 }
 
 impl Setup {
@@ -33,7 +37,11 @@ impl Setup {
         let z = ZSpec::of(circuit);
         let words: Vec<F64> = parallel::map_collect(circuit.n(), |i| point(circuit.sigma[i] as usize));
         let (oracle, words) = pcs_claim::lean_pcs::commit_leading(words, z.stack_vars()[2], false).into_parts();
-        Self { oracle, words }
+        Self {
+            oracle,
+            words,
+            prepared: Prepared::new(circuit),
+        }
     }
 
     pub fn root(&self) -> Hash {
@@ -82,151 +90,301 @@ pub struct Proved {
     pub timings: Vec<(&'static str, f64)>,
 }
 
-fn x_of(t: usize) -> F192 {
-    F192::new(t as u64, 0, 0)
+type U = F192Unreduced;
+
+#[inline]
+fn mul(a: F192, b: F192) -> U {
+    a.mul_unreduced(b)
 }
 
-/// The monomial coefficients of the polynomial of degree `< xs.len()` through `(xs[i], ys[i])`.
-fn coefficients(xs: &[F192], ys: &[F192]) -> Vec<F192> {
-    let n = xs.len();
-    let mut out = vec![F192::ZERO; n];
-    for i in 0..n {
-        // `Π_{j ≠ i} (X + x_j)`, then scaled.
-        let mut basis = vec![F192::ONE];
-        let mut denominator = F192::ONE;
-        for j in (0..n).filter(|&j| j != i) {
-            let mut next = vec![F192::ZERO; basis.len() + 1];
-            for (k, &b) in basis.iter().enumerate() {
-                next[k] += b * xs[j];
-                next[k + 1] += b;
-            }
-            basis = next;
-            denominator *= xs[i] + xs[j];
-        }
-        let scale = ys[i] * denominator.inv();
-        for (o, b) in out.iter_mut().zip(basis) {
-            *o += scale * b;
-        }
-    }
-    out
+#[inline]
+fn mulk(a: F192, k: F64) -> U {
+    a.mul_base_unreduced(k)
 }
 
-/// A round's values at `x = 0, …, degree` (`x_of`), summed over the pairs of the tables' entries, `g` of the
-/// columns' values at `x`.
-fn round_values<const C: usize>(cols: [&[F192]; C], degree: usize, g: impl Fn(&[F192; C]) -> F192 + Sync) -> Vec<F192> {
-    let half = cols[0].len() / 2;
+fn u_zero<const N: usize>() -> [U; N] {
+    [U::ZERO; N]
+}
+
+/// `Σ` of per-index arrays of unreduced products, reduced.
+fn sum_rounds<const N: usize>(count: usize, f: impl Fn(usize, &mut [U; N]) + Sync) -> [F192; N] {
     parallel::fold_reduce(
-        half,
-        || vec![F192::ZERO; degree + 1],
-        |acc, j| {
-            for (t, slot) in acc.iter_mut().enumerate() {
-                let x = x_of(t);
-                let vals: [F192; C] = std::array::from_fn(|c| {
-                    let (lo, hi) = (cols[c][2 * j], cols[c][2 * j + 1]);
-                    lo + x * (lo + hi)
-                });
-                *slot += g(&vals);
-            }
-        },
+        count,
+        u_zero::<N>,
+        |acc, i| f(i, acc),
         |mut a, b| {
-            a.iter_mut().zip(b).for_each(|(x, y)| *x += y);
+            for (x, y) in a.iter_mut().zip(b) {
+                *x ^= y;
+            }
             a
         },
     )
+    .map(U::reduce)
 }
 
 /// The table's lowest variable bound to `x`.
-fn fold(table: &mut Vec<F192>, x: F192) {
-    let half = table.len() / 2;
-    let next: Vec<F192> = parallel::map_collect(half, |j| {
+fn fold(table: &[F192], x: F192) -> Vec<F192> {
+    parallel::map_collect(table.len() / 2, |j| {
         let (lo, hi) = (table[2 * j], table[2 * j + 1]);
         lo + x * (lo + hi)
-    });
-    *table = next;
+    })
 }
 
-/// Sends a round's coefficients (`c_0, c_2, …`: the verifier makes `c_1` from the claim), draws its challenge.
-fn send_round(writer: &mut ChainWriter, values: &[F192], claim: &mut F192) -> F192 {
-    let xs: Vec<F192> = (0..values.len()).map(x_of).collect();
-    debug_assert_eq!(values[0] + values[1], *claim, "the round's sum is the claim");
-    let c = coefficients(&xs, values);
-    writer.send(E::from(c[0]));
-    c[2..].iter().for_each(|&x| writer.send(E::from(x)));
-    let x = F192::from(writer.sample());
-    *claim = c.iter().rev().fold(F192::ZERO, |acc, &k| acc * x + k);
-    x
+/// A round of the sumcheck sent and its challenge drawn: the round's polynomial is
+/// `s(X) = prefix (e + X) q(X) + λ (h_0 + X h_1)` (`e = 1 + ϱ_i`: `eq(ϱ_i, X) = e + X`), its coefficients `c_0, c_2, …`
+/// sent (the verifier makes `c_1` from the claim).
+struct Rounds {
+    writer: ChainWriter,
+    prefix: F192,
+    claim: F192,
+    lambda: F192,
 }
 
-/// The rows' kinds: a kind is a row's formula of each role (or none), and `Q_T(c) = Σ_k eq(ρ_k, k)(F_{T_k}(c) + c_k)`
-/// its weighed pushes; each entry of the folded row tables holds its kinds' multilinear indicators (one kind of
-/// weight one, unless a fold mixed rows of two kinds).
-struct Kinds {
-    /// Per kind, its roles' formulas `(role, formula)`.
-    roles: Vec<Vec<(usize, usize)>>,
-    /// Per entry, its kinds and their weights.
-    mix: Vec<Vec<(u32, F192)>>,
-}
-
-impl Kinds {
-    fn new(circuit: &Circuit) -> Self {
-        let (width, rows) = (circuit.width(), circuit.rows());
-        let pair_of = circuit.pair_of();
-        let mut index: std::collections::HashMap<Vec<u32>, u32> = Default::default();
-        let mut roles = Vec::new();
-        let mut mix = Vec::with_capacity(rows);
-        for y in 0..rows {
-            let key: Vec<u32> = (0..width)
-                .map(|k| match pair_of[(y << circuit.log_row) + k] {
-                    NONE => NONE,
-                    p => circuit.pairs[p as usize].formula as u32,
-                })
-                .collect();
-            if key.iter().all(|&f| f == NONE) {
-                mix.push(Vec::new());
-                continue;
-            }
-            let kind = *index.entry(key.clone()).or_insert_with(|| {
-                roles.push(
-                    key.iter()
-                        .enumerate()
-                        .filter(|&(_, &f)| f != NONE)
-                        .map(|(k, &f)| (k, f as usize))
-                        .collect(),
-                );
-                (roles.len() - 1) as u32
-            });
-            mix.push(vec![(kind, F192::ONE)]);
+impl Rounds {
+    fn send(&mut self, e: F192, q: &[F192], h: [F192; 2]) -> F192 {
+        let mut c = vec![F192::ZERO; q.len() + 1];
+        for (t, &qt) in q.iter().enumerate() {
+            let p = self.prefix * qt;
+            c[t] += e * p;
+            c[t + 1] += p;
         }
-        Self { roles, mix }
+        c[0] += self.lambda * h[0];
+        c[1] += self.lambda * h[1];
+        debug_assert_eq!(
+            c[1..].iter().fold(F192::ZERO, |a, &x| a + x),
+            self.claim,
+            "the round's sum is the claim"
+        );
+        self.writer.send(E::from(c[0]));
+        c[2..].iter().for_each(|&x| self.writer.send(E::from(x)));
+        let x = F192::from(self.writer.sample());
+        self.claim = c.iter().rev().fold(F192::ZERO, |acc, &k| acc * x + k);
+        self.prefix *= e + x;
+        x
+    }
+}
+
+/// `Z = H A S + W S + A P` on a pair of entries as a cubic in the bound variable: `A = a_0 + β X`, the others the
+/// lines through the pair's values. Its four coefficients, unreduced, weighed by `weight`.
+#[allow(clippy::too_many_arguments)]
+#[inline]
+fn z_cubic(weight: F192, h: [F192; 2], a0: F192, beta: F64, s: [F192; 2], w: [F192; 2], p: [F192; 2], acc: &mut [U; 4]) {
+    let (dh, ds, dw, dp) = (h[0] + h[1], s[0] + s[1], w[0] + w[1], p[0] + p[1]);
+    let as0 = a0 * s[0];
+    let as1 = (mul(a0, ds) ^ mulk(s[0], beta)).reduce();
+    let as2 = ds.mul_base(beta);
+    let z0 = (mul(h[0], as0) ^ mul(w[0], s[0]) ^ mul(a0, p[0])).reduce();
+    let z1 = (mul(h[0], as1) ^ mul(dh, as0) ^ mul(w[0], ds) ^ mul(dw, s[0]) ^ mul(a0, dp) ^ mulk(p[0], beta)).reduce();
+    let z2 = (mul(h[0], as2) ^ mul(dh, as1) ^ mul(dw, ds) ^ mulk(dp, beta)).reduce();
+    let z3 = dh * as2;
+    for (a, z) in acc.iter_mut().zip([z0, z1, z2, z3]) {
+        *a ^= mul(weight, z);
+    }
+}
+
+/// A kind's pushes weighed by `eq(ρ_k, ·)` (`Q_T(c) = Σ_k eq(ρ_k, k)(F_{T_k}(c) + c_k)`) as a quadratic form in the row's
+/// cells: a constant, the cells' coefficients, the products of two cells, and the other products (of linear forms).
+#[derive(Default)]
+struct Form {
+    constant: F192,
+    linear: Vec<(usize, F192)>,
+    simple: Vec<(usize, usize, F192)>,
+    general: Vec<(F192, Lin, Lin)>,
+}
+
+impl Form {
+    fn of(roles: &[(usize, usize)], formulas: &[Formula], eqk: &[F192], gammas: &[F192]) -> Self {
+        let width = eqk.len();
+        let mut linear = vec![F192::ZERO; width];
+        let mut constant = F192::ZERO;
+        let mut simple: std::collections::BTreeMap<(usize, usize), F192> = Default::default();
+        let mut general = Vec::new();
+        let single = |l: &Lin| match (&l.terms[..], l.constant) {
+            ([(c, cell)], None) if c.is_base() => Some((F64(c.value[0]), *cell as usize)),
+            _ => None,
+        };
+        for &(k, f) in roles {
+            let weight = eqk[k];
+            let f = &formulas[f];
+            linear[k] += weight;
+            for (c, cell) in &f.lin.terms {
+                linear[*cell as usize] += weight * c.eval(gammas);
+            }
+            if let Some(c) = f.lin.constant {
+                constant += weight * c.eval(gammas);
+            }
+            for (c, a, b) in &f.products {
+                let coefficient = weight * c.eval(gammas);
+                match (single(a), single(b)) {
+                    (Some((ka, ca)), Some((kb, cb))) => {
+                        *simple.entry((ca.min(cb), ca.max(cb))).or_default() += coefficient.mul_base(ka * kb);
+                    }
+                    _ => general.push((coefficient, a.clone(), b.clone())),
+                }
+            }
+        }
+        Self {
+            constant,
+            linear: linear.into_iter().enumerate().filter(|(_, c)| !c.is_zero()).collect(),
+            simple: simple.into_iter().filter(|(_, c)| !c.is_zero()).map(|((a, b), c)| (a, b, c)).collect(),
+            general,
+        }
     }
 
-    /// Entries `2u`, `2u + 1` at `x`: their kinds' weights.
-    fn at(&self, u: usize, x: F192) -> Vec<(u32, F192)> {
-        let mut out: Vec<(u32, F192)> = self.mix[2 * u].iter().map(|&(t, w)| (t, w + x * w)).collect();
-        for &(t, w) in &self.mix[2 * u + 1] {
+    /// The form on the line `c + X d` (cells in `K`): its three coefficients.
+    fn on_line_k(&self, c: &[F64], d: &[F64], gammas: &[F192]) -> [F192; 3] {
+        let mut q = [U::ZERO; 3];
+        for &(j, l) in &self.linear {
+            q[0] ^= mulk(l, c[j]);
+            q[1] ^= mulk(l, d[j]);
+        }
+        for &(a, b, k) in &self.simple {
+            let p0 = c[a] * c[b];
+            let p2 = d[a] * d[b];
+            let p1 = (c[a] + d[a]) * (c[b] + d[b]) + p0 + p2;
+            q[0] ^= mulk(k, p0);
+            q[1] ^= mulk(k, p1);
+            q[2] ^= mulk(k, p2);
+        }
+        let mut q = q.map(U::reduce);
+        q[0] += self.constant;
+        if !self.general.is_empty() {
+            let ce: Vec<F192> = c.iter().map(|&x| F192::from(x)).collect();
+            let de: Vec<F192> = d.iter().map(|&x| F192::from(x)).collect();
+            self.general_on_line(&ce, &de, gammas, &mut q);
+        }
+        q
+    }
+
+    /// The form on the line `c + X d` (cells in `E`).
+    fn on_line(&self, c: &[F192], d: &[F192], gammas: &[F192]) -> [F192; 3] {
+        let mut q = [U::ZERO; 3];
+        for &(j, l) in &self.linear {
+            q[0] ^= mul(l, c[j]);
+            q[1] ^= mul(l, d[j]);
+        }
+        for &(a, b, k) in &self.simple {
+            let p0 = c[a] * c[b];
+            let p2 = d[a] * d[b];
+            let p1 = (c[a] + d[a]) * (c[b] + d[b]) + p0 + p2;
+            q[0] ^= mul(k, p0);
+            q[1] ^= mul(k, p1);
+            q[2] ^= mul(k, p2);
+        }
+        let mut q = q.map(U::reduce);
+        q[0] += self.constant;
+        self.general_on_line(c, d, gammas, &mut q);
+        q
+    }
+
+    fn general_on_line(&self, c: &[F192], d: &[F192], gammas: &[F192], q: &mut [F192; 3]) {
+        for (k, a, b) in &self.general {
+            let bare = |l: &Lin| Lin {
+                terms: l.terms.clone(),
+                constant: None,
+            };
+            let (a0, b0) = (a.eval(&|i| c[i], gammas), b.eval(&|i| c[i], gammas));
+            let (ad, bd) = (bare(a).eval(&|i| d[i], gammas), bare(b).eval(&|i| d[i], gammas));
+            q[0] += *k * a0 * b0;
+            q[1] += *k * (a0 * bd + ad * b0);
+            q[2] += *k * ad * bd;
+        }
+    }
+}
+
+/// The kinds of the folded rows: one kind of weight one (`NONE`: a row of forwards alone), or several weighed.
+#[derive(Clone)]
+enum Mix {
+    Pure(u32),
+    Mixed(Vec<(u32, F192)>),
+}
+
+impl Mix {
+    fn weights(&self) -> Vec<(u32, F192)> {
+        match self {
+            Mix::Pure(NONE) => Vec::new(),
+            Mix::Pure(t) => vec![(*t, F192::ONE)],
+            Mix::Mixed(w) => w.clone(),
+        }
+    }
+
+    /// The pair `(m0, m1)` folded at `x`.
+    fn fold(m0: &Mix, m1: &Mix, x: F192) -> Mix {
+        if let (Mix::Pure(a), Mix::Pure(b)) = (m0, m1)
+            && a == b
+        {
+            return Mix::Pure(*a);
+        }
+        let mut out: Vec<(u32, F192)> = m0.weights().into_iter().map(|(t, w)| (t, w + x * w)).collect();
+        for (t, w) in m1.weights() {
             match out.iter_mut().find(|(s, _)| *s == t) {
                 Some((_, v)) => *v += x * w,
                 None => out.push((t, x * w)),
             }
         }
-        out
-    }
-
-    fn fold(&mut self, x: F192) {
-        let next: Vec<Vec<(u32, F192)>> = parallel::map_collect(self.mix.len() / 2, |u| self.at(u, x));
-        self.mix = next;
+        Mix::Mixed(out)
     }
 }
 
-/// `Q_T(c)` for every kind: its roles' pushes weighed by `eq(ρ_k, ·)`.
-fn kind_value(kinds: &Kinds, kind: u32, formulas: &[Formula], eqk: &[F192], cells: &[F192], gammas: &[F192]) -> F192 {
-    kinds.roles[kind as usize].iter().fold(F192::ZERO, |acc, &(k, f)| {
-        acc + eqk[k] * (formulas[f].eval(&|c| cells[c], gammas) + cells[k])
-    })
+/// The rows' kinds: a kind is a row's formula of each role (or none).
+fn kinds(circuit: &Circuit) -> (Vec<Vec<(usize, usize)>>, Vec<Mix>) {
+    let (width, rows) = (circuit.width(), circuit.rows());
+    let pair_of = circuit.pair_of();
+    let mut index: std::collections::HashMap<Vec<u32>, u32> = Default::default();
+    let mut roles = Vec::new();
+    let mut mix = Vec::with_capacity(rows);
+    for y in 0..rows {
+        let key: Vec<u32> = (0..width)
+            .map(|k| match pair_of[(y << circuit.log_row) + k] {
+                NONE => NONE,
+                p => circuit.pairs[p as usize].formula as u32,
+            })
+            .collect();
+        if key.iter().all(|&f| f == NONE) {
+            mix.push(Mix::Pure(NONE));
+            continue;
+        }
+        let kind = *index.entry(key.clone()).or_insert_with(|| {
+            roles.push(
+                key.iter()
+                    .enumerate()
+                    .filter(|&(_, &f)| f != NONE)
+                    .map(|(k, &f)| (k, f as usize))
+                    .collect(),
+            );
+            (roles.len() - 1) as u32
+        });
+        mix.push(Mix::Pure(kind));
+    }
+    (roles, mix)
 }
 
-/// Prove that `w` satisfies `circuit` with the public data `values` under the resolved claim `claim`. With `check`,
-/// panics unless it does; else the proof is made as for a witness (the tests' false statements).
+/// What the prover keeps of a circuit between proofs: its rows' kinds, the ports' positions.
+struct Prepared {
+    roles: Vec<Vec<(usize, usize)>>,
+    mix: Vec<Mix>,
+    /// Each position pushing outside `V_m` (a hole): its public term.
+    ports: Vec<(usize, usize)>,
+}
+
+impl Prepared {
+    fn new(circuit: &Circuit) -> Self {
+        let (roles, mix) = kinds(circuit);
+        let terms: std::collections::HashMap<u32, usize> =
+            circuit.public.iter().enumerate().map(|(j, t)| (t.tag, j)).collect();
+        let n = circuit.n();
+        let ports = (0..n)
+            .filter(|&i| circuit.sigma[i] as usize >= n)
+            .map(|i| (i, terms[&circuit.sigma[i]]))
+            .collect();
+        Self { roles, mix, ports }
+    }
+}
+
+/// Prove that `w` satisfies `circuit` with the public data `values` under the resolved claim `claim`, the pushes
+/// taken from `w` itself (each position's push is the value at its tag, a port's its public term's): the proof of a
+/// witness. With `check`, panics unless the claims hold (by evaluation; for the tests); without, a `w` that is not a
+/// witness gets a proof whose claims are not all true.
 #[allow(clippy::too_many_arguments)]
 pub fn prove(
     circuit: &Circuit,
@@ -239,8 +397,11 @@ pub fn prove(
     check: bool,
 ) -> Proved {
     let z = spec.sumcheck.as_deref().expect("the sumcheck π2's spec");
+    let prepared = &setup.prepared;
     let (m, r, n) = (circuit.log_n, circuit.log_row, circuit.n());
     let width = 1usize << r;
+    let rows = n >> r;
+    let beta = beta();
     assert_eq!(w.len(), n);
     let mut timings = vec![];
     let mut clock = Instant::now();
@@ -275,30 +436,37 @@ pub fn prove(
     let [alpha, gamma] = [alpha, gamma].map(F192::from);
     lap("W: commit", &mut timings);
 
+    // The pushes: the value at each position's tag (`K`), a port's public term (`E`, apart).
     let gammas = gamma_powers(gamma, circuit.max_gamma());
-    let pushes = circuit.pushes(w, gamma);
     let sigma = setup.words();
-    let a_col: Vec<F192> = parallel::map_collect(n, |i| alpha + F192::from(point(i)));
-    let s_col: Vec<F192> = parallel::map_collect(n, |i| alpha + F192::from(sigma[i]));
-    let mut helper: Vec<F192> = parallel::map_collect(n, |i| a_col[i] * s_col[i]);
+    let port_values = circuit.public_values(&public, gamma);
+    let pk: Vec<F64> = parallel::map_collect(n, |i| {
+        let t = circuit.sigma[i] as usize;
+        if t < n { w[t] } else { F64::ZERO }
+    });
+    let pe: Vec<(usize, F192)> = prepared.ports.iter().map(|&(i, j)| (i, port_values[j])).collect();
+    // `H = (W S + P A) / (A S)`, `A = α + ω_i`, `S = α + σ_i`.
+    let mut helper: Vec<F192> = parallel::map_collect(n, |i| {
+        let (a, s) = (point(i), sigma[i]);
+        F192::from(a * s) + alpha * (alpha + F192::from(a + s))
+    });
     invert(&mut helper);
     parallel::for_each_mut(&mut helper, |i, h| {
-        *h *= s_col[i].mul_base(w[i]) + pushes[i] * a_col[i];
+        let (a, s) = (point(i), sigma[i]);
+        *h *= F192::from(w[i] * s + pk[i] * a) + alpha.mul_base(w[i] + pk[i]);
     });
-    let sum = helper.iter().fold(F192::ZERO, |acc, &x| acc + x);
-    let public_side = spec.port_terms.iter().fold(F192::ZERO, |acc, j| {
-        acc + j.value.eval(&|c| public[c], &gammas) * (alpha + F192::from(point(j.tag as usize))).inv()
-    });
-    assert!(
-        !check || sum == public_side,
-        "the copy argument's sum is not the public side's: the witness does not satisfy the circuit"
-    );
-    let mut limbs = vec![F64::ZERO; 3 * n];
-    for (i, h) in helper.iter().enumerate() {
-        limbs[i] = F64(h.c0);
-        limbs[n + i] = F64(h.c1);
-        limbs[2 * n + i] = F64(h.c2);
+    for &(i, p) in &pe {
+        helper[i] += p * (alpha + F192::from(sigma[i])).inv();
     }
+    let mut limbs = vec![F64::ZERO; 3 * n];
+    {
+        let (l0, rest) = limbs.split_at_mut(n);
+        let (l1, l2) = rest.split_at_mut(n);
+        parallel::for_each_mut(l0, |i, x| *x = F64(helper[i].c0));
+        parallel::for_each_mut(l1, |i, x| *x = F64(helper[i].c1));
+        parallel::for_each_mut(l2, |i, x| *x = F64(helper[i].c2));
+    }
+    lap("H: pushes, helper", &mut timings);
     let helper_committed = pcs_claim::lean_pcs::commit_leading(limbs, hv, false);
     writer.send_root(&helper_committed.root);
     writer.send(E::from(helper_committed.ood));
@@ -306,99 +474,273 @@ pub fn prove(
         unreachable!("a wide draw of two")
     };
     let [tau, lambda] = [tau, lambda].map(F192::from);
-    lap("H: pushes, helper, commit", &mut timings);
+    let public_side = spec.port_terms.iter().fold(F192::ZERO, |acc, j| {
+        acc + j.value.eval(&|c| public[c], &gammas) * (alpha + F192::from(point(j.tag as usize))).inv()
+    });
+    lap("H: commit", &mut timings);
 
-    // The role variables, on the tables.
     let zero_point: Vec<F192> = squares(E::from(tau), m).into_iter().map(F192::from).collect();
-    let mut eq = primitives::multilinear::eq_table(&zero_point);
-    let mut h = helper;
-    let mut wc: Vec<F192> = parallel::map_collect(n, |i| F192::from(w[i]));
-    let (mut a, mut s, mut p) = (a_col, s_col, pushes);
-    // `κ` (zero in D8t's and S32's circuits), added to the pushes in the row variables.
+    let eq_y = primitives::multilinear::eq_table(&zero_point[r..]);
+    let mut rounds = Rounds {
+        writer,
+        prefix: F192::ONE,
+        claim: lambda * public_side,
+        lambda,
+    };
+    let mut rho: Vec<F192> = Vec::with_capacity(m);
+    let mut c_id = F192::ZERO;
+
+    // Round 0 (role bit 0, `β_0 = 1`): on the cube `Z = H A S + W S + A P` is zero at both ends of every pair (`H` is
+    // made from `W` and `P` there), so `Z(X) = X (X + 1)(r_0 + r_1 X)`: its `X²` and `X³` coefficients alone.
+    let (q, hs) = {
+        let eqlow = primitives::multilinear::eq_table(&zero_point[1..r]);
+        let per_row = width / 2;
+        let ps: Vec<(usize, F192)> = pe.clone();
+        let [z2, z3, h0, h1] = sum_rounds::<4>(rows, |y, acc| {
+            let mut row = [U::ZERO; 2];
+            let mut hsum = [F192::ZERO; 2];
+            for jl in 0..per_row {
+                let x0 = (y << r) + 2 * jl;
+                let (h0, h1) = (helper[x0], helper[x0 + 1]);
+                let dh = h0 + h1;
+                let ds = sigma[x0] + sigma[x0 + 1];
+                let dw = w[x0] + w[x0 + 1];
+                let dp = pk[x0] + pk[x0 + 1];
+                // `A S`'s linear coefficient: `a_0 ds + s_0`, `a_0 = α + ω_{x0}`, `s_0 = α + σ_{x0}`.
+                let as1 = alpha.mul_base(ds + F64::ONE) + F192::from(point(x0) * ds + sigma[x0]);
+                let z3 = dh.mul_base(ds);
+                let z2 = (mulk(h0, ds) ^ mul(dh, as1)).reduce() + F192::from(dw * ds + dp);
+                row[0] ^= mul(eqlow[jl], z2);
+                row[1] ^= mul(eqlow[jl], z3);
+                hsum[0] += h0;
+                hsum[1] += dh;
+            }
+            let e = eq_y[y];
+            acc[0] ^= mul(e, row[0].reduce());
+            acc[1] ^= mul(e, row[1].reduce());
+            acc[2] ^= U::from(hsum[0]);
+            acc[3] ^= U::from(hsum[1]);
+        });
+        // The ports' pushes (in `E`, not in `pk`): their `A P` terms.
+        let (mut z2, mut z3) = (z2, z3);
+        let _ = &mut z3;
+        for &(i, p) in &ps {
+            let x0 = i & !1;
+            let weight = eqlow[(x0 & (width - 1)) >> 1] * eq_y[i >> r];
+            // `dp` gains `p`: `X² += β_0 dp` (the `A P` term's).
+            z2 += weight * p;
+        }
+        ([F192::ZERO, z2 + z3, z2, z3], [h0, h1])
+    };
+    let x = rounds.send(F192::ONE + zero_point[0], &q, hs);
+    rho.push(x);
+    c_id += x.mul_base(beta[0]);
+    let fold_k = |t: &[F64]| -> Vec<F192> {
+        parallel::map_collect(n / 2, |j| {
+            let (lo, hi) = (t[2 * j], t[2 * j + 1]);
+            F192::from(lo) + x.mul_base(lo + hi)
+        })
+    };
+    let mut h = fold(&helper, x);
+    drop(helper);
+    let mut wc = fold_k(w);
+    let mut s: Vec<F192> = {
+        let mut s = fold_k(sigma);
+        parallel::for_each_mut(&mut s, |_, v| *v += alpha);
+        s
+    };
+    let mut p = fold_k(&pk);
+    drop(pk);
+    for &(i, value) in &pe {
+        // `p` at the pair: `(1 + x) p_0 + x p_1` gains the port's value with its weight.
+        p[i >> 1] += if i & 1 == 0 { value + x * value } else { x * value };
+    }
+    lap("sumcheck: role round 0", &mut timings);
+
+    // The other role variables, on `E` tables.
+    for i in 1..r {
+        let eqlow = primitives::multilinear::eq_table(&zero_point[i + 1..r]);
+        let per_row = 1usize << (r - i - 1);
+        let b = beta[i];
+        let [q0, q1, q2, q3, h0, h1] = sum_rounds::<6>(rows, |y, acc| {
+            let mut row = [U::ZERO; 4];
+            let mut hsum = [F192::ZERO; 2];
+            for jl in 0..per_row {
+                let j = y * per_row + jl;
+                let a0 = alpha + c_id + F192::from(point(j << (i + 1)));
+                let pair = |t: &[F192]| [t[2 * j], t[2 * j + 1]];
+                let hp = pair(&h);
+                z_cubic(eqlow[jl], hp, a0, b, pair(&s), pair(&wc), pair(&p), &mut row);
+                hsum[0] += hp[0];
+                hsum[1] += hp[0] + hp[1];
+            }
+            let e = eq_y[y];
+            for t in 0..4 {
+                acc[t] ^= mul(e, row[t].reduce());
+            }
+            acc[4] ^= U::from(hsum[0]);
+            acc[5] ^= U::from(hsum[1]);
+        });
+        let x = rounds.send(F192::ONE + zero_point[i], &[q0, q1, q2, q3], [h0, h1]);
+        rho.push(x);
+        c_id += x.mul_base(b);
+        h = fold(&h, x);
+        wc = fold(&wc, x);
+        s = fold(&s, x);
+        p = fold(&p, x);
+    }
+    drop(p);
+    lap("sumcheck: role rounds", &mut timings);
+
+    // The row variables: the pushes as the rows' formulas of their cells, by kinds.
+    let eqk = primitives::multilinear::eq_table(&rho);
+    let forms: Vec<Form> = prepared
+        .roles
+        .iter()
+        .map(|roles| Form::of(roles, &circuit.formulas, &eqk, &gammas))
+        .collect();
+    let mut mix = prepared.mix.clone();
     let mut kappa: Vec<F192> = if z.kappa.is_empty() {
         Vec::new()
     } else {
-        circuit.kappa.iter().map(|&k| F192::from(k)).collect()
+        let mut k = vec![F192::ZERO; rows];
+        for &(i, v) in &z.kappa {
+            k[i >> r] += eqk[i & (width - 1)].mul_base(v);
+        }
+        k
     };
-    let mut claim_value = lambda * public_side;
-    let mut rho = Vec::with_capacity(m);
-    for _ in 0..r {
-        let values = round_values([&eq, &h, &wc, &a, &s, &p], ROLE_DEGREE, |[e, h, w, a, s, p]| {
-            *e * (*h * *a * *s + *w * *s + *a * *p) + lambda * *h
-        });
-        let x = send_round(&mut writer, &values, &mut claim_value);
-        rho.push(x);
-        for t in [&mut eq, &mut h, &mut wc, &mut a, &mut s, &mut p] {
-            fold(t, x);
-        }
-        if !kappa.is_empty() {
-            fold(&mut kappa, x);
-        }
-    }
-    drop(p);
-    lap("sumcheck: the role variables", &mut timings);
-
-    // The row variables: the pushes as their rows' formulas of the cells.
-    let eqk = primitives::multilinear::eq_table(&rho);
-    let mut kinds = Kinds::new(circuit);
-    let mut cells: Vec<Vec<F192>> = (0..width)
-        .map(|j| parallel::map_collect(n >> r, |y| F192::from(w[(y << r) + j])))
-        .collect();
-    let formulas = &circuit.formulas;
-    for _ in r..m {
-        let half = h.len() / 2;
-        let values = parallel::fold_reduce(
-            half,
-            || vec![F192::ZERO; ROW_DEGREE + 1],
-            |acc, u| {
-                for (t, slot) in acc.iter_mut().enumerate() {
-                    let x = x_of(t);
-                    let at = |col: &[F192]| col[2 * u] + x * (col[2 * u] + col[2 * u + 1]);
-                    let c: Vec<F192> = cells.iter().map(|col| at(col)).collect();
-                    let phi = kinds.at(u, x).iter().fold(F192::ZERO, |acc, &(kind, weight)| {
-                        acc + weight * kind_value(&kinds, kind, formulas, &eqk, &c, &gammas)
-                    });
-                    let phi = if kappa.is_empty() { phi } else { phi + at(&kappa) };
-                    let (e, hh, ww, aa, ss) = (at(&eq), at(&h), at(&wc), at(&a), at(&s));
-                    *slot += e * (hh * aa * ss + ww * ss + aa * (ww + phi)) + lambda * hh;
+    let mut cells: Vec<F192> = Vec::new();
+    for i in r..m {
+        let pairs = h.len() / 2;
+        let eqrest = primitives::multilinear::eq_table(&zero_point[i + 1..]);
+        let b = beta[i];
+        let first = i == r;
+        let [q0, q1, q2, q3, q4, h0, h1] = sum_rounds::<7>(pairs, |u, acc| {
+            // The kinds' pushes `Φ` on the pair's line (cubic).
+            let mut phi = [F192::ZERO; 4];
+            let mut on_line = |form: &Form, weight: Option<[F192; 2]>| {
+                let q = if first {
+                    let c = &w[(2 * u) << r..(2 * u + 1) << r];
+                    let c1 = &w[(2 * u + 1) << r..(2 * u + 2) << r];
+                    let d: Vec<F64> = c.iter().zip(c1).map(|(&a, &b)| a + b).collect();
+                    form.on_line_k(c, &d, &gammas)
+                } else {
+                    let c = &cells[(2 * u) * width..(2 * u + 1) * width];
+                    let c1 = &cells[(2 * u + 1) * width..(2 * u + 2) * width];
+                    let d: Vec<F192> = c.iter().zip(c1).map(|(&a, &b)| a + b).collect();
+                    form.on_line(c, &d, &gammas)
+                };
+                match weight {
+                    None => (0..3).for_each(|t| phi[t] += q[t]),
+                    Some([w0, dw]) => {
+                        for t in 0..3 {
+                            phi[t] += w0 * q[t];
+                            phi[t + 1] += dw * q[t];
+                        }
+                    }
                 }
-            },
-            |mut a, b| {
-                a.iter_mut().zip(b).for_each(|(x, y)| *x += y);
-                a
-            },
-        );
-        let x = send_round(&mut writer, &values, &mut claim_value);
+            };
+            match (&mix[2 * u], &mix[2 * u + 1]) {
+                (Mix::Pure(a), Mix::Pure(b)) if a == b => {
+                    if *a != NONE {
+                        on_line(&forms[*a as usize], None);
+                    }
+                }
+                (m0, m1) => {
+                    let mut kinds: Vec<(u32, [F192; 2])> = Vec::new();
+                    for (t, v) in m0.weights() {
+                        kinds.push((t, [v, F192::ZERO]));
+                    }
+                    for (t, v) in m1.weights() {
+                        match kinds.iter_mut().find(|(s, _)| *s == t) {
+                            Some((_, wt)) => wt[1] += v,
+                            None => kinds.push((t, [F192::ZERO, v])),
+                        }
+                    }
+                    for (t, [w0, w1]) in kinds {
+                        on_line(&forms[t as usize], Some([w0, w0 + w1]));
+                    }
+                }
+            }
+            if !kappa.is_empty() {
+                phi[0] += kappa[2 * u];
+                phi[1] += kappa[2 * u] + kappa[2 * u + 1];
+            }
+            let (h0, h1) = (h[2 * u], h[2 * u + 1]);
+            let (w0, w1) = (wc[2 * u], wc[2 * u + 1]);
+            let (s0, s1) = (s[2 * u], s[2 * u + 1]);
+            let (dh, dw, ds) = (h0 + h1, w0 + w1, s0 + s1);
+            let a0 = alpha + c_id + F192::from(point(u << (i + 1)));
+            // `P = W + Φ`; `Z = H A S + W S + A P`, `A = a_0 + b X`.
+            let pf = [w0 + phi[0], dw + phi[1], phi[2], phi[3]];
+            let as0 = a0 * s0;
+            let as1 = (mul(a0, ds) ^ mulk(s0, b)).reduce();
+            let as2 = ds.mul_base(b);
+            let z = [
+                (mul(h0, as0) ^ mul(w0, s0) ^ mul(a0, pf[0])).reduce(),
+                (mul(h0, as1) ^ mul(dh, as0) ^ mul(w0, ds) ^ mul(dw, s0) ^ mul(a0, pf[1]) ^ mulk(pf[0], b)).reduce(),
+                (mul(h0, as2) ^ mul(dh, as1) ^ mul(dw, ds) ^ mul(a0, pf[2]) ^ mulk(pf[1], b)).reduce(),
+                (mul(dh, as2) ^ mul(a0, pf[3]) ^ mulk(pf[2], b)).reduce(),
+                pf[3].mul_base(b),
+            ];
+            let e = eqrest[u];
+            for t in 0..5 {
+                acc[t] ^= mul(e, z[t]);
+            }
+            acc[5] ^= U::from(h0);
+            acc[6] ^= U::from(dh);
+        });
+        let x = rounds.send(F192::ONE + zero_point[i], &[q0, q1, q2, q3, q4], [h0, h1]);
         rho.push(x);
-        for t in [&mut eq, &mut h, &mut wc, &mut a, &mut s] {
-            fold(t, x);
-        }
-        for col in &mut cells {
-            fold(col, x);
-        }
+        c_id += x.mul_base(b);
+        h = fold(&h, x);
+        wc = fold(&wc, x);
+        s = fold(&s, x);
         if !kappa.is_empty() {
-            fold(&mut kappa, x);
+            kappa = fold(&kappa, x);
         }
-        kinds.fold(x);
+        cells = if first {
+            parallel::map_collect(pairs * width, |e| {
+                let (u, j) = (e >> r, e & (width - 1));
+                let (lo, hi) = (w[((2 * u) << r) + j], w[((2 * u + 1) << r) + j]);
+                F192::from(lo) + x.mul_base(lo + hi)
+            })
+        } else {
+            parallel::map_collect(pairs * width, |e| {
+                let (u, j) = (e >> r, e & (width - 1));
+                let (lo, hi) = (cells[(2 * u) * width + j], cells[(2 * u + 1) * width + j]);
+                lo + x * (lo + hi)
+            })
+        };
+        mix = parallel::map_collect(pairs, |u| Mix::fold(&mix[2 * u], &mix[2 * u + 1], x));
     }
-    lap("sumcheck: the row variables", &mut timings);
+    lap("sumcheck: row rounds", &mut timings);
 
-    for col in &cells {
-        writer.send(E::from(col[0]));
+    let Rounds { mut writer, .. } = rounds;
+    for &v in &cells[..width] {
+        writer.send(E::from(v));
     }
     writer.send(E::from(s[0] + alpha));
     let _fold = writer.sample();
     let stream = writer.stream;
     let (reduced, _) = verify(spec, iv, claim, &stream, Checks::Enforce).expect("the verifier accepts its own stream");
     lap("the cells, σ(ρ)", &mut timings);
-    Proved {
+    let proved = Proved {
         stream,
         roots: [witness.root, helper_committed.root],
         witness,
         helper: helper_committed,
         reduced,
         timings,
+    };
+    if check {
+        assert_eq!(
+            claims_hold(&proved, setup),
+            vec![true; 3],
+            "the claims hold: the witness satisfies the circuit"
+        );
     }
+    proved
 }
 
 /// π2's claims in the contract's order (`W`, the setup, `H`), each a leanPCS claim on its commitment.
