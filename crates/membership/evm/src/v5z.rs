@@ -41,6 +41,10 @@
 //! tests `HASCLAIM(LEANPCS_VERIFIER, p, 74)` on the claim, never the PIOP contract's.
 //!
 //! **Deployment**: the creation code ([`init_code`]), no argument; one contract a circuit commitment.
+//!
+//! **The plain variant v5p** (`quotient::v5z::Variant::Plain`, the ML-DSA-87 benchmark): [`contract_with`], the same
+//! ABI and frame, the transcript's name `quotient-v5p-plain` and v5p's claims. [`claims_contract`] and [`decode`] are
+//! v5z's.
 
 use evm_link::machine::Chain;
 use pcs_claim::lean_pcs::PcsClaim;
@@ -49,8 +53,8 @@ use primitives::field::F192;
 use quotient::opening::{Claim, Commitment};
 use quotient::statement::{MSG_AT, MSG_BYTES, Statement};
 use quotient::transcript::{Proof, TranscriptError, halves_root, root_halves};
-use quotient::v5z::verifier::{Claims, Commitments, Reduced, iv, reduce, stream};
-use quotient::v5z::{NAME, table_vars};
+use quotient::v5z::verifier::{Claims, Commitments, Reduced, iv, reduce_with, stream};
+use quotient::v5z::{Variant, table_vars};
 use revm::primitives::Address;
 
 pub use crate::codegen::Contract;
@@ -86,12 +90,18 @@ const ROOT_AT: [usize; 2] = [TRANSCRIPT + byte_at(ROOTS[0]), TRANSCRIPT + byte_a
 /// The contract verifying v5z proofs against the circuit of `2^log_rows` rows committed as `index`: it returns
 /// `pcs_statement` of the three claims a proof leaves ([`pcs_claims`], [`statement`]).
 pub fn contract(log_rows: usize, index: &Commitment) -> Contract {
-    build(log_rows, index, true)
+    contract_with(Variant::Zk, log_rows, index)
+}
+
+/// [`contract`] for either variant: the same ABI and frame; the plain variant's transcript name and claims
+/// (`quotient::v5z::Variant`, `quotient::v5z::verifier::reduce_with`).
+pub fn contract_with(variant: Variant, log_rows: usize, index: &Commitment) -> Contract {
+    build(variant, log_rows, index, true)
 }
 
 /// The same verifier, returning the commitments and the claims ([`decode`]) instead of their statement.
 pub fn claims_contract(log_rows: usize, index: &Commitment) -> Contract {
-    build(log_rows, index, false)
+    build(Variant::Zk, log_rows, index, false)
 }
 
 /// The init code deploying `contract`: it reverts on value or on any argument, else returns the code.
@@ -113,14 +123,14 @@ pub fn deploy(chain: &mut Chain, contract: &Contract) -> (Option<Address>, (Vec<
     (address, (init, outcome.execution))
 }
 
-fn build(log_rows: usize, index: &Commitment, returns_statement: bool) -> Contract {
+fn build(variant: Variant, log_rows: usize, index: &Commitment, returns_statement: bool) -> Contract {
     let Recorded {
         graph,
         outputs,
         ending,
         read,
-    } = recorded(log_rows, index, returns_statement);
-    compile(NAME, &iv(index), &graph, &outputs, &ending, read)
+    } = recorded(variant, log_rows, index, returns_statement);
+    compile(variant.name(), &iv(index), &graph, &outputs, &ending, read)
 }
 
 /// What a contract is compiled from: the graph the recorder leaves, the words the contract writes (the claims'
@@ -136,13 +146,14 @@ pub(crate) struct Recorded {
 /// which `Membership.Contract.contractIsVerifier` proves equal to the verifier).
 #[cfg(test)]
 pub(crate) fn deployed(log_rows: usize, index: &Commitment) -> Recorded {
-    recorded(log_rows, index, true)
+    recorded(Variant::Zk, log_rows, index, true)
 }
 
-fn recorded(log_rows: usize, index: &Commitment, returns_statement: bool) -> Recorded {
+fn recorded(variant: Variant, log_rows: usize, index: &Commitment, returns_statement: bool) -> Recorded {
     let ((reduced, read), graph) = record(|| {
         let mut recorder = Recorder::new();
-        let reduced = reduce(&mut recorder, log_rows).unwrap_or_else(|_| unreachable!("a recorder rejects nothing"));
+        let reduced = reduce_with(variant, &mut recorder, log_rows)
+            .unwrap_or_else(|_| unreachable!("a recorder rejects nothing"));
         (reduced, recorder.cursor)
     });
     let Reduced {

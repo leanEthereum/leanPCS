@@ -13,8 +13,8 @@ use quotient::statement::{Secret, TEST_PIOP, key_of};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::prover::prove_with_seed_insecure;
-use quotient::v5z::IV_TAG;
 use quotient::v5z::verifier::{Openings, label, open, seed, verify, verify_openings};
+use quotient::v5z::{IV_TAG, NAME};
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::{TxKind, U256};
 
@@ -133,7 +133,9 @@ fn input_round_trips() {
     let data = input(&statement, &proof).unwrap();
     assert_eq!((data.len(), INPUT_LEN, TRANSCRIPT_LEN), (322, 322, 248));
     let s = &proof.stream;
-    let mut expected = halves_root(&[s[stream::WITNESS_ROOT], s[stream::WITNESS_ROOT + 1]]).unwrap().to_vec();
+    let mut expected = halves_root(&[s[stream::WITNESS_ROOT], s[stream::WITNESS_ROOT + 1]])
+        .unwrap()
+        .to_vec();
     expected.extend(element_bytes(s[stream::WITNESS_OOD]));
     expected.extend(halves_root(&[s[stream::TABLE_ROOT], s[stream::TABLE_ROOT + 1]]).unwrap());
     expected.extend(s[stream::TABLE_OOD..].iter().flat_map(|&x| element_bytes(x)));
@@ -582,5 +584,77 @@ fn a_consumer_recomputes_the_message() {
             None,
             "{len}"
         );
+    }
+}
+
+/// The plain variant's contract (`contract_with(Variant::Plain, …)`) is its Rust verifier: on a small circuit of the
+/// membership statement's shape (the message `h40("membership-node", x ‖ x)`, `2^17` rows), the honest plain proof's
+/// frame is accepted and its statement proven by the three openings; every input bit flipped leaves what
+/// `verify_with(Variant::Plain, …)` leaves, never the honest statement, and v5z's contract rejects the frame. The
+/// code fits EIP-170 at every supported size.
+#[test]
+fn the_plain_contract_is_its_verifier() {
+    use quotient::circuit::{Builder, Gates as _, Src, input_bits, public_words};
+    use quotient::statement::{NODE_TAG, pair};
+    use quotient::v5z::prover::prove_plain;
+    use quotient::v5z::verifier::{open_plain, verify_with};
+    use quotient::v5z::{MIN_LOG_ROWS, Variant};
+    let plain = Variant::Plain;
+    const ROWS: usize = 17;
+    let mut b = Builder::new();
+    let x: Vec<Src> = (0..320).map(|_| b.input()).collect();
+    let digest = b.h40(NODE_TAG, &[&x[..], &x[..]].concat());
+    let circuit = b.finish(ROWS, &public_words(&digest));
+    let half = HalfCircuit::of(&circuit);
+    let index = Index::new(&half);
+    let commitment = index.commitment();
+    let secret = [0x5c; 40];
+    let statement = Statement {
+        msg: pair(&secret, &secret),
+        piop: key_of(PIOP.0.0),
+    };
+    let proved = prove_plain(
+        &half,
+        &index,
+        &commitment,
+        &statement,
+        circuit.cells(&input_bits(&secret)),
+    );
+    let openings = open_plain(proved.tables, &proved.claims, &index);
+    let rust = |statement: &Statement, proof: &Proof| {
+        let (commitments, claims) = verify_with(plain, &commitment, statement, proof, ROWS).ok()?;
+        Some(super::statement(&commitment, &commitments, &claims))
+    };
+    let pcs = rust(&statement, &proved.proof).expect("a reduction");
+    let mut chain = Chain::default();
+    chain.install(PIOP, &contract_with(plain, ROWS, &commitment).code);
+    let data = frame(&statement, &proved.proof, &pcs).unwrap();
+    assert!(chain.leanpcs_verifier(&data, AMPLE).accepted);
+    let claims = pcs_claims(&commitment, &proved.commitments, &proved.claims);
+    let opened: Vec<(PcsClaim, Vec<u8>)> = claims.into_iter().zip(openings.0).collect();
+    assert!(pcs_claim::lean_pcs::block_proves(&pcs, &opened));
+
+    let input = input(&statement, &proved.proof).unwrap();
+    for byte in 2..INPUT_LEN {
+        for bit in 0..8 {
+            let mut other = input.clone();
+            other[byte] ^= 1 << bit;
+            let (statement, proof) = parse(&other);
+            let expected = rust(&statement, &proof);
+            assert_ne!(expected, Some(pcs), "{byte} {bit}");
+            let output = chain.execute_pure(PIOP, &other, AMPLE).output;
+            assert_eq!(
+                output.map(|o| <[u8; 40]>::try_from(&o[..]).unwrap()),
+                expected,
+                "{byte} {bit}"
+            );
+        }
+    }
+    let mut zk = Chain::default();
+    zk.install(PIOP, &contract(ROWS, &commitment).code);
+    assert!(!zk.leanpcs_verifier(&data, AMPLE).accepted, "v5z's contract");
+    for log_rows in MIN_LOG_ROWS..=plain.max_log_rows() {
+        let size = contract_with(plain, log_rows, &commitment).code.len();
+        assert!(size <= 24_576, "EIP-170 at 2^{log_rows}: {size}");
     }
 }

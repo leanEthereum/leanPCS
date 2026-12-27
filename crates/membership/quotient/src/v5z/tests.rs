@@ -12,7 +12,7 @@ use super::index::Index;
 use super::layout::{self, MASK_GROUPS, kernel_index, mask_run};
 use super::prover::{Proved, Randomness, prove_with_randomness, prove_with_seed};
 use super::verifier::{Openings, open, stream, verify, verify_openings};
-use crate::circuit::{Builder, Circuit, PUBLIC_ROWS, Src, anchor_cell, pinned_cell, public_words};
+use crate::circuit::{Builder, Circuit, Gates, PUBLIC_ROWS, Src, anchor_cell, pinned_cell, public_words};
 use crate::domain::{chain, point};
 use crate::half::cell_at;
 use crate::opening::{self, Commitment};
@@ -707,6 +707,73 @@ fn unsupported_sizes_are_rejected() {
     for log_rows in super::MIN_LOG_ROWS..=super::MAX_LOG_ROWS {
         assert!(
             super::table_vars(log_rows)
+                .iter()
+                .all(|&n| (opening::MIN_VARIABLES..=opening::MAX_VARIABLES).contains(&n))
+        );
+    }
+}
+
+/// The plain variant (v5p) on the toy circuit: its proof is deterministic and pinned, its claims are true and their
+/// openings verify; a proof read against another statement or with a changed value, the openings swapped, or the
+/// proof read as v5z's leaves a claim whose opening fails; sizes outside `2^14 .. 2^23` rows are rejected.
+#[test]
+fn the_plain_variant() {
+    use super::Variant;
+    use super::prover::prove_plain;
+    use super::verifier::{open_plain, verify_openings_with, verify_with};
+    let s = setup(&mut StdRng::seed_from_u64(0x7031));
+    let (plain, rows) = (Variant::Plain, s.circuit.log_rows);
+    let proved = prove_plain(&s.circuit, &s.index, &s.commitment, &s.statement, s.cells.clone());
+    let openings = open_plain(proved.tables, &proved.claims, &s.index);
+    let digest: String = super::verifier::digest(&proved.proof, &openings)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(
+        digest, "46ca01f25fd1a7d4787736aae5a174c216bd5777889ec6e81674c34d4cc0e6c4",
+        "v5p's proof"
+    );
+    let check = |statement: &Statement, proof: &Proof, variant: Variant, openings: &Openings| {
+        let (commitments, claims) = verify_with(variant, &s.commitment, statement, proof, rows).expect("a stream");
+        verify_openings_with(variant, rows, &s.commitment, &commitments, &claims, openings)
+    };
+    let (commitments, claims) = verify_with(plain, &s.commitment, &s.statement, &proved.proof, rows).unwrap();
+    assert_eq!((&commitments, &claims), (&proved.commitments, &proved.claims));
+    assert_eq!(check(&s.statement, &proved.proof, plain, &openings), Ok(()));
+
+    let mut other = s.statement;
+    other.msg[0] ^= 1;
+    assert!(
+        check(&other, &proved.proof, plain, &openings).is_err(),
+        "another statement"
+    );
+    let mut proof = proved.proof.clone();
+    proof.stream[8] += F192::ONE;
+    assert!(
+        check(&s.statement, &proof, plain, &openings).is_err(),
+        "a changed value"
+    );
+    let mut swapped = Openings(openings.0.clone());
+    swapped.0.swap(0, 2);
+    assert!(
+        check(&s.statement, &proved.proof, plain, &swapped).is_err(),
+        "the openings swapped"
+    );
+    assert!(
+        check(&s.statement, &proved.proof, Variant::Zk, &openings).is_err(),
+        "read as v5z"
+    );
+
+    for log_rows in [12, 13, 24, 40] {
+        assert_eq!(
+            verify_with(plain, &s.commitment, &s.statement, &proved.proof, log_rows).err(),
+            Some(crate::scalar::VerifyError::Shape)
+        );
+    }
+    for log_rows in super::MIN_LOG_ROWS..=plain.max_log_rows() {
+        assert!(
+            plain
+                .table_vars(log_rows)
                 .iter()
                 .all(|&n| (opening::MIN_VARIABLES..=opening::MAX_VARIABLES).contains(&n))
         );

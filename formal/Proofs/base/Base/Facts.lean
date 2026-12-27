@@ -113,6 +113,12 @@ theorem getD_push {α : Type} (a : Array α) (i : Nat) (x d : α) :
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_push]
   split_ifs <;> rfl
 
+/-- Entry `p` of an array concatenation. -/
+theorem getD_append {α : Type} (a c : Array α) (p : Nat) (d : α) :
+    (a ++ c).getD p d = if p < a.size then a.getD p d else c.getD (p - a.size) d := by
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_append]
+  split <;> rfl
+
 /-- `set!` keeps the size. -/
 theorem size_set! {α : Type} (a : Array α) (i : Nat) (x : α) : (a.set! i x).size = a.size := by
   simp [Array.set!]

@@ -279,7 +279,7 @@ def Out (row : Prop) (f : (Nat → Bool) → Bool) (a : Src) (b : Builder) : Pro
 theorem Out.mono (row : Prop) (f : (Nat → Bool) → Bool) : Mono (Out row f) :=
   fun _ _ _ h ⟨hr, hc⟩ => ⟨hr, hc.of_ext h⟩
 
-/-- **NOT** (`Builder::not`): `¬a`, folded on a constant. -/
+/-- **NOT** (`Gates::not`): `¬a`, folded on a constant. -/
 theorem spec_notG {a : Src} {b : Builder} (hb : WF b) (ha : Valid b a) :
     Spec (notG a) b 1 (Out (IsRow a) fun v => !read v a) := by
   cases a with
@@ -291,7 +291,7 @@ theorem spec_notG {a : Src} {b : Builder} (hb : WF b) (ha : Valid b a) :
     exact (spec_row (x := .zero) (y := .one) hb trivial trivial ha).mono (Nat.le_refl _) fun a b' _ ⟨hr, hc⟩ =>
       ⟨fun _ => hr, hc.congr fun v _ => by simp [gateBits]⟩
 
-/-- **XOR** (`Builder::xor`): `a ⊕ c`, folded when either is a constant; a row when either is. -/
+/-- **XOR** (`Gates::xor`): `a ⊕ c`, folded when either is a constant; a row when either is. -/
 theorem spec_xorG {a c : Src} {b : Builder} (hb : WF b) (ha : Valid b a) (hc : Valid b c) :
     Spec (xorG a c) b 1 (Out (IsRow a ∨ IsRow c) fun v => read v a ^^ read v c) := by
   cases a with
@@ -335,7 +335,7 @@ theorem chiCost_le (c : Src) : chiCost c ≤ 2 := by unfold chiCost; split <;> o
 theorem chiCost_row {c : Src} (h : IsRow c) : chiCost c = 1 := by
   cases c <;> simp_all [chiCost, IsRow]
 
-/-- **χ** (`Builder::chi`): `a ⊕ (¬b ∧ c)`, in one row unless a constant makes it cheaper; a row
+/-- **χ** (`Gates::chi`): `a ⊕ (¬b ∧ c)`, in one row unless a constant makes it cheaper; a row
 when its three inputs are. -/
 theorem spec_chiG {a b c : Src} {bld : Builder} (hbld : WF bld) (ha : Valid bld a) (hb : Valid bld b)
     (hc : Valid bld c) :

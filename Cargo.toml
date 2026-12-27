@@ -6,6 +6,7 @@ members = [
     "crates/evm_link",
     "crates/pcs_claim",
     "crates/membership/*",
+    "crates/mldsa/*",
     "crates/leanvm/*",
     "crates/prover_alloc",
     "mobile/aggregate",
@@ -87,6 +88,7 @@ lean_xmss = { path = "crates/upstream/lean_xmss" }
 zkdsl_compiler = { path = "crates/upstream/zkdsl_compiler" }
 # This repository.
 aggregate = { path = "mobile/aggregate" }
+evm = { path = "crates/membership/evm" }
 evm_link = { path = "crates/evm_link" }
 flock = { path = "crates/leanvm/flock" }
 pcs_claim = { path = "crates/pcs_claim" }

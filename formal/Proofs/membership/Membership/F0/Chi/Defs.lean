@@ -77,13 +77,13 @@ def input : BuildM Src :=
     let here := Src.row b.rows.size
     (here, { rows := b.rows.push ⟨here, here, here⟩, inputs := b.inputs.push b.rows.size })
 
-/-- `Builder::not`: `¬a`, folded on constants; otherwise the row `(0, 1, a)`. -/
+/-- `Gates::not`: `¬a`, folded on constants; otherwise the row `(0, 1, a)`. -/
 def notG : Src → BuildM Src
   | .zero => pure .one
   | .one => pure .zero
   | a => row .zero .one a
 
-/-- `Builder::xor`: `a ⊕ b`, folded when either is a constant; otherwise the row `(0, a, b)`. The match arms
+/-- `Gates::xor`: `a ⊕ b`, folded when either is a constant; otherwise the row `(0, a, b)`. The match arms
 are the Rust's, tried in the same order. -/
 def xorG : Src → Src → BuildM Src
   | .zero, v => pure v
@@ -92,7 +92,7 @@ def xorG : Src → Src → BuildM Src
   | v, .one => notG v
   | a, b => row .zero a b
 
-/-- `Builder::chi`: `a ⊕ (¬b ∧ c)`, Keccak's χ, in one row `(b, a, c)` unless a constant makes it cheaper. -/
+/-- `Gates::chi`: `a ⊕ (¬b ∧ c)`, Keccak's χ, in one row `(b, a, c)` unless a constant makes it cheaper. -/
 def chiG (a b c : Src) : BuildM Src :=
   match b, c with
   | .one, _ => pure a
@@ -149,10 +149,10 @@ def round (a : State) (rc : UInt64) : BuildM State := do
   let a ← chiStep b
   iota a rc
 
-/-- `Builder::keccak_f`: Keccak-f[1600], the `24` rounds of leanerVM's `keccakRC`. -/
+/-- `Gates::keccak_f`: Keccak-f[1600], the `24` rounds of leanerVM's `keccakRC`. -/
 def keccakF (a : State) : BuildM State := keccakRC.foldlM round a
 
-/-- `Builder::shake`: SHAKE256 of a message of one block (`L ≤ 135` bytes), its `8 L` bits in byte order and low bit
+/-- `Gates::shake`: SHAKE256 of a message of one block (`L ≤ 135` bytes), its `8 L` bits in byte order and low bit
 first; SHAKE256's padding (bits `8L … 8L + 4` and `1087` one); read to `out ≤ 136` bytes, the output's `8 out` bits
 likewise. -/
 def shakeBlock (message : Array Src) (out : Nat) : BuildM (Array Src) := do

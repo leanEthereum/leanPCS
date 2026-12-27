@@ -31,7 +31,7 @@ use primitives::field::{F64, F192};
 
 use super::circuit::{gamma1, pins, rows_vanishing};
 use super::index::Index;
-use super::{IV_TAG, NAME, supported};
+use super::{IV_TAG, Variant};
 use crate::circuit::{PUBLIC_ROWS, PUBLIC_WORDS, anchor_values};
 use crate::opening::{self, Claim, Commitment, PcsClaim, Root, VerifierError as OpeningError};
 use crate::scalar::{Channel, Scalar, Stream, VerifyError, inverse};
@@ -45,15 +45,26 @@ pub fn iv(index: &Commitment) -> [u8; STATE_BYTES] {
     chain_seed(&[IV_TAG, &index.root, &pcs_claim::element_bytes(index.ood)])
 }
 
-/// The transcript's label: [`NAME`], the circuit's [`iv`], then the proof frame's whole resolved claim,
-/// `32 || 40 || piop || msg` ([`Statement::resolved_claim`]: the EIP draft's PIOP absorbs it before any challenge).
-pub fn label(index: &Commitment, statement: &Statement) -> Vec<u8> {
-    [NAME, &iv(index), &statement.resolved_claim()].concat()
+/// The transcript's label: the variant's name ([`super::NAME`], [`super::NAME_PLAIN`]), the circuit's [`iv`], then
+/// the proof frame's whole resolved claim, `32 || 40 || piop || msg` ([`Statement::resolved_claim`]: the EIP draft's
+/// PIOP absorbs it before any challenge).
+pub fn label_with(variant: Variant, index: &Commitment, statement: &Statement) -> Vec<u8> {
+    [variant.name(), &iv(index), &statement.resolved_claim()].concat()
 }
 
-/// The transcript's seed: the chain's seed of the [`label`].
+/// The transcript's seed: the chain's seed of the [`label_with`].
+pub fn seed_with(variant: Variant, index: &Commitment, statement: &Statement) -> [u8; STATE_BYTES] {
+    chain_seed(&[&label_with(variant, index, statement)])
+}
+
+/// v5z's label ([`label_with`]).
+pub fn label(index: &Commitment, statement: &Statement) -> Vec<u8> {
+    label_with(Variant::Zk, index, statement)
+}
+
+/// v5z's seed ([`seed_with`]).
 pub fn seed(index: &Commitment, statement: &Statement) -> [u8; STATE_BYTES] {
-    chain_seed(&[&label(index, statement)])
+    seed_with(Variant::Zk, index, statement)
 }
 
 /// Where the scalars sit in a proof's stream.
@@ -93,7 +104,19 @@ pub struct Reduced<S> {
 
 /// The verifier on any [`Scalar`]: the proof read from `channel`, down to the commitments it names and three claims.
 pub fn reduce<S: Scalar>(channel: &mut impl Channel<S>, log_rows: usize) -> Result<Reduced<S>, VerifyError> {
-    if !supported(log_rows) {
+    reduce_with(Variant::Zk, channel, log_rows)
+}
+
+/// [`reduce`] for either variant: the same stream and arithmetic; the plain variant's witness claim is on `W` itself
+/// (its point not embedded in the masked layout) and its copy claim on the plain `T` (the kernel point without its
+/// `a = 0` coordinate, [`super::layout::t_index`]). Each reads the same data as its v5z counterpart.
+pub fn reduce_with<S: Scalar>(
+    variant: Variant,
+    channel: &mut impl Channel<S>,
+    log_rows: usize,
+) -> Result<Reduced<S>, VerifyError> {
+    let plain = variant == Variant::Plain;
+    if !variant.supported(log_rows) {
         return Err(VerifyError::Shape);
     }
     let transcript = VerifyError::Transcript;
@@ -193,18 +216,24 @@ pub fn reduce<S: Scalar>(channel: &mut impl Channel<S>, log_rows: usize) -> Resu
     let ([e0, e1], scale) = limb_coordinates();
     let copy_value = S::constant(scale) * n_all * zeta_inverse * s * rest * copy_inverse;
     let kappa = dd * copy_inverse;
+    let limbs = [S::constant(e0), S::constant(e1), zero];
     let copy_point = [
         &p[..xb],
-        &[S::constant(e0), S::constant(e1), zero],
+        &limbs[..if plain { 2 } else { 3 }],
         &p[xb..h],
         &[zeta * zeta_inverse, kappa],
     ]
     .concat();
+    let witness_point = if plain {
+        witness_point
+    } else {
+        embed_point(&witness_point)
+    };
 
     Ok(Reduced {
         roots: [witness_root, table_root],
         oods: [witness_ood, table_ood],
-        witness: (embed_point(&witness_point), witness_value),
+        witness: (witness_point, witness_value),
         wiring: (wiring_point, wiring_value),
         copy: (copy_point, copy_value),
     })
@@ -261,17 +290,28 @@ pub fn verify(
     proof: &Proof,
     log_rows: usize,
 ) -> Result<(Commitments, Claims), VerifyError> {
-    if !supported(log_rows) {
+    verify_with(Variant::Zk, index, statement, proof, log_rows)
+}
+
+/// [`verify`] for either variant ([`super::Variant`]).
+pub fn verify_with(
+    variant: Variant,
+    index: &Commitment,
+    statement: &Statement,
+    proof: &Proof,
+    log_rows: usize,
+) -> Result<(Commitments, Claims), VerifyError> {
+    if !variant.supported(log_rows) {
         return Err(VerifyError::Shape);
     }
     if !crate::statement::key_is_empty(&statement.piop) {
         return Err(VerifyError::Key);
     }
     let mut stream = Stream {
-        chain: VerifierChain::new(seed(index, statement), proof),
+        chain: VerifierChain::new(seed_with(variant, index, statement), proof),
         statement: *statement,
     };
-    let reduced = reduce(&mut stream, log_rows)?;
+    let reduced = reduce_with(variant, &mut stream, log_rows)?;
     let commitment = |root: &[F192; 2], ood: F192| -> Result<Commitment, VerifyError> {
         let root: Root = halves_root(root).map_err(VerifyError::Transcript)?;
         Ok(Commitment { root, ood })
@@ -290,7 +330,7 @@ pub fn verify(
     ))
 }
 
-/// The openings of the three claims, one each (plain WHIR: the layouts make them zero knowledge).
+/// The openings of the three claims, one each (plain WHIR: v5z's layouts make them zero knowledge, v5p's are not).
 pub struct Openings(pub [opening::Proof; 3]);
 
 /// Open the claims on the tables the proof committed and the index. The tables are taken by value: `W` and `T` are
@@ -317,6 +357,18 @@ pub fn open(tables: super::prover::Tables, claims: &Claims, index: &Index) -> Op
     Openings([w, i, t])
 }
 
+/// Open the plain variant's claims (no zero knowledge, so nothing limits the openings; one each here), each table
+/// freed as its opening is done with it: `W` first (its words would otherwise sit on top of `T`'s opening, the peak),
+/// then the index, then `T`.
+pub fn open_plain(tables: super::prover::TablesPlain, claims: &Claims, index: &Index) -> Openings {
+    let super::prover::TablesPlain { witness, table } = tables;
+    let w = tracing::info_span!("open W").in_scope(|| opening::open_once(witness, &claims.witness));
+    prover_alloc::release();
+    let i = tracing::info_span!("open index").in_scope(|| index.open(&claims.wiring));
+    let t = tracing::info_span!("open T").in_scope(|| opening::open_once(table, &claims.copy));
+    Openings([w, i, t])
+}
+
 /// A fingerprint of a proof and its openings: the Keccak-256 of every scalar of the proof and every byte of the
 /// openings, each list after its length. Two provers that agree on it made the same proof.
 pub fn digest(proof: &Proof, openings: &Openings) -> [u8; 32] {
@@ -337,7 +389,7 @@ pub fn digest(proof: &Proof, openings: &Openings) -> [u8; 32] {
     primitives::hash::hash(&bytes)
 }
 
-/// Check the three openings against the commitments they name.
+/// Check v5z's three openings against the commitments they name ([`verify_openings_with`]).
 pub fn verify_openings(
     log_rows: usize,
     index: &Commitment,
@@ -345,7 +397,19 @@ pub fn verify_openings(
     claims: &Claims,
     openings: &Openings,
 ) -> Result<(), OpeningError> {
-    if !supported(log_rows) {
+    verify_openings_with(Variant::Zk, log_rows, index, commitments, claims, openings)
+}
+
+/// Check either variant's three openings against the commitments they name.
+pub fn verify_openings_with(
+    variant: Variant,
+    log_rows: usize,
+    index: &Commitment,
+    commitments: &Commitments,
+    claims: &Claims,
+    openings: &Openings,
+) -> Result<(), OpeningError> {
+    if !variant.supported(log_rows) {
         return Err(OpeningError::WhirShape);
     }
     for ((on, claim), proof) in claims.on(index, commitments).into_iter().zip(&openings.0) {

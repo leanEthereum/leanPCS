@@ -37,6 +37,7 @@ Proofs/pi2/Pi2/Contract/Data/S32Spec.lean	long lines	generated (`pi2-contract-ch
 Spec/Membership/Data/Circuit.lean	long lines	generated: the circuit's data
 Spec/Membership/Data/Graph.lean	long lines	generated: the contract's graph
 Spec/Membership/Data/Index.lean	long lines	generated: the index's data
+Spec/Mldsa/Circuit/Index.lean	long lines	generated: ML-DSA-87's index commitment
 Spec/Pi1/Data/Graph.lean	long lines	generated: π1's recorded graph
 Spec/Pi1/Data/Graph8.lean	long lines	generated: π1's recorded graph at 8 signatures
 Spec/Pi1/Data/Shapes.lean	long lines	generated: the shapes' data

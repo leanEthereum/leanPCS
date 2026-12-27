@@ -3,7 +3,10 @@
 //! `lake exe membership-differential`, `formal/Proofs/all/Test/MembershipDifferential.lean`): statements and proofs,
 //! honest and tampered, with what the Rust verifier makes of them.
 //!
-//! `cargo run --release -p quotient --example v5z_statement_vectors -- OUT [--index] [--full]`
+//! `cargo run --release -p quotient --example v5z_statement_vectors -- OUT [--index] [--full]`; with `--plain`, the
+//! `R` lines of the plain variant v5p instead ([`Variant::Plain`], for `formal/`'s `lake exe plain-differential`):
+//! random streams at `2^13` to `2^24` rows (v5p takes `2^14` to `2^23`), an honest plain proof on `small14` and its
+//! stream with each scalar changed.
 //!
 //! - `R log_rows index_root index_ood msg LEN s_1 .. s_LEN VERDICT`: the reduction alone
 //!   ([`v5z::verifier::verify`]) on a raw stream, `VERDICT` = `REJECT` or `ACCEPT wroot wood troot tood CLAIM CLAIM
@@ -41,16 +44,17 @@ use std::fmt::Write as _;
 
 use pcs_claim::{element_bytes, element_of};
 use primitives::field::{F64, F192};
-use quotient::circuit::{Builder, Circuit, Src, input_bits, membership, membership_inputs, public_words};
+use quotient::circuit::{Builder, Circuit, Gates, Src, input_bits, membership, membership_inputs, public_words};
 use quotient::half;
 use quotient::opening::{Claim, Commitment};
 use quotient::statement::{DEPTH, NODE_TAG, Secret, Statement, key_of, pair};
 use quotient::transcript::{Proof, halves_root, root_halves};
+use quotient::v5z::Variant;
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::layout::{self, STREAM_PADDING, STREAM_T, STREAM_W};
-use quotient::v5z::prover::{Randomness, prove_with_seed_insecure};
-use quotient::v5z::verifier::{open, stream, verify};
+use quotient::v5z::prover::{Randomness, prove_plain, prove_with_seed_insecure};
+use quotient::v5z::verifier::{open, stream, verify, verify_with};
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 fn hex_hash(h: &[u8]) -> String {
     h.iter().map(|b| format!("{b:02x}")).collect()
@@ -92,13 +96,19 @@ fn head(out: &mut String, tag: &str, log_rows: usize, index: &Commitment, statem
 }
 
 /// An `R` line: the reduction's verdict on a stream.
-fn reduction_line(log_rows: usize, index: &Commitment, statement: &Statement, stream: &[F192]) -> String {
+fn reduction_line(
+    variant: Variant,
+    log_rows: usize,
+    index: &Commitment,
+    statement: &Statement,
+    stream: &[F192],
+) -> String {
     let mut out = String::new();
     head(&mut out, "R", log_rows, index, statement, stream);
     let proof = Proof {
         stream: stream.to_vec(),
     };
-    match verify(index, statement, &proof, log_rows) {
+    match verify_with(variant, index, statement, &proof, log_rows) {
         Ok((commitments, claims)) => {
             out.push_str(" ACCEPT");
             for c in [commitments.witness, commitments.table] {
@@ -400,7 +410,13 @@ fn proofs(
         }
         let openings = openings.0;
         lines.push(prover_line(name, inputs, &seed, &randomness, &stream, &openings));
-        lines.push(reduction_line(s.circuit.log_rows, &s.commitment, statement, &stream));
+        lines.push(reduction_line(
+            Variant::Zk,
+            s.circuit.log_rows,
+            &s.commitment,
+            statement,
+            &stream,
+        ));
         assert!(
             lines.last().unwrap().contains(" ACCEPT "),
             "the honest reduction is accepted"
@@ -459,9 +475,70 @@ fn chacha_lines(lines: &mut Vec<String>, rng: &mut StdRng) {
     }
 }
 
+/// The plain variant's `R` lines: random streams at every size v5p takes and the two around them, an honest plain proof
+/// on `small14`, and its stream with each scalar changed.
+fn plain_lines() -> Vec<String> {
+    let mut rng = StdRng::seed_from_u64(0x7635_7031);
+    let mut lines = Vec::new();
+    for log_rows in [13, 14, 15, 17, 20, 22, 23, 24] {
+        for case in 0..6 {
+            let index = Commitment {
+                root: random_hash(&mut rng),
+                ood: random_e(&mut rng),
+            };
+            let statement = Statement {
+                msg: random_hash(&mut rng),
+                piop: [0; 32],
+            };
+            let l = stream::LEN;
+            let len = [l, l, l, l, l - 1, l + 1][case];
+            let mut stream: Vec<F192> = (0..len).map(|_| random_e(&mut rng)).collect();
+            // A root's first scalar holds 128 bits (its `c2` zero), but in one case.
+            if case != 3 {
+                stream[stream::WITNESS_ROOT].c2 = 0;
+                stream[stream::TABLE_ROOT].c2 = 0;
+            }
+            lines.push(reduction_line(Variant::Plain, log_rows, &index, &statement, &stream));
+        }
+    }
+    let small = Setup::of(small14());
+    let x: [u8; 40] = random_hash(&mut rng);
+    let statement = Statement { msg: x, piop: [0; 32] };
+    let cells = small.circuit.cells(&input_bits(&x));
+    let proved = prove_plain(&small.half, &small.index, &small.commitment, &statement, cells);
+    let stream = proved.proof.stream;
+    let honest = reduction_line(
+        Variant::Plain,
+        small.half.log_rows,
+        &small.commitment,
+        &statement,
+        &stream,
+    );
+    assert!(honest.contains(" ACCEPT "), "the honest plain proof is accepted");
+    lines.push(honest);
+    for at in 0..stream.len() {
+        let mut changed = stream.clone();
+        changed[at] += F192::ONE;
+        lines.push(reduction_line(
+            Variant::Plain,
+            small.half.log_rows,
+            &small.commitment,
+            &statement,
+            &changed,
+        ));
+    }
+    lines
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let out = args.get(1).cloned().unwrap_or_else(|| "v5z-vectors.txt".into());
+    if args.iter().any(|a| a == "--plain") {
+        let lines = plain_lines();
+        std::fs::write(&out, lines.join("\n") + "\n").expect("the vectors are written");
+        println!("{} plain vectors written to {out}", lines.len());
+        return;
+    }
     let full = args.iter().any(|a| a == "--full");
     let with_index = full || args.iter().any(|a| a == "--index");
     let mut rng = StdRng::seed_from_u64(0x5A5_7E5);
@@ -492,7 +569,7 @@ fn main() {
                 9 => stream.truncate(3),
                 _ => {}
             }
-            lines.push(reduction_line(log_rows, &index, &statement, &stream));
+            lines.push(reduction_line(Variant::Zk, log_rows, &index, &statement, &stream));
             // The PIOP contract's function on the same proof, for a random PIOP contract.
             let framed = Statement {
                 piop: key_of(random_hash(&mut rng)),

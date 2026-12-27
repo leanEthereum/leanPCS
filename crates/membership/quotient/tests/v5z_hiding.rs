@@ -18,7 +18,7 @@
 //! `-- --ignored`.
 
 use primitives::field::{F64, F192};
-use quotient::circuit::{Builder, Circuit, Src, WORD_BITS};
+use quotient::circuit::{Builder, Circuit, Gates, Src, WORD_BITS};
 use quotient::domain::{chain, evaluate, point};
 use quotient::half::{cell_at, padded_sigma};
 use quotient::ntt;

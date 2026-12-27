@@ -2046,6 +2046,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
+name = "mldsa_circuit"
+version = "0.1.0"
+dependencies = [
+ "bench_harness",
+ "evm",
+ "evm_link",
+ "pcs_claim",
+ "primitives",
+ "prover_alloc",
+ "quotient",
+ "revm",
+ "sha3",
+]
+
+[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

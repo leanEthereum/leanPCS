@@ -63,6 +63,15 @@ path = "../pi2"
 name = "eip-recursion"
 path = "../recursion"
 
+# The ML-DSA-87 benchmark's, not part of `EipFormal.theorems_hold`.
+[[require]]
+name = "eip-plain"
+path = "../plain"
+
+[[require]]
+name = "eip-mldsa"
+path = "../mldsa"
+
 
 # The pins: one revision of each in `formal/`.
 [[require]]
@@ -183,3 +192,40 @@ root = "Test.Pi2WitnessCheck"
 [[lean_exe]]
 name = "eip-check-wiring"
 root = "Test.WiringCheck"
+
+# ML-DSA-87's verification (`Spec.Mldsa.Fips204`) against the Rust reference and OpenSSL's signatures
+# (`crates/mldsa/circuit/tests/lean_fips204_vectors.rs` writes `Test/Data/mldsa_fips204.txt`).
+[[lean_exe]]
+name = "mldsa-fips204-diff"
+root = "Test.MldsaFips204"
+
+# ML-DSA-87's circuit (`Spec.Mldsa.Circuit.build`) for OpenSSL's key against the Rust's (rows, inputs, wiring and padded
+# wiring by digest, samples in clear) and its pole condition (`crates/mldsa/circuit/tests/lean_circuit_dump.rs`).
+[[lean_exe]]
+name = "mldsa-circuit-check"
+root = "Test.MldsaCircuit"
+
+# The v5p specification (`Spec.Plain.plainVerify`) against the Rust's `verify_with(Variant::Plain, …)`
+# (`cargo run --release -p quotient --example v5z_statement_vectors -- VECTORS --plain`).
+[[lean_exe]]
+name = "plain-differential"
+root = "Test.PlainDifferential"
+
+# v5p's two checks of a circuit's padded wiring (`Plain.permCheck`, `Plain.poleCheck`), the hypotheses of
+# `Plain.Soundness.knowledgeSoundness_of_checks`, on a wiring the Rust writes
+# (`crates/mldsa/circuit/tests/lean_plain_sigma.rs`: the ML-DSA-87 circuit's).
+[[lean_exe]]
+name = "plain-pole-check"
+root = "Test.PlainPoleCheck"
+
+# ML-DSA-87's wiring (`Mldsa.Wire.deployedWireCheck`, the hypothesis of `Mldsa.Wire.deployed_sound`): on the circuit
+# for OpenSSL's key, every cell the soundness argument reads on its source's cycle of the padded wiring.
+[[lean_exe]]
+name = "mldsa-wire-check"
+root = "Test.MldsaWire"
+
+# Every hypothesis of ML-DSA-87's end theorems (`Mldsa.Soundness.Checks`, `knowledgeSoundness_pk`): the circuit, the
+# wiring, the key's bound, v5p's two checks on the Lean's padded wiring, and OpenSSL's public key expanding to the key.
+[[lean_exe]]
+name = "mldsa-soundness-check"
+root = "Test.MldsaSoundnessCheck"

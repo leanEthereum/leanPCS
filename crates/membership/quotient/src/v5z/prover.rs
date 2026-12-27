@@ -13,13 +13,16 @@
 //!    as they are made, `layout::data_columns`, then the masks, `layout::kernel_masks`), committed.
 //! 5. `s`; `X, C, S = ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s)` (`S = V + Y`), `next_u, next_v = σ_u(s), σ_v(s)`; `t, r` (one
 //!    step's two challenges).
+//!
+//! [`prove_plain`], the plain variant's (v5p), takes the same steps without the masks and the padding rows.
 
 use primitives::field::{F64, F192};
 
+use super::Variant;
 use super::circuit::{HalfCircuit, gamma1, pin_interpolant, pins, rows_vanishing};
 use super::index::{Index, coset, half_offset};
 use super::layout::{self, STREAM_PADDING, random_fill};
-use super::verifier::{self, Claims, Commitments, label, verify};
+use super::verifier::{self, Claims, Commitments, label, verify_with};
 use crate::circuit::anchor_values;
 use crate::domain::{chain, point};
 use crate::half::cell_at;
@@ -151,12 +154,13 @@ impl Tables {
     }
 }
 
-/// A proof and what the prover keeps to open its claims.
-pub struct Proved {
+/// A proof and what the prover keeps to open its claims: v5z's opaque [`Tables`], or the plain variant's
+/// [`TablesPlain`].
+pub struct Proved<T = Tables> {
     pub proof: Proof,
     pub commitments: Commitments,
     pub claims: Claims,
-    pub tables: Tables,
+    pub tables: T,
 }
 
 /// The membership prover's memory settings, process-wide (night `mmem2`, `docs/prover.md`), for a binary whose
@@ -274,7 +278,7 @@ pub(crate) fn prove_with_randomness(
 ) -> Proved {
     let n = circuit.cells();
     assert_eq!(cells.len(), n);
-    assert!(super::supported(circuit.log_rows), "2^{} rows", circuit.log_rows);
+    assert!(Variant::Zk.supported(circuit.log_rows), "2^{} rows", circuit.log_rows);
     assert_eq!(randomness.padding.len(), circuit.padding_rows().len());
     let m = n.trailing_zeros() as usize;
     let np = n / 2;
@@ -307,18 +311,95 @@ pub(crate) fn prove_with_randomness(
     drop(span);
     let alpha = ps.sample();
 
-    // The prover's one large working allocation ([`ARENA`]): the quotient's buffers, `h`'s coefficients, `q`'s, a
-    // half's values.
+    let (mut t_words, b1) = quotient_table(Variant::Zk, circuit, index, statement, [u_vals, v_vals], &w_data, alpha);
+
+    // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
+    let span = tracing::info_span!("T").entered();
+    tracing::info_span!("T layout").in_scope(|| {
+        layout::put_b1(Variant::Zk, m, &mut t_words, b1);
+        layout::kernel_masks(m, &mut t_words, key);
+    });
+    drop(span);
+    // Its lanes' shapes told: 29 zero, 7 a run of short masks at each slot's start, the rest dense.
+    let (table, proof, commitments, claims) = finish(
+        Variant::Zk,
+        ps,
+        t_words,
+        &layout::t_lane_shapes(m),
+        index,
+        &w_data,
+        commitment,
+        statement,
+    );
+    Proved {
+        proof,
+        commitments,
+        claims,
+        tables: Tables {
+            witness,
+            w_data,
+            key: *key,
+            table,
+        },
+    }
+}
+
+/// Steps 4's commitment and 5, shared by both variants: `T` committed and sent, `s` and the revealed values, the
+/// claims' coins; `T`, the proof, and its commitments and claims.
+#[allow(clippy::too_many_arguments)]
+fn finish(
+    variant: Variant,
+    mut ps: ProverChain,
+    t_words: pcs_claim::FreshWords,
+    t_shapes: &[pcs_claim::lean_pcs::LaneShape],
+    index: &Index,
+    w_data: &[F64],
+    commitment: &Commitment,
+    statement: &Statement,
+) -> (Committed, Proof, Commitments, Claims) {
+    let span = tracing::info_span!("T commit").entered();
+    let table = opening::commit_fresh(t_words, &commit_options(t_shapes, T_PARTS));
+    // Returned to the system: the openings' buffers, of other sizes, would fragment it.
+    prover_alloc::release();
+    ps.send_root(&table.root);
+    ps.send(table.ood);
+    drop(span);
+
+    let s = ps.sample();
+    revealed(index, w_data, s).into_iter().for_each(|e| ps.send(e));
+    ps.sample_wide(2);
+    let proof = ps.into_proof();
+    // `W`'s data: the coefficients of the `4 · 2^log_rows` cells.
+    let log_rows = (w_data.len().trailing_zeros() - 2) as usize;
+    let (commitments, claims) =
+        verify_with(variant, commitment, statement, &proof, log_rows).expect("a challenge to reject");
+    (table, proof, commitments, claims)
+}
+
+/// Steps 2 and 3, shared by both variants: `h` on `T'` and its coefficients, `q`'s with the `b` correction, and
+/// `T`'s data written in `variant`'s layout, from the columns' values and coefficients (`w_data`) and `α`, in the
+/// prover's one large working allocation ([`ARENA`]: `h`'s coefficients `3n'`, `q`'s `6n'`, a half's values `5n'`),
+/// freed before it returns. Returns `T`'s words (`B_1` and the masks the caller's) and `B_1`'s limbs.
+fn quotient_table(
+    variant: Variant,
+    circuit: &HalfCircuit,
+    index: &Index,
+    statement: &Statement,
+    [u_vals, v_vals]: [Vec<F64>; 2],
+    w_data: &[F64],
+    alpha: F192,
+) -> (pcs_claim::FreshWords, [F64; 3]) {
+    let (n, np) = (w_data.len(), w_data.len() / 2);
     // SAFETY: plain words, each written before it is read: `h_values`, `q_coefficients`, `quotient_data` write the
     // parts they read.
     let mut arena = unsafe { pcs_claim::mapped_words(ARENA * np) };
     let (hc, rest) = arena.split_at_mut(3 * np);
-    let (qc, temps) = rest.split_at_mut(6 * n / 2);
+    let (qc, temps) = rest.split_at_mut(3 * n);
     let mut hc: [&mut [F64]; 3] = {
         let mut it = hc.chunks_exact_mut(np);
         std::array::from_fn(|_| it.next().expect("three limbs"))
     };
-    let qc: [&mut [F64]; 3] = {
+    let mut qc: [&mut [F64]; 3] = {
         let mut it = qc.chunks_exact_mut(n);
         std::array::from_fn(|_| it.next().expect("three limbs"))
     };
@@ -341,52 +422,81 @@ pub(crate) fn prove_with_randomness(
     drop((u_vals, v_vals));
     drop(span);
 
-    // 3. q's coefficients.
+    // 3. q's coefficients, then T's data written as it is made, the arena's words `quotient_data` does not read (its
+    // temps past `np`, and the last `n'`) returned first.
     let hc = hc.map(|h| &*h);
-    let mut qc = qc;
-    let b = tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, &w_data, hc, alpha, &mut qc, temps));
-
-    // T's data written as it is made, the arena's words `quotient_data` does not read (its temps past `np`, and the
-    // last `n'`) returned first.
+    let b = tracing::info_span!("q").in_scope(|| q_coefficients(index, statement, w_data, hc, alpha, &mut qc, temps));
     prover_alloc::discard(&mut temps[np..]);
-    let (mut t_words, b1) = tracing::info_span!("b").in_scope(|| quotient_data(index, qc, hc, b, &mut temps[..np]));
-
-    // 4. T's masks (and B_1) in the kernel layout with partner lanes, committed.
-    let span = tracing::info_span!("T").entered();
+    let table = tracing::info_span!("b").in_scope(|| quotient_data(variant, index, qc, hc, b, &mut temps[..np]));
     // The arena done with, returned before `T`'s masks are written and `T`'s commitment.
     drop(arena);
     prover_alloc::release();
-    tracing::info_span!("T layout").in_scope(|| {
-        layout::put_b1(m, &mut t_words, b1);
-        layout::kernel_masks(m, &mut t_words, key);
-    });
-    // Its lanes' shapes told: 29 zero, 7 a run of short masks at each slot's start, the rest dense.
-    let t_shapes = layout::t_lane_shapes(m);
-    let table = tracing::info_span!("T commit")
-        .in_scope(|| opening::commit_fresh(t_words, &commit_options(&t_shapes, T_PARTS)));
-    // Returned to the system: the openings' buffers, of other sizes, would fragment it.
+    table
+}
+
+/// The plain variant's tables (v5p): `W` (the columns' coefficients, `2^m` words) and `T` (the plain layout,
+/// `2^(m+3)` words), with their words, for [`super::verifier::open_plain`].
+pub struct TablesPlain {
+    pub(crate) witness: Committed,
+    pub(crate) table: Committed,
+}
+
+/// The prover of the plain variant v5p ([`Variant::Plain`]): the padding rows' cells as given (the gate holds on
+/// them: zero), the cells taken by value and freed once the columns are made. Panics as [`prove_with_randomness`]
+/// does (a challenge the verifier rejects; the `b` correction's denominator vanishing at `α`).
+pub fn prove_plain(
+    circuit: &HalfCircuit,
+    index: &Index,
+    commitment: &Commitment,
+    statement: &Statement,
+    cells: Vec<F64>,
+) -> Proved<TablesPlain> {
+    let variant = Variant::Plain;
+    let n = circuit.cells();
+    assert_eq!(cells.len(), n);
+    assert!(variant.supported(circuit.log_rows), "2^{} rows", circuit.log_rows);
+    let m = n.trailing_zeros() as usize;
+    let mut ps = ProverChain::new(verifier::seed_with(variant, commitment, statement));
+
+    // 1. The columns over T' and their coefficients: W, committed.
+    let span = tracing::info_span!("W").entered();
+    let columns = columns(circuit, &cells, &[]);
+    drop(cells);
+    // SAFETY: written whole by the transform.
+    let mut w_data = unsafe { pcs_claim::mapped_words(n) };
+    {
+        let (uc, vc) = w_data.split_at_mut(n / 2);
+        ntt::coefficients_from_cols(&[&columns[0][..], &columns[1][..]], &mut [uc, vc], F64::ZERO);
+    }
+    let dense = [pcs_claim::lean_pcs::LaneShape::Dense; 64];
+    let witness = tracing::info_span!("W commit")
+        .in_scope(|| opening::commit_leading_with(w_data, m, &commit_options(&dense, W_PARTS)));
     prover_alloc::release();
-    ps.send_root(&table.root);
-    ps.send(table.ood);
+    ps.send_root(&witness.root);
+    ps.send(witness.ood);
     drop(span);
+    let alpha = ps.sample();
+    let w_data = witness.words();
+    assert_eq!(w_data.len(), n, "W has no zero trailing lane");
 
-    // 5. s and the revealed values; the claims' coins.
-    let s = ps.sample();
-    revealed(index, &w_data, s).into_iter().for_each(|e| ps.send(e));
-    ps.sample_wide(2);
-
-    let proof = ps.into_proof();
-    let (commitments, claims) = verify(commitment, statement, &proof, circuit.log_rows).expect("a challenge to reject");
+    // 2, 3. h, q, T's data in the plain layout; 4. B_1, T committed.
+    let (mut t_words, b1) = quotient_table(variant, circuit, index, statement, columns, w_data, alpha);
+    layout::put_b1(variant, m, &mut t_words, b1);
+    let (table, proof, commitments, claims) = finish(
+        variant,
+        ps,
+        t_words,
+        &layout::t_lane_shapes_plain(m),
+        index,
+        w_data,
+        commitment,
+        statement,
+    );
     Proved {
         proof,
         commitments,
         claims,
-        tables: Tables {
-            witness,
-            w_data,
-            key: *key,
-            table,
-        },
+        tables: TablesPlain { witness, table },
     }
 }
 
@@ -439,10 +549,11 @@ fn h_values(circuit: &HalfCircuit, u_vals: &[F64], v_vals: &[F64], alpha: F192, 
     let (gamma8, points8) = (Kx8::splat(gamma1(np)), points8());
     let sigma = &circuit.sigma;
     assert_eq!(sigma.len(), 2 * np);
-    // `point` is F_2-linear in its index's bits: two tables of 2^12 points, the label index's low and high bits.
+    // `point` is F_2-linear in its index's bits: tables of the label index's low 12 bits and of its high `m - 12`.
     let m = (2 * np).trailing_zeros() as usize;
-    assert!(m <= 24);
-    let (low, high): (Vec<F64>, Vec<F64>) = (0..1 << 12).map(|i| (point(i), point(i << 12))).unzip();
+    assert!(m <= Variant::Plain.max_log_rows() + 2, "2^{m} cells");
+    let low: Vec<F64> = (0..1 << 12).map(point).collect();
+    let high: Vec<F64> = (0..1usize << m.saturating_sub(12)).map(|i| point(i << 12)).collect();
     // The successor's label of the copy slot's cell at `i + l`: the `ũ`-cell there, or the `ṽ`-cell at the next point.
     let labels = |i: usize, column: usize| {
         Kx8::new(std::array::from_fn(|l| {
@@ -652,6 +763,7 @@ fn q_coefficients(
 /// the data), `qc` and `hc` (`q`'s and `h`'s coefficients) freed on the way. Returns `T` and `B_1`'s limbs (`b`, and
 /// what the tests' cheating prover spills into it); its masks are the caller's.
 fn quotient_data(
+    variant: Variant,
     index: &Index,
     mut qc: [&mut [F64]; 3],
     hc: [&[F64]; 3],
@@ -661,6 +773,9 @@ fn quotient_data(
     let n = qc[0].len();
     let (m, np) = (n.trailing_zeros() as usize, n / 2);
     let mut t_words = tracing::info_span!("T alloc").in_scope(|| {
+        if variant == Variant::Plain {
+            return pcs_claim::FreshWords::new(1 << (m + 3));
+        }
         let mut t = pcs_claim::FreshWords::new(1 << (m + 4));
         // The runs of a few mask words on small pages where they are written: a huge page would map 2 MiB for each
         // 16 KiB. The rest of each run, never written, stays on huge pages, whose reads (the commitment's scans) map
@@ -671,7 +786,7 @@ fn quotient_data(
     });
     // SAFETY: `t_words` outlives the columns (dropped before it is returned), of distinct slots and groups; while
     // they live, `t_words` is not touched but through them (a `&mut` reborrow of it would invalidate their pointer).
-    let [t_q0, t_q1, t_p] = unsafe { layout::data_columns(t_words.as_mut_ptr(), m) };
+    let [t_q0, t_q1, t_p] = unsafe { layout::data_columns(variant, t_words.as_mut_ptr(), m) };
     // A_0 = q's low half, its coefficient 0 freed of b c_u c_v (the interpolation's fold of coefficient 2n'), into T.
     {
         let lo: [&[F64]; 3] = std::array::from_fn(|l| &qc[l][..np]);

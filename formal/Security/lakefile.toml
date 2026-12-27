@@ -22,4 +22,6 @@ srcDir = ".."
 globs = ["Security.Rpm", "Security.LeanPcs",
   # The deployed protocols' statements.
   "Security.Frame", "Security.Membership", "Security.Pi1", "Security.Recursion",
-  "Security.Contracts", "Security.EipTheorems"]
+  "Security.Contracts", "Security.EipTheorems",
+  # The ML-DSA-87 benchmark's: v5p (`Proofs/plain`) and its statement (`Proofs/mldsa`).
+  "Security.Plain", "Security.Mldsa", "Security.MldsaIndex"]

@@ -20,7 +20,7 @@ pub enum VerifyError {
     Transcript(TranscriptError),
     /// A denominator of the claims is zero.
     Degenerate,
-    /// A circuit size the layouts do not support (`crate::v5z::supported`).
+    /// A circuit size the layouts do not support (`crate::v5z::Variant::supported`).
     Shape,
     /// The proof frame's `piop_key` is not empty: the key's bytes after the address are not all zero (the EIP draft's
     /// empty `piop_key`, 12 zero bytes; `crate::statement::KEY_BYTES`).

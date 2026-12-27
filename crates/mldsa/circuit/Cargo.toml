@@ -1,0 +1,27 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "mldsa_circuit"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "ML-DSA-87 verification as a circuit over GF(2^64), proven by v5p (v5z without zero knowledge)"
+
+[lints]
+workspace = true
+
+[dependencies]
+quotient.workspace = true
+primitives.workspace = true
+sha3.workspace = true
+
+[dev-dependencies]
+pcs_claim.workspace = true
+prover_alloc.workspace = true
+bench_harness.workspace = true
+evm.workspace = true
+evm_link = { workspace = true, features = ["machine"] }
+revm.workspace = true
+
+[[bench]]
+name = "mldsa"
+harness = false

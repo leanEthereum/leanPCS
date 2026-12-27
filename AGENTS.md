@@ -37,6 +37,14 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   `leanVM-univar-v4`). π1's and π2's transcripts are one chain with a 40-byte state (`evm_link::chain`: SHAKE256's
   sponge with its own domain byte `0x02`, so that no chain input is a SHAKE256 input; the contract runs it with
   EIP-8563's `KECCAKF1600`; [`docs/pi1.md`](docs/pi1.md) §4, [`docs/frame.md`](docs/frame.md) §4).
+- **The ML-DSA-87 benchmark, v5p** ([`docs/mldsa.md`](docs/mldsa.md)): a proof frame that a signature passes FIPS
+  204's ML-DSA-87 verification on `μ` (the frame's message `h40("mldsa87-msg", μ)`, the consumer computing `μ`). A
+  circuit of membership's gate over `K` built for one public key (its `Â` and `t̂` constants of the wiring; integers as
+  powers `g^v` of an element of order `2^64 − 1`, lazily reduced NTTs, Keccak-f, SampleInBall), proven by **v5p**,
+  membership's v5z without zero knowledge (`quotient::v5z::Variant::Plain`: the signature need not be hidden; `W` the
+  columns' coefficients, `T` the kernel layout's `a = 0` half, no masks or padding rows; transcript
+  `quotient-v5p-plain` on the PIOPs' one chain). Its contract is membership's code under v5p's transcript
+  (`evm::v5z::contract_with`), one contract a key.
 - **The security split**: what Ethereum enshrines is at about 160 bits (leanPCS's extraction 159.0, the statement's
   `h40`, SHAKE256-320, 160.0), but the EIP draft's 32-byte dependency digest and leanVM's aggregation are at 128 (the
   draft's "Why 40-byte hashes and a direct key"); the PIOPs at about 155 to 157 (bits as in "Numbers"), their
@@ -45,18 +53,26 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
   from the Rust and checked against it), their end statements (`Security`) and proves them (`EipFormal.theorems_hold`)
-  in the random-permutation model, on leanPCS's own Lean (`formal/Proofs/leanpcs`), each part from its own
-  hypotheses: leanPCS's and π1-rec4's from none, membership's from two evaluated checks (the wiring's, and the deployed
-  index commitment the honest one), the recursion's from six evaluated checks of the deployed data (among them π1's
-  and π2's deployed setup commitments the honest ones, of a program whose last instruction is not a `JUMP`) and one
-  named assumption (`WitnessUniform`: π2's evaluated check `witnessCheck` has, at every π1 setup commitment, its value
-  at the deployed one; the circuit itself depends on the commitment; evaluated at the deployed ones and at six others
-  each). Not proved: the recursion's knowledge soundness is a reduction to π2's proved bound plus π1's Fiat–Shamir and
-  `h40` collisions at the fixed Keccak-f[1600], which no theorem bounds, and its completeness leaves π1's honest run at
-  Keccak-f[1600] free; membership's relation evaluates `h40` at the fixed Keccak-f[1600], so from a witness of `msg`
-  to a consumer's `(y, root)` rests on SHAKE256-320's collision resistance there, which no theorem bounds (its
-  analogue over `π`: `Membership.Tree`); membership's simulation-extractability leaves out frames that reuse a
-  simulated proof's commitments or openings. Each statement, its bound and its scope: the README's "What is proved".
+  in the random-permutation model, on leanPCS's own Lean (`formal/Proofs/leanpcs`), each part from its own hypotheses:
+  leanPCS's and π1-rec4's from none, membership's from two evaluated checks (the wiring's, and the deployed index
+  commitment the honest one), the recursion's from six evaluated checks of the deployed data (among them π1's and π2's
+  deployed setup commitments the honest ones, of a program whose last instruction is not a `JUMP`) and one named
+  assumption (`WitnessUniform`: π2's evaluated check `witnessCheck` has, at every π1 setup commitment, its value at the
+  deployed one; the circuit itself depends on the commitment; evaluated at the deployed ones and at six others each).
+  Not proved: the recursion's knowledge soundness is a reduction to π2's proved bound plus π1's Fiat–Shamir and `h40`
+  collisions at the fixed Keccak-f[1600], which no theorem bounds, and its completeness leaves π1's honest run at
+  Keccak-f[1600] free; membership's relation evaluates `h40` at the fixed Keccak-f[1600], so from a witness of `msg` to
+  a consumer's `(y, root)` rests on SHAKE256-320's collision resistance there, which no theorem bounds (its analogue
+  over `π`: `Membership.Tree`); membership's simulation-extractability leaves out frames that reuse a simulated proof's
+  commitments or openings. ML-DSA-87's (`Mldsa.Soundness`, outside `EipFormal.theorems_hold`), from five evaluated
+  checks of its circuit for OpenSSL's expanded key (the builder's assertions, the wiring, the key's bounds, v5p's
+  permutation and pole checks) and `pkKeyCheck` (OpenSSL's public key expands to it): an accepted frame's extracted
+  cells spell a 64-byte `μ` whose `h40` gives the frame's five message words, and the bytes of a signature (`sigEncode`)
+  that FIPS 204's ML-DSA.Verify_internal accepts under OpenSSL's public key for every message whose `μ` it is
+  (`knowledgeSoundness_bytes`); that `μ` being a consumer's rests on SHAKE256-320's collision resistance at the fixed
+  Keccak-f[1600], as membership's `msg`; its deployed index commitment is the model's honest one
+  (`Mldsa.Soundness.modelIsDeployed`, an evaluated check), but its contract is tested, not proved, to be its verifier.
+  Each statement, its bound and its scope: the README's "What is proved".
 
 ## What the implementation adds to the EIP draft
 
@@ -122,6 +138,14 @@ its commitments and claims are leanPCS's.
   `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`. The benchmark is at 8 signatures (`bench.sh`, memory
   `2^16`; the real proof `keccak8_rec4.txt`); `keccak_rec4.txt` is at 400.
 
+**ML-DSA-87 verification** (FIPS 204), a circuit of 5,201,163 of `2^23` rows proven by v5p.
+
+- `crates/mldsa/circuit` ([its README](crates/mldsa/circuit/README.md)): ML-DSA-87 from FIPS 204 (`mldsa`, tested
+  against OpenSSL 3.6.2), the circuit builder with values (`gadgets::Gb`, on `quotient::circuit::Gates`) and the
+  exponent integers, the circuit for one key, its statement and witness (`circuit`).
+- `quotient::v5z::Variant::Plain`: v5p's prover (`prover::prove_plain`), verifier (`verifier::verify_with`,
+  `reduce_with`, `open_plain`) and layouts (`layout::t_index`) beside v5z's; `evm::v5z::contract_with`, its contract.
+
 **Shared.**
 - `crates/pcs_claim`: the PCS claims and their encoding; `lean_pcs`, leanPCS's commitments and openings by
   `lean_pcs_prover` (`lean_pcs::Options`: the lanes' shapes, the codeword kept or not, a commitment in parts),
@@ -159,19 +183,19 @@ and an AMD EPYC 9355P (AVX-512; the EPYC). The recursion columns are `bench.sh`'
 committed proof `keccak8_rec4.txt`): **recursion Slow-Prover/Low-Gas**, π2 in D8t's rows of 8; **recursion
 Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
-| | Membership (v5g) | Recursion, Slow-Prover/Low-Gas (π2v12, D8t) | Recursion, Fast-Prover/High-Gas (π2v12, S32) |
-|---|---|---|---|
-| Proof frame | **362 B**: claim 74 (lengths 2, key 32, msg 40: `h40("membership-msg", y ‖ root)`), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
-| PIOP execution (pure context) | 13,298 (the transcript's 5 and the statement's 20 `KECCAKF1600`) | 21,218 (the transcript 936, the claims and statement 5,225) | 39,065 (the transcript 1,452, the claims and statement 4,956) |
-| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 15,898 | 23,818 | 41,665 |
-| Gas, standard / floor, **paid** | 26,546 / **28,168** = 64 · 362 + 5,000 (floor) | 37,794 / **41,480** = 64 · 570 + 5,000 (floor) | **59,865** (standard) / 58,376 |
-| PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
-| Contract code (EIP-170: 24,576 B) | 6,205 B | 10,188 B | 18,940 B |
-| Circuit (used of all) | 3,899,810 rows of `2^22` | π2: 14,392,008 positions of `2^24` | π2: 6,217,504 of `2^23` (the block layout) |
-| Prover, the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs) | **0.930 s** (2026-12-26, `cargo bench`, the median of 5 runs interleaved with v5e's, 0.932 s; the index's 0.27 s excluded) | **1.105 s** | **0.721 s** |
-| Prover memory (peak RSS), the EPYC | **2.38 GiB** | **3.44 GB** | **1.87 GB** |
-| The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-26, membership v5f and π2v11); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.96 + 0.44) | 2.6 s (1.79 + 0.82) | 1.9 s (1.12 + 0.82) |
-| Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas |
+| | Membership (v5g) | Recursion, Slow-Prover/Low-Gas (π2v12, D8t) | Recursion, Fast-Prover/High-Gas (π2v12, S32) | ML-DSA-87 (v5p) |
+|---|---|---|---|---|
+| Proof frame | **362 B**: claim 74 (lengths 2, key 32, msg 40: `h40("membership-msg", y ‖ root)`), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) | **362 B**: as membership's, msg `h40("mldsa87-msg", μ)` |
+| PIOP execution (pure context) | 13,298 (the transcript's 5 and the statement's 20 `KECCAKF1600`) | 21,218 (the transcript 936, the claims and statement 5,225) | 39,065 (the transcript 1,452, the claims and statement 4,956) | 13,475 |
+| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 15,898 | 23,818 | 41,665 | 16,075 |
+| Gas, standard / floor, **paid** | 26,546 / **28,168** = 64 · 362 + 5,000 (floor) | 37,794 / **41,480** = 64 · 570 + 5,000 (floor) | **59,865** (standard) / 58,376 | 26,723 / **28,168** (floor) |
+| PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) | 3 |
+| Contract code (EIP-170: 24,576 B) | 6,205 B | 10,188 B | 18,940 B | 6,278 B |
+| Circuit (used of all) | 3,899,810 rows of `2^22` | π2: 14,392,008 positions of `2^24` | π2: 6,217,504 of `2^23` (the block layout) | 5,201,163 rows of `2^23` |
+| Prover, the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs) | **0.930 s** (2026-12-26, `cargo bench`, the median of 5 runs interleaved with v5e's, 0.932 s; the index's 0.27 s excluded) | **1.105 s** | **0.721 s** | **1.39 s** (2026-12-26, `cargo bench`, the median of 5) |
+| Prover memory (peak RSS), the EPYC | **2.38 GiB** | **3.44 GB** | **1.87 GB** | **5.3 GiB** |
+| The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-26, membership v5f and π2v11); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.96 + 0.44) | 2.6 s (1.79 + 0.82) | 1.9 s (1.12 + 0.82) | 2.5 s (2.12 + 0.43; 2026-12-27) |
+| Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas | **157.29 bits** (v5p; its contract tested, not proved, to be its verifier) |
 
 - **The Core Ultra and the Ryzen**, before membership-v5e and π2v12: membership 1.786 s and 2.181 s;
   Slow-Prover/Low-Gas 1.971 s and 2.551 s (3.60 and 3.47 GB); Fast-Prover/High-Gas 1.158 s and 1.454 s (1.87 and
@@ -214,24 +238,26 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   `h40` collision `g²/2^320`); completeness 159.0. Zero knowledge: 152.0 bits, `2^-119` a proof over its `2^33` calls
   (`zkBound = 517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: the honest proof's own degenerate challenges,
   out-of-domain or fold coordinates in `K` and `s` near `sNear` charged once each; `α ∈ alphaBad` and `t = 1` charged on
-  every call in the first step, `2^-168` a call of the bound's `2^-166`, and once in the last), for uniform coins. The
-  recursion, at 8 and 128 signatures: π2 157.11 bits in both folds (`pi2Bound`: its rounds summed, `(2^29 + 2^18)/2^192`
-  a call, each commitment read as two words: the element of leanPCS's list its out-of-domain answer fits, in each of the
-  word's two readings; with the out-of-domain events; `3 · 2^-160` for its openings' and the setups' extraction; and the
-  collisions `(Q + 2^42)²/2^315`); π1-rec4 155.98 bits (`ksBound`: its rounds summed, `2^-162` a call with the
-  out-of-domain events, `2^-157` for its openings' extraction, and `(Q + 2^41)²/2^313`), 155.63 by its recorded graph
-  (`+ hazardBound`); the recursion only as a reduction, at most about 155.4 bits plus π1's Fiat–Shamir at Keccak-f[1600]
-  and `h40` collisions there, which no theorem bounds; 400 signatures outside it. The quadratic terms (the collisions of
-  the transcripts' 40-byte chain states, of leanPCS's digests, of the frame's `h40`) cost about one bit: π1-rec4
-  156.96 → 155.98 bits, π2 158.36 → 157.11, membership 157.98 → 157.30 (the linear terms alone, then all). They are the
+  every call in the first step, `2^-168` a call of the bound's `2^-166`, and once in the last), for uniform coins.
+  ML-DSA-87: 157.29 bits (`Plain.Model.ksBound`: membership v5g's terms at `2^23` rows, `2^-163.19` a call, the four
+  extractions' `4 · 2^-160` the limit). The recursion, at 8 and 128 signatures: π2 157.11 bits in both folds
+  (`pi2Bound`: its rounds summed, `(2^29 + 2^18)/2^192` a call, each commitment read as two words: the element of
+  leanPCS's list its out-of-domain answer fits, in each of the word's two readings; with the out-of-domain events;
+  `3 · 2^-160` for its openings' and the setups' extraction; and the collisions `(Q + 2^42)²/2^315`); π1-rec4 155.98
+  bits (`ksBound`: its rounds summed, `2^-162` a call with the out-of-domain events, `2^-157` for its openings'
+  extraction, and `(Q + 2^41)²/2^313`), 155.63 by its recorded graph (`+ hazardBound`); the recursion only as a
+  reduction, at most about 155.4 bits plus π1's Fiat–Shamir at Keccak-f[1600] and `h40` collisions there, which no
+  theorem bounds; 400 signatures outside it. The quadratic terms (the collisions of the transcripts' 40-byte chain
+  states, of leanPCS's digests, of the frame's `h40`) cost about one bit: π1-rec4 156.96 → 155.98 bits, π2 158.36 →
+  157.11, membership 157.98 → 157.30, ML-DSA-87's v5p 157.96 → 157.29 (the linear terms alone, then all). They are the
   Lean's charges (`/2^313` for π1, `/2^315` for π2), which reach 1 near `2^157` calls, not a 320-bit birthday bound. The
   statement: `h40` (SHAKE256-320) collisions, `T²/2^320`, 160.0 bits; over `π`, membership's message binds `(y, root)`,
   its tree the leaf at a given position, and the leaf and `y` bind `x`, 160.0 bits each (`Membership.Tree`:
   `msgCollision_le`, `treeCollision_le`, `leafCollision_le`, `yCollision_le`, composed in `consumer_binds`; not part of
-  `EipFormal.theorems_hold`; at the fixed Keccak-f[1600], SHAKE256's collision resistance, which no theorem bounds). The rounds alone (`params/`,
-  openings at `2^-160` a query, two words a commitment by its out-of-domain answer, as the Lean charges them), not a
-  security level: π1-rec4 159.96 bits at 128 signatures, 159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32;
-  the recursion 158.94 and 158.96 at 128 signatures ([`docs/recursion.md`](docs/recursion.md)).
+  `EipFormal.theorems_hold`; at the fixed Keccak-f[1600], SHAKE256's collision resistance, which no theorem bounds). The
+  rounds alone (`params/`, openings at `2^-160` a query, two words a commitment by its out-of-domain answer, as the Lean
+  charges them), not a security level: π1-rec4 159.96 bits at 128 signatures, 159.99 at 8, 159.90 at 400; π2 159.91 in
+  D8t, 159.96 in S32; the recursion 158.94 and 158.96 at 128 signatures ([`docs/recursion.md`](docs/recursion.md)).
 
 ## What is tested
 
@@ -259,6 +285,12 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   = the compiler (`witness_plan.rs`); false statements end to end (`review_recursion.rs`); the block fold (`pi2.rs`; on
   the real circuit, `pi2_real.rs`'s `real_block_fold`); the committed real π1 proofs replayed against the Rust verifier
   (`leanvm/univariate/tests/evm_vectors.rs`), each written by `prove_real.rs` with its openings verified.
+- **ML-DSA-87**: the reference against OpenSSL (`mldsa/circuit/tests/openssl.rs`: the key from its seed, its
+  deterministic signature, both signatures accepted); the circuit satisfied by both signatures' cells, its plain proof
+  verified with its openings, another `μ` or a changed value failing (`tests/circuit.rs`); its rows the Lean's
+  (`lean_circuit_dump.rs`); v5p on a small circuit, pinned, with tampering (`quotient`'s
+  `v5z::tests::the_plain_variant`); the plain contract = `verify_with` on every input bit (`evm`'s
+  `the_plain_contract_is_its_verifier`).
 - **Trusted**: the Rust provers, for completeness; Keccak-f[1600] as a random permutation; that the bytecode computes
   the recorded graph (by tests); for the membership prover's zero knowledge, ChaCha12's pseudorandomness under its
   Keccak-256 KDF's key. The deployed setup constants at 128 signatures being the honest commitments of their words
@@ -290,10 +322,10 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   (`Circuit::digest`) and leanVM's 32-byte program IV, so at `2^128` collision resistance, not `2^160`
   ([`docs/recursion.md`](docs/recursion.md) §6); harmless for a fixed deployment, whose IV is a constant of its code.
 - **Using a proof frame**: a consumer tests `HASCLAIM(LEANPCS_VERIFIER, …)`, never the PIOP contract's own claim. The
-  frame binds no transaction: membership's `msg` is only `h40("membership-msg", y ‖ root)` and π2's is π1's public
-  input, so what a consumer authorizes must be in them ([`docs/frame.md`](docs/frame.md); the EIP draft's Security
-  Considerations). A membership consumer stores and compares the 40-byte root whole (a `bytes32` key of it brings the
-  tree back to `2^128`).
+  frame binds no transaction: membership's `msg` is only `h40("membership-msg", y ‖ root)`, π2's π1's public input and
+  ML-DSA-87's `h40("mldsa87-msg", μ)`, so what a consumer authorizes must be in them ([`docs/frame.md`](docs/frame.md);
+  the EIP draft's Security Considerations). A membership consumer stores and compares the 40-byte root whole (a
+  `bytes32` key of it brings the tree back to `2^128`).
 
 ## Remaining
 
@@ -312,6 +344,10 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   - Simulation-extractability's exclusion is the simulator's own predicate: fix it in `Security`, or ask freshness of
     the statement and proof instead.
   - The evaluated checks run as compiled code, not in the kernel.
+  - ML-DSA-87 (the README's "ML-DSA-87 and v5p"): its contract is tested, not proved, to be its verifier (record v5p's
+    graph, as membership's: about 1,500 lines of Lean, membership's being written for its own graph and size); keys
+    other than OpenSSL's (the builder's assertions are evaluated at one key); its `μ`, as membership's `msg`, at
+    SHAKE256-320's collision resistance.
 - Membership: the prover's memory toward 2 GiB (the index and the working buffer at `T`'s commitment).
 - leanVM: capacity past 400 signatures (π2's circuit at 94.8% of `2^24` there).
 
@@ -345,9 +381,9 @@ derived file lists its changes against upstream in its header.
   `flock::quotient`, its Cantor-basis domain, wiring, transcript; new here: the χ gate, the SHAKE256-320 statement, the
   claims and zero knowledge), `crates/membership/evm` (bytecode generator, recording scalar), and leanVM's Lean
   `formal/quotient`, as `formal/Proofs/base`'s `Base.QuotientSecurity.*`.
-- **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`,
-  `crates/prover_alloc`, `params/`, and every other file of `formal/`. The workspace `Cargo.toml` and `rustfmt.toml`
-  follow leanVM's.
+- **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/mldsa/circuit`, `crates/evm_link`,
+  `crates/pcs_claim`, `crates/prover_alloc`, `params/`, and every other file of `formal/`. The workspace `Cargo.toml`
+  and `rustfmt.toml` follow leanVM's.
 - **Lean**: every git dependency is pinned at leanVM `3f48028f`'s revisions (Lean and
   [Mathlib](https://github.com/leanprover-community/mathlib4) `v4.36.0`,
   [CompPoly](https://github.com/Verified-zkEVM/CompPoly), [ArkLib](https://github.com/Verified-zkEVM/ArkLib),
@@ -362,10 +398,10 @@ derived file lists its changes against upstream in its header.
 ## Conventions
 
 - **Layout.** A crate's directory is its package name without its group's prefix: `crates/membership/*`,
-  `crates/leanvm/*` (`leanvm_*`; `statement` is `leanvm_statement`; `flock`). What leanVM has is vendored at one
-  revision in `crates/upstream`, in leanVM's layout, so that it can be changed here. Design documents live in `docs/`,
-  one a line of work, current only (git keeps the history); each crate's README says what it is, how to test it, and
-  where its design is.
+  `crates/leanvm/*` (`leanvm_*`; `statement` is `leanvm_statement`; `flock`), `crates/mldsa/*` (`mldsa_*`). What leanVM
+  has is vendored at one revision in `crates/upstream`, in leanVM's layout, so that it can be changed here. Design
+  documents live in `docs/`, one a line of work, current only (git keeps the history); each crate's README says what it
+  is, how to test it, and where its design is.
 - **Figures.** Current figures live in "Numbers" above; design documents give the figures their design explains.
 - **Committed vectors** (`crates/leanvm/univariate/tests/vectors/*_rec4.txt`) are real proofs: never edit them by
   hand. `tests/evm_vectors.rs` replays them; `tests/prove_real.rs` writes them (`WRITE_VECTORS=<dir>`,
@@ -379,7 +415,9 @@ derived file lists its changes against upstream in its header.
   - π1: `crates/leanvm/univariate/tests/{lean_keccak_vectors,lean_pi1_prover}.rs`,
     `crates/leanvm/statement/tests/{lean_keccak_block,lean_keccak_tables}.rs`;
   - π2: `crates/leanvm/rec/tests/{lean_graph_keccak,lean_statement_keccak,lean_evm_graph,lean_circuit_keccak,
-    lean_d8_circuit,lean_pad_counts,lean_pi2_prover}.rs`.
+    lean_d8_circuit,lean_pad_counts,lean_pi2_prover}.rs`;
+  - ML-DSA-87 and v5p: `crates/mldsa/circuit/tests/{lean_circuit_dump,lean_fips204_vectors,lean_plain_sigma}.rs`,
+    `crates/membership/quotient/examples/v5z_statement_vectors.rs --plain`.
 
 ## Build and test
 
@@ -408,9 +446,14 @@ LEANVM_TRACE=<trace> cargo test --release -p leanvm_univariate --test prove_real
 LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored \
   --nocapture                                                            # trace → π1 → π2, timed
 
-# the EIP draft's benchmarks: membership; recursion Slow-Prover/Low-Gas and Fast-Prover/High-Gas, leanVM at XMSS=8
-# signatures in D8t and S32; each proof, then its openings aggregated by mobile/aggregate (writes the trace once, ends
-# with the EIP's table, prover = proof + aggregation; docs/prover.md)
+# ML-DSA-87
+cargo test --release -p mldsa_circuit                                    # circuit, plain proof, OpenSSL, Lean data
+cargo bench -p mldsa_circuit --bench mldsa                               # the prover
+cargo test --release -p mldsa_circuit --test gas -- --ignored --nocapture        # the contract's gas (v5p)
+
+# the benchmarks: membership; recursion Slow-Prover/Low-Gas and Fast-Prover/High-Gas, leanVM at XMSS=8 signatures in
+# D8t and S32 (the EIP draft's); ML-DSA-87; each proof, then its openings aggregated by mobile/aggregate (writes the
+# trace once, ends with the table, prover = proof + aggregation; docs/prover.md)
 LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=3 sh bench.sh
 
 # the soundness models

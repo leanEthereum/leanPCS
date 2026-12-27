@@ -11,6 +11,7 @@
 //! - [`layout`]: `W`'s masked layout and `T`'s kernel layout, their masks drawn from a CSPRNG.
 //! - [`prover`]: the prover; [`verifier`]: the reduction to three claims ([`verifier::reduce`], generic in its
 //!   scalar), the claims and their openings.
+//! - [`Variant`]: v5z, or its plain variant v5p (no zero knowledge), which the ML-DSA-87 benchmark uses.
 //!
 //! **v5c** (`docs/membership.md`, 2026-12-19): v5z with the copy argument's slot at `y` the cells `ũ(y)`, `ṽ(y + 1)`
 //! and the row's cells placed so that the slot at a row's point holds the gate's product `X, C`: the proof reveals
@@ -50,20 +51,62 @@ pub const NAME: &[u8] = b"membership-v5g";
 /// The tag of the circuit's IV ([`verifier::iv`]).
 pub const IV_TAG: &[u8] = b"membership-iv-v5g";
 
+/// The plain variant's transcript name ([`Variant::Plain`]).
+pub const NAME_PLAIN: &[u8] = b"quotient-v5p-plain";
+
 /// The fewest rows: the wiring table (`m` variables) must have the `2^16` words leanPCS commits.
 pub const MIN_LOG_ROWS: usize = 14;
 
-/// The most rows: `T` (`m + 4` variables) at `2^28` words, the largest the prover is measured at (leanPCS goes to
-/// `2^32`).
+/// The most rows of v5z: `T` (`m + 4` variables) at `2^28` words, the largest the prover is measured at (leanPCS goes
+/// to `2^32`). The plain variant's `T` has one variable fewer, so one row variable more ([`Variant::max_log_rows`]).
 pub const MAX_LOG_ROWS: usize = 22;
 
-/// Whether v5z's tables support a circuit of `2^log_rows` rows.
-pub fn supported(log_rows: usize) -> bool {
-    (MIN_LOG_ROWS..=MAX_LOG_ROWS).contains(&log_rows)
+/// Which protocol: membership's **v5z**, zero knowledge over plain WHIR by its masked layouts and random padding rows
+/// ([`prover::prove`]), or its **plain variant v5p**, for a witness that need not be hidden ([`prover::prove_plain`]):
+/// the same identity, stream and quotient, `W` the columns' coefficients alone (`2^m` words), `T` the kernel layout's
+/// `a = 0` half (`2^(m+3)` words, [`layout::t_index`]), no masks, its own transcript name. Its claims read the same
+/// data as v5z's ([`verifier::reduce_with`]), so v5z's soundness argument, which never reads a mask, holds as is. Used
+/// by the ML-DSA-87 benchmark (`crates/mldsa/circuit`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Variant {
+    Zk,
+    Plain,
 }
 
-/// The variables of the three tables for `2^log_rows` rows: `W` (masked, `m + 2`), the index (`m`), `T` (`m + 4`).
+impl Variant {
+    /// The transcript's name, the label's first bytes ([`verifier::label_with`]).
+    pub fn name(self) -> &'static [u8] {
+        match self {
+            Self::Zk => NAME,
+            Self::Plain => NAME_PLAIN,
+        }
+    }
+
+    /// The variables of the three tables for `2^log_rows` rows: `W` (`m + 2` masked, or `m`), the index (`m`), `T`
+    /// (`m + 4`, or `m + 3`).
+    pub fn table_vars(self, log_rows: usize) -> [usize; 3] {
+        let m = log_rows + 2;
+        match self {
+            Self::Zk => [m + 2, m, m + 4],
+            Self::Plain => [m, m, m + 3],
+        }
+    }
+
+    /// The most rows: `T` at `2^28` words in both.
+    pub fn max_log_rows(self) -> usize {
+        match self {
+            Self::Zk => MAX_LOG_ROWS,
+            Self::Plain => MAX_LOG_ROWS + 1,
+        }
+    }
+
+    /// Whether the tables support a circuit of `2^log_rows` rows.
+    pub fn supported(self, log_rows: usize) -> bool {
+        (MIN_LOG_ROWS..=self.max_log_rows()).contains(&log_rows)
+    }
+}
+
+/// The variables of v5z's three tables for `2^log_rows` rows ([`Variant::table_vars`]).
 pub fn table_vars(log_rows: usize) -> [usize; 3] {
-    let m = log_rows + 2;
-    [m + 2, m, m + 4]
+    Variant::Zk.table_vars(log_rows)
 }

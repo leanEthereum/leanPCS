@@ -326,7 +326,7 @@ theorem spec_keccakF {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (l
 
 -- Elaborating the 24 rounds' builder (`shakeBlock`) recurses past the default depth (512).
 set_option maxRecDepth 10000 in
-/-- **SHAKE256 of a one-block message** (`Builder::shake`), the message of `L ≤ 135` bytes, read to `out ≤ 136` bytes:
+/-- **SHAKE256 of a one-block message** (`Gates::shake`), the message of `L ≤ 135` bytes, read to `out ≤ 136` bytes:
 bit `k` of its result computes bit `k` of `PcsCircuit.ShakeBits.hash L` of the message's bits; when `low`, the
 message's bits `256 … 511` being rows, in at most `24 · 4864` rows, and its result is rows. -/
 theorem spec_shakeBlock {msg : Array Src} {b : Builder} {L : Nat} (out : Nat) (hout : out ≤ 136) (low : Bool)

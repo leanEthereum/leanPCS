@@ -31,6 +31,8 @@ use primitives::field::F64;
 use rand_chacha::ChaCha12Rng;
 use rand_chacha::rand_core::{RngCore, SeedableRng};
 
+use super::Variant;
+
 /// `T`'s groups whose masks are dense ([`self`], `docs/membership.md`): [`PARTNER_DENSE`], groups `0 .. 3`.
 pub const MASK_GROUPS: usize = 4;
 
@@ -218,12 +220,13 @@ pub(crate) struct Column {
 
 impl Column {
     /// # Safety
-    /// `t` holds `T`'s `2^(m+4)` words and outlives the column; columns used at once are of distinct `(f, g)`.
-    unsafe fn new(t: *mut F64, m: usize, f: usize, g0: usize, count: usize) -> Self {
+    /// `t` holds `T`'s words in `variant`'s layout (`2^(m+4)`, or `2^(m+3)` for the plain variant) and outlives the
+    /// column; columns used at once are of distinct `(f, g)`.
+    unsafe fn new(variant: Variant, t: *mut F64, m: usize, f: usize, g0: usize, count: usize) -> Self {
         assert!(f < 4 && g0 + count <= 32);
         Self {
             base: parallel::SendPtr(t),
-            starts: (g0..g0 + count).map(|g| kernel_index(m, f, 0, g, 0)).collect(),
+            starts: (g0..g0 + count).map(|g| t_index(variant, m, f, g, 0)).collect(),
             xb: kernel_bits(m),
         }
     }
@@ -262,13 +265,42 @@ pub(crate) fn fill_columns(columns: &[&Column], chunk: usize, fill: impl Fn(usiz
     });
 }
 
-/// The columns of `T`'s data ([`Column`]): `q`'s digit 0 and digit 1, `P`'s digit 0, three limbs each.
+/// The columns of `T`'s data ([`Column`]) in `variant`'s layout ([`t_index`]): `q`'s digit 0 and digit 1, `P`'s digit
+/// 0, three limbs each.
 ///
 /// # Safety
-/// As [`Column::new`]'s.
-pub(crate) unsafe fn data_columns(t: *mut F64, m: usize) -> [[Column; 3]; 3] {
+/// As [`Column::new`]'s, `t` holding `T`'s words.
+pub(crate) unsafe fn data_columns(variant: Variant, t: *mut F64, m: usize) -> [[Column; 3]; 3] {
     // SAFETY: the caller's.
-    std::array::from_fn(|c| std::array::from_fn(|l| unsafe { Column::new(t, m, LIMB_SLOT[l], 8 * c, 8) }))
+    std::array::from_fn(|c| std::array::from_fn(|l| unsafe { Column::new(variant, t, m, LIMB_SLOT[l], 8 * c, 8) }))
+}
+
+/// The index in `T` of limb slot `f`, group `g`, in-lane position `x`, at `a = 0` of the kernel layout
+/// ([`kernel_index`], `2^(m+4)` words), or in the plain variant's layout (v5p, [`super::prover::prove_plain`]): the
+/// kernel layout's `a = 0` half, `2^(m+3)` words, word `x'' + 2^{x''bits} f + 2^{x''bits + 2} g`. The copy claim's
+/// point is then the kernel one without its `a = 0` coordinate, so it reads the same data.
+pub(crate) fn t_index(variant: Variant, m: usize, f: usize, g: usize, x: usize) -> usize {
+    match variant {
+        Variant::Zk => kernel_index(m, f, 0, g, x),
+        Variant::Plain => x + (f << kernel_bits(m)) + (g << (kernel_bits(m) + 2)),
+    }
+}
+
+/// The shape of each of the plain `T`'s 64 lanes (lane `f_1 + 2 g`, its two slots `f_0` of `2^{x''bits}` words):
+/// dense in the data's groups `.. 24`, `B_1`'s group 24 a word at each slot's start (told as a run of 64), zero past.
+pub(crate) fn t_lane_shapes_plain(m: usize) -> Vec<LaneShape> {
+    let xb = kernel_bits(m);
+    (0..64)
+        .map(|lane| match lane >> 1 {
+            g if g < 24 => LaneShape::Dense,
+            24 => LaneShape::Sparse {
+                log_period: xb as u32,
+                offset: 0,
+                len: 64.min(1 << xb),
+            },
+            _ => LaneShape::Zero,
+        })
+        .collect()
 }
 
 /// The runs of `T` (a slot `f`, partner bit `a` and group `g`, `2^{x''bits}` words) that hold no data and only short
@@ -286,10 +318,10 @@ pub(crate) fn sparse_runs(m: usize) -> impl Iterator<Item = std::ops::Range<usiz
     })
 }
 
-/// `P`'s digit 1, the constant `B_1 = b1`: word 0 of group 24's limb slots.
-pub(crate) fn put_b1(m: usize, t: &mut [F64], b1: [F64; 3]) {
+/// `P`'s digit 1, the constant `B_1 = b1`: word 0 of group 24's limb slots, in `variant`'s layout.
+pub(crate) fn put_b1(variant: Variant, m: usize, t: &mut [F64], b1: [F64; 3]) {
     for (l, &f) in LIMB_SLOT.iter().enumerate() {
-        t[kernel_index(m, f, 0, 24, 0)] = b1[l];
+        t[t_index(variant, m, f, 24, 0)] = b1[l];
     }
 }
 
@@ -372,7 +404,7 @@ mod tests {
             // SAFETY: `t` outlives the columns and is not touched but through them while they live. The pointer comes
             // from a reborrow of the whole table, as `FreshWords`'s `deref_mut` once gave it: an indexed write
             // `t[..] += ..` between the fills (the old pattern) is then undefined behaviour under Miri.
-            let [q0, q1, p] = unsafe { data_columns(t.as_mut_slice().as_mut_ptr(), m) };
+            let [q0, q1, p] = unsafe { data_columns(Variant::Zk, t.as_mut_slice().as_mut_ptr(), m) };
             let constant = [F64(7), F64(8), F64(9)];
             let value = |c: usize, l: usize, j: usize| F64((1000 * c + 100 * l + j) as u64);
             let fill = |c: usize, cols: &[Column; 3], add: bool| {
@@ -441,7 +473,7 @@ mod tests {
                 }
             }
         }
-        put_b1(m, &mut t, [F64(1), F64(2), F64(3)]);
+        put_b1(Variant::Zk, m, &mut t, [F64(1), F64(2), F64(3)]);
         kernel_masks(m, &mut t, &key);
         let shapes = t_lane_shapes(m);
         let lane = t.len() / 64;

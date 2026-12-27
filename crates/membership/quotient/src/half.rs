@@ -23,7 +23,7 @@
 
 use primitives::field::F64;
 
-use crate::circuit::{Circuit, PUBLIC_ROWS, pinned_cell};
+use crate::circuit::{Circuit, PUBLIC_ROWS, find, pinned_cell};
 use crate::domain::point;
 
 /// The column of cell `cell`: `0` (`ũ`) for roles `X, V`, `1` (`ṽ`) for roles `Y, C`.
@@ -172,14 +172,6 @@ pub fn seeded(sigma: &[u32]) -> usize {
     let terms = rows + PUBLIC_ROWS;
     // Nodes: the cycles (named by their least cell, nodes `0 .. cells`), then the terms.
     let mut parent: Vec<u32> = (0..(cells + terms) as u32).collect();
-    fn find(parent: &mut [u32], mut x: usize) -> usize {
-        while parent[x] as usize != x {
-            let up = parent[parent[x] as usize];
-            parent[x] = up;
-            x = up as usize;
-        }
-        x
-    }
     let mut cycle = vec![u32::MAX; cells];
     for start in 0..cells {
         let mut at = start;
@@ -237,7 +229,7 @@ pub fn padded_sigma(circuit: &Circuit) -> Vec<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::circuit::{Builder, LOG_ROWS, PUBLIC_WORDS, Src, WORD_BITS, membership};
+    use crate::circuit::{Builder, Gates, LOG_ROWS, PUBLIC_WORDS, Src, WORD_BITS, membership};
     use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
     /// `B(α)` for the errors `errors` (each term's error times its nonzero constant, `Z_{R'}(1)` or `(Z'/Z_{P'})(p)`):

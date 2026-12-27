@@ -110,6 +110,13 @@ pub enum Src {
     Free,
 }
 
+impl Src {
+    /// The constant bit `b`.
+    pub fn bit(b: bool) -> Self {
+        if b { Src::One } else { Src::Zero }
+    }
+}
+
 /// One gate: `V = Y + C + X·C`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Row {
@@ -149,6 +156,8 @@ pub struct Circuit {
 pub struct Builder {
     rows: Vec<Row>,
     inputs: Vec<u32>,
+    /// Pairs of sources asserted equal ([`Builder::assert_eq`]): their cycles are merged at [`Builder::finish`].
+    equal: Vec<(Src, Src)>,
 }
 
 impl Default for Builder {
@@ -163,6 +172,17 @@ impl Builder {
         Self {
             rows: vec![IDLE; PUBLIC_ROWS],
             inputs: Vec::new(),
+            equal: Vec::new(),
+        }
+    }
+
+    /// Asserts that two sources hold the same value: [`Builder::finish`] puts the cells reading them on one cycle of
+    /// the wiring, so the copy argument forces their values equal. Every merged cycle keeps the unowned output cells
+    /// of its sources, so the pole condition still peels it (`half::peel`). A free source cannot be asserted.
+    pub fn assert_eq(&mut self, a: Src, b: Src) {
+        assert!(a != Src::Free && b != Src::Free, "a free cell is on a cycle of its own");
+        if a != b {
+            self.equal.push((a, b));
         }
     }
 
@@ -187,7 +207,116 @@ impl Builder {
         self.row(at, at, at)
     }
 
-    pub fn not(&mut self, a: Src) -> Src {
+    /// `x`'s hash ([`crate::statement::xh`]): [`Gates::shake`] of `tag32("membership-x") | x` to 80 bytes, one
+    /// Keccak-f; the leaf its first 40 bytes, `y` its last 40.
+    pub fn xh(&mut self, x: &[Src]) -> (Vec<Src>, Vec<Src>) {
+        let mut leaf = self.shake(&[&constant_bytes(&tag32(X_TAG))[..], x].concat(), XH_BYTES);
+        let y = leaf.split_off(8 * HASH_BYTES);
+        (leaf, y)
+    }
+
+    /// Close the circuit on `2^log_rows` rows, `public[J][j]` being bit `j` of public word `J`: the packing rows
+    /// after every row built, the anchors in the first [`PUBLIC_ROWS`] rows, the random rows last.
+    pub fn finish(mut self, log_rows: usize, public: &[Vec<Src>; PUBLIC_WORDS]) -> Circuit {
+        assert!(public.iter().all(|word| word.len() == WORD_BITS));
+        let n = 1 << log_rows;
+        let packing_start = self.rows.len();
+        let mut words = [Src::Zero; PUBLIC_WORDS];
+        for (word, bits) in words.iter_mut().zip(public) {
+            let mut acc = bits[WORD_BITS - 1];
+            for &bit in bits[..WORD_BITS - 1].iter().rev() {
+                acc = self.row(Src::Three, bit, acc);
+            }
+            *word = acc;
+        }
+        let packing = (packing_start, self.rows.len() - packing_start);
+        let used_rows = self.rows.len();
+        assert!(used_rows <= n, "{used_rows} rows");
+        let sources = [&words[..], &[Src::Zero, Src::One, Src::Three]].concat();
+        for (row, &c) in self.rows[..PUBLIC_ROWS].iter_mut().zip(&sources) {
+            *row = Row {
+                x: Src::Zero,
+                y: Src::Zero,
+                c,
+            };
+        }
+        assert!(used_rows + RANDOM_ROWS <= n, "room for the random rows");
+        self.rows.resize(n, IDLE);
+        for (k, r) in (n - RANDOM_ROWS..n).rev().enumerate() {
+            self.rows[r] = RandomShape::of(k).row();
+        }
+
+        // A cycle is a source and the cells reading it, in cell order.
+        const NONE: u32 = u32::MAX;
+        let slot = |src: Src| match src {
+            Src::Zero => Some(0),
+            Src::One => Some(1),
+            Src::Three => Some(2),
+            Src::Row(r) => Some(3 + r as usize),
+            Src::Free => None,
+        };
+        // The equalities asserted: a union-find over the slots, each cell joining its slot's representative's cycle
+        // (none asserted, as in membership: every slot its own).
+        let mut rep: Vec<u32> = (0..n as u32 + 3).collect();
+        for &(a, b) in &self.equal {
+            let (ra, rb) = (find(&mut rep, slot(a).unwrap()), find(&mut rep, slot(b).unwrap()));
+            rep[ra.max(rb)] = ra.min(rb) as u32;
+        }
+        for x in 0..rep.len() {
+            rep[x] = find(&mut rep, x) as u32;
+        }
+        let rep = |at: usize| rep[at] as usize;
+        let mut first = vec![NONE; n + 3];
+        let mut last = vec![NONE; n + 3];
+        let mut sigma: Vec<u32> = (0..4 * n as u32).collect();
+        let mut join = |at: usize, cell: u32, sigma: &mut Vec<u32>| {
+            if first[at] == NONE {
+                first[at] = cell;
+            } else {
+                sigma[last[at] as usize] = cell;
+            }
+            last[at] = cell;
+            sigma[cell as usize] = first[at];
+        };
+        for r in 0..n {
+            join(rep(3 + r), 4 * r as u32 + 3, &mut sigma);
+        }
+        for (r, row) in self.rows.iter().enumerate() {
+            for (role, src) in [row.x, row.y, row.c].into_iter().enumerate() {
+                if let Some(at) = slot(src) {
+                    join(rep(at), (4 * r + role) as u32, &mut sigma);
+                }
+            }
+        }
+        Circuit {
+            log_rows,
+            used_rows,
+            rows: self.rows,
+            inputs: self.inputs,
+            sigma,
+            packing,
+        }
+    }
+}
+
+/// The root of `x`'s class in a union-find's parent table, halving the path on the way.
+pub(crate) fn find(parent: &mut [u32], mut x: usize) -> usize {
+    while parent[x] as usize != x {
+        parent[x] = parent[parent[x] as usize];
+        x = parent[x] as usize;
+    }
+    x
+}
+
+/// Membership's gates on a store of rows: [`Gates::row`] makes one gate `V = Y + C + X·C`; the others are made of
+/// it, with the constant folding that makes them cheaper: [`Builder`]'s, and the ML-DSA-87 circuit's
+/// (`crates/mldsa/circuit`, whose rows carry values and whose XOR also folds `a ⊕ a`). On bits: χ, XOR, NOT,
+/// Keccak-f\[1600\], SHAKE256.
+pub trait Gates {
+    /// A gate row `(x, y, c)`: its output.
+    fn row(&mut self, x: Src, y: Src, c: Src) -> Src;
+
+    fn not(&mut self, a: Src) -> Src {
         match a {
             Src::Zero => Src::One,
             Src::One => Src::Zero,
@@ -195,7 +324,7 @@ impl Builder {
         }
     }
 
-    pub fn xor(&mut self, a: Src, b: Src) -> Src {
+    fn xor(&mut self, a: Src, b: Src) -> Src {
         match (a, b) {
             (Src::Zero, v) | (v, Src::Zero) => v,
             (Src::One, v) | (v, Src::One) => self.not(v),
@@ -204,7 +333,7 @@ impl Builder {
     }
 
     /// `a ⊕ (¬b ∧ c)`, Keccak's χ, in one row unless a constant makes it cheaper.
-    pub fn chi(&mut self, a: Src, b: Src, c: Src) -> Src {
+    fn chi(&mut self, a: Src, b: Src, c: Src) -> Src {
         match (b, c) {
             (Src::One, _) | (_, Src::Zero) => a,
             (Src::Zero, _) => self.xor(a, c),
@@ -217,7 +346,7 @@ impl Builder {
     }
 
     /// Keccak-f\[1600\]: lane `x + 5y`, bit `z` of a lane at index `z`.
-    pub fn keccak_f(&mut self, mut a: State) -> State {
+    fn keccak_f(&mut self, mut a: State) -> State {
         for &rc in RC.iter().take(ROUNDS) {
             // θ: the column parities, then each lane XORed with its two neighbours' columns.
             let mut c = [[Src::Zero; 64]; 5];
@@ -268,111 +397,37 @@ impl Builder {
         a
     }
 
-    /// SHAKE256 of a message of 64 or 112 bytes (one block: the two lengths [`Builder::h40`] and [`Builder::xh`]
-    /// hash, and the only ones tested), read to `out` bytes (at most the rate, 136): its bits in byte order and low bit
-    /// first; the digest likewise.
-    pub fn shake(&mut self, message: &[Src], out: usize) -> Vec<Src> {
-        assert!(
-            message.len() == 8 * 64 || message.len() == 8 * 112,
-            "a 64- or 112-byte message"
-        );
-        assert!(out <= primitives::hash::RATE, "one block's output");
+    /// SHAKE256 of a message of whole bytes (its bits in byte order, low bit first), read to `out` bytes (at most the
+    /// rate, 136): pad10*1 with SHAKE's suffix (`0x1F` at the message's end, `0x80` in its last block's last byte),
+    /// each 136-byte block XORed into the rate, Keccak-f after each. A one-block message makes no XOR row (the state
+    /// is zero).
+    fn shake(&mut self, message: &[Src], out: usize) -> Vec<Src> {
+        const RATE: usize = 8 * primitives::hash::RATE;
+        assert!(message.len().is_multiple_of(8) && out <= primitives::hash::RATE);
+        let blocks = message.len() / RATE + 1;
+        let mut padded = message.to_vec();
+        padded.resize(blocks * RATE, Src::Zero);
+        padded[message.len()..message.len() + 5].fill(Src::One);
+        padded[blocks * RATE - 1] = Src::One;
         let mut state: State = [[Src::Zero; 64]; STATE_LANES];
-        for (b, &bit) in message.iter().enumerate() {
-            state[b / 64][b % 64] = bit;
+        for block in padded.chunks(RATE) {
+            for (b, &bit) in block.iter().enumerate() {
+                state[b / 64][b % 64] = self.xor(state[b / 64][b % 64], bit);
+            }
+            state = self.keccak_f(state);
         }
-        // SHAKE256's padding of an `L`-byte message in one 136-byte block: 0x1F at byte `L`, 0x80 at byte 135.
-        for b in message.len()..message.len() + 5 {
-            state[b / 64][b % 64] = Src::One;
-        }
-        state[16][63] = Src::One;
-        let digest = self.keccak_f(state);
-        (0..8 * out).map(|b| digest[b / 64][b % 64]).collect()
+        (0..8 * out).map(|b| state[b / 64][b % 64]).collect()
     }
 
-    /// `h40(tag, m)`: [`Builder::shake`] of `tag32 | m` to 40 bytes, the tag's bits constants.
-    pub fn h40(&mut self, tag: &[u8], message: &[Src]) -> Vec<Src> {
+    /// `h40(tag, m)`: [`Gates::shake`] of `tag32 | m` to 40 bytes, the tag's bits constants.
+    fn h40(&mut self, tag: &[u8], message: &[Src]) -> Vec<Src> {
         self.shake(&[&constant_bytes(&tag32(tag))[..], message].concat(), HASH_BYTES)
     }
+}
 
-    /// `x`'s hash ([`crate::statement::xh`]): [`Builder::shake`] of `tag32("membership-x") | x` to 80 bytes, one
-    /// Keccak-f; the leaf its first 40 bytes, `y` its last 40.
-    pub fn xh(&mut self, x: &[Src]) -> (Vec<Src>, Vec<Src>) {
-        let mut leaf = self.shake(&[&constant_bytes(&tag32(X_TAG))[..], x].concat(), XH_BYTES);
-        let y = leaf.split_off(8 * HASH_BYTES);
-        (leaf, y)
-    }
-
-    /// Close the circuit on `2^log_rows` rows, `public[J][j]` being bit `j` of public word `J`: the packing rows
-    /// after every row built, the anchors in the first [`PUBLIC_ROWS`] rows, the random rows last.
-    pub fn finish(mut self, log_rows: usize, public: &[Vec<Src>; PUBLIC_WORDS]) -> Circuit {
-        assert!(public.iter().all(|word| word.len() == WORD_BITS));
-        let n = 1 << log_rows;
-        let packing_start = self.rows.len();
-        let mut words = [Src::Zero; PUBLIC_WORDS];
-        for (word, bits) in words.iter_mut().zip(public) {
-            let mut acc = bits[WORD_BITS - 1];
-            for &bit in bits[..WORD_BITS - 1].iter().rev() {
-                acc = self.row(Src::Three, bit, acc);
-            }
-            *word = acc;
-        }
-        let packing = (packing_start, self.rows.len() - packing_start);
-        let used_rows = self.rows.len();
-        assert!(used_rows <= n, "{used_rows} rows");
-        let sources = [&words[..], &[Src::Zero, Src::One, Src::Three]].concat();
-        for (row, &c) in self.rows[..PUBLIC_ROWS].iter_mut().zip(&sources) {
-            *row = Row {
-                x: Src::Zero,
-                y: Src::Zero,
-                c,
-            };
-        }
-        assert!(used_rows + RANDOM_ROWS <= n, "room for the random rows");
-        self.rows.resize(n, IDLE);
-        for (k, r) in (n - RANDOM_ROWS..n).rev().enumerate() {
-            self.rows[r] = RandomShape::of(k).row();
-        }
-
-        // A cycle is a source and the cells reading it, in cell order.
-        const NONE: u32 = u32::MAX;
-        let slot = |src: Src| match src {
-            Src::Zero => Some(0),
-            Src::One => Some(1),
-            Src::Three => Some(2),
-            Src::Row(r) => Some(3 + r as usize),
-            Src::Free => None,
-        };
-        let mut first = vec![NONE; n + 3];
-        let mut last = vec![NONE; n + 3];
-        let mut sigma: Vec<u32> = (0..4 * n as u32).collect();
-        let mut join = |at: usize, cell: u32, sigma: &mut Vec<u32>| {
-            if first[at] == NONE {
-                first[at] = cell;
-            } else {
-                sigma[last[at] as usize] = cell;
-            }
-            last[at] = cell;
-            sigma[cell as usize] = first[at];
-        };
-        for r in 0..n {
-            join(3 + r, 4 * r as u32 + 3, &mut sigma);
-        }
-        for (r, row) in self.rows.iter().enumerate() {
-            for (role, src) in [row.x, row.y, row.c].into_iter().enumerate() {
-                if let Some(at) = slot(src) {
-                    join(at, (4 * r + role) as u32, &mut sigma);
-                }
-            }
-        }
-        Circuit {
-            log_rows,
-            used_rows,
-            rows: self.rows,
-            inputs: self.inputs,
-            sigma,
-            packing,
-        }
+impl Gates for Builder {
+    fn row(&mut self, x: Src, y: Src, c: Src) -> Src {
+        Builder::row(self, x, y, c)
     }
 }
 
@@ -406,7 +461,13 @@ impl Circuit {
     /// Every cell's value, from the free inputs: the rows' bits, then the packing rows and the anchors over `K`.
     pub fn cells(&self, inputs: &[bool]) -> Vec<F64> {
         let bits = self.outputs(inputs);
-        let mut v: Vec<F64> = parallel::map_collect(bits.len(), |r| F64(bits[r] as u64));
+        self.cells_from_outputs(parallel::map_collect(bits.len(), |r| F64(bits[r] as u64)))
+    }
+
+    /// Every cell's value from the rows' outputs `v` (one a row; the packing rows' and the anchors' are evaluated
+    /// here, over `K`): a row's `X, Y, C` are the values of what they read, its `V` its output.
+    pub fn cells_from_outputs(&self, mut v: Vec<F64>) -> Vec<F64> {
+        assert_eq!(v.len(), self.rows.len());
         let (start, len) = self.packing;
         for r in (start..start + len).chain(0..PUBLIC_ROWS) {
             let row = self.rows[r];
@@ -425,7 +486,7 @@ impl Circuit {
 }
 
 /// The `K` value a source holds, given every row's output (a free cell's is the witness's `0`).
-fn read_k(v: &[F64], src: Src) -> F64 {
+pub fn read_k(v: &[F64], src: Src) -> F64 {
     match src {
         Src::Zero | Src::Free => F64::ZERO,
         Src::One => F64::ONE,
@@ -435,7 +496,7 @@ fn read_k(v: &[F64], src: Src) -> F64 {
 }
 
 /// The gate over `K`: `y + c + x·c`.
-fn gate_k(x: F64, y: F64, c: F64) -> F64 {
+pub fn gate_k(x: F64, y: F64, c: F64) -> F64 {
     y + c + x * c
 }
 
@@ -453,13 +514,7 @@ pub fn public_words(msg: &[Src]) -> [Vec<Src>; PUBLIC_WORDS] {
 /// Constant bytes as wires, bit `i` bit `i % 8` of byte `i / 8`.
 fn constant_bytes(bytes: &[u8]) -> Vec<Src> {
     (0..8 * bytes.len())
-        .map(|i| {
-            if (bytes[i / 8] >> (i % 8)) & 1 == 1 {
-                Src::One
-            } else {
-                Src::Zero
-            }
-        })
+        .map(|i| Src::bit((bytes[i / 8] >> (i % 8)) & 1 == 1))
         .collect()
 }
 
@@ -549,6 +604,52 @@ mod tests {
             }
             println!("rows of {tag:?} on a {len}-byte message: {rows}");
         }
+    }
+
+    /// [`Builder::assert_eq`] merges the cycles of what it equates, transitively and with constants: `σ` stays a
+    /// permutation, the outputs equated and the cells reading them are one cycle, an output equated to `1` is on the
+    /// constant's cycle (its anchor's), and a witness breaking an equality breaks a copy.
+    #[test]
+    fn assert_eq_merges_cycles() {
+        let mut b = Builder::new();
+        let [x, y, z, w] = std::array::from_fn(|_| b.input());
+        let readers = [b.xor(x, w), b.xor(y, w), b.xor(z, w)];
+        b.assert_eq(x, y);
+        b.assert_eq(z, y);
+        b.assert_eq(readers[0], Src::One);
+        let circuit = b.finish(14, &std::array::from_fn(|_| vec![Src::Zero; WORD_BITS]));
+        let n = circuit.rows.len();
+        let mut seen = vec![false; 4 * n];
+        circuit.sigma.iter().for_each(|&c| seen[c as usize] = true);
+        assert!(seen.iter().all(|&s| s), "σ is a permutation");
+        let cycle = |start: usize| {
+            let mut cells = vec![start];
+            while circuit.sigma[*cells.last().unwrap()] as usize != start {
+                cells.push(circuit.sigma[*cells.last().unwrap()] as usize);
+            }
+            cells.sort();
+            cells
+        };
+        let row = |s: Src| match s {
+            Src::Row(r) => r as usize,
+            _ => unreachable!(),
+        };
+        let merged = cycle(4 * row(x) + 3);
+        for v in [x, y, z] {
+            assert!(merged.contains(&(4 * row(v) + 3)), "an equated output");
+        }
+        for r in readers {
+            assert!(merged.contains(&(4 * row(r) + 1)), "a cell reading one");
+        }
+        let one_anchor = 4 * (PUBLIC_WORDS + 1) + 2;
+        assert!(cycle(4 * row(readers[0]) + 3).contains(&one_anchor), "on 1's cycle");
+        let copies_hold = |inputs: [bool; 4]| {
+            let cells = circuit.cells(&inputs);
+            (0..4 * n).all(|i| cells[circuit.sigma[i] as usize] == cells[i])
+        };
+        assert!(copies_hold([true, true, true, false]));
+        assert!(!copies_hold([true, true, false, false]), "x = y = z broken");
+        assert!(!copies_hold([true, true, true, true]), "x xor w = 1 broken");
     }
 
     /// The membership circuit computes the statement, fits its rows, and is what the soundness argument

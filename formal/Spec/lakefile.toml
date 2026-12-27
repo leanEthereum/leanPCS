@@ -21,4 +21,6 @@ globs = ["Spec.Keccak", "Spec.Field", "Spec.LeanIsa",
   # The deployed protocols: the bytes, the PIOPs' Fiat–Shamir chain, the EIP proof frame, ChaCha12,
   # the EVM graphs, the membership proof, the Keccak VM, π1, π2 and the recursion's deployment.
   "Spec.Bytes", "Spec.Chain", "Spec.Chacha", "Spec.Recursion",
-  "Spec.Frame.+", "Spec.Evm.+", "Spec.Membership.+", "Spec.KeccakVm.+", "Spec.Pi1.+", "Spec.Pi2.+"]
+  "Spec.Frame.+", "Spec.Evm.+", "Spec.Membership.+", "Spec.KeccakVm.+", "Spec.Pi1.+", "Spec.Pi2.+",
+  # The ML-DSA-87 benchmark's: v5z without zero knowledge (v5p), and ML-DSA-87 verification (FIPS 204) with its circuit.
+  "Spec.Plain.+", "Spec.Mldsa.+"]

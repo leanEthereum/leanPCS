@@ -1,0 +1,88 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from
+-- `Proofs/membership/Membership/Soundness/End.lean`, for v5p at `2^23` rows and any circuit.
+module
+
+public import Plain.Soundness.Core
+public import PcsUse.Honest
+
+/-!
+# v5p's knowledge soundness, from the PCS layer's bounds
+
+**`knowledgeSoundness_of_needs`**: given the circuit's and the claims' facts (`Ingredients σ`) and the PCS layer's
+three bounds (`Needs σ`, for leanPCS's extractor `pcsExt`), `Plain.Model.KnowledgeSoundness σ` holds of the extractor
+that decodes the words `pcsExt` extracts at `W`'s commitment: a break is an accepted frame from which the extractor
+finds no witness, so one of `FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets (`extracts_of`), whose bounds add
+up to `ksBound` (`bounds_eq`); from `2^160` calls on, `ksBound` is at least one (`one_le_ksBound`).
+-/
+
+@[expose] public section
+
+namespace Plain.Soundness
+
+open Plain.Model (gameCalls chainTerm stateTerm frameTerm openingsTerm indexTerm modelTerm ksBound)
+
+variable {sigma : Array Nat} (ing : Ingredients sigma) (pcsExt : Security.LeanPcs.CommitmentExtractor)
+
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
+/-- The three bounds add up to `ksBound`. -/
+theorem bounds_eq (Q : Nat) :
+    (frameTerm Q +
+        (((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
+          2 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))) +
+      ((openingsTerm Q + indexTerm Q) +
+        (chainTerm Q + stateTerm Q +
+          ((((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 + ((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
+            3 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)))) =
+      ksBound Q := by
+  unfold ksBound modelTerm
+  push_cast
+  ring
+
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
+/-- From `2^160` calls on, `ksBound` is at least one: the frame's term alone is. -/
+theorem one_le_ksBound {Q : Nat} (hQ : ¬ Q < 2 ^ 160) : 1 ≤ ksBound Q := by
+  have hQ' : (2 : Rat) ^ 160 ≤ (gameCalls Q : ℕ) := by
+    have : 2 ^ 160 ≤ gameCalls Q := by unfold gameCalls; omega
+    exact_mod_cast this
+  have h3 : 1 ≤ frameTerm Q := by
+    unfold frameTerm
+    rw [le_div_iff₀ (by positivity), one_mul]
+    calc (2 : Rat) ^ 320 ≤ (2 ^ 160) ^ 2 := by norm_num
+      _ ≤ _ := pow_le_pow_left₀ (by positivity) hQ' 2
+  have h2 : 0 ≤ stateTerm Q := by unfold stateTerm; positivity
+  have h1 : 0 ≤ chainTerm Q := by unfold chainTerm; positivity
+  have h4 : 0 ≤ openingsTerm Q := by
+    unfold openingsTerm Security.LeanPcs.extractionBound; positivity
+  have h5 : 0 ≤ indexTerm Q := by
+    unfold indexTerm Security.LeanPcs.extractionBound Security.LeanPcs.completenessBound
+    positivity
+  have h6 : 0 ≤ modelTerm Q := by unfold modelTerm; positivity
+  unfold ksBound
+  linarith
+
+/-- A break is one of the three events. -/
+theorem break_imp {o : TraceOutcome}
+    (hb : Plain.Model.BreaksKnowledgeSoundness sigma (extractor pcsExt ing.decode) o.outcome) :
+    FrameMismatch o ∨ (PcsBreak sigma pcsExt o ∨ ChainHit pcsExt (bad₁ ing) (bad₂ ing) (bad₃t ing) (bad₃r ing) o) := by
+  obtain ⟨hacc, hne⟩ := hb
+  by_contra hno
+  simp only [not_or] at hno
+  exact hne (extracts_of ing pcsExt hacc hno.1 hno.2.1 hno.2.2)
+
+/-- **v5p's knowledge soundness, from the PCS layer's three bounds.** -/
+theorem knowledgeSoundness_of_needs (h : Needs sigma pcsExt) :
+    Plain.Model.KnowledgeSoundness sigma (extractor pcsExt ing.decode) := by
+  intro adversary Q hQ
+  by_cases hQ' : Q < 2 ^ 160
+  · rw [Pr_experiment sigma adversary, ← bounds_eq Q]
+    refine (Security.Rpm.Pr_mono _ fun o hb ↦ break_imp ing pcsExt hb).trans ?_
+    refine (PcsUse.Pr_or_le _ _ _).trans ((add_le_add le_rfl (PcsUse.Pr_or_le _ _ _)).trans ?_)
+    exact add_le_add (h.frame adversary Q hQ) (add_le_add (h.pcs adversary Q hQ (by omega))
+      (h.chain _ _ _ _ (card_bad₁ ing) (card_bad₂ ing) (card_bad₃t ing) (card_bad₃r ing) adversary Q hQ))
+  · exact (PcsUse.Honest.Pr_le_one _ _).trans (one_le_ksBound hQ')
+
+end Plain.Soundness
+
+end

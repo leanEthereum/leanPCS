@@ -12,6 +12,8 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
   block, Fiat–Shamir shape, soundness, prover.
 - [`recursion.md`](recursion.md): π2v11: the circuit compiler, D8t and S32, the linear copy argument with virtual
   pushes, the block fold of recursion Fast-Prover/High-Gas, soundness, the contract.
+- [`mldsa.md`](mldsa.md): ML-DSA-87 verification (FIPS 204) as a circuit of membership's gate, proven by
+  v5p (v5z without zero knowledge); its figures and what its Lean proves.
 - [`prover.md`](prover.md): how the provers are measured, their memory modes, where their time goes.
 - [`mobile/PHONES.md`](mobile/PHONES.md): the benchmarks on phones, and how to reproduce them.
 - [`leanpcs/zk_for_free.tex`](leanpcs/zk_for_free.tex): leanPCS's zero knowledge (from leanVM, unchanged).
