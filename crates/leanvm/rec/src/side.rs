@@ -45,7 +45,7 @@ pub enum Cut {
 }
 
 /// Flock's rounds the contract computes in [`Cut::Hybrid22`]: the fewest that put π2 at `2^22` (`tests/hybrid.rs`).
-pub const P2_ROUNDS: usize = 25;
+pub const P2_ROUNDS: usize = 24;
 
 /// π1-rec4's chain at 8 signatures (`tests/hybrid.rs`'s `survey`): the seed (0), `C1`'s call (1), Flock's skip (2,
 /// 192 bytes), Flock's 37 rounds (3 … 39, 48 bytes each), `C2`'s call (40, 1,600 bytes), the values at `t` (41, 2,832

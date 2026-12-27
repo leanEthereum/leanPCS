@@ -71,7 +71,7 @@ Why each should land there:
   (0.23 s). The frame carries π1's 8,720-byte stream: about 570K gas at the floor (the contract's execution, π1's 99
   Keccak-f on `KECCAKF1600` at 60 gas and its algebra, stays below). π1's seed absorbs the frame's resolved claim, so
   this π1 has its own transcript name.
-- **p2 and p5, hybrids**: the frontier between 2.b and p1 is set by π2's `N`, which halves only when about 42 (for
+- **p2 and p5, hybrids** (built: [`hybrid.md`](hybrid.md)): the frontier between 2.b and p1 is set by π2's `N`, which halves only when about 42 (for
   `2^22`) or 84 (`2^21`) of π2's 117 Keccak-f leave it. The cheapest to move are the chain calls with the fewest
   bytes a Keccak-f: π1's claims (the contract encodes and hashes them, as the fallback of
   [`recursion.md`](recursion.md) §5 does), Flock's rounds, then the batch's pairs. The contract computes those calls
