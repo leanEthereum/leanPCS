@@ -144,3 +144,31 @@ first fold: about 1.5 GB at `2^23`). Capacity is the circuit's (S32's `2^23` hol
 EIP-170 in S32 with 2.5 KB to spare. The prover's further levers: the row rounds' forms in eight lanes, and the
 role rounds' passes fused (both memory-bound now); p3's single setup commitment (five openings) applies as to the
 others.
+
+## 7. p6: with one setup commitment
+
+p6 combines this π2 with p3's single setup commitment (`pi2::one_setup`, [`pareto.md`](pareto.md); the pipeline's
+`PI2_PIOP=sumcheck PI2_SETUP=one`). π1's `F` and π2's setup are both fixed tables, committed once as `G`: `F`'s stack
+(zero-padded to the block), then `σ`'s table (this π2's setup, the tags `ω_{σ(i)}`, not committed alone:
+`pi2z::prover::Setup::uncommitted`, its words adopted by `G`'s stack, `one_setup::SetupStack`). `G`'s root and
+out-of-domain answer are constants of the contract and of π2's IV (`one_setup::iv`).
+
+- π2's circuit hashes π1's `C1` and `C2` claims; `F`'s claim (its point, a prefix of π1's batch point, and its value) is
+  π2's public data, bound by π2's ports (the dropped-claim path, [`recursion.md`](recursion.md) §5); π1 opens `C1`
+  and `C2` alone.
+- After π2's stream (§1, unchanged), the line `ℓ(s) = a + s(a + b)` from `F`'s claim at `a = (p_F, 0, …, 0)` to the
+  setup's at `b = (ρ, 0, …, 1)` (the last coordinate the block): the prover sends `c_2 … c_n` of `G`'s restriction to
+  it (`n = 24` in S32, 25 in D8t), the verifier has `c_0 = v_F` and `c_1 = σ(ρ) + c_0 + Σ c_k` (in S32 `σ(ρ)` is the
+  block fold's solved value), draws `s*`, and leaves one claim on `G`: `G(ℓ(s*)) = Σ c_k s*^k`
+  (`one_setup::line_reduce`). Five claims: `C1`, `C2`, `G`, `W`, `H`.
+- **Soundness**: the hypothesis that `G` is the honest commitment of `F`'s stack and `σ`'s table (as the separate setup
+  commitments were); if `F`'s claim or the setup's is false, the true restriction differs from the sent polynomial at
+  `0` or `1`, and `G`'s claim holds only if `s*` is a root of their difference: `n/|E|`, 187.4 bits. The other rounds
+  are §3's; one opening fewer to extract.
+- **Gas** (`tests/pi2z_one_setup.rs`, at 8 signatures): S32 4,298 B frame (transcript 4,192 B: `F`'s data 272 B and the
+  line's 23 coefficients 552 B more than p4), PIOP 54,428, standard 130,652, **paid 280,072** (floor), code 24,420 B
+  (EIP-170: 156 B to spare); D8t 4,226 B, 275,464, code 15,772 B.
+- **Prover** (the EPYC, cores 8–15, 8 threads, 3 interleaved runs of 5 warm passes, 2026-12-27, a busier session than
+  §2's): the proofs from the trace 0.357 s (π2's proof 0.162 with the line 0.009, its openings `G`, `W`, `H` 0.062;
+  π1's openings 0.032, two), the aggregation of the five openings 0.327 s: **0.68 s**, against p4's 0.417 + 0.453 and
+  2.b's 0.701 + 0.458 in the same session (1.16 s). Peak RSS 1.46 GB.
