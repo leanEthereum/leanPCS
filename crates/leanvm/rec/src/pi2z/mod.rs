@@ -9,3 +9,8 @@
 
 pub mod prover;
 pub mod verifier;
+
+/// Whether the pipeline proves π2 with the sumcheck π2: `PI2_PIOP=sumcheck` (else the quotient π2, `crate::pi2`).
+pub fn from_env() -> bool {
+    std::env::var("PI2_PIOP").is_ok_and(|v| v == "sumcheck")
+}
