@@ -20,7 +20,9 @@ use primitives::field::{F64, F64x8, F192, F192Unreduced, F192x8, Prod8};
 use quotient::domain::{beta, point};
 
 use super::verifier::ZSpec;
+use crate::circuit::spec::CallWord;
 use crate::pi2::circuit::{Circuit, Formula, Lin, NONE, Read, gamma_powers};
+use crate::pi2::one_setup::{self, GSetup, ReducedOne, SetupStack};
 use crate::pi2::prover::{Openings, PublicValue, public_scalars};
 use crate::pi2::verifier::{Fold, Pi2Stack, Reduced, Spec, claim, public_input_of, seed, verify};
 
@@ -29,10 +31,14 @@ use crate::pi2::verifier::{Fold, Pi2Stack, Reduced, Spec, claim, public_input_of
 const KEEP_CODEWORDS: bool = false;
 
 /// The setup: `σ`'s table, the push tags `ω_{σ(i)}` (`2^m` words), committed; its tree alone kept, as the quotient
-/// π2's (each opening encodes the rows its first queries open again).
+/// π2's (each opening encodes the rows its first queries open again). With one setup commitment (p6,
+/// `pi2::one_setup`), `σ`'s table is a block of `G` and not committed here ([`Setup::uncommitted`]).
 pub struct Setup {
-    oracle: pcs_claim::Oracle,
+    oracle: Option<pcs_claim::Oracle>,
+    /// `σ`'s table, or with one setup commitment `G`'s whole stack, `σ`'s from `at` ([`one_setup::SetupStack`]).
     words: Vec<F64>,
+    at: usize,
+    n: usize,
     /// The rows' kinds, the ports' positions.
     prepared: Prepared,
 }
@@ -43,27 +49,62 @@ impl Setup {
         let words: Vec<F64> = parallel::map_collect(circuit.n(), |i| point(circuit.sigma[i] as usize));
         let (oracle, words) = pcs_claim::lean_pcs::commit_leading(words, z.stack_vars()[2], false).into_parts();
         Self {
-            oracle,
+            oracle: Some(oracle),
             words,
+            at: 0,
+            n: circuit.n(),
             prepared: Prepared::new(circuit),
         }
     }
 
+    /// `σ`'s table and the prover's per-circuit data, `σ` not committed (it is `G`'s block, `pi2::one_setup::GSetup`).
+    pub fn uncommitted(circuit: &Circuit) -> Self {
+        Self {
+            oracle: None,
+            words: parallel::map_collect(circuit.n(), |i| point(circuit.sigma[i] as usize)),
+            at: 0,
+            n: circuit.n(),
+            prepared: Prepared::new(circuit),
+        }
+    }
+
+    fn oracle(&self) -> &pcs_claim::Oracle {
+        self.oracle.as_ref().expect("σ committed on its own (not one setup commitment)")
+    }
+
     pub fn root(&self) -> Hash {
-        self.oracle.root
+        self.oracle().root
     }
 
     pub fn ood(&self) -> F192 {
-        self.oracle.ood
+        self.oracle().ood
     }
 
     /// `σ`'s table.
     pub fn words(&self) -> &[F64] {
-        &self.words
+        &self.words[self.at..self.at + self.n]
     }
 
     pub fn open(&self, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
-        self.oracle.open(&self.words, claim)
+        self.oracle().open(&self.words, claim)
+    }
+}
+
+impl SetupStack for Setup {
+    fn sigma_words(&self) -> &[F64] {
+        self.words()
+    }
+
+    fn stack_words(&self) -> &[F64] {
+        &self.words
+    }
+
+    fn adopt(&mut self, stack: Vec<F64>, at: usize) {
+        assert!(self.oracle.is_none(), "an uncommitted setup's words");
+        let n = self.words.len();
+        assert!(stack[at..].len() >= n && stack[at..at + n] == self.words[..], "σ's words at `at`");
+        self.words = stack;
+        self.at = at;
     }
 }
 
@@ -74,6 +115,8 @@ pub struct Proved {
     pub witness: Committed,
     pub helper: Committed,
     pub reduced: Reduced<E>,
+    /// With one setup commitment ([`prove_line`]): `G`'s claim, the line's at `s*`.
+    pub g: Option<(Vec<E>, E)>,
     pub timings: Vec<(&'static str, f64)>,
 }
 
@@ -419,6 +462,24 @@ pub fn prove(
     values: &[PublicValue],
     w: &[F64],
     check: bool,
+) -> Proved {
+    prove_line(circuit, spec, setup, iv, claim, values, w, check, None)
+}
+
+/// [`prove`], and with `line = Some((g, f_call))` (one setup commitment, p6: `pi2::one_setup`) the stream ended by the
+/// line through `F`'s claim (`f_call`, π1's claim the circuit does not hash) and the setup's on `G`: the coefficients
+/// `c_2 … c_n` of `G`'s restriction to it, then `s*` (`one_setup::line_reduce`); [`Proved::g`] is `G`'s claim.
+#[allow(clippy::too_many_arguments)]
+pub fn prove_line(
+    circuit: &Circuit,
+    spec: &Spec,
+    setup: &Setup,
+    iv: &Iv,
+    claim: &[u8],
+    values: &[PublicValue],
+    w: &[F64],
+    check: bool,
+    line: Option<(&GSetup, &[CallWord])>,
 ) -> Proved {
     let z = spec.sumcheck.as_deref().expect("the sumcheck π2's spec");
     let prepared = &setup.prepared;
@@ -850,15 +911,35 @@ pub fn prove(
         Fold::Block => block_fold(z, &mut writer, &cells[..width], &rho, [alpha, gamma, s[0]], max_gamma),
     }
     let _fold = writer.sample();
-    let stream = writer.stream;
-    let (reduced, _) = verify(spec, iv, claim, &stream, Checks::Enforce).expect("the verifier accepts its own stream");
+    let (reduced, _) =
+        verify(spec, iv, claim, &writer.stream, Checks::Enforce).expect("the verifier accepts its own stream");
     lap("the cells, σ(ρ)", &mut timings);
+    // One setup commitment: the line on `G` from `F`'s claim to the setup's (`one_setup::line_reduce`'s prover).
+    let g_claim = line.map(|(g, f_call)| {
+        let f = one_setup::f_claim(spec, f_call, &reduced);
+        let (a, b) = one_setup::line_ends(&f.0, &reduced.setup.0, g.vars());
+        let to = |x: &[E]| -> Vec<F192> { x.iter().map(|&y| F192::from(y)).collect() };
+        let (a, b) = (to(&a), to(&b));
+        let c = one_setup::line_coefficients(g.words(setup), &a, &b);
+        debug_assert!(!check || E::from(c[0]) == f.1, "ĝ(0) is F's claim's value");
+        debug_assert!(
+            !check || E::from(c.iter().fold(F192::ZERO, |acc, &x| acc + x)) == reduced.setup.1,
+            "ĝ(1) is the setup's"
+        );
+        c[2..].iter().for_each(|&x| writer.send(E::from(x)));
+        let s = F192::from(writer.sample());
+        let point = a.iter().zip(&b).map(|(&x, &y)| E::from(x + s * (x + y))).collect();
+        let value = c.iter().rev().fold(F192::ZERO, |acc, &k| acc * s + k);
+        lap("G: the line", &mut timings);
+        (point, E::from(value))
+    });
     let proved = Proved {
-        stream,
+        stream: writer.stream,
         roots: [witness.root, helper_committed.root],
         witness,
         helper: helper_committed,
         reduced,
+        g: g_claim,
         timings,
     };
     if check {
@@ -867,6 +948,10 @@ pub fn prove(
             vec![true; 3],
             "the claims hold: the witness satisfies the circuit"
         );
+        if let (Some((g, _)), Some(c)) = (line, &proved.g) {
+            let (point, value) = crate::pi2::verifier::claim(c);
+            assert_eq!(pcs_claim::evaluate_lanes(g.words(setup), &point), value, "G's claim holds");
+        }
     }
     proved
 }
@@ -962,6 +1047,52 @@ pub fn claims(z: &ZSpec, reduced: &Reduced<E>, roots: &[Hash; 2], setup_root: &H
             Pi2Stack::Quotient => pcs(hv, &roots[1], h_ood, c),
         })
         .collect()
+}
+
+/// With one setup commitment (p6): the claims after π1's two, `G`'s, `W`'s, `H`'s (`one_setup::claims`' order).
+pub fn claims_line(z: &ZSpec, one: &ReducedOne<E>, roots: &[Hash; 2], g: &GSetup) -> Vec<PcsClaim> {
+    let [wv, hv, _] = z.stack_vars();
+    let [w_ood, h_ood] = one.reduced.oods.map(F192::from);
+    let pcs = |vars: usize, root: &Hash, ood: F192, c: &(Vec<E>, E)| {
+        let (point, value) = claim(c);
+        assert_eq!(point.len(), vars, "a point of the whole stack");
+        PcsClaim {
+            n: vars as u8,
+            root: *root,
+            ood,
+            point,
+            value,
+        }
+    };
+    vec![
+        g.claim(&one.g),
+        pcs(wv, &roots[0], w_ood, &one.reduced.witness),
+        pcs(hv, &roots[1], h_ood, &one.reduced.quotient),
+    ]
+}
+
+/// With one setup commitment (p6): the three openings, `G`'s, `W`'s, `H`'s ([`claims_line`]).
+pub fn open_line(proved: Proved, z: &ZSpec, setup: &Setup, g: &GSetup) -> ([Hash; 2], Openings) {
+    let one = ReducedOne {
+        reduced: proved.reduced.clone(),
+        g: proved.g.clone().expect("a proof with the line"),
+    };
+    let all = claims_line(z, &one, &proved.roots, g);
+    let Proved {
+        roots,
+        witness,
+        helper,
+        ..
+    } = proved;
+    let pg = g.open(setup, &all[0]);
+    let pw = pcs_claim::lean_pcs::open_owned(witness, &all[1]);
+    let ph = pcs_claim::lean_pcs::open_owned(helper, &all[2]);
+    (
+        roots,
+        Openings {
+            proofs: vec![pg, pw, ph],
+        },
+    )
 }
 
 /// The three openings, one a claim (`W`, the setup, `H`).

@@ -76,6 +76,31 @@ pub fn g_vars(f_vars: usize, sigma_vars: usize) -> usize {
     f_vars.max(sigma_vars) + 1
 }
 
+/// π2's setup as `G`'s second block: the quotient π2's (`prover::Setup`, `σ`'s `B` coefficients) or the sumcheck π2's
+/// (`pi2z::prover::Setup`, `σ`'s table: p6), its words adopted by `G`'s stack ([`GSetup::new`]).
+pub trait SetupStack {
+    /// `σ`'s words, the block.
+    fn sigma_words(&self) -> &[F64];
+    /// The whole stack they are in (`G`'s, once adopted).
+    fn stack_words(&self) -> &[F64];
+    /// `stack` (`G`'s words) holds `σ`'s words from `at` on, and replaces them.
+    fn adopt(&mut self, stack: Vec<F64>, at: usize);
+}
+
+impl SetupStack for Setup {
+    fn sigma_words(&self) -> &[F64] {
+        self.words()
+    }
+
+    fn stack_words(&self) -> &[F64] {
+        Setup::stack_words(self)
+    }
+
+    fn adopt(&mut self, stack: Vec<F64>, at: usize) {
+        Setup::adopt(self, stack, at)
+    }
+}
+
 /// `G` committed: `F`'s stack (π1's setup, zero-padded to the block) then `σ`'s `B` coefficients (π2's setup's
 /// words), its tree kept and its codeword not (as π2's setup). Its words are π2's setup's stack
 /// (`prover::Setup::adopt`): one copy of `σ`'s words, and no commitment of `σ` alone.
@@ -89,8 +114,8 @@ pub struct GSetup {
 impl GSetup {
     /// `F`'s commitment and stack's words (`2^{f_vars}`); π2's setup, [`Setup::uncommitted`], whose words (`σ`'s) are
     /// then `G`'s second block ([`Setup::adopt`]).
-    pub fn new(f_root: Hash, f_ood: F192, f_words: &[F64], setup: &mut Setup) -> Self {
-        let sigma_words = setup.words();
+    pub fn new(f_root: Hash, f_ood: F192, f_words: &[F64], setup: &mut impl SetupStack) -> Self {
+        let sigma_words = setup.sigma_words();
         let block = f_words.len().max(sigma_words.len()).next_power_of_two();
         let mut words = vec![F64::ZERO; 2 * block];
         words[..f_words.len()].copy_from_slice(f_words);
@@ -114,13 +139,13 @@ impl GSetup {
     }
 
     /// `G`'s words: `setup`'s stack (the one [`GSetup::new`] was made with).
-    pub fn words<'s>(&self, setup: &'s Setup) -> &'s [F64] {
+    pub fn words<'s>(&self, setup: &'s impl SetupStack) -> &'s [F64] {
         let words = setup.stack_words();
         assert_eq!(words.len(), 1 << self.vars(), "G's words, the setup's stack");
         words
     }
 
-    pub fn open(&self, setup: &Setup, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
+    pub fn open(&self, setup: &impl SetupStack, claim: &PcsClaim) -> pcs_claim::lean_pcs::Proof {
         self.oracle.open(self.words(setup), claim)
     }
 
@@ -139,7 +164,7 @@ impl GSetup {
 
 /// `a` and `b` of the line, from `F`'s and the setup's points: each padded with zeros to `vars - 1`, then the block
 /// coordinate (`0` for `F`, `1` for `σ`).
-fn line_ends<S: Scalar>(f_point: &[S], sigma_point: &[S], vars: usize) -> (Vec<S>, Vec<S>) {
+pub(crate) fn line_ends<S: Scalar>(f_point: &[S], sigma_point: &[S], vars: usize) -> (Vec<S>, Vec<S>) {
     assert!(
         f_point.len() < vars && sigma_point.len() < vars,
         "the claims' points fit G's blocks"
