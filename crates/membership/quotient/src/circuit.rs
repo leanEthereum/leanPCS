@@ -323,8 +323,7 @@ pub(crate) fn find(parent: &mut [u32], mut x: usize) -> usize {
 
 /// Membership's gates on a store of rows: [`Gates::row`] makes one gate `V = Y + C + X·C`; the others are made of
 /// it, with the constant folding that makes them cheaper: [`Builder`]'s, and the ML-DSA-87 circuit's
-/// (`crates/mldsa/circuit`, whose rows carry values and whose XOR also folds `a ⊕ a`). On bits: χ, XOR, NOT,
-/// Keccak-f\[1600\], SHAKE256.
+/// (`crates/mldsa/circuit`, whose rows carry values). On bits: χ, XOR, NOT, Keccak-f\[1600\], SHAKE256.
 pub trait Gates {
     /// A gate row `(x, y, c)`: its output.
     fn row(&mut self, x: Src, y: Src, c: Src) -> Src;
