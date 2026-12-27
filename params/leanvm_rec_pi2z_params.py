@@ -16,6 +16,10 @@ distinct, and lambda enters linearly); the sumcheck's r role rounds (degree 4) a
 rho', the row's 2^r cells folded into W's claim (degree 2^r - 1); in S32 the block fold (a cubic, then rho' folding the
 half row's 2^(r-1) cells, degree 15). sigma(rho) is the setup's (a fixed table: read, or in S32 solved and asserted by
 the setup's claim), H(rho) solved from the last round and asserted by H's claim: no round of their own.
+
+p6 (docs/pi2z.md section 7: this pi2 with one setup commitment G, pi2::one_setup) adds one round: the line on G from
+F's claim to the setup's, G's restriction to it of degree n (G's variables: 24 in S32, 25 in D8t), s* drawn after it,
+n/|E| (G a fixed table: no list).
 """
 from fractions import Fraction
 import importlib.util
@@ -34,6 +38,7 @@ bits, err, stack = uni.bits, uni.err, uni.stack_vars
 S32 = (23, 5)  # N = 2^23, rows of 2^5
 D8T = (24, 3)  # N = 2^24, rows of 2^3
 PORTS = 128  # a bound on the outside tags J (92 at 8 signatures in S32)
+G_VARS = {5: 24, 3: 25}  # p6: G's variables (F's stack and sigma's table, two blocks) by the rows' log width
 ROLE_DEGREE, ROW_DEGREE = 4, 5
 
 
@@ -58,12 +63,22 @@ def rounds(log_n, log_row, table):
     ])
 
 
+def line_round(log_row):
+    """p6's line on G (one setup commitment): degree n in s*, G a fixed table (no list)."""
+    n = G_VARS[log_row]
+    return (f"p6: the line on G from F's claim to the setup's (degree n = {n})", n, 1, 1)
+
+
 def main():
     for name, table in (("two words a commitment by the out-of-domain answer", uni.OOD), ("listHi", uni.LIST_HI)):
         pi1 = {x: uni.pi1(x, table) for x in (8, 128)}
         print(f"== lists {name}")
-        for label, (log_n, log_row) in (("S32, rows of 32", S32), ("D8t, rows of 8", D8T)):
+        for label, (log_n, log_row), p6 in [(f"{v}{s}", shape, s != "") for v, shape in
+                                             (("S32, rows of 32", S32), ("D8t, rows of 8", D8T))
+                                             for s in ("", "; p6, one setup commitment")]:
             lw, lh, rs = rounds(log_n, log_row, table)
+            if p6:
+                rs = rs + [line_round(log_row)]
             ood = uni.ood_term([stack(1 << log_n), stack(4 << log_n)]) if table == uni.OOD else 0
             worst = max(err(num, LOGQ) * union for _, num, _, union in rs) + ood
             pi2_bits = uni.rounds_bits(worst)

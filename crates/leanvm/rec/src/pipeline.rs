@@ -75,6 +75,8 @@ pub enum Pi2Setup {
 }
 
 impl Pi2Setup {
+    /// π2's own setup commitment's root. **Panics with one setup commitment** ([`Options::one_setup`]: p3, and p6 with
+    /// the sumcheck π2): π2's setup is then `G`'s stack, whose commitment is [`Pipeline::g`]'s (`GSetup::root`).
     pub fn root(&self) -> Hash {
         match self {
             Self::Quotient(s) => s.root(),
@@ -82,6 +84,7 @@ impl Pi2Setup {
         }
     }
 
+    /// π2's own setup commitment's out-of-domain answer. Panics with one setup commitment, as [`Pi2Setup::root`].
     pub fn ood(&self) -> primitives::field::F192 {
         match self {
             Self::Quotient(s) => s.ood(),

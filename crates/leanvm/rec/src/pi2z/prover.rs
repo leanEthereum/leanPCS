@@ -72,10 +72,12 @@ impl Setup {
         self.oracle.as_ref().expect("σ committed on its own (not one setup commitment)")
     }
 
+    /// `σ`'s own commitment's root. Panics with one setup commitment (p6): `σ`'s table is then in `G`'s stack.
     pub fn root(&self) -> Hash {
         self.oracle().root
     }
 
+    /// `σ`'s own commitment's out-of-domain answer. Panics with one setup commitment, as [`Setup::root`].
     pub fn ood(&self) -> F192 {
         self.oracle().ood
     }
@@ -917,21 +919,9 @@ pub fn prove_line(
     // One setup commitment: the line on `G` from `F`'s claim to the setup's (`one_setup::line_reduce`'s prover).
     let g_claim = line.map(|(g, f_call)| {
         let f = one_setup::f_claim(spec, f_call, &reduced);
-        let (a, b) = one_setup::line_ends(&f.0, &reduced.setup.0, g.vars());
-        let to = |x: &[E]| -> Vec<F192> { x.iter().map(|&y| F192::from(y)).collect() };
-        let (a, b) = (to(&a), to(&b));
-        let c = one_setup::line_coefficients(g.words(setup), &a, &b);
-        debug_assert!(!check || E::from(c[0]) == f.1, "ĝ(0) is F's claim's value");
-        debug_assert!(
-            !check || E::from(c.iter().fold(F192::ZERO, |acc, &x| acc + x)) == reduced.setup.1,
-            "ĝ(1) is the setup's"
-        );
-        c[2..].iter().for_each(|&x| writer.send(E::from(x)));
-        let s = F192::from(writer.sample());
-        let point = a.iter().zip(&b).map(|(&x, &y)| E::from(x + s * (x + y))).collect();
-        let value = c.iter().rev().fold(F192::ZERO, |acc, &k| acc * s + k);
+        let claim = one_setup::prove_line(&mut writer, g.words(setup), &f, &reduced.setup, g.vars(), check);
         lap("G: the line", &mut timings);
-        (point, E::from(value))
+        claim
     });
     let proved = Proved {
         stream: writer.stream,

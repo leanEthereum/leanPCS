@@ -142,8 +142,8 @@ The Lean (the sumcheck π2's `Spec` and soundness bound: the copy argument is th
 a sumcheck), an adversarial review, pins at 8 and 128 signatures, and the prover on phones (its tables are `E` after the
 first fold: about 1.5 GB at `2^23`). Capacity is the circuit's (S32's `2^23` holds 400 signatures). The contract fits
 EIP-170 in S32 with 2.5 KB to spare. The prover's further levers: the row rounds' forms in eight lanes, and the
-role rounds' passes fused (both memory-bound now); p3's single setup commitment (five openings) applies as to the
-others.
+role rounds' passes fused (both memory-bound now). p3's single setup commitment (five openings) is built on it: p6,
+§7.
 
 ## 7. p6: with one setup commitment
 
@@ -163,8 +163,13 @@ out-of-domain answer are constants of the contract and of π2's IV (`one_setup::
   (`one_setup::line_reduce`). Five claims: `C1`, `C2`, `G`, `W`, `H`.
 - **Soundness**: the hypothesis that `G` is the honest commitment of `F`'s stack and `σ`'s table (as the separate setup
   commitments were); if `F`'s claim or the setup's is false, the true restriction differs from the sent polynomial at
-  `0` or `1`, and `G`'s claim holds only if `s*` is a root of their difference: `n/|E|`, 187.4 bits. The other rounds
-  are §3's; one opening fewer to extract.
+  `0` or `1`, and `G`'s claim holds only if `s*` is a root of their difference: `n/|E|`, 187.4 bits
+  (`params/leanvm_rec_pi2z_params.py`'s p6 rows). The other rounds are §3's; one opening fewer to extract. Composed as
+  p3's ([`pareto.md`](pareto.md)): the line's `24/2^192` is far below the weakest round, so π2's rounds stay
+  **159.99 bits** in S32 (159.98 in D8t) with the openings, and the recursion's rounds 158.99 at 8 signatures; the
+  Lean-style bound adds `24/2^192` to the `(2^29 + 2^18)/2^192` a call: **157.11 bits** for π2, **the recursion about
+  155.4 bits** as before, π1-rec4's composition and its unbounded terms (π1's Fiat–Shamir at Keccak-f[1600], `h40`
+  collisions) the same (argued, not in the Lean: the sumcheck π2 has no Lean of its own).
 - **Gas** (`tests/pi2z_one_setup.rs`, at 8 signatures): S32 4,298 B frame (transcript 4,192 B: `F`'s data 272 B and the
   line's 23 coefficients 552 B more than p4), PIOP 54,428, standard 130,652, **paid 280,072** (floor), code 24,420 B
   (EIP-170: 156 B to spare); D8t 4,226 B, 275,464, code 15,772 B.
