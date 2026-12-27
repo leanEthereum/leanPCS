@@ -130,7 +130,7 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
             Source::Zero => "Z".to_string(),
             Source::Pad => "D".to_string(),
             Source::ClaimHash(i) => format!("H{i}"),
-            Source::Side(_) | Source::SideRoot(_) => panic!("no hybrid cut in the Lean's circuits"),
+            Source::Side(_) | Source::SideRoot(_) | Source::SideWide(..) => panic!("no hybrid cut in the Lean's circuits"),
         };
         writeln!(out, "PORT {} {source}", p.position).unwrap();
     }

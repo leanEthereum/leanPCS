@@ -137,25 +137,50 @@ fn sweep() {
             println!("   code {:>6} B  {}", p.1, p.0);
         }
         let seed = chain_seed(&[&leanvm_univariate::contract::NAME, &recorded.iv(&PROGRAM_IV), &v.public]);
-        let spec: Vec<(usize, usize)> = std::env::var("SWEEP")
+        // `SWEEP`: cuts separated by `,`, each segments `a-b` joined by `+` (chain indices, `b` excluded).
+        let spec: Vec<Vec<std::ops::Range<usize>>> = std::env::var("SWEEP")
             .map(|s| {
                 s.split(',')
-                    .map(|r| {
-                        let (a, b) = r.split_once('-').expect("a-b");
-                        (a.parse().unwrap(), b.parse().unwrap())
+                    .map(|cut| {
+                        cut.split('+')
+                            .map(|r| {
+                                let (a, b) = r.split_once('-').expect("a-b");
+                                a.parse().unwrap()..b.parse().unwrap()
+                            })
+                            .collect()
                     })
                     .collect()
             })
-            .unwrap_or_else(|_| (25..=37).step_by(2).map(|k| (3, 3 + k)).collect());
-        for (a, b) in spec {
-            let plan = leanvm_rec::circuit::compile::cut_plan_with(&recorded, &PROGRAM_IV, Cut::Hybrid22, vec![a..b]);
+            .unwrap_or_else(|_| (25..=37).step_by(2).map(|k| vec![3..3 + k]).collect());
+        let rows = |c: &Compiled| {
+            let mut r: Vec<(String, usize)> = c.finished.stats.rows.iter().map(|(k, v)| (k.clone(), *v)).collect();
+            r.sort_by_key(|x| std::cmp::Reverse(x.1));
+            r.iter().take(12).map(|(k, v)| format!("{k} {v}")).collect::<Vec<_>>().join(", ")
+        };
+        println!("   rows: {}", rows(&base));
+        for segments in spec {
+            let (a, b) = (segments[0].start, segments.last().unwrap().end);
+            let plan = leanvm_rec::circuit::compile::cut_plan_with(&recorded, &PROGRAM_IV, Cut::Hybrid22, segments);
             let extended = plan.extended(seed, &stream);
             let inputs = Inputs {
                 program_iv: PROGRAM_IV,
                 public: v.public,
                 stream: &extended,
             };
-            let c = leanvm_rec::circuit::compile::pi2_cut_traced(&recorded, &inputs, S32_LOG_WIDTH, &plan, false).0;
+            let c = leanvm_rec::circuit::compile::pi2_with_cut(&recorded, &inputs, S32_LOG_WIDTH, &plan);
+            println!(
+                "   {} permutations, arith {:?}, packings {}, free bits {:?}, ports {}; rows: {}",
+                c.permutations,
+                c.arith,
+                c.packings,
+                c.free_bits,
+                c.finished.circuit.ports.len(),
+                rows(&c)
+            );
+            if c.finished.stats.log_n > 22 {
+                println!("chain {a}..{b}: 2^{} ({} used)", c.finished.stats.log_n, c.finished.stats.positions_used);
+                continue;
+            }
             let (code, gas, phases, len) = contract_of(&c);
             let frame = 66 + 40 + len;
             println!(
@@ -387,7 +412,15 @@ fn end_to_end(name: &str, cut: Cut) {
 /// π2's proof and contract for each cut at 8 signatures: the Keccak-256 of the stream, the two roots, the Keccak-256
 /// of the openings and of the bytecode; the gas (`limits.execution`, standard, paid).
 #[rustfmt::skip]
-const PINS: &[(&str, [&str; 5], (u64, u64, u64))] = &[];
+const PINS: &[(&str, [&str; 5], (u64, u64, u64))] = &[
+    ("hybrid-22", [
+        "70c763d50ed726cfd87ab970858aa486c6550e614e1e3905246a952ff441dc94",
+        "b02d216070ec984a074a8272cdeb4d027b4d2c75c2b43a97faedb07bec2195b3fe996d089d52eb6d",
+        "44a78fb6da5f650932a0c73f5f36c1cc7553b070264d1dc86f29050f486fc20987fbbcb574690c47",
+        "0c468194ae39fb0a2ec9db3f60bd4c8a0535bac381d3ab4335d1823a8a31fbfe",
+        "da0b96404ffa78afe6e59697cf01019b4616901dd73e28eee5b83ce8cae89a3c",
+    ], (68_668, 112_596, 161_288)),
+];
 
 /// Crossing values a prover changes, proved as if honest (the public side is the calldata's), each leaving a false
 /// claim: in π2's witness, a value the contract computes (a segment's challenge, its last state: the extended

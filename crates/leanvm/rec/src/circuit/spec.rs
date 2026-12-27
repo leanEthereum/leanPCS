@@ -173,6 +173,9 @@ pub enum Source {
     /// A hybrid cut's 40-byte state, its side scalars `i` (bytes `0 .. 16`) and `i + 1` (bytes `16 .. 40`): five limbs,
     /// as a root's ([`root_limbs`]).
     SideRoot(u32),
+    /// A hybrid cut's side scalars `i .. i + count`, elements, in one port: `3 count` limbs, whose fingerprint is
+    /// `Σ_k γ^k (L_{3k} + Y L_{3k+1} + Y² L_{3k+2})` (`pi2::adapt::port_formula`).
+    SideWide(u32, u8),
 }
 
 impl Source {
@@ -182,6 +185,7 @@ impl Source {
             Source::Root(_) | Source::SideRoot(_) => ROOT_BYTES / 8,
             Source::ClaimHash(_) => PAYLOAD_WORDS,
             Source::Element(_) | Source::Zero | Source::Pad | Source::Side(_) => 3,
+            Source::SideWide(_, count) => 3 * count as usize,
         }
     }
 }
@@ -415,6 +419,10 @@ impl Circuit {
                     let (head, low) = (public.side[i as usize], public.side[i as usize + 1]);
                     vec![low.c0, low.c1, low.c2, head.c0, head.c1]
                 }
+                Source::SideWide(i, count) => public.side[i as usize..i as usize + count as usize]
+                    .iter()
+                    .flat_map(|x| [x.c0, x.c1, x.c2])
+                    .collect(),
             })
             .collect()
     }

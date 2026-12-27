@@ -40,6 +40,20 @@ pub fn port_formula(limbs: &[u8]) -> Formula {
             Coeff::gamma(1),
             Coeff { gamma: 1, ..y },
         ],
+        // A hybrid cut's wide port: `Σ_k γ^k (L_{3k} + Y L_{3k+1} + Y² L_{3k+2})`.
+        n if n % 3 == 0 && n >= 6 => (0..n / 3)
+            .flat_map(|k| {
+                let g = k as u8;
+                [
+                    Coeff::gamma(g),
+                    Coeff { gamma: g, ..y },
+                    Coeff {
+                        gamma: g,
+                        ..Coeff::e(F192::Y * F192::Y)
+                    },
+                ]
+            })
+            .collect(),
         n => panic!("a port of {n} limbs"),
     };
     Formula::linear(Lin {
@@ -180,6 +194,9 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
                 spec::Source::Side(i) => vec![(Coeff::ONE, side_at(i))],
                 // As a root: its bytes `16..40` + γ its bytes `0..16`.
                 spec::Source::SideRoot(i) => vec![(Coeff::ONE, side_at(i) + 1), (Coeff::gamma(1), side_at(i))],
+                spec::Source::SideWide(i, count) => (0..count)
+                    .map(|k| (Coeff::gamma(k), side_at(i + k as u32)))
+                    .collect(),
             };
             PublicTerm {
                 tag: (n + j) as u32,

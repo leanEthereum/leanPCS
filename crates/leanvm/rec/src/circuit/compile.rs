@@ -286,6 +286,11 @@ pub fn pi2_cut(recorded: &Recorded, inputs: &Inputs, log_width: u8, cut: &CutPla
     pi2_cut_traced(recorded, inputs, log_width, cut, false).0
 }
 
+/// [`pi2_cut`], whether it fits or not: for the cuts' counts.
+pub fn pi2_with_cut(recorded: &Recorded, inputs: &Inputs, log_width: u8, cut: &CutPlan) -> Compiled {
+    compile_hashing(recorded, inputs, false, &[], log_width, Some(cut)).0
+}
+
 /// [`pi2_cut`], with its [`Trace`] if `keep`.
 pub fn pi2_cut_traced(
     recorded: &Recorded,
@@ -1013,7 +1018,34 @@ fn compile_hashing(
                 .collect();
             side_ports.push((root, Source::SideRoot(index)));
         }
-        for (limbs, source) in &side_ports {
+        // The side elements in wide ports: runs of consecutive side scalars, up to a row's worth each.
+        let wide = (b.width() - 1) / 3;
+        let (mut elements, others): (Vec<_>, Vec<_>) =
+            side_ports.into_iter().partition(|(_, s)| matches!(s, Source::Side(_)));
+        elements.sort_by_key(|(_, s)| match s {
+            Source::Side(i) => *i,
+            _ => unreachable!(),
+        });
+        let index = |s: &Source| match s {
+            Source::Side(i) => *i,
+            _ => unreachable!(),
+        };
+        let mut k = 0;
+        while k < elements.len() {
+            let first = index(&elements[k].1);
+            let mut end = k + 1;
+            while end < elements.len() && end - k < wide && index(&elements[end].1) == first + (end - k) as u32 {
+                end += 1;
+            }
+            if end - k == 1 {
+                ports.port(&mut b, &elements[k].0, elements[k].1);
+            } else {
+                let limbs: Vec<Value> = elements[k..end].iter().flat_map(|(l, _)| l.iter().copied()).collect();
+                ports.port(&mut b, &limbs, Source::SideWide(first, (end - k) as u8));
+            }
+            k = end;
+        }
+        for (limbs, source) in &others {
             ports.port(&mut b, limbs, *source);
         }
         b.side = Some(c.side.clone());

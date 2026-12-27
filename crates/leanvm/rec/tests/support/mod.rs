@@ -79,6 +79,7 @@ fn source_text(s: Source) -> String {
         Source::ClaimHash(i) => format!("H {i}"),
         Source::Side(i) => format!("X {i}"),
         Source::SideRoot(i) => format!("XR {i}"),
+        Source::SideWide(i, n) => format!("XW {i} {n}"),
     }
 }
 
@@ -408,7 +409,7 @@ impl<'a> Audit<'a> {
                 }
                 Source::Element(i) => public.elements[i as usize] = E::new(limbs[0], limbs[1], limbs[2]),
                 Source::Zero | Source::Pad => {}
-                Source::Side(_) | Source::SideRoot(_) => panic!("no hybrid cut here"),
+                Source::Side(_) | Source::SideRoot(_) | Source::SideWide(..) => panic!("no hybrid cut here"),
             }
         }
         public
