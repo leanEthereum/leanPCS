@@ -84,12 +84,10 @@ inductive Word where
   deriving Inhabited, DecidableEq
 
 /-- **A leanPCS claim's fields** as words (`evm_link::LeanClaim`): the root's first 32 bytes, a word whose top 8 bytes
-are the root's last 8, the out-of-domain answer, the point's coordinates and the value (elements: the words' low 24
-bytes). -/
+are the root's last 8, the point's coordinates and the value (elements: the words' low 24 bytes). -/
 structure Claim where
   rootHead : Word
   rootTail : Word
-  ood : Word
   point : List Word
   value : Word
   deriving Inhabited, DecidableEq
@@ -118,7 +116,7 @@ recorders write only such graphs. -/
 def Graph.WellFormed (g : Graph) : Prop :=
   (∀ i (h : i < g.nodes.size), ∀ a ∈ (g.nodes[i]).operands g.kernels, a < i) ∧
   (∀ a ∈ g.zero ++ g.nonzero, a < g.nodes.size) ∧
-  (∀ c ∈ g.claims, ∀ id, Word.node id ∈ c.rootHead :: c.rootTail :: c.ood :: c.value :: c.point →
+  (∀ c ∈ g.claims, ∀ id, Word.node id ∈ c.rootHead :: c.rootTail :: c.value :: c.point →
     id < g.nodes.size)
 
 end Spec.Evm

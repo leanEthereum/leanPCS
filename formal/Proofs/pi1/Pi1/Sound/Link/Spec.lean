@@ -16,8 +16,7 @@ specification (`specOf`) reads a chunk the way the channel does (`Spec.Pi1.Kecca
 
 * `parseRound L j s b`: the round's message (`Pi1.Rounds.UMsg`: the root's two scalars, then every value in read
   order) of the chunk `b`;
-* `chunkCommitment L j b`: the commitment the chunk names, its root's 40 bytes and the scalar after them (the
-  out-of-domain answer, the first value after the root);
+* `chunkCommitment L j b`: the commitment the chunk names, its root's 40 bytes;
 * `drawChals d a`: the challenges a draw `d` reads off its rate answer `a` (a plain draw: `chalsOf 1`; a wide one
   of `n`: `chalsOf n`).
 -/
@@ -52,9 +51,9 @@ def parseRound (L : Layout) (j : Nat) (s : RoundSpec) (b : Bytes) : UMsg :=
     else none,
     chunkValues L j s b)
 
-/-- **The commitment a round's chunk names**: its root's 40 bytes and the scalar after them. -/
+/-- **The commitment a round's chunk names**: its root's 40 bytes. -/
 def chunkCommitment (L : Layout) (j : Nat) (b : Bytes) : Spec.LeanPcs.Commitment :=
-  ⟨Spec.LeanPcs.digestOfBytes ((b.drop (rootStart L j)).take 40), scalarOfBytes ((b.drop (rootStart L j + 40)).take 24)⟩
+  ⟨Spec.LeanPcs.digestOfBytes ((b.drop (rootStart L j)).take 40)⟩
 
 /-- **The challenges a draw reads off its rate answer.** -/
 def drawChals : Draw → RateAns → List E

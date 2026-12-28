@@ -50,11 +50,6 @@ theorem conj_of_iter_eq {x y : E} {s s' : ℕ} (h : frob^[s] x = frob^[s'] y) : 
   ⟨⟨(s' + 2 * s) % 3, Nat.mod_lt _ (by norm_num)⟩, iter_eq_aux h⟩
 
 
-/-- Being a conjugate is symmetric. -/
-theorem isConjugate_comm {x y : E} (h : IsConjugate x y) : IsConjugate y x := by
-  obtain ⟨t, ht⟩ := h
-  exact conj_of_iter_eq (s := t) (s' := 0) (by simpa using ht.symm)
-
 /-- Powers of `φ` of `x` and of `y` differ when `x` is no conjugate of `y`. -/
 theorem iter_ne_iter_of_not_conj {x y : E} (h : ¬ IsConjugate x y) (s s' : ℕ) :
     frob^[s] x ≠ frob^[s'] y := fun he ↦ h (conj_of_iter_eq he)

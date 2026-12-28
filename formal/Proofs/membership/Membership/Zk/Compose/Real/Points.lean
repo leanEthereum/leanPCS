@@ -79,8 +79,8 @@ theorem reduceWith_claimsAt {p : KeccakState → KeccakState} {index : Commitmen
     {red : Reduced} (h : reduceWith (m := Id) p index st stream logRows = some red) :
     ∃ α s t r x c sum nU nV : E, claimsAt logRows st.words α s t r x c sum nU nV = some red.claims := by
   unfold reduceWith reduceBy at h
-  rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
-    ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
+  rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨t0, _ | ⟨t1, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
+    ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
   any_goals (simp at h; done)
   dsimp only at h
   repeat' split at h

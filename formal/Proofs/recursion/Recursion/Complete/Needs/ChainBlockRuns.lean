@@ -174,7 +174,7 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
       wCom.commitment qCom.commitment (Pi2.Sound.chalOf r1) (Pi1.challengeAt r1 1) (chalOf d3) (chalOf d4) := by
     rw [hdata]
     rfl
-  have hlen : r2.2.data.length = 728 := by
+  have hlen : r2.2.data.length = 680 := by
     rw [hdata]
     simp only [List.length_append, hreads, comBytes_length, coefBytes_length, halfBytes_length hl5]
   refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d0' sts,

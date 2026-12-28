@@ -10,8 +10,8 @@ public import Pi1.Complete.Staged
 # The honest run, staged for the verifier
 
 The staged prover's writer phases (`front`, `back`, `Staged.lean`) cut where the verifier's reads meet them:
-`frontA` (the row counts, `C1`'s root and out-of-domain answer, the bus's wide draw), Flock's prover, `C2`'s data;
-`backPre` (`C2`'s root and out-of-domain answer, the point draw, the values at `t`, the late draw), then the verifier's
+`frontA` (the row counts, `C1`'s root, the bus's wide draw), Flock's prover, `C2`'s data;
+`backPre` (`C2`'s root, the point draw, the values at `t`, the late draw), then the verifier's
 combined claims on the stream so far and the batch (`front_eq`, `back_eq`).
 
 **The honest relations** (`honestRels`): the relations at `t` on the honest values (`Core.honestRelations`), then
@@ -48,12 +48,11 @@ section Phases
 
 variable {m : Type → Type} [Monad m] (fs : KeccakState → m KeccakState)
 
-/-- **The writer from `C2`'s commitment to the late draw**: `C2`'s root and out-of-domain answer, the point draw, the
-values at `t`, the late draw; the point draw and the late draw. -/
+/-- **The writer from `C2`'s commitment to the late draw**: `C2`'s root, the point draw, the values at `t`, the late
+draw; the point draw and the late draw. -/
 def backPre (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
     (c2com : Spec.LeanPcs.Commitment) : WriterM m (List E × List E) := do
   sendRoot (Spec.LeanPcs.digestBytes c2com.root)
-  send c2com.oodValue
   let pointDraw ← sampleWideW fs 5
   sendAll (valuesAt trace c1w fw c2 alphas beta (pointDraw.getD 0 0))
   let late ← sampleWideW fs 4
@@ -115,12 +114,12 @@ def honestRels (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data)
 /-- A root's two scalars, as the verifier reads its 40 bytes. -/
 def rootScalarsOf (root : Bytes) : E × E := (rootHeadOfBytes (root.take 16), scalarOfBytes (root.drop 16))
 
-/-- **The honest combined output**: the roots and out-of-domain answers as read, the honest relations combined by
+/-- **The honest combined output**: the roots as read, the honest relations combined by
 `ρ`, the shape's layouts, the ring map and `λ`. -/
 def honestOut (shape : Shape) (rels : List (Relation E)) (c1 c2 : Spec.LeanPcs.Commitment) (pointDraw late : List E) :
     CombinedOut E :=
   ⟨(rootScalarsOf (Spec.LeanPcs.digestBytes c1.root), rootScalarsOf (Spec.LeanPcs.digestBytes c2.root)),
-    (c1.oodValue, c2.oodValue), rels.length,
+    rels.length,
     commitments.filterMap fun c ↦ (combineE rels c (late.getD 0 0)).map (c, ·),
     layoutsOf shape, ringMapOf pointDraw late, late.getD 1 0⟩
 

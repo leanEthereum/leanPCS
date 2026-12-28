@@ -33,7 +33,6 @@ const PIOP_KEY: std::ops::Range<usize> = PIOP_KEY_AT..PIOP_KEY_AT + PIOP_KEY_BYT
 fn random_index(rng: &mut StdRng) -> Commitment {
     Commitment {
         root: random_bytes(rng),
-        ood: rng.random::<F192>(),
     }
 }
 
@@ -52,12 +51,11 @@ fn random_input(rng: &mut StdRng) -> Vec<u8> {
     data
 }
 
-/// Where the input holds the two roots, `W`'s and `T`'s: each commitment its root then its answer.
-const ROOT_AT: [usize; 2] = [TRANSCRIPT, TRANSCRIPT + ROOT_BYTES + SCALAR_BYTES];
+/// Where the input holds the two roots, `W`'s and `T`'s, one after the other.
+const ROOT_AT: [usize; 2] = [TRANSCRIPT, TRANSCRIPT + ROOT_BYTES];
 
-/// Where the scalar `next_u` sits in the input: after the claim, the two commitments and the revealed values before
-/// it.
-const NEXT_U_AT: usize = ROOT_AT[1] + ROOT_BYTES + SCALAR_BYTES * (1 + stream::NEXT - stream::ROW_VALUES);
+/// Where the scalar `next_u` sits in the input: after the claim, the two roots and the revealed values before it.
+const NEXT_U_AT: usize = ROOT_AT[1] + ROOT_BYTES + SCALAR_BYTES * (stream::NEXT - stream::ROW_VALUES);
 
 /// The `next_u` that makes the copy claim's denominator `ζ + D_u D_v(s)` vanish, which the Rust verifier rejects as
 /// degenerate: the prover controls it through `next_u`, sent after `s` (`D_u D_v(s)` is affine in it; `α`, `s` and so
@@ -139,11 +137,8 @@ fn agree(index: &Commitment, log_rows: usize, codes: &Chain, data: &[u8]) -> boo
 fn random_input_agrees() {
     let mut rng = StdRng::seed_from_u64(0xADD);
     for log_rows in LOG_ROWS {
-        let extreme = |byte: u8, rng: &mut StdRng| Commitment {
-            root: [byte; 40],
-            ood: if byte == 0 { F192::ZERO } else { rng.random::<F192>() },
-        };
-        for index in [extreme(0, &mut rng), extreme(0xff, &mut rng), random_index(&mut rng)] {
+        let extreme = |byte: u8| Commitment { root: [byte; 40] };
+        for index in [extreme(0), extreme(0xff), random_index(&mut rng)] {
             let codes = codes(&index, log_rows);
             let mut extremes: Vec<Vec<u8>> = [0u8, 0xff, 0x80, 0x01]
                 .iter()
@@ -272,13 +267,13 @@ fn input_of_a_proof_that_is_not_a_root() {
     let index = random_index(&mut rng);
     let data = random_input(&mut rng);
     let (statement_, proof): (Statement, Proof) = parse(&data);
-    for at in [1, 4] {
+    for at in [stream::WITNESS_ROOT + 1, stream::TABLE_ROOT + 1] {
         let mut wide = proof.clone();
         wide.stream[at].c2 ^= 1;
         let data = input(&statement_, &wide).expect("a root's last 24 bytes");
         assert_eq!(parse(&data).1, wide, "{at}");
     }
-    for at in [0, 3] {
+    for at in [stream::WITNESS_ROOT, stream::TABLE_ROOT] {
         let mut wide = proof.clone();
         wide.stream[at].c2 = 1;
         assert_eq!(
@@ -288,7 +283,7 @@ fn input_of_a_proof_that_is_not_a_root() {
         assert_eq!(input(&statement_, &wide), Err(TranscriptError::NotARoot), "{at}");
     }
     let mut wide = proof.clone();
-    wide.stream[2].c2 ^= 1;
+    wide.stream[stream::ROW_VALUES].c2 ^= 1;
     assert_ne!(input(&statement_, &wide).expect("a proof scalar's 192 bits"), data);
 }
 

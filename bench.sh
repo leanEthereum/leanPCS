@@ -34,11 +34,9 @@
 # proofs after a cold one, on LEANVM_NUM_THREADS threads (default 8). BENCH_PIN prefixes the timed commands only (the
 # builds and the exports run unpinned).
 #
-# AGENTS.md's EPYC figures ("Numbers") are medians of three interleaved runs on 8 cores of an idle AMD EPYC 9355P,
-# with RUSTFLAGS as AGENTS.md ("Build and test") gives them for Zen 5:
-#   LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=3 sh bench.sh
-# The EIP draft's prover table is the Apple M4 Max's (three interleaved runs, 8 threads) and the phones'
-# (docs/mobile/PHONES.md).
+# AGENTS.md's figures ("Numbers") and the EIP draft's prover table are the Apple M4 Max's, medians of three
+# interleaved runs on 8 threads, and the phones' (docs/mobile/PHONES.md):
+#   LEANVM_NUM_THREADS=8 REPEAT=3 sh bench.sh
 set -eu
 
 root=$(cd "$(dirname "$0")" && pwd)

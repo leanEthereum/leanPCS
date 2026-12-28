@@ -6,7 +6,7 @@ A prover knows a leaf `x` and a depth-32 SHAKE256-320 Merkle path to a public `r
 The proof is a leanPCS proof frame ([`frame.md`](frame.md)) whose PIOP contract runs the protocol below (deployed as
 v5g: transcript `membership-v5g` on the PIOPs' one chain, `evm_link::chain`) and returns `pcs_statement` of three PCS
 claims. The openings are leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and
-from random padding rows. Figures: `AGENTS.md`, "Numbers" (362 B, 28,168 gas). Code: `crates/membership/quotient`
+from random padding rows. Figures: `AGENTS.md`, "Numbers" (314 B, 25,567 gas). Code: `crates/membership/quotient`
 (module `v5z`, the domain `half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
 
 Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 2^192`. `n = 2^24` cells, `n' = n/2`.
@@ -29,13 +29,13 @@ Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 
   filler must not be the leaf of a known `x`, and a path to a filler is a preimage of it, `2^320`. The tags cost nothing
   (constants in the circuit, one block still) and keep the three uses apart. Every other SHAKE256-320 call differs in
   length or tag: leanPCS's parents 80 (a node's `left ‖ right` untagged), its leaves 512 (level 0's 64 words) or `24 ·
-  2^f`, `f ≤ 5`, and its claim seeds `90 + 24n`; the frame's statement has its own tag and an odd length; the
+  2^f`, `f ≤ 5`, and its claim seeds `66 + 24n`; the frame's statement has its own tag and an odd length; the
   transcripts' chains (membership's, π1's, π2's) are another sponge, their domain byte `0x02` ([`frame.md`](frame.md)
   §4), whatever their lengths. `msg` is 40 bytes, within EIP-8141's `32 ≤ m ≤ 64`; a consumer holds `root` and `y` and
   recomputes it ([`frame.md`](frame.md) §5).
 - **What stays below 160 bits.** The statement's hashes are at 160 (`y` too: two `x` with one tag are a collision on 320
   bits of one permutation's output, and hitting one of `N` given tags a guess of `x`, `2^256/N`); the PIOP is at 157.3
-  bits and its zero knowledge at 152.0 (§4, §6.7); the EIP draft's 32-byte dependency digest and leanVM aggregation's
+  bits and its zero knowledge at 156.2 (§4, §6.7); the EIP draft's 32-byte dependency digest and leanVM aggregation's
   128-bit target are below them (the draft's Security Considerations). **A consumer must store and compare the 40-byte
   root whole**: keying known roots by `keccak256(root)` or truncating the root to `bytes32` brings the tree back to
   `2^128`.
@@ -70,8 +70,8 @@ the pins' points (`ũ`-positions on `R' + 1`), `v` the public values' interpolan
 **Tables** (each a PCS claim's commitment, [`pcs.md`](pcs.md)):
 
 - `W` (`2^26` words): `(ũ, ṽ)`'s coefficients (`2^24`) in the masked layout (§6.2), data at `h = 1, a = 0`.
-- the index (`2^24`): `(σ_u, σ_v)`'s coefficients, public; its root and answer are two constants of the contract's
-  code (one contract a circuit). `Index::new` asserts the pole condition (§5) and that the `b` correction's
+- the index (`2^24`): `(σ_u, σ_v)`'s coefficients, public; its root is a constant of the contract's code (one
+  contract a circuit). `Index::new` asserts the pole condition (§5) and that the `b` correction's
   denominator is a nonzero quadratic in `α` (completeness).
 - `T` (`2^28`): `q = A_0 + ζ A_1` and `P = y h = B_0 + ζ B_1`, `ζ = Z' y`, in the kernel layout with partner lanes
   (§6.3). Bits 0–19 the coefficient's 0–19, 20 limb bit 0 (weight `Y²`), 21 limb bit 1 (weight `Y`), 22 `a` (lane
@@ -90,11 +90,11 @@ the pins' points (`ũ`-positions on `R' + 1`), `v` the public values' interpolan
 **Transcript** (`quotient::transcript`): the PIOPs' one chain (`evm_link::chain`, [`frame.md`](frame.md) §4: SHAKE256's
 sponge with the domain byte `0x02`, so no chain input is a SHAKE256 input), its state 40 bytes. The seed is the chain's
 state of the label `"membership-v5g" ‖ IV ‖ resolved claim (74)` (128 bytes), the IV the chain's state of
-`"membership-iv-v5g" ‖ index root (40) ‖ index answer (24)`, a constant of the contract. A step hashes the state and the
+`"membership-iv-v5g" ‖ index root (40)`, a constant of the contract. A step hashes the state and the
 stream's bytes sent since the last challenge, as the frame's transcript holds them (a root's 40 bytes, a scalar's 24);
-its challenge is the new state's last 24 bytes, a second one the rate's bytes `40 .. 64`. Order: `W` (root, answer) →
-`α` → `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r` (one step): messages of 128, 104, 104 and 160 bytes,
-5 permutations. The contract computes it with EIP-8563's `KECCAKF1600` (§7). A 40-byte root rides the verifier's scalars
+its challenge is the new state's last 24 bytes, a second one the rate's bytes `40 .. 64`. Order: `W`'s root → `α` →
+`T`'s root → `s` → `X, C, S, next_u, next_v` → `t, r` (one step): messages of 128, 80, 80 and 160 bytes, 5
+permutations. The contract computes it with EIP-8563's `KECCAKF1600` (§7). A 40-byte root rides the verifier's scalars
 as two (its first 16 bytes as a 128-bit number, then 24). Revealed at `s`: `X = ũ(s)`, `C = ṽ(s + 1)`,
 `S = ũ(s + 1) + ṽ(s)` (the gate reads `Y`, `V` only through `S`), `next_u = σ_u(s)`, `next_v = σ_v(s)`.
 
@@ -119,7 +119,7 @@ wiring claims' denominators `1 + Ŵ_k(s)`, the pins' `s + p_k`, `1 + t + s = 0`.
 
 ## 4. Soundness
 
-Fix `W`, `α`, `T`; extract (one table a commitment, by the out-of-domain answers, [`pcs.md`](pcs.md) §3) `ũ*, ṽ*`
+Fix `W`, `α`, `T`; extract (one table a commitment, by unique decoding at level 0, [`pcs.md`](pcs.md) §3) `ũ*, ṽ*`
 (`W`'s data positions), `q*`, `P*` (`T`'s limb slots at `a = 0` read through the claim's fixed limb weights, limb
 `(1,1)` included; `a = 1` is never read), and the index.
 
@@ -138,18 +138,16 @@ Fix `W`, `α`, `T`; extract (one table a commitment, by the out-of-domain answer
 The masks do not enter soundness: the claims read data positions only. The openings are at `2^-160` a verifier message.
 **The PIOP's rounds**, as the Lean charges them (each challenge a fresh chain answer, `2^128` digests a value of `E`;
 `t` and `r` the last step's rate answer's bytes `16 .. 40` and `40 .. 64`, `2^896` rate blocks a value; a round's bad
-set times the words the commitments absorbed before it can be read as: two a commitment, the sole candidate of leanPCS's
-level-0 list (`86` at `W`'s `2^26` words, `58` at `T`'s `2^28`) that fits the commitment's out-of-domain answer on the
-point as far as known, in each of the word's two readings, [`formal/README.md`](../formal/README.md)): `α` at most
-`3 · 2^24 + 4` values (step 4) with `W`'s words, `s` at most `2^25` (step 2) with `W`'s and `T`'s, `t` two (the conic)
-and `r` one with both, and the out-of-domain events (two candidates made to agree by a coordinate, `C(86, 2)` pairs; a
-candidate made to fit an answer named before its point was known, paid once a commitment named and a coordinate):
-`2^-164.19` a call, `s` the dominant round. The conic is not the limit (`2/|E|` a try): a second conic check would buy
-nothing. A state of the transcript reused costs a 320-bit collision (`2^-319` a pair). Bits here are the worst case over
-every adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T` (`T` the game's calls: `Q + 2^30.65`, the
-index's honest opening included): the Lean proves `ksBound` at **157.3 bits**, the four extractions' `4 · 2^-160` a call
-(three openings and the index) the limit; the frame's `h40` collision (one SHAKE256-320 call, `T²/2^320`) is charged
-there too ([`formal/README.md`](../formal/README.md)). The statement's `h40` at 160.0 bits ([`frame.md`](frame.md) §4).
+set times the words the commitments absorbed before it can be read as: two a commitment, the sole candidate of the word
+under its root (unique decoding at leanPCS's level 0) in each of the word's two readings,
+[`formal/README.md`](../formal/README.md)): `α` at most `3 · 2^24 + 4` values (step 4) with `W`'s words, `s` at most
+`2^25` (step 2) with `W`'s and `T`'s, `t` two (the conic) and `r` one with both: `2^-164.19` a call, `s` the dominant
+round. The conic is not the limit (`2/|E|` a try): a second conic check would buy nothing. A state of the transcript
+reused costs a 320-bit collision (`2^-319` a pair). Bits here are the worst case over every adversary and every number
+of calls `T`, as `−log₂ sup min(1, ε)/T` (`T` the game's calls: `Q + 2^30.25`, the index's honest opening included): the
+Lean proves `ksBound` at **157.3 bits**, the four extractions' `4 · 2^-160` a call (three openings and the index) the
+limit; the frame's `h40` collision (one SHAKE256-320 call, `T²/2^320`) is charged there too
+([`formal/README.md`](../formal/README.md)). The statement's `h40` at 160.0 bits ([`frame.md`](frame.md) §4).
 
 ## 5. The pole condition (P5z)
 
@@ -178,11 +176,10 @@ resolves all 4,194,312 terms (rows and pins), `d = 588,996`, `half::seeded` agre
 ### 6.1 What a plain opening reveals
 
 A table `f ∈ K^{2^n}` (`d = n − 6` in-lane bits; lane `s` the polynomial `L_s` in the NTT's novel basis) opened at a
-claim point `P` with out-of-domain points `z_k` (one in leanPCS) and weight `Σ_c γ_c eq(c, ·)`:
-(V1) the answers `f(z_k)` and the value; (V2) level 0's six round polynomials on the lane bits, each a sum of
-`eq(c^lane, ·) φ_c` with `φ_c(u) = f(c^in, u)`; (V3) level 0's rows at the query positions `Q` (`|Q|` = 287–289),
-row `π` = `(L_s(y_π))_s`; (V4) everything else, a function of `f_1 = Σ_s eq(α, s) L_s` (the lanes folded) and the
-coins; (V5) level 0's Merkle data. (V1)–(V3) and `f_1` are `K`-linear in `f` for fixed coins; unmasked each leaks.
+claim point `P` (weight `eq(P, ·)`): (V1) the value `f(P)`; (V2) level 0's six round polynomials on the lane bits, each
+a sum of `eq(c^lane, ·) φ_c` with `φ_c(u) = f(c^in, u)`; (V3) level 0's rows at the query positions `Q` (`|Q| = 345`),
+row `π` = `(L_s(y_π))_s`; (V4) everything else, a function of `f_1 = Σ_s eq(α, s) L_s` (the lanes folded) and the coins;
+(V5) level 0's Merkle data. (V1)–(V3) and `f_1` are `K`-linear in `f` for fixed coins; unmasked each leaks.
 
 **Lemma 2 (coupling).** If for every data difference `δ` with `δ(P) = 0` there is a mask difference `ρ` with
 `V(embed(δ) + ρ) = 0`, then `R ↦ R + ρ` (a bijection of uniform masks) makes the views of two data with the same
@@ -198,7 +195,7 @@ first variable WHIR folds**; data at `a = 0`, lanes `a = 1` random). A claim `D(
 in `Bad`, the views for `D, D'` with `D(p) = D'(p)` are identical; with (V5) in the random-permutation model the
 openings are within `ε_Bad + ε_ROM`.
 
-**Lemma 3** (the construction), in three stages. With `c_u = eq(α, u)`:
+**Lemma 3** (the construction), in two stages. With `c_u = eq(α, u)`:
 - **Stage 1** (`f_1`'s data half and (P), the claim's round polynomials): `Σ_u c_u B_u = 0` is solved coefficientwise
   in three `a = 1` lanes whose weights are a `K`-basis of `E` (N1); the free moves `ν ⊗ H` (`ν` in the 29-dimensional
   `K`-relations of `eq(α_B, ·)`, `H(P^{x'})` onto `E`: N2) span the annihilator of `{eq(φ^t(α_B), ·)}_{t<3}` (Lemma
@@ -206,20 +203,17 @@ openings are within `ε_Bad + ε_ROM`.
   first is what makes (P)'s last line end at `α_B`, where stage 1 already holds.
 - **Stage 2** (the rows and `f_1`'s random half): each lane's `h = 0` half interpolates the rows' prescribed values at
   the `|Q|` points (degree `< |Q|`), three basis lanes solve `Σ c_u A_u = 0`.
-- **Stage 3** (the out-of-domain answers (Z)): moves `ν ⊗ G`, `G` vanishing on `Q` and of degree `< 2^r`
-  (`2^r ≥ |Q| + 2`) in the low bits times a high-bit factor (N4), span the annihilator of `{eq(φ^t(α), ·)}`, which
-  sets the six points' values when they are independent modulo it (N5).
 
 **Lemma 4** (tools): (a) a `K`-linear map `x ↦ (Σ x_n e_k(n))_k` is onto `E^m` if the `3m` Frobenius conjugates
 `φ^t(e_k)` are `E`-independent; (b) **separation**: `eq(p_1, ·) … eq(p_M, ·)` are independent if each `p_i` has a
 multilinear product of factors `(t_b − κ_b)` nonzero at `p_i` and zero at the others; (c) the `K`-relations `N` of a
 spanning family `w` have `N ⊗ E` = the annihilator of `φ^t(w)`, `t < 3`.
 
-**The bad set**: every condition is "a coordinate of `α` or `z` not in `K`" (`2^-128` each) or "`x ≠ φ^t(y)`"
-(`3 · 2^-192`), plus (N4)'s `m r/|E|`: `ε_Bad` below about `2^-122`, given (N2) at the claim point (true for the
-membership points unless a rational function of `s`, `t` lands in `K`). **What does not work**: `a` folded last
-(rounds 1–5 reveal five partial evaluations of the data); the limb kernel instead of `a` (one `E`-value leaks); no
-`h` (rows show data lanes); no `a` (`f_1`'s data half has no free part).
+**The bad set**: every condition is "a coordinate of `α` not in `K`" (`2^-128` each) or "`x ≠ φ^t(y)`" (`3 · 2^-192`):
+`ε_Bad` below about `2^-125`, given (N2) at the claim point (true for the membership points unless a rational function
+of `s`, `t` lands in `K`). **What does not work**: `a` folded last (rounds 1–5 reveal five partial evaluations of the
+data); the limb kernel instead of `a` (one `E`-value leaks); no `h` (rows show data lanes); no `a` (`f_1`'s data half
+has no free part).
 
 ### 6.3 `T`: the kernel layout with partner lanes (Theorem 5)
 
@@ -231,19 +225,19 @@ conditions: (C1) the limb weights span `E` (one relation `κ`); (C2) `⟨X(y), �
 polynomials on the encoding domain (the order `(Y², Y)` meets it, `(Y, Y²)` fails: `mask::tests::limb_basis_search`,
 `the_layout_constants_meet_k3a`).
 
-**Theorem 5**: as Theorem 1 for this layout. **Lemma 6**: stage 1 solves `f_1` modulo `E κ` and (P) with `N'`-masks
-in three groups (a `3 × 3` determinant over `E` nonzero, `≤ 3/|E|`); `N_κ` is invisible to the claim's whole sumcheck
-(it reads `⟨e_P, κ⟩ = 0`) and plays `h`'s role; stage 2 interpolates every row by `N_κ` masks (degree `< 2^r`) and
-fixes `f_1`'s `κ`-part; stage 3 is Lemma 3's with the factor `⟨e_z, κ⟩` (nonzero but on a curve, `2/|E|`). `T` at
-`2^27` is not possible by masks: the data's density is at most `3/8` (the claim reads one `E`-value of `2^F` slots of
-`F` fixed bits, and a Boolean partner bit halves it again).
+**Theorem 5**: as Theorem 1 for this layout. **Lemma 6**: stage 1 solves `f_1` modulo `E κ` and (P) with `N'`-masks in
+three groups (a `3 × 3` determinant over `E` nonzero, `≤ 3/|E|`); `N_κ` is invisible to the claim's whole sumcheck (it
+reads `⟨e_P, κ⟩ = 0`) and plays `h`'s role; stage 2 interpolates every row by `N_κ` masks (degree `< 2^r`) and fixes
+`f_1`'s `κ`-part. `T` at `2^27` is not possible by masks: the data's density is at most `3/8` (the claim reads one
+`E`-value of `2^F` slots of `F` fixed bits, and a Boolean partner bit halves it again).
 
 ### 6.4 The pruned masks (Theorems 1′, 5′)
 
 The deployed prover draws its masks from a smaller space `M'` (`quotient::v5z::layout`, `pcs_claim::mask`): only the
 lanes the constructions use carry masks. Lane `a + 2g`; partner groups `G = D ∪ S`, `D = {0, 1, 2, 3}` dense,
-`S = {4, 8, 16, 17, 18, 19}` in short runs of `R = 2^{r+3} = 4096` positions (`r = 9`: `2^r ≥ |Q| + 2` at
-`|Q| = 289`; one out-of-domain answer; two would need `2^{r+5}`).
+`S = {4, 8, 16, 17, 18, 19}` in short runs of `R = 2^{r+3} = 4096` positions (`r = 9`: `2^r > |Q| = 345`, room to
+interpolate the opened rows and one unopened row's, §6.5; the constructions use `2^r` positions of the run, the
+rest a margin).
 
 - `W` (`layout::masked_witness`): data lanes' `h = 0` halves uniform at `x < R`; partner lanes of `D` uniform (`h = 0`
   at `x < R`); of `S`, `h = 0` at `x < R` and `h = 1` at `x < 64`; the 22 other partner lanes zero: 42 of 64 lanes
@@ -252,16 +246,15 @@ lanes the constructions use carry masks. Lane `a + 2g`; partner groups `G = D �
   and `B_1`'s) and at `a = 1` of `S`; nothing at `a = 0` of the groups `25 .. 31` (no data; masked if
   `layout::MASK_EMPTY_GROUPS`, off as deployed) nor at `a = 1` of the 22 groups outside `G`: 35 lanes nonzero.
 
-**Lemmas 3′, 6′** are Lemmas 3 and 6's stages on these lanes: (N1′) `{c'_g}_{g ∈ D}` spans `E` (the 2-cube on lane
-bits 1, 2: fails only if `α_1` or `α_2 ∈ K`); stage 2 uses each nonzero lane's own short run; zero lanes have zero rows
-in both worlds. **(N3′) and (N5′) by triangular separation** (Lemma 4b on a subset): for (N3′), in the order
-`φ(α_B), φ²(α_B), α_B, R'_4, …, R'_0`, the products `(t_5 − P_5)(t_1 − α_1)(t_2 − φ²α_2)`, `(t_5 − P_5)(t_1 − α_1)`,
-`(t_5 − P_5)`, `(t_4 − P_4)`, `(t_3 − P_3)`, `(t_2 − P_2)`, `(t_1 − P_1)`, `1` are supported in the groups
-`{0,1,2,3,16,17,18,19}`, `{0,1,16,17}`, `{0,16}`, `{0,8}`, `{0,4}`, `{0,2}`, `{0,1}`, `{0}`, each nonzero at its point
-and zero at the later ones: their union is exactly `G` (which is how `S` was chosen). (N5′) likewise on the lane bits
-(supports in the nonzero lanes). The conditions are a subset of the full layouts' (`α_0, α_1, α_2 ∉ K`, (N2), (N4))
-plus a few dozen distinctness conditions (`2^-190`-type): the same `ε_Bad`. Five partner groups, or the 3-cube of
-eight, fail (`five_partner_groups_are_too_few`, `a_three_cube_of_partner_groups_does_not_separate`).
+**Lemmas 3′, 6′** are Lemmas 3 and 6's stages on these lanes: (N1′) `{c'_g}_{g ∈ D}` spans `E` (the 2-cube on lane bits
+1, 2: fails only if `α_1` or `α_2 ∈ K`); stage 2 uses each nonzero lane's own short run; zero lanes have zero rows in
+both worlds. **(N3′) by triangular separation** (Lemma 4b on a subset): in the order `φ(α_B), φ²(α_B), α_B, R'_4, …,
+R'_0`, the products `(t_5 − P_5)(t_1 − α_1)(t_2 − φ²α_2)`, `(t_5 − P_5)(t_1 − α_1)`, `(t_5 − P_5)`, `(t_4 − P_4)`, `(t_3
+− P_3)`, `(t_2 − P_2)`, `(t_1 − P_1)`, `1` are supported in the groups `{0,1,2,3,16,17,18,19}`, `{0,1,16,17}`, `{0,16}`,
+`{0,8}`, `{0,4}`, `{0,2}`, `{0,1}`, `{0}`, each nonzero at its point and zero at the later ones: their union is exactly
+`G` (which is how `S` was chosen). The conditions are a subset of the full layouts' (`α_0, α_1, α_2 ∉ K`, (N2)) plus a
+few dozen distinctness conditions (`2^-190`-type): the same `ε_Bad`. Five partner groups, or the 3-cube of eight, fail
+(`five_partner_groups_are_too_few`, `a_three_cube_of_partner_groups_does_not_separate`).
 
 ### 6.5 The Merkle hybrid (V5)
 
@@ -289,17 +282,15 @@ forms against the prover; `v5z::tests::revealed_values_are_uniform_by_the_paddin
 
 ### 6.7 The proof's zero knowledge
 
-The simulator, in transcript order: `W`'s root (uniform, by the hybrid) and answer (uniform over the mask: stage 3
-with `δ = 0` sets it to anything, and the coupling keeps it); `α`; `T`'s likewise; `s`; the revealed values (uniform);
-`t, r`; the claims; then each opening run honestly on a table with that value and that answer. The theorems are used
-**conditioned on the out-of-domain answers** (the claim point depends on them through the transcript). The witness
+The simulator, in transcript order: `W`'s root (uniform, by the hybrid); `α`; `T`'s root likewise; `s`; the revealed
+values (uniform); `t, r`; the claims; then each opening run honestly on a table with that value. The witness
 claim's point lies on the conic; Theorem 1's bad coins are genericity conditions it meets as an independent point
 does (only (N2), on in-lane coordinates, concerns the point). The bound: per proof, the honest prover's own challenges
-in a degenerate set (an out-of-domain or level-0 fold coordinate in `K`, `α` a label, `s` near `sNear`, `t = 1`):
-about `2^-119`; per call `2^-166`, mostly `α ∈ alphaBad` and `t = 1`, which the first step charges on every call by a
+in a degenerate set (a level-0 fold coordinate in `K`, `α` a label, `s` near `sNear`, `t = 1`):
+about `2^-123.2`; per call `2^-166`, mostly `α ∈ alphaBad` and `t = 1`, which the first step charges on every call by a
 union (`2^-168` a call), and an input of the prover guessed ahead of it. The Lean proves zero knowledge in the
-random-permutation model, for uniform coins, given `wiringCheck`, at `517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`,
-**152.0 bits** over the game's calls (`T = Q + 2^33`), `2^-119` a proof: every other degenerate challenge of the
+random-permutation model, for uniform coins, given `wiringCheck`, at `28/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`,
+**156.2 bits** over the game's calls (`T = Q + 2^33`), `2^-123.2` a proof: every other degenerate challenge of the
 honest proof charged once, at its own draw (one proof, a proof after calls; [`formal/README.md`](../formal/README.md)).
 
 - **Each masked commitment is opened exactly once.** A second opening of `W` or `T`, or a batching of its claim with
@@ -314,13 +305,13 @@ honest proof charged once, at its own draw (one proof, a proof after calls; [`fo
 ## 7. The contract
 
 `crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
-graph to straight-line code (6,205 B). The transcript's chain runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge` with
+graph to straight-line code (6,120 B). The transcript's chain runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge` with
 the chain's domain byte: the name and the IV constants of the code, the stream absorbed from calldata, the first block
 copied into a 200-byte state, later blocks XORed in, the padding a constant; the chain's state, the first 40 bytes,
 stays there from one step to the next; `r` read from the last step's rate, which no later hash overwrites: 5
-permutations a proof; the statement's `h40`s another 20). **Input** (322 B, no selector): the resolved claim (`32, 40`,
-`piop ‖ bytes(12)`, `msg`; 74 B), then the stream as sent: `W`'s root and answer (74..138), `T`'s (138..202),
-`X, C, S, next_u, next_v` (202..322). It reverts on another length, on value, on lengths other than `32, 40`, on a
+permutations a proof; the statement's `h40`s another 19). **Input** (274 B, no selector): the resolved claim (`32, 40`,
+`piop ‖ bytes(12)`, `msg`; 74 B), then the stream as sent: `W`'s root (74..114), `T`'s (114..154),
+`X, C, S, next_u, next_v` (154..274). It reverts on another length, on value, on lengths other than `32, 40`, on a
 nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s, the index's and `T`'s claims.
 
 ## 8. Tests
@@ -334,7 +325,7 @@ nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s,
   pole tests (the closed pair cancels, `membership()` peels); `tests/v5z_hiding.rs`; ignored at full size:
   `completeness_on_membership`.
 - `pcs_claim::mask`: Lemmas 3, 6, 3′, 6′ on real leanPCS encodings (the view cancelled: `f_1`, every opened row, the
-  round polynomials, the answers and the claim zero; `ρ ∈ M'`), at `2^18`–`2^22` and, ignored, at `2^26` and `2^28`;
+  round polynomials and the claim zero; `ρ ∈ M'`), at `2^18`–`2^22` and, ignored, at `2^26` and `2^28`;
   the whole opening's inventory equal at the same coins but for level 0's siblings; the unopened rows' blocks; Lemmas
   3′, 6′ at the coins of real proofs.
 - `evm` (`v5z_tests.rs`, `adversarial.rs`): the contract = the Rust verifier on every input byte flipped (bits 0 and

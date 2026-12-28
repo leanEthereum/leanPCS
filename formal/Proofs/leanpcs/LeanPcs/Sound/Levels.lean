@@ -5,8 +5,8 @@ public import LeanPcs.Sound.FoldGrind
 /-!
 # The opening of leanPCS, specified
 
-leanPCS's opening (`Spec.LeanPcs.verifyWhir`) is the WHIR opening of two claims batched by a
-challenge `ε`, with a proof of work before each fold challenge. Its round-by-round specification
+leanPCS's opening (`Spec.LeanPcs.verifyWhir`) is the WHIR opening of the claim, with a proof of
+work before each fold challenge. Its round-by-round specification
 is WHIR's (`LeanPcs.Protocol.Whir.Sound.Spec`, Annex B's `thm:rbr`), the fold rounds replaced by
 `foldRoundsSpecG`:
 
@@ -17,8 +17,7 @@ is WHIR's (`LeanPcs.Protocol.Whir.Sound.Spec`, Annex B's `thm:rbr`), the fold ro
 * `levelsSpecP`: the levels from the doom of the first (`LevelPre`), each group of challenges
   within `εmax` after its grind, an accepting return with a good trace (`traceGood`);
 * `openingSpec`: **the opening**, from "every bad candidate of the committed word violates the
-  claim or the out-of-domain claim" (`StackedPre` of the two claims): `ε` escapes with
-  probability at most `L₀/|E|`, `L₀` a bound on the candidates, and the levels follow.
+  claim" (`OpeningPre`), the levels' specification from level 0's doom.
 -/
 
 @[expose] public section
@@ -151,99 +150,40 @@ noncomputable def levelsSpecP (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ
 
 /-! ## The opening -/
 
-/-- The claim and the out-of-domain claim of an opening, as claims on the committed words. -/
-def openingClaims (point : List E) (value : E) (oodPoint : List E) (oodValue : E) :
-    List StackClaim :=
-  [(eqEval point, value), (eqEval oodPoint, oodValue)]
-
 /-- **The opening, returning its trace**: `Spec.LeanPcs.verifyWhir` with the same events. -/
-def verifyWhirG (levels : List Level) (n : ℕ) (point : List E) (value : E) (oodPoint : List E)
-    (oodValue : E) : VerifierProgram WhirTrace :=
-  VerifierProgram.sampleChallenge.bind fun epsilon ↦
-    pcsLevelsG n ((levels.head?.map (·.whir.fold)).getD 0)
-      (fun x ↦ eqEval point x + epsilon * eqEval oodPoint x) 0 levels
-      ⟨value + epsilon * oodValue, [], []⟩
+def verifyWhirG (levels : List Level) (n : ℕ) (point : List E) (value : E) :
+    VerifierProgram WhirTrace :=
+  pcsLevelsG n ((levels.head?.map (·.whir.fold)).getD 0) (fun x ↦ eqEval point x) 0 levels
+    ⟨value, [], []⟩
 
 /-- **The opening returns the fold challenges of its trace.** -/
-theorem verifyWhir_eq (levels : List Level) (n : ℕ) (point : List E) (value : E)
-    (oodPoint : List E) (oodValue : E) :
-    Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue =
-      (verifyWhirG levels n point value oodPoint oodValue).bind fun tr ↦
-        VerifierProgram.ret (traceAlphas tr) := by
+theorem verifyWhir_eq (levels : List Level) (n : ℕ) (point : List E) (value : E) :
+    Spec.LeanPcs.verifyWhir levels n point value =
+      (verifyWhirG levels n point value).bind fun tr ↦ VerifierProgram.ret (traceAlphas tr) := by
   unfold Spec.LeanPcs.verifyWhir verifyWhirG
-  simp only [bind_eq, VerifierProgram.bind_assoc]
-  refine congrArg (VerifierProgram.bind _) (funext fun epsilon ↦ ?_)
   rw [whirLevels_eq]
   rfl
 
-/-- Two claims batched by the powers of a challenge. -/
-theorem dot_powers_two (ρ a b : E) : dot (powers ρ 2) [a, b] = a + ρ * b := by
-  simp [dot, powers, powersFrom]
-
-open Classical in
-/-- **The specification of leanPCS's opening.** From `StackedPre` of the claim and the
-out-of-domain claim (every bad candidate of the committed word at level 0's threshold violates
-one of them), the batching challenge `ε` escapes with probability at most `L₀/|E|`, `L₀` a bound
-on the candidates, every later group of challenges within `εmax` after its grind, and an
-accepting return has a good trace from level 0's predicate. -/
+/-- **The specification of leanPCS's opening.** From `OpeningPre` of the claim (every bad
+candidate of the committed word at level 0's threshold violates it), every group of challenges is
+within `εmax` after its grind, and an accepting return has a good trace from level 0's
+predicate. -/
 noncomputable def openingSpec {n R : ℕ} {level : Level} {rest : List Level}
-    (point oodPoint : List E) (value oodValue : E) (hpoint : point.length = n)
-    (hood : oodPoint.length = n) (hℓ : level.whir.fold = laneBits) (hμ : laneBits ≤ n)
-    (hκ₀ : (codes 0).κ = n - laneBits) (hR₀ : (codes 0).R = R)
+    (point : List E) (value : E) (hpoint : point.length = n) (hℓ : level.whir.fold = laneBits)
+    (hμ : laneBits ≤ n) (hκ₀ : (codes 0).κ = n - laneBits) (hR₀ : (codes 0).R = R)
     (hthr : (codes 0).deg < (codes 0).A) (RB : PRounds codes εmax 0 (level :: rest))
-    (hA : LadderOK codes εmax 0 ((level :: rest).map (·.whir))) (L₀ : ℕ)
-    (hfin : ∀ W, (Candidates n R ((codes 0).A) W).Finite)
-    (hL₀ : ∀ W, (Candidates n R ((codes 0).A) W).ncard ≤ L₀) (Bad : Column n → Prop) :
-    Spec (verifyWhirG (level :: rest) n point value oodPoint oodValue)
-      (fun h ↦ StackedPre n R ((codes 0).A) (openingClaims point value oodPoint oodValue) Bad
-        (commits h))
-      (fun tr h ↦ traceGood codes 0 (lvl0Pred n Bad) tr (commits h)) εmax (eBatch 2 L₀) 0 :=
-  by
+    (hA : LadderOK codes εmax 0 ((level :: rest).map (·.whir))) (Bad : Column n → Prop) :
+    Spec (verifyWhirG (level :: rest) n point value)
+      (fun h ↦ OpeningPre n R ((codes 0).A) (eqEval point, value) Bad (commits h))
+      (fun tr h ↦ traceGood codes 0 (lvl0Pred n Bad) tr (commits h)) εmax 0 0 :=
   have hA' : LadderOK codes εmax 0 (level.whir :: rest.map (·.whir)) := hA
   have hℓ₀ : (codes 0).ℓ = laneBits := by rw [← hA'.head.1, hℓ]
-  let claims := openingClaims point value oodPoint oodValue
-  have hcl : ∀ c ∈ claims, IsMultiaffine n c.1 := by
-    intro c hc
-    simp only [claims, openingClaims, List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl
-    · simpa [hpoint] using isMultiaffine_eqEval point
-    · simpa [hood] using isMultiaffine_eqEval oodPoint
-  let Pre := fun h ↦ StackedPre n R ((codes 0).A) claims Bad (commits h)
-  let wρ := fun ρ : E ↦ fun x ↦ eqEval point x + ρ * eqEval oodPoint x
-  let tρ := fun ρ : E ↦ value + ρ * oodValue
-  have hw : ∀ ρ, wρ ρ = fun x ↦ dot (powers ρ claims.length) (claims.map fun c ↦ c.1 x) :=
-    fun ρ ↦ funext fun x ↦ (dot_powers_two ρ _ _).symm
-  have ht : ∀ ρ, tρ ρ = dot (powers ρ claims.length) (claims.map (·.2)) :=
-    fun ρ ↦ (dot_powers_two ρ _ _).symm
-  have S0 : Spec VerifierProgram.sampleChallenge Pre
-      (fun ρ h ↦ WhirPre n R (codes 0) (wρ ρ) (tρ ρ) Bad (commits h))
-      εmax (eBatch 2 L₀ + 0) 0 :=
-    Spec.sampleE (eBatch 2 L₀) fun h₀ hp ↦ by
-      have hfinB : {q ∈ Candidates n R ((codes 0).A) (wordOf (commits h₀) 0) | Bad q}.Finite :=
-        (hfin _).subset fun q hq ↦ hq.1
-      rw [eBatch, ENNReal.div_eq_inv_mul]
-      refine mul_le_mul' le_rfl (Nat.cast_le.mpr ((card_le_card fun ρ hρ ↦ ?_).trans
-        ((card_batch_bad_le claims _ hfinB (by intro q hq; exact hp.2 q hq.1 hq.2)).trans ?_)))
-      · simp only [mem_filter, mem_univ, true_and, commits_append_sample] at hρ ⊢
-        by_contra hno
-        refine hρ ⟨shapeOK_of_shapeOK₀ hκ₀ hR₀ hℓ₀ hp.1, hp.1.1,
-          fun q hq hb hh ↦ hno ⟨q, ⟨hq, hb⟩, ?_⟩⟩
-        rw [hw, ht] at hh
-        exact hh
-      · rw [mul_comm]
-        exact Nat.mul_le_mul_left _
-          ((Set.ncard_le_ncard (by intro q hq; exact hq.1) (hfin _)).trans (hL₀ _))
-  have F0 : ∀ ρ, Spec (pcsLevelsG n ((((level :: rest).head?).map (·.whir.fold)).getD 0) (wρ ρ) 0
-        (level :: rest) ⟨tρ ρ, [], []⟩)
-      (fun h ↦ WhirPre n R (codes 0) (wρ ρ) (tρ ρ) Bad (commits h))
-      (fun tr h ↦ traceGood codes 0 (lvl0Pred n Bad) tr (commits h)) εmax 0 0 :=
-    fun ρ ↦ Spec.congr (by simp [hℓ])
-      ((levelsSpecP (ℓ₀ := laneBits) (by rw [hw]; exact isMultiaffine_batched claims hcl ρ) hμ
-        (level :: rest) 0 0 RB hA (lvl0Pred n Bad) (predStable_lvl0Pred n Bad)
-        ⟨tρ ρ, [], []⟩).mono
-      (fun h hp ↦ levelPre_zero (codes 0) hκ₀ hR₀ hℓ₀ hμ hthr (wρ ρ) (tρ ρ) Bad
-        (commits h) hp.1 hp.2.1 hp.2.2)
-      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
-  exact (Spec.bind S0 F0).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp) le_rfl
+  Spec.congr (by simp [verifyWhirG, hℓ])
+    ((levelsSpecP (ℓ₀ := laneBits) (by simpa [hpoint] using isMultiaffine_eqEval point) hμ
+      (level :: rest) 0 0 RB hA (lvl0Pred n Bad) (predStable_lvl0Pred n Bad)
+      ⟨value, [], []⟩).mono
+    (fun h hp ↦ levelPre_zero (codes 0) hκ₀ hR₀ hℓ₀ hμ hthr (fun x ↦ eqEval point x) value Bad
+      (commits h) (shapeOK_of_shapeOK₀ hκ₀ hR₀ hℓ₀ hp.1) hp.1.1 hp.2)
+    (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
 
 end LeanPcs

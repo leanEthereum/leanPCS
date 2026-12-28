@@ -275,8 +275,8 @@ end Driver
 
 /-- The budgets of the opening are at most `2^81`. -/
 theorem lazyProve_budget :
-    32 + 8 + (1 + 7 * Calls.levelCost lazyCosts) +
-      (32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))) ≤ 2 ^ 81 := by
+    8 + 7 * Calls.levelCost lazyCosts + (8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)) ≤
+      2 ^ 81 := by
   simp only [Calls.levelCost, lazyCosts, Calls.verifierCosts, blocks, grindTries]
   norm_num
 

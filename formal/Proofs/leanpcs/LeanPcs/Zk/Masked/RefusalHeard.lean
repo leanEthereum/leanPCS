@@ -84,10 +84,10 @@ theorem gameEnv_plant_driver {choice : EnvChoice L} (g : GameState choice.n)
   exact congrArg (fun t ↦ t.1.1.2.driver) h
 
 /-- An announced commitment leaves the driver with an empty history if it had one. -/
-theorem gameEnv_announce_heard {choice : EnvChoice L} (o : E) (g : GameState choice.n)
+theorem gameEnv_announce_heard {choice : EnvChoice L} (g : GameState choice.n)
     (s : RomSim × RomCache) (hg : g.driver.heard = [])
-    {z : (GMove.announce (n := choice.n) o).Answer × GameState choice.n × (RomSim × RomCache)}
-    (hz : z ∈ support ((gameEnv plainBase choice (.announce o)).run (g, s))) :
+    {z : (GMove.announce (n := choice.n)).Answer × GameState choice.n × (RomSim × RomCache)}
+    (hz : z ∈ support ((gameEnv plainBase choice .announce).run (g, s))) :
     z.2.1.driver.heard = [] := by
   have h := gameEnv_support _ g s hz
   rw [gameMove_announce_run, runS_bind, mem_support_bind_iff] at h
@@ -148,50 +148,38 @@ theorem heard_iopMoves {choice : EnvChoice L} {α : Type}
 
 /-- **The history of the driver is the script's moves of the game's history**, at the end of a run
 of the strategy from a state whose driver has none. -/
-theorem heard_gameStrategy {choice : EnvChoice L} (pick : Pick choice.n)
-    (logInvRate : Nat) :
-    ∀ (masks : List (Vector K (2 ^ (choice.n + 2))))
-      (s : GameState choice.n × (RomSim × RomCache)), s.1.driver.heard = [] →
-      ∀ (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer
-        (GameState choice.n × (RomSim × RomCache)) × Unit),
-      y ∈ support ((gameStrategy L pick logInvRate masks).runTrace (gameEnv plainBase choice) s) →
-      (Rpm.Free.Trace.finalState s y.1).1.driver.heard = iopPart y.1.transcript := by
-  intro masks
-  induction masks with
-  | nil =>
-    intro s hs y hy
-    simp only [gameStrategy, Rpm.Free.runTrace_pure, support_pure, Set.mem_singleton_iff] at hy
-    subst hy
-    simpa [Rpm.Free.Trace.finalState, Rpm.Free.Trace.transcript, iopPart] using hs
-  | cons m rest ih =>
-    intro s hs y hy
-    rw [gameStrategy, Rpm.Free.runTrace_query, mem_support_bind_iff] at hy
-    obtain ⟨z, hz, hy⟩ := hy
-    rw [support_map] at hy
-    obtain ⟨y1, hy1, rfl⟩ := hy
-    have h1 : z.2.1.driver.heard = [] := by
-      rw [gameEnv_plant_driver s.1 s.2 hz]
-      exact hs
-    rw [Rpm.Free.Trace.finalState_cons, Rpm.Free.Trace.transcript_cons, iopPart_cons_plant]
-    by_cases hacc : (z.1.2.all fun x ↦ !inK x) = true
-    · simp only [hacc, ↓reduceIte, attemptMoves] at hy1
-      rw [Rpm.Free.runTrace_query, mem_support_bind_iff] at hy1
-      obtain ⟨z2, hz2, hy2⟩ := hy1
-      rw [support_map] at hy2
-      obtain ⟨y3, hy3, rfl⟩ := hy2
-      have h2 := gameEnv_announce_heard _ z.2.1 z.2.2 h1 hz2
-      rw [Rpm.Free.Trace.finalState_cons, Rpm.Free.Trace.transcript_cons, iopPart_cons_announce]
-      rcases hr : z2.1 with _ | ⟨p, value, oodPoint⟩
-      · simp only [hr, openingMoves, Rpm.Free.runTrace_pure, support_pure,
-          Set.mem_singleton_iff] at hy3
-        subst hy3
-        simpa [Rpm.Free.Trace.finalState, Rpm.Free.Trace.transcript, iopPart] using h2
-      · simp only [hr, openingMoves] at hy3
-        have h3 := heard_iopMoves _ z2.2 y3 hy3
-        rw [h2, List.nil_append] at h3
-        exact h3
-    · simp only [hacc, Bool.false_eq_true, ↓reduceIte] at hy1
-      exact ih z.2 h1 y1 hy1
+theorem heard_gameStrategy {choice : EnvChoice L} (pick : Pick choice.n) (logInvRate : Nat)
+    (masks : Vector K (2 ^ (choice.n + 2))) (s : GameState choice.n × (RomSim × RomCache))
+    (hs : s.1.driver.heard = [])
+    (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer
+      (GameState choice.n × (RomSim × RomCache)) × Unit)
+    (hy : y ∈ support ((gameStrategy L pick logInvRate masks).runTrace
+      (gameEnv plainBase choice) s)) :
+    (Rpm.Free.Trace.finalState s y.1).1.driver.heard = iopPart y.1.transcript := by
+  rw [gameStrategy, Rpm.Free.runTrace_query, mem_support_bind_iff] at hy
+  obtain ⟨z, hz, hy⟩ := hy
+  rw [support_map] at hy
+  obtain ⟨y1, hy1, rfl⟩ := hy
+  have h1 : z.2.1.driver.heard = [] := by
+    rw [gameEnv_plant_driver s.1 s.2 hz]
+    exact hs
+  rw [Rpm.Free.Trace.finalState_cons, Rpm.Free.Trace.transcript_cons, iopPart_cons_plant]
+  simp only [attemptMoves] at hy1
+  rw [Rpm.Free.runTrace_query, mem_support_bind_iff] at hy1
+  obtain ⟨z2, hz2, hy2⟩ := hy1
+  rw [support_map] at hy2
+  obtain ⟨y3, hy3, rfl⟩ := hy2
+  have h2 := gameEnv_announce_heard z.2.1 z.2.2 h1 hz2
+  rw [Rpm.Free.Trace.finalState_cons, Rpm.Free.Trace.transcript_cons, iopPart_cons_announce]
+  rcases hr : z2.1 with _ | ⟨p, value⟩
+  · simp only [hr, openingMoves, Rpm.Free.runTrace_pure, support_pure,
+      Set.mem_singleton_iff] at hy3
+    subst hy3
+    simpa [Rpm.Free.Trace.finalState, Rpm.Free.Trace.transcript, iopPart] using h2
+  · simp only [hr, openingMoves] at hy3
+    have h3 := heard_iopMoves _ z2.2 y3 hy3
+    rw [h2, List.nil_append] at h3
+    exact h3
 
 end LeanPcs.Zk.Masked
 

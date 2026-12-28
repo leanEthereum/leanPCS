@@ -13,18 +13,17 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # The masks set the first round message
 
-The constant coefficient of the first round polynomial of level `0` is the sum of the weight times
-the table over the lanes whose first bit is `0`. It is additive in the table (`firstMessage_add`).
+The first round polynomial of level `0` is `q(X) = (1 + X) T(X)`, `T(X)` the table's value at the
+claim's point with its first lane coordinate replaced by `X` (the claim's point has `0` there):
+its constant coefficient is the claimed value, and its coefficient of `X²` is `T(0) + T(1)`. That
+coefficient, the second scalar the prover sends, is additive in the table (`firstMessage_add`).
 
-For a table of zero data and masks, the weight of the layout's point vanishes off the data, so the
-coefficient is the batching challenge times the part of the table's value at the out-of-domain
-point that the lanes with first bit `0` carry. The lanes with first bit `1` hold masks only, so
-masks give the coefficient any value while the table stays zero at the out-of-domain point
-(`exists_masks_firstMessage`).
+For a table of zero data and masks, `T(0)` is the data's value, zero, and `T(1)` the masks' value
+in the half `h = 1` of the lanes with first bit `1`, which hold masks only: at a point that hides
+the data, masks give the coefficient any value (`exists_masks_firstMessage`).
 
-* `headD_prodRound_level0`: the coefficient, as the table's values at the two points with their
-  first lane coordinate set to zero.
-* `tableEval_two_lanes`: the value of a table that lives on the halves `h = 0` of two lanes.
+* `getD_two_prodRound`: the coefficient of `X²` of a round polynomial `(X + X²) c` is `c`.
+* `tableEval_one_lane`: the value of a table that lives on the half `h = 1` of one lane.
 -/
 
 @[expose] public section
@@ -40,30 +39,46 @@ open Finset
 
 /-! ## The first round message is additive -/
 
-/-- The first round message's constant coefficient is additive in the table. -/
-theorem firstMessage_add {m : Nat} (epsilon : E) (point oodPoint : List E)
-    (a b : Vector K (2 ^ m)) :
-    (prodRound (level0Fold epsilon point oodPoint (addWords a b) [])).headD 0 =
-      (prodRound (level0Fold epsilon point oodPoint a [])).headD 0 +
-        (prodRound (level0Fold epsilon point oodPoint b [])).headD 0 := by
-  rw [List.headD_eq_getD, List.headD_eq_getD, List.headD_eq_getD]
-  exact prodRound_getD_plus _ (arrayPlus_stackTableA a b).2.2 0
+/-- The first round message's coefficient of `X²` is additive in the table. -/
+theorem firstMessage_add {m : Nat} (point : List E) (a b : Vector K (2 ^ m)) :
+    (prodRound (level0Fold point (addWords a b) [])).getD 2 0 =
+      (prodRound (level0Fold point a [])).getD 2 0 +
+        (prodRound (level0Fold point b [])).getD 2 0 :=
+  prodRound_getD_plus _ (arrayPlus_stackTableA a b).2.2 2
 
-/-! ## The constant coefficient by claims -/
+/-! ## The coefficient of `X²` by claims -/
 
-/-- **The constant coefficient of a round polynomial** is the sum of the products of the two
-tables with their first coordinate fixed at `0`. -/
-theorem headD_prodRound (W g : Array E) (hs : W.size = g.size) :
-    (prodRound (W, g)).headD 0 = dot (foldPairs 0 W.toList) (foldPairs 0 g.toList) := by
-  rw [List.headD_eq_getD, LeanPcs.WhirProver.getD_prodRound,
-    dot_eq_sum _ _ (by rw [length_foldPairs, length_foldPairs, Array.length_toList,
-      Array.length_toList, hs]), length_foldPairs, Array.length_toList]
-  refine sum_congr rfl fun u hu ↦ ?_
-  have hu' : u < W.size / 2 := mem_range.mp hu
-  rw [getD_foldPairs 0 _ u (by rw [Array.length_toList]; omega),
-    getD_foldPairs 0 _ u (by rw [Array.length_toList, ← hs]; omega)]
-  simp only [LeanPcs.WhirProver.getD_toList, List.getD_cons_zero]
-  ring
+/-- **The coefficient of `X²` of a round polynomial that is `(X + X²) c` everywhere** is `c`. -/
+theorem getD_two_prodRound (W g : Array E) (hs : W.size = g.size) (c : E)
+    (h : ∀ X : E, dot (foldPairs X W.toList) (foldPairs X g.toList) = (X + X ^ 2) * c) :
+    (prodRound (W, g)).getD 2 0 = c := by
+  have hpoly : ∀ X : E, polyEval (prodRound (W, g)) X = (X + X ^ 2) * c := fun X ↦ by
+    rw [← h X, LeanPcs.WhirProver.polyEval_prodRound,
+      dot_eq_sum _ _ (by rw [length_foldPairs, length_foldPairs, Array.length_toList,
+        Array.length_toList, hs]), length_foldPairs, Array.length_toList]
+    refine sum_congr rfl fun u hu ↦ ?_
+    have hu' : u < W.size / 2 := mem_range.mp hu
+    rw [getD_foldPairs X _ u (by rw [Array.length_toList]; omega),
+      getD_foldPairs X _ u (by rw [Array.length_toList, ← hs]; omega)]
+    simp only [LeanPcs.WhirProver.getD_toList]
+    ring
+  obtain ⟨a, b, d, habc⟩ := List.length_eq_three.mp (LeanPcs.WhirProver.length_prodRound (W, g))
+  rw [habc] at hpoly ⊢
+  have h0 := hpoly 0
+  have h1 := hpoly 1
+  obtain ⟨t, ht0, ht1⟩ := exists_ne_zero_one
+  have ht := hpoly t
+  rw [polyEval_three] at h0 h1 ht
+  have ha : a = 0 := by simpa using h0
+  subst ha
+  have hbd : b = d := by
+    linear_combination h1 + (c - d) * LeanPcs.Field.two_eq_zero_E
+  subst hbd
+  have hc2 : (b - c) * (t * (1 + t)) = 0 := by
+    linear_combination ht
+  have h1t : (1 + t) ≠ 0 := fun h' ↦ ht1 (by linear_combination h' - LeanPcs.Field.two_eq_zero_E)
+  have := (mul_eq_zero.mp hc2).resolve_right (mul_ne_zero ht0 h1t)
+  simpa [sub_eq_zero] using this
 
 /-- **The first round's sum, by claims.** With the first lane coordinate fixed at `X`, the weight
 table against the table of the words is, claim by claim, `eq` of the point's first lane coordinate
@@ -126,185 +141,123 @@ theorem dot_foldPairs_weight₀ {n : ℕ} (hn : 6 ≤ n) (scales : List E) (ws :
 
 variable {e : ℕ}
 
-/-! ## A point with its first lane coordinate set to zero -/
+/-! ## A point with its first lane coordinate replaced -/
 
-/-- A point with its first lane coordinate set to zero keeps its other coordinates. -/
-theorem linePoint_one_of_ne (w : Fin (e + 7) → E) (k : Fin (e + 7)) (hk : k.val ≠ e + 1) :
-    linePoint (fun _ ↦ 0) w 1 k = w k := by
+/-- A point with its first lane coordinate replaced keeps its other coordinates. -/
+theorem linePoint_one_of_ne (X : E) (w : Fin (e + 7) → E) (k : Fin (e + 7)) (hk : k.val ≠ e + 1) :
+    linePoint (fun _ ↦ X) w 1 k = w k := by
   unfold linePoint
   split_ifs with h
   · omega
   · rfl
 
-/-- The first lane coordinate of a point with that coordinate set to zero. -/
-theorem linePoint_one_laneC (w : Fin (e + 7) → E) :
-    linePoint (fun _ ↦ 0) w 1 (laneC 0) = 0 := by
+/-- The first lane coordinate of a point with that coordinate replaced by `X`. -/
+theorem linePoint_one_laneC (X : E) (w : Fin (e + 7) → E) :
+    linePoint (fun _ ↦ X) w 1 (laneC 0) = X := by
   unfold linePoint
   split_ifs with h
   · rfl
   · have hv : (laneC (e := e) 0).val = e + 1 := rfl
     omega
 
-/-- A point with its first lane coordinate set to zero keeps its top cell coordinate. -/
-theorem linePoint_one_hC (w : Fin (e + 7) → E) : linePoint (fun _ ↦ 0) w 1 hC = w hC :=
-  linePoint_one_of_ne w hC (by show e ≠ e + 1; omega)
-
-/-- A point with its first lane coordinate set to zero keeps its cell coordinates. -/
-theorem linePoint_one_lo (w : Fin (e + 7) → E) :
-    (fun b ↦ linePoint (fun _ ↦ 0) w 1 (lo b)) = fun b ↦ w (lo b) :=
-  funext fun b ↦ linePoint_one_of_ne w (lo b) (by have := b.isLt; show b.val ≠ e + 1; omega)
-
-/-- `eq` at a lane of a point with its first lane coordinate set to zero: zero on the lanes with
-first bit `1`. -/
-theorem cubeEq_linePoint_one (w : Fin (e + 7) → E) (a : Bool) (v : Fin 5 → Bool) :
-    cubeEq (fun b ↦ linePoint (fun _ ↦ 0) w 1 (laneC b)) (Fin.cons a v) =
-      eqb 0 a * cubeEq (αB fun b ↦ w (laneC b)) v := by
-  have hB : αB (fun b ↦ linePoint (fun _ ↦ 0) w 1 (laneC b)) = αB fun b ↦ w (laneC b) :=
-    funext fun b ↦ linePoint_one_of_ne w (laneC b.succ)
+/-- `eq` at a lane of a point with its first lane coordinate replaced by `X`. -/
+theorem cubeEq_linePoint_one (X : E) (w : Fin (e + 7) → E) (a : Bool) (v : Fin 5 → Bool) :
+    cubeEq (fun b ↦ linePoint (fun _ ↦ X) w 1 (laneC b)) (Fin.cons a v) =
+      eqb X a * cubeEq (αB fun b ↦ w (laneC b)) v := by
+  have hB : αB (fun b ↦ linePoint (fun _ ↦ X) w 1 (laneC b)) = αB fun b ↦ w (laneC b) :=
+    funext fun b ↦ linePoint_one_of_ne X w (laneC b.succ)
       (by show e + 1 + (b.val + 1) ≠ e + 1; omega)
   rw [cubeEq_cons, hB, linePoint_one_laneC]
 
-/-! ## The constant coefficient by the table's values -/
+/-! ## A table on one lane -/
 
-/-- **The constant coefficient of the first round polynomial of level `0`**: for each of the two
-points, `eq` of its first lane coordinate and `0` times the value of the table at the point with
-that coordinate set to zero, the out-of-domain point's batched with `ε`. -/
-theorem headD_prodRound_level0 (ε : E) (P z : Fin (e + 7) → E) (t : Vector K (2 ^ (e + 7))) :
-    (prodRound (level0Fold ε (List.ofFn P) (List.ofFn z) t [])).headD 0 =
-      (1 - P (laneC 0)) * tableEval t (linePoint (fun _ ↦ 0) P 1) +
-        ε * ((1 - z (laneC 0)) * tableEval t (linePoint (fun _ ↦ 0) z 1)) := by
-  have hn : 6 ≤ e + 7 := by omega
-  have hsize : (basisTableA (e + 7) [1, ε] [.ood (List.ofFn P) 0, .ood (List.ofFn z) 0]).size =
-      (stackTableA (e + 7) t.toArray).size := by
-    rw [← Array.length_toList, ← Array.length_toList, toList_basisTableA_ood,
-      toList_stackTableA_toArray, weight₀, basisTable, length_tableOf, stack₀, length_stackTable]
-  have hline : ∀ w : Fin (e + 7) → E, multilinearEval (stack₀ t) (0 :: (whirPt w).drop 1) =
-      tableEval t (linePoint (fun _ ↦ 0) w 1) := fun w ↦ by
-    rw [eval_eq_multilinearEval_stack hn, whirPt_linePoint hn _ w (by norm_num : 1 ≤ 6)]
-    rfl
-  have hco : ∀ w : Fin (e + 7) → E, 1 + (whirPt w).getD 0 0 + 0 = 1 - w (laneC 0) := fun w ↦ by
-    have h : (whirPt w).getD 0 0 = w (laneC 0) := (whirPt_getD hn w 0).trans
-      (congrArg w (Fin.ext (show e + 7 - 6 + 0 = e + 1 + 0 by omega)))
-    rw [h]
-    linear_combination w (laneC 0) * LeanPcs.Field.two_eq_zero_E
-  show (prodRound (basisTableA (e + 7) [1, ε] [.ood (List.ofFn P) 0, .ood (List.ofFn z) 0],
-    stackTableA (e + 7) t.toArray)).headD 0 = _
-  rw [headD_prodRound _ _ hsize, toList_basisTableA_ood, toList_stackTableA_toArray,
-    dot_foldPairs_weight₀ hn]
-  simp only [List.map_cons, List.map_nil, dot_cons, dot_nil_left, hline, hco, one_mul, add_zero]
-
-/-! ## A table on two lanes -/
-
-/-- **The value of a table that lives on the halves `h = 0` of two lanes**, `A` on the lane `u₀`
-and `B` on the lane `u₁`. -/
-theorem tableEval_two_lanes (t : Vector K (2 ^ (e + 7))) (A B : (Fin e → Bool) → K)
-    {u₀ u₁ : Fin 6 → Bool} (hu : u₀ ≠ u₁)
-    (hcell : ∀ x h u, cell t x h u =
-      if h = false ∧ u = u₀ then A x else if h = false ∧ u = u₁ then B x else 0)
+/-- **The value of a table that lives on the half `h = 1` of the lane `u₁`**, `A` there. -/
+theorem tableEval_one_lane (t : Vector K (2 ^ (e + 7))) (A : (Fin e → Bool) → K)
+    (u₁ : Fin 6 → Bool) (hcell : ∀ x h u, cell t x h u = if h = true ∧ u = u₁ then A x else 0)
     (w : Fin (e + 7) → E) :
-    tableEval t w = eqb (w hC) false *
-      (cubeEq (fun b ↦ w (laneC b)) u₀ * mleK A (fun b ↦ w (lo b)) +
-        cubeEq (fun b ↦ w (laneC b)) u₁ * mleK B (fun b ↦ w (lo b))) := by
-  have htrue : ∀ u, (fun x ↦ cell t x true u) = fun _ ↦ 0 := fun u ↦ funext fun x ↦ by
+    tableEval t w = w hC * (cubeEq (fun b ↦ w (laneC b)) u₁ * mleK A (fun b ↦ w (lo b))) := by
+  have hfalse : ∀ u, (fun x ↦ cell t x false u) = fun _ ↦ 0 := fun u ↦ funext fun x ↦ by
     rw [hcell]; simp
-  have h₀ : (fun x ↦ cell t x false u₀) = A := funext fun x ↦ by rw [hcell]; simp
-  have h₁ : (fun x ↦ cell t x false u₁) = B := funext fun x ↦ by rw [hcell]; simp [hu.symm]
-  have hrest : ∀ u, u ≠ u₀ ∧ u ≠ u₁ → (fun x ↦ cell t x false u) = fun _ ↦ 0 := fun u hu' ↦
-    funext fun x ↦ by rw [hcell]; simp [hu'.1, hu'.2]
+  have h₁ : (fun x ↦ cell t x true u₁) = A := funext fun x ↦ by rw [hcell]; simp
+  have hrest : ∀ u, u ≠ u₁ → (fun x ↦ cell t x true u) = fun _ ↦ 0 := fun u hu' ↦
+    funext fun x ↦ by rw [hcell]; simp [hu']
   rw [eval_cells', sum_bool]
-  simp only [htrue, mleK_zero, mul_zero, Finset.sum_const_zero, add_zero]
-  refine congrArg (eqb (w hC) false * ·) ?_
-  refine (Finset.sum_eq_add u₀ u₁ hu (fun u _ hu' ↦ ?_) (fun h ↦ absurd (Finset.mem_univ _) h)
-    (fun h ↦ absurd (Finset.mem_univ _) h)).trans ?_
-  · simp only [hrest u hu', mleK_zero, mul_zero]
-  · simp only [h₀, h₁]
+  simp only [hfalse, mleK_zero, mul_zero, Finset.sum_const_zero, zero_add, eqb_true]
+  refine congrArg (w hC * ·) ?_
+  rw [Finset.sum_eq_single u₁ (fun u _ hu' ↦ by simp only [hrest u hu', mleK_zero, mul_zero])
+    (fun h ↦ absurd (Finset.mem_univ _) h), h₁]
 
 /-! ## The masks -/
 
-/-- **Masks set the first round message and keep the committed value**, for data of `2^(e+5)`
-words: `A` on the lane `0` gives the coefficient, `B` on the lane `1` cancels its value at the
-out-of-domain point. -/
-theorem exists_masks_firstCoeff (he : 2 ≤ e) (p : Vector E (e + 5)) (z : List E)
-    (hz : z.length = e + 7) (hzK : ∀ x ∈ z, inK x = false) (ε : E) (hε : ε ≠ 0) (c : E) :
+/-- A lane at which `eq` of a point is not zero: a bit is set where the coordinate is not zero. -/
+theorem exists_cubeEq_ne_zero (ρ : Fin 5 → E) : ∃ v : Fin 5 → Bool, cubeEq ρ v ≠ 0 :=
+  ⟨fun b ↦ decide (ρ b ≠ 0), Finset.prod_ne_zero_iff.mpr fun b _ ↦ by
+    by_cases h : ρ b = 0 <;> simp [h]⟩
+
+/-- **Masks set the first round message's coefficient of `X²`**, for data of `2^(e+5)` words at a
+point that hides the data: masks `A` on the half `h = 1` of a lane with first bit `1`. -/
+theorem exists_masks_firstCoeff (p : Vector E (e + 5)) (hp : hides p = true) (c : E) :
     ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
-      multilinearEval ((table (Vector.replicate _ 0) ρ).toList.map ofK) z = 0 ∧
-        (prodRound (level0Fold ε (point p).toList z (table (Vector.replicate _ 0) ρ)
-          [])).headD 0 = c := by
-  set zf : Fin (e + 7) → E := fun k ↦ z.getD k 0 with hzf
-  have hout : ∀ k, zf k ∉ Set.range (algebraMap K E) := fun k ↦
-    notMem_range_of_inK_eq_false (hzK _ (by
-      show z.getD k 0 ∈ z
-      rw [List.getD_eq_getElem _ _ (by rw [hz]; exact k.isLt)]
-      exact List.getElem_mem _))
-  have hne1 : ∀ k, 1 - zf k ≠ 0 := fun k h ↦
-    hout k ⟨1, by rw [map_one]; exact (sub_eq_zero.mp h)⟩
-  have hne0 : ∀ k, zf k ≠ 0 := fun k h ↦ hout k ⟨0, by rw [map_zero]; exact h.symm⟩
-  have hD : cubeEq (αB fun b ↦ zf (laneC b)) (fun _ ↦ false) ≠ 0 :=
-    Finset.prod_ne_zero_iff.mpr fun b _ ↦ by simpa [αB] using hne1 (laneC b.succ)
-  generalize hDdef : cubeEq (αB fun b ↦ zf (laneC b)) (fun _ ↦ false) = D at hD
-  have hcA : (1 - zf hC) * ((1 - zf (laneC 0)) * D) ≠ 0 :=
-    mul_ne_zero (hne1 _) (mul_ne_zero (hne1 _) hD)
-  have hcB : (1 - zf hC) * (zf (laneC 0) * D) ≠ 0 :=
-    mul_ne_zero (hne1 _) (mul_ne_zero (hne0 _) hD)
-  obtain ⟨A, hA⟩ := mleK_surjective_of_two (zLo zf) (b₁ := ⟨0, by omega⟩) (b₂ := ⟨1, by omega⟩)
-    (by simp) (hout _) (hout _) (c / ε / ((1 - zf hC) * ((1 - zf (laneC 0)) * D)))
-  obtain ⟨B, hB⟩ := mleK_surjective_of_two (zLo zf) (b₁ := ⟨0, by omega⟩) (b₂ := ⟨1, by omega⟩)
-    (by simp) (hout _) (hout _) (c / ε / ((1 - zf hC) * (zf (laneC 0) * D)))
-  have hA₁ : mleK A (fun b ↦ zf (lo b)) = c / ε / ((1 - zf hC) * ((1 - zf (laneC 0)) * D)) := hA
-  have hB₁ : mleK B (fun b ↦ zf (lo b)) = c / ε / ((1 - zf hC) * (zf (laneC 0) * D)) := hB
-  have hA' : (1 - zf hC) * ((1 - zf (laneC 0)) * D) * mleK A (fun b ↦ zf (lo b)) = c / ε := by
-    rw [hA₁]; exact mul_div_cancel₀ _ hcA
-  have hB' : (1 - zf hC) * (zf (laneC 0) * D) * mleK B (fun b ↦ zf (lo b)) = c / ε := by
-    rw [hB₁]; exact mul_div_cancel₀ _ hcB
-  have hε' : ε * (c / ε) = c := mul_div_cancel₀ _ hε
-  obtain ⟨ρ, -, hρ⟩ := exists_masks (e := e) fun x h u ↦
-    if h = false ∧ u = (Fin.cons false fun _ ↦ false : Fin 6 → Bool) then A x
-    else if h = false ∧ u = (Fin.cons true fun _ ↦ false : Fin 6 → Bool) then B x else 0
+      (prodRound (level0Fold (point p).toList (table (Vector.replicate _ 0) ρ) [])).getD 2 0 =
+        c := by
+  obtain ⟨v, hD⟩ := exists_cubeEq_ne_zero (pB (dataFn p))
+  generalize hDdef : cubeEq (pB (dataFn p)) v = D at hD
+  obtain ⟨b₁, b₂, hb, h₁, h₂⟩ := exists_two_notK p hp
+  obtain ⟨A, hA⟩ := mleK_surjective_of_two (pLo (dataFn p)) hb h₁ h₂ (c / D)
+  have hA' : mleK A (pLo (dataFn p)) = c / D := hA
+  set u₁ : Fin 6 → Bool := Fin.cons true v with hu₁
+  obtain ⟨ρ, -, hρ⟩ := exists_masks (e := e) fun x h u ↦ if h = true ∧ u = u₁ then A x else 0
   have hcell : ∀ x h u, cell (table (Vector.replicate (2 ^ (e + 5)) 0) ρ) x h u =
-      if h = false ∧ u = (Fin.cons false fun _ ↦ false : Fin 6 → Bool) then A x
-      else if h = false ∧ u = (Fin.cons true fun _ ↦ false : Fin 6 → Bool) then B x
-      else 0 := fun x h u ↦ by
+      if h = true ∧ u = u₁ then A x else 0 := fun x h u ↦ by
     rw [cell_table]
     by_cases h1 : h = true ∧ u 0 = false
-    · simp only [h1, and_self, ↓reduceIte]
-      rw [dcell_replicate_zero]
-      simp
+    · have hne : u ≠ u₁ := fun he ↦ by
+        have := congrFun he 0
+        simp [hu₁, h1.2] at this
+      simp only [h1, and_self, ↓reduceIte, hne, and_false]
+      exact dcell_replicate_zero x _
     · simp only [h1, ↓reduceIte]
       exact hρ x h u h1
-  have hu : (Fin.cons false fun _ ↦ false : Fin 6 → Bool) ≠ Fin.cons true fun _ ↦ false :=
-    fun h ↦ by
-      have := congrFun h 0
-      simp at this
-  have hev := tableEval_two_lanes _ A B hu hcell
-  refine ⟨ρ, ?_, ?_⟩
-  · rw [← ofFn_getD z hz]
-    refine (multilinearEval_toList (n := e + 7) _ zf).trans ?_
-    rw [hev, cubeEq_cons, cubeEq_cons, hDdef]
-    simp only [eqb_true, eqb_false]
-    linear_combination hA' + hB' + (c / ε) * LeanPcs.Field.two_eq_zero_E
-  · rw [toList_point, ← ofFn_getD z hz]
-    refine (headD_prodRound_level0 ε (pointFn p) zf _).trans ?_
-    rw [hev, hev, linePoint_one_hC (pointFn p), pointFn_hC, linePoint_one_hC zf,
-      linePoint_one_lo zf, cubeEq_linePoint_one zf, cubeEq_linePoint_one zf, hDdef]
-    simp only [eqb_true, eqb_false, sub_self, sub_zero, zero_mul, mul_zero, zero_add, add_zero,
-      one_mul]
-    linear_combination ε * hA' + hε'
+  have hn : 6 ≤ e + 7 := by omega
+  set t := table (Vector.replicate (2 ^ (e + 5)) 0) ρ with ht
+  refine ⟨ρ, ?_⟩
+  rw [toList_point]
+  show (prodRound (basisTableA (e + 7) [1] [.ood (List.ofFn (pointFn p)) 0],
+    stackTableA (e + 7) t.toArray)).getD 2 0 = c
+  refine getD_two_prodRound _ _ ?_ c fun X ↦ ?_
+  · rw [← Array.length_toList, ← Array.length_toList, toList_basisTableA_ood,
+      toList_stackTableA_toArray, weight₀, basisTable, length_tableOf, stack₀, length_stackTable]
+  · rw [toList_basisTableA_ood, toList_stackTableA_toArray, dot_foldPairs_weight₀ hn]
+    have h0 : (whirPt (pointFn p)).getD 0 0 = 0 := (whirPt_getD hn (pointFn p) 0).trans
+      ((congrArg (pointFn p) (Fin.ext (show e + 7 - 6 + 0 = e + 1 + 0 by omega))).trans
+        (pointFn_laneC_zero p))
+    have hline : multilinearEval (stack₀ t) (X :: (whirPt (pointFn p)).drop 1) =
+        tableEval t (linePoint (fun _ ↦ X) (pointFn p) 1) := by
+      rw [eval_eq_multilinearEval_stack hn, whirPt_linePoint hn _ (pointFn p) (by norm_num : 1 ≤ 6)]
+      rfl
+    have hlo : (fun b ↦ linePoint (fun _ ↦ X) (pointFn p) 1 (lo b)) = pLo (dataFn p) :=
+      funext fun b ↦ (linePoint_one_of_ne X (pointFn p) (lo b)
+        (by have := b.isLt; show b.val ≠ e + 1; omega)).trans (pointFn_lo p b)
+    have hB : (αB fun b ↦ pointFn p (laneC b)) = pB (dataFn p) :=
+      funext fun b ↦ pointFn_laneC_succ p b
+    simp only [List.map_cons, List.map_nil, dot_cons, dot_nil_left, add_zero, one_mul, h0,
+      hline]
+    rw [tableEval_one_lane t A u₁ hcell, linePoint_one_of_ne X (pointFn p) hC
+      (by show e ≠ e + 1; omega), pointFn_hC, hu₁, cubeEq_linePoint_one, hB, hDdef, hlo, hA',
+      eqb_true]
+    field_simp
 
-/-- **Masks set the first round message and keep the committed value.** For an out-of-domain point
-`z` with no coordinate in `K` and a batching challenge `ε ≠ 0`, every `c` is the constant
-coefficient of the first round polynomial of level `0` of the table of zero data and some masks
-that is zero at `z`. -/
+/-- **Masks set the first round message**: at a point that hides the data, every `c` is the
+coefficient of `X²` of the first round polynomial of level `0` of the table of zero data and some
+masks. -/
 theorem exists_masks_firstMessage {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
-    (p : Vector E n) (oodPoint : List E) (hlen : oodPoint.length = n + 2)
-    (hood : ∀ x ∈ oodPoint, inK x = false) (epsilon : E) (hε : epsilon ≠ 0) (c : E) :
+    (p : Vector E n) (hp : Zk.hides p = true) (c : E) :
     ∃ masks : Vector K (2 ^ (n + 2)),
-      evalWords (Zk.table (Vector.replicate _ 0) masks) oodPoint = 0 ∧
-      (prodRound (level0Fold epsilon (Zk.point p).toList oodPoint
-        (Zk.table (Vector.replicate _ 0) masks) [])).headD 0 = c := by
+      (prodRound (level0Fold (Zk.point p).toList (Zk.table (Vector.replicate _ 0) masks)
+        [])).getD 2 0 = c := by
   obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by
     have := hvalid.2; simp only [Zk.minVariables] at this; omega⟩
-  exact exists_masks_firstCoeff (by have := hvalid.2; simp only [Zk.minVariables] at this; omega)
-    p oodPoint hlen hood epsilon hε c
+  exact exists_masks_firstCoeff p hp c
 
 end LeanPcs.Zk
 

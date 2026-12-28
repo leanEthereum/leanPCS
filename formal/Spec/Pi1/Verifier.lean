@@ -113,11 +113,10 @@ def skip : Nat := 3
 /-- `RING_TWIST`: the twist of the term that stands for the whole ring-switch weight. -/
 def ringTwist : Nat := 255
 
-/-- **What the reduction leaves** (`Reduced`): `C1`'s and `C2`'s roots (each as its two scalars) and out-of-domain
-answers, one claim a commitment (its point and value), the relations combined, each stack's variables. -/
+/-- **What the reduction leaves** (`Reduced`): `C1`'s and `C2`'s roots (each as its two scalars), one claim a
+commitment (its point and value), the relations combined, each stack's variables. -/
 structure Reduced (S : Type) where
   roots : (S × S) × (S × S)
-  oods : S × S
   openings : List (Commitment × List S × S)
   relations : Nat
   stackVars : List (Commitment × Nat)
@@ -380,7 +379,6 @@ def reduce (shape : Shape) (publicWords : List S) : M (Reduced S) := do
     (List.range (r + 1)).mapM fun b ↦ bits count b 1
   -- 1. `C1`'s commitment, then one wide draw: `α`'s `c`, `β`, `γ`, Flock's first eq coordinate.
   let root1 ← nextRoot
-  let ood1 ← nextScalar
   let bus ← sampleWide 4
   let (c, beta, gamma, eqFirst) := (bus[0]!, bus[1]!, bus[2]!, bus[3]!)
   let alphas ← squares c 4
@@ -389,7 +387,6 @@ def reduce (shape : Shape) (publicWords : List S) : M (Reduced S) := do
   let (flockPoint, flockSlices) ← verifyWalked (keccakR1csLogSize + heights.getD opSha3 0) skip eqFirst
   -- 3. `C2`'s commitment, then one wide draw: `t`, the map's `f_0 … f_3`.
   let root2 ← nextRoot
-  let ood2 ← nextScalar
   let pointDraw ← sampleWide 5
   let t := pointDraw[0]!
   let w ← digits t (max h (rW + 4) + 2)
@@ -477,7 +474,7 @@ def reduce (shape : Shape) (publicWords : List S) : M (Reduced S) := do
     pure ((← combine relations.toList commitment rho).map (commitment, ·))
   let layouts := stackLayouts shape (c2Columns h constraintChunks leafChunks.toList)
   let openings ← batch combined layouts ringMap lambda
-  pure ⟨(root1, root2), (ood1, ood2), openings, relations.size, layouts.map fun (c, l) ↦ (c, l.vars)⟩
+  pure ⟨(root1, root2), openings, relations.size, layouts.map fun (c, l) ↦ (c, l.vars)⟩
 
 end Generic
 
@@ -504,8 +501,7 @@ section With
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **`contract_iv(shape, KECCAK_REC4, program_iv, setup)`**, over `π`: the chain's state (`chainStateWith`, 40 bytes)
-of the tag, the program's IV, the setup commitment (`F`'s root and out-of-domain answer as a claim encodes them), the
-shape and the variant. -/
+of the tag, the program's IV, the setup commitment (`F`'s root, as a claim encodes it), the shape and the variant. -/
 def contractIvWith (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitment) : m Bytes :=
   chainStateWith π (ivTag ++ programIv ++ setup.bytes ++ shapeBytes shape ++ variantBytes)
 
@@ -537,19 +533,18 @@ def reduceWithK4 (shape : Shape) (iv publicInput stream : Bytes) : Option (Reduc
 def contractIv (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitment) : Bytes :=
   Id.run (contractIvWith keccakPerm shape programIv setup)
 
-/-- A leanPCS claim's bytes on a root, an out-of-domain answer, a point and a value (`Spec.LeanPcs.claimBytes`). -/
-def claimOf (root : Bytes) (ood : E) (point : List E) (value : E) : Bytes :=
-  Spec.LeanPcs.claimBytes ⟨point.length, 1⟩ ⟨Spec.LeanPcs.digestOfBytes root, ood⟩ ⟨⟨point.toArray, rfl⟩, value⟩
+/-- A leanPCS claim's bytes on a root, a point and a value (`Spec.LeanPcs.claimBytes`). -/
+def claimOf (root : Bytes) (point : List E) (value : E) : Bytes :=
+  Spec.LeanPcs.claimBytes ⟨point.length, 1⟩ ⟨Spec.LeanPcs.digestOfBytes root⟩ ⟨⟨point.toArray, rfl⟩, value⟩
 
 /-- **The three claims' bytes** (`contract::expected_claims`): `C1`'s and `C2`'s on their roots as the stream holds
-them and their out-of-domain answers, the setup's on the commitment the contract binds; each at the batch's point
-cut to its stack's variables. -/
+them, the setup's on the commitment the contract binds; each at the batch's point cut to its stack's variables. -/
 def claims (setup : Spec.LeanPcs.Commitment) (reduced : Reduced E) : List Bytes :=
   reduced.openings.map fun (commitment, point, value) ↦
     match commitment with
-    | .c1 => claimOf (rootBytes reduced.roots.1.1 reduced.roots.1.2) reduced.oods.1 point value
-    | .c2 => claimOf (rootBytes reduced.roots.2.1 reduced.roots.2.2) reduced.oods.2 point value
-    | .setup => claimOf (Spec.LeanPcs.digestBytes setup.root) setup.oodValue point value
+    | .c1 => claimOf (rootBytes reduced.roots.1.1 reduced.roots.1.2) point value
+    | .c2 => claimOf (rootBytes reduced.roots.2.1 reduced.roots.2.2) point value
+    | .setup => claimOf (Spec.LeanPcs.digestBytes setup.root) point value
 
 section With
 

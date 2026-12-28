@@ -88,10 +88,9 @@ pub fn render() -> String {
         .map(|c| {
             let point: Vec<String> = c.point.iter().map(|&k| w(k)).collect();
             format!(
-                "⟨{}, {}, {}, [{}], {}⟩",
+                "⟨{}, {}, [{}], {}⟩",
                 w(c.root[0]),
                 w(c.root[1]),
-                w(c.ood),
                 point.join(", "),
                 w(c.value)
             )

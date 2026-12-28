@@ -14,29 +14,29 @@
 //! `pcs_statement` of the three leanPCS claims a proof leaves ([`pcs_claims`], in order: the witness claim on `W`, the
 //! wiring claim on the circuit's commitment, the copy claim on `T`), which `LEANPCS_VERIFIER` compares with the frame's
 //! statement and the block proves; without it ([`claims_contract`]), it returns the commitments and the claims. The
-//! circuit's commitment (the wiring table's root and out-of-domain answer) is in its code, as the claim's fields and
-//! through the transcript's IV: one contract a circuit, so that it runs in EIP-8141's pure context (no storage).
+//! circuit's commitment (the wiring table's root) is in its code, as the claim's fields and through the transcript's
+//! IV: one contract a circuit, so that it runs in EIP-8141's pure context (no storage).
 //!
 //! # The proof frame
 //!
 //! `data = claim || statement (40) || transcript`, [`frame`]: `claim = 32 || 40 || piop || msg` (the key the
 //! contract's address, no `piop_key`; the message the membership statement, `h40("membership-msg", y || root)`),
-//! `statement` the claims' `pcs_statement`, the transcript [`TRANSCRIPT_LEN`] (248) bytes: the proof's stream as it is
+//! `statement` the claims' `pcs_statement`, the transcript [`TRANSCRIPT_LEN`] (200) bytes: the proof's stream as it is
 //! sent and hashed (a root's 40 bytes, a scalar's 24, big-endian). The contract's input is the claim then the
-//! transcript, [`INPUT_LEN`] (322) bytes:
+//! transcript, [`INPUT_LEN`] (274) bytes:
 //!
 //! | bytes      | what                                                                                |
 //! |------------|-------------------------------------------------------------------------------------|
 //! | `0..2`     | `32, 40`: the key's and the message's lengths                                       |
 //! | `2..34`    | `piop`, the key: the contract's address, then 12 zero bytes (an empty `piop_key`)   |
 //! | `34..74`   | `msg`, 40 bytes                                                                     |
-//! | `74..138`  | `W`'s commitment: its root (40 bytes), its out-of-domain answer (24)                |
-//! | `138..202` | `T`'s commitment, likewise                                                          |
-//! | `202..322` | `X`, `C`, `S`, `next_u`, `next_v`, 24 bytes each                                    |
+//! | `74..114`  | `W`'s commitment: its root, 40 bytes                                                |
+//! | `114..154` | `T`'s commitment, likewise                                                          |
+//! | `154..274` | `X`, `C`, `S`, `next_u`, `next_v`, 24 bytes each                                    |
 //!
 //! The transcript's seed absorbs the whole claim (`quotient::v5z::verifier::label`: the name `membership-v5g`, the
-//! circuit's IV, the claim) before any challenge; its three steps absorb the input's bytes `74..138`, `138..202` and
-//! `202..322`. The contract reverts on input of another length, on value, on a claim's lengths other than `32, 40`,
+//! circuit's IV, the claim) before any challenge; its three steps absorb the input's bytes `74..114`, `114..154` and
+//! `154..274`. The contract reverts on input of another length, on value, on a claim's lengths other than `32, 40`,
 //! and on a proof the verifier rejects; otherwise it returns the statement, 40 bytes. A contract trusting the proof
 //! tests `HASCLAIM(LEANPCS_VERIFIER, p, 74)` on the claim, never the PIOP contract's.
 //!
@@ -109,10 +109,9 @@ pub fn init_code(contract: &Contract) -> Vec<u8> {
     evm_link::creation_code(&contract.code)
 }
 
-/// The circuit's commitment as two words: its 64 bytes, `root (40) || ood (24)`, as a claim encodes them.
+/// The circuit's commitment as two words: its root's first 32 bytes, then its last 8 and 24 zero bytes.
 pub fn index_words(index: &Commitment) -> [[u8; 32]; 2] {
-    let bytes = [&index.root[..], &element_bytes(index.ood)].concat();
-    [bytes[..32].try_into().unwrap(), bytes[32..].try_into().unwrap()]
+    evm_link::root_words(&index.root)
 }
 
 /// Deploy `contract` on `chain` by a transaction: its address, unless the creation failed, and the transaction's init
@@ -158,7 +157,6 @@ fn recorded(variant: Variant, log_rows: usize, index: &Commitment, returns_state
     });
     let Reduced {
         roots,
-        oods,
         witness,
         wiring,
         copy,
@@ -168,27 +166,25 @@ fn recorded(variant: Variant, log_rows: usize, index: &Commitment, returns_state
     let (outputs, ending) = if returns_statement {
         // A root in the input as two words: its first 32 bytes, and the word whose top 8 bytes are its last 8.
         let root = |k: usize| [Word::Calldata(ROOT_AT[k]), Word::Calldata(ROOT_AT[k] + 32)];
-        let claim = |root: [Word; 2], ood: Word, (point, value): &(Vec<Sym>, Sym)| evm_link::LeanClaim {
+        let claim = |root: [Word; 2], (point, value): &(Vec<Sym>, Sym)| evm_link::LeanClaim {
             root,
-            ood,
             point: point.iter().map(node).collect(),
             value: node(value),
         };
-        // The circuit's commitment as two constants: the root's first 32 bytes, then its last 8 and the answer, which
-        // is the root's tail word and the answer's word at once.
+        // The circuit's commitment as two constants: the root's first 32 bytes, then the word whose top 8 bytes are
+        // its last 8.
         let [head, tail] = index_words(index);
         let (head, tail) = (Word::Index(0, head), Word::Index(1, tail));
         let (words, claims) = evm_link::lean_claim_outputs(&[
-            claim(root(0), node(&oods[0]), &witness),
-            claim([head, tail], tail, &wiring),
-            claim(root(1), node(&oods[1]), &copy),
+            claim(root(0), &witness),
+            claim([head, tail], &wiring),
+            claim(root(1), &copy),
         ]);
         (words, Ending::Statement(claims))
     } else {
         let mut outputs: Vec<Word> = Vec::new();
-        for (root, ood) in roots.iter().zip(&oods) {
+        for root in &roots {
             outputs.extend(root.iter().map(node));
-            outputs.push(node(ood));
         }
         for (point, value) in [&witness, &wiring, &copy] {
             outputs.extend(point.iter().chain([value]).map(node));
@@ -296,10 +292,9 @@ pub fn decode(output: &[u8], log_rows: usize) -> Option<(Commitments, Claims)> {
         Some(head.to_vec())
     };
     let mut commitment = || {
-        let c = take(3)?;
+        let c = take(2)?;
         Some(Commitment {
             root: halves_root(&[c[0], c[1]]).ok()?,
-            ood: c[2],
         })
     };
     let (witness_c, table_c) = (commitment()?, commitment()?);

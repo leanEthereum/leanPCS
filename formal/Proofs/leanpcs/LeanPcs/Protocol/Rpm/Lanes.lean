@@ -487,15 +487,6 @@ theorem padBytesWith_eq_padBlockWith (suffix : UInt8) (data : List UInt8)
           show ¬ k + 1 < 136 - data.length by omega, ↓reduceIte]
         exact List.getElem?_eq_none (by simp only [List.length_singleton]; omega)
 
-theorem length_padBlock (data : List UInt8) (h : data.length < 136) :
-    (padBlock data).length = 136 :=
-  length_padBlockWith padFirst data h
-
-/-- The last block: the padding of fewer than `136` bytes is `padBlock`. -/
-theorem keccakPadBytes_eq_padBlock (data : List UInt8) (h : data.length < 136) :
-    Common.keccakPadBytes data = padBlock data :=
-  padBytesWith_eq_padBlockWith padFirst data h
-
 /-- Long data: the padding of at least `136` bytes with a suffix byte is the first block, then
 the padding of the rest. -/
 theorem padBytesWith_of_le (suffix : UInt8) (data : List UInt8) (h : 136 ≤ data.length) :

@@ -7,7 +7,7 @@
 //! (`pi2::contract`). See `docs/recursion.md` for the protocol (the linear copy argument with
 //! virtual pushes).
 //!
-//! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ` (one
+//! The stream: the public data ([`Read`]s), `W`'s commitment (its root), then `α, γ` (one
 //! hash, a wide draw of two); `Q`'s commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ`
 //! (`docs/recursion.md`: the setup commits `σ` alone; `κ`, public and sparse, zero in D8t's circuits, is the verifier's
 //! own sum `κ(t) = w_m Σ_i κ_i / (t + ω_i)`, a pair of one position each). In rows of 32 (S32) the block fold replaces
@@ -626,8 +626,6 @@ pub struct Reduced<S> {
     /// take (`CallWord::Pair`); a contract computes only those its calls read.
     pub pair_points: Vec<[S; 2]>,
     pub roots: [[S; 2]; 2],
-    /// `W`'s and `Q`'s out-of-domain answers (`crates/pcs_claim`), read after their roots.
-    pub oods: [S; 2],
     pub witness: (Vec<S>, S),
     /// `Q`'s identity, which also gives `Σ_V h = c(α)` (`docs/recursion.md`).
     pub quotient: (Vec<S>, S),
@@ -767,22 +765,18 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
             }
         }
     }
-    // Each commitment: its root, then its out-of-domain answer, which binds the root to one polynomial before the
-    // challenges (docs/pcs.md).
+    // Each commitment: its root, which binds one polynomial before the challenges (docs/pcs.md).
     let witness_root = channel.next_root()?;
-    let witness_ood = channel.next_scalar()?;
     // `α, γ`: one hash, a wide draw of two.
     let &[alpha, gamma] = &channel.sample_wide(2)[..] else {
         unreachable!("a wide draw of two")
     };
     let quotient_root = channel.next_root()?;
-    let quotient_ood = channel.next_scalar()?;
     let t = channel.sample();
     if spec.fold != Fold::Values {
         let head = Head {
             public,
             roots: [witness_root, quotient_root],
-            oods: [witness_ood, quotient_ood],
             alpha,
             gamma,
             t,
@@ -907,7 +901,6 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
         pair_points,
         public,
         roots: [witness_root, quotient_root],
-        oods: [witness_ood, quotient_ood],
         witness: (witness_point, fold[0]),
         quotient,
         setup: (setup_point, sigma_t),
@@ -1019,7 +1012,6 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
 struct Head<S> {
     public: Vec<S>,
     roots: [[S; 2]; 2],
-    oods: [S; 2],
     alpha: S,
     gamma: S,
     t: S,
@@ -1254,7 +1246,6 @@ fn reduce_block<S: Limbs, C: Channel<S>>(
     let Head {
         public,
         roots,
-        oods,
         alpha,
         gamma,
         t,
@@ -1312,7 +1303,6 @@ fn reduce_block<S: Limbs, C: Channel<S>>(
         pair_points,
         public,
         roots,
-        oods,
         witness: (witness_point, fold[0]),
         quotient,
         setup: (setup_point, sigma_t),

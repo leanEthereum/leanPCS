@@ -47,16 +47,16 @@ Let $K = \mathrm{GF}(2)[Y] / (Y^{64} + Y^4 + Y^3 + Y + 1)$ and $E = K[X] / (X^3 
 A PCS claim states that the multilinear polynomial $f$ over $K$ in `n` variables committed to as `commitment` takes the value `value` (in $E$) at `point` (in $E^n$), under PCS version `version`:
 
 ```
-PCS_claim = version (1 byte) || n (1 byte) || commitment (64 bytes) || point_0 || ... || point_{n-1} (24 bytes each) || value (24 bytes)
+PCS_claim = version (1 byte) || n (1 byte) || commitment (40 bytes) || point_0 || ... || point_{n-1} (24 bytes each) || value (24 bytes)
 ```
 
 - **The polynomial.** $f(x) = \sum_i f_i \prod_j \ell_j(i, x)$, where $f_i \in K$ is the $i$-th of the $2^n$ committed values, and $\ell_j(i, x)$ is $x_j$ if bit $j$ of $i$ is 1 and $1 - x_j$ otherwise (bit 0 is the least significant).
-- **The commitment.** `commitment = root (40 bytes) || ood (24 bytes)`. `root` is the Merkle root of the PCS version's encoding of $f$. `ood` is the out-of-domain answer $f(z)$. For `j` in `0..n-1`, inclusive, $z_j$ is the element encoded by the last 24 bytes of `keccak256("leanPCS-ood" || version || n || root || j)`, using the full root and one byte each for `version`, `n` and `j`.
-- **Well-formedness.** A PCS claim is well-formed if `version` is supported, `1 <= n <= MAX_PCS_VARIABLES`, and it is `90 + 24 * n` bytes long.
+- **The commitment.** `commitment = root (40 bytes)`, the Merkle root of the PCS version's encoding of $f$.
+- **Well-formedness.** A PCS claim is well-formed if `version` is supported, `1 <= n <= MAX_PCS_VARIABLES`, and it is `66 + 24 * n` bytes long.
 
-Each PCS version defines a verifier `pcs_verify(PCS_claim, opening_proof)`. It MUST return false if `PCS_claim` is not well-formed, MUST guarantee that every entry $f_i$ of the bound polynomial lies in $K$, and MUST check, in one opening, $f(z)$ = `ood` and $f$(`point`) = `value`. The first check is what ties a commitment to one polynomial: in the list-decoding regime, a root alone fits a list of polynomials, and the answer at $z$, a point drawn from the root, singles one out.
+Each PCS version defines a verifier `pcs_verify(PCS_claim, opening_proof)`. It MUST return false if `PCS_claim` is not well-formed, MUST guarantee that every entry $f_i$ of the bound polynomial lies in $K$, MUST check $f$(`point`) = `value`, and MUST bind each root to at most one polynomial.
 
-We start at version `1`: leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime, for `16 <= n <= 32`; its `pcs_verify` returns false for other `n`. It is not zero knowledge: applications that need it get it [for free](https://github.com/leanEthereum/leanPCS/releases/download/zk-for-free/zk_for_free.pdf), by padding their data with random words. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level, for 160-bit security.
+We start at version `1`: leanVM's WHIR over $E$, at rate 1/2, its first level in the unique-decoding regime, where a root fits at most one polynomial, and the later ones in the list-decoding regime, for `16 <= n <= 32`; its `pcs_verify` returns false for other `n`. It is not zero knowledge: applications that need it get it [for free](https://github.com/leanEthereum/leanPCS/blob/main/docs/leanpcs/zk_for_free.tex), by padding their data with random words. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level, for 160-bit security.
 
 ### leanPCS claims
 
@@ -139,19 +139,21 @@ def leanpcs_verifier(input, gas) -> bool:
 
 | Application | Frame data | Gas | PCS claims | Soundness | Zero knowledge |
 |---|---|---|---|---|---|
-| Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 362 bytes | 28,168 | 3 | 157 bits | 152 bits |
-| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 155 bits | none |
-| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,865 | 6 | 155 bits | none |
-| ML-DSA-87: a FIPS 204 signature valid under one fixed public key; `msg` is a hash of the signed `μ` | 362 bytes | 28,168 | 3 | 157 bits | none |
+| Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 314 bytes | 25,567 | 3 | 157 bits | 156 bits |
+| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 522 bytes | 38,408 | 6 | 155 bits | none |
+| Recursion, Fast-Prover/High-Gas: the same | 786 bytes | 58,996 | 6 | 155 bits | none |
+| ML-DSA-87: a FIPS 204 signature valid under one fixed public key; `msg` is a hash of the signed `μ` | 314 bytes | 25,831 | 3 | 157 bits | none |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
+<!-- The fast phone's and the old phone's figures are their measurements of 2026-12-24 and 25 (Galaxy S25 5.6 / 6.3 / 4.5 s, Pixel 3a 50.9 / 88.3 / 46.6 s), with the first level at the Johnson radius, whose openings are about 10% smaller, plus 10%: AWS Device Farm no longer offers either phone. -->
+
 | Device | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas | ML-DSA-87 |
 |---|---|---|---|---|
-| Laptop (Apple M4 Max, 8 threads) | 2.4 s | 2.6 s | 1.9 s | 2.6 s |
-| Fast phone (Galaxy S25, 2025) | 5.6 s | 6.3 s | 4.5 s | – |
-| Mid-range phone (Pixel 8a, 2024) | 13.0 s | 17.3 s | 12.6 s | – |
-| Old phone (Pixel 3a, 2019, 4 GB) | 50.9 s | 88.3 s | 46.6 s | – |
+| Laptop (Apple M4 Max, 8 threads) | 2.4 s | 2.7 s | 2.0 s | 2.6 s |
+| Fast phone (Galaxy S25, 2025) | 6.2 s | 6.9 s | 5.0 s | – |
+| Mid-range phone (Pixel 8a, 2024) | 12.9 s | 17.3 s | 13.1 s | – |
+| Old phone (Pixel 3a, 2019, 4 GB) | 56.0 s | 97.1 s | 51.3 s | – |
 
 ### Why one verifier with a PIOP contract
 
@@ -201,7 +203,7 @@ Changing the Merkle hash changes stored commitments. Changing the claim or state
 
 The tree uses SHAKE256. Only parents hash 80 bytes, so the input length distinguishes leaves from parents without a prefix.
 
-Claims and statements are hashed with SHAKE256-320, which gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so the hashed data starts on a word boundary in contracts and in a circuit's Keccak input. No tagged input is a tree's input: a statement's input ends with its one-byte claim count, so its length, 33 + 40k, is odd, and a claim's, 122 + 24n, is 2 mod 8; neither is 80 bytes, a parent's input, nor a multiple of 8, a leaf's. The odd length also keeps a statement's input from ending on a SHAKE256 block.
+Claims and statements are hashed with SHAKE256-320, which gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so the hashed data starts on a word boundary in contracts and in a circuit's Keccak input. No tagged input is a tree's input: a statement's input ends with its one-byte claim count, so its length, 33 + 40k, is odd, and a claim's, 98 + 24n, is 2 mod 8; neither is 80 bytes, a parent's input, nor a multiple of 8, a leaf's. The odd length also keeps a statement's input from ending on a SHAKE256 block.
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
@@ -221,35 +223,34 @@ This EIP uses the length-prefixed EIP-8141 frame format without changing it. It 
 
 These are encoding tests, not opening proofs. Hash the one-byte encoded leaves `0x00` and `0x01` to get `left` and `right`, respectively. Use their parent hash as `root`.
 
-Use `version = 1`, `n = 1` and `j = 0` for the out-of-domain point. For the claim hashes, use a zero answer and value: `c_i = 0x0101 || root || bytes(24) || i.to_bytes(24, "big") || bytes(24)` for `i` in `{0, 1}`.
+For the claim hashes, use a zero value: `c_i = 0x0101 || root || i.to_bytes(24, "big") || bytes(24)` for `i` in `{0, 1}`.
 
 ```text
 left                         b8d01df855f7075882c636f6ddeacf41e5de0bbf30042ef0a86e36f4b8600d546c516501a6a3c821
 right                        94da6280b240ea6a2ab2cfdf0fb301fd77153d5b748baf796190856803d977ba5cc356e16eea587f
 root                         cfb91657fdb6811fc595cea5c2faf48aa6afa670677db0e7b54387a138d65625a90be13cba746d91
-z_0                          a0466945fbc06cdd46464a539ce2cc13899000ba7624787e
-claim_hash(c_0)              5eb39581ed6702bfe0351b3a7b7ffa019b8ac2850af80928bdb61ed3857875914fc0b6a7120ecc13
-claim_hash(c_1)              5fbcf7e1f601d6677db864eb513a1e1fab67fd6565ce603514b6ed97e458b269132473a2c3794962
-pcs_statement([c_0, c_1])    e7c231278fbd573505a1dc6b740905dbe19601d092e561ea6349100f87a3c129a452ac976c344f52
-pcs_statement([c_1, c_0])    c56c57aefc96f6c4a9c4a135a3ded5a05957402a628d9e0b05c606a7c6fa610d7a75566af3cfe131
+claim_hash(c_0)              216e28a72fb4119c7f78f67d1dbfb9a99876cdd6d23eb0c23ed8823d1ad95aab3179d4f4bc221282
+claim_hash(c_1)              cdd49cacd9ac7d4d5c3cc55b7b597f313e79670489eeb71f043c2f60f11d71b01f110f4e5b15866d
+pcs_statement([c_0, c_1])    fbeb5dd013e4b4b471722c8991a01f47d446eee089206b2bc3217e5ad15cd5321885a84edcd6f45b
+pcs_statement([c_1, c_0])    784421a5fab121871622ba3a2b477f8bf63fddf923239fe952ec6488f3f27301450ee10f7c67c65c
 ```
 
-The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0x3557bd8f2731c2e7`, `0xdb0509746bdca105`, `0xea61e592d00196e1`, `0x29c1a3870f104963`, `0x524f346c97ac52a4`.
+The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0xb4b4e413d05debfb`, `0x471fa091892c7271`, `0x2b6b2089e0ee46d4`, `0x32d55cd15a7e21c3`, `0x5bf4d6dc4ea88518`.
 
 The cases below use `n = 7`, `n = 24` and the maximum `n = 32`.
 
 ```text
 c                       claim_hash(c)
-0x0107 || bytes(256)    7ca0f26bd7ccf703f167cffd56360deb89c7810bd81691514e2a7154f946e395b0d567ca0af56cbb
-0x0118 || bytes(664)    f5dc098d1f63f3ec811c2fec5269c12d62f68a895bab0a66ca1023e33f31a1c03b452f86e515abbf
-0x0120 || bytes(856)    66aaeb2da7f6a42a76641de0d552bab7572eb602cb84dbb4d6808bbe1f5675d4c0fa5de1465e8b16
+0x0107 || bytes(232)    e010b498406741f08848556a0ad92911efa9b045cbcb9c4d1aa53e86607e9e39c87de616f127206a
+0x0118 || bytes(640)    4e0630e5aae8b71b748eaf8b557917dc953cee838abb9d75007f57a9eefc6a059c043fe2979d6a7e
+0x0120 || bytes(832)    3aefa646ecc35969276cf80e93659fdfe8000b2a048956f1fc6514d74e1cd7d7efec294be0081e0f
 ```
 
 A list with one 96-byte signature record and two 104-byte statement records occupies 304 bytes before `DEPS_HASH`. Two statements differing only in their last byte remain distinct. Changing that byte only in the frame proof fails the PIOP return check. Changing it only in the wrapper's `deps` fails the comparison with the transactions' dependencies.
 
 ## Reference Implementation
 
-Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-basic-WHIR/crates/upstream/lean_pcs), leanVM's with the statement hash above.
+Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-basic-WHIR/crates/upstream/lean_pcs), leanVM's with the statement hash above and the commitment its root alone.
 
 ## Security Considerations
 
@@ -259,9 +260,9 @@ Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-b
 
 **The PIOP contract must bind its inputs.** The protocol checks what the PIOP returns, not how it computed it. A PIOP must check the proof against the exact resolved claim, including both lengths, absorb that claim into its transcript before drawing any challenge, derive every PCS claim itself, and return `statement` only once the PIOP checks pass. Its result must not depend on its gas, which the transaction chooses. A PIOP that skips any of this accepts proofs it should reject, and every contract trusting its `piop_id` inherits the flaw. With the echo PIOP, these duties fall on the application, with its public inputs in place of the resolved claim. When [EIP-8298](./eip-8298.md) is active, trusting a `piop_id`, including the echo PIOP's, also means trusting every code its PIOP can adopt: trust only a PIOP whose code contains no `SETCODEFROM` instruction, as EIP-8141's Verifier Trust says of contract verifiers.
 
-**Absorb the whole commitment.** A root alone can match several polynomials, and `ood` picks out one of them. When a commitment comes from the proof rather than from the contract, the application must hash both `root` and `ood` into its transcript before it draws any challenge that depends on the commitment, and use that `ood` in every claim on that commitment. If it hashes only the root, the prover chooses `ood` after seeing the challenges, and the application's soundness error is multiplied by up to the number of polynomials the root matches.
+**Absorb the commitment.** When a commitment comes from the proof rather than from the contract, the application must hash its root into its transcript before it draws any challenge that depends on the commitment. Otherwise the prover can choose the commitment after seeing the challenges.
 
-**Out-of-domain answers are public.** `ood` and every claim's `value` are evaluations of $f$ itself, which no opening hides, at public points. An observer can compute them for each candidate witness, for example each leaf of a public Merkle tree, and compare. Entries lie in $K$ and values in $E$, so each revealed value gives three $K$-linear combinations of the entries. A zero-knowledge PIOP MUST mask every committed $f$ holding witness data with fresh uniform entries of $K$ such that, over all proofs that open $f$, every $K$-linear combination of the revealed coordinates that cancels the fresh entries depends on the witness only through the public inputs, except with negligible probability over the points. If the rest of the transcript reveals nothing about the fresh entries, full row rank on them suffices, and takes at least three of them per revealed value of $E$. The PIOP MUST NOT reopen $f$ if a new value would break this. A claim at a Boolean point reveals one entry, whatever the masking.
+**Claim values are public.** Every claim's `value` is an evaluation of $f$ itself, which no opening hides, at public points. An observer can compute them for each candidate witness, for example each leaf of a public Merkle tree, and compare. Entries lie in $K$ and values in $E$, so each revealed value gives three $K$-linear combinations of the entries. A zero-knowledge PIOP MUST mask every committed $f$ holding witness data with fresh uniform entries of $K$ such that, over all proofs that open $f$, every $K$-linear combination of the revealed coordinates that cancels the fresh entries depends on the witness only through the public inputs, except with negligible probability over the points. If the rest of the transcript reveals nothing about the fresh entries, full row rank on them suffices, and takes at least three of them per revealed value of $E$. The PIOP MUST NOT reopen $f$ if a new value would break this. A claim at a Boolean point reveals one entry, whatever the masking.
 
 **Migration can lock a contract to the migrator.** The migration check in [Upgrades](#upgrades) proves that `com'` binds the same polynomial as `com`, so nobody can cheat on the polynomial. It does not prove that anyone else can open `com'`. Opening requires the exact data behind `com'`, and many commitments bind the same polynomial: a migrator can commit with secret blinding, or in a code-based PCS like WHIR change one leaf of the encoding to a secret value that opening queries miss. Nobody else knows that secret, so nobody else can produce openings for `com'`. If a contract overwrites `com` with `com'`, only the migrator can open it from then on. Even if the contract keeps `com`, keeping only a single `com'` causes the same lock once the old version is dropped. Migration stays trustless if the contract stores a set of accepted commitments instead of a single one, so anyone can add a commitment they can open before the old version is dropped. Alternatively, a contract can restrict migration to a trusted account.
 

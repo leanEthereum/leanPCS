@@ -35,12 +35,10 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 def headWith (spec : VerifierSpec) (statement : List E) : ChanM m Head := do
   let p ← readPublic spec.reads statement
   let wr ← nextRoot
-  let witnessOod ← nextScalar
   let (alpha, gamma) ← samplePairWith π
   let qr ← nextRoot
-  let quotientOod ← nextScalar
   let t ← sampleWith π
-  return ⟨p.1, p.2.1, p.2.2, wr.2, qr.2, witnessOod, quotientOod, alpha, gamma, t⟩
+  return ⟨p.1, p.2.1, p.2.2, wr.2, qr.2, alpha, gamma, t⟩
 
 /-- **The reduction after `t`**, by the fold. -/
 def tailWith (spec : VerifierSpec) (head : Head) : ChanM m Reduced :=
@@ -147,8 +145,7 @@ theorem chanMap_headWith (spec : VerifierSpec) (statement : List E) :
     chanMap φ (headWith (m := m) π spec statement) = headWith (fun x ↦ φ (π x)) spec statement := by
   unfold headWith
   simp only [chanMap_bind φ hpure hbind, chanMap_readPublic φ hpure hbind, chanMap_nextRoot φ hpure hbind,
-    chanMap_nextScalar φ hpure hbind, chanMap_sampleWith φ hpure hbind, chanMap_samplePairWith φ hpure hbind,
-    chanMap_pure φ hpure]
+    chanMap_sampleWith φ hpure hbind, chanMap_samplePairWith φ hpure hbind, chanMap_pure φ hpure]
 
 include hpure hbind in
 theorem chanMap_tailWith (spec : VerifierSpec) (head : Head) :

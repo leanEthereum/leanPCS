@@ -47,14 +47,14 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 
 /// π1's claims (their indices among `calls(recorded)`, increasing) that π2's circuit hashes, at most: each claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit with the EIP draft's
 /// tag, `h40("leanPCS-claim", claim)`, a public word ([`Source::ClaimHash`]) that π2's transcript carries and its
-/// verifier hashes into the statement, so that the claims' own words (their roots, out-of-domain answers, values, the
-/// coordinates no other claim has) leave calldata (`docs/frame.md`; docs/recursion.md). The compiler
-/// hashes as many of them as fit `FIT_LOG_N`, the last dropped first ([`pi2`]): it compiles with this list and,
-/// while the circuit does not fit, drops the list's last claim and compiles again (a dropped claim the contract
-/// encodes and hashes, before π2's own). π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27 variables
-/// at 128 signatures, 28 at 400, `C2`'s at 26 and 28, `F`'s at 23: tagged, 770, 746 and 674 bytes at 128 signatures,
-/// SHAKE256-320's 6, 6 and 5 permutations; 93.3% of `2^24` at 128 signatures, 94.8% at 400), with its transcript and
-/// the trimmed last rounds (`docs/recursion.md`).
+/// verifier hashes into the statement, so that the claims' own words (their roots, values, the coordinates no other
+/// claim has) leave calldata (`docs/frame.md`; docs/recursion.md). The compiler hashes as many of them as fit
+/// `FIT_LOG_N`, the last dropped first ([`pi2`]): it compiles with this list and, while the circuit does not fit,
+/// drops the list's last claim and compiles again (a dropped claim the contract encodes and hashes, before π2's own).
+/// π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27 variables at 128 signatures, 28 at 400, `C2`'s at
+/// 26 and 28, `F`'s at 23: tagged, 746, 722 and 650 bytes at 128 signatures, SHAKE256-320's 6, 6 and 5 permutations;
+/// 92.5% of `2^24` at 128 signatures, 94.1% at 400), with its transcript and the trimmed last rounds
+/// (`docs/recursion.md`).
 pub const HASHED_CLAIMS: [usize; 3] = [0, 1, 2];
 
 /// The positions `π2`'s circuit must fit: `2^24`, D8t's design point; its quotient commitment `Q` is then a `2^28` stack
@@ -357,7 +357,7 @@ fn compile_hashing(
     let pi1_iv = recorded.iv(&inputs.program_iv);
     let stream = inputs.stream;
     assert_eq!(stream.len(), recorded.stream_len);
-    // Each π1 claim's words in the claim's order: its root, its out-of-domain answer, its point, its value.
+    // Each π1 claim's words in the claim's order: its root (two words), its point, its value.
     let call_words: Vec<Vec<Word>> = calls(recorded).iter().map(|claim| claim.words()).collect();
     let mapped = |w: &Word| match *w {
         Word::Node(id) => Word::Node(map[id as usize]),
@@ -670,7 +670,7 @@ fn compile_hashing(
             let tag = crate::statement::tag32(crate::statement::CLAIM_TAG);
             let mut message: Vec<Bit> = constant_bits(&tag);
             let words = &call_words[ci];
-            let n = words.len() - 4;
+            let n = words.len() - 3;
             let mut encoding: Vec<u8> = vec![pcs_claim::lean_pcs::VERSION, n as u8];
             message.extend(constant_bits(&encoding));
             // A forwarded bit at the message's next position.
@@ -853,7 +853,7 @@ fn compile_hashing(
         let mut words = Vec::new();
         for w in call {
             words.push(match *w {
-                // A constant: the setup commitment's root and out-of-domain answer, a constant element.
+                // A constant: the setup commitment's root, a constant element.
                 Word::Const(bytes) => CallWord::Const(bytes),
                 Word::Stream(at) => match root_of.get(&at) {
                     Some(&i) => CallWord::Root(i),

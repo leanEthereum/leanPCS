@@ -6,14 +6,14 @@ public import Membership.Zk.Compose.EndClose.FreshS
 /-!
 # `s` on the honest run
 
-`s` is drawn after `T`'s Merkle-lazy commitment of two attempts (`midWith`), so it is a uniform coordinate except
-with probability `commitBoundF` and `(N + 2^33 + 1) / 2^512` (`commit_chal_le`), from states of the
-size the run's calls before it give (the first phase's `Q`, the index's commitment, `W`'s two attempts, `α`'s chain).
+`s` is drawn after `T`'s Merkle-lazy commitment (`midWith`), so it is a uniform coordinate except with probability
+`commitBoundF` and `(N + 2^33 + 1) / 2^512` (`commit_chal_le`), from states of the size the run's calls before it give
+(the first phase's `Q`, the index's commitment, `W`'s commitment, `α`'s chain).
 
 * `pr_preA_s_le`: the decision not constant and `s` in a set `Bad α` of uniform probability `δ`, within
   `commitBoundF … (sCalls Q) + (sCalls Q + 2^33 + 1) / 2^512 + δ`; `commitBoundF_s_le`: at most
-  `2^-117 + Q / 2^198` for `Q < 2^197`.
-* `freshS`: `FreshS` proved, `s ∈ K` within `runError Q`.
+  `(Q + 2^35) / 2^315`.
+* `freshS`: `FreshS` proved, `s ∈ K` within `sError Q`.
 -/
 
 @[expose] public section
@@ -24,34 +24,29 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open LeanPcs.Zk (LSpec LazyCommitted Pick RomCache RomSim Sized attemptBound attemptBound_le attemptErrorTight callCost
-    chain exists_ext length_of_mem_support_draws natCast_div_two_pow oodCoord prEvent_oodCoord_inK runS runS_bind
-    runS_pure sized_init sized_of_mem_support_runS)
+open LeanPcs.Zk (LSpec LazyCommitted Pick RomCache RomSim Sized callCost chain exists_ext natCast_div_two_pow runS
+    runS_bind runS_pure sized_init sized_of_mem_support_runS)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
-/-- **Two attempts of a Merkle-lazy commitment cost at most `2^33` entries.** -/
-theorem lazyCommit_two_cost {L : ZkLayout} {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
-    (m₁ m₂ : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m₁, m₂]) callCost (2 ^ 33) := by
-  rw [lazyCommit_cons lazyOps pick hv m₁ [m₂]]
-  refine ((lazyCommit_callCost hv pick m₁).bind (b := 2 ^ 32) fun res ↦ ?_).mono (by norm_num)
-  rcases res with _ | c
-  · exact lazyCommit_callCost hv pick m₂
-  · exact Common.isWeightBound_pure _ _ _
+/-- **A Merkle-lazy commitment costs at most `2^33` entries.** -/
+theorem lazyCommit_cost_le {L : ZkLayout} {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
+    (m : Vector K (2 ^ (n + 2))) :
+    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate m) callCost (2 ^ 33) :=
+  (lazyCommit_callCost hv pick m).mono (by norm_num)
 
-/-- **A challenge drawn after a commitment of two attempts**, from states of size at most `N`, falls in a set `Bad`
-with probability at most `commitBoundF`, `(N + 2^33 + 1) / 2^512`, plus a uniform coordinate's. -/
+/-- **A challenge drawn after a commitment**, from states of size at most `N`, falls in a set `Bad` with probability at
+most `commitBoundF`, `(N + 2^33 + 1) / 2^512`, plus a uniform coordinate's. -/
 theorem commit_chal_le {L : ZkLayout} {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c) (hok : SimOk s c)
     {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
-    (m₁ m₂ : Vector K (2 ^ (n + 2))) {st : Spec.Bytes} (hst : st.length = 40) (Bad : E → Prop) {δ : ℝ≥0∞}
+    (m : Vector K (2 ^ (n + 2))) {st : Spec.Bytes} (hst : st.length = 40) (Bad : E → Prop) {δ : ℝ≥0∞}
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] ≤ δ) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m₁, m₂] >>= fun made ↦
-        ((⟨st, []⟩ : Chain).absorb (Spec.LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root ++
-          Spec.elementBytes (made.getD (LazyCommitted.none n)).commitment.oodValue)).sampleWith lazyOps.perm) s c}[
+    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate m >>= fun made ↦
+        ((⟨st, []⟩ : Chain).absorb
+          (Spec.LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).sampleWith lazyOps.perm) s c}[
         Bad w.1.1.1] ≤
-      commitBoundF n (n - 4 + logInvRate) N + (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
+      commitBoundF (n - 4 + logInvRate) N + (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
   rw [runS_bind]
   refine (prEvent_bind_le_prEvent_add _ _
     (fun w ↦ (w.1.1 = none ∨ ∃ C, w.1.1 = some C ∧ ¬ ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)) ∨
@@ -59,7 +54,7 @@ theorem commit_chal_le {L : ZkLayout} {N : Nat} {s : RomSim} {c : RomCache} (h :
         Sized (N + 2 ^ 33) w.1.2 w.2)) _
     (ε := ((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) fun w hw ↦ ?_).trans
       (add_le_add ((prEvent_le_of_support _ _ _ fun w hws hn ↦ ?_).trans
-        (commit_readyF_le h hok hv pick m₁ m₂ hst)) le_rfl)
+        (commit_readyF_le h hv pick m hst)) le_rfl)
   · rw [not_or] at hw
     obtain ⟨hw, hok', hsz⟩ := And.intro hw.1 (not_not.mp hw.2)
     obtain ⟨C, hC⟩ := Option.ne_none_iff_exists'.mp fun hn ↦ hw (Or.inl hn)
@@ -67,12 +62,12 @@ theorem commit_chal_le {L : ZkLayout} {N : Nat} {s : RomSim} {c : RomCache} (h :
       by_contra hn
       exact hw (Or.inr ⟨C, hC, hn⟩)
     rw [hC, Option.getD_some]
-    refine (prEvent_chal_le hst _ _ hr Bad).trans (add_le_add ?_ hB)
+    refine (prEvent_chal_le hst _ hr Bad).trans (add_le_add ?_ hB)
     exact ENNReal.div_le_div_right (by exact_mod_cast Nat.add_le_add_right hsz.1 1) _
   · rcases hn with hn | hn
     · exact hn
     · exact absurd ⟨simOk_of_mem_support_runS _ hok w hws,
-        sized_of_mem_support_runS _ (lazyCommit_two_cost hv pick m₁ m₂) h w hws⟩ hn
+        sized_of_mem_support_runS _ (lazyCommit_cost_le hv pick m) h w hws⟩ hn
 
 section W
 
@@ -117,16 +112,6 @@ theorem wValidL : wZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl
 
 /-! ## Steps and events -/
 
-/-- A coin's value is one the coins give. -/
-theorem mem_support_runS_liftCoins_val {α : Type} {coins : Rpm.Coins α} {σ : RomSim} {c : RomCache}
-    {w : (α × RomSim) × RomCache} (hw : w ∈ support (runS (lazyOps.lift (Rpm.liftCoins coins)) σ c)) :
-    w.1.1 ∈ support coins.toProbComp := by
-  have h : runS (lazyOps.lift (Rpm.liftCoins coins)) σ c = (fun a ↦ ((a, σ), c)) <$> coins.toProbComp :=
-    runS_liftCoins coins σ c
-  rw [h, support_map] at hw
-  obtain ⟨a, ha, rfl⟩ := hw
-  exact ha
-
 /-- An event after a step that implies one of the step's. -/
 theorem pr_bind_le_of_support {α β : Type} (mx : ProbComp α) (f : α → ProbComp β) (p : α → Prop) (q : β → Prop)
     (h : ∀ a, ∀ b ∈ support (f a), q b → p a) :
@@ -167,7 +152,7 @@ section T
 /-- `T`'s layout admits its shape. -/
 theorem tValidL : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
 
-/-- **`s` after `T`'s masks, its two attempts and the chain state `⟨st, []⟩`**: from states of size at most `N`, an
+/-- **`s` after `T`'s masks, its commitment and the chain state `⟨st, []⟩`**: from states of size at most `N`, an
 event that implies `P s` has probability at most `commitBoundF`, the calls' term and a uniform coordinate's of
 `P`. -/
 theorem pr_tChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Sized N σ c) (hok : SimOk σ c)
@@ -175,14 +160,13 @@ theorem pr_tChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     (Ev : (γ × RomSim) × RomCache → Prop) (P : E → Prop) {δ : ℝ≥0∞}
     (hK : ∀ made sc σ' c', ∀ z ∈ support (runS (K' made sc) σ' c'), Ev z → P sc.1)
     (hB : Pr{let y ← $ᵗ Common.KState320}[P (shakeCoord (state320Equiv.symm y))] ≤ δ) :
-    Pr{let z ← runS (lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2)))) >>=
+    Pr{let z ← runS (lazyOps.lift (Rpm.liftCoins (uniformTable (tDataVars + 2))) >>=
         fun tMasks ↦ lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks >>=
         fun made ↦ embedE (((⟨st, []⟩ : Chain).absorb
-          (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root ++
-            Spec.elementBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue)).sampleWith
+          (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).sampleWith
               envOps.perm) >>=
         fun sc ↦ K' made sc) σ c}[Ev z] ≤
-      commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) N +
+      commitBoundF (tDataVars - 4 + Spec.Frame.logInvRate) N +
         (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
   rw [runS_bind]
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun zt hzt ↦ ?_
@@ -190,12 +174,7 @@ theorem pr_tChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     have := sized_of_mem_support_runS _ (lift_liftCoins_cost _) hσ zt hzt
     rwa [Nat.add_zero] at this
   have hok' : SimOk zt.1.2 zt.2 := simOk_of_mem_support_runS _ hok zt hzt
-  have hlen : zt.1.1.length = 2 := length_of_mem_support_draws _ _ _ (mem_support_runS_liftCoins_val hzt)
-  obtain ⟨m₁, m₂, hm⟩ : ∃ m₁ m₂, zt.1.1 = [m₁, m₂] := by
-    match zt.1.1, hlen with
-    | [a, b], _ => exact ⟨a, b, rfl⟩
-  rw [hm]
-  refine le_trans ?_ (commit_chal_le hsz hok' tValidL (fakePick tZkLayout tDataVars) m₁ m₂ hst P hB)
+  refine le_trans ?_ (commit_chal_le hsz hok' tValidL (fakePick tZkLayout tDataVars) zt.1.1 hst P hB)
   rw [runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun w _ ↦ ?_
   rw [runS_bind, embedE_sampleWith_lazy]
@@ -264,7 +243,7 @@ theorem pr_preA_le_of_start (start : OracleComp ESpec GoodStart) (Q : Nat)
   · exact h
   · exact absurd h hc
 
-/-- The calls before `s`: the first phase's, the index's commitment, `W`'s two attempts and `α`'s chain. -/
+/-- The calls before `s`: the first phase's, the index's commitment, `W`'s commitment and `α`'s chain. -/
 def sCalls (Q : Nat) : Nat := Q + indexCommitCalls + 2 ^ 33 + (labelBlocks + 1)
 
 /-- **`s` on the honest run of `hybT2`**: after a first phase of at most `Q` calls, the decision is not constant and
@@ -275,7 +254,7 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
     (hB : ∀ a, Pr{let y ← $ᵗ Common.KState320}[Bad a (shakeCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let z ← runS (preAWith wCommitLazy start) (Common.SimState.init Common.KState320.zero) ∅}[
       ¬ IsConst z.1.1.g ∧ Bad z.1.1.m.alpha z.1.1.m.s] ≤
-        commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) +
+        commitBoundF (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) +
           (((sCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
   refine pr_preA_le_of_start start Q hQ _ (fun z he ↦ he.1) fun zg hzg hg hc hrel ↦ ?_
   unfold preAFrom midWith padL
@@ -292,16 +271,10 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
   have hokp : SimOk zp.1.2 zp.2 := simOk_of_mem_support_runS _ hoki zp hzp
   refine pr_step _ _ _ _ _ fun zw hzw ↦ ?_
   have hw := sized_of_mem_support_runS _
-    (lift_liftCoins_cost (draws zkAttempts (uniformTable (wDataVars + 2)))) hp zw hzw
+    (lift_liftCoins_cost (uniformTable (wDataVars + 2))) hp zw hzw
   have hokw : SimOk zw.1.2 zw.2 := simOk_of_mem_support_runS _ hokp zw hzw
-  have hlen : zw.1.1.length = 2 := length_of_mem_support_draws _ _ _ (mem_support_runS_liftCoins_val hzw)
-  obtain ⟨m₁, m₂, hm⟩ : ∃ m₁ m₂, zw.1.1 = [m₁, m₂] := by
-    match zw.1.1, hlen with
-    | [a, b], _ => exact ⟨a, b, rfl⟩
   refine pr_step _ _ _ _ _ fun zc hzc ↦ ?_
-  have hcm := sized_of_mem_support_runS _
-    (show Common.QueryCostAtMost (wCommitLazy zw.1.1) callCost (2 ^ 33) by
-      rw [hm]; exact lazyCommit_two_cost wValidL _ m₁ m₂) hw zc hzc
+  have hcm := sized_of_mem_support_runS _ (lazyCommit_cost_le wValidL _ zw.1.1) hw zc hzc
   have hokc : SimOk zc.1.2 zc.2 := simOk_of_mem_support_runS _ hokw zc hzc
   refine pr_step _ _ _ _ _ fun za hza ↦ ?_
   have ha := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ (alphaE_cost _ _ _)) hcm za hza
@@ -326,75 +299,35 @@ theorem one_div_two_pow (k : Nat) : (1 : ℝ≥0∞) / 2 ^ k = ENNReal.ofReal (1
   rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_one, ENNReal.ofReal_pow (by norm_num),
     ENNReal.ofReal_ofNat]
 
-/-- `attemptBoundF` is `attemptBound` and the family's terms, at `T`'s shape. -/
-theorem attemptBoundF_t (M : Nat) : attemptBoundF 26 23 M = attemptBound 26 23 M +
-    ENNReal.ofReal (((3 * M + 2 * 2 ^ 23 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) := by
-  rw [ENNReal.ofReal_add (by positivity) (by positivity), ← natCast_div_two_pow, ← one_div_two_pow]
-  unfold attemptBoundF attemptBound
-  ring
+/-- `commitBoundF` as a real. -/
+theorem commitBoundF_eq (h N : Nat) : commitBoundF h N =
+    ENNReal.ofReal ((h : ℝ) * (((N + 2 ^ h + 1 : ℕ) : ℝ) / 2 ^ 320) + ((3 * N + 2 * 2 ^ h + 2 : ℕ) : ℝ) / 2 ^ 320) := by
+  unfold commitBoundF
+  rw [natCast_div_two_pow, natCast_div_two_pow, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity),
+    ← ENNReal.ofReal_add (by positivity) (by positivity)]
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 400 in
-/-- **`T`'s `commitBoundF` in closed form**: for a first phase of fewer than `2^197` calls, at most
-`169 / 2^129 + Q / 2^198` (`3 · 28 / 2^128` for the out-of-domain coordinates). -/
-theorem commitBoundF_s_le {Q : Nat} (hQ : Q < 2 ^ 197) :
-    commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) ≤
-      ENNReal.ofReal (169 / 2 ^ 129 + Q / 2 ^ 198) := by
-  have hh : tDataVars - 4 + Spec.Frame.logInvRate = 23 := rfl
-  have hn : tDataVars = 26 := rfl
-  rw [hh, hn]
-  have hl : (labelBlocks : ℝ) ≤ 2 := by norm_num [labelBlocks]
+/-- **`commitBoundF` at `T`'s and `W`'s heights in closed form**: at most `(N + 2^25) / 2^315`. -/
+theorem commitBoundF_le {h : Nat} (hh : h = 21 ∨ h = 23) (N : Nat) :
+    commitBoundF h N ≤ ENNReal.ofReal (((N : ℝ) + 2 ^ 25) / 2 ^ 315) := by
+  rw [commitBoundF_eq]
+  refine ENNReal.ofReal_le_ofReal ?_
+  have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
+  rcases hh with rfl | rfl <;> push_cast <;> linarith
+
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 400 in
+/-- **`T`'s `commitBoundF` in closed form**: at most `(Q + 2^35) / 2^315`. -/
+theorem commitBoundF_s_le (Q : Nat) :
+    commitBoundF (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) ≤
+      ENNReal.ofReal (((Q : ℝ) + 2 ^ 35) / 2 ^ 315) := by
+  refine (commitBoundF_le (.inr rfl) _).trans (ENNReal.ofReal_le_ofReal ?_)
   have hN : ((sCalls Q : ℕ) : ℝ) ≤ Q + 2 ^ 34 := by
     unfold sCalls indexCommitCalls labelBlocks
     push_cast
     linarith
-  generalize sCalls Q = N at hN
-  have hQr : (Q : ℝ) < 2 ^ 197 := by exact_mod_cast hQ
-  have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
-  have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
-  have a : ∀ M, attemptBound 26 23 M ≤ ENNReal.ofReal (attemptErrorTight 26 M) := fun _ ↦
-    attemptBound_le (by norm_num) (by norm_num)
-  have a1 : attemptBound 26 23 N ≤ 1 := by
-    refine (a N).trans (ENNReal.ofReal_le_one.mpr ?_)
-    unfold attemptErrorTight
-    push_cast
-    linarith
-  have t0 : ∀ M, 0 ≤ attemptErrorTight 26 M := fun M ↦ by unfold attemptErrorTight; positivity
-  have d0 : ∀ M : ℕ, (0 : ℝ) ≤ ((3 * M + 2 * 2 ^ 23 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192 := fun M ↦ by
-    positivity
-  unfold commitBoundF
-  calc attemptBoundF 26 23 N + attemptBound 26 23 N *
-        (attemptBoundF 26 23 (N + 2 ^ 32) + attemptBound 26 23 (N + 2 ^ 32))
-      ≤ attemptBoundF 26 23 N + (attemptBoundF 26 23 (N + 2 ^ 32) + attemptBound 26 23 (N + 2 ^ 32)) := by
-        gcongr
-        exact mul_le_of_le_one_left' a1
-    _ ≤ ENNReal.ofReal (attemptErrorTight 26 N) +
-          ENNReal.ofReal (((3 * N + 2 * 2 ^ 23 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) +
-          (ENNReal.ofReal (attemptErrorTight 26 (N + 2 ^ 32)) +
-            ENNReal.ofReal (((3 * (N + 2 ^ 32) + 2 * 2 ^ 23 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) +
-            ENNReal.ofReal (attemptErrorTight 26 (N + 2 ^ 32))) := by
-        rw [attemptBoundF_t, attemptBoundF_t]
-        gcongr <;> exact a _
-    _ = ENNReal.ofReal (attemptErrorTight 26 N + (((3 * N + 2 * 2 ^ 23 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) +
-          (attemptErrorTight 26 (N + 2 ^ 32) +
-            (((3 * (N + 2 ^ 32) + 2 * 2 ^ 23 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) +
-            attemptErrorTight 26 (N + 2 ^ 32))) := by
-        rw [← ENNReal.ofReal_add (t0 _) (d0 _), ← ENNReal.ofReal_add (t0 _) (d0 _),
-          ← ENNReal.ofReal_add (add_nonneg (t0 _) (d0 _)) (t0 _),
-          ← ENNReal.ofReal_add (add_nonneg (t0 _) (d0 _)) (add_nonneg (add_nonneg (t0 _) (d0 _)) (t0 _))]
-    _ ≤ ENNReal.ofReal (169 / 2 ^ 129 + Q / 2 ^ 198) := by
-        refine ENNReal.ofReal_le_ofReal ?_
-        unfold attemptErrorTight
-        push_cast
-        linarith
-
-/-- **`sError` is at least `1` from `2^197` calls on.** -/
-theorem one_le_sError {Q : Nat} (hbig : 2 ^ 197 ≤ Q) : (1 : ℝ) ≤ (sError Q : ℝ) := by
-  have hQr : (2 : ℝ) ^ 197 ≤ Q := by exact_mod_cast hbig
-  have h : (1 : ℝ) ≤ Q / 2 ^ 197 := by rw [le_div_iff₀ (by positivity)]; linarith
-  unfold sError
-  push_cast
-  have : (0 : ℝ) ≤ 86 / 2 ^ 128 := by positivity
+  rw [div_le_div_iff_of_pos_right (by positivity)]
   linarith
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
@@ -410,12 +343,12 @@ theorem sCallsTerm_le (Q : Nat) :
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
-/-- **`s`'s bound for `FreshS`**: for a first phase of fewer than `2^197` calls, `commitBoundF` at `T`'s shape, the
-calls' term and a coordinate in `K` are within `sError Q`. -/
-theorem sBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
-    commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) +
+/-- **`s`'s bound for `FreshS`**: `commitBoundF` at `T`'s shape, the calls' term and a coordinate in `K` are within
+`sError Q`. -/
+theorem sBound_le (Q : Nat) :
+    commitBoundF (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) +
         (((sCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + 1 / 2 ^ 128) ≤ ENNReal.ofReal (sError Q) := by
-  refine (add_le_add (commitBoundF_s_le hQ) (add_le_add (sCallsTerm_le Q) (one_div_two_pow 128).le)).trans ?_
+  refine (add_le_add (commitBoundF_s_le Q) (add_le_add (sCallsTerm_le Q) (one_div_two_pow 128).le)).trans ?_
   rw [← ENNReal.ofReal_add (by positivity) (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity)]
   refine ENNReal.ofReal_le_ofReal ?_
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
@@ -427,10 +360,8 @@ theorem sBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
 theorem freshS : FreshS := by
   intro start Q hQ
   rw [pr_preL_sInK, pr_runRom]
-  by_cases hbig : 2 ^ 197 ≤ Q
-  · exact (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr (one_le_sError hbig))
-  · exact (pr_preA_s_le start Q hQ (fun _ s ↦ s ∈ Set.range (algebraMap K E))
-      fun _ ↦ prEvent_shakeCoord_range_le).trans (sBound_le (not_le.mp hbig))
+  exact (pr_preA_s_le start Q hQ (fun _ s ↦ s ∈ Set.range (algebraMap K E))
+    fun _ ↦ prEvent_shakeCoord_range_le).trans (sBound_le Q)
 
 end W2
 

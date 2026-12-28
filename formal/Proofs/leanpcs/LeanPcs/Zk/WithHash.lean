@@ -9,8 +9,8 @@ public import LeanPcs.Natural
 
 The statement's prover and verifier hash the leaves and the nodes of their Merkle trees with
 SHAKE256-320 over the permutation they are given. Here that hash is a call `H` of its own, beside
-the permutation `π`, which still computes the out-of-domain point (Keccak-256) and the claim's
-seed (SHAKE256-320 of the claim's bytes, then one permutation), runs the duplex and grinds.
+the permutation `π`, which still computes the claim's seed (SHAKE256-320 of the claim's bytes,
+then one permutation), runs the duplex and grinds.
 
 * `levelsH`, `buildTreeH`, `runFromH`: the prover's trees and its run.
 * `climbLevelsH`, `openH`, `runH`, `verifyFoldsH`: the verifier's run.
@@ -29,7 +29,7 @@ open Spec.LeanPcs.Prover
 namespace LeanPcs
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
+  findNonceBelow_natural arrayMapM_natural claimSeedWith_natural)
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
@@ -113,10 +113,8 @@ def verifyFoldsH (shape : Shape) (commitment : Commitment) (claim : PcsClaim sha
     (proof : Proof) : M (Option (List E)) :=
   match ladder shape.n shape.logInvRate with
   | some levels@(first :: _) => do
-    let oodPoint ← oodPointWith π shape commitment.root
     let seed ← claimSeedWith π shape commitment claim
-    let program :=
-      Spec.LeanPcs.verifyWhir levels shape.n claim.point.toList claim.value oodPoint commitment.oodValue
+    let program := Spec.LeanPcs.verifyWhir levels shape.n claim.point.toList claim.value
     let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes, shape.lanes)]
     match ← runH H π program ⟨⟨seed, [], none⟩, proof, roots⟩ with
     | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
@@ -178,33 +176,23 @@ def commitH (shape : Shape) (words : Vector K (2 ^ shape.n)) : M (Option (Commit
   let some (first :: _) := ladder shape.n shape.logInvRate | pure none
   let tree ← buildTreeH H (levelHeight shape.n first.whir)
     (stackWordFast shape.n shape.logInvRate words.toArray)
-  let oodPoint ← oodPointWith π shape tree.root
-  let oodValue := multilinearEval (words.toList.map ofK) oodPoint
-  return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
+  return some ⟨words, ⟨tree.root⟩, tree⟩
 
 /-- `Prover.prove` with the Merkle digests `H`. -/
 def proveH {shape : Shape} (committed : Committed shape) (point : Vector E shape.n) (fuel : Nat) :
     M (Option Proof) := do
   let some levels := ladder shape.n shape.logInvRate | pure none
   let claim := committed.claimAt point
-  let oodPoint ← oodPointWith π shape committed.commitment.root
   let seed ← claimSeedWith π shape committed.commitment claim
-  let verifier :=
-    Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
-  let prover := proveWhir levels shape.n committed.words.toArray point.toList oodPoint
+  let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
+  let prover := proveWhir levels shape.n committed.words.toArray point.toList
   runFromH H π fuel verifier (some prover) ⟨seed, [], none⟩ [(committed.tree, shape.lanes)]
 
 /-- `Prover.Zk.commit` with the tree's digests `H`. -/
-def Zk.commitH {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
-    List (Vector K (2 ^ (n + 2))) → M (Option (Committed ⟨n + 2, logInvRate⟩))
-  | [] => pure none
-  | masks :: rest => do
-    if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
-    let some committed ← Prover.commitH H π ⟨n + 2, logInvRate⟩ (Spec.LeanPcs.Zk.table data masks)
-      | pure none
-    let oodPoint ← oodPointWith π ⟨n + 2, logInvRate⟩ committed.commitment.root
-    if oodPoint.all fun x ↦ !inK x then return some committed
-    Zk.commitH logInvRate data rest
+def Zk.commitH {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n))
+    (masks : Vector K (2 ^ (n + 2))) : M (Option (Committed ⟨n + 2, logInvRate⟩)) := do
+  if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
+  Prover.commitH H ⟨n + 2, logInvRate⟩ (Spec.LeanPcs.Zk.table data masks)
 
 /-- `Prover.Zk.prove` with the Merkle digests `H`, of the prover's trees and of the verifier's
 run. -/
@@ -306,7 +294,7 @@ theorem runFrom_eq_runFromH {A B : Type} (P : VerifierProgram A) :
 
 /-- The statement's `Prover.commit` is `commitH` at SHAKE256-320 over `π`. -/
 theorem commit_eq_commitH (shape : Shape) (words : Vector K (2 ^ shape.n)) :
-    Spec.LeanPcs.Prover.commit π shape words = commitH (shake256_320With π) π shape words := by
+    Spec.LeanPcs.Prover.commit π shape words = commitH (shake256_320With π) shape words := by
   simp only [Spec.LeanPcs.Prover.commit, commitH, buildTreeM_eq_buildTreeH]
   rfl
 
@@ -319,14 +307,10 @@ theorem prove_eq_proveH {shape : Shape} (committed : Committed shape) (point : V
 
 /-- **The statement's commitment in the layout** is `Zk.commitH` at SHAKE256-320 over `π`. -/
 theorem Zk.commit_eq_commitH {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n))
-    (masks : List (Vector K (2 ^ (n + 2)))) :
+    (masks : Vector K (2 ^ (n + 2))) :
     Zk.commit π logInvRate data masks =
-      Zk.commitH (shake256_320With π) π logInvRate data masks := by
-  induction masks with
-  | nil => rfl
-  | cons masks rest ih =>
-    simp only [Zk.commit, Zk.commitH, Prover.commit_eq_commitH, ih]
-    rfl
+      Zk.commitH (shake256_320With π) logInvRate data masks := by
+  simp only [Zk.commit, Zk.commitH, Prover.commit_eq_commitH]
 
 /-- **The statement's opening in the layout** is `Zk.proveH` at SHAKE256-320 over `π`. -/
 theorem Zk.prove_eq_proveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩)
@@ -426,9 +410,8 @@ theorem verifyFoldsH_natural (shape : Shape) (commitment : Commitment) (claim : 
       verifyFoldsH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) shape commitment claim proof := by
   unfold verifyFoldsH
   split
-  · simp only [hbind, oodPointWith_natural φ hpure hbind, claimSeedWith_natural φ hpure hbind,
-      runH_natural φ hpure hbind]
-    refine bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun r ↦ ?_
+  · simp only [hbind, claimSeedWith_natural φ hpure hbind, runH_natural φ hpure hbind]
+    refine bind_congr fun _ ↦ bind_congr fun r ↦ ?_
     split <;> exact hpure _
   · exact hpure _
 
@@ -483,10 +466,10 @@ theorem runFromH_natural (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
 
 /-- A monad morphism commutes with the commitment. -/
 theorem commitH_natural (shape : Shape) (words : Vector K (2 ^ shape.n)) :
-    φ (commitH H π shape words) = commitH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) shape words := by
+    φ (commitH H shape words) = commitH (fun x ↦ φ (H x)) shape words := by
   unfold commitH
   split
-  · simp only [hbind, hpure, buildTreeH_natural φ hpure hbind, oodPointWith_natural φ hpure hbind]
+  · simp only [hbind, hpure, buildTreeH_natural φ hpure hbind]
   · exact hpure _
 
 /-- A monad morphism commutes with the opening. -/
@@ -496,29 +479,18 @@ theorem proveH_natural {shape : Shape} (committed : Committed shape) (point : Ve
       proveH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed point fuel := by
   unfold proveH
   split
-  · simp only [hbind, oodPointWith_natural φ hpure hbind, claimSeedWith_natural φ hpure hbind,
-      runFromH_natural φ hpure hbind]
+  · simp only [hbind, claimSeedWith_natural φ hpure hbind, runFromH_natural φ hpure hbind]
   · exact hpure _
 
 /-- **A monad morphism commutes with the commitment in the layout.** -/
-theorem Zk.commitH_natural {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
-    ∀ masks : List (Vector K (2 ^ (n + 2))),
-    φ (Zk.commitH H π logInvRate data masks) =
-      Zk.commitH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) logInvRate data masks
-  | [] => hpure _
-  | masks :: rest => by
-    simp only [Zk.commitH]
-    split
-    · exact hpure _
-    · simp only [hbind, Prover.commitH_natural φ hpure hbind]
-      refine bind_congr fun c ↦ ?_
-      rcases c with _ | committed
-      · exact hpure _
-      · simp only [hbind, oodPointWith_natural φ hpure hbind]
-        refine bind_congr fun z ↦ ?_
-        split
-        · exact hpure _
-        · exact Zk.commitH_natural logInvRate data rest
+theorem Zk.commitH_natural {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n))
+    (masks : Vector K (2 ^ (n + 2))) :
+    φ (Zk.commitH H logInvRate data masks) =
+      Zk.commitH (fun x ↦ φ (H x)) logInvRate data masks := by
+  simp only [Zk.commitH]
+  split
+  · exact hpure _
+  · exact Prover.commitH_natural φ hpure hbind H _ _
 
 /-- **A monad morphism commutes with the opening in the layout.** -/
 theorem Zk.proveH_natural {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩)

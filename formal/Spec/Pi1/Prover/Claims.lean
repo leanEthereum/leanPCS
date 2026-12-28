@@ -22,11 +22,10 @@ namespace Spec.Pi1.Prover
 
 open Spec.Field Spec.Keccak Spec.LeanIsa Spec.KeccakVm
 
-/-- **What `reduce_combined` leaves** (`Combined` in `verifier.rs`): the roots and out-of-domain answers, the number of
-relations, one combined claim a commitment, the stacks' layouts, the ring switch's map and the batch's `λ`. -/
+/-- **What `reduce_combined` leaves** (`Combined` in `verifier.rs`): the roots, the number of relations, one combined
+claim a commitment, the stacks' layouts, the ring switch's map and the batch's `λ`. -/
 structure CombinedOut (S : Type) where
   roots : (S × S) × (S × S)
-  oods : S × S
   relations : Nat
   combined : List (Commitment × Combined S)
   layouts : List (Commitment × StackLayout)
@@ -55,7 +54,6 @@ def reduceCombined (shape : Shape) (publicWords : List S) : M (CombinedOut S) :=
     (List.range (r + 1)).mapM fun b ↦ bits count b 1
   -- 1. `C1`'s commitment, then one wide draw: `α`'s `c`, `β`, `γ`, Flock's first eq coordinate.
   let root1 ← nextRoot
-  let ood1 ← nextScalar
   let bus ← sampleWide 4
   let (c, beta, gamma, eqFirst) := (bus[0]!, bus[1]!, bus[2]!, bus[3]!)
   let alphas ← squares c 4
@@ -64,7 +62,6 @@ def reduceCombined (shape : Shape) (publicWords : List S) : M (CombinedOut S) :=
   let (flockPoint, flockSlices) ← verifyWalked (keccakR1csLogSize + heights.getD opSha3 0) skip eqFirst
   -- 3. `C2`'s commitment, then one wide draw: `t`, the map's `f_0 … f_3`.
   let root2 ← nextRoot
-  let ood2 ← nextScalar
   let pointDraw ← sampleWide 5
   let t := pointDraw[0]!
   let w ← digits t (max h (rW + 4) + 2)
@@ -151,7 +148,7 @@ def reduceCombined (shape : Shape) (publicWords : List S) : M (CombinedOut S) :=
   let combined ← commitments.filterMapM fun commitment ↦ do
     pure ((← combine relations.toList commitment rho).map (commitment, ·))
   let layouts := stackLayouts shape (c2Columns h constraintChunks leafChunks.toList)
-  pure ⟨(root1, root2), (ood1, ood2), relations.size, combined, layouts, ringMap, lambda⟩
+  pure ⟨(root1, root2), relations.size, combined, layouts, ringMap, lambda⟩
 
 end Generic
 

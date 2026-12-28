@@ -13,7 +13,7 @@ public import Pi1.Rounds.Batch3
 
 **`piop D hT B P br hr hP : RbrPiop (Code.rounds D.shape) Spec.Bytes Words`**: π1-rec4's round-by-round PIOP
 (`Pi1.Piop.uniPiopK4`) for its identity model `ids4 D hT B P br`, the batch `pairBatchRec3 np`, on the code link's
-rounds (`hr : Code.rounds D.shape = rec4Rounds 7 κ valuesCount np`), read on the chain's words and statements
+rounds (`hr : Code.rounds D.shape = rec4Rounds 6 κ valuesCount np`), read on the chain's words and statements
 (`RbrPiop.onWords`: the statement the public input and round `0`'s six row counts as read). Its first state is round
 `0`'s relation (`piop_pre_nil`).
 
@@ -60,7 +60,7 @@ variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.
   {stack : (s : St4) → Stk → LeanPcs.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
   (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
   {d n degBad np : ℕ} (br : Bridges4 D hT rel B P d n degBad np)
-  (hr : rounds D.shape = rec4Rounds 7 D.κ valuesCount np)
+  (hr : rounds D.shape = rec4Rounds 6 D.κ valuesCount np)
   (hP : ∀ (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
     fd.length = flockEnd D.κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
 
@@ -68,7 +68,7 @@ variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.
 values. -/
 noncomputable def piop : RbrPiop (rounds D.shape) Spec.Bytes Pi1.Sound.Chain.Words :=
   RbrPiop.onWords (RbrPiop.cast hr.symm
-    (uniPiopK4 hT (ids4 D hT B P br) (pairBatchRec3 np) (fun fd x y h ↦ zb_front D fd x y h) hP 7))
+    (uniPiopK4 hT (ids4 D hT B P br) (pairBatchRec3 np) (fun fd x y h ↦ zb_front D fd x y h) hP 6))
     (fun vals ↦ vals.take 6)
 
 /-- **The first state is round `0`'s relation** on `C1`'s words, at the row counts the message carries. -/

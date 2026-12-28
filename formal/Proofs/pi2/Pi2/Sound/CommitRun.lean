@@ -5,11 +5,10 @@ public import Pi2.Sound.NeedsSetup
 /-!
 # An honest commitment, read off the hash answers
 
-leanPCS's honest commitment (`Spec.LeanPcs.Prover.commit`) hashes its leaves (the level-`0` word's rows, SHAKE256-320),
-the tree's nodes (`80` bytes, SHAKE256-320) and its out-of-domain point's coordinates (`54` bytes, Keccak-256).
-**`honestCommitOf A`** recomputes the commitment from hash answers `A` (a transcript's, `PcsUse.answersOf`): the
-leaves' and nodes' answers up to the root, then the point's coordinates. **`leafHeads`**: the leaves' first `40`
-bytes (a chain state's length, `Spec.Pi1.stateBytes`), fixed by the words.
+leanPCS's honest commitment (`Spec.LeanPcs.Prover.commit`) hashes its leaves (the level-`0` word's rows, SHAKE256-320)
+and the tree's nodes (`80` bytes, SHAKE256-320); the commitment is the root. **`honestCommitOf A`** recomputes the
+commitment from hash answers `A` (a transcript's, `PcsUse.answersOf`): the leaves' and nodes' answers up to the root.
+**`leafHeads`**: the leaves' first `40` bytes (a chain state's length, `Spec.Pi1.stateBytes`), fixed by the words.
 -/
 
 @[expose] public section
@@ -55,20 +54,11 @@ def rootOf (height : Nat) (word : Word) : Option Spec.LeanPcs.Digest320 := do
   let levels ← levelsOf A height leaves.toArray
   pure ((levels.toArray.getD height #[]).getD 0 default)
 
-/-- The out-of-domain point of a root (`Spec.LeanPcs.oodPointWith`): coordinate `b` the element of the last `24` bytes
-of
-the Keccak-256 answer at `LeanPcs.oodInput n root b`. -/
-def oodPointOf (shape : Spec.LeanPcs.Shape) (root : Spec.LeanPcs.Digest320) : Option (List E) :=
-  (List.range shape.n).mapM fun b ↦
-    (fun d ↦ LeanPcs.oodCoordinate (LeanPcs.truncate256 d)) <$>
-      A (LeanPcs.oodInput shape.n root b ++ [LeanPcs.keccakTag])
-
 /-- **The honest commitment of `words`, recomputed from the answers `A`.** -/
 def honestCommitOf (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option Spec.LeanPcs.Commitment := do
   let (h, word) ← treeOf shape words
   let root ← rootOf A h word
-  let point ← oodPointOf A shape root
-  pure ⟨root, multilinearEval (words.toList.map ofK) point⟩
+  pure ⟨root⟩
 
 end Pi2.Sound
 

@@ -3,10 +3,10 @@
 //! Keccak VM proof's input and the PCS claims its openings prove. The verifier is recorded for the vector's shape and
 //! setup commitment, then the Rust verifier, its checks held to account, on the proof's input:
 //!
-//! - gives exactly the recorded claims, in order; their commitments are the stream's (`C1`'s and `C2`'s roots and
-//!   out-of-domain answers) and the setup's (`F`);
-//! - on mutations fails a check or gives other claims: a byte of the stream flipped (a row count, a root, an
-//!   out-of-domain answer, scalars a third and half way in, a round of the batching sumcheck, the last bytes), the
+//! - gives exactly the recorded claims, in order; their commitments are the stream's (`C1`'s and `C2`'s roots) and
+//!   the setup's (`F`);
+//! - on mutations fails a check or gives other claims: a byte of the stream flipped (a row count, `C1`'s and `C2`'s
+//!   roots, scalars a third and half way in, a round of the batching sumcheck, the last bytes), the
 //!   public input changed; and the statement (`pcs_statement`) is not that of the claims with one left out or a byte
 //!   flipped.
 //!
@@ -62,8 +62,8 @@ fn replay(v: Vector) {
         v.config
     );
 
-    // The claims' commitments: `C1`'s and `C2`'s roots are the stream's 40 bytes as they are, their out-of-domain
-    // answers the stream's 24 bytes after them (the prover's commitments); the setup's is `F`'s.
+    // The claims' commitments: `C1`'s and `C2`'s roots are the stream's 40 bytes as they are (the prover's
+    // commitments); the setup's is `F`'s.
     assert_eq!(v.claims.len(), 3, "{}: one claim per commitment", v.config);
     for (k, claim) in v.claims.iter().enumerate() {
         let decoded = pcs_claim::lean_pcs::PcsClaim::decode(claim).expect("a well-formed claim");
@@ -73,12 +73,6 @@ fn replay(v: Vector) {
                 &v.calldata[at..at + 40],
                 &decoded.root,
                 "{}: claim {k}'s root is the stream's",
-                v.config
-            );
-            assert_eq!(
-                &v.calldata[at + 40..at + 64],
-                &pcs_claim::element_bytes(decoded.ood),
-                "{}: claim {k}'s out-of-domain answer is the stream's",
                 v.config
             );
         } else {
@@ -96,7 +90,8 @@ fn replay(v: Vector) {
     let mutants = [
         ("a row count", vectors::PI1_STREAM_AT + 3),
         ("C1's root", vectors::PI1_STREAM_AT + 24 + 5),
-        ("C1's out-of-domain answer", vectors::PI1_STREAM_AT + 24 + 32 + 3),
+        ("C1's root's tail", vectors::PI1_STREAM_AT + 24 + 32 + 3),
+        ("C2's root", vectors::PI1_STREAM_AT + recorded.roots_at[1] + 17),
         ("a scalar a third in", vectors::PI1_STREAM_AT + stream_len / 3),
         ("a scalar half way", vectors::PI1_STREAM_AT + stream_len / 2),
         ("a batching round", vectors::PI1_STREAM_AT + stream_len - 200),

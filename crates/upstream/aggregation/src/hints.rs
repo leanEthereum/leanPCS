@@ -392,13 +392,11 @@ pub(super) fn lean_sphincs_hints_at(
 
 // ============================ leanPCS: a claim's hints ============================
 
-/// The guest's `pcs_claim` hints: the root's five lanes (`pcs_root`), then `ood`, the point's coordinates and the
-/// value, one entry each (`pcs_elem`).
+/// The guest's `pcs_claim` hints: the root's five lanes (`pcs_root`), then the point's coordinates and the value, one
+/// entry each (`pcs_elem`).
 pub(super) fn lean_pcs_claim_hints(claim: &lean_pcs_verifier::PcsClaim) -> SubHints {
     let root = claim.commitment.root.words().map(|lane| F192::new(lane, 0, 0));
-    let elements = std::iter::once(&claim.commitment.ood)
-        .chain(&claim.point)
-        .chain([&claim.value]);
+    let elements = claim.point.iter().chain([&claim.value]);
     std::iter::once(("pcs_root", root.to_vec()))
         .chain(elements.map(|&x| ("pcs_elem", vec![from_scalar(x)])))
         .collect()

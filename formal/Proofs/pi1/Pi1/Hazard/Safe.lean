@@ -151,9 +151,9 @@ theorem ends_verifyWalked (κ : ℕ) (c' : E) :
 
 /-- **What the prefix returns**: `outRelsE` of what it read and drew, Flock's point `11 + κ` long. -/
 def NfOut (shape : Shape) (pw : List E) (out : RelsOut E) : Prop :=
-  ∃ (countBits : List (List E)) (root1 : E × E) (ood1 : E) (bus : List E) (fl : List E × List E) (root2 : E × E)
-    (ood2 : E) (pointDraw vals late : List E), fl.1.length = qflockRowBits + kappa shape ∧
-      out = outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late
+  ∃ (countBits : List (List E)) (root1 : E × E) (bus : List E) (fl : List E × List E) (root2 : E × E)
+    (pointDraw vals late : List E), fl.1.length = qflockRowBits + kappa shape ∧
+      out = outRelsE shape pw countBits root1 bus fl root2 pointDraw vals late
 
 -- The normal form's bind chain is deeper than the default recursion depth (512).
 set_option maxRecDepth 100000 in
@@ -169,15 +169,13 @@ theorem nfRels_ends (shape : Shape) (pw : List E) : Ends (nfRels shape pw) (NfOu
       Ends.pure trivial
   refine (ends_mapM hcount _).bind fun countBits _ ↦ ?_
   refine ends_nextRoot.bind fun root1 _ ↦ ?_
-  refine ends_nextScalar.bind fun ood1 _ ↦ ?_
   refine (ends_sampleWide 4).bind fun bus _ ↦ ?_
   refine (ends_verifyWalked _ _).bind fun fl hfl ↦ ?_
   refine ends_nextRoot.bind fun root2 _ ↦ ?_
-  refine ends_nextScalar.bind fun ood2 _ ↦ ?_
   refine (ends_sampleWide 5).bind fun pointDraw _ ↦ ?_
   refine (ends_nextScalars _).bind fun vals _ ↦ ?_
   refine (ends_sampleWide 4).bind fun late _ ↦ ?_
-  exact Ends.pure ⟨countBits, root1, ood1, bus, fl, root2, ood2, pointDraw, vals, late, hfl, rfl⟩
+  exact Ends.pure ⟨countBits, root1, bus, fl, root2, pointDraw, vals, late, hfl, rfl⟩
 
 /-- **The prefix ends well** at a valid shape. -/
 theorem reduceRels_ends (shape : Shape) (hv : shape.validate = true) (pw : List E) :
@@ -349,9 +347,9 @@ theorem ringRel_safe {S : Shape} (t : E) (fp : List E) (hfp : fp.length = qflock
 /-! ## The prefix's output -/
 
 /-- **`outRelsE`, its fields.** -/
-theorem outRelsE_eq (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : E × E) (ood1 : E)
-    (bus : List E) (fl : List E × List E) (root2 : E × E) (ood2 : E) (pointDraw vals late : List E) :
-    outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late =
+theorem outRelsE_eq (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : E × E)
+    (bus : List E) (fl : List E × List E) (root2 : E × E) (pointDraw vals late : List E) :
+    outRelsE shape pw countBits root1 bus fl root2 pointDraw vals late =
       let alphas := squaresE bus[0]! 4
       let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
       let t := pointDraw[0]!
@@ -360,7 +358,7 @@ theorem outRelsE_eq (shape : Shape) (pw : List E) (countBits : List (List E)) (r
       let m := mainRelsE shape pw alphas weights bus[1]! bus[2]! t w vals
       let hr := heapRelationsE shape active weights bus[1]! w m m.relations
       let ringMap := pointDraw.drop 1 ++ [late[2]!, late[3]!]
-      ⟨(root1, root2), (ood1, ood2), hr.1.push ⟨[⟨.qflock, fl.1, ringTwist, 1⟩], targetE fl.2 ringMap⟩,
+      ⟨(root1, root2), hr.1.push ⟨[⟨.qflock, fl.1, ringTwist, 1⟩], targetE fl.2 ringMap⟩,
         stackLayouts shape (c2Columns shape.heap.h (chunks (constraintCount shape)) hr.2.toList), ringMap,
         late[0]!, late[1]!, t, fl.1⟩ := rfl
 
@@ -411,11 +409,11 @@ theorem digitsAt_getD_zero (S : Shape) (t : E) : (digitsAt S t).getD 0 0 = t := 
 
 /-- **The prefix's output at a reference shape**, Flock's point `11 + κ` long, has the prefix's facts. -/
 theorem outRelsE_facts {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) (pw : List E)
-    (countBits : List (List E)) (root1 : E × E) (ood1 : E) (bus : List E) (fl : List E × List E) (root2 : E × E)
-    (ood2 : E) (pointDraw vals late : List E) (hfl : fl.1.length = qflockRowBits + kappa shape) :
-    PrefixFacts shape (outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late) := by
+    (countBits : List (List E)) (root1 : E × E) (bus : List E) (fl : List E × List E) (root2 : E × E)
+    (pointDraw vals late : List E) (hfl : fl.1.length = qflockRowBits + kappa shape) :
+    PrefixFacts shape (outRelsE shape pw countBits root1 bus fl root2 pointDraw vals late) := by
   obtain ⟨hB, hM, hH, hκ⟩ := shape_facts hs
-  have hlay : (outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late).layouts =
+  have hlay : (outRelsE shape pw countBits root1 bus fl root2 pointDraw vals late).layouts =
       layoutsOf shape := by
     rw [outRelsE_eq]
     dsimp only
@@ -452,8 +450,8 @@ theorem mergeSafe_of_ok {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) (pw
     rcases hs with rfl | rfl <;> decide +kernel
   have := reduceRels_ends shape hv pw π c
   rw [h] at this
-  obtain ⟨countBits, root1, ood1, bus, fl, root2, ood2, pointDraw, vals, late, hfl, rfl⟩ := this
-  exact outRelsE_facts hs pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late hfl
+  obtain ⟨countBits, root1, bus, fl, root2, pointDraw, vals, late, hfl, rfl⟩ := this
+  exact outRelsE_facts hs pw countBits root1 bus fl root2 pointDraw vals late hfl
 
 theorem relsWith_run (π : KeccakState → Id KeccakState) (shape : Shape) (iv publicInput stream : Bytes) :
     Id.run (relsWith π shape iv publicInput stream) = Id.run (runC (reduceRels shape (publicWords publicInput) :

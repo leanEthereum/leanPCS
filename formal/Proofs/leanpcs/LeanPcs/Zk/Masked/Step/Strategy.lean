@@ -24,21 +24,18 @@ After the environment's choice, the Merkle-lazy game reads the masks only throug
 prover holds (`Pick`). This module writes it as `LeanPcs.Common.Interactive` wants it: a strategy whose
 secret is the masks, in an environment that never sees them.
 
-* **The moves** (`GMove`): `plant`, answered by the out-of-domain point of the root of a tree
-  planted now, computed twice as `lazyCommit` does; `announce` of the committed value at that
-  point, answered by the environment's point, the claimed value and the out-of-domain point of
-  the opening, or by nothing if the point does not hide the data; and the prover's moves of the
-  opening (`iop`).
-* **The strategy** (`gameStrategy`): for each masks, `plant`, and if the second point has no
-  coordinate in `K`, `announce` then the moves of `tableMoves` on the table that `pick` opens,
-  which end at the first fold challenge of level `0` in `K`.
+* **The moves** (`GMove`): `plant`, a tree planted now, as `lazyCommit` does; `announce` of the
+  commitment, its root, answered by the environment's point and the claimed value, or by nothing
+  if the point does not hide the data; and the prover's moves of the opening (`iop`).
+* **The strategy** (`gameStrategy`): `plant`, `announce`, then the moves of `tableMoves` on the
+  table that `pick` opens, which end at the first fold challenge of level `0` in `K`.
 * **The environment** (`gameMove`, `gameEnv`): the game's own state (`GameState`) with the state of
   the random oracles. It is stated for any way of holding the two random oracles (`RomBase`), the
   state of which is a parameter.
 * **The end** (`gameEnd`): the verifier's run on the driver's proof and the environment's bit.
-* **The factorization** (`inRom_lazyGame`, `lazyWorld_eq_strategyWorld`): the Merkle-lazy world
-  that is false when no commitment is made is the environment's choice, then on admitted layouts
-  the masks, the strategy in the environment and the end.
+* **The factorization** (`inRom_lazyGame`, `lazyWorld_eq_strategyWorld`): the Merkle-lazy world is
+  the environment's choice, then on admitted layouts the masks, the strategy in the environment and
+  the end.
 -/
 
 @[expose] public section
@@ -63,30 +60,25 @@ variable (L) in
 /-- **The prover's moves once the environment's point is known**: none if the point does not
 hide the data, and otherwise the moves of the opening of the table that `pick` opens. -/
 def openingMoves {n : Nat} (pick : Pick n) (logInvRate : Nat) (masks : Vector K (2 ^ (n + 2))) :
-    Option (Vector E n × E × List E) → Rpm.Free (GMove n) GMove.Answer Unit
+    Option (Vector E n × E) → Rpm.Free (GMove n) GMove.Answer Unit
   | none => .pure ()
-  | some (p, value, oodPoint) =>
-    iopMoves (tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (L.point p).toList oodPoint
-      (pick.opened masks oodPoint p value))
+  | some (p, value) =>
+    iopMoves (tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (L.point p).toList
+      (pick.opened masks p value))
 
 variable (L) in
-/-- **The prover's moves on masks whose commitment is accepted**: the value of the committed table
-at the out-of-domain point is announced, then the opening. -/
-def attemptMoves {n : Nat} (pick : Pick n) (logInvRate : Nat) (masks : Vector K (2 ^ (n + 2)))
-    (oodPoint : List E) : Rpm.Free (GMove n) GMove.Answer Unit :=
-  .query (.announce (evalWords (pick.committed masks) oodPoint))
-    (openingMoves L pick logInvRate masks)
+/-- **The prover's moves once the tree is planted**: the commitment is announced, then the
+opening. -/
+def attemptMoves {n : Nat} (pick : Pick n) (logInvRate : Nat) (masks : Vector K (2 ^ (n + 2))) :
+    Rpm.Free (GMove n) GMove.Answer Unit :=
+  .query .announce (openingMoves L pick logInvRate masks)
 
 variable (L) in
-/-- **The Merkle-lazy game as a strategy**, its secret the masks: for each masks a tree is
-planted; if the second out-of-domain point has no coordinate in `K` the commitment is made, at the
-first point, and opened; otherwise the next masks are taken. -/
-def gameStrategy {n : Nat} (pick : Pick n) (logInvRate : Nat) :
-    List (Vector K (2 ^ (n + 2))) → Rpm.Free (GMove n) GMove.Answer Unit
-  | [] => .pure ()
-  | masks :: rest => .query .plant fun z ↦
-    if z.2.all fun x ↦ !inK x then attemptMoves L pick logInvRate masks z.1
-    else gameStrategy pick logInvRate rest
+/-- **The Merkle-lazy game as a strategy**, its secret the masks: a tree is planted, the
+commitment made, and opened. -/
+def gameStrategy {n : Nat} (pick : Pick n) (logInvRate : Nat) (masks : Vector K (2 ^ (n + 2))) :
+    Rpm.Free (GMove n) GMove.Answer Unit :=
+  .query .plant fun _ ↦ attemptMoves L pick logInvRate masks
 
 /-! ## The run in the random-oracle model -/
 
@@ -110,34 +102,26 @@ structure GameState (n : Nat) where
 
 /-- The game's first state: no tree, no commitment, no opening. -/
 def GameState.start (n : Nat) : GameState n :=
-  ⟨#[], ⟨default, 0⟩, none, none, ⟨.fail, ⟨default, [], none⟩, [], [], [], [], false, true, false⟩⟩
+  ⟨#[], ⟨default⟩, none, none, ⟨.fail, ⟨default, [], none⟩, [], [], [], [], false, true, false⟩⟩
 
-/-- **A tree planted**: its levels, and the out-of-domain point of its root, computed twice. -/
-def plantStep (n logInvRate : Nat) :
-    OracleComp LSpec (Array (Array Digest320) × List E × List E) := do
-  let levels ← plantLevels lazyOps (zkHeight n logInvRate)
-  let first ← oodPointWith lazyOps.perm ⟨n + 2, logInvRate⟩ (plantedRoot n logInvRate levels)
-  let second ← oodPointWith lazyOps.perm ⟨n + 2, logInvRate⟩ (plantedRoot n logInvRate levels)
-  pure (levels, first, second)
+/-- **A tree planted**: its levels. -/
+def plantStep (n logInvRate : Nat) : OracleComp LSpec (Array (Array Digest320)) :=
+  plantLevels lazyOps (zkHeight n logInvRate)
 
 variable (L) in
-/-- **The start of an opening**: the out-of-domain point of the commitment's root and the seed of
-the claim. -/
+/-- **The start of an opening**: the seed of the claim. -/
 def openStep (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n) (value : E) :
-    OracleComp LSpec (List E × KeccakState) := do
-  let oodPoint ← oodPointWith lazyOps.perm ⟨n + 2, logInvRate⟩ commitment.root
-  let seed ← claimSeedWith lazyOps.perm ⟨n + 2, logInvRate⟩ commitment ⟨L.point p, value⟩
-  pure (oodPoint, seed)
+    OracleComp LSpec KeccakState :=
+  claimSeedWith lazyOps.perm ⟨n + 2, logInvRate⟩ commitment ⟨L.point p, value⟩
 
 variable (L) in
 /-- **The first state of the Merkle-lazy run of an opening**: the verifier's program, ended at the
 first fold challenge of level `0` in `K` (`stopInK`), the sponge on the seed, the planted tree of
 level `0`, no byte and no move. -/
-def openDriver (n logInvRate : Nat) (levels : Array (Array Digest320)) (commitment : Commitment)
-    (p : Vector E n) (value : E) (oodPoint : List E) (seed : KeccakState) : LazyDriver (List E) :=
-  ⟨stopInK 1 Spec.Verifier.Whir.initialFold
-      (Spec.LeanPcs.verifyWhir (zkLevels n logInvRate) (n + 2) (L.point p).toList value oodPoint
-        commitment.oodValue),
+def openDriver (n logInvRate : Nat) (levels : Array (Array Digest320)) (p : Vector E n)
+    (value : E) (seed : KeccakState) : LazyDriver (List E) :=
+  ⟨stopInK 0 Spec.Verifier.Whir.initialFold
+      (Spec.LeanPcs.verifyWhir (zkLevels n logInvRate) (n + 2) (L.point p).toList value),
     ⟨seed, [], none⟩,
     [(⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩, (⟨n + 2, logInvRate⟩ : Shape).lanes)],
     [], [], [], false, false, false⟩
@@ -156,27 +140,25 @@ def lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n) (val
     | some folds =>
       pure (if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none)
 
-/-- **The environment of the game's moves**, on the game's own state. `plant` plants a tree and
-computes the out-of-domain point of its root twice. `announce` forms the commitment of the last
-planted root and the announced value, runs the environment's choice of the point, and if the
-point hides the data starts the opening of the claim of the data's value. A move of the script is
-answered by `driveLazy`. The masks are read by no move. -/
+/-- **The environment of the game's moves**, on the game's own state. `plant` plants a tree.
+`announce` forms the commitment of the last planted root, runs the environment's choice of the
+point, and if the point hides the data starts the opening of the claim of the data's value. A move
+of the script is answered by `driveLazy`. The masks are read by no move. -/
 def gameMove (choice : EnvChoice L) :
     (q : GMove choice.n) → StateT (GameState choice.n) (OracleComp LSpec) q.Answer
   | .plant => fun g ↦ do
-    let y ← plantStep choice.n choice.logInvRate
-    pure ((y.2.1, y.2.2), { g with levels := y.1 })
-  | .announce oodValue => fun g ↦ do
-    let commitment : Commitment :=
-      ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩
+    let levels ← plantStep choice.n choice.logInvRate
+    pure ((), { g with levels := levels })
+  | .announce => fun g ↦ do
+    let commitment : Commitment := ⟨plantedRoot choice.n choice.logInvRate g.levels⟩
     let pd ← lazyOps.env (choice.choosePoint commitment)
     let value := L.value choice.data pd.1
     if L.hides pd.1 then do
-      let w ← openStep L choice.n choice.logInvRate commitment pd.1 value
-      pure (some (pd.1, value, w.1),
+      let seed ← openStep L choice.n choice.logInvRate commitment pd.1 value
+      pure (some (pd.1, value),
         { g with
           commitment := commitment, decide := some pd.2, claim := some (pd.1, value)
-          driver := openDriver L choice.n choice.logInvRate g.levels commitment pd.1 value w.1 w.2 })
+          driver := openDriver L choice.n choice.logInvRate g.levels pd.1 value seed })
     else
       pure (none, { g with commitment := commitment, decide := some pd.2, claim := none })
   | .iop move => fun g ↦
@@ -209,21 +191,21 @@ def commitTail (choice : EnvChoice L) (pick : Pick choice.n) :
       lazyProve L lazyOps pick choice.logInvRate committed pd.1
         (L.value choice.data pd.1) >>= fun y ↦ lazyOps.env (pd.2 y.1)
 
-/-- **The Merkle-lazy game that is false when no commitment is made**: the environment's choice,
-and on an admitted layout the masks, the commitment and the game after it. -/
+/-- **The Merkle-lazy game**: the environment's choice, and on an admitted layout the masks, the
+commitment and the game after it. -/
 theorem lazyGame_eq_commitTail (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (env : Environment L) :
-    lazyGame false pick env =
+    lazyGame pick env =
       lazyOps.env env >>= fun choice ↦
         if L.Valid choice.n choice.logInvRate then
-          lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
+          lazyOps.lift (Rpm.liftCoins (uniformTable (choice.n + 2))) >>=
             fun masks ↦ lazyCommit lazyOps (pick choice.n choice.data) choice.logInvRate masks >>=
               commitTail choice (pick choice.n choice.data)
         else pure false := by
   unfold lazyGame lazyWorldWith
   refine bind_congr fun choice ↦ ?_
   by_cases hvalid : L.Valid choice.n choice.logInvRate
-  · simp only [hvalid, ↓reduceIte, Bool.false_eq_true]
+  · simp only [hvalid, ↓reduceIte]
     refine bind_congr fun masks ↦ bind_congr fun made ↦ ?_
     cases made <;> rfl
   · simp only [hvalid, ↓reduceIte]
@@ -262,18 +244,18 @@ theorem lazyProve_bind {n logInvRate : Nat} {first : Spec.LeanPcs.Level} {rest :
     (committed : LazyCommitted n) (p : Vector E n) (value : E) (hh : L.hides p = true)
     {β : Type} (F : Option Proof → OracleComp LSpec β) :
     (lazyProve L lazyOps pick logInvRate committed p value >>= fun y ↦ F y.1) =
-      openStep L n logInvRate committed.commitment p value >>= fun w ↦
-        ((tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (L.point p).toList w.1
-          (pick.opened committed.masks w.1 p value)).interp
+      openStep L n logInvRate committed.commitment p value >>= fun seed ↦
+        ((tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (L.point p).toList
+          (pick.opened committed.masks p value)).interp
             (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
-              (openDriver L n logInvRate committed.levels committed.commitment p value w.1 w.2) >>=
+              (openDriver L n logInvRate committed.levels p value seed) >>=
           fun d ↦ lazyEnd L n logInvRate committed.commitment p value d.2 >>= F := by
   have hl : zkLevels n logInvRate = first :: rest := by
     simp only [zkLevels, hladder, Option.getD_some]
   unfold lazyProve
-  simp only [hh, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hladder, bind_assoc, pure_bind,
+  simp only [hh, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hladder, bind_assoc,
     openStep, openDriver, lazyEnd, tableMoves, zkHeight, hl]
-  refine bind_congr fun oodPoint ↦ bind_congr fun seed ↦ bind_congr fun d ↦ ?_
+  refine bind_congr fun seed ↦ bind_congr fun d ↦ ?_
   cases d.2.proof with
   | none => simp only [pure_bind]
   | some proof =>
@@ -284,41 +266,37 @@ theorem lazyProve_bind {n logInvRate : Nat} {first : Spec.LeanPcs.Level} {rest :
 /-- The `plant` move runs `plantStep` and keeps the tree's levels in the game's state. -/
 theorem gameMove_plant_run (choice : EnvChoice L) (g : GameState choice.n) :
     (gameMove choice .plant).run g =
-      plantStep choice.n choice.logInvRate >>= fun y ↦
-        pure ((y.2.1, y.2.2), { g with levels := y.1 }) := rfl
+      plantStep choice.n choice.logInvRate >>= fun levels ↦
+        pure ((), { g with levels := levels }) := rfl
 
 /-- The `announce` move lets the environment choose a point and starts an opening if it hides. -/
-theorem gameMove_announce_run (choice : EnvChoice L) (oodValue : E)
-    (g : GameState choice.n) :
-    (gameMove choice (.announce oodValue)).run g =
-      lazyOps.env (choice.choosePoint
-        ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩) >>= fun pd ↦
+theorem gameMove_announce_run (choice : EnvChoice L) (g : GameState choice.n) :
+    (gameMove choice .announce).run g =
+      lazyOps.env (choice.choosePoint ⟨plantedRoot choice.n choice.logInvRate g.levels⟩) >>=
+        fun pd ↦
         if L.hides pd.1 then
-          openStep L choice.n choice.logInvRate
-            ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩ pd.1
-            (L.value choice.data pd.1) >>= fun w ↦
-            pure (some (pd.1, L.value choice.data pd.1, w.1),
+          openStep L choice.n choice.logInvRate ⟨plantedRoot choice.n choice.logInvRate g.levels⟩
+            pd.1 (L.value choice.data pd.1) >>= fun seed ↦
+            pure (some (pd.1, L.value choice.data pd.1),
               { g with
-                commitment := ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩
+                commitment := ⟨plantedRoot choice.n choice.logInvRate g.levels⟩
                 decide := some pd.2, claim := some (pd.1, L.value choice.data pd.1)
-                driver := openDriver L choice.n choice.logInvRate g.levels
-                  ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩ pd.1
-                  (L.value choice.data pd.1) w.1 w.2 })
+                driver := openDriver L choice.n choice.logInvRate g.levels pd.1
+                  (L.value choice.data pd.1) seed })
         else
           pure (none,
             { g with
-              commitment := ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩
+              commitment := ⟨plantedRoot choice.n choice.logInvRate g.levels⟩
               decide := some pd.2, claim := none }) := rfl
 
-/-- **The game after an accepted commitment is the attempt's moves in the environment, then the
-end**, from a state of the game that holds the planted levels. -/
+/-- **The game after the commitment is the attempt's moves in the environment, then the end**,
+from a state of the game that holds the planted levels. -/
 theorem commitTail_some {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) (pick : Pick choice.n)
-    (masks : Vector K (2 ^ (choice.n + 2))) (oodPoint : List E) (g : GameState choice.n) :
+    (masks : Vector K (2 ^ (choice.n + 2))) (g : GameState choice.n) :
     commitTail choice pick (some ⟨masks, g.levels,
-        ⟨plantedRoot choice.n choice.logInvRate g.levels,
-          evalWords (pick.committed masks) oodPoint⟩⟩) =
-      ((attemptMoves L pick choice.logInvRate masks oodPoint).interp (gameMove choice)).run g >>=
+        ⟨plantedRoot choice.n choice.logInvRate g.levels⟩⟩) =
+      ((attemptMoves L pick choice.logInvRate masks).interp (gameMove choice)).run g >>=
         fun z ↦ gameEnd choice z.2 := by
   obtain ⟨first, rest, hladder, -⟩ := ladder_zkValid hvalid.zk
   rw [attemptMoves, Rpm.Free.interp_query, StateT.run_bind, gameMove_announce_run, commitTail]
@@ -395,68 +373,51 @@ theorem inRom_liftCoins
     rw [h, inRom_bind, StateT.run_bind, hcoin, bind_map_left, Rpm.Coins.toProbComp_query, map_bind]
     exact bind_congr fun r ↦ ih r
 
-/-- **One attempt of the Merkle-lazy commitment in the run**, on an admitted layout: a tree is
-planted, and the commitment is made at the first out-of-domain point if the second has no
-coordinate in `K`; otherwise the next masks are taken. -/
-theorem inRom_lazyCommit_cons (hnote : ∀ leaves, base.note leaves = pure ()) {n logInvRate : Nat}
-    (hvalid : L.Valid n logInvRate) (pick : Pick n) (masks : Vector K (2 ^ (n + 2)))
-    (rest : List (Vector K (2 ^ (n + 2)))) :
-    inRom base (lazyCommit lazyOps pick logInvRate (masks :: rest)) =
-      inRom base (plantStep n logInvRate >>= fun y ↦
-        if (y.2.2.all fun x ↦ !inK x) = true then
-          pure (some ⟨masks, y.1,
-            ⟨plantedRoot n logInvRate y.1, evalWords (pick.committed masks) y.2.1⟩⟩)
-        else lazyCommit lazyOps pick logInvRate rest) := by
+/-- **The Merkle-lazy commitment in the run**, on an admitted layout: a tree is planted, and the
+commitment is its root. -/
+theorem inRom_lazyCommit (hnote : ∀ leaves, base.note leaves = pure ()) {n logInvRate : Nat}
+    (hvalid : L.Valid n logInvRate) (pick : Pick n) (masks : Vector K (2 ^ (n + 2))) :
+    inRom base (lazyCommit lazyOps pick logInvRate masks) =
+      inRom base (plantStep n logInvRate >>= fun levels ↦
+        pure (some ⟨masks, levels, ⟨plantedRoot n logInvRate levels⟩⟩)) := by
   obtain ⟨first, rest', hladder, -⟩ := ladder_zkValid hvalid.zk
   have hmin : ¬(n + 2 < Zk.minVariables) := Nat.not_lt.mpr hvalid.zk.2
   have hh : zkHeight n logInvRate = levelHeight (n + 2) first.whir := by
     simp only [zkHeight, zkLevels, hladder, Option.getD_some, List.head?_cons, Option.map_some]
-  have e : lazyCommit lazyOps pick logInvRate (masks :: rest) =
+  have e : lazyCommit lazyOps pick logInvRate masks =
       lazyOps.note (leafContents (levelHeight (n + 2) first.whir)
         (stackWordFast (n + 2) logInvRate (pick.committed masks).toArray)) >>= fun _ ↦
-        plantStep n logInvRate >>= fun y ↦
-          if (y.2.2.all fun x ↦ !inK x) = true then
-            pure (some ⟨masks, y.1,
-              ⟨plantedRoot n logInvRate y.1, evalWords (pick.committed masks) y.2.1⟩⟩)
-          else lazyCommit lazyOps pick logInvRate rest := by
+        plantStep n logInvRate >>= fun levels ↦
+          pure (some ⟨masks, levels, ⟨plantedRoot n logInvRate levels⟩⟩) := by
     rw [lazyCommit]
-    simp only [hmin, ↓reduceIte, hladder, plantStep, plantedRoot, hh, bind_assoc, pure_bind]
+    simp only [hmin, ↓reduceIte, hladder, plantStep, plantedRoot, hh]
   rw [e, inRom_bind, inRom_note base hnote, pure_bind]
 
 /-- **The Merkle-lazy commitment and the game after it are the strategy in the environment, then
 the end**, in the run, from a state of the game where no commitment was made. -/
 theorem inRom_commitTail (hnote : ∀ leaves, base.note leaves = pure ())
     (choice : EnvChoice L) (hvalid : L.Valid choice.n choice.logInvRate)
-    (pick : Pick choice.n) :
-    ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))) (g : GameState choice.n), g.decide = none →
-      inRom base (lazyCommit lazyOps pick choice.logInvRate masks >>= commitTail choice pick) =
-        inRom base (((gameStrategy L pick choice.logInvRate masks).interp (gameMove choice)).run g >>=
-          fun z ↦ gameEnd choice z.2)
-  | [], g, hg => by
-    simp only [lazyCommit, gameStrategy, Rpm.Free.interp_pure, StateT.run_pure, pure_bind,
-      commitTail, gameEnd, hg]
-  | m :: rest, g, hg => by
-    rw [inRom_bind base, inRom_lazyCommit_cons base hnote hvalid, ← inRom_bind base, gameStrategy,
-      Rpm.Free.interp_query, StateT.run_bind, gameMove_plant_run]
-    simp only [bind_assoc, pure_bind]
-    rw [inRom_bind base, inRom_bind base]
-    refine bind_congr fun y ↦ ?_
-    by_cases hacc : (y.2.2.all fun x ↦ !inK x) = true
-    · simp only [hacc, ↓reduceIte, pure_bind]
-      exact congrArg (inRom base) (commitTail_some hvalid pick m y.2.1 { g with levels := y.1 })
-    · simp only [hacc]
-      exact inRom_commitTail hnote choice hvalid pick rest { g with levels := y.1 } hg
+    (pick : Pick choice.n) (masks : Vector K (2 ^ (choice.n + 2))) (g : GameState choice.n) :
+    inRom base (lazyCommit lazyOps pick choice.logInvRate masks >>= commitTail choice pick) =
+      inRom base (((gameStrategy L pick choice.logInvRate masks).interp (gameMove choice)).run g >>=
+        fun z ↦ gameEnd choice z.2) := by
+  rw [inRom_bind base, inRom_lazyCommit base hnote hvalid, ← inRom_bind base, gameStrategy,
+    Rpm.Free.interp_query, StateT.run_bind, gameMove_plant_run]
+  simp only [bind_assoc, pure_bind]
+  rw [inRom_bind base, inRom_bind base]
+  refine bind_congr fun levels ↦ ?_
+  exact congrArg (inRom base) (commitTail_some hvalid pick masks { g with levels := levels })
 
 /-- **The factorization of the Merkle-lazy game.** For random oracles whose record of a planted
-tree does nothing and whose coins are uniform and keep the state, the run of the game that is
-false when no commitment is made is the environment's choice, then on admitted layouts the
-masks, the strategy in the environment and the end. -/
+tree does nothing and whose coins are uniform and keep the state, the run of the game is the
+environment's choice, then on admitted layouts the masks, the strategy in the environment and the
+end. -/
 theorem inRom_lazyGame (hnote : ∀ leaves, base.note leaves = pure ())
     (hcoin : ∀ (n : Nat) (s : RomSim × κ),
       (inRom base (askL (.coin n))).run s = (·, s) <$> ($[0..n] : ProbComp _))
     (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n) (env : Environment L)
     (s : RomSim × κ) :
-    (inRom base (lazyGame false pick env)).run s =
+    (inRom base (lazyGame pick env)).run s =
       strategyRun base pick env s := by
   rw [lazyGame_eq_commitTail, strategyRun, choiceRun, inRom_bind, StateT.run_bind]
   refine bind_congr fun c ↦ ?_
@@ -464,7 +425,7 @@ theorem inRom_lazyGame (hnote : ∀ leaves, base.note leaves = pure ())
   · simp only [strategyTail, hvalid, ↓reduceIte]
     rw [inRom_bind, StateT.run_bind, inRom_liftCoins base hcoin, bind_map_left]
     refine bind_congr fun masks ↦ ?_
-    rw [inRom_commitTail base hnote c.1 hvalid _ masks (GameState.start c.1.n) rfl, inRom_bind,
+    rw [inRom_commitTail base hnote c.1 hvalid _ masks (GameState.start c.1.n), inRom_bind,
       StateT.run_bind, inRom_interp, bind_map_left]
     rfl
   · simp only [strategyTail, hvalid, ↓reduceIte, inRom_pure, StateT.run_pure]
@@ -483,12 +444,11 @@ theorem inRom_plainBase_coin (n : Nat) (s : RomSim × RomCache) :
     (inRom plainBase (askL (.coin n))).run s = (·, s) <$> ($[0..n] : ProbComp _) := by
   rw [inRom_run, simulateQ_coin_run, Functor.map_map]
 
-/-- **Lemma A.** The Merkle-lazy world that is false when no commitment is made is the
-environment's choice followed, on admitted layouts, by the masks, the strategy in the
-environment and the end. -/
+/-- **Lemma A.** The Merkle-lazy world is the environment's choice followed, on admitted layouts,
+by the masks, the strategy in the environment and the end. -/
 theorem lazyWorld_eq_strategyWorld (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (env : Environment L) :
-    lazyWorld false pick env = strategyWorld pick env := by
+    lazyWorld pick env = strategyWorld pick env := by
   rw [strategyWorld, ← inRom_lazyGame plainBase (fun _ ↦ rfl) inRom_plainBase_coin, lazyWorld,
     runRom, inRom_run]
   simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]

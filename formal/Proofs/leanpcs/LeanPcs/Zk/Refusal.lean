@@ -35,7 +35,7 @@ open scoped ENNReal
 /-- The probability that the Merkle-lazy world on the honest table, in leanPCS's layout, says
 `true` to a distinguisher. -/
 noncomputable def lazyTrue (distinguisher : ZeroKnowledgeDistinguisher) : ℝ≥0∞ :=
-  Pr{let b ← lazyWorld false (realPick leanPcsLayout) (envOf distinguisher)}[b = true]
+  Pr{let b ← lazyWorld (realPick leanPcsLayout) (envOf distinguisher)}[b = true]
 
 /-! ## Leaving the real world -/
 
@@ -133,9 +133,9 @@ theorem refusal_counts (adversary : ZkCompletenessAdversary) (s : RomSim × RomC
 except with probability `refusalErrorZk Q`. -/
 theorem lazyRefusalRare : Complete.LazyRefusalRare lazyTrue refusalErrorZk := by
   intro adversary Q hA
-  have h := lazyFalse_le (fun _ ↦ trivial)
+  have h := lazyFalse_le
     (envOf_callsAtMost (Complete.refusalDistinguisher_calls hA)) (refusal_counts adversary _)
-  have h1 : Pr{let b ← lazyWorld false (realPick leanPcsLayout) (envOf (Complete.refusalDistinguisher adversary))}[
+  have h1 : Pr{let b ← lazyWorld (realPick leanPcsLayout) (envOf (Complete.refusalDistinguisher adversary))}[
       b = false] = 1 - lazyTrue (Complete.refusalDistinguisher adversary) := by
     unfold lazyTrue
     rw [← prEvent_not_eq_one_sub]

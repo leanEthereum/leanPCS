@@ -132,43 +132,26 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
   (hc : HashCost w H F)
 include hc
 
-/-- **The commitment in the layout** on `k` masks costs at most `k (5 · 2^54 + 64)` calls. -/
+/-- **The commitment in the layout** costs at most `5 · 2^54` calls. -/
 theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
-    (data : Vector K (L.dataLen n)) :
-    ∀ masks : List (Vector K (2 ^ (n + 2))),
-      Common.QueryCostAtMost (maskedCommitH L H F logInvRate data masks) w
-        (masks.length * (2 ^ 54 * 5 + 64))
-  | [] => cost_pure _ _
-  | masks :: rest => by
-    unfold maskedCommitH
-    rw [List.length_cons, Nat.succ_mul]
-    split
-    · exact cost_pure _ _
-    · refine cost_bind (a := 2 ^ 54 * 5 + 32) (b := 32 + rest.length * (2 ^ 54 * 5 + 64))
-        (commitH_cost hc hv.1 _) (fun r ↦ ?_) (by omega)
-      rcases r with _ | committed
-      · exact cost_pure _ _
-      · refine cost_bind (a := 32) (b := rest.length * (2 ^ 54 * 5 + 64))
-          ((oodPointWith_cost hc _ _).mono (by
-            have := hv.1.2.1
-            unfold Spec.LeanPcs.maxVariables at this
-            exact this))
-          (fun _ ↦ ?_) (by omega)
-        split
-        · exact cost_pure _ _
-        · exact (zkCommitH_cost logInvRate hv data rest).mono (by omega)
+    (data : Vector K (L.dataLen n)) (masks : Vector K (2 ^ (n + 2))) :
+    Common.QueryCostAtMost (maskedCommitH L H logInvRate data masks) w (2 ^ 54 * 5) := by
+  unfold maskedCommitH
+  split
+  · exact cost_pure _ _
+  · exact commitH_cost hc hv.1 _
 
 /-- **The stopped opening in the layout** costs at most the opening's and the verifier's run's. -/
 theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
     (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
     Common.QueryCostAtMost (zkProveStopH L H F committed p fuel) w
-      ((32 + 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192))) +
-        (32 + 8 + (1 + 7 * levelCost (verifierCosts 54 192)))) := by
+      ((8 + 7 * levelCost (proverCosts fuel 192 54 192)) +
+        (8 + 7 * levelCost (verifierCosts 54 192))) := by
   unfold zkProveStopH
   split
   · exact cost_pure _ _
-  · refine cost_bind (proveStopH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 32 + 8 + (1 + 7 *
-      levelCost (verifierCosts 54 192))) le_rfl
+  · refine cost_bind (proveStopH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 8 + 7 *
+      levelCost (verifierCosts 54 192)) le_rfl
     rcases r with _ | proof
     · exact cost_pure _ _
     · refine cost_bind (verifyFoldsH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 0)

@@ -11,8 +11,8 @@ public import LeanPcs.Zk.Lanes320
 leanPCS hashes a Merkle node's two children (`pairMsg`, `80` bytes) by SHAKE256-320 in one call of the permutation
 (**`pairCall`**): its input's rate holds the children's bytes, then the suffix byte `0x1F`, zeros and `0x80`; its
 digest is the digest part of the call's output. So the input's windows at `0` and `40` (`windowAt`) are the children's
-bytes (**`windowAt_pair`**), and it is never the bus draw's block, a chain block of a `128`-byte message, whose
-byte `128` is the padding's `0x02` (**`pairCall_ne_blockOf`**). A digest's bytes are its digest part's
+bytes (**`windowAt_pair`**), and it is never the bus draw's block, a chain block of a `104`-byte message, whose
+byte `104` is the padding's `0x02` (**`pairCall_ne_blockOf`**). A digest's bytes are its digest part's
 (**`digestBytes_symm`**).
 -/
 
@@ -88,25 +88,25 @@ theorem windowAt_pair {c : KeccakState} {m : Spec.Bytes} (hm : m.length = 80) (h
   · simp [List.take_append, hm]
   · simp [List.drop_append, hm]
 
-/-- Byte `128` of a one-block chain input of a `128`-byte message is the padding's `0x02`. -/
-theorem getD_blockOf_128 {msg : Spec.Bytes} (hl : msg.length = 128) :
-    (Spec.rateBytes (blockOf msg)).getD 128 0 = 0x02 := by
+/-- Byte `104` of a one-block chain input of a `104`-byte message is the padding's `0x02`. -/
+theorem getD_blockOf_104 {msg : Spec.Bytes} (hl : msg.length = 104) :
+    (Spec.rateBytes (blockOf msg)).getD 104 0 = 0x02 := by
   rw [rateBytes_blockOf (by rw [hl]; decide)]
   unfold Spec.Chain.spongePadBlock
   have hr : rate = 136 := rfl
   simp only [hl, hr, List.getD_eq_getElem?_getD, List.getElem?_modify]
   simp [hl, Spec.Chain.chainDomain]
 
-/-- Byte `128` of a node's padded message is zero. -/
-theorem getD_pairPad_128 {m : Spec.Bytes} (hm : m.length = 80) : (pairPad m).getD 128 0 = 0 := by
+/-- Byte `104` of a node's padded message is zero. -/
+theorem getD_pairPad_104 {m : Spec.Bytes} (hm : m.length = 80) : (pairPad m).getD 104 0 = 0 := by
   simp [pairPad, List.getD_eq_getElem?_getD, hm]
 
-/-- **A node's call is never the bus draw's block**: byte `128` differs. -/
-theorem pairCall_ne_blockOf {c : KeccakState} {m msg : Spec.Bytes} (hm : m.length = 80) (hl : msg.length = 128)
+/-- **A node's call is never the bus draw's block**: byte `104` differs. -/
+theorem pairCall_ne_blockOf {c : KeccakState} {m msg : Spec.Bytes} (hm : m.length = 80) (hl : msg.length = 104)
     (hc : Spec.rateBytes c = pairPad m) : c ≠ blockOf msg := by
   intro h
-  have h1 := getD_blockOf_128 hl
-  rw [← h, hc, getD_pairPad_128 hm] at h1
+  have h1 := getD_blockOf_104 hl
+  rw [← h, hc, getD_pairPad_104 hm] at h1
   exact absurd h1 (by decide)
 
 end Pi1.Complete.Bad

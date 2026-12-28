@@ -148,11 +148,10 @@ pub(crate) struct Opening {
     pub opens: Vec<MerkleOpening>,
 }
 
-/// leanPCS's opening of `eq(point, ·) + ε eq(z, ·)` on the `2^n` words `table`, `ε` its transcript's first challenge,
-/// by leanVM's prover (`pcs::open_points`), its transcript seeded by `seed` alone (not by a claim, which would hold the
-/// root): two tables whose openings send the same messages are opened at the same coins. Read back by leanVM's
-/// verifier on a recording tree, nothing checked.
-pub(crate) fn run_opening(table: &[F64], n: usize, point: &[F192], z: &[F192], seed: u64) -> Opening {
+/// leanPCS's opening of `eq(point, ·)` on the `2^n` words `table`, by leanVM's prover (`pcs::open_points`), its
+/// transcript seeded by `seed` alone (not by a claim, which would hold the root): two tables whose openings send the
+/// same messages are opened at the same coins. Read back by leanVM's verifier on a recording tree, nothing checked.
+pub(crate) fn run_opening(table: &[F64], n: usize, point: &[F192], seed: u64) -> Opening {
     let config = config(n);
     let data: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(table, n, LOG_INV_RATE, &CommitOptions::default());
     let at = |p: &[F192], value| StackClaim::Point {
@@ -160,15 +159,13 @@ pub(crate) fn run_opening(table: &[F64], n: usize, point: &[F192], z: &[F192], s
         low_point: p.to_vec(),
         value,
     };
-    let projections = project_claims(table, data.shapes(), &config, &[at(point, F192::ZERO), at(z, F192::ZERO)]);
+    let projections = project_claims(table, data.shapes(), &config, &[at(point, F192::ZERO)]);
     let (iv, public_input) = ([seed, 1, 2, 3], [0u64; 4]);
-    let mut ps = ProverState::new(iv, public_input);
-    let eps = ps.sample();
-    let (v, vz) = (evaluate(table, point), evaluate(table, z));
+    let v = evaluate(table, point);
     let mut openings = [PointOpening {
-        ps,
-        claims: vec![at(point, v), at(z, vz)],
-        scalars: vec![F192::ONE, eps],
+        ps: ProverState::new(iv, public_input),
+        claims: vec![at(point, v)],
+        scalars: vec![F192::ONE],
         projections: projections.iter().map(|p| &p[..]).collect(),
     }];
     open_points(&config, pcs::Oracle::Owned(data), Cow::Borrowed(table), 1 << LANE_FOLD, Some(1 << 26), &mut openings)
@@ -184,11 +181,10 @@ pub(crate) fn run_opening(table: &[F64], n: usize, point: &[F192], z: &[F192], s
         leanvm_verifier::Digest(bytes)
     };
     let mut tr = Transcript::new(&proof, digest(iv), digest(public_input), false);
-    let eps = tr.sample();
-    let (point_e, z_e): (Vec<E>, Vec<E>) = (point.iter().map(|&x| x.into()).collect(), z.iter().map(|&x| x.into()).collect());
-    let weight = |x: &[E]| eq_eval(&point_e, x) + eps * eq_eval(&z_e, x);
+    let point_e: Vec<E> = point.iter().map(|&x| x.into()).collect();
+    let weight = |x: &[E]| eq_eval(&point_e, x);
     OPENED.with(|o| o.borrow_mut().clear());
-    let folds = verify_whir::<Recorder>(&mut tr, &config, 1 << LANE_FOLD, E::from(v) + eps * E::from(vz), (), &weight)
+    let folds = verify_whir::<Recorder>(&mut tr, &config, 1 << LANE_FOLD, E::from(v), (), &weight)
         .expect("the replay reads the whole opening");
     let read = tr.finish().expect("the replay reads the whole opening");
     Opening {

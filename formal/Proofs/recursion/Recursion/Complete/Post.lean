@@ -130,8 +130,7 @@ theorem post_headWith (spec : VerifierSpec) (statement : List E) :
       h.hashes.length = (spec.reads.filter (· == .hash)).length ∧ ∀ x ∈ h.hashes, x.length = 40 := by
   unfold headWith
   exact post_bind (post_readPublic' spec.reads statement) fun p hp ↦
-    post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦
-      post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_pure hp
+    post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_pure hp
 
 /-- **The reduction after `t`** keeps the head's hashes, with either fold. -/
 theorem post_tailWith (spec : VerifierSpec) (head : Head) :

@@ -20,9 +20,8 @@ A cube point is `x : Fin m → Bool`, a point `p : Fin m → R`.
   conjugate points have independent `eq` vectors (`mleK_pi_surjective`), and `V ↦ V(p)` is onto `E`
   when two coordinates of `p` are outside `K` (`mleK_surjective_of_two`).
 * **The novel basis at a point**: `novel Wd g = Σ_x g(x) Π_{b ∈ x} Wd_b`, a lane's polynomial at a
-  point where the normalized subspace polynomials take the values `Wd`; `laneEval`, the subspace
-  `GQ` of the lanes that vanish on a set of points, and its tensor products
-  (`tensor_mem_GQ`, `exists_GQ_values`).
+  point where the normalized subspace polynomials take the values `Wd`; `laneEval`, and the subspace
+  `GQ` of the lanes that vanish on a set of points.
 -/
 
 @[expose] public section
@@ -389,18 +388,7 @@ theorem append_apply_fun {r s : ℕ} {α β : Type*} (u : Fin r → α → β) (
   funext b
   refine Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) b <;> simp
 
-/-- **`U ⊗ V ∈ G_Q` when `U ∈ G_Q`** (on the low bits): its lane is `U(Y) V'(Y)`. -/
-theorem tensor_mem_GQ {r s : ℕ} {Wlo : Fin r → K → K} {Whi : Fin s → K → K} {Q : Set K}
-    {U : (Fin r → Bool) → K} (hU : U ∈ GQ Wlo Q) (V : (Fin s → Bool) → K) :
-    tensor U V ∈ GQ (Fin.append Wlo Whi) Q := by
-  intro y hy
-  simp only [laneEval]
-  rw [append_apply_fun, novel_tensor]
-  have := hU y hy
-  simp only [laneEval] at this
-  rw [this, zero_mul]
-
-/-! ## Lanes that vanish on a set and take values at points -/
+/-! ## The extension of a tensor product -/
 
 /-- The extension of a tensor product over `K` is the product of the extensions. -/
 theorem mleK_tensor {r s : ℕ} (U : (Fin r → Bool) → K) (V : (Fin s → Bool) → K) (p : Fin r → E)
@@ -410,30 +398,6 @@ theorem mleK_tensor {r s : ℕ} (U : (Fin r → Bool) → K) (V : (Fin s → Boo
       tensor (fun x ↦ algebraMap K E (U x)) (fun y ↦ algebraMap K E (V y)) from
     tensor_map (algebraMap K E : K →ₙ* E) U V]
   exact mle_tensor _ _ p q
-
-/-- **A tensor product with any values**: with `U` nonzero at the low coordinates of each point and
-`V ↦ (V(z_k,hi))_k` onto `E^κ`, some `U ⊗ V` takes any prescribed values at the points. -/
-theorem exists_tensor_values {r s : ℕ} {κ : Type*} (U : (Fin r → Bool) → K) (zlo : κ → Fin r → E)
-    (zhi : κ → Fin s → E) (hU : ∀ k, mleK U (zlo k) ≠ 0)
-    (hV : Function.Surjective (fun V : (Fin s → Bool) → K ↦ fun k ↦ mleK V (zhi k))) (e : κ → E) :
-    ∃ V : (Fin s → Bool) → K, ∀ k, mleK (tensor U V) (Fin.append (zlo k) (zhi k)) = e k := by
-  obtain ⟨V, hV⟩ := hV (fun k ↦ e k / mleK U (zlo k))
-  refine ⟨V, fun k ↦ ?_⟩
-  have h := congrFun hV k
-  simp only at h
-  rw [mleK_tensor, h, mul_div_cancel₀ _ (hU k)]
-
-/-- **The lanes that vanish on `Q` reach `E^κ`**: given `U` in `GQ` of the low coordinates, nonzero
-at the low coordinates of each point, and `V ↦ (V(z_k,hi))_k` onto `E^κ`, some `G` in `GQ` takes
-any prescribed values at the points. -/
-theorem exists_GQ_values {r s : ℕ} {κ : Type*} {Wlo : Fin r → K → K} (Whi : Fin s → K → K) {Q : Set
-    K}
-    {U : (Fin r → Bool) → K} (hUQ : U ∈ GQ Wlo Q) (zlo : κ → Fin r → E) (zhi : κ → Fin s → E)
-    (hU : ∀ k, mleK U (zlo k) ≠ 0)
-    (hV : Function.Surjective (fun V : (Fin s → Bool) → K ↦ fun k ↦ mleK V (zhi k))) (e : κ → E) :
-    ∃ G ∈ GQ (Fin.append Wlo Whi) Q, ∀ k, mleK G (Fin.append (zlo k) (zhi k)) = e k := by
-  obtain ⟨V, hV⟩ := exists_tensor_values U zlo zhi hU hV e
-  exact ⟨tensor U V, tensor_mem_GQ hUQ V, hV⟩
 
 end LeanPcs.ZkAlg
 

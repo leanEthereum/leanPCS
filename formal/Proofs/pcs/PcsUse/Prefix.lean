@@ -5,16 +5,15 @@ public import PcsUse.Sponge
 /-!
 # Extraction from a prefix of a log
 
-An honest commitment's record holds its root and its out-of-domain point: the root is a SHAKE256-320 run of the
-record's transcript (`ShakeRun`), each coordinate's Keccak-256 input a run (`KeccakRun`): `always_recorded_commit`,
-from the tree's levels (`always_recorded_levelsM`, `always_recorded_buildTreeM`) and the point
-(`always_recorded_oodPointWith`).
+An honest commitment's record holds its root: the root is a SHAKE256-320 run of the record's transcript
+(`ShakeRun`): `always_recorded_commit`, from the tree's levels (`always_recorded_levelsM`,
+`always_recorded_buildTreeM`).
 
-**`pcsExtractor_prefix`**: where a prefix of a log holds a commitment's root and point (`CommitKnown`), leanPCS's
-extractor reads the same words from the whole log as from the prefix, unless the log's transcript has a bad step
-(`CapBad`) or a new answer in `stableBad` or a changed answer (`FreshBad stableBad`): the word under the root is fixed
-when the root is known (`wordUnder_take_eq`), and the point's coordinates, answered at the prefix, keep their answers
-(`answersOf_take_end`). The commitments of a game's setup are extracted from the whole log as from the setup's.
+**`pcsExtractor_prefix`**: where a prefix of a log holds a commitment's root (`CommitKnown`), leanPCS's extractor
+reads the same words from the whole log as from the prefix, unless the log's transcript has a bad step (`CapBad`) or
+a new answer in `stableBad` or a changed answer (`FreshBad stableBad`): the word under the root is fixed when the root
+is known (`wordUnder_take_eq`). The commitments of a game's setup are extracted from the whole log as from the
+setup's.
 -/
 
 @[expose] public section
@@ -37,27 +36,17 @@ transcript to a state whose digest part is `d`. -/
 def ShakeRun (T : PermutationTranscript) (d : Digest320) : Prop :=
   ∃ x t, RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t ∧ d = pcsKit.digest.symm t.1.1
 
-/-- **A Keccak-256 input of a transcript**: its padding, with the suffix byte `0x01`, runs through the transcript. -/
-def KeccakRun (T : PermutationTranscript) (x : Bytes) : Prop :=
-  ∃ t, RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag])) t
-
-/-- **What a commitment's record holds**: its root, and the inputs of its out-of-domain point's coordinates. -/
-def CommitKnown (shape : Spec.LeanPcs.Shape) (c : Spec.LeanPcs.Commitment) (T : PermutationTranscript) : Prop :=
-  ShakeRun T c.root ∧ ∀ b < shape.n, KeccakRun T (LeanPcs.oodInput shape.n c.root b)
+/-- **What a commitment's record holds**: its root, a SHAKE256-320 result. -/
+def CommitKnown (c : Spec.LeanPcs.Commitment) (T : PermutationTranscript) : Prop := ShakeRun T c.root
 
 theorem ShakeRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {d : Digest320}
     (hd : ShakeRun T d) : ShakeRun T' d := by
   obtain ⟨x, t, hr, he⟩ := hd
   exact ⟨x, t, hr.mono fun _ hp ↦ FwdIn.mono h hp, he⟩
 
-theorem KeccakRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x : Bytes}
-    (hx : KeccakRun T x) : KeccakRun T' x := by
-  obtain ⟨t, hr⟩ := hx
-  exact ⟨t, hr.mono fun _ hp ↦ FwdIn.mono h hp⟩
-
-theorem CommitKnown.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {shape : Spec.LeanPcs.Shape}
-    {c : Spec.LeanPcs.Commitment} (hc : CommitKnown shape c T) : CommitKnown shape c T' :=
-  ⟨hc.1.mono h, fun b hb ↦ (hc.2 b hb).mono h⟩
+theorem CommitKnown.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Spec.LeanPcs.Commitment}
+    (hc : CommitKnown c T) : CommitKnown c T' :=
+  ShakeRun.mono h hc
 
 /-! ## An honest commitment's record -/
 
@@ -148,46 +137,26 @@ theorem always_recorded_buildTreeM (height : ℕ) (word : Word) :
   rw [hr]
   exact shakeRun_top hp hq
 
-/-- **The out-of-domain point, recorded**: each coordinate's input is a Keccak-256 input of the record. -/
-theorem always_recorded_oodPointWith (shape : Spec.LeanPcs.Shape) (root : Digest320) :
-    Always (recorded (oodPointWith Rpm.queryPermutation shape root)) fun p ↦
-      ∀ b < shape.n, KeccakRun (commitQueries p.2) (LeanPcs.oodInput shape.n root b) := by
-  rw [LeanPcs.oodPointWith_eq]
-  refine (always_recorded_mapM _ (fun b _ T ↦ KeccakRun T (LeanPcs.oodInput shape.n root b))
-    (fun _ _ _ _ h hb ↦ hb.mono h) (fun b ↦ ?_) _).mono fun p hp b hb ↦ ?_
-  · rw [recorded_bind]
-    refine always_bind (always_recorded_keccak256With _) fun q hq ↦ ?_
-    rw [recorded_pure]
-    obtain ⟨t, ht, -⟩ := hq
-    exact ⟨t, ht.mono fun _ h ↦ FwdIn.mono (fun e he ↦ by
-      simp only [List.append_nil]; exact he) h⟩
-  · obtain ⟨i, hi, rfl⟩ : ∃ i, ∃ hi : i < (List.range shape.n).length, (List.range shape.n)[i] = b :=
-      List.getElem_of_mem (List.mem_range.mpr hb)
-    have h := List.forall₂_iff_get.mp hp
-    simpa using h.2 i hi (by rw [← h.1]; exact hi)
-
-/-- **An honest commitment, recorded**: its record holds its root and its out-of-domain point. -/
+/-- **An honest commitment, recorded**: its record holds its root. -/
 theorem always_recorded_commit (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     Always (recorded (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words)) fun p ↦
-      ∀ cm, p.1 = some cm → CommitKnown shape cm.commitment (commitQueries p.2) := by
+      ∀ cm, p.1 = some cm → CommitKnown cm.commitment (commitQueries p.2) := by
   unfold Spec.LeanPcs.Prover.commit
   split
   · refine always_recorded_bind (always_recorded_buildTreeM _ _) fun p hp ↦ ?_
-    refine always_recorded_bind (always_recorded_oodPointWith shape _) fun q hq ↦ ?_
     rw [recorded_pure]
     intro cm hcm
     cases hcm
     simp only [List.append_nil]
-    exact ⟨hp.mono fun _ ↦ mem_commitQueries_append_left,
-      fun b hb ↦ (hq b hb).mono fun _ ↦ mem_commitQueries_append_right⟩
+    exact hp
   · rw [recorded_pure]
     intro cm hcm
     cases hcm
 
-/-- **An honest commitment in the model, recorded**: its log holds its root and its out-of-domain point. -/
+/-- **An honest commitment in the model, recorded**: its log holds its root. -/
 theorem always_honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     Always (Security.Frame.honestCommitment shape words) fun p ↦
-      ∀ c, p.1 = some c → CommitKnown shape c (commitQueries p.2) := by
+      ∀ c, p.1 = some c → CommitKnown c (commitQueries p.2) := by
   unfold Security.Frame.honestCommitment
   rw [recorded_map]
   refine always_map ((always_recorded_commit shape words).mono fun p hp c hc ↦ ?_)
@@ -225,36 +194,22 @@ theorem shakeAt_of_run {T : PermutationTranscript} (hcap : ¬ CapBad T) (hf : ¬
   obtain ⟨x, t, hr, rfl⟩ := h
   exact ⟨x, answersOf_of_run hcap hf hr⟩
 
-/-- **A Keccak-256 input of a clean transcript is answered.** -/
-theorem keccakAt_of_run {T : PermutationTranscript} (hcap : ¬ CapBad T) (hf : ¬ FreshBad stableBad T)
-    {x : Bytes} (h : KeccakRun T x) : ∃ d, answersOf T (x ++ [keccakTag]) = some d := by
-  obtain ⟨t, hr⟩ := h
-  exact ⟨_, answersOf_of_run hcap hf hr⟩
-
-/-- **The extractor reads the same words from a log as from a prefix holding the commitment's root and point**,
-unless the log's transcript has a bad step or a fresh answer in `stableBad` (or a changed answer). -/
+/-- **The extractor reads the same words from a log as from a prefix holding the commitment's root**, unless the
+log's transcript has a bad step or a fresh answer in `stableBad` (or a changed answer). -/
 theorem pcsExtractor_prefix {shape : Spec.LeanPcs.Shape} {c : Spec.LeanPcs.Commitment} {log : Rpm.Log} {k : ℕ}
     (hcap : ¬ CapBad (commitQueries log)) (hf : ¬ FreshBad stableBad (commitQueries log))
-    (hk : CommitKnown shape c (commitQueries (log.take k))) :
+    (hk : CommitKnown c (commitQueries (log.take k))) :
     pcsExtractor shape c log = pcsExtractor shape c (log.take k) := by
   obtain ⟨t, ht, he⟩ := commitQueries_take log k
   rw [he] at hk
   have hcap' := not_capBad_take hcap t
   have hf' := not_freshBad_take hf t
-  obtain ⟨z, hz⟩ := shakeAt_of_run hcap' hf' hk.1
+  obtain ⟨z, hz⟩ := shakeAt_of_run hcap' hf' hk
   have hw := wordUnder_take_eq hf ht shape hz
-  have hp : pointOf (answersOf (commitQueries log)) shape.n c.root =
-      pointOf (answersOf ((commitQueries log).take t)) shape.n c.root := by
-    unfold pointOf partialPoint keccakOf
-    refine List.map_congr_left fun b hb ↦ ?_
-    obtain ⟨d, hd⟩ := keccakAt_of_run hcap' hf' (hk.2 b (List.mem_range.mp hb))
-    rw [hd, answersOf_take_end hf hd]
   unfold pcsExtractor extractOn
-  change extractAt _ _ _ (wordUnder (answersOf (commitQueries log)) shape c.root)
-      (pointOf (answersOf (commitQueries log)) shape.n c.root) c.oodValue =
+  change extractAt _ _ _ (wordUnder (answersOf (commitQueries log)) shape c.root) =
     extractAt _ _ _ (wordUnder (answersOf (commitQueries (log.take k))) shape c.root)
-      (pointOf (answersOf (commitQueries (log.take k))) shape.n c.root) c.oodValue
-  rw [he, hw, hp]
+  rw [he, hw]
 
 end PcsUse
 

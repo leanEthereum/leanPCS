@@ -10,8 +10,7 @@ shifts (`M2.bump`) on the data lanes only, whose halves `h = 0` keep masks on th
 cells in `W`'s pruned layout: adding `t v` to the first (or second) cell of the half `h = 0` of the
 data lane of group `v` adds `t v` times a basis polynomial to the lane (`laneAt_table_bump_W`).
 
-* `collide_pair_le_W`: two leaves, at two positions of one table or of two tables, are equal with
-  probability at most `1 / |K|^32`.
+* `collide_pair_le_W`: two leaves at two positions of a table are equal with probability at most `1 / |K|^32`.
 * `plantedCollide_le_W`: two planted leaves are equal with probability at most `m2Error`.
 * `free_family_W`: `2^2048` masks of no data whose rows at a leaf are pairwise different.
 -/
@@ -103,79 +102,36 @@ theorem dataShift_unique {t t' : (Fin 5 → Bool) → K}
   have := h (Fin.cons false v) (by simp)
   simpa [dataShift] using this
 
-/-- `W`'s leaf `π` of the masks `i` and leaf `π'` of the masks `i'` are equal. -/
-def CollideW (R : ℕ) (δ : Vector K (2 ^ (e + 5))) (i π i' π' : ℕ)
-    (masks : List (Vector K (2 ^ (e + 5 + 2)))) : Prop :=
-  Collide R δ i π i' π' (masks.map pruneW)
+/-- `W`'s leaves `π` and `π'` of the masks are equal. -/
+def CollideW (R : ℕ) (δ : Vector K (2 ^ (e + 5))) (π π' : ℕ) (masks : Vector K (2 ^ (e + 5 + 2))) : Prop :=
+  Collide R δ π π' (pruneW masks)
 
-/-- A collision of masks of which one table is replaced. -/
-theorem collideW_modify (R : ℕ) (δ : Vector K (2 ^ (e + 5))) (i π i' π' j : ℕ)
-    (g : Vector K (2 ^ (e + 5 + 2)) → Vector K (2 ^ (e + 5 + 2)))
-    (masks : List (Vector K (2 ^ (e + 5 + 2)))) :
-    CollideW R δ i π i' π' (masks.modify j g) ↔ ∃ ρ ρ', masks[i]? = some ρ ∧
-      masks[i']? = some ρ' ∧ leafAt R δ (pruneW (if j = i then g ρ else ρ)) π =
-        leafAt R δ (pruneW (if j = i' then g ρ' else ρ')) π' := by
-  unfold CollideW Collide
-  simp only [List.getElem?_map, List.getElem?_modify]
-  cases masks[i]? <;> cases masks[i']? <;> simp
-
-/-- **Two leaves of `W`'s tables are equal rarely**: at two positions of one table, or of two
-tables, with probability at most one over the number of shifts of the data lanes. -/
+/-- **Two leaves of `W`'s table are equal rarely**: at two positions, with probability at most one over the number
+of shifts of the data lanes. -/
 theorem collide_pair_le_W (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e + 1 + R ≤ 64)
-    (δ : Vector K (2 ^ (e + 5))) {i π i' π' : ℕ} (hπ : π < 2 ^ (e + 1 + R))
-    (hπ' : π' < 2 ^ (e + 1 + R)) (hne : (i, π) ≠ (i', π')) :
-    Pr{let masks ← masksLaw (e + 5 + 2)}[CollideW R δ i π i' π' masks] ≤
+    (δ : Vector K (2 ^ (e + 5))) {π π' : ℕ} (hπ : π < 2 ^ (e + 1 + R))
+    (hπ' : π' < 2 ^ (e + 1 + R)) (hππ : π ≠ π') :
+    Pr{let masks ← masksLaw (e + 5 + 2)}[CollideW R δ π π' masks] ≤
       ((Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞))⁻¹ := by
   have hbij : ∀ (x₀ : Fin e → Bool) (c : (Fin 6 → Bool) → K),
       Function.Bijective fun ρ : Vector K (2 ^ (e + 5 + 2)) ↦ addWords ρ (bump x₀ c) :=
     fun x₀ c ↦ Function.Involutive.bijective fun ρ ↦ addWords_cancel_right ρ _
   rw [ENNReal.le_inv_iff_mul_le, mul_comm]
-  by_cases hi : i = i'
-  · subst hi
-    have hππ : π ≠ π' := fun h ↦ hne (by rw [h])
-    have hy : K.ofBits π ≠ K.ofBits π' := fun h ↦ hππ (K.ofBits_injOn
-      (lt_of_lt_of_le hπ (Nat.pow_le_pow_right (by norm_num) hR))
-      (lt_of_lt_of_le hπ' (Nat.pow_le_pow_right (by norm_num) hR)) h)
-    refine prEvent_shift_le _
-      (fun t masks ↦ masks.modify i fun ρ ↦ addWords ρ (bump (second e) (dataShift t)))
-      (fun t ↦ masksLaw_modify_evalDistEq i (hbij _ _)) _ fun masks t t' ht ht' ↦ ?_
-    rw [collideW_modify] at ht ht'
-    obtain ⟨ρ, ρ', h1, h2, h⟩ := ht
-    obtain ⟨ρ₂, ρ₂', h3, h4, h'⟩ := ht'
-    rw [h1] at h2 h3 h4
-    cases h2
-    cases h3
-    cases h4
-    simp only [↓reduceIte] at h h'
-    refine dataShift_unique fun u _ ↦ ?_
-    have hl := laneAt_eq_of_bytes_eq he R _ _ hπ hπ' h u
-    have hl' := laneAt_eq_of_bytes_eq he R _ _ hπ hπ' h' u
-    rw [laneAt_table_bump_W δ ρ _ (bitsToNat_second he0) _ (dataShift_of_not_inL t),
-      laneAt_table_bump_W δ ρ _ (bitsToNat_second he0) _ (dataShift_of_not_inL t),
-      prodW_second he0, prodW_second he0] at hl
-    rw [laneAt_table_bump_W δ ρ _ (bitsToNat_second he0) _ (dataShift_of_not_inL t'),
-      laneAt_table_bump_W δ ρ _ (bitsToNat_second he0) _ (dataShift_of_not_inL t'),
-      prodW_second he0, prodW_second he0] at hl'
-    exact shift_unique (fun hp ↦ hy (normVanishingAt_zero_injective hp)) hl hl'
-  · refine prEvent_shift_le _
-      (fun t masks ↦ masks.modify i' fun ρ ↦ addWords ρ (bump (fun _ ↦ false) (dataShift t)))
-      (fun t ↦ masksLaw_modify_evalDistEq i' (hbij _ _)) _ fun masks t t' ht ht' ↦ ?_
-    rw [collideW_modify] at ht ht'
-    obtain ⟨ρ, ρ', h1, h2, h⟩ := ht
-    obtain ⟨ρ₂, ρ₂', h3, h4, h'⟩ := ht'
-    rw [h1] at h3
-    rw [h2] at h4
-    cases h3
-    cases h4
-    simp only [Ne.symm hi, ↓reduceIte] at h h'
-    refine dataShift_unique fun u _ ↦ ?_
-    have hl := laneAt_eq_of_bytes_eq he R _ _ hπ hπ' h u
-    have hl' := laneAt_eq_of_bytes_eq he R _ _ hπ hπ' h' u
-    rw [laneAt_table_bump_W δ ρ' _ bitsToNat_first _ (dataShift_of_not_inL t), prodW_first] at hl
-    rw [laneAt_table_bump_W δ ρ' _ bitsToNat_first _ (dataShift_of_not_inL t'), prodW_first] at hl'
-    rw [← add_zero (laneAt (table δ (pruneW ρ)) u (K.ofBits π)), ← mul_zero (dataShift t u)] at hl
-    rw [← add_zero (laneAt (table δ (pruneW ρ)) u (K.ofBits π)), ← mul_zero (dataShift t' u)] at hl'
-    exact shift_unique zero_ne_one hl hl'
+  have hy : K.ofBits π ≠ K.ofBits π' := fun h ↦ hππ (K.ofBits_injOn
+    (lt_of_lt_of_le hπ (Nat.pow_le_pow_right (by norm_num) hR))
+    (lt_of_lt_of_le hπ' (Nat.pow_le_pow_right (by norm_num) hR)) h)
+  refine prEvent_shift_le _ (fun t ρ ↦ addWords ρ (bump (second e) (dataShift t)))
+    (fun t ↦ masksLaw_map_evalDistEq (hbij _ _)) _ fun ρ t t' h h' ↦ ?_
+  refine dataShift_unique fun u _ ↦ ?_
+  have hl := laneAt_eq_of_bytes_eq he R _ _ hπ hπ' h u
+  have hl' := laneAt_eq_of_bytes_eq he R _ _ hπ hπ' h' u
+  rw [laneAt_table_bump_W δ ρ _ (bitsToNat_second he0) _ (dataShift_of_not_inL t),
+    laneAt_table_bump_W δ ρ _ (bitsToNat_second he0) _ (dataShift_of_not_inL t),
+    prodW_second he0, prodW_second he0] at hl
+  rw [laneAt_table_bump_W δ ρ _ (bitsToNat_second he0) _ (dataShift_of_not_inL t'),
+    laneAt_table_bump_W δ ρ _ (bitsToNat_second he0) _ (dataShift_of_not_inL t'),
+    prodW_second he0, prodW_second he0] at hl'
+  exact shift_unique (fun hp ↦ hy (normVanishingAt_zero_injective hp)) hl hl'
 
 /-- The number of data-lane shifts, `|K|^32 = 2^2048`. -/
 theorem card_dataShifts : Fintype.card ((Fin 5 → Bool) → K) = 2 ^ (64 * 2 ^ 5) := by
@@ -185,31 +141,28 @@ theorem card_dataShifts : Fintype.card ((Fin 5 → Bool) → K) = 2 ^ (64 * 2 ^ 
 of `W`'s pruned masks, with probability at most `m2Error` over the masks. -/
 theorem plantedCollide_le_W (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e + 1 + R ≤ 30)
     (data : Vector K (2 ^ (e + 5))) :
-    Pr{let masks ← masksLaw (e + 5 + 2)}[PlantedCollide (e + 5) R data (masks.map pruneW)] ≤
+    Pr{let masks ← masksLaw (e + 5 + 2)}[PlantedCollide (e + 5) R data (pruneW masks)] ≤
       ENNReal.ofReal m2Error := by
   have hN : e + 5 - 4 + R = e + 1 + R := by omega
-  refine (prEvent_mono_of_support _ _ (fun masks ↦
-    ∃ g ∈ M2.pairs zkAttempts (2 ^ (e + 5 - 4 + R)),
-      g.1 ≠ g.2 ∧ CollideW R data g.1.1 g.1.2 g.2.1 g.2.2 masks)
-    fun masks hm hc ↦ ?_).trans ?_
-  · have := M2.exists_collide R data (masks.map pruneW) hc
-    rwa [List.length_map, length_of_mem_support_masksLaw hm] at this
+  refine (prEvent_mono _ _ (fun masks ↦
+    ∃ g ∈ M2.pairs (2 ^ (e + 5 - 4 + R)), g.1 ≠ g.2 ∧ CollideW R data g.1 g.2 masks)
+    fun masks hc ↦ M2.exists_collide R data (pruneW masks) hc).trans ?_
   refine (Common.Interactive.prEvent_exists_mem_list_le _ _ _
     (ε := ((Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞))⁻¹) fun g hg ↦ ?_).trans ?_
   · by_cases hne : g.1 = g.2
     · exact le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun masks h ↦ h.1 hne) zero_le
-    · obtain ⟨⟨i, π⟩, ⟨i', π'⟩⟩ := g
+    · obtain ⟨π, π'⟩ := g
       simp only [M2.pairs, List.mem_product, List.mem_range, hN] at hg
       exact (prEvent_mono _ _ _ fun masks h ↦ h.2).trans
-        (collide_pair_le_W he he0 (by omega) data hg.1.2 hg.2.2 hne)
-  · have hlen : (M2.pairs zkAttempts (2 ^ (e + 5 - 4 + R))).length * 2 ^ 200 ≤
+        (collide_pair_le_W he he0 (by omega) data hg.1 hg.2 hne)
+  · have hlen : (M2.pairs (2 ^ (e + 5 - 4 + R))).length * 2 ^ 200 ≤
         Fintype.card ((Fin 5 → Bool) → K) := by
       have hp : 2 ^ (e + 5 - 4 + R) ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) (by omega)
       rw [card_dataShifts]
-      simp only [M2.pairs, List.length_product, List.length_range, zkAttempts]
-      calc 2 * 2 ^ (e + 5 - 4 + R) * (2 * 2 ^ (e + 5 - 4 + R)) * 2 ^ 200
-          ≤ 2 * 2 ^ 30 * (2 * 2 ^ 30) * 2 ^ 200 := by gcongr
-        _ = 2 ^ (30 + 1 + (30 + 1) + 200) := by rw [← pow_succ', ← pow_add, ← pow_add]
+      simp only [M2.pairs, List.length_product, List.length_range]
+      calc 2 ^ (e + 5 - 4 + R) * 2 ^ (e + 5 - 4 + R) * 2 ^ 200
+          ≤ 2 ^ 30 * 2 ^ 30 * 2 ^ 200 := by gcongr
+        _ = 2 ^ (30 + 30 + 200) := by rw [← pow_add, ← pow_add]
         _ ≤ 2 ^ (64 * 2 ^ 5) := pow_le_pow_right₀ (by norm_num) (by norm_num)
     have hm : ENNReal.ofReal m2Error = ((2 : ℝ≥0∞) ^ 200)⁻¹ := by
       unfold m2Error
@@ -217,9 +170,9 @@ theorem plantedCollide_le_W (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e 
         ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
         ENNReal.ofReal_ofNat]
     rw [hm, ENNReal.le_inv_iff_mul_le]
-    calc ((M2.pairs zkAttempts (2 ^ (e + 5 - 4 + R))).length : ℝ≥0∞) *
+    calc ((M2.pairs (2 ^ (e + 5 - 4 + R))).length : ℝ≥0∞) *
           (Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞)⁻¹ * 2 ^ 200
-        = (((M2.pairs zkAttempts (2 ^ (e + 5 - 4 + R))).length * 2 ^ 200 : ℕ) : ℝ≥0∞) *
+        = (((M2.pairs (2 ^ (e + 5 - 4 + R))).length * 2 ^ 200 : ℕ) : ℝ≥0∞) *
             (Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞)⁻¹ := by
           push_cast
           ring

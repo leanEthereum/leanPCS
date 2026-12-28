@@ -95,12 +95,12 @@ theorem simExtractable_holds :
     linarith
   · have hk1 : 1 ≤ k := Nat.one_le_iff_ne_zero.mpr hk0
     simp only [ne_eq, hk0, not_false_eq_true, decide_true, ↓reduceIte]
-    have hks := ksBound_mono (Q := Q + (5 * 2 ^ 19 + 24)) (Q' := Q + k * proofCalls) (by
+    have hks := ksBound_mono (Q := Q + (5 * 2 ^ 19)) (Q' := Q + k * proofCalls) (by
       have : proofCalls ≤ k * proofCalls := Nat.le_mul_of_pos_left _ hk1
       unfold proofCalls at this ⊢
       omega)
     have hkq : (1 : ℚ) ≤ k := by exact_mod_cast hk1
-    have hT : (((Q + (5 * 2 ^ 19 + 24) : ℕ) : ℚ) + 2 ^ 22) ^ 2 / 2 ^ 508 ≤
+    have hT : (((Q + (5 * 2 ^ 19) : ℕ) : ℚ) + 2 ^ 22) ^ 2 / 2 ^ 508 ≤
         ((Q : ℚ) + (k : ℚ) * proofCalls + proofCalls) ^ 2 / 2 ^ 508 := by
       unfold proofCalls
       push_cast

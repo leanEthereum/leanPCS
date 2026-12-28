@@ -2,9 +2,9 @@
 //! The ML-DSA-87 circuit for OpenSSL's key, for its Lean transcription (`formal/Spec/Mldsa/Circuit`): this writes
 //! `formal/Spec/Mldsa/Circuit/Data.lean`, the public key, the expanded key and what the Rust's circuit is, which
 //! `lake exe mldsa-circuit-check` checks the Lean's `build Data.key` against (and evaluates the pole condition on),
-//! and `formal/Spec/Mldsa/Circuit/Index.lean`, the circuit's index commitment ([`setup`]'s: the root and the
-//! out-of-domain answer, a constant of the PIOP contract's code), which `lake exe mldsa-soundness-check` checks the
-//! Lean's leanPCS commitment of the Lean's padded wiring against (`Security.Mldsa.deployedIndexCheck`).
+//! and `formal/Spec/Mldsa/Circuit/Index.lean`, the circuit's index commitment ([`setup`]'s: the root, a constant of
+//! the PIOP contract's code), which `lake exe mldsa-soundness-check` checks the Lean's leanPCS commitment of the
+//! Lean's padded wiring against (`Security.Mldsa.deployedIndexCheck`).
 //!
 //! **The data.** The expanded key (`ExpandedKey`: `t̂[i][s]` for `i < 8, s < 256`, then `Â[i][j][s]` for `i < 8,
 //! j < 7, s < 256`, in that order, each value in `[0, q)` as three big-endian bytes, in hexadecimal); OpenSSL's public
@@ -64,16 +64,14 @@ public import Spec.Membership.Index
 
 Written by `crates/mldsa/circuit/tests/lean_circuit_dump.rs` (`LEAN_WRITE=1`; checked by
 `mldsa_circuit_data_is_current`): the commitment of the wiring table of the circuit for OpenSSL's key
-(`circuit::setup`, `2^23` rows, `2^25` words), its 40-byte root and its out-of-domain answer, a constant of the PIOP
-contract's code. `lake exe mldsa-soundness-check` checks it is leanPCS's commitment with Keccak-f[1600] of the Lean's
-index words (`Security.Mldsa.deployedIndexCheck`).
+(`circuit::setup`, `2^23` rows, `2^25` words), its 40-byte root, a constant of the PIOP contract's code.
+`lake exe mldsa-soundness-check` checks it is leanPCS's commitment with Keccak-f[1600] of the Lean's index words
+(`Security.Mldsa.deployedIndexCheck`).
 -/
 
 @[expose] public section
 
 namespace Spec.Mldsa.Circuit.Data
-
-open Spec.Field
 
 "#;
 
@@ -194,16 +192,8 @@ fn render() -> (String, String) {
         bytes(&commitment.root)
     )
     .unwrap();
-    let ood = commitment.ood;
-    writeln!(
-        index,
-        "/-- The index commitment's out-of-domain answer. -/\ndef indexOod : E :=\n  E.ofLimbs (K.ofLane 0x{:016x}) \
-         (K.ofLane 0x{:016x}) (K.ofLane 0x{:016x})\n",
-        ood.c0, ood.c1, ood.c2
-    )
-    .unwrap();
     index += "/-- **The deployed index commitment** (`circuit::setup`'s, of `build(&key, _)` for OpenSSL's key). -/\n\
-              def indexCommitment : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes indexRoot, indexOod⟩\n\n\
+              def indexCommitment : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes indexRoot⟩\n\n\
               end Spec.Mldsa.Circuit.Data\n\nend\n";
     (out, index)
 }

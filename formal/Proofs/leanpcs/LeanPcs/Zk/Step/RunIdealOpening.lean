@@ -47,13 +47,13 @@ def FreshAll (s : RomSim) (c : RomCache) (state : KeccakState) : Prop :=
     (∀ i, 16 ≤ i → i < 25 → F1600.lane (state320Equiv.symm x) i = F1600.lane state i) →
       FreshF s c x
 
-/-- **The next duplex inputs of a sponge are new and answered by `F`**: all inputs with the last
-nine lanes of its state if no scalar waits, and those that hold the first waiting scalar
-otherwise, which every later duplex input does. -/
+/-- **The next duplex inputs of a sponge are new and answered by `F`**: those that hold the second
+waiting scalar in their second slot if two scalars wait, which every later duplex input does, and
+all inputs with the last nine lanes of its state otherwise. -/
 def SpFresh (s : RomSim) (c : RomCache) (sp : Sponge) : Prop :=
   match sp.pending with
-  | [] => FreshAll s c sp.state
-  | (x, _) :: _ => FreshStartAt s c sp.state x
+  | _ :: (x, _) :: _ => FreshStartAt s c sp.state x
+  | _ => FreshAll s c sp.state
 
 /-! ## The ideal driver -/
 

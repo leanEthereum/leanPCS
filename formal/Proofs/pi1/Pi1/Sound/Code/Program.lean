@@ -15,14 +15,14 @@ values each round requires zero, a tail of three values, and the reduction (`Lin
 `runW (prog shape publicWords) (layout shape)`).
 
 A transcript's round (`Done`) is its message (`C1`'s and `C2`'s root halves; the values in read order: round `0`'s
-six row counts then `C1`'s out-of-domain answer, `C2`'s 64 slices then its out-of-domain answer) and its challenges
+six row counts, `C2`'s 64 slices) and its challenges
 (round `0`'s `c, β, γ` and Flock's first eq coordinate `c'`; `C2`'s `t` and the ring map's `f_0 … f_3`; the values'
 `ρ, λ, f_4, f_5`; one a Flock round; one a batch round).
 
 * **The zeros**: round `0`'s range checks of the row counts (`countZerosE`); `C2`'s round, Flock's structured
   terminal plus the lincheck's last claim on the slices (`flockZeroE`: the terminal on Flock's front read as
   π1-rec3's, `vFront4`); the tail's, the batch's terminal (`finalE`'s second component).
-* **The reduction** (`finalE`'s first component): the roots and out-of-domain answers, the batch's openings, the
+* **The reduction** (`finalE`'s first component): the roots, the batch's openings, the
   number of relations, the stacks' variables. Its parts: `mainRelsE` (the values at `t` and their relations, the
   constraint quotient's), `heapRelationsE` (`C2`'s heap and quotients).
 -/
@@ -192,7 +192,6 @@ def finalE (shape : Shape) (publicWords : List E) (done : Done) (tl : List E) : 
   let ints := r0.1.2.take heights.length
   let countBits := countBitsE heights ints
   let root1 := r0.1.1.getD (0, 0)
-  let ood1 := r0.1.2.getD heights.length 0
   let bus := r0.2
   let (c, beta, gamma) := (bus[0]!, bus[1]!, bus[2]!)
   let alphas := squaresE c 4
@@ -203,7 +202,6 @@ def finalE (shape : Shape) (publicWords : List E) (done : Done) (tl : List E) : 
   let r2 := roundAt done (c2Round shape)
   let root2 := r2.1.1.getD (0, 0)
   let slices := r2.1.2.take Spec.Pi1.kBits
-  let ood2 := r2.1.2.getD Spec.Pi1.kBits 0
   let pointDraw := r2.2
   let t := pointDraw[0]!
   let w := digitsE t (max h (rW + 4) + 2)
@@ -223,7 +221,7 @@ def finalE (shape : Shape) (publicWords : List E) (done : Done) (tl : List E) : 
   let batchRounds := (done.drop (c2Round shape + 2)).map valsChal
   let (r, _, last) := sumcheckPairsE (batchTargetE combined lambda) 2 (batchVarsOf layouts) batchRounds
   let (openings, zero) := batchEndE combined layouts ringMap lambda r last tl
-  (⟨(root1, root2), (ood1, ood2), openings, relations.size, layouts.map fun (c, l) ↦ (c, l.vars)⟩, zero)
+  (⟨(root1, root2), openings, relations.size, layouts.map fun (c, l) ↦ (c, l.vars)⟩, zero)
 
 /-! ## The chain program -/
 
@@ -260,13 +258,13 @@ theorem ns_batchRounds (vars : Nat) : ∀ s ∈ batchRounds vars, s.ns = 0 := by
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at h; subst h; rfl
     · simp at h
 
-/-- **The layout fits the rounds**: round `0`'s six integers and its out-of-domain answer, `C2`'s 64 slices before
+/-- **The layout fits the rounds**: round `0`'s six integers, `C2`'s 64 slices before
 its root, each round's draw its challenges. -/
 theorem layout_fits (shape : Shape) : (layout shape).Fits (rounds shape) := by
   intro j hj
   have hc2 : c2Round shape = 1 + (flockRounds shape).length := rfl
-  have hr : rounds shape = (([⟨true, shape.heights.length + 1, 3⟩] ++ flockRounds shape) ++
-      [⟨true, Spec.Pi1.kBits + 1, 4⟩, ⟨false, valuesCount, 3⟩]) ++ batchRounds (batchVars shape) := rfl
+  have hr : rounds shape = (([⟨true, shape.heights.length, 3⟩] ++ flockRounds shape) ++
+      [⟨true, Spec.Pi1.kBits, 4⟩, ⟨false, valuesCount, 3⟩]) ++ batchRounds (batchVars shape) := rfl
   have hl : (rounds shape).length = 1 + (flockRounds shape).length + 2 + (batchRounds (batchVars shape)).length := by
     rw [hr]; simp; omega
   have hget := List.getElem?_eq_getElem hj
@@ -285,7 +283,7 @@ theorem layout_fits (shape : Shape) : (layout shape).Fits (rounds shape) := by
       this]
   rcases Nat.lt_or_ge j (c2Round shape + 1) with h3 | h3
   · obtain rfl : j = c2Round shape := by omega
-    have hx : (rounds shape)[c2Round shape]? = some ⟨true, Spec.Pi1.kBits + 1, 4⟩ := by
+    have hx : (rounds shape)[c2Round shape]? = some ⟨true, Spec.Pi1.kBits, 4⟩ := by
       rw [hr, List.getElem?_append_left (by simp; omega), List.getElem?_append_right (by simp; omega)]
       simp [hc2, show 1 + (flockRounds shape).length - ((flockRounds shape).length + 1) = 0 by omega]
     rw [hget] at hx

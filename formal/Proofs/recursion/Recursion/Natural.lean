@@ -217,9 +217,8 @@ theorem chanMap_reduceAnyWith (spec : VerifierSpec) (statement : List E) :
     chanMap φ (reduceAnyWith (m := m) π spec statement) = reduceAnyWith (m := n) (fun x ↦ φ (π x)) spec statement := by
   unfold reduceAnyWith
   simp only [chanMap_bind φ hpure hbind, chanMap_readPublic φ hpure hbind, chanMap_nextRoot φ hpure hbind,
-    chanMap_nextScalar φ hpure hbind, chanMap_sampleWith φ hpure hbind, chanMap_samplePairWith φ hpure hbind]
-  refine bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦
-    bind_congr fun _ ↦ bind_congr fun _ ↦ ?_
+    chanMap_sampleWith φ hpure hbind, chanMap_samplePairWith φ hpure hbind]
+  refine bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ ?_
   split
   · exact chanMap_reduceValuesWith φ hpure hbind π spec _
   · exact chanMap_reduceBlockWith φ hpure hbind π spec _

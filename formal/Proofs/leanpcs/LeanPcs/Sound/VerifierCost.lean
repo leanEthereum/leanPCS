@@ -28,15 +28,10 @@ theorem pcsV_cost (z : ExtractionInput) :
     ⟨fun data ↦ (Common.isWeightBound_query pcsBlocks (.inl (data ++ [shakeTag]))).mono
         (by rw [pcsBlocks_shake]; rfl),
       fun x ↦ Common.isWeightBound_query pcsBlocks (.inr x)⟩
-  have hK : ∀ data : Bytes, Common.QueryCostAtMost (callKeccak data) pcsBlocks
-      (Sound.Calls.blocks data.length) := fun data ↦
-    Common.isWeightBound_map _ ((Common.isWeightBound_query pcsBlocks
-      (.inl (data ++ [keccakTag]))).mono (by rw [pcsBlocks_keccak]; rfl))
   unfold pcsV verifyWithHash
   exact Sound.Calls.cost_bind (a := verifierCallBound) (b := 0)
-    (Sound.Calls.verifyFoldsWithHash_cost hc hK z.shape z.commitment z.claim z.proof)
+    (Sound.Calls.verifyFoldsWithHash_cost hc z.shape z.commitment z.claim z.proof)
     (fun _ ↦ Sound.Calls.cost_pure _ _) le_rfl
-
 
 end LeanPcs
 

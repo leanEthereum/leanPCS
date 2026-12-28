@@ -47,12 +47,9 @@ noncomputable def wZkLayout : ZkLayout where
   hides := wHides
   value data p := evalWords data p.toList
   rowBlock := wBlock
-  oodOk _ := True
-  good n logInvRate p z c := LeanPcs.Zk.good n logInvRate p z c ∧ wHides p = true
-  goodError := 69 / 2 ^ 192 + 1024 / 2 ^ 256
-  leafError := 2 ^ 36 / 2 ^ 192
+  good n logInvRate p c := LeanPcs.Zk.good n logInvRate p c ∧ wHides p = true
+  goodError := 15 / 2 ^ 192
   goodError_nonneg := by positivity
-  leafError_nonneg := by positivity
 
 section Facts
 
@@ -69,34 +66,23 @@ instance w_facts : ZkLayoutFacts wZkLayout where
     wHides_hidingPoint (by rw [(valid_eq hv).1]; omega)⟩
   existsData {n _} hv p hp value :=
     LeanPcs.Zk.algFacts'.existsData n p (hides_of_wHides (by rw [(valid_eq hv).1]; omega) hp) value
-  existsOodMask {n logInvRate} hv z hlen hall data := by
+  cancel {n logInvRate} hv p coins hgood data hdata := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    have hzK : ∀ x ∈ z, inK x = false := fun x hx ↦ by
-      simpa using List.all_eq_true.mp hall x hx
-    obtain ⟨masks, hmasks⟩ := exists_masks_oodValue_W (e := 19) (by decide) z hlen hzK
-      (LeanPcs.Zk.evalWords (Spec.LeanPcs.Zk.table data (Vector.replicate _ 0)) z)
-    have h : LeanPcs.Zk.evalWords (Spec.LeanPcs.Zk.table (Vector.replicate _ 0) (pruneW masks)) z =
-        LeanPcs.Zk.evalWords (Spec.LeanPcs.Zk.table data (Vector.replicate _ 0)) z := hmasks
-    refine ⟨masks, ?_⟩
-    show LeanPcs.Zk.evalWords (Spec.LeanPcs.Zk.table data (pruneW masks)) z = 0
-    rw [LeanPcs.Zk.table_eq_add, LeanPcs.Zk.evalWords_add, h, CharTwo.add_self_eq_zero]
-  cancel {n logInvRate} hv p z coins hgood data hdata := by
-    obtain ⟨rfl, rfl⟩ := valid_eq hv
-    obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw⟩ := hgood
-    have hN := wconds_of_not_bad (e := 19) (by decide) (by decide) p hw coins.alphas z hα hz hαK
-      hzK coins.queries hQ (hbad 19 rfl)
+    obtain ⟨⟨-, hα, hαK, hQ, hbad⟩, hw⟩ := hgood
+    have hN := wconds_of_not_bad (e := 19) (by decide) (by decide) p hw coins.alphas hα hαK
+      coins.queries hQ (hbad 19 rfl)
     obtain ⟨masks, hv'⟩ := exists_masks_of_wconds (R := 1) (by decide) p coins.queries hN data
       hdata
-    rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv'
+    rw [LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv'
     exact ⟨masks, LeanPcs.Zk.invisible_of_viewVanishes hα hv'⟩
-  moveBlock {n logInvRate} hv p z coins leaf hgood hleaf hq block hblock := by
+  moveBlock {n logInvRate} hv p coins leaf hgood hleaf hq block hblock := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw⟩ := hgood
-    have hN := wconds_of_not_bad (e := 19) (by decide) (by decide) p hw coins.alphas z hα hz hαK
-      hzK (leaf :: coins.queries) hQ (hbad 19 rfl)
+    obtain ⟨⟨-, hα, hαK, hQ, hbad⟩, hw⟩ := hgood
+    have hN := wconds_of_not_bad (e := 19) (by decide) (by decide) p hw coins.alphas hα hαK
+      (leaf :: coins.queries) hQ (hbad 19 rfl)
     obtain ⟨masks, hv', hτ⟩ := exists_masks_moving_row_of_wconds (R := 1) (by decide)
       (by decide) p coins.queries leaf hleaf hq hN (fun i : Fin 17 ↦ block.getD i 0)
-    rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv'
+    rw [LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv'
     refine ⟨masks, LeanPcs.Zk.invisible_of_viewVanishes hα hv', ?_⟩
     have hb : List.ofFn (fun i : Fin 17 ↦ block.getD i 0) = block :=
       List.ext_getElem (by simp [hblock]) fun i _ h2 ↦ by
@@ -105,29 +91,23 @@ instance w_facts : ZkLayoutFacts wZkLayout where
   freeRows {n logInvRate} hv x hx := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     exact free_family_W (e := 19) (R := 1) (by decide) x hx
-  oodOk_of_good _ := trivial
-  firstMessage {n logInvRate} hv p z hlen hood _ ε hε c := by
+  firstMessage {n logInvRate} hv p hp c := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    exact exists_masks_firstCoeff_W (e := 19) (by decide) p z hlen hood ε hε c
+    exact exists_masks_firstCoeff_W (e := 19) (by decide) p hp c
 
 /-- **Two planted leaves of `W`'s layout are equal rarely.** -/
 instance w_m2 : ZkLayoutM2 wZkLayout where
   plantedCollide {n logInvRate} hv data := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     have h := plantedCollide_le_W (e := 19) (R := 1) (by decide) (by decide) (by decide) data
-    have heq : ∀ masks : List (Vector K (2 ^ (19 + 5 + 2))), PlantedCollide wZkLayout (19 + 5) 1 data masks →
-        LeanPcs.Zk.PlantedCollide (19 + 5) 1 data (masks.map pruneW) := fun masks hc ↦ by
-      unfold PlantedCollide at hc
-      unfold LeanPcs.Zk.PlantedCollide
-      rw [List.flatMap_map]
-      exact hc
+    have heq : ∀ masks : Vector K (2 ^ (19 + 5 + 2)), PlantedCollide wZkLayout (19 + 5) 1 data masks →
+        LeanPcs.Zk.PlantedCollide (19 + 5) 1 data (pruneW masks) := fun masks hc ↦ hc
     exact (prEvent_mono_of_support _ _ _ fun masks _ hc ↦ heq masks hc).trans h
 
 /-! ## The ideal opening, as leanPCS's -/
 
-theorem goodStop_iff' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
-    (hp : wHides p = true) :
-    goodStop wZkLayout n logInvRate p z c ↔ LeanPcs.Zk.goodStop n logInvRate p z c := by
+theorem goodStop_iff' {n logInvRate : Nat} {p : Vector E n} {c : Level0Coins} (hp : wHides p = true) :
+    goodStop wZkLayout n logInvRate p c ↔ LeanPcs.Zk.goodStop n logInvRate p c := by
   constructor
   · rintro ⟨coins, hc, hg⟩
     exact ⟨coins, hc, hg.1⟩
@@ -136,78 +116,45 @@ theorem goodStop_iff' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Le
 
 /-- **A view in `W`'s `LeafOpen`, at a point that hides the data in `W`'s sense, is in leanPCS's
 `LeafOpen`.** -/
-theorem leafOpen_zk' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
-    (hp : wHides p = true) (h : LeafOpen wZkLayout n logInvRate p z c) :
-    LeanPcs.Zk.LeafOpen n logInvRate p z c := by
+theorem leafOpen_zk' {n logInvRate : Nat} {p : Vector E n} {c : Level0Coins}
+    (hp : wHides p = true) (h : LeafOpen wZkLayout n logInvRate p c) :
+    LeanPcs.Zk.LeafOpen n logInvRate p c := by
   rcases h with h | ⟨coins, hcomp, hgood, leaf, hleaf, h⟩
   · exact .inl (fun h' ↦ h ((goodStop_iff' hp).mpr h'))
-  · refine .inr ?_
-    have hq : coins.queries = c.queries := hcomp.2.1
-    by_cases hlen : c.queries.length + 3 ≤ 2 ^ LeanPcs.Zk.lowBits
-    · refine .inr ⟨leaf, hleaf, ?_⟩
-      rcases h with h | h
-      · refine .inl (Classical.byContradiction fun hz ↦ h ?_)
-        exact ⟨LeanPcs.Zk.good_queries (coins := coins) hgood.1 [leaf]
-          (by simp [LeanPcs.Zk.lowBits]) hz, hp⟩
-      · refine .inr (Classical.byContradiction fun hz ↦ h ?_)
-        have hl : (otherRows (n - 4 + logInvRate) leaf coins.queries).length ≤
-            coins.queries.length := List.length_filter_le _ _
-        exact ⟨LeanPcs.Zk.good_queries (coins := coins) hgood.1
-          (leaf :: otherRows (n - 4 + logInvRate) leaf coins.queries)
-          (by simp only [List.length_cons]; rw [← hq] at hlen; omega)
-          (by rw [hq]; exact hz), hp⟩
-    · exact .inl hlen
+  · refine .inr fun hlen ↦ ?_
+    have hq : coins.queries = c.queries := hcomp.1
+    have hl : (otherRows (n - 4 + logInvRate) leaf coins.queries).length ≤
+        coins.queries.length := List.length_filter_le _ _
+    exact h ⟨LeanPcs.Zk.good_queries (coins := coins) hgood.1
+      (leaf :: otherRows (n - 4 + logInvRate) leaf coins.queries)
+      (by simp only [List.length_cons]; rw [← hq] at hlen; omega), hp⟩
 
 theorem w_goodError_eq : goodError wZkLayout = LeanPcs.Zk.goodError := by
-  show (((69 / 2 ^ 192 + 1024 / 2 ^ 256 : ℚ)) : ℝ) = _
+  show (((15 / 2 ^ 192 : ℚ)) : ℝ) = _
   unfold LeanPcs.Zk.goodError
   push_cast
   rfl
-
-theorem w_leafError_eq : leafError wZkLayout = LeanPcs.Zk.leafError := by
-  show (((2 ^ 36 / 2 ^ 192 : ℚ)) : ℝ) = _
-  unfold LeanPcs.Zk.leafError
-  push_cast
-  rfl
-
-/-- The points the ideal opening reads are `choose`'s. -/
-theorem idealDraws_point {n : Nat} {choose : List E → Vector E n × E}
-    {queries : ProbComp (List Nat)} {y : Vector E n × List E × LeanPcs.Zk.Level0Coins}
-    (hy : y ∈ support (LeanPcs.Zk.idealDraws choose queries)) : ∃ w, y.1 = (choose w).1 := by
-  simp only [LeanPcs.Zk.idealDraws, support_bind, support_pure, Set.mem_iUnion,
-    Set.mem_singleton_iff, exists_prop] at hy
-  obtain ⟨w, -, a, -, pos, -, rfl⟩ := hy
-  exact ⟨_, rfl⟩
 
 /-- **The challenges of `W`'s layout are good but rarely**, leanPCS's
 `idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le` at points that hide the data in
 `W`'s sense (and so in leanPCS's). -/
 instance w_rare : ZkLayoutRare wZkLayout where
-  notGoodStop_le {n logInvRate} hv choose hchoose queries hqueries := by
+  notGoodStop_le {n logInvRate} hv p hp queries hqueries := by
     have hn := (valid_eq hv).1
-    have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides (choose z).1 = true := fun z ↦
-      hides_of_wHides (by omega) (hchoose z)
     rw [w_goodError_eq]
-    refine (prEvent_mono_of_support (LeanPcs.Zk.idealDraws choose queries) _ _
-      fun y hy h ↦ ?_).trans
-      (LeanPcs.Zk.idealOpening_not_goodStop_le (wZkLayout.valid_zk hv) choose hchoose' queries
+    refine (prEvent_mono_of_support (LeanPcs.Zk.idealDraws queries) _ _ fun c _ h ↦ ?_).trans
+      (LeanPcs.Zk.idealOpening_not_goodStop_le (wZkLayout.valid_zk hv) p (hides_of_wHides (by omega) hp) queries
         hqueries)
-    obtain ⟨w, hw⟩ := idealDraws_point hy
-    have hp : wHides y.1 = true := by rw [hw]; exact hchoose w
-    obtain ⟨c, hs, hg⟩ := h
-    exact ⟨c, hs, fun h' ↦ hg ((goodStop_iff' hp).mpr h')⟩
-  leafOpen_le {n logInvRate} hv choose hchoose queries hqueries := by
+    obtain ⟨c', hs, hg⟩ := h
+    exact ⟨c', hs, fun h' ↦ hg ((goodStop_iff' hp).mpr h')⟩
+  leafOpen_le {n logInvRate} hv p hp queries hqueries := by
     have hn := (valid_eq hv).1
-    have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides (choose z).1 = true := fun z ↦
-      hides_of_wHides (by omega) (hchoose z)
-    rw [w_goodError_eq, w_leafError_eq]
-    refine (prEvent_mono_of_support (LeanPcs.Zk.idealDraws choose queries) _ _
-      fun y hy h ↦ ?_).trans
-      (LeanPcs.Zk.idealOpening_leafOpen_le (wZkLayout.valid_zk hv) choose hchoose' queries hqueries)
-    obtain ⟨w, hw⟩ := idealDraws_point hy
-    have hp : wHides y.1 = true := by rw [hw]; exact hchoose w
-    obtain ⟨c, hs, hl⟩ := h
-    exact ⟨c, hs, leafOpen_zk' hp hl⟩
+    rw [w_goodError_eq]
+    refine (prEvent_mono_of_support (LeanPcs.Zk.idealDraws queries) _ _ fun c _ h ↦ ?_).trans
+      (LeanPcs.Zk.idealOpening_leafOpen_le (wZkLayout.valid_zk hv) p (hides_of_wHides (by omega) hp) queries
+        hqueries)
+    obtain ⟨c', hs, hl⟩ := h
+    exact ⟨c', hs, leafOpen_zk' hp hl⟩
 
 end Facts
 

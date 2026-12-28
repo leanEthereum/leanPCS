@@ -144,8 +144,6 @@ theorem HOnly.duplexP {X : OracleComp (CallsOf D) α} (hX : HOnly X) (h : List K
     · exact fun u ↦ ih u (hX u)
     · exact hX.elim
 
-theorem hOnly_pure (a : α) : HOnly (pure a : OracleComp (CallsOf D) α) := trivial
-
 theorem HOnly.bind {X : OracleComp (CallsOf D) α} {f : α → OracleComp (CallsOf D) β} (hX : HOnly X)
     (hf : ∀ a, HOnly (f a)) : HOnly (X >>= f) := by
   induction X using OracleComp.inductionOn with
@@ -163,13 +161,6 @@ theorem hOnly_query (x : Bytes) :
   have : HOnly (liftM ((CallsOf D).query (.inl x)) >>= pure) :=
     (hOnly_query_bind (.inl x) pure).mpr fun _ ↦ trivial
   simpa using this
-
-theorem hOnly_mapM {γ : Type} (f : γ → OracleComp (CallsOf D) β) (hf : ∀ c, HOnly (f c)) :
-    ∀ l : List γ, HOnly (l.mapM f)
-  | [] => trivial
-  | c :: l => by
-    rw [List.mapM_cons]
-    exact (hf c).bind fun _ ↦ (hOnly_mapM f hf l).bind fun _ ↦ trivial
 
 end Rules
 

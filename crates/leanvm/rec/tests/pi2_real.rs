@@ -115,14 +115,7 @@ fn gas(name: &str) {
         c.finished.circuit.calls.len()
     );
     // The setup commitment does not change the gas: a placeholder, as the univariate contract's reports.
-    let inst = Instance::new(
-        &circuit,
-        &spec,
-        [0x44; 40],
-        F192::new(5, 6, 7),
-        &pi1_iv,
-        &c.finished.circuit.calls,
-    );
+    let inst = Instance::new(&circuit, &spec, [0x44; 40], &pi1_iv, &c.finished.circuit.calls);
     let recorded = record_verifier(&spec);
     let report = contract::measure(&inst, &recorded);
     print!(
@@ -146,7 +139,8 @@ fn real_gas() {
 
 /// The contract against the statement and its calldata, on the real proof (`data`: the resolved claim, then the
 /// transcript; `block` the six claims the block's openings prove, π1's three then π2's three): its statement is not
-/// that of the claims reordered, any claim's value, point, out-of-domain answer or root changed, a claim missing or
+/// that of the claims reordered, any claim's value, point (its first coordinate, which the contract packs with the
+/// root's tail, or another) or root changed, a claim missing or
 /// appended; calldata one byte longer or shorter reverts, and every calldata byte flipped at bits 0 and 7 (the resolved
 /// claim's lengths, key and message, every hash, root and scalar of the transcript) gives no statement of `block`.
 fn statement_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded, data: &[u8], block: &[PcsClaim]) {
@@ -168,8 +162,8 @@ fn statement_and_calldata_attacks(inst: &Instance, recorded: &contract::Recorded
         b[k].point[3] += F192::ONE;
         assert!(!ok(&b), "claim {k}'s point changed");
         let mut b = block.to_vec();
-        b[k].ood += F192::ONE;
-        assert!(!ok(&b), "claim {k}'s out-of-domain answer changed");
+        b[k].point[0] += F192::ONE;
+        assert!(!ok(&b), "claim {k}'s first coordinate changed");
         for at in [0usize, 31, 32, 39] {
             let mut b = block.to_vec();
             b[k].root[at] ^= 1;
@@ -313,12 +307,9 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     );
     let start = std::time::Instant::now();
     let setup = Setup::new(&circuit);
-    let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &pi1_iv, &calls);
+    let inst = Instance::new(&circuit, &spec, setup.root(), &pi1_iv, &calls);
     let iv = inst.iv;
-    assert_eq!(
-        iv,
-        prover::iv(&pi1_iv, &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n)
-    );
+    assert_eq!(iv, prover::iv(&pi1_iv, &circuit.digest(), &setup.root(), circuit.log_n));
     println!("setup committed in {:.1} s", start.elapsed().as_secs_f64());
 
     let start = std::time::Instant::now();
@@ -353,14 +344,14 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         openings.proofs.iter().map(bytes).collect::<Vec<_>>()
     );
     assert_eq!(
-        verify_openings(circuit.log_n, &reduced, &roots, &setup.root(), setup.ood(), &openings),
+        verify_openings(circuit.log_n, &reduced, &roots, &setup.root(), &openings),
         Ok(())
     );
 
     // The contract: it returns the statement of π1's three claims (the vector's, which π1's openings prove) and π2's
     // three (the proof's commitments, its reduction's claims), in order.
     let recorded = record_verifier(&spec);
-    let pi2_claims = prover::claims(circuit.log_n, &reduced, &roots, &setup.root(), setup.ood());
+    let pi2_claims = prover::claims(circuit.log_n, &reduced, &roots, &setup.root());
     let block: Vec<PcsClaim> = pi1_claims.iter().chain(&pi2_claims).cloned().collect();
     let expected = contract::expected_claims(&inst, &recorded, &reduced, &stream);
     let hashed_count = block.len() - expected.len();
@@ -497,46 +488,39 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
 
 /// π2's proof and contract at the committed vectors, by vector and rows: the Keccak-256 of its stream, its two roots,
 /// the Keccak-256 of its openings and of its contract's bytecode (which binds π2's setup commitment), and its gas
-/// (`limits.execution`, standard, paid). D8t's at 128 signatures re-pinned 2026-12-19 for π2v10 (π1's claims hashed
-/// one by one with the EIP draft's tag, the seed over the resolved claim, the statement returned;
-/// `docs/frame.md`), its openings 2026-12-21 for leanPCS's WHIR shape (`crates/upstream/README.md`), all
-/// 2026-12-22 for `h40`'s 32-byte tag (`evm_link::wire::tag32`); the 8-signature vector's pinned 2026-12-22; S32's
-/// 2026-12-23, with the block fold (`docs/recursion.md`); all 2026-12-25 for π1-rec4's wide batch challenges (`docs/pi1.md`),
-/// and again 2026-12-25 for `h40` as SHAKE256-320 (the circuit's claim hashes, the contract's statement on KECCAKF1600)
-/// and for π2v11 (π1's and π2's transcripts on the SHAKE256 chain with a 40-byte state, `docs/pi1.md` §4), the PIOP
-/// at an address of 20 nonzero bytes (`evm_link::machine::VERIFIER`); the contracts 2026-12-26 for the given claim
-/// hashes absorbed from calldata (`evm_link::assemble`); all 2026-12-26 for π2v12 (the chain's domain byte, `evm_link::chain`;
-/// `α, γ` from one wide draw) and the statement's count byte.
+/// (`limits.execution`, standard, paid). They depend on the frame (`docs/frame.md`), `h40` and the transcripts' chain
+/// (`docs/pi1.md` §4), leanPCS's WHIR (`docs/pcs.md`), π1-rec4 (`docs/pi1.md`) and π2's circuit and fold
+/// (`docs/recursion.md`), the PIOP at an address of 20 nonzero bytes (`evm_link::machine::VERIFIER`).
 #[rustfmt::skip]
 const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
     ("keccak128_rec4", "D8t", [
-        "f2a6c49755a4183d09f50450290271a76c27281a22664be805855e42447b4f56",
-        "fd526a0c80b40453e9185f74ddfbfec6f32bfb9ef594858ccb89aa6e1fb8f6e2910b7b6be3690934",
-        "4dc0ebe334df098aa7e65f22b427aef48a77399c38e29e026570bac5efe83a29710d1f46f29c477e",
-        "03cc85254b9ba7e96d23cf65c8966389c7991d1bc59228a42d09a9c72b2ab185",
-        "a31a475070ecbd5fe0198d24782924aab651a7a283be6c82b2332e378a9c34f3",
-    ], (24_626, 38_602, 41_480)),
+        "3fc9270e5e31bf4f2de77e39e4a9de1401e8aab66b1da0ef0757193e66855c23",
+        "3556ae9cf467cf3b5ac47c4f1459a24b8b4acbeca92c85ec7a642c5086043db87c5892e71d523665",
+        "bff428e133f854225b01c157da7673b64c4ea4fec7162802db0839b75c74058f4e94ee1819cf5d7b",
+        "89d5b4dc4d5ff2096311e4633cdab1c3f8b2c57e22b8ff8538a0c0ae2eaaaae5",
+        "21fa33fa82524fc5cb8c18bb7b02b9f1b9093c73aa17a9d5c9bfb5eb8a291cab",
+    ], (24_295, 37_503, 38_408)),
     ("keccak8_rec4", "D8t", [
-        "2231f96c9e7ab42406e61630f707a01fb51ba50a826268ab90e1be73484d2ada",
-        "d23465b98fe2cf976c4363f921fa3a1dd4296dba1e37d65baf4b0258647dc360923634239a220f2c",
-        "a6c4fe556b926a8a2d52ffe00e5858803885aff645e5f7bff57e74a1eae2dd7c321580799461e0e5",
-        "3ec2ba88966b42ccce4c2bcefa292523f802a0642c54b8afa807309bef7a535e",
-        "56876ecb9bb0050f10a064bcfe8c10874ecfaee4651f0a3d9fedd30f037c79f8",
-    ], (23_818, 37_794, 41_480)),
+        "b27845930d3397d6dd28ddf5db848b73a6d86df2356950cea7c1eeada4d4a880",
+        "ca7ef631b658b8be62d514cb779289ff2bd44b0ec6a1cf53619d15ec6e5e55d942b46ddfec86362c",
+        "bf1d9a15e79db121f697ca0ff75007e4bf7348614c4bbeb6bffe1f93a13b7d67957bd9d116bd0533",
+        "9449c19d4750bf408708a39294afe825c539fa88ed68e29f13d9b613b41231c3",
+        "3b0367e6bd639dc822e65c73e7439d141e3e4954394557168f410c81437e30e6",
+    ], (23_488, 36_696, 38_408)),
     ("keccak128_rec4", "S32", [
-        "55afdbb48638f8c1c616ef6956ac7f622ad4345d0e770574a297d3d9d79575ea",
-        "cf48171c3b4ad9cb2f2f83a1cea054dc26768dcf875fc48fdbab42277ba6afcbd46a246b6ec1e058",
-        "cfdb4ad6e0dd97f2abcd63bacd22f812e2b34a8a58f56d1f4b361cca6d49942050d85bb27a9037ee",
-        "138ed9c164fc858e8782e043b7b52f53f666891addb28d33629ec3c3308807c3",
-        "35ff6a157dfc729283a1014ede3f7f4baee70b03dbde7ac0c8bbd0ce8c60de09",
-    ], (41_889, 60_089, 60_089)),
+        "55979b520abdf13d276ffa5e59e1a09c4ea1e286132dd5505c8442414314fc8b",
+        "c19d02c1dd902fdc870c5c0b02a66c21f53020b5529ebb504646e5093137f1dfd4b89f6c0093451b",
+        "900d86bde63ce66c9930c41d1989381e240f30c0b5a6d17c98caffc6aef016f4a85af02f2dee3d48",
+        "6f91c58c5741f947e198de8f8eaf720627f21913c2dc1dc1b5bbbf31462663e5",
+        "5bc319ff5c81079de95559298404a087e10dc4a839ab635a54e6b325a4d29e95",
+    ], (41_788, 59_220, 59_220)),
     ("keccak8_rec4", "S32", [
-        "94d7d79aacdd790c8b98bd22e9c16ca824bc817091b886a5e03ceeb9c747a26d",
-        "28a1fca62f36f7ac205c2d048ef6352183af653121106d3bdcee6b71d9c2beaaf1f09456c6f8d136",
-        "7f0c5eeaaa0c8e4cfeba93378ab477906754908ae1d785a6439ff2567f13d1a49a3f2384c9e53048",
-        "4c0739e1bc2d342c3d8b9ab1a6dbab84f6b505ffb54d2cd1bbbcb6a4b52f589f",
-        "dee41c1bde7310b6b104d3b2927f870c1cee3c4662a7bc9289506689e16a144b",
-    ], (41_665, 59_865, 59_865)),
+        "07e4e3cf38da8e3cf0fcd92063a166fab2b5d091326bad738af2ca5de3039f5a",
+        "90992e5d92d30760c4d714309517427ae6b745a11ba3e89fbef9c7517af2e087d14d92af7f96c187",
+        "45e5efe43f6263a9c56c1c008887fb2d681f6234638e505cf7b45b31bbea15ffadc1843012319d94",
+        "ad3246c6ffa50f212b5e55fea85b79aa47a0b47b44b4290f007eba0c8ad0e457",
+        "726464a4d6ec8ae391b89b9118c362a130ce766161cb141f03a5e45b372bbf4b",
+    ], (41_564, 58_996, 58_996)),
 ];
 
 /// Positions whose value nothing constrains: spare self-loops no formula reads.
@@ -658,7 +642,7 @@ fn real_block_fold() {
 
         // The cheats.
         let setup = Setup::new(&circuit);
-        let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &pi1_iv, &calls);
+        let inst = Instance::new(&circuit, &spec, setup.root(), &pi1_iv, &calls);
         let claim = contract::claim_of(&public_input);
         let prove_as = |w: &[F64], cheat: Cheat| {
             claims_hold(

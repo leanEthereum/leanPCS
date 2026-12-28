@@ -111,13 +111,12 @@ theorem checked_of_accepted {o : TraceOutcome} (h : o.accepted = true) {v : View
 
 /-! ## The extractor -/
 
-/-- **`W`'s commitment a frame names**: its root's two scalars and its out-of-domain answer, the PIOP's input's first
-three scalars. -/
+/-- **`W`'s commitment a frame names**: its root's two scalars, the PIOP's input's first two scalars. -/
 def witnessCommitment (data : Bytes) : Option Spec.LeanPcs.Commitment :=
   match Spec.Frame.piopInput data with
   | some input =>
     match (parseInput input).2 with
-    | w0 :: w1 :: wOod :: _ => (halvesRoot (w0, w1)).map fun root ↦ ⟨Spec.LeanPcs.digestOfBytes root, wOod⟩
+    | w0 :: w1 :: _ => (halvesRoot (w0, w1)).map fun root ↦ ⟨Spec.LeanPcs.digestOfBytes root⟩
     | _ => none
   | none => none
 
@@ -180,11 +179,11 @@ open Classical in
 (`Security.Membership`'s terms, at `gameCalls Q` calls):
 
 * `frame`: an `h40` (SHAKE256-320) collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`): `frameTerm`
-  and two sixths of `modelTerm`;
+  and two fifths of `modelTerm`;
 * `pcs`: leanPCS's extraction of the three claims, the index's extracted words its committed ones
   (`PcsUse.Frame`, `PcsUse.Complete`): `openingsTerm + indexTerm`;
 * `chain`: the challenges miss the deployed bad sets, chosen from the words extracted at the roots absorbed before them
-  (`PcsUse.Fs`, `PcsUse.Budget`, `PcsUse.Stable`): `chainTerm + stateTerm` and four sixths of `modelTerm`.
+  (`PcsUse.Fs`, `PcsUse.Stable`): `chainTerm + stateTerm` and three fifths of `modelTerm`.
 
 Their bounds add up to at most `Security.Membership.ksBound`. -/
 structure Needs : Prop where
@@ -207,7 +206,7 @@ structure Needs : Prop where
           Security.Membership.chainTerm Q + Security.Membership.stateTerm Q +
             ((((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) /
               2 ^ 512 + ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-              3 * (((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))
+              2 * (((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))
 
 end Membership.Soundness
 

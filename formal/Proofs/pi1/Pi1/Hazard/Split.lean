@@ -20,11 +20,10 @@ namespace Pi1.Hazard
 
 open Spec Spec.Pi1 Spec.KeccakVm
 
-/-- **What `reduce` has before its merges**: the roots and out-of-domain answers, every relation, the stacks' layouts,
+/-- **What `reduce` has before its merges**: the roots, every relation, the stacks' layouts,
 the ring switch's map, `ρ`, the batch's `λ`, the point `t` and Flock's point. -/
 structure RelsOut (S : Type) where
   roots : (S × S) × (S × S)
-  oods : S × S
   relations : Array (Relation S)
   layouts : List (Commitment × StackLayout)
   ringMap : List S
@@ -53,14 +52,12 @@ def reduceRels (shape : Shape) (publicWords : List S) : M (RelsOut S) := do
     requireZero (← mul (← bits count r 1) (← bits count 0 r))
     (List.range (r + 1)).mapM fun b ↦ bits count b 1
   let root1 ← nextRoot
-  let ood1 ← nextScalar
   let bus ← sampleWide 4
   let (c, beta, gamma, eqFirst) := (bus[0]!, bus[1]!, bus[2]!, bus[3]!)
   let alphas ← squares c 4
   let weights := (← eqKernel alphas).toList
   let (flockPoint, flockSlices) ← verifyWalked (keccakR1csLogSize + heights.getD opSha3 0) skip eqFirst
   let root2 ← nextRoot
-  let ood2 ← nextScalar
   let pointDraw ← sampleWide 5
   let t := pointDraw[0]!
   let w ← digits t (max h (rW + 4) + 2)
@@ -138,7 +135,7 @@ def reduceRels (shape : Shape) (publicWords : List S) : M (RelsOut S) := do
   let target ← Tower.target flockSlices ringMap
   let relations := relations.push ⟨[⟨.qflock, flockPoint, ringTwist, ← one⟩], target⟩
   let layouts := stackLayouts shape (c2Columns h constraintChunks leafChunks.toList)
-  pure ⟨(root1, root2), (ood1, ood2), relations, layouts, ringMap, rho, lambda, t, flockPoint⟩
+  pure ⟨(root1, root2), relations, layouts, ringMap, rho, lambda, t, flockPoint⟩
 
 /-- **The merges**: one combined claim a commitment that has relations (`reduce`'s `combined`). -/
 def combineAll (relations : List (Relation S)) (rho : S) : M (List (Commitment × Combined S)) :=
@@ -149,7 +146,7 @@ def combineAll (relations : List (Relation S)) (rho : S) : M (List (Commitment �
 def tailOf (out : RelsOut S) : M (Reduced S) := do
   let combined ← combineAll out.relations.toList out.rho
   let openings ← batch combined out.layouts out.ringMap out.lambda
-  pure ⟨out.roots, out.oods, openings, out.relations.size, out.layouts.map fun (c, l) ↦ (c, l.vars)⟩
+  pure ⟨out.roots, openings, out.relations.size, out.layouts.map fun (c, l) ↦ (c, l.vars)⟩
 
 variable [LawfulMonad M]
 
@@ -165,7 +162,7 @@ theorem reduceCombined_eq_rels (shape : Shape) (publicWords : List S) :
     (Prover.reduceCombined shape publicWords : M (Prover.CombinedOut S)) =
       (reduceRels shape publicWords : M (RelsOut S)) >>= fun out ↦ (do
         let combined ← combineAll out.relations.toList out.rho
-        pure ⟨out.roots, out.oods, out.relations.size, combined, out.layouts, out.ringMap, out.lambda⟩) := by
+        pure ⟨out.roots, out.relations.size, combined, out.layouts, out.ringMap, out.lambda⟩) := by
   unfold Prover.reduceCombined reduceRels combineAll
   cases hv : shape.validate <;>
     simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte, bind_assoc, pure_bind] <;> rfl

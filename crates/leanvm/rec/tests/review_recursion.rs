@@ -186,7 +186,7 @@ fn false_statements_end_to_end() {
         let spec = Spec::of(&circuit);
         let setup = Setup::new(&circuit);
         let calls = honest.finished.circuit.calls.clone();
-        let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &honest.pi1_iv, &calls);
+        let inst = Instance::new(&circuit, &spec, setup.root(), &honest.pi1_iv, &calls);
         let iv = inst.iv;
         let recorded2 = record_verifier(&spec);
         let log_n = circuit.log_n;
@@ -214,8 +214,8 @@ fn false_statements_end_to_end() {
             let hold = claims_hold(&proved, &setup);
             let stream = proved.stream.clone();
             let (reduced, roots, openings) = open(proved, &setup);
-            let verified = verify_openings(log_n, &reduced, &roots, &setup.root(), setup.ood(), &openings).is_ok();
-            let pi2_claims = prover::claims(log_n, &reduced, &roots, &setup.root(), setup.ood());
+            let verified = verify_openings(log_n, &reduced, &roots, &setup.root(), &openings).is_ok();
+            let pi2_claims = prover::claims(log_n, &reduced, &roots, &setup.root());
             let block: Vec<PcsClaim> = pi1.iter().chain(&pi2_claims).cloned().collect();
             let data = calldata(&contract::claim_of(public_input), &stream);
             // The contract's statement is that of π1's claims as π2's circuit hashes them and of π2's three: a false
@@ -557,7 +557,7 @@ fn trace_to_contract_with_every_opening() {
             let spec = Spec::of(&circuit);
             let setup = Setup::new(&circuit);
             let calls = c.finished.circuit.calls.clone();
-            let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &c.pi1_iv, &calls);
+            let inst = Instance::new(&circuit, &spec, setup.root(), &c.pi1_iv, &calls);
             let recorded2 = record_verifier(&spec);
             let (public_input, values) = adapt::public_values(&c.public);
             let witness = adapt::witness(&c.finished.witness);
@@ -567,10 +567,10 @@ fn trace_to_contract_with_every_opening() {
             let stream = proved.stream.clone();
             let (reduced, roots2, openings) = open(proved, &setup);
             assert_eq!(
-                verify_openings(circuit.log_n, &reduced, &roots2, &setup.root(), setup.ood(), &openings),
+                verify_openings(circuit.log_n, &reduced, &roots2, &setup.root(), &openings),
                 Ok(())
             );
-            let pi2_claims = prover::claims(circuit.log_n, &reduced, &roots2, &setup.root(), setup.ood());
+            let pi2_claims = prover::claims(circuit.log_n, &reduced, &roots2, &setup.root());
             let block: Vec<PcsClaim> = pi1.iter().chain(&pi2_claims).cloned().collect();
             let data = calldata(&claim, &stream);
             assert!(

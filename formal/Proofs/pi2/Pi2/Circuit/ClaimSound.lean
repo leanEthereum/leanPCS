@@ -59,7 +59,7 @@ theorem restChunks_bytes (map : Array Nat) (S : Spec.Bytes) (X : Array Value) (V
 
 /-- **A claim's chunks spell `tag32 ‖ claim`**, the claim π1's graph run encodes. -/
 theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) {words : List Spec.Pi1.Word}
-    (hXV : ∀ id, Spec.Pi1.Word.node id ∈ words → X[map.getD id 0]! = V[id]!) (hw : 4 ≤ words.length)
+    (hXV : ∀ id, Spec.Pi1.Word.node id ∈ words → X[map.getD id 0]! = V[id]!) (hw : 3 ≤ words.length)
     {chunks : List Chunk}
     (h : claimChunks map words = some chunks)
     (hroot : ∀ a, words.head? = some (.stream a) → a + 40 ≤ S.length) :
@@ -67,10 +67,12 @@ theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) {wor
       Spec.Frame.tag32 Spec.Frame.claimTag ++ claimOfWords (words.map (Word.bytes S V)) := by
   match words, hw, h, hroot with
   | w0 :: w1 :: w2 :: rest, hw, h, hroot =>
-    have hn : (w0 :: w1 :: w2 :: rest).length - 4 = (rest.map (Word.bytes S V)).dropLast.length := by simp
+    have hn : (w0 :: w1 :: w2 :: rest).length - 3 =
+        (Word.bytes S V w2 :: rest.map (Word.bytes S V)).dropLast.length := by
+      simp
     unfold claimChunks at h
     simp only [List.map_cons, claimOfWords]
-    rw [List.append_assoc _ ((rest.map (Word.bytes S V)).dropLast.flatMap _), flatMap_drop_last]
+    rw [List.append_assoc _ ((Word.bytes S V w2 :: rest.map (Word.bytes S V)).dropLast.flatMap _), flatMap_drop_last]
     rw [hn] at h
     split at h
     next a b rest' heq =>

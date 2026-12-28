@@ -48,13 +48,13 @@ def wShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨(stackVars (foldLogN fold))
 /-- `Q`'s shape at a fold's positions. -/
 def qShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨(stackVars (foldLogN fold)).2.1, Spec.Frame.logInvRate⟩
 
-/-- **The commitment round `k`'s segment names**: `W`'s in round `0`'s (its root at bytes `120 … 160`, its answer at
-`160 … 184`), `Q`'s in round `1`'s (`0 … 40`, `40 … 64`). -/
+/-- **The commitment round `k`'s segment names**: `W`'s in round `0`'s (its root at bytes `120 … 160`), `Q`'s in round
+`1`'s (`0 … 40`). -/
 def commitOfSeg (fold : Fold) (k : ℕ) (seg : Bytes) : Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment) :=
   if k = 0 then
-    some (wShape0 fold, ⟨Spec.LeanPcs.digestOfBytes (slice seg 120 160), Pi1.scalarOfBytes (slice seg 160 184)⟩)
+    some (wShape0 fold, ⟨Spec.LeanPcs.digestOfBytes (slice seg 120 160)⟩)
   else if k = 1 then
-    some (qShape0 fold, ⟨Spec.LeanPcs.digestOfBytes (slice seg 0 40), Pi1.scalarOfBytes (slice seg 40 64)⟩)
+    some (qShape0 fold, ⟨Spec.LeanPcs.digestOfBytes (slice seg 0 40)⟩)
   else none
 
 /-- **π2's chain as a chain specification**: its rounds, the commitments its segments name, its challenges (two in
@@ -95,18 +95,18 @@ def scalarsOf (statement : List E) (s : Bytes) : List E :=
 
 /-- D8t's eight fold values (`viewValues`). -/
 def foldValuesOf (s : Bytes) : Array E :=
-  ((List.range 8).map fun k ↦ Pi1.scalarOfBytes (slice s (248 + 24 * k) (272 + 24 * k))).toArray
+  ((List.range 8).map fun k ↦ Pi1.scalarOfBytes (slice s (200 + 24 * k) (224 + 24 * k))).toArray
 
 /-- D8t's `σ(t)`. -/
-def sigmaTOf (s : Bytes) : E := Pi1.scalarOfBytes (slice s 440 464)
+def sigmaTOf (s : Bytes) : E := Pi1.scalarOfBytes (slice s 392 416)
 
 /-- S32's `P` coefficients (`viewBlock`). -/
 def coeffsOf (s : Bytes) : List E := (List.range 4).map fun k ↦
-    Pi1.scalarOfBytes (slice s (248 + 24 * k) (272 + 24 * k))
+    Pi1.scalarOfBytes (slice s (200 + 24 * k) (224 + 24 * k))
 
 /-- S32's half row. -/
 def halfRowOf (s : Bytes) : Array E :=
-  ((List.range 16).map fun k ↦ Pi1.scalarOfBytes (slice s (344 + 24 * k) (368 + 24 * k))).toArray
+  ((List.range 16).map fun k ↦ Pi1.scalarOfBytes (slice s (296 + 24 * k) (320 + 24 * k))).toArray
 
 /-- **Round `j`'s challenges `cs` in their bad set**, of what precedes it: the stream read `s`, the rates `sts` of the
 rounds before, `W`'s words, and `Q`'s from round `1` on. Round `0`'s are `α, γ`: `α` bad, or `γ` bad at `α`. -/

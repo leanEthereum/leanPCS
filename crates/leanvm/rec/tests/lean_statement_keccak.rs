@@ -97,7 +97,6 @@ struct Made {
     calls: Vec<Vec<CallWord>>,
     pi1_iv: Iv,
     setup_root: [u8; 40],
-    setup_ood: F192,
 }
 
 fn compile_on(recorded: &Recorded, log_width: u8, seed: usize) -> (Circuit, Vec<Vec<CallWord>>, Iv) {
@@ -129,7 +128,6 @@ fn make(recorded: &Recorded, log_width: u8) -> Made {
         calls,
         pi1_iv,
         setup_root: setup.root(),
-        setup_ood: setup.ood(),
     }
 }
 
@@ -345,9 +343,8 @@ fn render_setup(made: &[(&str, &Shape, Made)]) -> String {
         .unwrap();
         writeln!(
             w,
-            "def {name} : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes {}, {}⟩",
-            bytes_text(&m.setup_root),
-            e_text([m.setup_ood.c0, m.setup_ood.c1, m.setup_ood.c2])
+            "def {name} : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes {}⟩",
+            bytes_text(&m.setup_root)
         )
         .unwrap();
         writeln!(w).unwrap();
@@ -435,7 +432,7 @@ fn vector_text(name: &str, log_width: u8, drop_one: bool) -> (String, Option<Str
     let spec = Spec::of(&circuit);
     let setup = Setup::new(&circuit);
     let calls = c.finished.circuit.calls.clone();
-    let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &c.pi1_iv, &calls);
+    let inst = Instance::new(&circuit, &spec, setup.root(), &c.pi1_iv, &calls);
     let claim = contract::claim_of(&public_input);
     let proved = prove(&circuit, &spec, &setup, &inst.iv, &claim, &values, &witness);
     let pi2_stream = proved.stream.clone();
@@ -469,9 +466,8 @@ fn vector_text(name: &str, log_width: u8, drop_one: bool) -> (String, Option<Str
         circuit_def(w, "D8t", "circuit", "128 signatures, `F`'s claim encoded by the contract", &circuit, None);
         writeln!(
             w,
-            "def dropped : Instance := ⟨circuit, ⟨Spec.LeanPcs.digestOfBytes {}, {}⟩, {},\n  [{}]⟩",
+            "def dropped : Instance := ⟨circuit, ⟨Spec.LeanPcs.digestOfBytes {}⟩, {},\n  [{}]⟩",
             bytes_text(&setup.root()),
-            e_text([setup.ood().c0, setup.ood().c1, setup.ood().c2]),
             bytes_text(&c.pi1_iv),
             calls
                 .iter()

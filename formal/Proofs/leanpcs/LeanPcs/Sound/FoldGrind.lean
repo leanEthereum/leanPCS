@@ -11,7 +11,8 @@ challenge `α`. Their doom is WHIR's (`LeanPcs.Protocol.Whir.Sound.RoundInv`, An
 `thm:rbr`), with two differences in the count of a round's bad challenges:
 
 * **no factor for the lanes.** A round folds an interleaved code, and the exceptional challenges
-  of its exact line agreement are those of one pair of words of a code over an extension field:
+  of its exact line agreement are those of one pair of words of a code over a finite extension
+  field:
   `eFoldI P mca = (2 L + mca)/|E|` (`RoundBoundsI`), where a fold lane by lane pays
   `2^(ℓ−1) mca`;
 * **the grind.** The round's escape is held to `εmax` after its proof of work of `bits` bits,
@@ -52,14 +53,14 @@ noncomputable def eFoldI (P : LevelCode) (mca : ℕ) : ENNReal :=
   ((2 * P.listMax + mca : ℕ) : ENNReal) / Fintype.card E
 
 /-- **The fold-round lemma's hypotheses at a level** that grinds `bits` bits before a fold
-challenge: exact line agreement of its code at its threshold over every field, with `mca`
+challenge: exact line agreement of its code at its threshold over every finite field, with `mca`
 exceptional challenges per pair of words, the threshold above the degree, the Johnson gap of its
 list, and the rounds' escape within `εmax` after the grind; void at a level that does not fold. -/
 structure RoundBoundsI (P : LevelCode) (bits : ℕ) (εmax : ENNReal) where
   /-- The exceptional challenges per pair of words. -/
   mca : ℕ
-  /-- The exact line agreement, over every field. -/
-  hline : 1 ≤ P.ℓ → ∀ (F' : Type) [Field F'] [DecidableEq F'] (dom' : Fin P.n ↪ F'),
+  /-- The exact line agreement, over every finite field. -/
+  hline : 1 ≤ P.ℓ → ∀ (F' : Type) [Field F'] [Finite F'] [DecidableEq F'] (dom' : Fin P.n ↪ F'),
     ReedSolomon.LineExactAgreementBound dom' (2 ^ P.κ) P.A mca
   /-- The threshold exceeds the degree. -/
   hthr : 1 ≤ P.ℓ → P.deg < P.A
@@ -93,12 +94,12 @@ theorem card_foldEsc_round_leI {εmax : ENNReal} (RB : RoundBoundsI P bits εmax
     rw [← tviol_rowsOf_congr (B := roundPred i P B alphas cs)
       (show P.ℓ - alphas.length = m + 1 by omega)]
     exact hv
-  have hline : ∀ (F' : Type) [Field F'] [DecidableEq F'] (dom' : Fin P.n ↪ F'),
+  have hline : ∀ (F' : Type) [Field F'] [Finite F'] [DecidableEq F'] (dom' : Fin P.n ↪ F'),
       ReedSolomon.LineExactAgreementBound dom' (P.deg + 1) P.A RB.mca := by
     rw [show P.deg + 1 = 2 ^ P.κ from Nat.sub_add_cancel Nat.one_le_two_pow]
     exact RB.hline h1
   exact (card_foldEsc_le_interleaved P.κ P.dom _ _ s.claim _ _ (RB.hthr h1) hline hma hv' hq).trans
-    (Nat.add_le_add_right (Nat.mul_le_mul_left _ (card_tlist_le_jl _ _ _ _ (RB.gap h1))) _)
+    (Nat.add_le_add_right (Nat.mul_le_mul_left _ (card_tlist_le_listBound _ _ _ _ (RB.gap h1))) _)
 
 /-! ## The specification -/
 

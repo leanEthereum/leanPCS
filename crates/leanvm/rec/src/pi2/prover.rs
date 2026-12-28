@@ -275,11 +275,6 @@ impl Setup {
         self.oracle.root
     }
 
-    /// The setup commitment's out-of-domain answer.
-    pub fn ood(&self) -> F192 {
-        self.oracle.ood
-    }
-
     /// The stack's words (`σ`'s `B` coefficients, `2^m`, its leading lanes).
     pub fn words(&self) -> &[F64] {
         &self.words
@@ -313,13 +308,6 @@ impl Stack {
         }
     }
 
-    pub fn ood(&self) -> F192 {
-        match self {
-            Self::Heap(committed) => committed.ood,
-            Self::Lent(oracle, _) => oracle.ood,
-        }
-    }
-
     /// Its one opening, of `claim`: what it holds freed as the opening is done with it, its file mapping kept for
     /// `setup`'s next proof.
     fn open_once(self, claim: &PcsClaim, setup: &Setup) -> pcs_claim::lean_pcs::Proof {
@@ -334,17 +322,10 @@ impl Stack {
     }
 }
 
-/// π2's IV: the chain's seed (`transcript::chain_seed`) of a tag, π1's contract IV, the setup commitment (its root, its out-of-domain answer as a
-/// claim encodes it), the circuit's digest and `log_n` (one byte).
-pub fn iv(pi1_iv: &Iv, circuit_digest: &[u8; 32], setup_root: &Hash, setup_ood: F192, log_n: usize) -> Iv {
-    leanvm_statement::transcript::chain_seed(&[
-        b"leanvm-rec-iv-v7",
-        pi1_iv,
-        setup_root,
-        &pcs_claim::element_bytes(setup_ood),
-        circuit_digest,
-        &[log_n as u8],
-    ])
+/// π2's IV: the chain's seed (`transcript::chain_seed`) of a tag, π1's contract IV, the setup commitment (its root),
+/// the circuit's digest and `log_n` (one byte).
+pub fn iv(pi1_iv: &Iv, circuit_digest: &[u8; 32], setup_root: &Hash, log_n: usize) -> Iv {
+    leanvm_statement::transcript::chain_seed(&[b"leanvm-rec-iv-v7", pi1_iv, setup_root, circuit_digest, &[log_n as u8]])
 }
 
 /// A public value as the stream carries it, one per [`Read`]: an integer, a root's 40 bytes as they are (π1's roots,
@@ -1367,7 +1348,6 @@ fn prove_inner(
     };
     let w_b = witness_committed.words();
     writer.send_root(&witness_committed.root());
-    writer.send(E::from(witness_committed.ood()));
     let &[alpha, gamma] = &writer.sample_wide(2)[..] else {
         unreachable!("a wide draw of two")
     };
@@ -1580,7 +1560,6 @@ fn prove_inner(
         }
     };
     writer.send_root(&quotient_committed.root());
-    writer.send(E::from(quotient_committed.ood()));
     let t = F192::from(writer.sample());
     lap("Q: table, commit", &mut timings);
 
@@ -1700,34 +1679,26 @@ pub struct Openings {
 }
 
 /// π2's claims, in the contract's order (`W`, the setup, `Q`): each the EIP draft's PCS claim on its commitment
-/// (the roots the proof commits, their out-of-domain answers, the setup's).
-pub fn claims(
-    log_n: usize,
-    reduced: &Reduced<E>,
-    roots: &[Hash; 2],
-    setup_root: &Hash,
-    setup_ood: F192,
-) -> Vec<PcsClaim> {
+/// (the roots the proof commits, the setup's).
+pub fn claims(log_n: usize, reduced: &Reduced<E>, roots: &[Hash; 2], setup_root: &Hash) -> Vec<PcsClaim> {
     let [wv, qv, sv] = stack_vars(log_n);
-    let pcs = |vars: usize, root: &Hash, ood: F192, c: &(Vec<E>, E)| {
+    let pcs = |vars: usize, root: &Hash, c: &(Vec<E>, E)| {
         let (point, value) = claim(c);
         assert_eq!(point.len(), vars, "a point of the whole stack");
         PcsClaim {
             n: vars as u8,
             root: *root,
-            ood,
             point,
             value,
         }
     };
-    let [w_ood, q_ood] = reduced.oods.map(F192::from);
     reduced
         .claims()
         .into_iter()
         .map(|(stack, c)| match stack {
-            Pi2Stack::Witness => pcs(wv, &roots[0], w_ood, c),
-            Pi2Stack::Setup => pcs(sv, setup_root, setup_ood, c),
-            Pi2Stack::Quotient => pcs(qv, &roots[1], q_ood, c),
+            Pi2Stack::Witness => pcs(wv, &roots[0], c),
+            Pi2Stack::Setup => pcs(sv, setup_root, c),
+            Pi2Stack::Quotient => pcs(qv, &roots[1], c),
         })
         .collect()
 }
@@ -1750,7 +1721,7 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
         }
         proof
     };
-    let all = claims(m, &reduced, &roots, &setup.root(), setup.ood());
+    let all = claims(m, &reduced, &roots, &setup.root());
     let (cw, cs, cq) = (&all[0], &all[1], &all[2]);
     let mut witness = Some(witness);
     let pw = timed("W", &mut || witness.take().expect("W opened once").open_once(cw, setup));
@@ -1787,10 +1758,9 @@ pub fn verify_openings(
     reduced: &Reduced<E>,
     roots: &[Hash; 2],
     setup_root: &Hash,
-    setup_ood: F192,
     openings: &Openings,
 ) -> Result<(), ::leanvm_verifier::VerifierError> {
-    let claims = claims(log_n, reduced, roots, setup_root, setup_ood);
+    let claims = claims(log_n, reduced, roots, setup_root);
     match openings.proofs.len().cmp(&claims.len()) {
         std::cmp::Ordering::Less => return Err(::leanvm_verifier::VerifierError::ProofExhausted),
         std::cmp::Ordering::Greater => return Err(::leanvm_verifier::VerifierError::ProofNotConsumed),

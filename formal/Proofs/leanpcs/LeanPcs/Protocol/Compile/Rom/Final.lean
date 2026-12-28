@@ -41,7 +41,7 @@ final inequality (below) uses.
   The entry comes after the state's (`lt_of_cap`); it is not a seed, whose input has the zero
   capacity; and the commitments its scalars complete read the word extracted from the hash
   entries before it, which is the word extracted from the whole log, every root it absorbs
-  being answered before it (`lt_of_rootOf`, `extract_take_eq_off`, `consume_congr`).
+  being answered before it (`lt_of_rootOf`, `extract_take_eq`, `consume_congr`).
 * `seed_known`: if the seeding of the statement `x` computes the seed `s₀` through the log's
   answers, the entry that computes it is read as `x`'s seed (`SeedsGen.inj`): the record
   `st (rootH x …) …` of `s₀` is among the log's records, and `s₀`'s decoding is `Known`. The
@@ -409,8 +409,7 @@ theorem duplex_read {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {c : Fin 9 �
   have hW : ∀ r ∈ rootsList kit (prePos pos₀ ++ ps), ∀ ht w,
       extract (kit.hashAt (ℓ.take j)) r ht w = extract (kit.hashAt ℓ) r ht w := by
     intro r hr ht w
-    refine extract_take_eq_off hf
-      (fun i hi x hei hx ↦ lt_of_rootOf hf hi hj hei hej hcap0 ?_ hx) ht w
+    refine extract_take_eq hf (fun i hi x hei ↦ lt_of_rootOf hf hi hj hei hej hcap0 ?_) ht w
     refine rootOf_of_mem_rootsList hv (fun ht' w' r' k' x₀ hpos ↦ ?_) hr
     refine ⟨s, predIn_take hf hm hmj hem (by rw [capOf_duplexOf, hcu]), ?_⟩
     exact hhalf ht' w' r' k' x₀ (by rw [hpos])
@@ -454,10 +453,8 @@ theorem seed_entry_lt {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {x : X} {d
     | zero => intro i hi hn; omega
     | succ n ih =>
       intro i hi hn f hf' k hk hek
-      have hoff : ¬ σ.prog (f (ds.take i) ++ kit.tag) :=
-        σ.seedOff x f (List.mem_of_getElem? hf') _
       rcases σ.refs x ds hlen i hi with hl | ⟨j', f', hij, hf'', o, ho, hc⟩
-      · exact lt_of_laneDigest hf hk hj hek hej (σ.cap0 x ds) hl hoff
+      · exact lt_of_laneDigest hf hk hj hek hej (σ.cap0 x ds) hl
       · have hj' : j' < ds.length := by
           rw [hlen]; exact (List.getElem?_eq_some_iff.mp hf'').1
         obtain ⟨g, hg, hgl⟩ := hall j' hj'
@@ -465,7 +462,7 @@ theorem seed_entry_lt {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {x : X} {d
         cases hg
         obtain ⟨k', hk', hek', -⟩ := (hashAt_eq_some_iff kit ℓ _ _).mp hgl
         have hk'j := ih j' hj' (by omega) f' hf'' k' hk' hek'
-        exact lt_trans (lt_of_chunk hf hk hk' hek hek' ho hc hoff) hk'j
+        exact lt_trans (lt_of_chunk hf hk hk' hek hek' ho hc) hk'j
   exact key ds.length i hi (by omega) f hfi k hk hek
 
 /-- The seeding's hash steps are answered by the entries before its permutation entry. -/
@@ -486,7 +483,7 @@ theorem preWords_take {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {x : X} {d
     (hans : Answered (kit.hashAt ℓ) (σ.seed x) ds) {j : ℕ} (hj : j < ℓ.length) {v : KeccakState}
     (hej : ℓ[j] = .inr ((σ.seed x).fin ds, v)) :
     preWords (kit.hashAt (ℓ.take j)) (σ.pre x) = preWords (kit.hashAt ℓ) (σ.pre x) := by
-  refine List.map_congr_left fun r hr ↦ extract_take_eq_off hf (fun i hi y hei hy ↦ ?_) _ _
+  refine List.map_congr_left fun r hr ↦ extract_take_eq hf (fun i hi y hei ↦ ?_) _ _
   obtain ⟨j', f, hf', o, ho, hc⟩ := σ.preRefs x ds hans.1 r hr
   have hj' : j' < ds.length := by
     rw [hans.1]; exact (List.getElem?_eq_some_iff.mp hf').1
@@ -494,7 +491,7 @@ theorem preWords_take {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {x : X} {d
   rw [hf'] at hg
   cases hg
   obtain ⟨k', hk', hek', -⟩ := (hashAt_eq_some_iff kit ℓ _ _).mp hgl
-  exact lt_trans (lt_of_chunk hf hi hk' hei hek' ho hc hy)
+  exact lt_trans (lt_of_chunk hf hi hk' hei hek' ho hc)
     (seed_entry_lt hf hans hj hej hj' hf' hk' hek')
 
 /-- The seed of a statement, computed through answers in `Option`. -/
@@ -523,7 +520,7 @@ theorem seed_known {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {x : X} {s₀
         (σ.seed x').fin ds' = (σ.seed x).fin ds := ⟨x, ds, hans', rfl⟩
     simp only [hex, ↓reduceDIte]
     obtain ⟨ds', hans'', hfin⟩ := hex.choose_spec
-    rw [σ.inj _ (answersInjOff_hashAt hfj) _ _ _ _ hans'' hans' hfin]
+    rw [σ.inj _ (answersInj_hashAt hfj) _ _ _ _ hans'' hans' hfin]
   have hstep : stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) ((σ.seed x).fin ds) =
       (.st (σ.rootH x (kit.hashAt ℓ)) (nodeAt P (σ.rootH x (kit.hashAt ℓ))) none,
         fun _ ↦ some (σ.rootH x (kit.hashAt ℓ), .node (nodeAt P (σ.rootH x (kit.hashAt ℓ))))) := by
@@ -929,7 +926,7 @@ theorem follow (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) :
     · next root ht w row hroot =>
       split at hx
       · next openings rest ho =>
-        have hans := answer_of_openWithHashC (answersInjOff_hashAt hf) hR hroot (hcmp.at hR hr ha hroot) ho
+        have hans := answer_of_openWithHashC (answersInj_hashAt hf) hR hroot (hcmp.at hR hr ha hroot) ho
         have hr' := VerifierProgram.Reachable.query hr ha hans
         have ha' := after_query_step ha (openings.map (·.leaf))
         obtain ⟨p_e, s_e, h_e, hg, hx', hR', hre, hae, hse, hm, hp, hnb, hst⟩ :=
@@ -998,7 +995,7 @@ theorem walk (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) {h : List Ev} 
     · next root ht w row hroot =>
       split at hx
       · next openings rest ho =>
-        have hans := answer_of_openWithHashC (answersInjOff_hashAt hf) hR hroot (hcmp.at hR hr ha hroot) ho
+        have hans := answer_of_openWithHashC (answersInj_hashAt hf) hR hroot (hcmp.at hR hr ha hroot) ho
         have hr' := VerifierProgram.Reachable.query hr ha hans
         have ha' := after_query_step ha (openings.map (·.leaf))
         obtain ⟨p_e, s_e, h_e, hx', hR', hre, hae, hse, hm, hp, hnb, hst, hres⟩ :=
@@ -1067,7 +1064,7 @@ theorem followGround (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) {h : L
     · next root ht w row hroot =>
       split at hx
       · next openings rest ho =>
-        have hans := answer_of_openWithHashC (answersInjOff_hashAt hf) hR hroot (hcmp.at hR hr ha hroot) ho
+        have hans := answer_of_openWithHashC (answersInj_hashAt hf) hR hroot (hcmp.at hR hr ha hroot) ho
         have hr' := VerifierProgram.Reachable.query hr ha hans
         have ha' := after_query_step ha (openings.map (·.leaf))
         obtain ⟨p_e, s_e, h_e, hgv, hx', hR', hre, hae, hse, hm, hp, hnb, hst⟩ :=

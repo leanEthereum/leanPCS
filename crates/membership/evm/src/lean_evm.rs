@@ -80,10 +80,9 @@ fn write_lean_evm_graph() {
         let o = &recorded.outputs;
         let point: Vec<String> = c.point.iter().map(|&k| word(&o[k])).collect();
         out.push_str(&format!(
-            "{} {} {} {} {}\n",
+            "{} {} {} {}\n",
             word(&o[c.root[0]]),
             word(&o[c.root[1]]),
-            word(&o[c.ood]),
             word(&o[c.value]),
             point.join(" ")
         ));

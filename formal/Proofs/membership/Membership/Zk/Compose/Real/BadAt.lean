@@ -96,13 +96,6 @@ theorem goodAt_pure {α : Type} {L : Rpm.Log} (a : α) (b : Bool) (h : b = true 
   rw [List.append_nil]
   exact h hb
 
-/-- A map of the first output keeps the second report. -/
-theorem goodAt_map_fst {α β : Type} {L : Rpm.Log} (g : α → β) {c : Rpm.Comp (α × Bool)} (hc : GoodAt L c) :
-    GoodAt L ((fun r ↦ (g r.1, r.2)) <$> c) := by
-  unfold GoodAt at *
-  rw [PcsUse.recorded_map]
-  exact PcsUse.always_map (hc.mono fun _ h hr ↦ h hr)
-
 /-- A second report fixed before a computation is an event of the transcript before it. -/
 theorem goodAt_const {α : Type} {L : Rpm.Log} {b : Bool} (hb : b = true → EvAt (LeanPcs.commitQueries L))
     (c : Rpm.Comp α) : GoodAt L ((fun r ↦ (r, b)) <$> c) := by
@@ -152,9 +145,6 @@ theorem good_proveCellsHFG2 (hlog : index.circuit.logRows = logRows) (htd : TDat
   obtain ⟨_ | wc, L4⟩ := p4
   · exact goodAt_pure _ _ fun h ↦ by cases h
   dsimp only
-  -- `W`'s out-of-domain point
-  refine goodAt_bind' fun p5 ↦ ?_
-  refine goodAt_map_fst (fun x : Option Proof × Bool ↦ (x.1, p5.1 || x.2)) ?_
   -- `α`
   refine goodAt_bind (Completeness.always_recorded_initWith _) fun p6 ⟨_, _, hch0⟩ ↦ ?_
   rw [hch0]
@@ -174,8 +164,6 @@ theorem good_proveCellsHFG2 (hlog : index.circuit.logRows = logRows) (htd : TDat
   obtain ⟨_ | tc, L9⟩ := p9
   · exact goodAt_pure _ _ fun h ↦ by cases h
   dsimp only
-  refine goodAt_bind' fun p10 ↦ ?_
-  refine goodAt_map_fst (fun x : Option Proof × Bool ↦ (x.1, p10.1 || x.2)) ?_
   -- `s`, the revealed values and the verifier's claims
   refine goodAt_bind' fun p11 ↦ ?_
   obtain ⟨⟨s, chain'⟩, L11⟩ := p11
@@ -185,7 +173,7 @@ theorem good_proveCellsHFG2 (hlog : index.circuit.logRows = logRows) (htd : TDat
     (coefficients (mv - 1) 0 (columnsOf index cells p2.1.toArray).2) s
   rw [hrev, hlog]
   simp only [List.cons_append, List.nil_append]
-  refine goodAt_bind (always_recorded_verifyWith_some _ _ _ _ _ _ _ _ _ _ _ _ _) fun p12 hp12 ↦ ?_
+  refine goodAt_bind (always_recorded_verifyWith_some _ _ _ _ _ _ _ _ _ _ _) fun p12 hp12 ↦ ?_
   obtain ⟨_ | ⟨commitments, claims⟩, L12⟩ := p12
   · exact goodAt_pure _ _ fun h ↦ by cases h
   obtain ⟨α', s', t', rr, ys, yt, ds, dt, hcl, hs, hss, ht, htt⟩ := hp12 _ rfl

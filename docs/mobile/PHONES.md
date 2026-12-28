@@ -4,31 +4,30 @@ Time to make what a benchmark needs on chain, on the phone: **its proof plus the
 into one leanVM proof** (leanVM `6a633f64`'s aggregation, vendored in `crates/upstream`; `mobile/aggregate`, one
 node). AWS Device Farm; every proof byte-identical to x86's, every opening accepted and every statement equal to
 leanVM's. Medians of 2 rounds (the 4 GB phones: one; an iPhone round is the median of 3 warm proofs), the best build
-(SHA3 where the phone has it), 8 threads (the iPhones: 6). Measured on 2026-12-24 at `x7-phones` `0a3c0b05` (the faster
-aggregation of `dac65778` with Fast-Prover/High-Gas's block fold, `65f407eb`; the Rust of `zk-with-basic-WHIR`
-`b928045d`); the Pixel 10 and the iPhone 18 Pro the same day with the same phone code (the iPhone 13's build); the
-Pixel 8a (Tensor G3, the SHA3 build) on 2026-12-25 at `zk-with-basic-WHIR` `11e83347`, the same phone code rebuilt
-(the same proofs; its membership statement file made anew, the membership aggregate proof x86's on that file). All
-were measured before the SHAKE256 protocol (`h40` and the transcripts as SHAKE256, membership-v5e, π2v11); the Apple
-M4 Max's figures, re-measured on membership v5f and π2v11, moved by 2% at most (AGENTS.md, "Numbers").
+(SHA3 where the phone has it), 8 threads (the iPhones: 6). The Pixel 10 and the Pixel 8a measured on 2026-12-28, with
+leanPCS's level 0 in the unique-decoding regime (the openings about 10% larger than before), and the iPhone 18 Pro's
+proofs and its membership aggregation (its recursion's aggregation: 2026-12-24's plus 10%); the other phones on
+2026-12-24 and 25, with level 0 at the Johnson radius and before the SHAKE256 protocol (`h40` and the transcripts as
+SHAKE256): Device Farm no longer offers the Galaxys nor the Pixel 3a, and the iPhones' app is built on a macOS
+runner ([`mobile/ios`](../../mobile/ios/README.md)).
 
 | Benchmark | What it proves | In the transaction (calldata) | Gas (the proof frame's; without the 21,000 base and the per-frame costs) |
 |---|---|---|---|
-| **Membership** | a value is a leaf of a SHAKE256-320 Merkle tree of depth 32, without revealing which | 362 B | 28,168 |
-| **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (recursion), π2 in D8t's rows of 8 | 570 B | 41,480 |
-| **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 834 B | 59,865 |
+| **Membership** | a value is a leaf of a SHAKE256-320 Merkle tree of depth 32, without revealing which | 314 B | 25,567 |
+| **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (recursion), π2 in D8t's rows of 8 | 522 B | 38,408 |
+| **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 786 B | 58,996 |
 
 Fast-Prover/High-Gas is the block fold (`docs/recursion.md` §6: six claims, as Slow-Prover/Low-Gas).
 
 What the transaction carries is the proof frame: the claim, the 40-byte statement and the PIOP's transcript. The
-openings are not sent: the leanVM proof that aggregates them (313–326 KB) goes to the block.
+openings are not sent: the leanVM proof that aggregates them (318–333 KB) goes to the block.
 
 | Phone | Released | RAM | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas |
 |---|---|---|---|---|---|
 | Galaxy S25 | 2025 | 12 GB | 5.6 s | 6.3 s | 4.5 s |
-| iPhone 18 Pro | 2026 | 12 GB | 5.9 s | 7.9 s | 5.3 s |
-| Pixel 10 | 2025 | 12 GB | 8.5 s | 9.0 s | 6.6 s |
-| Pixel 8a | 2024 | 8 GB | 13.0 s | 17.3 s | 12.6 s |
+| iPhone 18 Pro | 2026 | 12 GB | 5.8 s | 7.5 s | 5.5 s |
+| Pixel 10 | 2025 | 12 GB | 9.0 s | 10.0 s | 7.7 s |
+| Pixel 8a | 2024 | 8 GB | 12.9 s | 17.3 s | 13.1 s |
 | Galaxy A56 | 2025 | 8 GB | 16.8 s | 21.2 s | 14.1 s |
 | Galaxy S21 | 2021 | 8 GB | 19.1 s | 22.5 s | 17.1 s |
 | iPhone 13 | 2021 | 4 GB | 14.4 s | 30.0 s | 13.2 s |
@@ -37,22 +36,20 @@ openings are not sent: the leanVM proof that aggregates them (313–326 KB) goes
 
 The aggregation (membership, Slow-Prover/Low-Gas and Fast-Prover/High-Gas: 3 / 6 / 6 openings, every figure below in
 this order) runs in its `full` mode (the default) on the Androids of 8 GB or more (peak 2.2 / 4.2 / 4.2 GB): S25 1.0 /
-2.1 / 2.1 s, Pixel 10 1.5 / 2.8 / 2.8 s, Pixel 8a 2.5 / 5.4 / 5.2 s, A56 2.9 / 5.5 / 5.5 s, S21 3.5 / 6.9 / 7.4 s. On
+2.1 / 2.1 s, Pixel 10 1.7 / 3.3 / 3.3 s, Pixel 8a 2.8 / 5.6 / 6.1 s, A56 2.9 / 5.5 / 5.5 s, S21 3.5 / 6.9 / 7.4 s. On
 the iPhones (iOS's per-app limit: 3.30 GiB on the iPhone 18 Pro, 2.05 GiB on the iPhone 13) and the 4 GB Androids it
 runs in the `low` mode (`--memory low`, [`mobile/aggregate`](../../mobile/aggregate/README.md); the same proof, peak
-0.85 / 1.5 / 1.5 GB, 1.0 / 1.7 / 1.7 GB on the iPhone 18 Pro): iPhone 18 Pro 1.4 / 2.6 / 2.6 s, iPhone 13 3.3 / 6.3 /
+0.85 / 1.5 / 1.5 GB, 1.1 / 1.7 / 1.7 GB on the iPhone 18 Pro): iPhone 18 Pro 1.3 / 2.9 / 2.9 s, iPhone 13 3.3 / 6.3 /
 6.5 s, the Androids 8–10 / 16–20 / 16–20 s (against 3.6 / 7.6–8.0 / 9.7 s and 8–11 / 17–24 / 18–25 s before the
 aggregation's speedups and the block fold). The provers peak at 2.4 GiB (membership; 2.0–2.2 GiB on the 4 GB Androids,
-the iPhones 1.91–1.92 GiB), 3.2–3.4 GB for Slow-Prover/Low-Gas on the 8 GB Androids (6.4 GB on the S25 and the Pixel 10,
-whose 7 GB available take the fast provers; 1.9–2.4 GB on 4 GB phones, its buffers in files; the iPhones 1.49–1.61 GiB)
+the iPhones 1.91–1.98 GiB), 3.2–3.4 GB for Slow-Prover/Low-Gas on the 8 GB Androids (6.4 GB on the S25 and the Pixel 10,
+whose 7 GB available take the fast provers; 1.9–2.4 GB on 4 GB phones, its buffers in files; the iPhones 1.49–1.62 GiB)
 and 1.7–1.8 GB for Fast-Prover/High-Gas (3.3–3.4 GB on the S25 and the Pixel 10, 1.9–2.0 GB on 4 GB phones; the iPhones
-1.46–1.59 GiB). A 4 GB phone runs one step at a time. The iPhone 18 Pro's Slow-Prover/Low-Gas proof took 4.6 s in one
-round and 6.1 s in the other, at thermal state 1; the Pixel 8a's Fast-Prover/High-Gas proof 6.8 s and 7.9 s, with 4.5 GB
-available in both. The S21 ran slower than on 2026-12-23 (its membership proof, unchanged, 15.5 s against 13.9 s), and
-the A15's Slow-Prover/Low-Gas took 88.8 s for the proof with 1.63 GB available (2.05 GB at Fast-Prover/High-Gas's):
-Device Farm gives one phone of a model, not the same one, and a 4 GB phone's time follows what it has free. A Galaxy
-A14 5G is not in the table: both its runs stalled (Device Farm's 15-minute job limit ended each), at a load average of
-28 with 1.4–1.5 GB available.
+1.46–1.62 GiB). A 4 GB phone runs one step at a time. The S21 ran slower than on 2026-12-23 (its membership proof,
+unchanged, 15.5 s against 13.9 s), and the A15's Slow-Prover/Low-Gas took 88.8 s for the proof with 1.63 GB available
+(2.05 GB at Fast-Prover/High-Gas's): Device Farm gives one phone of a model, not the same one, and a 4 GB phone's time
+follows what it has free. A Galaxy A14 5G is not in the table: both its runs stalled (Device Farm's 15-minute job limit
+ended each), at a load average of 28 with 1.4–1.5 GB available.
 
 **What bounds the phones.** At 8 signatures π2 is most of the recursion's time (its circuit is `2^24` positions in
 D8t, `2^23` in S32, whatever π1's size): `Q`'s commitment and opening lead, then `q` on the extension coset. The

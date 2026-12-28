@@ -4,15 +4,15 @@
 //!
 //! **Input**: the public input (four 64-bit words, each big-endian: `(cell0.c0, cell0.c1, cell1.c0, cell1.c1)`;
 //! leanVM's 32-byte digest has its words little-endian, so a caller reverses each word's 8 bytes), then the stream:
-//! the six row counts, `C1`'s commitment (its root, its out-of-domain answer), Flock's messages, `C2`'s commitment,
-//! the values at `t`, the batching sumcheck (docs/pi1.md). The verifier is built for one shape class (the heights),
-//! which the transcript's IV binds with the setup commitment.
+//! the six row counts, `C1`'s commitment (its root), Flock's messages, `C2`'s commitment, the values at `t`, the
+//! batching sumcheck (docs/pi1.md). The verifier is built for one shape class (the heights), which the transcript's IV
+//! binds with the setup commitment.
 //!
 //! **Claims**: one per commitment, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`, `docs/pcs.md`): the stack in
-//! its `n` variables, committed as `(root, ood)`, at the batch's point. `C1`'s and `C2`'s roots are the stream's 40
-//! bytes as they are (the prover sends a root's bytes, `ChainWriter::send_root`), their out-of-domain answers the
-//! stream's elements after them; the setup commitment `F` is a constant ([`SetupRoots`]). π1 has no EVM contract of its
-//! own: π2's circuit runs this verifier and π2's contract returns π1's claims in its statement.
+//! its `n` variables, committed as its root, at the batch's point. `C1`'s and `C2`'s roots are the stream's 40 bytes
+//! as they are (the prover sends a root's bytes, `ChainWriter::send_root`); the setup commitment `F` is a constant
+//! ([`SetupRoots`]). π1 has no EVM contract of its own: π2's circuit runs this verifier and π2's contract returns π1's
+//! claims in its statement.
 
 use evm_link::LeanClaim as Fields;
 use leanvm_statement::evm::codegen::{Claim, Word};
@@ -30,14 +30,12 @@ use crate::verifier::{Reduced, Shape, Variant, reduce};
 /// another.
 pub const NAME: [u8; 16] = *b"leanVM-univar-v4";
 
-/// The setup commitment the contract's IV binds, a constant of the code (docs/pi1.md): `F`'s root and
-/// out-of-domain answer, from the program and the shape (`prover::setup::shape_roots`). [`SetupRoots::REFERENCE`]'s
-/// is the reference shape's (128 signatures, `leanvm_statement::shapes::reference`).
+/// The setup commitment the contract's IV binds, a constant of the code (docs/pi1.md): `F`'s root, from the program
+/// and the shape (`prover::setup::shape_roots`). [`SetupRoots::REFERENCE`]'s is the reference shape's (128
+/// signatures, `leanvm_statement::shapes::reference`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SetupRoots {
     pub f: [u8; ROOT_BYTES],
-    /// `F`'s out-of-domain answer (`crates/pcs_claim`).
-    pub f_ood: E,
 }
 
 const fn digit(c: u8) -> u8 {
@@ -60,13 +58,8 @@ const fn hex40(text: &[u8; 80]) -> [u8; ROOT_BYTES] {
 impl SetupRoots {
     pub const REFERENCE: Self = Self {
         f: hex40(b"b01dc755a4b1ba3b177db874509b8c4fc5c8c084459a0d5f1abc82acab74f81192340d4ddee57ec5"),
-        f_ood: E::new(REFERENCE_F_OOD[0], REFERENCE_F_OOD[1], REFERENCE_F_OOD[2]),
     };
 }
-
-/// [`SetupRoots::REFERENCE`]'s out-of-domain answer, limb 0 first (`tests/prove_real.rs` checks it against the
-/// reference trace's `F`).
-const REFERENCE_F_OOD: [u64; 3] = [0x845b_30b5_e198_82e0, 0x3818_d587_28a0_0396, 0x217a_0c36_e329_71d3];
 
 /// The shape's bytes: `log_memory`, `log_bytecode`, then the six heights.
 pub fn shape_bytes(shape: &Shape) -> [u8; 8] {
@@ -92,14 +85,13 @@ pub fn variant_bytes(variant: Variant) -> Vec<u8> {
 }
 
 /// The IV the transcript's seed hashes (docs/pi1.md): the chain's seed of a tag, the program's IV, the setup
-/// commitment ([`SetupRoots`]: `F`'s root and its out-of-domain answer, as a claim encodes them), the shape and
+/// commitment ([`SetupRoots`]: `F`'s root, as a claim encodes it), the shape and
 /// [`variant_bytes`]. The seed then adds the public input. A constant of the code: it costs no gas.
 pub fn contract_iv(shape: &Shape, variant: Variant, program_iv: &[u8; 32], roots: &SetupRoots) -> Iv {
     chain_seed(&[
         b"leanVM-univar-iv",
         program_iv,
         &roots.f,
-        &element_word(roots.f_ood)[8..],
         &shape_bytes(shape),
         &variant_bytes(variant),
     ])
@@ -161,8 +153,8 @@ fn scalar(sym: Sym) -> Word {
     Word::Node(sym.0)
 }
 
-/// The point claims the verifier leaves, in order: each commitment's root and out-of-domain answer
-/// (the stream's for `C1` and `C2`, the code's constants for `F`), the point and the value, in any word type.
+/// The point claims the verifier leaves, in order: each commitment's root (the stream's for `C1` and `C2`, the code's
+/// constant for `F`), the point and the value, in any word type.
 fn claims_with<T: Copy, W>(
     recorded: &Recorded,
     reduced: &Reduced<T>,
@@ -171,29 +163,25 @@ fn claims_with<T: Copy, W>(
     scalar: impl Fn(T) -> W + Copy,
 ) -> Vec<Fields<W>> {
     // A root's two words: its first 32 bytes, then a word whose top 8 bytes are its last 8 (`evm_link::LeanClaim`).
-    let f = &recorded.roots.f;
-    let mut f_tail = [0u8; 32];
-    f_tail[..ROOT_BYTES - 32].copy_from_slice(&f[32..]);
-    let f_root: [[u8; 32]; 2] = [f[..32].try_into().expect("32 bytes"), f_tail];
+    let f_root = evm_link::root_words(&recorded.roots.f);
     reduced
         .openings
         .iter()
         .map(|(commitment, opening)| {
-            let (root, ood) = match commitment {
+            let root = match commitment {
                 Commitment::C1 => {
                     let at = recorded.roots_at[0];
-                    ([stream(at), stream(at + 32)], scalar(reduced.oods[0]))
+                    [stream(at), stream(at + 32)]
                 }
                 Commitment::C2 => {
                     let at = recorded.roots_at[1];
-                    ([stream(at), stream(at + 32)], scalar(reduced.oods[1]))
+                    [stream(at), stream(at + 32)]
                 }
-                Commitment::Setup => (f_root.map(&constant), constant(element_word(recorded.roots.f_ood))),
+                Commitment::Setup => f_root.map(&constant),
             };
             let point = opening.point.iter().map(|&x| scalar(x)).collect();
             Fields {
                 root,
-                ood,
                 point,
                 value: scalar(opening.value),
             }

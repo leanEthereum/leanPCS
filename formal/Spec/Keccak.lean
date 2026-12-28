@@ -4,8 +4,9 @@ module
 # Keccak
 
 Keccak-f[1600], and Keccak-256 over any permutation of its state, in any
-monad (`keccak256With`), the deployed one over Keccak-f[1600] (`keccak256`). Every party hashes with
-Keccak-256 over the permutation it is given, `π` in the model (`Security/Rpm.lean`). The
+monad (`keccak256With`), the deployed one over Keccak-f[1600] (`keccak256`). The games' hashes over the
+model's `π` (`Security/Rpm.lean`) are SHAKE256-320 and the chain's sponge (`Spec.LeanPcs`, `Spec.Chain`):
+none calls Keccak-256 over `π`. The
 permutation's state is one type throughout, `KeccakState`: `25` lanes of `64` bits, lane `x + 5y`
 at index `x + 5y`.
 

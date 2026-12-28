@@ -18,21 +18,21 @@ public import LeanPcs.Zk.Step.RunIdealOpening
 The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
 `LeanPcs.Zk`'s, which this module imports.
 
-Step S5 of the run against the ideal opening (`RunIdealSteps.lean`) is
+Step S4 of the run against the ideal opening (`RunIdealSteps.lean`) is
 `opening_step_proved` (`RunIdealOpeningStep.lean`), from three steps:
 
 | step | statement | what it says |
 | --- | --- | --- |
-| S5a | `opening_run_le` | the run in the environment is the driver's run in the oracles (proved) |
-| S5b | `driverLeIdeal` | the driver's run against the ideal driver's, on any script (`RunIdealDriver.lean`) |
-| S5c | `idealDriver_coins_le_proved` | its level-`0` challenges are the ideal ones (`RunIdealOpeningCoins.lean`) |
+| S4a | `opening_run_le` | the run in the environment is the driver's run in the oracles (proved) |
+| S4b | `driverLeIdeal` | the driver's run against the ideal driver's, on any script (`RunIdealDriver.lean`) |
+| S4c | `idealDriver_coins_le_proved` | its level-`0` challenges are the ideal ones (`RunIdealOpeningCoins.lean`) |
 
 **The ideal driver** (`driveIdeal`) answers the script's moves as `driveLazy` does, with no
 oracle: a challenge is a uniform draw, a proof of work always finds a nonce and draws the
 challenge it leaves, a commitment keeps the height of its tree, and an opening is at the
 program's positions.
 
-S5b is the comparison of the two drivers on any script (`DriverLeIdeal`): from a sponge whose
+S4b is the comparison of the two drivers on any script (`DriverLeIdeal`): from a sponge whose
 next duplex inputs are new and answered by `F` (`SpFresh`), every answer of the driver is a
 fresh uniform state, so the histories of the two runs have one law, but for a failed proof of
 work and the coincidences of capacities (`hybridErr`). The opening's case of it is

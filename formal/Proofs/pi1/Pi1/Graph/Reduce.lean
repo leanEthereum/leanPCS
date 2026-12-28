@@ -166,13 +166,13 @@ def RootsRead (w : Val) (roots : (Nat × Nat) × (Nat × Nat)) : Prop :=
 
 /-- What `reduceRels` returns, related fieldwise (the layouts are data). -/
 instance : Rel (Pi1.Hazard.RelsOut Nat) (Pi1.Hazard.RelsOut E) where
-  R w o o' := Rel.R w o.roots o'.roots ∧ Rel.R w o.oods o'.oods ∧ Rel.R w o.relations o'.relations ∧
+  R w o o' := Rel.R w o.roots o'.roots ∧ Rel.R w o.relations o'.relations ∧
     o.layouts = o'.layouts ∧ Rel.R w o.ringMap o'.ringMap ∧ Rel.R w o.rho o'.rho ∧ Rel.R w o.lambda o'.lambda ∧
     Rel.R w o.t o'.t ∧ Rel.R w o.flockPoint o'.flockPoint
   monoV := by
     intro _ _ h _ _ ho
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := ho
-    exact ⟨Rel.monoV h h1, Rel.monoV h h2, Rel.monoV h h3, h4, Rel.monoV h h5, Rel.monoV h h6, Rel.monoV h h7,
+    obtain ⟨h1, h3, h4, h5, h6, h7, h8, h9⟩ := ho
+    exact ⟨Rel.monoV h h1, Rel.monoV h h3, h4, Rel.monoV h h5, Rel.monoV h h6, Rel.monoV h h7,
       Rel.monoV h h8, Rel.monoV h h9⟩
 
 /-- **The recorder's `reduceRels` simulates the verifier's**, from no root read: the roots read are `C1`'s and
@@ -199,7 +199,7 @@ theorem sim_reduceRels {w : Val} (shape : Shape) (hvalid : shape.validate = true
   rel_split
   gauto
   exact SimG.pure (fun l ↦ List.prefix_refl l)
-    ⟨by srel, by srel, by srel, rfl, by srel, by srel, by srel, by srel, by srel⟩ fun w' hw' ↦
+    ⟨by srel, by srel, rfl, by srel, by srel, by srel, by srel, by srel⟩ fun w' hw' ↦
         ⟨o1, o2, Rel.mono hw' htag1, Rel.mono hw' htag2⟩
 
 end Pi1.Graph

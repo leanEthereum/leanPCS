@@ -41,18 +41,14 @@ open OracleComp OracleSpec
 /-- **The cost of `verifyWhir` on a valid shape**: at most `2^20` quarters of a query, its
 commitments of height at most `36` and rows of at most `96` words. -/
 theorem costLE_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Level}
-    (hl : ladder shape.n shape.logInvRate = some levels) (point : List E) (value : E)
-    (ood : List E) (oodValue : E) :
-    RCostLE 96 36 (Spec.LeanPcs.verifyWhir levels shape.n point value ood oodValue) (2 ^ 20) := by
+    (hl : ladder shape.n shape.logInvRate = some levels) (point : List E) (value : E) :
+    RCostLE 96 36 (Spec.LeanPcs.verifyWhir levels shape.n point value) (2 ^ 20) := by
   have hc := pcsCheck_of_valid hs
   unfold pcsCheck at hc
   rw [hl] at hc
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
   obtain ⟨⟨hH, hD⟩, hcost⟩ := hc
   unfold Spec.LeanPcs.verifyWhir
-  refine RCosts.seq (a := 4) (RCosts.ofCosts (by norm_num) VerifierProgram.Costs.sampleE)
-    (fun _ _ ↦ ?_)
-    (by omega)
   exact (costs_whirLevels shape.n _ _ levels 0 _ shape.n (by simp) hH hD).mono (by omega)
     fun _ h ↦ h
 
@@ -201,8 +197,8 @@ theorem qc_commit (shape : Shape) (words : Vector K (2 ^ shape.n)) :
     have hp : 2 ^ levelHeight shape.n first.whir ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hh
     have hn : shape.n ≤ 32 := hv.2.1
     refine Calls.mono (N := (2 ^ levelHeight shape.n first.whir * (8 * 64 / 136 + 1) +
-      2 ^ levelHeight shape.n first.whir) + (shape.n + 0))
-      (hT.bind fun tree ↦ (calls_oodPoint shape _).bind fun _ ↦ Calls.pure' _ 0) ?_
+      2 ^ levelHeight shape.n first.whir) + 0)
+      (hT.bind fun tree ↦ Calls.pure' _ 0) ?_
     norm_num
     omega
   · have : ladder shape.n shape.logInvRate = none := by
@@ -229,13 +225,13 @@ theorem qc_proveLog {shape : Shape} (committed : Prover.Committed shape)
     have hn : shape.n ≤ 32 := hv.2.1
     have hU : runUnit fuel ≤ 2 ^ 39 := by unfold runUnit; omega
     have hU2 : 2 ^ 20 * runUnit fuel ≤ 2 ^ 20 * 2 ^ 39 := Nat.mul_le_mul_left _ hU
-    refine Calls.mono (N := shape.n + (7 + (1 + (2 ^ 20 * runUnit fuel + 0))))
-      ((calls_oodPoint _ _).bind fun oodPoint ↦ ((calls_shake256_320 _).mono (M := 7) (by
-        rw [claimBytes_length]; omega)).bind fun digest ↦ ((Calls.queryF _).mono (M := 1)
+    refine Calls.mono (N := 7 + (1 + (2 ^ 20 * runUnit fuel + 0)))
+      (((calls_shake256_320 _).mono (M := 7) (by
+        rw [length_claimBytes]; omega)).bind fun digest ↦ ((Calls.queryF _).mono (M := 1)
         le_rfl).bind fun seed ↦
           (calls_runFromLog fuel 36 le_rfl _ _ _ _ _ _
-            (costLE_verifyWhir hv hl point.toList _ oodPoint _)
-            (wordsLE_proveWhir 36 _ _ _ _ _ hc.1.1)).bind fun _ ↦ Calls.pure' _ 0) ?_
+            (costLE_verifyWhir hv hl point.toList _)
+            (wordsLE_proveWhir 36 _ _ _ _ hc.1.1)).bind fun _ ↦ Calls.pure' _ 0) ?_
     omega
   · have : ladder shape.n shape.logInvRate = none := by
       unfold ladder
@@ -243,47 +239,16 @@ theorem qc_proveLog {shape : Shape} (committed : Prover.Committed shape)
     rw [this]
     exact Calls.pure' _ _
 
-/-- A shape that is not valid has no levels, so its commitment is none. -/
-theorem commit_of_not_valid {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
-    {shape : Shape} (hv : ¬ shape.Valid) (words : Vector K (2 ^ shape.n)) :
-    Prover.commit π shape words = pure none := by
-  have : ladder shape.n shape.logInvRate = none := by
-    unfold ladder
-    exact ite_eq_right_iff.mpr (fun h ↦ absurd h hv)
-  unfold Prover.commit
-  rw [this]
-
-/-- **The commitment in the zero-knowledge layout makes at most `2^41` permutation calls for each
-table of masks.** -/
+/-- **The commitment in the zero-knowledge layout makes at most `2^40` permutation calls.** -/
 theorem qc_zkCommit {n : ℕ} (logInvRate : ℕ) (data : Vector K (2 ^ n))
-    (masks : List (Vector K (2 ^ (n + 2)))) :
+    (masks : Vector K (2 ^ (n + 2))) :
     Common.QueryCostAtMost
       (Prover.Zk.commit (M := OracleComp KeccakCalls) callKeccakF1600 logInvRate data masks)
-      hashBlocks (masks.length * 2 ^ 41) := by
-  induction masks with
-  | nil =>
-    unfold Prover.Zk.commit
-    exact Calls.pure' _ _
-  | cons m rest ih =>
-    unfold Prover.Zk.commit
-    split
-    · exact Calls.pure' _ _
-    · by_cases hv : Shape.Valid ⟨n + 2, logInvRate⟩
-      · have hn : n + 2 ≤ 32 := hv.2.1
-        refine Calls.mono (N := 2 ^ 40 + ((n + 2) + rest.length * 2 ^ 41))
-          ((qc_commit _ _).bind fun r ↦ ?_) ?_
-        · cases r with
-          | none => exact (Calls.pure' _ _).mono (Nat.zero_le _)
-          | some c =>
-            refine Calls.mono (N := (n + 2) + rest.length * 2 ^ 41)
-              ((calls_oodPoint _ _).bind fun _ ↦ ?_) le_rfl
-            split
-            · exact Calls.pure' _ _
-            · exact ih
-        · rw [List.length_cons, Nat.succ_mul]
-          omega
-      · rw [commit_of_not_valid _ hv]
-        exact Calls.pure' _ _
+      hashBlocks (2 ^ 40) := by
+  unfold Prover.Zk.commit
+  split
+  · exact Calls.pure' _ _
+  · exact qc_commit _ _
 
 end LeanPcs.Complete
 

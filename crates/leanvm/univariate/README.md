@@ -3,7 +3,7 @@
 # leanvm_univariate (π1)
 
 π1-rec4, the recursion's inner proof: a univariate PIOP for the Keccak VM's statement (leanVM `9d50c92a3`): two proof
-commitments and one setup commitment (each a root and an out-of-domain answer, leanPCS's, `crates/pcs_claim`), the bus
+commitments and one setup commitment (leanPCS's, `crates/pcs_claim`), the bus
 as a grand product in a committed heap, every identity checked at one point, Flock on the Keccak-f block, one PCS claim
 per commitment (a point of its whole stack). Design: [`docs/pi1.md`](../../../docs/pi1.md).
 

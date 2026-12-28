@@ -28,7 +28,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open LeanPcs.Zk (ZSpec askZ callH callPi embedZ hashCost_zCost lazyImpl length_of_mem_support_draws liftZ
+open LeanPcs.Zk (ZSpec askZ callH callPi embedZ hashCost_zCost lazyImpl liftZ
   liftZ_bind_cost liftZ_liftCoins_bind_cost plainBase runRom toModel zCost)
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open Spec.Prover (grindTries)
@@ -58,8 +58,8 @@ theorem natural_map {α β : Type} (f : α → β) (x : m α) : φ (f <$> x) = f
   rfl
 
 theorem prefixG_natural (cells : Array K) :
-    φ (prefixG H π lift index cells) =
-      prefixG (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c)) index cells := by
+    φ (prefixG H lift index cells) =
+      prefixG (fun x ↦ φ (H x)) (fun c ↦ φ (lift c)) index cells := by
   simp only [prefixG, hbind, hpure, LeanPcs.Prover.commitH_natural φ hpure hbind]
 
 theorem indexOpenG_natural (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩))
@@ -74,14 +74,12 @@ theorem indexOpenG_natural (idx : Option (Prover.Committed ⟨index.vars, Spec.F
 theorem maskedFl_natural (statement : Statement) (cells : Array K) :
     φ (maskedFl H π lift index statement cells) =
       maskedFl (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c)) index statement cells := by
-  have hW : ∀ data masks, φ (maskedCommitHF wZkLayout H π (n := wDataVars) Spec.Frame.logInvRate data masks) =
-      maskedCommitHF wZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (n := wDataVars) Spec.Frame.logInvRate data
-        masks :=
-    fun data masks ↦ maskedCommitHF_natural (L := wZkLayout) φ hpure hbind H π _ data masks
-  have hT : ∀ data masks, φ (maskedCommitHF tZkLayout H π (n := tDataVars) Spec.Frame.logInvRate data masks) =
-      maskedCommitHF tZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (n := tDataVars) Spec.Frame.logInvRate data
-        masks :=
-    fun data masks ↦ maskedCommitHF_natural (L := tZkLayout) φ hpure hbind H π _ data masks
+  have hW : ∀ data masks, φ (maskedCommitH wZkLayout H (n := wDataVars) Spec.Frame.logInvRate data masks) =
+      maskedCommitH wZkLayout (fun x ↦ φ (H x)) (n := wDataVars) Spec.Frame.logInvRate data masks :=
+    fun data masks ↦ maskedCommitH_natural (L := wZkLayout) φ hpure hbind H _ data masks
+  have hT : ∀ data masks, φ (maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate data masks) =
+      maskedCommitH tZkLayout (fun x ↦ φ (H x)) (n := tDataVars) Spec.Frame.logInvRate data masks :=
+    fun data masks ↦ maskedCommitH_natural (L := tZkLayout) φ hpure hbind H _ data masks
   have hWo : ∀ (c : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) p,
       φ (zkProveStopH wZkLayout H π c p grindTries) =
         zkProveStopH wZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
@@ -92,17 +90,11 @@ theorem maskedFl_natural (statement : Statement) (cells : Array K) :
     fun c p ↦ zkProveStopH_natural (L := tZkLayout) φ hpure hbind H π c p _
   unfold maskedFl tailFl
   simp only [hbind, prefixG_natural φ hpure hbind, hW]
-  refine bind_congr fun x ↦ bind_congr fun wm ↦ bind_congr fun c ↦ ?_
-  obtain ⟨wres, w1⟩ := c
-  rw [natural_map φ hpure hbind]
-  congr 1
+  refine bind_congr fun x ↦ bind_congr fun wm ↦ bind_congr fun wres ↦ ?_
   rcases wres with _ | wC
   · exact hpure _
   simp only [hbind, alphaWith_natural φ hpure hbind, hT]
-  refine bind_congr fun a ↦ bind_congr fun tm ↦ bind_congr fun c ↦ ?_
-  obtain ⟨tres, t1⟩ := c
-  rw [natural_map φ hpure hbind]
-  congr 1
+  refine bind_congr fun a ↦ bind_congr fun tm ↦ bind_congr fun tres ↦ ?_
   rcases tres with _ | tC
   · exact hpure _
   simp only [hbind, Membership.Completeness.sampleWith_natural φ hpure hbind]
@@ -180,9 +172,9 @@ theorem toOracleComp_flGame {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option
 /-! ## The calls -/
 
 /-- The flagged run's own calls, as the masked prover's (`maskedOwn_le`). -/
-theorem flOwn_le : commitCalls + (tCommitCalls + ((labelCalls + 1) + (tCommitCalls + (1 + ((labelCalls + 4) +
+theorem flOwn_le : commitCalls + (commitCalls + ((labelCalls + 1) + (commitCalls + (1 + ((labelCalls + 4) +
     ((openCalls + foldsCalls) + (openCalls + (openCalls + foldsCalls)))))))) ≤ 2 ^ 90 := by
-  simp only [commitCalls, tCommitCalls, labelCalls, openCalls, foldsCalls, LeanPcs.Zk.Calls.levelCost,
+  simp only [commitCalls, labelCalls, openCalls, foldsCalls, LeanPcs.Zk.Calls.levelCost,
     LeanPcs.Zk.Calls.proverCosts, LeanPcs.Zk.Calls.verifierCosts, blocks, grindTries]
   norm_num
 
@@ -192,10 +184,10 @@ theorem prefixGZ_bind_cost {β : Type} (index : Index)
     (hv : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) (cells : Array K)
     (f : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩) × Columns → OracleComp ZSpec β)
     (E : Nat) (hf : ∀ x, Common.QueryCostAtMost (f x) zCost E) :
-    Common.QueryCostAtMost (prefixG callH callPi liftZ index cells >>= f) zCost (commitCalls + E) := by
+    Common.QueryCostAtMost (prefixG callH liftZ index cells >>= f) zCost (commitCalls + E) := by
   unfold prefixG
   rw [bind_assoc]
-  refine cost_bind (a := 2 ^ 54 * 5 + 32) (b := E) (LeanPcs.Zk.Calls.commitH_cost hashCost_zCost hv _)
+  refine cost_bind (a := 2 ^ 54 * 5) (b := E) (LeanPcs.Zk.Calls.commitH_cost hashCost_zCost hv _)
     (fun idx ↦ ?_) (Nat.le_refl _)
   rw [bind_assoc]
   generalize 3 * (2 ^ index.circuit.logRows - index.circuit.usedRows) = k
@@ -216,7 +208,7 @@ theorem flTail_cost {B₁ B₂ B₃ : Nat}
         let wO ← wOpen (wPointOf claims.witness.point)
         let _ ← iOpen (some (cm, claims))
         let tO ← tOpen (tPointOf claims.copy.point)
-        pure (⟨false, false, false, wHides (wPointOf claims.witness.point) && wO.isNone,
+        pure (⟨false, wHides (wPointOf claims.witness.point) && wO.isNone,
           wHides (tPointOf claims.copy.point) && tO.isNone⟩ : KFlags))
       zCost (B₁ + (B₂ + B₃)) := by
   rcases r with _ | ⟨cm, claims⟩
@@ -236,21 +228,15 @@ theorem maskedFlG_cost (index : Index) (hv : (⟨index.vars, Spec.Frame.logInvRa
   refine (prefixGZ_bind_cost index hv _ _ _ fun x ↦ ?_).mono hown
   obtain ⟨idx, cols⟩ := x
   dsimp only
-  refine liftZ_liftCoins_bind_cost _ _ _ fun wm hwm ↦ ?_
-  refine cost_bind (a := tCommitCalls) ((LeanPcs.queryCostAtMost_map_iff _ Prod.fst _ _).mp (by
-    rw [fst_maskedCommitHF]; exact wCommitZ_cost _ wm (length_of_mem_support_draws _ _ wm hwm))) (fun c ↦ ?_) le_rfl
-  obtain ⟨wres, w1⟩ := c
-  refine (LeanPcs.queryCostAtMost_map_iff _ _ _ _).mpr ?_
+  refine liftZ_liftCoins_bind_cost _ _ _ fun wm _ ↦ ?_
+  refine cost_bind (a := commitCalls) (wCommitZ_cost _ wm) (fun wres ↦ ?_) le_rfl
   rcases wres with _ | wC
   · exact cost_pure _ _
   refine LeanPcs.Zk.Calls.cost_bind_of_support (a := labelCalls + 1) ((alphaWithG_cost hashCost_zCost _ _ _).mono
     (Nat.add_le_add_right (hl _) 1)) fun a ha ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_alphaWithG ha
-  refine liftZ_liftCoins_bind_cost _ _ _ fun tm htm ↦ ?_
-  refine cost_bind (a := tCommitCalls) ((LeanPcs.queryCostAtMost_map_iff _ Prod.fst _ _).mp (by
-    rw [fst_maskedCommitHF]; exact tCommitZ_cost _ tm (length_of_mem_support_draws _ _ tm htm))) (fun c ↦ ?_) le_rfl
-  obtain ⟨tres, t1⟩ := c
-  refine (LeanPcs.queryCostAtMost_map_iff _ _ _ _).mpr ?_
+  refine liftZ_liftCoins_bind_cost _ _ _ fun tm _ ↦ ?_
+  refine cost_bind (a := commitCalls) (tCommitZ_cost _ tm) (fun tres ↦ ?_) le_rfl
   rcases tres with _ | tC
   · exact (cost_pure _ _).mono (Nat.zero_le _)
   refine cost_bind (a := 1) (sampleWithG_cost hashCost_zCost h1 h2 (by rw [sent_length]; omega)) (fun sc ↦ ?_)

@@ -9,14 +9,12 @@ import LeanPcs.Field
 
 Under the conditions `Conds`, every data difference `δ` that is zero at the data's point is
 cancelled by masks: the view of the table of `δ` and the masks vanishes (`exists_masks_of_conds`).
-The masks are built by cells, in three stages.
+The masks are built by cells, in two stages.
 
 * `stage1`: the halves `h = 1` of the partner lanes, so that the half `h = 1` of the folded table
   is zero and the table is zero on the lines of the data's point.
 * `exists_lanes` (stage 2): the halves `h = 0`, so that every opened row is zero and the half
   `h = 0` of the folded table is zero.
-* `stage3`: a correction of the halves `h = 0` that the rows and the folded table do not see, so
-  that the table is zero on the lines of the out-of-domain point.
 
 The same construction with no data difference, and one more opened point at which the second stage
 asks any values instead of zero, moves the first `17` words of a row that is not opened
@@ -62,10 +60,6 @@ def mleKLin {r : ℕ} (p : Fin r → E) : ((Fin r → Bool) → K) →ₗ[K] E w
     rw [mleK_eq, mleK_eq, Finset.smul_sum]
     exact Finset.sum_congr rfl fun x _ ↦ by
       rw [Pi.smul_apply, smul_eq_mul, map_mul, Algebra.smul_def]; ring
-
-/-- A lane at a point is additive in its coefficients. -/
-theorem laneEval_add (Wh : Fin e → K → K) (g h : (Fin e → Bool) → K) (y : K) :
-    laneEval Wh (g + h) y = laneEval Wh g y + laneEval Wh h y := novel_add _ g h
 
 /-- The zero lane is zero at every point. -/
 theorem laneEval_zero (Wh : Fin e → K → K) (y : K) :
@@ -122,12 +116,6 @@ theorem eval_linePoint (α : Fin 6 → E) (Δ : Vector K (2 ^ (e + 7))) (w : Fin
   rw [Finset.sum_comm]
   exact Finset.sum_congr rfl fun u _ ↦ Finset.sum_congr rfl fun h _ ↦ by unfold zLo; ring
 
-/-- The lane of a table at a point, by its two halves. -/
-theorem φ_cells (Δ : Vector K (2 ^ (e + 7))) (w : Fin (e + 7) → E) (u : Fin 6 → Bool) :
-    φ Δ w u = eqb (w hC) false * mleK (fun x ↦ cell Δ x false u) (zLo w) +
-      eqb (w hC) true * mleK (fun x ↦ cell Δ x true u) (zLo w) := by
-  rw [φ, sum_bool]
-
 /-- At the layout's point a lane is read in its half `h = 1` alone. -/
 theorem φ_pointFn (Δ : Vector K (2 ^ (e + 7))) (p : Vector E (e + 5)) (u : Fin 6 → Bool) :
     φ Δ (pointFn p) u = mleK (fun x ↦ cell Δ x true u) (pLo (dataFn p)) := by
@@ -170,8 +158,8 @@ theorem span6 {α : Fin 6 → E}
 /-- **Stage 1.** Halves `S` of the partner lanes such that the lanes' halves `h = 1`, weighed by
 `eq(α, ·)`, sum to zero cell by cell, and the table is zero on the lines `1` to `5` of the data's
 point. -/
-theorem stage1 {α : Fin 6 → E} {z : Fin (e + 7) → E} {Y : Set K} {p : Vector E (e + 5)}
-    (hN : Conds α z Y (dataFn p)) (δ : Vector K (2 ^ (e + 5))) :
+theorem stage1 {α : Fin 6 → E} {Y : Set K} {p : Vector E (e + 5)}
+    (hN : Conds α Y (dataFn p)) (δ : Vector K (2 ^ (e + 5))) :
     ∃ S : (Fin 5 → Bool) → (Fin e → Bool) → K,
       (∀ x, ∑ u, cubeEq α u * algebraMap K E (Bt δ S u x) = 0) ∧
       ∀ j, 1 ≤ j → j < 6 →
@@ -242,52 +230,6 @@ theorem stage1 {α : Fin 6 → E} {z : Fin (e + 7) → E} {Y : Set K} {p : Vecto
           rw [mul_div_assoc', mul_div_cancel_left₀ _ hα0]
           ring
 
-/-! ## Stage 3: the lines of the out-of-domain point -/
-
-/-- **Stage 3.** Halves `h = 0` with the same values on `Y` as `A₂` and the same zero combination,
-such that the table is zero on the lines `0` to `5` of the out-of-domain point. -/
-theorem stage3 {α : Fin 6 → E} {z : Fin (e + 7) → E} {Y : Set K} {p : Fin (e + 5) → E}
-    (hN : Conds α z Y p) (B A₂ : (Fin 6 → Bool) → (Fin e → Bool) → K)
-    (hA₂ : ∀ x, ∑ u, cubeEq α u * algebraMap K E (A₂ u x) = 0) :
-    ∃ A : (Fin 6 → Bool) → (Fin e → Bool) → K,
-      (∀ x, ∑ u, cubeEq α u * algebraMap K E (A u x) = 0) ∧
-      (∀ u, ∀ y ∈ Y, laneEval (hatW e) (A u) y = laneEval (hatW e) (A₂ u) y) ∧
-      ∀ j < 6, ∑ u, cubeEq (Rpt α z j) u *
-        (eqb (z hC) false * mleK (A u) (zLo z) + eqb (z hC) true * mleK (B u) (zLo z)) = 0 := by
-  classical
-  let G := GQ (hatW e) Y
-  let ev : G →ₗ[K] (Unit → E) := LinearMap.pi fun _ ↦ (mleKLin (zLo z)).comp G.subtype
-  have hev : Function.Surjective ev := fun v ↦ by
-    obtain ⟨g, hg, hgv⟩ := hN.odd (v ())
-    exact ⟨⟨g, hg⟩, funext fun _ ↦ hgv⟩
-  let φ0 : (Fin 6 → Bool) → E := fun u ↦
-    eqb (z hC) false * mleK (A₂ u) (zLo z) + eqb (z hC) true * mleK (B u) (zLo z)
-  let τ : Unit → Fin 6 → E := fun _ j ↦
-    -(∑ u, cubeEq (Rpt α z j) u * φ0 u) / eqb (z hC) false
-  obtain ⟨X, hXrel, hXτ⟩ := steer_pairing (U := Fin 6 → Bool) (J := Fin 6) (cubeEq α) ev hev
-    (fun _ (j : Fin 6) u ↦ cubeEq (Rpt α z j) u) (fun _ ↦ by rw [frob_family]; exact hN.sepZ) τ
-  refine ⟨fun u ↦ A₂ u + (X u : (Fin e → Bool) → K), fun x ↦ ?_, fun u y hy ↦ ?_,
-    fun j hj ↦ ?_⟩
-  · have h0 : ∑ u, algebraMap K E ((X u : (Fin e → Bool) → K) x) * cubeEq α u = 0 :=
-      hXrel ((LinearMap.proj x).comp G.subtype)
-    simp only [Pi.add_apply, map_add, mul_add, Finset.sum_add_distrib, hA₂, zero_add]
-    exact (Finset.sum_congr rfl fun u _ ↦ mul_comm _ _).trans h0
-  · rw [laneEval_add, mem_GQ.1 (X u).2 y hy, add_zero]
-  · have hne : eqb (z hC) false ≠ 0 := by
-      simp only [eqb_false]; exact sub_ne_zero.2 hN.zh.symm
-    have hτ : ∑ u, cubeEq (Rpt α z j) u * ev (X u) () = τ () ⟨j, hj⟩ := hXτ () ⟨j, hj⟩
-    have hm : ∀ u, mleK (A₂ u + (X u : (Fin e → Bool) → K)) (zLo z) =
-        mleK (A₂ u) (zLo z) + ev (X u) () := fun u ↦ by rw [mleK_add]; rfl
-    calc _ = ∑ u, cubeEq (Rpt α z j) u * φ0 u +
-          eqb (z hC) false * ∑ u, cubeEq (Rpt α z j) u * ev (X u) () := by
-          rw [Finset.mul_sum, ← Finset.sum_add_distrib]
-          exact Finset.sum_congr rfl fun u _ ↦ by rw [hm u]; simp only [φ0]; ring
-      _ = 0 := by
-          rw [hτ]
-          simp only [τ]
-          rw [mul_div_assoc', mul_div_cancel_left₀ _ hne]
-          ring
-
 /-! ## The cancelling masks -/
 
 /-- The cells of the constructed table: `B` in the halves `h = 1`, `A` in the halves `h = 0`. -/
@@ -304,9 +246,9 @@ theorem stackWordFast_eq_zero (he : e + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (
 
 /-- **The view vanishes for a table given by cells**: the halves `h = 1` are `B` and the halves
 `h = 0` are `A`, both with a zero combination, the rows are zero on `Q`, and the table is zero on
-the lines of the layout's point and of the out-of-domain point. -/
+the lines of the layout's point. -/
 theorem viewVanishes_of_cells {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 5)) {α : Fin 6 → E}
-    {z : Fin (e + 7) → E} {Y : Set K} (Q : List ℕ) (hN : Conds α z Y (dataFn p))
+    {Y : Set K} (Q : List ℕ) (hN : Conds α Y (dataFn p))
     (Δ : Vector K (2 ^ (e + 7))) (B A : (Fin 6 → Bool) → (Fin e → Bool) → K)
     (hcell : ∀ x h u, cell Δ x h u = cellsOf B A x h u)
     (hP : tableEval Δ (pointFn p) = 0)
@@ -315,39 +257,31 @@ theorem viewVanishes_of_cells {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 5
     (hRow : ∀ u, ∀ y ∈ rowPoints Q,
       laneEval (hatW e) (A u) y + normVanishingAt e y * laneEval (hatW e) (B u) y = 0)
     (hLP : ∀ j, 1 ≤ j → j < 6 →
-      ∑ u, cubeEq (Rpt α (pointFn p) j) u * mleK (B u) (pLo (dataFn p)) = 0)
-    (hLZ : ∀ j < 6, ∑ u, cubeEq (Rpt α z j) u *
-      (eqb (z hC) false * mleK (A u) (zLo z) + eqb (z hC) true * mleK (B u) (zLo z)) = 0) :
-    ViewVanishes (e + 7) R (List.ofFn (pointFn p)) (List.ofFn z) (List.ofFn α) Q Δ := by
+      ∑ u, cubeEq (Rpt α (pointFn p) j) u * mleK (B u) (pLo (dataFn p)) = 0) :
+    ViewVanishes (e + 7) R (List.ofFn (pointFn p)) (List.ofFn α) Q Δ := by
   have hk : ∀ b : Fin 6, (⟨e + 7 - 6 + b, by omega⟩ : Fin (e + 7)) = laneC b := fun b ↦
     Fin.ext (by simp only [laneC]; omega)
   have hA' : ∀ u, (fun x ↦ cell Δ x false u) = A u := fun u ↦ funext fun x ↦ by
     rw [hcell]; rfl
   have hB' : ∀ u, (fun x ↦ cell Δ x true u) = B u := fun u ↦ funext fun x ↦ by
     rw [hcell]; rfl
-  refine viewVanishes_of_lines (by omega) α (pointFn p) z Q Δ ?_ ?_ ?_ ?_
-  · intro w hw j hj
-    rcases List.mem_pair.mp hw with rfl | rfl
-    · rcases Nat.eq_zero_or_pos j with rfl | hj1
-      · rw [linePoint_zero]; exact hP
-      · rw [eval_linePoint]
-        simp only [φ_pointFn, hB']
-        exact hLP j hj1 hj
+  refine viewVanishes_of_lines (by omega) α (pointFn p) Q Δ ?_ ?_ ?_ ?_
+  · intro j hj
+    rcases Nat.eq_zero_or_pos j with rfl | hj1
+    · rw [linePoint_zero]; exact hP
     · rw [eval_linePoint]
-      simp only [φ_cells, hA', hB']
-      exact hLZ j hj
+      simp only [φ_pointFn, hB']
+      exact hLP j hj1 hj
   · refine foldAll_stack₀_getD_eq_zero α Δ fun x hb ↦ ?_
     simp only [hcell]
     cases hb
     · exact hA x
     · exact hB x
-  · intro w hw b
+  · intro b
     rw [hk]
-    rcases List.mem_pair.mp hw with rfl | rfl
-    · refine Fin.cases ?_ (fun b' ↦ ?_) b
-      · rw [pointFn_laneC_zero]; exact hN.lineP0
-      · rw [pointFn_laneC_succ]; exact hN.lineP b'
-    · exact hN.lineZ b
+    refine Fin.cases ?_ (fun b' ↦ ?_) b
+    · rw [pointFn_laneC_zero]; exact hN.lineP0
+    · rw [pointFn_laneC_succ]; exact hN.lineP b'
   · intro q hq
     refine stackWordFast_eq_zero he R Δ q fun u ↦ ?_
     rw [laneAt, hA', hB']
@@ -357,12 +291,11 @@ theorem viewVanishes_of_cells {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 5
 at `Q`, for every data difference `δ` that is zero at the data's point there are masks `ρ`, zero
 where the layout holds the data, such that the view of the table of `δ` and `ρ` vanishes. -/
 theorem exists_masks_of_conds {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 5)) {α : Fin 6 → E}
-    {z : Fin (e + 7) → E} (Q : List ℕ) (hN : Conds α z (rowPoints Q) (dataFn p))
+    (Q : List ℕ) (hN : Conds α (rowPoints Q) (dataFn p))
     (δ : Vector K (2 ^ (e + 5))) (hδ : multilinearEval (δ.toList.map ofK) p.toList = 0) :
     ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
       (∀ i : Fin (2 ^ (e + 5 + 2)), (dataWord (e + 5) i).isSome → ρ[i] = 0) ∧
-        ViewVanishes (e + 5 + 2) R (point p).toList (List.ofFn z) (List.ofFn α) Q
-          (table δ ρ) := by
+        ViewVanishes (e + 5 + 2) R (point p).toList (List.ofFn α) Q (table δ ρ) := by
   classical
   obtain ⟨S, hC1, hC4⟩ := stage1 hN δ
   let T : (Fin 6 → Bool) → K → K := fun u y ↦
@@ -380,10 +313,10 @@ theorem exists_masks_of_conds {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 5
         _ = 0 := by rw [hC1 x, mul_zero]
     simp only [T, map_neg, map_mul, neg_mul, Finset.sum_neg_distrib, mul_assoc,
       ← Finset.mul_sum, hsum, mul_zero, neg_zero]
-  obtain ⟨A₂, hA₂row, hA₂F⟩ :=
+  obtain ⟨A, hArow, hA₂F⟩ :=
     exists_lanes (hatW e) (rowPoints Q) hN.interp (cubeEq α) (span6 hN.span) T hT
-  obtain ⟨A, hAF, hArow, hAz⟩ := stage3 hN (Bt δ S) A₂ (fun x ↦
-    (Finset.sum_congr rfl fun u _ ↦ mul_comm _ _).trans (hA₂F x))
+  have hAF : ∀ x, ∑ u, cubeEq α u * algebraMap K E (A u x) = 0 := fun x ↦
+    (Finset.sum_congr rfl fun u _ ↦ mul_comm _ _).trans (hA₂F x)
   obtain ⟨ρ, hρ0, hρ⟩ := exists_masks (cellsOf (Bt δ S) A)
   have hcell : ∀ x h u, cell (table δ ρ) x h u = cellsOf (Bt δ S) A x h u := fun x h u ↦ by
     rw [cell_table]
@@ -393,9 +326,9 @@ theorem exists_masks_of_conds {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 5
   refine ⟨ρ, hρ0, ?_⟩
   rw [toList_point]
   refine viewVanishes_of_cells he p Q hN (table δ ρ) (Bt δ S) A hcell ?_ hC1 hAF
-    (fun u y hy ↦ ?_) hC4 hAz
+    (fun u y hy ↦ ?_) hC4
   · rw [tableEval_table_pointFn, hδ]
-  · rw [hArow u y hy, hA₂row u y hy]
+  · rw [hArow u y hy]
     simp only [T]; ring
 
 /-! ## Moving a row that is not opened -/
@@ -411,12 +344,12 @@ rows at `Q` and at a position `π` that is not in `Q`, for every `τ` there are 
 the layout holds the data, such that the view of the table of zero data and `ρ` vanishes and the
 first `17` words of its row at `π` are `τ`. -/
 theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e + 1 + R ≤ 64)
-    (p : Vector E (e + 5)) {α : Fin 6 → E} {z : Fin (e + 7) → E} (Q : List ℕ) (π : ℕ)
+    (p : Vector E (e + 5)) {α : Fin 6 → E} (Q : List ℕ) (π : ℕ)
     (hπ : π < 2 ^ (e + 1 + R)) (hQπ : ∀ q ∈ Q, q < 2 ^ (e + 1 + R) ∧ q ≠ π)
-    (hN : Conds α z (rowPoints (π :: Q)) (dataFn p)) (τ : Fin 17 → K) :
+    (hN : Conds α (rowPoints (π :: Q)) (dataFn p)) (τ : Fin 17 → K) :
     ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
       (∀ i : Fin (2 ^ (e + 5 + 2)), (dataWord (e + 5) i).isSome → ρ[i] = 0) ∧
-        ViewVanishes (e + 5 + 2) R (point p).toList (List.ofFn z) (List.ofFn α) Q
+        ViewVanishes (e + 5 + 2) R (point p).toList (List.ofFn α) Q
           (table (Vector.replicate _ 0) ρ) ∧
         (Spec.Prover.stackWordFast (e + 5 + 2) R
           (table (Vector.replicate _ 0) ρ).toArray π).take 17 = List.ofFn τ := by
@@ -437,11 +370,11 @@ theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e +
     · simp only [T, hy, ↓reduceIte, map_add, add_mul, Finset.sum_add_distrib, hlam,
         add_neg_cancel]
     · simp [T, hy]
-  obtain ⟨A₂, hA₂row, hA₂F⟩ :=
+  obtain ⟨A, hArow, hA₂F⟩ :=
     exists_lanes (hatW e) (rowPoints (π :: Q)) hN.interp (cubeEq α) (span6 hN.span) T hT
+  have hAF : ∀ x, ∑ u, cubeEq α u * algebraMap K E (A u x) = 0 := fun x ↦
+    (Finset.sum_congr rfl fun u _ ↦ mul_comm _ _).trans (hA₂F x)
   obtain ⟨B, hBdef⟩ : ∃ B : (Fin 6 → Bool) → (Fin e → Bool) → K, B = fun _ _ ↦ 0 := ⟨_, rfl⟩
-  obtain ⟨A, hAF, hArow, hAz⟩ := stage3 hN B A₂ (fun x ↦
-    (Finset.sum_congr rfl fun u _ ↦ mul_comm _ _).trans (hA₂F x))
   obtain ⟨ρ, hρ0, hρ⟩ := exists_masks (cellsOf B A)
   set Δ : Vector K (2 ^ (e + 7)) := table (Vector.replicate (2 ^ (e + 5)) 0) ρ with hΔ
   have hcell : ∀ x h u, cell Δ x h u = cellsOf B A x h u := fun x h u ↦ by
@@ -458,11 +391,11 @@ theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e +
   refine ⟨ρ, hρ0, ?_, ?_⟩
   · rw [toList_point]
     refine viewVanishes_of_cells he p Q hN Δ B A hcell ?_ (fun x ↦ by simp [hBdef]) hAF
-      (fun u y hy ↦ ?_) (fun j _ _ ↦ ?_) hAz
+      (fun u y hy ↦ ?_) (fun j _ _ ↦ ?_)
     · rw [eval_cells', sum_bool, pointFn_hC]
       simp only [eqb_true, eqb_false, sub_self, zero_mul, zero_add, hB', hBdef, mleK_zero,
         mul_zero, Finset.sum_const_zero]
-    · rw [hArow u y (hmemQ y hy), hA₂row u y (hmemQ y hy), hBz, mul_zero, add_zero]
+    · rw [hArow u y (hmemQ y hy), hBz, mul_zero, add_zero]
       simp only [T, hneQ y hy, ↓reduceIte]
     · simp only [hBdef, mleK_zero, mul_zero, Finset.sum_const_zero]
   · show (Spec.Prover.stackWordFast (e + 7) R Δ.toArray π).take 17 = List.ofFn τ
@@ -475,7 +408,7 @@ theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e +
     have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - j).testBit b) = 63 - j :=
       nat_bits_lt64 _ (by omega)
     have h47 : 47 ≤ bitsToNat (fun b : Fin 6 ↦ (64 - 1 - j).testBit b) := by rw [hnat]; omega
-    rw [laneAt, hA', hB', hBz, mul_zero, add_zero, hArow _ _ hmemπ, hA₂row _ _ hmemπ]
+    rw [laneAt, hA', hB', hBz, mul_zero, add_zero, hArow _ _ hmemπ]
     simp only [T, ↓reduceIte, tv, h47, ↓reduceDIte, hlam0 _ h47, add_zero]
     congr 1
     apply Fin.ext

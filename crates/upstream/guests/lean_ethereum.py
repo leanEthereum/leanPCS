@@ -532,10 +532,10 @@ MAX_RECURSIONS = MAX_RECURSIONS_PLACEHOLDER
 
 # ------------------------------------------------------------------ leanPCS openings
 # A leanPCS opening is the stacked opening's protocol on its own levels (lean_pcs_verifier::config at the rate of its
-# version), in trees of SHAKE256-320, with a grind before each fold challenge. One shared level code runs every size:
-# `pcs_shape` writes a size's levels into a record, a level's cells PCS_LS apart after PCS_HEAD head cells, and the
-# code dispatches on them. The PCS_* tables hold one row per size, sizes from PCS_MIN_VARIABLES, a level's value at
-# size * PCS_MAX_LEVELS + level.
+# version), in trees of SHAKE256-320, with a grind of its level's bits before each fold challenge (none at zero bits,
+# as at level 0). One shared level code runs every size: `pcs_shape` writes a size's levels into a record, a level's
+# cells PCS_LS apart after PCS_HEAD head cells, and the code dispatches on them. The PCS_* tables hold one row per
+# size, sizes from PCS_MIN_VARIABLES, a level's value at size * PCS_MAX_LEVELS + level.
 PCS_MAX_LEVELS = PCS_MAX_LEVELS_PLACEHOLDER
 PCS_LEVELS = PCS_LEVELS_PLACEHOLDER
 PCS_YR = PCS_YR_PLACEHOLDER              # the final polynomial's variables
@@ -657,7 +657,7 @@ DA_REGION = DA_SUM + DA_CELLS + 1            # cells of one blob's tree and runn
 
 # ============================ leanPCS: the claim's constants ========================
 # The claim's version and variable counts, the hash tags as hash cells (lean_pcs_verifier), and the most claims of a
-# statement. PCS_OOD_HEAD is the OOD tag and the version, the first 12 bytes of an out-of-domain hash's input.
+# statement.
 PCS_VERSION = PCS_VERSION_PLACEHOLDER
 PCS_MIN_VARIABLES = PCS_MIN_VARIABLES_PLACEHOLDER
 PCS_MAX_VARIABLES = PCS_MAX_VARIABLES_PLACEHOLDER
@@ -666,19 +666,16 @@ PCS_CLAIM_TAG_0 = PCS_CLAIM_TAG_0_PLACEHOLDER
 PCS_CLAIM_TAG_1 = PCS_CLAIM_TAG_1_PLACEHOLDER
 PCS_STATEMENT_TAG_0 = PCS_STATEMENT_TAG_0_PLACEHOLDER
 PCS_STATEMENT_TAG_1 = PCS_STATEMENT_TAG_1_PLACEHOLDER
-PCS_OOD_HEAD = PCS_OOD_HEAD_PLACEHOLDER
-PCS_OOD_LEN = PCS_OOD_LEN_PLACEHOLDER
 PCS_N_SIZES = PCS_MAX_VARIABLES - PCS_MIN_VARIABLES + 1
 PCS_MAX_OPENINGS = PCS_MAX_OPENINGS_PLACEHOLDER      # the most claims of a node's raw statements together
-PCS_CLAIM_REC = 15                                  # the cells `pcs_claim` writes to `out`
-PCS_ELEMS_CAP = PCS_MAX_VARIABLES + 2               # ood, the point, the value
+PCS_CLAIM_REC = 14                                  # the cells `pcs_claim` writes to `out`
+PCS_ELEMS_CAP = PCS_MAX_VARIABLES + 1               # the point, the value
 PCS_PAIRS_CAP = PCS_ELEMS_CAP // 2                  # element pairs, a loop iteration each
-PCS_CELLS_CAP = 2 + 3 * PCS_PAIRS_CAP               # a claim's cells the loop writes, three a pair
 PCS_STMT_CELLS = 5 * PCS_MAX_CLAIMS // 2            # the whole cells of a statement's claim hashes
-# The cells of a claim's hashed message: the tag's two, those the element pairs write and the claim's last one.
-PCS_MSG_CELLS = PCS_CELLS_CAP + 3
+# The cells of a claim's hashed message: the tag's two, then the claim's, (8 + 3 n) // 2 + 1 of them.
+PCS_MSG_CELLS = 2 + (8 + 3 * PCS_MAX_VARIABLES) // 2 + 1
 # The most block pairs of a claim's hashes and of a statement's, the state records of their chain, and the tails.
-PCS_MAX_BLOCK_PAIRS = (122 + 24 * PCS_MAX_VARIABLES) // 272
+PCS_MAX_BLOCK_PAIRS = (98 + 24 * PCS_MAX_VARIABLES) // 272
 PCS_CHAIN_CELLS = KECCAK_STATE * (PCS_MAX_BLOCK_PAIRS + 1)
 PCS_TAILS = 18
 
@@ -2156,11 +2153,11 @@ def open_stacked(m_idx: Const, rate_sel, fs0, target, commit_root_0, commit_root
 
 
 # ============================ leanPCS: the claim's bytes ============================
-# A claim's bytes c are VERSION, n, the root (40 bytes), then n + 2 elements of E (ood, the point, the value), an
-# element 24 bytes big-endian: c2, c1, c0. c is L = 90 + 24 n bytes, 16 a cell, its lane i the bytes 8 i to 8 i + 8.
-# Element j starts at byte 42 + 24 j, byte 2 of lane 5 + 3 j, so it is four pieces: P, its bytes 0..6, at bytes 2..8 of
-# that lane; Q and R, its bytes 6..14 and 14..22, the next two lanes; S, its bytes 22..24, at bytes 0..2 of the fourth.
-# The last lane, 11 + 3 n, holds the value's S: what a hash appends goes at its byte 2. Every byte is a hinted window
+# A claim's bytes c are VERSION, n, the root (40 bytes), then n + 1 elements of E (the point, the value), an element
+# 24 bytes big-endian: c2, c1, c0. c is L = 66 + 24 n bytes, 16 a cell, its lane i the bytes 8 i to 8 i + 8. Element j
+# starts at byte 42 + 24 j, byte 2 of lane 5 + 3 j, so it is four pieces: P, its bytes 0..6, at bytes 2..8 of that
+# lane; Q and R, its bytes 6..14 and 14..22, the next two lanes; S, its bytes 22..24, at bytes 0..2 of the fourth. The
+# last lane, 8 + 3 n, holds the value's S: what a hash appends goes at its byte 2. Every byte is a hinted window
 # in the exponent, range checked and read through the window table (`byte_value`), and each hinted word is asserted
 # equal to what its bytes rebuild. GEN ** 8 is x^8: it moves a K value one byte up inside its limb.
 
@@ -2262,32 +2259,16 @@ def pcs_shake(msg, pairs_g, sel, pad):
 
 
 def pcs_lane(tabs, x):
-    # A lane x, asserted in K, and its pieces by bytes: (x, bytes 0..3, 3..8, 0..6, 6..8).
+    # A lane x, asserted in K, and its pieces by bytes: (x, bytes 0..6, 6..8).
     w = StackBuf(8)
     hint_windows_exponent(w, x, 0, 8, 8)
-    lo3 = byte_value(tabs, w[0]) + byte_value(tabs, w[1]) * GEN ** 8 + byte_value(tabs, w[2]) * GEN ** 16
-    mid = byte_value(tabs, w[3]) + byte_value(tabs, w[4]) * GEN ** 8 + byte_value(tabs, w[5]) * GEN ** 16
+    lo6 = byte_value(tabs, w[5])
+    for i in unroll(1, 6):
+        lo6 = lo6 * GEN ** 8 + byte_value(tabs, w[5 - i])
     top = byte_value(tabs, w[6]) + byte_value(tabs, w[7]) * GEN ** 8
-    lo6 = lo3 + mid * GEN ** 24
     lane = lo6 + top * GEN ** 48
     assert lane == x
-    return lane, lo3, mid + top * GEN ** 24, lo6, top
-
-
-def pcs_reverse(tabs, x):
-    # The K value x, asserted in K, with its 8 bytes reversed.
-    w = StackBuf(8)
-    hint_windows_exponent(w, x, 0, 8, 8)
-    b = StackBuf(8)
-    for i in unroll(0, 8):
-        b[i] = byte_value(tabs, w[i])
-    forward = b[7]
-    back = b[0]
-    for i in unroll(1, 8):
-        forward = forward * GEN ** 8 + b[7 - i]
-        back = back * GEN ** 8 + b[i]
-    assert forward == x
-    return back
+    return lane, lo6, top
 
 
 @inline
@@ -2336,22 +2317,22 @@ def pcs_pair(tabs, el, cells, carry):
 
 @inline
 def pcs_claim_shape(n: Const):
-    # What the hashes of a claim of n variables need: the elements' pairs, n's parity, g to the last claim cell, the
-    # block pairs and tail of the claim hash's SHAKE256 (of the tag and the claim) and of the seed's (of the claim),
-    # and what both add to the last claim cell, SHAKE256's padding byte. The claim is (11 + 3 n) // 2 + 1 cells, and
-    # the claim hash's input has the tag's two cells before them.
-    last = const((11 + 3 * n) // 2)
-    whole = const((122 + 24 * n) // 136)        # the whole blocks of the tag and the claim
-    shake = const((90 + 24 * n) // 136)         # those of the claim
+    # What the hashes of a claim of n variables need: the elements' pairs, whether a last element (the value, for
+    # even n) is left over, g to the last claim cell, the block pairs and tail of the claim hash's SHAKE256 (of the tag
+    # and the claim) and of the seed's (of the claim), and what both add to the last claim cell, SHAKE256's padding
+    # byte. The claim is (8 + 3 n) // 2 + 1 cells, and the claim hash's input has the tag's two cells before them.
+    last = const((8 + 3 * n) // 2)
+    whole = const((98 + 24 * n) // 136)         # the whole blocks of the tag and the claim
+    shake = const((66 + 24 * n) // 136)         # those of the claim
     # The byte after the claim is byte `off` of its last cell.
-    off = const(10 - 8 * (n % 2))
+    off = const(2 + 8 * (n % 2))
     j = const(2 + last - 17 * whole // 2)
     shake_j = const(last - 17 * shake // 2)
-    return GEN ** (n // 2 + 1), const(n % 2), GEN ** last, GEN ** (whole // 2), GEN ** (j + 9 * (whole % 2)), GEN ** (shake // 2), GEN ** (shake_j + 9 * (shake % 2)), const(31 * 2 ** (8 * off))
+    return GEN ** ((n + 1) // 2), const((n + 1) % 2), GEN ** last, GEN ** (whole // 2), GEN ** (j + 9 * (whole % 2)), GEN ** (shake // 2), GEN ** (shake_j + 9 * (shake % 2)), const(31 * 2 ** (8 * off))
 
 
 def pcs_odd_value(tabs, el_value, carry, at):
-    # For odd n, the value is the element after the pairs: hinted into el_value, it completes the claim's last three
+    # For even n, the value is the element after the pairs: hinted into el_value, it completes the claim's last three
     # cells, at at[0], at[1] and at[2], from the carry the pairs left.
     x = hint_witness("pcs_elem")
     el_value[GEN ** 0] = x
@@ -2362,22 +2343,11 @@ def pcs_odd_value(tabs, el_value, carry, at):
     return
 
 
-def pcs_ood_coordinate(tabs, c0, c1, c2, root_end, b):
-    # Coordinate log(b) of the out-of-domain point: the last 24 bytes, big-endian, of the Keccak-256 of the OOD tag,
-    # the version, n, the root and the byte log(b). c0, c1 and c2 are the input's first cells, root_end the root's last
-    # five bytes.
-    d = StackBuf(2)
-    keccak([c0, c1], [c2, root_end + tabs[b] * GEN ** 40], d, len=PCS_OOD_LEN)
-    l0, l1 = split_limbs(d[0])
-    l2, l3 = split_limbs(d[1])
-    return pcs_reverse(tabs, l3) + Y_TOWER * pcs_reverse(tabs, l2) + Y_SQ * pcs_reverse(tabs, l1)
-
-
-def pcs_claim(nsel, tabs, point, oodp, out):
+def pcs_claim(nsel, tabs, point, out):
     # Reads a claim of n variables, nsel = GEN ** (n - PCS_MIN_VARIABLES), which the caller has checked:
     # log(nsel) < PCS_N_SIZES. `tabs` is the window table. Writes to `out`, PCS_CLAIM_REC cells: the root's five
-    # lanes, ood, the value, the transcript seed (the five lanes of the claim's SHAKE256-320, two a cell) and the claim
-    # hash's five lanes; the point's n coordinates to `point` and the out-of-domain point's to `oodp`.
+    # lanes, the value, the transcript seed (the five lanes of the claim's SHAKE256-320, two a cell) and the claim
+    # hash's five lanes; the point's n coordinates to `point`.
     el = HeapBuf(PCS_ELEMS_CAP)
     # The claim tag, then the claim's cells, cell i its bytes 16 i to 16 i + 16.
     msg = HeapBuf(PCS_MSG_CELLS)
@@ -2388,18 +2358,14 @@ def pcs_claim(nsel, tabs, point, oodp, out):
     assert log(nsel) < PCS_N_SIZES
     root = StackBuf(5)
     hint_witness(root, "pcs_root")
-    # The root's bytes at its three alignments: lanes, the claim's (from byte 2) and the OOD input's (from byte 13).
-    lo3 = StackBuf(5)
-    hi5 = StackBuf(5)
+    # The root's bytes at its two alignments: lanes and the claim's (from byte 2).
     lo6 = StackBuf(5)
     hi2 = StackBuf(5)
     for i in unroll(0, 5):
-        lane, a, b, c, d = pcs_lane(tabs, root[i])
+        lane, lo, hi = pcs_lane(tabs, root[i])
         out[GEN ** i] = lane
-        lo3[i] = a
-        hi5[i] = b
-        lo6[i] = c
-        hi2[i] = d
+        lo6[i] = lo
+        hi2[i] = hi
     size = StackBuf(1)
     size[0] = nsel * GEN ** PCS_MIN_VARIABLES
     ng = size[0]
@@ -2416,32 +2382,26 @@ def pcs_claim(nsel, tabs, point, oodp, out):
     last_carry = carry * pairs_g
     at = msg * end_g
     if odd == 1:
-        pcs_odd_value(tabs, el * ng * GEN, last_carry, at)
+        pcs_odd_value(tabs, el * ng, last_carry, at)
     else:
         at[GEN ** 2] = last_carry[GEN ** 0]
     h01, h23, h45 = pcs_shake(msg, kpairs_g, ksel, shake_pad)
     s01, s23, s45 = pcs_shake(cells, spairs_g, ssel, shake_pad)
-    out[GEN ** 5] = el[GEN ** 0]
-    out[GEN ** 6] = el[ng * GEN]
+    out[GEN ** 5] = el[ng]
     s4, s5 = split_limbs(s45)
-    out[GEN ** 7] = s01
-    out[GEN ** 8] = s23
-    out[GEN ** 9] = s4
+    out[GEN ** 6] = s01
+    out[GEN ** 7] = s23
+    out[GEN ** 8] = s4
     h0, h1 = split_limbs(h01)
     h2, h3 = split_limbs(h23)
     h4, h5 = split_limbs(h45)
-    out[GEN ** 10] = h0
-    out[GEN ** 11] = h1
-    out[GEN ** 12] = h2
-    out[GEN ** 13] = h3
-    out[GEN ** 14] = h4
-    c0 = PCS_OOD_HEAD + Y_TOWER * (n_value * GEN ** 32 + lo3[0] * GEN ** 40)
-    c1 = hi5[0] + lo3[1] * GEN ** 40 + Y_TOWER * (hi5[1] + lo3[2] * GEN ** 40)
-    c2 = hi5[2] + lo3[3] * GEN ** 40 + Y_TOWER * (hi5[3] + lo3[4] * GEN ** 40)
-    root_end = hi5[4]
+    out[GEN ** 9] = h0
+    out[GEN ** 10] = h1
+    out[GEN ** 11] = h2
+    out[GEN ** 12] = h3
+    out[GEN ** 13] = h4
     for b in mul_range(1, ng):
-        point[b] = el[b * GEN]
-        oodp[b] = pcs_ood_coordinate(tabs, c0, c1, c2, root_end, b)
+        point[b] = el[b]
     return
 
 
@@ -5092,32 +5052,29 @@ def pcs_shape(shape, i: Const):
     return 0
 
 
-def pcs_open(nsel, crec, point, oodp, tabs):
+def pcs_open(nsel, crec, point, tabs):
     # One opening, of the claim whose record is crec, of nsel = g^(n - PCS_MIN_VARIABLES) variables: its root's five
-    # lanes at crec[0..5), its out-of-domain value at 5, its value at 6 and its transcript seed's three cells at 7,
-    # its point at `point` and its out-of-domain point at oodp. The opening's scalars are one hinted run, walked in
-    # protocol order. The closing check is lean_pcs_verifier's: the weight eq(point, .) + eps eq(oodp, .) at the
-    # closing point rotated left by level 0's folds, plus the glued claims' weights, times the final polynomial at
-    # the closing point, is the closing claim.
+    # lanes at crec[0..5), its value at 5 and its transcript seed's three cells at 6, its point at `point`. The
+    # opening's scalars are one hinted run, walked in protocol order. The closing check is lean_pcs_verifier's: the
+    # weight eq(point, .) at the closing point rotated left by level 0's folds, plus the glued claims' weights, times
+    # the final polynomial at the closing point, is the closing claim.
     shape = HeapBuf(PCS_HEAD + PCS_LS * PCS_MAX_LEVELS)
     stream = HeapBuf(PCS_STREAM_CAP)
     pt = HeapBuf(PCS_MAX_VARIABLES)
     pt1 = HeapBuf(PCS_MAX_VARIABLES)
     chain = HeapBuf(PCS_LV * (PCS_MAX_LEVELS + 1))
     acc = HeapBuf(2 * PCS_MAX_LEVELS)
-    eqc = HeapBuf(4 * (PCS_MAX_VARIABLES + 1))
+    eqc = HeapBuf(2 * (PCS_MAX_VARIABLES + 1))
     assert log(nsel) < PCS_N_SIZES
     shaped = match(log(nsel), range(0, PCS_N_SIZES), lambda i: pcs_shape(shape, i))
     hint_witness(stream[0:PCS_STREAM_CAP], "pcs_stream")
-    # The sponge's first permutation takes the seed as its first lanes, from the zero state; the first challenge
-    # batches the claim with the commitment's out-of-domain claim.
+    # The sponge's first permutation takes the seed as its first lanes, from the zero state; level 0's first round
+    # starts from it, on the claim's value.
     sp = StackBuf(KECCAK_STATE)
-    keccak_cells([crec[GEN ** 7], crec[GEN ** 8], crec[GEN ** 9], 0], sp, final=0)
-    no_rate = StackBuf(8)
-    se, eps = squeeze(sp, no_rate, 0)
-    chain[GEN ** LV_FS] = fs_ptr(se)
+    keccak_cells([crec[GEN ** 6], crec[GEN ** 7], crec[GEN ** 8], 0], sp, final=0)
+    chain[GEN ** LV_FS] = fs_ptr(sp)
     chain[GEN ** LV_CURSOR] = stream
-    chain[GEN ** LV_CLAIM] = crec[GEN ** 6] + eps * crec[GEN ** 5]
+    chain[GEN ** LV_CLAIM] = crec[GEN ** 5]
     chain[GEN ** LV_ROOT_LO] = crec[GEN ** 0] + Y_TOWER * crec[GEN ** 1] + Y_SQ * crec[GEN ** 2]
     chain[GEN ** LV_ROOT_HI] = crec[GEN ** 3] + Y_TOWER * crec[GEN ** 4]
     levels = shape * GEN ** PCS_HEAD
@@ -5136,17 +5093,13 @@ def pcs_open(nsel, crec, point, oodp, tabs):
         after = GEN ** PCS_FOLD_0 * xl ** PCS_FOLD
         pcs_glued(chain * xl ** PCS_LV, levels * xl ** PCS_LS, pt * after, pt1 * after, acc * xl ** 2)
     total = acc * last ** 2
-    # The claim's two weights: coordinate j of a point meets the closing point's coordinate PCS_FOLD_0 + j, and the
-    # last PCS_FOLD_0 its first.
+    # The claim's weight: coordinate j of its point meets the closing point's coordinate PCS_FOLD_0 + j, and the last
+    # PCS_FOLD_0 its first.
     rest = shape[GEN ** SH_REST]
     eq1 = eqc * GEN ** (PCS_MAX_VARIABLES + 1)
-    eq2 = eq1 * GEN ** (PCS_MAX_VARIABLES + 1)
-    eq3 = eq2 * GEN ** (PCS_MAX_VARIABLES + 1)
     eq_prefix_chain(eqc, 1, point, pt1 * GEN ** PCS_FOLD_0, rest)
     eq_prefix_chain(eq1, eqc[rest], point * rest, pt1, GEN ** PCS_FOLD_0)
-    eq_prefix_chain(eq2, eps, oodp, pt1 * GEN ** PCS_FOLD_0, rest)
-    eq_prefix_chain(eq3, eq2[rest], oodp * rest, pt1, GEN ** PCS_FOLD_0)
-    assert (total[GEN ** 0] + eq1[GEN ** PCS_FOLD_0] + eq3[GEN ** PCS_FOLD_0]) * yr_at_tail == total[GEN ** 1]
+    assert (total[GEN ** 0] + eq1[GEN ** PCS_FOLD_0]) * yr_at_tail == total[GEN ** 1]
     return
 
 
@@ -6148,12 +6101,11 @@ def pcs_claim_opening(hl, tabs):
     nsel = hint_witness("pcs_n")
     assert log(nsel) < PCS_N_SIZES
     point = HeapBuf(PCS_MAX_VARIABLES)
-    oodp = HeapBuf(PCS_MAX_VARIABLES)
     crec = HeapBuf(PCS_CLAIM_REC)
-    pcs_claim(nsel, tabs, point, oodp, crec)
+    pcs_claim(nsel, tabs, point, crec)
     for j in unroll(0, 5):
-        hl[GEN ** j] = crec[GEN ** (10 + j)]
-    pcs_open(nsel, crec, point, oodp, tabs)
+        hl[GEN ** j] = crec[GEN ** (9 + j)]
+    pcs_open(nsel, crec, point, tabs)
     return
 
 

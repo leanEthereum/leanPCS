@@ -52,10 +52,9 @@ end Prob
 /-- The empty history is not bad. -/
 theorem not_leafBad_nil {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) :
     ¬LeafBad L logInvRate data ([] : GHistory n) := by
-  rintro ((⟨z, hz, -⟩ | ⟨o, p, v, z', hmem, -⟩) | ⟨z, hz, -⟩ | ⟨o, p, v, z', hmem, -⟩) <;>
-    simp at *
+  rintro (⟨p, v, hmem, -⟩ | ⟨p, v, hmem, -⟩) <;> simp at hmem
 
-/-- **Fixed bytes are a leaf of one of the masks with probability at most `leafProb`.** -/
+/-- **Fixed bytes are a leaf of the masks with probability at most `leafProb`.** -/
 theorem leaf_le [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Valid n logInvRate) (data : Vector K (L.dataLen n))
     (g : Bytes) :
     Pr{let ρ ← masksLaw (n + 2)}[g ∈ allLeaves L n logInvRate data ρ] ≤ leafProb := by
@@ -65,17 +64,14 @@ theorem leaf_le [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Valid n logIn
     (not_leafBad_nil logInvRate data) .plant g hsent).trans
       (mul_le_of_le_one_right' (prEvent_le_one _)))
   refine ⟨?_, hρ⟩
-  cases ρ with
-  | nil => simp [allLeaves] at hρ
-  | cons m rest =>
-    rw [gameStrategy]
-    exact Rpm.Free.reaches_query_nil_iff.mpr rfl
+  rw [gameStrategy]
+  exact Rpm.Free.reaches_query_nil_iff.mpr rfl
 
 /-! ## The run and its end, together -/
 
 /-- The honest table's strategy after a choice of the environment. -/
 def honestStrategy (c : EnvChoice L × (RomSim × QState)) :
-    List (Vector K (2 ^ (c.1.n + 2))) → Rpm.Free (GMove c.1.n) GMove.Answer Unit :=
+    Vector K (2 ^ (c.1.n + 2)) → Rpm.Free (GMove c.1.n) GMove.Answer Unit :=
   gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate
 
 /-- The first state of the strategy's run after a choice of the environment. -/
@@ -86,7 +82,7 @@ def runStart (c : EnvChoice L × (RomSim × QState)) :
 /-- **The masks, the trace of the strategy's run over `quietBase` and the end of the game**, after
 a choice of the environment. -/
 noncomputable def leafJoint (c : EnvChoice L × (RomSim × QState)) :
-    ProbComp (List (Vector K (2 ^ (c.1.n + 2))) ×
+    ProbComp (Vector K (2 ^ (c.1.n + 2)) ×
       (Trace (GMove c.1.n) GMove.Answer (GameState c.1.n × (RomSim × QState)) × Unit) ×
         (Bool × (RomSim × QState))) :=
   masksLaw (c.1.n + 2) >>= fun ρ ↦
@@ -104,7 +100,7 @@ theorem leafTail_eq (c : EnvChoice L × (RomSim × QState))
 
 /-- The support of `leafJoint`. -/
 theorem mem_support_leafJoint {c : EnvChoice L × (RomSim × QState)}
-    {t : List (Vector K (2 ^ (c.1.n + 2))) ×
+    {t : Vector K (2 ^ (c.1.n + 2)) ×
       (Trace (GMove c.1.n) GMove.Answer (GameState c.1.n × (RomSim × QState)) × Unit) ×
         (Bool × (RomSim × QState))}
     (ht : t ∈ support (leafJoint c)) :
@@ -126,16 +122,16 @@ abbrev LeafTrace := Trace (GMove c.1.n) GMove.Answer (GameState c.1.n × (RomSim
 
 /-- **A guess before the masks**: one of the first `N` hashes of the start is a leaf of the
 masks. -/
-def GuessBefore (ρ : List (Vector K (2 ^ (c.1.n + 2)))) : Prop :=
+def GuessBefore (ρ : Vector K (2 ^ (c.1.n + 2))) : Prop :=
   ∃ g ∈ (hashedOf (logOf (runStart c))).take N, g ∈ allLeaves L c.1.n c.1.logInvRate c.1.data ρ
 
 /-- **A guess of a step**: a step of the run guesses a leaf of the masks (`leafHit`). -/
-def GuessStep (ρ : List (Vector K (2 ^ (c.1.n + 2)))) (y : LeafTrace c) : Prop :=
+def GuessStep (ρ : Vector K (2 ^ (c.1.n + 2))) (y : LeafTrace c) : Prop :=
   y.1.Any (fun τ q s _ s' ↦ ∃ g ∈ stepGuesses N s s',
     leafHit L c.1.logInvRate c.1.data (allLeaves L c.1.n c.1.logInvRate c.1.data ρ) τ q g) (runStart c)
 
 /-- **A guess of the end**: the end of the game guesses a leaf of the masks (`leafHitEnd`). -/
-def GuessEnd (ρ : List (Vector K (2 ^ (c.1.n + 2)))) (y : LeafTrace c)
+def GuessEnd (ρ : Vector K (2 ^ (c.1.n + 2))) (y : LeafTrace c)
     (out : Bool × (RomSim × QState)) : Prop :=
   ∃ g ∈ endGuesses N (Trace.finalState (runStart c) y.1) out,
     leafHitEnd L c.1.logInvRate c.1.data (allLeaves L c.1.n c.1.logInvRate c.1.data ρ)

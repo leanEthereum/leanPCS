@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Zk.Step.RunIdealInv
-public import LeanPcs.Zk.Step.RefuseBound
+public import LeanPcs.Zk.Step.Fresh
 
 /-!
 # The run against the ideal opening: the distinguisher's choice

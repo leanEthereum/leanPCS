@@ -95,33 +95,11 @@ theorem foldlM_leaves (bound : Nat)
         exact Or.inr hxl
     · exact Or.inr hp
 
-/-- The bytes of `l` elements of `E` are `24` an element. -/
-theorem flatMap_elementBytes_length (l : List E) :
-    (l.flatMap elementBytes).length = 24 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    simp only [List.flatMap_cons, List.length_append, ih, List.length_cons, elementBytes,
-      List.length_reverse, E.toBytes, kBytes_length]
-    omega
-
-/-- An element of `E` is `24` bytes. -/
-theorem elementBytes_length (x : E) : (elementBytes x).length = 24 := by
-  simp only [elementBytes, List.length_reverse, E.toBytes, List.length_append, kBytes_length]
-
 /-- A digest of SHAKE256-320 is `40` bytes. -/
 theorem digestBytes_length (d : Digest320) : (Spec.LeanPcs.digestBytes d).length = 40 := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [_, _, _, _, _], _ => rfl
-
-/-- A claim's bytes: `90 + 24 n`. -/
-theorem claimBytes_length (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    (claimBytes shape commitment claim).length = 90 + 24 * shape.n := by
-  simp only [claimBytes, Commitment.bytes, List.length_append, flatMap_elementBytes_length,
-    Vector.length_toList, digestBytes_length, elementBytes_length, List.length_cons,
-    List.length_nil]
-  omega
 
 section Generic
 
@@ -236,17 +214,6 @@ theorem findNonceBelow_cost (bits : Nat) (sp : Sponge) (fuel : Nat) :
     Common.QueryCostAtMost (findNonceBelow F bits sp fuel) w (2 * fuel) :=
   searchM_cost hc bits sp 0 fuel
 
-/-- Absorbing `k` whole blocks and the last costs `k + 1` calls. -/
-theorem absorbWith_cost : ∀ (k : Nat) (s : KeccakState) (d : List UInt8),
-    Common.QueryCostAtMost (absorbWith F k s d) w (k + 1)
-  | 0, _, _ => hc.perm _
-  | k + 1, _, _ => cost_bind (hc.perm _) (fun _ ↦ absorbWith_cost k _ _) (by omega)
-
-/-- **Keccak-256 over the permutation** costs the blocks of the padded message. -/
-theorem keccak256With_cost (data : Bytes) :
-    Common.QueryCostAtMost (Spec.Keccak.keccak256With F data) w (blocks data.length) :=
-  cost_bind (absorbWith_cost hc _ _ _) (fun _ ↦ cost_pure _ 0) le_rfl
-
 /-- Absorbing `k` whole blocks and the last costs `k + 1` calls, in SHAKE256. -/
 theorem shakeAbsorbWith_cost : ∀ (k : Nat) (s : KeccakState) (d : List UInt8),
     Common.QueryCostAtMost (shakeAbsorbWith F k s d) w (k + 1)
@@ -289,31 +256,22 @@ theorem buildTreeH_cost (height L : Nat) (word : Spec.Prover.Word)
 
 
 
-/-- **The out-of-domain point** costs one call for each of its `n` coordinates. -/
-theorem oodPointWith_cost (shape : Shape) (root : Digest320) :
-    Common.QueryCostAtMost (oodPointWith F shape root) w shape.n := by
-  unfold oodPointWith
-  have h11 : ("leanPCS-ood".toUTF8.toList).length = 11 := by decide +kernel
-  have h := mapM_cost (w := w) (spec := spec) (fun b : Nat ↦ do
-      let digest ← Spec.Keccak.keccak256With F ("leanPCS-ood".toUTF8.toList ++
-        [version.toUInt8, shape.n.toUInt8] ++ Spec.LeanPcs.digestBytes root ++ [b.toUInt8])
-      pure (elementOfBytes ((Spec.Keccak.digestBytes digest).drop (32 - 24)))) 1
-    (List.range shape.n) fun b _ ↦
-      cost_bind ((keccak256With_cost hc _).mono (by
-        simp only [blocks, List.length_append, h11, digestBytes_length, List.length_cons,
-          List.length_nil]
-        omega)) (fun _ ↦ cost_pure _ 0) le_rfl
-  simpa using h
-
 /-- **The claim's seed** costs the blocks of the claim's bytes and one call. -/
 theorem claimSeedWith_cost (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     Common.QueryCostAtMost (claimSeedWith F shape commitment claim) w
-      (blocks (90 + 24 * shape.n) + 1) :=
+      (blocks (66 + 24 * shape.n) + 1) :=
   cost_bind (by
     have := shake256_320With_cost hc (claimBytes shape commitment claim)
-    rwa [claimBytes_length] at this) (fun _ ↦ hc.perm _) le_rfl
+    rwa [length_claimBytes] at this) (fun _ ↦ hc.perm _) le_rfl
 
 end Generic
+
+/-- The claim's seed at a valid shape: at most `8` calls. -/
+theorem claimSeed_le {shape : Shape} (hv : shape.Valid) : blocks (66 + 24 * shape.n) + 1 ≤ 8 := by
+  have hn := hv.2.1
+  unfold Spec.LeanPcs.maxVariables at hn
+  unfold blocks
+  omega
 
 /-- A level's pairs are at most its nodes. -/
 theorem pairUp_length : ∀ (nodes : List (Nat × Digest320)) (bytes : Bytes)
@@ -592,21 +550,21 @@ next level, the out-of-domain point, the queries and their openings, or on the l
 `2^32` scalars of the message at most, the queries and a sumcheck. -/
 def levelCost (c : Costs) : Nat :=
   6 * (2 * c.read + c.grind + c.sample) + c.commit c.height + 2 ^ 32 * c.read + c.grind +
-    340 * c.sample + c.query 300 + 64 * c.read
+    385 * c.sample + c.query 345 + 64 * c.read
 
 section Program
 
 variable {c : Costs}
 
 /-- **The verifier's program of the WHIR levels** within `levelCost` a level, on levels that fold
-at most `6` variables and open at most `300` positions, commit later levels of heights at most
+at most `6` variables and open at most `345` positions, commit later levels of heights at most
 `c.height` (`32` and a rate exponent) and widths at most `c.width` (`192`), from at most `32`
 variables. -/
 theorem whirLevels_cost (hmC : ∀ a b, a ≤ b → c.commit a ≤ c.commit b)
     (hmQ : ∀ a b, a ≤ b → c.query a ≤ c.query b) (logN laneFolds : Nat)
     (evaluateBasis : List E → E) (hN : logN ≤ 32) (hwidth : 192 ≤ c.width) :
     ∀ (levels : List Level) (index : Nat) (s : WhirState),
-      (∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.queries ≤ 300) →
+      (∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.queries ≤ 345) →
       (∀ l ∈ levels.tail, 32 + l.whir.logInvRate ≤ c.height) →
       PCost c (fun _ ↦ True) (Spec.LeanPcs.whirLevels logN laneFolds evaluateBasis index levels s)
         (levels.length * levelCost c)
@@ -616,10 +574,10 @@ theorem whirLevels_cost (hmC : ∀ a b, a ≤ b → c.commit a ≤ c.commit b)
     dsimp only at hlv
     have hmu : ∀ n, logN - n ≤ 32 := fun n ↦ (Nat.sub_le _ _).trans hN
     have hB : 6 * (2 * c.read + c.grind + c.sample) + c.commit c.height + 32 * c.sample + c.read +
-        c.grind + 300 * c.sample + c.sample + c.query 300 + 0 ≤ levelCost c := by
+        c.grind + 345 * c.sample + c.sample + c.query 345 + 0 ≤ levelCost c := by
       unfold levelCost; omega
     have hB' : 6 * (2 * c.read + c.grind + c.sample) + 2 ^ 32 * c.read + c.grind +
-        300 * c.sample + c.query 300 + 32 * (2 * c.read + c.sample) ≤ levelCost c := by
+        345 * c.sample + c.query 345 + 32 * (2 * c.read + c.sample) ≤ levelCost c := by
       unfold levelCost; omega
     have hfold : PCost c (fun _ ↦ True) (foldRounds g level.fold s.claim)
         (6 * (2 * c.read + c.grind + c.sample)) :=
@@ -636,9 +594,9 @@ theorem whirLevels_cost (hmC : ∀ a b, a ≤ b → c.commit a ≤ c.commit b)
         fun _ _ ↦ ?_
       refine PCost.bind (grindProofOfWork_cost _) (by omega) fun _ _ ↦ ?_
       refine PCost.bind ((sampleQueries_cost _ _).mono (fun _ h ↦ h)
-        (Nat.mul_le_mul_right _ hlv.2)) (a := 300 * c.sample) (by omega) fun queries hq ↦ ?_
+        (Nat.mul_le_mul_right _ hlv.2)) (a := 345 * c.sample) (by omega) fun queries hq ↦ ?_
       refine PCost.bind ((queryOpenings_cost _ _).mono (fun _ h ↦ h)
-        (hmQ _ 300 (hq.trans hlv.2))) (a := c.query 300) (by omega) fun _ _ ↦ ?_
+        (hmQ _ 345 (hq.trans hlv.2))) (a := c.query 345) (by omega) fun _ _ ↦ ?_
       refine PCost.bind (require_cost _) (by omega) fun _ _ ↦ ?_
       refine PCost.bind ((sumcheck_cost _ _).mono (fun _ h ↦ h)
         (Nat.mul_le_mul_right _ (hmu _))) (a := 32 * (2 * c.read + c.sample)) (by omega)
@@ -668,28 +626,25 @@ theorem whirLevels_cost (hmC : ∀ a b, a ≤ b → c.commit a ≤ c.commit b)
       refine PCost.bind readScalar_cost (by omega) fun _ _ ↦ ?_
       refine PCost.bind (grindProofOfWork_cost _) (by omega) fun _ _ ↦ ?_
       refine PCost.bind ((sampleQueries_cost _ _).mono (fun _ h ↦ h)
-        (Nat.mul_le_mul_right _ hlv.2)) (a := 300 * c.sample) (by omega) fun queries hq ↦ ?_
+        (Nat.mul_le_mul_right _ hlv.2)) (a := 345 * c.sample) (by omega) fun queries hq ↦ ?_
       refine PCost.bind sampleChallenge_cost (by omega) fun _ _ ↦ ?_
       refine PCost.bind ((queryOpenings_cost _ _).mono (fun _ h ↦ h)
-        (hmQ _ 300 (hq.trans hlv.2))) (a := c.query 300) (by omega) fun _ _ ↦ ?_
+        (hmQ _ 345 (hq.trans hlv.2))) (a := c.query 345) (by omega) fun _ _ ↦ ?_
       refine (whirLevels_cost hmC hmQ logN laneFolds evaluateBasis hN hwidth
         (⟨next, g'⟩ :: rest') _ _ (fun l hm ↦ hl l (List.mem_cons_of_mem _ hm))
         (fun l hm ↦ ht l (by simpa using List.mem_cons_of_mem _ hm))).mono (fun _ h ↦ h) ?_
       simp only [List.length_cons]
       omega
 
-/-- **The verifier's program of an opening** within `sample + levels * levelCost`. -/
+/-- **The verifier's program of an opening** within `levels * levelCost`. -/
 theorem verifyWhir_cost (hmC : ∀ a b, a ≤ b → c.commit a ≤ c.commit b)
     (hmQ : ∀ a b, a ≤ b → c.query a ≤ c.query b) (hwidth : 192 ≤ c.width) (levels : List Level)
-    (n : Nat) (point : List E) (value : E) (oodPoint : List E) (oodValue : E) (hN : n ≤ 32)
-    (hl : ∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.queries ≤ 300)
+    (n : Nat) (point : List E) (value : E) (hN : n ≤ 32)
+    (hl : ∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.queries ≤ 345)
     (ht : ∀ l ∈ levels.tail, 32 + l.whir.logInvRate ≤ c.height) :
-    PCost c (fun _ ↦ True) (Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue)
-      (c.sample + levels.length * levelCost c) := by
-  unfold Spec.LeanPcs.verifyWhir
-  refine PCost.bind (Q := fun _ ↦ True) sampleChallenge_cost (Nat.le_add_right _ _) fun _ _ ↦ ?_
-  refine (whirLevels_cost hmC hmQ _ _ _ hN hwidth levels 0 _ hl ht).mono (fun _ h ↦ h) ?_
-  omega
+    PCost c (fun _ ↦ True) (Spec.LeanPcs.verifyWhir levels n point value)
+      (levels.length * levelCost c) :=
+  whirLevels_cost hmC hmQ _ _ _ hN hwidth levels 0 _ hl ht
 
 end Program
 
@@ -918,9 +873,9 @@ theorem wordsLe_levelsA {L : Nat} :
 
 /-- **The prover's program** commits leaves of at most `L` words. -/
 theorem wordsLe_proveWhir {L : Nat} (levels : List Level) (n : Nat) (words : Array K)
-    (point oodPoint : List E) (h : ∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ L) :
-    WordsLe L (Prover.proveWhir levels n words point oodPoint) :=
-  WordsLe.bind (fun _ ↦ trivial) fun _ ↦ wordsLe_levelsA _ _ _ _ h
+    (point : List E) (h : ∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ L) :
+    WordsLe L (Prover.proveWhir levels n words point) :=
+  wordsLe_levelsA _ _ _ _ h
 
 namespace OWordsLe
 
@@ -1034,9 +989,9 @@ end Runs2
 /-! ## The levels of a valid shape -/
 
 /-- **What the cost needs of the levels**: at most `7`, each folding at most `6` variables, opening
-at most `300` positions, with a rate exponent of at most `22`. -/
+at most `345` positions, with a rate exponent of at most `22`. -/
 def Crude (levels : List Level) : Prop :=
-  levels.length ≤ 7 ∧ ∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.queries ≤ 300 ∧
+  levels.length ≤ 7 ∧ ∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.queries ≤ 345 ∧
     l.whir.logInvRate ≤ 22
 
 instance (levels : List Level) : Decidable (Crude levels) :=
@@ -1146,74 +1101,45 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
   (hc : HashCost w H F)
 include hc
 
-/-- **The commitment** costs at most `5 · 2^54 + 32` calls: the tree of the first level and the
-out-of-domain point. -/
+/-- **The commitment** costs at most `5 · 2^54` calls: the tree of the first level. -/
 theorem commitH_cost {shape : Shape} (hv : shape.Valid) (words : Vector K (2 ^ shape.n)) :
-    Common.QueryCostAtMost (Prover.commitH H F shape words) w (2 ^ 54 * 5 + 32) := by
+    Common.QueryCostAtMost (Prover.commitH H shape words) w (2 ^ 54 * 5) := by
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
   simp only [Prover.commitH, hl]
   have hh := levelHeight_le hv hcr
-  have hn := hv.2.1
-  unfold Spec.LeanPcs.maxVariables at hn
-  refine cost_bind (a := 2 ^ 54 * 5) (b := 32) ((buildTreeH_cost hc _ 64 _
-    (fun x ↦ (stackWordFast_length _ _ _ _).le)).mono ?_) (fun _ ↦ cost_bind
-      ((oodPointWith_cost hc _ _).mono hn) (fun _ ↦ cost_pure _ 0) le_rfl) le_rfl
+  refine cost_bind (a := 2 ^ 54 * 5) (b := 0) ((buildTreeH_cost hc _ 64 _
+    (fun x ↦ (stackWordFast_length _ _ _ _).le)).mono ?_) (fun _ ↦ cost_pure _ 0) le_rfl
   have : 2 ^ levelHeight shape.n first.whir ≤ 2 ^ 54 := Nat.pow_le_pow_right (by norm_num) hh
   have h5 : blocks (8 * 64) + 1 = 5 := by decide
   rw [h5]
   exact Nat.mul_le_mul_right 5 this
 
-/-- **The commitment in the layout** on `k` masks costs at most `k (5 · 2^54 + 64)` calls. -/
+/-- **The commitment in the layout** costs at most `5 · 2^54` calls. -/
 theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
-    (data : Vector K (2 ^ n)) :
-    ∀ masks : List (Vector K (2 ^ (n + 2))),
-      Common.QueryCostAtMost (Prover.Zk.commitH H F logInvRate data masks) w
-        (masks.length * (2 ^ 54 * 5 + 64))
-  | [] => cost_pure _ _
-  | masks :: rest => by
-    unfold Prover.Zk.commitH
-    rw [List.length_cons, Nat.succ_mul]
-    split
-    · exact cost_pure _ _
-    · refine cost_bind (a := 2 ^ 54 * 5 + 32) (b := 32 + rest.length * (2 ^ 54 * 5 + 64))
-        (commitH_cost hc hv.1 _) (fun r ↦ ?_) (by omega)
-      rcases r with _ | committed
-      · exact cost_pure _ _
-      · refine cost_bind (a := 32) (b := rest.length * (2 ^ 54 * 5 + 64))
-          ((oodPointWith_cost hc _ _).mono (by
-            have := hv.1.2.1
-            unfold Spec.LeanPcs.maxVariables at this
-            exact this))
-          (fun _ ↦ ?_) (by omega)
-        split
-        · exact cost_pure _ _
-        · exact (zkCommitH_cost logInvRate hv data rest).mono (by omega)
-
+    (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
+    Common.QueryCostAtMost (Prover.Zk.commitH H logInvRate data masks) w (2 ^ 54 * 5) := by
+  unfold Prover.Zk.commitH
+  split
+  · exact cost_pure _ _
+  · exact commitH_cost hc hv.1 _
 
 /-- **The stopped opening** costs at most the opening's. -/
 theorem proveStopH_cost {shape : Shape} (hv : shape.Valid) (committed : Prover.Committed shape)
     (point : Vector E shape.n) (fuel : Nat) :
     Common.QueryCostAtMost (proveStopH H F committed point fuel) w
-      (32 + 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192))) := by
+      (8 + 7 * levelCost (proverCosts fuel 192 54 192)) := by
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
   simp only [proveStopH, hl]
   have hn := hv.2.1
   unfold Spec.LeanPcs.maxVariables at hn
   have hcb := hcr.2
-  refine cost_bind (a := 32)
-    (b := 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192)))
-    ((oodPointWith_cost hc _ _).mono hn) (fun _ ↦ ?_) (by omega)
-  refine cost_bind (a := 8) (b := 1 + 7 * levelCost (proverCosts fuel 192 54 192))
-    ((claimSeedWith_cost hc _ _ _).mono ?_) (fun _ ↦ ?_) le_rfl
-  · have : blocks (90 + 24 * shape.n) ≤ blocks (90 + 24 * 32) :=
-      blocks_mono (by omega)
-    have h7 : blocks (90 + 24 * 32) = 7 := by decide
-    omega
+  refine cost_bind (a := 8) (b := 7 * levelCost (proverCosts fuel 192 54 192))
+    ((claimSeedWith_cost hc _ _ _).mono (claimSeed_le hv)) (fun _ ↦ ?_) le_rfl
   refine runFromH_cost hc fuel 192 54 192 (post := fun _ ↦ True) _ _ _ _ _
     (pCost_stopInK _ _ _ _ ?_)
-    (wordsLe_stopScript _ _ _ (wordsLe_proveWhir _ _ _ _ _ fun l hm ↦ ?_))
+    (wordsLe_stopScript _ _ _ (wordsLe_proveWhir _ _ _ _ fun l hm ↦ ?_))
   · refine (verifyWhir_cost (c := proverCosts fuel 192 54 192) ?_ (fun _ _ _ ↦ le_rfl)
-      (le_refl _) (first :: rest) _ _ _ _ _ hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩)
+      (le_refl _) (first :: rest) _ _ _ hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩)
       (fun l hm ↦ ?_)).mono (fun _ h ↦ h) ?_
     · intro a b hab
       exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by norm_num) hab)) 2
@@ -1221,9 +1147,7 @@ theorem proveStopH_cost {shape : Shape} (hv : shape.Valid) (committed : Prover.C
       show _ ≤ 54
       omega
     · have := hcr.1
-      have := Nat.mul_le_mul_right (levelCost (proverCosts fuel 192 54 192)) this
-      show 1 + _ ≤ _
-      omega
+      exact Nat.mul_le_mul_right (levelCost (proverCosts fuel 192 54 192)) this
   · have := (hcb l (List.mem_of_mem_tail hm)).1
     have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) this
     omega
@@ -1233,23 +1157,17 @@ theorem proveStopH_cost {shape : Shape} (hv : shape.Valid) (committed : Prover.C
 theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
     Common.QueryCostAtMost (verifyFoldsH H F shape commitment claim proof) w
-      (32 + 8 + (1 + 7 * levelCost (verifierCosts 54 192))) := by
+      (8 + 7 * levelCost (verifierCosts 54 192)) := by
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
   simp only [verifyFoldsH, hl]
   have hn := hv.2.1
   unfold Spec.LeanPcs.maxVariables at hn
   have hcb := hcr.2
-  refine cost_bind (a := 32) (b := 8 + (1 + 7 * levelCost (verifierCosts 54 192)))
-    ((oodPointWith_cost hc _ _).mono hn) (fun _ ↦ ?_) (by omega)
-  refine cost_bind (a := 8) (b := 1 + 7 * levelCost (verifierCosts 54 192))
-    ((claimSeedWith_cost hc _ _ _).mono ?_) (fun _ ↦ ?_) le_rfl
-  · have : blocks (90 + 24 * shape.n) ≤ blocks (90 + 24 * 32) :=
-      blocks_mono (by omega)
-    have h7 : blocks (90 + 24 * 32) = 7 := by decide
-    omega
-  refine cost_bind (a := 1 + 7 * levelCost (verifierCosts 54 192)) (b := 0)
+  refine cost_bind (a := 8) (b := 7 * levelCost (verifierCosts 54 192))
+    ((claimSeedWith_cost hc _ _ _).mono (claimSeed_le hv)) (fun _ ↦ ?_) le_rfl
+  refine cost_bind (a := 7 * levelCost (verifierCosts 54 192)) (b := 0)
     (runH_cost hc 54 192 (post := fun _ ↦ True) _ _ _ ?_ ?_) (fun r ↦ ?_) (by omega)
-  · refine (verifyWhir_cost (c := verifierCosts 54 192) ?_ ?_ (by decide) (first :: rest) _ _ _ _ _
+  · refine (verifyWhir_cost (c := verifierCosts 54 192) ?_ ?_ (by decide) (first :: rest) _ _ _
       hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_)).mono (fun _ h ↦ h) ?_
     · intro a b hab; exact le_rfl
     · intro a b hab; exact Nat.mul_le_mul_right _ hab
@@ -1257,9 +1175,7 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
       show _ ≤ 54
       omega
     · have := hcr.1
-      have := Nat.mul_le_mul_right (levelCost (verifierCosts 54 192)) this
-      show 1 + _ ≤ _
-      omega
+      exact Nat.mul_le_mul_right (levelCost (verifierCosts 54 192)) this
   · intro r hr
     obtain rfl := List.mem_singleton.1 hr
     refine ⟨levelHeight_le hv hcr, le_rfl, ?_⟩
@@ -1274,13 +1190,13 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
 theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
     (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
     Common.QueryCostAtMost (zkProveStopH H F committed p fuel) w
-      ((32 + 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192))) +
-        (32 + 8 + (1 + 7 * levelCost (verifierCosts 54 192)))) := by
+      ((8 + 7 * levelCost (proverCosts fuel 192 54 192)) +
+        (8 + 7 * levelCost (verifierCosts 54 192))) := by
   unfold zkProveStopH
   split
   · exact cost_pure _ _
-  · refine cost_bind (proveStopH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 32 + 8 + (1 + 7 *
-      levelCost (verifierCosts 54 192))) le_rfl
+  · refine cost_bind (proveStopH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 8 + 7 *
+      levelCost (verifierCosts 54 192)) le_rfl
     rcases r with _ | proof
     · exact cost_pure _ _
     · refine cost_bind (verifyFoldsH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 0)
@@ -1307,15 +1223,12 @@ theorem hashCost_zCost : HashCost zCost callH callPi where
     exact h
   perm x := Common.isWeightBound_query (spec := ZSpec) zCost (.inr (.inr (.forward x)))
 
-/-- **The honest prover's calls** in the layout: `commit` on at most `zkAttempts` masks and `prove`
-each make at most `2^81` permutation calls, `prove` the stopped opening, a call of SHAKE256-320
-counted by the blocks of its padded message. -/
+/-- **The honest prover's calls** in the layout: `commit` and `prove` each make at most `2^81`
+permutation calls, `prove` the stopped opening, a call of SHAKE256-320 counted by the blocks of its
+padded message. -/
 theorem honestCalls : HonestCalls where
-  commit n logInvRate hv data masks hm := by
-    refine (zkCommitH_cost hashCost_zCost logInvRate hv data masks).mono ?_
-    have := Nat.mul_le_mul_right (2 ^ 54 * 5 + 64) hm
-    unfold Security.LeanPcs.zkAttempts at this
-    omega
+  commit n logInvRate hv data masks :=
+    (zkCommitH_cost hashCost_zCost logInvRate hv data masks).mono (by norm_num)
   prove n logInvRate hv committed p := by
     refine (zkProveStopH_cost' hashCost_zCost hv committed p grindTries).mono ?_
     unfold grindTries

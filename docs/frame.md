@@ -18,7 +18,7 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 - Rust: `pcs_claim::lean_pcs::{PcsClaim::hash, pcs_statement, block_proves}`; `evm_link::wire::well_formed` is the
   draft's `1 ≤ n ≤ 32` (leanPCS's own `decode` also asks `n` in its tables, `16..=32`).
 - **In contracts** (`evm_link::Item::Statement`, `Ending::Statement`): each claim packed from output words, its
-  header `VERSION ‖ n` the low 2 bytes of a word and then root, answer, point, value (a 40-byte root as two words, its
+  header `VERSION ‖ n` the low 2 bytes of a word and then root, point, value (a 40-byte root as two words, its
   first 32 bytes and a word whose top 8 bytes are its last 8); hashed by the SHAKE256 sponge on EIP-8563's
   `KECCAKF1600` (`evm_link::sponge::Sponge`: `tag32("leanPCS-claim")` absorbed as a constant, then the packed claim
   read from memory, into one 200-byte state placed at the claim's slot of the hash list, so its first 40 bytes are the
@@ -55,14 +55,13 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 
 `frame::proof_frame_gas`: EIP-8141's tokens of a proof frame (the claim at 4 tokens a nonzero byte and 1 a zero byte,
 the rest at 4 tokens a byte whatever its value: a proof is elided from the signature hash) at 4 gas a token, plus the
-execution, plus `PCS_GAS = 5,000` (EIP-8288's `dependency_proof_gas`, flat a frame); the floor
-`64 · len(data) + 5,000` (EIP-7976); **the larger is paid**. The 21,000 base and the per-transaction and per-frame
-costs are left out. Every figure assumes EIP-8563 as in its PR 12961 (`KECCAKF1600` at `0x21`, 60 gas: provisional).
-Membership's and Slow-Prover/Low-Gas's frames are floor-bound (their bytes set the price).
-Fast-Prover/High-Gas's standard gas is above its floor (its transcript's chain and statement's SHAKE256 on `KECCAKF1600`
-cost more execution), so it pays the standard gas, which depends on the zero bytes of its claim (the PIOP's address
-and the public input: 12 gas each); the figures take an address of 20 nonzero bytes. The figures: `AGENTS.md`,
-"Numbers"; measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
+execution, plus `PCS_GAS = 5,000` (EIP-8288's `dependency_proof_gas`, flat a frame); the floor `64 · len(data) + 5,000`
+(EIP-7976); **the larger is paid**. The 21,000 base and the per-transaction and per-frame costs are left out. Every
+figure assumes EIP-8563 as in its PR 12961 (`KECCAKF1600` at `0x21`, 60 gas: provisional). Slow-Prover/Low-Gas's frame
+is floor-bound (its bytes set the price). Membership's, ML-DSA-87's and Fast-Prover/High-Gas's pay their standard gas,
+above their floor, which depends on the zero bytes of the claim (the PIOP's address and the public input or message: 12
+gas each); the figures take an address of 20 nonzero bytes. The figures and the margins: `AGENTS.md`, "Numbers";
+measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
 
 ## 4. Soundness of the frame
 
@@ -75,7 +74,7 @@ Keccak-f[1600] a random permutation, two distinct inputs collide on 320 output b
 probability about `T² / 2^320` (the Lean's `PcsUse.statementCollision_le`: `T·T/2^320` for the outputs, plus the
 sponge's inner collisions, 512-bit capacity, `T² / 2^508`-order); the tags differ within the first word, so no input
 of one use is an input of the other. `h40` is leanPCS's tree hash too, but no statement or claim input is a tree's:
-a statement's is odd (`33 + 40k` bytes) and a claim's `2 mod 8` (`32 + 90 + 24n`, at least 146), never a leaf's
+a statement's is odd (`33 + 40k` bytes) and a claim's `2 mod 8` (`32 + 66 + 24n`, at least 122), never a leaf's
 (whole 8-byte words) nor a parent's (80 bytes). So off that event (**160.0 bits**, the worst case over every number of
 calls `T` as `−log₂ sup min(1, ε)/T`; the enshrined target is 160) `L = L'`, and the PIOP's knowledge soundness applies
 unchanged. Order matters: a reordered, shortened or extended list is another statement.
@@ -99,7 +98,7 @@ three claims itself: off an `h40` collision `L = (c'_1, c'_2, c'_3, c_4, c_5, c_
 
 **Binding the claim.** The label absorbs `k, m, key, msg` before any challenge, so a transcript is tied to its
 statement and its contract; the entry pins the lengths (a header `32, 64` or `60, 40` on a membership frame still
-gives the contract a 322-byte input, the frame less its statement, and it reverts) and an empty `piop_key`. The key
+gives the contract a 274-byte input, the frame less its statement, and it reverts) and an empty `piop_key`. The key
 is absorbed, not compared with `ADDRESS`: another address with the same code is another `piop_id`.
 
 ## 5. What a consumer must know

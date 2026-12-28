@@ -12,7 +12,7 @@ words, as
 * `toWords_wTable`, `toWords_tTable`: the table the honest prover commits (`toWords` of `wTable` or `tTable`, as in
   `Spec.Membership.proveCellsWith`), with the masks read from a uniform table, is the layout's `ZkLayout.table` of a
   `ZkLayout` that is `W`'s (`IsWLayout`) or `T`'s (`IsTLayout`) deployed layout: the deployed commitment of `W` or `T`
-  is the first attempt of `maskedCommitH`; `toWords_toArray`, `toWords_toArray_of_size`: `toWords` read back.
+  is `maskedCommitH`'s; `toWords_toArray`, `toWords_toArray_of_size`: `toWords` read back.
 -/
 
 @[expose] public section

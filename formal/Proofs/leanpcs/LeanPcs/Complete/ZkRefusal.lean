@@ -6,9 +6,8 @@ public import LeanPcs.Complete.ZkExperiment
 # The refusals of the honest prover in the zero-knowledge layout are rare
 
 `ZkRefusalAtMost zkRefusalBound`: in the random-permutation model, against an adversary of `Q`
-calls, the honest prover of the zero-knowledge layout refuses (every commitment it tries has an
-out-of-domain coordinate in `K`, or the opening it makes has a fold challenge of level `0` in `K`)
-on an admitted layout and a point that hides the data with probability at most
+calls, the honest prover of the zero-knowledge layout refuses (the opening it makes has a fold
+challenge of level `0` in `K`) on an admitted layout and a point that hides the data with probability at most
 `2^-120 + (Q + 2^51) / 2^189`.
 
 It is proved in the zero-knowledge proof (`LeanPcs.Zk.Masked.zkRefusal_le_zk`, `LeanPcs.Zk.RefusalFit`):

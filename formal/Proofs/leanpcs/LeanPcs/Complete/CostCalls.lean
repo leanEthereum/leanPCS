@@ -9,7 +9,7 @@ public import LeanPcs.Common.QueryCost
 
 Over the permutation call `callKeccakF1600`, a computation weighs (`hashBlocks`) the permutation
 calls it makes. This file counts them for the sponge's moves, SHAKE256-320 and Keccak-256, a
-Merkle tree and the out-of-domain point: `Calls X N` says `X` makes at most `N` calls.
+Merkle tree: `Calls X N` says `X` makes at most `N` calls.
 -/
 
 @[expose] public section
@@ -137,21 +137,6 @@ theorem calls_shake256_320 (data : Bytes) :
   unfold shake256_320With
   exact ((calls_shakeAbsorb _ _ _).bind fun _ ↦ Calls.pure' _ 0).mono (by simp [rate])
 
-/-- **Keccak-256 of `L` bytes makes `L / 136 + 1` calls.** -/
-theorem calls_keccak256 (data : Bytes) :
-    Calls (keccak256With callKeccakF1600 data) (data.length / 136 + 1) := by
-  unfold keccak256With
-  have : ∀ (k : ℕ) (state : KeccakState) (data : List UInt8),
-      Calls (absorbWith callKeccakF1600 k state data) (k + 1) := by
-    intro k
-    induction k with
-    | zero => intro state data; exact calls_absorbBlock _ _
-    | succ k ih =>
-      intro state data
-      unfold absorbWith
-      exact ((calls_absorbBlock _ _).bind fun s ↦ ih s _).mono (by omega)
-  exact ((this _ _ _).bind fun _ ↦ Calls.pure' _ 0).mono (by simp [rate])
-
 /-- A leaf of at most `W` words takes at most `8 W / 136 + 1` calls. -/
 theorem calls_hashLeaf (leaf : List K) {W : ℕ} (h : leaf.length ≤ W) :
     Calls (hashLeafWith callKeccakF1600 leaf) (8 * W / 136 + 1) := by
@@ -168,7 +153,7 @@ theorem calls_hashPair (left right : Digest320) :
   refine (calls_shake256_320 _).mono ?_
   simp [digestBytes_length]
 
-/-! ## The Merkle tree and the out-of-domain point -/
+/-! ## The Merkle tree -/
 
 /-- **The levels of a tree of height `k` make at most `2^k` calls**: one for each node above the
 leaves. -/
@@ -202,44 +187,6 @@ theorem calls_buildTree (height W : ℕ) (word : Word) (hw : ∀ x, (word x).len
   exact Calls.mono (N := 2 ^ height * (8 * W / 136 + 1) + (2 ^ height + 0))
     (h1.bind fun leaves ↦ (calls_levelsM height leaves).bind fun _ ↦ Calls.pure' _ 0)
     (by omega)
-
-/-- **The out-of-domain point of a root makes `n` calls**: a one-block hash for each coordinate. -/
-theorem calls_oodPoint (shape : Shape) (root : Digest320) :
-    Calls (oodPointWith callKeccakF1600 shape root) shape.n := by
-  unfold oodPointWith
-  have := calls_mapM (fun b : ℕ ↦ (do
-      let digest ← keccak256With callKeccakF1600 ("leanPCS-ood".toUTF8.toList ++
-        [version.toUInt8, shape.n.toUInt8] ++ Spec.LeanPcs.digestBytes root ++ [b.toUInt8])
-      pure (elementOfBytes ((Spec.Keccak.digestBytes digest).drop (32 - 24))) :
-        OracleComp KeccakCalls E)) 1 (fun b ↦ by
-    refine Calls.mono (M := 1) ((calls_keccak256 _).bind fun _ ↦ Calls.pure' _ 0) ?_
-    have : "leanPCS-ood".toUTF8.toList.length = 11 := by decide +kernel
-    have h2 : "leanPCS-ood".toByteArray.toList.length = 11 := this
-    simp [h2, digestBytes_length]) (List.range shape.n)
-  simpa using this
-
-/-! ## The claim's bytes -/
-
-/-- An element of `E` is `24` bytes. -/
-theorem elementBytes_length (x : E) : (elementBytes x).length = 24 := by
-  simp only [elementBytes, List.length_reverse, E.toBytes, List.length_append, kBytes_length]
-
-/-- The bytes of `l` elements of `E` are `24` an element. -/
-theorem flatMap_elementBytes_length (l : List E) :
-    (l.flatMap elementBytes).length = 24 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    simp only [List.flatMap_cons, List.length_append, ih, List.length_cons, elementBytes_length]
-    omega
-
-/-- **A claim's bytes are `90 + 24 n`**: the header, the commitment, the point and the value. -/
-theorem claimBytes_length (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    (claimBytes shape commitment claim).length = 90 + 24 * shape.n := by
-  simp only [claimBytes, Commitment.bytes, List.length_append, flatMap_elementBytes_length,
-    Vector.length_toList, digestBytes_length, elementBytes_length, List.length_cons,
-    List.length_nil]
-  omega
 
 end LeanPcs.Complete
 

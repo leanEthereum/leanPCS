@@ -121,20 +121,10 @@ fn report(name: &str, layout: &str, c: &Compiled) {
 }
 
 /// A leanPCS claim's words, as the circuit's calls hold them: its root's two (its first 32 bytes, then its last 8 on
-/// top of zeros), then its out-of-domain answer, point and value, each an element's word.
+/// top of zeros), then its point and value, each an element's word.
 fn claim_words(claim: &[u8]) -> Vec<u8> {
     let c = pcs_claim::lean_pcs::PcsClaim::decode(claim).expect("a well-formed claim");
-    let element = |x: primitives::field::F192| {
-        let mut w = [0u8; 32];
-        w[8..].copy_from_slice(&pcs_claim::element_bytes(x));
-        w
-    };
-    let mut out = c.root[..32].to_vec();
-    out.extend(c.root[32..].iter().copied().chain([0; 24]));
-    for x in [c.ood].into_iter().chain(c.point.iter().copied()).chain([c.value]) {
-        out.extend(element(x));
-    }
-    out
+    c.words().words().concat()
 }
 
 /// `(log N, the fill's bounds)` expected, π1's claims `hashed` hashed in the circuit: compiled within `max_positions`
@@ -181,8 +171,8 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
 
     // Every pull equals its push, and the public side holds.
     assert_eq!(circuit.check(w, &c.public), Ok(()), "{name}: the circuit holds");
-    // The calls on the public inputs are the vector's claims, word by word (root, out-of-domain answer, point,
-    // value: the claims the contract packs and hashes).
+    // The calls on the public inputs are the vector's claims, word by word (root, point, value: the claims the
+    // contract packs and hashes).
     // The claims hashed in the circuit are the vector's by their hashes `h40("leanPCS-claim", c)`; the others
     // by their words.
     let hashed: Vec<usize> = circuit.hashed.iter().map(|&i| i as usize).collect();
@@ -351,14 +341,14 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     s.positions_used
 }
 
-/// π1-rec4 at the reference shape (128 signatures), D8t: `2^24` positions at 93.3% with π1's three claims hashed
+/// π1-rec4 at the reference shape (128 signatures), D8t: `2^24` positions at 92.5% with π1's three claims hashed
 /// (each `h40("leanPCS-claim", c)`).
 #[test]
 fn keccak_rec4_128_d8t() {
     vectors::deep(|| run("keccak128_rec4", 24, (0.90, 0.99), 1 << 24, &[0, 1, 2]));
 }
 
-/// π1-rec4 at 400 signatures, D8t: `2^24` positions at 94.8% with π1's three claims hashed.
+/// π1-rec4 at 400 signatures, D8t: `2^24` positions at 94.1% with π1's three claims hashed.
 #[test]
 fn keccak_rec4_400_d8t() {
     vectors::deep(|| run("keccak_rec4", 24, (0.90, 1.0), 1 << 24, &[0, 1, 2]));

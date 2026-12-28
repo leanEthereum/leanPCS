@@ -65,12 +65,12 @@ theorem alwaysR_someOr_bind' {ε α β : Type} (x : Rpm.Comp (Option α)) (e : �
 /-- **The frame check's degenerate `α` is a hit.** -/
 theorem frame_hitA {T : LeanPcs.PermutationTranscript} {c : Circuit} {lab stream : Bytes} {statement : List E} {d0 :
     Digest320}
-    {sts : List Bytes} {h : Head} (hlen : 248 ≤ stream.length) (h0 : ChainRun T lab d0)
+    {sts : List Bytes} {h : Head} (hlen : 200 ≤ stream.length) (h0 : ChainRun T lab d0)
     (hk : KChain T (stateOf d0) (Pi2.Sound.segs stream 0 0 Pi2.Sound.headBlocks) sts)
     (hh : headOfRs statement (Pi2.Sound.results stream 0 Pi2.Sound.headBlocks sts) = some h)
     (hb : h.alpha ∈ Pi2.Complete.alphaBad c) : HitA T c := by
-  have hs : Pi2.Sound.segs stream 0 0 Pi2.Sound.headBlocks = [slice stream 0 184, slice stream 184 248] := by
-    have h1 : 184 ≤ stream.length := by omega
+  have hs : Pi2.Sound.segs stream 0 0 Pi2.Sound.headBlocks = [slice stream 0 160, slice stream 160 200] := by
+    have h1 : 160 ≤ stream.length := by omega
     simp [Pi2.Sound.segs, Pi2.Sound.headBlocks, h1, hlen]
   rw [hs] at hk
   obtain ⟨s1, r1, k1, rfl, s3, r3, k3, rfl, rfl⟩ := hk
@@ -78,7 +78,7 @@ theorem frame_hitA {T : LeanPcs.PermutationTranscript} {c : Circuit} {lab stream
     Option.some.injEq] at hh
   subst hh
   obtain ⟨e1, c1, he1⟩ := k1.chainRun
-  refine ⟨lab, d0, slice stream 0 184, e1, h0, c1, by simp [slice]; omega, ?_⟩
+  refine ⟨lab, d0, slice stream 0 160, e1, h0, c1, by simp [slice]; omega, ?_⟩
   rw [← challengeOf_stateOf, ← he1]
   exact hb
 
@@ -139,12 +139,12 @@ theorem chainEv_stop {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Pr
   · cases h
 
 /-- **After π2's verifier, recorded**: the setup's commitment, π2's three openings on any commitments `wCom`, `qCom`
-and a stream of at least 248 bytes, then the frame check. On every recorded path, a chain event there is a degenerate
+and a stream of at least 200 bytes, then the frame check. On every recorded path, a chain event there is a degenerate
 `α` drawn by the frame check (`HitA`). -/
 theorem alwaysR_after_verify (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (b : B0)
     (hr : (instOf d b).spec.reads = [.hash, .hash, .hash]) {ws qs : Spec.LeanPcs.Shape}
     (wCom : Spec.LeanPcs.Prover.Committed ws) (qCom : Spec.LeanPcs.Prover.Committed qs) (stream : Bytes)
-    (hlen : 248 ≤ stream.length) (reduced : Reduced) :
+    (hlen : 200 ≤ stream.length) (reduced : Reduced) :
     AlwaysR (do
       let sCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation (instOf d b).circuit.setupShape
         (setupWords (instOf d b).circuit)) (stopB d b .commit)
@@ -225,7 +225,7 @@ theorem alwaysR_after0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.
   obtain ⟨d3, h3, hdata⟩ := hr2 r2 rfl
   rw [hf] at h0
   subst e0
-  have hlen : r2.2.data.length = 464 := by
+  have hlen : r2.2.data.length = 416 := by
     rw [hdata]
     simp [hreads, comBytes_length, tailBytes_length (c := (instOf d b).circuit) (by exact hl) (wOf d b)]
   refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d0' sts,

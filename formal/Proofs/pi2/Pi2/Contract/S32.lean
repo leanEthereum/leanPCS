@@ -26,10 +26,9 @@ theorem s32_nodes : (Fold.block).graph.nodes.toList = s32Nodes := by
   simp [Fold.graph, Data.s32Graph, s32Nodes]
 
 /-- The words of S32's setup commitment in its contract. -/
-def s32Setup : Nat × Nat × Nat :=
-  (0x93531c3ad9e3ac2e155f2ce0e8abdafb8b82edd0aa64ca690c134d5c26a6c72d,
-    0x67c9b037685aa5c9000000000000000000000000000000000000000000000000,
-    0xefc33629902e64cecde46a8bae5c59a3c3f6ca4e11c82c7b)
+def s32Setup : Nat × Nat :=
+  (0xcb7706d37803a39381f870b861924c103554616206f5351befb7f845d908b64e,
+    0x8b790ae5f91bf908000000000000000000000000000000000000000000000000)
 
 -- The kernel evaluates S32's contract facts (`decide +kernel`) past its default recursion depth.
 set_option maxRecDepth 100000 in

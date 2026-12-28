@@ -4,7 +4,6 @@ module
 
 public import Plain.Soundness.ChainBad
 public import Membership.Soundness.ChainBound
-public import PcsUse.Budget
 
 /-!
 # The chain's bound
@@ -14,14 +13,12 @@ collision (`PcsUse.CapBad`), a bad answer (`allBad`) or a bad rate answer (`wide
 are the answers to the four chain calls the verifier made (`always_experimentC`; `t`, `r` the last one's rate), each
 born after the one before (`PcsUse.TranscriptChain.born_before`, `chain_born_order`); at the birth of the challenge's
 message, the evaluations before it find the earlier messages (`PcsUse.TranscriptChain.prevOf_eq`), name the statement
-(`stOfLabel_label`, the plain label), the roots (membership's `rootAt_msg`, `oodAt_msg`) and the stream
-(`streamOf_msg`), so the bad sets read the chain's context (`ctxA_born` to `ctxT_born`), and the words the extractor
-reads under the commitments are the sole survivors there (`mem_survOf`, off the late fits `lateBad`); so `α`'s or
-`s`'s answer is in `chainBad`, the last step's first rate answer in `wideBad`: membership's, at v5p's chain kit
-(`plainKit`). `PcsUse.capBad_le`, `PcsUse.fresh_le`
-with `card_allBad_le`, `PcsUse.fresh_budget_le` with `card_lateBad_le` and the potential `PcsUse.Ood.latePot`, and
-`PcsUse.Rate.freshRate_le` with `card_wideBad_le`, on at most `gameCalls Q` calls, give `chainTerm Q + stateTerm Q`
-and some of `modelTerm Q`, at the bad sets' sizes.
+(`stOfLabel_label`, the plain label), the roots (membership's `rootAt_msg`) and the stream (`streamOf_msg`), so the
+bad sets read the chain's context (`ctxA_born` to `ctxT_born`), and the words the extractor reads under the
+commitments are the sole candidates there (`mem_survOf`); so `α`'s or `s`'s answer is in `chainBad`, the last step's
+first rate answer in `wideBad`: membership's, at v5p's chain kit (`plainKit`). `PcsUse.capBad_le`, `PcsUse.fresh_le`
+with `card_allBad_le` and `PcsUse.Rate.freshRate_le` with `card_wideBad_le`, on at most `gameCalls Q` calls, give
+`chainTerm Q + stateTerm Q` and some of `modelTerm Q`, at the bad sets' sizes.
 -/
 
 @[expose] public section
@@ -34,13 +31,12 @@ open PcsUse.Chain (Born born_of_answer not_bad_of_born)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf born_before prevOf_eq)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field Spec.Plain
-open Membership.Soundness (length_msg rootAt oodAt survOf rootAt_msg oodAt_msg streamOf_msg answersOf_of_chainRun
-  commitQueries_prefix length_halvesRoot length_iv memNamed chainCountOf wideCountOf memShapes memNamed_shape allBad
-  lateBad wideBad ctxT card_allBad_le card_lateBad_le card_wideBad_le chain_born_order not_chalBad_of_born ctxA_born
-  ctxS_born ctxT_born mem_survOf)
+open Membership.Soundness (length_msg rootAt survOf rootAt_msg streamOf_msg answersOf_of_chainRun
+  commitQueries_prefix length_halvesRoot length_iv chainCountOf wideCountOf allBad wideBad ctxT card_allBad_le
+  card_wideBad_le chain_born_order not_chalBad_of_born ctxA_born ctxS_born ctxT_born mem_survOf)
 open PcsUse (FreshBad answersOf)
 open Spec.LeanPcs (Digest320)
-open Security.Membership (badT badR oodCount)
+open Security.Membership (badT badR)
 open Plain.Model (gameCalls badAlpha badS chainCount chainTerm stateTerm)
 
 /-! ## The statement a plain label names -/
@@ -79,11 +75,10 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
     (h : ChainHit LeanPcs.pcsExtractor bad₁ bad₂ bad₃t bad₃r o) :
     PcsUse.CapBad (LeanPcs.commitQueries (o.log ++ Lv)) ∨
       FreshBad (allBad plainKit bad₁ bad₂) (LeanPcs.commitQueries (o.log ++ Lv)) ∨
-      FreshBad (lateBad plainKit) (LeanPcs.commitQueries (o.log ++ Lv)) ∨
       PcsUse.Rate.FreshRateBad (wideBad plainKit bad₃t bad₃r) (LeanPcs.commitQueries (o.log ++ Lv)) := by
   by_contra hno
   simp only [not_or] at hno
-  obtain ⟨hc, hf, hl, hwb⟩ := hno
+  obtain ⟨hc, hf, hwb⟩ := hno
   obtain ⟨hacc, v, W, Tw, hv, hW, hTw, hbad⟩ := h
   obtain ⟨v', hv', hi, hin, -, hrd, hcl, -⟩ := view_of_accepted hacc
   rw [hv] at hv'
@@ -91,13 +86,13 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
   obtain ⟨input, hin', hcr, -, -⟩ := hr v.index v.reads hi hrd
   rw [hin] at hin'
   cases hin'
-  obtain ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, wRoot, tRoot, hp, hwr, htr, d0, dα, ds, a, h0, hα, hs,
+  obtain ⟨st, w0, w1, t0, t1, x, c, sum, nU, nV, wRoot, tRoot, hp, hwr, htr, d0, dα, ds, a, h0, hα, hs,
     hwide, hch⟩ := hcr
-  obtain ⟨-, -, hwf, w0', w1', wOod', t0', t1', tOod', x', c', sum', nU', nV', wRoot', tRoot', hs', -, hw, ht', hcm⟩ :=
+  obtain ⟨-, -, hwf, w0', w1', t0', t1', x', c', sum', nU', nV', wRoot', tRoot', hs', -, hw, ht', hcm⟩ :=
     claimsOfInput_spec hcl
   rw [hp] at hs' hwf
   simp only [List.cons.injEq] at hs'
-  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, -⟩ := hs'
+  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, -⟩ := hs'
   obtain rfl : wRoot = wRoot' := Option.some.inj (hwr.symm.trans hw)
   obtain rfl : tRoot = tRoot' := Option.some.inj (htr.symm.trans ht')
   have hwf' : st.wellFormed = true := hwf
@@ -115,43 +110,34 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
   obtain ⟨o0, o1, o2⟩ := chain_born_order hf b0 bα bs bt
   obtain ⟨hlog, htc⟩ := commitQueries_prefix o.log Lv
   -- the roots and the words
-  have hrootα := rootAt_msg d0 hw40 wOod
-  have hroots := rootAt_msg dα ht40 tOod
+  have hrootα := rootAt_msg d0 hw40
+  have hroots := rootAt_msg dα ht40
   rw [hcm] at hW hTw
-  have hlen : ∀ (d : Digest320) {r : Bytes}, r.length = 40 → ∀ u : E,
-      (stateOf d ++ (r ++ elementBytes u)).length = 104 :=
-    fun d r hr u ↦ by rw [length_msg, List.length_append, hr, Base.Keccak.length_elementBytes]
+  have hlen : ∀ (d : Digest320) {r : Bytes}, r.length = 40 → (stateOf d ++ r).length = 80 :=
+    fun d r hr ↦ by rw [length_msg, hr]
   have memW : ∀ j, kα ≤ j → j ≤ T.length →
-      W ∈ survOf shapeW (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes wRoot)
-        (oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod))) :=
-    fun j h1 h2 ↦ mem_survOf hf hl (by simpa [List.append_assoc] using bα) (hlen d0 hw40 wOod)
-      (by simp [memShapes, plainKit]) hrootα h1 h2 hlog htc (by rw [oodAt_msg d0 hw40]; exact hW)
+      W ∈ survOf shapeW (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes wRoot) :=
+    fun j h1 h2 ↦ mem_survOf hf bα hrootα h1 h2 hlog htc hW
   have memT : ∀ j, ks ≤ j → j ≤ T.length →
-      Tw ∈ survOf shapeT (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes tRoot)
-        (oodAt (stateOf dα ++ (tRoot ++ elementBytes tOod))) :=
-    fun j h1 h2 ↦ mem_survOf hf hl (by simpa [List.append_assoc] using bs) (hlen dα ht40 tOod)
-      (by simp [memShapes, plainKit]) hroots h1 h2 hlog htc (by rw [oodAt_msg dα ht40]; exact hTw)
-  have hstream := streamOf_msg d0 dα ds (wOod := wOod) (tOod := tOod) (x := x) (c' := c) (sum := sum) (nU := nU)
-    (nV := nV) hwr htr
+      Tw ∈ survOf shapeT (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes tRoot) :=
+    fun j h1 h2 ↦ mem_survOf hf bs hroots h1 h2 hlog htc hTw
+  have hstream := streamOf_msg d0 dα ds (x := x) (c' := c) (sum := sum) (nU := nU) (nV := nV) hwr htr
   have ctxT_eq : ∀ j, kt ≤ j → ctxT plainKit (LeanPcs.pcsEvaluations (T.take j)) (stateOf ds ++ xs) =
-      some ⟨st, Spec.LeanPcs.digestOfBytes wRoot, oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod)), chalOf dα,
-        Spec.LeanPcs.digestOfBytes tRoot, oodAt (stateOf dα ++ (tRoot ++ elementBytes tOod)), chalOf ds,
-        [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]⟩ := fun j hj ↦ by
+      some ⟨st, Spec.LeanPcs.digestOfBytes wRoot, chalOf dα, Spec.LeanPcs.digestOfBytes tRoot, chalOf ds,
+        [w0, w1, t0, t1, x, c, sum, nU, nV]⟩ := fun j hj ↦ by
     rw [ctxT_born hf b0 bα bs ((o0.trans o1).trans o2 |>.trans_le hj) ((o1.trans o2).trans_le hj) (o2.trans_le hj)
       hrootα hroots, stOfLabel_label v.index hwf', hstream]
   -- the challenges
   rw [hch] at hbad
-  have hpar : v.parsed = (st, [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]) := hp
+  have hpar : v.parsed = (st, [w0, w1, t0, t1, x, c, sum, nU, nV]) := hp
   rw [hpar] at hbad
   dsimp only at hbad
   rcases hbad with h1 | h2 | h34
-  · exact not_chalBad_of_born hf bα (Or.inl ⟨hlen d0 hw40 wOod,
-      ⟨st, Spec.LeanPcs.digestOfBytes wRoot, oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod)), 0,
-        Spec.LeanPcs.digestOfBytes wRoot, oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod)), 0, []⟩,
+  · exact not_chalBad_of_born hf bα (Or.inl ⟨hlen d0 hw40,
+      ⟨st, Spec.LeanPcs.digestOfBytes wRoot, 0, Spec.LeanPcs.digestOfBytes wRoot, 0, []⟩,
       by rw [ctxA_born hf b0 o0 hrootα, stOfLabel_label v.index hwf'], W, memW kα le_rfl bα.lt.le, h1⟩)
-  · refine not_chalBad_of_born hf bs (Or.inr ⟨hlen dα ht40 tOod,
-      ⟨st, Spec.LeanPcs.digestOfBytes wRoot, oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod)), chalOf dα,
-        Spec.LeanPcs.digestOfBytes tRoot, oodAt (stateOf dα ++ (tRoot ++ elementBytes tOod)), 0, []⟩,
+  · refine not_chalBad_of_born hf bs (Or.inr ⟨hlen dα ht40,
+      ⟨st, Spec.LeanPcs.digestOfBytes wRoot, chalOf dα, Spec.LeanPcs.digestOfBytes tRoot, 0, []⟩,
       by rw [ctxS_born hf b0 bα (o0.trans o1) o1 hrootα hroots, stOfLabel_label v.index hwf'], W,
       memW ks o1.le bs.lt.le, Tw, memT ks le_rfl bs.lt.le, h2⟩)
   · -- the last step: its first rate answer is the wide run's, in `wideBad`
@@ -196,30 +182,21 @@ theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statem
       chainTerm Q + stateTerm Q +
         ((((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
           ((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-          3 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) := by
+          2 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) := by
   refine (Pr_capped sigma adversary _ fun o h ↦ h.1).trans ?_
   rw [PcsUse.Pr_run_recorded]
   refine (PcsUse.Pr_run_le_of_always (always_experimentC sigma adversary)
     (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨
       FreshBad (allBad plainKit bad₁ bad₂) (LeanPcs.commitQueries p.2) ∨
-      FreshBad (lateBad plainKit) (LeanPcs.commitQueries p.2) ∨
       PcsUse.Rate.FreshRateBad (wideBad plainKit bad₃t bad₃r) (LeanPcs.commitQueries p.2)) fun p hp hm ↦ ?_).trans ?_
   · obtain ⟨Lv, hL, hr⟩ := hp
     rw [hL]
     exact chainHit_bad hr hm
   · have h1 := PcsUse.fresh_le _ (experimentC_cost sigma hb) (allBad plainKit bad₁ bad₂)
-      (b := (chainCountOf badAlpha badS + 4 * 3655) * 2 ^ 128 +
-        (7 * gameCalls Q + 2)) fun L m hL ↦ by
+      (b := chainCountOf badAlpha badS * 2 ^ 128 + (6 * gameCalls Q + 2)) fun L m hL ↦ by
         refine (card_allBad_le plainKit h₁ h₂ L m).trans ?_
         have : L.length ≤ gameCalls Q := hL.le
         omega
-    have h2 := PcsUse.fresh_budget_le _ (experimentC_cost sigma hb) (lateBad plainKit)
-      (fun H m ↦ PcsUse.Ood.lateCap memNamed (memShapes plainKit) (2 * 86 * 2 ^ 128) (H.map Prod.fst) m)
-      (PcsUse.Ood.latePot memNamed (memShapes plainKit) (2 * 86 * 2 ^ 128)) (2 * (2 * 86 * 2 ^ 128 * 28))
-      (card_lateBad_le plainKit)
-      (by simp [PcsUse.Ood.latePot])
-      (fun H m hm ↦ PcsUse.Ood.lateCap_add_latePot_le memNamed (memShapes plainKit) (memNamed_shape plainKit) _ hm)
-      (fun ks m _ ↦ PcsUse.Ood.latePot_cons_le memNamed (memShapes plainKit) (memNamed_shape plainKit) _ m ks)
     have h3 := PcsUse.Rate.freshRate_le _ (experimentC_cost sigma hb) (wideBad plainKit bad₃t bad₃r)
       (b := wideCountOf badT badR * 2 ^ 896)
       fun L m _ ↦ card_wideBad_le plainKit h₃ h₄ L m
@@ -227,7 +204,7 @@ theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statem
     have e := Membership.Soundness.chain_arith (gameCalls Q) badAlpha badS badT badR (chainTerm Q) (stateTerm Q)
       rfl rfl
     refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add h0 ((PcsUse.Pr_run_or_le _ _ _).trans
-      (add_le_add h1 ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add h2 h3))))).trans (le_of_eq ?_))
+      (add_le_add h1 h3))).trans (le_of_eq ?_))
     rw [← e]
     ring
 

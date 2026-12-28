@@ -2,6 +2,7 @@ module
 
 public import LeanPcs.Zk.Step.BadSplit
 public import LeanPcs.Zk.FirstMessage
+import LeanPcs.WhirProver.Mle
 
 /-!
 # A value that shifts of the secret move is uniform
@@ -12,8 +13,8 @@ layout.
 * `prEvent_and_eq_some_le_of_shift` (from `sum_prEvent_and_eq_some_le`): a value that shifts of the secret move
   by every element of a finite group, the law and an event kept, takes each value with probability at most
   the event's over the order of the group.
-* `tableMoves_eq_query`, `tableMoves_eq_sample_send`: the prover's first two moves on a table: it asks the
-  batching challenge, then sends the constant coefficient of the first round polynomial of level `0`.
+* `tableMoves_eq_send_send`: the prover's first two moves on a table: it sends the constant coefficient of the
+  first round polynomial of level `0`, then its coefficient of `X²`.
 -/
 
 @[expose] public section
@@ -85,27 +86,32 @@ theorem prEvent_and_eq_some_le_of_shift [AddGroup G] [Fintype G] (μ : ProbComp 
 
 end Shift
 
-/-! ## The strategy up to the opening's first challenge -/
+/-! ## The coefficients the strategy sends first -/
 
-/-- The prover's first move on a table is to ask the batching challenge. -/
-theorem tableMoves_eq_query (levels : List Spec.LeanPcs.Level) (m logInvRate : Nat)
-    (point oodPoint : List E) (table : Vector K (2 ^ m)) :
-    ∃ k, tableMoves levels m logInvRate point oodPoint table = .query .sample k :=
-  ⟨_, rfl⟩
+/-- The message of a round of the product sumcheck: its constant coefficient, then its coefficient
+of `X²`. -/
+theorem wire_prodRound (st : Array E × Array E) :
+    wire none (prodRound st) = [(prodRound st).headD 0, (prodRound st).getD 2 0] := by
+  obtain ⟨a, b, c, h⟩ := List.length_eq_three.mp (LeanPcs.WhirProver.length_prodRound st)
+  rw [h]
+  rfl
 
-/-! ## The coefficient is the one the strategy sends -/
-
-/-- **The prover's first two moves on a table**: it asks the batching challenge `ε`, then sends
-the constant coefficient of the first round polynomial of level `0`. -/
-theorem tableMoves_eq_sample_send {m logInvRate : Nat} (first : Spec.LeanPcs.Level)
+/-- **The prover's first two moves on a table**: it sends the constant coefficient of the first
+round polynomial of level `0`, then its coefficient of `X²`. -/
+theorem tableMoves_eq_send_send {m logInvRate : Nat} (first : Spec.LeanPcs.Level)
     (rest : List Spec.LeanPcs.Level) (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold)
-    (point oodPoint : List E) (table : Vector K (2 ^ m)) :
-    ∃ k : E → Unit → Security.Rpm.Free (Move Word) Move.Answer Unit,
-      tableMoves (first :: rest) m logInvRate point oodPoint table =
-        .query .sample fun ε ↦
-          .query (.send ((prodRound (level0Fold ε point oodPoint table [])).headD 0)) (k ε) := by
+    (point : List E) (table : Vector K (2 ^ m)) :
+    ∃ k : Unit → Security.Rpm.Free (Move Word) Move.Answer Unit,
+      tableMoves (first :: rest) m logInvRate point table =
+        .query (.send ((prodRound (level0Fold point table [])).headD 0)) fun (_ : Unit) ↦
+          .query (.send ((prodRound (level0Fold point table [])).getD 2 0)) k := by
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
   obtain rfl : fold = Spec.Verifier.Whir.initialFold := hfold
+  have hw := wire_prodRound (level0Fold point table [])
+  unfold tableMoves Spec.LeanPcs.Prover.proveWhir Spec.LeanPcs.Prover.levelsA
+  simp only [Spec.Verifier.Whir.initialFold, Spec.LeanPcs.Prover.groundFoldRounds]
+  rw [show (Spec.Prover.basisTableA m [1] [.ood point 0], Spec.Prover.stackTableA m table.toArray) =
+    level0Fold point table [] from rfl, hw]
   exact ⟨_, rfl⟩
 
 end LeanPcs.Zk

@@ -58,22 +58,6 @@ theorem length_preIns_le (edges : Common.PermutationEdges Common.KState320) :
       omega
     · simp
 
-/-- **Edges that answer the inputs alike give the same inputs.** -/
-theorem preIns_congr {E E' : Common.PermutationEdges Common.KState320} :
-    ∀ (n : Nat) (st : KeccakState) (data : Bytes),
-      (∀ p ∈ preIns E n st data, Common.forwardLookup E' p = Common.forwardLookup E p) →
-        preIns E' n st data = preIns E n st data
-  | 0, _, _, _ => rfl
-  | n + 1, st, data, h => by
-    have h0 := h _ List.mem_cons_self
-    simp only [preIns] at h ⊢
-    rw [h0]
-    split
-    · next y hy =>
-      rw [hy] at h
-      exact congrArg _ (preIns_congr n _ _ fun p hp ↦ h p (List.mem_cons_of_mem _ hp))
-    · rfl
-
 /-! ## A call outside the family -/
 
 /-- The capacity of a uniform rest and capacity takes a value with probability at most `2^-512`. -/
@@ -225,24 +209,23 @@ theorem absorb_readyF_pre {cap : Common.KCap} {F : Common.KState320 → Prop}
 
 /-- The family of `α`'s inputs after a root: the chain's state any 40 bytes. -/
 def alphaFamily (root : Digest320) : Common.KState320 → Prop :=
-  fun x ↦ ∃ st : Spec.Bytes, st.length = 40 ∧ ∃ v, x = chalState st root v
+  fun x ↦ ∃ st : Spec.Bytes, st.length = 40 ∧ x = chalState st root
 
 /-- `α`'s inputs have the zero capacity. -/
 theorem alphaFamily_cap (root : Digest320) (x : Common.KState320) (h : alphaFamily root x) :
     x.2 = Common.KState320.zero.2 := by
-  obtain ⟨st, -, v, rfl⟩ := h
-  exact chalState_cap _ _ _
+  obtain ⟨st, -, rfl⟩ := h
+  exact chalState_cap _ _
 
 /-- **A challenge's input determines the root**, whatever the chain's states. -/
 theorem alphaFamily_root {r r' : Digest320} {x : Common.KState320} (h : alphaFamily r x)
     (h' : alphaFamily r' x) : r = r' := by
-  obtain ⟨st, hst, v, rfl⟩ := h
-  obtain ⟨st', hst', v', e⟩ := h'
-  have e0 := e
+  obtain ⟨st, hst, rfl⟩ := h
+  obtain ⟨st', hst', e⟩ := h'
   have hd := chalState_data hst hst' e
   unfold chalData at hd
-  obtain ⟨rfl, -⟩ := List.append_inj hd (by rw [hst, hst'])
-  exact chalState_root hst e0
+  obtain ⟨-, h2⟩ := List.append_inj hd (by rw [hst, hst'])
+  exact digestBytes_injective h2
 
 /-- The Merkle-lazy game's calls cost one each. -/
 theorem hashCost_lazyOps_call : Calls.HashCost callCost lazyOps.hash lazyOps.perm where
@@ -254,12 +237,12 @@ theorem hashCost_lazyOps_call : Calls.HashCost callCost lazyOps.hash lazyOps.per
 input of the label that the edges answer is in it, `α` falls in a set as a uniform coordinate does, but for
 `(blocks) (|edges| + 1) / 2^512` and `(N + blocks + 1) / 2^512`. -/
 theorem alpha_chal_le {N : Nat} {s : RomSim} {c : RomCache} (hok : SimOk s c) (hsz : Sized N s c) (lbl : Spec.Bytes)
-    (root : Digest320) (v : E) (hready : ReadyF s c (alphaFamily root))
+    (root : Digest320) (hready : ReadyF s c (alphaFamily root))
     (hpre : ∀ p ∈ labelIns s.edges lbl, ¬ alphaFamily root p)
     (Bad : E → Prop) {δ : ℝ≥0∞}
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let w ← runS (Spec.Membership.Chain.initWith lazyOps.perm lbl >>= fun ch ↦
-        (ch.absorb (Spec.LeanPcs.digestBytes root ++ Spec.elementBytes v)).sampleWith lazyOps.perm) s c}[
+        (ch.absorb (Spec.LeanPcs.digestBytes root)).sampleWith lazyOps.perm) s c}[
         Bad w.1.1.1] ≤
       ((lbl.length / rate + 1 : ℕ) : ℝ≥0∞) * (((s.edges.length + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
         (((N + (lbl.length / rate + 1) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
@@ -278,7 +261,7 @@ theorem alpha_chal_le {N : Nat} {s : RomSim} {c : RomCache} (hok : SimOk s c) (h
           (absorb_readyF_pre (alphaFamily_cap root) hok hready _ _ _ hpre)) le_rfl)
   obtain ⟨hrw, -, hsz'⟩ := not_not.mp hw
   have hst : (Spec.LeanPcs.digestBytes (digest320Of w.1.1)).length = 40 := Calls.digestBytes_length _
-  refine (prEvent_chal_le hst root v (fun x ⟨u, hx⟩ ↦ hrw x ⟨_, hst, u, hx⟩) Bad).trans (add_le_add ?_ hB)
+  refine (prEvent_chal_le hst root (fun x hx ↦ hrw x ⟨_, hst, hx⟩) Bad).trans (add_le_add ?_ hB)
   exact ENNReal.div_le_div_right (by exact_mod_cast Nat.add_le_add_right hsz'.1 1) _
 
 end LeanPcs.Zk.Masked

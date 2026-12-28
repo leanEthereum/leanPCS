@@ -13,7 +13,7 @@ leanPCS's own words and layout.
 * `addWords` is a commutative group law on the tables of words (`addWords_comm`, `addWords_assoc`,
   `addWords_zero`, `addWords_self`, `addWords_cancel_right`), and the value at a point is additive
   (`evalWords_add`, `getD_addWords`).
-* `table_add`, `table_eq_add`: the layout's table of a sum of data and masks is the sum of the tables.
+* `table_add`: the layout's table of a sum of data and masks is the sum of the tables.
 -/
 
 @[expose] public section
@@ -90,13 +90,6 @@ theorem table_add {n : Nat} (data data' : Vector K (2 ^ n)) (masks masks' : Vect
   split
   · next j _ => rw [getD_addWords]
   · exact addWords_getElem _ _ i hi
-
-/-- A table in the layout is the table of its data with no masks plus that of its masks with no
-data. -/
-theorem table_eq_add {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
-    Zk.table data masks =
-      addWords (Zk.table data (Vector.replicate _ 0)) (Zk.table (Vector.replicate _ 0) masks) := by
-  rw [← table_add, addWords_zero, zero_addWords]
 
 end LeanPcs.Zk
 

@@ -11,12 +11,12 @@ The rounds `Spec.Pi1.reduce` reads and draws, at a shape (`rounds`), in the Rust
 
 | round | reads | draw |
 |---|---|---|
-| `C1`'s | the six 4-byte row counts, `C1`'s root, its out-of-domain answer | wide, 4: `c`, `β`, `γ`, Flock's `c'` |
+| `C1`'s | the six 4-byte row counts, `C1`'s root | wide, 4: `c`, `β`, `γ`, Flock's `c'` |
 | Flock's skip | the `2^3` coset values | one: `z` |
 | the zerocheck's `logN − 3` rounds | two coefficients each | one each |
 | `v_a, v_b` | `v_a`, `v_b` | one: `α` |
 | the lincheck's 11 rounds | two coefficients each | one each |
-| `C2`'s | the 64 slices, `C2`'s root, its out-of-domain answer | wide, 5: `t`, `f_0 … f_3` |
+| `C2`'s | the 64 slices, `C2`'s root | wide, 5: `t`, `f_0 … f_3` |
 | the values at `t` | `valuesCount` scalars | wide, 4: `ρ`, `λ`, `f_4`, `f_5` |
 | the batch's pair rounds | `⌊vars / 2⌋` rounds, eight coefficients each | one each |
 | the batch's last round, `vars` odd | two coefficients | one |
@@ -79,11 +79,11 @@ def flockRounds (shape : Shape) : List RoundSpec :=
   [⟨false, 2 ^ skip, 0⟩] ++ List.replicate (zerocheckRounds shape) ⟨false, 2, 0⟩ ++ [⟨false, 2, 0⟩] ++
     List.replicate lincheckRounds ⟨false, 2, 0⟩
 
-/-- **π1-rec4's rounds at a shape**: `C1`'s (the row counts and the out-of-domain answer; four challenges), Flock's,
-`C2`'s (the 64 slices and the out-of-domain answer; five), the values at `t` (four), the batch's. -/
+/-- **π1-rec4's rounds at a shape**: `C1`'s (the row counts; four challenges), Flock's, `C2`'s (the 64 slices; five),
+the values at `t` (four), the batch's. -/
 def rounds (shape : Shape) : List RoundSpec :=
-  [⟨true, shape.heights.length + 1, 3⟩] ++
-      flockRounds shape ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩, ⟨false, valuesCount, 3⟩] ++
+  [⟨true, shape.heights.length, 3⟩] ++
+      flockRounds shape ++ [⟨true, Spec.Pi1.kBits, 4⟩, ⟨false, valuesCount, 3⟩] ++
     batchRounds (batchVars shape)
 
 /-- The index of `C2`'s round. -/

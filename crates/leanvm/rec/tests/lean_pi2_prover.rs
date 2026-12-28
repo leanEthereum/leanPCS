@@ -75,7 +75,6 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
         &[0x11; leanvm_statement::transcript::STATE_BYTES],
         &circuit.digest(),
         &setup.root(),
-        setup.ood(),
         circuit.log_n,
     );
     let witness = adapt::witness(&w);
@@ -217,7 +216,7 @@ fn reads_bytes(reads: &[Read], values: &[PublicValue]) -> Vec<u8> {
 /// opening's length and Keccak-256.
 fn write_openings(proved: prover::Proved, setup: &Setup, log_n: usize, out: &mut String) {
     let (reduced, roots, openings) = open(proved, setup);
-    let claims = prover::claims(log_n, &reduced, &roots, &setup.root(), setup.ood());
+    let claims = prover::claims(log_n, &reduced, &roots, &setup.root());
     for (c, p) in claims.iter().zip(&openings.proofs) {
         writeln!(out, "OPENING {} {} {}", hex(&c.encode()), p.len(), hex(&primitives::hash::hash(p))).unwrap();
     }
@@ -254,7 +253,7 @@ fn lean_pi2_prover_real() {
     let (public_input, values) = adapt::public_values(&c.public);
     let spec = Spec::of(&circuit);
     let setup = Setup::new(&circuit);
-    let iv = prover::iv(&c.pi1_iv, &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
+    let iv = prover::iv(&c.pi1_iv, &circuit.digest(), &setup.root(), circuit.log_n);
     let claim = contract::claim_of(&public_input);
     let proved = prove(&circuit, &spec, &setup, &iv, &claim, &values, &witness);
     let [wv, qv, _] = stack_vars(circuit.log_n);

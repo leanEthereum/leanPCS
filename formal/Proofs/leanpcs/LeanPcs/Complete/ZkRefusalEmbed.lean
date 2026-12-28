@@ -128,7 +128,7 @@ theorem refusalDistinguisher_calls {adversary : ZkCompletenessAdversary} {Q : �
 /-- **The real world after the distinguisher's choice.** -/
 def realAfter (choice : ZeroKnowledgeChoice) : Rpm.Comp Bool := do
   if ZkValid choice.n choice.logInvRate then
-    let masks ← Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))
+    let masks ← Rpm.liftCoins (uniformTable (choice.n + 2))
     match ← Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data masks with
     | none => pure false
     | some committed =>
@@ -169,7 +169,7 @@ whether an opening is given (`oTail`). -/
 theorem toOracleComp_realAfter_refusal (choice : ZkCompletenessChoice)
     (hV : ZkValid choice.n choice.logInvRate) :
     Rpm.toOracleComp (realAfter (refusalChoice choice)) =
-      Rpm.toOracleComp (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
+      Rpm.toOracleComp (Rpm.liftCoins (uniformTable (choice.n + 2))) >>=
         fun masks ↦
       simulateQ keccakCallsOverQueryPermutation
         (Prover.Zk.commit callKeccakF1600 choice.logInvRate choice.data masks) >>= fun o ↦

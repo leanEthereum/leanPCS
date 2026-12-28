@@ -153,7 +153,7 @@ theorem one_le_ksBound {Q : ℕ} (hQ : 2 ^ 157 ≤ Q) : 1 ≤ ksBound Q := by
   have h1 : 1 ≤ ((Q : ℚ) + 2 ^ 41) / 2 ^ 157 := by
     rw [le_div_iff₀ (by positivity)]
     linarith
-  have h0 : 0 ≤ ((Q : ℚ) + 2 ^ 41) / 2 ^ 162 := by positivity
+  have h0 : 0 ≤ ((Q : ℚ) + 2 ^ 41) / 2 ^ 163 := by positivity
   have h2 : 0 ≤ ((Q : ℚ) + 2 ^ 41) ^ 2 / 2 ^ 313 := by positivity
   linarith
 

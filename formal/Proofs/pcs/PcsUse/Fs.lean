@@ -7,7 +7,7 @@ public import PcsUse.Basic
 
 leanPCS's extractor and the protocols' Fiat–Shamir read the hash answers a transcript of permutation
 queries holds (`LeanPcs.pcsEvaluations`: the messages whose whole sponge path the transcript holds,
-SHAKE256-320's with the suffix byte `0x1F`, Keccak-256's with `0x01`, each with the 320-bit digest of
+SHAKE256-320's with the suffix byte `0x1F`, the chain's with `0x02`, each with the 320-bit digest of
 its path's end). `answersOf T` reads them. A message gets an answer at some query of the
 transcript; the answer is then **fresh**: in the random-permutation model, whatever was known before
 (`answersOf` of the transcript before that query), it falls in a set of at most `b` digests with

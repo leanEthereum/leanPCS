@@ -222,7 +222,6 @@ theorem wcost_back (shape : Shape) (hs : shape ∈ shapes) (seed publicInput : B
       (batchVars shape + 2) (192 * batchVars shape + 2968) (2 ^ 8) := by
   unfold back
   refine WCost.mono (wcost_bind (wcost_sendRoot _ (le_of_eq (Pi1.Bytes.length_digestBytes _))) fun _ ↦
-    wcost_bind (wcost_send _) fun _ ↦
     wcost_bind (wcost_sampleWideW _) fun pointDraw ↦
     wcost_bind (wcost_sendValues _ _ _ _ _ _ _) fun _ ↦
     wcost_bind (wcost_sampleWideW _) fun _ ↦

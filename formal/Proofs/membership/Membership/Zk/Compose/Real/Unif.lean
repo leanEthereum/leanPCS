@@ -12,8 +12,8 @@ so `RealClosePre` follows from `DeployedBad` alone (`realClosePre_of_bad`).
 
 The deployed index is a closed term whose evaluation the kernel must never start (its rows, its wiring), so both
 provers are taken at any index (`maskedG`, `maskedProverWith_eq_G`) and coupled there (`unifCoupling_at`), step by step:
-the index's commitment, the padding (the same draw), `W`'s mask table (the deployed prover's draw is the masked prover's
-first, `wTable_layout`), `W`'s commitment (`maskedCommitH_first` off a reported out-of-domain point), `α`, `T`'s data,
+the index's commitment, the padding (the same draw), `W`'s mask table (the deployed prover's draw is the masked
+prover's, `wTable_layout`), `W`'s commitment (`maskedCommitH_eq`), `α`, `T`'s data,
 `T`'s mask table (`tTable_eq`, through `tDataOf ∘ tWordsOf`), `T`'s commitment, the claims (their points are the
 layouts', `claimsAt_layoutPoints`), and the openings (`openings_coupled`: the stopped opening is the honest one off a
 reported opening, `zkProveStopH_some`, and none where it is none, `zkProveStopH_none`).
@@ -54,7 +54,7 @@ def tDataAtG (statement : Statement) (cols : Columns) (alpha : E) : Option TData
 
 /-- `prefixWith` at an index and cells. -/
 def prefixG (cells : Array K) : m (Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩) × Columns) := do
-  let idx ← Prover.commitH H π ⟨index.vars, Spec.Frame.logInvRate⟩ (toWords index.vars index.table)
+  let idx ← Prover.commitH H ⟨index.vars, Spec.Frame.logInvRate⟩ (toWords index.vars index.table)
   let padding ← lift (Security.Membership.uniformDraw Spec.Chacha.streamPadding
     (3 * (2 ^ index.circuit.logRows - index.circuit.usedRows)))
   return (idx, columnsG index cells padding.toArray)
@@ -62,7 +62,7 @@ def prefixG (cells : Array K) : m (Option (Prover.Committed ⟨index.vars, Spec.
 /-- `claimsWith` at an index. -/
 def claimsG (statement : Statement) (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
     m (List E × Option (Commitments × Claims)) := do
-  let (s, _) ← (chain.absorb (Spec.LeanPcs.digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue)).sampleWith π
+  let (s, _) ← (chain.absorb (Spec.LeanPcs.digestBytes tCom.root)).sampleWith π
   let revealed := revealedAt index cols.uC cols.vC s
   let r ← verifyWith π indexCom statement (streamOf wCom tCom revealed) index.circuit.logRows
   return (revealed, r)
@@ -90,15 +90,15 @@ def indexComOfG (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInv
 /-- **`hybW1`'s prover at an index and cells** (`maskedProverWith` at `deployedIndex` and a witness's cells:
 `maskedProverWith_eq_G`). -/
 noncomputable def maskedG (statement : Statement) (cells : Array K) : m (Option (Option Proof)) := do
-  let (idx, cols) ← prefixG H π lift index cells
-  let wMasks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
-  match ← maskedCommitH wZkLayout H π (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks with
+  let (idx, cols) ← prefixG H lift index cells
+  let wMasks ← lift (Rpm.liftCoins (uniformTable (wDataVars + 2)))
+  match ← maskedCommitH wZkLayout H (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks with
   | none => pure none
   | some wC =>
     let (alpha, ch) ← alphaWith π statement (indexComOfG index idx) wC.commitment
     let data := tDataAtG index statement cols alpha
-    let tMasks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
-    match ← maskedCommitH tZkLayout H π (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
+    let tMasks ← lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
+    match ← maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
     | none =>
       let _ ← zkProveStopH wZkLayout H π wC default grindTries
       pure none
@@ -123,8 +123,8 @@ theorem tDataAt_eq_G (st : Statement) (cols : Columns) (alpha : E) :
     tDataAt st cols alpha = tDataAtG (deployedIndex ()) st cols alpha := rfl
 
 theorem prefixWith_eq_G {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320)
-    (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α) (w : Witness) :
-    prefixWith H π lift w = prefixG H π lift (deployedIndex ()) (cells (deployedIndex ()).circuit w) := rfl
+    (lift : ∀ {α : Type}, Rpm.Comp α → m α) (w : Witness) :
+    prefixWith H lift w = prefixG H lift (deployedIndex ()) (cells (deployedIndex ()).circuit w) := rfl
 
 theorem indexComOf_eq_G (idx : Option (Prover.Committed indexShapeD)) :
     indexComOf idx = indexComOfG (deployedIndex ()) idx := rfl
@@ -189,12 +189,6 @@ theorem relTriple_pure_left_all {a : α} {y : ProbComp β} {R : α → β → Pr
     (fun _ b _ ↦ relTriple_pure_pure (spec₁ := unifSpec) (spec₂ := unifSpec) (h b))
   simpa only [pure_bind, bind_pure] using this
 
-/-- An extra draw on the right. -/
-theorem relTriple_bind_right {x : ProbComp α} {y : ProbComp β} {g : β → ProbComp γ} {R : α → γ → Prop}
-    (h : ∀ b, RelTriple x (g b) R) : RelTriple x (y >>= g) R := by
-  have := relTriple_bind (R := fun _ _ ↦ True) (relTriple_true (pure () : ProbComp Unit) y) (fun _ b _ ↦ h b)
-  simpa only [pure_bind] using this
-
 /-- A reported run is coupled with anything. -/
 theorem relTriple_map_bad {x : ProbComp (Option Proof × Bool)} {y : ProbComp (Option (Option Proof))} :
     RelTriple ((fun r ↦ (r.1, true || r.2)) <$> x) y fun pb r ↦ pb.2 = true ∨ r = some pb.1 := by
@@ -229,16 +223,16 @@ theorem indexComOfG_some (index : Index) (ic : Prover.Committed ⟨index.vars, S
 theorem alphaWith_run (p : KeccakState → KeccakState) (st : Statement) (c wCom : Commitment) :
     (alphaWith (m := Id) p st c wCom).run =
       (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label c st)).run.absorb
-        (Spec.LeanPcs.digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue))).run := rfl
+        (Spec.LeanPcs.digestBytes wCom.root))).run := rfl
 
 theorem claimsG_run (p : KeccakState → KeccakState) (index : Index) (st : Statement) (indexCom wCom tCom : Commitment)
     (chain : Chain) (cols : Columns) :
     (claimsG (m := Id) p index st indexCom wCom tCom chain cols).run =
       (revealedAt index cols.uC cols.vC (Chain.sampleWith (m := Id) p (chain.absorb
-          (Spec.LeanPcs.digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue))).run.1,
+          (Spec.LeanPcs.digestBytes tCom.root))).run.1,
         (verifyWith (m := Id) p indexCom st (streamOf wCom tCom (revealedAt index cols.uC cols.vC
-          (Chain.sampleWith (m := Id) p (chain.absorb (Spec.LeanPcs.digestBytes tCom.root ++
-              Spec.elementBytes tCom.oodValue))).run.1)) index.circuit.logRows).run) :=
+          (Chain.sampleWith (m := Id) p (chain.absorb (Spec.LeanPcs.digestBytes tCom.root))).run.1))
+          index.circuit.logRows).run) :=
               rfl
 
 theorem unifWTbl_eq (σ : Equiv.Perm KeccakState) (data : Array K) :
@@ -251,11 +245,6 @@ theorem unifTTbl_eq (σ : Equiv.Perm KeccakState) (data : TData) :
     unifTTbl σ data = (fun masks : Vector K (2 ^ (tDataVars + 2)) ↦
       tTable tKernel data (tMaskWords tKernel masks.toArray)) <$> (uniformTable (tDataVars + 2)).toProbComp := by
   rw [unifTTbl, atPerm_liftCoins_map, atPerm_liftCoins]
-
-theorem atPerm_draws_zk (σ : Equiv.Perm KeccakState) {α : Type} (c : Rpm.Coins α) :
-    atPerm σ (Rpm.liftCoins (draws zkAttempts c)) =
-      c.toProbComp >>= fun a ↦ c.toProbComp >>= fun b ↦ pure [a, b] := by
-  rw [show zkAttempts = 2 from rfl, atPerm_draws_two, atPerm_liftCoins]
 
 /-- `W`'s table of a data array of `2^24` words is the layout's. -/
 theorem wTable_layout (c : Array K) (hs : c.size = 2 ^ wDataVars) (a : Vector K (2 ^ (wDataVars + 2))) :
@@ -343,17 +332,6 @@ theorem claimsAt_layoutPoints {words : List K} {α s t r x c sum nU nV : E} {cl 
   · rw [hw, List.getD_eq_getElem _ _ (by simp), List.getElem_ofFn]
     rfl
 
-/-- No reported out-of-domain point: its coordinates are outside `K`. -/
-theorem oodAll_of_oodBad (p : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} (c : Committed shape)
-    (hb : (oodBad (m := Id) p c).run = false) :
-    (oodPointWith (M := Id) p shape c.commitment.root).all (fun x ↦ !inK x) = true := by
-  revert hb
-  unfold oodBad
-  generalize oodPointWith (M := Id) p shape c.commitment.root = z
-  intro hb
-  have hb' : (!(z.all fun x ↦ !inK x)) = false := hb
-  simpa using hb'
-
 section Stop
 
 variable {L : ZkLayout} (H : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
@@ -392,8 +370,6 @@ theorem zkProveStopH_some {n l : Nat} (hv : L.Valid n l) (c : Committed ⟨n + 2
 
 end Stop
 
-theorem run_some {α : Type} (a : α) : Id.run (some a : Id (Option α)) = some a := rfl
-
 /-! ## The coupling -/
 
 /-- **The openings coupled**: at functions for the oracles and at claims whose points are the layouts' points of their
@@ -407,8 +383,8 @@ theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → Kec
     (htp : tZkLayout.point (n := tDataVars) (tPointOf cl.copy.point) = toPoint (wDataVars + 4) cl.copy.point) :
     RelTriple
       (openingsHFG (m := ProbComp) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) ic wC tC cm cl
-        (Spec.LeanPcs.digestBytes wC.commitment.root ++ Spec.elementBytes wC.commitment.oodValue ++
-          Spec.LeanPcs.digestBytes tC.commitment.root ++ Spec.elementBytes tC.commitment.oodValue ++
+        (Spec.LeanPcs.digestBytes wC.commitment.root ++
+          Spec.LeanPcs.digestBytes tC.commitment.root ++
           revealed.flatMap Spec.elementBytes))
       (pure (some (proofOfAllG index (some ic) (some data) wC.commitment tC.commitment revealed (some (cm, cl))
         (zkProveStopH wZkLayout (M := Id) h p wC (wPointOf cl.witness.point) grindTries).run
@@ -452,7 +428,7 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
       (maskedG (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) (fun c ↦ atPerm σ c) index st cells)
       fun pb r ↦ pb.2 = true ∨ r = some pb.1 := by
   unfold proveCellsHFG maskedG prefixG
-  simp only [commitH_pure, oodBad_pure, Completeness.initWith_pure,
+  simp only [commitH_pure, Completeness.initWith_pure,
     Completeness.sampleWith_pure, Completeness.verifyWith_pure, maskedCommitH_pure,
     zkProveStopH_pure, alphaWith_pure, claimsG_pure, indexOpenG_pure, pure_bind, bind_assoc]
   -- the index's commitment
@@ -462,54 +438,42 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
     -- the padding: the same draw
     refine relTriple_bind (relTriple_refl _) fun pad _ hp ↦ ?_
     obtain rfl := hp
-    -- `W`'s mask table: the deployed prover's draw is the masked prover's first
-    simp only [unifWTbl_eq, atPerm_draws_zk, bind_map_left, bind_assoc, pure_bind]
+    -- `W`'s mask table: the deployed prover's draw is the masked prover's
+    simp only [unifWTbl_eq, atPerm_liftCoins, bind_map_left]
     refine relTriple_bind (relTriple_refl _) fun a _ ha ↦ ?_
     obtain rfl := ha
-    refine relTriple_bind_right fun b ↦ ?_
     rw [wTable_layout _ (wData_size hlog cells pad.toArray) a]
-    -- `W`'s commitment: the masked prover's first attempt, off a reported out-of-domain point
+    -- `W`'s commitment: the masked prover's
+    rw [maskedCommitH_eq (L := wZkLayout) h (n := wDataVars) ⟨rfl, rfl⟩]
     split
     next wC hW =>
-      cases hb : (oodBad (m := Id) p wC).run
-      · rw [map_false_or]
-        have hm := maskedCommitH_first (L := wZkLayout) h p (n := wDataVars) (logInvRate := Spec.Frame.logInvRate)
-            ⟨rfl, rfl⟩ _ a [b] (c := wC) hW
-          (oodAll_of_oodBad p wC hb)
-        simp only [hm, run_some]
-        -- `α` and `T`'s data, reported where none
-        generalize (Chain.sampleWith (m := Id) p _).run = ac
-        obtain ⟨alpha, ch⟩ := ac
-        generalize hD : tableData _ _ _ _ _ = od
-        rcases od with _ | data
-        · exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
-        -- `T`'s mask table and commitment, as `W`'s
-        simp only [unifTTbl_eq, bind_map_left]
-        refine relTriple_bind (relTriple_refl _) fun a' _ ha ↦ ?_
-        obtain rfl := ha
-        refine relTriple_bind_right fun b' ↦ ?_
-        rw [tTable_eq]
-        split
-        next tC hTc =>
-          cases htb : (oodBad (m := Id) p tC).run
-          · rw [map_false_or]
-            have hmT := maskedCommitH_first (L := tZkLayout) h p (n := tDataVars) (logInvRate := Spec.Frame.logInvRate)
-                ⟨rfl, rfl⟩ _ a' [b'] (c := tC)
-              hTc (oodAll_of_oodBad p tC htb)
-            rw [hmT, show Id.run (some tC : Id (Option (Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩))) =
-              some tC from rfl]
-            dsimp only
-            -- the claims, whose points are the layouts', and the openings
-            generalize (Chain.sampleWith (m := Id) p (ch.absorb _)).run.1 = s
-            generalize hV : (Spec.Membership.verifyWith (m := Id) p ic.commitment st _ index.circuit.logRows).run = ov
-            rcases ov with _ | ⟨cm, cl⟩
-            · exact relTriple_pure_pure (Or.inr rfl)
-            obtain ⟨_, _, _, _, _, _, _, _, _, hcl⟩ := verifyWith_claimsAt (hlog ▸ hV)
-            obtain ⟨hwp, htp⟩ := claimsAt_layoutPoints hcl
-            exact openings_coupled h p index ic wC tC data _ cm cl hwp htp
-          · exact relTriple_map_bad
-        next => exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
-      · exact relTriple_map_bad
+      simp only [hW]
+      -- `α` and `T`'s data, reported where none
+      generalize (Chain.sampleWith (m := Id) p _).run = ac
+      obtain ⟨alpha, ch⟩ := ac
+      generalize hD : tableData _ _ _ _ _ = od
+      rcases od with _ | data
+      · exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
+      -- `T`'s mask table and commitment, as `W`'s
+      simp only [unifTTbl_eq, bind_map_left]
+      refine relTriple_bind (relTriple_refl _) fun a' _ ha ↦ ?_
+      obtain rfl := ha
+      rw [tTable_eq, maskedCommitH_eq (L := tZkLayout) h (n := tDataVars) ⟨rfl, rfl⟩]
+      split
+      next tC hTc =>
+        have hmT : (commitH (M := Id) h ⟨tDataVars + 2, Spec.Frame.logInvRate⟩
+            (tZkLayout.table (n := tDataVars) (tWordsOf (some data)) a')).run = some tC := hTc
+        rw [hmT]
+        dsimp only
+        -- the claims, whose points are the layouts', and the openings
+        generalize (Chain.sampleWith (m := Id) p (ch.absorb _)).run.1 = s
+        generalize hV : (Spec.Membership.verifyWith (m := Id) p ic.commitment st _ index.circuit.logRows).run = ov
+        rcases ov with _ | ⟨cm, cl⟩
+        · exact relTriple_pure_pure (Or.inr rfl)
+        obtain ⟨_, _, _, _, _, _, _, _, _, hcl⟩ := verifyWith_claimsAt (hlog ▸ hV)
+        obtain ⟨hwp, htp⟩ := claimsAt_layoutPoints hcl
+        exact openings_coupled h p index ic wC tC data _ cm cl hwp htp
+      next => exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
     next => exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
   next => exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
 

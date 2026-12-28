@@ -145,7 +145,7 @@ theorem verify_honest {n : ℕ} (hv : (⟨n, Frame.logInvRate⟩ : Spec.LeanPcs.
     (value : E) (hval : value = (c.claimAt (Membership.toPoint n pt)).value) {op : Bytes}
     (hp : Id.run (Spec.LeanPcs.Prover.prove π c (Membership.toPoint n pt)) = some op) :
     Id.run (Spec.LeanPcs.verifyBytesWith π Frame.logInvRate
-      (claimBytesOf (Spec.LeanPcs.digestBytes c.commitment.root) c.commitment.oodValue (pt, value)) op) = true := by
+      (claimBytesOf (Spec.LeanPcs.digestBytes c.commitment.root) (pt, value)) op) = true := by
   subst hlen
   obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove π hv words hc _ hp
   have hcl : c.claimAt (Membership.toPoint pt.length pt) = ⟨⟨pt.toArray, by simp⟩, value⟩ := by
@@ -215,9 +215,9 @@ theorem stackShapes_valid {inst : Instance} (hf : Pi2.Sound.Facts inst) :
   all_goals simp only [stackVars, minLogStack]; omega
 
 /-- **A claim at a 40-byte root and a point of a valid shape's length is well-formed.** -/
-theorem wellFormed_claimBytesOf {root : Bytes} (ood : E) {c : Spec.Pi2.Claim} {n : ℕ} (hr : root.length = 40)
+theorem wellFormed_claimBytesOf {root : Bytes} {c : Spec.Pi2.Claim} {n : ℕ} (hr : root.length = 40)
     (hn : c.1.length = n) (hv : (⟨n, Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) :
-    Frame.wellFormed (claimBytesOf root ood c) = true := by
+    Frame.wellFormed (claimBytesOf root c) = true := by
   subst hn
   rw [Pi2.Sound.claimBytesOf_eq hr]
   exact PcsUse.Honest.wellFormed_claimBytes hv _ _
@@ -302,27 +302,27 @@ theorem pi2_openings_accepted {inst : Instance} (hf : Pi2.Sound.Facts inst) {cla
     (hpw : Id.run (Spec.LeanPcs.Prover.prove π wCom (Membership.toPoint _ reduced.witness.1)) = some pw)
     (hps : Id.run (Spec.LeanPcs.Prover.prove π sCom (Membership.toPoint _ reduced.setup.1)) = some ps)
     (hpq : Id.run (Spec.LeanPcs.Prover.prove π qCom (Membership.toPoint _ reduced.quotient.1)) = some pq) :
-    ∀ o ∈ [(claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness, pw),
-        (claimBytesOf (Spec.LeanPcs.digestBytes inst.setup.root) inst.setup.oodValue reduced.setup, ps),
-        (claimBytesOf reduced.quotientRoot reduced.quotientOod reduced.quotient, pq)],
+    ∀ o ∈ [(claimBytesOf reduced.witnessRoot reduced.witness, pw),
+        (claimBytesOf (Spec.LeanPcs.digestBytes inst.setup.root) reduced.setup, ps),
+        (claimBytesOf reduced.quotientRoot reduced.quotient, pq)],
       Frame.wellFormed o.1 = true ∧ Id.run (Spec.LeanPcs.verifyBytesWith π Frame.logInvRate o.1 o.2) = true := by
-  obtain ⟨hwr, hwo, hqr, hqo, -, hwl, hwv, hsl, hsv, hql, hqv⟩ := hc
+  obtain ⟨hwr, hqr, -, hwl, hwv, hsl, hsv, hql, hqv⟩ := hc
   obtain ⟨⟨ww, hwc⟩, ⟨qw, hqc⟩⟩ := streamWith_commits π hstr
   obtain ⟨hvw, hvq, hvs⟩ := stackShapes_valid hf
   intro o ho
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
   rcases ho with rfl | rfl | rfl
-  · refine ⟨wellFormed_claimBytesOf _ (by rw [hwr]; exact LeanPcs.digestBytes_length _) hwl hvw, ?_⟩
-    rw [hwr, hwo]
+  · refine ⟨wellFormed_claimBytesOf (by rw [hwr]; exact LeanPcs.digestBytes_length _) hwl hvw, ?_⟩
+    rw [hwr]
     exact verify_honest π hvw hwc reduced.witness.1 hwl reduced.witness.2 hwv hpw
-  · refine ⟨wellFormed_claimBytesOf _ (LeanPcs.digestBytes_length _) hsl hvs, ?_⟩
+  · refine ⟨wellFormed_claimBytesOf (LeanPcs.digestBytes_length _) hsl hvs, ?_⟩
     rw [hset]
     refine verify_honest π hvs hsc reduced.setup.1 hsl reduced.setup.2 ?_ hps
     rw [claimAt_value (n := (stackVars inst.circuit.logN).2.2) sCom reduced.setup.1 hsl,
       PcsUse.Honest.commit_words_id π hsc]
     exact hsv
-  · refine ⟨wellFormed_claimBytesOf _ (by rw [hqr]; exact LeanPcs.digestBytes_length _) hql hvq, ?_⟩
-    rw [hqr, hqo]
+  · refine ⟨wellFormed_claimBytesOf (by rw [hqr]; exact LeanPcs.digestBytes_length _) hql hvq, ?_⟩
+    rw [hqr]
     exact verify_honest π hvq hqc reduced.quotient.1 hql reduced.quotient.2 hqv hpq
 
 end Honest
@@ -388,10 +388,10 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
     (headOf_of_verifyT g hT) halpha reduced hver
   have hhashes : reduced.hashes = (pi1.openings.map Prod.fst).map Frame.claimHash :=
     hashes_eq_claimHash (by rw [List.length_map, hl3]) hreads (by rw [hhs, hhl]; rfl)
-      (fun x hx ↦ hh40 x (hhs ▸ hx)) hc.2.2.2.2.1
-  have hcl3 : inst.claims reduced = [claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness,
-      claimBytesOf (Spec.LeanPcs.digestBytes inst.setup.root) inst.setup.oodValue reduced.setup,
-      claimBytesOf reduced.quotientRoot reduced.quotientOod reduced.quotient] := by
+      (fun x hx ↦ hh40 x (hhs ▸ hx)) hc.2.2.1
+  have hcl3 : inst.claims reduced = [claimBytesOf reduced.witnessRoot reduced.witness,
+      claimBytesOf (Spec.LeanPcs.digestBytes inst.setup.root) reduced.setup,
+      claimBytesOf reduced.quotientRoot reduced.quotient] := by
     simp [Instance.claims, hc1]
   have hstmt : statementOf inst reduced = Frame.pcsStatement (pi1.openings.map Prod.fst ++
       (((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]).map Prod.fst) := by

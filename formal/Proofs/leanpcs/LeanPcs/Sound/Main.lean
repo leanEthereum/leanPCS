@@ -18,9 +18,9 @@ import VCVio.EvalDist.Monad.Basic
 2. coins are removed phase by phase and the experiment moved to the random-oracle model, in the
    form split at the commitment (`extractionExperimentVcv_le_det`, `detRun_le_commitExperiment`,
    at the cost `rpmError (Q + verifierCallBound)`);
-3. there a break is the engine's event, a root hit, an out-of-domain collision or a non-constant
-   fit (`prEvent_break_le`); outside them the extractor returns words of which the claim holds
-   (`extract_of_static`);
+3. there a break is the engine's event or a root hit (`prEvent_break_le`); outside them the
+   extractor returns words of which the claim holds (`extract_of_static`): level `0` is analysed in
+   the unique-decoding regime, so the word under the root has at most one candidate;
 4. the bounds add up to the statement's (`linear_le`, `quadratic_le`).
 -/
 
@@ -57,7 +57,7 @@ theorem pcsExtractor_transcriptOfVcv (shape : Spec.LeanPcs.Shape) (commitment : 
 with its opening: the verifier accepts an opening whose claim does not hold of the words the
 extractor reads off the log's prefix at the commitment, with probability at most
 `N · 2^-160 + N (N + 1) / 2^319 + N / 2^320`, `N = Q + verifierCallBound`. It is the engine's
-event, a root hit, an out-of-domain collision or a non-constant fit. -/
+event or a root hit. -/
 theorem prEvent_break_le (logInvRate : ℕ) {Q : ℕ} (A₁ : OracleComp PcsCalls (RomCommit Q))
     (hA : (A₁ >>= romOpening logInvRate).IsTotalQueryBound Q) :
     Pr{let z ← commitExperiment A₁ (romOpening logInvRate) pcsV}[

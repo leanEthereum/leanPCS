@@ -16,8 +16,8 @@ a guess of the bytes of a leaf. This module states what the bound on `M1` is mad
 * `SentRow`: the bytes of a row that a history sends for the tree of level `0`. Such a leaf is
   opened: `H` is programmed there, and a later query at its bytes is not `M1`.
 * `LeafBad`: the histories along which some leaf that is not opened is not hidden: those of
-  `GBad`, an accepted out-of-domain point with no good challenges for some leaf, and an answer to
-  `announce` with no good challenges completing the history for some leaf that is not opened.
+  `GBad`, and an answer to `announce` with no good challenges completing the history for some leaf
+  that is not opened.
   `LeafBadLe`: the history of the run turns bad with at most a given probability.
 * `HashedLe`: the logged world makes at most a given number of queries of `H`.
 * `leafProb` and `m1Bound`: the terms of the bound.
@@ -38,19 +38,15 @@ open scoped ENNReal
 
 variable (L) in
 /-- **A history of the game along which some leaf that is not opened is not hidden**: a bad
-history (`GBad`), an accepted out-of-domain point with no good challenges for some leaf, or an
-`announce` with no good challenges completing the history for some leaf that is not opened. -/
+history (`GBad`), or an `announce` with no good challenges completing the history for some leaf
+that is not opened. -/
 def LeafBad {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) (τ : GHistory n) : Prop :=
   GBad L logInvRate data τ ∨
-  (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
-    (z.2.all fun x ↦ !inK x) = true ∧ ∃ leaf < 2 ^ (n - 4 + logInvRate),
-      ¬∃ (p : Vector E n) (coins : Level0Coins),
-        L.good n logInvRate p z.1 coins ∧ coins.queries = [leaf]) ∨
-  ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
-    (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
+  ∃ (p : Vector E n) (v : E),
+    (⟨.announce, some (p, v)⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
       ∃ leaf < 2 ^ (n - 4 + logInvRate), ¬OpenedAt (iopPart τ) leaf ∧
         ¬∃ coins : Level0Coins,
-          L.good n logInvRate p z' { coins with queries := leaf :: coins.queries } ∧
+          L.good n logInvRate p { coins with queries := leaf :: coins.queries } ∧
             Within coins (iopPart τ) ∧
               ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf
 

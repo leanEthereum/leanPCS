@@ -2,9 +2,9 @@
 //! v5z's verifier: the proof's stream replayed down to three PCS claims (`docs/membership.md`), and their
 //! openings.
 //!
-//! **Transcript** (the PIOPs' one chain, [`crate::transcript`], seeded by [`seed`]): `W` (root, answer) → `α` →
-//! `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r` (one step's two challenges): three steps of 64, 64
-//! and 120 bytes after the 40-byte state, one, one and two `KECCAKF1600`s.
+//! **Transcript** (the PIOPs' one chain, [`crate::transcript`], seeded by [`seed`]): `W`'s root → `α` → `T`'s root →
+//! `s` → `X, C, S, next_u, next_v` → `t, r` (one step's two challenges): three steps of 40, 40 and 120 bytes after the
+//! 40-byte state, one, one and two `KECCAKF1600`s.
 //!
 //! **Revealed** (v5c, `docs/membership.md`): `X = ũ(s)`, `C = ṽ(s + 1)` (the gate's product and the copy slot at
 //! `s`), `S = ũ(s + 1) + ṽ(s)` (`V + Y`, which the gate reads only as a sum).
@@ -40,9 +40,9 @@ use crate::transcript::{Proof, STATE_BYTES, VerifierChain, halves_root};
 use evm_link::chain::chain_seed;
 
 /// The circuit's IV, a constant of its contract: the chain's seed ([`evm_link::chain::chain_seed`]) of [`IV_TAG`] and
-/// the index commitment, its 40-byte root and 24-byte out-of-domain answer.
+/// the index commitment, its 40-byte root.
 pub fn iv(index: &Commitment) -> [u8; STATE_BYTES] {
-    chain_seed(&[IV_TAG, &index.root, &pcs_claim::element_bytes(index.ood)])
+    chain_seed(&[IV_TAG, &index.root])
 }
 
 /// The transcript's label: the variant's name ([`super::NAME`], [`super::NAME_PLAIN`]), the circuit's [`iv`], then
@@ -70,14 +70,12 @@ pub fn seed(index: &Commitment, statement: &Statement) -> [u8; STATE_BYTES] {
 /// Where the scalars sit in a proof's stream.
 pub mod stream {
     pub const WITNESS_ROOT: usize = 0;
-    pub const WITNESS_OOD: usize = 2;
-    pub const TABLE_ROOT: usize = 3;
-    pub const TABLE_OOD: usize = 5;
+    pub const TABLE_ROOT: usize = 2;
     /// `X, C, S` from here.
-    pub const ROW_VALUES: usize = 6;
+    pub const ROW_VALUES: usize = 4;
     /// `next_u, next_v` from here.
-    pub const NEXT: usize = 9;
-    pub const LEN: usize = 11;
+    pub const NEXT: usize = 7;
+    pub const LEN: usize = 9;
 }
 
 /// `T`'s limb coordinates `(ε_0, ε_1) = (Y^2/(1 + Y^2), Y/(1 + Y))` (limb bit 0 read with weight `Y^2`, limb bit 1
@@ -93,10 +91,9 @@ pub fn y3() -> F192 {
     F192::Y + F192::ONE
 }
 
-/// What [`reduce`] leaves: the two commitments (root's two scalars, answer) and the three claims.
+/// What [`reduce`] leaves: the two commitments (each root's two scalars) and the three claims.
 pub struct Reduced<S> {
     pub roots: [[S; 2]; 2],
-    pub oods: [S; 2],
     pub witness: (Vec<S>, S),
     pub wiring: (Vec<S>, S),
     pub copy: (Vec<S>, S),
@@ -129,10 +126,8 @@ pub fn reduce_with<S: Scalar>(
 
     let public = channel.statement();
     let witness_root = channel.next_root().map_err(transcript)?;
-    let witness_ood = channel.next().map_err(transcript)?;
     let alpha = channel.sample();
     let table_root = channel.next_root().map_err(transcript)?;
-    let table_ood = channel.next().map_err(transcript)?;
     let s = channel.sample();
     let mut revealed = [s; 5];
     for value in &mut revealed {
@@ -232,7 +227,6 @@ pub fn reduce_with<S: Scalar>(
 
     Ok(Reduced {
         roots: [witness_root, table_root],
-        oods: [witness_ood, table_ood],
         witness: (witness_point, witness_value),
         wiring: (wiring_point, wiring_value),
         copy: (copy_point, copy_value),
@@ -312,15 +306,15 @@ pub fn verify_with(
         statement: *statement,
     };
     let reduced = reduce_with(variant, &mut stream, log_rows)?;
-    let commitment = |root: &[F192; 2], ood: F192| -> Result<Commitment, VerifyError> {
+    let commitment = |root: &[F192; 2]| -> Result<Commitment, VerifyError> {
         let root: Root = halves_root(root).map_err(VerifyError::Transcript)?;
-        Ok(Commitment { root, ood })
+        Ok(Commitment { root })
     };
     let claim = |(point, value)| Claim { point, value };
     Ok((
         Commitments {
-            witness: commitment(&reduced.roots[0], reduced.oods[0])?,
-            table: commitment(&reduced.roots[1], reduced.oods[1])?,
+            witness: commitment(&reduced.roots[0])?,
+            table: commitment(&reduced.roots[1])?,
         },
         Claims {
             witness: claim(reduced.witness),

@@ -170,18 +170,17 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Spec.Recursio
 /-! ### π2's bound -/
 
 /-- **π2's rounds a call**: the challenges of π2's Fiat–Shamir chain in their bad sets, the rounds summed, each over
-the two words a commitment can be read as (the sole candidate of leanPCS's level-`0` list that fits the commitment's
-out-of-domain answer, in each of two readings of the word): `2^29 + 2^14` (the copy argument's `α` and `γ`, `t`'s
-identity of degree at most `4N + 1`, `N = 2^24` with D8t's fold values, `2^23` with S32's block fold), and the
-out-of-domain events (two candidates made to agree, a candidate made to fit late, both below `2^17`):
-`(2^29 + 2^18) / 2^192`, `2^-163.0`, in both folds. -/
+the two words a commitment can be read as (the sole candidate of the word under its root, leanPCS's level `0` being
+in the unique-decoding regime, in each of two readings of the word): `2^29 + 2^14` (the copy argument's `α` and `γ`,
+`t`'s identity of degree at most `4N + 1`, `N = 2^24` with D8t's fold values, `2^23` with S32's block fold), and a
+leaf's start and the stream's answers: `(2^29 + 2^15) / 2^192`, `2^-163.0`, in both folds. -/
 def pi2RoundError : Spec.Pi2.Fold → Rat
-  | .values => (2 ^ 29 + 2 ^ 18) / 2 ^ 192
-  | .block => (2 ^ 29 + 2 ^ 18) / 2 ^ 192
+  | .values => (2 ^ 29 + 2 ^ 15) / 2 ^ 192
+  | .block => (2 ^ 29 + 2 ^ 15) / 2 ^ 192
 
 /-- **π2's bound** at `Q` calls of `π`, `π⁻¹`: its rounds summed and `3 · 2^-160` for the openings (leanPCS's
-extraction of π2's own three claims, the frame's last three, with `W`'s and `Q`'s out-of-domain binding; and the
-setups' honest commitments, whose words the openings must extract) a call, charged on the adversary's calls and `2^42`
+extraction of π2's own three claims, the frame's last three; and the setups' honest commitments, whose words the
+openings must extract) a call, charged on the adversary's calls and `2^42`
 more (the setups' two commitments and π2's setup's honest opening, the verifier's, the block's), and the collisions
 (the transcript's 40-byte states, leanPCS's digests): `(Q + 2^42) (pi2RoundError fold + 3 / 2^160) + (Q + 2^42)² /
 2^315`: 157.1 bits as `−log₂ sup min(1, ε)/T`, `T = Q + 2^42`, in both folds (with the quadratic term;

@@ -78,12 +78,12 @@ scalars, the claims `claimsAt` of the challenges and values, `W`'s and `T`'s com
 theorem claimsOfInput_spec {index : Spec.LeanPcs.Commitment} {input : Bytes} {chals : Chals} {cm : Commitments}
     {cl : Claims} (h : claimsOfInput index input chals = some (cm, cl)) :
     input.length = inputLen ∧ input.take 2 = [32, 40] ∧ (parseInput input).1.wellFormed = true ∧
-      ∃ w0 w1 wOod t0 t1 tOod x c sum nextU nextV wRoot tRoot,
-        (parseInput input).2 = [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] ∧
+      ∃ w0 w1 t0 t1 x c sum nextU nextV wRoot tRoot,
+        (parseInput input).2 = [w0, w1, t0, t1, x, c, sum, nextU, nextV] ∧
         claimsAt logRows (parseInput input).1.words chals.1 chals.2.1 chals.2.2.1 chals.2.2.2 x c sum nextU nextV =
           some cl ∧
         halvesRoot (w0, w1) = some wRoot ∧ halvesRoot (t0, t1) = some tRoot ∧
-        cm = ⟨⟨Spec.LeanPcs.digestOfBytes wRoot, wOod⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot, tOod⟩⟩ := by
+        cm = ⟨⟨Spec.LeanPcs.digestOfBytes wRoot⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot⟩⟩ := by
   unfold claimsOfInput at h
   by_cases h1 : (input.length != inputLen || input.take 2 != [32, 40]) = true
   · simp only [h1, ↓reduceIte, reduceCtorEq] at h
@@ -96,8 +96,8 @@ theorem claimsOfInput_spec {index : Spec.LeanPcs.Commitment} {input : Bytes} {ch
   simp only [h2, Bool.false_eq_true, ↓reduceIte] at h
   simp only [Bool.not_eq_true'] at h2
   refine ⟨by simpa using h1.1, h1.2, by simpa [hp] using h2, ?_⟩
-  rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
-    ⟨nextU, _ | ⟨nextV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> simp only [reduceCtorEq] at h
+  rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨t0, _ | ⟨t1, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
+    ⟨nextU, _ | ⟨nextV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> simp only [reduceCtorEq] at h
   split_ifs at h
   rcases hc : claimsAt logRows statement.words chals.1 chals.2.1 chals.2.2.1 chals.2.2.2 x c sum nextU
     nextV with _ | cl'
@@ -106,14 +106,14 @@ theorem claimsOfInput_spec {index : Spec.LeanPcs.Commitment} {input : Bytes} {ch
   rcases hw : halvesRoot (w0, w1) with _ | wRoot <;> rcases ht : halvesRoot (t0, t1) with _ | tRoot <;>
     rw [hw, ht] at h <;> simp only [reduceCtorEq, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  exact ⟨w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV, wRoot, tRoot, by simp, by simpa [hp] using hc,
+  exact ⟨w0, w1, t0, t1, x, c, sum, nextU, nextV, wRoot, tRoot, by simp, by simpa [hp] using hc,
     by assumption, by assumption, rfl⟩
 
 /-- `W`'s commitment the extractor reads is the PIOP's. -/
 theorem witnessCommitment_eq {data input : Bytes} (hin : Spec.Frame.piopInput data = some input)
     {index : Spec.LeanPcs.Commitment} {chals : Chals} {cm : Commitments} {cl : Claims}
     (h : claimsOfInput index input chals = some (cm, cl)) : witnessCommitment data = some cm.witness := by
-  obtain ⟨-, -, -, w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV, wRoot, tRoot, hs, -, hw, -, rfl⟩ :=
+  obtain ⟨-, -, -, w0, w1, t0, t1, x, c, sum, nextU, nextV, wRoot, tRoot, hs, -, hw, -, rfl⟩ :=
     claimsOfInput_spec h
   simp [witnessCommitment, hin, hs, hw]
 
@@ -123,9 +123,9 @@ section Bad
 
 variable {P : Params K} (I : Index P) {Wt Tt : Type} (readW : Wt → Msg₁ P) (readT : Tt → Msg₂ P E)
 
-/-- The revealed values a stream carries: `(X, C, S)`, `next_u`, `next_v`, its scalars `6 … 10`. -/
+/-- The revealed values a stream carries: `(X, C, S)`, `next_u`, `next_v`, its scalars `4 … 8`. -/
 def revealed (stream : List E) : (Fin 3 → E) × E × E :=
-  (![stream.getD 6 0, stream.getD 7 0, stream.getD 8 0], stream.getD 9 0, stream.getD 10 0)
+  (![stream.getD 4 0, stream.getD 5 0, stream.getD 6 0], stream.getD 7 0, stream.getD 8 0)
 
 /-- `α` turning `State₁` true, at F1's index `I` and the reading `readW` of `W`'s words (v5g's and v5p's). -/
 def bad₁Of (st : Statement) (W : Wt) (α : E) : Prop :=
@@ -319,7 +319,7 @@ theorem extracts_of {o : TraceOutcome} (hacc : o.accepted = true) (hf : ¬ Frame
     by_contra hne
     exact hp ⟨hacc, v, hv, hL, hne⟩
   obtain ⟨W, T, hW, hT, hhW, hhI, hhT⟩ := hhold
-  obtain ⟨-, h2, hwf, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, wRoot, tRoot, hs, hca, -, -, -⟩ :=
+  obtain ⟨-, h2, hwf, w0, w1, t0, t1, x, c, sum, nU, nV, wRoot, tRoot, hs, hca, -, -, -⟩ :=
     claimsOfInput_spec hcl
   obtain ⟨claim, hrc, hst⟩ := resolvedClaim_of_input hin h2
   refine ⟨claim, hrc, ?_⟩

@@ -12,16 +12,15 @@ a permutation `π` in any monad, SHAKE256-320 the sponge over `π`, transcribed 
 `crates/upstream/lean_pcs/prover/src/lib.rs` (`commit`, `open`) and its zero-knowledge layout from
 `zk.rs` (`commit`, `open`). Both are deterministic.
 
-* **The commitment** is the tree of SHAKE256-320 over the level-`0` word of the words
-  (`stackWordFast`), every lane committed, with the value of the words' multilinear extension at
-  the out-of-domain point of the root.
+* **The commitment** is the root of the tree of SHAKE256-320 over the level-`0` word of the words
+  (`stackWordFast`), every lane committed.
 * **The opening.** `prove` runs the prover's program beside the verifier's program, with the same
   steps: the honest prover of the WHIR levels (`levelsA`), with a grind before each fold
-  challenge, from the weight table of the two batched claims. Its only search is the
-  proof-of-work nonce search of each grind, bounded by `Spec.Prover.grindTries`.
+  challenge, from the weight table of the claim. Its only search is the proof-of-work nonce search
+  of each grind, bounded by `Spec.Prover.grindTries`.
 * **The zero-knowledge layout** (`Zk.commit`, `Zk.prove`): the commitment to data inside a table
   whose other words are the prover's coins, and the opening of a claim on the data, with the
-  cases in which the prover commits again or gives no opening.
+  cases in which the prover gives no opening.
 -/
 
 @[expose] public section
@@ -75,15 +74,10 @@ def levelsA : Nat → List Level → Array E → Array E → Script Unit
       levelsA mu rest (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)])
         p
 
-/-- **The prover's program of the opening** (`verifyWhir`) on `levels` of the claim at `point` and
-of the out-of-domain claim at `oodPoint` on the `2^n` words: receive the batching challenge `ε`,
-then run the levels from the table of the words and the weight table
-`eq(point, ·) + ε eq(oodPoint, ·)`. -/
-def proveWhir (levels : List Level) (n : Nat) (words : Array K) (point oodPoint : List E) :
-    Script Unit := do
-  let epsilon ← Script.sampleE
-  levelsA n levels (basisTableA n [1, epsilon] [.ood point 0, .ood oodPoint 0])
-    (stackTableA n words)
+/-- **The prover's program of the opening** (`verifyWhir`) on `levels` of the claim at `point` on
+the `2^n` words: the levels from the table of the words and the weight table `eq(point, ·)`. -/
+def proveWhir (levels : List Level) (n : Nat) (words : Array K) (point : List E) : Script Unit :=
+  levelsA n levels (basisTableA n [1] [.ood point 0]) (stackTableA n words)
 
 /-! ## The Merkle tree -/
 
@@ -191,16 +185,13 @@ def Committed.claimAt {shape : Shape} (committed : Committed shape) (point : Vec
   ⟨point, multilinearEval (committed.words.toList.map ofK) point.toList⟩
 
 /-- **The honest commitment** over `π` to the words. It builds the tree of the level-`0` word
-of the words (`stackWordFast`), and the commitment is its root with the value of the words'
-multilinear extension `f` at the point that `n` and the root fix (`oodPointWith`). It is none if
-the shape has no levels. -/
+of the words (`stackWordFast`), and the commitment is its root. It is none if the shape has no
+levels. -/
 def commit (shape : Shape) (words : Vector K (2 ^ shape.n)) : M (Option (Committed shape)) := do
   let some (first :: _) := ladder shape.n shape.logInvRate | pure none
   let tree ← buildTreeM π (levelHeight shape.n first.whir)
     (stackWordFast shape.n shape.logInvRate words.toArray)
-  let oodPoint ← oodPointWith π shape tree.root
-  let oodValue := multilinearEval (words.toList.map ofK) oodPoint
-  return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
+  return some ⟨words, ⟨tree.root⟩, tree⟩
 
 /-- **The honest opening** over `π` of the claim at `point` (`Committed.claimAt`), with at most
 `Spec.Prover.grindTries` nonce candidates per grind. It runs the prover's program (`proveWhir`)
@@ -211,31 +202,22 @@ def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.
     M (Option Proof) := do
   let some levels := ladder shape.n shape.logInvRate | pure none
   let claim := committed.claimAt point
-  let oodPoint ← oodPointWith π shape committed.commitment.root
   let seed ← claimSeedWith π shape committed.commitment claim
-  let verifier :=
-    verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
-  let prover := proveWhir levels shape.n committed.words.toArray point.toList oodPoint
+  let verifier := verifyWhir levels shape.n point.toList claim.value
+  let prover := proveWhir levels shape.n committed.words.toArray point.toList
   Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩
     [(committed.tree, shape.lanes)]
 
 /-! ## The zero-knowledge layout -/
 
 /-- **The honest commitment to data in the zero-knowledge layout**, over `π`, at the rate exponent
-`logInvRate`, with the prover's coins `masks`, each a table of uniform words. It commits to the
-table of the data and the first masks (`Zk.table`), and takes the next masks while the
-commitment's out-of-domain point has a coordinate in `K`. It is none if the table has fewer than
-`2^Zk.minVariables` words, if the shape has no levels, or if every masks of the list is refused. -/
-def Zk.commit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
-    List (Vector K (2 ^ (n + 2))) → M (Option (Committed ⟨n + 2, logInvRate⟩))
-  | [] => pure none
-  | masks :: rest => do
-    if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
-    let some committed ← Spec.LeanPcs.Prover.commit π ⟨n + 2, logInvRate⟩
-      (Spec.LeanPcs.Zk.table data masks) | pure none
-    let oodPoint ← oodPointWith π ⟨n + 2, logInvRate⟩ committed.commitment.root
-    if oodPoint.all fun x ↦ !inK x then return some committed
-    Zk.commit logInvRate data rest
+`logInvRate`, with the prover's coins `masks`, a table of uniform words: the commitment to the
+table of the data and the masks (`Zk.table`). It is none if the table has fewer than
+`2^Zk.minVariables` words or if the shape has no levels. -/
+def Zk.commit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n))
+    (masks : Vector K (2 ^ (n + 2))) : M (Option (Committed ⟨n + 2, logInvRate⟩)) := do
+  if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
+  Spec.LeanPcs.Prover.commit π ⟨n + 2, logInvRate⟩ (Spec.LeanPcs.Zk.table data masks)
 
 /-- **The honest opening of data in the zero-knowledge layout**, over `π`, at the point `p` of the
 data: the opening of the table at `Zk.point p` (`prove`). It is none if `p` does not hide the data

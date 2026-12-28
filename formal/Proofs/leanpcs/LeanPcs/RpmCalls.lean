@@ -15,15 +15,14 @@ over them:
 
 * `pcsHashWith π`: the hash over a permutation `π`, the sponge of the input's padding
   (`LeanPcs.Common.tagPadBytes`) read to 320 bits. On `x ++ [0x1F]` it is the statement's
-  `shake256_320With π x` (`pcsHashWith_shake`), the first 256 bits of its answer on
-  `x ++ [0x01]` are `keccak256With π x` (`pcsHashWith_keccak`), and on `x ++ [0x02]` it is the
-  chain's sponge of `x` read to 320 bits (`pcsHashWith_chain`; its 40 bytes the chain's state,
+  `shake256_320With π x` (`pcsHashWith_shake`), and on `x ++ [0x02]` it is the chain's sponge of
+  `x` read to 320 bits (`pcsHashWith_chain`; its 40 bytes the chain's state,
   `chainStateWith_eq_pcsHashWith`);
 * `pcsCallsOverRandomPermutation`: the calls over the lazily sampled permutation;
 * `pcsKit`: the transfer's reading of the hash (`LeanPcs.Protocol.Rpm.SpongeKit`), on states with a digest
   part of 40 bytes, with its laws (`pcsKit_laws`); `pcsCallsOverRandomPermutation` is its real world
   (`pcsCallsOverRandomPermutation_eq`);
-* `pcsBlocks`: the permutation calls of a call (`pcsBlocks_shake`, `pcsBlocks_keccak`, `pcsBlocks_chain`);
+* `pcsBlocks`: the permutation calls of a call (`pcsBlocks_shake`, `pcsBlocks_chain`);
   `pcsDetRun`: a deterministic adversary then a computation over the calls, against the lazily
   sampled permutation, the experiment of the transfer (`LeanPcs.Sound.Rpm.Transfer`);
 * `pcsEvaluations`: the hash evaluations a transcript of permutation queries holds.
@@ -92,15 +91,6 @@ theorem chainStateWith_eq_pcsHashWith [LawfulMonad m] (x : Bytes) :
   rw [pcsHashWith_chain, Spec.Chain.chainStateWith, Spec.Chain.chainRateWith]
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply, take_rateBytes]
 
-/-- **The first 256 bits of the hash on `x ++ [0x01]` are Keccak-256 of `x`.** -/
-theorem pcsHashWith_keccak [LawfulMonad m] (x : Bytes) :
-    truncate256 <$> pcsHashWith π (x ++ [keccakTag]) = Spec.Keccak.keccak256With π x := by
-  rw [pcsHashWith, Common.tagSplit_concat (t := keccakTag) (by decide), Spec.Keccak.keccak256With,
-    absorbWith_eq_absorbSuffixWith, map_bind]
-  refine bind_congr fun state ↦ ?_
-  rw [map_pure]
-  rfl
-
 end Hash
 
 /-- **leanPCS's calls (`PcsCalls`) in the random-permutation model**: the hash is the sponge of
@@ -118,6 +108,12 @@ def digest320Equiv : Digest320 ≃ Common.DigestBytes320 := lanesEquiv (k := 40)
 
 theorem digest320Equiv_symm_apply (b : Common.DigestBytes320) :
     digest320Equiv.symm b = lanesOfBytes 5 b := rfl
+
+/-- A SHAKE256-320 digest is read back from its bytes. -/
+theorem digestBytes_injective : Function.Injective Spec.LeanPcs.digestBytes := fun d d' h ↦ by
+  have h1 : (digest320Equiv d).toList = (digest320Equiv d').toList :=
+    (toList_bytesOfLanes rfl d).trans (h.trans (toList_bytesOfLanes rfl d').symm)
+  exact digest320Equiv.injective (Vector.toList_inj.mp h1)
 
 /-- A state on lanes as a state with a digest part of 40 bytes. -/
 def state320Equiv : KeccakState ≃ Common.KState320 := stateEquiv.trans Common.stateRegroup
@@ -249,11 +245,6 @@ theorem pcsBlocks_shake (x : Bytes) : pcsBlocks (.inl (x ++ [shakeTag])) = x.len
 /-- A chain hash of `n` bytes costs `⌊n / 136⌋ + 1` permutation calls. -/
 theorem pcsBlocks_chain (x : Bytes) : pcsBlocks (.inl (x ++ [chainTag])) = x.length / 136 + 1 := by
   rw [pcsBlocks_inl, Common.tagSplit_concat (t := chainTag) (by decide)]
-
-/-- A Keccak-256 hash of `n` bytes costs `⌊n / 136⌋ + 1` permutation calls. -/
-theorem pcsBlocks_keccak (x : Bytes) :
-    pcsBlocks (.inl (x ++ [keccakTag])) = x.length / 136 + 1 := by
-  rw [pcsBlocks_inl, Common.tagSplit_concat (t := keccakTag) (by decide)]
 
 /-! ## The transfer -/
 

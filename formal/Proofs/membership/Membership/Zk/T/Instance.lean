@@ -8,7 +8,7 @@ public import Membership.Zk.T.Table
 `tZkLayout`: `T`'s layout (`Spec.Membership.tTable`) as a `ZkLayout`: data of `tDataLen` words, the
 table `tTable` of the data and of masks read at their positions (`tTab`), the point
 `tEmbedPoint`, the points that hide the data in `W`'s sense, the good challenges leanPCS's at the
-shuffled point (`tShuffleN`) with the out-of-domain point reading the `κ`-masks.
+shuffled point (`tShuffleN`).
 -/
 
 @[expose] public section
@@ -57,13 +57,9 @@ noncomputable def tZkLayout : ZkLayout where
   hides := wHides
   value {n} data p := evalWords (tTab (n := n) data (Vector.replicate _ 0)) (tPt p).toList
   rowBlock := tBlock
-  oodOk z := eKap (z.getD 20 0) (z.getD 21 0) ≠ 0
-  good n logInvRate p z c := LeanPcs.Zk.good n logInvRate (tShuffleN p) z c ∧
-    wHides p = true ∧ eKap (z.getD 20 0) (z.getD 21 0) ≠ 0
-  goodError := 69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 / 2 ^ 192
-  leafError := 2 ^ 36 / 2 ^ 192
+  good n logInvRate p c := LeanPcs.Zk.good n logInvRate (tShuffleN p) c ∧ wHides p = true
+  goodError := 15 / 2 ^ 192
   goodError_nonneg := by positivity
-  leafError_nonneg := by positivity
 
 end Membership.Zk.T
 

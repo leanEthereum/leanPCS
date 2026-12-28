@@ -1,7 +1,7 @@
 //! The zero-knowledge mode of leanPCS ([`lean_pcs_verifier::zk`]): the data is committed inside a table four times
 //! larger whose other words are uniform, and a claim on the data is an ordinary claim on the table.
 
-use lean_pcs_verifier::zk::{MIN_VARIABLES, data_index, good_commitment, good_opening, hides, point};
+use lean_pcs_verifier::zk::{MIN_VARIABLES, data_index, good_opening, hides, point};
 use lean_pcs_verifier::{MAX_VARIABLES, PcsClaim};
 use primitives::field::F64;
 use rand::{CryptoRng, Rng};
@@ -18,7 +18,7 @@ impl Committed {
 }
 
 /// Commits to `2^(n-2)` words of data inside a table of `2^n` words, `18 <= n <= 32`, whose other words are drawn
-/// from `rng`. It draws the table again until the commitment's out-of-domain point has no coordinate in `K`.
+/// from `rng`.
 ///
 /// Use true randomness, fresh for each commitment.
 ///
@@ -32,16 +32,11 @@ pub fn commit(data: &[F64], rng: &mut impl CryptoRng) -> Committed {
         (MIN_VARIABLES..=MAX_VARIABLES).contains(&n),
         "a supported number of words"
     );
-    loop {
-        let mut table: Vec<F64> = (0..1usize << n).map(|_| F64(rng.random())).collect();
-        for (j, &word) in data.iter().enumerate() {
-            table[data_index(n, j)] = word;
-        }
-        let committed = crate::commit(table);
-        if good_commitment(n, &committed.commitment().root) {
-            return Committed(committed);
-        }
+    let mut table: Vec<F64> = (0..1usize << n).map(|_| F64(rng.random())).collect();
+    for (j, &word) in data.iter().enumerate() {
+        table[data_index(n, j)] = word;
     }
+    Committed(crate::commit(table))
 }
 
 /// Opens the data at the point `p` of `n - 2` coordinates: the claim on the table at [`point`]`(p)` and its proof.

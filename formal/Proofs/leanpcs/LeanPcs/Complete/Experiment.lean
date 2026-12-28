@@ -139,7 +139,7 @@ theorem toOracleComp_verifyWith (shape : Shape) (commitment : Commitment)
 
 /-- The ticket of a choice whose commitment was not made, which a valid shape never meets. -/
 def noTicket (choice : CompletenessChoice) : Ticket :=
-  ⟨choice.shape, choice.words, Vector.replicate _ 0, ⟨[], default, []⟩⟩
+  ⟨choice.shape, choice.words, Vector.replicate _ 0, ⟨default, []⟩⟩
 
 /-- **The adversary's side**: the adversary's choice, the commitment over `π`, the point the
 adversary chooses from it, and the honest opening over `π` with what it hashes. -/

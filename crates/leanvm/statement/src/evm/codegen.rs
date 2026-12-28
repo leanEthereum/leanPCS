@@ -82,8 +82,8 @@ pub enum Word {
 }
 
 /// A leanPCS claim (`crates/pcs_claim`'s `lean_pcs`) as the contract has its fields: the commitment's root (its first 32
-/// bytes, then a word whose top 8 bytes are its last 8), its out-of-domain answer, the point's coordinates and the
-/// value (elements, words with their top 64 bits zero); its `frame` is unused (0).
+/// bytes, then a word whose top 8 bytes are its last 8), the point's coordinates and the value (elements, words with
+/// their top 64 bits zero).
 pub type Claim = evm_link::LeanClaim<Word>;
 
 /// What the contract does once its checks pass.

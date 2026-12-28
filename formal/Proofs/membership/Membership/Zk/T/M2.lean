@@ -27,19 +27,9 @@ open scoped ENNReal
 def leafAtT (δ : Vector K tDataLen) (ρ : Vector K (2 ^ (20 + 6 + 2))) (π : ℕ) : Bytes :=
   (stackWordFast (20 + 6 + 2) 1 (tTab (n := 20 + 6) δ ρ).toArray π).flatMap K.toBytes
 
-/-- `T`'s leaf `π` of the masks `i` and leaf `π'` of the masks `i'` are equal. -/
-def CollideT (δ : Vector K tDataLen) (i π i' π' : ℕ) (masks : List (Vector K (2 ^ (20 + 6 + 2)))) :
-    Prop :=
-  ∃ ρ ρ', masks[i]? = some ρ ∧ masks[i']? = some ρ' ∧ leafAtT δ ρ π = leafAtT δ ρ' π'
-
-theorem collideT_modify (δ : Vector K tDataLen) (i π i' π' j : ℕ)
-    (g : Vector K (2 ^ (20 + 6 + 2)) → Vector K (2 ^ (20 + 6 + 2)))
-    (masks : List (Vector K (2 ^ (20 + 6 + 2)))) :
-    CollideT δ i π i' π' (masks.modify j g) ↔ ∃ ρ ρ', masks[i]? = some ρ ∧ masks[i']? = some ρ' ∧
-      leafAtT δ (if j = i then g ρ else ρ) π = leafAtT δ (if j = i' then g ρ' else ρ') π' := by
-  unfold CollideT
-  simp only [List.getElem?_modify]
-  cases masks[i]? <;> cases masks[i']? <;> simp
+/-- `T`'s leaves `π` and `π'` of the masks are equal. -/
+def CollideT (δ : Vector K tDataLen) (π π' : ℕ) (masks : Vector K (2 ^ (20 + 6 + 2))) : Prop :=
+  leafAtT δ masks π = leafAtT δ masks π'
 
 section M2
 
@@ -47,48 +37,19 @@ theorem plantedLeaves_eqT (δ : Vector K tDataLen) (ρ : Vector K (2 ^ (20 + 6 +
     Masked.plantedLeaves tZkLayout (20 + 6) 1 δ ρ = (List.range (2 ^ (20 + 6 - 4 + 1))).map (leafAtT δ ρ) :=
   rfl
 
-theorem exists_collideT (δ : Vector K tDataLen)
-    (masks : List (Vector K (2 ^ (20 + 6 + 2)))) (h : Masked.PlantedCollide tZkLayout (20 + 6) 1 δ masks) :
-    ∃ g ∈ M2.pairs masks.length (2 ^ (20 + 6 - 4 + 1)),
-      g.1 ≠ g.2 ∧ CollideT δ g.1.1 g.1.2 g.2.1 g.2.2 masks := by
-  classical
+theorem exists_collideT (δ : Vector K tDataLen) (masks : Vector K (2 ^ (20 + 6 + 2)))
+    (h : Masked.PlantedCollide tZkLayout (20 + 6) 1 δ masks) :
+    ∃ g ∈ M2.pairs (2 ^ (20 + 6 - 4 + 1)), g.1 ≠ g.2 ∧ CollideT δ g.1 g.2 masks := by
   unfold Masked.PlantedCollide at h
-  rw [List.nodup_flatMap] at h
-  rcases Classical.em (∀ ρ ∈ masks, (Masked.plantedLeaves tZkLayout (20 + 6) 1 δ ρ).Nodup) with hA | hA
-  · rw [not_and] at h
-    have hB := h hA
-    rw [List.pairwise_iff_getElem] at hB
-    push Not at hB
-    obtain ⟨i, j, hi, hj, hij, hd⟩ := hB
-    obtain ⟨a, ha, ha'⟩ : ∃ a, a ∈ Masked.plantedLeaves tZkLayout (20 + 6) 1 δ masks[i] ∧
-        a ∈ Masked.plantedLeaves tZkLayout (20 + 6) 1 δ masks[j] := by
-      by_contra hc
-      push Not at hc
-      exact hd fun a ha ha' ↦ hc a ha ha'
-    rw [plantedLeaves_eqT, List.mem_map] at ha ha'
-    obtain ⟨π, hπ, rfl⟩ := ha
-    obtain ⟨π', hπ', hh⟩ := ha'
-    refine ⟨((i, π), (j, π')), ?_, fun heq ↦ ?_, masks[i], masks[j], List.getElem?_eq_getElem hi,
-      List.getElem?_eq_getElem hj, hh.symm⟩
-    · simp only [M2.pairs, List.mem_product, List.mem_range]
-      exact ⟨⟨hi, List.mem_range.1 hπ⟩, hj, List.mem_range.1 hπ'⟩
-    · have := congrArg (fun q : ℕ × ℕ ↦ q.1) heq
-      simp only at this
-      omega
-  · push Not at hA
-    obtain ⟨ρ, hρ, hnd⟩ := hA
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hρ
-    obtain ⟨π, hπ, π', hπ', hh, hne⟩ : ∃ π ∈ List.range (2 ^ (20 + 6 - 4 + 1)),
-        ∃ π' ∈ List.range (2 ^ (20 + 6 - 4 + 1)),
-          leafAtT δ masks[i] π = leafAtT δ masks[i] π' ∧ π ≠ π' := by
-      by_contra hc
-      push Not at hc
-      exact hnd (List.Nodup.map_on hc List.nodup_range)
-    refine ⟨((i, π), (i, π')), ?_, fun heq ↦ ?_, masks[i], masks[i], List.getElem?_eq_getElem hi,
-      List.getElem?_eq_getElem hi, hh⟩
-    · simp only [M2.pairs, List.mem_product, List.mem_range]
-      exact ⟨⟨hi, List.mem_range.1 hπ⟩, hi, List.mem_range.1 hπ'⟩
-    · exact hne (congrArg (fun q : ℕ × ℕ ↦ q.2) heq)
+  obtain ⟨π, hπ, π', hπ', hh, hne⟩ : ∃ π ∈ List.range (2 ^ (20 + 6 - 4 + 1)),
+      ∃ π' ∈ List.range (2 ^ (20 + 6 - 4 + 1)), leafAtT δ masks π = leafAtT δ masks π' ∧ π ≠ π' := by
+    by_contra hc
+    push Not at hc
+    rw [plantedLeaves_eqT] at h
+    exact h (List.Nodup.map_on hc List.nodup_range)
+  refine ⟨(π, π'), ?_, hne, hh⟩
+  simp only [M2.pairs, List.mem_product]
+  exact ⟨hπ, hπ'⟩
 
 /-- A lane of a sum of tables is the sum of the lanes. -/
 theorem laneAt_addWords {e : ℕ} (a b : Vector K (2 ^ (e + 7))) (u : Fin 6 → Bool) (y : K) :
@@ -161,11 +122,11 @@ theorem tTab_shift (δ : Vector K tDataLen) (ρ b : Vector K (2 ^ (20 + 6 + 2)))
       addWords (tTab (n := 20 + 6) δ ρ) (tTab (n := 20 + 6) (Vector.replicate _ 0) b) := by
   rw [← tTab_add, addWords_zero]
 
-/-- **Two leaves of `T`'s tables are equal rarely**: with probability at most one over the shifts
-of five partner lanes. -/
-theorem collide_pair_le_T (δ : Vector K tDataLen) {i π i' π' : ℕ} (hπ : π < 2 ^ (20 + 1 + 1 + 1))
-    (hπ' : π' < 2 ^ (20 + 1 + 1 + 1)) (hne : (i, π) ≠ (i', π')) :
-    Pr{let masks ← LeanPcs.Zk.masksLaw (20 + 6 + 2)}[CollideT δ i π i' π' masks] ≤
+/-- **Two leaves of `T`'s table are equal rarely**: with probability at most one over the shifts of five partner
+lanes. -/
+theorem collide_pair_le_T (δ : Vector K tDataLen) {π π' : ℕ} (hπ : π < 2 ^ (20 + 1 + 1 + 1))
+    (hπ' : π' < 2 ^ (20 + 1 + 1 + 1)) (hππ : π ≠ π') :
+    Pr{let masks ← LeanPcs.Zk.masksLaw (20 + 6 + 2)}[CollideT δ π π' masks] ≤
       ((Fintype.card (Fin 5 → K) : ℝ≥0∞))⁻¹ := by
   have hsec : bitsToNat (M2.second 20) < 64 := by
     have : bitsToNat (M2.second 20) = 1 := by
@@ -175,7 +136,6 @@ theorem collide_pair_le_T (δ : Vector K tDataLen) {i π i' π' : ℕ} (hπ : π
         simp [this]) (by simp)]
       simp
     omega
-  have hfst : bitsToNat (fun _ : Fin 20 ↦ false) < 64 := by simp [bitsToNat]
   have hbij : ∀ (x₀ : Fin 20 → Bool) (hx₀ : bitsToNat x₀ < 64) (t : Fin 5 → K),
       Function.Bijective fun ρ : Vector K (2 ^ (20 + 6 + 2)) ↦ addWords ρ (shiftT x₀ hx₀ t) :=
     fun x₀ hx₀ t ↦ Function.Involutive.bijective fun ρ ↦ addWords_cancel_right ρ _
@@ -185,51 +145,19 @@ theorem collide_pair_le_T (δ : Vector K tDataLen) {i π i' π' : ℕ} (hπ : π
           laneAt (tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) b) u y := fun ρ b u y ↦ by
     rw [tTab_shift, laneAt_addWords]
   rw [ENNReal.le_inv_iff_mul_le, mul_comm]
-  by_cases hi : i = i'
-  · subst hi
-    have hππ : π ≠ π' := fun h ↦ hne (by rw [h])
-    have hy : K.ofBits π ≠ K.ofBits π' := fun h ↦ hππ (K.ofBits_injOn
-      (lt_of_lt_of_le hπ (Nat.pow_le_pow_right (by norm_num) (by norm_num)))
-      (lt_of_lt_of_le hπ' (Nat.pow_le_pow_right (by norm_num) (by norm_num))) h)
-    refine M2.prEvent_shift_le _
-      (fun t masks ↦ masks.modify i fun ρ ↦ addWords ρ (shiftT (M2.second 20) hsec t))
-      (fun t ↦ LeanPcs.Zk.masksLaw_modify_evalDistEq i (hbij _ _ _)) _ fun masks t t' ht ht' ↦ ?_
-    rw [collideT_modify] at ht ht'
-    obtain ⟨ρ, ρ', h1, h2, h⟩ := ht
-    obtain ⟨ρ₂, ρ₂', h3, h4, h'⟩ := ht'
-    rw [h1] at h2 h3 h4
-    cases h2
-    cases h3
-    cases h4
-    simp only [↓reduceIte] at h h'
-    funext k
-    have hl := M2.laneAt_eq_of_bytes_eq (e := 20 + 1) (by norm_num) 1 _ _ hπ hπ' h
-      (Fin.cons true (gFive k))
-    have hl' := M2.laneAt_eq_of_bytes_eq (e := 20 + 1) (by norm_num) 1 _ _ hπ hπ' h'
-      (Fin.cons true (gFive k))
-    rw [hlane, hlane, laneAt_shiftT, laneAt_shiftT, M2.prodW_second (by norm_num),
-      M2.prodW_second (by norm_num)] at hl hl'
-    exact M2.shift_unique (fun hp ↦ hy (M2.normVanishingAt_zero_injective hp)) hl hl'
-  · refine M2.prEvent_shift_le _
-      (fun t masks ↦ masks.modify i' fun ρ ↦ addWords ρ (shiftT (fun _ ↦ false) hfst t))
-      (fun t ↦ LeanPcs.Zk.masksLaw_modify_evalDistEq i' (hbij _ _ _)) _ fun masks t t' ht ht' ↦ ?_
-    rw [collideT_modify] at ht ht'
-    obtain ⟨ρ, ρ', h1, h2, h⟩ := ht
-    obtain ⟨ρ₂, ρ₂', h3, h4, h'⟩ := ht'
-    rw [h1] at h3
-    rw [h2] at h4
-    cases h3
-    cases h4
-    simp only [Ne.symm hi, ↓reduceIte] at h h'
-    funext k
-    have hl := M2.laneAt_eq_of_bytes_eq (e := 20 + 1) (by norm_num) 1 _ _ hπ hπ' h
-      (Fin.cons true (gFive k))
-    have hl' := M2.laneAt_eq_of_bytes_eq (e := 20 + 1) (by norm_num) 1 _ _ hπ hπ' h'
-      (Fin.cons true (gFive k))
-    rw [hlane, laneAt_shiftT, M2.prodW_first] at hl hl'
-    rw [← add_zero (laneAt (tTab (n := 20 + 1 + 5) δ ρ) _ (K.ofBits π)), ← mul_zero (t k)] at hl
-    rw [← add_zero (laneAt (tTab (n := 20 + 1 + 5) δ ρ) _ (K.ofBits π)), ← mul_zero (t' k)] at hl'
-    exact M2.shift_unique zero_ne_one hl hl'
+  have hy : K.ofBits π ≠ K.ofBits π' := fun h ↦ hππ (K.ofBits_injOn
+    (lt_of_lt_of_le hπ (Nat.pow_le_pow_right (by norm_num) (by norm_num)))
+    (lt_of_lt_of_le hπ' (Nat.pow_le_pow_right (by norm_num) (by norm_num))) h)
+  refine M2.prEvent_shift_le _ (fun t ρ ↦ addWords ρ (shiftT (M2.second 20) hsec t))
+    (fun t ↦ LeanPcs.Zk.masksLaw_map_evalDistEq (hbij _ _ _)) _ fun ρ t t' h h' ↦ ?_
+  funext k
+  have hl := M2.laneAt_eq_of_bytes_eq (e := 20 + 1) (by norm_num) 1 _ _ hπ hπ' h
+    (Fin.cons true (gFive k))
+  have hl' := M2.laneAt_eq_of_bytes_eq (e := 20 + 1) (by norm_num) 1 _ _ hπ hπ' h'
+    (Fin.cons true (gFive k))
+  rw [hlane, hlane, laneAt_shiftT, laneAt_shiftT, M2.prodW_second (by norm_num),
+    M2.prodW_second (by norm_num)] at hl hl'
+  exact M2.shift_unique (fun hp ↦ hy (M2.normVanishingAt_zero_injective hp)) hl hl'
 
 /-- The number of shifts, `|K|^5 = 2^320`. -/
 theorem card_shifts : Fintype.card (Fin 5 → K) = 2 ^ (64 * 5) := by
@@ -237,23 +165,23 @@ theorem card_shifts : Fintype.card (Fin 5 → K) = 2 ^ (64 * 5) := by
 
 /-- **Some pair of leaves of `T`'s tables is equal rarely**: the union bound over the pairs. -/
 theorem pairs_collide_le_T (data : Vector K tDataLen) (N : ℕ) (hN : N ≤ 2 ^ (20 + 1 + 1 + 1)) :
-    Pr{let masks ← LeanPcs.Zk.masksLaw (20 + 6 + 2)}[∃ g ∈ M2.pairs zkAttempts N,
-        g.1 ≠ g.2 ∧ CollideT data g.1.1 g.1.2 g.2.1 g.2.2 masks] ≤ ENNReal.ofReal LeanPcs.Zk.m2Error := by
+    Pr{let masks ← LeanPcs.Zk.masksLaw (20 + 6 + 2)}[∃ g ∈ M2.pairs N,
+        g.1 ≠ g.2 ∧ CollideT data g.1 g.2 masks] ≤ ENNReal.ofReal LeanPcs.Zk.m2Error := by
   refine (Common.Interactive.prEvent_exists_mem_list_le _ _ _
     (ε := ((Fintype.card (Fin 5 → K) : ℝ≥0∞))⁻¹) fun g hg ↦ ?_).trans ?_
   · by_cases hne : g.1 = g.2
     · exact le_of_eq_of_le (prEvent_eq_zero_of_forall_not _ _ fun masks h ↦ h.1 hne) zero_le
-    · obtain ⟨⟨i, π⟩, ⟨i', π'⟩⟩ := g
+    · obtain ⟨π, π'⟩ := g
       simp only [M2.pairs, List.mem_product, List.mem_range] at hg
       exact (prEvent_mono _ _ _ fun masks h ↦ h.2).trans
-        (collide_pair_le_T data (lt_of_lt_of_le hg.1.2 hN) (lt_of_lt_of_le hg.2.2 hN) hne)
-  · have hlen : (M2.pairs zkAttempts N).length * 2 ^ 200 ≤ Fintype.card (Fin 5 → K) := by
+        (collide_pair_le_T data (lt_of_lt_of_le hg.1 hN) (lt_of_lt_of_le hg.2 hN) hne)
+  · have hlen : (M2.pairs N).length * 2 ^ 200 ≤ Fintype.card (Fin 5 → K) := by
       have hp : N ≤ 2 ^ 30 := hN.trans (Nat.pow_le_pow_right (by norm_num) (by norm_num))
       rw [card_shifts]
-      simp only [M2.pairs, List.length_product, List.length_range, zkAttempts]
-      calc 2 * N * (2 * N) * 2 ^ 200
-          ≤ 2 * 2 ^ 30 * (2 * 2 ^ 30) * 2 ^ 200 := by gcongr
-        _ = 2 ^ (30 + 1 + (30 + 1) + 200) := by rw [← pow_succ', ← pow_add, ← pow_add]
+      simp only [M2.pairs, List.length_product, List.length_range]
+      calc N * N * 2 ^ 200
+          ≤ 2 ^ 30 * 2 ^ 30 * 2 ^ 200 := by gcongr
+        _ = 2 ^ (30 + 30 + 200) := by rw [← pow_add, ← pow_add]
         _ ≤ 2 ^ (64 * 5) := pow_le_pow_right₀ (by norm_num) (by norm_num)
     have hm : ENNReal.ofReal LeanPcs.Zk.m2Error = ((2 : ℝ≥0∞) ^ 200)⁻¹ := by
       unfold LeanPcs.Zk.m2Error
@@ -261,9 +189,9 @@ theorem pairs_collide_le_T (data : Vector K tDataLen) (N : ℕ) (hN : N ≤ 2 ^ 
         ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
         ENNReal.ofReal_ofNat]
     rw [hm, ENNReal.le_inv_iff_mul_le]
-    calc ((M2.pairs zkAttempts N).length : ℝ≥0∞) *
+    calc ((M2.pairs N).length : ℝ≥0∞) *
           (Fintype.card (Fin 5 → K) : ℝ≥0∞)⁻¹ * 2 ^ 200
-        = (((M2.pairs zkAttempts N).length * 2 ^ 200 : ℕ) : ℝ≥0∞) *
+        = (((M2.pairs N).length * 2 ^ 200 : ℕ) : ℝ≥0∞) *
             (Fintype.card (Fin 5 → K) : ℝ≥0∞)⁻¹ := by
           push_cast
           ring
@@ -276,9 +204,7 @@ theorem pairs_collide_le_T (data : Vector K tDataLen) (N : ℕ) (hN : N ≤ 2 ^ 
 instance t_m2 : Masked.ZkLayoutM2 tZkLayout where
   plantedCollide {n logInvRate} hv data := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    exact (_root_.prEvent_mono_of_support _ _ _ fun masks hm hc ↦ by
-      have := exists_collideT data masks hc
-      rwa [length_of_mem_support_masksLaw hm] at this).trans
+    exact (prEvent_mono _ _ _ fun masks hc ↦ exists_collideT data masks hc).trans
       (pairs_collide_le_T data _ (by norm_num))
 
 end M2

@@ -8,7 +8,7 @@ public import Test.Pi1Prover.Dump
 From the dump's placed tables, memory, final counts, `q_flock`, `C1`'s and the setup's words and its bus and point
 challenges: the heap (`heapOf`), the quotient counts, `C2`'s words (`c2Of`) and its commitment
 (`Spec.LeanPcs.Prover.commit`
-over Keccak-f[1600]: its root and out-of-domain answer in the stream after Flock), then the values at `t`
+over Keccak-f[1600]: its root in the stream after Flock), then the values at `t`
 (`valuesAt`), the stream's scalars after `C2`'s commitment.
 -/
 
@@ -86,9 +86,9 @@ def check (d : Dump) : IO Bool := do
     let ms := (← IO.monoMsNow) - t2
     let mineCommit := match committed with
       | none => []
-      | some c => Spec.LeanPcs.digestBytes c.commitment.root ++ scalarBytes c.commitment.oodValue
-    let okCommit ← report s!"c2: C2's root and out-of-domain answer ({ms} ms)" mineCommit
-      ((stream.drop (d.offset "flock")).take 64)
+      | some c => Spec.LeanPcs.digestBytes c.commitment.root
+    let okCommit ← report s!"c2: C2's root ({ms} ms)" mineCommit
+      ((stream.drop (d.offset "flock")).take 40)
     let t3 ← IO.monoMsNow
     let pad := fun (n : Nat) (a : Array K) ↦ Array.ofFn (n := 2 ^ n) fun i ↦ a.getD i.val 0
     let c1 := pad (c1Shape trace.shape).n (← d.kWords "c1.bin")

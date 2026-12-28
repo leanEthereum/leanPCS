@@ -67,7 +67,7 @@ fn fixture_with(
         .expect("the witness satisfies the circuit");
     let spec = Spec::of(&circuit).with_fold(&circuit, fold);
     let setup = Setup::new(&circuit);
-    let iv = prover::iv(&PI1_IV, &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
+    let iv = prover::iv(&PI1_IV, &circuit.digest(), &setup.root(), circuit.log_n);
     Fixture {
         circuit,
         witness,
@@ -148,14 +148,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
     );
     let (reduced, roots, openings) = open(proved, &f.setup);
     assert_eq!(
-        verify_openings(
-            f.circuit.log_n,
-            &reduced,
-            &roots,
-            &f.setup.root(),
-            f.setup.ood(),
-            &openings
-        ),
+        verify_openings(f.circuit.log_n, &reduced, &roots, &f.setup.root(), &openings),
         Ok(())
     );
 
@@ -175,15 +168,7 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
             Err(e) => panic!("byte {at} flipped: {e:?}"),
         };
         assert!(
-            verify_openings(
-                f.circuit.log_n,
-                &other,
-                &roots,
-                &f.setup.root(),
-                f.setup.ood(),
-                &openings
-            )
-            .is_err(),
+            verify_openings(f.circuit.log_n, &other, &roots, &f.setup.root(), &openings).is_err(),
             "byte {at} flipped"
         );
     }
@@ -634,10 +619,7 @@ fn block_identity_on_formulas_with_constants() {
 fn low_memory_proves_the_same() {
     let f = built(&synth::small_d16v(11));
     let low = Setup::with_memory(&f.circuit, prover::Memory::Low);
-    assert!(
-        low.root() == f.setup.root() && low.ood() == f.setup.ood(),
-        "the same setup commitment"
-    );
+    assert!(low.root() == f.setup.root(), "the same setup commitment");
     let mut files = Setup::with_memory(&f.circuit, prover::Memory::Low);
     files
         .map_files(&std::env::temp_dir())
@@ -720,14 +702,7 @@ fn the_interface_example() {
     assert_eq!(claims_hold(&proved, &f.setup), [true; 3]);
     let (reduced, roots, openings) = open(proved, &f.setup);
     assert_eq!(
-        verify_openings(
-            f.circuit.log_n,
-            &reduced,
-            &roots,
-            &f.setup.root(),
-            f.setup.ood(),
-            &openings
-        ),
+        verify_openings(f.circuit.log_n, &reduced, &roots, &f.setup.root(), &openings),
         Ok(())
     );
     // The value the port binds, changed: the copy sum is not the public side's, and the claim on `Q` is false.
@@ -915,8 +890,8 @@ fn the_copy_sum_from_the_layout() {
     }
 }
 
-/// π1's claims for a small circuit: five claims of the real ones' kinds (each its root, out-of-domain answer, point
-/// and value: the two roots, constants, elements).
+/// π1's claims for a small circuit: five claims of the real ones' kinds (each its root, point and value: the two
+/// roots, constants, elements).
 fn small_pi1() -> Vec<Vec<CallWord>> {
     let c = |b: u8| CallWord::Const([b; 32]);
     // A root's tail word: its last 8 bytes on top.
@@ -940,7 +915,7 @@ fn contract_checks(design: Design, fold: Fold) {
     deep(move || {
         let f = built_with(&design, fold);
         let pi1 = small_pi1();
-        let inst = Instance::new(&f.circuit, &f.spec, f.setup.root(), f.setup.ood(), &PI1_IV, &pi1);
+        let inst = Instance::new(&f.circuit, &f.spec, f.setup.root(), &PI1_IV, &pi1);
         assert_eq!(inst.iv, f.iv, "the instance's IV is the prover's");
         let recorded = record_verifier(&f.spec);
         let proved = prove(
@@ -967,14 +942,7 @@ fn contract_checks(design: Design, fold: Fold) {
         // The honest proof: the contract checks π1's claims and those the openings prove, declared.
         let (reduced, roots, openings) = open(proved, &f.setup);
         assert_eq!(
-            verify_openings(
-                f.circuit.log_n,
-                &reduced,
-                &roots,
-                &f.setup.root(),
-                f.setup.ood(),
-                &openings
-            ),
+            verify_openings(f.circuit.log_n, &reduced, &roots, &f.setup.root(), &openings),
             Ok(())
         );
         let block = contract::expected_claims(&inst, &recorded, &reduced, &stream);
@@ -989,7 +957,7 @@ fn contract_checks(design: Design, fold: Fold) {
             "the contract's statement is the Rust verifier's"
         );
         // π2's claims are those `pcs_claim::verify_claim` accepted.
-        let pi2 = prover::claims(f.circuit.log_n, &reduced, &roots, &f.setup.root(), f.setup.ood());
+        let pi2 = prover::claims(f.circuit.log_n, &reduced, &roots, &f.setup.root());
         assert_eq!(block[pi1.len()..], pi2[..]);
         assert_eq!(pi2[0].value, F192::from(reduced.witness.1));
         // Every byte of the resolved claim (its lengths, the key, the message) and some of the transcript.

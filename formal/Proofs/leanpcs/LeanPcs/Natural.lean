@@ -199,12 +199,6 @@ theorem run_natural {A : Type} (P : VerifierProgram A) : ∀ s : PcsState,
       · exact hpure _
     · exact hpure _
 
-/-- A monad morphism commutes with the out-of-domain point. -/
-theorem oodPointWith_natural (shape : Shape) (root : Digest320) :
-    φ (oodPointWith π shape root) = oodPointWith (fun x ↦ φ (π x)) shape root := by
-  simp only [oodPointWith, hbind, hpure, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind,
-    keccak256With_natural φ hpure hbind]
-
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with the sponge's seed of an opening. -/
 theorem claimSeedWith_natural (shape : Shape) (commitment : Commitment)
@@ -220,9 +214,8 @@ theorem verifyFoldsWith_natural (shape : Shape) (commitment : Commitment)
       verifyFoldsWith (fun x ↦ φ (π x)) shape commitment claim proof := by
   unfold verifyFoldsWith
   split
-  · simp only [hbind, oodPointWith_natural φ hpure hbind, claimSeedWith_natural φ hpure hbind,
-      run_natural φ hpure hbind]
-    refine bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun r ↦ ?_
+  · simp only [hbind, claimSeedWith_natural φ hpure hbind, run_natural φ hpure hbind]
+    refine bind_congr fun _ ↦ bind_congr fun r ↦ ?_
     split <;> exact hpure _
   · exact hpure _
 
@@ -287,7 +280,7 @@ theorem commit_natural (shape : Shape) (words : Vector K (2 ^ shape.n)) :
     φ (Prover.commit π shape words) = Prover.commit (fun x ↦ φ (π x)) shape words := by
   unfold Prover.commit
   split
-  · simp only [hbind, hpure, buildTreeM_natural φ hpure hbind, oodPointWith_natural φ hpure hbind]
+  · simp only [hbind, hpure, buildTreeM_natural φ hpure hbind]
   · exact hpure _
 
 /-- **A monad morphism commutes with the opening.** -/
@@ -297,29 +290,18 @@ theorem prove_natural {shape : Shape} (committed : Prover.Committed shape)
       Prover.prove (fun x ↦ φ (π x)) committed point := by
   unfold Prover.prove
   split
-  · simp only [hbind, oodPointWith_natural φ hpure hbind, claimSeedWith_natural φ hpure hbind,
-      runFrom_natural φ hpure hbind]
+  · simp only [hbind, claimSeedWith_natural φ hpure hbind, runFrom_natural φ hpure hbind]
   · exact hpure _
 
 /-- A monad morphism commutes with the commitment in the zero-knowledge layout. -/
-theorem zkCommit_natural {k : Nat} (logInvRate : Nat) (data : Vector K (2 ^ k)) :
-    ∀ masks : List (Vector K (2 ^ (k + 2))),
-      φ (Prover.Zk.commit π logInvRate data masks) =
-        Prover.Zk.commit (fun x ↦ φ (π x)) logInvRate data masks
-  | [] => hpure _
-  | masks :: rest => by
-    simp only [Prover.Zk.commit]
-    split
-    · simp only [hpure]
-    · simp only [hbind, commit_natural φ hpure hbind]
-      refine bind_congr fun r ↦ ?_
-      split
-      · simp only [hbind, oodPointWith_natural φ hpure hbind]
-        refine bind_congr fun oodPoint ↦ ?_
-        split
-        · exact hpure _
-        · exact zkCommit_natural logInvRate data rest
-      · exact hpure _
+theorem zkCommit_natural {k : Nat} (logInvRate : Nat) (data : Vector K (2 ^ k))
+    (masks : Vector K (2 ^ (k + 2))) :
+    φ (Prover.Zk.commit π logInvRate data masks) =
+      Prover.Zk.commit (fun x ↦ φ (π x)) logInvRate data masks := by
+  simp only [Prover.Zk.commit]
+  split
+  · simp only [hpure]
+  · exact commit_natural φ hpure hbind _ _ _
 
 /-- A monad morphism commutes with the opening in the zero-knowledge layout. -/
 theorem zkProve_natural {k logInvRate : Nat} (committed : Prover.Committed ⟨k + 2, logInvRate⟩)

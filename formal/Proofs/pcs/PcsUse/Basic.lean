@@ -201,28 +201,13 @@ theorem shakeAbsorbWith_cost : ∀ (n : ℕ) (s : KeccakState) (d : List UInt8),
   | n + 1, _, _ => LeanPcs.Sound.Calls.cost_bind (a := 1) (b := n + 1) (queryPermutation_cost _)
       (fun _ ↦ shakeAbsorbWith_cost n _ _) (by omega)
 
-/-- Keccak-256's absorbing of `n + 1` blocks makes `n + 1` calls. -/
-theorem absorbWith_cost : ∀ (n : ℕ) (s : KeccakState) (d : List UInt8),
-    Common.QueryCostAtMost (absorbWith Common.queryPermutation n s d)
-      Common.permutationCallCost (n + 1)
-  | 0, _, _ => queryPermutation_cost _
-  | n + 1, _, _ => LeanPcs.Sound.Calls.cost_bind (a := 1) (b := n + 1) (queryPermutation_cost _)
-      (fun _ ↦ absorbWith_cost n _ _) (by omega)
-
-/-- **The hashes' costs**: SHAKE256-320 and Keccak-256 over `π` make one call a block. -/
+/-- **The hashes' costs**: SHAKE256-320 over `π` makes one call a block, and `π` one. -/
 theorem hashCost :
     LeanPcs.Sound.Calls.HashCost Common.permutationCallCost
       (Spec.LeanPcs.shake256_320With Common.queryPermutation) Common.queryPermutation :=
   ⟨fun d ↦ LeanPcs.Sound.Calls.cost_bind (b := 0) (shakeAbsorbWith_cost _ _ d)
       (fun _ ↦ LeanPcs.Sound.Calls.cost_pure _ 0) le_rfl,
     queryPermutation_cost⟩
-
-/-- Keccak-256 over `π` makes one call a block. -/
-theorem keccak256With_cost (d : List UInt8) :
-    Common.QueryCostAtMost (keccak256With Common.queryPermutation d)
-      Common.permutationCallCost (LeanPcs.Sound.Calls.blocks d.length) :=
-  LeanPcs.Sound.Calls.cost_bind (b := 0) (absorbWith_cost _ _ d) (fun _ ↦ LeanPcs.Sound.Calls.cost_pure _ 0)
-    le_rfl
 
 /-- **leanPCS's verifier on bytes makes at most `verifierCallBound` calls**, over the model's
 `π`. -/
@@ -235,7 +220,7 @@ theorem verifyBytesWith_cost (logInvRate : ℕ) (bytes proof : List UInt8) :
   · rw [Rpm.queryCostAtMost_permutationCallCost_iff, LeanPcs.verifierReadsInVcv,
       LeanPcs.verifyWith_eq_withHash, LeanPcs.verifyWithHash]
     exact LeanPcs.Sound.Calls.cost_bind
-      (LeanPcs.Sound.Calls.verifyFoldsWithHash_cost hashCost keccak256With_cost _ _ _ _)
+      (LeanPcs.Sound.Calls.verifyFoldsWithHash_cost hashCost _ _ _ _)
       (fun _ ↦ LeanPcs.Sound.Calls.cost_pure _ 0) le_rfl
 
 /-- A frame whose PIOP contract answers nothing is refused. -/
@@ -246,16 +231,6 @@ theorem frameAccepts_none (pso : List Spec.Bytes → Rpm.Comp Spec.Bytes) (data 
   split
   · rfl
   · rfl
-
-/-- A monad morphism `φ` commutes with Keccak-256 on bytes: computed over `π` and mapped by `φ`, it is Keccak-256
-over `φ ∘ π`. -/
-theorem keccak256With_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
-    (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
-    (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
-    (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) (d : Spec.Bytes) :
-    φ (Spec.keccak256With π d) = Spec.keccak256With (fun x ↦ φ (π x)) d := by
-  simp only [Spec.keccak256With, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
-    LeanPcs.Common.keccak256With_natural φ hpure hbind]
 
 /-- A state's rate has 136 bytes. -/
 theorem length_rateBytes (s : Spec.Keccak.KeccakState) : (Spec.rateBytes s).length = 136 := by

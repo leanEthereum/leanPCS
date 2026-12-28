@@ -4,7 +4,7 @@ module
 
 public import PcsUse.Rate.Fresh
 public import Pi1.Rounds.Rbr
-public import PcsUse.OodChain
+public import PcsUse.WordChain
 
 /-!
 # A Fiat–Shamir chain of `n` rounds
@@ -12,16 +12,16 @@ public import PcsUse.OodChain
 π1's verifier (`Spec.Pi1.KeccakChannel`) hashes, for each round `j`, its state (40 bytes) and the stream's bytes read
 since the last draw (round `j`'s **chunk**), and draws the round's challenges from the hash's rate; the next state is
 the rate's first 40 bytes (`stateOfA`); the first state is the hash of the **label** (`name ‖ iv ‖ public input`). A
-**chain specification** (`ChainSpec`) gives, for each round: its chunk's commitment, if any (a shape, a root and an
-out-of-domain answer the chunk names), the values the round-by-round argument reads in it, and its challenges read
+**chain specification** (`ChainSpec`) gives, for each round: its chunk's commitment, if any (a shape and the root the
+chunk names), the values the round-by-round argument reads in it, and its challenges read
 off a rate answer; and the statement a label names.
 
 A round-by-round PIOP on its rounds (`Pi1.Rounds.RbrPiop S.rounds St Words`) reads the opened transcript: each round's
 words under its commitment, its values, its challenges. **`chainBad`**: a message's first rate answer `a` is bad when,
 for some round `j`, the message is a chain message whose `j` previous chain messages and label the evaluations before
 it give (`walk`, by states), and for some choice of words under the commitments the messages name (`choices`: the sole
-candidate of leanPCS's level-0 list that fits the commitment's out-of-domain answer on the point as far as the
-evaluations know it, `survOf`, in each of two readings of the word), `a`'s challenges turn round `j`'s state from lost
+candidate of the word under the root, leanPCS's level `0` being in the unique-decoding regime, `survOf`, in each of
+two readings of the word), `a`'s challenges turn round `j`'s state from lost
 to won. **`card_chainBad_le`**: at most `Σ_(j < n) (Π_(k ≤ j) L k) · B j` answers, `L k` round `k`'s choices (two
 with a commitment, one without) and `B j` the rate answers turning round `j`.
 -/
@@ -39,7 +39,7 @@ abbrev Words : Type := (n : ℕ) × Vector K (2 ^ n)
 structure ChainSpec (St : Type) where
   /-- The rounds, as the round-by-round argument sees them. -/
   rounds : List RoundSpec
-  /-- Round `k`'s commitment named in its chunk: its shape, its root and out-of-domain answer. -/
+  /-- Round `k`'s commitment named in its chunk: its shape and its root. -/
   commit : ℕ → Bytes → Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment)
   /-- The values round `k`'s chunk carries for the round-by-round argument. -/
   values : ℕ → Bytes → List E
@@ -97,23 +97,16 @@ theorem lookupEval_digests (T' : LeanPcs.PermutationTranscript) :
   rw [← pcsEvaluations_eq_map]
   rfl
 
-/-- **The rate answers' kit** (`PcsUse.Ood.Kit`): a rate answer's digest, the transcript's rate evaluations. -/
-def rateKit : PcsUse.Ood.Kit RateAns where
-  dig := RateAns.digest
-  evals := rateEvals
-  look := ansOf
-  look_eq _ _ := lookupEval_map _ _ _
-  answersOf_eq T := (lookupEval_digests T).symm
-
-/-- **The words the extractor may read under a commitment**, as far as `H` answers (`PcsUse.Ood.survOf`). -/
+/-- **The words the extractor may read under a commitment**, as far as `H` answers (`PcsUse.Words.survOf`): the sole
+candidate of the word under its root, in each of two readings. -/
 noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
     Set (Vector K (2 ^ shape.n)) :=
-  PcsUse.Ood.survOf rateKit shape H cm
+  PcsUse.Words.survOf shape (ansOf H) cm.root
 
 /-- **At most two words under a commitment.** -/
 theorem survOf_facts (shape : Spec.LeanPcs.Shape) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
     (survOf shape H cm).Finite ∧ (survOf shape H cm).ncard ≤ 2 :=
-  PcsUse.Ood.survOf_facts rateKit shape H cm
+  PcsUse.Words.survOf_facts shape (ansOf H) cm.root
 
 /-- **Round `k`'s choices of words**, its chunk `chunk`: the words under the commitment it names (`survOf`), none
 without a commitment. -/

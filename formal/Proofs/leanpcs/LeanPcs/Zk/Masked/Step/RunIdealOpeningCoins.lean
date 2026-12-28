@@ -26,7 +26,7 @@ public import LeanPcs.Zk.Step.RunIdealOpeningCoins
 The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
 `LeanPcs.Zk.Step.RunIdealOpeningCoins`'s, which this module imports.
 
-`idealDriver_coins_le_proved`, step S5c of the opening from a fresh start
+`idealDriver_coins_le_proved`, step S4c of the opening from a fresh start
 (`RunIdealOpening.lean`): in the ideal driver's run of the script of an
 opening, the challenges of level `0` are six uniform fold challenges and positions of the law
 `zkQueries`.
@@ -241,62 +241,56 @@ end IdealRun
 
 /-! ## The opening -/
 
-/-- The state of the opening's run after the batching challenge. -/
-theorem sampledDriver_openDriver (n logInvRate : Nat) (levels : Array (Array Digest320))
-    (commitment : Commitment) (p : Vector E n) (v : E) (z : List E) (seed state : KeccakState)
-    (ε : E) :
-    sampledDriver (openDriver L n logInvRate levels commitment p v z seed) ε state =
+/-- The first state of the opening's run. -/
+theorem openDriver_eq (n logInvRate : Nat) (levels : Array (Array Digest320)) (p : Vector E n)
+    (v : E) (seed : KeccakState) :
+    openDriver L n logInvRate levels p v seed =
       ⟨stopInK 0 Spec.Verifier.Whir.initialFold
           (Spec.LeanPcs.whirLevels (n + 2) (((zkLevels n logInvRate).head?.map (·.whir.fold)).getD 0)
-            (fun x ↦ eqEval (L.point p).toList x + ε * eqEval z x) 0 (zkLevels n logInvRate)
-            ⟨v + ε * commitment.oodValue, [], []⟩),
-        ⟨state, [], none⟩,
+            (fun x ↦ eqEval (L.point p).toList x) 0 (zkLevels n logInvRate) ⟨v, [], []⟩),
+        ⟨seed, [], none⟩,
         [(⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩, (⟨n + 2, logInvRate⟩ : Shape).lanes)],
-        [], [], [⟨.sample, ε⟩], false, false, false⟩ := rfl
+        [], [], [], false, false, false⟩ := rfl
 
 /-- **The challenges read are a view**: if the fold challenges `a` first meet `K` at `j`, the
-event read at `ε`, the first `j + 1` of `a` and any later challenges, with no position; otherwise
-read at `ε`, `a` and any later challenges with the positions `qs`: either way the event holds at a
-view (`StopView`) of `ε`, `a` and `qs`. -/
-theorem exists_stopView_of_read (B : Level0Coins → Prop) (ε : E) (a : Fin Spec.Verifier.Whir.initialFold → E)
-    (qs : List Nat)
+event read at the first `j + 1` of `a` and any later challenges, with no position; otherwise read
+at `a` and any later challenges with the positions `qs`: either way the event holds at a view
+(`StopView`) of `a` and `qs`. -/
+theorem exists_stopView_of_read (B : Level0Coins → Prop)
+    (a : Fin Spec.Verifier.Whir.initialFold → E) (qs : List Nat)
     (h : match (List.ofFn a).findIdx? (fun x ↦ inK x) with
-      | none => ∃ cs', coinsEvent B ([ε] ++ List.ofFn a ++ cs') qs
-      | some j => ∃ cs', coinsEvent B ([ε] ++ (List.ofFn a).take (j + 1) ++ cs') []) :
-    ∃ c, StopView ⟨ε, List.ofFn a, qs⟩ c ∧ B c := by
+      | none => ∃ cs', coinsEvent B ([] ++ List.ofFn a ++ cs') qs
+      | some j => ∃ cs', coinsEvent B ([] ++ (List.ofFn a).take (j + 1) ++ cs') []) :
+    ∃ c, StopView ⟨List.ofFn a, qs⟩ c ∧ B c := by
   split at h
   · rename_i hfind
     obtain ⟨cs', h⟩ := h
-    rw [coinsEvent_append] at h
+    rw [List.nil_append, coinsEvent_append] at h
     exact ⟨_, stopView_of_none hfind, h⟩
   · rename_i j hfind
     obtain ⟨cs', h⟩ := h
     have hj : j < Spec.Verifier.Whir.initialFold := by
       have := (List.findIdx?_eq_some_iff_findIdx_eq.mp hfind).1
       rwa [List.length_ofFn] at this
-    have h' : B ⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Spec.Verifier.Whir.initialFold, []⟩ := h
-    refine ⟨⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Spec.Verifier.Whir.initialFold, []⟩,
-      stopView_of_some (coins := ⟨ε, List.ofFn a, _⟩) hfind rfl ?_ rfl, h'⟩
+    have h' : B ⟨((List.ofFn a).take (j + 1) ++ cs').take Spec.Verifier.Whir.initialFold, []⟩ := h
+    refine ⟨⟨((List.ofFn a).take (j + 1) ++ cs').take Spec.Verifier.Whir.initialFold, []⟩,
+      stopView_of_some (coins := ⟨List.ofFn a, _⟩) hfind ?_ rfl, h'⟩
     show (((List.ofFn a).take (j + 1) ++ cs').take Spec.Verifier.Whir.initialFold).take (j + 1) =
       (List.ofFn a).take (j + 1)
     rw [List.take_take, Nat.min_eq_left (by omega)]
     exact List.take_left' (by rw [List.length_take, List.length_ofFn]; omega)
 
-/-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view (`StopView`) of
-six uniform fold challenges and positions of the law `zkQueries`. -/
+/-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view
+(`StopView`) of six uniform fold challenges and positions of the law `zkQueries`. -/
 theorem idealDriver_coins_le_proved {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) (levels : Array (Array Digest320))
-    (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
-    (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
-    (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
-    (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-      choice.logInvRate (L.point p).toList z table = .query .sample rest)
-    (hz : z.length = choice.n + 2) (B : Vector E choice.n → List E → Level0Coins → Prop) :
-    Pr{let w ← ((rest ε).interp (driveIdeal fun _ ↦ (0, []))).run
-        (sampledDriver (openDriver L choice.n choice.logInvRate levels commitment p v z seed) ε
-          state)}[B p z (coinsOf w.2.heard)] ≤
+    (p : Vector E choice.n) (v : E) (seed : KeccakState) (table : Vector K (2 ^ (choice.n + 2)))
+    (B : Vector E choice.n → Level0Coins → Prop) :
+    Pr{let w ← ((tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
+          choice.logInvRate (L.point p).toList table).interp (driveIdeal fun _ ↦ (0, []))).run
+        (openDriver L choice.n choice.logInvRate levels p v seed)}[B p (coinsOf w.2.heard)] ≤
       Pr{let b ← idealCoins choice.logInvRate
-          (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] := by
+          (fun p coins ↦ ∃ c, StopView coins c ∧ B p c) p}[b] := by
   obtain ⟨first, tail, hl, hfold, -, -, htail⟩ := ladder_zkValid hvalid.zk
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
   obtain rfl : fold = Spec.Verifier.Whir.initialFold := hfold
@@ -308,49 +302,29 @@ theorem idealDriver_coins_le_proved {choice : EnvChoice L}
     simp only [zkHeight, hzl, List.head?_cons, Option.map_some, Option.getD_some]
   -- the script follows the program until it ends
   have hwf : WeakFollows
-      (stopScript 1 Spec.Verifier.Whir.initialFold
+      (stopScript 0 Spec.Verifier.Whir.initialFold
         (proveWhir (⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2)
-          table.toArray (L.point p).toList z))
-      (stopInK 1 Spec.Verifier.Whir.initialFold
-        (Spec.LeanPcs.verifyWhir (⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2)
-          (L.point p).toList v z commitment.oodValue))
+          table.toArray (L.point p).toList))
+      (stopInK 0 Spec.Verifier.Whir.initialFold
+        (Spec.LeanPcs.verifyWhir (⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail)
+          (choice.n + 2) (L.point p).toList v))
       [(levelHeight (choice.n + 2) ⟨Spec.Verifier.Whir.initialFold, rate, queries⟩,
         stackWordFast (choice.n + 2) choice.logInvRate table.toArray)] :=
     weakFollows_stopScript _ _ _ _ _
-      (proveWhir_weakFollows (shape := ⟨choice.n + 2, choice.logInvRate⟩) hvalid.zk.1 hl table _ _
-        (by simp) hz v commitment.oodValue)
-  obtain ⟨k0, hk0⟩ : ∃ k0 : E → Script Unit,
-      proveWhir (⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2) table.toArray
-        (L.point p).toList z = Script.sample k0 := ⟨_, rfl⟩
-  have hstopS : stopScript 1 Spec.Verifier.Whir.initialFold (Script.sample k0) =
-      Script.sample fun c ↦ stopScript 0 Spec.Verifier.Whir.initialFold (k0 c) := rfl
-  rw [hk0, hstopS, verifyWhir_eq_sample] at hwf
-  have hwf' : ∀ c : E, WeakFollows (stopScript 0 Spec.Verifier.Whir.initialFold (k0 c))
-      (stopInK 0 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.whirLevels (choice.n + 2)
-        (((⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail : List Level).head?.map
-          (·.whir.fold)).getD 0)
-        (fun x ↦ eqEval (L.point p).toList x + c * eqEval z x) 0
-        (⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail)
-        ⟨v + c * commitment.oodValue, [], []⟩))
-      [(levelHeight (choice.n + 2) ⟨Spec.Verifier.Whir.initialFold, rate, queries⟩,
-        stackWordFast (choice.n + 2) choice.logInvRate table.toArray)] := hwf
-  rw [tableMoves, hzl, hk0, hstopS] at hrest
-  simp only [Script.moves] at hrest
-  injection hrest with _ hrest
-  subst hrest
+      (proveWhir_weakFollows (shape := ⟨choice.n + 2, choice.logInvRate⟩) hvalid.zk.1 hl table _
+        (by simp) v)
   -- the run is within the bound of the levels
-  have key := idealRun_le_walkBound (coinsEvent (B p z)) (endValue (coinsEvent (B p z)))
-    (one_le_endValue _) _ (stopScript 0 Spec.Verifier.Whir.initialFold (k0 ε)) _ state [] _ [] []
-    [⟨.sample, ε⟩] false (pure none) (hwf' ε) (.inl rfl)
+  have key := idealRun_le_walkBound (coinsEvent (B p)) (endValue (coinsEvent (B p)))
+    (one_le_endValue _) _ _ _ seed [] _ [] [] [] false (pure none) hwf (.inl rfl)
     (show [(levelHeight (choice.n + 2) ⟨Spec.Verifier.Whir.initialFold, rate, queries⟩,
         stackWordFast (choice.n + 2) choice.logInvRate table.toArray)].map (·.1) =
       [((⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩ : Tree),
         (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)].map (·.1.height) by
       simp [hheight])
   rw [pure_bind] at key
-  rw [sampledDriver_openDriver, hzl]
-  refine (key.trans (walkBound_stop_whirLevels_le _ _ _ _ ⟨Spec.Verifier.Whir.initialFold, rate, queries⟩ _ _
-    htail _ rfl _ _)).trans ?_
+  rw [openDriver_eq, tableMoves, hzl]
+  refine (key.trans (walkBound_stop_whirLevels_le _ _ _ _
+    ⟨Spec.Verifier.Whir.initialFold, rate, queries⟩ _ _ htail _ rfl _ _)).trans ?_
   -- the positions are those of `zkQueries`, and the challenges read are a view
   have hzq : zkQueries choice.n choice.logInvRate =
       (fun r : Option (List Nat) ↦ (r.getD []).map
@@ -360,7 +334,7 @@ theorem idealDriver_coins_le_proved {choice : EnvChoice L}
   rw [idealCoins, hzq]
   simp only [bind_pure_comp, Functor.map_map]
   refine prEvent_bind_mono _ _ _ fun a ↦ prEvent_mono _ _ _ fun r ↦ ?_
-  exact exists_stopView_of_read (B p z) ε a _
+  exact exists_stopView_of_read (B p) a _
 
 end LeanPcs.Zk.Masked
 

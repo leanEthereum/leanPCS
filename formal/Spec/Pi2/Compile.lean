@@ -302,7 +302,7 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
   let mut claims : Array ClaimRec := #[]
   for (ci, k) in hashedClaims.zipIdx do
     let words := callWords.getD ci #[]
-    let n := words.size - 4
+    let n := words.size - 3
     let mut message : Array Bit := constantBits (Frame.tag32 Frame.claimTag) ++ constantBits [1, n.toUInt8]
     let mut frees : Array FreeElem := #[]
     for (w, wk) in words.zipIdx do

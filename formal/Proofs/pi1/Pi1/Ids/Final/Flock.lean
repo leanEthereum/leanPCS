@@ -73,7 +73,7 @@ structure Rec4Cut (n0 κ nV np : ℕ) (x0 : UMsg × List E) (M : Done) (y v : UM
   zero_fits : x0.1.Fits ⟨true, n0, 3⟩
   zero_chals : x0.2.length = 4
   flock_fits : DoneFits (kRoundsMid κ) M
-  c2_fits : y.1.Fits ⟨true, 65, 4⟩
+  c2_fits : y.1.Fits ⟨true, 64, 4⟩
   c2_chals : y.2.length = 5
   values_fits : v.1.Fits ⟨false, nV, 3⟩
   values_chals : v.2.length = 4
@@ -83,7 +83,7 @@ structure Rec4Cut (n0 κ nV np : ℕ) (x0 : UMsg × List E) (M : Done) (y v : UM
 theorem rec4_cut {n0 κ nV np : ℕ} (done : Done) (hd : DoneFits (rec4Rounds n0 κ nV np) done) :
     ∃ x0 M y v B, done = x0 :: (M ++ y :: v :: B) ∧ Rec4Cut n0 κ nV np x0 M y v B := by
   have e : rec4Rounds n0 κ nV np = ⟨true, n0, 3⟩ :: (kRoundsMid κ ++
-      (⟨true, 65, 4⟩ :: ⟨false, nV, 3⟩ :: (List.replicate np ⟨false, 8, 0⟩ ++ [⟨false, 2, 0⟩]))) := by
+      (⟨true, 64, 4⟩ :: ⟨false, nV, 3⟩ :: (List.replicate np ⟨false, 8, 0⟩ ++ [⟨false, 2, 0⟩]))) := by
     simp [rec4Rounds]
   rw [e] at hd
   rcases done with _ | ⟨⟨m0, c0⟩, rest⟩
@@ -136,8 +136,8 @@ theorem doneFits_fdD {n0 κ nV np : ℕ} (done : Done) (hd : DoneFits (rec4Round
   rw [take_cut x0 M y v B hM, roundAt_cut_c2 x0 M y v B hM, roundAt_cut_v x0 M y v B hM]
   refine doneFits_append _ _ _ _ ⟨⟨rfl, rfl⟩, rfl, doneFits_strip _ _ (root_kRoundsMid κ) hc.flock_fits⟩ ?_
   refine ⟨⟨rfl, ?_⟩, ?_, trivial⟩
-  · have h65 : y.1.2.length = 65 := hc.c2_fits.2
-    simp only [List.length_take, h65]
+  · have h64 : y.1.2.length = 64 := hc.c2_fits.2
+    simp only [List.length_take, h64]
     rfl
   · simp only [List.length_append, List.length_drop, hc.c2_chals, hc.values_chals]
 
@@ -161,7 +161,7 @@ theorem kProg3_zeros (κ : ℕ) (d : Done) (msg : UMsg) :
 
 /-- **Flock's zero in a completed run vanishes**: π1-rec3's Flock zero on `fdD` is the run's `C2`-round zero. -/
 theorem zerosVanish_fdD (S : Shape) (pw : List E) (done : Done) (tl : List E) {np nV : ℕ}
-    (hd : DoneFits (rec4Rounds 7 (kappa S) nV np) done) (hz : (prog S pw).ZerosVanish done tl) :
+    (hd : DoneFits (rec4Rounds 6 (kappa S) nV np) done) (hz : (prog S pw).ZerosVanish done tl) :
     (Pi1.Flock.Keccak.kProg3 (kappa S)).ZerosVanish (fdD (kappa S) done) [] := by
   set κ := kappa S with hκ
   have hl := DoneFits.length_eq hd

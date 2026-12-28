@@ -147,7 +147,7 @@ theorem heights_sha3_le (shape : Shape) (hs : shape ∈ shapes) : shape.heights.
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;> decide
 
-/-- **The writer before `C2`'s commitment**: the row counts, `C1`'s root and answer, the bus's draw, Flock. -/
+/-- **The writer before `C2`'s commitment**: the row counts, `C1`'s root, the bus's draw, Flock. -/
 theorem wcost_front (shape : Shape) (program : Spec.KeccakVm.Program) (trace : Trace) (z : Array K)
     (c1 : Spec.LeanPcs.Commitment) (hrows : trace.shape.tableRows.length = 6) :
     WCost (front Rpm.queryPermutation shape program trace z c1)
@@ -156,7 +156,7 @@ theorem wcost_front (shape : Shape) (program : Spec.KeccakVm.Program) (trace : T
   unfold front
   refine WCost.mono (wcost_bind (wcost_forIn _ (S := 0) (W := 4) (C := 0) (fun a b ↦ ?row) _ _) fun _ ↦
     wcost_bind (wcost_sendRoot _ (le_of_eq (Pi1.Bytes.length_digestBytes _))) fun _ ↦
-    wcost_bind (wcost_send _) fun _ ↦ wcost_bind (wcost_sampleWideW _) (fun bus ↦ ?tail)
+    wcost_bind (wcost_sampleWideW _) (fun bus ↦ ?tail)
       (S2 := keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0 + 11)
       (W2 := 48 * (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0) + 2160) (C2 := 0)) ?_ ?_ ?_
   case row => exact (wcost_bind (wcost_sendInteger a 4) fun _ ↦ wcost_pure _)

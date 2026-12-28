@@ -8,15 +8,15 @@
 //! random streams at `2^13` to `2^24` rows (v5p takes `2^14` to `2^23`), an honest plain proof on `small14` and its
 //! stream with each scalar changed.
 //!
-//! - `R log_rows index_root index_ood msg LEN s_1 .. s_LEN VERDICT`: the reduction alone
-//!   ([`v5z::verifier::verify`]) on a raw stream, `VERDICT` = `REJECT` or `ACCEPT wroot wood troot tood CLAIM CLAIM
-//!   CLAIM` (the witness, wiring and copy claims, `CLAIM` = `npoints p_1 .. value`). Random 11-scalar streams (and a
-//!   few of other lengths, or with a root's first scalar whose `c2` is nonzero) at `2^12` to `2^23` rows (v5z takes
-//!   `2^14` to `2^22`), and the honest proofs' streams.
+//! - `R log_rows index_root msg LEN s_1 .. s_LEN VERDICT`: the reduction alone ([`v5z::verifier::verify`]) on a raw
+//!   stream, `VERDICT` = `REJECT` or `ACCEPT wroot troot CLAIM CLAIM CLAIM` (the witness, wiring and copy claims,
+//!   `CLAIM` = `npoints p_1 .. value`). Random 9-scalar streams (and a few of other lengths, or with a root's first
+//!   scalar whose `c2` is nonzero) at `2^12` to `2^23` rows (v5z takes `2^14` to `2^22`), and the honest proofs'
+//!   streams.
 //! - `P`: whole proofs (`R`'s head, then the three openings, witness / wiring / copy, then `ACCEPT` or `REJECT`, the
 //!   Rust verifier's verdict on them): the honest proof on `small14` and its tampered variants (each asserted
 //!   rejected); with `--full`, also on the membership circuit.
-//! - `I name log_rows used_rows n_inputs index_root index_ood`: v5z's index commitment of a circuit.
+//! - `I name log_rows used_rows n_inputs index_root`: v5z's index commitment of a circuit.
 //! - `K name variant terms resolved doubles unseeded double_poles`: [`half::peel`]'s counts, [`half::seeded`] and
 //!   [`half::double_poles`] on the wiring `padded` ([`half::padded_sigma`]) or `plain` (the circuit's own `σ`).
 //! - `Q name ninputs inputbytes.. seed key LEN stream.. OPENING OPENING OPENING`: the honest prover: its input bits
@@ -24,9 +24,9 @@
 //!   it, the reduction's stream it sends, and the three openings [`open`] makes (witness / wiring / copy) in `P`'s
 //!   form, which the Lean prover must reproduce exactly.
 //! - `C key stream count w_1 .. w_count`: [`layout::random_fill`]`(key, stream)`'s first `count` words.
-//! - `F log_rows index_root index_ood INPUT VERDICT`: the PIOP contract's function (`crates/membership/evm`'s
+//! - `F log_rows index_root INPUT VERDICT`: the PIOP contract's function (`crates/membership/evm`'s
 //!   `v5z::contract`, which its tests check equal to this) on the input `claim ‖ transcript` (hex), `VERDICT` =
-//!   `REJECT` or `ACCEPT statement`: the input of 322 bytes, the claim's lengths `32, 40`, the statement and proof
+//!   `REJECT` or `ACCEPT statement`: the input of 274 bytes, the claim's lengths `32, 40`, the statement and proof
 //!   it holds ([`frame_verdict`]: the `piop_key` empty), [`verify`], then `pcs_statement` of the three claims. The
 //!   random streams' inputs (a random PIOP address), with a header, a key, a length broken; the honest proofs'.
 //!
@@ -83,9 +83,8 @@ fn claim_tokens(out: &mut String, claim: &Claim) {
 fn head(out: &mut String, tag: &str, log_rows: usize, index: &Commitment, statement: &Statement, stream: &[F192]) {
     write!(
         out,
-        "{tag} {log_rows} {} {} {} {}",
+        "{tag} {log_rows} {} {} {}",
         hex_hash(&index.root),
-        hex_e(index.ood),
         hex_hash(&statement.msg),
         stream.len()
     )
@@ -112,7 +111,7 @@ fn reduction_line(
         Ok((commitments, claims)) => {
             out.push_str(" ACCEPT");
             for c in [commitments.witness, commitments.table] {
-                write!(out, " {} {}", hex_hash(&c.root), hex_e(c.ood)).unwrap();
+                write!(out, " {}", hex_hash(&c.root)).unwrap();
             }
             for claim in [&claims.witness, &claims.wiring, &claims.copy] {
                 claim_tokens(&mut out, claim);
@@ -145,19 +144,18 @@ fn frame_input(statement: &Statement, stream: &[F192]) -> Option<Vec<u8>> {
 }
 
 /// The PIOP contract's function (`evm::v5z`'s `parse`, the entry's checks, [`verify`], `pcs_statement`): the
-/// statement it returns, or `None` where it reverts. The transcript from byte 74: `W`'s root and answer, `T`'s, then
-/// the five revealed values.
+/// statement it returns, or `None` where it reverts. The transcript from byte 74: `W`'s root, `T`'s, then the five
+/// revealed values.
 fn frame_verdict(log_rows: usize, index: &Commitment, input: &[u8]) -> Option<[u8; 40]> {
-    if input.len() != 322 || input[..2] != [32, 40] {
+    if input.len() != 274 || input[..2] != [32, 40] {
         return None;
     }
     let scalar = |at: usize| element_of(input[at..at + 24].try_into().unwrap());
     let mut stream = Vec::new();
-    for at in [74, 138] {
+    for at in [74, 114] {
         stream.extend(root_halves(input[at..at + 40].try_into().unwrap()));
-        stream.push(scalar(at + 40));
     }
-    stream.extend((0..5).map(|i| scalar(202 + 24 * i)));
+    stream.extend((0..5).map(|i| scalar(154 + 24 * i)));
     let statement = Statement {
         piop: input[2..34].try_into().unwrap(),
         msg: input[34..74].try_into().unwrap(),
@@ -174,12 +172,7 @@ fn frame_line(log_rows: usize, index: &Commitment, input: &[u8]) -> String {
         Some(statement) => format!("ACCEPT {}", hex_hash(&statement)),
         None => "REJECT".into(),
     };
-    format!(
-        "F {log_rows} {} {} {} {verdict}",
-        hex_hash(&index.root),
-        hex_e(index.ood),
-        hex_hash(input)
-    )
+    format!("F {log_rows} {} {} {verdict}", hex_hash(&index.root), hex_hash(input))
 }
 
 /// `F` lines of a statement and a stream: its input, and with its header, its key or its length broken.
@@ -249,15 +242,13 @@ fn tampered(honest: &Whole) -> Vec<(&'static str, Whole)> {
     };
     add("value", &|w| w.stream[stream::ROW_VALUES] += F192::ONE);
     add("next", &|w| w.stream[stream::NEXT] += F192::Y);
-    add("table ood", &|w| w.stream[stream::TABLE_OOD] += F192::ONE);
+    add("table root", &|w| w.stream[stream::TABLE_ROOT + 1] += F192::ONE);
     add("witness root", &|w| w.stream[stream::WITNESS_ROOT].c0 ^= 1);
-    add("witness ood", &|w| w.stream[stream::WITNESS_OOD].c1 ^= 1);
     add("root's first scalar past 128 bits", &|w| {
         w.stream[stream::TABLE_ROOT].c2 = 1
     });
     add("statement", &|w| w.statement.msg[3] ^= 0x10);
     add("index root", &|w| w.index.root[39] ^= 1);
-    add("index ood", &|w| w.index.ood += F192::ONE);
     add("opening's first byte", &|w| w.openings[0][0] ^= 1 << 7);
     add("opening's middle byte", &|w| {
         let at = w.openings[1].len() / 2;
@@ -301,12 +292,11 @@ fn toy() -> Circuit {
 /// An `I` line: a circuit's size, its inputs and v5z's index commitment, which the Lean builder must reproduce.
 fn index_line(name: &str, circuit: &Circuit, commitment: &Commitment) -> String {
     format!(
-        "I {name} {} {} {} {} {}",
+        "I {name} {} {} {} {}",
         circuit.log_rows,
         circuit.used_rows,
         circuit.inputs.len(),
-        hex_hash(&commitment.root),
-        hex_e(commitment.ood)
+        hex_hash(&commitment.root)
     )
 }
 
@@ -484,7 +474,6 @@ fn plain_lines() -> Vec<String> {
         for case in 0..6 {
             let index = Commitment {
                 root: random_hash(&mut rng),
-                ood: random_e(&mut rng),
             };
             let statement = Statement {
                 msg: random_hash(&mut rng),
@@ -549,7 +538,6 @@ fn main() {
         for case in 0..count {
             let index = Commitment {
                 root: random_hash::<40>(&mut rng),
-                ood: random_e(&mut rng),
             };
             let statement = Statement {
                 msg: random_hash(&mut rng),

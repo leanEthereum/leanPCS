@@ -21,7 +21,7 @@ open Security
 namespace Pi1.Sound.Link
 
 open Spec Spec.Pi1 Spec.Field Spec.Keccak Pi1.Rounds Pi1.Sound.Code
-open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
+open PcsUse (Always always_bind always_pure always_map)
 open Security.Frame (recorded)
 
 /-- A computation's calls at most `n`. -/
@@ -54,13 +54,6 @@ theorem calls_bind_always {α β : Type} :
 
 /-! ## The sponges -/
 
-theorem absorbWith_calls : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
-    Calls (Spec.Keccak.absorbWith Rpm.queryPermutation n s d) (n + 1)
-  | 0, _, _ => ⟨le_rfl, fun _ ↦ trivial⟩
-  | n + 1, s, d => by
-    rw [show n + 1 + 1 = 1 + (n + 1) by omega]
-    exact calls_bind ⟨le_rfl, fun _ ↦ trivial⟩ fun s' ↦ absorbWith_calls n s' _
-
 theorem spongeAbsorbWith_calls (t : UInt8) : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
     Calls (Spec.Chain.spongeAbsorbWith Rpm.queryPermutation t n s d) (n + 1)
   | 0, _, _ => ⟨le_rfl, fun _ ↦ trivial⟩
@@ -86,13 +79,6 @@ theorem always_chainStateWith_length (d : Bytes) :
   exact always_map ((PcsUse.always_true _).mono fun s _ ↦ by
     rw [List.length_take, PcsUse.length_rateBytes]
     rfl)
-
-/-- `keccak256With` makes one call a block of the input. -/
-theorem keccak256With_calls (d : Bytes) :
-    Calls (Spec.keccak256With Rpm.queryPermutation d) (LeanPcs.Sound.Calls.blocks d.length) := by
-  unfold Spec.keccak256With Spec.Keccak.keccak256With
-  rw [calls_map_iff, ← Nat.add_zero (LeanPcs.Sound.Calls.blocks _)]
-  exact calls_bind (absorbWith_calls _ _ _) fun _ ↦ trivial
 
 /-! ## Reads and checks make no call -/
 
@@ -221,10 +207,8 @@ theorem free0_check {α : Type} (a : α) :
 
 /-- **π1's verifier's calls**: the contract's IV, the seed, and the rounds' of the chain program its reduction is,
 on public inputs of 32 bytes and the deployed program IV. -/
-theorem length_commitment_bytes (c : Spec.LeanPcs.Commitment) : c.bytes.length = 64 := by
-  rw [Spec.LeanPcs.Commitment.bytes, List.length_append, Pi1.Bytes.length_digestBytes,
-    Pi1.Bytes.elementBytes_eq_scalarBytes,
-    Pi1.Bytes.length_scalarBytes]
+theorem length_commitment_bytes (c : Spec.LeanPcs.Commitment) : c.bytes.length = 40 := by
+  rw [Spec.LeanPcs.Commitment.bytes, Pi1.Bytes.length_digestBytes]
 
 /-- **π1's verifier's calls**: the contract's IV and the seed (one block each), and the rounds' of the chain program
 its reduction is, on public inputs of 32 bytes, the deployed program IV, at six tables. -/

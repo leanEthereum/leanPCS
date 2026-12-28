@@ -23,7 +23,7 @@ import VCVio.EvalDist.Monad.Basic
 hashes to digests `D` on lanes and permutes lane states (`CallsOf D`). A `SpongeKit D Dg E` holds
 what relates the two: the padding, the bijections of the states and of the digests, the initial
 state and the non-final blocks. Keccak-256 is one (`keccakKit`, `RomRelabel.lean`), and
-leanPCS's SHAKE256-320 with Keccak-256 another (`LeanPcs.pcsKit`).
+leanPCS's SHAKE256-320 with the chain's hash another (`LeanPcs.pcsKit`).
 
 For a kit `K`:
 

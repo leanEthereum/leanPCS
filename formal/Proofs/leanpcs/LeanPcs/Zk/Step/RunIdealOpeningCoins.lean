@@ -24,7 +24,7 @@ script of an opening, the challenges of level `0` are six uniform fold challenge
   level, the positions that `sampleQueries` gives on uniform challenges, and no opening of the
   committed matrix `0` after that level (`noZero_whirLevels`). The program is worth, at its end,
   one if more challenges make the event hold and zero otherwise (`endValue`).
-* **The opening** (`verifyWhir_eq_sample`, `coinsEvent`, `stopView_of_none`, `stopView_of_some`).
+* **The opening** (`coinsEvent`, `stopView_of_none`, `stopView_of_some`).
 -/
 
 @[expose] public section
@@ -902,28 +902,18 @@ theorem walkBound_stop_whirLevels_le (Ev : List E → List Nat → Prop) (logN l
 
 /-! ## The opening -/
 
-/-- The verifier's program of the opening samples the batching challenge, then runs the
-levels. -/
-theorem verifyWhir_eq_sample (levels : List Level) (n : Nat) (point : List E) (value : E)
-    (oodPoint : List E) (oodValue : E) :
-    Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue =
-      .sample fun e ↦ Spec.LeanPcs.whirLevels n ((levels.head?.map (·.whir.fold)).getD 0)
-        (fun x ↦ eqEval point x + e * eqEval oodPoint x) 0 levels
-        ⟨value + e * oodValue, [], []⟩ := rfl
-
 /-- **An event of the challenges of level `0`, as an event of the challenges and of the positions
-opened in the committed matrix `0`**: the first challenge, the next six and the positions. -/
+opened in the committed matrix `0`**: the first six challenges and the positions. -/
 def coinsEvent (B : Level0Coins → Prop) (cs : List E) (qs : List Nat) : Prop :=
-  B ⟨cs.headD 0, (cs.drop 1).take Spec.Verifier.Whir.initialFold, qs⟩
+  B ⟨cs.take Spec.Verifier.Whir.initialFold, qs⟩
 
-/-- The event at challenges that start with the batching challenge and the fold challenges of
-the first level. -/
-theorem coinsEvent_append (B : Level0Coins → Prop) (ε : E) (a : Fin Spec.Verifier.Whir.initialFold → E)
+/-- The event at challenges that start with the fold challenges of the first level. -/
+theorem coinsEvent_append (B : Level0Coins → Prop) (a : Fin Spec.Verifier.Whir.initialFold → E)
     (t : List E) (qs : List Nat) :
-    coinsEvent B ([ε] ++ List.ofFn a ++ t) qs = B ⟨ε, List.ofFn a, qs⟩ := by
+    coinsEvent B (List.ofFn a ++ t) qs = B ⟨List.ofFn a, qs⟩ := by
   have h : (List.ofFn a ++ t).take Spec.Verifier.Whir.initialFold = List.ofFn a :=
     List.take_left' (by simp)
-  show B ⟨ε, (List.ofFn a ++ t).take Spec.Verifier.Whir.initialFold, qs⟩ = _
+  show B ⟨(List.ofFn a ++ t).take Spec.Verifier.Whir.initialFold, qs⟩ = _
   rw [h]
 
 /-- **The view of fresh challenges with no fold challenge in `K`** is the challenges. -/
@@ -931,14 +921,14 @@ theorem stopView_of_none {coins : Level0Coins}
     (h : coins.alphas.findIdx? (fun x ↦ inK x) = none) : StopView coins coins := by
   simp only [StopView, h]
 
-/-- **A view of fresh challenges with a fold challenge in `K`**: the batching challenge, the
-fold challenges up to the first in `K`, and no position. -/
+/-- **A view of fresh challenges with a fold challenge in `K`**: the fold challenges up to the
+first in `K`, and no position. -/
 theorem stopView_of_some {coins c : Level0Coins} {j : Nat}
-    (h : coins.alphas.findIdx? (fun x ↦ inK x) = some j) (hε : c.epsilon = coins.epsilon)
+    (h : coins.alphas.findIdx? (fun x ↦ inK x) = some j)
     (hα : c.alphas.take (j + 1) = coins.alphas.take (j + 1)) (hq : c.queries = []) :
     StopView coins c := by
   simp only [StopView, h]
-  exact ⟨hε, hα, hq⟩
+  exact ⟨hα, hq⟩
 
 end LeanPcs.Zk
 

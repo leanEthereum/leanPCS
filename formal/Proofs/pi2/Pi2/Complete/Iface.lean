@@ -70,12 +70,10 @@ def headOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stream
     let run : ChanM Id Head := do
       let (scalars, hashes, publicRoots) ← readPublic inst.spec.reads (statementWords publicInput)
       let (_, witnessRoot) ← nextRoot
-      let witnessOod ← nextScalar
       let (alpha, gamma) ← samplePairWith π
       let (_, quotientRoot) ← nextRoot
-      let quotientOod ← nextScalar
       let t ← sampleWith π
-      return ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, witnessOod, quotientOod, alpha, gamma, t⟩
+      return ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, alpha, gamma, t⟩
     (run.run' (Chan.init seed stream)).run
 
 /-- **The degenerate `α`s** of a circuit: the positions' points `ω_i`, their tags' `ω_(σ(i))` and the public tags'
@@ -85,17 +83,15 @@ def alphaBad (c : Circuit) : Finset E :=
     ((Finset.range (2 ^ c.logN)).image fun i ↦ kE (point (c.sigma.getD i 0))) ∪
     ((VerifierSpec.of c).portTerms.map fun j ↦ kE (point j.tag)).toFinset
 
-/-- **What a reduction of the honest stream gives**: it names `W`'s and `Q`'s commitments (their roots' bytes and
-out-of-domain answers), reads the reads' hashes, and its three claims hold on the committed words: `W`'s and `Q`'s
-(`Committed.claimAt`) and the setup's words (`setupWords`, their multilinear extension at the point). -/
+/-- **What a reduction of the honest stream gives**: it names `W`'s and `Q`'s commitments (their roots' bytes), reads
+the reads' hashes, and its three claims hold on the committed words: `W`'s and `Q`'s (`Committed.claimAt`) and the
+setup's words (`setupWords`, their multilinear extension at the point). -/
 def HonestClaims (inst : Instance) (reads : Bytes) (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
     (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩) (reduced :
       Reduced) :
     Prop :=
   reduced.witnessRoot = Spec.LeanPcs.digestBytes wCom.commitment.root ∧
-    reduced.witnessOod = wCom.commitment.oodValue ∧
     reduced.quotientRoot = Spec.LeanPcs.digestBytes qCom.commitment.root ∧
-    reduced.quotientOod = qCom.commitment.oodValue ∧
     reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
     reduced.witness.1.length = inst.circuit.witnessShape.n ∧
     reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
@@ -139,10 +135,8 @@ def blockXOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stre
     let run : ChanM Id E := do
       let _ ← readPublic inst.spec.reads (statementWords publicInput)
       let _ ← nextRoot
-      let _ ← nextScalar
       let _ ← samplePairWith π
       let _ ← nextRoot
-      let _ ← nextScalar
       let _ ← sampleWith π
       let _ ← nextScalars 4
       sampleWith π

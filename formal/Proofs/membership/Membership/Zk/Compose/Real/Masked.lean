@@ -7,11 +7,11 @@ public import Membership.Zk.Compose.Real.Transfer
 # The masked prover of `hybW1`, in any monad
 
 `hybW1` (`romWorldE (envWWith start)`) proves the first phase's statement with `W` and `T` committed in their masked
-layouts (`maskedCommitH`, retrying a refused attempt) and opened by the stopped openings (`zkProveStopH`). Written
+layouts (`maskedCommitH`) and opened by the stopped openings (`zkProveStopH`). Written
 over a tree hash `H`, a permutation `π` and a lift of the model's computations (`maskedProverWith`), it is:
 
 * in the game (`H`, `π`, coins the game's), the prover of `hybW1` (`realGameE_envWWith`): `hybW1With start` is the
-  first phase, `maskedProverWith`, then `false` if a commitment is refused (`none`) or the decision on its proof;
+  first phase, `maskedProverWith`, then `false` if a commitment is not made (`none`) or the decision on its proof;
 * in the transfer's oracles (`maskedZ`), what the game runs (`embedZ_maskedZ`);
 * in the random-permutation model at SHAKE256-320 over `π` (`maskedRpm`), the same (`toOracleComp_maskedRpm`).
 -/
@@ -36,19 +36,19 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
 
 /-- `prefixE` in any monad. -/
 def prefixWith (witness : Witness) : m (Option (Prover.Committed indexShapeD) × Columns) := do
-  let index ← Prover.commitH H π indexShapeD (toWords (deployedIndex ()).vars (deployedIndex ()).table)
+  let index ← Prover.commitH H indexShapeD (toWords (deployedIndex ()).vars (deployedIndex ()).table)
   let padding ← lift (Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount)
   return (index, columnsFrom witness padding.toArray)
 
 /-- `alphaE` in any monad. -/
 def alphaWith (statement : Statement) (indexCom wCom : Commitment) : m (E × Chain) := do
   let chain ← Chain.initWith π (label indexCom statement)
-  (chain.absorb (Spec.LeanPcs.digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue)).sampleWith π
+  (chain.absorb (Spec.LeanPcs.digestBytes wCom.root)).sampleWith π
 
 /-- `claimsE` in any monad. -/
 def claimsWith (statement : Statement) (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
     m (List E × Option (Commitments × Claims)) := do
-  let (s, _) ← (chain.absorb (Spec.LeanPcs.digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue)).sampleWith π
+  let (s, _) ← (chain.absorb (Spec.LeanPcs.digestBytes tCom.root)).sampleWith π
   let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s
   let r ← verifyWith π indexCom statement (streamOf wCom tCom revealed) (deployedIndex ()).circuit.logRows
   return (revealed, r)
@@ -62,18 +62,18 @@ def indexOpenWith (index : Option (Prover.Committed indexShapeD)) (r : Option (C
 
 /-- **`hybW1`'s prover** in any monad: the index, the padding and the columns; `W` in its masked layout; `α`; `T` in
 its; `s`, the revealed values and the claims; the stopped openings of `W`, the index's opening, `T`'s. `none` if a
-masked commitment is refused at every attempt (after `W`'s opening at the default point, if `T` is refused),
-otherwise the proof made (`proofOfAll`). -/
+masked commitment is not made (after `W`'s opening at the default point, if `T`'s is not), otherwise the proof made
+(`proofOfAll`). -/
 noncomputable def maskedProverWith (statement : Statement) (witness : Witness) : m (Option (Option Proof)) := do
-  let (index, cols) ← prefixWith H π lift witness
-  let wMasks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
-  match ← maskedCommitH wZkLayout H π (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks with
+  let (index, cols) ← prefixWith H lift witness
+  let wMasks ← lift (Rpm.liftCoins (uniformTable (wDataVars + 2)))
+  match ← maskedCommitH wZkLayout H (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks with
   | none => pure none
   | some wC =>
     let (alpha, ch) ← alphaWith π statement (indexComOf index) wC.commitment
     let data := tDataAt statement cols alpha
-    let tMasks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
-    match ← maskedCommitH tZkLayout H π (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
+    let tMasks ← lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
+    match ← maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
     | none =>
       let _ ← zkProveStopH wZkLayout H π wC default grindTries
       pure none
@@ -102,8 +102,8 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 include hpure hbind
 
 theorem prefixWith_natural (witness : Witness) :
-    φ (prefixWith H π lift witness) =
-      prefixWith (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c)) witness := by
+    φ (prefixWith H lift witness) =
+      prefixWith (fun x ↦ φ (H x)) (fun c ↦ φ (lift c)) witness := by
   simp only [prefixWith, hbind, hpure, LeanPcs.Prover.commitH_natural φ hpure hbind]
 
 /-- `alphaWith` commutes with a monad morphism applied to the permutation. -/
@@ -130,14 +130,12 @@ theorem indexOpenWith_natural (index : Option (Prover.Committed indexShapeD)) (r
 theorem maskedProverWith_natural (statement : Statement) (witness : Witness) :
     φ (maskedProverWith H π lift statement witness) =
       maskedProverWith (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c)) statement witness := by
-  have hW : ∀ data masks, φ (maskedCommitH wZkLayout H π (n := wDataVars) Spec.Frame.logInvRate data masks) =
-      maskedCommitH wZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (n := wDataVars) Spec.Frame.logInvRate data
-        masks :=
-    fun data masks ↦ maskedCommitH_natural (L := wZkLayout) φ hpure hbind H π _ data masks
-  have hT : ∀ data masks, φ (maskedCommitH tZkLayout H π (n := tDataVars) Spec.Frame.logInvRate data masks) =
-      maskedCommitH tZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (n := tDataVars) Spec.Frame.logInvRate data
-        masks :=
-    fun data masks ↦ maskedCommitH_natural (L := tZkLayout) φ hpure hbind H π _ data masks
+  have hW : ∀ data masks, φ (maskedCommitH wZkLayout H (n := wDataVars) Spec.Frame.logInvRate data masks) =
+      maskedCommitH wZkLayout (fun x ↦ φ (H x)) (n := wDataVars) Spec.Frame.logInvRate data masks :=
+    fun data masks ↦ maskedCommitH_natural (L := wZkLayout) φ hpure hbind H _ data masks
+  have hT : ∀ data masks, φ (maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate data masks) =
+      maskedCommitH tZkLayout (fun x ↦ φ (H x)) (n := tDataVars) Spec.Frame.logInvRate data masks :=
+    fun data masks ↦ maskedCommitH_natural (L := tZkLayout) φ hpure hbind H _ data masks
   have hWo : ∀ (c : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) p,
       φ (zkProveStopH wZkLayout H π c p grindTries) =
         zkProveStopH wZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
@@ -218,9 +216,9 @@ theorem toOracleComp_maskedRpm (statement : Statement) (witness : Witness) :
   simp only [Rpm.toOracleComp_queryPermutation]
 
 theorem embedE_prefixE (witness : Witness) :
-    embedE (prefixE witness) = prefixWith lazyOps.hash lazyOps.perm lazyOps.lift witness := by
-  show embedE (prefixWith envOps.hash envOps.perm (fun c ↦ liftE c) witness) = _
-  rw [prefixWith_natural (fun x ↦ embedE x) embedE_pure' embedE_bind', embedE_envOps_hash, embedE_envOps_perm]
+    embedE (prefixE witness) = prefixWith lazyOps.hash lazyOps.lift witness := by
+  show embedE (prefixWith envOps.hash (fun c ↦ liftE c) witness) = _
+  rw [prefixWith_natural (fun x ↦ embedE x) embedE_pure' embedE_bind', embedE_envOps_hash]
   congr 1
   funext α c
   exact embedE_liftE' c

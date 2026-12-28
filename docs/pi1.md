@@ -64,7 +64,7 @@ replays them through the Rust verifier.
 | `C1` | first | `q_flock` (values, `2^26`); every table column (basis `B`), `SHA3`'s 50 lanes among them; a counter-inverse column `z_T` a table; memory; bytecode final counts | `2^27` |
 | `C2` | after `α, β, γ` and Flock | the heap `T` (`2^22` `E`), `Q_tree`, a leaf quotient `Q_b` a heap block, the constraint quotient `Q_W`, each `E`-valued as three `K`-limb columns | `2^26` |
 
-`F` is a constant of π2's circuit; `C1`'s and `C2`'s commitments (root, out-of-domain answer) are in π1's stream.
+`F` is a constant of π2's circuit; `C1`'s and `C2`'s roots are in π1's stream.
 `src/stacks.rs` gives each column an aligned block, largest first; nothing relies on a stack's unused words
 (`unused_words_are_not_relied_on` fills them with garbage). Two additions to `C1`: the 50 lane columns equal
 `q_flock`'s port words on every row (`Q_W`), so the bus reads the columns; and `z_T Π_j c_j = 1` on every row proves
@@ -72,21 +72,20 @@ every counter nonzero.
 
 ## 4. Transcript and the π1-rec4 shape
 
-The transcript is the chain every PIOP here runs (`evm_link::chain`; `leanvm_statement::transcript::ChainChannel`):
-its hash is SHAKE256's sponge (Keccak-f\[1600\], rate 136, capacity 512) with its own domain byte `0x02` in place of
-SHAKE's `0x1F` (`chain_rate`, read as its 136-byte rate after the last permutation). A challenge is one chain hash of
-the 40-byte state and the bytes read since the last one; the next state is its first 40 bytes, the challenge their low
-192 bits (bytes `16 .. 40`). A scalar is 24 bytes; a root is its 40 bytes (`Channel::next_root`: bytes `0..16` a
-128-bit element, then a scalar), followed by its out-of-domain answer. The public input is four big-endian 64-bit
-words, the `K`-limbs of memory cells 0 and 1 (leanVM's digest words byte-reversed). The seed is the chain's state of
-`"leanVM-univar-v4" ‖ IV ‖ public input`, the IV the chain's state of
-`"leanVM-univar-iv" ‖ program IV ‖ F's root ‖ F's answer ‖ shape bytes ‖ variant bytes` (`chain_seed`,
+The transcript is the chain every PIOP here runs (`evm_link::chain`; `leanvm_statement::transcript::ChainChannel`): its
+hash is SHAKE256's sponge (Keccak-f\[1600\], rate 136, capacity 512) with its own domain byte `0x02` in place of SHAKE's
+`0x1F` (`chain_rate`, read as its 136-byte rate after the last permutation). A challenge is one chain hash of the
+40-byte state and the bytes read since the last one; the next state is its first 40 bytes, the challenge their low 192
+bits (bytes `16 .. 40`). A scalar is 24 bytes; a root is its 40 bytes (`Channel::next_root`: bytes `0..16` a 128-bit
+element, then a scalar). The public input is four big-endian 64-bit words, the `K`-limbs of memory cells 0 and 1
+(leanVM's digest words byte-reversed). The seed is the chain's state of `"leanVM-univar-v4" ‖ IV ‖ public input`, the IV
+the chain's state of `"leanVM-univar-iv" ‖ program IV ‖ F's root ‖ shape bytes ‖ variant bytes` (`chain_seed`,
 `contract::contract_iv`; the variant bytes `"keccak-vm"`, the skip and the shape's code 4): a proof of one shape or
 variant is not a proof of another. A 40-byte state makes the chain's collisions a `2^-320` event a pair of calls (the
-capacity is 512 bits); they cost the bound about one bit (`(Q + 2^41)²/2^313`: 156.96 bits without them, 155.98 with
+capacity is 512 bits); they cost the bound about one bit (`(Q + 2^41)²/2^313`: 156.98 bits without them, 155.99 with
 them, §8). The domain byte keeps the chain apart from leanPCS's trees, claim seeds and `h40`, which are SHAKE256 on the
-same Keccak-f\[1600\]: a message padded with one domain byte is never a message padded with another, so a chain call
-and a SHAKE256 call are distinct sponge inputs (distinct queries of the hash oracle), at every length
+same Keccak-f\[1600\]: a message padded with one domain byte is never a message padded with another, so a chain call and
+a SHAKE256 call are distinct sponge inputs (distinct queries of the hash oracle), at every length
 ([`frame.md`](frame.md) §4).
 
 **π1-rec4** (`KECCAK_REC4`) shapes the challenges for π2, whose cost is Keccak-f (122,880 positions each in D8t):
@@ -109,12 +108,12 @@ and a SHAKE256 call are distinct sponge inputs (distinct queries of the hash ora
 | call | absorbs | Keccak-f | draws |
 |---|---:|---:|---|
 | the seed | name, IV, public input | 1 | — |
-| after `C1` | row counts, `C1`'s root and answer (88 B) | 1 | `α`'s `c`, `β`, `γ`, the zerocheck's `c` (wide) |
+| after `C1` | row counts, `C1`'s root (64 B) | 1 | `α`'s `c`, `β`, `γ`, the zerocheck's `c` (wide) |
 | Flock | the skip's coset values (192 B), 41 rounds × 48 B | 2 + 41 | one each |
-| after `C2` | the slices (1,536 B), `C2`'s root and answer | 13 | `t`, the ring map's `f_0 … f_3` (wide) |
+| after `C2` | the slices (1,536 B), `C2`'s root | 12 | `t`, the ring map's `f_0 … f_3` (wide) |
 | after the values at `t` | 2,832 B | 22 | `ρ`, the batch's `λ`, `f_4`, `f_5` (wide) |
 | the batch | 13 pairs × 192 B, 48 B | 26 + 1 | one each |
-| | | **107** (109 at 400 signatures) | 60 calls; stream 9,296 B |
+| | | **106** (108 at 400 signatures, 98 at 8) | 60 calls; stream 9,248 B |
 
 π1-rec4 has no contract of its own (it runs in π2's circuit).
 
@@ -192,12 +191,9 @@ before it, so its verdict means something only with the openings.
 
 ## 8. Soundness
 
-Each challenge's error is a Schwartz–Zippel bound, charged over the one element of each commitment's level-0 list that
-its out-of-domain answer singles out ([`recursion.md`](recursion.md) §7; the setup honest), plus a query's
-out-of-domain events; a wide query is charged the sum of its challenges' errors. The table is over that one element;
-`params/` (its second column) and the Lean charge two words a commitment (the survivor in each of the word's two
-readings, [`formal/README.md`](../formal/README.md)), a bit or two more. At 128 signatures
-(`params/leanvm_univariate_params.py`, `rounds(.., "rec4")`):
+Each challenge's error is a Schwartz–Zippel bound, charged over the one table each commitment binds by unique decoding
+at leanPCS's level 0 ([`pcs.md`](pcs.md) §3, [`recursion.md`](recursion.md) §7; the setup honest); a wide query is
+charged the sum of its challenges' errors. At 128 signatures (`params/leanvm_univariate_params.py`, `rounds`):
 
 | query | error |
 |---|---|
@@ -209,18 +205,15 @@ readings, [`formal/README.md`](../formal/README.md)), a bit or two more. At 128 
 
 The ring map drawn late and in two parts is sound: the relation is a function of values fixed before the map, and stage
 by stage at most one value of `f_j` is bad given the earlier ones. The weakest query is `α`'s call (`2^-166.3` at 128
-signatures over one element, `2^-165.3` over two words). With leanPCS's openings (`2^-160` a query, charged once), a
-query's error is `2^-159.96` at 128 signatures, `2^-159.99` at 8, `2^-159.90` at 400
-(`params/leanvm_univariate_params.py`: the rounds alone over two words a commitment, not a security level; charged over
-the lists `listHi` instead, `L_C1 L_C2` after `C2`, 150.54 at 128). The Lean (`Security.Pi1.ksBound`,
-[`formal/README.md`](../formal/README.md)) charges the rounds summed, not the weakest, over two words a commitment:
-`2^-163` a call at 8 and 128 signatures, with the out-of-domain events below `2^-170` (together `ksBound`'s `2^-162`),
-`2^-157` for the extraction of the claims and the setup, and the transcript's collisions `(Q + 2^41)²/2^313` (the
-40-byte state: `2^768` of a hash's `2^1088` rate values leave a given state): **155.98 bits**, the worst case over every
-adversary and every number of calls `T` as `−log₂ sup min(1, ε)/T` (155.63 accepted by its recorded graph), in the
-random-permutation model, for a program whose last instruction is not a `JUMP` (the deployed one's, whose setup words
-commit to the deployed setup roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the
-theorem).
+signatures). With leanPCS's openings (`2^-160` a query, charged once), a query's error is `2^-159.98` at 128 signatures,
+`2^-160.00` at 8, `2^-159.95` at 400 (`params/leanvm_univariate_params.py`: the rounds alone, not a security level). The
+Lean (`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md), "One codeword a commitment") charges the rounds
+summed, not the weakest, over two words a commitment: `2^-163` a call at 8 and 128 signatures, `2^-157` for the
+extraction of the claims and the setup, and the transcript's collisions `(Q + 2^41)²/2^313` (the 40-byte state: `2^768`
+of a hash's `2^1088` rate values leave a given state): **155.99 bits**, the worst case over every adversary and every
+number of calls `T` as `−log₂ sup min(1, ε)/T` (155.64 accepted by its recorded graph), in the random-permutation model,
+for a program whose last instruction is not a `JUMP` (the deployed one's, whose setup words commit to the deployed setup
+roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the theorem).
 
 ## 9. The prover
 

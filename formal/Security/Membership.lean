@@ -18,15 +18,15 @@ part of `EipFormal.theorems_hold`).
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
   accepted; bound `ksBound Q`, a sum of named terms: 157.3 bits, the worst case over every number of calls `T` as
-  `−log₂ sup min(1, ε)/T` (`T = Q + 1,682,359,445`, about `Q + 2^30.65`: the setup's, the frame check's and the index's
+  `−log₂ sup min(1, ε)/T` (`T = Q + 1,279,706,258`, about `Q + 2^30.25`: the setup's, the frame check's and the index's
   honest opening's calls), the four extractions' `4 · 2^-160` (three openings and the index) the limit. No running time
   is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
   world a stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
   (`ZeroKnowledge`), and with a phase of calls before the statement is chosen (`ZeroKnowledgePre`); bound
-  `zkBound Q = 517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: 152.0 bits, `2^-119` a proof, the honest proof's
-  own degenerate challenges (`517 / 2^128` a proof) the limit. For well-formed statements (`WellFormed`: a key of a
+  `zkBound Q = 28/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: 156.2 bits, `2^-123.2` a proof, the honest proof's
+  own degenerate challenges (`28 / 2^128` a proof) the limit. For well-formed statements (`WellFormed`: a key of a
   PIOP contract with no `piop_key`, as the deployed contract requires).
 * **Simulation-extractability** (`SimExtractable`): knowledge soundness while the simulator answers every call and
   gives simulated proofs of statements of the adversary's choice (`Simulable`), for a frame whose check reads no
@@ -126,7 +126,7 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (outcome : Outcome) : Prop 
 /-! ### The knowledge-soundness bound, term by term -/
 
 /-- **The setup's calls**: the index's honest commitment (leanPCS's `commitCost` at its `2^24` words). -/
-def setupCalls : Nat := 5 * 2 ^ 19 + 24
+def setupCalls : Nat := 5 * 2 ^ 19
 
 /-- **The frame check's calls**, of a frame that could be accepted: the chain's `5` (one a hash, two the last step's),
 two `pcs_statement`s' `2^8` each, sixteen openings' `2^15 − 2` each. -/
@@ -137,11 +137,10 @@ def gameCalls (Q : Nat) : Nat := setupCalls + Q + checkCalls
 
 /-- **The index's honest opening's calls** (leanPCS's `openCost` at `2^24` words), charged only in the reduction that
 extracts the index's words from its commitment. -/
-def indexOpenCalls : Nat := 1679213208
+def indexOpenCalls : Nat := 1276560045
 
-/-- **`W`'s words under a commitment**: the sole candidate of leanPCS's level-0 list that fits the commitment's
-out-of-domain answer on the point as far as known, in each of two readings of the word (from the answers known and
-from none). -/
+/-- **`W`'s words under a commitment**: the sole candidate of the word under its root (leanPCS's level `0` in the
+unique-decoding regime), in each of two readings of the word (from the answers known and from none). -/
 def listW : Nat := 2
 
 /-- **`T`'s words under a commitment**: as `W`'s. -/
@@ -163,19 +162,12 @@ def badR : Nat := 1
 `s`, `t` and `r` after `W` and `T`. -/
 def chainCount : Nat := badAlpha * listW + badS * (listW * listT) + badT * (listW * listT) + badR * (listW * listT)
 
-/-- **The out-of-domain events' coordinates a call**: two candidates of one of two readings, at `W`'s or `T`'s shape,
-made to agree (`2 · 2 · C(86, 2)`, `C(86, 2) = 3655`); a candidate made to fit late, paid once for each commitment
-named at each of the two shapes and each of its `28` coordinates (`2 · 2 · 86 · 28`). -/
-def oodCount : Nat := 4 * 3655 + 2 * (2 * 86 * 28)
-
-/-- **The chain**: each call's answer is a challenge in its round's bad set, or a coordinate in an out-of-domain
-event's, `chainCount + oodCount` of `2^192`. -/
-def chainTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (chainCount + oodCount) / 2 ^ 192
+/-- **The chain**: each call's answer is a challenge in its round's bad set, `chainCount` of `2^192`. -/
+def chainTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * chainCount / 2 ^ 192
 
 /-- **The chain's states and the roots' words**: a new answer is a state used before, an answer repeated, a root named
-before or found after one of its coordinates was asked, or a word under a known root (`7 |H| + 2` digests of
-`2^320`). -/
-def stateTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (7 * gameCalls Q + 2) / 2 ^ 320
+before, or a word under a known root (`6 |H| + 2` digests of `2^320`). -/
+def stateTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (6 * gameCalls Q + 2) / 2 ^ 320
 
 /-- **The frame's `h40` statement collision** (SHAKE256-320, 320 bits). -/
 def frameTerm (Q : Nat) : Rat := (gameCalls Q : Rat) ^ 2 / 2 ^ 320
@@ -194,12 +186,12 @@ def indexTerm (Q : Nat) : Rat :=
 /-- **The permutation's model**: capacity collisions, in the chain's and the frame's games, and the lazy sampling (the
 last chain step's rate answer's included). -/
 def modelTerm (Q : Nat) : Rat :=
-  2 * ((gameCalls Q : Rat) * (2 * gameCalls Q) / 2 ^ 512) + 6 * ((gameCalls Q : Rat) ^ 2 / 2 ^ 508)
+  2 * ((gameCalls Q : Rat) * (2 * gameCalls Q) / 2 ^ 512) + 5 * ((gameCalls Q : Rat) ^ 2 / 2 ^ 508)
 
-/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`, the sum of its terms; with `T = Q + 2^30.65` (the
-game's calls, `gameCalls`, and the index's honest opening, `indexOpenCalls`): about `T / 2^164.2` (the chain, its
-out-of-domain events included) `+ T / 2^158.4` (the openings) `+ T / 2^160` (the index) `+ 16 T² / 2^320` (the
-states, the frame's `h40` and the extractions' digests), so `157.3` bits as `−log₂ sup min(1, ε)/T`. -/
+/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`, the sum of its terms; with `T = Q + 2^30.25` (the
+game's calls, `gameCalls`, and the index's honest opening, `indexOpenCalls`): about `T / 2^164.2` (the chain)
+`+ T / 2^158.4` (the openings) `+ T / 2^160` (the index) `+ 15 T² / 2^320` (the states, the frame's `h40` and the
+extractions' digests), so `157.3` bits as `−log₂ sup min(1, ε)/T`. -/
 def ksBound (Q : Nat) : Rat :=
   chainTerm Q + stateTerm Q + frameTerm Q + openingsTerm Q + indexTerm Q + modelTerm Q
 
@@ -303,12 +295,12 @@ def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : 
   (do (distinguisher (← simulator.simulate statement)).interp simulator.handle).run' simulator.start
 
 /-- **The zero-knowledge bound** at `Q` calls of the distinguisher: the honest proof's own degenerate challenges,
-`517 / 2^128` a proof (an out-of-domain or level-`0` fold coordinate in `K`, `s` near `sNear`, `α`, `t`, each drawn
-fresh; `docs/membership.md` §6.7), `2^-166` a call (`α` a label or `t = 1` from a union over the calls, an input
-guessed before it is asked), and squares: `517 / 2^128 + (Q + 2^35) / 2^166 + (Q + 2^90)² / 2^397`; 152.0 bits
-(`2^-119` a proof) as `−log₂ sup min(1, ε)/T`, `T = Q + 2^33`. -/
+`28 / 2^128` a proof (a level-`0` fold coordinate in `K`, `s` near `sNear` or in `K`, `α`, `t`, each drawn fresh;
+`docs/membership.md` §6.7), `2^-166` a call (`α` a label or `t = 1` from a union over the calls, an input guessed before
+it is asked), and squares: `28 / 2^128 + (Q + 2^35) / 2^166 + (Q + 2^90)² / 2^397`; 156.2 bits (`2^-123.2` a proof) as
+`−log₂ sup min(1, ε)/T`, `T = Q + 2^33`. -/
 def zkBound (Q : Nat) : Rat :=
-  517 / 2 ^ 128 + ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 397
+  28 / 2 ^ 128 + ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 397
 
 /-- **Zero knowledge, one proof**, for the simulator `simulator`: for every well-formed statement and witness in the
 relation and every distinguisher of at most `Q` calls of `π`, `π⁻¹` on every path, the probabilities of `true` in

@@ -43,17 +43,14 @@ def tailHFG2 (index : Index) (statement : Statement) {nI nW nT : Nat}
     (tCommitted : Prover.Committed ⟨nT, Spec.Frame.logInvRate⟩) (uC vC : Array K) (chain : Chain) :
     m ((Option Proof × Bool) × Bool) := do
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
-  let wOod := wCommitted.commitment.oodValue
   let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
-  let tOod := tCommitted.commitment.oodValue
-  let (s, _) ← (chain.absorb (tRoot ++ Spec.elementBytes tOod)).sampleWith π
+  let (s, _) ← (chain.absorb tRoot).sampleWith π
   let revealed := revealedAt index uC vC s
-  let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
-    tOod] ++ revealed
+  let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, (rootHalves tRoot).1, (rootHalves tRoot).2] ++ revealed
   let some (commitments, claims) ← verifyWith π indexCommitted.commitment statement stream index.circuit.logRows
     | return ((none, false), false)
   (fun r ↦ (r, tOneOf claims)) <$> openingsHFG H π indexCommitted wCommitted tCommitted commitments claims
-    (wRoot ++ Spec.elementBytes wOod ++ tRoot ++ Spec.elementBytes tOod ++ revealed.flatMap Spec.elementBytes)
+    (wRoot ++ tRoot ++ revealed.flatMap Spec.elementBytes)
 
 /-- **The reporting prover with the second report** (`proveCellsHFG`'s steps; the second report `true` where `T`'s
 data is missing, and `tOneOf` of the verifier's claims). -/
@@ -61,31 +58,26 @@ def proveCellsHFG2 (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K
     (statement : Statement) (cells : Array K) : m ((Option Proof × Bool) × Bool) := do
   let np := 2 ^ (mv - 1)
   let logRows := index.circuit.logRows
-  let some indexCommitted ← LeanPcs.Prover.commitH H π ⟨index.vars, Spec.Frame.logInvRate⟩
+  let some indexCommitted ← LeanPcs.Prover.commitH H ⟨index.vars, Spec.Frame.logInvRate⟩
       (toWords index.vars index.table) | return ((none, true), false)
   let indexCom := indexCommitted.commitment
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
   let (u, v) := columnsOf index cells padding
   let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
   let wWords ← wTbl (uC ++ vC)
-  let some wCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
+  let some wCommitted ← LeanPcs.Prover.commitH H ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
     | return ((none, true), false)
-  let wBad ← oodBad π wCommitted
-  (fun r ↦ ((r.1.1, wBad || r.1.2), r.2)) <$> do
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
-  let wOod := wCommitted.commitment.oodValue
   let chain ← Chain.initWith π (label indexCom statement)
-  let (alpha, chain) ← (chain.absorb (wRoot ++ Spec.elementBytes wOod)).sampleWith π
+  let (alpha, chain) ← (chain.absorb wRoot).sampleWith π
   let hC := hCoefficients index u v alpha
   let (qC, ddC) := quotientCoefficients index statement.words uC vC hC alpha
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
     | return ((none, true), true)
   let tWords ← tTbl data
-  let some tCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
+  let some tCommitted ← LeanPcs.Prover.commitH H ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
     | return ((none, true), false)
-  let tBad ← oodBad π tCommitted
-  (fun r ↦ ((r.1.1, tBad || r.1.2), r.2)) <$>
-    tailHFG2 H π index statement indexCommitted wCommitted tCommitted uC vC chain
+  tailHFG2 H π index statement indexCommitted wCommitted tCommitted uC vC chain
 
 variable [LawfulMonad m]
 
@@ -98,7 +90,7 @@ theorem fst_proveCellsHFG2 (wTbl : Array K → m (Array K)) (tTbl : TData → m 
   simp only [map_bind]
   repeat' (first
     | (refine bind_congr fun _ ↦ ?_)
-    | (split <;> simp_all only [map_bind, map_pure, Functor.map_map]))
+    | (split <;> simp_all only [map_bind, map_pure, Functor.map_map, id_map']))
 
 end With
 
@@ -117,7 +109,7 @@ theorem relTriple_proveCellsHFG2 (H : List UInt8 → ProbComp Digest320) (π : K
     | (refine relTriple_bind (hw _) fun _ _ h ↦ ?_; cases h)
     | (refine relTriple_bind (ht _) fun _ _ h ↦ ?_; cases h)
     | (refine relTriple_bind (relTriple_refl _) fun _ _ h ↦ ?_; cases h)
-    | (split <;> try simp_all only [bind_assoc]))
+    | split)
 
 /-- **The second reporting prover in the random-permutation model** (`deployedF`'s, with the second report). -/
 def deployedF2 (statement : Statement) (witness : Witness) : Rpm.Comp ((Option Proof × Bool) × Bool) :=

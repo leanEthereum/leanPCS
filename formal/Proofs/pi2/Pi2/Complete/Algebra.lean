@@ -206,8 +206,7 @@ theorem values_honestClaims {inst : Instance} (hF : Facts inst) (hr : inst.spec.
   obtain ⟨h1, h2⟩ := poles_of_not_mem_alphaBad hα
   have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
     show max _ _ = _; unfold minLogStack; omega
-  refine ⟨List.take_append_drop _ _, Pi1.Complete.scalarOfBytes_scalarBytes _, List.take_append_drop _ _,
-    Pi1.Complete.scalarOfBytes_scalarBytes _, slices_flatten reads hreads, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨List.take_append_drop _ _, List.take_append_drop _ _, slices_flatten reads hreads, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [witnessShape_n h16]; exact hlw
   · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]
     exact witness_claim_honest hrm h16 w _ _ t ha

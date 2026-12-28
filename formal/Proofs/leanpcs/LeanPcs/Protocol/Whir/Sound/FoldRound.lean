@@ -36,7 +36,7 @@ analysed at the level's one degree `d` and threshold `A`.
   tuple agreeing with the fold on a set `S` is the fold of a tuple of `Q`'s list agreeing with `Q`
   on all of `S`, so it inherits the invariant, and its claim meets the quadratic at two points at
   most (`card_sumcheck_bad_le`).
-* `card_foldEsc_le_interleaved`: `X = mca` from exact line agreement over every field, at a
+* `card_foldEsc_le_interleaved`: `X = mca` from exact line agreement over every finite field, at a
   threshold above the degree (`exists_pair_of_lineExact_interleaved`).
 -/
 
@@ -194,11 +194,11 @@ theorem card_foldEsc_le_of_pair {X : ℕ}
   rw [← tclaim_fold, ← hc]
   exact congrArg _ (funext fun u ↦ hUeq u)
 
-/-- **A fold round by exact line agreement over every field**: from the invariant at `(A, d)`
+/-- **A fold round by exact line agreement over every finite field**: from the invariant at `(A, d)`
 with `A > d`, every round polynomial with `q(0) + q(1) = σ` leaves at most `2 L + mca` escaping
 challenges, `L` the list of `Q`, whatever the number of lanes. -/
 theorem card_foldEsc_le_interleaved {mca : ℕ} (hdA : d + 1 ≤ A)
-    (hline : ∀ (F' : Type) [Field F'] [DecidableEq F'] (dom' : Fin n ↪ F'),
+    (hline : ∀ (F' : Type) [Field F'] [Finite F'] [DecidableEq F'] (dom' : Fin n ↪ F'),
       ReedSolomon.LineExactAgreementBound dom' (d + 1) A mca)
     (hΦ : IsMultiaffine (m + 1 + κ) Φ) {B : ((Fin (m + 1) → Bool) → E[X]) → Prop}
     (hv : TViol κ dom Q Φ σ A d B) {quad : List E} (hq : QuadOK quad σ) :

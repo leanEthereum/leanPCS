@@ -3,7 +3,7 @@
 //!
 //! - The wiring's two half polynomials `σ_u`, `σ_v` (degree `< n'`): `σ_u(y)` the label of the successor of the
 //!   `ũ`-cell at `y`, `σ_v(y)` that of the `ṽ`-cell at `y + 1` (the copy slot at `y`, v5c). The committed table is their coefficients, `σ_u` then `σ_v` (`2^m`
-//!   words, `m` variables, the top one choosing `σ_v`); its root and answer are the verifier's index commitment.
+//!   words, `m` variables, the top one choosing `σ_v`); its root is the verifier's index commitment.
 //! - Their values on `T'` (the prover's `h`) and on the quotient's coset's two halves (the prover's `q`).
 //! - Of `D_u D_v = Σ_k α^k E_k` (`E_4 = 1`, `E_3 = σ_u + σ_v + 1 + γ`, `D_v = (α + y + 1 + γ)(α + σ_v)`), only what
 //!   the `b` correction's denominator needs: `E_0 .. E_2`'s coefficients `n'` and `D_u D_v`'s top coefficient
@@ -165,10 +165,7 @@ impl Index {
 
     /// The circuit's commitment: its wiring table's (its codeword encoded again at every proof's opening).
     pub fn commitment(&self) -> Commitment {
-        Commitment {
-            root: self.oracle.root,
-            ood: self.oracle.ood,
-        }
+        Commitment { root: self.oracle.root }
     }
 
     /// The committed wiring table (its leading lanes).

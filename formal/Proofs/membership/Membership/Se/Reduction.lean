@@ -81,7 +81,7 @@ def SeGood (full : Bool) : SeQuery → Prop
 /-- **The reduction's calls**: the adversary's, and the setup's when `full`. -/
 theorem reduction_budget {adversary : SeAdversary} {Q : Nat}
     (hQ : ∀ index, (adversary index).QueryCostAtMost Security.Membership.SeQuery.callCost Q) (full : Bool) :
-    Soundness.Budget (reduction adversary full) (Q + if full then 5 * 2 ^ 19 + 24 else 0) := by
+    Soundness.Budget (reduction adversary full) (Q + if full then 5 * 2 ^ 19 else 0) := by
   have hcoins : ∀ {β : Type} (c : Rpm.Coins β), (Rpm.liftCoins c).QueryCostAtMost Rpm.permutationCallCost 0 := by
     intro β c
     induction c with

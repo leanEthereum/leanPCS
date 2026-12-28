@@ -17,10 +17,9 @@ public import Pi1.Complete.Core.Batch.Inner.Term
 **`prefixRun_of`**: `PrefixRun` (`Glue/Defs.lean`) from Flock's completeness (`FlockComplete`) and the evaluated
 `readsAgree` (the prover sends as many values at `t` as the verifier reads). On the honest stages, the verifier's prefix
 (`reduceCombined`, normalised by `reduceCombined_eq_nf`) reads the six row counts (their range checks zero: each count
-at most `2^height`), `C1`'s root and out-of-domain answer, draws the bus's challenges, reads Flock's messages
-(`FlockComplete`), `C2`'s root and out-of-domain answer, draws the point, reads the values at `t`, draws the late
-challenges (`Prefix.Steps`, `Prefix.Run`); what it returns is the honest output (`outE_honest`: the relations at `t` on
-the trace's shape are the deployment's, `Prefix.Congr`).
+at most `2^height`), `C1`'s root, draws the bus's challenges, reads Flock's messages (`FlockComplete`), `C2`'s root,
+draws the point, reads the values at `t`, draws the late challenges (`Prefix.Steps`, `Prefix.Run`); what it returns is
+the honest output (`outE_honest`: the relations at `t` on the trace's shape are the deployment's, `Prefix.Congr`).
 -/
 
 @[expose] public section
@@ -103,18 +102,18 @@ theorem countZeros_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid 
   rw [countsRead_eq (rows_lt_two_pow_32 hD hV s)]
   exact countZerosE_zero _ _ (heights_rows_le hD hV s)
 
-/-- **The honest front**: from the writer at the seed, with the row counts, `C1`'s root and out-of-domain answer
-written, the bus draw gives `s.bus` and the state `s.cA`, written, on the same stream. -/
+/-- **The honest front**: from the writer at the seed, with the row counts and `C1`'s root written, the bus draw gives
+`s.bus` and the state `s.cA`, written, on the same stream. -/
 theorem stages_front (s : Stages g deployment choice) :
-    let cX := (((KeccakChannel.writer s.seed).write (countsBytes s.trace.shape.tableRows)).write
-      (Spec.LeanPcs.digestBytes s.c1.commitment.root)).write (scalarBytes s.c1.commitment.oodValue)
+    let cX := ((KeccakChannel.writer s.seed).write (countsBytes s.trace.shape.tableRows)).write
+      (Spec.LeanPcs.digestBytes s.c1.commitment.root)
     Id.run (cX.sampleWideWith (permOf g) 4) = (s.bus, s.cA) ∧ Written s.cA ∧ s.cA.stream = cX.stream := by
   intro cX
   have hA : Id.run (cX.sampleWideWith (permOf g) 4) = (s.bus, s.cA) := by
     have h := s.hA
     rw [frontA_run] at h
     exact h
-  have hwX : Written cX := (((Written.writer _).write _).write _).write _
+  have hwX : Written cX := ((Written.writer _).write _).write _
   refine ⟨hA, ?_, ?_⟩
   · have h := written_sampleWide g hwX 4
     rw [hA] at h
@@ -127,8 +126,8 @@ theorem stages_front (s : Stages g deployment choice) :
 theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment) (s : Stages g deployment choice) :
     outE deployment.shape (publicWords choice.publicInput)
       (countBitsE deployment.shape.heights (countsRead s.trace.shape.tableRows))
-      (rootScalarsOf (Spec.LeanPcs.digestBytes s.c1.commitment.root)) s.c1.commitment.oodValue s.bus (s.point, s.slices)
-      (rootScalarsOf (Spec.LeanPcs.digestBytes s.c2c.commitment.root)) s.c2c.commitment.oodValue s.pointDraw
+      (rootScalarsOf (Spec.LeanPcs.digestBytes s.c1.commitment.root)) s.bus (s.point, s.slices)
+      (rootScalarsOf (Spec.LeanPcs.digestBytes s.c2c.commitment.root)) s.pointDraw
       (valuesAt s.trace s.c1.words.toArray s.f.words.toArray s.c2 (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0)
         (s.pointDraw.getD 0 0)) s.late = s.out := by
   have hcounts : countsRead s.trace.shape.tableRows = countsE s.trace.shape :=
@@ -158,16 +157,15 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.R
   intro g deployment hD choice hV s
   obtain ⟨hkv, hfit, -⟩ := id hV
   obtain ⟨hval, -, -, hheights, -⟩ := Core.Trace.traceSizes_of hkv hfit (validate_of hD) s.htrace
-  -- The front: the row counts, `C1`'s root and out-of-domain answer, the bus's draw.
+  -- The front: the row counts, `C1`'s root, the bus's draw.
   obtain ⟨hA, hwA, hAs⟩ := stages_front (g := g) s
   set rows := s.trace.shape.tableRows with hrowsdef
   set c0 := KeccakChannel.writer s.seed with hc0
   set cb := countsBytes rows with hcb
   set r1 := Spec.LeanPcs.digestBytes s.c1.commitment.root with hr1
-  set o1 := scalarBytes s.c1.commitment.oodValue with ho1
-  set cX := ((c0.write cb).write r1).write o1 with hcX
+  set cX := (c0.write cb).write r1 with hcX
   have hw0 : Written c0 := Written.writer _
-  have hwX : Written cX := ((hw0.write _).write _).write _
+  have hwX : Written cX := (hw0.write _).write _
   -- Flock.
   obtain ⟨point, slices, cF', B, zs, hrun, hwF, hstrF, hzs, hver⟩ :=
     hF g s.trace hval s.cA hwA (s.bus.getD 3 0)
@@ -178,10 +176,9 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.R
     exact h1
   simp only [Prod.mk.injEq, Option.some.injEq] at hFeq
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hFeq
-  -- The back: `C2`'s root and out-of-domain answer, the point draw, the values at `t`, the late draw.
+  -- The back: `C2`'s root, the point draw, the values at `t`, the late draw.
   set r2 := Spec.LeanPcs.digestBytes s.c2c.commitment.root with hr2
-  set o2 := scalarBytes s.c2c.commitment.oodValue with ho2
-  set d1 := (s.cF.write r2).write o2 with hd1
+  set d1 := s.cF.write r2 with hd1
   set p := Id.run (d1.sampleWideWith (permOf g) 5) with hp
   set vals := valuesAt s.trace s.c1.words.toArray s.f.words.toArray s.c2 (busSquares (s.bus.getD 0 0) 4)
     (s.bus.getD 1 0) (p.1.getD 0 0) with hvals
@@ -193,15 +190,15 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.R
     exact h
   simp only [Prod.mk.injEq] at hP
   obtain ⟨⟨hpd, hlate⟩, hcP⟩ := hP
-  have hwd1 : Written d1 := (hwF.write _).write _
+  have hwd1 : Written d1 := hwF.write _
   have hwp : Written p.2 := written_sampleWide g hwd1 5
   have hwd2 : Written d2 := hwp.write _
   -- The stream.
   have hstream : ∀ rest : Bytes, s.cP.stream.toList ++ rest =
-      cb ++ (r1 ++ (o1 ++ (B ++ (r2 ++ (o2 ++ (scalarsBytes vals ++ rest)))))) := by
+      cb ++ (r1 ++ (B ++ (r2 ++ (scalarsBytes vals ++ rest)))) := by
     intro rest
-    rw [← hcP, hq, stream_sampleWide, hd2, write_stream, hp, stream_sampleWide, hd1, write_stream, write_stream,
-      hstrF, hAs, hcX, write_stream, write_stream, write_stream, hc0]
+    rw [← hcP, hq, stream_sampleWide, hd2, write_stream, hp, stream_sampleWide, hd1, write_stream,
+      hstrF, hAs, hcX, write_stream, write_stream, hc0]
     simp [KeccakChannel.writer, KeccakChannel.start]
   -- The zeros: the row counts' range checks, then Flock's.
   refine ⟨countZerosE deployment.shape.heights (countsRead rows) ++ zs,
@@ -209,18 +206,16 @@ theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.R
   -- The verifier's prefix, read step by step.
   rw [reduceCombined_eq_nf deployment.shape (validate_of hD)]
   unfold nfProg prefixReads
-  rw [show R (KeccakChannel.writer s.seed) (s.cP.stream.toList ++ rest) Z = R c0 (cb ++ (r1 ++ (o1 ++ (B ++
-    (r2 ++ (o2 ++ (scalarsBytes vals ++ rest))))))) Z by rw [hstream]]
+  rw [show R (KeccakChannel.writer s.seed) (s.cP.stream.toList ++ rest) Z = R c0 (cb ++ (r1 ++ (B ++
+    (r2 ++ (scalarsBytes vals ++ rest))))) Z by rw [hstream]]
   rw [runC_bind, runC_counts_R g _ _ (heights_length_rows hD hV s) hw0, pure_bind]; dsimp only
   rw [runC_bind, runC_nextRoot_R g (hw0.write _) (Pi1.Bytes.length_digestBytes _), pure_bind]; dsimp only
-  rw [runC_bind, runC_nextScalar_R g ((hw0.write _).write _), pure_bind]; dsimp only
   rw [runC_bind, runC_sampleWide_R g hwX, pure_bind]; dsimp only
   rw [hA]; dsimp only
   rw [list_getElem!_eq_getD, show keccakR1csLogSize + deployment.shape.heights.getD opSha3 0 =
     keccakR1csLogSize + s.trace.shape.heights.getD opSha3 0 by rw [hheights], runC_bind, hver, pure_bind]
   dsimp only
   rw [runC_bind, runC_nextRoot_R g hwF (Pi1.Bytes.length_digestBytes _), pure_bind]; dsimp only
-  rw [runC_bind, runC_nextScalar_R g (hwF.write _), pure_bind]; dsimp only
   rw [runC_bind, runC_sampleWide_R g hwd1, pure_bind]; dsimp only
   rw [show valuesCount = vals.length from (valuesAt_length hr _ _ _ _ _ _ _).symm, runC_bind,
     runC_nextScalars_R g hwp, pure_bind]; dsimp only

@@ -254,7 +254,7 @@ impl Pi2Side {
                 pcs_claim::lean_pcs::hold_one_coset(true);
             }
             let digest = circuit.digest();
-            let iv = prover::iv(&compiled.pi1_iv, &digest, &setup.root(), setup.ood(), circuit.log_n);
+            let iv = prover::iv(&compiled.pi1_iv, &digest, &setup.root(), circuit.log_n);
             Ok((circuit, spec, setup, digest, iv))
         };
         let (compiled, plan, planned, rest) = if overlapped {
@@ -525,13 +525,7 @@ impl Pipeline {
     /// each with its opening.
     pub fn opened(&self, pass: &Pass) -> Vec<(PcsClaim, pcs_claim::lean_pcs::Proof)> {
         let pi1 = pass.pi1.openings.iter().map(|o| (o.claim(), o.proof.clone()));
-        let pi2 = prover::claims(
-            self.circuit.log_n,
-            &pass.reduced,
-            &pass.roots2,
-            &self.setup.root(),
-            self.setup.ood(),
-        );
+        let pi2 = prover::claims(self.circuit.log_n, &pass.reduced, &pass.roots2, &self.setup.root());
         pi1.chain(pi2.into_iter().zip(pass.openings.proofs.iter().cloned()))
             .collect()
     }
@@ -540,14 +534,7 @@ impl Pipeline {
     /// pure context, or `None` if it reverts. The contract is compiled on the first call. Run it on a thread with a
     /// deep stack.
     pub fn contract_statement(&self, pass: &Pass) -> Option<[u8; 40]> {
-        let inst = Instance::new(
-            &self.circuit,
-            &self.spec,
-            self.setup.root(),
-            self.setup.ood(),
-            &self.pi1_iv,
-            &self.calls,
-        );
+        let inst = Instance::new(&self.circuit, &self.spec, self.setup.root(), &self.pi1_iv, &self.calls);
         let (public_input, _) = adapt::public_values(&pass.public2);
         let input = contract::calldata(&contract::claim_of(&public_input), &pass.stream2);
         contract::run(&inst, &contract::record_verifier(&self.spec), &input)
@@ -560,7 +547,6 @@ impl Pipeline {
             &pass.reduced,
             &pass.roots2,
             &self.setup.root(),
-            self.setup.ood(),
             &pass.openings,
         )
     }

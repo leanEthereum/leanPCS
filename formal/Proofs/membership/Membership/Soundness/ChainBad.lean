@@ -1,7 +1,7 @@
 module
 
 public import Membership.Soundness.Runs
-public import PcsUse.OodChain
+public import PcsUse.WordChain
 public import PcsUse.Rate.Count
 
 /-!
@@ -10,24 +10,19 @@ public import PcsUse.Rate.Count
 The chain's bound (`ChainBound.lean`) applies `PcsUse.fresh_le` to one set of bad answers (`allBad`): at a step of the
 transcript a message gets its first answer `d`, bad given the evaluations `H` before it when
 
-* `chainBad`: the message is `α`'s or `s`'s (`ChalBad`: `104` bytes, a state, a root and its out-of-domain answer)
-  and the challenge of `d` falls in the bad set of what `H` says came before it: the earlier messages of the chain,
-  found by their 40-byte states (`PcsUse.TranscriptChain.prevOf`), the statement the label names (the kit's
-  `stOfLabel`), the commitments the messages name (`rootAt`, `oodAt`), the words the extractor may read under them
-  (`survOf`: the sole candidate of leanPCS's level-0 list that fits the answer on the out-of-domain point as far as
-  `H` knows it, in each of two readings of the word; `listW = listT = 2`);
+* `chainBad`: the message is `α`'s or `s`'s (`ChalBad`: `80` bytes, a state and a root) and the challenge of `d`
+  falls in the bad set of what `H` says came before it: the earlier messages of the chain, found by their 40-byte
+  states (`PcsUse.TranscriptChain.prevOf`), the statement the label names (the kit's `stOfLabel`), the roots the
+  messages name (`rootAt`), the words the extractor may read under them (`survOf`: the sole candidate of the word
+  under the root, leanPCS's level `0` in the unique-decoding regime, in each of two readings of the word;
+  `listW = listT = 2`);
 * `PcsUse.TranscriptChain.stateBad`: `d`'s state starts an earlier message or the message, or `d` answers an earlier
   one;
 * `rootBad`: `d` is a root an earlier message or the message names (a root known before its tree);
-* `PcsUse.stableBad`: the words under known roots change;
-* `oodBad`: a coordinate's first answer makes two candidates of a reading agree (`collBad`), or a root is found after
-  one of its coordinates was asked (`oodRootBad`); membership's instance of `PcsUse.Ood` (`PcsUse/OodChain.lean`), on
-  digests (`digestKit`), at `W`'s and `T`'s shapes (`memShapes`).
+* `PcsUse.stableBad`: the words under known roots change.
 
-**`card_allBad_le`**: at most `(count + oodCount) · 2^128 + 7 |H| + 2` answers, `count` the two rounds' bad values,
-each times its commitments' words (`card_chalBad`: `b₁ · listW + b₂ · listW · listT`). The late fits (`lateBad`, at a
-commitment a chain message names, `memNamed`) are paid apart, on a budget (`card_lateBad_le`, the potential
-`PcsUse.Ood.latePot`).
+**`card_allBad_le`**: at most `count · 2^128 + 6 |H| + 2` answers, `count` the two rounds' bad values, each times its
+commitments' words (`card_chalBad`: `b₁ · listW + b₂ · listW · listT`).
 
 The last step's message (`160` bytes: a state and the five revealed values, the stream `streamOf`) draws `t` and `r`
 from one rate answer, past the 40-byte digest: its bad answers are rate blocks (`wideBad`, for
@@ -47,7 +42,6 @@ namespace Membership.Soundness
 
 open PcsUse.Chain (card_filter_mono card_filter_or card_filter_false card_exists_le)
 open PcsUse.TranscriptChain (stateOf chalOf prevOf stateBad card_chalOf_mem_le card_stateBad_le)
-open PcsUse.Ood (digestKit)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol
 open PcsUse (Evals BadSet)
@@ -58,108 +52,49 @@ open Spec.LeanPcs (Digest320)
 /-- The root a commitment's chain message names after its 40-byte state. -/
 def rootAt (x : Bytes) : Option Digest320 := some (Spec.LeanPcs.digestOfBytes ((x.drop 40).take 40))
 
-/-- The out-of-domain answer a commitment's chain message sends after its root. -/
-def oodAt (x : Bytes) : E := elementOfBytes ((x.drop 80).take 24)
-
 /-- The `i`-th revealed value the last step's message sends after its state. -/
 def valueAt (x : Bytes) (i : ℕ) : E := elementOfBytes ((x.drop (40 + 24 * i)).take 24)
 
 /-- The statement a label names: `piop`, `msg` after the name, the IV and the lengths. -/
 def stOfLabel (lab : Bytes) : Statement := ⟨(lab.drop 88).take 40, (lab.drop 56).take 32⟩
 
-/-- The stream the chain's messages send: a root's two scalars and its answer, the same, five values. -/
+/-- The stream the chain's messages send: a root's two scalars, the same, five values. -/
 def streamOf (a b c : Bytes) : List E :=
-  [(rootHalves ((a.drop 40).take 40)).1, (rootHalves ((a.drop 40).take 40)).2, oodAt a,
-    (rootHalves ((b.drop 40).take 40)).1, (rootHalves ((b.drop 40).take 40)).2, oodAt b, valueAt c 0, valueAt c 1,
+  [(rootHalves ((a.drop 40).take 40)).1, (rootHalves ((a.drop 40).take 40)).2,
+    (rootHalves ((b.drop 40).take 40)).1, (rootHalves ((b.drop 40).take 40)).2, valueAt c 0, valueAt c 1,
     valueAt c 2, valueAt c 3, valueAt c 4]
 
-/-- **The words the extractor may read under a commitment** (root `r`, out-of-domain answer `v`), as far as `H`
-answers (`PcsUse.Ood.survOf`). -/
-noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest320) (v : E) :
+/-- **The words the extractor may read under a root** `r`, as far as `H` answers (`PcsUse.Words.survOf`). -/
+noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest320) :
     Set (Vector K (2 ^ shape.n)) :=
-  PcsUse.Ood.survOf digestKit shape H ⟨r, v⟩
+  PcsUse.Words.survOf shape (Rpm.lookupEval H) r
 
-/-- leanPCS's level-0 list at `T`'s `2^28` words. -/
-theorem listMax0_T : LeanPcs.listMax0 shapeT = 58 := by decide +kernel
-
-theorem shapeT_valid : shapeT.Valid := by decide
-
-/-- **`T`'s words under a commitment**: at most `listT`. -/
-theorem survOf_T (H : Evals) (r : Digest320) (v : E) :
-    (survOf shapeT H r v).Finite ∧ (survOf shapeT H r v).ncard ≤ Security.Membership.listT :=
-  PcsUse.Ood.survOf_facts digestKit shapeT H ⟨r, v⟩
-
-/-- **The commitment a chain message `x` names at a shape `sh`**, if any: `α`'s or `s`'s, `104` bytes and the chain's
-suffix byte, its root and out-of-domain answer. -/
-def memNamed (x : Bytes) (sh : Spec.LeanPcs.Shape) : Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment) :=
-  if x.getLast? = some LeanPcs.chainTag ∧ x.dropLast.length = 104 then
-    (rootAt x.dropLast).map fun r ↦ (sh, ⟨r, oodAt x.dropLast⟩)
-  else none
-
-theorem memNamed_tagged {x : Bytes} (hx : x.length = 104) {r : Digest320} (hr : rootAt x = some r)
-    (sh : Spec.LeanPcs.Shape) : memNamed (x ++ [LeanPcs.chainTag]) sh = some (sh, ⟨r, oodAt x⟩) := by
-  simp [memNamed, hx, hr]
+/-- **`T`'s words under a root**: at most `listT`. -/
+theorem survOf_T (H : Evals) (r : Digest320) :
+    (survOf shapeT H r).Finite ∧ (survOf shapeT H r).ncard ≤ Security.Membership.listT :=
+  PcsUse.Words.survOf_facts shapeT _ r
 
 /-! ## What the chain's bad answers depend on -/
 
 /-- **A chain kit**: what the chain's bad answers depend on of the protocol (v5g's `memKit`, v5p's
-`Plain.Soundness.plainKit`): the statement its label names and `W`'s shape, valid, of at most `86` candidates and
-`28` variables (`T`'s is `shapeT`, `2^28` words, in both). -/
+`Plain.Soundness.plainKit`): the statement its label names and `W`'s shape (`T`'s is `shapeT`, `2^28` words, in
+both). -/
 structure ChainKit where
   stOfLabel : Bytes → Statement
   shapeW : Spec.LeanPcs.Shape
-  valid : shapeW.Valid
-  listMax0_le : LeanPcs.listMax0 shapeW ≤ 86
-  vars_le : shapeW.n ≤ 28
 
 /-- `W`'s words at a kit's shape. -/
 abbrev ChainKit.WWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeW.n)
 
-/-- leanPCS's level-0 list at `W`'s `2^26` words. -/
-theorem listMax0_W : LeanPcs.listMax0 shapeW = 86 := by decide +kernel
-
-theorem shapeW_valid : shapeW.Valid := by decide
-
 /-- **v5g's chain kit**: its label's statement (`stOfLabel`), `W`'s `2^26` words. -/
-def memKit : ChainKit := ⟨stOfLabel, shapeW, shapeW_valid, listMax0_W.le, by decide⟩
+def memKit : ChainKit := ⟨stOfLabel, shapeW⟩
 
 variable (kit : ChainKit)
 
-/-- **`W`'s words under a commitment**: at most `listW`. -/
-theorem survOf_W (H : Evals) (r : Digest320) (v : E) :
-    (survOf kit.shapeW H r v).Finite ∧ (survOf kit.shapeW H r v).ncard ≤ Security.Membership.listW :=
-  PcsUse.Ood.survOf_facts digestKit kit.shapeW H ⟨r, v⟩
-
-/-! ## The out-of-domain events -/
-
-/-- The chain's two commitments' shapes. -/
-def memShapes : List Spec.LeanPcs.Shape := [kit.shapeW, shapeT]
-
-/-- The chain's shapes: valid, of at most `86` candidates and `28` variables. -/
-theorem memShapes_facts {sh : Spec.LeanPcs.Shape} (h : sh ∈ memShapes kit) :
-    sh.Valid ∧ LeanPcs.listMax0 sh ≤ 86 ∧ sh.n ≤ 28 := by
-  simp only [memShapes, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl
-  · exact ⟨kit.valid, kit.listMax0_le, kit.vars_le⟩
-  · exact ⟨shapeT_valid, by rw [listMax0_T]; omega, by decide⟩
-
-theorem memNamed_shape (x : Bytes) (i sh : Spec.LeanPcs.Shape) (cm : Spec.LeanPcs.Commitment) (hi : i ∈ memShapes kit)
-    (h : memNamed x i = some (sh, cm)) : sh.Valid ∧ LeanPcs.listMax0 sh ≤ 86 ∧ sh.n ≤ 28 := by
-  unfold memNamed at h
-  split_ifs at h
-  obtain ⟨r, -, he⟩ := Option.map_eq_some_iff.mp h
-  obtain ⟨rfl, -⟩ := Prod.mk.inj he
-  exact memShapes_facts kit hi
-
-/-- **The out-of-domain events of a uniform count** (`PcsUse.Ood.oodBad`): a coordinate's first answer makes two
-candidates of a reading agree (`collBad`), or a root is found after one of its coordinates was asked
-(`oodRootBad`). -/
-abbrev oodBad : BadSet := PcsUse.Ood.oodBad digestKit (memShapes kit)
-
-/-- **A candidate made to fit late** (`PcsUse.Ood.lateBad`): a coordinate of a commitment an earlier chain message
-names gets its first answer, and it makes a candidate of a reading of the word under the root fit the commitment's
-answer. -/
-abbrev lateBad : BadSet := PcsUse.Ood.lateBad digestKit memNamed (memShapes kit)
+/-- **`W`'s words under a root**: at most `listW`. -/
+theorem survOf_W (H : Evals) (r : Digest320) :
+    (survOf kit.shapeW H r).Finite ∧ (survOf kit.shapeW H r).ncard ≤ Security.Membership.listW :=
+  PcsUse.Words.survOf_facts kit.shapeW _ r
 
 /-! ## The chain's bad answers -/
 
@@ -168,15 +103,13 @@ section Bad
 variable (bad₁ : Statement → kit.WWords → E → Prop) (bad₂ : Statement → kit.WWords → E → TWords → E → Prop)
   (bad₃t bad₃r : Statement → kit.WWords → E → TWords → E → List E → E → Prop)
 
-/-- **What came before a chain message**, as far as `H` says: the statement, `W`'s commitment, `α`, `T`'s commitment,
-`s` and the stream. -/
+/-- **What came before a chain message**, as far as `H` says: the statement, `W`'s root, `α`, `T`'s root, `s` and the
+stream. -/
 structure Ctx where
   st : Statement
   rW : Digest320
-  vW : E
   α : E
   rT : Digest320
-  vT : E
   s : E
   stream : List E
 
@@ -184,7 +117,7 @@ structure Ctx where
 def ctxA (H : Evals) (x : Bytes) : Option Ctx := do
   let ℓ ← prevOf H (x.take 40)
   let rW ← rootAt x
-  pure ⟨kit.stOfLabel ℓ.1.dropLast, rW, oodAt x, 0, rW, oodAt x, 0, []⟩
+  pure ⟨kit.stOfLabel ℓ.1.dropLast, rW, 0, rW, 0, []⟩
 
 /-- Before `s`'s message: `α`'s message, the label, the roots. -/
 def ctxS (H : Evals) (x : Bytes) : Option Ctx := do
@@ -192,7 +125,7 @@ def ctxS (H : Evals) (x : Bytes) : Option Ctx := do
   let ℓ ← prevOf H (pα.1.take 40)
   let rW ← rootAt pα.1.dropLast
   let rT ← rootAt x
-  pure ⟨kit.stOfLabel ℓ.1.dropLast, rW, oodAt pα.1.dropLast, chalOf pα.2, rT, oodAt x, 0, []⟩
+  pure ⟨kit.stOfLabel ℓ.1.dropLast, rW, chalOf pα.2, rT, 0, []⟩
 
 /-- Before the last step's message: `s`'s message, `α`'s, the label, the roots, the stream. -/
 def ctxT (H : Evals) (x : Bytes) : Option Ctx := do
@@ -201,17 +134,16 @@ def ctxT (H : Evals) (x : Bytes) : Option Ctx := do
   let ℓ ← prevOf H (pα.1.take 40)
   let rW ← rootAt pα.1.dropLast
   let rT ← rootAt ps.1.dropLast
-  pure ⟨kit.stOfLabel ℓ.1.dropLast, rW, oodAt pα.1.dropLast, chalOf pα.2, rT, oodAt ps.1.dropLast, chalOf ps.2,
-    streamOf pα.1.dropLast ps.1.dropLast x⟩
+  pure ⟨kit.stOfLabel ℓ.1.dropLast, rW, chalOf pα.2, rT, chalOf ps.2, streamOf pα.1.dropLast ps.1.dropLast x⟩
 
 /-- `α` in its bad set. -/
 def BadA (H : Evals) (x : Bytes) (c : E) : Prop :=
-  x.length = 104 ∧ ∃ k, ctxA kit H x = some k ∧ ∃ W ∈ survOf kit.shapeW H k.rW k.vW, bad₁ k.st W c
+  x.length = 80 ∧ ∃ k, ctxA kit H x = some k ∧ ∃ W ∈ survOf kit.shapeW H k.rW, bad₁ k.st W c
 
 /-- `s` in its bad set. -/
 def BadS (H : Evals) (x : Bytes) (c : E) : Prop :=
-  x.length = 104 ∧ ∃ k, ctxS kit H x = some k ∧
-    ∃ W ∈ survOf kit.shapeW H k.rW k.vW, ∃ T ∈ survOf shapeT H k.rT k.vT, bad₂ k.st W k.α T c
+  x.length = 80 ∧ ∃ k, ctxS kit H x = some k ∧
+    ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf shapeT H k.rT, bad₂ k.st W k.α T c
 
 /-- **A chain message's challenge in its bad set**: `α`'s or `s`'s. -/
 def ChalBad (H : Evals) (x : Bytes) (c : E) : Prop :=
@@ -222,7 +154,7 @@ def chainBad : BadSet := fun H m d ↦ ChalBad kit bad₁ bad₂ H m.dropLast (c
 
 /-- `t` or `r` of the last step in its bad set, given the context `k`: `t` the rate's challenge 0, `r` its 1. -/
 def BadTR (H : Evals) (k : Ctx) (a : PcsUse.Rate.RateAns) : Prop :=
-  ∃ W ∈ survOf kit.shapeW H k.rW k.vW, ∃ T ∈ survOf shapeT H k.rT k.vT,
+  ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf shapeT H k.rT,
     bad₃t k.st W k.α T k.s k.stream (PcsUse.Rate.chalAtRate a 0) ∨
       bad₃r k.st W k.α T k.s k.stream (PcsUse.Rate.chalAtRate a 1)
 
@@ -241,7 +173,7 @@ def rootBad : BadSet := fun H m d ↦ (∃ p ∈ H, rootAt p.1.dropLast = some d
 /-- **The transcript's bad answers** (on digests; the last step's are `wideBad`'s). -/
 def allBad (bad₁ : Statement → kit.WWords → E → Prop) (bad₂ : Statement → kit.WWords → E → TWords → E → Prop) :
     BadSet := fun H m d ↦
-  chainBad kit bad₁ bad₂ H m d ∨ PcsUse.stableBad H m d ∨ rootBad H m d ∨ stateBad H m d ∨ oodBad kit H m d
+  chainBad kit bad₁ bad₂ H m d ∨ PcsUse.stableBad H m d ∨ rootBad H m d ∨ stateBad H m d
 
 /-! ## Counting -/
 
@@ -263,21 +195,21 @@ theorem card_badA (H : Evals) (x : Bytes) : (Finset.univ.filter (BadA kit bad₁
   rcases hk : ctxA kit H x with _ | k
   · rw [card_filter_false fun c ⟨_, k', hk', _⟩ ↦ by rw [hk] at hk'; cases hk']
     exact Nat.zero_le _
-  obtain ⟨hf, hn⟩ := survOf_W kit H k.rW k.vW
-  refine (card_filter_mono (q := fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW k.vW, bad₁ k.st W c)
+  obtain ⟨hf, hn⟩ := survOf_W kit H k.rW
+  refine (card_filter_mono (q := fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW, bad₁ k.st W c)
     fun c ⟨_, k', hk', hc⟩ ↦ ?_).trans (card_exists_le _ hf hn (fun W ↦ bad₁ k.st W) fun W ↦ h₁ _ W)
   rw [hk] at hk'
   cases hk'
   exact hc
 
 /-- A round after both roots: at most `listW · listT` times its bad values. -/
-theorem card_two_roots {H : Evals} {rW rT : Digest320} {vW vT : E} {B : kit.WWords → TWords → E → Prop} {b : ℕ}
+theorem card_two_roots {H : Evals} {rW rT : Digest320} {B : kit.WWords → TWords → E → Prop} {b : ℕ}
     (hB : ∀ W T, (Finset.univ.filter (B W T)).card ≤ b) :
-    (Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H rW vW, ∃ T ∈ survOf shapeT H rT vT, B W T c).card ≤
+    (Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H rW, ∃ T ∈ survOf shapeT H rT, B W T c).card ≤
       listW * (listT * b) := by
-  obtain ⟨hfW, hnW⟩ := survOf_W kit H rW vW
-  obtain ⟨hfT, hnT⟩ := survOf_T H rT vT
-  exact card_exists_le _ hfW hnW (fun W c ↦ ∃ T ∈ survOf shapeT H rT vT, B W T c) fun W ↦
+  obtain ⟨hfW, hnW⟩ := survOf_W kit H rW
+  obtain ⟨hfT, hnT⟩ := survOf_T H rT
+  exact card_exists_le _ hfW hnW (fun W c ↦ ∃ T ∈ survOf shapeT H rT, B W T c) fun W ↦
     by convert card_exists_le _ hfT hnT (fun T ↦ B W T) fun T ↦ hB W T
 
 include h₂ in
@@ -285,7 +217,7 @@ theorem card_badS (H : Evals) (x : Bytes) : (Finset.univ.filter (BadS kit bad₂
   rcases hk : ctxS kit H x with _ | k
   · rw [card_filter_false fun c ⟨_, k', hk', _⟩ ↦ by rw [hk] at hk'; cases hk']
     exact Nat.zero_le _
-  refine (card_filter_mono (q := fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW k.vW, ∃ T ∈ survOf shapeT H k.rT k.vT,
+  refine (card_filter_mono (q := fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf shapeT H k.rT,
       bad₂ k.st W k.α T c) fun c ⟨_, k', hk', hc⟩ ↦ ?_).trans (card_two_roots kit fun W T ↦ h₂ _ W _ T)
   rw [hk] at hk'
   cases hk'
@@ -327,9 +259,9 @@ theorem card_wideBad_le (L : PcsUse.Rate.RateEvals) (m : Bytes) :
   rcases hk : ctxT kit H m.dropLast with _ | k
   · rw [card_filter_false fun a ⟨_, _, k', hk', _⟩ ↦ by rw [hk] at hk'; cases hk']
     exact Nat.zero_le _
-  set St : Finset E := Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW k.vW, ∃ T ∈ survOf shapeT H k.rT k.vT,
+  set St : Finset E := Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf shapeT H k.rT,
     bad₃t k.st W k.α T k.s k.stream c
-  set Sr : Finset E := Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW k.vW, ∃ T ∈ survOf shapeT H k.rT k.vT,
+  set Sr : Finset E := Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf shapeT H k.rT,
     bad₃r k.st W k.α T k.s k.stream c
   have hSt : St.card ≤ listW * (listT * b₃) := card_two_roots kit fun W T ↦ h₃ _ W _ T _ _
   have hSr : Sr.card ≤ listW * (listT * b₄) := card_two_roots kit fun W T ↦ h₄ _ W _ T _ _
@@ -373,33 +305,6 @@ theorem card_rootBad_le (H : Evals) (m : Bytes) : (Finset.univ.filter (rootBad H
         rw [List.length_append, Nat.add_comm]
         exact Nat.add_le_add (List.length_filterMap_le _ _) (by cases rootAt m.dropLast <;> simp)
 
-/-! ### The out-of-domain events -/
-
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- **`oodBad`'s answers of a message**: `4 C(86, 2) · 2^128` collisions (`C(86, 2) = 3655`), `|H|` roots. -/
-theorem card_oodBad_le (H : Evals) (m : Bytes) :
-    (Finset.univ.filter (oodBad kit H m)).card ≤ 4 * 3655 * 2 ^ 128 + H.length := by
-  have h := PcsUse.Ood.ncard_oodBad_le digestKit PcsUse.Ood.digestKit_fiber (memShapes kit) (L := 86)
-    (fun sh hsh ↦ ⟨(memShapes_facts kit hsh).1, (memShapes_facts kit hsh).2.1⟩) H m
-  rw [PcsUse.Ood.ncard_eq_card, show Nat.choose 86 2 = 3655 by rw [Nat.choose_two_right]] at h
-  refine h.trans (le_of_eq ?_)
-  simp only [memShapes, List.length_cons, List.length_nil, mul_one]
-  ring
-
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- **`lateBad`'s answers of a message**, at most `lateCap`: `2 · 86 · 2^128` for each commitment a chain message of
-`H` names at `W`'s or `T`'s shape of which the message is a coordinate. -/
-theorem card_lateBad_le (H : Evals) (m : Bytes) :
-    Fintype.card {d // lateBad kit H m d} ≤
-      PcsUse.Ood.lateCap memNamed (memShapes kit) (2 * 86 * 2 ^ 128) (H.map Prod.fst) m := by
-  rw [Fintype.card_eq_nat_card]
-  refine (Nat.card_coe_set_eq {d | lateBad kit H m d}).trans_le ?_
-  have h := PcsUse.Ood.ncard_lateBad_le digestKit memNamed (memShapes kit) (memNamed_shape kit)
-    PcsUse.Ood.digestKit_fiber H m
-  rwa [mul_one] at h
-
 section All
 
 variable {bad₁ : Statement → kit.WWords → E → Prop} {bad₂ : Statement → kit.WWords → E → TWords → E → Prop} {b₁ b₂ : ℕ}
@@ -407,12 +312,11 @@ variable {bad₁ : Statement → kit.WWords → E → Prop} {bad₂ : Statement 
   (h₂ : ∀ st W α T, (Finset.univ.filter (bad₂ st W α T)).card ≤ b₂)
 
 include h₁ h₂ in
-/-- **The transcript's bad answers**: at most `(count + 4 · 3655) · 2^128 + 7 |H| + 2`. -/
+/-- **The transcript's bad answers**: at most `count · 2^128 + 6 |H| + 2`. -/
 theorem card_allBad_le (H : Evals) (m : Bytes) :
-    Fintype.card {d // allBad kit bad₁ bad₂ H m d} ≤
-      (chainCountOf b₁ b₂ + 4 * 3655) * 2 ^ 128 + (7 * H.length + 2) := by
+    Fintype.card {d // allBad kit bad₁ bad₂ H m d} ≤ chainCountOf b₁ b₂ * 2 ^ 128 + (6 * H.length + 2) := by
   have e : Finset.univ.filter (allBad kit bad₁ bad₂ H m) = Finset.univ.filter fun d ↦
-      chainBad kit bad₁ bad₂ H m d ∨ PcsUse.stableBad H m d ∨ rootBad H m d ∨ stateBad H m d ∨ oodBad kit H m d :=
+      chainBad kit bad₁ bad₂ H m d ∨ PcsUse.stableBad H m d ∨ rootBad H m d ∨ stateBad H m d :=
     Finset.filter_congr fun _ _ ↦ Iff.rfl
   rw [Fintype.card_subtype, e]
   have hc : (Finset.univ.filter (chainBad kit bad₁ bad₂ H m)).card ≤ chainCountOf b₁ b₂ * 2 ^ 128 :=
@@ -421,9 +325,8 @@ theorem card_allBad_le (H : Evals) (m : Bytes) :
   rw [Fintype.card_subtype] at hs
   refine (card_filter_or _ _).trans ?_
   refine (add_le_add hc ((card_filter_or _ _).trans (add_le_add hs ((card_filter_or _ _).trans
-    (add_le_add (card_rootBad_le H m) ((card_filter_or _ _).trans (add_le_add (card_stateBad_le H m)
-      (card_oodBad_le kit H m)))))))).trans (le_of_eq ?_)
-  ring
+    (add_le_add (card_rootBad_le H m) (card_stateBad_le H m)))))).trans ?_
+  omega
 
 end All
 

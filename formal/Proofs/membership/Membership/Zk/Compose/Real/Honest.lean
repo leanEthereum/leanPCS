@@ -35,7 +35,7 @@ def proveCellsH (index : Index) (statement : Statement) (cells : Array K) : m (O
   let mv := index.vars
   let np := 2 ^ (mv - 1)
   let logRows := index.circuit.logRows
-  let some indexCommitted ← LeanPcs.Prover.commitH H π ⟨index.vars, Spec.Frame.logInvRate⟩
+  let some indexCommitted ← LeanPcs.Prover.commitH H ⟨index.vars, Spec.Frame.logInvRate⟩
       (toWords index.vars index.table) | return none
   let indexCom := indexCommitted.commitment
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
@@ -49,12 +49,11 @@ def proveCellsH (index : Index) (statement : Statement) (cells : Array K) : m (O
   for (lane, stream, count) in highDraws do
     maskHigh := maskHigh.set! lane (← draw stream count).toArray
   let wWords := wTable (mv + 2) (uC ++ vC) (maskLow.getD · #[]) (maskHigh.getD · #[])
-  let some wCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
+  let some wCommitted ← LeanPcs.Prover.commitH H ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
     | return none
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
-  let wOod := wCommitted.commitment.oodValue
   let chain ← Chain.initWith π (label indexCom statement)
-  let (alpha, chain) ← (chain.absorb (wRoot ++ Spec.elementBytes wOod)).sampleWith π
+  let (alpha, chain) ← (chain.absorb wRoot).sampleWith π
   let hC := hCoefficients index u v alpha
   let (qC, ddC) := quotientCoefficients index statement.words uC vC hC alpha
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
@@ -64,14 +63,12 @@ def proveCellsH (index : Index) (statement : Statement) (cells : Array K) : m (O
   for (lane, c, stream, count) in tDraws mv do
     tMasks := tMasks.set! (lane * chunks + c) (← draw stream count).toArray
   let tWords := tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]
-  let some tCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
+  let some tCommitted ← LeanPcs.Prover.commitH H ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
     | return none
   let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
-  let tOod := tCommitted.commitment.oodValue
-  let (s, _) ← (chain.absorb (tRoot ++ Spec.elementBytes tOod)).sampleWith π
+  let (s, _) ← (chain.absorb tRoot).sampleWith π
   let revealed := revealedAt index uC vC s
-  let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
-    tOod] ++ revealed
+  let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, (rootHalves tRoot).1, (rootHalves tRoot).2] ++ revealed
   let some (commitments, claims) ← verifyWith π indexCom statement stream logRows | return none
   let some wOpening ← LeanPcs.Prover.proveH H π wCommitted (toPoint _ claims.witness.point) grindTries
     | return none
@@ -80,7 +77,7 @@ def proveCellsH (index : Index) (statement : Statement) (cells : Array K) : m (O
   let some tOpening ← LeanPcs.Prover.proveH H π tCommitted (toPoint _ claims.copy.point) grindTries
     | return none
   let pcsClaims := claims.pcsClaims indexCom commitments
-  return some ⟨wRoot ++ Spec.elementBytes wOod ++ tRoot ++ Spec.elementBytes tOod ++ revealed.flatMap Spec.elementBytes,
+  return some ⟨wRoot ++ tRoot ++ revealed.flatMap Spec.elementBytes,
     pcsClaims.zip [wOpening, iOpening, tOpening]⟩
 
 end With

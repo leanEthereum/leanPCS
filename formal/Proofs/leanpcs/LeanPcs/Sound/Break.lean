@@ -14,19 +14,12 @@ together, the verifier accepts an opening whose claim does not hold of the words
 reads off the log's prefix at the commitment with probability at most
 `N · 2^-160 + N (N + 1) / 2^319 + N / 2^320`, `N = Q + verifierCallBound`.
 
-A break is one of three events (`extract_of_static`'s hypotheses fail otherwise):
+A break is one of two events (`extract_of_static`'s hypotheses fail otherwise):
 
 * the engine's: the verifier accepts while the final log fails or is not good for the opening
-  (`GoodLog`);
+  (`GoodLog`), of probability at most `N · 2^-160 + N (N + 1) / 2^319` (`lintegral_engine_le`);
 * a root hit after the commitment (`RootHit`), of probability at most `N / 2^320`
-  (`prEvent_rootHit_commitExperiment_le`);
-* an out-of-domain collision or a non-constant fit (`OodColl`, `NonConstFit`), of probability at
-  most `2^-160` times the expected number of out-of-domain entries of the final log
-  (`prEvent_ood_commitExperiment_le`).
-
-The engine's bound leaves `2^-160` for each out-of-domain entry (`lintegral_engine_le`): it draws
-no answer there. So the engine's event and the out-of-domain events together cost `2^-160` for
-each query and the engine's failure term, not twice `2^-160`.
+  (`prEvent_rootHit_commitExperiment_le`).
 -/
 
 @[expose] public section
@@ -99,17 +92,15 @@ theorem prEvent_eq_lintegral_ind {α : Type} [MeasurableSpace α] [DiscreteMeasu
   · rw [ind_of_not h, Set.indicator_of_notMem (show z ∉ {z | p z} from h)]
 
 /-- **The engine's bound in the commit experiment**: the probability that the verifier accepts
-while the final log fails or is not good for the opening, plus `pcsEps` times the expected number
-of out-of-domain entries of the final log, is at most `N · pcsEps + N (N + 1) / 2^319`,
-`N = Q + verifierCallBound`. -/
+while the final log fails or is not good for the opening is at most
+`N · pcsEps + N (N + 1) / 2^319`, `N = Q + verifierCallBound`. -/
 theorem lintegral_engine_commitExperiment_le (logInvRate : ℕ) {Q : ℕ}
     (A₁ : OracleComp PcsCalls (RomCommit Q))
     (hA : (A₁ >>= romOpening logInvRate).IsTotalQueryBound Q)
     [MeasurableSpace ((RomCommit Q × ExtractionInput × Bool) × ℕ × PcsLog)]
     [DiscreteMeasurableSpace ((RomCommit Q × ExtractionInput × Bool) × ℕ × PcsLog)] :
-    ∫⁻ z, (ind (z.1.2.2 = true ∧
-            (Fail pcsRefs z.2.2 ∨ ¬ GoodLog logInvRate z.1.2.1.statement.1 z.2.2)) +
-          pcsEps * (oodEntries z.2.2 : ℝ≥0∞))
+    ∫⁻ z, ind (z.1.2.2 = true ∧
+            (Fail pcsRefs z.2.2 ∨ ¬ GoodLog logInvRate z.1.2.1.statement.1 z.2.2))
         ∂𝒟[commitExperiment A₁ (romOpening logInvRate) pcsV] ≤
       ((Q + verifierCallBound : ℕ) : ℝ≥0∞) * pcsEps +
         (((Q + verifierCallBound) * (Q + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 := by
@@ -117,8 +108,7 @@ theorem lintegral_engine_commitExperiment_le (logInvRate : ℕ) {Q : ℕ}
   have e := lintegral_evalDist_map_of_discrete
     (commitExperiment A₁ (romOpening logInvRate) pcsV) (fun z ↦ ((z.1.2.1, z.1.2.2), z.2.2))
     (fun y ↦ ind (y.1.2 = true ∧
-        (Fail pcsRefs y.2 ∨ ¬ GoodLog logInvRate y.1.1.statement.1 y.2)) +
-      pcsEps * (oodEntries y.2 : ℝ≥0∞))
+        (Fail pcsRefs y.2 ∨ ¬ GoodLog logInvRate y.1.1.statement.1 y.2)))
   rw [map_commitExperiment, logExperiment_atRate] at e
   exact e.symm.trans_le
     (lintegral_engine_le logInvRate _ ExtractionInput.statement Q hA)
@@ -129,7 +119,7 @@ theorem lintegral_engine_commitExperiment_le (logInvRate : ℕ) {Q : ℕ}
 with its opening: the verifier accepts an opening whose claim does not hold of the words the
 extractor reads off the log's prefix at the commitment, with probability at most
 `N · 2^-160 + N (N + 1) / 2^319 + N / 2^320`, `N = Q + verifierCallBound`. It is the engine's
-event, a root hit, an out-of-domain collision or a non-constant fit. -/
+event or a root hit. -/
 theorem prEvent_breaksDet_le (logInvRate : ℕ) {Q : ℕ} (A₁ : OracleComp PcsCalls (RomCommit Q))
     (hA : (A₁ >>= romOpening logInvRate).IsTotalQueryBound Q) :
     Pr{let z ← commitExperiment A₁ (romOpening logInvRate) pcsV}[
@@ -140,44 +130,34 @@ theorem prEvent_breaksDet_le (logInvRate : ℕ) {Q : ℕ} (A₁ : OracleComp Pcs
         (((Q + verifierCallBound) * (Q + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 +
         ((Q + verifierCallBound : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
   let _ : MeasurableSpace ((RomCommit Q × ExtractionInput × Bool) × ℕ × PcsLog) := ⊤
-  -- the engine's event, with the share of the out-of-domain entries
+  -- the engine's event
   have h1 := lintegral_engine_commitExperiment_le logInvRate A₁ hA
-  rw [lintegral_add_left Measurable.of_discrete, lintegral_const_mul _ Measurable.of_discrete,
-    ← prEvent_eq_lintegral_ind] at h1
-  -- (iii), then (iv) and (v)
+  rw [← prEvent_eq_lintegral_ind] at h1
+  -- (iii)
   have h2 := prEvent_rootHit_commitExperiment_le A₁ (romOpening logInvRate) pcsV
     (fun c ↦ c.commitment.root) Q verifierCallBound (romOpening_queries logInvRate) pcsV_queries
-  have h3 := prEvent_ood_commitExperiment_le wordUnder A₁ (romOpening logInvRate) pcsV
-    logInvRate (fun c ↦ c.n) (fun c ↦ c.commitment)
   refine (prEvent_mono_of_support _ _ (fun z ↦
-    ((z.1.2.2 = true ∧ (Fail pcsRefs z.2.2 ∨ ¬ GoodLog logInvRate z.1.2.1.statement.1 z.2.2)) ∨
-      RootHit z.1.1.commitment.root z.2.1 z.2.2) ∨
-      (OodColl wordUnder logInvRate z.2.2 ∨
-        NonConstFit wordUnder ⟨z.1.1.n, logInvRate⟩ z.1.1.commitment z.2.1 z.2.2)) ?_).trans
-    (((prEvent_or_le _ _ _).trans (add_le_add ((prEvent_or_le _ _ _).trans
-      (add_le_add le_rfl h2)) h3)).trans ?_)
-  · rintro ⟨⟨c, a, b⟩, k, ℓ⟩ hz ⟨⟨hacc, hno⟩, hpre⟩
-    obtain ⟨⟨r, hr⟩, hk⟩ : (∃ r : PcsClaim c.n × Proof, a =
-        ⟨⟨c.n, logInvRate⟩, c.commitment, c.transcript, r.1, r.2⟩) ∧ k ≤ ℓ.length :=
-      input_of_mem_support logInvRate A₁ hz
-    clear hz
-    dsimp only at hacc hno hpre ⊢
-    subst hr
-    by_contra hne
-    have hfail : ¬ Fail pcsRefs ℓ := fun h ↦ hne (Or.inl (Or.inl ⟨hacc, Or.inl h⟩))
-    have hgood : GoodLog logInvRate ⟨c.n, c.commitment, r.1⟩ ℓ := by
-      by_contra h
-      exact hne (Or.inl (Or.inl ⟨hacc, Or.inr h⟩))
-    obtain ⟨hv, o, hp, hst⟩ := hgood
-    refine hno ?_
-    show ∃ words, extractOn wordUnder ⟨c.n, logInvRate⟩ c.commitment
-      (lookupEval (pcsEvaluations c.transcript)) = some words ∧ r.1.Holds words
-    rw [show lookupEval (pcsEvaluations c.transcript) = Rom.lookL (ℓ.take k) from hpre]
-    exact extract_of_static mem_offsOf_oodInput hv hk hfail
-      (fun h ↦ hne (Or.inl (Or.inr h))) (fun h ↦ hne (Or.inr (Or.inl h)))
-      (fun h ↦ hne (Or.inr (Or.inr h))) hp hst
-  · rw [add_right_comm]
-    exact add_le_add h1 le_rfl
+    (z.1.2.2 = true ∧ (Fail pcsRefs z.2.2 ∨ ¬ GoodLog logInvRate z.1.2.1.statement.1 z.2.2)) ∨
+      RootHit z.1.1.commitment.root z.2.1 z.2.2) ?_).trans
+    ((prEvent_or_le _ _ _).trans (add_le_add h1 h2))
+  rintro ⟨⟨c, a, b⟩, k, ℓ⟩ hz ⟨⟨hacc, hno⟩, hpre⟩
+  obtain ⟨⟨r, hr⟩, -⟩ : (∃ r : PcsClaim c.n × Proof, a =
+      ⟨⟨c.n, logInvRate⟩, c.commitment, c.transcript, r.1, r.2⟩) ∧ k ≤ ℓ.length :=
+    input_of_mem_support logInvRate A₁ hz
+  clear hz
+  dsimp only at hacc hno hpre ⊢
+  subst hr
+  by_contra hne
+  have hfail : ¬ Fail pcsRefs ℓ := fun h ↦ hne (Or.inl ⟨hacc, Or.inl h⟩)
+  have hgood : GoodLog logInvRate ⟨c.n, c.commitment, r.1⟩ ℓ := by
+    by_contra h
+    exact hne (Or.inl ⟨hacc, Or.inr h⟩)
+  obtain ⟨hv, hst⟩ := hgood
+  refine hno ?_
+  show ∃ words, extractOn wordUnder ⟨c.n, logInvRate⟩ c.commitment
+    (lookupEval (pcsEvaluations c.transcript)) = some words ∧ r.1.Holds words
+  rw [show lookupEval (pcsEvaluations c.transcript) = Rom.lookL (ℓ.take k) from hpre]
+  exact extract_of_static hv hfail (fun h ↦ hne (Or.inr h)) hst
 
 end LeanPcs
 

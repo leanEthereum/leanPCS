@@ -11,11 +11,10 @@ public import Pi1.Hazard.Split
 
 `Pi1.Hazard.reduceRels` (`reduce` before its merges) reads the stream in a fixed order and computes everything else
 from what it read and drew. **`Pi1.Hazard.reduceRels_eq_nf`**: at a valid shape it is `nfRels`, `prefixReads` (the six
-row counts, each with its range checks and bits, as `reduce` reads them; `C1`'s root and out-of-domain answer; the
-bus's wide draw; Flock, `verifyWalked`, kept whole; `C2`'s root and out-of-domain answer; the point draw; the values at
-`t`, `valuesCount` of them; the late draw), then **`outRelsE`**: the soundness side's pure relations at `t`
-(`mainRelsE`, `heapRelationsE`), Flock's ring-switch relation, the layouts, the ring map, `ρ`, `λ`, `t` and Flock's
-point.
+row counts, each with its range checks and bits, as `reduce` reads them; `C1`'s root; the bus's wide draw; Flock,
+`verifyWalked`, kept whole; `C2`'s root; the point draw; the values at `t`, `valuesCount` of them; the late draw),
+then **`outRelsE`**: the soundness side's pure relations at `t` (`mainRelsE`, `heapRelationsE`), Flock's ring-switch
+relation, the layouts, the ring map, `ρ`, `λ`, `t` and Flock's point.
 
 **`reduceCombined_eq_nf`**: `Spec.Pi1.Prover.reduceCombined` (`reduce` before its batch) is `reduceRels` then the merges
 (`Pi1.Hazard.reduceCombined_eq_rels`), so at a valid shape it is `nfProg`: `prefixReads`, then **`outE`**,
@@ -33,9 +32,9 @@ section Prog
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- **The prefix's reads and draws**, in `reduce`'s order: the six row counts (each with its range checks and bits),
-`C1`'s root and out-of-domain answer, the bus's wide draw, Flock (`verifyWalked`), `C2`'s root and out-of-domain
-answer, the point draw, the values at `t`, the late draw; then `out` of them. -/
-def prefixReads {α : Type} (shape : Shape) (out : List (List E) → E × E → E → List E → List E × List E → E × E → E →
+`C1`'s root, the bus's wide draw, Flock (`verifyWalked`), `C2`'s root, the point draw, the values at `t`, the late
+draw; then `out` of them. -/
+def prefixReads {α : Type} (shape : Shape) (out : List (List E) → E × E → List E → List E × List E → E × E →
     List E → List E → List E → α) : ChannelM m α := do
   let countBits ← shape.heights.mapM fun r ↦ do
     let count ← Channel.nextInteger (S := E) (M := ChannelM m) 4
@@ -43,15 +42,13 @@ def prefixReads {α : Type} (shape : Shape) (out : List (List E) → E × E → 
     Channel.requireZero (S := E) (M := ChannelM m) (eBits count r 1 * eBits count 0 r)
     pure ((List.range (r + 1)).map fun b ↦ eBits count b 1)
   let root1 ← Channel.nextRoot (S := E) (M := ChannelM m)
-  let ood1 ← Channel.nextScalar (S := E) (M := ChannelM m)
   let bus ← Channel.sampleWide (S := E) (M := ChannelM m) 4
   let fl ← (verifyWalked (keccakR1csLogSize + shape.heights.getD opSha3 0) skip bus[3]! : ChannelM m _)
   let root2 ← Channel.nextRoot (S := E) (M := ChannelM m)
-  let ood2 ← Channel.nextScalar (S := E) (M := ChannelM m)
   let pointDraw ← Channel.sampleWide (S := E) (M := ChannelM m) 5
   let vals ← nextScalars (S := E) (M := ChannelM m) valuesCount
   let late ← Channel.sampleWide (S := E) (M := ChannelM m) 4
-  pure (out countBits root1 ood1 bus fl root2 ood2 pointDraw vals late)
+  pure (out countBits root1 bus fl root2 pointDraw vals late)
 
 end Prog
 
@@ -60,8 +57,8 @@ end Pi1.Complete.Glue
 namespace Pi1.Hazard
 
 /-- **The prefix's output** from what it read and drew. -/
-def outRelsE (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : E × E) (ood1 : E) (bus : List E)
-    (fl : List E × List E) (root2 : E × E) (ood2 : E) (pointDraw vals late : List E) : RelsOut E :=
+def outRelsE (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : E × E) (bus : List E)
+    (fl : List E × List E) (root2 : E × E) (pointDraw vals late : List E) : RelsOut E :=
   let heights := shape.heights
   let (c, beta, gamma) := (bus[0]!, bus[1]!, bus[2]!)
   let alphas := squaresE c 4
@@ -73,7 +70,7 @@ def outRelsE (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : 
   let (relations, leafChunks) := heapRelationsE shape active weights beta w m m.relations
   let ringMap := pointDraw.drop 1 ++ [late[2]!, late[3]!]
   let relations := relations.push ⟨[⟨.qflock, fl.1, ringTwist, 1⟩], targetE fl.2 ringMap⟩
-  ⟨(root1, root2), (ood1, ood2), relations,
+  ⟨(root1, root2), relations,
     stackLayouts shape (c2Columns shape.heap.h (chunks (constraintCount shape)) leafChunks.toList), ringMap,
     late[0]!, late[1]!, t, fl.1⟩
 
@@ -94,8 +91,8 @@ theorem reduceRels_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List
     tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq,
     Pi1.Sound.Code.target_eq, equalRelation_eq, ite_pure, bind_assoc, bind_map_left, valuesCount,
     nextScalars_add, nextScalars_seven_bind]
-  refine bind_congr fun countBits ↦ bind_congr fun root1 ↦ bind_congr fun ood1 ↦ bind_congr fun bus ↦
-    bind_congr fun fl ↦ bind_congr fun root2 ↦ bind_congr fun ood2 ↦ bind_congr fun pointDraw ↦ ?_
+  refine bind_congr fun countBits ↦ bind_congr fun root1 ↦ bind_congr fun bus ↦
+    bind_congr fun fl ↦ bind_congr fun root2 ↦ bind_congr fun pointDraw ↦ ?_
   rw [foldlM_reads_var _ tableReadsE
     (mainTableStepE shape.heights (KeccakVmProofs.UniStatement.eqKernel (squaresE bus[0]! 4)).toList
     bus[1]! (digitsE pointDraw[0]! (max shape.heap.h (shape.constraintVars + 4) + 2))) (fun s table ↦ by
@@ -137,10 +134,10 @@ namespace Pi1.Complete.Glue
 
 /-- **The prefix's output with its merges** (`finalE`'s part before the batch): `outRelsE`'s, its relations combined
 by `ρ` into one claim a commitment. -/
-def outE (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : E × E) (ood1 : E) (bus : List E)
-    (fl : List E × List E) (root2 : E × E) (ood2 : E) (pointDraw vals late : List E) : CombinedOut E :=
-  let out := Pi1.Hazard.outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late
-  ⟨out.roots, out.oods, out.relations.size,
+def outE (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : E × E) (bus : List E)
+    (fl : List E × List E) (root2 : E × E) (pointDraw vals late : List E) : CombinedOut E :=
+  let out := Pi1.Hazard.outRelsE shape pw countBits root1 bus fl root2 pointDraw vals late
+  ⟨out.roots, out.relations.size,
     commitments.filterMap fun c ↦ (combineE out.relations.toList c out.rho).map (c, ·), out.layouts, out.ringMap,
     out.lambda⟩
 

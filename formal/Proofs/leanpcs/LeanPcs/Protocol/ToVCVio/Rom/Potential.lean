@@ -46,7 +46,8 @@ indexes the potential by the number of queries still allowed, `Φ n s`, and asks
 query take `Φ (n + 1)` down to `Φ n` in expectation and that more budget never lowers the
 potential. The final bound is then `Φ Q s₀` (`lintegral_run_le_of_budgeted`,
 `prEvent_run_le_of_budgeted`). The constant form `Φ n s = Φ s + n · δ` is an instance
-(`IsLazyBudgetedPotential.ofFreshStep`).
+(`IsLazyBudgetedPotential.ofFreshStep`), and so is the size-indexed form, an increment `δ k` at a
+state of size `k` (`lintegral_run_le_of_stepAt`).
 
 Potentials need not be indicator functions. A potential may be a conditional probability: the
 probability, given the current state, that the remaining fresh queries complete a bad pattern.
@@ -195,6 +196,37 @@ theorem lintegral_run_le_of_budgeted {impl : QueryImpl spec (StateT σ ProbComp)
         _ ≤ Φ (n + 1) s₀ := hΦ.fresh n s₀ t hs
     · simp only [hs, pure_bind] at hg ⊢
       exact (ih u n (hrest u) s₀ hg).trans (hΦ.mono n s₀)
+
+/-- **The expected payoff, size-indexed form.** For a state size that a recording raises by one,
+if at a state of size `k` a fresh uniform answer raises `Φ` by at most `δ k` in expectation, a
+payoff that the potential of the final state bounds on every reachable outcome has expectation at
+most `Φ s₀ + δ (size s₀) + ⋯ + δ (size s₀ + Q - 1)`. -/
+theorem lintegral_run_le_of_stepAt {impl : QueryImpl spec (StateT σ ProbComp)}
+    (himpl : IsLazySampler lookup record impl) {α : Type}
+    [MeasurableSpace (α × σ)] [DiscreteMeasurableSpace (α × σ)]
+    {Φ : σ → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (size : σ → ℕ)
+    (hsize : ∀ s t u, lookup s t = none → size (record s t u) = size s + 1)
+    (hfresh : ∀ (s : σ) (t : spec.Domain), lookup s t = none →
+      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ (size s))
+    (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
+    (s₀ : σ) (g : α × σ → ℝ≥0∞)
+    (hg : ∀ z ∈ support ((simulateQ impl oa).run s₀), g z ≤ Φ z.2) :
+    ∫⁻ z, g z ∂𝒟[(simulateQ impl oa).run s₀] ≤
+      Φ s₀ + ∑ i ∈ Finset.range Q, δ (size s₀ + i) := by
+  refine lintegral_run_le_of_budgeted himpl
+    (Φ := fun n s ↦ Φ s + ∑ i ∈ Finset.range n, δ (size s + i))
+    ⟨fun n s t hs ↦ ?_, fun n s ↦ ?_⟩ oa Q hQ s₀ _ fun z hz ↦ ?_
+  · have e : ∀ u, ∑ i ∈ Finset.range n, δ (size (record s t u) + i) =
+        ∑ i ∈ Finset.range n, δ (size s + (i + 1)) := fun u ↦
+      Finset.sum_congr rfl fun i _ ↦ by rw [hsize s t u hs, Nat.add_right_comm, Nat.add_assoc]
+    simp only [e]
+    rw [sum_add_const_div_card, Finset.sum_range_succ', Nat.add_zero, add_comm _ (δ (size s)),
+      ← add_assoc]
+    gcongr
+    exact hfresh s t hs
+  · rw [Finset.sum_range_succ, ← add_assoc]
+    exact le_self_add
+  · simpa using hg z hz
 
 /-! ## Probability bounds -/
 

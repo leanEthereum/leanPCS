@@ -70,7 +70,6 @@ fn copy(proof: &Proof, stream: Vec<u8>) -> Proof {
             .map(|o| OpeningProof {
                 commitment: o.commitment,
                 root: o.root,
-                ood: o.ood,
                 vars: o.vars,
                 point: o.point.clone(),
                 value: o.value,
@@ -197,22 +196,17 @@ fn proves_and_verifies_keccak_rec4() {
         started.elapsed().as_secs_f64(),
         leanvm_univariate::prover::setup::hex(&roots.f)
     );
-    // The claims the openings prove, from the prover's output: the stream carries C1's and C2's roots as they are,
-    // each followed by its out-of-domain answer, as the claims encode them.
+    // The claims the openings prove, from the prover's output: the stream carries C1's and C2's roots as they are, as
+    // the claims encode them.
     let order: Vec<Commitment> = proof.openings.iter().map(|o| o.commitment).collect();
     assert_eq!(
         order,
         [Commitment::C1, Commitment::C2, Commitment::Setup],
         "the claims' order"
     );
-    // After the six row counts: C1's root, then its out-of-domain answer.
+    // After the six row counts: C1's root.
     let c1 = &proof.openings[0];
     assert_eq!(proof.stream[24..64], c1.root, "C1's root in the stream");
-    assert_eq!(
-        proof.stream[64..88],
-        pcs_claim::element_bytes(c1.ood),
-        "C1's out-of-domain answer in the stream"
-    );
     assert_eq!(
         proof.openings[2].root, roots.f,
         "the setup claim's root is the verifier's F"
@@ -279,8 +273,8 @@ fn proves_and_verifies_keccak_rec4() {
     assert_eq!(refused, 5, "every mutation is rejected");
 }
 
-/// The setup commitment the verifier for this trace's program and shape binds (docs/pi1.md): `F`'s root and
-/// out-of-domain answer, from the program and the shape (at the reference trace, `SetupRoots::REFERENCE`).
+/// The setup commitment the verifier for this trace's program and shape binds (docs/pi1.md): `F`'s root, from the
+/// program and the shape (at the reference trace, `SetupRoots::REFERENCE`).
 #[test]
 #[ignore]
 fn setup_roots() {
@@ -293,10 +287,6 @@ fn setup_roots() {
     let f = leanvm_univariate::prover::setup::shape_roots(&trace.shape(), &setup);
     println!("  shape {:?}", trace.shape());
     println!("  F  {}", leanvm_univariate::prover::setup::hex(&f.f));
-    println!(
-        "  F's out-of-domain answer, limbs {:#018x} {:#018x} {:#018x}",
-        f.f_ood.c0, f.f_ood.c1, f.f_ood.c2
-    );
     if trace.shape() == leanvm_univariate::Shape::of(&leanvm_statement::shapes::reference().shape) {
         assert_eq!(
             f,

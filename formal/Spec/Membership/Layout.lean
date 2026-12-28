@@ -72,8 +72,8 @@ def firstLevelQueries (n : Nat) : Nat :=
 /-- The least `r < 64` with `x ≤ 2^r` (`next_power_of_two().trailing_zeros()`). -/
 def ceilLog2 (x : Nat) : Nat := ((List.range 64).find? fun r ↦ x ≤ 2 ^ r).getD 64
 
-/-- `short_run`: `2^(r+3)` in-lane positions, `2^r` the least power of two `≥ |Q| + 2`. -/
-def shortRun (n : Nat) : Nat := 2 ^ (ceilLog2 (firstLevelQueries n + 2) + 3)
+/-- `short_run`: `2^(r+3)` in-lane positions, `2^r` the least power of two `> |Q|`. -/
+def shortRun (n : Nat) : Nat := 2 ^ (ceilLog2 (firstLevelQueries n + 1) + 3)
 
 /-- **A lane's shape** (`lean_pcs_prover::LaneShape`), as a commitment is told it: zero, dense, or a run of `len`
 words at `offset` in each period of `2^logPeriod`. -/

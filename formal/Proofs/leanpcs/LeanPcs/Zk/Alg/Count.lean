@@ -65,19 +65,6 @@ theorem card_filter_exists_mul_le {Ω ι : Type*} [Fintype Ω] (s : Finset ι) (
     _ ≤ ∑ i ∈ s, b i * Fintype.card Ω := Finset.sum_le_sum h
     _ = (∑ i ∈ s, b i) * Fintype.card Ω := (Finset.sum_mul _ _ _).symm
 
-/-- Two events: `#(S ∨ T) · w ≤ (b + b') |Ω|`. -/
-theorem card_filter_or_mul_le {Ω : Type*} [Fintype Ω] (S T : Ω → Prop) [DecidablePred S]
-    [DecidablePred T]
-    (w b b' : ℕ) (hS : (univ.filter S).card * w ≤ b * Fintype.card Ω)
-    (hT : (univ.filter T).card * w ≤ b' * Fintype.card Ω) :
-    (univ.filter fun ω ↦ S ω ∨ T ω).card * w ≤ (b + b') * Fintype.card Ω := by
-  classical
-  rw [filter_or]
-  calc (univ.filter S ∪ univ.filter T).card * w
-      ≤ ((univ.filter S).card + (univ.filter T).card) * w :=
-        Nat.mul_le_mul_right _ (card_union_le _ _)
-    _ ≤ (b + b') * Fintype.card Ω := by rw [add_mul, add_mul]; exact Nat.add_le_add hS hT
-
 /-- Monotonicity: a smaller event has a smaller count. -/
 theorem card_filter_mul_le_of_imp {Ω : Type*} [Fintype Ω] {S T : Ω → Prop} [DecidablePred S]
     [DecidablePred T]
@@ -85,13 +72,6 @@ theorem card_filter_mul_le_of_imp {Ω : Type*} [Fintype Ω] {S T : Ω → Prop} 
     (univ.filter S).card * w ≤ b * Fintype.card Ω :=
   (Nat.mul_le_mul_right _ (card_le_card fun ω hω ↦ by
     simp only [mem_filter, mem_univ, true_and] at hω ⊢; exact hST ω hω)).trans hT
-
-/-- `card_filter_mul_le_of_imp` with the decidability instances taken from the arguments. -/
-theorem card_filter_mul_le_of_imp' {Ω : Type*} [Fintype Ω] {S T : Ω → Prop} {iS : DecidablePred S}
-    {iT : DecidablePred T} (hST : ∀ ω, S ω → T ω) {w b : ℕ}
-    (hT : (univ.filter T).card * w ≤ b * Fintype.card Ω) :
-    (univ.filter S).card * w ≤ b * Fintype.card Ω :=
-  card_filter_mul_le_of_imp hST hT
 
 /-! ## A block of coordinates -/
 
@@ -201,21 +181,6 @@ theorem card_filter_update [Fintype ι] [DecidableEq ι] [Fintype F] {R : Type*}
         · funext k; rw [Subsingleton.elim k 0]; exact hxy
         · exact ⟨fun _ ↦ x, by simpa using hx, rfl⟩
     _ ≤ a := h f q
-
-/-- The one-coordinate bound with the coordinate's function on the right: each fiber
-`{x | S (q, update f i x)}` at most `a`, so `#S · |F| ≤ a |Ω|`. -/
-theorem card_filter_update_right [Fintype ι] [DecidableEq ι] [Fintype F] {R : Type*} [Fintype R]
-    (i : ι) (S : R × (ι → F) → Prop) [DecidablePred S] (a : ℕ)
-    (h : ∀ f q, (univ.filter fun x : F ↦ S (q, Function.update f i x)).card ≤ a) :
-    (univ.filter S).card * Fintype.card F ≤ a * Fintype.card (R × (ι → F)) := by
-  classical
-  have h1 := card_filter_update i (fun x : (ι → F) × R ↦ S x.swap) a
-    (fun f q ↦ by simpa using h f q)
-  have h2 : (univ.filter fun x : (ι → F) × R ↦ S x.swap).card = (univ.filter S).card :=
-    Finset.card_equiv (Equiv.prodComm _ _) (fun x ↦ by simp)
-  rw [h2] at h1
-  rw [Fintype.card_prod] at h1 ⊢
-  rwa [mul_comm (Fintype.card R)]
 
 end Block
 

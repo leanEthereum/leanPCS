@@ -211,7 +211,6 @@ mod tests {
     use verifier::E;
 
     use super::*;
-    use crate::{element_bytes, ood_point};
 
     fn transcript(proof: &[u8]) -> Transcript<'_> {
         Transcript::new(proof, verifier::Digest([0; 32]), verifier::Digest([0; 32]), true)
@@ -334,19 +333,14 @@ mod tests {
         }
     }
 
-    /// The root over the one-byte leaves `0x00` and `0x01` is a test case of the EIP draft. Its out-of-domain point at
-    /// `n = 1` is pinned.
+    /// The root over the one-byte leaves `0x00` and `0x01` is a test case of the EIP draft.
     #[test]
-    fn the_root_and_its_ood_point_are_pinned() {
+    fn the_root_is_pinned() {
         let hex = |bytes: &[u8]| bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
         let root = hash_pair(&shake256_320(&[0]), &shake256_320(&[1]));
         assert_eq!(
             hex(&root.0),
             "cfb91657fdb6811fc595cea5c2faf48aa6afa670677db0e7b54387a138d65625a90be13cba746d91"
-        );
-        assert_eq!(
-            hex(&element_bytes(ood_point(1, &root)[0])),
-            "a0466945fbc06cdd46464a539ce2cc13899000ba7624787e"
         );
     }
 }

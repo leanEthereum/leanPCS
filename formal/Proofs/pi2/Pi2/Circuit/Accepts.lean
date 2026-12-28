@@ -21,7 +21,7 @@ open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
 
 theorem claimOk_hash {c : Layout.Circuit} {F : Flow} {tr : Trace} {insts : Array InstIO} {stop : Nat → Bool}
     {graph : Spec.Pi1.Graph} {i : Nat} {cr : ClaimRec} (h : claimOk c F tr insts stop graph i cr = true) :
-    hashOk c F insts i cr = true ∧ 4 ≤ (graph.calls.getD cr.call []).length := by
+    hashOk c F insts i cr = true ∧ 3 ≤ (graph.calls.getD cr.call []).length := by
   unfold claimOk at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨h4, _⟩, h⟩ := h

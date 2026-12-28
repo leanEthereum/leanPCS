@@ -1,4 +1,4 @@
--- New here: the honest bus draw is one call of the permutation, on the block of a 128-byte message.
+-- New here: the honest bus draw is one call of the permutation, on the block of a 104-byte message.
 module
 
 public import Pi1.Complete.Bad.Bus.Coll
@@ -9,7 +9,7 @@ public import Pi1.Sound.Link.Trace
 # The honest bus draw
 
 At a function `g`, the honest run's bus draw (`busAt`) hashes, by the chain's sponge with its whole rate kept, the
-seed, the six row counts, `C1`'s root and its out-of-domain answer (`busMsg`, `40 + 24 + 40 + 24 = 128` bytes): one
+seed, the six row counts and `C1`'s root (`busMsg`, `40 + 24 + 40 = 104` bytes): one
 call of `g`, on the block of that message (`blockOf`), and the four challenges are read off its output (**`busAt_eq`**).
 The message's bytes `64 … 104` are `C1`'s root (`busRoot_busMsg`).
 -/
@@ -21,16 +21,14 @@ namespace Pi1.Complete.Bad
 open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
 open Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Glue
 
-/-- **The bus draw's message**: the seed, the row counts, `C1`'s root and out-of-domain answer. -/
+/-- **The bus draw's message**: the seed, the row counts, `C1`'s root. -/
 def busMsg (seed : Bytes) (trace : Trace) (c1 : Spec.LeanPcs.Commitment) : Bytes :=
-  seed ++ countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue
+  seed ++ countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.root
 
 /-- What the writer's channel hashes at its first draw: the seed and every byte written. -/
-theorem absorbing_writes (seed a b c : Bytes) :
-    (((KeccakChannel.writer seed).write a).write b |>.write c).absorbing = seed ++ (a ++ b ++ c) := by
-  simp [KeccakChannel.absorbing, KeccakChannel.write, KeccakChannel.writer, KeccakChannel.start,
-    List.append_assoc]
-  omega
+theorem absorbing_writes (seed a b : Bytes) :
+    (((KeccakChannel.writer seed).write a).write b).absorbing = seed ++ (a ++ b) := by
+  simp [KeccakChannel.absorbing, KeccakChannel.write, KeccakChannel.writer, KeccakChannel.start]
 
 /-- The row counts' bytes: four a count. -/
 theorem length_countsBytes (vs : List Nat) : (countsBytes vs).length = 4 * vs.length := by
@@ -42,12 +40,11 @@ theorem length_countsBytes (vs : List Nat) : (countsBytes vs).length = 4 * vs.le
     simp [Pi1.Complete.integerBytes]
     ring
 
-/-- **The bus draw's message has `128` bytes**, given a seed of `40` and six row counts. -/
+/-- **The bus draw's message has `104` bytes**, given a seed of `40` and six row counts. -/
 theorem length_busMsg {seed : Bytes} (hs : seed.length = stateBytes) {trace : Trace}
     (hr : trace.shape.tableRows.length = 6)
-    (c1 : Spec.LeanPcs.Commitment) : (busMsg seed trace c1).length = 128 := by
-  simp only [busMsg, List.length_append, hs, stateBytes, length_countsBytes, hr, Pi1.Bytes.length_digestBytes,
-      Pi1.Bytes.length_scalarBytes]
+    (c1 : Spec.LeanPcs.Commitment) : (busMsg seed trace c1).length = 104 := by
+  simp only [busMsg, List.length_append, hs, stateBytes, length_countsBytes, hr, Pi1.Bytes.length_digestBytes]
 
 /-- **The seed at a function is a state of `40` bytes.** -/
 theorem seedOf_length_id (g : KeccakState → KeccakState) (shape : Spec.Pi1.Shape) (programIv publicInput : Bytes)
@@ -88,8 +85,8 @@ theorem busAt_eq {g : KeccakState → KeccakState} {deployment : Security.Pi1.De
     rw [← hb]
     rw [frontA_run]
     simp only [drawW, Id.run, KeccakChannel.sampleWideWith, absorbing_writes]
-    have hlen : (seed ++ (countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.commitment.root ++
-        scalarBytes c1.commitment.oodValue)).length < rate := by
+    have hlen : (seed ++ (countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.commitment.root)).length <
+        rate := by
       have := length_busMsg hseed hr c1.commitment
       simp only [busMsg, List.append_assoc] at this ⊢
       rw [this]; decide

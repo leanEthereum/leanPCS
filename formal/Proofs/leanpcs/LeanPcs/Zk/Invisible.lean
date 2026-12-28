@@ -318,10 +318,10 @@ theorem groundFoldRounds_succ (bits k : Nat) (w p : Array E) :
         (Script.grindBits bits).bind fun _ ↦ Script.sampleE.bind fun α ↦
           Spec.LeanPcs.Prover.groundFoldRounds bits k (prodFold (w, p) α).1 (prodFold (w, p) α).2 := rfl
 
-theorem level0Fold_take_succ {m : Nat} (epsilon : E) (point oodPoint : List E)
+theorem level0Fold_take_succ {m : Nat} (point : List E)
     (table : Vector K (2 ^ m)) (alphas : List E) {i : Nat} {c : E} (hc : alphas[i]? = some c) :
-    level0Fold epsilon point oodPoint table (alphas.take (i + 1)) =
-      prodFold (level0Fold epsilon point oodPoint table (alphas.take i)) c := by
+    level0Fold point table (alphas.take (i + 1)) =
+      prodFold (level0Fold point table (alphas.take i)) c := by
   simp only [level0Fold, List.take_add_one, hc, Option.toList_some, List.foldl_append,
     List.foldl_cons, List.foldl_nil]
 
@@ -378,14 +378,13 @@ def LevelP (queries : List Nat) (alphas : List E) (i k : Nat) (h : History) : Pr
 `q` with zero messages and a zero end are followed alike, as `ground_same`. -/
 theorem ground_same (bits : Nat) (cont : Array E × Array E → Script Unit)
     (queries : List Nat) (a₁ a₂ : Word) (rest : List Word) (hrows : ∀ x ∈ queries, a₁ x = a₂ x)
-    (epsilon : E) (point oodPoint : List E) {m : Nat} (delta : Vector K (2 ^ m))
-    (alphas : List E)
+    (point : List E) {m : Nat} (delta : Vector K (2 ^ m)) (alphas : List E)
     (hr : ∀ i < Spec.Verifier.Whir.initialFold, ∀ x ∈ Spec.Prover.wire none (Spec.Prover.prodRound
-      (level0Fold epsilon point oodPoint delta (alphas.take i))), x = 0)
-    (hf : ∀ x ∈ (level0Fold epsilon point oodPoint delta
+      (level0Fold point delta (alphas.take i))), x = 0)
+    (hf : ∀ x ∈ (level0Fold point delta
       (alphas.take Spec.Verifier.Whir.initialFold)).2.toList, x = 0) :
     ∀ (k i : Nat) (w p q p₂ : Array E) (h : History), i + k = Spec.Verifier.Whir.initialFold →
-      (w, q) = level0Fold epsilon point oodPoint delta (alphas.take i) → ArrayPlus p₂ p q →
+      (w, q) = level0Fold point delta (alphas.take i) → ArrayPlus p₂ p q →
       LevelP queries alphas i k h →
       Same ((stopScript 0 k ((Spec.LeanPcs.Prover.groundFoldRounds bits k w p).bind cont)).moves id
           (a₁ :: rest))
@@ -435,8 +434,8 @@ theorem ground_same (bits : Nat) (cont : Array E × Array E → Script Unit)
         obtain rfl : c = c' := Option.some.inj ((challengesOf_sample_zero c t).symm.trans hc')
         exact hcK
     have hst' : ((Spec.Prover.prodFold (w, p) c).1, (Spec.Prover.prodFold (w, q) c).2) =
-        level0Fold epsilon point oodPoint delta (alphas.take (i + 1)) := by
-      rw [level0Fold_take_succ epsilon point oodPoint delta alphas hc, ← hst]
+        level0Fold point delta (alphas.take (i + 1)) := by
+      rw [level0Fold_take_succ point delta alphas hc, ← hst]
       rfl
     refine ih (i + 1) (Spec.Prover.prodFold (w, p) c).1 (Spec.Prover.prodFold (w, p) c).2
       (Spec.Prover.prodFold (w, q) c).2 (Spec.Prover.prodFold (w, p₂) c).2 t (by omega) hst'
@@ -452,23 +451,22 @@ theorem ground_same (bits : Nat) (cont : Array E × Array E → Script Unit)
 /-! ## The result -/
 
 /-- **A history is within the challenges `coins` up to its first fold challenge of level `0` in
-`K`**: its first challenge is `ε`; each of its next six is the fold challenge of `coins`, if it
-and those before it are outside `K`; and each opening of the committed matrix `0` it asks is at
-positions of `coins.queries`. -/
+`K`**: each of its first six challenges is the fold challenge of `coins`, if it and those before it
+are outside `K`; and each opening of the committed matrix `0` it asks is at positions of
+`coins.queries`. -/
 def Within (coins : Level0Coins) (history : History) : Prop :=
-  (∀ c, (challengesOf history)[0]? = some c → c = coins.epsilon) ∧
-  (∀ j c, j < Spec.Verifier.Whir.initialFold → (challengesOf history)[j + 1]? = some c →
-    (∀ i ≤ j, ∀ c', (challengesOf history)[i + 1]? = some c' → inK c' = false) →
+  (∀ j c, j < Spec.Verifier.Whir.initialFold → (challengesOf history)[j]? = some c →
+    (∀ i ≤ j, ∀ c', (challengesOf history)[i]? = some c' → inK c' = false) →
     coins.alphas[j]? = some c) ∧
   ∀ ps : List Nat, (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer) ∈ history →
     ∀ x ∈ ps, x ∈ coins.queries
 
 /-- **The prover's moves on a table, stopped**: `tableMoves` of the script that returns at the
 first fold challenge of level `0` in `K`. -/
-def tableMoves (levels : List Spec.LeanPcs.Level) (m logInvRate : Nat) (point oodPoint : List E)
+def tableMoves (levels : List Spec.LeanPcs.Level) (m logInvRate : Nat) (point : List E)
     (table : Vector K (2 ^ m)) : Rpm.Free (Move Word) Move.Answer Unit :=
-  (stopScript 1 Spec.Verifier.Whir.initialFold
-    (Spec.LeanPcs.Prover.proveWhir levels m table.toArray point oodPoint)).moves id
+  (stopScript 0 Spec.Verifier.Whir.initialFold
+    (Spec.LeanPcs.Prover.proveWhir levels m table.toArray point)).moves id
     [stackWordFast m logInvRate table.toArray]
 
 /-- **Challenges that a history is within up to its first fold challenge in `K`, its prefixes
@@ -488,13 +486,12 @@ theorem Within.of_prefix {coins : Level0Coins} {h' h : History} (hp : h' <+: h)
       have hlt : i < (challengesOf h').length :=
         lt_of_le_of_lt hij (List.getElem?_eq_some_iff.mp hj).1
       rwa [hc, List.getElem?_append_left hlt] at hi
-  exact ⟨fun c hj ↦ hw.1 c (hget 0 c hj),
-    fun j c hlt hj hK ↦ hw.2.1 j c hlt (hget (j + 1) c hj) fun i hi c' hc' ↦
-      hK i hi c' (hback (i + 1) (j + 1) c c' (by omega) hj hc'),
-    fun ps hmem ↦ hw.2.2 ps (List.mem_append_left _ hmem)⟩
+  exact ⟨fun j c hlt hj hK ↦ hw.1 j c hlt (hget j c hj) fun i hi c' hc' ↦
+      hK i hi c' (hback i j c c' hi hj hc'),
+    fun ps hmem ↦ hw.2 ps (List.mem_append_left _ hmem)⟩
 
-theorem exists_levelsA_tail (mu : Nat) (level : Spec.Verifier.Whir.Level) (bits : Nat) (rest : List Spec.LeanPcs.Level)
-    :
+theorem exists_levelsA_tail (mu : Nat) (level : Spec.Verifier.Whir.Level) (bits : Nat)
+    (rest : List Spec.LeanPcs.Level) :
     ∃ K : Array E × Array E → Script Unit, ∀ w p,
       Spec.LeanPcs.Prover.levelsA mu (⟨level, bits⟩ :: rest) w p =
         (Spec.LeanPcs.Prover.groundFoldRounds bits level.fold w p).bind K :=
@@ -504,39 +501,32 @@ theorem exists_levelsA_tail (mu : Nat) (level : Spec.Verifier.Whir.Level) (bits 
 challenges up to its first fold challenge of level `0` in `K`. -/
 theorem tableMoves_add_invisible {m logInvRate : Nat} (first : Spec.LeanPcs.Level)
     (rest : List Spec.LeanPcs.Level) (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold)
-    (point oodPoint : List E) (coins : Level0Coins) (table delta : Vector K (2 ^ m))
-    (hinv : Invisible m logInvRate point oodPoint coins delta) (history : History)
+    (point : List E) (coins : Level0Coins) (table delta : Vector K (2 ^ m))
+    (hinv : Invisible m logInvRate point coins delta) (history : History)
     (hwithin : Within coins history) :
-    Same (tableMoves (first :: rest) m logInvRate point oodPoint table)
-      (tableMoves (first :: rest) m logInvRate point oodPoint (addWords table delta))
+    Same (tableMoves (first :: rest) m logInvRate point table)
+      (tableMoves (first :: rest) m logInvRate point (addWords table delta))
       history := by
   obtain ⟨level, bits⟩ := first
   obtain ⟨cont, hK⟩ := exists_levelsA_tail m level bits rest
-  have hsample : ∀ t : Vector K (2 ^ m),
-      tableMoves (⟨level, bits⟩ :: rest) m logInvRate point oodPoint t =
-        .query .sample fun c ↦ (stopScript 0 Spec.Verifier.Whir.initialFold
-          ((Spec.LeanPcs.Prover.groundFoldRounds bits level.fold
-            (Spec.Prover.basisTableA m [1, c] [.ood point 0, .ood oodPoint 0])
+  have hfold' : level.fold = Spec.Verifier.Whir.initialFold := hfold
+  have hmoves : ∀ t : Vector K (2 ^ m),
+      tableMoves (⟨level, bits⟩ :: rest) m logInvRate point t =
+        (stopScript 0 Spec.Verifier.Whir.initialFold
+          ((Spec.LeanPcs.Prover.groundFoldRounds bits Spec.Verifier.Whir.initialFold
+            (Spec.Prover.basisTableA m [1] [.ood point 0])
             (Spec.Prover.stackTableA m t.toArray)).bind cont)).moves id
             [stackWordFast m logInvRate t.toArray] := fun t ↦ by
     unfold tableMoves Spec.LeanPcs.Prover.proveWhir
-    simp only [hK]
-    rfl
-  have hfold' : level.fold = Spec.Verifier.Whir.initialFold := hfold
-  rw [hsample, hsample]
-  refine same_query (Within coins) (fun c t hP ↦ ?_) history hwithin
-  change E at c
-  have hc : c = coins.epsilon := hP.1 c (challengesOf_sample_zero c t)
-  subst hc
-  rw [hfold']
+    rw [hK, hfold']
+  rw [hmoves, hmoves]
   refine ground_same bits cont coins.queries _ _ [] (fun x hx ↦
-    (stackWordFast_add_eq table delta (hinv.rows x hx)).symm) coins.epsilon point oodPoint delta
-    coins.alphas (fun i hi ↦ hinv.rounds i hi) hinv.folded Spec.Verifier.Whir.initialFold 0 _ _ _ _ t
-    (by omega) rfl (arrayPlus_stackTableA table delta) ⟨fun j hj c' hc' hg ↦ ?_,
-      fun ps hmem x hx ↦ ?_⟩
-  · have := hP.2.1 j c' hj hc' fun i hi c'' hc'' ↦ hg i hi c'' hc''
-    simpa using this
-  · exact hP.2.2 ps (List.mem_cons_of_mem _ hmem) x hx
+    (stackWordFast_add_eq table delta (hinv.rows x hx)).symm) point delta
+    coins.alphas (fun i hi ↦ hinv.rounds i hi) hinv.folded Spec.Verifier.Whir.initialFold 0 _ _ _ _
+    history (by omega) rfl (arrayPlus_stackTableA table delta)
+    ⟨fun j hj c' hc' hg ↦ ?_, fun ps hmem x hx ↦ hwithin.2 ps hmem x hx⟩
+  have := hwithin.1 j c' hj hc' fun i hi c'' hc'' ↦ hg i hi c'' hc''
+  simpa using this
 
 end LeanPcs.Zk
 

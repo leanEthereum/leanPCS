@@ -93,12 +93,12 @@ section Reduce
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
 
 /-- **The reduction past its checks is the four hashes, then `claimsAt`.** -/
-theorem reduceWith_body (index : Spec.LeanPcs.Commitment) (st : Statement) (w0 w1 wOod t0 t1 tOod x c sum nU nV : E)
+theorem reduceWith_body (index : Spec.LeanPcs.Commitment) (st : Statement) (w0 w1 t0 t1 x c sum nU nV : E)
     {wR tR : Bytes} (hw : halvesRoot (w0, w1) = some wR) (ht : halvesRoot (t0, t1) = some tR) :
-    reduceWith π index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV] logRows =
+    reduceWith π index st [w0, w1, t0, t1, x, c, sum, nU, nV] logRows =
       (fun o ↦ o.bind fun ch ↦ (claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV).map
-        fun claims ↦ (⟨((w0, w1), (t0, t1)), (wOod, tOod), claims, (x, c, sum)⟩ : Reduced)) <$>
-        Membership.Soundness.chalsBody π (label index st) (wR ++ elementBytes wOod) (tR ++ elementBytes tOod)
+        fun claims ↦ (⟨((w0, w1), (t0, t1)), claims, (x, c, sum)⟩ : Reduced)) <$>
+        Membership.Soundness.chalsBody π (label index st) wR tR
           ([x, c, sum, nU, nV].flatMap elementBytes) := by
   have hs : supported logRows = true := by decide
   unfold reduceWith reduceBy
@@ -128,16 +128,16 @@ theorem always_recorded_chalsBody' (lab wB tB xs : Bytes) :
 
 /-- **The verifier refusing an honest-shaped stream refuses its challenges**, runs of the transcript. -/
 theorem always_recorded_verifyWith (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf : st.wellFormed = true)
-    {wR tR : Bytes} (hw : wR.length = 40) (ht : tR.length = 40) (wOod tOod x c sum nU nV : E) :
+    {wR tR : Bytes} (hw : wR.length = 40) (ht : tR.length = 40) (x c sum nU nV : E) :
     Always (recorded (verifyWith Rpm.queryPermutation index st
-        [(rootHalves wR).1, (rootHalves wR).2, wOod, (rootHalves tR).1, (rootHalves tR).2, tOod, x, c, sum, nU, nV]
+        [(rootHalves wR).1, (rootHalves wR).2, (rootHalves tR).1, (rootHalves tR).2, x, c, sum, nU, nV]
         logRows)) fun p ↦ p.1 = none → ∃ ch,
-      Membership.Soundness.BodyRuns (LeanPcs.commitQueries p.2) (label index st) (wR ++ elementBytes wOod)
-        (tR ++ elementBytes tOod) ([x, c, sum, nU, nV].flatMap elementBytes) ch ∧
+      Membership.Soundness.BodyRuns (LeanPcs.commitQueries p.2) (label index st) wR
+        tR ([x, c, sum, nU, nV].flatMap elementBytes) ch ∧
         claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV = none := by
   unfold verifyWith verifyBy
   simp only [hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  rw [reduceWith_body _ _ _ (rootHalves wR).1 (rootHalves wR).2 _ (rootHalves tR).1 (rootHalves tR).2 _ _ _ _ _ _
+  rw [reduceWith_body _ _ _ (rootHalves wR).1 (rootHalves wR).2 (rootHalves tR).1 (rootHalves tR).2 _ _ _ _ _
     (by rw [Prod.mk.eta]; exact Base.Evm.halvesRoot_rootHalves hw)
     (by rw [Prod.mk.eta]; exact Base.Evm.halvesRoot_rootHalves ht), bind_map_left]
   refine PcsUse.always_recorded_bind (always_recorded_chalsBody' _ _ _ _) fun p hp ↦ ?_
@@ -185,7 +185,7 @@ theorem alwaysR_stageS {ε : Type} (err : Fail → ε) (index : Index) (hl : ind
     (sentBytes wcom) (sentBytes tcom) ([x, c, sum, nU, nV].flatMap elementBytes) ch ∧
     claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV = none) _ ?_ fun o T' ho ↦ ?_
   · have := always_recorded_verifyWith icom hwf (LeanPcs.digestBytes_length wcom.root)
-      (LeanPcs.digestBytes_length tcom.root) wcom.oodValue tcom.oodValue x c sum nU nV
+      (LeanPcs.digestBytes_length tcom.root) x c sum nU nV
     simpa [sentOf] using this
   · rcases o with _ | r
     · refine alwaysR_throw _ ⟨ds, hs.mono fun e he ↦ by simp [he], fun e _ ↦ ⟨x, c, sum, nU, nV, hrev', ?_⟩⟩
@@ -328,7 +328,7 @@ theorem always_recorded_checkTWith (index : Spec.LeanPcs.Commitment) (att : Secu
     rcases o with _ | chals
     · intro ch h
       cases h
-    · obtain ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, wR, tR, -, -, -, d0, dα, ds, a, -, hα, -, -, hch⟩ :=
+    · obtain ⟨st, w0, w1, t0, t1, x, c, sum, nU, nV, wR, tR, -, -, -, d0, dα, ds, a, -, hα, -, -, hch⟩ :=
         hp chals rfl
       dsimp only
       refine (always_recorded_of (P := fun r ↦ r.1 = some chals) ?_).mono fun p' hp' ch hch' ↦ ?_

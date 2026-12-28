@@ -22,7 +22,7 @@ compiled circuit's end fact (`Pi2.Circuit.pi2CircuitAccepts_of_check`) puts the 
 (`hashPorts`), the reads are those hashes (`reads_honest`), and π2's relation holds (`satAll_honest`).
 `witnessFacts_of`: `WitnessFacts fold` from the check at every setup commitment; `witnessFacts`: from the check
 at the deployed ones and its uniformity (`WitnessUniform`, assumed, not proved: the compiled circuit depends on π1's
-setup commitment through constants, π1's contract IV and the setup claim's root and out-of-domain answer, which the
+setup commitment through constants, π1's contract IV and the setup claim's root, which the
 compiler lays out as fresh zeros and packed words, so the layout's rows and `σ` move with their bits);
 `setupCheck_all`: soundness's check (`Pi2.Sound.setupCheck`, a part of `witnessCheck`) at every setup commitment,
 from the same. `witnessFacts_wPoly`: likewise, the plan's witness is not zero (a final position pulls a `one`,

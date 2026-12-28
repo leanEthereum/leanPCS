@@ -39,7 +39,8 @@ domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed b
 * `foldQ α Q`: the fold `(1 − α) F + α G`, `F` and `G` the lanes whose first lane bit is `0` and
   `1` (`def:interleaved`), the verifier's `(1 + α)·v_2m + α·v_(2m+1)` in characteristic two.
 * `tlist dom Q a d`: the tuples of degree at most `d` agreeing with `Q` on at least `a` columns, and
-  `card_tlist_le_jl`: at most `jl n a d` of them when `a² > n d` (`thm:johnson-interleaved`).
+  `card_tlist_le_listBound`: at most `listBound n a d` of them when `a² > n d`
+  (`thm:johnson-interleaved`; one in the unique-decoding regime `n + d < 2 a`).
 -/
 
 namespace LeanPcs.Protocol.Whir.Sound
@@ -181,11 +182,12 @@ theorem card_agreeT_inter_le (dom : Fin n ↪ E) {d : ℕ} {U V : ρ → E[X]} (
     _ ≤ (U r - V r).natDegree := card_roots' _
     _ ≤ d := (natDegree_sub_le _ _).trans (max_le (hU r) (hV r))
 
-/-- **The Johnson count of a list**: with `a² > n d`, at most `jl n a d` tuples. -/
-theorem card_tlist_le_jl (dom : Fin n ↪ E) (Q : ρ → Fin n → E) (a d : ℕ) (hgap : n * d < a * a) :
-    (tlist dom Q a d).card ≤ jl n a d := by
+/-- **The list bound of a list**: with `a² > n d`, at most `listBound n a d` tuples (the Johnson
+count, or one in the unique-decoding regime `n + d < 2 a`). -/
+theorem card_tlist_le_listBound (dom : Fin n ↪ E) (Q : ρ → Fin n → E) (a d : ℕ)
+    (hgap : n * d < a * a) : (tlist dom Q a d).card ≤ listBound n a d := by
   classical
-  have h := card_le_jl (tlist dom Q a d) (fun U ↦ agreeT dom U Q) a d
+  have h := card_le_listBound (tlist dom Q a d) (fun U ↦ agreeT dom U Q) a d
     (fun U hU ↦ ((mem_tlist _ _ _ _ U).mp hU).2)
     (fun U hU V hV hne ↦ card_agreeT_inter_le dom ((mem_tlist _ _ _ _ U).mp hU).1
       ((mem_tlist _ _ _ _ V).mp hV).1 hne Q) (by simpa using hgap)

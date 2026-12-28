@@ -233,16 +233,15 @@ fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
 /// The code that packs a leanPCS claim at `at` (its bytes from `at + 30`) from its fields' output words: `header`
 /// (big-endian, at most 30 bytes: `VERSION || n`, or a tag before them) the low bytes of the word at `at`, the 40-byte
 /// root `at + 32 .. at + 72`, the elements from `at + 72` on, stored last first, each 8 bytes before its place (its
-/// top 8 zero bytes land on the previous element's tail); the out-of-domain answer's word with the root's last 8
-/// bytes (the tail word's top 8) as its top 8, at `at + 64`; the root's first 32 bytes at `at + 32`; then the header.
+/// top 8 zero bytes land on the previous element's tail); the first coordinate's word with the root's last 8 bytes
+/// (the tail word's top 8) as its top 8, at `at + 64`; the root's first 32 bytes at `at + 32`; then the header.
 /// Writes nothing before `at` nor past the claim.
 fn pack_claim(words: &LeanClaimWords, at: usize, memory: &Memory, header: &[u8]) -> Vec<u8> {
     let n = words.point.len();
     // What the packing takes of the fields' words, checked as the code is laid out: each an output word; `n` in the
-    // header's one byte (1 to 32); the root's head a word of its own, its tail another (whose top 8 bytes are ORed
-    // into the answer's word: the answer is that same word, a slot `root[32..40] || ood`, or an element's, its top 8
-    // bytes zero). The words' top bytes themselves are the code generator's to keep so (elements read as 24 bytes or
-    // computed below `2^192`).
+    // header's one byte (1 to 32); the root's head a word of its own; its tail's top 8 bytes ORed into the first
+    // coordinate's word, whose top 8 bytes are zero (or the same word, holding both). The words' top bytes themselves are the code generator's
+    // to keep so (elements read as 24 bytes or computed below `2^192`).
     assert!(
         words.words().iter().all(|&w| w < memory.outputs),
         "a claim's fields are output words"
@@ -252,17 +251,13 @@ fn pack_claim(words: &LeanClaimWords, at: usize, memory: &Memory, header: &[u8])
         "a claim of 1 to {MAX_PCS_VARIABLES} variables, not {n}"
     );
     assert!(
-        words.root[0] != words.root[1] && words.root[0] != words.ood,
-        "a claim's root head is a word of its own, not its tail's nor the answer's"
+        words.root[0] != words.root[1] && words.root[0] != words.point[0],
+        "a claim's root head is a word of its own, not its tail's nor its first coordinate's"
     );
     assert!(header.len() <= 30 && header.ends_with(&[VERSION, n as u8]));
     let word = |k: usize| memory.returned + 32 * k;
     let mut bytes = Vec::new();
-    let elements: Vec<usize> = [words.ood]
-        .into_iter()
-        .chain(words.point.iter().copied())
-        .chain([words.value])
-        .collect();
+    let elements: Vec<usize> = words.point.iter().copied().chain([words.value]).collect();
     for (k, &w) in elements.iter().enumerate().skip(1).rev() {
         bytes.extend(push_usize(word(w)));
         bytes.push(MLOAD);
@@ -275,7 +270,7 @@ fn pack_claim(words: &LeanClaimWords, at: usize, memory: &Memory, header: &[u8])
     bytes.push(SHR);
     bytes.extend(push_usize(192));
     bytes.push(SHL);
-    bytes.extend(push_usize(word(words.ood)));
+    bytes.extend(push_usize(word(elements[0])));
     bytes.extend([MLOAD, OR]);
     bytes.extend(push_usize(at + 64));
     bytes.push(MSTORE);

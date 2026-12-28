@@ -18,7 +18,7 @@ import all Init.Data.String.Pattern.String
 # π1-rec4's rounds at the reference shapes
 
 **`rounds_rec4`**: at a shape of six tables whose batch is over `2 np + 1` variables, the code link's rounds are
-π1-rec4's (`rec4Rounds 7 κ valuesCount np`); `np = 13` at the reference shape (`27` variables), `11` at the
+π1-rec4's (`rec4Rounds 6 κ valuesCount np`); `np = 13` at the reference shape (`27` variables), `11` at the
 benchmark's (`23`).
 -/
 
@@ -28,7 +28,7 @@ open Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
 /-- **The code link's rounds are π1-rec4's.** -/
 theorem rounds_rec4 (S : Shape) (np : ℕ) (h6 : S.heights.length = 6) (hb : batchVars S = 2 * np + 1) :
-    rounds S = rec4Rounds 7 (kappa S) valuesCount np := by
+    rounds S = rec4Rounds 6 (kappa S) valuesCount np := by
   have e1 : (2 * np + 1) / 2 = np := by omega
   have e2 : (2 * np + 1) % 2 = 1 := by omega
   rw [Pi1.Sound.Code.rounds_eq, hb, h6]
@@ -45,7 +45,7 @@ theorem batchVars_odd {S : Shape} (hs : S ∈ Security.Pi1.shapes) : batchVars S
 
 /-- **`hr`** at the reference shapes. -/
 theorem rounds_rec4_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) :
-    rounds S = rec4Rounds 7 (kappa S) valuesCount (npOf S) :=
+    rounds S = rec4Rounds 6 (kappa S) valuesCount (npOf S) :=
   rounds_rec4 S (npOf S) (heights_length hs) (batchVars_odd hs)
 
 /-- **`vars`** at the reference shapes. -/

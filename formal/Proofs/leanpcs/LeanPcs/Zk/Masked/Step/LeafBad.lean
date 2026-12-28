@@ -12,11 +12,11 @@ honest table's strategy in the environment, after the choice of an environment o
 calls, the history turns bad for a leaf (`LeafBad`) with probability at most `leafBadError Q`.
 
 The environment is replaced by one whose point always hides the data, which turns the history
-bad at least as often (`turnsLeafBadPlain_le_hiding`). Its histories answer each `announce` by a
-point and open the matrix `0` at leaves only (`hiding_run_ok`), so one that turns bad has a
-mismatch or an opening whose challenges leave a leaf not hidden (`everBad_leafBad`). The
+bad at least as often (`turnsLeafBadPlain_le_hiding`). Its histories open the matrix `0` at
+leaves only (`hiding_run_ok`), so one that turns bad has a mismatch or an opening whose challenges
+leave a leaf not hidden (`everBad_leafBad`). The
 run is compared with the ideal opening (`run_le_ideal`), which leaves a leaf not hidden with
-probability at most `goodError + leafError` (`idealOpening_leafOpen_le`).
+probability at most `goodError` (`idealOpening_leafOpen_le`).
 -/
 
 @[expose] public section
@@ -37,9 +37,8 @@ open scoped ENNReal
 set_option exponentiation.threshold 400 in
 /-- The terms of the bound are `leafBadError Q`. -/
 theorem leafTerms_le (Q : Nat) :
-    goodError L + leafError L + freshError Q + grindError ≤
-      ((leafBadError L Q : ℚ) : ℝ) := by
-  unfold goodError leafError freshError grindError leafBadError
+    goodError L + freshError Q + grindError ≤ ((leafBadError L Q : ℚ) : ℝ) := by
+  unfold goodError freshError grindError leafBadError
   push_cast
   linarith
 
@@ -58,9 +57,8 @@ theorem turnsLeafBadPlain_hiding_le [ZkLayoutFacts L] (c : EnvChoice L × (RomSi
   · simp only [hvalid, ↓reduceIte]
     refine prEvent_bind_mono _ _ _ fun masks ↦ ?_
     refine prEvent_mono_of_support _ _ _ fun y hy h ↦ ?_
-    obtain ⟨hann, hrows⟩ := hiding_run_ok c.1 hvalid _ c.2 y hy
-    rcases everBad_leafBad (follows_of_mem_support_runTrace _ _ _ y hy) hann hrows h with
-      h | h
+    have hrows := hiding_run_ok c.1 hvalid _ c.2 y hy
+    rcases everBad_leafBad hrows h with h | h
     · exact .inl h
     · exact .inr (.inl h)
   · simp only [hvalid, ↓reduceIte]
@@ -73,16 +71,15 @@ theorem leafBad_le_proved [ZkLayoutFacts L] [ZkLayoutRare L] :
   intro env Q hD
   have hideal := run_le_ideal (hidingEnv_callsAtMost hD)
     (fun n logInvRate ↦ LeafOpen L n logInvRate)
-    (ENNReal.ofReal (goodError L + leafError L))
-    (fun n logInvRate hvalid choose hchoose queries hqueries ↦
-      idealOpening_leafOpen_le hvalid choose hchoose queries hqueries)
-    fun _ _ _ _ _ hz ↦ .inl fun ⟨_, _, hg⟩ ↦ hz (ZkLayoutFacts.oodOk_of_good hg)
+    (ENNReal.ofReal (goodError L))
+    fun n logInvRate hvalid p hp queries hqueries ↦
+      idealOpening_leafOpen_le hvalid p hp queries hqueries
   rw [choiceRun_hiding, bind_assoc] at hideal
   simp only [pure_bind] at hideal
   refine ((prEvent_bind_mono _ _ _ fun c ↦
     (turnsLeafBadPlain_le_hiding c).trans (turnsLeafBadPlain_hiding_le c)).trans
       hideal).trans ?_
-  have h0 : (0 : ℝ) ≤ goodError L + leafError L := add_nonneg goodError_nonneg leafError_nonneg
+  have h0 : (0 : ℝ) ≤ goodError L := goodError_nonneg
   have h1 : (0 : ℝ) ≤ freshError Q := by unfold freshError; positivity
   have h2 : (0 : ℝ) ≤ grindError := by unfold grindError; positivity
   rw [← ENNReal.ofReal_add h0 h1, ← ENNReal.ofReal_add (add_nonneg h0 h1) h2]

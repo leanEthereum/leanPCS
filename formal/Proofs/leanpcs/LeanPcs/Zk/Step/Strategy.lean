@@ -11,7 +11,7 @@ public import LeanPcs.Zk.Shapes
 What the Merkle-lazy game as a strategy with a secret (`gameStrategy`, `gameEnv`, `lazyWorld_eq_strategyWorld`,
 `LeanPcs.Zk.Masked.Step.Strategy`) reads that is not of the layout.
 
-* **The moves** (`GMove`, `GHistory`): `plant`, a tree planted; `announce`, the committed value announced; and
+* **The moves** (`GMove`, `GHistory`): `plant`, a tree planted; `announce`, the commitment announced; and
   the prover's moves of the opening (`iop`). `iopMoves`: the script's moves as the game's, interpreted as the
   script (`interp_iopMoves`).
 * `zkLevels`, `zkHeight`: the levels of the table of `2^(n + 2)` words and the height of its tree of level `0`.
@@ -36,20 +36,19 @@ open scoped ENNReal
 
 /-! ## The moves and the strategy -/
 
-/-- **A move of the Merkle-lazy game** on data of `2^n` words: a tree planted, the committed value
+/-- **A move of the Merkle-lazy game** on data of `2^n` words: a tree planted, the commitment
 announced, or a move of the opening's script. -/
 inductive GMove (n : Nat) where
   | plant
-  | announce (oodValue : E)
+  | announce
   | iop (move : Move Word)
 
-/-- The answer to a move of the game: to `plant`, the out-of-domain point of the planted root,
-computed twice; to `announce`, the distinguisher's point, the claimed value and the out-of-domain
-point of the opening, or nothing if the point does not hide the data; to a move of the script, its
+/-- The answer to a move of the game: to `plant`, nothing; to `announce`, the distinguisher's point
+and the claimed value, or nothing if the point does not hide the data; to a move of the script, its
 answer. Reducible, so that an answer has its type to `rw` and `simp`. -/
 @[reducible] def GMove.Answer {n : Nat} : GMove n → Type
-  | .plant => List E × List E
-  | .announce _ => Option (Vector E n × E × List E)
+  | .plant => Unit
+  | .announce => Option (Vector E n × E)
   | .iop move => move.Answer
 
 /-- A history of the game: its moves with their answers. -/

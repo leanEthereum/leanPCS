@@ -96,10 +96,10 @@ def checkR : Array String → Bool := Test.checkRWith verify
 /-- An `F` line. -/
 def checkF (t : Array String) : Bool :=
   let logRows := (t.getD 1 "0").toNat!
-  let index : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes (hexBytes (t.getD 2 "")), hexE (t.getD 3 "")⟩
-  match (Id.run (verifyFrameAt perm index logRows (hexBytes (t.getD 4 "")))).map Frame.pcsStatement, t.getD 5 "" with
+  let index : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes (hexBytes (t.getD 2 ""))⟩
+  match (Id.run (verifyFrameAt perm index logRows (hexBytes (t.getD 3 "")))).map Frame.pcsStatement, t.getD 4 "" with
   | none, "REJECT" => true
-  | some statement, "ACCEPT" => statement == hexBytes (t.getD 6 "")
+  | some statement, "ACCEPT" => statement == hexBytes (t.getD 5 "")
   | _, _ => false
 
 /-- A `P` line: the reduction, then each opening by leanPCS's verifier. -/
@@ -120,8 +120,7 @@ def checkI (t : Array String) (index : Bool) : Option Bool := do
   let c ← circuitNamed name
   let com := indexCommitment (Index.of c)
   return c.logRows == (t.getD 2 "").toNat! && c.usedRows == (t.getD 3 "").toNat! &&
-    c.inputs.size == (t.getD 4 "").toNat! && Spec.LeanPcs.digestBytes com.root == hexBytes (t.getD 5 "") &&
-    com.oodValue == hexE (t.getD 6 "")
+    c.inputs.size == (t.getD 4 "").toNat! && Spec.LeanPcs.digestBytes com.root == hexBytes (t.getD 5 "")
 
 /-- A `K` line. -/
 def checkK (t : Array String) (index : Bool) : Option Bool := do
@@ -170,9 +169,9 @@ def checkQ (t : Array String) (prover : Bool) : Option Bool := do
   let stream := (List.range len).map fun i ↦ hexE (t.getD (at_ + 3 + i) "")
   let openingsAt := at_ + 3 + len
   let openings := (List.range 3).map fun k ↦ hexBytes (t.getD (openingsAt + 2 * k + 1) "")
-  let transcript := (halvesRoot (stream.getD 0 0, stream.getD 1 0)).getD [] ++ elementBytes (stream.getD 2 0) ++
-    (halvesRoot (stream.getD 3 0, stream.getD 4 0)).getD [] ++ elementBytes (stream.getD 5 0) ++
-    ([6, 7, 8, 9, 10].map (stream.getD · 0)).flatMap elementBytes
+  let transcript := (halvesRoot (stream.getD 0 0, stream.getD 1 0)).getD [] ++
+    (halvesRoot (stream.getD 2 0, stream.getD 3 0)).getD [] ++
+    ([4, 5, 6, 7, 8].map (stream.getD · 0)).flatMap elementBytes
   let proof := Id.run (proveCellsWith perm (fun stream count ↦ pure (drawFast key stream count)) index st cells)
   return keyOk && match proof with
     | none => false

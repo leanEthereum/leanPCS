@@ -4,7 +4,7 @@ public import Recursion.Complete.Needs.Stream
 public import Pi2.Sound.CommitFacts
 public import Pi2.Complete.Witness.Poly
 public import LeanPcs.Complete.Levels
-public import LeanPcs.Sound.PartialPoint
+public import LeanPcs.Sound.StackClaim
 public import Pi1.Complete.Bad.Bus.Unique.Root
 
 /-!

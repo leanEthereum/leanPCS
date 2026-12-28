@@ -6,7 +6,7 @@
 //! committed to as `commitment` takes the value `value` (in `E = GF(2^192)`) at `point` (in `E^n`).
 //!
 //! This root holds what the claims' prover is made of: [`Committed`] (`lean_pcs_prover`'s commitment, which holds the
-//! committed words, with its root and out-of-domain answer), the committed words' memory ([`FreshWords`],
+//! committed words, with its root), the committed words' memory ([`FreshWords`],
 //! [`mapped_words`]), [`evaluate`] and [`evaluate_lanes`], and the elements' bytes ([`element_bytes`]). [`lean_pcs`] commits, claims, opens and verifies; [`mask`] is the masked layout that makes a
 //! plain opening reveal nothing beyond the claim.
 //!
@@ -60,24 +60,17 @@ pub fn evaluate_lanes(words: &[F64], point: &[F192]) -> F192 {
 }
 
 /// A commitment with its words: `lean_pcs_prover`'s, which holds the committed words (the leading whole lanes of the
-/// `2^n`, the rest zero) and what its openings need, with its `n`, root and out-of-domain answer.
+/// `2^n`, the rest zero) and what its openings need, with its `n` and root.
 pub struct Committed {
     pub n: usize,
     pub root: lean_pcs::Root,
-    /// `f(ood_point(n, root))`.
-    pub ood: F192,
     inner: lean_pcs_prover::Committed,
 }
 
 impl Committed {
     fn new(inner: lean_pcs_prover::Committed, n: usize) -> Self {
-        let commitment = inner.commitment();
-        Self {
-            n,
-            root: commitment.root.0,
-            ood: commitment.ood.into(),
-            inner,
-        }
+        let root = inner.commitment().root.0;
+        Self { n, root, inner }
     }
 
     /// The committed words: the leading whole lanes of `f`'s `2^n` (the rest zero).
@@ -98,7 +91,6 @@ impl Committed {
             Oracle {
                 n: self.n,
                 root: self.root,
-                ood: self.ood,
                 inner,
             },
             words,
@@ -106,29 +98,22 @@ impl Committed {
     }
 }
 
-/// A commitment without its words ([`Committed::into_parts`]): its tree, its codeword if kept, its out-of-domain
-/// projection, with its `n`, root and out-of-domain answer.
+/// A commitment without its words ([`Committed::into_parts`]): its tree and its codeword if kept, with its `n` and
+/// root.
 pub struct Oracle {
     pub n: usize,
     pub root: lean_pcs::Root,
-    /// `f(ood_point(n, root))`.
-    pub ood: F192,
     inner: lean_pcs_prover::CommittedOracle,
 }
 
 impl Oracle {
     fn new(inner: lean_pcs_prover::CommittedOracle, n: usize) -> Self {
-        let commitment = inner.commitment();
-        Self {
-            n,
-            root: commitment.root.0,
-            ood: commitment.ood.into(),
-            inner,
-        }
+        let root = inner.commitment().root.0;
+        Self { n, root, inner }
     }
 
     /// The commitment, its words given back: `words` must be the committed words (`lean_pcs_prover::Committed::
-    /// from_parts`: other words of the same length fail a debug assertion and give openings that do not verify).
+    /// from_parts`: other words of the same length give openings that do not verify).
     ///
     /// # Panics
     ///
@@ -137,7 +122,6 @@ impl Oracle {
         Committed {
             n: self.n,
             root: self.root,
-            ood: self.ood,
             inner: lean_pcs_prover::Committed::from_parts(self.inner, words),
         }
     }
@@ -150,7 +134,7 @@ impl Oracle {
     /// If `claim` is on another commitment or `words` is not as long as the committed words.
     pub fn open(&self, words: &[F64], claim: &lean_pcs::PcsClaim) -> lean_pcs::Proof {
         assert!(
-            claim.n as usize == self.n && claim.root == self.root && claim.ood == self.ood,
+            claim.n as usize == self.n && claim.root == self.root,
             "a claim on this commitment"
         );
         assert!(claim.is_consistent(), "a claim's point of n = {} coordinates", claim.n);

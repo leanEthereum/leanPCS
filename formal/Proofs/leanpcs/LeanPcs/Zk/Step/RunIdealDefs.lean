@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Zk.Step.FirstCoeff
 public import LeanPcs.Zk.Step.IdealOpening
-public import LeanPcs.Zk.Step.FreshOod
+public import LeanPcs.Zk.Step.Fresh
 
 /-!
 # The run against the ideal opening: the definitions
@@ -14,12 +14,12 @@ not of the layout; the events of the run (`runHas`, `EvAtt`, `EvTail`, `Hit`) ar
 * **The error terms** (`freshError`, `grindError`).
 * **The states of the two random oracles**: their size with the simulator's rooted states
   (`Sized3`); the invariant of the simulator that the opening's first challenge needs (`SimInv`);
-  the out-of-domain point of a root as edges of the simulator (`PointAt`); the seed of an opening
-  as an edge (`SeedAt`); and the fresh start of an opening (`FreshStartAt`): every input of `π`
-  that holds the first round message's constant coefficient beside the sponge's capacity is new
-  and answered by `F` (`FreshF`). `sampledDriver`: the opening's run after the batching challenge.
+  the seed of an opening as an edge (`SeedAt`); and the fresh start of an opening
+  (`FreshStartAt`): every input of `π` that holds the first round message's coefficient of `X²`
+  beside the sponge's capacity is new and answered by `F` (`FreshF`).
 * **The ideal challenges of level `0`** (`idealCoins`), and the law of the opened positions when every
-  challenge is fresh (`sampleRun`, `zkQueries`). `sampleOf`: the challenge a move of the game is answered by.
+  challenge is fresh (`sampleRun`, `zkQueries`). `announceOf`: the point and value a move of the game is
+  answered by.
 * **The error terms of the steps** (`invErr`, `plantErr`, `announceErr`, `hitErr`, `openErr`), from the costs
   of `plant` and of `announce` (`plantCost`, `openCost`).
 -/
@@ -38,14 +38,13 @@ open scoped ENNReal
 /-! ## The error terms -/
 
 /-- **The freshness term**, for a distinguisher of at most `Q` calls. Its first part pays the
-terms over `2^192`: the batching challenge is zero, the challenge of a fresh answer to a call
-that the distinguisher may have made; an input of the permutation asked before holds the first
-round message's constant coefficient, uniform given the committed value; each at most the calls
-of the permutation before the opening's first round message over `2^192`, with the constants of
-the prover's own calls (at most `2^34.4 / 2^192` in all). Its second part pays the coincidences of fresh answers, each
-linear in the calls: the root of a planted tree, of 320 bits, in an input asked before (over `2^315`); two
-answers of one capacity of 512 bits (the square of the calls over `2^512`, at most the calls over
-`2^319`); and the terms over `2^380` and `2^600`. -/
+terms over `2^192`: the challenge of a fresh answer to a call that the distinguisher may have made
+is zero; an input of the permutation asked before holds the first round message's coefficient of
+`X²`, uniform given the commitment and the point; each at most the calls of the permutation before
+the opening's first round message over `2^192`, with the constants of the prover's own calls (at
+most `2^34.4 / 2^192` in all). Its second part pays the coincidences of fresh answers, each linear in
+the calls: two answers of one capacity of 512 bits (the square of the calls over `2^512`, at most the
+calls over `2^319`), and the term over `2^380`. -/
 noncomputable def freshError (Q : Nat) : ℝ :=
   ((Q : ℝ) + 2 ^ 34) / 2 ^ 191 + ((Q : ℝ) + 2 ^ 36) / 2 ^ 309
 
@@ -65,12 +64,12 @@ theorem Sized3.mono {N N' : Nat} {s : RomSim} {c : RomCache} (h : Sized3 N s c) 
     Sized3 N' s c :=
   ⟨h.1.mono hN, h.2.trans (by omega)⟩
 
-/-- The scalar in the first three lanes of an input of `π`: where a duplex input holds the first
+/-- The scalar in the lanes `4` to `6` of an input of `π`: where a duplex input holds the second
 scalar that waits to be absorbed. -/
-def headOf (x : Common.KState320) : E :=
-  E.ofLimbs (K.ofLane (F1600.lane (state320Equiv.symm x) 0))
-    (K.ofLane (F1600.lane (state320Equiv.symm x) 1))
-    (K.ofLane (F1600.lane (state320Equiv.symm x) 2))
+def secondOf (x : Common.KState320) : E :=
+  E.ofLimbs (K.ofLane (F1600.lane (state320Equiv.symm x) 4))
+    (K.ofLane (F1600.lane (state320Equiv.symm x) 5))
+    (K.ofLane (F1600.lane (state320Equiv.symm x) 6))
 
 /-- An input of `π` whose first sixteen lanes are zero, as the duplex input of a sponge with no
 scalar waiting. -/
@@ -103,13 +102,6 @@ def SimInv (s : RomSim) (c : RomCache) : Prop :=
   ∀ x y : Common.KState320, c (.inr x) = some y → SqueezeLike x →
     challengeOf (state320Equiv.symm y) ≠ 0
 
-/-- **The out-of-domain point of a root is held by the simulator**: the point has `n + 2`
-coordinates, and the input of each is an edge whose answer gives the coordinate. -/
-def PointAt (n logInvRate : Nat) (s : RomSim) (root : Digest320) (z : List E) : Prop :=
-  z.length = n + 2 ∧ ∀ b < n + 2, ∃ y,
-    Common.forwardLookup s.edges (oodState ⟨n + 2, logInvRate⟩ root b) = some y ∧
-      oodCoord (state320Equiv.symm y) = z.getD b 0
-
 /-- **The seed of an opening is held by the simulator**: the answer to a seed-like edge. -/
 def SeedAt (s : RomSim) (seed : KeccakState) : Prop :=
   ∃ x, SeedLike x ∧ Common.forwardLookup s.edges x = some (state320Equiv seed)
@@ -124,23 +116,14 @@ theorem FreshF.freshAt {s : RomSim} {c : RomCache} {x : Common.KState320} (h : F
     FreshAt s c x :=
   ⟨h.1, by rw [h.2.1]; exact h.2.2⟩
 
-/-- **The fresh start of an opening**, at the state `state` of the sponge after the batching
-challenge and the scalar `g` that the prover sends first: every input of `π` with the last nine
-lanes of `state` and `g` in its first three lanes is new and answered by `F` (`FreshF`). The
-inputs of the first duplex call that holds a message of the prover are such, whatever nonce is
-tried. -/
+/-- **The fresh start of an opening**, at the state `state` of the sponge, its seed, and the scalar
+`g` that the prover sends second: every input of `π` with the last nine lanes of `state` and `g` in
+its lanes `4` to `6` is new and answered by `F` (`FreshF`). The input of the first duplex call of
+the opening, which holds the prover's first message, is such. -/
 def FreshStartAt (s : RomSim) (c : RomCache) (state : KeccakState) (g : E) : Prop :=
   ∀ x : Common.KState320,
     (∀ i, 16 ≤ i → i < 25 → F1600.lane (state320Equiv.symm x) i = F1600.lane state i) →
-      headOf x = g → FreshF s c x
-
-/-- **The state of the opening's run after the batching challenge** `ε`, drawn from the state
-`state` of the sponge: the program goes on from `ε`, the sponge holds `state`, and the history
-is the challenge. -/
-def sampledDriver (d : LazyDriver (List E)) (ε : E) (state : KeccakState) : LazyDriver (List E) :=
-  match d.program with
-  | .sample k => LazyDriver.hear { d with program := k ε, sponge := ⟨state, [], none⟩ } .sample ε
-  | _ => d
+      secondOf x = g → FreshF s c x
 
 /-! ## The challenges a history is within -/
 
@@ -162,20 +145,18 @@ noncomputable def zkQueries (n logInvRate : Nat) : ProbComp (List Nat) :=
       sampleRun (sampleQueries (n + 2 - first.whir.fold + first.whir.logInvRate)
         first.whir.queries)
 
-/-- **The ideal challenges of level `0`**, at a point `p`, an out-of-domain point `z` and a
-batching challenge `ε`: whether six uniform fold challenges and positions of the law `zkQueries`
-are in `B`. -/
-noncomputable def idealCoins {n : Nat} (logInvRate : Nat)
-    (B : Vector E n → List E → Level0Coins → Prop) (p : Vector E n) (z : List E) (ε : E) :
-    ProbComp Prop :=
+/-- **The ideal challenges of level `0`** at a point `p`: whether six uniform fold challenges and
+positions of the law `zkQueries` are in `B`. -/
+noncomputable def idealCoins {n : Nat} (logInvRate : Nat) (B : Vector E n → Level0Coins → Prop)
+    (p : Vector E n) : ProbComp Prop :=
   ($ᵗ (Fin Spec.Verifier.Whir.initialFold → E)) >>= fun a ↦
-    zkQueries n logInvRate >>= fun positions ↦ pure (B p z ⟨ε, List.ofFn a, positions⟩)
+    zkQueries n logInvRate >>= fun positions ↦ pure (B p ⟨List.ofFn a, positions⟩)
 
 /-! ## The events of the strategy's histories -/
 
-/-- The challenge that a move of the game is answered by, if it is the script's `sample`. -/
-def sampleOf {n : Nat} : (q : GMove n) → q.Answer → Option E
-  | .iop .sample, ε => some ε
+/-- The point and value that a move of the game is answered by, if it is `announce`. -/
+def announceOf {n : Nat} : (q : GMove n) → q.Answer → Option (Vector E n × E)
+  | .announce, r => r
   | _, _ => none
 
 /-! ## The error terms of the steps -/
@@ -188,23 +169,18 @@ noncomputable def invErr (N M : Nat) : ℝ :=
   (M : ℝ) / 2 ^ 192 + (M : ℝ) * (2 * N + 2 * M + 3) / 2 ^ 512
 
 /-- The cost of `plant` on an admitted layout is at most this: the hashes of a tree of at most
-`2^30` leaves and the calls of the out-of-domain point, twice. -/
+`2^30` leaves. -/
 def plantCost : Nat := 2 ^ 32
 
-/-- The cost of `announce` beside the distinguisher's is at most this: the out-of-domain point
-and the seed of the claim. -/
+/-- The cost of `announce` beside the distinguisher's is at most this: the seed of the claim. -/
 def openCost : Nat := 2 ^ 10
 
-/-- **The error of `plant`** from states of size `N`: the root of the planted tree is not fresh,
-or an input of its out-of-domain point is not new (`2^5 (N + 2^31 + 1) / 2^320` together); and
-the invariant of the simulator is lost. -/
-noncomputable def plantErr (N : Nat) : ℝ := ((N : ℝ) + 2 ^ 32) / 2 ^ 315 + invErr N plantCost
+/-- **The error of `plant`** from states of size `N`: the invariant of the simulator is lost. -/
+noncomputable def plantErr (N : Nat) : ℝ := invErr N plantCost
 
 /-- **The error of `announce`** from states of size `N`, for a distinguisher that chooses its
-point in at most `Q₂` calls: an inverse answer is an input of the out-of-domain point, `32` of
-them among `2^1600` states, a call; and the invariant of the simulator is lost. -/
-noncomputable def announceErr (N Q₂ : Nat) : ℝ :=
-  (Q₂ : ℝ) * 32 / 2 ^ 600 + invErr N (Q₂ + openCost)
+point in at most `Q₂` calls: the invariant of the simulator is lost. -/
+noncomputable def announceErr (N Q₂ : Nat) : ℝ := invErr N (Q₂ + openCost)
 
 /-- **An edge holds the first round message**: the edges at the opening's first challenge, at
 most `N + Q₂ + 2^34` from states of size `N`, over `2^192`. -/

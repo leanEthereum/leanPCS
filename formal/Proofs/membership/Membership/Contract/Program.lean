@@ -92,8 +92,8 @@ structure Leaves where
 
 /-- The deployed graph's leaves. -/
 def leaves₀ : Leaves :=
-  { one := 1, zero := 2, s := [3, 4, 5, 6, 7], alpha := 12, sp := 17, x := 18, c := 19, sum := 20,
-    nu := 21, nv := 22, tc := 24, r := 25 }
+  { one := 1, zero := 2, s := [3, 4, 5, 6, 7], alpha := 11, sp := 15, x := 16, c := 17, sum := 18,
+    nu := 19, nv := 20, tc := 22, r := 23 }
 
 /-! ## The arithmetic of `reduce` -/
 

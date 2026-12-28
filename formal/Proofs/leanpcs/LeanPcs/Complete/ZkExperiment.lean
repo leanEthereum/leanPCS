@@ -7,10 +7,9 @@ import LeanPcs.Common.QueryCost
 /-!
 # The completeness experiment of the zero-knowledge layout, cut
 
-In the zero-knowledge layout the honest prover gives no opening in three cases: a proof-of-work
-search finds no nonce (as in `Security.LeanPcs.Completeness`), every commitment it tries has an
-out-of-domain coordinate in `K`, or a fold challenge of level `0` lies in `K`. The last two are
-the refusals (`zkRefusalExperiment`).
+In the zero-knowledge layout the honest prover gives no opening in two cases: a proof-of-work
+search finds no nonce (as in `Security.LeanPcs.Completeness`), or a fold challenge of level `0`
+lies in `K`, the refusal (`zkRefusalExperiment`).
 
 `prEvent_zkExperiment_le`: the event of `Security.LeanPcs.ZkCompleteness` has at most the probability of
 a refusal plus that of the cut experiment's event, the honest side (`honestV`) saying false on
@@ -43,10 +42,11 @@ def foldsOk (folds : List E) : Bool := (folds.take Spec.Verifier.Whir.initialFol
 /-- **The refusal experiment of the zero-knowledge layout**: the experiment of
 `Security.LeanPcs.ZkCompleteness` up to the verifier's fold challenges. The outcome is whether the layout
 is admitted, whether the chosen point hides the data, and whether the honest prover refuses: it
-makes no commitment, or the opening it makes has a fold challenge of level `0` in `K`. -/
+makes no commitment (on a layout that is not admitted), or the opening it makes has a fold
+challenge of level `0` in `K`. -/
 def zkRefusalExperiment (adversary : ZkCompletenessAdversary) : Rpm.Comp (Bool × Bool × Bool) := do
   let choice ← adversary
-  let masks ← Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))
+  let masks ← Rpm.liftCoins (uniformTable (choice.n + 2))
   let valid := decide (ZkValid choice.n choice.logInvRate)
   match ← Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data masks with
   | none => return (valid, true, true)
@@ -77,58 +77,32 @@ section ZkCommit
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-/-- One step of the commitment in the zero-knowledge layout. -/
-theorem zkCommit_cons {n : ℕ} (logInvRate : ℕ) (data : Vector K (2 ^ n))
-    (masks : Vector K (2 ^ (n + 2))) (rest : List (Vector K (2 ^ (n + 2)))) :
-    Prover.Zk.commit π logInvRate data (masks :: rest) =
+/-- The commitment in the zero-knowledge layout: the commitment to the table, on enough words. -/
+theorem zkCommit_eq {n : ℕ} (logInvRate : ℕ) (data : Vector K (2 ^ n))
+    (masks : Vector K (2 ^ (n + 2))) :
+    Prover.Zk.commit π logInvRate data masks =
       if n + 2 < Spec.LeanPcs.Zk.minVariables then pure none else
-        Prover.commit π ⟨n + 2, logInvRate⟩ (Spec.LeanPcs.Zk.table data masks) >>= fun o ↦
-          match o with
-          | none => pure none
-          | some committed =>
-            oodPointWith π ⟨n + 2, logInvRate⟩ committed.commitment.root >>= fun oodPoint ↦
-              if oodPoint.all fun x ↦ !inK x then pure (some committed)
-              else Prover.Zk.commit π logInvRate data rest := by
+        Prover.commit π ⟨n + 2, logInvRate⟩ (Spec.LeanPcs.Zk.table data masks) := by
   rw [Prover.Zk.commit]
-  split
-  · rfl
-  · refine bind_congr fun o ↦ ?_
-    cases o <;> rfl
 
 end ZkCommit
 
-/-- **A commitment of the zero-knowledge layout is the commitment to the table of some masks.** -/
+/-- **A commitment of the zero-knowledge layout is the commitment to the table of its masks.** -/
 theorem zkCommit_some (π : KeccakState → Id KeccakState) {n : ℕ} (logInvRate : ℕ)
-    (data : Vector K (2 ^ n)) :
-    ∀ (masks : List (Vector K (2 ^ (n + 2)))) (c : Committed ⟨n + 2, logInvRate⟩),
-      Prover.Zk.commit (M := Id) π logInvRate data masks = some c →
-      ∃ m ∈ masks, Prover.commit (M := Id) π ⟨n + 2, logInvRate⟩ (Zk.table data m) = some c
-  | [], c, h => by cases h
-  | m :: rest, c, h => by
-    rw [zkCommit_cons] at h
-    by_cases hmin : n + 2 < Spec.LeanPcs.Zk.minVariables
-    · simp only [hmin, ↓reduceIte] at h
-      cases h
-    · simp only [hmin, ↓reduceIte] at h
-      rcases hc : (Prover.commit (M := Id) π ⟨n + 2, logInvRate⟩ (Zk.table data m) :
-          Option (Committed ⟨n + 2, logInvRate⟩)) with _ | committed
-      · rw [hc] at h
-        cases h
-      · rw [hc] at h
-        change (if (oodPointWith (M := Id) π ⟨n + 2, logInvRate⟩ committed.commitment.root).all
-            (fun x ↦ !inK x) then some committed
-          else Prover.Zk.commit (M := Id) π logInvRate data rest) = some c at h
-        split_ifs at h
-        · obtain rfl := Option.some.inj h
-          exact ⟨m, List.mem_cons_self, hc⟩
-        · obtain ⟨m', hm', hc'⟩ := zkCommit_some π logInvRate data rest c h
-          exact ⟨m', List.mem_cons_of_mem _ hm', hc'⟩
+    (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2, logInvRate⟩)
+    (h : Prover.Zk.commit (M := Id) π logInvRate data masks = some c) :
+    Prover.commit (M := Id) π ⟨n + 2, logInvRate⟩ (Zk.table data masks) = some c := by
+  rw [zkCommit_eq] at h
+  by_cases hmin : n + 2 < Spec.LeanPcs.Zk.minVariables
+  · simp only [hmin, ↓reduceIte] at h
+    cases h
+  · simpa only [hmin, ↓reduceIte] using h
 
 /-! ## The layout's functions, three ways -/
 
 /-- Evaluating the zero-knowledge commitment with a function is that commitment with it. -/
 theorem evalK_zkCommit (g : KeccakState → KeccakState) {n : ℕ} (logInvRate : ℕ)
-    (data : Vector K (2 ^ n)) (masks : List (Vector K (2 ^ (n + 2)))) :
+    (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
     evalK g (Prover.Zk.commit callKeccakF1600 logInvRate data masks) =
       Prover.Zk.commit (M := Id) g logInvRate data masks := by
   rw [zkCommit_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
@@ -144,7 +118,7 @@ theorem evalK_verifyFoldsWith (g : KeccakState → KeccakState) (shape : Shape)
 
 /-- The zero-knowledge commitment in the random-permutation model is the simulated commitment. -/
 theorem toOracleComp_zkCommit {n : ℕ} (logInvRate : ℕ) (data : Vector K (2 ^ n))
-    (masks : List (Vector K (2 ^ (n + 2)))) :
+    (masks : Vector K (2 ^ (n + 2))) :
     Rpm.toOracleComp (Prover.Zk.commit Rpm.queryPermutation logInvRate data masks) =
       simulateQ keccakCallsOverQueryPermutation
         (Prover.Zk.commit callKeccakF1600 logInvRate data masks) := by
@@ -177,14 +151,14 @@ theorem toOracleComp_verifyFoldsWith (shape : Shape) (commitment : Commitment)
 /-! ## The cut -/
 
 /-- A ticket of a shape that is not valid, which the cut experiment's event never meets. -/
-def badTicket : Ticket := ⟨⟨0, 0⟩, Vector.replicate _ 0, Vector.replicate _ 0, ⟨[], default, []⟩⟩
+def badTicket : Ticket := ⟨⟨0, 0⟩, Vector.replicate _ 0, Vector.replicate _ 0, ⟨default, []⟩⟩
 
 /-- **The adversary's side in the zero-knowledge layout**: the adversary's choice, the masks, the
 commitment over `π`, the point the adversary chooses from it, and, if the point hides the data,
 the honest opening of the table over `π` with what it hashes. -/
 def zkTicketOf (adversary : ZkCompletenessAdversary) : Rpm.Comp Ticket := do
   let choice ← adversary
-  let masks ← Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))
+  let masks ← Rpm.liftCoins (uniformTable (choice.n + 2))
   match ← Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data masks with
   | none => pure badTicket
   | some committed =>
@@ -237,7 +211,7 @@ end Tails
 verdict, and whether the claim is the data's value. -/
 noncomputable def zkInnerS (choice : ZkCompletenessChoice) :
     OracleComp Common.RandomPermutationOracles (Bool × Bool × Bool) :=
-  Rpm.toOracleComp (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>= fun masks ↦
+  Rpm.toOracleComp (Rpm.liftCoins (uniformTable (choice.n + 2))) >>= fun masks ↦
   simulateQ keccakCallsOverQueryPermutation
     (Prover.Zk.commit callKeccakF1600 choice.logInvRate choice.data masks) >>= fun o ↦
   match o with
@@ -254,7 +228,7 @@ noncomputable def zkInnerS (choice : ZkCompletenessChoice) :
 the honest prover refuses. -/
 noncomputable def zkInnerR (choice : ZkCompletenessChoice) :
     OracleComp Common.RandomPermutationOracles (Bool × Bool) :=
-  Rpm.toOracleComp (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>= fun masks ↦
+  Rpm.toOracleComp (Rpm.liftCoins (uniformTable (choice.n + 2))) >>= fun masks ↦
   simulateQ keccakCallsOverQueryPermutation
     (Prover.Zk.commit callKeccakF1600 choice.logInvRate choice.data masks) >>= fun o ↦
   match o with
@@ -271,7 +245,7 @@ noncomputable def zkInnerR (choice : ZkCompletenessChoice) :
 verdict on it. -/
 noncomputable def zkInnerC (choice : ZkCompletenessChoice) :
     OracleComp Common.RandomPermutationOracles (Shape × Bool) :=
-  Rpm.toOracleComp (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>= fun masks ↦
+  Rpm.toOracleComp (Rpm.liftCoins (uniformTable (choice.n + 2))) >>= fun masks ↦
   simulateQ keccakCallsOverQueryPermutation
     (Prover.Zk.commit callKeccakF1600 choice.logInvRate choice.data masks) >>= fun o ↦
   match o with

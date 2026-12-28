@@ -23,7 +23,7 @@ probability `ksBound Q`, a sum of named terms (membership's, at v5p's sizes: `W`
 
 The adversary, the frame and the outcome are membership's types (`Security.Membership.Adversary`, `Outcome`); the
 statement a frame names is membership's (`statementOf`: its `msg`, its key); so are the bound's sizes that do not
-depend on the rows (`Security.Membership.checkCalls`, `listW`, `listT`, `badT`, `badR`, `oodCount`).
+depend on the rows (`Security.Membership.checkCalls`, `listW`, `listT`, `badT`, `badR`).
 -/
 
 @[expose] public section
@@ -32,7 +32,7 @@ namespace Plain.Model
 
 open Spec Spec.Field Spec.Keccak Security
 open Spec.Membership (Statement)
-open Security.Membership (Adversary Outcome statementOf checkCalls listW listT badT badR oodCount)
+open Security.Membership (Adversary Outcome statementOf checkCalls listW listT badT badR)
 
 variable (sigma : Array Nat)
 
@@ -94,7 +94,7 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (outcome : Outcome) : Prop 
 /-! ### The knowledge-soundness bound, term by term -/
 
 /-- **The setup's calls**: the index's honest commitment (leanPCS's `commitCost` at its `2^25` words). -/
-def setupCalls : Nat := 5 * 2 ^ 20 + 25
+def setupCalls : Nat := 5 * 2 ^ 20
 
 /-- **The game's calls** at `Q` calls of the adversary: the setup's, the adversary's, the frame check's (membership's
 `checkCalls`). -/
@@ -102,7 +102,7 @@ def gameCalls (Q : Nat) : Nat := setupCalls + Q + checkCalls
 
 /-- **The index's honest opening's calls** (leanPCS's `openCost` at `2^25` words), charged only in the reduction that
 extracts the index's words from its commitment. -/
-def indexOpenCalls : Nat := 1680704168
+def indexOpenCalls : Nat := 1278051003
 
 /-- **`α`'s bad values**: `E1 = 2 · 2^25 + d + 4 ≤ 3 · 2^25 + 4` (`2^25` cells). -/
 def badAlpha : Nat := 3 * 2 ^ 25 + 4
@@ -114,13 +114,11 @@ def badS : Nat := 2 ^ 26
 bad values, `badT` and `badR`, and the words `listW`, `listT`, membership's). -/
 def chainCount : Nat := badAlpha * listW + badS * (listW * listT) + badT * (listW * listT) + badR * (listW * listT)
 
-/-- **The chain**: each call's answer is a challenge in its round's bad set, or a coordinate in an out-of-domain
-event's, `chainCount + oodCount` of `2^192` (`oodCount` membership's: leanPCS's level-0 lists, `86` at `W`'s `2^25`
-words and `58` at `T`'s `2^28`, are membership's). -/
-def chainTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (chainCount + oodCount) / 2 ^ 192
+/-- **The chain**: each call's answer is a challenge in its round's bad set, `chainCount` of `2^192`. -/
+def chainTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * chainCount / 2 ^ 192
 
-/-- **The chain's states and the roots' words** (`7 |H| + 2` digests of `2^320`). -/
-def stateTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (7 * gameCalls Q + 2) / 2 ^ 320
+/-- **The chain's states and the roots' words** (`6 |H| + 2` digests of `2^320`). -/
+def stateTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (6 * gameCalls Q + 2) / 2 ^ 320
 
 /-- **The frame's `h40` statement collision** (SHAKE256-320, 320 bits). -/
 def frameTerm (Q : Nat) : Rat := (gameCalls Q : Rat) ^ 2 / 2 ^ 320
@@ -139,7 +137,7 @@ def indexTerm (Q : Nat) : Rat :=
 /-- **The permutation's model**: capacity collisions, in the chain's and the frame's games, and the lazy sampling (the
 last chain step's rate answer's included). -/
 def modelTerm (Q : Nat) : Rat :=
-  2 * ((gameCalls Q : Rat) * (2 * gameCalls Q) / 2 ^ 512) + 6 * ((gameCalls Q : Rat) ^ 2 / 2 ^ 508)
+  2 * ((gameCalls Q : Rat) * (2 * gameCalls Q) / 2 ^ 512) + 5 * ((gameCalls Q : Rat) ^ 2 / 2 ^ 508)
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`, the sum of its terms. -/
 def ksBound (Q : Nat) : Rat :=

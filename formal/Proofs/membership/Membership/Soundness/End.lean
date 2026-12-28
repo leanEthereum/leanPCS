@@ -25,14 +25,14 @@ variable (ing : Ingredients) (pcsExt : Security.LeanPcs.CommitmentExtractor)
 set_option exponentiation.threshold 1024 in
 /-- **The three bounds add up to the knowledge-soundness bound** `ks`, the sum of its terms, at `G` game calls: the
 frame's (`frame_le`), the PCS layer's and the chain's (`chain_le`) with their shares of the model's term
-`2 G · 2G/2^512 + 6 G²/2^508` (v5g's `Security.Membership.ksBound`, v5p's `Plain.Model.ksBound`). -/
+`2 G · 2G/2^512 + 5 G²/2^508` (v5g's `Security.Membership.ksBound`, v5p's `Plain.Model.ksBound`). -/
 theorem bounds_eq (G : ℕ) (frame openings index chain state model ks : ℚ)
-    (hm : model = 2 * ((G : ℚ) * (2 * G) / 2 ^ 512) + 6 * ((G : ℚ) ^ 2 / 2 ^ 508))
+    (hm : model = 2 * ((G : ℚ) * (2 * G) / 2 ^ 512) + 5 * ((G : ℚ) ^ 2 / 2 ^ 508))
     (hks : ks = chain + state + frame + openings + index + model) :
     (frame + (((G : ℕ) : ℚ) * ((2 * G : ℕ) : ℚ) / 2 ^ 512 + 2 * (((G : ℕ) : ℚ) ^ 2 / 2 ^ 508))) +
       ((openings + index) + (chain + state +
         ((((G : ℕ) : ℚ) * ((2 * G : ℕ) : ℚ) / 2 ^ 512 + ((G : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-          3 * (((G : ℕ) : ℚ) ^ 2 / 2 ^ 508)))) = ks := by
+          2 * (((G : ℕ) : ℚ) ^ 2 / 2 ^ 508)))) = ks := by
   subst hm hks
   push_cast
   ring
@@ -40,19 +40,19 @@ theorem bounds_eq (G : ℕ) (frame openings index chain state model ks : ℚ)
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **From `2^160` calls on, the bound is at least one**: at `G ≥ Q` game calls the frame's term `G²/2^320` alone is,
-the others nonnegative (the states' `G (7G + 2)/2^320` and the model's as in `bounds_eq`). -/
+the others nonnegative (the states' `G (6G + 2)/2^320` and the model's as in `bounds_eq`). -/
 theorem one_le_bound {Q : ℕ} (G : ℕ) (hQ : ¬ Q < 2 ^ 160) (hG : Q ≤ G) {openings index chain ks : ℚ} (h1 : 0 ≤ chain)
     (h4 : 0 ≤ openings) (h5 : 0 ≤ index)
-    (hks : ks = chain + (G : ℚ) * (7 * G + 2) / 2 ^ 320 + (G : ℚ) ^ 2 / 2 ^ 320 + openings + index +
-      (2 * ((G : ℚ) * (2 * G) / 2 ^ 512) + 6 * ((G : ℚ) ^ 2 / 2 ^ 508))) :
+    (hks : ks = chain + (G : ℚ) * (6 * G + 2) / 2 ^ 320 + (G : ℚ) ^ 2 / 2 ^ 320 + openings + index +
+      (2 * ((G : ℚ) * (2 * G) / 2 ^ 512) + 5 * ((G : ℚ) ^ 2 / 2 ^ 508))) :
     1 ≤ ks := by
   have hQ' : (2 : Rat) ^ 160 ≤ G := by exact_mod_cast (show 2 ^ 160 ≤ G by omega)
   have h3 : 1 ≤ (G : ℚ) ^ 2 / 2 ^ 320 := by
     rw [le_div_iff₀ (by positivity), one_mul]
     calc (2 : Rat) ^ 320 ≤ (2 ^ 160) ^ 2 := by norm_num
       _ ≤ _ := pow_le_pow_left₀ (by positivity) hQ' 2
-  have h2 : 0 ≤ (G : ℚ) * (7 * G + 2) / 2 ^ 320 := by positivity
-  have h6 : 0 ≤ 2 * ((G : ℚ) * (2 * G) / 2 ^ 512) + 6 * ((G : ℚ) ^ 2 / 2 ^ 508) := by positivity
+  have h2 : 0 ≤ (G : ℚ) * (6 * G + 2) / 2 ^ 320 := by positivity
+  have h6 : 0 ≤ 2 * ((G : ℚ) * (2 * G) / 2 ^ 512) + 5 * ((G : ℚ) ^ 2 / 2 ^ 508) := by positivity
   subst hks
   linarith
 

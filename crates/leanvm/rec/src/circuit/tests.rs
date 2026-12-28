@@ -129,7 +129,7 @@ fn random_cases(seed: &mut u64, cases: &[(usize, usize)]) -> Vec<(Vec<u8>, usize
 }
 
 /// Both sponges on random messages of every block case (shorter than a block, a block's last byte holding both padding
-/// bytes at 135 and 271 bytes, the padding alone in a new block at 136 and 272, several blocks, a tagged claim's 770),
+/// bytes at 135 and 271 bytes, the padding alone in a new block at 136 and 272, several blocks, a tagged claim's 746),
 /// at 5 lanes (SHAKE256-320, the claims' `h40`; the chain's 40-byte state) and at 14 and 17 (the rate's lanes,
 /// π1-rec4's wide draws: a last round of 3 and 4 planes): the outputs are the native sponges' (the chain's
 /// `evm_link::chain::chain_rate`, SHAKE256's `primitives::hash::shake256`), and changed words at wired positions are
@@ -153,10 +153,10 @@ fn sponges_random(log_width: u8) {
             (271, 5),
             (272, 5),
             (300, 17),
-            (674, 5),
+            (650, 5),
+            (722, 5),
             (746, 5),
             (770, 5),
-            (794, 5),
         ],
     );
     let (_, outs) = sponge_bytes(log_width, SHAKE_PAD, &cases, None);
@@ -291,7 +291,7 @@ fn d8_rows_a_permutation() {
 
 /// SHAKE256-320 in the circuit against an independent SHAKE256 (Python's `hashlib.shake_256(m).digest(40)`) of
 /// `m = (i mod 251)_i`, at the padding's cases: `0x1F … 0x80` in one block, `0x9F` (135, 271 bytes), the padding alone
-/// in a new block (136, 272 bytes), and a tagged claim's length at 27 variables (770 bytes).
+/// in a new block (136, 272 bytes), and a tagged claim's length at 27 variables (746 bytes).
 #[test]
 fn shake320_known_answers() {
     #[rustfmt::skip]
@@ -306,7 +306,7 @@ fn shake320_known_answers() {
         (271, "946985982420b82481721a498ef0c8668d553177fd0da17bc67db9d2034d12ea378e76e66dfe75ec"),
         (272, "e3299fa992163e7ffc875aff708dac93d2157e9b4ccaa2a13ba1ca4ef0b40f29a8922462cee97394"),
         (273, "3bf949e3523de3b5a8cb9e105ae817050987d0f31655722fa601e460d60c5dda489a05902b8fc332"),
-        (770, "e7666764fe125d1bfc210ea1a4ab5ba1545176cafcf840341c9598168ecf25426f5742d838c03c36"),
+        (746, "a12071ae389596296fadec210afca3b7e2376b62e864f9ba53bb0f777dced9df21c65558c0ac335f"),
     ];
     let cases: Vec<(Vec<u8>, usize)> = known
         .iter()
@@ -324,7 +324,7 @@ fn shake320_known_answers() {
 }
 
 /// SHAKE256-320 (`Sponge::shake256_lanes` at 5 lanes) on every message length `0 ..= 420` bytes, around the 4-, 5- and
-/// 6-block boundaries and at π1's tagged claims' lengths (`122 + 24n` bytes), the bits of several kinds (a copy in the
+/// 6-block boundaries and at π1's tagged claims' lengths (`98 + 24n` bytes), the bits of several kinds (a copy in the
 /// first block; after it, a fused bit, a plain bit through an XOR unit, or a constant): the outputs are
 /// `pcs_claim::lean_pcs::shake256_320`'s.
 #[test]
@@ -333,7 +333,7 @@ fn shake320_at_all_lengths() {
     let mut lens: Vec<usize> = (0..=420).collect();
     lens.extend(540..=548);
     lens.extend(676..=684);
-    lens.extend([674, 746, 770, 794, 810, 815, 816, 817, 858]);
+    lens.extend([650, 722, 746, 770, 810, 815, 816, 817, 858]);
     for batch in lens.chunks(40) {
         let cases = random_cases(&mut seed, &batch.iter().map(|&len| (len, 5)).collect::<Vec<_>>());
         let (_, outs) = sponge_bytes(LOG_WIDTH, SHAKE_PAD, &cases, Some(&mut seed));

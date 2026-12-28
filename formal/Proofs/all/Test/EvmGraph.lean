@@ -16,7 +16,7 @@ and calldata with what the contract returns on each in the pure context (revm), 
 The file, a line each: `nodes N` and `N` nodes (`c c0 c1 c2`, `d offset len`, `+ a b`, `* a b`, `f a`, `s`,
 `h state from to`, `a state scalars…`, `S`, `A state scalars…`, `l h`, `n h`, `w h k`, `b v shift width`,
 `r kernel n`); `kernels K` and `K` lines of node ids; `zero ids…`; `nonzero ids…`; `given offset count`; `claims C`
-and `C` lines `head tail ood value point…` of words (`n<node>`, `c<32 bytes>`, `d<offset>`); `seed <hex>`;
+and `C` lines `head tail value point…` of words (`n<node>`, `c<32 bytes>`, `d<offset>`); `seed <hex>`;
 `seedLen N`; `key k`; `msg m`; `inputLen N`; `cases M` and `M` lines `calldata output` (`-` for a revert).
 -/
 
@@ -65,10 +65,10 @@ def word (w : String) : Except String Evm.Word :=
   | 'c' :: r => .ok (.const (beNat (unhex (String.ofList r))))
   | _ => .error s!"a word: {w}"
 
-/-- A claim's words: head, tail, answer, value, point. -/
+/-- A claim's words: head, tail, value, point. -/
 def claim (ws : List String) : Except String Evm.Claim := do
-  let h :: t :: o :: v :: point := ws | .error "a claim"
-  pure ⟨← word h, ← word t, ← word o, ← point.mapM word, ← word v⟩
+  let h :: t :: v :: point := ws | .error "a claim"
+  pure ⟨← word h, ← word t, ← point.mapM word, ← word v⟩
 
 /-- The line `key …`, its other words. -/
 def field (key : String) : List String → Except String (List String)

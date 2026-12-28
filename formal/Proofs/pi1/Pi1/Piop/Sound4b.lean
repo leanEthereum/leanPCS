@@ -326,7 +326,7 @@ theorem uniPreK4_pre_post (s : St) (p : Op Stk) (m : Option Stk × List E) (c : 
 /-! ## The rounds -/
 
 theorem rec4_eq (n0 nV : ℕ) : rec4Rounds n0 κ nV np = ⟨true, n0, 3⟩ :: (kRoundsMid κ ++
-    (⟨true, 65, 4⟩ :: ⟨false, nV, 3⟩ :: (List.replicate np ⟨false, 8, 0⟩ ++ [⟨false, 2, 0⟩]))) := by
+    (⟨true, 64, 4⟩ :: ⟨false, nV, 3⟩ :: (List.replicate np ⟨false, 8, 0⟩ ++ [⟨false, 2, 0⟩]))) := by
   simp [rec4Rounds]
 
 theorem rec4_getD_mid (n0 nV j : ℕ) (h1 : 1 ≤ j) (h2 : j ≤ 27 + κ) :
@@ -339,7 +339,7 @@ theorem rec4_getD_mid (n0 nV j : ℕ) (h1 : 1 ≤ j) (h2 : j ≤ 27 + κ) :
     List.getElem_append_left hi, List.getElem?_eq_getElem hi, Option.getD_some]
 
 theorem rec4_getD_c2 (n0 nV : ℕ) :
-    (rec4Rounds n0 κ nV np).getD (flockEnd κ) ⟨false, 0, 0⟩ = ⟨true, 65, 4⟩ := by
+    (rec4Rounds n0 κ nV np).getD (flockEnd κ) ⟨false, 0, 0⟩ = ⟨true, 64, 4⟩ := by
   rw [rec4_eq, show flockEnd κ = (27 + κ) + 1 by omega, List.getD_eq_getElem?_getD, List.getElem?_cons_succ,
     List.getElem?_append_right (by rw [length_kRoundsMid]), length_kRoundsMid, Nat.sub_self]
   rfl

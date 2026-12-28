@@ -88,7 +88,6 @@ def blockResult (spec : VerifierSpec) (head : Head) (b : Array E) (x rho sigmaT 
   let r := spec.logRow
   { scalars := head.scalars, pairPoints := head.scalars.map pairPoint, hashes := head.hashes
     publicRoots := head.publicRoots, witnessRoot := head.witnessRoot, quotientRoot := head.quotientRoot
-    witnessOod := head.witnessOod, quotientOod := head.quotientOod
     witness := witnessByValues b rho (w.set! (r - 1) (at! w (r - 1) + x)) (r - 1) spec.logN, quotient
     setup := (padded (w.toList.take spec.logN) (stackVars spec.logN).2.2, sigmaT) }
 
@@ -609,7 +608,7 @@ theorem atTR_is (spec : VerifierSpec) {h : HeadR} {he : Head} (hh : C.HeadRel h 
       (atT spec he.scalars.toArray he.alpha he.gamma he.t).gammas = at! (powers he.gamma (spec.maxGamma + 1)) ∧
       C.Is x.2.2.2.2.1 (atT spec he.scalars.toArray he.alpha he.gamma he.t).cNum ∧
       C.Is x.2.2.2.2.2 (atT spec he.scalars.toArray he.alpha he.gamma he.t).cDen := by
-  obtain ⟨hsc, -, -, -, -, -, ha, hg, ht⟩ := hh
+  obtain ⟨hsc, -, -, -, ha, hg, ht⟩ := hh
   rw [atT_eq]
   unfold atTR
   apply Holds.bind
@@ -632,7 +631,7 @@ theorem atTR_is (spec : VerifierSpec) {h : HeadR} {he : Head} (hh : C.HeadRel h 
 theorem Sim.reduceBlock (spec : VerifierSpec) (hr : 2 ≤ spec.logRow) {h : HeadR} {he : Head}
     (hh : C.HeadRel h he) : C.Sim (reduceBlockR C.ix spec h) (reduceBlockWith keccakPerm spec he) C.RedRel := by
   have hh' := hh
-  obtain ⟨hsc, hhs, hwr, hqr, hwo, hqo, ha, hgam, ht⟩ := hh'
+  obtain ⟨hsc, hhs, hwr, hqr, ha, hgam, ht⟩ := hh'
   refine Sim.congr_right C (fun c ↦ by rw [reduceBlockWith_eq]) ?_
   unfold reduceBlockR
   -- `P`'s coefficients, `x` and `P(x)`
@@ -684,7 +683,7 @@ theorem Sim.reduceBlock (spec : VerifierSpec) (hr : 2 ≤ spec.logRow) {h : Head
   refine (C.witnessByValuesR_is hB hrho (Ctx.IsA.set! C hw _ hwx) (by omega) spec.logN).weaken fun wit hwit ↦ ?_
   apply Holds.bind
   refine (C.paddedR_is (List.forall₂_take _ hw) _).weaken fun sp hsp ↦ ?_
-  exact Holds.pure ⟨hhs, hwr, hqr, hwo, hqo, hwit, hq, ⟨hsp, hsig⟩⟩
+  exact Holds.pure ⟨hhs, hwr, hqr, hwit, hq, ⟨hsp, hsig⟩⟩
 /-- **The verifier's reduction**, either fold. -/
 theorem Sim.reduce (spec : VerifierSpec) (hreads : ∀ r ∈ spec.reads, r = .hash)
     (hr : 2 ≤ spec.logRow) {st : List Nat} {ste : List E} (hst : C.IsL st ste) :
@@ -699,7 +698,6 @@ theorem Sim.reduce (spec : VerifierSpec) (hreads : ∀ r ∈ spec.reads, r = .ha
   obtain ⟨_, wp⟩ := wr
   obtain ⟨_, wb⟩ := wre
   simp only at hwr ⊢
-  refine Sim.bind C (Sim.nextScalar C) (fun _ ↦ by rmono) fun wo woe hwo ↦ ?_
   refine Sim.bind C (Sim.samplePair C) (fun _ ↦ by rmono) fun ag age hag ↦ ?_
   obtain ⟨al, ga⟩ := ag
   obtain ⟨ale, gae⟩ := age
@@ -709,11 +707,10 @@ theorem Sim.reduce (spec : VerifierSpec) (hreads : ∀ r ∈ spec.reads, r = .ha
   obtain ⟨_, qp⟩ := qr
   obtain ⟨_, qb⟩ := qre
   simp only at hqr ⊢
-  refine Sim.bind C (Sim.nextScalar C) (fun _ ↦ by rmono) fun qo qoe hqo ↦ ?_
   refine Sim.bind C (Sim.sample C) (fun _ ↦ by rmono) fun t te ht ↦ ?_
   rcases hf : spec.fold
-  · exact Sim.reduceValues C spec (by omega) ⟨hsc, hhs, hwr, hqr, hwo, hqo, hal, hga, ht⟩
-  · exact Sim.reduceBlock C spec hr ⟨hsc, hhs, hwr, hqr, hwo, hqo, hal, hga, ht⟩
+  · exact Sim.reduceValues C spec (by omega) ⟨hsc, hhs, hwr, hqr, hal, hga, ht⟩
+  · exact Sim.reduceBlock C spec hr ⟨hsc, hhs, hwr, hqr, hal, hga, ht⟩
 
 end Ctx
 

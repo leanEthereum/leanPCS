@@ -13,12 +13,12 @@ public import LeanPcs.Sound.PcsExtractor
 # π1's claims, extracted, as the words of its rounds
 
 An accepted run's three claims (`Spec.Pi1.claims` of the chain program's result) name `C1`'s and `C2`'s commitments by
-the roots and answers its rounds read, and the setup's commitment itself. Extracted (`PcsUse.ClaimExtracted`), each
+the roots its rounds read, and the setup's commitment itself. Extracted (`PcsUse.ClaimExtracted`), each
 holds of the words leanPCS's extractor reads under the commitment its round's chunk names (`words_of_claim`), the
 setup's of the setup's words (`setup_of_claim`).
 
 **`OutFacts`** (the code link's, `outFacts`): the chain program's result opens `C1`, `C2` and the setup, in
-that order, at points of their stacks' variables, on the roots and answers rounds `0` and `c2Round` read.
+that order, at points of their stacks' variables, on the roots rounds `0` and `c2Round` read.
 -/
 
 @[expose] public section
@@ -43,24 +43,20 @@ def OutFacts (shape : Shape) : Prop :=
         [(.c1, p1, v1), (.c2, p2, v2), (.setup, p3, v3)] ∧
       p1.length = (c1Shape shape).n ∧ p2.length = c2Vars shape ∧ p3.length = (setupShape shape).n ∧
       (roundAt done 0).1.1 = some ((prog shape pw).out done tl).roots.1 ∧
-      (roundAt done 0).1.2.getLast? = some ((prog shape pw).out done tl).oods.1 ∧
-      (roundAt done (c2Round shape)).1.1 = some ((prog shape pw).out done tl).roots.2 ∧
-      (roundAt done (c2Round shape)).1.2.getLast? = some ((prog shape pw).out done tl).oods.2
+      (roundAt done (c2Round shape)).1.1 = some ((prog shape pw).out done tl).roots.2
 
 /-- **A round's claim, extracted**, holds of the words under the commitment its chunk names. -/
 theorem words_of_claim {L : Layout} {j : ℕ} {s : RoundSpec} (hr : s.root = true)
-    (h1 : s.nv - L.ints j - L.pre j = 1) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
-    (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E} {ood : E}
-    (hroot : (parseRound L j s chunk).1 = some roots) (hood : (parseRound L j s chunk).2.getLast? = some ood)
+    (h1 : s.nv - L.ints j - L.pre j = 0) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
+    (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E}
+    (hroot : (parseRound L j s chunk).1 = some roots)
     {log : Rpm.Log} {pt : List E} {v : E} (hv : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
-    (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf (rootBytes roots.1 roots.2) ood pt v)) :
+    (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf (rootBytes roots.1 roots.2) pt v)) :
     ∃ W, LeanPcs.pcsExtractor ⟨pt.length, Spec.Frame.logInvRate⟩ (chunkCommitment L j chunk) log = some W ∧
       (⟨⟨pt.toArray, rfl⟩, v⟩ : Spec.LeanPcs.PcsClaim pt.length).Holds W := by
-  obtain ⟨hd, tl, h1', h2, h3⟩ := parseRound_commitment L j s hr h1 chunk hb hfit
+  obtain ⟨hd, tl, h1', h2⟩ := parseRound_commitment L j s hr h1 chunk hb hfit
   rw [hroot] at h1'
   cases h1'
-  rw [hood] at h3
-  cases h3
   obtain ⟨W, hW, hH⟩ := claimExtracted_claimOf hv hext
   rw [h2] at hW
   exact ⟨W, hW, hH⟩
@@ -80,7 +76,7 @@ theorem setup_of_claim {log : Rpm.Log} {shape : Shape} {program : Spec.KeccakVm.
     (hs : LeanPcs.pcsExtractor (setupShape shape) setup log = some (setupWords program shape)) {pt : List E} {v : E}
     (hpt : pt.length = (setupShape shape).n) (hv : (setupShape shape).Valid)
     (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log
-      (claimOf (Spec.LeanPcs.digestBytes setup.root) setup.oodValue pt v)) :
+      (claimOf (Spec.LeanPcs.digestBytes setup.root) pt v)) :
     Pi1.Ids.HoldsW ⟨(setupShape shape).n, setupWords program shape⟩ pt v := by
   have hsh : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = setupShape shape := by
     rw [hpt]; rfl

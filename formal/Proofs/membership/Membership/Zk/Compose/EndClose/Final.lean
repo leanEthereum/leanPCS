@@ -9,7 +9,7 @@ public import Membership.Completeness.BadS
 
 `EndClose` follows from `HonestAccepts` (`endClose_of_accepts`, `FreshS` proved), which follows from three bad events
 of the honest run, each proved rare: `α` degenerate (`alphaFresh`), `s` degenerate at `α` (`pr_preA_sBad_le`, within
-`sError Q = (Q + 2^33) / 2^123`), the verifier returning no claims (`verifierAccepts`).
+`sError Q`), the verifier returning no claims (`verifierAccepts`).
 
 * `honestAccepts_of`, **`honestAccepts`**: `HonestAccepts` proved;
 * **`endClose`**: the last step, given the evaluated `wiringCheck`;
@@ -23,7 +23,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open LeanPcs.Zk (lazyImpl natCast_div_two_pow oodCoord plainBase prEvent_oodCoord_eq runRom)
+open LeanPcs.Zk (lazyImpl natCast_div_two_pow plainBase runRom)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
@@ -57,14 +57,12 @@ theorem pr_preA_sBad_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : Sta
       ¬ IsConst x.g ∧ Membership.Completeness.SBad x.m.alpha x.m.s] ≤ ENNReal.ofReal (sError Q) := by
   rw [pr_runRom]
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
-  by_cases hbig : 2 ^ 197 ≤ Q
-  · exact (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr (one_le_sError hbig))
   refine (pr_preA_s_le start Q hQ Membership.Completeness.SBad prEvent_shakeCoord_sBad_le).trans ?_
   have hc : ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) =
       ENNReal.ofReal (((5 * 2 ^ 23 + 12 : ℕ) : ℝ) / 2 ^ 192) := by
     rw [mul_one_div, natCast_div_two_pow]
   rw [hc]
-  refine (add_le_add (commitBoundF_s_le (not_le.mp hbig)) (add_le_add (sCallsTerm_le Q) le_rfl)).trans ?_
+  refine (add_le_add (commitBoundF_s_le Q) (add_le_add (sCallsTerm_le Q) le_rfl)).trans ?_
   rw [← ENNReal.ofReal_add (by positivity) (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity)]
   refine ENNReal.ofReal_le_ofReal ?_
   unfold sError
@@ -73,6 +71,8 @@ theorem pr_preA_sBad_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : Sta
 
 /-! ## `α` and the verifier -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 400 in
 /-- `runError` is two `halfError`s and `sError`. -/
 theorem runError_split (Q : Nat) : runError Q = halfError Q + sError Q + halfError Q := by
   unfold runError halfError sError

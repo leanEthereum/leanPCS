@@ -111,7 +111,7 @@ theorem blockCoefficients_cubic (x : FoldInputs) (y : BlockInputs) {P : E[X]} (h
 /-! ## The honest stage on the line -/
 
 /-- The head the block stage's inputs give the tail (the scalars, `α, γ, t`; the rest the tail does not read). -/
-def blockHead (y : BlockInputs) : Head := ⟨y.scalars.toList, [], [], [], [], 0, 0, y.alpha, y.gamma, y.t⟩
+def blockHead (y : BlockInputs) : Head := ⟨y.scalars.toList, [], [], [], [], y.alpha, y.gamma, y.t⟩
 
 /-- **The honest half row is the line** of the true fold values at `w_(r−1) + μ`. -/
 theorem blockHalf_eq (x : FoldInputs) (y : BlockInputs) (μ : E) :

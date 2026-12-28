@@ -50,23 +50,10 @@ theorem always_mapM {α β : Type} (f : α → Rpm.Comp β) {P : β → Prop} (h
 
 /-! ### SHAKE256-320, Keccak-256 and `pcs_statement` -/
 
-/-- **Keccak-256 over the model's `π` makes one call a block.** -/
-theorem keccak_cost (d : Bytes) :
-    (Keccak.keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
-      (LeanPcs.Sound.Calls.blocks d.length) := by
-  rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.toOracleComp_keccak256With]
-  exact PcsUse.keccak256With_cost d
-
 theorem blocks_mono {m n : ℕ} (h : m ≤ n) : LeanPcs.Sound.Calls.blocks m ≤ LeanPcs.Sound.Calls.blocks n := by
   unfold LeanPcs.Sound.Calls.blocks
   have := Nat.div_le_div_right (c := 136) h
   omega
-
-/-- Keccak-256 of at most `n` bytes costs at most `blocks n` permutation calls. -/
-theorem keccak_cost_le (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
-    (Keccak.keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
-      (LeanPcs.Sound.Calls.blocks n) :=
-  cost_mono (keccak_cost d) (blocks_mono h)
 
 /-- **SHAKE256-320 over the model's `π` makes one call a block.** -/
 theorem shake_cost (d : Bytes) :
@@ -95,13 +82,13 @@ theorem always_h40 (tag x : Bytes) :
     Always (Spec.Frame.h40With Rpm.queryPermutation tag x) fun h ↦ h.length = 40 :=
   PcsUse.always_map ((always_true _).mono fun d _ ↦ LeanPcs.digestBytes_length d)
 
-/-- **`pcs_statement` of at most sixteen claims of at most `858` bytes makes at most `2^8` calls.** -/
-theorem pcsStatement_cost (claims : List Bytes) (hk : claims.length ≤ 16) (hl : ∀ c ∈ claims, c.length ≤ 858) :
+/-- **`pcs_statement` of at most sixteen claims of at most `834` bytes makes at most `2^8` calls.** -/
+theorem pcsStatement_cost (claims : List Bytes) (hk : claims.length ≤ 16) (hl : ∀ c ∈ claims, c.length ≤ 834) :
     (Spec.Frame.pcsStatementWith Rpm.queryPermutation claims).QueryCostAtMost Rpm.permutationCallCost (2 ^ 8) := by
   unfold Spec.Frame.pcsStatementWith
   have hc : ∀ c ∈ claims, (Spec.Frame.claimHashWith Rpm.queryPermutation c).QueryCostAtMost
       Rpm.permutationCallCost 7 := fun c hc ↦ by
-    refine h40_cost _ _ (n := 890) ?_
+    refine h40_cost _ _ (n := 866) ?_
     rw [List.length_append, Spec.Frame.tag32_length]
     have := hl c hc
     omega

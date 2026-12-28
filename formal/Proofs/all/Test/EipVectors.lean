@@ -32,9 +32,6 @@ def element (c0 c1 c2 : UInt64) : E := ⟨K.ofLane c0, K.ofLane c1, K.ofLane c2�
 def checks : List (String × Bool) :=
   let shake := Data.shake.zipIdx.map fun ((d, h), i) ↦
     (s!"shake {i}", Spec.LeanPcs.digestBytes (Id.run (Spec.LeanPcs.shake256_320With keccakPerm (unhex d))) == unhex h)
-  let ood := Data.ood.zipIdx.map fun ((n, root, z), i) ↦
-    (s!"ood {i}", (Id.run (Spec.LeanPcs.oodPointWith keccakPerm ⟨n, 0⟩ (Spec.LeanPcs.digestOfBytes (unhex root)))).map
-      elementBytes == z.map unhex)
   let h40 := Data.h40.zipIdx.map fun ((tag, x, out), i) ↦
     (s!"h40 {i}", Frame.h40 (unhex tag) (unhex x) == unhex out)
   let claims := Data.claimHashes.zipIdx.map fun ((c, h), i) ↦
@@ -63,7 +60,7 @@ def checks : List (String × Bool) :=
     (s!"chacha {i}", (Chacha.words (unhex key) stream count).map K.lane == ws)
   let kdfs := Test.Chacha.Data.kdfs.zipIdx.map fun ((seed, label, digest, key), i) ↦
     (s!"kdf {i}", Chacha.kdf (unhex seed) (unhex label) (unhex digest) == unhex key)
-  shake ++ ood ++ h40 ++ claims ++ statements ++ words ++ forms ++ frames ++ proves ++ elements ++ fills ++ kdfs
+  shake ++ h40 ++ claims ++ statements ++ words ++ forms ++ frames ++ proves ++ elements ++ fills ++ kdfs
 
 end Test.EipVectors
 

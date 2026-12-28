@@ -1,6 +1,6 @@
 use lean_pcs_verifier::{
     Commitment, DIGEST_BYTES, Digest, EXT_BYTES, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, VERSION, config,
-    ood_point, verify, verify_at_rate, verify_with,
+    verify, verify_at_rate, verify_with,
 };
 use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -91,45 +91,42 @@ fn a_changed_proof_is_rejected() {
     );
 }
 
-/// Levels that grind other bits than their shape's open and verify with those bits, and not with the shape's.
+/// Levels that grind other bits than their shape's open and verify with those bits, and not with the shape's. At
+/// `2^18` only level 1 grinds (9 bits; level 0 is in the unique-decoding regime): grinding 2 bits there instead, the
+/// nonce fails the shape's 9-bit check; grinding at every level (`1, 2, 3` bits), the opening verifies with them.
 #[test]
 fn an_opening_grinds_the_bits_of_its_levels() {
-    let mut rng = StdRng::seed_from_u64(11);
-    let mut committed = commit(words(16, &mut rng));
-    for (index, bits) in committed.oracle.head.config.fold_grinding_bits.iter_mut().enumerate() {
-        *bits = 1 + index as u32;
+    let shape = config(18, LOG_INV_RATE).unwrap();
+    assert_eq!(shape.fold_grinding_bits, [0, 9, 0], "the shape's grinds at 2^18");
+    for bits in [vec![0, 2, 0], vec![1, 2, 3]] {
+        let mut rng = StdRng::seed_from_u64(11);
+        let mut committed = commit(words(18, &mut rng));
+        committed.oracle.head.config.fold_grinding_bits = bits.clone();
+        let mut config = config(18, LOG_INV_RATE).unwrap();
+        config.fold_grinding_bits = bits.clone();
+        let (claim, proof) = open(committed, &point(18, &mut rng));
+        assert_eq!(verify_with(&claim, &config, &proof), Ok(()), "{bits:?}");
+        assert!(verify_at_rate(&claim, LOG_INV_RATE, &proof).is_err(), "{bits:?}");
+        if bits[0] == 0 {
+            assert_eq!(
+                verify_at_rate(&claim, LOG_INV_RATE, &proof),
+                Err(VerifierError::GrindingNonce)
+            );
+        }
     }
-    let mut config = config(16, LOG_INV_RATE).unwrap();
-    config.fold_grinding_bits = committed.oracle.head.config.fold_grinding_bits.clone();
-    let (claim, proof) = open(committed, &point(16, &mut rng));
-    assert_eq!(verify_with(&claim, &config, &proof), Ok(()));
-    assert_eq!(
-        verify_at_rate(&claim, LOG_INV_RATE, &proof),
-        Err(VerifierError::GrindingNonce)
-    );
 }
 
-/// A changed out-of-domain value or stored word leaves the oracle as it was. The final sumcheck rejects the opening.
+/// A changed stored word leaves the oracle as it was. The final sumcheck rejects the opening.
 #[test]
 fn a_false_opening_fails_the_final_check() {
-    type Change = fn(&mut Committed);
-    let changes: [(&str, Change); 2] = [
-        ("a false answer", |committed| {
-            committed.oracle.head.commitment.ood += E::ONE
-        }),
-        ("a changed word", |committed| committed.words[5] += F64::ONE),
-    ];
-    for (name, change) in changes {
-        let mut rng = StdRng::seed_from_u64(7);
-        let mut committed = commit(words(17, &mut rng));
-        change(&mut committed);
-        let (claim, proof) = open(committed, &point(17, &mut rng));
-        assert_eq!(
-            verify_at_rate(&claim, LOG_INV_RATE, &proof),
-            Err(VerifierError::WhirTerminal),
-            "{name}"
-        );
-    }
+    let mut rng = StdRng::seed_from_u64(7);
+    let mut committed = commit(words(17, &mut rng));
+    committed.words[5] += F64::ONE;
+    let (claim, proof) = open(committed, &point(17, &mut rng));
+    assert_eq!(
+        verify_at_rate(&claim, LOG_INV_RATE, &proof),
+        Err(VerifierError::WhirTerminal)
+    );
 }
 
 /// Limb `b` of the test claim's value.
@@ -141,21 +138,20 @@ fn claim() -> PcsClaim {
     PcsClaim {
         commitment: Commitment {
             root: Digest([7; DIGEST_BYTES]),
-            ood: E::new(2, 3, 0),
         },
         point: (0..16).map(|i| E::new(i, 0, i)).collect(),
         value: E::new(value_limb(0), value_limb(1), value_limb(2)),
     }
 }
 
-/// `version || n || root || ood || point || value`, an element `sum_b c_b y^b` the big-endian bytes of
+/// `version || n || root || point || value`, an element `sum_b c_b y^b` the big-endian bytes of
 /// `sum_b c_b 2^(64 b)`.
 #[test]
 fn the_claim_bytes_follow_the_layout() {
     let claim = claim();
     let bytes = claim.encode();
     let value = [value_limb(0), value_limb(1), value_limb(2)];
-    let limbs = [[2, 3, 0]].into_iter().chain((0..16).map(|i| [i, 0, i])).chain([value]);
+    let limbs = (0..16).map(|i| [i, 0, i]).chain([value]);
     let mut expected = [&[VERSION, 16][..], &[7; DIGEST_BYTES]].concat();
     expected.extend(
         limbs
@@ -171,8 +167,8 @@ fn a_malformed_claim_does_not_decode() {
     let bytes = claim().encode();
     let head = 2 + DIGEST_BYTES;
     let with = |n: usize| {
-        let mut bytes = [&[VERSION, n as u8][..], &bytes[2..head + EXT_BYTES]].concat();
-        bytes.resize(head + EXT_BYTES * (n + 2), 0);
+        let mut bytes = [&[VERSION, n as u8][..], &bytes[2..head]].concat();
+        bytes.resize(head + EXT_BYTES * (n + 1), 0);
         bytes
     };
     let mut version = bytes.clone();
@@ -191,8 +187,7 @@ fn a_malformed_claim_does_not_decode() {
     }
 }
 
-/// Pins the Keccak-256 digests of the out-of-domain point at the zero root and of the claims and proofs for fixed
-/// inputs.
+/// Pins the Keccak-256 digests of the claims and proofs for fixed inputs.
 #[test]
 fn the_bytes_are_pinned() {
     let hex = |bytes: &[u8]| -> String {
@@ -201,23 +196,16 @@ fn the_bytes_are_pinned() {
             .map(|b| format!("{b:02x}"))
             .collect()
     };
-    let samples: Vec<u8> = (ood_point(16, &Digest([0; DIGEST_BYTES])).iter())
-        .flat_map(|x| x.to_bytes())
-        .collect();
-    assert_eq!(
-        hex(&samples),
-        "dd1a6382bad54aa88cc682c50bc43220f6a80f7a8c52a22d87066b98ee29d9de"
-    );
     for (shape, claim_hash, proof_hash) in [
         (
             (16, 1),
-            "f23338d0a65a4b36fe40af1c79eb88f446d64f0c6bbdf551bcd88f795459ecaf",
-            "2e452ba0042c157b2a017cd460f82b57d5d8a8f0ece81d673dcf4f9a87df4947",
+            "12c20eb609a434c60967740094b927006e06e820a7f37de41470b0080418578e",
+            "75494b32e6f775b4b970531620d8567e7506ff85618c98e085f2f54e3088d48d",
         ),
         (
             (19, 3),
-            "7eb77bb1520b8e9333e60a28aa91471e446010e7370646239a13d791ef095749",
-            "6d585abff0f5bbfb30e4ddc57ec931d9307359bfc328074a9b2a2be783f0809f",
+            "588dbfc38fb5cd12f9859a44f3fba0745a9e4d8b719bd6392c0ab4fe84ee4136",
+            "999333d67240de88ede86febb8cf4c1caa8e8879875de8c77dbc297865487a82",
         ),
     ] {
         let (claim, proof) = prove(shape, 0x5EED);
@@ -270,8 +258,7 @@ fn digests(n: usize, zk: bool) -> [String; 3] {
         open(committed, &point(n, &mut rng))
     };
     assert!(verify(&claim, &proof));
-    let commitment = [&claim.commitment.root.0[..], &claim.commitment.ood.to_bytes()].concat();
-    [hex(&commitment), hex(&claim.encode()), hex(&proof)]
+    [hex(&claim.commitment.root.0), hex(&claim.encode()), hex(&proof)]
 }
 
 /// `(n, [commitment, claim, proof])`, plain.
@@ -280,86 +267,86 @@ type Reference = (usize, [&'static str; 3]);
 #[rustfmt::skip]
 const PLAIN: [Reference; 5] = [
     (16, [
-        "e4c1cc14a6f13935edc56a3b6c19590710befd01f0a95d87fc1043726d24feda",
-        "bcc1c1bf6927bf77b0405cb69d5633e6252261a649cb006f5d424a7ee9e229ec",
-        "2e173126698ce89647dca6bd5fb1320e019955edffaf9fed5d09a5fa3a5616a1",
+        "6167d852b42e31a0c186d1a3621808cdeaed097c69cdbe15c0b2bc27ac2d181c",
+        "2f62b374026ee81fb976b1c0485a922bcf9e6b7bda29bf015d98d70f3ba43040",
+        "f64968cc66a9636fea2c2c83d11086e32cd6b4352a03391bb8db7fb876e0ec0a",
     ]),
     (17, [
-        "05a44a7a92e9fabc2a1ded368e254451fb1812c4300352a3903721d836c95d72",
-        "55644e4381f83017fa473ef7b58182ef863bfe5d17c46e061c90d8fee65f289c",
-        "f7388eb05efa45b311e71c2df5abaa71f631b2f5bc03bc07c53626ffd9817837",
+        "632ea696131d0d8ec996e29c829097a60f3cb65e79f016c883a27854ddfb243d",
+        "4d67f6b1e377c1ade9f9fbf0de4c4d1207353ee878dc3cde2f2cfd301f85b97a",
+        "59033b26480491a837b35aa055820d8cb95b77eabfdb42bcddb4b4533969cda2",
     ]),
     (18, [
-        "f07eab0f83f8bd2dd0d01bcadce35dec67d1beaeeb368284e97dfdea021304aa",
-        "e525949f0a09e942dfdd08103a0323431894f51303b450f4fdaf209f648dbfb3",
-        "aa11336fe7533ee7c24171d29b9fbe762fbb36249a593fcadc8ca0ce0e90161f",
+        "4e3f9d1dccc2c37976025cca5c1523c2fbed1463ffb90ae9ad72e13e48fddd26",
+        "e2d181b949f3139fe95966d0fe6cd8890a6ed32e437951771a700ae7d6193c88",
+        "c4f51037c8ade6f53542713b7a08157839353b43fa037c3116404bd53887cebf",
     ]),
     (19, [
-        "3e9c8f1c0b475c2ee4cc6faca92d737d4ff7fa5dbf5b5a98913528c077ca367e",
-        "cd5b69840a9a2def2775e3358932697b88d4dd91547f849bd95c90f9ba65ddec",
-        "68e0409200f2d13764343d72372c9cf6e9246d0cc938ea2ec1604086011cafe5",
+        "b68d7261d3fe276aaa3a2edb6976df6061b58dea51ec3e4a70e577f7bd2cc5cf",
+        "8170491ce32a59693ff747396afa6c838842d5223215e61b877325307b01e651",
+        "7c984d314fdd610aae3163428e67b51ffb1cfa013f3eab4f7b33f68da7d73947",
     ]),
     (20, [
-        "a0005622067eb00ecacb91a5b95dfb82fc48a21f1471eb501474eabe2e3d7365",
-        "2828f526c3186808277ece01e2a471430f19b709ffb1f3da139968b39a0a1c3a",
-        "fcde132f4a32f2ff3e86ec742b8547d679de5ed113e38fe4788696df552b650d",
+        "e3e5dc9f7c2a39a994987d60967e802230a48c4db703e3602971fcf85350f24f",
+        "d1855e9e139dd33240f83b4f1fa968ea7da612232551fe3ccfdcc1c26b1a479b",
+        "57d05af6474694b0f8e726df1c1a1c69ab1dfe8fb2b2976783b3e438a38ecfa3",
     ]),
 ];
 
 #[rustfmt::skip]
 const PLAIN_LARGE: [Reference; 3] = [
     (24, [
-        "97d2c3e367ad9baf80498587f72a9fa5114a37a74c2d5a14f55cfc2daa9f2fd7",
-        "a4914d679b40729f7e31708a4058afe3328f7f710b23a827d75b2f1b16ef9bc0",
-        "db94a18154701e7cc6ae9a042dca7773cdeac376b2db0a8458983500e0cc7186",
+        "4cea374379e407278e1e35818904b7c616d97eb88786013183e36854fb06d6f6",
+        "9688e3b4218ed660d92f58dc4479904374ece743805aeda91431519e39218d04",
+        "197fda251cd0bfe7315e047a979900795c8e3dca5aff39edb0be7dab188dc1ff",
     ]),
     (26, [
-        "9b0aa321fa14ebe1639bb0b4c5ed74038886ca822bab27f9a40133675d8cd009",
-        "f04b1d7a5c004e8bf716968f298cc50a7a5130a61715f1150645b2ade01cb312",
-        "472956e8b3ff597cb3794f5b1d364fc2212be4f8c74940d25f776461907e06f7",
+        "7902779b0c4ac45f66536f6f3b3fabe12edf92a005195c195eb73ddc9d76af8e",
+        "cce936d842b3ebbe21b2d5737d5220b8b1986de70b935464dd526c44cbdfc4e8",
+        "ed34d59cacd9a8a907f17ae8c256833b9d351c8187c80f39d353a11593c2ecf0",
     ]),
     (28, [
-        "3a63aa961fb1bb1d29ca5d114dfaaa8f0f14482bc872a6bfd55d49c0ca891cea",
-        "1c9391bf71576a15a129ef0cd8125917d576d3e7f0a8822f09c6f6e9185f9d31",
-        "bc4d7cf15f7c300f67608b51720b9f11c1695b7cf46a4a8e77d0314588661750",
+        "248869cf247ef1aa4f95c83f3d39832cf312e65bb4d462dd9f752c4d2727e51c",
+        "a969f81d87ec919cad0d62afb69317eddba0324bec4552b0dfef8d941629af6f",
+        "31a5e1fcfade22e702aa154c05240c497c6f20032182416546275136b5a04285",
     ]),
 ];
 
 #[rustfmt::skip]
 const ZK: [Reference; 3] = [
     (18, [
-        "70fc7310e4645115b8c88c1ac8b9d19a39a06b96fb6e7d091ebb075aee30ddd2",
-        "bc4da3afc061c73519cf57d72bca5adb2fdf7d8bfacee40a6ffe81e5a0ce8aa2",
-        "b399d06d8ddce102fbd90e9f3b9a482100e5d804265c29dcfe8fcb6cdf0ca9f2",
+        "2be33e8fe97cdb66ca031619a7dd9f40a7fa0b739958d40aa2a2de79ea05e2d7",
+        "9d8dd6ae5501f344483074c0355bcc915bd573c034e8f390d04523eac0fbe894",
+        "1b87149d8317468b94e2b43013b1f6bc555ca851c3079050954089ffd179f504",
     ]),
     (19, [
-        "b433a5c0aab5aa4db4a8bd0d0d1ec7c8a7d1ed099b7e6f3ba964ab264f2c96f1",
-        "e919ec34043863497d5c4d50dc048fb84d0a3c2bacc1226dec8cf30be4008ed8",
-        "4a7769434e07bf6ede863356b01fd97da9b23f52836ebfc2e891ad0eb525c4f5",
+        "00b0d633537a346b324790499de625339cfa8bbf53e119830e31769253a58e90",
+        "c37f9431882aa889ea10dc81b72eff69368599b69bc5e7726cc417728de36820",
+        "d31880b0177eb86d25af4f45cab99b38c49a4f1296fc2ef77dc5cb3629a58b2e",
     ]),
     (20, [
-        "ff232c77c866d172c1fd4757582123f1b88e4046881dc64ff4c971c75e9c0293",
-        "1dfba645d5d7b2058b12faee77fc8a304d0fc5c5f726c38e299a2d184dd7374a",
-        "db0e3ad6ad38f95d240e34e23897060c44407bf3d3fca1efcbead30c4f247fec",
+        "2a1612711c0aab1cc374387669dfe63e8df5b8f52239138eb88bc30995e10648",
+        "2541e68a8d4df48372e5dc7d1550cfa6a8dc87dd1f6ef62a12ff527bbe1738b1",
+        "9ea1bd75b43de6cc3647f7c992bc061123f0c1c561219bbf31411f5c11c950ba",
     ]),
 ];
 
 #[rustfmt::skip]
 const ZK_LARGE: [Reference; 3] = [
     (24, [
-        "6cf4b5b7cdc4d9a064940c5b6a2e57cfd267a387b16880fd8e9551f4f4cf8847",
-        "ddd299d8539cc9a796663e517a75b8b27cb9dc690c2ee984e77460b3b977efbd",
-        "4a02c98ef77b89eef3531147681e2b728ac825ffa672454ef35883407e75a9e7",
+        "751579415c7e2f7e4281d58e1d36c55898803a7e9599a8a84bc820d6e9ec68b2",
+        "d1512b337cd1fa5ab1dafd568b6728df25c8a9617680985180e34a7fe91d3ba1",
+        "a886090fa132957d2b4d581c389b3dba4c6a5e775de88ca2df89edf22ba78d06",
     ]),
     (26, [
-        "7035fdc86269840816e0cc9f8961bc22a31e32155b0ae1c0e068d5d6c938d745",
-        "4c0ca2b4c7adbc93ff16b84b1f69ba64851e2c235903f536a299072b9677c8ed",
-        "91756b42dce8188fda4637bc30be6f59cb38a36649ddb18a8c36b1f8364d6bca",
+        "7b8375675c5bc3707c821d8af9630a9d072290cf1faf0ac4c212cca41da2061f",
+        "8a29c08ce079562b711bc2cc11e42bfd6eeb5d2850af9a2b5bdce7bcba038e6f",
+        "6be9c39c69f3bc5ab3a3b352700414034fa233f7fd3dbd52cf4455c93cd483c1",
     ]),
     (28, [
-        "772b10e2085fb21df31b65e87ef7c3738f03b3086a401a4d1dbc579e248bb77c",
-        "06842ed8a80db7a7540ee44a3bb50ed9fb3b47dca96d19795b56382c971071ad",
-        "9f17e987869dd46c6b1269b1fdce9b242926501418f2b3abdaf73c0386221e5a",
+        "827bcda6665634d2855bf9515e1e896c3981d58be2ea173d5e118b1a318d3425",
+        "900b724d36d7fe3700439dba90793dca659582d106fcf64da9f1fa731dc425c1",
+        "6133d14219900a59041427d647cbb29a91ee54ff950b590133e93d883edcfe18",
     ]),
 ];
 
@@ -592,7 +579,7 @@ fn a_claim_opens_as_its_point() {
 }
 
 /// A commitment split into its prover's state and its words opens, the words given back, as the whole commitment
-/// does; the out-of-domain projection travels with the state.
+/// does.
 #[test]
 fn a_commitment_opens_from_its_parts() {
     let n = 17;

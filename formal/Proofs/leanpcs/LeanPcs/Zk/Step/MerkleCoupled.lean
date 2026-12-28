@@ -11,7 +11,7 @@ What the coupling of the real and the Merkle-lazy game a step at a time (`Couple
 `LeanPcs.Zk.Masked.Step.MerkleCoupled`) reads that is not of the layout.
 
 * `runL_query_inl`, `runL_program`, `runL_note`: single calls in the logged run; `runL_log_prefix`: its log
-  only grows; `runL_output_mem`: a value of the logged run is one the computation can return.
+  only grows.
 * `IsZ`: a computation of the game that makes calls of `ZSpec` only (`embedZ_bind`, `IsZ.bind`, `IsZ.mapM`).
 * `BadKeeps`, `badKeeps`: a computation keeps a bad log bad.
 * `pending_note`, `BadX.note`, `pending_append_opened`: the pending leaves once a planted tree is recorded,
@@ -140,22 +140,6 @@ def BadKeeps (e e' : List Bytes) (Y : OracleComp LSpec β) : Prop :=
 theorem badKeeps {e e' : List Bytes} (he : e.Sublist e') (Y : OracleComp LSpec β) :
     BadKeeps e e' Y :=
   fun σ s hb w hw ↦ hb.mono he (runL_log_prefix Y σ s w hw)
-
-/-- A value of the logged run of a computation is one the computation can return. -/
-theorem runL_output_mem (Y : OracleComp LSpec β) (σ : RomSim) (s : RomCache × List LazyEvent) :
-    ∀ w ∈ support (runL Y σ s), w.1.1 ∈ support Y := by
-  induction Y using OracleComp.inductionOn generalizing σ s with
-  | pure b =>
-    intro w hw
-    simp only [runL_pure, support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    simp
-  | query_bind t k ih =>
-    intro w hw
-    rw [runL_bind, mem_support_bind_iff] at hw
-    obtain ⟨z, -, hw⟩ := hw
-    rw [mem_support_bind_iff]
-    exact ⟨z.1.1, by simp, ih _ _ _ w hw⟩
 
 /-- A list a `mapM` can return has the length of its list. -/
 theorem length_of_mem_support_mapM {ι : Type} {spec : OracleSpec.{0, 0} ι} {κ : Type}

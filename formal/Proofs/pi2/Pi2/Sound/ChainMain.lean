@@ -85,13 +85,13 @@ theorem drop_label (x y z : Bytes) (hy : y.length = Spec.Pi1.stateBytes) :
 theorem length_iv (inst : Instance) : inst.iv.length = Spec.Pi1.stateBytes := PcsUse.length_chainState _
 
 theorem segs_getD_zero {fold : Fold} {s : Bytes} (hl : s.length = streamLen fold) :
-    (segs s 0 0 (blocksOf fold)).getD 0 [] = slice s 0 184 := by
+    (segs s 0 0 (blocksOf fold)).getD 0 [] = slice s 0 160 := by
   cases fold <;>
   · simp only [streamLen, blocksOf, tailOf, valuesBlocks, blockBlocks, headBlocks] at hl ⊢
     simp [segs, hl]
 
 theorem segs_getD_one {fold : Fold} {s : Bytes} (hl : s.length = streamLen fold) :
-    (segs s 0 0 (blocksOf fold)).getD 1 [] = slice s 184 248 := by
+    (segs s 0 0 (blocksOf fold)).getD 1 [] = slice s 160 200 := by
   cases fold <;>
   · simp only [streamLen, blocksOf, tailOf, valuesBlocks, blockBlocks, headBlocks] at hl ⊢
     simp [segs, hl]
@@ -99,33 +99,33 @@ theorem segs_getD_one {fold : Fold} {s : Bytes} (hl : s.length = streamLen fold)
 /-- **The commitments a verified reduction names**, at the stream's bytes. -/
 theorem commits_of_verifyCore {fold : Fold} {spec : VerifierSpec} {statement : List E} {s : Bytes}
     {sts : List Bytes} {R : Reduced} (h : verifyCore fold spec statement s sts = some R) :
-    wCommit R = ⟨Spec.LeanPcs.digestOfBytes (slice s 120 160), Pi1.scalarOfBytes (slice s 160 184)⟩ ∧
-      qCommit R = ⟨Spec.LeanPcs.digestOfBytes (slice s 184 224), Pi1.scalarOfBytes (slice s 224 248)⟩ := by
+    wCommit R = ⟨Spec.LeanPcs.digestOfBytes (slice s 120 160)⟩ ∧
+      qCommit R = ⟨Spec.LeanPcs.digestOfBytes (slice s 160 200)⟩ := by
   unfold verifyCore at h
   split_ifs at h with hlen
   have hw : slice s 120 136 ++ slice s 136 160 = slice s 120 160 := slice_append (by omega) (by omega)
-  have hq : slice s 184 200 ++ slice s 200 224 = slice s 184 224 := slice_append (by omega) (by omega)
+  have hq : slice s 160 176 ++ slice s 176 200 = slice s 160 200 := slice_append (by omega) (by omega)
   cases fold with
   | values =>
     obtain ⟨vv, hvv, hhead, -⟩ := viewValues_results statement s sts
     simp only [coreOf, coreValues, blocksOf, hvv, Option.bind_some] at h
     split_ifs at h
     cases h
-    have hl : s.length = 464 := hlen.symm
+    have hl : s.length = 416 := hlen.symm
     have HF := headFacts statement (s := s) (by omega) vv.head.alpha vv.head.gamma vv.head.t
     rw [← hhead] at HF
     refine ⟨?_, ?_⟩
-    · simp only [wCommit, valuesReduced, HF.wRoot, HF.wOod, hw]
-    · simp only [qCommit, valuesReduced, HF.qRoot, HF.qOod, hq]
+    · simp only [wCommit, valuesReduced, HF.wRoot, hw]
+    · simp only [qCommit, valuesReduced, HF.qRoot, hq]
   | block =>
     obtain ⟨bv, hbv, hhead⟩ := viewBlock_results statement s sts
     simp only [coreOf, coreBlock, blocksOf, hbv, Option.bind_some] at h
-    have hl : s.length = 728 := hlen.symm
+    have hl : s.length = 680 := hlen.symm
     have HF := headFacts statement (s := s) (by omega) bv.head.alpha bv.head.gamma bv.head.t
     rw [← hhead] at HF
-    obtain ⟨-, hwr, hwo, hqr, hqo⟩ := blockTail_head h
+    obtain ⟨-, hwr, hqr⟩ := blockTail_head h
     unfold wCommit qCommit
-    rw [hwr, hwo, hqr, hqo, HF.wRoot, HF.wOod, HF.qRoot, HF.qOod, hw, hq]
+    rw [hwr, hqr, HF.wRoot, HF.qRoot, hw, hq]
     exact ⟨rfl, rfl⟩
 
 /-! ## Words and choices -/
@@ -341,14 +341,13 @@ theorem commit_segs {spec : VerifierSpec} {statement : List E} {s : Bytes} {sts 
   obtain ⟨hwc, hqc⟩ := commits_of_verifyCore h
   simp only [chainSpec, commitOfSeg, ↓reduceIte, one_ne_zero]
   rw [segs_getD_zero hslen, segs_getD_one hslen, hwc, hqc, slice_slice _ (by omega) (by omega),
-    slice_slice _ (by omega) (by omega), slice_slice _ (by omega) (by omega), slice_slice _ (by omega) (by omega)]
+    slice_slice _ (by omega) (by omega)]
   exact ⟨rfl, rfl⟩
 
 /-- **Words extracted under the commitment a chain message names are among its choices** from its birth on: the
 sole survivor under the commitment it names (`mem_survOf`), at the shape the commitment names. -/
 theorem mem_choices_of_extract {T : LeanPcs.PermutationTranscript}
     (hf : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T) (hs : ¬ FreshBad PcsUse.stableBad T)
-    (hod : ¬ FreshRateBad (oodBad (chainSpec fold)) T) (hlate : ¬ FreshRateBad (lateBad (chainSpec fold)) T)
     {x : Bytes}
     {a : RateAns} {k : ℕ} (hb : Born T (x ++ [LeanPcs.chainTag]) a k) {i : ℕ} (hi : i < roundCount fold)
     {sh sh' : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment}
@@ -360,7 +359,7 @@ theorem mem_choices_of_extract {T : LeanPcs.PermutationTranscript}
     some ⟨sh'.n, W⟩ ∈ (chainSpec fold).choices (rateEvals (T.take n)) i (x.drop Spec.Pi1.stateBytes) := by
   unfold ChainSpec.choices
   rw [hc]
-  exact mem_image_cast hsh W (mem_survOf (chainSpec fold) (rTriv fold) hf hod hlate hs (shapesBound fold) hb
+  exact mem_image_cast hsh W (mem_survOf (chainSpec fold) (rTriv fold) hf hs hb
     (by simp only [chainSpec, List.length_replicate]; exact hi) hc hkn hnT hlog htc (extract_cast hsh hW))
 
 /-- **The words round `j`'s bad set reads** among the first `n` rounds: `W` at round `0`, `Q` at round `1`, none
@@ -391,7 +390,6 @@ theorem roundBad_wordsList {bad : BadSets} {inst : Instance} {statement : List E
 step `n`: `W` under round `0`'s, `Q` under round `1`'s. -/
 theorem forall₂_wordsList {T : LeanPcs.PermutationTranscript}
     (hf : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T) (hs : ¬ FreshBad PcsUse.stableBad T)
-    (hod : ¬ FreshRateBad (oodBad (chainSpec fold)) T) (hlate : ¬ FreshRateBad (lateBad (chainSpec fold)) T)
     {c : ChainView} {a₀ : RateAns} {msgs : List (Bytes × RateAns)} (hm : ChainMsgs T c a₀ msgs) {s : Bytes}
     (hslen : s.length = streamLen fold) (hsegs : c.segs = segs s 0 0 (blocksOf fold)) {spec : VerifierSpec}
     {statement : List E} {sts : List Bytes} {R : Reduced} (hcore : verifyCore fold spec statement s sts = some R)
@@ -416,13 +414,13 @@ theorem forall₂_wordsList {T : LeanPcs.PermutationTranscript}
   by_cases h0 : i = 0
   · subst h0
     simp only [↓reduceIte]
-    exact mem_choices_of_extract hf hs hod hlate (hkb 0 _) (by omega) (by rw [hseg]; exact hc0) hshW
+    exact mem_choices_of_extract hf hs (hkb 0 _) (by omega) (by rw [hseg]; exact hc0) hshW
       (hkn 0 _ (by omega)) hnT
       hlog htc hW
   by_cases h1 : i = 1
   · subst h1
     simp only [one_ne_zero, ↓reduceIte]
-    exact mem_choices_of_extract hf hs hod hlate (hkb 1 _) (by omega) (by rw [hseg]; exact hc1) hshQ
+    exact mem_choices_of_extract hf hs (hkb 1 _) (by omega) (by rw [hseg]; exact hc1) hshQ
       (hkn 1 _ (by omega)) hnT
       hlog htc hQ
   · simp only [h0, h1, ↓reduceIte]
@@ -454,12 +452,10 @@ theorem chainHitV_bad (hN : ∀ pi1, (circuitAt d pi1).logN = foldLogN fold)
     (hver : VerRuns (LeanPcs.commitQueries Lv) v.2) (h : ChainHitV fold d v) :
     PcsUse.CapBad (LeanPcs.commitQueries (v.1.2 ++ Lv)) ∨
       FreshRateBad (allBad2 fold d program) (LeanPcs.commitQueries (v.1.2 ++ Lv)) ∨
-      FreshBad PcsUse.stableBad (LeanPcs.commitQueries (v.1.2 ++ Lv)) ∨
-      FreshRateBad (oodBad (chainSpec fold)) (LeanPcs.commitQueries (v.1.2 ++ Lv)) ∨
-      FreshRateBad (lateBad (chainSpec fold)) (LeanPcs.commitQueries (v.1.2 ++ Lv)) := by
+      FreshBad PcsUse.stableBad (LeanPcs.commitQueries (v.1.2 ++ Lv)) := by
   by_contra hno
   simp only [not_or] at hno
-  obtain ⟨hc, hf, hs, hod, hlate⟩ := hno
+  obtain ⟨hc, hf, hs⟩ := hno
   obtain ⟨st, input, P, c, R, hst, hin, hP, hx, hseed, hsegs, hcore, W, Q, hW, hQ, hbad⟩ := h
   set T := LeanPcs.commitQueries (v.1.2 ++ Lv) with hT
   have hf' : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T :=
@@ -513,7 +509,7 @@ theorem chainHitV_bad (hN : ∀ pi1, (circuitAt d pi1).logN = foldLogN fold)
     rw [hseed, drop_label _ _ _ (length_iv _)]
     exact hP
   · rw [List.dropLast_concat, map_fst_take_succ hjl]
-    exact forall₂_wordsList hf' hs hod hlate hm hslen hsegs hcore kb hkb hjl hkn (hkb j hjl).lt.le hlogT htc hshW hshQ
+    exact forall₂_wordsList hf' hs hm hslen hsegs hcore kb hkb hjl hkn (hkb j hjl).lt.le hlogT htc hshW hshQ
       hW hQ
   · rw [List.dropLast_concat, map_fst_take_succ hjl]
     exact roundBad_wordsList ((hm.roundBad_iff hslen hsegs hjl).mpr hrb)

@@ -21,14 +21,12 @@ open Spec Spec.Field Spec.Keccak Spec.Pi2 Pi2.Piop LeanPcs.Field
 /-! ## What the reads give -/
 
 /-- **The head** from the reads before `t`: the statement's words and the three hashes' scalars, the hashes, no
-roots, `W`'s and `Q`'s roots (their two parts) and out-of-domain answers, `α, γ, t`. -/
-def headOf (statement : List E) (h1 h2 h3 wh wt wo qh qt qo : Bytes) (alpha gamma t : E) : Head :=
-  ⟨statement ++ hashLimbs h1 ++ hashLimbs h2 ++ hashLimbs h3, [h1, h2, h3], [], wh ++ wt, qh ++ qt,
-    Pi1.scalarOfBytes wo, Pi1.scalarOfBytes qo, alpha, gamma, t⟩
+roots, `W`'s and `Q`'s roots (their two parts), `α, γ, t`. -/
+def headOf (statement : List E) (h1 h2 h3 wh wt qh qt : Bytes) (alpha gamma t : E) : Head :=
+  ⟨statement ++ hashLimbs h1 ++ hashLimbs h2 ++ hashLimbs h3, [h1, h2, h3], [], wh ++ wt, qh ++ qt, alpha, gamma, t⟩
 
-/-- The blocks before `t`'s: three hashes, `W`'s root and answer, then `α, γ` (one rate); `Q`'s root and answer, then
-`t`. -/
-def headBlocks : List (List Nat) := [[40, 40, 40, 16, 24, 24], [16, 24, 24]]
+/-- The blocks before `t`'s: three hashes, `W`'s root, then `α, γ` (one rate); `Q`'s root, then `t`. -/
+def headBlocks : List (List Nat) := [[40, 40, 40, 16, 24], [16, 24]]
 
 /-- **D8t's blocks**: the head's, then the eight fold values and `σ(t)`, then `ρ`. -/
 def valuesBlocks : List (List Nat) := headBlocks ++ [List.replicate 9 24]
@@ -43,8 +41,8 @@ structure ValuesView where
 /-- D8t's reads off the script's. -/
 def viewValues (statement : List E) (rs : List (List Bytes × Bytes)) : Option ValuesView :=
   match rs with
-  | [([h1, h2, h3, wh, wt, wo], ag), ([qh, qt, qo], t), ([a0, a1, a2, a3, a4, a5, a6, a7, s], rho)] =>
-    some ⟨headOf statement h1 h2 h3 wh wt wo qh qt qo (chalOf ag) (Pi1.challengeAt ag 1) (chalOf t),
+  | [([h1, h2, h3, wh, wt], ag), ([qh, qt], t), ([a0, a1, a2, a3, a4, a5, a6, a7, s], rho)] =>
+    some ⟨headOf statement h1 h2 h3 wh wt qh qt (chalOf ag) (Pi1.challengeAt ag 1) (chalOf t),
       ([a0, a1, a2, a3, a4, a5, a6, a7].map Pi1.scalarOfBytes).toArray, Pi1.scalarOfBytes s, chalOf rho⟩
   | _ => none
 
@@ -68,9 +66,9 @@ structure BlockView where
 /-- S32's reads off the script's. -/
 def viewBlock (statement : List E) (rs : List (List Bytes × Bytes)) : Option BlockView :=
   match rs with
-  | [([h1, h2, h3, wh, wt, wo], ag), ([qh, qt, qo], t), ([c0, c1, c2, c3], x),
+  | [([h1, h2, h3, wh, wt], ag), ([qh, qt], t), ([c0, c1, c2, c3], x),
       ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15], rho)] =>
-    some ⟨headOf statement h1 h2 h3 wh wt wo qh qt qo (chalOf ag) (Pi1.challengeAt ag 1) (chalOf t),
+    some ⟨headOf statement h1 h2 h3 wh wt qh qt (chalOf ag) (Pi1.challengeAt ag 1) (chalOf t),
       [c0, c1, c2, c3].map Pi1.scalarOfBytes, chalOf x,
       ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15].map Pi1.scalarOfBytes).toArray,
       chalOf rho⟩
@@ -204,7 +202,7 @@ def coreOf : Spec.Pi2.Fold → VerifierSpec → List E → List (List Bytes × B
   | .values => coreValues
   | .block => coreBlock
 
-/-- **The stream's length** a fold's verifier reads whole: `464` bytes with the fold values, `728` with the block
+/-- **The stream's length** a fold's verifier reads whole: `416` bytes with the fold values, `680` with the block
 fold. -/
 def streamLen (fold : Spec.Pi2.Fold) : Nat := ((blocksOf fold).map List.sum).sum + (tailOf fold).sum
 

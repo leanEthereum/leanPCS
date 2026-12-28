@@ -40,7 +40,7 @@ theorem relTriple_proveCellsHFG (H : List UInt8 → ProbComp Digest320) (π : Ke
     | (refine relTriple_bind (hw _) fun _ _ h ↦ ?_; cases h)
     | (refine relTriple_bind (ht _) fun _ _ h ↦ ?_; cases h)
     | (refine relTriple_bind (relTriple_refl _) fun _ _ h ↦ ?_; cases h)
-    | (split <;> try simp_all only [bind_assoc]))
+    | split)
 
 /-- **`W`'s table from a uniform table**, as the masked prover reads it (`IsWLayout`). -/
 noncomputable def unifWTbl (σ : Equiv.Perm KeccakState) (data : Array K) : ProbComp (Array K) :=
@@ -75,13 +75,6 @@ theorem deployedF_relTriple_unif (σ : Equiv.Perm KeccakState) (st : Statement) 
     exact tTables_coupled σ d
 
 /-! ## Pieces of `UnifCoupling` -/
-
-/-- The masked prover's two tables are two uniform tables drawn in turn. -/
-theorem atPerm_draws_two (σ : Equiv.Perm KeccakState) {α : Type} (c : Rpm.Coins α) :
-    atPerm σ (Rpm.liftCoins (draws 2 c)) =
-      atPerm σ (Rpm.liftCoins c) >>= fun a ↦ atPerm σ (Rpm.liftCoins c) >>= fun b ↦ pure [a, b] := by
-  rw [atPerm_liftCoins, atPerm_liftCoins]
-  simp [draws, List.replicate, List.mapM_cons, Rpm.Coins.toProbComp, Rpm.Free.interp_bind]
 
 /-- **The deployed prover on uniform tables against the masked prover**, what is left of `ProverCoupling`: at every
 permutation fixed from the start, the reporting deployed prover with its tables drawn from uniform tables

@@ -51,21 +51,18 @@ def commitS (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Exce
 def c2Vector (shape : Shape) (c2 : C2Data) : Vector K (2 ^ (c2Shape shape c2).n) :=
   Vector.ofFn fun i ↦ c2.words.getD i.val 0
 
-/-- **The writer to the bus's draw** (`front`'s first steps): the row counts, `C1`'s root and out-of-domain answer,
-the wide draw of four. -/
+/-- **The writer to the bus's draw** (`front`'s first steps): the row counts, `C1`'s root, the wide draw of four. -/
 def frontA (trace : Trace) (c1 : Spec.LeanPcs.Commitment) : WriterM m (List E) := do
   for rows in trace.shape.tableRows do sendInteger rows 4
   sendRoot (Spec.LeanPcs.digestBytes c1.root)
-  send c1.oodValue
   sampleWideW fs 4
 
-/-- **The writer before `C2`'s commitment**: the row counts, `C1`'s root and out-of-domain answer, the bus's wide
-draw, Flock's prover, `C2`'s data; `C2`'s data, `α` and `β`, or `none`. -/
+/-- **The writer before `C2`'s commitment**: the row counts, `C1`'s root, the bus's wide draw, Flock's prover, `C2`'s
+data; `C2`'s data, `α` and `β`, or `none`. -/
 def front (shape : Shape) (program : KeccakVm.Program) (trace : Trace) (z : Array K) (c1 : Spec.LeanPcs.Commitment) :
     WriterM m (Option (C2Data × List E × E)) := do
   for rows in trace.shape.tableRows do sendInteger rows 4
   sendRoot (Spec.LeanPcs.digestBytes c1.root)
-  send c1.oodValue
   let bus ← sampleWideW fs 4
   let alphas := busSquares (bus.getD 0 0) 4
   let (beta, gamma, eqFirst) := (bus.getD 1 0, bus.getD 2 0, bus.getD 3 0)
@@ -73,13 +70,12 @@ def front (shape : Shape) (program : KeccakVm.Program) (trace : Trace) (z : Arra
   let some c2 := c2Of trace program z alphas beta gamma | pure none
   pure (some (c2, alphas, beta))
 
-/-- **The writer after `C2`'s commitment**: its root and out-of-domain answer, the point draw, the values at `t`, the
+/-- **The writer after `C2`'s commitment**: its root, the point draw, the values at `t`, the
 late draw, the verifier's combined claims on the stream so far, the batching sumcheck; the claims' commitments in
 order and the batch's point, or `none`. -/
 def back (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
     (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) : WriterM m (Option (List Commitment × List E)) := do
   sendRoot (Spec.LeanPcs.digestBytes c2com.root)
-  send c2com.oodValue
   let pointDraw ← sampleWideW fs 5
   sendAll (valuesAt trace c1w fw c2 alphas beta (pointDraw.getD 0 0))
   let _ ← sampleWideW fs 4
@@ -183,11 +179,11 @@ theorem proveWith_eq (shape : Shape) (programIv : Bytes) (program : KeccakVm.Pro
     · rfl
     refine bind_congr fun iv ↦ bind_congr fun seed ↦ ?_
     simp only [front, StateT.run_bind, bind_assoc]
-    refine bind_congr fun p1 ↦ bind_congr fun p2 ↦ bind_congr fun p3 ↦ bind_congr fun p4 ↦ bind_congr fun p5 ↦ ?_
-    rcases p5 with ⟨_ | _, ch5⟩
+    refine bind_congr fun p1 ↦ bind_congr fun p2 ↦ bind_congr fun p3 ↦ bind_congr fun p4 ↦ ?_
+    rcases p4 with ⟨_ | _, ch4⟩
     · simp only [StateT.run_pure, pure_bind, res_throw]
-    rcases hc : c2Of trace program (qflockOf trace) (busSquares (p4.1.getD 0 0) 4) (p4.1.getD 1 0)
-        (p4.1.getD 2 0) with _ | c2
+    rcases hc : c2Of trace program (qflockOf trace) (busSquares (p3.1.getD 0 0) 4) (p3.1.getD 1 0)
+        (p3.1.getD 2 0) with _ | c2
     · simp only [StateT.run_pure, pure_bind, res_throw]
     simp only [StateT.run_pure, pure_bind, stateT_run_lift_bind, res_someOrS, bind_assoc, c2Vector]
     refine bind_congr fun o ↦ ?_
@@ -195,8 +191,8 @@ theorem proveWith_eq (shape : Shape) (programIv : Bytes) (program : KeccakVm.Pro
     · simp only [StateT.run_pure, pure_bind]
     simp only [back, StateT.run_bind, bind_assoc, res_liftM]
     refine bind_congr fun q1 ↦ bind_congr fun q2 ↦ bind_congr fun q3 ↦ bind_congr fun q4 ↦ bind_congr fun q5 ↦
-      bind_congr fun q6 ↦ bind_congr fun q7 ↦ ?_
-    rcases q7 with ⟨_ | out, ch7⟩
+      bind_congr fun q6 ↦ ?_
+    rcases q6 with ⟨_ | out, ch6⟩
     · simp only [StateT.run_pure, pure_bind, res_throw]
     simp only [StateT.run_bind, bind_assoc]
     refine bind_congr fun q8 ↦ ?_

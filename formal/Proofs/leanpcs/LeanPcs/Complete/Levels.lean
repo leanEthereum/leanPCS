@@ -14,13 +14,13 @@ import LeanPcs.WhirProver.WeightTable
 
 `follows_verifyWhir`: on a valid shape, the honest prover's program of the opening
 (`Spec.LeanPcs.Prover.proveWhir`) follows the verifier's (`verifyWhir`) from the commitment of level
-`0`, for the claim and the out-of-domain claim that hold of the words: every round polynomial,
-every out-of-domain value, every opening and the terminal check pass, whatever the challenges.
+`0`, for the claim that holds of the words: every round polynomial, every out-of-domain value of a
+later level, every opening and the terminal check pass, whatever the challenges.
 
 The levels are WHIR's with a proof of work before each fold challenge, so the proof is
 WHIR's (`LeanPcs.Protocol.Whir.Complete`): the fold rounds with their grinds
 (`follows_groundFoldRounds`), the levels from the invariant `LevelInv` (`follows_levelsA`),
-and the invariant at level `0` from the two batched claims (`follows_verifyWhir`).
+and the invariant at level `0` from the claim (`follows_verifyWhir`).
 -/
 
 @[expose] public section
@@ -372,15 +372,14 @@ theorem holds_columnOf {n : ℕ} (words : Vector K (2 ^ n)) (z : List E) (hz : z
   simp [columnOf, Vector.getD, hi']
 
 /-- **The honest opening follows the verifier's**: on a valid shape, from the commitment of
-level `0` to the words, for the claim at `point` and the out-of-domain claim at `oodPoint`, both
-the values of the words' multilinear extension. -/
+level `0` to the words, for the claim at `point`, the value of the words' multilinear
+extension. -/
 theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Level}
     (hl : ladder shape.n shape.logInvRate = some levels) (words : Vector K (2 ^ shape.n))
-    (point oodPoint : List E) (hp : point.length = shape.n) (ho : oodPoint.length = shape.n) :
+    (point : List E) (hp : point.length = shape.n) :
     Follows (fun _ _ _ ↦ True)
-      (Prover.proveWhir levels shape.n words.toArray point oodPoint)
-      (Spec.LeanPcs.verifyWhir levels shape.n point (multilinearEval (words.toList.map ofK) point) oodPoint
-        (multilinearEval (words.toList.map ofK) oodPoint))
+      (Prover.proveWhir levels shape.n words.toArray point)
+      (Spec.LeanPcs.verifyWhir levels shape.n point (multilinearEval (words.toList.map ofK) point))
       [(shape.n - laneBits + shape.logInvRate, 2 ^ laneBits,
         stackWordFast shape.n shape.logInvRate words.toArray)] := by
   obtain ⟨first, rest, hl', hf, hr, hok, -⟩ := exists_ladder hs
@@ -392,28 +391,21 @@ theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Lev
   have hn64 : shape.n ≤ 64 := le_trans hs.2.1 (by decide)
   set q := columnOf words with hq
   set v := multilinearEval (words.toList.map ofK) point
-  set vo := multilinearEval (words.toList.map ofK) oodPoint
   unfold Prover.proveWhir Spec.LeanPcs.verifyWhir
-  simp only [Script.bind_eq, VerifierProgram.bind_eq]
-  refine Follows.bind (fun cs c c' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE _)
-  obtain ⟨rfl, rfl⟩ := h
   simp only [List.head?_cons, Option.map_some, Option.getD_some]
-  set claims : List StackClaim := [(fun x ↦ eqEval point x, v), (fun x ↦ eqEval oodPoint x, vo)]
-    with hclaims
+  set claims : List StackClaim := [(fun x ↦ eqEval point x, v)] with hclaims
   have hholds : ∀ cl ∈ claims, StackClaim.Holds shape.n cl q := by
     intro cl hcl
     simp only [hclaims, List.mem_cons, List.not_mem_nil, or_false] at hcl
-    rcases hcl with rfl | rfl
-    · exact holds_columnOf words point hp
-    · exact holds_columnOf words oodPoint ho
+    rcases hcl with rfl
+    exact holds_columnOf words point hp
   have hml : ∀ cl ∈ claims, IsMultilinearFn shape.n cl.1 := by
     intro cl hcl
     simp only [hclaims, List.mem_cons, List.not_mem_nil, or_false] at hcl
-    rcases hcl with rfl | rfl
-    · exact hp ▸ isMultilinearFn_eqEval point
-    · exact ho ▸ isMultilinearFn_eqEval oodPoint
-  have hbt : (basisTableA shape.n [1, c] [.ood point 0, .ood oodPoint 0]).toList =
-      basisTable shape.n [1, c] claims := by
+    rcases hcl with rfl
+    exact hp ▸ isMultilinearFn_eqEval point
+  have hbt : (basisTableA shape.n [1] [.ood point 0]).toList =
+      basisTable shape.n [1] claims := by
     rw [toList_basisTableA]
     simp [basisTable, batchedBasis, hclaims, ClaimDesc.denote]
   have hstt : (stackTableA shape.n words.toArray).toList = stackTable shape.n q :=
@@ -422,7 +414,7 @@ theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Lev
       2 ^ laneBits * 2 ^ (shape.n - laneBits) := by
     rw [← Array.length_toList, hstt]
     simp [← pow_add, Nat.add_sub_cancel' hμ6]
-  have hbs : (basisTableA shape.n [1, c] [.ood point 0, .ood oodPoint 0]).size =
+  have hbs : (basisTableA shape.n [1] [.ood point 0]).size =
       2 ^ laneBits * 2 ^ (shape.n - laneBits) := by
     rw [← Array.length_toList, hbt]
     simp [basisTable, ← pow_add, Nat.add_sub_cancel' hμ6]
@@ -435,13 +427,13 @@ theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Lev
   simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hlv
   subst hlv
   refine ⟨rfl, hbs, hst, ?_, ?_, ?_, ?_⟩
-  · rw [hbt, hstt, ← dot_values_eq_dot hμ6 q [1, c] claims hholds]
+  · rw [hbt, hstt, ← dot_values_eq_dot hμ6 q [1] claims hholds]
     simp [hclaims, dot]
   · simp only [List.length_nil]; omega
   · intro x hx
     simp only [runW, List.nil_append, List.foldl_nil]
     simp only at hx
-    rw [hbt, multilinearEval_basisTable hμ6 [1, c] claims hml x (by rw [hx]; omega)]
+    rw [hbt, multilinearEval_basisTable hμ6 [1] claims hml x (by rw [hx]; omega)]
     simp [batchedBasis, hclaims, dot]
   · intro p hpp
     have h := laneCodes_eq (shape.n - laneBits) laneBits (stackTable shape.n q)

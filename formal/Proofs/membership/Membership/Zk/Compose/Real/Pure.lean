@@ -26,10 +26,10 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Diges
 
 /-- With pure oracles, `commitH` is the value of its run in `Id`. -/
 theorem commitH_pure (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    commitH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) shape words =
-      pure (commitH (M := Id) h p shape words).run :=
+    commitH (M := m) (fun x ↦ pure (h x)) shape words =
+      pure (commitH (M := Id) h shape words).run :=
   (LeanPcs.Prover.commitH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) h p shape words).symm
+    (fun x f ↦ idPure_bind x f) h shape words).symm
 
 /-- With pure oracles, `proveH` is the value of its run in `Id`. -/
 theorem proveH_pure {shape : Spec.LeanPcs.Shape} (c : Committed shape) (point : Vector E shape.n) (fuel : Nat) :
@@ -40,11 +40,11 @@ theorem proveH_pure {shape : Spec.LeanPcs.Shape} (c : Committed shape) (point : 
 
 /-- With pure oracles, `maskedCommitH` is the value of its run in `Id`. -/
 theorem maskedCommitH_pure {L : ZkLayout} {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
-    (masks : List (Vector K (2 ^ (n + 2)))) :
-    maskedCommitH L (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) logInvRate data masks =
-      pure (maskedCommitH L (M := Id) h p logInvRate data masks).run :=
+    (masks : Vector K (2 ^ (n + 2))) :
+    maskedCommitH L (M := m) (fun x ↦ pure (h x)) logInvRate data masks =
+      pure (maskedCommitH L (M := Id) h logInvRate data masks).run :=
   (maskedCommitH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) h p logInvRate data masks).symm
+    (fun x f ↦ idPure_bind x f) h logInvRate data masks).symm
 
 /-- With pure oracles, `zkProveStopH` is the value of its run in `Id`. -/
 theorem zkProveStopH_pure {L : ZkLayout} {n logInvRate : Nat} (c : Committed ⟨n + 2, logInvRate⟩) (q : Vector E n)

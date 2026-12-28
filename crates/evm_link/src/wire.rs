@@ -1,6 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The EIP draft's PCS claim on the wire (`eip-draft_leanPCS.md`, `docs/pcs.md`), leanPCS's (leanVM
-//! `10a632c8`): `version || n || root (40) || ood || point || value`, `90 + 24 n` bytes, an element of `E` in 24 bytes;
+//! `10a632c8`, its level 0 in the unique-decoding regime): `version || n || root (40) || point || value`, `66 + 24 n`
+//! bytes, an element of `E` in 24 bytes;
 //! a claim's hash and a statement's (`h40`, [`claim_hash`], [`pcs_statement`]), which a PIOP contract of a leanPCS
 //! proof frame returns ([`crate::Item::Statement`], [`crate::frame`]). `crates/pcs_claim` encodes, decodes and opens
 //! claims.
@@ -17,9 +18,9 @@ pub const ELEMENT_BYTES: usize = 24;
 /// A claim's root: 40 bytes (SHAKE256-320, `crates/pcs_claim`'s `lean_pcs`).
 pub const LEAN_ROOT_BYTES: usize = 40;
 
-/// The bytes of a leanPCS claim on `n` variables: `90 + 24 n`.
+/// The bytes of a leanPCS claim on `n` variables: `66 + 24 n`.
 pub const fn lean_claim_len(n: usize) -> usize {
-    2 + LEAN_ROOT_BYTES + ELEMENT_BYTES * (n + 2)
+    2 + LEAN_ROOT_BYTES + ELEMENT_BYTES * (n + 1)
 }
 
 /// The tag of a claim's hash, [`claim_hash`] (the EIP draft's `h40("leanPCS-claim", c)`).
@@ -84,7 +85,7 @@ pub fn pcs_statement<C: AsRef<[u8]>>(claims: &[C]) -> [u8; H40_BYTES] {
 }
 
 /// Whether `claim` is a well-formed PCS claim of the EIP draft: version [`VERSION`], `1 <= n <=`
-/// [`MAX_PCS_VARIABLES`], `90 + 24 n` bytes (leanPCS's verifier also asks `n` in its tables, `16..=32`).
+/// [`MAX_PCS_VARIABLES`], `66 + 24 n` bytes (leanPCS's verifier also asks `n` in its tables, `16..=32`).
 pub fn well_formed(claim: &[u8]) -> bool {
     match claim {
         [VERSION, n, ..] => {

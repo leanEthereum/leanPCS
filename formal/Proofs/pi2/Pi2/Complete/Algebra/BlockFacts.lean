@@ -41,15 +41,14 @@ variable (g : KeccakState → KeccakState)
 /-- **The tail names the head's commitments and hashes.** -/
 theorem blockTail_head {spec : VerifierSpec} {head : Head} {c : List E} {x : E} {b : Array E} {rho : E}
     {red : Reduced} (h : blockTail spec head c x b rho = some red) :
-    red.witnessRoot = head.witnessRoot ∧ red.witnessOod = head.witnessOod ∧ red.quotientRoot = head.quotientRoot ∧
-      red.quotientOod = head.quotientOod ∧ red.hashes = head.hashes := by
+    red.witnessRoot = head.witnessRoot ∧ red.quotientRoot = head.quotientRoot ∧ red.hashes = head.hashes := by
   unfold blockTail at h
   dsimp only at h
   split at h
   · cases h
   unfold blockFinish at h
   obtain ⟨q, -, rfl⟩ := Option.map_eq_some_iff.mp h
-  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl⟩
 
 /-- The prover sends `4` coefficients of `P`. -/
 theorem blockCoefficients_length (x : FoldInputs) (y : BlockInputs) : (blockCoefficients x y).length = 4 := by
@@ -74,10 +73,8 @@ theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash,
   simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_samplePair, runC_pure, Chan.init,
     Base.id_bind, id_map, Base.id_pure]
   have hD := LeanPcs.digestBytes_length wc.root
-  have hO := Pi1.Bytes.length_scalarBytes wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root
-  have hO' := Pi1.Bytes.length_scalarBytes qc.oodValue
-  simp (disch := omega) [comBytes, Pi2.slice, List.drop_append, List.take_append, hreads, hD, hO, hD', hO', hC,
+  simp (disch := omega) [comBytes, Pi2.slice, List.drop_append, List.take_append, hreads, hD, hD', hC,
     List.take_of_length_le, List.drop_of_length_le, kg, ite_eq_left, Spec.Pi1.seedWith, take_rg, Id.run]
 
 /-- **The degenerate `t`** of the block fold: `tBad` and, past nothing above `2^24` positions, the roots of `W`
@@ -249,9 +246,7 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
     (hh : headOf (fun x ↦ pure (g x)) inst claim stream = some head) (hα : head.alpha ∉ alphaBad inst.circuit) :
     ∀ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced →
       reduced.witnessRoot = Spec.LeanPcs.digestBytes wCom.commitment.root ∧
-      reduced.witnessOod = wCom.commitment.oodValue ∧
       reduced.quotientRoot = Spec.LeanPcs.digestBytes qCom.commitment.root ∧
-      reduced.quotientOod = qCom.commitment.oodValue ∧
       reduced.hashes.flatten = reads.take (40 * reduced.hashes.length) ∧
       reduced.witness.1.length = inst.circuit.witnessShape.n ∧
       reduced.witness.2 = (wCom.claimAt (Membership.toPoint _ reduced.witness.1)).value ∧
@@ -277,12 +272,11 @@ theorem block_claims (inst : Instance) (g : KeccakState → KeccakState) (claim 
     (poles_of_not_mem_alphaBad hα).1 (poles_of_not_mem_alphaBad hα).2 htop
   -- the lengths and the commitments
   obtain ⟨hlw, hls, hlq⟩ := blockTail_lengths hred hrm hm16
-  obtain ⟨ewr, ewo, eqr, eqo, ehs⟩ := Alg.blockTail_head hred
+  obtain ⟨ewr, eqr, ehs⟩ := Alg.blockTail_head hred
   have hqn : (stackVars inst.circuit.logN).2.1 = inst.circuit.logN + 4 := by
     show max _ _ = _; unfold minLogStack; omega
-  refine ⟨ewr.trans (List.take_append_drop _ _), ewo.trans (Pi1.Complete.scalarOfBytes_scalarBytes _),
-    eqr.trans (List.take_append_drop _ _), eqo.trans (Pi1.Complete.scalarOfBytes_scalarBytes _), ?_, ?_,
-        ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨ewr.trans (List.take_append_drop _ _), eqr.trans (List.take_append_drop _ _), ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_⟩
   · rw [ehs]; exact slices_flatten reads hreads
   · rw [witnessShape_n h16]; exact hlw
   · rw [claimAt_value _ _ (by rw [witnessShape_n h16]; exact hlw), hwW]

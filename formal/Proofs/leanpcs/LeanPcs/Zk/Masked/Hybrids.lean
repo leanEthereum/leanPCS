@@ -17,17 +17,15 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 The games between hybrid `H1` (`romWorld`, the real world in the two-oracle random-oracle model)
 and the ideal world, and the errors of the steps between them, which `Main.lean` assembles.
 
-* **The table the prover holds** (`Pick`): the table it commits, of which the commitment shows
-  the value at the out-of-domain point, and the table it opens, from the point and the claimed
-  value. `realPick`: the layout's table of the data, for both. `fakePick`: the table of zero data
-  for the commitment, and for the opening a table of data with the claimed value at the point,
-  its masks shifted so that it keeps the committed value at the out-of-domain point. It never
-  reads the data.
+* **The table the prover holds** (`Pick`): the table it commits and the table it opens, from the
+  point and the claimed value. `realPick`: the layout's table of the data, for both. `fakePick`:
+  the table of zero data for the commitment, and for the opening a table of data with the claimed
+  value at the point, with the same masks. It never reads the data.
 * **The Merkle-lazy prover** (`plantLevels`, `lazyCommit`, `driveLazy`, `lazyProve`): the tree of
-  level `0` of each commitment is planted with fresh uniform leaf digests, the nodes above
+  level `0` of the commitment is planted with fresh uniform leaf digests, the nodes above
   hashed, and `H` is programmed at a leaf when its row is opened. The trees of the later levels
   are built as the honest prover builds them. No leaf of level `0` is hashed unless it is opened,
-  and the table is read at the out-of-domain point and by the prover's moves only.
+  and the table is read by the prover's moves only.
 * **The game as a computation with oracles** (`LSpec`, `lazyGame`) and **its run in the
   random-oracle model** (`lazyImpl`, `lazyWorld`), where a programmed point is written in the
   cache of `H`.
@@ -36,8 +34,7 @@ and the ideal world, and the errors of the steps between them, which `Main.lean`
   there first (`askE`): a distinguisher (`envOf`), and beside it other commitments and openings,
   honest or Merkle-lazy, that a protocol makes under the same oracles. `romWorldE`: hybrid `H1`
   with such an environment.
-* **The steps** (`RomCloseLazy`, `LazyCloseFake`, `RefuseClose`), for every environment, and their
-  errors.
+* **The steps** (`RomCloseLazy`, `LazyCloseFake`), for every environment, and their errors.
 -/
 
 @[expose] public section
@@ -62,7 +59,7 @@ variable (L) in
 /-- **The honest prover's table**: the data in the layout with the masks. -/
 def realPick (n : Nat) (data : Vector K (L.dataLen n)) : Pick n where
   committed masks := L.table data masks
-  opened masks _ _ _ := L.table data masks
+  opened masks _ _ := L.table data masks
 
 open Classical in
 variable (L) in
@@ -71,24 +68,12 @@ noncomputable def fakeData {n : Nat} (p : Vector E n) (value : E) : Vector K (L.
   if h : ∃ data : Vector K (L.dataLen n), L.value data p = value then h.choose
   else Vector.replicate _ 0
 
-open Classical in
-variable (L) in
-/-- **Masks that cancel the data** `fakeData p value` at the out-of-domain point, if there are
-any; the zero masks otherwise. -/
-noncomputable def fakeMask {n : Nat} (oodPoint : List E) (p : Vector E n) (value : E) :
-    Vector K (2 ^ (n + 2)) :=
-  if h : ∃ masks : Vector K (2 ^ (n + 2)),
-      evalWords (L.table (fakeData L p value) masks) oodPoint = 0 then h.choose
-  else Vector.replicate _ 0
-
 variable (L) in
 /-- **The simulator's table**: the layout's table of zero data for the commitment; for the
-opening, data with the claimed value at the point, the masks shifted so that the table keeps
-its value at the out-of-domain point. -/
+opening, data with the claimed value at the point, with the same masks. -/
 noncomputable def fakePick (n : Nat) : Pick n where
   committed masks := L.table (Vector.replicate _ 0) masks
-  opened masks oodPoint p value :=
-    L.table (fakeData L p value) (addWords masks (fakeMask L oodPoint p value))
+  opened masks p value := L.table (fakeData L p value) masks
 
 /-! ## The environment -/
 
@@ -196,24 +181,17 @@ def plantLevels (height : Nat) : M (Array (Array Digest320)) := do
   pure levels.toArray
 
 /-- **The Merkle-lazy commitment in the layout**, as `maskedCommitH` with the tree of level
-`0` planted: for each masks, the leaves of the committed table are recorded, a tree is planted,
-and the commitment is its root with the value of the committed table at the out-of-domain point
-of the root; the next masks are taken while that point has a coordinate in `K`. -/
-def lazyCommit {n : Nat} (pick : Pick n) (logInvRate : Nat) :
-    List (Vector K (2 ^ (n + 2))) → M (Option (LazyCommitted n))
-  | [] => pure none
-  | masks :: rest => do
-    if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
-    let some (first :: _) := ladder (n + 2) logInvRate | pure none
-    let height := levelHeight (n + 2) first.whir
-    ops.note (leafContents height (stackWordFast (n + 2) logInvRate (pick.committed masks).toArray))
-    let levels ← plantLevels ops height
-    let root := (levels.getD height #[]).getD 0 default
-    let oodPoint ← oodPointWith ops.perm ⟨n + 2, logInvRate⟩ root
-    let oodValue := evalWords (pick.committed masks) oodPoint
-    let oodPoint ← oodPointWith ops.perm ⟨n + 2, logInvRate⟩ root
-    if oodPoint.all fun x ↦ !inK x then return some ⟨masks, levels, ⟨root, oodValue⟩⟩
-    lazyCommit pick logInvRate rest
+`0` planted: the leaves of the committed table are recorded, a tree is planted, and the commitment
+is its root. -/
+def lazyCommit {n : Nat} (pick : Pick n) (logInvRate : Nat) (masks : Vector K (2 ^ (n + 2))) :
+    M (Option (LazyCommitted n)) := do
+  if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
+  let some (first :: _) := ladder (n + 2) logInvRate | pure none
+  let height := levelHeight (n + 2) first.whir
+  ops.note (leafContents height (stackWordFast (n + 2) logInvRate (pick.committed masks).toArray))
+  let levels ← plantLevels ops height
+  let root := (levels.getD height #[]).getD 0 default
+  return some ⟨masks, levels, ⟨root⟩⟩
 
 /-- **The Merkle-lazy environment of a script's moves**, as `Prover.runFromH` a move at a time,
 the tree of level `0` planted. A commitment builds the tree of its matrix, as the honest prover
@@ -281,9 +259,9 @@ def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
 
 variable (L) in
 /-- **The Merkle-lazy opening in the layout**, as `zkProveStopH` with the tree of level `0`
-planted: none if the point does not hide the data. Otherwise the out-of-domain point and the
-seed of the claim of `value` at the point of the table; then the prover's program on the table
-that `pick` opens asks its moves of `driveLazy`, from the verifier's program, both ended at the
+planted: none if the point does not hide the data. Otherwise the seed of the claim of `value` at
+the point of the table; then the prover's program on the table that `pick` opens asks its moves of
+`driveLazy`, from the verifier's program, both ended at the
 first fold challenge of level `0` in `K` (`stopScript`, `stopInK`); then the verifier runs on the
 proof, and the proof is refused if a fold challenge of level `0` is in `K`. With the proof, the
 history of the prover's moves. -/
@@ -294,19 +272,17 @@ def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyComm
   let point := L.point p
   let some levels := ladder shape.n shape.logInvRate | pure (none, [])
   let claim : PcsClaim shape.n := ⟨point, value⟩
-  let oodPoint ← oodPointWith ops.perm shape committed.commitment.root
   let seed ← claimSeedWith ops.perm shape committed.commitment claim
-  let verifier :=
-    Spec.LeanPcs.verifyWhir levels shape.n point.toList value oodPoint committed.commitment.oodValue
-  let table := pick.opened committed.masks oodPoint p value
-  let prover := proveWhir levels shape.n table.toArray point.toList oodPoint
+  let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList value
+  let table := pick.opened committed.masks p value
+  let prover := proveWhir levels shape.n table.toArray point.toList
   let height := levelHeight shape.n ((levels.head?.map (·.whir)).getD ⟨0, 0, 0⟩)
   let planted : Tree := ⟨height, fun _ ↦ [], committed.levels⟩
   let start : LazyDriver (List E) :=
-    ⟨stopInK 1 Spec.Verifier.Whir.initialFold verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [], [],
-      false, false, false⟩
+    ⟨stopInK 0 Spec.Verifier.Whir.initialFold verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [],
+      [], false, false, false⟩
   let (_, driver) ←
-    (((stopScript 1 Spec.Verifier.Whir.initialFold prover).moves id
+    (((stopScript 0 Spec.Verifier.Whir.initialFold prover).moves id
         [stackWordFast shape.n shape.logInvRate table.toArray]).interp
       (driveLazy ops grindTries fun _ ↦ (0, []))).run start
   let some proof := driver.proof | pure (none, driver.heard)
@@ -317,15 +293,14 @@ def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyComm
 
 /-- **The Merkle-lazy world.** The environment's choice; if the layout is admitted, the masks,
 the Merkle-lazy commitment (`lazyCommit`), the environment's point, the Merkle-lazy opening
-(`lazyProve`) of the claim of the data's value there, and the environment's bit. If no commitment
-is made, it is false, or, if `total`, the game goes on with the commitment that stands for none. -/
-def lazyWorldWith (total : Bool) (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
+(`lazyProve`) of the claim of the data's value there, and the environment's bit. It is false if
+the layout is not admitted, and if no commitment is made, which an admitted layout excludes. -/
+def lazyWorldWith (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (env : Environment L) : M Bool := do
   let choice ← ops.env env
   if L.Valid choice.n choice.logInvRate then
-    let masks ← ops.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
-    let made ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate masks
-    match if total then some (made.getD (LazyCommitted.none choice.n)) else made with
+    let masks ← ops.lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
+    match ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← ops.env (choice.choosePoint committed.commitment)
@@ -447,16 +422,16 @@ theorem embedE_cost {α : Type} (w : LSpec.Domain → Nat)
   rwa [bind_pure, Nat.add_zero] at h
 
 /-- **The Merkle-lazy game** as a computation with the oracles `LSpec`. -/
-def lazyGame (total : Bool) (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
+def lazyGame (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (env : Environment L) : OracleComp LSpec Bool :=
-  lazyWorldWith lazyOps total pick env
+  lazyWorldWith lazyOps pick env
 
 /-! ## The random-oracle run -/
 
 /-- **The Merkle-lazy world in the two-oracle random-oracle model.** -/
-noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
+noncomputable def lazyWorld (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (env : Environment L) : ProbComp Bool :=
-  runRom (simulateQ (lazyImpl plainBase) (lazyGame total pick env))
+  runRom (simulateQ (lazyImpl plainBase) (lazyGame pick env))
 
 /-- **The real world with an environment, the tree hash a call**: the environment's choice; on an
 admitted layout the masks, the honest commitment in the layout with SHAKE256-320 a call of `H`
@@ -465,8 +440,8 @@ challenge of level `0` in `K` (`zkProveStopH`), and the environment's bit. -/
 def realGameE (env : Environment L) : OracleComp LSpec Bool := do
   let choice ← lazyOps.env env
   if L.Valid choice.n choice.logInvRate then
-    let masks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
-    match ← maskedCommitH L lazyOps.hash lazyOps.perm choice.logInvRate choice.data masks with
+    let masks ← lazyOps.lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
+    match ← maskedCommitH L lazyOps.hash choice.logInvRate choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lazyOps.env (choice.choosePoint committed.commitment)
@@ -483,12 +458,11 @@ noncomputable def romWorldE (env : Environment L) : ProbComp Bool :=
 
 variable (L) in
 /-- **The error left to the bad histories** of the Merkle-lazy step: the challenges that are not
-good, the leaves whose lane the out-of-domain point vanishes on, a proof of work that finds no
-nonce, and the freshness of the oracles' answers, for a leaf of a planted tree to stop being
-hidden. -/
+good, those that are no more good with a leaf among the opened positions, a proof of work that
+finds no nonce, and the freshness of the oracles' answers, for a leaf of a planted tree to stop
+being hidden. -/
 def leafBadError (Q : Nat) : Rat :=
-  L.goodError + L.leafError +
-    (((Q : Rat) + 2 ^ 34) / 2 ^ 191 + ((Q : Rat) + 2 ^ 36) / 2 ^ 309 + 1 / 2 ^ 200)
+  L.goodError + (((Q : Rat) + 2 ^ 34) / 2 ^ 191 + ((Q : Rat) + 2 ^ 36) / 2 ^ 309 + 1 / 2 ^ 200)
 
 variable (L) in
 /-- The error of `M1`: each call of `H` meets a planted leaf that is not opened with probability
@@ -502,14 +476,14 @@ def lazyError (Q : Nat) : Rat := m1Error L Q + m2Error
 
 variable (L) in
 /-- **The error of the tables' step**: a duplex input of the opening asked before the opening,
-the first of which holds the first round message, uniform given the commitment; then, every
-challenge fresh, the challenges for which the opening does not hide the data. -/
+the first of which holds the first round message, uniform given the commitment and the point;
+then, every challenge fresh, the challenges for which the opening does not hide the data. -/
 def wordsError (Q : Nat) : Rat :=
   L.goodError + (((Q : Rat) + 2 ^ 34) / 2 ^ 191 + ((Q : Rat) + 2 ^ 36) / 2 ^ 309 + 1 / 2 ^ 200)
 
 /-- `leafBadError Q` is nonnegative. -/
 theorem leafBadError_nonneg (Q : Nat) : 0 ≤ leafBadError L Q :=
-  add_nonneg (add_nonneg L.goodError_nonneg L.leafError_nonneg) (by positivity)
+  add_nonneg L.goodError_nonneg (by positivity)
 
 /-- `m1Error Q` is nonnegative. -/
 theorem m1Error_nonneg (Q : Nat) : 0 ≤ m1Error L Q :=
@@ -534,8 +508,8 @@ within `lazyError Q`, both ways, for every environment of at most `Q` calls. -/
 def RomCloseLazy : Prop :=
   ∀ (env : Environment L) (Q : Nat), env.CallsAtMost Q →
     Pr{let b ← romWorldE env}[b = true] ≤
-        Pr{let b ← lazyWorld false (realPick L) env}[b = true] + ENNReal.ofReal (lazyError L Q) ∧
-      Pr{let b ← lazyWorld false (realPick L) env}[b = true] ≤
+        Pr{let b ← lazyWorld (realPick L) env}[b = true] + ENNReal.ofReal (lazyError L Q) ∧
+      Pr{let b ← lazyWorld (realPick L) env}[b = true] ≤
         Pr{let b ← romWorldE env}[b = true] + ENNReal.ofReal (lazyError L Q)
 
 variable (L) in
@@ -543,24 +517,11 @@ variable (L) in
 probabilities within `wordsError Q`, both ways, for every environment of at most `Q` calls. -/
 def LazyCloseFake : Prop :=
   ∀ (env : Environment L) (Q : Nat), env.CallsAtMost Q →
-    Pr{let b ← lazyWorld false (realPick L) env}[b = true] ≤
-        Pr{let b ← lazyWorld false (fun n _ ↦ fakePick L n) env}[b = true] +
+    Pr{let b ← lazyWorld (realPick L) env}[b = true] ≤
+        Pr{let b ← lazyWorld (fun n _ ↦ fakePick L n) env}[b = true] +
           ENNReal.ofReal (wordsError L Q) ∧
-      Pr{let b ← lazyWorld false (fun n _ ↦ fakePick L n) env}[b = true] ≤
-        Pr{let b ← lazyWorld false (realPick L) env}[b = true] + ENNReal.ofReal (wordsError L Q)
-
-variable (L) in
-/-- **The Merkle-lazy world on the simulator's table, false or going on when no commitment is
-made**, outputs `true` with probabilities within `refuseError Q`, both ways, for every
-environment of at most `Q` calls. -/
-def RefuseClose : Prop :=
-  ∀ (env : Environment L) (Q : Nat), env.CallsAtMost Q →
-    Pr{let b ← lazyWorld false (fun n _ ↦ fakePick L n) env}[b = true] ≤
-        Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true] +
-          ENNReal.ofReal (refuseError Q) ∧
-      Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true] ≤
-        Pr{let b ← lazyWorld false (fun n _ ↦ fakePick L n) env}[b = true] +
-          ENNReal.ofReal (refuseError Q)
+      Pr{let b ← lazyWorld (fun n _ ↦ fakePick L n) env}[b = true] ≤
+        Pr{let b ← lazyWorld (realPick L) env}[b = true] + ENNReal.ofReal (wordsError L Q)
 
 end LeanPcs.Zk.Masked
 

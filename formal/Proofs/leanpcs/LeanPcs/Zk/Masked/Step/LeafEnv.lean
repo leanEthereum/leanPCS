@@ -13,14 +13,12 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 
 An environment's choice is turned into one whose point always hides the data (`hidingChoice`):
 the point it chooses, or a fixed point that hides the data. In the environment of such a choice,
-from the game's first state, every history of the strategy's run (`hiding_run_ok`)
+from the game's first state, every history of the strategy's run (`hiding_run_ok`) opens the
+matrix `0` at leaves of the tree of level `0` only (`RowsBelow`): the run of an opening that has
+not stopped keeps the planted tree first among its trees (`TreeInv`), and a `query` reduces its
+positions to the height of the tree it opens.
 
-* answers each `announce` by a point (`Announced`), and
-* opens the matrix `0` at leaves of the tree of level `0` only (`RowsBelow`): the run of an
-  opening that has not stopped keeps the planted tree first among its trees (`TreeInv`), and a
-  `query` reduces its positions to the height of the tree it opens.
-
-Both are facts on the support of each move of the environment (`answerOk_step`), read on the run
+It is a fact on the support of each move of the environment (`answerOk_step`), read on the run
 over `quietBase` (`Keeps`).
 -/
 
@@ -125,20 +123,18 @@ theorem zkHeight_eq {n logInvRate : Nat} (h : L.Valid n logInvRate) :
 
 /-- The first state of the run of an opening has the planted tree first. -/
 theorem treeInv_openDriver {n logInvRate : Nat} (h : L.Valid n logInvRate)
-    (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E n) (value : E)
-    (oodPoint : List E) (seed : KeccakState) :
-    TreeInv (n - 4 + logInvRate)
-      (openDriver L n logInvRate levels commitment p value oodPoint seed) :=
+    (levels : Array (Array Digest320)) (p : Vector E n) (value : E) (seed : KeccakState) :
+    TreeInv (n - 4 + logInvRate) (openDriver L n logInvRate levels p value seed) :=
   fun _ ↦ ⟨_, _, rfl, zkHeight_eq h⟩
 
 /-! ## The answers of the environment -/
 
-/-- **An `announce` of a hiding choice is answered by a point**, and starts a run with the
-planted tree first. -/
+/-- **An `announce` of a hiding choice** starts a run with the planted tree first. -/
 theorem keeps_announce_hiding [ZkLayoutFacts L] (c : EnvChoice L) (hvalid : L.Valid c.n c.logInvRate)
-    (o : E) (g : GameState c.n) :
-    Keeps ((gameMove (hidingChoice c) (.announce o)).run g) fun y ↦
-      TreeInv (c.n - 4 + c.logInvRate) y.2.driver ∧ y.1 ≠ none := by
+    (g : GameState c.n) :
+    Keeps ((gameMove (hidingChoice c) .announce).run g) fun y ↦
+      TreeInv (c.n - 4 + c.logInvRate) y.2.driver ∧
+        AnswerOk (c.n - 4 + c.logInvRate) .announce y.1 := by
   have hn := ZkLayoutFacts.existsHiding hvalid
   rw [gameMove_announce_run]
   show Keeps (lazyOps.env (c.choosePoint _ >>= fun pd ↦ pure (hidePoint L pd.1, pd.2)) >>= _) _
@@ -147,7 +143,7 @@ theorem keeps_announce_hiding [ZkLayoutFacts L] (c : EnvChoice L) (hvalid : L.Va
   rw [embedE_pure, pure_bind]
   simp only [hides_hidePoint hn pd.1, ↓reduceIte]
   exact Keeps.bind (hashOnly_openStep _ _ _ _ _) fun w ↦
-    keeps_pure ⟨treeInv_openDriver hvalid _ _ _ _ _ _, Option.some_ne_none _⟩
+    keeps_pure ⟨treeInv_openDriver hvalid _ _ _ _, trivial⟩
 
 /-- **A move of the environment of a hiding choice keeps the planted tree first and gives an
 answer with `AnswerOk`.** -/
@@ -160,7 +156,7 @@ theorem keeps_gameMove_hiding [ZkLayoutFacts L] (c : EnvChoice L) (hvalid : L.Va
   | plant =>
     rw [gameMove_plant_run]
     exact Keeps.bind (hashOnly_plantStep _ _) fun _ ↦ keeps_pure ⟨hg, trivial⟩
-  | announce o => exact keeps_announce_hiding c hvalid o g
+  | announce => exact keeps_announce_hiding c hvalid g
   | iop mv =>
     have hk := keeps_driveLazy grindTries (c.n - 4 + c.logInvRate) mv g.driver hg
     cases mv with
@@ -218,21 +214,18 @@ theorem answerOk_step [ZkLayoutFacts L] (c : EnvChoice L) (hvalid : L.Valid c.n 
   exact h
 
 /-- **The histories of the run of a hiding choice**, on an admitted layout, from the game's
-first state: each `announce` is answered by a point, and the matrix `0` is opened at leaves of
-the tree of level `0` only. -/
+first state: the matrix `0` is opened at leaves of the tree of level `0` only. -/
 theorem hiding_run_ok [ZkLayoutFacts L] (c : EnvChoice L) (hvalid : L.Valid c.n c.logInvRate) {α : Type}
     (strategy : Rpm.Free (GMove c.n) GMove.Answer α) (s : RomSim × RomCache) :
     ∀ y ∈ support (strategy.runTrace (gameEnv plainBase (hidingChoice c))
         (GameState.start c.n, s)),
-      Announced (Trace.transcript y.1) ∧
-        RowsBelow (c.n - 4 + c.logInvRate) (Trace.transcript y.1) := by
+      RowsBelow (c.n - 4 + c.logInvRate) (Trace.transcript y.1) := by
   intro y hy
   have h := Rpm.Free.forall_mem_transcript_of_mem_support (gameEnv plainBase (hidingChoice c))
     (fun st ↦ TreeInv (c.n - 4 + c.logInvRate) st.1.driver)
     (AnswerOk (c.n - 4 + c.logInvRate))
     (fun q st hst ↦ answerOk_step c hvalid q st hst) strategy _ (TreeInv.of_stopped rfl) y hy
-  exact ⟨fun o r hmem ↦ h ⟨.announce o, r⟩ hmem,
-    fun ps hmem ↦ h ⟨.iop .query, (0, ps)⟩ hmem ps rfl⟩
+  exact fun ps hmem ↦ h ⟨.iop .query, (0, ps)⟩ hmem ps rfl
 
 end LeanPcs.Zk.Masked
 

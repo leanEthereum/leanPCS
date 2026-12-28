@@ -28,7 +28,7 @@ namespace LeanPcs.Zk.Masked
 variable {L : ZkLayout}
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceBelow_natural claimSeedWith_natural oodPointWith_natural)
+  findNonceBelow_natural claimSeedWith_natural)
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
@@ -133,16 +133,6 @@ theorem isHP_findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
       fuel).symm,
     fun H π ↦ (findNonceBelow_natural (fun X ↦ hpId H π X) (hpId_pure H π) (hpId_bind H π) hpPerm
       bits sp fuel).trans (by simp only [hpId_perm])⟩
-
-/-- The out-of-domain point of a root calls the permutation only. -/
-theorem isHP_oodPoint (shape : Shape) (root : Digest320) :
-    IsHP (oodPointWith lazyOps.perm shape root) fun _ π ↦ oodPointWith (M := Id) π shape root :=
-  ⟨oodPointWith hpPerm shape root, by
-    rw [lazyOps_perm_hp]
-    exact (oodPointWith_natural (fun X ↦ hpGame X) hpGame_pure hpGame_bind hpPerm shape
-      root).symm,
-    fun H π ↦ (oodPointWith_natural (fun X ↦ hpId H π X) (hpId_pure H π) (hpId_bind H π) hpPerm
-      shape root).trans (by simp only [hpId_perm])⟩
 
 /-- The seed of an opening calls the permutation only. -/
 theorem isHP_claimSeed (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :

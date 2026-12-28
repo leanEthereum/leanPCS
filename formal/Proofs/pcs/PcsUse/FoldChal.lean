@@ -378,9 +378,8 @@ theorem always_recorded_verifyFoldsH {shape : Spec.LeanPcs.Shape} (hs : shape.Va
   have htr := @LeanPcs.Zk.tracks_verifyWhir (fun _ ↦ True) (fun _ ↦ trivial) first rest hfold
   unfold LeanPcs.verifyFoldsH
   simp only [hl]
-  refine always_recorded_bind (always_true _) fun q0 _ ↦ ?_
   refine always_recorded_bind (always_recorded_claimSeedWith shape commitment claim) fun q1 hq1 ↦ ?_
-  refine always_recorded_bind (always_recorded_runH _ _ [] _ (commitQueries q1.2) (htr _ _ _ _ _)
+  refine always_recorded_bind (always_recorded_runH _ _ [] _ (commitQueries q1.2) (htr _ _ _)
     ⟨hq1, fun c hc ↦ by cases hc⟩ fun c hc ↦ by cases hc) fun q2 hq2 ↦ ?_
   obtain ⟨o, L⟩ := q2
   rcases o with _ | ⟨folds, st⟩
@@ -393,7 +392,7 @@ theorem always_recorded_verifyFoldsH {shape : Spec.LeanPcs.Shape} (hs : shape.Va
       obtain ⟨cs', hQ, hall⟩ := hq2 (folds, st) rfl
       dsimp only at hQ
       rw [hQ] at hc
-      refine (hall c (List.mem_of_mem_drop (List.mem_of_mem_take hc))).mono fun e he ↦ ?_
+      refine (hall c (List.mem_of_mem_take hc)).mono fun e he ↦ ?_
       simp only [commitQueries_append, List.append_nil, List.mem_append] at he ⊢
       tauto
     · cases h

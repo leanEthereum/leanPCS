@@ -77,7 +77,7 @@ noncomputable def iPolyOf (scalars : List E) (W : WWords inst) (α γ : E) (Q : 
 /-! ## The block fold's true values -/
 
 /-- A head of the four values the block fold's tail reads: the public scalars, `α`, `γ`, `t`. -/
-def tailHeadOf (scalars : List E) (α γ t : E) : Head := ⟨scalars, [], [], [], [], 0, 0, α, γ, t⟩
+def tailHeadOf (scalars : List E) (α γ t : E) : Head := ⟨scalars, [], [], [], [], α, γ, t⟩
 
 /-- The cells' points `y_l(c) = w_l + ω_(c >> l)`. -/
 def ySum (m : ℕ) (t : E) : ℕ → ℕ → E := fun c l ↦ at! (digits t m) l + omega (c >>> l)

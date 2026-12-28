@@ -12,7 +12,7 @@ import Pi1.Rounds.PiopSound
 # The last link of π1-rec4
 
 **`last_link`**: on a completed run of the code link's chain program (`Pi1.Sound.Code.prog`, its rounds
-`rec4Rounds 7 κ valuesCount np`) whose zeros vanish and whose three openings hold of the commitments' words (`C1`'s
+`rec4Rounds 6 κ valuesCount np`) whose zeros vanish and whose three openings hold of the commitments' words (`C1`'s
 `w1`, `C2`'s `w2`, the setup's), the opened transcript (`Link.openedOf (wsOf κ w1 w2) done`) ends in `piop`'s last
 state — given the row counts in range (`CountsFit`), Flock's result of its shape (`FlockGood`), and the bridges
 `FinalBridges`.
@@ -30,7 +30,7 @@ variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.
   {stack : (s : St4) → Stk → LeanPcs.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
   (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
   {d n degBad np : ℕ} (br : Bridges4 D hT rel B P d n degBad np)
-  (hr : rounds D.shape = rec4Rounds 7 D.κ valuesCount np)
+  (hr : rounds D.shape = rec4Rounds 6 D.κ valuesCount np)
   (hP : ∀ (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
     fd.length = flockEnd D.κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
 

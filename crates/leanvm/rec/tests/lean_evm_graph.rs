@@ -95,7 +95,7 @@ fn write_lean_evm_graph() {
         let calls = c.finished.circuit.calls.clone();
         let spec = Spec::of(&circuit);
         let setup = Setup::new(&circuit);
-        let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &c.pi1_iv, &calls);
+        let inst = Instance::new(&circuit, &spec, setup.root(), &c.pi1_iv, &calls);
         let claim = contract::claim_of(&public_input);
         let proved = prove(&circuit, &spec, &setup, &inst.iv, &claim, &values, &witness);
         let recorded = record_verifier(&spec);
@@ -119,10 +119,9 @@ fn write_lean_evm_graph() {
         for c in &claims {
             let point: Vec<String> = c.point.iter().map(word).collect();
             out.push_str(&format!(
-                "{} {} {} {} {}\n",
+                "{} {} {} {}\n",
                 word(&c.root[0]),
                 word(&c.root[1]),
-                word(&c.ood),
                 word(&c.value),
                 point.join(" ")
             ));
@@ -218,7 +217,7 @@ fn lean_graph(rows: &str, log_width: u8) -> String {
     let calls = c.finished.circuit.calls.clone();
     let spec = Spec::of(&circuit);
     let setup = Setup::new(&circuit);
-    let inst = Instance::new(&circuit, &spec, setup.root(), setup.ood(), &c.pi1_iv, &calls);
+    let inst = Instance::new(&circuit, &spec, setup.root(), &c.pi1_iv, &calls);
     let recorded = record_verifier(&spec);
     let graph = &recorded.graph;
     let claims = contract::calls(&inst, &recorded);
@@ -253,10 +252,9 @@ fn lean_graph(rows: &str, log_width: u8) -> String {
         .map(|c| {
             let point: Vec<String> = c.point.iter().map(|x| lean_word(&word(x))).collect();
             format!(
-                "    ⟨{}, {}, {}, [{}], {}⟩",
+                "    ⟨{}, {}, [{}], {}⟩",
                 lean_word(&word(&c.root[0])),
                 lean_word(&word(&c.root[1])),
-                lean_word(&word(&c.ood)),
                 point.join(", "),
                 lean_word(&word(&c.value))
             )

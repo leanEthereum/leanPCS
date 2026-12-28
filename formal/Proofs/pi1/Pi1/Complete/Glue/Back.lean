@@ -169,7 +169,7 @@ theorem batch_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choic
       Written c' ∧ c'.stream.toList = s.cP.stream.toList ++ B ∧ point.length = batchVarsOf s.out.layouts ∧
       ∀ (rest : Bytes) (Z : Array E),
         runC (finish s.out : ChannelM Id (Reduced E)) (permOf g) (R s.cP (B ++ rest) Z) =
-          pure (.ok ⟨s.out.roots, s.out.oods, honestOpenings s.out s.stacks point, s.out.relations,
+          pure (.ok ⟨s.out.roots, honestOpenings s.out s.stacks point, s.out.relations,
               s.out.layouts.map fun (c, l) ↦ (c, l.vars)⟩,
             R c' rest (Z.push 0)) := by
   have hS : batchV deployment.shape ≤ 64 := batchVars_shapes _ hD

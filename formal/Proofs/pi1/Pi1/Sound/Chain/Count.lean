@@ -11,7 +11,8 @@ With at most `L k` choices of words at round `k` (two with a commitment, `survOf
 
 * `card_badAt_le`: round `j`'s bad answers of a message are at most `(Π_(k ≤ j) L k) · B j` (the walk and the label
   are the message's; the words a union over the choices, `card_forall₂_le`);
-* `card_chainBad_le`: the chain's at most `chainSum L B n = Σ_(j < n) (Π_(k ≤ j) L k) · B j`.
+* `card_chainBad_le`: the chain's at most `chainSum L B n = Σ_(j < n) (Π_(k ≤ j) L k) · B j`;
+* `ncard_digest_eq_le`: a digest is `2^768` rate answers (`PcsUse.Rate.ncard_fst_eq_le`).
 -/
 
 @[expose] public section
@@ -94,6 +95,10 @@ theorem card_chainBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
           exact Finset.mem_biUnion.mpr ⟨j, Finset.mem_range.mpr hj, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hb⟩⟩
     _ ≤ ∑ j ∈ Finset.range S.rounds.length, (Finset.univ.filter (BadAt S R j H m)).card := Finset.card_biUnion_le
     _ ≤ _ := Finset.sum_le_sum fun j hj ↦ card_badAt_le S R hL hB (Finset.mem_range.mp hj) H m
+
+/-- **The rate answers of one digest**: `2^768`. -/
+theorem ncard_digest_eq_le (r : Spec.LeanPcs.Digest320) : {a : RateAns | a.digest = r}.ncard ≤ 2 ^ 768 :=
+  ncard_fst_eq_le pcsKit.digest.symm.injective r
 
 end Pi1.Sound.Chain
 

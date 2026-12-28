@@ -57,7 +57,6 @@ def valuesReduced (spec : VerifierSpec) (head : Head) (a : Array E) (sigmaT rho 
   let (_, _, sv) := stackVars mm
   { scalars := head.scalars, pairPoints := head.scalars.map pairPoint, hashes := head.hashes
     publicRoots := head.publicRoots, witnessRoot := head.witnessRoot, quotientRoot := head.quotientRoot
-    witnessOod := head.witnessOod, quotientOod := head.quotientOod
     witness := witnessByValues a rho w r mm
     quotient := quotientPure w head.alpha head.t sigmaT
       (valuesFraction spec head.t (gammasOf spec head.gamma) (valuesCells spec head a)).2

@@ -69,11 +69,10 @@ that nothing unfolds it. -/
 theorem exists_cert {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) :
     ∃ C : CertG (pcsProgramI shape) (StaticG shape),
       (∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ pcsEps) ∧
-        ∀ (W₀ : Word), WellShaped (2 ^ laneBits) W₀ → ∀ (point oodPoint : List E)
-          (value oodValue : E), point.length = shape.n → oodPoint.length = shape.n →
-          C.D (rootHistory shape W₀ point oodPoint value oodValue) :=
-  ⟨pcsCert shape hv, pcsCert_bound_min hv, fun W₀ hW point oodPoint value oodValue hp ho ↦
-    pcsCert_D_root hv W₀ hW point oodPoint value oodValue hp ho⟩
+        ∀ (W₀ : Word), WellShaped (2 ^ laneBits) W₀ → ∀ (point : List E) (value : E),
+          point.length = shape.n → C.D (rootHistory shape W₀ point value) :=
+  ⟨pcsCert shape hv, pcsCert_bound_min hv, fun W₀ hW point value hp ↦
+    pcsCert_D_root hv W₀ hW point value hp⟩
 
 /-- **The certificate of a valid shape**, sealed. -/
 noncomputable def pcsCertS (shape : Spec.LeanPcs.Shape) (hv : shape.Valid) :
@@ -88,10 +87,10 @@ theorem pcsCertS_bound {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (h : List
 
 /-- **Doom holds after the statement**, whatever it is. -/
 theorem pcsCertS_D_root {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (W₀ : Word)
-    (hW : WellShaped (2 ^ laneBits) W₀) (point oodPoint : List E) (value oodValue : E)
-    (hpoint : point.length = shape.n) (hood : oodPoint.length = shape.n) :
-    (pcsCertS shape hv).D (rootHistory shape W₀ point oodPoint value oodValue) :=
-  (exists_cert hv).choose_spec.2 W₀ hW point oodPoint value oodValue hpoint hood
+    (hW : WellShaped (2 ^ laneBits) W₀) (point : List E) (value : E)
+    (hpoint : point.length = shape.n) :
+    (pcsCertS shape hv).D (rootHistory shape W₀ point value) :=
+  (exists_cert hv).choose_spec.2 W₀ hW point value hpoint
 
 /-! ## The program -/
 

@@ -7,7 +7,7 @@ public import Membership.Zk.Compose.Real.Pieces
 # The reporting prover's proof
 
 With the tree hash and the permutation functions (the oracles `pure`), the reports of `proveCellsHF` are values
-(`oodBad_pure`, `openBad_pure`), and its proof is `proveCellsH`'s (**`fst_proveCellsHF_pure`**), in any monad: the
+(`openBad_pure`), and its proof is `proveCellsH`'s (**`fst_proveCellsHF_pure`**), in any monad: the
 reports change no draw. So at a permutation fixed from the start (`atPerm`; the provers there, `atPerm_deployedF`,
 `atPerm_maskedRpm`), the deployed game is the reporting one's
 first output (`fst_atPerm_deployedGameF`), the first half of `DeployedCoupled`; what is left of it is the coupling
@@ -33,15 +33,6 @@ theorem idPure_bind {α β : Type} (x : Id α) (f : α → Id β) :
   rw [pure_bind]
   rfl
 
-/-- With a pure permutation, `oodBad` is the value of its run in `Id`. -/
-theorem oodBad_pure {shape : Spec.LeanPcs.Shape} (c : Committed shape) :
-    oodBad (m := m) (fun x ↦ pure (p x)) c = pure (oodBad (m := Id) p c).run := by
-  have e := LeanPcs.Natural.oodPointWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) p shape c.commitment.root
-  unfold oodBad
-  rw [show (fun x ↦ (pure (p x) : m KeccakState)) = fun x ↦ pure (Id.run (p x)) from rfl, ← e, pure_bind]
-  rfl
-
 /-- With pure oracles, `openBad` is the value of its run in `Id`. -/
 theorem openBad_pure {shape : Spec.LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) :
@@ -61,7 +52,7 @@ theorem fst_proveCellsHF_pure (draw : UInt64 → Nat → m (List K)) (index : In
       proveCellsH (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) draw index statement cells := by
   unfold proveCellsHF proveCellsHFAt proveCellsHFG openingsHFG deployedWTbl deployedTTbl proveCellsH
       wMasksWith tMasksWith
-  simp only [oodBad_pure, openBad_pure, map_bind, pure_bind, bind_assoc, bind_map_left]
+  simp only [openBad_pure, map_bind, pure_bind, bind_assoc, bind_map_left]
   repeat' (first
     | (refine bind_congr fun _ ↦ ?_)
     | (split <;> simp_all only [map_bind, map_pure]))
@@ -74,10 +65,6 @@ variable {m' n' : Type → Type} [Monad m'] [Monad n'] [LawfulMonad m'] [LawfulM
   (H : List UInt8 → m' Digest320) (π : KeccakState → m' KeccakState)
 
 include hpure hbind
-
-theorem oodBad_natural {shape : Spec.LeanPcs.Shape} (c : Committed shape) :
-    φ (oodBad π c) = oodBad (fun x ↦ φ (π x)) c := by
-  simp only [oodBad, hbind, hpure, LeanPcs.Natural.oodPointWith_natural φ hpure hbind]
 
 theorem openBad_natural {shape : Spec.LeanPcs.Shape} {k : Nat} (c : Committed shape) (point : Vector E shape.n)
     (dataPoint : Vector E k) (proof : Spec.Bytes) :
@@ -99,7 +86,7 @@ theorem proveCellsHF_natural (draw : UInt64 → Nat → m' (List K)) (index : In
         LeanPcs.Prover.commitH_natural φ hpure hbind, Membership.Completeness.initWith_natural φ hpure hbind,
         Membership.Completeness.sampleWith_natural φ hpure hbind,
         Membership.Completeness.verifyWith_natural φ hpure hbind,
-        LeanPcs.Prover.proveH_natural φ hpure hbind, oodBad_natural φ hpure hbind,
+        LeanPcs.Prover.proveH_natural φ hpure hbind,
         openBad_natural φ hpure hbind, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind]))
 
 end Natural
@@ -206,7 +193,7 @@ theorem atPerm_maskedRpm (σ : Equiv.Perm KeccakState) (st : Statement) (w : Wit
 
 /-- **The provers' coupling, what is left of `DeployedCoupling`**: at every permutation fixed from the start, the
 reporting deployed prover and `hybW1`'s masked prover are coupled so that the masked one makes the deployed one's proof
-(not refused) off the reported runs. -/
+(a proof made) off the reported runs. -/
 def ProverCoupling : Prop :=
   ∀ (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness),
     OracleComp.ProgramLogic.Relational.RelTriple (atPerm σ (deployedF st w)) (atPerm σ (maskedRpm st w))

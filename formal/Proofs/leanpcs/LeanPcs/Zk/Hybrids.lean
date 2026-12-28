@@ -19,7 +19,7 @@ themselves, the Merkle-lazy prover and the steps between them are `LeanPcs.Zk.Ma
 * **The game's oracles** (`LSpec`, `askL`, `lazyOps`) and **their run in the two-oracle random-oracle model**
   (`RomSim`, `RomCache`, `RomBase`, `lazyImpl`, `plainBase`, `runRom`), where a programmed point is written in
   the cache of `H`.
-* **Two error terms**: `m2Error` and `refuseError`.
+* **An error term**: `m2Error`.
 -/
 
 @[expose] public section
@@ -46,10 +46,10 @@ def evalWords {m : Nat} (words : Vector K (2 ^ m)) (point : List E) : E :=
 def addWords {m : Nat} (a b : Vector K m) : Vector K m := Vector.zipWith (· + ·) a b
 
 /-- **The table the prover holds**, from the masks of a commitment: the table it commits, and
-the table it opens from the out-of-domain point, the data point and the claimed value. -/
+the table it opens from the data point and the claimed value. -/
 structure Pick (n : Nat) where
   committed : Vector K (2 ^ (n + 2)) → Vector K (2 ^ (n + 2))
-  opened : Vector K (2 ^ (n + 2)) → List E → Vector E n → E → Vector K (2 ^ (n + 2))
+  opened : Vector K (2 ^ (n + 2)) → Vector E n → E → Vector K (2 ^ (n + 2))
 
 /-! ## The Merkle-lazy prover -/
 
@@ -91,7 +91,7 @@ structure LazyCommitted (n : Nat) where
 
 /-- The commitment that stands for none: no masks, no tree. -/
 def LazyCommitted.none (n : Nat) : LazyCommitted n :=
-  ⟨Vector.replicate _ 0, #[], ⟨default, 0⟩⟩
+  ⟨Vector.replicate _ 0, #[], ⟨default⟩⟩
 
 section Lazy
 
@@ -193,18 +193,11 @@ noncomputable def runRom {α : Type} (x : StateT RomSim (StateT RomCache ProbCom
     ProbComp α :=
   (x.run' (Common.SimState.init Common.KState320.zero)).run' ∅
 
-/-! ## The error terms -/
+/-! ## The error term -/
 
 /-- The error of `M2`: two rows of a table with uniform masks, or of two such tables, agree on
 their first `17` words with probability `2^-1088`. -/
 def m2Error : Rat := 1 / 2 ^ 200
-
-/-- **The error of the refusals' step**: every commitment refused, each by an out-of-domain
-point, a fresh hash of its root, with a coordinate in `K`. The first attempt is refused with
-probability at most `32 / 2^128` plus the freshness of its root and of the point's inputs, and
-the second, from any state the first leaves, with at most as much: the probability of both is
-the product. -/
-def refuseError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 41) / 2 ^ 200
 
 end LeanPcs.Zk
 

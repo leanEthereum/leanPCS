@@ -150,10 +150,9 @@ local macro "tree_steps" hd:term : tactic => `(tactic| repeat' first
 
 /-! ## The answers of the environment -/
 
-/-- **What an answer of the environment of a hiding choice satisfies**: an `announce` is answered
-by a point, and a `query` answered by the matrix `0` opens leaves of a tree of a height. -/
+/-- **What an answer of the environment of a hiding choice satisfies**: a `query` answered by the
+matrix `0` opens leaves of a tree of a height. -/
 def AnswerOk {n : Nat} (height : Nat) : (q : GMove n) → q.Answer → Prop
-  | .announce _, r => r ≠ none
   | .iop .query, r => ∀ ps : List Nat,
       r = ((0, ps) : Move.Answer (Move.query : Move Word)) → ∀ x ∈ ps, x < 2 ^ height
   | _, _ => True

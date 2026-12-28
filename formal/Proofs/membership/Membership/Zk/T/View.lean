@@ -12,8 +12,8 @@ claim's lines.
 
 `viewVanishes_tCells`: the view of level `0` of a table with `T`'s cells vanishes when the claim's
 value is zero, the lanes weighed by `eq(α, ·)` sum to zero cell by cell, the opened rows are zero,
-and the table is zero on the lines `1 … 5` of the claim's point and `0 … 5` of the out-of-domain
-point (`LeanPcs.Zk`'s `viewVanishes_of_lines`).
+and the table is zero on the lines `1 … 5` of the claim's point (`LeanPcs.Zk`'s
+`viewVanishes_of_lines`).
 -/
 
 @[expose] public section
@@ -108,7 +108,7 @@ theorem tableEval_linePoint (Δ : Vector K (2 ^ (d + 1 + 7)))
 
 /-- **The view of `T`'s table vanishes** under the conditions on its cells. -/
 theorem viewVanishes_tCells {R : ℕ} (he : d + 1 + 7 ≤ 64) (hk : eKap c₁ c₂ = 0) (α : Fin 6 → E)
-    (z : Fin (d + 1 + 7) → E) (Q : List ℕ) (Δ : Vector K (2 ^ (d + 1 + 7)))
+    (Q : List ℕ) (Δ : Vector K (2 ^ (d + 1 + 7)))
     (hcell : ∀ x h u, cell Δ x h u = tCells D S A x h u)
     (hP : tableEval Δ (tPointFn c₁ c₂ q) = 0)
     (hDS : ∀ x'' f₀ f₁, ∑ u, cubeEq α u * algebraMap K E (dsPart D S u x'' f₀ f₁) = 0)
@@ -117,30 +117,23 @@ theorem viewVanishes_tCells {R : ℕ} (he : d + 1 + 7 ≤ 64) (hk : eKap c₁ c�
       rowDS D S u y + cTwo d y * laneEval (hatW d) (A u) y = 0)
     (hLP : ∀ j, 1 ≤ j → j < 6 →
       ∑ u, cubeEq (Rpt α (tPointFn c₁ c₂ q) j) u * dsAt D S u (tPointFn c₁ c₂ q) = 0)
-    (hLZ : ∀ j < 6, ∑ u, cubeEq (Rpt α z j) u *
-      (dsAt D S u z + eKap (z ⟨d, by omega⟩) (z hC) * mleK (A u) (wPos z)) = 0)
-    (h0 : α 0 ≠ 0) (hlp : ∀ b : Fin 5, α b.succ ≠ qG q b) (hlz : ∀ b, α b ≠ z (laneC b)) :
-    ViewVanishes (d + 1 + 7) R (List.ofFn (tPointFn c₁ c₂ q)) (List.ofFn z) (List.ofFn α) Q Δ := by
+    (h0 : α 0 ≠ 0) (hlp : ∀ b : Fin 5, α b.succ ≠ qG q b) :
+    ViewVanishes (d + 1 + 7) R (List.ofFn (tPointFn c₁ c₂ q)) (List.ofFn α) Q Δ := by
   have hk' : ∀ b : Fin 6, (⟨d + 1 + 7 - 6 + b, by omega⟩ : Fin (d + 1 + 7)) = laneC b := fun b ↦
     Fin.ext (by simp only [laneC]; omega)
-  refine viewVanishes_of_lines (by omega) α (tPointFn c₁ c₂ q) z Q Δ ?_ ?_ ?_ ?_
-  · intro w hw j hj
-    rcases List.mem_pair.mp hw with rfl | rfl
-    · rcases Nat.eq_zero_or_pos j with rfl | hj1
-      · rw [linePoint_zero]; exact hP
-      · rw [tableEval_linePoint D S A Δ hcell, tPointFn_d, tPointFn_hC, hk]
-        simp only [zero_mul, add_zero]
-        exact hLP j hj1 hj
-    · rw [tableEval_linePoint D S A Δ hcell]
-      exact hLZ j hj
+  refine viewVanishes_of_lines (by omega) α (tPointFn c₁ c₂ q) Q Δ ?_ ?_ ?_ ?_
+  · intro j hj
+    rcases Nat.eq_zero_or_pos j with rfl | hj1
+    · rw [linePoint_zero]; exact hP
+    · rw [tableEval_linePoint D S A Δ hcell, tPointFn_d, tPointFn_hC, hk]
+      simp only [zero_mul, add_zero]
+      exact hLP j hj1 hj
   · exact foldAll_stack₀_getD_eq_zero α Δ (fold_tCells D S A Δ hcell α hDS hA)
-  · intro w hw b
+  · intro b
     rw [hk']
-    rcases List.mem_pair.mp hw with rfl | rfl
-    · refine Fin.cases ?_ (fun b' ↦ ?_) b
-      · rw [tPointFn_laneC_zero]; exact h0
-      · rw [tPointFn_laneC_succ]; exact hlp b'
-    · exact hlz b
+    refine Fin.cases ?_ (fun b' ↦ ?_) b
+    · rw [tPointFn_laneC_zero]; exact h0
+    · rw [tPointFn_laneC_succ]; exact hlp b'
   · intro π hπ
     by_cases hr : π < 2 ^ (d + 1 + 1 + R)
     · refine stackWordFast_eq_zero he R Δ π fun u ↦ ?_

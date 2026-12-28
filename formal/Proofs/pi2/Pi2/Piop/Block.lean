@@ -97,7 +97,6 @@ def blockFinish (spec : VerifierSpec) (head : Head) (theta : E) (tl : BlockTail)
     let (_, _, sv) := stackVars mm
     { scalars := head.scalars, pairPoints := head.scalars.map pairPoint, hashes := head.hashes
       publicRoots := head.publicRoots, witnessRoot := head.witnessRoot, quotientRoot := head.quotientRoot
-      witnessOod := head.witnessOod, quotientOod := head.quotientOod
       witness := witnessByValues b rho (tl.at_.w.set! (r - 1) (at! tl.at_.w (r - 1) + x)) (r - 1) mm, quotient
       setup := (padded (tl.at_.w.toList.take mm) sv, sigma) }
 

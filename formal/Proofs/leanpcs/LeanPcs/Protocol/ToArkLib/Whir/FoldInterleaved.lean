@@ -9,7 +9,8 @@
 module
 
 public import LeanPcs.Protocol.ToArkLib.Whir.Fold
-public import Mathlib.FieldTheory.RatFunc.Basic
+public import Mathlib.FieldTheory.Finite.GaloisField
+public import Mathlib.FieldTheory.SplittingField.Construction
 import Mathlib.Algebra.Polynomial.Basis
 import Mathlib.LinearAlgebra.Lagrange
 
@@ -29,8 +30,11 @@ the same domain, then gives one exceptional set for all lanes.
   `A` columns is `(1 − s) P₀ + s P₁` for a pair of degree below `k` agreeing with `(f, g)` on all
   of `S`. A polynomial of degree below `k` over `F'` taking a packed word on at least `k` points
   is the packing of a tuple over `F`, which is why the threshold exceeds the degree.
-* `exists_pair_of_lineExact_interleaved`: the same from exact line agreement over every field, at
-  the extension `RatFunc F`.
+* `exists_finite_ext_linearIndependent`: a finite field `F` has a finite extension with `|ρ|`
+  elements linearly independent over `F` (the splitting field of `X^(q^(|ρ|+1)) − X`, `q = |F|`,
+  of degree above `|ρ|`).
+* `exists_pair_of_lineExact_interleaved`: the same from exact line agreement over every finite
+  field, at that extension.
 -/
 
 namespace LeanPcs.Protocol.Whir
@@ -38,8 +42,6 @@ namespace LeanPcs.Protocol.Whir
 open Finset Polynomial
 
 @[expose] public section
-
-universe u
 
 variable {F F' ι ρ : Type*} [Field F] [Field F'] [Algebra F F'] [Fintype ρ]
 
@@ -158,14 +160,49 @@ theorem exists_pair_of_lineExact_ext [Fintype ι] [DecidableEq F'] {b : ρ → F
   · rw [eval_add, hev₀ u x hx, hev₁ u x hx]
     ring
 
+/-- **A finite field has a finite extension with `|ρ|` elements linearly independent over it**:
+the splitting field of `X^N − X`, `N = q^(|ρ|+1)`, `q = |F|`, holds its `N` distinct roots
+(`X^N − X` is separable, `N` a multiple of the characteristic), so its degree `d` has
+`q^(|ρ|+1) ≤ q^d`, and `|ρ|` vectors of a basis are independent. -/
+theorem exists_finite_ext_linearIndependent (F : Type) [Field F] [Finite F] (ρ : Type*)
+    [Fintype ρ] :
+    ∃ (F' : Type) (_ : Field F') (_ : Finite F') (_ : Algebra F F') (b : ρ → F'),
+      LinearIndependent F b := by
+  classical
+  let _ := Fintype.ofFinite F
+  set q := Fintype.card F
+  set m := Fintype.card ρ
+  have hq : 1 < q := FiniteField.isPrimePow_card F |>.one_lt
+  let f : F[X] := X ^ q ^ (m + 1) - X
+  let F' := f.SplittingField
+  have hfin : Finite F' := Module.finite_of_finite F
+  let _ := Fintype.ofFinite F'
+  have hp : ringChar F ∣ q ^ (m + 1) :=
+    dvd_pow ((CharP.cast_eq_zero_iff F (ringChar F) q).mp (FiniteField.cast_card_eq_zero F))
+      (Nat.succ_ne_zero m)
+  have hsep : f.Separable := galois_poly_separable (ringChar F) _ hp
+  have hroots : Fintype.card (f.rootSet F') = q ^ (m + 1) := by
+    rw [card_rootSet_eq_natDegree hsep (SplittingField.splits f)]
+    exact natDegree_X_pow_sub_X (Nat.one_lt_pow (Nat.succ_ne_zero m) hq)
+  have hcard : q ^ (m + 1) ≤ q ^ Module.finrank F F' := by
+    rw [← hroots, ← Module.card_eq_pow_finrank (K := F) (V := F')]
+    exact Fintype.card_subtype_le _
+  have hm : m < Module.finrank F F' := by
+    have := (Nat.pow_le_pow_iff_right hq).mp hcard
+    omega
+  refine ⟨F', inferInstance, hfin, inferInstance,
+    (Module.finBasis F F') ∘ Fin.castLE hm.le ∘ Fintype.equivFin ρ, ?_⟩
+  exact (Module.finBasis F F').linearIndependent.comp _
+    ((Fin.castLE_injective hm.le).comp (Fintype.equivFin ρ).injective)
+
 /-- **The fold of interleaved words by exact line agreement, per agreement set**: if the code of
-degree below `k` has exact line agreement over every field at a threshold `A ≥ k`, then outside at
-most `⌊B⌋₊` challenges, whatever the number of lanes, a tuple of degree below `k` agreeing with
-the fold `(1 − s) f + s g` on a set of at least `A` columns is the fold of a pair of degree below
-`k` agreeing with `(f, g)` on that set. -/
-theorem exists_pair_of_lineExact_interleaved {F : Type u} [Field F] {ι : Type*} [Fintype ι]
-    (domain : ι ↪ F) {k A : ℕ} {B : ℝ} (hkA : k ≤ A)
-    (hline : ∀ (F' : Type u) [Field F'] [DecidableEq F'] (domain' : ι ↪ F'),
+degree below `k` has exact line agreement over every finite field at a threshold `A ≥ k`, then
+outside at most `⌊B⌋₊` challenges, whatever the number of lanes, a tuple of degree below `k`
+agreeing with the fold `(1 − s) f + s g` on a set of at least `A` columns is the fold of a pair of
+degree below `k` agreeing with `(f, g)` on that set. -/
+theorem exists_pair_of_lineExact_interleaved {F : Type} [Field F] [Finite F] {ι : Type*}
+    [Fintype ι] (domain : ι ↪ F) {k A : ℕ} {B : ℝ} (hkA : k ≤ A)
+    (hline : ∀ (F' : Type) [Field F'] [Finite F'] [DecidableEq F'] (domain' : ι ↪ F'),
       ReedSolomon.LineExactAgreementBound domain' k A B)
     (f g : ρ → ι → F) :
     ∃ ex : Finset F, ex.card ≤ ⌊B⌋₊ ∧ ∀ s ∉ ex, ∀ (P : ρ → F[X]) (S : Finset ι),
@@ -175,10 +212,7 @@ theorem exists_pair_of_lineExact_interleaved {F : Type u} [Field F] {ι : Type*}
         (∀ u, P u = (1 - C s) * P₀ u + C s * P₁ u) ∧
         ∀ u, ∀ x ∈ S, (P₀ u).eval (domain x) = f u x ∧ (P₁ u).eval (domain x) = g u x := by
   classical
-  have hb := ((basisMonomials F).linearIndependent.map'
-    (IsScalarTower.toAlgHom F F[X] (RatFunc F)).toLinearMap
-    (LinearMap.ker_eq_bot.mpr (RatFunc.algebraMap_injective F))).comp _
-    (Fin.val_injective.comp (Fintype.equivFin ρ).injective)
+  obtain ⟨F', _, _, _, b, hb⟩ := exists_finite_ext_linearIndependent F ρ
   exact exists_pair_of_lineExact_ext hb domain hkA (hline _ _) f g
 
 end

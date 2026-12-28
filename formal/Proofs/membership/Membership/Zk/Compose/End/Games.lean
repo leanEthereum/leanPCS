@@ -9,7 +9,7 @@ public import LeanPcs.Zk.Masked.Step.EnvNatural
 /-!
 # Membership's zero-knowledge hybrids
 
-leanPCS's zero-knowledge steps (`RomCloseLazy`, `LazyCloseFake`, `RefuseClose`) hold for one opening in a masked
+leanPCS's zero-knowledge steps (`RomCloseLazy`, `LazyCloseFake`) hold for one opening in a masked
 layout beside any **environment** (`LeanPcs.Zk.Masked.Environment`): a computation that asks coins, `H`, `π`, `π⁻¹`,
 may reprogram `H`, chooses the data, then the point from the commitment, then decides from the opening. Membership's
 proof is cut twice into an environment and one opening:
@@ -24,15 +24,15 @@ proof is cut twice into an environment and one opening:
 
 Both run every commitment and opening, whatever fails: the distinguisher gets `none` if the index's commitment or
 an opening gives none, `T`'s data is degenerate (`tableData`) or the verifier rejects the stream; the world is
-`false` if `T`'s commitment is refused at every attempt (as `realGameE` is when the opened commitment is). So the
+`false` if `T`'s commitment is not made (as `realGameE` is when the opened commitment is not). So the
 hybrids line up step by step:
 
 | hybrid | world |
 | --- | --- |
 | `hybW1` | `romWorldE envW`: both commitments and openings honest |
-| `hybW2` | `lazyWorld true fakePick envW`: `W` simulated |
+| `hybW2` | `lazyWorld fakePick envW`: `W` simulated |
 | `hybT1` | `romWorldE envT`: the same as `hybW2` (`BoundaryEq`) |
-| `hybT2` | `lazyWorld true fakePick envT`: `W` and `T` simulated |
+| `hybT2` | `lazyWorld fakePick envT`: `W` and `T` simulated |
 
 `hybT2` still reads the witness: through `T`'s and `W`'s values at their points (the openings' claimed values) and
 the revealed values `X, C, S`; `Steps.lean` states what is left to the ideal world.
@@ -95,17 +95,16 @@ def wPointOf (point : List E) : Vector E wDataVars := toPoint _ (point.take 19 +
 /-- **`T`'s data point** of the copy claim's point (`tEmbedPoint` inserts the limb coordinates and `0` after `20`). -/
 def tPointOf (point : List E) : Vector E tDataVars := toPoint _ (point.take 20 ++ point.drop 23)
 
-/-- The stream the verifier reads: each root's two scalars and its answer, then the revealed values. -/
+/-- The stream the verifier reads: each root's two scalars, then the revealed values. -/
 def streamOf (wCom tCom : Commitment) (revealed : List E) : List E :=
-  [(rootHalves (digestBytes wCom.root)).1, (rootHalves (digestBytes wCom.root)).2, wCom.oodValue,
-    (rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2, tCom.oodValue] ++ revealed
+  [(rootHalves (digestBytes wCom.root)).1, (rootHalves (digestBytes wCom.root)).2,
+    (rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2] ++ revealed
 
-/-- **The proof** (`proveCellsWith`'s end): the transcript (the stream as sent: each root's 40 bytes and its answer's
-24, then the revealed values), and the three claims' bytes with their openings. -/
+/-- **The proof** (`proveCellsWith`'s end): the transcript (the stream as sent: each root's 40 bytes, then the
+revealed values), and the three claims' bytes with their openings. -/
 def proofOf (indexCom wCom tCom : Commitment) (revealed : List E) (commitments : Commitments) (claims : Claims)
     (wO iO tO : Spec.Bytes) : Proof :=
-  ⟨digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue ++ digestBytes tCom.root ++
-      Spec.elementBytes tCom.oodValue ++ revealed.flatMap Spec.elementBytes,
+  ⟨digestBytes wCom.root ++ digestBytes tCom.root ++ revealed.flatMap Spec.elementBytes,
     (claims.pcsClaims indexCom commitments).zip [wO, iO, tO]⟩
 
 /-! ## The phases as an environment's computations -/
@@ -116,20 +115,20 @@ variable (statement : Statement) (witness : Witness) (distinguisher : Security.M
 
 /-- **The first phase**: the index committed with the tree hash `H`, the padding words drawn, the columns. -/
 def prefixE : OracleComp ESpec (Option (Prover.Committed indexShapeD) × Columns) := do
-  let index ← Prover.commitH envOps.hash envOps.perm indexShapeD
+  let index ← Prover.commitH envOps.hash indexShapeD
     (toWords (deployedIndex ()).vars (deployedIndex ()).table)
   let padding ← liftE (Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount)
   return (index, columnsFrom witness padding.toArray)
 
-/-- **`α`**: the chain on the label, `W`'s root and answer absorbed, a challenge; the chain after it. -/
+/-- **`α`**: the chain on the label, `W`'s root absorbed, a challenge; the chain after it. -/
 def alphaE (indexCom wCom : Commitment) : OracleComp ESpec (E × Chain) := do
   let chain ← Chain.initWith envOps.perm (label indexCom statement)
-  (chain.absorb (digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue)).sampleWith envOps.perm
+  (chain.absorb (digestBytes wCom.root)).sampleWith envOps.perm
 
 /-- **`s`, the revealed values and the verifier's claims**, after `T`'s commitment. -/
 def claimsE (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
     OracleComp ESpec (List E × Option (Commitments × Claims)) := do
-  let (s, _) ← (chain.absorb (digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue)).sampleWith envOps.perm
+  let (s, _) ← (chain.absorb (digestBytes tCom.root)).sampleWith envOps.perm
   let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s
   let r ← verifyWith envOps.perm indexCom statement (streamOf wCom tCom revealed) (deployedIndex ()).circuit.logRows
   return (revealed, r)
@@ -160,8 +159,8 @@ section W
 
 /-- **`W`'s environment** after a first phase `start` that gives the statement, the witness and how to decide from
 the proof: `W`'s data the columns; from `W`'s commitment, `α`, `T`'s honest commitment, `s` and the claims, `W`'s
-point; from `W`'s opening, the index's opening, `T`'s honest opening, the decision. `false` if `T` is refused at every
-attempt. -/
+point; from `W`'s opening, the index's opening, `T`'s honest opening, the decision. `false` if `T`'s commitment is not
+made. -/
 noncomputable def envWWith (start : OracleComp ESpec Start) : Environment wZkLayout := do
   let (statement, witness, decide) ← start
   let (index, cols) ← prefixE witness
@@ -172,8 +171,8 @@ noncomputable def envWWith (start : OracleComp ESpec Start) : Environment wZkLay
     choosePoint := fun wCom ↦ do
       let (alpha, ch) ← alphaE statement (indexComOf index) wCom
       let data := tDataAt statement cols alpha
-      let masks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
-      match ← maskedCommitH tZkLayout envOps.hash envOps.perm (n := tDataVars) Spec.Frame.logInvRate
+      let masks ← liftE (Rpm.liftCoins (uniformTable (tDataVars + 2)))
+      match ← maskedCommitH tZkLayout envOps.hash (n := tDataVars) Spec.Frame.logInvRate
           (tWordsOf data) masks with
       | none => return (default, fun _ ↦ pure false)
       | some tCommitted =>
@@ -199,12 +198,12 @@ section T
 
 /-- **`T`'s environment** after a first phase `start` (as `envWWith`): `W`'s masks and its Merkle-lazy commitment on
 the simulator's table, `α`, `T`'s data; from `T`'s commitment, `s` and the claims, `W`'s Merkle-lazy opening at its
-point with the data's value there, the index's opening, `T`'s point; from `T`'s opening, the decision. `false` if `T`
-is refused at every attempt (by the game). -/
+point with the data's value there, the index's opening, `T`'s point; from `T`'s opening, the decision. `false` if `T`'s
+commitment is not made (by the game). -/
 noncomputable def envTWith (start : OracleComp ESpec Start) : Environment tZkLayout := do
   let (statement, witness, decide) ← start
   let (index, cols) ← prefixE witness
-  let wMasks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
+  let wMasks ← liftE (Rpm.liftCoins (uniformTable (wDataVars + 2)))
   let made ← lazyCommit envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks
   let wCommitted := made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let (alpha, ch) ← alphaE statement (indexComOf index) wCommitted.commitment
@@ -246,14 +245,14 @@ noncomputable def hybW1With : ProbComp Bool := romWorldE (envWWith start)
 
 /-- `hybW2` after a first phase. -/
 noncomputable def hybW2With : ProbComp Bool :=
-  lazyWorld true (fun n _ ↦ fakePick wZkLayout n) (envWWith start)
+  lazyWorld (fun n _ ↦ fakePick wZkLayout n) (envWWith start)
 
 /-- `hybT1` after a first phase. -/
 noncomputable def hybT1With : ProbComp Bool := romWorldE (envTWith start)
 
 /-- `hybT2` after a first phase. -/
 noncomputable def hybT2With : ProbComp Bool :=
-  lazyWorld true (fun n _ ↦ fakePick tZkLayout n) (envTWith start)
+  lazyWorld (fun n _ ↦ fakePick tZkLayout n) (envTWith start)
 
 variable (statement : Statement) (witness : Witness) (distinguisher : Security.Membership.Distinguisher)
 
@@ -262,14 +261,14 @@ noncomputable def hybW1 : ProbComp Bool := romWorldE (envW statement witness dis
 
 /-- **`W` simulated** (Merkle-lazy, on the simulator's table), `T` honest. -/
 noncomputable def hybW2 : ProbComp Bool :=
-  lazyWorld true (fun n _ ↦ fakePick wZkLayout n) (envW statement witness distinguisher)
+  lazyWorld (fun n _ ↦ fakePick wZkLayout n) (envW statement witness distinguisher)
 
 /-- **`W` simulated, `T` honest**, cut around `T`. -/
 noncomputable def hybT1 : ProbComp Bool := romWorldE (envT statement witness distinguisher)
 
 /-- **`W` and `T` simulated.** -/
 noncomputable def hybT2 : ProbComp Bool :=
-  lazyWorld true (fun n _ ↦ fakePick tZkLayout n) (envT statement witness distinguisher)
+  lazyWorld (fun n _ ↦ fakePick tZkLayout n) (envT statement witness distinguisher)
 
 end Hybrids
 

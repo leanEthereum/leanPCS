@@ -28,7 +28,7 @@ namespace LeanPcs.Zk.Masked
 variable {L : ZkLayout}
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
+  findNonceBelow_natural arrayMapM_natural claimSeedWith_natural)
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
@@ -137,11 +137,6 @@ theorem hashOnly_buildTreeH (height : Nat) (word : Word) :
   HashComp.hashOnly _ (buildTreeH_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH height word)
 
-theorem hashOnly_oodPointWith (shape : Shape) (root : Digest320) :
-    HashOnly (oodPointWith lazyOps.perm shape root) :=
-  HashComp.hashOnly _ (oodPointWith_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH shape root)
-
 theorem hashOnly_claimSeedWith (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) : HashOnly (claimSeedWith lazyOps.perm shape commitment claim) :=
   HashComp.hashOnly _ (claimSeedWith_natural (m := HashComp) (n := OracleComp LSpec)
@@ -249,15 +244,13 @@ theorem logs_rows (fuel : Nat) (opened : List (List K)) (d : LazyDriver (List E)
 /-- Planting a tree appends queries of `H` only. -/
 theorem hashOnly_plantStep (n logInvRate : Nat) : HashOnly (plantStep n logInvRate) := by
   unfold plantStep
-  exact (hashOnly_plantLevels _).bind fun _ ↦ (hashOnly_oodPointWith _ _).bind fun _ ↦
-    (hashOnly_oodPointWith _ _).bind fun _ ↦ hashOnly_pure _
+  exact hashOnly_plantLevels _
 
 /-- Starting an opening appends queries of `H` only. -/
 theorem hashOnly_openStep (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n)
     (value : E) : HashOnly (openStep L n logInvRate commitment p value) := by
   unfold openStep
-  exact (hashOnly_oodPointWith _ _).bind fun _ ↦ (hashOnly_claimSeedWith _ _ _).bind fun _ ↦
-    hashOnly_pure _
+  exact hashOnly_claimSeedWith _ _ _
 
 /-- **A move of the script in the game appends what it appends in the run of the opening.** -/
 theorem logs_gameMove_iop (choice : EnvChoice L) (mv : Move Word)
@@ -278,7 +271,7 @@ theorem logs_gameMove (choice : EnvChoice L) (q : GMove choice.n)
   | plant =>
     rw [gameMove_plant_run]
     exact ((hashOnly_plantStep _ _).bind fun _ ↦ hashOnly_pure _).mono fun _ _ _ ↦ trivial
-  | announce o =>
+  | announce =>
     rw [gameMove_announce_run]
     refine Logs.bind (logs_env _) (S := fun _ _ _ ↦ True) (fun pd ↦ ?_)
       fun _ _ _ _ _ _ ↦ trivial

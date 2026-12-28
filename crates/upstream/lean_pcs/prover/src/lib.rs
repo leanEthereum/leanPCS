@@ -11,7 +11,7 @@ use std::borrow::Cow;
 use std::mem::MaybeUninit;
 
 use fiat_shamir_prover::ProverState;
-use lean_pcs_verifier::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim, claim_seed, config, ood_point};
+use lean_pcs_verifier::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim, claim_seed, config};
 pub use pcs::ntt::hold_one_coset;
 pub use pcs::{CommitOptions, LaneShape};
 use pcs::{Oracle, PointOpening, ProverData, StackClaim, TreeHash, commit_oracle, open_points, project_claims};
@@ -57,10 +57,6 @@ pub struct CommittedOracle {
 struct Head {
     commitment: Commitment,
     config: WhirConfig,
-    /// The out-of-domain point of the commitment.
-    ood_point: Vec<F192>,
-    /// The out-of-domain claim's projection onto the table's lanes, which gave its value and serves every opening.
-    ood_projection: Vec<F192>,
     /// The number of committed words.
     len: usize,
 }
@@ -94,27 +90,14 @@ impl Committed {
     }
 
     /// The commitment whose parts [`Committed::into_parts`] gave. `words` must be the words it gave back: other words
-    /// fail a debug assertion and, in release, give openings that do not verify.
+    /// of their length give openings that do not verify.
     ///
     /// # Panics
     ///
     /// If `words` is not as long as the committed words.
     pub fn from_parts(oracle: CommittedOracle, words: Vec<F64>) -> Self {
-        oracle.head.check(&words);
+        assert_eq!(words.len(), oracle.head.len, "the committed words");
         Self { oracle, words }
-    }
-}
-
-impl Head {
-    /// Checks that `words` can be the committed words: their length, and with debug assertions their out-of-domain
-    /// projection, a sweep of them.
-    fn check(&self, words: &[F64]) {
-        assert_eq!(words.len(), self.len, "the committed words");
-        debug_assert!(
-            project_claims(words, &[], &self.config, &[point_claim(&self.ood_point, F192::ZERO)])[0]
-                == self.ood_projection,
-            "the committed words"
-        );
     }
 }
 
@@ -216,24 +199,11 @@ fn commit_words(words: &[F64], n: usize, log_inv_rate: usize, options: &CommitOp
         "a shape for each lane"
     );
     let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(words, n, log_inv_rate, options);
-    let root = Digest(oracle.root());
-    let ood_point: Vec<F192> = ood_point(n as u8, &root).into_iter().map(F192::from).collect();
-    // One sweep of the words projects the out-of-domain point onto the lanes, which gives its value.
-    let ood_projection = tracing::info_span!("OOD").in_scope(|| {
-        let claim = point_claim(&ood_point, F192::ZERO);
-        project_claims(words, oracle.shapes(), &config, &[claim])
-            .pop()
-            .expect("one projection")
-    });
-    let ood = lanes_value(&ood_point, &ood_projection);
     let head = Head {
         commitment: Commitment {
-            root,
-            ood: E::from(ood),
+            root: Digest(oracle.root()),
         },
         config,
-        ood_point,
-        ood_projection,
         len: words.len(),
     };
     CommittedOracle { head, prover: oracle }
@@ -256,7 +226,7 @@ fn lanes_value(point: &[F192], projection: &[F192]) -> F192 {
 }
 
 /// Opens the committed polynomial at `point` and returns the evaluation claim and its proof: one WHIR opening of the
-/// claim and of the commitment's out-of-domain claim, batched by a challenge. A reference to the commitment leaves it
+/// claim. A reference to the commitment leaves it
 /// for more openings, which read its words and oracle in place.
 ///
 /// # Panics
@@ -279,7 +249,6 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
 
 /// Opens the commitment at each of `points`: the proofs [`open`] gives alone, in order. The openings share their reads
 /// of the words: one sweep projects every point and gives its value, and one sweep folds the lanes of every opening.
-/// The out-of-domain claim's projection is computed once per commitment.
 ///
 /// # Panics
 ///
@@ -312,7 +281,7 @@ pub fn open_claim(committed: &Committed, claim: &PcsClaim) -> Vec<u8> {
 pub fn open_claim_parts(oracle: &CommittedOracle, words: &[F64], claim: &PcsClaim) -> Vec<u8> {
     let CommittedOracle { head, prover } = oracle;
     assert_eq!(claim.commitment, head.commitment, "a claim on this commitment");
-    head.check(words);
+    assert_eq!(words.len(), head.len, "the committed words");
     let points = [(&claim.point[..], Some(claim.value))];
     let (_, proof) = open_oracle(head, Oracle::Borrowed(prover), Cow::Borrowed(words), &points)
         .pop()
@@ -335,11 +304,9 @@ fn open_oracle(
     let Head {
         commitment,
         ref config,
-        ref ood_point,
-        ref ood_projection,
         ..
     } = *head;
-    let n = ood_point.len();
+    let n = config.log_n;
     let field_points: Vec<Vec<F192>> = points
         .iter()
         .map(|(point, _)| {
@@ -351,7 +318,6 @@ fn open_oracle(
     let swept: Vec<StackClaim> = field_points.iter().map(|p| point_claim(p, F192::ZERO)).collect();
     let projections =
         tracing::info_span!("Project").in_scope(|| project_claims(&words, oracle.shapes(), config, &swept));
-    let ood_claim = point_claim(ood_point, F192::from(commitment.ood));
     let mut claims = Vec::with_capacity(points.len());
     let mut openings = Vec::with_capacity(points.len());
     for ((&(point, given), field_point), projection) in points.iter().zip(&field_points).zip(&projections) {
@@ -364,13 +330,11 @@ fn open_oracle(
             value: E::from(value),
         };
         let [iv, public_input] = claim_seed(&claim).map(|half| half.words());
-        let mut ps = ProverState::new(iv, public_input);
-        let epsilon = ps.sample();
         openings.push(PointOpening {
-            ps,
-            claims: vec![point_claim(field_point, value), ood_claim.clone()],
-            scalars: vec![F192::ONE, epsilon],
-            projections: vec![projection, ood_projection],
+            ps: ProverState::new(iv, public_input),
+            claims: vec![point_claim(field_point, value)],
+            scalars: vec![F192::ONE],
+            projections: vec![projection],
         });
         claims.push(claim);
     }

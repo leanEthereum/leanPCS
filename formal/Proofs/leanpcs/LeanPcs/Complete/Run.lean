@@ -6,12 +6,12 @@ public import LeanPcs.OpenPruned
 /-!
 # The prover's run, cut at its hashes
 
-The honest opening hashes (the trees of the levels, the claim's digest, the out-of-domain point)
-and runs the duplex (the challenges, the grinds) over one permutation. The transfer to the
-random-oracle model wants the two apart, so the run is taken twice:
+The honest opening hashes (the trees of the levels, the claim's digest) and runs the duplex (the
+challenges, the grinds) over one permutation. The transfer to the random-oracle model wants the two
+apart, so the run is taken twice:
 
 * `runFromLog`, `proveLog`: the prover's run and the opening, which also return what they
-  hashed (`Hints`): the out-of-domain point, the claim's digest and the roots of the trees built.
+  hashed (`Hints`): the claim's digest and the roots of the trees built.
   Their first component is the statement's `Prover.runFrom` and `Prover.prove` (`fst_runFromLog`,
   `fst_proveLog`).
 * `grindRun`: the prover's run with the roots given. It calls the permutation for the duplex and
@@ -30,10 +30,9 @@ open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 
-/-- **What the honest opening hashes**: the out-of-domain point, the digest of the claim's bytes
-and the roots of the trees it builds, in order. -/
+/-- **What the honest opening hashes**: the digest of the claim's bytes and the roots of the trees
+it builds, in order. -/
 structure Hints where
-  ood : List E
   digest : Digest320
   roots : List Digest320
 
@@ -84,18 +83,16 @@ def seedOf (digest : Digest320) : M KeccakState :=
 def proveLog {shape : Shape} (committed : Prover.Committed shape) (point : Vector E shape.n)
     (fuel : Nat) : M (Option Proof × Hints) :=
   match ladder shape.n shape.logInvRate with
-  | none => pure (none, ⟨[], default, []⟩)
+  | none => pure (none, ⟨default, []⟩)
   | some levels => do
     let claim := committed.claimAt point
-    let oodPoint ← oodPointWith π shape committed.commitment.root
     let digest ← shake256_320With π (claimBytes shape committed.commitment claim)
     let seed ← seedOf π digest
-    let verifier :=
-      Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
-    let prover := Prover.proveWhir levels shape.n committed.words.toArray point.toList oodPoint
+    let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
+    let prover := Prover.proveWhir levels shape.n committed.words.toArray point.toList
     let r ← runFromLog π fuel verifier (some prover) ⟨seed, [], none⟩
       [(committed.tree, shape.lanes)]
-    pure (r.1, ⟨oodPoint, digest, r.2⟩)
+    pure (r.1, ⟨digest, r.2⟩)
 
 /-- **The prover's run with the roots given**: the moves of `Prover.runFrom`, a commitment
 taking the next root of `roots`, no tree built. Whether every proof-of-work search found a nonce
@@ -230,8 +227,8 @@ theorem proveLog_natural {shape : Shape} (committed : Prover.Committed shape)
   unfold proveLog
   split
   · exact hpure _
-  · simp only [hbind, hpure, seedOf, oodPointWith_natural φ hpure hbind,
-      shake256_320With_natural φ hpure hbind, runFromLog_natural φ hpure hbind]
+  · simp only [hbind, hpure, seedOf, shake256_320With_natural φ hpure hbind,
+      runFromLog_natural φ hpure hbind]
 
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with `grindRun`. -/

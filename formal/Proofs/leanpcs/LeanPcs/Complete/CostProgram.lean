@@ -251,15 +251,15 @@ end Whir
 
 /-! ## The levels of a valid shape -/
 
-/-- Whether the levels of `(n, logInvRate)` are admitted at height `36` and cost, with the
-batching challenge, at most `2^20` quarters. -/
+/-- Whether the levels of `(n, logInvRate)` are admitted at height `36` and cost at most `2^20`
+quarters. -/
 def pcsCheck (n logInvRate : ℕ) : Bool :=
   match ladder n logInvRate with
   | some levels =>
-    pcsHeightsLE 36 n levels && pcsDepthsLE n levels && decide (4 + pcsCost 36 n levels ≤ 2 ^ 20)
+    pcsHeightsLE 36 n levels && pcsDepthsLE n levels && decide (pcsCost 36 n levels ≤ 2 ^ 20)
   | none => false
 
-/-- **The levels of every valid shape are admitted and cost at most `2^20 - 4`.** -/
+/-- **The levels of every valid shape are admitted and cost at most `2^20`.** -/
 theorem pcsCheck_of_valid {shape : Shape} (h : shape.Valid) :
     pcsCheck shape.n shape.logInvRate = true := by
   have key : ∀ n < maxVariables + 1, ∀ r < 5, Shape.Valid ⟨n, r⟩ → pcsCheck n r = true := by

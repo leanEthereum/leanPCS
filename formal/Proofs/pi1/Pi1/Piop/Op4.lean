@@ -10,9 +10,9 @@ public import Pi1.Piop.Sound3
 
 **`rec4Rounds κ nV np`**: round `0` (`C1`'s root, then its values; `c, β, γ` and the zerocheck's first coordinate
 `c'`: four challenges); Flock's rounds between (**`kRoundsMid κ`**: the skip's, the zerocheck's `14 + κ`, `v_a, v_b`
-and `α`, the lincheck's `11`); `C2`'s round (the `64` slices and the out-of-domain answer; `t` and the ring map's
-`f_0 … f_3`); the values' round (`ρ`, `λ`, `f_4`, `f_5`); the batch's `np` pair rounds and its last plain round. Round
-`0`'s number of values `n0` is a parameter (`7` in `Spec.Pi1`: the six row counts and the answer).
+and `α`, the lincheck's `11`); `C2`'s round (the `64` slices; `t` and the ring map's `f_0 … f_3`); the values' round
+(`ρ`, `λ`, `f_4`, `f_5`); the batch's `np` pair rounds and its last plain round. Round `0`'s number of values `n0` is a
+parameter (`6` in `Spec.Pi1`: the six row counts).
 
 **The opened transcript as π1-rec3's** (`opT κ q`): round `0` split in two (`c, β, γ`; Flock's first round `c'`),
 `C2`'s and the values' rounds split into Flock's last round (the slices, `f_0 … f_5`) and π1-rec3's two.
@@ -35,7 +35,7 @@ theorem length_kRoundsMid (κ : ℕ) : (kRoundsMid κ).length = 27 + κ := by
 
 /-- **π1-rec4's rounds**, round `0` with `n0` values. -/
 def rec4Rounds (n0 κ nV np : ℕ) : List RoundSpec :=
-  [⟨true, n0, 3⟩] ++ kRoundsMid κ ++ [⟨true, 65, 4⟩, ⟨false, nV, 3⟩] ++ List.replicate np ⟨false, 8, 0⟩ ++
+  [⟨true, n0, 3⟩] ++ kRoundsMid κ ++ [⟨true, 64, 4⟩, ⟨false, nV, 3⟩] ++ List.replicate np ⟨false, 8, 0⟩ ++
     [⟨false, 2, 0⟩]
 
 /-- `rec4Rounds` has `31 + κ + np` rounds. -/

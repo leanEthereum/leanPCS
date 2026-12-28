@@ -10,7 +10,7 @@
 //! The tests check the document's construction (Lemma 3) on real WHIR encodings: the rows a plain opening shows and
 //! its first six round polynomials are section 1's, and for a data difference `δ` with `δ(p) = 0` the construction
 //! gives a mask difference `ρ` with `V(embed(δ) + ρ) = 0`. The PCS is leanPCS ([`crate::lean_pcs`]): the openings,
-//! and the first-level query counts `|Q|` the constructions stay inside (`289` at `2^28` words, so `r = 9`). Section 4
+//! and the first-level query counts `|Q|` the constructions stay inside (`345`, so `r = 9`). Section 4
 //! of the tests (adopted from the adversarial review of the switch to leanPCS) checks the constructions at v5z's
 //! smallest sizes, the whole opening (every message, root, grind and row equal at the same coins, only level 0's
 //! sibling digests differing), that an unopened row's first sponge block is free given the view, and, ignored, the
@@ -74,10 +74,11 @@ pub fn partner_masked(g: usize) -> bool {
 }
 
 /// The short masks' run for a table of `n` variables opened once by leanPCS: `2^(r+3)` in-lane positions,
-/// `2^r >= |Q| + 2` with `|Q|` the first level's queries (`docs/membership.md`, one out-of-domain answer): `2^12`
-/// at `n = 24 .. 28`.
+/// `2^r > |Q|` with `|Q|` the first level's queries (`docs/membership.md`: room to interpolate the opened rows and one
+/// more, an unopened row's; the constructions use `2^r` of the `2^(r+3)`, the rest a margin): `2^12` at `n = 18 .. 32`
+/// (`|Q| = 345`).
 pub fn short_run(n: usize) -> usize {
-    let r = (crate::lean_pcs::first_level_queries(n) + 2)
+    let r = (crate::lean_pcs::first_level_queries(n) + 1)
         .next_power_of_two()
         .trailing_zeros() as usize;
     1 << (r + 3)
@@ -86,11 +87,11 @@ pub fn short_run(n: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lean_pcs::{commit, first_level_queries, ood_point, open, seed, verify_claim};
+    use crate::lean_pcs::{commit, first_level_queries, open, seed, verify_claim};
+    use crate::test_whir::{encoded_rows, eq_bits, eq_table as build_eq_table_ext};
     use crate::{LANE_FOLD, LOG_INV_RATE, evaluate};
     use leanvm_verifier as verifier;
     use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
-    use crate::test_whir::{eq_bits, eq_table as build_eq_table_ext, encoded_rows};
 
     // ---------------------------------------------------------------------------------------------------------
     // Small fields and linear algebra.
@@ -344,13 +345,10 @@ mod tests {
 
     /// Section 1's round polynomials `S_1 .. S_6` (coefficients `c0, c1, c2`) of `Σ_c γ_c eq(c, ·) f` over the lane
     /// bits, folded in order by `alpha`.
-    fn level0_rounds(table: &[F64], n: usize, weights: &[(F192, &[F192])], alpha: &[F192]) -> Vec<[F192; 3]> {
+    fn level0_rounds(table: &[F64], n: usize, point: &[F192], alpha: &[F192]) -> Vec<[F192; 3]> {
         let d = in_lane(n);
-        // Per claim: eq(c^lane, ·) and φ_c over the 64 lanes, as tables folded bit 0 first.
-        let mut tabs: Vec<(F192, Vec<F192>, Vec<F192>)> = weights
-            .iter()
-            .map(|&(g, c)| (g, build_eq_table_ext(&c[d..]), phi(table, n, &c[..d])))
-            .collect();
+        // eq(c^lane, ·) and φ_c over the 64 lanes, as tables folded bit 0 first.
+        let (mut e, mut f) = (build_eq_table_ext(&point[d..]), phi(table, n, &point[..d]));
         let fold = |t: &[F192], r: F192| -> Vec<F192> {
             (0..t.len() / 2)
                 .map(|u| t[2 * u] * (F192::ONE + r) + t[2 * u + 1] * r)
@@ -360,20 +358,16 @@ mod tests {
         let mut out = Vec::new();
         for &a in alpha.iter().take(LANE_FOLD) {
             let at = |y: F192| -> F192 {
-                tabs.iter().fold(F192::ZERO, |acc, (g, e, f)| {
-                    let (e, f) = (fold(e, y), fold(f, y));
-                    acc + *g * e.iter().zip(&f).fold(F192::ZERO, |s, (&x, &z)| s + x * z)
-                })
+                let (e, f) = (fold(&e, y), fold(&f, y));
+                e.iter().zip(&f).fold(F192::ZERO, |s, (&x, &z)| s + x * z)
             };
             let (s0, s1, sg) = (at(F192::ZERO), at(F192::ONE), at(gy));
             // S(Y) = c0 + c1 Y + c2 Y^2 through (0, s0), (1, s1), (g, sg).
             let c12 = s1 + s0;
             let c2 = (sg + s0 + c12 * gy) * (gy * gy + gy).inv();
             out.push([s0, c12 + c2, c2]);
-            for t in &mut tabs {
-                t.1 = fold(&t.1, a);
-                t.2 = fold(&t.2, a);
-            }
+            e = fold(&e, a);
+            f = fold(&f, a);
         }
         out
     }
@@ -395,7 +389,7 @@ mod tests {
         result
     }
 
-    /// The tests' table: `2^20` words, room at leanPCS's `|Q| ≈ 287` for the constructions' high parts.
+    /// The tests' table: `2^20` words, room at leanPCS's `|Q| = 345` for the constructions' high parts.
     const N: usize = 20;
 
     fn random_k(rng: &mut StdRng) -> F64 {
@@ -527,8 +521,8 @@ mod tests {
         let proof = open(&committed, &claim);
         verify_claim(&claim, &proof).expect("the opening verifies");
 
-        // Replay level 0 (leanPCS's `verify_folds`, then `verify_whir`'s first level): `ε`, each round's message, its
-        // grind and its challenge; level 1's root, out-of-domain sample and answer, the grind, the queries, `λ`.
+        // Replay level 0 (leanPCS's `verify_folds`, then `verify_whir`'s first level): each round's message, its grind
+        // and its challenge; level 1's root, out-of-domain sample and answer, the grind, the queries, `λ`.
         let [iv, public_input] = seed(&claim).map(|w| {
             let mut d = [0u8; 32];
             for (k, word) in w.iter().enumerate() {
@@ -537,8 +531,7 @@ mod tests {
             verifier::Digest(d)
         });
         let mut tr = verifier::Transcript::new(&proof, iv, public_input, true);
-        let epsilon = F192::from(tr.sample());
-        let target = claim.value + epsilon * claim.ood;
+        let target = claim.value;
         let to_v = verifier::E::from;
         let fold_bits = crate::lean_pcs::config(N).fold_grinding_bits[0];
         let mut polys = Vec::new();
@@ -585,9 +578,8 @@ mod tests {
                 );
             }
         }
-        // The round polynomials: S_1 .. S_6 of eq(P, ·) + ε eq(z, ·).
-        let z = ood_point(N, &claim.root);
-        let ours = level0_rounds(&table, N, &[(F192::ONE, &point), (epsilon, &z)], &alpha);
+        // The round polynomials: S_1 .. S_6 of eq(P, ·).
+        let ours = level0_rounds(&table, N, &point, &alpha);
         for (i, (mine, theirs)) in ours.iter().zip(&polys).enumerate() {
             let theirs: Vec<F192> = theirs.iter().map(|&x| F192::from(x)).collect();
             assert_eq!(mine.to_vec(), theirs, "round {}", i + 1);
@@ -600,8 +592,6 @@ mod tests {
     /// The view's linear part at fixed coins, for the construction's checks.
     struct Coins {
         alpha: Vec<F192>,
-        /// The out-of-domain points (one in `pcs_claim`, two in the EIP draft).
-        z: Vec<Vec<F192>>,
         point: Vec<F192>,
         /// Distinct query positions.
         queries: Vec<usize>,
@@ -612,12 +602,12 @@ mod tests {
 
     /// Lemma 3: `Δ = embed(δ) + ρ` with `V(Δ) = 0`, for `δ(p) = 0`, `ρ` in the lanes of `sup` alone (Lemma 3' of
     /// `docs/membership.md` for the pruned support): stage 1's basis among the dense partner lanes, the claim's moves
-    /// in the masked partner lanes, stage 2 and 3 in the lanes not zero.
+    /// in the masked partner lanes, stage 2 in the lanes not zero.
     fn cancel(delta: &[F64], c: &Coins, sup: &Support) -> Vec<F64> {
         let n = delta.len().trailing_zeros() as usize + 2;
         let d = in_lane(n);
         let half = 1usize << (d - 1);
-        let (alpha, z, point) = (&c.alpha, &c.z, &c.point);
+        let (alpha, point) = (&c.alpha, &c.point);
         let one = F192::ONE;
         let mut t = vec![F64::ZERO; 1 << n];
         for (j, &w) in delta.iter().enumerate() {
@@ -758,102 +748,10 @@ mod tests {
             }
         }
 
-        // Stage 3: (Z) at every out-of-domain point, by ν ⊗ G with ν ∈ N_α and G = U ⊗ V vanishing on the
-        // queries: per point k, λ_{s,k} solves (Z) at R^{z_k}_0 .. R^{z_k}_5; then one G per lane s with
-        // (1 + z_k^h) G(z_k^{x'}) = λ_{s,k} for every k.
-        let nu_s = |s: usize| -> Vec<F64> {
-            let mut v = vec![F64::ZERO; 64];
-            v[s] = F64::ONE;
-            for (i, k) in ks.of(c_s[s]).into_iter().enumerate() {
-                v[basis_s[i]] += k;
-            }
-            v
-        };
-        let free_s: Vec<usize> = lanes.iter().copied().filter(|s| !basis_s.contains(s)).collect();
-        let lams: Vec<Vec<F192>> = z
-            .iter()
-            .map(|zk| {
-                let rz: Vec<Vec<F192>> = (0..6).map(|j| [&alpha[..j], &zk[d + j..]].concat()).collect();
-                let phi_z = phi(&t, n, &zk[..d]);
-                let rhs: Vec<F192> = rz.iter().map(|r| ml_e(&phi_z, r)).collect();
-                let m: Vec<Vec<F192>> = rz
-                    .iter()
-                    .map(|r| {
-                        let eq = build_eq_table_ext(r);
-                        free_s
-                            .iter()
-                            .map(|&s| {
-                                let nu = nu_s(s);
-                                (0..64).fold(F192::ZERO, |acc, v| acc + eq[v].mul_base(nu[v]))
-                            })
-                            .collect()
-                    })
-                    .collect();
-                solve_any(m, rhs, free_s.len()).expect("(N5): R^z_0 .. R^z_5 independent modulo α's conjugates")
-            })
-            .collect();
-        // U: degree < 2^r, vanishing on the queries, U(z_{k,lo}) != 0 for every k.
-        let r = (q + 1).next_power_of_two().trailing_zeros() as usize;
-        assert!(
-            r < d - 1 && 3 * z.len() <= 1 << (d - 1 - r),
-            "room for the high part: 3 K-equations an answer"
-        );
-        let umat: Vec<Vec<F64>> = (0..q)
-            .map(|k| {
-                (0..1usize << r)
-                    .map(|j| {
-                        (0..r)
-                            .filter(|b| (j >> b) & 1 == 1)
-                            .fold(F64::ONE, |acc, b| acc * ws[k][b])
-                    })
-                    .collect()
-            })
-            .collect();
-        let u = kernel(umat, 1 << r)
-            .into_iter()
-            .find(|u| z.iter().all(|zk| ml_k(u, &zk[..r]) != F192::ZERO))
-            .expect("(N4): some U with U(z_lo) != 0");
-        // V: its K-coordinates on the high indices, solving `V(z_{k,hi}) = target_k` for every k (3m K-equations).
-        let hi = d - 1 - r;
-        let eq_hi: Vec<Vec<F192>> = z.iter().map(|zk| build_eq_table_ext(&zk[r..d - 1])).collect();
-        let solve_v = |targets: &[F192]| -> Vec<F64> {
-            let rows: Vec<Vec<F64>> = (0..z.len())
-                .flat_map(|k| (0..3).map(move |c| (k, c)))
-                .map(|(k, c)| (0..1usize << hi).map(|j| coords(eq_hi[k][j])[c]).collect())
-                .collect();
-            let rhs: Vec<F64> = targets.iter().flat_map(|&t| coords(t)).collect();
-            solve_any(rows, rhs, 1 << hi).expect("(N4): V's evaluations onto E^m")
-        };
-        for (fi, &s0) in free_s.iter().enumerate() {
-            if lams.iter().all(|l| l[fi] == F192::ZERO) {
-                continue;
-            }
-            let targets: Vec<F192> = z
-                .iter()
-                .zip(&lams)
-                .map(|(zk, l)| l[fi] * ((one + zk[d - 1]) * ml_k(&u, &zk[..r])).inv())
-                .collect();
-            let v = solve_v(&targets);
-            let nu = nu_s(s0);
-            for s in 0..64 {
-                if nu[s] == F64::ZERO {
-                    continue;
-                }
-                for (jh, &vj) in v.iter().enumerate() {
-                    if vj == F64::ZERO {
-                        continue;
-                    }
-                    for (jl, &uj) in u.iter().enumerate() {
-                        let x = jl + (jh << r);
-                        t[at(s, x)] += nu[s] * vj * uj;
-                    }
-                }
-            }
-        }
         t
     }
 
-    fn coins(rng: &mut StdRng, n: usize, q: usize, m: usize) -> Coins {
+    fn coins(rng: &mut StdRng, n: usize, q: usize) -> Coins {
         let d = in_lane(n);
         let p = (0..n - 2).map(|_| rng.random()).collect::<Vec<F192>>();
         let mut queries = Vec::new();
@@ -863,12 +761,8 @@ mod tests {
                 queries.push(pi);
             }
         }
-        let z = (0..m)
-            .map(|_| (0..n).map(|_| rng.random()).collect::<Vec<F192>>())
-            .collect();
         Coins {
             alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
-            z,
             point: embed_point(&p),
             queries,
             moved: None,
@@ -888,27 +782,26 @@ mod tests {
         delta
     }
 
-    /// Lemma 3 on random coins and data differences, with one out-of-domain point (as `pcs_claim`) and two (as the
-    /// EIP draft): `ρ` is on the random part, and `V(embed(δ) + ρ) = 0`: `f_1 = 0`, the rows at the queries are zero
-    /// (by the PCS's own encoding), the six round polynomials of each claim's part (so for every combination) and
-    /// the answers zero.
+    /// Lemma 3 on random coins and data differences: `ρ` is on the random part, and `V(embed(δ) + ρ) = 0`: `f_1 = 0`,
+    /// the rows at the queries are zero (by the PCS's own encoding), the claim's six round polynomials and its value
+    /// zero.
     #[test]
     fn the_construction_cancels_the_view() {
-        check_cancellation(N, &[(100, 1), (101, 1), (102, 2), (103, 2)]);
+        check_cancellation(N, &[100, 101]);
     }
 
     /// [`the_construction_cancels_the_view`] at the size of the membership witness table masked (`2^26` words).
     #[test]
     #[ignore = "a 2^26-word table: cargo test --release -p pcs_claim --lib -- --ignored mask"]
     fn the_construction_cancels_the_view_at_w_size() {
-        check_cancellation(26, &[(200, 1), (201, 2)]);
+        check_cancellation(26, &[200]);
     }
 
     /// Lemma 3' (`docs/membership.md`): the construction inside `W`'s pruned support, ten partner lanes of 32.
     #[test]
     fn the_pruned_construction_cancels_the_view() {
-        check_cancellation_in(N, &[(110, 1), (111, 1), (112, 2), (113, 2)], &Support::pruned_w());
-        check_cancellation_in(18, &[(114, 1)], &Support::pruned_w());
+        check_cancellation_in(N, &[110, 111], &Support::pruned_w());
+        check_cancellation_in(18, &[114], &Support::pruned_w());
     }
 
     /// Negative controls: the claim's five moves need eight partner groups whose points separate (`docs/membership.md`).
@@ -922,7 +815,7 @@ mod tests {
             short: vec![4],
             a0: (0..32).collect(),
         };
-        check_cancellation_in(N, &[(120, 1)], &sup);
+        check_cancellation_in(N, &[120], &sup);
     }
 
     /// Eight partner groups not a cube (`{0, 1, 2, 3, 4, 8, 16, 17}`): the construction succeeds at random coins, but
@@ -935,13 +828,13 @@ mod tests {
             short: vec![4, 8, 16, 17],
             a0: (0..32).collect(),
         };
-        check_cancellation_in(N, &[(122, 1), (123, 1)], &sup);
+        check_cancellation_in(N, &[122, 123], &sup);
         let sup = Support {
             dense: PARTNER_DENSE.to_vec(),
             short: vec![4, 8, 16, 17],
             a0: (0..=24).collect(),
         };
-        check_kernel_cancellation_in(20, &[(124, 1)], partner_constants(), &[0, 1, 2], &sup);
+        check_kernel_cancellation_in(20, &[124], partner_constants(), &[0, 1, 2], &sup);
     }
 
     /// See [`five_partner_groups_are_too_few`].
@@ -953,29 +846,24 @@ mod tests {
             short: vec![4, 5, 6, 7],
             a0: (0..32).collect(),
         };
-        check_cancellation_in(N, &[(121, 1)], &sup);
+        check_cancellation_in(N, &[121], &sup);
     }
 
     /// [`the_pruned_construction_cancels_the_view`] at `W`'s size (`2^26` words).
     #[test]
     #[ignore = "a 2^26-word table: cargo test --release -p pcs_claim --lib -- --ignored pruned"]
     fn the_pruned_construction_cancels_the_view_at_w_size() {
-        check_cancellation_in(26, &[(210, 1), (211, 2)], &Support::pruned_w());
+        check_cancellation_in(26, &[210], &Support::pruned_w());
     }
 
-    fn check_cancellation(n: usize, cases: &[(u64, usize)]) {
-        check_cancellation_in(n, cases, &Support::full_w());
+    fn check_cancellation(n: usize, seeds: &[u64]) {
+        check_cancellation_in(n, seeds, &Support::full_w());
     }
 
     /// `ρ` in `W`'s mask space of `sup` (`docs/membership.md`): zero in the lanes `sup` leaves zero; at `h = 0`
     /// only below the short run; at `h = 1` of a short partner lane only below [`H_RUN`]; the data untouched.
     fn assert_in_w_masks(t: &[F64], delta: &[F64], n: usize, sup: &Support) {
-        assert_in_w_masks_at(t, delta, n, sup, short_run(n));
-    }
-
-    /// [`assert_in_w_masks`] with the `h = 0` run `run` (`short_run(n)` for one out-of-domain answer, four times it
-    /// for two, `docs/membership.md`).
-    fn assert_in_w_masks_at(t: &[F64], delta: &[F64], n: usize, sup: &Support, run: usize) {
+        let run = short_run(n);
         let d = in_lane(n);
         let half = 1usize << (d - 1);
         let lanes = sup.lanes();
@@ -1001,46 +889,26 @@ mod tests {
         }
     }
 
-    fn check_cancellation_in(n: usize, cases: &[(u64, usize)], sup: &Support) {
+    fn check_cancellation_in(n: usize, seeds: &[u64], sup: &Support) {
         let q = first_level_queries(n);
         let d = in_lane(n);
-        for &(seed, m) in cases {
+        for &seed in seeds {
             let mut rng = StdRng::seed_from_u64(seed);
-            let c = coins(&mut rng, n, q, m);
+            let c = coins(&mut rng, n, q);
             let p_data: Vec<F192> = [&c.point[..d - 1], &c.point[d + 1..]].concat();
             let delta = null_difference(&mut rng, n, &p_data);
             let t = cancel(&delta, &c, sup);
 
             // ρ is on the random part, in sup's masks.
-            assert_in_w_masks_at(&t, &delta, n, sup, short_run(n) << (2 * (m - 1)));
-            // f_1 = 0.
-            let c_s: Vec<F192> = (0..64).map(|s| eq_bits(&c.alpha, s)).collect();
-            for x in 0..1usize << d {
-                let f1 = (0..64).fold(F192::ZERO, |acc, s| acc + c_s[s].mul_base(t[(s << d) | x]));
-                assert_eq!(f1, F192::ZERO, "f_1 at {x}");
-            }
-            // The rows at the queries, by the PCS's encoding.
-            let rows = encoded_rows(&t, n, &c.queries);
-            assert!(
-                rows.iter().flatten().all(|&w| w == F64::ZERO),
-                "every opened row is zero"
-            );
-            // The six round polynomials of each claim's part, and the answers.
-            for point in std::iter::once(&c.point).chain(&c.z) {
-                for (i, s) in level0_rounds(&t, n, &[(F192::ONE, &point[..])], &c.alpha)
-                    .iter()
-                    .enumerate()
-                {
-                    assert_eq!(*s, [F192::ZERO; 3], "round {}", i + 1);
-                }
-                assert_eq!(evaluate(&t, point), F192::ZERO, "the claim and the answers");
-            }
+            assert_in_w_masks(&t, &delta, n, sup);
+            // The view: f_1, the rows at the queries (by the PCS's encoding), the claim's round polynomials and value.
+            view_is_cancelled(&t, n, &c.alpha, &c.point, &encoded_rows(&t, n, &c.queries));
         }
     }
 
-    /// Why the partner lanes: with the data in every lane (no `a`), round 1 at `Y = 1 + z^lane_0` is the claim's
-    /// part alone (`eq(z_0, 1 + z_0) = 0`), which no `h = 0` half reaches: two data with the same claim value give
-    /// different values there, whatever the masks.
+    /// Why the partner lanes: with the data in every lane (no `a`), round 1's polynomial reads the data alone (the
+    /// claim's point has `h = 1`, so no `h = 0` half reaches it): two data with the same claim value give different
+    /// polynomials, whatever the masks.
     #[test]
     fn without_partner_lanes_round_1_leaks() {
         let mut rng = StdRng::seed_from_u64(7);
@@ -1049,9 +917,7 @@ mod tests {
         let half = 1usize << (d - 1);
         let mut point = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
         point[d - 1] = F192::ONE;
-        let z = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
         let alpha = (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>();
-        let lambda = rng.random::<F192>();
         // Data (2^(n-1) words) at h = 1 of every lane; masks at h = 0.
         let place = |data: &[F64], rng: &mut StdRng| -> Vec<F64> {
             let mut t: Vec<F64> = (0..1usize << n).map(|_| random_k(rng)).collect();
@@ -1070,19 +936,15 @@ mod tests {
             delta[idx[i]] += k;
         }
         let data2: Vec<F64> = data1.iter().zip(&delta).map(|(&a, &b)| a + b).collect();
-        let round1_at = |t: &[F64]| -> F192 {
-            let s = level0_rounds(t, n, &[(F192::ONE, &z), (lambda, &point)], &alpha)[0];
-            let y = F192::ONE + z[d];
-            s[0] + s[1] * y + s[2] * y * y
-        };
+        let round1 = |t: &[F64]| level0_rounds(t, n, &point, &alpha)[0];
         let (t1, t1b, t2) = (
             place(&data1, &mut rng),
             place(&data1, &mut rng),
             place(&data2, &mut rng),
         );
         assert_eq!(evaluate(&t1, &point), evaluate(&t2, &point), "the same claim value");
-        assert_eq!(round1_at(&t1), round1_at(&t1b), "the masks do not reach it");
-        assert_ne!(round1_at(&t1), round1_at(&t2), "the data does");
+        assert_eq!(round1(&t1), round1(&t1b), "the masks do not reach it");
+        assert_ne!(round1(&t1), round1(&t2), "the data does");
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -1278,7 +1140,6 @@ mod tests {
 
     struct KCoins {
         alpha: Vec<F192>,
-        z: Vec<Vec<F192>>,
         point: Vec<F192>,
         queries: Vec<usize>,
         /// As [`Coins::moved`].
@@ -1290,11 +1151,11 @@ mod tests {
     /// `N_κ` is `κ` alone in either lane (`κ ∈ K^4` the `K`-relation of `e_P = eq(P^f, ·)`), invisible to every
     /// point whose in-lane fixed coordinates are `P`'s; `N'` (three directions) is the rest. Stage 1 (`N'`, Lemma 3's
     /// `S`): `f_1 ≡ 0` modulo `E κ`, then the claim's points `R_1 .. R_5`; stage 2 (`N_κ`, Lemma 3's `A`): every row,
-    /// and `f_1`'s `κ`-part; stage 3 (`N_κ ⊗ G`): the answers' points.
+    /// and `f_1`'s `κ`-part.
     ///
     /// `sup` restricts `ρ` to its lanes (Lemma 6' of `docs/membership.md` for the pruned support): `G_b` among the
     /// dense groups, the claim's moves in the masked partner groups, stage 2's basis lanes in the dense groups (whose
-    /// masks are dense: they solve the dense `φ`), stage 3 in the lanes not zero.
+    /// masks are dense: they solve the dense `φ`).
     fn cancel_kernel(delta: &[F64], c: &KCoins, sup: &Support) -> Vec<F64> {
         let n = delta.len().trailing_zeros() as usize;
         let d = in_lane(n);
@@ -1458,11 +1319,8 @@ mod tests {
                 a + x * kappa[f]
             })
         };
-        let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
-        assert!(
-            r < xb && 3 * c.z.len() <= 1 << (xb - r),
-            "room for the high part: 3 K-equations an answer"
-        );
+        let r = q.next_power_of_two().trailing_zeros() as usize;
+        assert!(r <= xb, "room to interpolate the rows");
         let vand: Vec<Vec<F64>> = (0..q)
             .map(|k| {
                 (0..1usize << r)
@@ -1505,86 +1363,15 @@ mod tests {
             }
         }
 
-        // Stage 3: the answers' points R^z_0 .. R^z_5, by ν ⊗ G ⊗ κ, ν ∈ N_α, G vanishing on the queries (N4, N5),
-        // the effect scaled by ⟨e_z, κ⟩ (nonzero for z outside a curve).
-        let nu_s = |s: usize| -> Vec<F64> {
-            let mut v = vec![F64::ZERO; 64];
-            v[s] = F64::ONE;
-            for (i, k) in kb.of(cu[s]).into_iter().enumerate() {
-                v[bl[i]] += k;
-            }
-            v
-        };
-        let free_s: Vec<usize> = lanes.iter().copied().filter(|s| !bl.contains(s)).collect();
-        let z = &c.z;
-        let lams: Vec<Vec<F192>> = z
-            .iter()
-            .map(|zk| {
-                let rz: Vec<Vec<F192>> = (0..6).map(|j| [&alpha[..j], &zk[d + j..]].concat()).collect();
-                let phi_z = phi(&t, n, &zk[..d]);
-                let rhs: Vec<F192> = rz.iter().map(|rp| ml_e(&phi_z, rp)).collect();
-                let m: Vec<Vec<F192>> = rz
-                    .iter()
-                    .map(|rp| {
-                        let eq = build_eq_table_ext(rp);
-                        free_s
-                            .iter()
-                            .map(|&s| {
-                                let nu = nu_s(s);
-                                (0..64).fold(F192::ZERO, |a, v| a + eq[v].mul_base(nu[v]))
-                            })
-                            .collect()
-                    })
-                    .collect();
-                solve_any(m, rhs, free_s.len()).expect("(N5)")
-            })
-            .collect();
-        let u = kernel(vand, 1 << r)
-            .into_iter()
-            .find(|u| z.iter().all(|zk| ml_k(u, &zk[..r]) != F192::ZERO))
-            .expect("(N4): some U with U(z_lo) != 0");
-        let hi = xb - r;
-        let eq_hi: Vec<Vec<F192>> = z.iter().map(|zk| build_eq_table_ext(&zk[r..xb])).collect();
-        let solve_v = |targets: &[F192]| -> Vec<F64> {
-            let rows_v: Vec<Vec<F64>> = (0..z.len())
-                .flat_map(|k| (0..3).map(move |cc| (k, cc)))
-                .map(|(k, cc)| (0..1usize << hi).map(|j| coords(eq_hi[k][j])[cc]).collect())
-                .collect();
-            let rhs: Vec<F64> = targets.iter().flat_map(|&tg| coords(tg)).collect();
-            solve_any(rows_v, rhs, 1 << hi).expect("(N4): V's evaluations onto E^m")
-        };
-        for (fi, &s0) in free_s.iter().enumerate() {
-            if lams.iter().all(|l| l[fi] == F192::ZERO) {
-                continue;
-            }
-            let targets: Vec<F192> = z
-                .iter()
-                .zip(&lams)
-                .map(|(zk, l)| {
-                    let ez = e_of(&zk[d - 2..d]);
-                    let zk_kappa = (0..4).fold(F192::ZERO, |a, f| a + ez[f].mul_base(kappa[f]));
-                    l[fi] * (zk_kappa * ml_k(&u, &zk[..r])).inv()
-                })
-                .collect();
-            let v = solve_v(&targets);
-            let nu = nu_s(s0);
-            for s in (0..64).filter(|&s| nu[s] != F64::ZERO) {
-                for (jh, &vj) in v.iter().enumerate().filter(|(_, v)| **v != F64::ZERO) {
-                    for (jl, &uj) in u.iter().enumerate().filter(|(_, u)| **u != F64::ZERO) {
-                        add(&mut t, s >> 1, jl + (jh << r), &scale(&kstar[s & 1], nu[s] * vj * uj));
-                    }
-                }
-            }
-        }
         t
     }
 
-    fn check_kernel_cancellation(n: usize, cases: &[(u64, usize)]) {
-        check_kernel_cancellation_at(n, cases, layout_constants(), &[0, 1, 2, 3, 4, 6]);
+    fn check_kernel_cancellation(n: usize, seeds: &[u64]) {
+        check_kernel_cancellation_at(n, seeds, layout_constants(), &[0, 1, 2, 3, 4, 6]);
     }
 
-    fn check_kernel_cancellation_at(n: usize, cases: &[(u64, usize)], fixed: [F192; 3], data_slots: &[usize]) {
-        check_kernel_cancellation_in(n, cases, fixed, data_slots, &Support::full_t());
+    fn check_kernel_cancellation_at(n: usize, seeds: &[u64], fixed: [F192; 3], data_slots: &[usize]) {
+        check_kernel_cancellation_in(n, seeds, fixed, data_slots, &Support::full_t());
     }
 
     /// `ρ` in `T`'s mask space of `sup` (`docs/membership.md`): zero in the lanes `sup` leaves zero, and outside
@@ -1614,16 +1401,10 @@ mod tests {
     }
 
     /// `data_slots`: the slots `f + 4 B` holding data (the rest hold masks only), in the groups `sup.a0`.
-    fn check_kernel_cancellation_in(
-        n: usize,
-        cases: &[(u64, usize)],
-        fixed: [F192; 3],
-        data_slots: &[usize],
-        sup: &Support,
-    ) {
+    fn check_kernel_cancellation_in(n: usize, seeds: &[u64], fixed: [F192; 3], data_slots: &[usize], sup: &Support) {
         let q = first_level_queries(n);
         let d = in_lane(n);
-        for &(seed, m) in cases {
+        for &seed in seeds {
             let mut rng = StdRng::seed_from_u64(seed);
             let mut point = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
             point[d - 2..d + 1].copy_from_slice(&fixed);
@@ -1636,9 +1417,6 @@ mod tests {
             }
             let c = KCoins {
                 alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
-                z: (0..m)
-                    .map(|_| (0..n).map(|_| rng.random()).collect::<Vec<F192>>())
-                    .collect(),
                 point,
                 queries,
                 moved: None,
@@ -1672,87 +1450,52 @@ mod tests {
                     assert_eq!(read, F192::ZERO, "the mask at group {g}, x'' {xpp}");
                 }
             }
-            // ρ lies in the sparse mask space M (docs/membership.md): outside groups 0..3, only at x'' < 2^(r+3) for one
-            // out-of-domain answer (as deployed), 2^(r+5) for two.
-            let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
-            let run = match m {
-                1 => r + 3,
-                2 => r + 5,
-                _ => unimplemented!("{m} out-of-domain answers"),
-            };
-            assert_in_t_masks(|i| t[i] + delta[i], n, sup, 1 << run);
-            // f_1 = 0.
-            let c_s: Vec<F192> = (0..64).map(|s| eq_bits(&c.alpha, s)).collect();
-            for x in 0..1usize << d {
-                let f1 = (0..64).fold(F192::ZERO, |acc, s| acc + c_s[s].mul_base(t[(s << d) | x]));
-                assert_eq!(f1, F192::ZERO, "f_1 at {x}");
-            }
-            // The rows at the queries, by the PCS's encoding.
-            let rows = encoded_rows(&t, n, &c.queries);
-            assert!(
-                rows.iter().flatten().all(|&w| w == F64::ZERO),
-                "every opened row is zero"
-            );
-            // The six round polynomials of the claim's and each answer's part, the claim and the answers.
-            for point in std::iter::once(&c.point).chain(&c.z) {
-                for (i, s) in level0_rounds(&t, n, &[(F192::ONE, &point[..])], &c.alpha)
-                    .iter()
-                    .enumerate()
-                {
-                    assert_eq!(*s, [F192::ZERO; 3], "round {}", i + 1);
-                }
-                assert_eq!(evaluate(&t, point), F192::ZERO, "the claim and the answers");
-            }
+            // ρ lies in the sparse mask space M (docs/membership.md): outside groups 0..3, only at x'' < short_run(n).
+            assert_in_t_masks(|i| t[i] + delta[i], n, sup, short_run(n));
+            // The view: f_1, the rows at the queries (by the PCS's encoding), the claim's round polynomials and value.
+            view_is_cancelled(&t, n, &c.alpha, &c.point, &encoded_rows(&t, n, &c.queries));
         }
     }
 
-    /// The kernel layout's construction on random coins, one and two out-of-domain points.
+    /// The kernel layout's construction on random coins.
     #[test]
     fn the_kernel_layout_cancels_the_view() {
-        check_kernel_cancellation(22, &[(300, 1), (301, 2)]);
+        check_kernel_cancellation(22, &[300]);
     }
 
     /// The kernel layout with partner lanes (`T` in v5z: the limbs in-lane, `a` Boolean): data in limbs 0..2 of
     /// the lanes `a = 0`.
     #[test]
     fn the_partner_kernel_layout_cancels_the_view() {
-        check_kernel_cancellation_at(22, &[(320, 1), (321, 2)], partner_constants(), &[0, 1, 2]);
+        check_kernel_cancellation_at(22, &[320], partner_constants(), &[0, 1, 2]);
     }
 
-    /// [`the_partner_kernel_layout_cancels_the_view`] at `T`'s size in v5z (`2^28` words): one out-of-domain answer
-    /// (as deployed, the masks at `x'' < 2^(r+3)`) and two (`2^(r+5)`).
+    /// [`the_partner_kernel_layout_cancels_the_view`] at `T`'s size in v5z (`2^28` words).
     #[test]
     #[ignore = "a 2^28-word table: cargo test --release -p pcs_claim --lib -- --ignored partner_kernel"]
     fn the_partner_kernel_layout_cancels_the_view_at_t_size() {
-        check_kernel_cancellation_at(28, &[(331, 1), (330, 2)], partner_constants(), &[0, 1, 2]);
+        check_kernel_cancellation_at(28, &[331], partner_constants(), &[0, 1, 2]);
     }
 
-    /// One out-of-domain answer, as deployed, at more coins and at `2^23` words: the construction's masks stay at
-    /// `x'' < 2^(r+3)` outside the dense groups.
+    /// At more coins and at `2^23` words: the construction's masks stay at `x'' < short_run(n)` outside the dense
+    /// groups.
     #[test]
-    #[ignore = "more coins: cargo test --release -p pcs_claim --lib -- --ignored one_answer"]
-    fn the_partner_kernel_layout_with_one_answer_stays_in_the_deployed_run() {
-        let seeds: Vec<(u64, usize)> = (340..346).map(|seed| (seed, 1)).collect();
+    #[ignore = "more coins: cargo test --release -p pcs_claim --lib -- --ignored deployed_run"]
+    fn the_partner_kernel_layout_stays_in_the_deployed_run() {
+        let seeds: Vec<u64> = (340..346).collect();
         check_kernel_cancellation_at(22, &seeds, partner_constants(), &[0, 1, 2]);
-        check_kernel_cancellation_at(23, &[(346, 1)], partner_constants(), &[0, 1, 2]);
+        check_kernel_cancellation_at(23, &[346], partner_constants(), &[0, 1, 2]);
     }
 
-    /// Lemma 6' (`docs/membership.md`): the partner kernel layout inside `T`'s pruned support (35 lanes of 64), one
-    /// and two out-of-domain answers.
+    /// Lemma 6' (`docs/membership.md`): the partner kernel layout inside `T`'s pruned support (35 lanes of 64).
     #[test]
     fn the_pruned_partner_kernel_layout_cancels_the_view() {
         let sup = Support::pruned_t();
+        check_kernel_cancellation_in(22, &[350, 351], partner_constants(), &[0, 1, 2], &sup);
+        check_kernel_cancellation_in(20, &[353], partner_constants(), &[0, 1, 2], &sup);
         check_kernel_cancellation_in(
             22,
-            &[(350, 1), (351, 1), (352, 2)],
-            partner_constants(),
-            &[0, 1, 2],
-            &sup,
-        );
-        check_kernel_cancellation_in(20, &[(353, 1)], partner_constants(), &[0, 1, 2], &sup);
-        check_kernel_cancellation_in(
-            22,
-            &[(355, 1)],
+            &[355],
             partner_constants(),
             &[0, 1, 2],
             &Support::pruned_t_first_block(),
@@ -1763,38 +1506,30 @@ mod tests {
     #[test]
     #[ignore = "a 2^28-word table: cargo test --release -p pcs_claim --lib -- --ignored pruned"]
     fn the_pruned_partner_kernel_layout_cancels_the_view_at_t_size() {
-        check_kernel_cancellation_in(28, &[(354, 1)], partner_constants(), &[0, 1, 2], &Support::pruned_t());
+        check_kernel_cancellation_in(28, &[354], partner_constants(), &[0, 1, 2], &Support::pruned_t());
     }
 
     /// [`the_kernel_layout_cancels_the_view`] at `T`'s size (`2^27` words).
     #[test]
     #[ignore = "a 2^27-word table: cargo test --release -p pcs_claim --lib -- --ignored kernel_layout"]
     fn the_kernel_layout_cancels_the_view_at_t_size() {
-        check_kernel_cancellation(27, &[(310, 2)]);
+        check_kernel_cancellation(27, &[310]);
     }
 
     // ---------------------------------------------------------------------------------------------------------
     // 4. On leanPCS, from the adversarial review of the switch to it: the constructions at v5z's smallest sizes, the
     // opening's whole inventory at the same coins, an unopened row free given the view, and the coins of real proofs.
 
-    /// v5z's smallest supported sizes (`2^14`, `2^15` rows): `W` at `2^18`, `2^19` words, `T` at `2^20`, `2^21`, one
-    /// out-of-domain answer as deployed (and two where the high part has room: `3 m` K-equations in `2^(d - 1 - r)`
-    /// unknowns for `W`, `2^(d - 2 - r)` for `T`).
+    /// v5z's smallest supported sizes (`2^14`, `2^15` rows): `W` at `2^18`, `2^19` words, `T` at `2^20`, `2^21`.
     #[test]
     fn the_constructions_cancel_the_view_at_the_smallest_sizes() {
-        check_cancellation(18, &[(900, 1), (901, 1)]);
-        check_cancellation(19, &[(902, 1), (906, 2)]);
-        check_kernel_cancellation_at(20, &[(903, 1), (904, 1), (907, 2)], partner_constants(), &[0, 1, 2]);
-        check_kernel_cancellation_at(21, &[(905, 1), (908, 2)], partner_constants(), &[0, 1, 2]);
+        check_cancellation(18, &[900, 901]);
+        check_cancellation(19, &[902]);
+        check_kernel_cancellation_at(20, &[903, 904], partner_constants(), &[0, 1, 2]);
+        check_kernel_cancellation_at(21, &[905], partner_constants(), &[0, 1, 2]);
     }
 
     use crate::test_whir::{Opening, run_opening};
-
-    /// The opening of `eq(point, ·) + ε eq(z, ·)` on `table` (leanPCS's, `ε` its first challenge) at the coins of
-    /// `seed`, which no root moves (`crate::test_whir::run_opening`, leanVM's prover and verifier).
-    fn run_mock(table: &[F64], n: usize, point: &[F192], z: &[F192], _eps: F192, seed: u64) -> Opening {
-        run_opening(table, n, point, z, seed)
-    }
 
     /// Two openings at the same coins are the same but for level 0's sibling digests (the tables differ): every
     /// scalar (each message, root and grind), every coin, every opened row and position.
@@ -1836,15 +1571,12 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0xE2E);
         let p = (0..n - 2).map(|_| rng.random()).collect::<Vec<F192>>();
         let point = embed_point(&p);
-        let z = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
-        let eps = rng.random::<F192>();
         let data: Vec<F64> = (0..1 << (n - 2)).map(|_| random_k(&mut rng)).collect();
         let mut mask_rng = StdRng::seed_from_u64(0xE2F);
         let t1 = pruned_w_table(&data, &mut mask_rng);
-        let first = run_mock(&t1, n, &point, &z, eps, 77);
+        let first = run_opening(&t1, n, &point, 77);
         let c = Coins {
             alpha: first.folds[..LANE_FOLD].to_vec(),
-            z: vec![z.clone()],
             point: point.clone(),
             queries: distinct(&first.opens[0].0),
             moved: None,
@@ -1857,12 +1589,12 @@ mod tests {
             .filter(|&j| t1[data_index(n, j)] != t2[data_index(n, j)])
             .count();
         assert!(changed > 1 << (n - 3), "the data differ");
-        same_but_level_0_siblings(&first, &run_mock(&t2, n, &point, &z, eps, 77));
+        same_but_level_0_siblings(&first, &run_opening(&t2, n, &point, 77));
         let mut t3 = t1.clone();
         for (j, &w) in delta.iter().enumerate() {
             t3[data_index(n, j)] += w;
         }
-        let control = run_mock(&t3, n, &point, &z, eps, 77);
+        let control = run_opening(&t3, n, &point, 77);
         assert_ne!(control.scalars, first.scalars, "without ρ the opening differs");
     }
 
@@ -1875,8 +1607,6 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0xE30);
         let mut point = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
         point[d - 2..d + 1].copy_from_slice(&partner_constants());
-        let z = (0..n).map(|_| rng.random()).collect::<Vec<F192>>();
-        let eps = rng.random::<F192>();
         // A table of T's pruned shape: its zero lanes zero (so committed and opened as such).
         let lanes = Support::pruned_t().lanes();
         let t1: Vec<F64> = (0..1usize << n)
@@ -1888,10 +1618,9 @@ mod tests {
                 }
             })
             .collect();
-        let first = run_mock(&t1, n, &point, &z, eps, 78);
+        let first = run_opening(&t1, n, &point, 78);
         let c = KCoins {
             alpha: first.folds[..LANE_FOLD].to_vec(),
-            z: vec![z.clone()],
             point: point.clone(),
             queries: distinct(&first.opens[0].0),
             moved: None,
@@ -1900,9 +1629,9 @@ mod tests {
         let diff = cancel_kernel(&delta, &c, &Support::pruned_t());
         assert_in_t_masks(|i| diff[i] + delta[i], n, &Support::pruned_t(), short_run(n));
         let t2: Vec<F64> = t1.iter().zip(&diff).map(|(&a, &b)| a + b).collect();
-        same_but_level_0_siblings(&first, &run_mock(&t2, n, &point, &z, eps, 78));
+        same_but_level_0_siblings(&first, &run_opening(&t2, n, &point, 78));
         let t3: Vec<F64> = t1.iter().zip(&delta).map(|(&a, &b)| a + b).collect();
-        let control = run_mock(&t3, n, &point, &z, eps, 78);
+        let control = run_opening(&t3, n, &point, 78);
         assert_ne!(control.scalars, first.scalars, "without ρ the opening differs");
     }
 
@@ -1938,9 +1667,9 @@ mod tests {
         queries
     }
 
-    /// The view cancelled by `t` at `c`: `f_1 = 0`, every opened row (the first `opened` queries) zero, the six
-    /// round polynomials of the claim's and each answer's part zero, the claim and the answers zero.
-    fn view_is_cancelled(t: &[F64], n: usize, alpha: &[F192], point: &[F192], z: &[Vec<F192>], rows: &[Vec<F64>]) {
+    /// The view cancelled by `t` at the coins `alpha` and `point`: `f_1 = 0`, every row of `rows` (the opened ones)
+    /// zero, the claim's six round polynomials and its value zero.
+    fn view_is_cancelled(t: &[F64], n: usize, alpha: &[F192], point: &[F192], rows: &[Vec<F64>]) {
         let d = in_lane(n);
         let c_s: Vec<F192> = (0..64).map(|s| eq_bits(alpha, s)).collect();
         for x in 0..1usize << d {
@@ -1951,12 +1680,10 @@ mod tests {
             rows.iter().flatten().all(|&w| w == F64::ZERO),
             "every opened row is zero"
         );
-        for point in std::iter::once(point).chain(z.iter().map(|z| &z[..])) {
-            for (i, s) in level0_rounds(t, n, &[(F192::ONE, point)], alpha).iter().enumerate() {
-                assert_eq!(*s, [F192::ZERO; 3], "round {}", i + 1);
-            }
-            assert_eq!(evaluate(t, point), F192::ZERO, "the claim and the answers");
+        for (i, s) in level0_rounds(t, n, point, alpha).iter().enumerate() {
+            assert_eq!(*s, [F192::ZERO; 3], "round {}", i + 1);
         }
+        assert_eq!(evaluate(t, point), F192::ZERO, "the claim");
     }
 
     /// A random `τ` on the lanes `from .. 63` of a leaf that `sup` does not leave zero (its image leads with the last
@@ -2031,24 +1758,22 @@ mod tests {
             let tau = block_tau(&mut rng, &sup, from);
             let c = KCoins {
                 alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
-                z: vec![(0..n).map(|_| rng.random()).collect::<Vec<F192>>()],
                 point,
                 queries,
                 moved: Some(tau.clone()),
             };
             let t = cancel_kernel(&vec![F64::ZERO; 1 << n], &c, &sup);
             let w = slot_weights(&c.point, d);
-            let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
             for g in 0..32 {
                 for xpp in 0..1usize << (d - 2) {
                     let read = (0..8).fold(F192::ZERO, |a, s| a + w[s].mul_base(t[kidx(d, g, xpp, s)]));
                     assert_eq!(read, F192::ZERO, "the mask at group {g}, x'' {xpp}");
                 }
             }
-            assert_in_t_masks(|i| t[i], n, &sup, 1 << (r + 3));
+            assert_in_t_masks(|i| t[i], n, &sup, short_run(n));
             let rows = lane_rows(&t, n, &c.queries, &Subspace::new(d));
             assert_eq!(&rows[q][from..], &tau[from..], "the unopened row's blocks moved by τ");
-            view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows[..q]);
+            view_is_cancelled(&t, n, &c.alpha, &c.point, &rows[..q]);
         }
     }
 
@@ -2067,7 +1792,6 @@ mod tests {
             let tau = block_tau(&mut rng, &Support::pruned_w(), 47);
             let c = Coins {
                 alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
-                z: vec![(0..n).map(|_| rng.random()).collect::<Vec<F192>>()],
                 point: embed_point(&p),
                 queries,
                 moved: Some(tau.clone()),
@@ -2076,13 +1800,13 @@ mod tests {
             assert_in_w_masks(&t, &vec![F64::ZERO; 1 << (n - 2)], n, &Support::pruned_w());
             let rows = lane_rows(&t, n, &c.queries, &Subspace::new(d));
             assert_eq!(&rows[q][47..], &tau[47..], "the unopened row's first block moved by τ");
-            view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows[..q]);
+            view_is_cancelled(&t, n, &c.alpha, &c.point, &rows[..q]);
         }
     }
 
     /// The coins of one opening of a real proof, as `quotient`'s `v5z_level0_coins` writes them: `n`, level 0's six
-    /// fold challenges, the commitment's out-of-domain point, the claim's point, the queries as drawn.
-    fn read_coins(path: &str) -> (usize, Vec<F192>, Vec<F192>, Vec<F192>, Vec<usize>) {
+    /// fold challenges, the claim's point, the queries as drawn.
+    fn read_coins(path: &str) -> (usize, Vec<F192>, Vec<F192>, Vec<usize>) {
         let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("the coins file {path}: {e}"));
         let mut lines = text.lines();
         let n: usize = lines.next().expect("n").trim().parse().expect("n");
@@ -2100,7 +1824,6 @@ mod tests {
                 .collect()
         };
         let alpha = ext(LANE_FOLD);
-        let z = ext(n);
         let point = ext(n);
         let queries = lines
             .next()
@@ -2108,7 +1831,7 @@ mod tests {
             .split_whitespace()
             .map(|x| x.parse().expect("a query"))
             .collect();
-        (n, alpha, z, point, queries)
+        (n, alpha, point, queries)
     }
 
     /// Lemma 6 at the coins of a real v5z proof's opening of `T` (`MASK_COINS_T`, written by `quotient`'s
@@ -2117,7 +1840,7 @@ mod tests {
     #[ignore = "MASK_COINS_T=<file> cargo test --release -p pcs_claim --lib -- --ignored real_coins"]
     fn lemma_6_at_the_real_coins_of_t() {
         let path = std::env::var("MASK_COINS_T").expect("MASK_COINS_T: a coins file of quotient's v5z_level0_coins");
-        let (n, alpha, z, point, raw) = read_coins(&path);
+        let (n, alpha, point, raw) = read_coins(&path);
         let d = in_lane(n);
         let q = first_level_queries(n);
         assert_eq!(raw.len(), q);
@@ -2128,7 +1851,6 @@ mod tests {
         );
         let c = KCoins {
             alpha,
-            z: vec![z],
             point,
             queries: distinct(&raw),
             moved: None,
@@ -2137,9 +1859,8 @@ mod tests {
         let t = cancel_kernel(&delta, &c, &Support::pruned_t());
         assert_in_t_masks(|i| t[i] + delta[i], n, &Support::pruned_t(), short_run(n));
         // ρ in the deployed masks: at a = 0 a multiple of κ = (1, 0, 1, 1) (slots f = 0, 2, 3), dense in groups 0..4,
-        // elsewhere only at x'' < 2^(r+3).
-        let r = (q + 2).next_power_of_two().trailing_zeros() as usize;
-        let run = (1usize << (r + 3)).min(1 << (d - 2));
+        // elsewhere only at x'' < short_run(n).
+        let run = short_run(n).min(1 << (d - 2));
         for g in 0..32 {
             for xpp in 0..1usize << (d - 2) {
                 let rho: Vec<F64> = (0..8)
@@ -2156,7 +1877,7 @@ mod tests {
             }
         }
         let rows = encoded_rows(&t, n, &c.queries);
-        view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows);
+        view_is_cancelled(&t, n, &c.alpha, &c.point, &rows);
         println!(
             "T at the coins of {path}: n = {n}, {} queries, {} distinct: view cancelled",
             raw.len(),
@@ -2169,7 +1890,7 @@ mod tests {
     #[ignore = "MASK_COINS_W=<file> cargo test --release -p pcs_claim --lib -- --ignored real_coins"]
     fn lemma_3_at_the_real_coins_of_w() {
         let path = std::env::var("MASK_COINS_W").expect("MASK_COINS_W: a coins file of quotient's v5z_level0_coins");
-        let (n, alpha, z, point, raw) = read_coins(&path);
+        let (n, alpha, point, raw) = read_coins(&path);
         let d = in_lane(n);
         assert_eq!(raw.len(), first_level_queries(n));
         assert_eq!(
@@ -2180,7 +1901,6 @@ mod tests {
         let p_data: Vec<F192> = [&point[..d - 1], &point[d + 1..]].concat();
         let c = Coins {
             alpha,
-            z: vec![z],
             point,
             queries: distinct(&raw),
             moved: None,
@@ -2189,7 +1909,7 @@ mod tests {
         let t = cancel(&delta, &c, &Support::pruned_w());
         assert_in_w_masks(&t, &delta, n, &Support::pruned_w());
         let rows = encoded_rows(&t, n, &c.queries);
-        view_is_cancelled(&t, n, &c.alpha, &c.point, &c.z, &rows);
+        view_is_cancelled(&t, n, &c.alpha, &c.point, &rows);
         println!(
             "W at the coins of {path}: n = {n}, {} queries, {} distinct: view cancelled",
             raw.len(),

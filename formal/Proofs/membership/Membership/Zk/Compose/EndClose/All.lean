@@ -24,8 +24,9 @@ public import Membership.Zk.Compose.EndClose.Final
 * `Shake.lean`: the chain's hash over the simulator: its challenge (`shakeCoord`), its calls, one block from a new input
   (`chainOneCall_le`), a message free in `H` (`HFreeAt`, `hFreeAt_step`), two blocks from a new first input
   (`chainTwoCalls_le`).
-* `FreshS.lean`: a challenge drawn after a Merkle-lazy commitment of two attempts is a uniform coordinate but rarely
-  (`prEvent_chal_le`, `commitBoundF`; a challenge's input, one block, is never an out-of-domain input).
+* `PlantRoot.lean`: a planted tree's root is a fresh answer of `H` (`plantRun_root_le`, `runS_lazyCommit`).
+* `FreshS.lean`: a challenge drawn after a Merkle-lazy commitment is a uniform coordinate but rarely
+  (`commit_readyG_le`, `prEvent_chal_le`, `commitBoundF`).
 * `FreshSRun.lean`: `s` on the honest run (`commit_chal_le`, `pr_preA_s_le`); **`freshS`**, `FreshS` proved.
 * `Label.lean`: a chain hash run after a family of new inputs keeps it new but rarely (`absorb_readyF_pre`),
   and `α`'s challenge after the label's hash is a uniform coordinate (`alpha_chal_le`).

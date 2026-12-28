@@ -38,7 +38,7 @@ theorem verifyCore_facts {fold : Fold} {spec : VerifierSpec} (hn : spec.logN = f
     simp only [coreOf, coreValues, blocksOf, hvv, Option.bind_some] at h
     split_ifs at h
     cases h
-    have hl : s.length = 464 := hlen.symm
+    have hl : s.length = 416 := hlen.symm
     have HF := headFacts statement (s := s) (by omega) vv.head.alpha vv.head.gamma vv.head.t
     rw [← hhead] at HF
     obtain ⟨h1, h2, h3⟩ := valuesReduced_lengths spec vv.head vv.a vv.sigmaT vv.rho
@@ -51,10 +51,10 @@ theorem verifyCore_facts {fold : Fold} {spec : VerifierSpec} (hn : spec.logN = f
   | block =>
     obtain ⟨bv, hbv, hhead⟩ := viewBlock_results statement s sts
     simp only [coreOf, coreBlock, blocksOf, hbv, Option.bind_some] at h
-    have hl : s.length = 728 := hlen.symm
+    have hl : s.length = 680 := hlen.symm
     have HF := headFacts statement (s := s) (by omega) bv.head.alpha bv.head.gamma bv.head.t
     rw [← hhead] at HF
-    obtain ⟨-, hwr, -, hqr, -⟩ := blockTail_head h
+    obtain ⟨-, hwr, hqr⟩ := blockTail_head h
     obtain ⟨h1, h2, h3⟩ := blockTail_lengths h (by rw [hn, hr]; decide) (by rw [hn]; decide)
     refine ⟨?_, ?_, h1, h2, h3⟩
     · rw [hwr, HF.wRoot, List.length_append, length_slice (by omega) (by omega),
@@ -90,10 +90,9 @@ theorem pcsBreak_imp {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : 
   have hn : (instanceAt d v.st).spec.logN = foldLogN fold := alg.hLogN d hd v.st
   obtain ⟨hwr, hqr, hlw, hls, hlq⟩ := verifyCore_facts hn (alg.shaped hd v.st).hLogRow hcore
   have hcl : (instanceAt d v.st).claims v.reduced =
-      [claimBytesOf v.reduced.witnessRoot v.reduced.witnessOod v.reduced.witness,
-        claimBytesOf (Spec.LeanPcs.digestBytes (instanceAt d v.st).setup.root) (instanceAt d v.st).setup.oodValue
-          v.reduced.setup,
-        claimBytesOf v.reduced.quotientRoot v.reduced.quotientOod v.reduced.quotient] := by
+      [claimBytesOf v.reduced.witnessRoot v.reduced.witness,
+        claimBytesOf (Spec.LeanPcs.digestBytes (instanceAt d v.st).setup.root) v.reduced.setup,
+        claimBytesOf v.reduced.quotientRoot v.reduced.quotient] := by
     simp [Instance.claims, alg.hCalls d hd v.st]
   have hext : ∀ c ∈ (instanceAt d v.st).claims v.reduced, PcsUse.ClaimExtracted LeanPcs.pcsExtractor o.log c := by
     intro c hc
@@ -128,11 +127,10 @@ theorem pcsBreak_imp {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : 
     rw [hshS]; exact hvW
   have vQ : (⟨(quotientShape (instanceAt d v.st).circuit).n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
     rw [hshQ]; exact hvQ
-  obtain ⟨W, hW, hhW⟩ := extracted_of hwr v.reduced.witnessOod hlW vW (hext _ (by rw [hcl]; simp))
+  obtain ⟨W, hW, hhW⟩ := extracted_of hwr hlW vW (hext _ (by rw [hcl]; simp))
   obtain ⟨S, hS, hhS⟩ :=
-      extracted_of (LeanPcs.digestBytes_length (instanceAt d v.st).setup.root) (instanceAt d v.st).setup.oodValue hlS vS
-      (hext _ (by rw [hcl]; simp))
-  obtain ⟨Q, hQ, hhQ⟩ := extracted_of hqr v.reduced.quotientOod hlQ vQ (hext _ (by rw [hcl]; simp))
+      extracted_of (LeanPcs.digestBytes_length (instanceAt d v.st).setup.root) hlS vS (hext _ (by rw [hcl]; simp))
+  obtain ⟨Q, hQ, hhQ⟩ := extracted_of hqr hlQ vQ (hext _ (by rw [hcl]; simp))
   rw [LeanPcs.digestOfBytes_digestBytes] at hS
   have hSw : LeanPcs.pcsExtractor (instanceAt d v.st).circuit.setupShape (instanceAt d v.st).setup o.log =
       some (setupWords (instanceAt d v.st).circuit) := by

@@ -15,16 +15,15 @@ specification's functions, for any layout, as the class `ZkLayoutFacts` that the
 assume.
 
 * `Invisible`: a table adds nothing to the view of level `0` (`Level0Coins`): its six round
-  messages of level `0` are zero, its folded table is zero, its opened rows are zero, and it is
-  zero at the out-of-domain point. The prover's moves are a function of the view, linear in the
-  table over `K` at level `0`, so a table and its sum with an invisible one have the same moves.
+  messages of level `0` are zero, its folded table is zero and its opened rows are zero. The
+  prover's moves are a function of the view, linear in the table over `K` at level `0`, so a table
+  and its sum with an invisible one have the same moves.
 * `ZkLayoutFacts`: for challenges that are `good`, every data that is zero at the point is
   completed by masks into an invisible table (`cancel`); masks alone make an invisible table with
   any words `rowBlock` of the row of a leaf that is not opened, for challenges that are good with
   that leaf among the opened positions (`moveBlock`); masks of no data make `2^1088` distinct rows
-  at a leaf (`freeRows`) and any first round message at an out-of-domain point the layout admits
-  (`firstMessage`, `oodOk`, which good challenges have: `oodOk_of_good`); and the facts on the
-  layout's points and values.
+  at a leaf (`freeRows`) and give the first round message any coefficient of `X²` at a point that
+  hides the data (`firstMessage`); and the facts on the layout's points and values.
 -/
 
 @[expose] public section
@@ -48,39 +47,31 @@ class ZkLayoutFacts (L : ZkLayout) : Prop where
     ∀ (data : Vector K (L.dataLen n)) (masks : Vector K (2 ^ (n + 2))) (p : Vector E n),
       evalWords (L.table data masks) (L.point p).toList = L.value data p
   /-- Good challenges are at a point that hides the data. -/
-  hides_of_good : ∀ {n logInvRate : Nat} {p : Vector E n} {oodPoint : List E} {coins : Level0Coins},
-    L.good n logInvRate p oodPoint coins → L.hides p = true
-  /-- Good challenges are at an out-of-domain point where masks set the first round message. -/
-  oodOk_of_good : ∀ {n logInvRate : Nat} {p : Vector E n} {oodPoint : List E} {coins : Level0Coins},
-    L.good n logInvRate p oodPoint coins → L.oodOk oodPoint
+  hides_of_good : ∀ {n logInvRate : Nat} {p : Vector E n} {coins : Level0Coins},
+    L.good n logInvRate p coins → L.hides p = true
   /-- Some point hides the data. -/
   existsHiding : ∀ {n logInvRate : Nat}, L.Valid n logInvRate →
     ∃ p : Vector E n, L.hides p = true
   /-- At a point that hides the data, some data takes any value. -/
   existsData : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ p : Vector E n,
     L.hides p = true → ∀ value : E, ∃ data : Vector K (L.dataLen n), L.value data p = value
-  /-- At an out-of-domain point with no coordinate in `K`, some masks cancel any data. -/
-  existsOodMask : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ oodPoint : List E,
-    oodPoint.length = n + 2 → (oodPoint.all fun x ↦ !inK x) = true →
-    ∀ data : Vector K (L.dataLen n), ∃ masks : Vector K (2 ^ (n + 2)),
-      evalWords (L.table data masks) oodPoint = 0
   /-- For good challenges, data that is zero at the point is completed by masks into an
   invisible table. -/
   cancel : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ (p : Vector E n)
-    (oodPoint : List E) (coins : Level0Coins), L.good n logInvRate p oodPoint coins →
+    (coins : Level0Coins), L.good n logInvRate p coins →
     ∀ data : Vector K (L.dataLen n), L.value data p = 0 →
     ∃ masks : Vector K (2 ^ (n + 2)),
-      Invisible (n + 2) logInvRate (L.point p).toList oodPoint coins (L.table data masks)
+      Invisible (n + 2) logInvRate (L.point p).toList coins (L.table data masks)
   /-- For challenges that are good with a leaf added to the opened positions, masks alone make an
   invisible table whose row at that leaf, which is not opened, has any words `rowBlock` of it. -/
   moveBlock : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ (p : Vector E n)
-    (oodPoint : List E) (coins : Level0Coins) (leaf : Nat),
-    L.good n logInvRate p oodPoint { coins with queries := leaf :: coins.queries } →
+    (coins : Level0Coins) (leaf : Nat),
+    L.good n logInvRate p { coins with queries := leaf :: coins.queries } →
     leaf < 2 ^ (n - 4 + logInvRate) →
     (∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf) →
     ∀ block : List K, block.length = 17 →
     ∃ masks : Vector K (2 ^ (n + 2)),
-      Invisible (n + 2) logInvRate (L.point p).toList oodPoint coins
+      Invisible (n + 2) logInvRate (L.point p).toList coins
         (L.table (Vector.replicate _ 0) masks) ∧
       L.rowBlock (stackWordFast (n + 2) logInvRate
         (L.table (Vector.replicate _ 0) masks).toArray leaf) = block
@@ -91,17 +82,12 @@ class ZkLayoutFacts (L : ZkLayout) : Prop where
       ∀ t t', stackWordFast (n + 2) logInvRate (L.table (Vector.replicate _ 0) (κ t)).toArray x =
         stackWordFast (n + 2) logInvRate (L.table (Vector.replicate _ 0) (κ t')).toArray x →
           t = t'
-  /-- At an out-of-domain point with no coordinate in `K` that the layout admits (`oodOk`), and a
-  nonzero batching challenge, masks alone, zero at the out-of-domain point, give the first round
-  message of level `0` any constant coefficient. -/
-  firstMessage : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ (p : Vector E n)
-    (oodPoint : List E), oodPoint.length = n + 2 → (∀ x ∈ oodPoint, inK x = false) →
-    L.oodOk oodPoint →
-    ∀ epsilon : E, epsilon ≠ 0 → ∀ c : E,
-    ∃ masks : Vector K (2 ^ (n + 2)),
-      evalWords (L.table (Vector.replicate _ 0) masks) oodPoint = 0 ∧
-      (prodRound (level0Fold epsilon (L.point p).toList oodPoint
-        (L.table (Vector.replicate _ 0) masks) [])).headD 0 = c
+  /-- At a point that hides the data, masks alone give the first round message of level `0` any
+  coefficient of `X²`, the second scalar the prover sends. -/
+  firstMessage : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ p : Vector E n,
+    L.hides p = true → ∀ c : E, ∃ masks : Vector K (2 ^ (n + 2)),
+      (prodRound (level0Fold (L.point p).toList (L.table (Vector.replicate _ 0) masks)
+        [])).getD 2 0 = c
 
 end LeanPcs.Zk.Masked
 

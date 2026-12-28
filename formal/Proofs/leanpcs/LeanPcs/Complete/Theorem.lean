@@ -15,8 +15,8 @@ public import LeanPcs.Protocol.Rpm.Generic
 `(Q + 2^40 + 2^60 + 2^47) (1 - 2^-17)^(2^25)` (`prEvent_romExperiment_le`). Both fit
 `completenessBound Q` (`errors_le`).
 
-The honest side calls the permutation alone: the opening's hashes (SHAKE256-320 and Keccak-256
-over the same permutation) are made on the adversary's side and handed over (`Hints`), so
+The honest side calls the permutation alone: the opening's hashes (SHAKE256-320 over the same
+permutation) are made on the adversary's side and handed over (`Hints`), so
 the transfer for Keccak-256 and the duplex applies as it stands.
 -/
 

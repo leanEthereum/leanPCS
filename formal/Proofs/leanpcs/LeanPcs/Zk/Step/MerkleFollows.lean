@@ -8,10 +8,8 @@ import LeanPcs.WhirProver.Mle
 # The honest prover's script follows the verifier's program until the program ends
 
 `proveWhir_weakFollows`: the script `proveWhir` follows the program `verifyWhir` until the program
-returns or fails (`WeakFollows`), whatever the claimed values are. In the random-oracle run the
-out-of-domain point that `prove` computes again need not be that of `commit` (the simulated
-permutation may answer another way after an inverse call), so the claimed values of an opening
-need not be those of the table.
+returns or fails (`WeakFollows`), whatever the claimed value is: the claimed value of an opening
+need not be that of the table.
 -/
 
 @[expose] public section
@@ -305,17 +303,14 @@ valid shape, for the claims at points of `n` coordinates, whether their values h
 or not. The matrix committed is the first word of the table. -/
 theorem proveWhir_weakFollows {shape : Shape} (hvalid : shape.Valid) {first : Level}
     {rest : List Level} (hl : ladder shape.n shape.logInvRate = some (first :: rest))
-    (words : Vector K (2 ^ shape.n)) (point oodPoint : List E) (_hp : point.length = shape.n)
-    (_ho : oodPoint.length = shape.n) (value oodValue : E) :
-    WeakFollows (proveWhir (first :: rest) shape.n words.toArray point oodPoint)
-      (Spec.LeanPcs.verifyWhir (first :: rest) shape.n point value oodPoint oodValue)
+    (words : Vector K (2 ^ shape.n)) (point : List E) (_hp : point.length = shape.n) (value : E) :
+    WeakFollows (proveWhir (first :: rest) shape.n words.toArray point)
+      (Spec.LeanPcs.verifyWhir (first :: rest) shape.n point value)
       [(levelHeight shape.n first.whir, stackWordFast shape.n shape.logInvRate words.toArray)] := by
   obtain ⟨first', rest', hl', -, -, hok, -⟩ := LeanPcs.Complete.exists_ladder hvalid
   obtain ⟨rfl, rfl⟩ := List.cons.inj (Option.some.inj (hl.symm.trans hl'))
   refine WF.weak _ _ _ (R := fun _ _ ↦ True) ?_
   unfold proveWhir Spec.LeanPcs.verifyWhir
-  simp only [Script.bind_eq, VerifierProgram.bind_eq]
-  refine WF.bind (fun e _ _ cs ↦ ?_) _ _ _ (WF.sampleE_sampleChallenge _)
   refine wf_levels _ _ _ _ 0 shape.n _ _ _ hok ?_ ?_ (by simp) _
   · unfold basisTableA; split <;> simp
   · simp [stackTableA]

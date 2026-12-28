@@ -7,8 +7,8 @@ public import Pi2.Sound.View
 
 Where the PIOP's input names π2's resolved claim (`publicInputOf` of its first `66` bytes), the frame's transcript is
 the input past the claim and the frame's public input is the claim's message (`frame_parts`); and at an instance
-reading three claim hashes, `W`'s commitment the transcript names is its root's `40` bytes after the hashes and its
-answer after them (`witnessCommitment_eq`).
+reading three claim hashes, `W`'s commitment the transcript names is its root's `40` bytes after the hashes
+(`witnessCommitment_eq`).
 -/
 
 @[expose] public section
@@ -89,23 +89,22 @@ theorem frame_parts {data input P : Bytes} (hin : Spec.Frame.piopInput data = so
   · rw [hP, List.length_take, List.length_drop]
     omega
 
-/-- `W`'s commitment from the first reads: its root's two parts and its answer, after the three hashes. -/
+/-- `W`'s commitment from the first reads: its root's two parts, after the three hashes. -/
 def commitOfChunks : List Bytes → Option Spec.LeanPcs.Commitment
-  | [_, _, _, h, t, o] => some ⟨Spec.LeanPcs.digestOfBytes (h ++ t), Pi1.scalarOfBytes o⟩
+  | [_, _, _, h, t] => some ⟨Spec.LeanPcs.digestOfBytes (h ++ t)⟩
   | _ => none
 
 /-- **`W`'s commitment a transcript names**, at an instance reading three claim hashes: the root's `40` bytes after
-the hashes, its answer after them. -/
+the hashes. -/
 theorem witnessCommitment_eq (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash]) (s : Bytes)
-    (hs : 184 ≤ s.length) :
-    inst.witnessCommitment s =
-      some ⟨Spec.LeanPcs.digestOfBytes (slice s 120 136 ++ slice s 136 160), Pi1.scalarOfBytes (slice s 160 184)⟩ := by
+    (hs : 160 ≤ s.length) :
+    inst.witnessCommitment s = some ⟨Spec.LeanPcs.digestOfBytes (slice s 120 136 ++ slice s 136 160)⟩ := by
   have hread : (do
       let _ ← readPublic (m := Id) inst.spec.reads []
       let (_, root) ← nextRoot
-      return (⟨Spec.LeanPcs.digestOfBytes root, ← nextScalar⟩ : Spec.LeanPcs.Commitment) : ChanM Id
+      return (⟨Spec.LeanPcs.digestOfBytes root⟩ : Spec.LeanPcs.Commitment) : ChanM Id
         Spec.LeanPcs.Commitment) =
-      (do let bs ← takes [40, 40, 40, 16, 24, 24]; Pi2.Piop.liftOpt (commitOfChunks bs)) := by
+      (do let bs ← takes [40, 40, 40, 16, 24]; Pi2.Piop.liftOpt (commitOfChunks bs)) := by
     rw [hr]
     simp only [readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, takes, List.mapM_cons,
       List.mapM_nil, bind_assoc, pure_bind, commitOfChunks, Pi2.Piop.liftOpt]
@@ -115,7 +114,7 @@ theorem witnessCommitment_eq (inst : Instance) (hr : inst.spec.reads = [.hash, .
   show (Option.map Prod.fst <$> runC _ (Chan.init [] s) : Id _) = _
   rw [runC_bind, runC_takes _ _ (Nat.zero_le _)]
   simp only [Chan.init, List.sum_cons, List.sum_nil,
-    show 0 + (40 + (40 + (40 + (16 + (24 + (24 + 0)))))) ≤ s.length by omega, ↓reduceIte, pure_bind]
+    show 0 + (40 + (40 + (40 + (16 + (24 + 0))))) ≤ s.length by omega, ↓reduceIte, pure_bind]
   simp [chunks, commitOfChunks, runC_liftOpt]
   rfl
 

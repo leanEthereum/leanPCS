@@ -9,9 +9,9 @@ public import PcsUse.TranscriptChain
 
 Past its checks, the PIOP contract's draw of the challenges (`chalsWith`) is four hashes of the chain (`Spec.Chain`,
 the sponge with the domain byte `0x02`; `chalsBody`, `chalsWith_cases`): the label's state, then the state with `W`'s
-root and answer (`α`, the new state's last 24 bytes), with `T`'s (`s`), and one wide step with the five revealed
+root (`α`, the new state's last 24 bytes), with `T`'s (`s`), and one wide step with the five revealed
 values' bytes (`t` and `r`, the rate's bytes `16 .. 40` and `40 .. 64`). So it makes at most `5` calls
-(`chalsWith_cost`: messages of `128`, `104`, `104` and `160` bytes); the PIOP contract at most `2^9` (`piop_cost`: the
+(`chalsWith_cost`: messages of `128`, `80`, `80` and `160` bytes); the PIOP contract at most `2^9` (`piop_cost`: the
 challenges, then `pcs_statement` of claims of `26`, `24`, `28` coordinates); the capped frame check at most
 `checkCalls` (`acceptsC_cost`: sixteen openings' and two `pcs_statement`s' calls besides); the capped experiment at
 most `gameCalls Q` (`experimentC_cost`).
@@ -51,11 +51,11 @@ variable [LawfulMonad m]
 /-- **The challenges are none, or the four hashes** on the statement and the bytes the input's stream names. -/
 theorem chalsWith_cases (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     chalsWith π index input = pure none ∨
-      ∃ st w0 w1 wOod t0 t1 tOod x c sum nU nV wRoot tRoot,
-        parseInput input = (st, [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]) ∧ st.wellFormed = true ∧
+      ∃ st w0 w1 t0 t1 x c sum nU nV wRoot tRoot,
+        parseInput input = (st, [w0, w1, t0, t1, x, c, sum, nU, nV]) ∧ st.wellFormed = true ∧
         halvesRoot (w0, w1) = some wRoot ∧ halvesRoot (t0, t1) = some tRoot ∧
-        chalsWith π index input = chalsBody π (label index st) (wRoot ++ elementBytes wOod)
-          (tRoot ++ elementBytes tOod) ([x, c, sum, nU, nV].flatMap elementBytes) := by
+        chalsWith π index input = chalsBody π (label index st) wRoot
+          tRoot ([x, c, sum, nU, nV].flatMap elementBytes) := by
   unfold chalsWith
   by_cases h1 : (input.length != inputLen || input.take 2 != [32, 40]) = true
   · left
@@ -67,8 +67,8 @@ theorem chalsWith_cases (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     · left
       simp only [h2, ↓reduceIte]
     · simp only [h2, Bool.false_eq_true, ↓reduceIte]
-      rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
-        ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> try (left; rfl)
+      rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨t0, _ | ⟨t1, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
+        ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> try (left; rfl)
       by_cases h3 : (!supported logRows) = true
       · left
         simp only [h3, ↓reduceIte]
@@ -80,7 +80,7 @@ theorem chalsWith_cases (index : Spec.LeanPcs.Commitment) (input : Bytes) :
           | none => left; rfl
           | some tRoot =>
             right
-            refine ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, wRoot, tRoot, rfl, by simpa using h2, hw, ht,
+            refine ⟨st, w0, w1, t0, t1, x, c, sum, nU, nV, wRoot, tRoot, rfl, by simpa using h2, hw, ht,
               ?_⟩
             simp [Chain.initWith, Chain.sampleWith, Chain.sampleTwoWith, Chain.absorb, chalsBody,
               map_eq_bind_pure_comp]
@@ -169,7 +169,7 @@ theorem length_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : st.
 /-- **The challenges make at most `5` calls**: one for each of the first three hashes, two for the wide step. -/
 theorem chalsWith_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     (chalsWith Rpm.queryPermutation index input).QueryCostAtMost Rpm.permutationCallCost 5 := by
-  rcases chalsWith_cases Rpm.queryPermutation index input with h | ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV,
+  rcases chalsWith_cases Rpm.queryPermutation index input with h | ⟨st, w0, w1, t0, t1, x, c, sum, nU, nV,
     wRoot, tRoot, -, hwf, hw, ht, h⟩
   · rw [h]
     exact trivial
@@ -179,24 +179,24 @@ theorem chalsWith_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     have ht' := length_halvesRoot ht
     refine cost_bind_always (a := 1) (b := 4) (chainState_cost_le _ (n := 128) (length_label index hwf).le)
       (always_chainState _) fun s0 h0 ↦ ?_
-    refine cost_bind_always (a := 1) (b := 3) (chainState_cost_le _ (n := 104) (by simp [h0, hw']))
+    refine cost_bind_always (a := 1) (b := 3) (chainState_cost_le _ (n := 80) (by simp [h0, hw']))
       (always_chainState _) fun sα hα ↦ ?_
-    refine cost_bind_always (a := 1) (b := 2) (chainState_cost_le _ (n := 104) (by simp [hα, ht']))
+    refine cost_bind_always (a := 1) (b := 2) (chainState_cost_le _ (n := 80) (by simp [hα, ht']))
       (always_chainState _) fun ss hs ↦ ?_
     refine cost_bind (a := 2) (b := 0) (chainRate_cost_le _ (n := 160) (by simp [hs])) fun _ ↦ ?_
     exact cost_pure _ _
 
 /-! ## The PIOP contract's and the frame check's calls -/
 
-/-- `W`'s claim, the index's and `T`'s have `26`, `24` and `28` coordinates, so at most `858` bytes. -/
+/-- `W`'s claim, the index's and `T`'s have `26`, `24` and `28` coordinates, so at most `834` bytes. -/
 theorem claimBytesOf_facts {index : Spec.LeanPcs.Commitment} {input : Bytes} {chals : Chals} {claims : List Bytes}
-    (h : claimBytesOf index input chals = some claims) : claims.length = 3 ∧ ∀ c ∈ claims, c.length ≤ 858 := by
+    (h : claimBytesOf index input chals = some claims) : claims.length = 3 ∧ ∀ c ∈ claims, c.length ≤ 834 := by
   unfold claimBytesOf at h
   rcases hc : claimsOfInput index input chals with _ | ⟨cm, cl⟩
   · rw [hc] at h; cases h
   rw [hc] at h
   cases h
-  obtain ⟨-, -, -, _, _, _, _, _, _, _, _, _, _, _, _, _, -, hca, -⟩ := claimsOfInput_spec hc
+  obtain ⟨-, -, -, _, _, _, _, _, _, _, _, _, _, _, -, hca, -⟩ := claimsOfInput_spec hc
   obtain ⟨h1, h2, h3⟩ := _root_.Membership.Claims.claimsAt_lengths hca
   refine ⟨rfl, fun c hc' ↦ ?_⟩
   simp only [Claims.pcsClaims, List.mem_cons, List.not_mem_nil, or_false] at hc'
@@ -227,7 +227,7 @@ theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Fram
     unfold capped at hcap
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hcap
     obtain ⟨hk, hwf⟩ := hcap
-    have hl : ∀ c ∈ attempt.openings.map Prod.fst, c.length ≤ 858 := fun c hc ↦ by
+    have hl : ∀ c ∈ attempt.openings.map Prod.fst, c.length ≤ 834 := fun c hc ↦ by
       have := hwf c hc
       unfold Spec.Frame.wellFormed at this
       split at this

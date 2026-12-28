@@ -23,10 +23,10 @@ structure LadderFacts (shape : Shape) (levels : List Level) : Prop where
   /-- The pairs `(ℓ_i, ν_i)` are leanPCS's ladder shape. -/
   shape_eq : levels.map (fun level ↦ (level.whir.fold, level.whir.logInvRate)) =
     ladderShape shape.n shape.logInvRate
-  /-- Every level folds `5` to `6` variables, queries `1` to `292` positions and grinds at most
+  /-- Every level folds `5` to `6` variables, queries `1` to `345` positions and grinds at most
   `16` bits before a fold challenge. -/
   level_bounds : ∀ level ∈ levels, 5 ≤ level.whir.fold ∧ level.whir.fold ≤ 6 ∧
-    1 ≤ level.whir.queries ∧ level.whir.queries ≤ 292 ∧ level.foldGrindingBits ≤ 16
+    1 ≤ level.whir.queries ∧ level.whir.queries ≤ 345 ∧ level.foldGrindingBits ≤ 16
   /-- The first level has the shape's rate and folds the `2^6` lanes. -/
   first : ∀ level ∈ levels.head?, level.whir.logInvRate = shape.logInvRate ∧
     level.whir.fold = Spec.Verifier.Whir.initialFold
@@ -41,7 +41,7 @@ instance (shape : Shape) (levels : List Level) : Decidable (LadderFacts shape le
     levels.map (fun level ↦ (level.whir.fold, level.whir.logInvRate)) =
       ladderShape shape.n shape.logInvRate ∧
     (∀ level ∈ levels, 5 ≤ level.whir.fold ∧ level.whir.fold ≤ 6 ∧
-      1 ≤ level.whir.queries ∧ level.whir.queries ≤ 292 ∧ level.foldGrindingBits ≤ 16) ∧
+      1 ≤ level.whir.queries ∧ level.whir.queries ≤ 345 ∧ level.foldGrindingBits ≤ 16) ∧
     (∀ level ∈ levels.head?, level.whir.logInvRate = shape.logInvRate ∧
       level.whir.fold = Spec.Verifier.Whir.initialFold) ∧
     (∀ level ∈ levels.tail, level.whir.fold = subsequentFold) ∧

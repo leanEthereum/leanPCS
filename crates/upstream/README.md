@@ -45,8 +45,8 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   - `verifier` is 6a633f64's (10a632c8's execution-proof verifier, removed below on 2026-12-21, back, and the WHIR
     ladder of leanPCS's shape, below), its path to `formal/` the repository's;
   - `lean_pcs_verifier`: 6a633f64's statement (`src/statement.rs`: `h40`, `statement`, `STATEMENT_BYTES`), the replay
-    of an opening (`replay`, `Replay`, `RecordedTree`, `ShakePath`) and `OOD_TAG`; `element_bytes` and
-    `element_of_bytes` stay public (`pcs_claim`);
+    of an opening (`replay`, `Replay`, `RecordedTree`, `ShakePath`); `element_bytes` and `element_of_bytes` stay public
+    (`pcs_claim`);
   - `keccak256`: 10a632c8's `lib.rs` (SHAKE256 and Keccak-256 of secrets, leanXMSS's tweakable hash, `pad`,
     `permutations`) and module `positions`, back;
   - `primitives`: `F64::div_by_g`, `log2_ceil_usize`, `multilinear::{eq_eval, shrink_eq_high, poly_eval}`,
@@ -108,6 +108,24 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     as before at every `k`). A statement of six claims is two whole blocks and the count;
   - `aggregation`: `placeholders.rs` asserts that no statement's input ends on a block; `PROTOCOL_VERSION` 16 (from
     15), the guest's Fiat–Shamir IV pinned anew.
+
+- **No out-of-domain answer: level 0 in the unique-decoding regime** (2026-12-28): leanPCS's commitment is its root
+  alone, so a claim is `version || n || root || point || value`, `66 + 24 n` bytes; the opening samples no `epsilon`
+  and opens the claim alone (target `value`, weight `eq(point, ·)`); level 0 is analysed at the unique-decoding radius
+  (`1/4` at rate 1/2, a list of one, a fold round's error `(2 + n_0)/|E|`), so its queries are 345 at rate 1/2 (211,
+  173, 157 at the rate exponents 2, 3, 4) and it grinds no fold bit; later levels are unchanged.
+  - `lean_pcs_verifier`: `Commitment { root }`, `ood_point` and `OOD_TAG` gone, `claim_len` added, `verify_folds`
+    without `epsilon`; `zk::good_commitment` gone (no out-of-domain point to keep out of `K`); the `whir_table` search's
+    level 0 in the unique-decoding regime, `WHIR_QUERIES`, `WHIR_FOLD_GRINDING` and the Lean verifier's tables its
+    output; the known answers of `src/statement.rs` recomputed by Python's `hashlib.shake_256`;
+  - `lean_pcs_prover`: no out-of-domain projection at the commitment, one claim an opening; `zk::commit` draws its
+    table once; the pinned digests are the new commitments', claims' and proofs';
+  - the guest: `pcs_claim` reads `n + 1` elements (the claim record 14 cells), the padding byte at byte
+    `2 + 8 (n % 2)` of the claim's last cell; `pcs_open` has no `epsilon`, no out-of-domain point
+    (`pcs_ood_coordinate`, `pcs_reverse` gone) and closes on `eq(point, ·)` alone;
+  - `aggregation`: `placeholders.rs` asserts the new padding offset, the out-of-domain placeholders gone; the openings
+    cache's `VERSION` 2; `PROTOCOL_VERSION` 17 (from 16), the guest's Fiat–Shamir IV pinned anew. An opening costs the
+    guest about 10–12% more cycles (`print_pcs_opening_costs`: level 0's 345 queries; the claim's part halves).
 
   The aggregate proofs attest the new statements.
 - **Removed: what this repository does not reach** (2026-12-21; what the aggregation needs is back since 2026-12-23,

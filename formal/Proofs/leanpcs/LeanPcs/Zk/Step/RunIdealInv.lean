@@ -1,6 +1,7 @@
 module
 
 public import LeanPcs.Zk.Step.RunIdealDefs
+public import LeanPcs.Protocol.Compile.Rom.Encoding
 
 /-!
 # The run against the ideal opening: the invariant of the simulator is kept
