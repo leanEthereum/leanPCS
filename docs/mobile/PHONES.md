@@ -5,8 +5,8 @@ into one leanVM proof** (leanVM `6a633f64`'s aggregation, vendored in `crates/up
 node). AWS Device Farm; every proof byte-identical to x86's, every opening accepted and every statement equal to
 leanVM's. Medians of 2 rounds (the 4 GB phones: one; an iPhone round is the median of 3 warm proofs), the best build
 (SHA3 where the phone has it), 8 threads (the iPhones: 6). The Pixel 10 and the Pixel 8a measured on 2026-12-28, with
-leanPCS's level 0 in the unique-decoding regime (the openings about 10% larger than before), and the iPhone 18 Pro's
-proofs and its membership aggregation (its recursion's aggregation: 2026-12-24's plus 10%); the other phones on
+leanPCS's level 0 in the unique-decoding regime (the openings about 10% larger than before), and the iPhone 18 Pro;
+the other phones on
 2026-12-24 and 25, with level 0 at the Johnson radius and before the SHAKE256 protocol (`h40` and the transcripts as
 SHAKE256): Device Farm no longer offers the Galaxys nor the Pixel 3a, and the iPhones' app is built on a macOS
 runner ([`mobile/ios`](../../mobile/ios/README.md)).
@@ -25,7 +25,7 @@ openings are not sent: the leanVM proof that aggregates them (318–333 KB) goes
 | Phone | Released | RAM | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas |
 |---|---|---|---|---|---|
 | Galaxy S25 | 2025 | 12 GB | 5.6 s | 6.3 s | 4.5 s |
-| iPhone 18 Pro | 2026 | 12 GB | 5.8 s | 7.5 s | 5.5 s |
+| iPhone 18 Pro | 2026 | 12 GB | 5.7 s | 7.2 s | 5.3 s |
 | Pixel 10 | 2025 | 12 GB | 9.0 s | 10.0 s | 7.7 s |
 | Pixel 8a | 2024 | 8 GB | 12.9 s | 17.3 s | 13.1 s |
 | Galaxy A56 | 2025 | 8 GB | 16.8 s | 21.2 s | 14.1 s |
@@ -39,7 +39,7 @@ this order) runs in its `full` mode (the default) on the Androids of 8 GB or mor
 2.1 / 2.1 s, Pixel 10 1.7 / 3.3 / 3.3 s, Pixel 8a 2.8 / 5.6 / 6.1 s, A56 2.9 / 5.5 / 5.5 s, S21 3.5 / 6.9 / 7.4 s. On
 the iPhones (iOS's per-app limit: 3.30 GiB on the iPhone 18 Pro, 2.05 GiB on the iPhone 13) and the 4 GB Androids it
 runs in the `low` mode (`--memory low`, [`mobile/aggregate`](../../mobile/aggregate/README.md); the same proof, peak
-0.85 / 1.5 / 1.5 GB, 1.1 / 1.7 / 1.7 GB on the iPhone 18 Pro): iPhone 18 Pro 1.3 / 2.9 / 2.9 s, iPhone 13 3.3 / 6.3 /
+0.85 / 1.5 / 1.5 GB, 1.1 / 1.9 / 1.9 GB on the iPhone 18 Pro): iPhone 18 Pro 1.3 / 2.6 / 2.6 s, iPhone 13 3.3 / 6.3 /
 6.5 s, the Androids 8–10 / 16–20 / 16–20 s (against 3.6 / 7.6–8.0 / 9.7 s and 8–11 / 17–24 / 18–25 s before the
 aggregation's speedups and the block fold). The provers peak at 2.4 GiB (membership; 2.0–2.2 GiB on the 4 GB Androids,
 the iPhones 1.91–1.98 GiB), 3.2–3.4 GB for Slow-Prover/Low-Gas on the 8 GB Androids (6.4 GB on the S25 and the Pixel 10,

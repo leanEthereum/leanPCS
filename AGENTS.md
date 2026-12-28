@@ -189,10 +189,10 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into one
   leanVM proof): on 2026-12-28 the Pixel 10 takes 9.0 / 10.0 / 7.7 s (membership, Slow-Prover/Low-Gas,
-  Fast-Prover/High-Gas), the Pixel 8a 12.9 / 17.3 / 13.1 s and the iPhone 18 Pro 5.8 / 7.5 / 5.5 s (its recursion's
-  aggregation 2026-12-24's plus 10%); before leanPCS's unique-decoding level 0 (2026-12-24), recursion
-  Fast-Prover/High-Gas took 4.5 s on a Galaxy S25, 13.2–17.1 s on an iPhone 13, a
-  Galaxy A56 and a Galaxy S21, 46–47 s on 4 GB Androids (Slow-Prover/Low-Gas 6.3 s to 105 s, membership 5.6 s to 62 s).
+  Fast-Prover/High-Gas), the Pixel 8a 12.9 / 17.3 / 13.1 s and the iPhone 18 Pro 5.7 / 7.2 / 5.3 s; before leanPCS's
+  unique-decoding level 0 (2026-12-24), recursion Fast-Prover/High-Gas took 4.5 s on a Galaxy S25, 13.2–17.1 s on an
+  iPhone 13, a Galaxy A56 and a Galaxy S21, 46–47 s on 4 GB Androids (Slow-Prover/Low-Gas 6.3 s to 105 s, membership
+  5.6 s to 62 s).
 - **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README): on the M4 Max, 8 threads,
   its default mode (`bench.sh`, 2026-12-28): membership's 3 in 0.464 s, ML-DSA-87's 3 in 0.464 s (2.61 GB),
   Slow-Prover/Low-Gas's 6 in 0.881 s and Fast-Prover/High-Gas's 6 in 0.881 s (4.91 GB); `medium` and `low` give the same
