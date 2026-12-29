@@ -12,7 +12,9 @@ At functions for the oracles (a permutation fixed from the start, SHAKE256-320 o
 on uniform tables (`proveCellsHFG2` with `unifWTbl`, `unifTTbl`) and the masked prover's flagged run (`maskedFl`) are
 coupled so that a report is the second report or a flag (**`unifFlags_at`**), step by step as `unifCoupling_at`:
 
+* `W`'s out-of-domain point in `K`: the masked prover's first attempt is refused (`maskedCommitHF_first_bad`), `w1`;
 * `T`'s data missing: the second report;
+* `T`'s out-of-domain point in `K`: `t1`;
 * an opening's point that does not hide the data: the verifier's `t` is `1` (the second report, `tOneOf`) or its `s`,
   the prover's (`verifyWith_spec`), is in `sNear` (`hides_of_claimsAt`), `sn`;
 * an opening at a point that hides the data, with a fold challenge in `K` or no fold values: the stopped opening
@@ -32,9 +34,49 @@ open Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 
+/-! ## `maskedCommitHF` at functions -/
+
+section Pure
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
+
+/-- With pure oracles, `maskedCommitHF` is the value of its run in `Id`. -/
+theorem maskedCommitHF_pure {L : ZkLayout} {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
+    (masks : List (Vector K (2 ^ (n + 2)))) :
+    maskedCommitHF L (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) logInvRate data masks =
+      pure (maskedCommitHF L (M := Id) h p logInvRate data masks).run :=
+  (maskedCommitHF_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
+    (fun x f ↦ idPure_bind x f) h p logInvRate data masks).symm
+
+end Pure
+
 section First
 
 variable {L : ZkLayout} (h : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
+
+/-- **The first attempt kept**: made, with no out-of-domain coordinate in `K`. -/
+theorem maskedCommitHF_first_ok {n logInvRate : Nat} (hv : L.Valid n logInvRate)
+    (data : Vector K (L.dataLen n)) (m0 : Vector K (2 ^ (n + 2))) (rest : List (Vector K (2 ^ (n + 2))))
+    {c : Committed ⟨n + 2, logInvRate⟩} (hc : commitH h π ⟨n + 2, logInvRate⟩ (L.table data m0) = some c)
+    (hall : (oodPointWith (M := Id) π ⟨n + 2, logInvRate⟩ c.commitment.root).all (fun x ↦ !inK x) = true) :
+    (maskedCommitHF L (M := Id) h π logInvRate data (m0 :: rest)).run = (some c, false) := by
+  have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
+  simp only [maskedCommitHF, hmin, ↓reduceIte]
+  rw [show (commitH h π ⟨n + 2, logInvRate⟩ (L.table data m0) : Option _) = some c from hc]
+  simp only [bind, pure, hall, ↓reduceIte]
+  rfl
+
+/-- **The first attempt refused**: made, with an out-of-domain coordinate in `K`. -/
+theorem maskedCommitHF_first_bad {n logInvRate : Nat} (hv : L.Valid n logInvRate)
+    (data : Vector K (L.dataLen n)) (m0 : Vector K (2 ^ (n + 2))) (rest : List (Vector K (2 ^ (n + 2))))
+    {c : Committed ⟨n + 2, logInvRate⟩} (hc : commitH h π ⟨n + 2, logInvRate⟩ (L.table data m0) = some c)
+    (hbad : (oodPointWith (M := Id) π ⟨n + 2, logInvRate⟩ c.commitment.root).all (fun x ↦ !inK x) = false) :
+    (maskedCommitHF L (M := Id) h π logInvRate data (m0 :: rest)).run.2 = true := by
+  have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
+  simp only [maskedCommitHF, hmin, ↓reduceIte]
+  rw [show (commitH h π ⟨n + 2, logInvRate⟩ (L.table data m0) : Option _) = some c from hc]
+  simp only [bind, hbad, Bool.false_eq_true, ↓reduceIte]
+  rfl
 
 /-- **The stopped opening gives none** where the honest opening's report holds at a point that hides the data. -/
 theorem zkProveStopH_none_of_bad {n l : Nat} (hv : L.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
@@ -121,11 +163,27 @@ section Wrap
 
 variable {α : Type}
 
+theorem map_report_false (x : ProbComp ((Option Proof × Bool) × Bool)) :
+    (fun r ↦ ((r.1.1, false || r.1.2), r.2)) <$> x = x := by
+  simp only [Bool.false_or, Prod.mk.eta, id_map']
+
 /-- A flag (`get`, `set`) not raised (`false || ·`) leaves the flags. -/
 theorem map_flag_false (y : ProbComp KFlags) (set : KFlags → Bool → KFlags) (get : KFlags → Bool)
     (h : ∀ f, set f (get f) = f) : (fun f ↦ set f (false || get f)) <$> y = y := by
   simp only [Bool.false_or, h]
   exact id_map' y
+
+/-- A report raised beside `w1` raised. -/
+theorem relTriple_w1_bad (x : ProbComp ((Option Proof × Bool) × Bool)) (y : ProbComp KFlags) :
+    RelTriple ((fun r ↦ ((r.1.1, true || r.1.2), r.2)) <$> x) ((fun f ↦ { f with w1 := true || f.w1 }) <$> y)
+      FlagRel :=
+  relTriple_map (relTriple_all fun _ _ ↦ flagRel_of_any (by simp [KFlags.any]))
+
+/-- A report raised beside `t1` raised. -/
+theorem relTriple_t1_bad (x : ProbComp ((Option Proof × Bool) × Bool)) (y : ProbComp KFlags) :
+    RelTriple ((fun r ↦ ((r.1.1, true || r.1.2), r.2)) <$> x) ((fun f ↦ { f with t1 := true || f.t1 }) <$> y)
+      FlagRel :=
+  relTriple_map (relTriple_all fun _ _ ↦ flagRel_of_any (by simp [KFlags.any]))
 
 /-- Anything beside `sn` raised. -/
 theorem relTriple_sn (x : ProbComp ((Option Proof × Bool) × Bool)) (y : ProbComp KFlags) :
@@ -163,6 +221,17 @@ theorem t_ne_one_of_tOneOf {words : List K} {α s t r x c sum nU nV : E} {cl : C
 
 /-! ## The coupling -/
 
+/-- No out-of-domain coordinate in `K` reported: none in `K`. -/
+theorem oodAll_false_of_oodBad (p : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} (c : Committed shape)
+    (hb : (oodBad (m := Id) p c).run = true) :
+    (oodPointWith (M := Id) p shape c.commitment.root).all (fun x ↦ !inK x) = false := by
+  revert hb
+  unfold oodBad
+  generalize oodPointWith (M := Id) p shape c.commitment.root = z
+  intro hb
+  have hb' : (!(z.all fun x ↦ !inK x)) = true := hb
+  simpa using hb'
+
 /-- **The tails coupled**: after `T`'s commitment, at a permutation `p` and any hash `H` (SHAKE256-320 over `p` in
 `unifFlags_at`), the second reporting prover's tail (`tailHFG2`) and the masked prover's (`tailFl`), the chain after
 `α` its. -/
@@ -172,7 +241,8 @@ theorem tail_flags (H : Spec.Bytes → Digest320) (p : KeccakState → KeccakSta
     (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (tC : Committed ⟨wDataVars + 4, Spec.Frame.logInvRate⟩)
     (cols : Columns) (alpha : E) (ch : Chain)
     (hch : (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorb
-        (Spec.LeanPcs.digestBytes wC.commitment.root))).run = (alpha, ch)) :
+        (Spec.LeanPcs.digestBytes wC.commitment.root ++
+        Spec.elementBytes wC.commitment.oodValue))).run = (alpha, ch)) :
     RelTriple
       (tailHFG2 (m := ProbComp) (fun x ↦ pure (H x))
         (fun x ↦ pure (p x)) index st ic wC tC cols.uC cols.vC ch)
@@ -181,7 +251,8 @@ theorem tail_flags (H : Spec.Bytes → Digest320) (p : KeccakState → KeccakSta
   unfold tailHFG2 tailFl
   simp only [Completeness.sampleWith_pure, Completeness.verifyWith_pure, zkProveStopH_pure, indexOpenG_pure,
     pure_bind, indexComOfG_some, streamOf]
-  by_cases hsn : (Chain.sampleWith (m := Id) p (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root))).run.1 ∈ sNear
+  by_cases hsn : (Chain.sampleWith (m := Id) p (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root ++
+      Spec.elementBytes tC.commitment.oodValue))).run.1 ∈ sNear
   · simp only [hsn, decide_true]
     exact relTriple_sn _ _
   simp only [hsn, decide_false]
@@ -191,10 +262,11 @@ theorem tail_flags (H : Spec.Bytes → Digest320) (p : KeccakState → KeccakSta
     simp only [hV]
     -- the claims at the prover's challenges
     obtain ⟨x, c, sum, nU, nV, hrev⟩ := _root_.Membership.Completeness.revealedAt_five index cols.uC cols.vC
-      (Chain.sampleWith (m := Id) p (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root))).run.1
+      (Chain.sampleWith (m := Id) p (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root ++
+          Spec.elementBytes tC.commitment.oodValue))).run.1
     rw [hrev, hlog] at hV
     obtain ⟨-, wR, tR, hwR, htR, hcl, -⟩ :=
-      _root_.Membership.Completeness.verifyWith_spec p ic.commitment st _ _ _ _ x c sum nU nV hV
+      _root_.Membership.Completeness.verifyWith_spec p ic.commitment st _ _ _ _ _ _ x c sum nU nV hV
     obtain rfl := Option.some.inj (hwR.symm.trans (Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)))
     obtain rfl := Option.some.inj (htR.symm.trans (Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)))
     dsimp only at hcl
@@ -275,8 +347,8 @@ theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakSt
   have hvW : (⟨wDataVars + 2, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by decide
   have hvT : (⟨wDataVars + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by decide
   unfold proveCellsHFG2 maskedFl prefixG
-  simp only [commitH_pure, Completeness.initWith_pure, Completeness.sampleWith_pure,
-    maskedCommitH_pure, alphaWith_pure, pure_bind, bind_assoc]
+  simp only [commitH_pure, oodBad_pure, Completeness.initWith_pure, Completeness.sampleWith_pure,
+    maskedCommitHF_pure, alphaWith_pure, pure_bind, bind_assoc]
   -- the index's commitment
   split
   next ic hI =>
@@ -284,48 +356,60 @@ theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakSt
     -- the padding: the same draw
     refine relTriple_bind (relTriple_refl _) fun pad _ hp ↦ ?_
     obtain rfl := hp
-    -- `W`'s mask table: the deployed prover's draw is the masked prover's
-    simp only [unifWTbl_eq, atPerm_liftCoins, bind_map_left]
+    -- `W`'s mask table: the deployed prover's draw is the masked prover's first
+    simp only [unifWTbl_eq, atPerm_draws_zk, bind_map_left, bind_assoc, pure_bind]
     refine relTriple_bind (relTriple_refl _) fun a _ ha ↦ ?_
     obtain rfl := ha
-    rw [wTable_layout _ (wData_size hlog cells pad.toArray) a,
-      maskedCommitH_eq (L := wZkLayout) _ (n := wDataVars) ⟨rfl, rfl⟩]
+    refine relTriple_bind_right fun b ↦ ?_
+    rw [wTable_layout _ (wData_size hlog cells pad.toArray) a]
     -- `W`'s commitment
     split
     next wC hW =>
-      simp only [hW]
-      -- `T`'s data, the second report where none
-      split
-      rotate_left
-      · exact relTriple_pure_left_all fun _ ↦ flagRel_of_snd rfl
-      next data hD =>
-      rw [hD]
-      -- `T`'s mask table and commitment, as `W`'s
-      simp only [unifTTbl_eq, bind_map_left]
-      refine relTriple_bind (relTriple_refl _) fun a' _ ha ↦ ?_
-      obtain rfl := ha
-      rw [tTable_eq, maskedCommitH_eq (L := tZkLayout) _ (n := tDataVars) ⟨rfl, rfl⟩]
-      split
-      next tC hTc =>
-        have hmT : (commitH (M := Id) (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run)
-            ⟨tDataVars + 2, Spec.Frame.logInvRate⟩
-            (tZkLayout.table (n := tDataVars) (tWordsOf (some data)) a')).run = some tC := hTc
-        rw [hmT]
+      cases hb : (oodBad (m := Id) p wC).run
+      · rw [map_report_false, maskedCommitHF_first_ok (L := wZkLayout) _ p ⟨rfl, rfl⟩ _ a [b] hW
+          (oodAll_of_oodBad p wC hb)]
         dsimp only
-        have H := tail_flags (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p index hlog st ic wC tC
-          ⟨(columnsOf index cells pad.toArray).1, (columnsOf index cells pad.toArray).2,
-            coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1,
-            coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2⟩
-          (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorb
-              (Spec.LeanPcs.digestBytes wC.commitment.root))).run.1
-          (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorb
-              (Spec.LeanPcs.digestBytes wC.commitment.root))).run.2
-          Prod.mk.eta.symm
-        dsimp only at H
-        exact H
-      next hTc =>
-        obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp (PcsUse.commitH_id_isSome hvT p _)
-        exact absurd hc (hTc c)
+        rw [map_flag_false _ (fun f b ↦ { f with w1 := b }) KFlags.w1 fun _ ↦ rfl]
+        -- `T`'s data, the second report where none
+        split
+        rotate_left
+        · exact relTriple_pure_left_all fun _ ↦ flagRel_of_snd rfl
+        next data hD =>
+        rw [hD]
+        -- `T`'s mask table and commitment, as `W`'s
+        simp only [unifTTbl_eq, bind_map_left]
+        refine relTriple_bind (relTriple_refl _) fun a' _ ha ↦ ?_
+        obtain rfl := ha
+        refine relTriple_bind_right fun b' ↦ ?_
+        rw [tTable_eq]
+        split
+        next tC hTc =>
+          cases htb : (oodBad (m := Id) p tC).run
+          · rw [map_report_false, maskedCommitHF_first_ok (L := tZkLayout) _ p ⟨rfl, rfl⟩ _ a' [b'] hTc
+              (oodAll_of_oodBad p tC htb)]
+            dsimp only
+            rw [map_flag_false _ (fun f b ↦ { f with t1 := b }) KFlags.t1 fun _ ↦ rfl]
+            have H := tail_flags (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p index hlog st ic wC tC
+              ⟨(columnsOf index cells pad.toArray).1, (columnsOf index cells pad.toArray).2,
+                coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1,
+                coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2⟩
+              (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorb
+                  (Spec.LeanPcs.digestBytes wC.commitment.root ++
+                  Spec.elementBytes wC.commitment.oodValue))).run.1
+              (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorb
+                  (Spec.LeanPcs.digestBytes wC.commitment.root ++
+                  Spec.elementBytes wC.commitment.oodValue))).run.2
+              Prod.mk.eta.symm
+            dsimp only at H
+            exact H
+          · rw [maskedCommitHF_first_bad (L := tZkLayout) _ p ⟨rfl, rfl⟩ _ a' [b'] hTc
+              (oodAll_false_of_oodBad p tC htb)]
+            exact relTriple_t1_bad _ _
+        next hTc =>
+          obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp (PcsUse.commitH_id_isSome hvT p _)
+          exact absurd hc (hTc c)
+      · rw [maskedCommitHF_first_bad (L := wZkLayout) _ p ⟨rfl, rfl⟩ _ a [b] hW (oodAll_false_of_oodBad p wC hb)]
+        exact relTriple_w1_bad _ _
     next hW =>
       obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp (PcsUse.commitH_id_isSome hvW p _)
       exact absurd hc (hW c)

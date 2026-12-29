@@ -16,9 +16,9 @@ public import Pi2.Sound.ChainDefs
   (`card_alpha`, `card_gamma`), round `j + 1`'s bad challenges at most `roundB (j + 1)` (`card_t` …
   `card_rhoBlock`).
 * **`badHit_instOf`**: the bad sets read the circuit only, not π2's setup commitment (`facts_iff_circuit`).
-* **The choices** (`listBound`: two words a commitment, the sole candidate of the word under its root, leanPCS's
-  level `0` being in the unique-decoding regime, in each of its two readings), and **`chainSum_le`**: at most
-  `2^29 + 2^14` bad challenges a call.
+* **The choices and shapes** (`listBound`: two words a commitment; `shapesBound`: `W`'s and `Q`'s shapes, their
+  level-`0` lists `listMax0_wShape0`, `listMax0_qShape0_values`, `listMax0_qShape0_block` kernel-checked from the
+  certificates), and **`chainSum_le`**: at most `2^29 + 2^14` bad challenges a call.
 -/
 
 @[expose] public section
@@ -62,11 +62,11 @@ theorem chOf_iter (k : ℕ) (l : List Bytes) : chalOf ((List.tail^[k] l).headD [
 theorem viewValues_eq (statement : List E) (s : Bytes) (sts : List Bytes) :
     viewValues statement (results s 0 valuesBlocks sts) =
       some ⟨headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136) (slice s 136 160)
-        (slice s 160 176) (slice s 176 200) (chOf sts 0) (gammaOf sts)
+        (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) (chOf sts 0) (gammaOf sts)
         (chOf sts 1), foldValuesOf s, sigmaTOf s, chOf sts 2⟩ := by
   have e : viewValues statement (results s 0 valuesBlocks sts) =
       some ⟨headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136) (slice s 136 160)
-        (slice s 160 176) (slice s 176 200)
+        (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248)
         (chalOf ((List.tail^[0] sts).headD [])) (Pi1.challengeAt ((List.tail^[0] sts).headD []) 1)
         (chalOf ((List.tail^[1] sts).headD [])), foldValuesOf s, sigmaTOf s,
         chalOf ((List.tail^[2] sts).headD [])⟩ := rfl
@@ -77,11 +77,11 @@ theorem viewValues_eq (statement : List E) (s : Bytes) (sts : List Bytes) :
 theorem viewBlock_eq (statement : List E) (s : Bytes) (sts : List Bytes) :
     viewBlock statement (results s 0 blockBlocks sts) =
       some ⟨headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136) (slice s 136 160)
-        (slice s 160 176) (slice s 176 200) (chOf sts 0) (gammaOf sts)
+        (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) (chOf sts 0) (gammaOf sts)
         (chOf sts 1), coeffsOf s, chOf sts 2, halfRowOf s, chOf sts 3⟩ := by
   have e : viewBlock statement (results s 0 blockBlocks sts) =
       some ⟨headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136) (slice s 136 160)
-        (slice s 160 176) (slice s 176 200)
+        (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248)
         (chalOf ((List.tail^[0] sts).headD [])) (Pi1.challengeAt ((List.tail^[0] sts).headD []) 1)
         (chalOf ((List.tail^[1] sts).headD [])), coeffsOf s,
         chalOf ((List.tail^[2] sts).headD []), halfRowOf s,
@@ -140,24 +140,24 @@ theorem scalarsOf_take (statement : List E) {s : Bytes} {e : ℕ} (h : 120 ≤ e
   unfold scalarsOf
   rw [slice_take (by omega), slice_take (by omega), slice_take h]
 
-theorem foldValuesOf_take {s : Bytes} {e : ℕ} (h : 416 ≤ e) : foldValuesOf (s.take e) = foldValuesOf s := by
+theorem foldValuesOf_take {s : Bytes} {e : ℕ} (h : 464 ≤ e) : foldValuesOf (s.take e) = foldValuesOf s := by
   unfold foldValuesOf
   congr 1
   refine List.map_congr_left fun k hk ↦ ?_
   have := List.mem_range.mp hk
   rw [slice_take (by omega)]
 
-theorem sigmaTOf_take {s : Bytes} {e : ℕ} (h : 416 ≤ e) : sigmaTOf (s.take e) = sigmaTOf s := by
+theorem sigmaTOf_take {s : Bytes} {e : ℕ} (h : 464 ≤ e) : sigmaTOf (s.take e) = sigmaTOf s := by
   unfold sigmaTOf
   rw [slice_take h]
 
-theorem coeffsOf_take {s : Bytes} {e : ℕ} (h : 296 ≤ e) : coeffsOf (s.take e) = coeffsOf s := by
+theorem coeffsOf_take {s : Bytes} {e : ℕ} (h : 344 ≤ e) : coeffsOf (s.take e) = coeffsOf s := by
   unfold coeffsOf
   refine List.map_congr_left fun k hk ↦ ?_
   have := List.mem_range.mp hk
   rw [slice_take (by omega)]
 
-theorem halfRowOf_take {s : Bytes} {e : ℕ} (h : 680 ≤ e) : halfRowOf (s.take e) = halfRowOf s := by
+theorem halfRowOf_take {s : Bytes} {e : ℕ} (h : 728 ≤ e) : halfRowOf (s.take e) = halfRowOf s := by
   unfold halfRowOf
   congr 1
   refine List.map_congr_left fun k hk ↦ ?_
@@ -257,10 +257,10 @@ theorem roundBad_take {fold : Fold} {bad : BadSets} {inst : Instance} {statement
       (roundBad fold bad inst statement (s.take e) (sts.take j) W Q j cs ↔
         roundBad fold bad inst statement s sts W Q j cs)
   | 0, e, _, he => by
-    have h : 160 ≤ e := by cases fold <;> exact he
+    have h : 184 ≤ e := by cases fold <;> exact he
     simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e)]
   | 1, e, _, he => by
-    have h : 200 ≤ e := by cases fold <;> exact he
+    have h : 248 ≤ e := by cases fold <;> exact he
     simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e),
       chOf_take (sts := sts) (by omega : 0 < 1), gammaOf_take (sts := sts) (by omega : 0 < 1)]
   | i + 2, e, hj, he => by
@@ -271,19 +271,19 @@ theorem roundBad_take {fold : Fold} {bad : BadSets} {inst : Instance} {statement
     | values =>
       have hi : i = 0 := by simp only [roundCount] at hj; omega
       subst hi
-      have h : 416 ≤ e := he
+      have h : 464 ≤ e := he
       simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e), h0, h1, hg,
         foldValuesOf_take h, sigmaTOf_take h]
     | block =>
       have hi : i < 2 := by simp only [roundCount] at hj; omega
       interval_cases i
-      · have h : 296 ≤ e := he
+      · have h : 344 ≤ e := he
         simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e), h0, h1, hg,
           coeffsOf_take h, Nat.zero_ne_one, false_and, or_false]
-      · have h : 680 ≤ e := he
+      · have h : 728 ≤ e := he
         have h2 := chOf_take (sts := sts) (by omega : 2 < 3)
         simp only [roundBad, scalarsOf_take statement (s := s) (by omega : 120 ≤ e), h0, h1, h2, hg,
-          coeffsOf_take (s := s) (by omega : 296 ≤ e), halfRowOf_take h]
+          coeffsOf_take (s := s) (by omega : 344 ≤ e), halfRowOf_take h]
 
 /-! ## Counting a round's bad challenges -/
 
@@ -422,7 +422,32 @@ theorem badHit_instOf {fold : Fold} {d : Spec.Recursion.Deployment} {st : Setup}
     · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨facts_instOf hf, h⟩)))
     · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨facts_instOf hf, h⟩)))
 
-/-! ## The shapes and the choices -/
+/-! ## The lists -/
+
+/-- A shape's level-`0` list is its first certificate's (`LeanPcs.code_facts`). -/
+theorem listMax0_eq (shape : Spec.LeanPcs.Shape)
+    (h : (LeanPcs.pcsCertOf shape.n shape.logInvRate 0).κ + (LeanPcs.pcsCertOf shape.n shape.logInvRate 0).R ≤ 64 ∧
+      1 ≤ (LeanPcs.pcsCertOf shape.n shape.logInvRate 0).R) :
+    LeanPcs.listMax0 shape = LeanPcs.listOf (LeanPcs.pcsCertOf shape.n shape.logInvRate 0) :=
+  (LeanPcs.code_facts (ℓ := LeanPcs.pcsFoldOf shape.n shape.logInvRate 0) h).2.2.2.2.2
+
+theorem wShape0_valid (fold : Fold) : (wShape0 fold).Valid := by
+  cases fold <;> decide
+
+theorem qShape0_valid (fold : Fold) : (qShape0 fold).Valid := by
+  cases fold <;> decide
+
+/-- **`W`'s level-`0` list**: `171` (`n = 24` and `23`). -/
+theorem listMax0_wShape0 (fold : Fold) : LeanPcs.listMax0 (wShape0 fold) = 171 := by
+  cases fold <;> (rw [listMax0_eq _ (by decide +kernel)]; decide +kernel)
+
+/-- **`Q`'s level-`0` list with the fold values**: `58` (`n = 28`). -/
+theorem listMax0_qShape0_values : LeanPcs.listMax0 (qShape0 .values) = 58 := by
+  rw [listMax0_eq _ (by decide +kernel)]; decide +kernel
+
+/-- **`Q`'s level-`0` list with the block fold**: `86` (`n = 27`). -/
+theorem listMax0_qShape0_block : LeanPcs.listMax0 (qShape0 .block) = 86 := by
+  rw [listMax0_eq _ (by decide +kernel)]; decide +kernel
 
 /-- **The chain's choices**: two where a commitment is named. -/
 theorem listBound (fold : Fold) : ListBound (chainSpec fold) listB := by
@@ -432,6 +457,23 @@ theorem listBound (fold : Fold) : ListBound (chainSpec fold) listB := by
   · simp only [chainSpec, commitOfSeg] at h
     unfold listB
     split_ifs at h ⊢ <;> omega
+
+/-- **The chain's shapes**: `W`'s and `Q`'s, valid, of at most `171` candidates and `28` variables. -/
+theorem shapesBound (fold : Fold) : ShapesBound (chainSpec fold) 171 28 := by
+  refine ⟨fun k _ chunk sh cm h ↦ ?_, fun sh hsh ↦ ?_⟩
+  · simp only [chainSpec, commitOfSeg] at h
+    split_ifs at h
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+      simp [chainSpec]
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+      simp [chainSpec]
+  · simp only [chainSpec, List.mem_cons, List.not_mem_nil, or_false] at hsh
+    rcases hsh with rfl | rfl
+    · exact ⟨wShape0_valid fold, (listMax0_wShape0 fold).le, by cases fold <;> decide⟩
+    · refine ⟨qShape0_valid fold, ?_, by cases fold <;> decide⟩
+      cases fold
+      · rw [listMax0_qShape0_values]; omega
+      · rw [listMax0_qShape0_block]; omega
 
 /-- **At most `2^29 + 2^14` bad challenges a call**, over the choices (`2^29 + 2^12 + 4` with the fold values,
 `2^29 + 2^13 + 4` with the block fold: `α, γ`'s `2 · 2^27`, `t`'s `4 (2^26 + 1)`, then `4 · 2^10` a round). -/

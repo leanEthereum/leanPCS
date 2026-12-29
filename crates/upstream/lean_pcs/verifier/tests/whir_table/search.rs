@@ -12,21 +12,12 @@
 //! cells, folds `ell_i` of its `mu_i = kappa_i + ell_i` variables and has `omega_i` queries. Its analysis sits at the
 //! Johnson radius minus a slack `eta_i`: with the reduced rate `rho_i = (D_i - 1) / n_i` and the agreement threshold
 //! `A_i = ceil((sqrt(rho_i) + eta_i) n_i)`, the radius is `gamma_i = 1 - (A_i - 1) / n_i`, the list `L_i` the Johnson
-//! bound at `A_i` and the MCA error `exc_i / q` (\[DKT26\] Thm 4.4).
+//! bound at `A_i` and the MCA error `exc_i / q` (\[DKT26\] Thm 4.4). Per verifier message, with `q = |E| = 2^192`:
 //!
-//! Level 0 sits in the unique-decoding regime instead: its radius is `gamma_0 = floor((d - 1) / 2) / n_0` for the
-//! code's distance `d = n_0 - D_0 + 1` (`1/4` at rate `1/2`), its list is one codeword, and its correlated-agreement error
-//! is `n_0 / q`: the unique-decoding correlated agreement of \[BCIKS20\] Thm 4.1 for a line of Reed–Solomon words, which
-//! extends to the 64-interleaved code (a position outside the joint agreement set satisfies a column's line equation
-//! for at most one challenge) and is mutual, as WHIR needs (the near codeword is unique, so only positions outside the
-//! joint set make a challenge bad). So the commitment needs no out-of-domain sample: its root binds one codeword, and
-//! the claim is opened alone, with no batching.
-//!
-//! Per verifier message, with `q = |E| = 2^192`:
-//!
-//! - the OOD point entering level `i >= 1`: `C(L_i, 2) mu_i / q`, at most `L_i^2 mu_i / (2 q)`;
-//! - each fold round's `alpha` at level `i`: `(2 L_i + exc_i) / q`, after the level's fold grind (level 0:
-//!   `(2 + n_0) / q`);
+//! - the OOD point entering level `i`, level 0's the commitment's: `C(L_i, 2) mu_i / q`, at most
+//!   `L_i^2 mu_i / (2 q)`;
+//! - level 0's batching `epsilon` of the evaluation and the OOD claim: `L_0 / q`;
+//! - each fold round's `alpha` at level `i`: `(2 L_i + exc_i) / q`, after the level's fold grind;
 //! - level `i`'s queries, with level `i + 1`'s batching `lambda` in the same message:
 //!   `(1 - gamma_i)^omega_i + (omega_i + 1) L_(i+1) / q`, after the query grind; at the final level, whose rows are
 //!   checked against the final polynomial, `(1 - gamma_i)^omega_i`;
@@ -77,17 +68,11 @@ fn clears(bits: f64, target: f64) -> bool {
 struct Code {
     log_block_len: usize,
     degree: usize,
-    /// The numerator of the slack `eta = e / 2^22`; zero names the unique-decoding regime (level 0), as the Lean
-    /// certificate's zero slack does.
+    /// The numerator of the slack `eta = e / 2^22`.
     e: u128,
 }
 
 impl Code {
-    /// Whether the level is analysed in the unique-decoding regime rather than at the Johnson radius minus a slack.
-    fn unique(&self) -> bool {
-        self.e == 0
-    }
-
     fn block_len(&self) -> u128 {
         1 << self.log_block_len
     }
@@ -108,13 +93,8 @@ impl Code {
         self.threshold(self.sqrt_rho() + 1)
     }
 
-    /// The radius: `gamma = 1 - (A - 1) / n` at the Johnson slack; in the unique-decoding regime
-    /// `floor((d - 1) / 2) / n`, the distance `d = n - (D - 1)` for degree `D - 1`.
+    /// The radius `gamma = 1 - (A - 1) / n`.
     fn gamma(&self) -> f64 {
-        if self.unique() {
-            let distance = self.block_len() - self.degree as u128;
-            return ((distance - 1) / 2) as f64 / self.block_len() as f64;
-        }
         1.0 - (self.agreement() - 1) as f64 / self.block_len() as f64
     }
 
@@ -128,9 +108,6 @@ impl Code {
     /// The Johnson list `L = floor(n (A - D + 1) / (A^2 - n (D - 1)))` of the interleaved code at radius `gamma` (the
     /// Lean model's `jl`).
     fn list(&self) -> f64 {
-        if self.unique() {
-            return 1.0;
-        }
         let (n, degree, agreement) = (self.block_len(), self.degree as u128, self.agreement());
         (n * (agreement - degree) / (agreement * agreement - n * degree)) as f64
     }
@@ -139,10 +116,6 @@ impl Code {
     /// of the level (\[Jo26\] Thm 4.4). It is the Lean model's `excHi`, over its `muHi`, `hHi` and `thrLo`. The
     /// products stay below `2^128` for `n <= 2^30`.
     fn mca_numerator(&self) -> f64 {
-        if self.unique() {
-            // The unique-decoding regime's correlated agreement: `n / q` (\[BCIKS20\] Thm 4.1).
-            return self.block_len() as f64;
-        }
         assert!(self.log_block_len <= 30);
         let (n, degree, s, theta) = (self.block_len(), self.degree as u128, self.sqrt_rho(), self.theta());
         let mu = ((2 * theta + 1) * SQRT_DEN).div_ceil(2 * s) - 1;
@@ -166,6 +139,11 @@ impl Code {
     /// Bits the OOD point entering the level clears: `C(L, 2) mu / q <= L^2 mu / (2 q)`.
     fn ood_bits(&self, mu: usize) -> f64 {
         LOG_Q - (self.list().powi(2) / 2.0 * mu as f64).log2()
+    }
+
+    /// Bits level 0's batching `epsilon` clears: `L / q`.
+    fn batching_bits(&self) -> f64 {
+        LOG_Q - self.list().log2()
     }
 
     /// Bits `t` queries clear, the batching of `t + 2` claims over a list `next_list` (zero at the final level) in the
@@ -221,8 +199,8 @@ fn last_slack(holds: impl Fn(u128) -> bool) -> u128 {
 }
 
 /// The level `(log_inv_rate, kappa, fold)` with `queries` queries, before a level of list `next_list` (zero at the
-/// final level): level 0 in the unique-decoding regime, a later level at the largest slack at which its queries clear
-/// (`exc` and `L` fall as the slack grows). `None` if one of its entries does not clear.
+/// final level), at the largest slack at which its queries clear: `exc` and `L` fall as the slack grows. `None` if
+/// one of its entries does not clear.
 fn configure(
     (log_inv_rate, kappa, fold): (usize, usize, usize),
     level0: bool,
@@ -234,19 +212,14 @@ fn configure(
         degree: (1 << kappa) - 1,
         e,
     };
+    let code = code(last_slack(|e| {
+        clears(code(e).query_bits(queries, next_list), QUERY_BITS)
+    }));
     let mu = kappa + fold;
-    // Level 0 at a zero slack (no out-of-domain sample: the root binds one codeword); a later level at the largest slack
-    // at which its queries clear, none if there is no such slack.
-    let e = if level0 {
-        0
-    } else {
-        last_slack(|e| clears(code(e).query_bits(queries, next_list), QUERY_BITS))
-    };
-    let code = code(e);
-    let clear = (level0 || e > 0)
-        && clears(code.query_bits(queries, next_list), QUERY_BITS)
+    let clear = code.e > 0
         && code.fold_grinding_bits() <= MAX_FOLD_GRINDING_BITS
-        && (level0 || clears(code.ood_bits(mu), SECURITY_BITS));
+        && clears(code.ood_bits(mu), SECURITY_BITS)
+        && (!level0 || clears(code.batching_bits(), SECURITY_BITS));
     clear.then(|| WhirLevelConfig {
         fold,
         log_inv_rate,
@@ -274,7 +247,7 @@ pub(crate) fn levels(log_n: usize, log_inv_rate: usize) -> Vec<WhirLevelConfig> 
     levels
 }
 
-/// Prints each level's query count and its fold, OOD and query bounds in bits, from `WHIR_NUM_VARS` (default
+/// Prints each level's query count and its fold, OOD, batching and query bounds in bits, from `WHIR_NUM_VARS` (default
 /// 22) and `WHIR_LOG_INV_RATE` (default 2):
 /// `cargo test --release -p lean_pcs_verifier --test whir_table print_whir_query_counts -- --ignored --nocapture`
 #[test]
@@ -291,21 +264,16 @@ fn print_whir_query_counts() {
     let levels = levels(num_vars, log_inv_rate);
     for (i, lv) in levels.iter().enumerate() {
         let next_list = levels.get(i + 1).map_or(0.0, |next| next.code.list());
-        // Level 0 is in the unique-decoding regime: no slack, no theta, no out-of-domain sample.
-        let regime = if lv.code.unique() {
-            "unique decoding".to_string()
-        } else {
-            format!(
-                "theta={}, e={}, ood {:.2}",
-                lv.code.theta(),
-                lv.code.e,
-                lv.code.ood_bits(lv.mu)
-            )
-        };
+        let mut entry = format!("ood {:.2}", lv.code.ood_bits(lv.mu));
+        if i == 0 {
+            entry += &format!(", batching {:.2}", lv.code.batching_bits());
+        }
         println!(
-            "L{i}: rate=1/{}, queries={}, {regime}, list={:.1}, fold {:.4} + {}, query_bits {:.4} + {}",
+            "L{i}: rate=1/{}, queries={}, theta={}, e={}, list={:.1}, fold {:.4} + {}, {entry}, query_bits {:.4} + {}",
             1usize << lv.log_inv_rate,
             lv.queries,
+            lv.code.theta(),
+            lv.code.e,
             lv.code.list(),
             lv.code.fold_bits(),
             lv.fold_grinding_bits,
@@ -315,11 +283,9 @@ fn print_whir_query_counts() {
     }
 }
 
-/// Writes the levels' certificates `(kappa, R, e, s)` of every shape as
-/// `formal/Proofs/leanpcs/LeanPcs/Params/Table.lean` (`pcsCertTable`), which the Lean check `pcsShapeOK`
-/// (`LeanPcs/Params/Check.lean`) verifies in exact integer arithmetic: level 0's is `(kappa, R, 0, 0)`, a zero slack
-/// naming the unique-decoding regime, every later level's the slack `e` and the bracket `s` of its Johnson analysis in
-/// [`levels`]:
+/// Writes the levels' Johnson certificates `(kappa, R, e, s)` of every shape, the slack `e` and the bracket `s` of
+/// [`levels`], as `formal/Proofs/leanpcs/LeanPcs/Params/Table.lean` (`pcsCertTable`), which the Lean check
+/// `pcsShapeOK` (`LeanPcs/Params/Check.lean`) verifies in exact integer arithmetic:
 /// `cargo test --release -p lean_pcs_verifier --test whir_table write_lean_cert_table -- --ignored`
 #[test]
 #[ignore = "manual table regeneration"]
@@ -329,11 +295,10 @@ fn write_lean_cert_table() {
     const WIDTH: usize = 100;
     let mut out = String::from(
         "/-\n  LeanPcs.Params.Table\n\n  Generated by `write_lean_cert_table` \
-         (`crates/upstream/lean_pcs/verifier/tests/whir_table/search.rs`);\n  do not edit.\n  The levels' \
+         (`crates/upstream/lean_pcs/verifier/tests/whir_table/search.rs`);\n  do not edit.\n  The levels' Johnson \
          certificates of leanPCS's query table.\n-/\n\nmodule\n\nmeta import LeanPcs.Generated\n\ngenerated_module\n\n\
          namespace LeanPcs\n\n@[expose] public section\n\n/-- The certificates `(κ, R, e, s)` of the levels of \
-         `ladder n logInvRate`, indexed by\n`logInvRate - 1`, then `n - minVariables`, then the level: level `0`'s \
-         `(κ, R, 0, 0)`, the\nunique-decoding regime, every later level's a Johnson certificate. -/\n\
+         `ladder n logInvRate`, indexed by\n`logInvRate - 1`, then `n - minVariables`, then the level. -/\n\
          noncomputable def pcsCertTable : List (List (List (Nat × Nat × Nat × Nat))) :=\n  [\n",
     );
     let rates: Vec<usize> = (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).collect();
@@ -345,11 +310,7 @@ fn write_lean_cert_table() {
                 .map(|lv| {
                     let kappa = lv.code.log_block_len - lv.log_inv_rate;
                     assert_eq!(lv.code.degree, (1 << kappa) - 1);
-                    if lv.code.unique() {
-                        format!("({kappa}, {}, 0, 0)", lv.log_inv_rate)
-                    } else {
-                        format!("({kappa}, {}, {}, {})", lv.log_inv_rate, lv.code.e, lv.code.sqrt_rho())
-                    }
+                    format!("({kappa}, {}, {}, {})", lv.log_inv_rate, lv.code.e, lv.code.sqrt_rho())
                 })
                 .collect();
             let (mut line, mut first) = (String::from("      ["), true);

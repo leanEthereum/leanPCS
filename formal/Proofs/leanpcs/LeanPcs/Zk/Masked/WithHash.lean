@@ -11,8 +11,8 @@ In any masked layout (`ZkLayout`). The plain prover and verifier with a tree has
 `LeanPcs.Zk.WithHash`'s.
 
 * `maskedCommitH`, `maskedProveH`: the commitment and the opening in the layout
-  with the tree's digests `H`: the prover gives no opening when the point does not hide the data or a
-  fold challenge of level `0` is in `K`.
+  with the tree's digests `H`: the prover commits again while the out-of-domain point has a coordinate in `K`,
+  and gives no opening when the point does not hide the data or a fold challenge of level `0` is in `K`.
 * `maskedCommitH_natural`: the commitment commutes with a monad morphism.
 -/
 
@@ -23,6 +23,7 @@ open Spec.LeanPcs.Zk
 namespace LeanPcs.Zk.Masked
 
 open Spec.LeanPcs.Prover LeanPcs.Prover
+open LeanPcs.Natural (oodPointWith_natural)
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open Spec.Prover (grindTries)
@@ -37,10 +38,16 @@ variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakS
 
 variable (L) in
 /-- The honest commitment in the layout, with the tree's digests `H`. -/
-def maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
-    (masks : Vector K (2 ^ (n + 2))) : M (Option (Committed ⟨n + 2, logInvRate⟩)) := do
-  if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
-  LeanPcs.Prover.commitH H ⟨n + 2, logInvRate⟩ (L.table data masks)
+def maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) :
+    List (Vector K (2 ^ (n + 2))) → M (Option (Committed ⟨n + 2, logInvRate⟩))
+  | [] => pure none
+  | masks :: rest => do
+    if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
+    let some committed ← LeanPcs.Prover.commitH H π ⟨n + 2, logInvRate⟩
+      (L.table data masks) | pure none
+    let oodPoint ← oodPointWith π ⟨n + 2, logInvRate⟩ committed.commitment.root
+    if oodPoint.all fun x ↦ !inK x then return some committed
+    maskedCommitH logInvRate data rest
 
 variable (L) in
 /-- The honest opening in the layout with the Merkle digests `H`, of the prover's trees and of the verifier's
@@ -68,14 +75,24 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 include hpure hbind
 
 /-- **A monad morphism commutes with the commitment in the layout.** -/
-theorem maskedCommitH_natural {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
-    (masks : Vector K (2 ^ (n + 2))) :
-    φ (maskedCommitH L H logInvRate data masks) =
-      maskedCommitH L (fun x ↦ φ (H x)) logInvRate data masks := by
-  simp only [maskedCommitH]
-  split
-  · exact hpure _
-  · exact LeanPcs.Prover.commitH_natural φ hpure hbind H _ _
+theorem maskedCommitH_natural {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) :
+    ∀ masks : List (Vector K (2 ^ (n + 2))),
+    φ (maskedCommitH L H π logInvRate data masks) =
+      maskedCommitH L (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) logInvRate data masks
+  | [] => hpure _
+  | masks :: rest => by
+    simp only [maskedCommitH]
+    split
+    · exact hpure _
+    · simp only [hbind, LeanPcs.Prover.commitH_natural φ hpure hbind]
+      refine bind_congr fun c ↦ ?_
+      rcases c with _ | committed
+      · exact hpure _
+      · simp only [hbind, oodPointWith_natural φ hpure hbind]
+        refine bind_congr fun z ↦ ?_
+        split
+        · exact hpure _
+        · exact maskedCommitH_natural logInvRate data rest
 
 end Natural
 

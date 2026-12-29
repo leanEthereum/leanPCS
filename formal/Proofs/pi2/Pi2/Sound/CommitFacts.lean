@@ -19,7 +19,7 @@ What the record of leanPCS's honest commitment (`Spec.LeanPcs.Prover.commit`) gi
   a prefix with the chain's suffix byte is a message whose padding is a block-prefix of a leaf's, so whose first `40`
   bytes are a leaf's. Every entry of the record is a step of the sponge run of an allowed message (`StepOf`,
   `always_recorded_commit_facts`): a leaf, or a message of at most `135` bytes (one block) without the chain's suffix
-  byte (the tree's nodes, SHAKE-tagged). An evaluation is a chain of the
+  byte (the tree's nodes, SHAKE-tagged; the out-of-domain inputs, Keccak-tagged). An evaluation is a chain of the
   replay ending at an entry's answer; the chain of the allowed run through that entry ends there too, and the
   replay's chains have distinct capacities.
 -/
@@ -76,12 +76,18 @@ theorem rootOf_mono {h : ℕ} {word : Word} {r : Spec.LeanPcs.Digest320} (hr : r
   obtain ⟨ls, hls, lv, hlv, he⟩ := hr
   exact ⟨ls, mapM_option_mono (fun _ _ ↦ hA _ _) hls, lv, levelsOf_mono hA _ _ _ hlv, he⟩
 
+theorem oodPointOf_mono {shape : Spec.LeanPcs.Shape} {root : Spec.LeanPcs.Digest320} {z : List E}
+    (hz : oodPointOf A shape root = some z) : oodPointOf A' shape root = some z := by
+  refine mapM_option_mono (fun b e he ↦ ?_) hz
+  obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp he
+  exact Option.map_eq_some_iff.mpr ⟨d, hA _ _ hd, rfl⟩
+
 /-- **More answers give the same commitment.** -/
 theorem honestCommitOf_mono {shape : Spec.LeanPcs.Shape} {words : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Commitment}
     (h : honestCommitOf A shape words = some c) : honestCommitOf A' shape words = some c := by
   simp only [honestCommitOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h ⊢
-  obtain ⟨⟨ht, w⟩, htr, r, hr, he⟩ := h
-  exact ⟨⟨ht, w⟩, htr, r, rootOf_mono hA hr, he⟩
+  obtain ⟨⟨ht, w⟩, htr, r, hr, z, hz, he⟩ := h
+  exact ⟨⟨ht, w⟩, htr, r, rootOf_mono hA hr, z, oodPointOf_mono hA hz, he⟩
 
 end Mono
 
@@ -100,6 +106,13 @@ theorem always_recorded_shake_answers (x : Bytes) :
     Always (recorded (Spec.LeanPcs.shake256_320With Rpm.queryPermutation x)) fun p ↦
       ∀ A, Answers A (LeanPcs.commitQueries p.2) → A (x ++ [LeanPcs.shakeTag]) = some p.1 :=
   (PcsUse.always_recorded_shake256_320With x).mono fun _ ⟨t, ht, he⟩ _ hA ↦ by rw [he]; exact hA _ t ht
+
+/-- A Keccak-256 hash, recorded, is answered. -/
+theorem always_recorded_keccak_answers (x : Bytes) :
+    Always (recorded (Keccak.keccak256With Rpm.queryPermutation x)) fun p ↦
+      ∀ A, Answers A (LeanPcs.commitQueries p.2) →
+        ∃ d, A (x ++ [LeanPcs.keccakTag]) = some d ∧ LeanPcs.truncate256 d = p.1 :=
+  (PcsUse.always_recorded_keccak256With x).mono fun _ ⟨t, ht, he⟩ _ hA ↦ ⟨_, hA _ t ht, he.symm⟩
 
 /-- The property of a list's hashes, as `PcsUse.always_recorded_mapM` asks. -/
 theorem answers_mono_prop {α β : Type} (g : (Bytes → Option Spec.LeanPcs.Digest320) → α → Option β) :
@@ -162,6 +175,26 @@ theorem always_recorded_buildTreeM_answers (height : ℕ) (word : Word) :
     rw [← Array.toList_range]
     exact hp.imp fun _ _ h ↦ h A hA1
   simp only [rootOf, Option.bind_eq_bind, hls, Option.bind_some, hq A hA2]
+  rfl
+
+/-- **The out-of-domain point, recorded**, is the point read off the answers. -/
+theorem always_recorded_oodPoint_answers (shape : Spec.LeanPcs.Shape) (root : Spec.LeanPcs.Digest320) :
+    Always (recorded (Spec.LeanPcs.oodPointWith Rpm.queryPermutation shape root)) fun p ↦
+      ∀ A, Answers A (LeanPcs.commitQueries p.2) → oodPointOf A shape root = some p.1 := by
+  rw [LeanPcs.oodPointWith_eq]
+  refine (PcsUse.always_recorded_mapM _
+    (fun b e T ↦ ∀ A, Answers A T → (fun d ↦ LeanPcs.oodCoordinate (LeanPcs.truncate256 d)) <$>
+      A (LeanPcs.oodInput shape.n root b ++ [LeanPcs.keccakTag]) = some e)
+    (answers_mono_prop fun A b ↦ (fun d ↦ LeanPcs.oodCoordinate (LeanPcs.truncate256 d)) <$>
+      A (LeanPcs.oodInput shape.n root b ++ [LeanPcs.keccakTag]))
+    (fun b ↦ ?_) _).mono fun p hp A hA ↦ (mapM_option_some_iff _ _ _).mpr (hp.imp fun _ _ h ↦ h A hA)
+  rw [PcsUse.recorded_bind]
+  refine PcsUse.always_bind (always_recorded_keccak_answers _) fun q hq ↦ ?_
+  rw [PcsUse.recorded_pure]
+  intro A hA
+  simp only [List.append_nil] at hA
+  obtain ⟨d, hd, he⟩ := hq A hA
+  rw [hd, ← he]
   rfl
 
 /-! ## Every entry a step of an allowed run -/
@@ -253,6 +286,12 @@ theorem always_recorded_shake_steps (x : Bytes) :
   rw [← LeanPcs.pcsHashWith_shake]
   exact always_recorded_pcsHash_steps _
 
+theorem always_recorded_keccak_steps (x : Bytes) :
+    Always (recorded (Keccak.keccak256With Rpm.queryPermutation x)) fun p ↦
+      StepOf (· = x ++ [LeanPcs.keccakTag]) (LeanPcs.commitQueries p.2) := by
+  rw [← LeanPcs.pcsHashWith_keccak, PcsUse.recorded_map]
+  exact PcsUse.always_map (always_recorded_pcsHash_steps _)
+
 /-- **A list of computations, recorded, is steps** where each is. -/
 theorem always_recorded_mapM_steps {α β : Type} {P : Bytes → Prop} (f : α → Rpm.Comp β) :
     ∀ l : List α, (∀ a ∈ l, Always (recorded (f a)) fun p ↦ StepOf P (LeanPcs.commitQueries p.2)) →
@@ -271,7 +310,7 @@ theorem always_recorded_mapM_steps {α β : Type} {P : Bytes → Prop} (f : α �
     exact hp.append hq
 
 /-- **The messages an honest commitment hashes**: its leaves, and messages of one block (at most `135` bytes)
-without the chain's suffix byte (the nodes, SHAKE-tagged). -/
+without the chain's suffix byte (the nodes, SHAKE-tagged; the out-of-domain inputs, Keccak-tagged). -/
 def Allowed (h : ℕ) (word : Word) (M : Bytes) : Prop :=
   (∃ x < 2 ^ h, M = leafBytes word x ++ [LeanPcs.shakeTag]) ∨
     (M.length ≤ 135 ∧ M.getLast? ≠ some LeanPcs.chainTag)
@@ -284,6 +323,10 @@ theorem getLast_ne_chainTag (x : Bytes) {t : UInt8} (ht : t ≠ LeanPcs.chainTag
 theorem allowed_node (h : ℕ) (word : Word) (l r : Spec.LeanPcs.Digest320) :
     Allowed h word (Spec.LeanPcs.digestBytes l ++ Spec.LeanPcs.digestBytes r ++ [LeanPcs.shakeTag]) :=
   Or.inr ⟨by simp [LeanPcs.length_digestBytes], getLast_ne_chainTag _ (by decide)⟩
+
+theorem allowed_ood (h : ℕ) (word : Word) (n : ℕ) (root : Spec.LeanPcs.Digest320) (b : ℕ) :
+    Allowed h word (LeanPcs.oodInput n root b ++ [LeanPcs.keccakTag]) :=
+  Or.inr ⟨by simp [LeanPcs.length_oodInput], getLast_ne_chainTag _ (by decide)⟩
 
 /-- The levels of a tree, recorded, are steps of allowed runs. -/
 theorem always_recorded_levelsM_steps (h : ℕ) (word : Word) :
@@ -323,6 +366,20 @@ theorem always_recorded_buildTreeM_steps (height : ℕ) (word : Word) :
   rw [List.append_nil, PcsUse.commitQueries_append]
   exact hp.append hq
 
+/-- The out-of-domain point, recorded, is steps of allowed runs. -/
+theorem always_recorded_oodPoint_steps (h : ℕ) (word : Word) (shape : Spec.LeanPcs.Shape) (root :
+    Spec.LeanPcs.Digest320) :
+    Always (recorded (Spec.LeanPcs.oodPointWith Rpm.queryPermutation shape root)) fun p ↦
+      StepOf (Allowed h word) (LeanPcs.commitQueries p.2) := by
+  rw [LeanPcs.oodPointWith_eq]
+  refine always_recorded_mapM_steps _ _ fun b _ ↦ ?_
+  rw [PcsUse.recorded_bind]
+  refine PcsUse.always_bind (always_recorded_keccak_steps _) fun q hq ↦ ?_
+  rw [PcsUse.recorded_pure]
+  show StepOf _ (LeanPcs.commitQueries (q.2 ++ []))
+  rw [List.append_nil]
+  exact hq.mono fun M hM ↦ hM ▸ allowed_ood h word _ _ _
+
 /-! ## The honest commitment's record -/
 
 /-- **An honest commitment, recorded**: its commitment is read off the answers of its runs, and its entries are steps
@@ -337,6 +394,9 @@ theorem always_recorded_commit_facts (shape : Spec.LeanPcs.Shape) (words : Vecto
   next first rest hl =>
     refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and (always_recorded_buildTreeM_answers _ _)
       (always_recorded_buildTreeM_steps _ _)) fun p hp ↦ ?_
+    refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and (always_recorded_oodPoint_answers shape p.1.root)
+      (always_recorded_oodPoint_steps (Spec.Verifier.levelHeight shape.n first.whir)
+        (Spec.Prover.stackWordFast shape.n shape.logInvRate words.toArray) shape p.1.root)) fun q hq ↦ ?_
     rw [PcsUse.recorded_pure]
     intro cm hcm
     simp only [Option.some.injEq] at hcm
@@ -346,12 +406,13 @@ theorem always_recorded_commit_facts (shape : Spec.LeanPcs.Shape) (words : Vecto
       simp [treeOf, hl]
     refine ⟨fun A hA ↦ ?_, _, _, htree, ?_⟩
     · simp only [List.append_nil] at hA
-      have hr := hp.1 A hA
-      simp only [honestCommitOf, htree, Option.bind_eq_bind, Option.bind_some, hr]
+      have hr := hp.1 A (hA.anti fun _ ↦ PcsUse.mem_commitQueries_append_left)
+      have hz := hq.1 A (hA.anti fun _ ↦ PcsUse.mem_commitQueries_append_right)
+      simp only [honestCommitOf, htree, Option.bind_eq_bind, Option.bind_some, hr, hz]
       rfl
-    · show StepOf _ (LeanPcs.commitQueries (p.2 ++ []))
-      rw [List.append_nil]
-      exact hp.2
+    · show StepOf _ (LeanPcs.commitQueries (p.2 ++ (q.2 ++ [])))
+      rw [List.append_nil, PcsUse.commitQueries_append]
+      exact hp.2.append hq.2
   · rw [PcsUse.recorded_pure]
     intro cm hcm
     cases hcm

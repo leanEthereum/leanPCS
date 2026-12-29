@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The setup commitment `F` (docs/pi1.md), computed from what it is fixed by: the program (leanVM's stacked bytecode)
-//! and the shape (the memory's and the bytecode's sizes). Its commitment (its root) is what a contract is generated
-//! with (docs/pi1.md): [`shape_roots`].
+//! and the shape (the memory's and the bytecode's sizes). Its commitment (root and out-of-domain answer) is what a
+//! contract is generated with (docs/pi1.md): [`shape_roots`].
 //!
 //! It is committed as every stack is (`opening::commit`: leanPCS, `crates/pcs_claim`'s `lean_pcs`).
 
@@ -28,7 +28,7 @@ pub fn f_stack(shape: &Shape, setup: &SetupPolys) -> Stack {
     )
 }
 
-/// The setup commitment of `shape`'s contract: `F`'s root.
+/// The setup commitment of `shape`'s contract: `F`'s root and out-of-domain answer.
 pub fn shape_roots(shape: &Shape, setup: &SetupPolys) -> SetupRoots {
     SetupCommitment::new(shape, setup).roots()
 }
@@ -48,10 +48,12 @@ impl SetupCommitment {
         Self { stack }
     }
 
-    /// Its root, as the contract has it.
+    /// Its root and out-of-domain answer, as the contract has them.
     pub fn roots(&self) -> SetupRoots {
+        let committed = self.stack.committed();
         SetupRoots {
-            f: self.stack.committed().root,
+            f: committed.root,
+            f_ood: committed.ood.into(),
         }
     }
 }

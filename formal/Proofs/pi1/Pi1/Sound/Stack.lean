@@ -12,7 +12,7 @@ public import KeccakVmProofs.Bridge
 # The Keccak VM's relation on `C1`'s words
 
 Round `0` of π1-rec4 sends the six row counts (4-byte integers, each read into limb `0` of a scalar: `readInteger`),
-then `C1`'s root. Its state before its challenges is **`RelK`**: the counts fit the shape
+then `C1`'s root and out-of-domain answer. Its state before its challenges is **`RelK`**: the counts fit the shape
 (each at most `2^h` of its table's height `h`: what the verifier's range checks enforce), the program is a program, and
 `C1`'s words, read as the Keccak VM's stack at the shape's memory and the row counts (`Pi1.Stack.kvStack`), satisfy the
 Keccak VM's relation `KeccakVm.KvHolds` with the Keccak-f block `KeccakVmProofs.flock` on the public input.

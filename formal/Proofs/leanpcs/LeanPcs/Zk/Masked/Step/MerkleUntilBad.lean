@@ -79,10 +79,10 @@ theorem merkleLazy_untilBad [ZkLayoutFacts L] : MerkleUntilBad L := by
   intro env
   set σ₀ : RomSim := Common.SimState.init Common.KState320.zero with hσ₀
   set R := realGameE env with hR
-  set Lz := lazyWorldWith lazyOps (realPick L) env with hL
+  set Lz := lazyWorldWith lazyOps false (realPick L) env with hL
   have hrom : romWorldE env = (fun z ↦ z.1.1) <$> runS R σ₀ ∅ := by
     simp [romWorldE, runRom, runS, StateT.run'_eq, hσ₀, hR]
-  have hhyb : lazyWorld (realPick L) env = (fun z ↦ z.1.1) <$> runS Lz σ₀ ∅ := by
+  have hhyb : lazyWorld false (realPick L) env = (fun z ↦ z.1.1) <$> runS Lz σ₀ ∅ := by
     simp [lazyWorld, lazyGame, runRom, runS, StateT.run'_eq, hσ₀, hL]
   have hlog : lazyWorldLogged env =
       (fun w ↦ (w.1.1, w.2.2)) <$> runL Lz σ₀ (∅, []) := by

@@ -10,7 +10,7 @@
 //! draft's `LEANPCS_VERIFIER` passes a PIOP contract, the proof frame's resolved claim `k ‖ m ‖ key ‖ msg` (66 bytes:
 //! `k = 32`, `m = 32`, the key this contract's address then 12 zero bytes, the message π1's public input), then the transcript, the
 //! stream: the hashes `h40("leanPCS-claim", c)` of π1's claims hashed in π2's circuit (40 bytes each), `W`'s commitment
-//! (its root), `Q`'s, the values at `t` (the `2^r` fold values, `σ(t)`). The seed hashes the whole
+//! (root, out-of-domain answer), `Q`'s, the values at `t` (the `2^r` fold values, `σ(t)`). The seed hashes the whole
 //! resolved claim before any challenge. The contract **returns the statement** (40 bytes): the EIP draft's
 //! `pcs_statement` of π1's three claims (their hashes as the stream carries them; a claim the circuit does not hash, the
 //! compiler's fallback, encoded and hashed by the contract) and π2's three (`verifier::statement`), each a leanPCS
@@ -20,7 +20,8 @@
 //! table's zero coordinates, `verifier::stack_vars`).
 //!
 //! Every root is a commitment's 40 bytes as they are (two words: its first 32 bytes, then a word whose top 8 bytes are
-//! its last 8): π2's `W` and `Q` in calldata as its stream carries them, the setup's a constant.
+//! its last 8): π2's `W` and `Q` in calldata as its stream carries them, the setup's a constant; the out-of-domain
+//! answers are calldata's elements (after their roots) or a constant (the setup's).
 
 use leanvm_statement::transcript::Iv;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -36,6 +37,7 @@ use leanvm_statement::field::E;
 use leanvm_statement::transcript::{Checks, PAYLOAD_BYTES};
 use pcs_claim::lean_pcs::PcsClaim;
 use pcs_claim::lean_pcs::Root as Hash;
+use primitives::field::F192;
 
 use super::circuit::{Circuit, Read};
 use super::verifier::{CLAIM_BYTES, KEY_BYTES, Pi2Stack, Reduced, Spec, reduce, verify};
@@ -47,15 +49,23 @@ pub struct Instance<'a> {
     pub spec: &'a Spec,
     pub iv: Iv,
     pub setup_root: Hash,
+    pub setup_ood: F192,
     pub pi1: &'a [Vec<CallWord>],
 }
 
 impl<'a> Instance<'a> {
     /// The instance of `circuit`, its verifier `spec` (`Spec::of(circuit)`, which validated it), the setup's commitment
-    /// (of `circuit`'s `σ`, `κ`: `prover::Setup::new(circuit)`'s `root()`), π1's contract IV (the circuit
+    /// (of `circuit`'s `σ`, `κ`: `prover::Setup::new(circuit)`'s `root()` and `ood()`), π1's contract IV (the circuit
     /// compiler's, `Compiled::pi1_iv`, derived from π1's recorded verifier) and π1's calls (the circuit's,
     /// `spec::Circuit::calls`). The IV is `prover::iv` of them.
-    pub fn new(circuit: &Circuit, spec: &'a Spec, setup_root: Hash, pi1_iv: &Iv, pi1: &'a [Vec<CallWord>]) -> Self {
+    pub fn new(
+        circuit: &Circuit,
+        spec: &'a Spec,
+        setup_root: Hash,
+        setup_ood: F192,
+        pi1_iv: &Iv,
+        pi1: &'a [Vec<CallWord>],
+    ) -> Self {
         assert!(
             spec.log_n == circuit.log_n
                 && spec.log_row == circuit.log_row
@@ -67,8 +77,9 @@ impl<'a> Instance<'a> {
         );
         Self {
             spec,
-            iv: super::prover::iv(pi1_iv, &circuit.digest(), &setup_root, circuit.log_n),
+            iv: super::prover::iv(pi1_iv, &circuit.digest(), &setup_root, setup_ood, circuit.log_n),
             setup_root,
+            setup_ood,
             pi1,
         }
     }
@@ -142,19 +153,39 @@ fn claim_words<T: Copy, W: Clone>(
     let mut out: Vec<Fields<W>> = inst
         .pi1
         .iter()
-        .map(|c| Fields::from_words(&c.iter().map(word).collect::<Vec<_>>()))
+        .map(|c| {
+            assert!(
+                c.len() >= 4,
+                "a claim's root (two words), out-of-domain answer, point and value"
+            );
+            let point = c[3..c.len() - 1].iter().map(word).collect();
+            Fields {
+                root: [word(&c[0]), word(&c[1])],
+                ood: word(&c[2]),
+                point,
+                value: word(&c[c.len() - 1]),
+            }
+        })
         .collect();
-    let setup_root = evm_link::root_words(&inst.setup_root).map(&constant);
+    let [w_ood, q_ood] = reduced.oods;
+    let setup_root = [
+        constant(inst.setup_root[..32].try_into().expect("32 bytes")),
+        constant(crate::circuit::spec::root_tail(&inst.setup_root)),
+    ];
     // W, the setup (its point `w_0 … w_{m-1}`, whose `w_r …` are W's), then Q.
     for (stack, (point, value)) in reduced.claims() {
-        let root = match stack {
-            Pi2Stack::Witness => [stream(roots_at[roots]), stream(roots_at[roots] + 32)],
-            Pi2Stack::Setup => setup_root.clone(),
-            Pi2Stack::Quotient => [stream(roots_at[roots + 1]), stream(roots_at[roots + 1] + 32)],
+        let (root, ood) = match stack {
+            Pi2Stack::Witness => ([stream(roots_at[roots]), stream(roots_at[roots] + 32)], scalar(w_ood)),
+            Pi2Stack::Setup => (setup_root.clone(), constant(element_word(inst.setup_ood.into()))),
+            Pi2Stack::Quotient => (
+                [stream(roots_at[roots + 1]), stream(roots_at[roots + 1] + 32)],
+                scalar(q_ood),
+            ),
         };
         let point = point.iter().map(|&x| scalar(x)).collect();
         out.push(Fields {
             root,
+            ood,
             point,
             value: scalar(*value),
         });
@@ -195,9 +226,16 @@ pub fn expected_claims(inst: &Instance, recorded: &Recorded, reduced: &Reduced<E
         .collect()
 }
 
-/// A leanPCS claim from its words in order (the root's two, point, value; elements with their top 64 bits zero).
+/// A leanPCS claim from its words in order (the root's two, out-of-domain answer, point, value; elements with their top
+/// 64 bits zero).
 pub fn claim_of_words(words: &[[u8; 32]]) -> PcsClaim {
-    PcsClaim::of_words(&Fields::from_words(words))
+    let n = words.len() - 4;
+    PcsClaim::of_words(&Fields {
+        root: [words[0], words[1]],
+        ood: words[2],
+        point: words[3..3 + n].to_vec(),
+        value: words[3 + n],
+    })
 }
 
 fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {

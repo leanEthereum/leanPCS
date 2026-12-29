@@ -1,4 +1,5 @@
--- New here: the deployed prover's degenerate challenges of the chain as answers of the transcript.
+-- New here: the deployed prover's degenerate challenges of the chain and of the out-of-domain points as answers of
+-- the transcript.
 module
 
 public import Membership.Zk.Compose.Real.Deployed
@@ -9,10 +10,12 @@ public import Membership.Zk.Compose.Real.FixedBad
 # The deployed prover's degenerate challenges in the transcript
 
 The membership chain's challenges are chain answers of the transcript (`PcsUse.TranscriptChain.ChainRun`; `t`'s the
-digest of its wide step's), each read by its `chalOf`. **`sRun_bad`**:
+digest of its wide step's), the out-of-domain points' coordinates Keccak-256 answers (`PcsUse.Chain.KRun`), each read by
+its `chalOf`. **`sRun_bad`**:
 a chain answer whose challenge lies in a fixed set `S` is a capacity collision or a fresh answer in `fixedBad S`
 (`PcsUse.fresh_le` bounds those), at most `|S| · 2^128` digests (`card_fixedBad_le`). In a game, recorded:
 
+* `always_recorded_oodBad`: a commitment's out-of-domain point with a coordinate in `K` is a Keccak-256 answer in `K`;
 * `always_recorded_sampleWith'`: a chain's challenge is a chain answer;
 * `always_recorded_verifyWith_some`: the verifier's claims are `claimsAt` at its challenges, `s` and `t` such answers;
 * `tData_none_mem`: `T`'s data is missing only at `α ∈ alphaBad` (given `wiringCheck`), whatever the columns
@@ -32,6 +35,7 @@ open PcsUse (Always BadSet FreshBad answersOf)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320 inK)
+open PcsUse.Chain (KRun)
 open PcsUse.TranscriptChain (ChainRun)
 
 /-! ## A challenge in a fixed set -/
@@ -71,6 +75,35 @@ theorem always_recorded_mapM {α β : Type} (R : β → LeanPcs.PermutationTrans
     · exact hR _ _ _ (fun e he ↦ by rw [List.append_nil]; exact PcsUse.mem_commitQueries_append_left he) hp
     · exact hR _ _ _ (fun e he ↦ by rw [List.append_nil]; exact PcsUse.mem_commitQueries_append_right he) (hp' b hb)
 
+/-- **The out-of-domain point computed in a game**: each coordinate the challenge of a Keccak-256 run. -/
+theorem always_recorded_oodPointWith (shape : Spec.LeanPcs.Shape) (root : Digest320) :
+    Always (recorded (Spec.LeanPcs.oodPointWith Rpm.queryPermutation shape root)) fun p ↦
+      ∀ z ∈ p.1, ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ z = PcsUse.Chain.chalOf d := by
+  unfold Spec.LeanPcs.oodPointWith
+  refine always_recorded_mapM (fun z T ↦ ∃ x d, KRun T x d ∧ z = PcsUse.Chain.chalOf d)
+    (fun _ _ _ h ⟨x, d, hr, he⟩ ↦ ⟨x, d, hr.mono h, he⟩) _ (fun b ↦ ?_) _
+  refine PcsUse.always_recorded_bind (PcsUse.Chain.always_recorded_keccak _) fun p ⟨d, hd, he⟩ ↦ ?_
+  rw [PcsUse.recorded_pure]
+  refine ⟨_, d, hd.mono fun e he' ↦ by rw [List.append_nil]; exact he', ?_⟩
+  rw [he]
+  rfl
+
+/-- **A commitment's out-of-domain point with a coordinate in `K`**, computed in a game: a Keccak-256 run whose
+challenge is in `K`. -/
+theorem always_recorded_oodBad {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed shape) :
+    Always (recorded (oodBad Rpm.queryPermutation c)) fun p ↦ p.1 = true →
+      ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ inK (PcsUse.Chain.chalOf d) = true := by
+  unfold oodBad
+  refine PcsUse.always_recorded_bind (always_recorded_oodPointWith _ _) fun p hp ↦ ?_
+  rw [PcsUse.recorded_pure]
+  intro h
+  have h1 : (p.1.all fun x ↦ !inK x) = false := by simpa using h
+  obtain ⟨z, hz, hk⟩ := List.all_eq_false.mp h1
+  have h' : ∃ z ∈ p.1, inK z = true := ⟨z, hz, by simpa using hk⟩
+  obtain ⟨z, hz, hk⟩ := h'
+  obtain ⟨x, d, hr, rfl⟩ := hp z hz
+  exact ⟨x, d, hr.mono fun e he ↦ by rw [List.append_nil]; exact he, hk⟩
+
 /-- **A chain's challenge computed in a game** is the challenge of a chain run of its state and pending bytes. -/
 theorem always_recorded_sampleWith' (chain : Chain) :
     Always (recorded (chain.sampleWith Rpm.queryPermutation)) fun p ↦
@@ -83,8 +116,8 @@ theorem always_recorded_sampleWith' (chain : Chain) :
 /-- **The verifier's claims computed in a game**, on a stream of eleven scalars: `claimsAt` at its challenges, `s`
 and `t` the challenges of chain runs of the transcript. -/
 theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : Statement)
-    (w0 w1 t0 t1 x c sum nU nV : E) :
-    Always (recorded (verifyWith Rpm.queryPermutation index st [w0, w1, t0, t1, x, c, sum, nU, nV]
+    (w0 w1 wOod t0 t1 tOod x c sum nU nV : E) :
+    Always (recorded (verifyWith Rpm.queryPermutation index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]
         logRows)) fun p ↦ ∀ r, p.1 = some r → ∃ (α s t rr : E) (ys yt : Bytes) (ds dt : Digest320),
       claimsAt logRows st.words α s t rr x c sum nU nV = some r.2 ∧
         ChainRun (LeanPcs.commitQueries p.2) ys ds ∧ s = PcsUse.TranscriptChain.chalOf ds ∧
@@ -97,7 +130,7 @@ theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : 
     cases hr
   simp only [hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   rcases hw : halvesRoot (w0, w1) with _ | wR
-  · have e : reduceWith Rpm.queryPermutation index st [w0, w1, t0, t1, x, c, sum, nU, nV] logRows =
+  · have e : reduceWith Rpm.queryPermutation index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV] logRows =
         pure none := by
       unfold reduceWith reduceBy
       simp [hw, show supported logRows = true by decide]
@@ -105,14 +138,14 @@ theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : 
     intro r hr
     cases hr
   rcases ht : halvesRoot (t0, t1) with _ | tR
-  · have e : reduceWith Rpm.queryPermutation index st [w0, w1, t0, t1, x, c, sum, nU, nV] logRows =
+  · have e : reduceWith Rpm.queryPermutation index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV] logRows =
         pure none := by
       unfold reduceWith reduceBy
       simp [hw, ht, show supported logRows = true by decide]
     rw [e, pure_bind, PcsUse.recorded_pure]
     intro r hr
     cases hr
-  rw [Completeness.reduceWith_body _ _ _ _ _ _ _ _ _ _ _ _ hw ht, bind_map_left]
+  rw [Completeness.reduceWith_body _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw ht, bind_map_left]
   refine PcsUse.always_recorded_bind (Completeness.always_recorded_chalsBody' _ _ _ _) fun p hp ↦ ?_
   obtain ⟨ch, hch, hb⟩ := hp
   obtain ⟨d0, dα, ds, a, -, -, hs, hwd, rfl⟩ := hb

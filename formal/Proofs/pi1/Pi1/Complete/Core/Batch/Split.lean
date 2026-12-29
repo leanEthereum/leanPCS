@@ -23,7 +23,7 @@ variable {S : Type} {M : Type → Type} [Monad M] [LawfulMonad M] [Channel S M] 
 /-- **What `reduce` does after its prefix**: the batch on the combined claims, then the reduction's result. -/
 def finish (out : CombinedOut S) : M (Reduced S) := do
   let openings ← batch out.combined out.layouts out.ringMap out.lambda
-  pure ⟨out.roots, openings, out.relations, out.layouts.map fun (c, l) ↦ (c, l.vars)⟩
+  pure ⟨out.roots, out.oods, openings, out.relations, out.layouts.map fun (c, l) ↦ (c, l.vars)⟩
 
 /-- **`reduce` is its prefix, then the batch.** -/
 theorem reduce_eq (shape : Shape) (publicWords : List S) :

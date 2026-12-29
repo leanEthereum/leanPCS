@@ -25,7 +25,7 @@ open Spec Spec.Pi1 Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
 /-- `rounds` at batch variables `b`: round `0`, Flock's, `C2`'s, the values' and the batch's. -/
 theorem rounds_eq (S : Shape) (b : ℕ) (hb : batchVars S = b) :
-    rounds S = [⟨true, S.heights.length, 3⟩] ++ flockRounds S ++ [⟨true, Spec.Pi1.kBits, 4⟩,
+    rounds S = [⟨true, S.heights.length + 1, 3⟩] ++ flockRounds S ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩,
       ⟨false, 118, 3⟩] ++ batchRounds b := by
   rw [rounds, valuesCount_eq, hb]
 

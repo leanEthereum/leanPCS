@@ -21,13 +21,14 @@ fn claim(rng: &mut StdRng, n: usize, seed: u8) -> PcsClaim {
     PcsClaim {
         n: n as u8,
         root: std::array::from_fn(|i| (i as u8).wrapping_mul(37) ^ seed),
+        ood: rng.random::<F192>(),
         point: (0..n).map(|_| rng.random()).collect::<Vec<F192>>(),
         value: rng.random::<F192>(),
     }
 }
 
-/// A contract whose outputs are these claims' words (copied from its code; the root's tail word's low 24 bytes junk),
-/// returning the statement of `given` hashes at calldata offset `at`, then of the claims.
+/// A contract whose outputs are these claims' words (copied from its code; the even claims' answer as a word
+/// `root[32..40] || ood`), returning the statement of `given` hashes at calldata offset `at`, then of the claims.
 fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>) -> Vec<u8> {
     contract_with(claims, given, 0).code
 }
@@ -37,20 +38,26 @@ fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>) -> Vec<u8> {
 fn contract_with(claims: &[PcsClaim], given: Option<(usize, usize)>, scratch: usize) -> evm_link::Assembled {
     let mut data = Vec::new();
     let mut words = Vec::new();
-    for c in claims {
+    for (index, c) in claims.iter().enumerate() {
         let first = data.len() / 32;
         data.extend(&c.root[..32]);
         let mut tail = [0xa5u8; 32];
         tail[..8].copy_from_slice(&c.root[32..]);
         data.extend(tail);
+        let mut ood = op::word([c.ood.c0, c.ood.c1, c.ood.c2]);
+        if index % 2 == 0 {
+            ood[..8].copy_from_slice(&c.root[32..]);
+        }
+        data.extend(ood);
         for &x in c.point.iter().chain([&c.value]) {
             data.extend(op::word([x.c0, x.c1, x.c2]));
         }
         let n = c.point.len();
         words.push(LeanClaimWords {
             root: [first, first + 1],
-            point: (first + 2..first + 2 + n).collect(),
-            value: first + 2 + n,
+            ood: first + 2,
+            point: (first + 3..first + 3 + n).collect(),
+            value: first + 3 + n,
         });
     }
     let outputs = data.len() / 32;
@@ -115,7 +122,7 @@ fn the_contracts_statement_is_pcs_statement() {
         let calldata = [&[0xee; 5][..], given.as_flattened()].concat();
         let scratch = 8192;
         let assembled = contract_with(&claims, Some((5, 3)), scratch);
-        let outputs = claims.iter().map(|c| 3 + c.point.len()).sum::<usize>();
+        let outputs = claims.iter().map(|c| 4 + c.point.len()).sum::<usize>();
         assert_eq!(
             assembled.memory_words,
             (scratch + 32 * outputs).div_ceil(32),

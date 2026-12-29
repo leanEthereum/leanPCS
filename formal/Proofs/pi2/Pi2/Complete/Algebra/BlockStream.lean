@@ -39,10 +39,10 @@ theorem chunks_scalars (P S : Bytes) : ∀ (L : List E) (n : Nat), n = P.length 
 
 /-- **The honest stream's segments with the block fold**: the reads and `W`'s commitment, `Q`'s, the coefficients,
 the half row. -/
-theorem segs_block (R W Q C B : Bytes) (hR : R.length = 120) (hW : W.length = 40) (hQ : Q.length = 40)
+theorem segs_block (R W Q C B : Bytes) (hR : R.length = 120) (hW : W.length = 64) (hQ : Q.length = 64)
     (hC : C.length = 96) (hB : B.length = 384) :
     segs (R ++ W ++ Q ++ C ++ B) 0 0 blockBlocks = [R ++ W, Q, C, B] := by
-  have hl : (R ++ W ++ Q ++ C ++ B).length = 680 := by simp [hR, hW, hQ, hC, hB]
+  have hl : (R ++ W ++ Q ++ C ++ B).length = 728 := by simp [hR, hW, hQ, hC, hB]
   simp only [blockBlocks, headBlocks, List.cons_append, List.nil_append, segs, List.sum_cons, List.sum_nil,
     List.sum_replicate, hl]
   norm_num
@@ -69,12 +69,12 @@ theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes
   have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc]
   have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hb]
   have hlen : (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++
-      b.flatMap Pi1.scalarBytes).length = 680 := by simp [hreads, comBytes_length, hC, hB]
-  have hsl : streamLen .block = 680 := rfl
+      b.flatMap Pi1.scalarBytes).length = 728 := by simp [hreads, comBytes_length, hC, hB]
+  have hsl : streamLen .block = 728 := rfl
   simp only [verifyCore, hsl, hlen, ↓reduceIte, coreOf]
-  have hcs := chunks_scalars (reads ++ comBytes wc ++ comBytes qc) (b.flatMap Pi1.scalarBytes) c 200
+  have hcs := chunks_scalars (reads ++ comBytes wc ++ comBytes qc) (b.flatMap Pi1.scalarBytes) c 248
     (by simp [hreads, comBytes_length])
-  have hbs := chunks_scalars (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes) [] b 296
+  have hbs := chunks_scalars (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes) [] b 344
     (by simp [hreads, comBytes_length, hC])
   rw [hc] at hcs
   rw [hb] at hbs
@@ -82,9 +82,9 @@ theorem verifyCore_block_honest (spec : VerifierSpec) (publicInput reads : Bytes
   have hres : results (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes)
       0 blockBlocks [s1, s3, s4, s5] =
       [(chunks (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes) 0
-          [40, 40, 40, 16, 24], s1),
-       (chunks (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes) 160
-          [16, 24], s3),
+          [40, 40, 40, 16, 24, 24], s1),
+       (chunks (reads ++ comBytes wc ++ comBytes qc ++ c.flatMap Pi1.scalarBytes ++ b.flatMap Pi1.scalarBytes) 184
+          [16, 24, 24], s3),
        (c.map Pi1.scalarBytes, s4),
        (b.map Pi1.scalarBytes, s5)] := by
     simp only [results, blockBlocks, headBlocks, List.cons_append, List.nil_append, List.headD_cons, List.tail_cons,

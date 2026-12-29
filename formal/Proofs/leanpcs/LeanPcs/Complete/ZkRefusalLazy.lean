@@ -5,10 +5,10 @@ public import LeanPcs.Complete.ZkRefusalEmbed
 /-!
 # The refusals' bound, from the Merkle-lazy world of the zero-knowledge proof
 
-The fold challenges of an opening are fresh for the adversary only where the tree of level `0`
-hides its leaves: in the Merkle-lazy world of the zero-knowledge proof
-(`LeanPcs.Zk.Masked.lazyWorld LeanPcs.Zk.Masked.realPick`, run in leanPCS's layout with a
-distinguisher's environment, `LeanPcs.Zk.Masked.envOf`).
+The out-of-domain point of a commitment and the fold challenges of an opening are fresh for the
+adversary only where the tree of level `0` hides its leaves: in the Merkle-lazy world of the
+zero-knowledge proof (`LeanPcs.Zk.Masked.lazyWorld false LeanPcs.Zk.Masked.realPick`, run in leanPCS's
+layout with a distinguisher's environment, `LeanPcs.Zk.Masked.envOf`).
 This file takes two facts of that proof as hypotheses, the Merkle-lazy world being read only
 through the probability `lazyTrue` that it says `true` for a distinguisher:
 
@@ -39,7 +39,7 @@ for a distinguisher of at most `Q` calls, `lazyTrue` being the probability that 
 world says `true`.
 
 Owned by the zero-knowledge proof: `lazyTrue distinguisher` is
-`Pr{let b ← lazyWorld realPick (envOf distinguisher)}[b = true]` in leanPCS's layout
+`Pr{let b ← lazyWorld false realPick (envOf distinguisher)}[b = true]` in leanPCS's layout
 (`LeanPcs.Zk.Masked`), and the fact is `LeanPcs.Zk.Masked.lazyLeReal` (`LeanPcs.Zk.Refusal`), at
 `leaveError`: the second halves of the Merkle-lazy step (`LeanPcs.Zk.Masked.rom_close_lazy`) and of
 `LeanPcs.Zk.real_close_rom` (`LeanPcs.Zk.Stop.Real`), chained. -/
@@ -55,8 +55,9 @@ to a completeness adversary of at most `Q` calls (`refusalDistinguisher`), it sa
 probability at least `1 - refuseError Q`.
 
 Owned by the zero-knowledge proof. The choice of this distinguisher is always admitted
-(`zkValid_refusalChoice`), so its Merkle-lazy world makes the commitment and says `false` only
-when the Merkle-lazy opening (`LeanPcs.Zk.Masked.lazyProve`) of the honest table gives none on a
+(`zkValid_refusalChoice`), so its Merkle-lazy world says `false` in two cases. Every attempt of
+the commitment is refused: the first attempt is, within `LeanPcs.Zk.Masked.refuseHeadError Q`.
+Or the Merkle-lazy opening (`LeanPcs.Zk.Masked.lazyProve`) of the honest table gives none on a
 point that hides the data: a fold challenge of level `0` lies in `K`, a proof-of-work search finds
 no nonce, or the verifier's run rejects the proof. The fact is `LeanPcs.Zk.Masked.lazyRefusalRare`
 (`LeanPcs.Zk.Refusal`). -/

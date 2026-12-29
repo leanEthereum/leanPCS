@@ -3,7 +3,7 @@ module
 public import Spec.Bytes
 public import LeanPcs.Sound.Seedings
 public import LeanPcs.Facts.Lanes
-public import LeanPcs.Sound.StackClaim
+public import LeanPcs.Sound.PartialPoint
 
 /-!
 # An element's 24 bytes

@@ -20,7 +20,7 @@ The forms of the log that the facts on the environment over `quietBase` (`EnvInv
 namespace LeanPcs.Zk
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceBelow_natural arrayMapM_natural claimSeedWith_natural)
+  findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier

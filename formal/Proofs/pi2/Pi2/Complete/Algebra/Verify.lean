@@ -23,15 +23,18 @@ namespace Pi2.Complete.Alg
 
 open Spec.Field Spec.Keccak Spec Spec.Pi2 Pi2.Sound Pi2.Piop
 
-/-- A commitment takes `40` bytes. -/
-theorem comBytes_length (c : Spec.LeanPcs.Commitment) : (comBytes c).length = 40 := by
-  simp [comBytes, LeanPcs.digestBytes_length]
+/-- A commitment takes `64` bytes. -/
+theorem comBytes_length (c : Spec.LeanPcs.Commitment) : (comBytes c).length = 64 := by
+  simp [comBytes, Pi1.Bytes.length_scalarBytes, LeanPcs.digestBytes_length]
 
 /-- The verifier's view of the honest stream before `t`: the claim hashes, `W`'s and `Q`'s commitments, `α, γ, t`. -/
 def honestHead (statement reads : Bytes) (wc qc : Spec.LeanPcs.Commitment) (α γ t : E) : Head :=
   Pi2.Sound.headOf (statementWords statement) (slice reads 0 40) (slice reads 40 80) (slice reads 80 120)
-    ((Spec.LeanPcs.digestBytes wc.root).take 16) ((Spec.LeanPcs.digestBytes wc.root).drop 16)
-    ((Spec.LeanPcs.digestBytes qc.root).take 16) ((Spec.LeanPcs.digestBytes qc.root).drop 16) α γ t
+    ((Spec.LeanPcs.digestBytes wc.root).take 16) ((Spec.LeanPcs.digestBytes wc.root).drop 16) (Pi1.scalarBytes
+      wc.oodValue)
+    ((Spec.LeanPcs.digestBytes qc.root).take 16) ((Spec.LeanPcs.digestBytes qc.root).drop 16) (Pi1.scalarBytes
+      qc.oodValue)
+    α γ t
 
 /-- A slice starting at `A`'s length in `A ++ B` is a slice of `B`. -/
 theorem slice_app_right (A B : Bytes) (a b : Nat) (h : A.length = a) (hb : a ≤ b) :
@@ -39,10 +42,10 @@ theorem slice_app_right (A B : Bytes) (a b : Nat) (h : A.length = a) (hb : a ≤
   subst h; simp [slice, List.drop_append_of_le_length (le_refl _)]
 
 /-- **The honest stream's segments**: the reads and `W`'s commitment, `Q`'s, the tail. -/
-theorem segs_honest (R W Q T : Bytes) (hR : R.length = 120) (hW : W.length = 40) (hQ : Q.length = 40)
+theorem segs_honest (R W Q T : Bytes) (hR : R.length = 120) (hW : W.length = 64) (hQ : Q.length = 64)
     (hT : T.length = 216) :
     segs (R ++ W ++ Q ++ T) 0 0 valuesBlocks = [R ++ W, Q, T] := by
-  have hl : (R ++ W ++ Q ++ T).length = 416 := by simp [hR, hW, hQ, hT]
+  have hl : (R ++ W ++ Q ++ T).length = 464 := by simp [hR, hW, hQ, hT]
   simp only [valuesBlocks, headBlocks, List.cons_append, List.nil_append, segs, List.sum_cons, List.sum_nil,
     List.sum_replicate, hl]
   norm_num
@@ -56,26 +59,29 @@ theorem chainWith_three (st s1 s2 s3 : Bytes) :
       [rg g (st ++ s1), rg g ((rg g (st ++ s1)).take Pi1.stateBytes ++ s2),
         rg g ((rg g ((rg g (st ++ s1)).take Pi1.stateBytes ++ s2)).take Pi1.stateBytes ++ s3)] := rfl
 
-/-- The stream's first chunks are the three reads and `W`'s root halves. -/
+/-- The stream's first chunks are the three reads and `W`'s root halves and answer. -/
 theorem chunks_head (R Q T : Bytes) (c : Spec.LeanPcs.Commitment) (hR : R.length = 120) :
-    chunks (R ++ (comBytes c ++ (Q ++ T))) 0 [40, 40, 40, 16, 24] =
+    chunks (R ++ (comBytes c ++ (Q ++ T))) 0 [40, 40, 40, 16, 24, 24] =
       [slice R 0 40, slice R 40 80, slice R 80 120, (Spec.LeanPcs.digestBytes c.root).take 16,
-        (Spec.LeanPcs.digestBytes c.root).drop 16] := by
+        (Spec.LeanPcs.digestBytes c.root).drop 16, Pi1.scalarBytes c.oodValue] := by
   have hD := LeanPcs.digestBytes_length c.root
-  simp [comBytes, chunks, slice, List.drop_append, List.take_append, hR, hD, List.take_of_length_le,
+  have hO := Pi1.Bytes.length_scalarBytes c.oodValue
+  simp [comBytes, chunks, slice, List.drop_append, List.take_append, hR, hD, hO, List.take_of_length_le,
     List.drop_of_length_le]
 
-/-- The chunks at byte `160` are `Q`'s root halves. -/
-theorem chunks_mid (R W T : Bytes) (c : Spec.LeanPcs.Commitment) (hR : R.length = 120) (hW : W.length = 40) :
-    chunks (R ++ (W ++ (comBytes c ++ T))) 160 [16, 24] =
-      [(Spec.LeanPcs.digestBytes c.root).take 16, (Spec.LeanPcs.digestBytes c.root).drop 16] := by
+/-- The chunks at byte `184` are `Q`'s root halves and answer. -/
+theorem chunks_mid (R W T : Bytes) (c : Spec.LeanPcs.Commitment) (hR : R.length = 120) (hW : W.length = 64) :
+    chunks (R ++ (W ++ (comBytes c ++ T))) 184 [16, 24, 24] =
+      [(Spec.LeanPcs.digestBytes c.root).take 16, (Spec.LeanPcs.digestBytes c.root).drop 16, Pi1.scalarBytes
+        c.oodValue] := by
   have hD := LeanPcs.digestBytes_length c.root
-  simp [comBytes, chunks, slice, List.drop_append, List.take_append, hR, hW, hD, List.drop_of_length_le]
+  have hO := Pi1.Bytes.length_scalarBytes c.oodValue
+  simp [comBytes, chunks, slice, List.drop_append, List.take_append, hR, hW, hD, hO, List.drop_of_length_le]
 
-/-- The chunks at byte `200` are the eight fold values and `σ(t)`. -/
-theorem chunks_tail (R W Q : Bytes) (hR : R.length = 120) (hW : W.length = 40) (hQ : Q.length = 40)
+/-- The chunks at byte `248` are the eight fold values and `σ(t)`. -/
+theorem chunks_tail (R W Q : Bytes) (hR : R.length = 120) (hW : W.length = 64) (hQ : Q.length = 64)
     (f0 f1 f2 f3 f4 f5 f6 f7 σ : E) :
-    chunks (R ++ (W ++ (Q ++ ([f0, f1, f2, f3, f4, f5, f6, f7].flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ)))) 200
+    chunks (R ++ (W ++ (Q ++ ([f0, f1, f2, f3, f4, f5, f6, f7].flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ)))) 248
         [24, 24, 24, 24, 24, 24, 24, 24, 24] = [f0, f1, f2, f3, f4, f5, f6, f7, σ].map Pi1.scalarBytes := by
   simp [chunks, slice, List.drop_append, hR, hW, hQ, Pi1.Bytes.length_scalarBytes, List.take_of_length_le,
     List.drop_of_length_le]
@@ -96,7 +102,7 @@ theorem verifyCore_values_honest (spec : VerifierSpec) (publicInput reads : Byte
   | [f0, f1, f2, f3, f4, f5, f6, f7], _ =>
     have hTx : tailBytes x = [f0, f1, f2, f3, f4, f5, f6, f7].flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ := by
       rw [tailBytes, hfs, hσ]
-    have hlen : (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x).length = 416 := by
+    have hlen : (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x).length = 464 := by
       simp [hreads, comBytes_length, hT]
     simp only [verifyCore, streamLen, hlen, blocksOf, tailOf, valuesBlocks, headBlocks, List.cons_append,
       List.nil_append, results, List.sum_cons, List.sum_nil, List.sum_replicate, coreOf, List.headD_cons,
@@ -154,9 +160,11 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
   simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_samplePair, runC_pure, Chan.init,
     Base.id_bind, id_map, Base.id_pure, chalOf, take_rg, rg, Id.run]
   have hD := LeanPcs.digestBytes_length wc.root
+  have hO := Pi1.Bytes.length_scalarBytes wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root
-  simp (disch := omega) only [zero_add, comBytes, List.append_assoc, List.length_append, hreads, hD,
-      hD', slice,
+  have hO' := Pi1.Bytes.length_scalarBytes qc.oodValue
+  simp (disch := omega) only [zero_add, comBytes, List.append_assoc, List.length_append, hreads, hD, hO,
+      hD', hO', slice,
       tsub_zero, List.drop_append, List.drop_zero, zero_tsub, List.take_append, Nat.sub_eq_zero_of_le, List.take_zero,
       List.append_nil, ite_eq_left, add_tsub_cancel_left, List.nil_append, Nat.reduceAdd, Nat.reduceSub,
       List.length_drop, List.cons_append, le_add_iff_nonneg_right, zero_le, ↓reduceIte, tsub_self,

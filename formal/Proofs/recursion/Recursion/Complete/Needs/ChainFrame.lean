@@ -6,7 +6,7 @@ public import Recursion.Complete.Needs.ChainRuns
 # The frame check's head, recorded
 
 The frame check's verifier (`verifyTWith`) draws its head by a run of blocks (`headWith_eq`): its `α` is the challenge
-of the rate of the label's answer's state hashed with the stream's first 160 bytes (`always_recorded_verifyTWith`).
+of the rate of the label's answer's state hashed with the stream's first 184 bytes (`always_recorded_verifyTWith`).
 -/
 
 @[expose] public section
@@ -26,8 +26,8 @@ open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
 /-- **The head from the head's blocks' reads**: `α, γ` off the first rate, `t` off the second. -/
 def headOfRs (statement : List E) : List (List Bytes × Bytes) → Option Head
-  | [([h1, h2, h3, wh, wt], ag), ([qh, qt], t)] =>
-    some (Pi2.Sound.headOf statement h1 h2 h3 wh wt qh qt (Pi2.Sound.chalOf ag) (Pi1.challengeAt ag 1)
+  | [([h1, h2, h3, wh, wt, wo], ag), ([qh, qt, qo], t)] =>
+    some (Pi2.Sound.headOf statement h1 h2 h3 wh wt wo qh qt qo (Pi2.Sound.chalOf ag) (Pi1.challengeAt ag 1)
       (Pi2.Sound.chalOf t))
   | _ => none
 

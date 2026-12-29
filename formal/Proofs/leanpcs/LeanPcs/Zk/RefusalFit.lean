@@ -20,10 +20,11 @@ namespace LeanPcs.Zk.Masked
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- **The error of the leaves' bad histories**, the true terms: a bad challenge, the freshness of
-the opening's challenges and a grind that finds no nonce. -/
+/-- **The error of the leaves' bad histories**, the true terms: a bad challenge, a leaf not hidden
+by an opening, the freshness of the opening's challenges and a grind that finds no nonce. -/
 noncomputable def leafBadTrue (Q : Nat) : ℚ :=
-  15 / 2 ^ 192 + (((Q : ℚ) + 2 ^ 34) / 2 ^ 191 + ((Q : ℚ) + 2 ^ 36) / 2 ^ 309) + 1 / 2 ^ 200
+  69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 +
+    (((Q : ℚ) + 2 ^ 34) / 2 ^ 191 + ((Q : ℚ) + 2 ^ 36) / 2 ^ 309) + 1 / 2 ^ 200
 
 /-- **The bound on the leaves' bad histories that the fit asks**. -/
 noncomputable def leafBadBound (Q : Nat) : ℚ :=
@@ -61,8 +62,10 @@ set_option exponentiation.threshold 400 in
 /-- The true terms are within the bound that the fit asks. -/
 theorem leafBadTrue_le (Q : Nat) : leafBadTrue Q ≤ leafBadBound Q := by
   have hq0 : (0 : ℚ) ≤ Q := Nat.cast_nonneg Q
-  have h1 : (15 : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 128 := small_div (m := 4) (by norm_num) (by norm_num)
+  have h1 : (69 : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 128 := small_div (m := 7) (by norm_num) (by norm_num)
+  have h2 : (2 : ℚ) ^ 36 / 2 ^ 192 ≤ 1 / 2 ^ 128 := small_div (m := 36) le_rfl (by norm_num)
   have h3 : (1 : ℚ) / 2 ^ 200 ≤ 1 / 2 ^ 128 := div_pow_le (by norm_num) (by norm_num)
+  have h4 : (1024 : ℚ) / 2 ^ 256 ≤ 1 / 2 ^ 128 := small_div (m := 10) (by norm_num) (by norm_num)
   have h5 : ((Q : ℚ) + 2 ^ 34) / 2 ^ 191 ≤ ((Q : ℚ) + 2 ^ 40) / 2 ^ 191 :=
     div_le_div_of_nonneg_right (by linarith [show (2 : ℚ) ^ 34 ≤ 2 ^ 40 by norm_num])
       (by positivity)
@@ -78,7 +81,8 @@ set_option exponentiation.threshold 1100 in
 `H` that meet a hidden leaf, and two equal leaves. -/
 theorem lazyError_eq (Q : Nat) :
     lazyError leanPcsLayout Q = leafBadTrue Q + ((Q : ℚ) + 2 ^ 82) / 2 ^ 1000 + m2Error := by
-  show 15 / 2 ^ 192 + (((Q : ℚ) + 2 ^ 34) / 2 ^ 191 + ((Q : ℚ) + 2 ^ 36) / 2 ^ 309 + 1 / 2 ^ 200) +
+  show 69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 +
+      (((Q : ℚ) + 2 ^ 34) / 2 ^ 191 + ((Q : ℚ) + 2 ^ 36) / 2 ^ 309 + 1 / 2 ^ 200) +
       ((Q : ℚ) + 2 ^ 82) / 2 ^ 1000 + m2Error = _
   unfold leafBadTrue
   ring
@@ -101,8 +105,14 @@ theorem refusal_fit {Q : Nat} (hQ : Q < 2 ^ 189) :
     have e : (2 : ℚ) ^ (190 + 318) = 2 ^ 508 := by norm_num
     rw [e] at h
     exact h.trans (lin_div_le hq0 (by norm_num) (by norm_num))
+  have tS : ((Q : ℚ) + 2 ^ 82) ^ 2 / 2 ^ 1600 ≤ (Q : ℚ) / 2 ^ 200 + 1 / 2 ^ 128 := by
+    have h := sq_div_le (a := 190) (b := 1410) hW0 hW
+    have e : (2 : ℚ) ^ (190 + 1410) = 2 ^ 1600 := by norm_num
+    rw [e] at h
+    exact h.trans (lin_div_le hq0 (by norm_num) (by norm_num))
   have tC : ((Q : ℚ) + 2 ^ 82) / 2 ^ 1000 ≤ (Q : ℚ) / 2 ^ 200 + 1 / 2 ^ 128 :=
     lin_div_le hq0 (by norm_num) (by norm_num)
+  have tH := lin_div_le (m := 40) (j := 200) hq0 le_rfl (by norm_num)
   have tB := lin_div_le (m := 40) (j := 191) hq0 le_rfl (by norm_num)
   have tD : (1 : ℚ) / 2 ^ 200 ≤ 1 / 2 ^ 128 := div_pow_le (by norm_num) (by norm_num)
   have tK := lin_div_le (m := 37) (j := 200) hq0 (by norm_num) (by norm_num) (k := 309)
@@ -112,7 +122,6 @@ theorem refusal_fit {Q : Nat} (hQ : Q < 2 ^ 189) :
       100 / 2 ^ 128 :=
     by unfold leafBadBound at hε; linarith [tB, tK]
   have tD2 : m2Error ≤ 1 / 2 ^ 128 := by unfold m2Error; exact tD
-  have tF : (6 : ℚ) / 2 ^ 128 ≤ 6 / 2 ^ 128 := le_rfl
   have hq' : (Q : ℚ) / 2 ^ 189 = 4 * ((Q : ℚ) / 2 ^ 191) := by
     rw [show (2 : ℚ) ^ 191 = 2 ^ 189 * 4 by norm_num]; field_simp
   have h200 : (Q : ℚ) / 2 ^ 200 ≤ (Q : ℚ) / 2 ^ 191 / 8 := by
@@ -122,14 +131,14 @@ theorem refusal_fit {Q : Nat} (hQ : Q < 2 ^ 189) :
         (by nlinarith [pow_pos (by norm_num : (0:ℚ) < 2) 191])
   have h51 : (0 : ℚ) ≤ 2 ^ 51 / 2 ^ 189 := by positivity
   rw [leaveError, lazyError_eq]
-  unfold refusalErrorZk Complete.zkRefusalBound
+  unfold refusalErrorZk srcNodupError Complete.zkRefusalBound
   have tG : (1 : ℚ) / 2 ^ 200 ≤ 1 / 2 ^ 128 := tD
   have hc : (1 : ℚ) / 2 ^ 120 = 256 / 2 ^ 128 := by norm_num
   have hq2 : ((Q : ℚ) + 2 ^ 51) / 2 ^ 189 = (Q : ℚ) / 2 ^ 189 + 2 ^ 51 / 2 ^ 189 := add_div _ _ _
   rw [hc, hq2]
   have hn : (0 : ℚ) ≤ (Q : ℚ) / 2 ^ 191 := by positivity
   have hU : (1 : ℚ) / 2 ^ 128 ≥ 0 := by positivity
-  nlinarith [tA, tC, tB', tK', tD2, tG, hε', hq', h200, h51, hn, hU]
+  nlinarith [tA, tS, tC, tH, tB', tK', tD2, tG, hε', hq', h200, h51, hn, hU]
 
 /-- **The refusals of the honest prover are rare.** -/
 theorem zkRefusal_le_zk : Complete.ZkRefusalAtMost Complete.zkRefusalBound :=

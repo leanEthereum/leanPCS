@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.MerkleWalk
 /-!
 # The run against the ideal opening: the duplex input of the seed
 
-What the fresh start of an opening (`freshStart_of_seedAt`, `LeanPcs.Zk.Masked.Step.RunIdealStart`) reads that
-is not of the layout.
+What the step of the batching challenge (`sample_step_proved`, `LeanPcs.Zk.Masked.Step.RunIdealSample`) reads
+that is not of the layout.
 
 * `duplexInput_keep`, `keep_of_lanes`: the duplex input of a sponge keeps the last nine lanes of its state.
 * `simKey_of_lastByte`: an input whose capacity only rooted states of its last byte of the rate
@@ -27,7 +27,7 @@ open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace Seed
+namespace Sample
 
 /-! ## The duplex input of the seed -/
 
@@ -65,9 +65,9 @@ theorem simKey_of_lastByte {s : RomSim} {x : Common.KState320}
     exact absurd (Common.keccakNF320_blockTo r x hb) (Common.not_keccakNF320_of_pad m β _
       ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm))
 
-end Seed
+end Sample
 
-open Seed
+open Sample
 
 end LeanPcs.Zk
 

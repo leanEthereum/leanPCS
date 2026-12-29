@@ -17,8 +17,8 @@ reads; the chain (`Hash(state, from, to)`, [`pi1.md`](pi1.md) §4, a 40-byte sta
 k)`, challenge `k` of the rate); `E`'s `Add`, `Mul`, constants; bit fields of the row counts; the ring kernel; the
 checks (against zero: nothing is inverted); the claims' words. This graph is what π2's circuit proves. `src/eval.rs`
 evaluates every node on a real proof: on the committed vectors the graph writes exactly their claims, every check holds,
-and a flipped stream byte breaks them. At 128 signatures: 60 chain hashes, 106 Keccak-f, a 9,248-byte
-stream; the claims' three hashes (SHAKE256-320) add 17 Keccak-f (123 in π2's circuit; 125 at 400 signatures, 113 at 8).
+and a flipped stream byte breaks them. At 128 signatures: 60 chain hashes, 107 Keccak-f, a 9,296-byte
+stream; the claims' three hashes (SHAKE256-320) add 17 Keccak-f (124 in π2's circuit; 126 at 400 signatures).
 
 ## 2. Virtual pushes
 
@@ -77,7 +77,7 @@ rate, a free bit at its state bit's own slot (`units::Bools::bit_fused`, 2 posit
 forwarded into the next call, its bytes `16 .. 40` packed into the challenge (`transcript::challenge_of`; a wide one
 reads lanes
 `2 + 3k … 4 + 3k` of the same output). **Claim hashes**: `Sponge::shake256_lanes` of `"leanPCS-claim"`'s word and the
-claim's encoding, one SHAKE256 sponge (padding `0x1F … 0x80`; 746, 722 and 650 bytes at 128 signatures: 17 Keccak-f),
+claim's encoding, one SHAKE256 sponge (padding `0x1F … 0x80`; 770, 746 and 674 bytes at 128 signatures: 17 Keccak-f),
 its first five lanes into a five-limb port `ClaimHash(j)`. **Glue** (`units.rs`): packings by Horner windows of 7 bits
 and a top window of 3; `E` products and sums on `K`-limbs (`c₀ = a₀b₀ + a₁b₂ + a₂b₁`,
 `c₁ = a₀b₁ + a₁b₀ + a₁b₂ + a₂b₁ + a₂b₂`, `c₂ = a₀b₂ + a₁b₁ + a₂b₀ + a₂b₂`), an operand that cannot end at its unit
@@ -87,9 +87,9 @@ as free cycles bound by the ports.
 **Layout** (`layout.rs`): values placed at cells, `σ` derived, blocks padded (`layout::pad_counts`: a region of `c` rows
 in `k` aligned blocks; the region whose next digit saves the most rows per added selector pair takes it, looking past
 digits that save nothing). **Witness**: replayed per proof from a plan made once per circuit (`circuit::plan`, about
-0.01 s), checked against the compiler's. **Fill**: at 128 signatures 15,522,848 positions of `2^24` (92.5%), at 400
-15,785,272 (94.1%: 991,944 to spare), at 8 14,267,136; S32 6,164,320 / 6,702,848 / 6,821,856 of `2^23` at 8 / 128 /
-400 (73.5%, 79.9%, 81.3%).
+0.01 s), checked against the compiler's. **Fill**: at 128 signatures 15,647,720 positions of `2^24` (93.3%), at 400
+15,910,144 (94.8%: 867,072 to spare), at 8 14,392,008; S32 6,217,504 / 6,756,032 / 6,875,072 of `2^23` at 8 / 128 /
+400.
 
 ## 4. S32: Keccak-f in rows of 32 (Fast-Prover/High-Gas)
 
@@ -111,19 +111,19 @@ row, `0 .. 16` or `16 .. 32`). The table's cells are placed in the row by `kecca
 `0 .. 15`) stay, cell 30 (ι, or a spare) goes to 15, plane-rows 3, 4 to `16 .. 26`, cells `25 .. 30` (the sums, or the
 last round's ι bits) to `26 .. 31`, 31 stays. χ's products are inside a plane-row, so inside a half. The glue is D8t's
 units; an `E` unit is an aligned block of 8 cells, four to a row (a unit of 6 at cells `12 .. 18` would straddle the
-halves). S32's fill: above.
+halves). S32 uses 6,217,632 positions of `2^23` at 8 signatures, 6,756,160 at 128, 6,875,200 at 400 (82.0%).
 
 ## 5. Public inputs and the claims hashed
 
 The public inputs are π1's 32-byte public input (the frame's `msg`, a four-limb port) and each of π1's claim hashes
 (five limbs), which π2's transcript carries first (`Read::Hash`) and the contract puts in the statement. The row counts
-are not public (π1's transcript hashes them). In a hashed claim, `C1`'s and `C2`'s roots are the stream's
+are not public (π1's transcript hashes them). In a hashed claim, `C1`'s and `C2`'s roots and answers are the stream's
 bits, `F`'s are constants, the coordinates, values and plain round's challenge free bits packed and checked equal to
 the elements. **Fallback**: as many claims are hashed as fit (`FIT_LOG_N`): the compiler starts from
 `compile::hashed_claims(Rec4) = [0, 1, 2]` and, while the circuit does not fit, drops the last and compiles again; the
 fit depends on the recorded graph alone, and the contract, prover and stream read the circuit's own list
 (`Circuit::hashed`). A dropped claim's data (its root, distinct elements) go in π2's stream and the contract encodes and
-hashes it before π2's three (`F`'s dropped at 128 signatures: 794 B, 55,816 gas, `dropped_claim_end_to_end`). The real
+hashes it before π2's three (`F`'s dropped at 128 signatures: 842 B, 58,888 gas, `dropped_claim_end_to_end`). The real
 shapes hash all three.
 
 ## 6. π2's PIOP
@@ -140,17 +140,17 @@ every hole zero and every port pushes its public value. No multiset argument, no
 uncommitted. **The sum by the layout**: the prover commits `H = mul_x(h) = x h'`, `h' = h + c(α) L_0`,
 `L_0 = Z/x`, `Σ_V h' = 0`; the verifier reads `h(t) = h'(t) + c(α) w_m(t)/t`.
 
-**Commitments**: `W` (`w`, `2^m` words, basis `B`); the setup (`σ`'s `B` coefficients alone, `2^m` words; its root a
-contract constant); `Q` (sixteen slots of `N`, `slot = b_0 + 2 b_1 + 4 limb`: `H` at `(0, 0)`, `q`'s
+**Commitments**: `W` (`w`, `2^m` words, basis `B`); the setup (`σ`'s `B` coefficients alone, `2^m` words; root and
+answer are contract constants); `Q` (sixteen slots of `N`, `slot = b_0 + 2 b_1 + 4 limb`: `H` at `(0, 0)`, `q`'s
 digits at `(1, 0)` and `(0, 1)`, `G` zero at `(1, 1)`, limbs 0..2, limb code 3 zero; the leading `11N` words
 committed, novel basis).
 
 **Transcript** `leanvm-rec-pi2v12` (S32: `leanvm-rec-pi2v12-block`), π1's chain with a 40-byte state ([`pi1.md`](pi1.md)
 §4, `evm_link::chain`): the seed the chain's state of `NAME ‖ IV ‖ resolved claim`; π1's claim hashes (five big-endian
-words each); `W`'s root; `α, γ` (one hash, a wide draw of two: its rate's bytes `16 .. 40` and `40 .. 64`);
-`Q`'s root; `t`; then (D8t) the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (S32: the block fold's
+words each); `W`'s root and answer; `α, γ` (one hash, a wide draw of two: its rate's bytes `16 .. 40` and `40 .. 64`);
+`Q`'s root and answer; `t`; then (D8t) the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (S32: the block fold's
 stream, below). The IV, a code constant: the chain's state of
-`"leanvm-rec-iv-v7" ‖ π1's contract IV ‖ setup root ‖ the circuit's digest ‖ log_n` (`prover::iv`; the
+`"leanvm-rec-iv-v7" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n` (`prover::iv`; the
 digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout). The circuit's digest
 (`Circuit::digest`) is a Keccak-256, and π1's contract IV takes leanVM's 32-byte program IV, so the IV binds the width,
 the layout and the program at `2^128` collision resistance, not `2^160`. The contract computes the chain with EIP-8563's
@@ -189,14 +189,17 @@ statement. Indicators by runs (`verifier::IndicatorRun`): a group's pairs whose 
 
 ## 7. Soundness
 
-Bits are the worst case over every adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T`. Each commitment
-binds one table, by unique decoding at leanPCS's level 0 ([`pcs.md`](pcs.md) §3), fixed when the commitment enters the
-transcript: fix `W`'s and `Q`'s, and charge each round over that table alone. The rounds below are a query's error
-(`params/leanvm_rec_params.py`): the rounds alone, not a security level.
+Bits are the worst case over every adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T`. Each
+commitment's out-of-domain answer singles out one element of leanPCS's level-0 list ([`pcs.md`](pcs.md) §3), fixed
+before the challenges drawn after the commitment enters the transcript: fix `W`'s and `Q`'s, and charge each round over
+it alone. An adversary may name a commitment before asking its point: then the element is decided by coordinates drawn
+later, and a coordinate making some list element fit an answer already named is an event of its own, `L/|E|` a
+commitment and coordinate; a coordinate making two list elements agree, `C(L, 2)/|E|` (the Lean's `collBad`, `lateBad`).
+The rounds below are a query's error (`params/leanvm_rec_params.py`): the rounds alone, not a security level.
 
 1. **The values at `t`.** D8t: `W`'s claim binds the row's cells (degree 7 in `ρ`, `ρ` after them); the setup's
    claim makes `σ(t)` exact; `κ(t)` is the verifier's. S32: `ρ` is drawn after the 16 values and `W`'s claim is a
-   polynomial identity of degree 15 in `ρ`, so the values are `b(w_4 + x)` of `W`'s table but with `15/|E|`.
+   polynomial identity of degree 15 in `ρ`, so the values are `b(w_4 + x)` of `W`'s list element but with `15/|E|`.
    Then the `σ(t)` the verifier solves for is the one for which the sent `P(x)` equals the true cubic's value at `x`;
    the setup's claim holds only if it is the true `σ(t)` (the setup is a fixed table), so the sent `P` agrees with the
    true cubic at `x`, drawn after it: `P` is the true cubic but with `3/|E|`, and `Θ = P(0) + P(1)` is the true `Θ`.
@@ -211,9 +214,9 @@ transcript: fix `W`'s and `Q`'s, and charge each round over that table alone. Th
    `≤ (N + J)/|E|`, plus `(N + J)/|E|` for `α ∈ V ∪ T` and `1/|E|` for `γ`. One hash draws both: its bad answers are
    those whose `α` is bad at every `γ`, and, at any other `α`, those whose `γ` is bad at it, so the errors add as for
    two hashes, and the round is one hash. The three-limb fingerprint is injective
-   on `K`-valued limbs only, so `W`'s table must be `K`-valued on `V`: it is, since leanPCS's leaves are `K`-words and
-   at rate 1/2 an `E`-codeword within the unique-decoding radius of a `K`-valued word agrees with it on more than `k`
-   positions.
+   on `K`-valued limbs only, so `W`'s list element must be `K`-valued on `V`: it is, since leanPCS's leaves are
+   `K`-words and at rate 1/2 an `E`-codeword within the proximity radius of a `K`-valued word agrees with it on more
+   than `k` positions.
 
 | round | error | D8t | S32 |
 |---|---|---:|---:|
@@ -222,25 +225,30 @@ transcript: fix `W`'s and `Q`'s, and charge each round over that table alone. Th
 | S32: the block fold's round, degree 3 | `3/|E|` | | 190.4 |
 | `ρ`: `W`'s fold (D8t, degree 7; S32, the half row, degree 15) | `7/|E|`, `15/|E|` | 189.2 | 188.1 |
 
-**π2's rounds: `2^-166.0` a query (D8t), `2^-167.0` (S32), each commitment one table; with the openings, `2^-160` a
-query charged once: 159.98 and 159.99 bits.** The circuit binds Keccak-f[1600] exactly (§3, §4). **The composition**:
-off an `h40` collision the statement's claims are π1's three as its verifier leaves them and π2's three
-([`frame.md`](frame.md) §4); π2's knowledge soundness gives a π1 transcript on which π1's verifier (its graph, the chain
-bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add: π2's, and π1-rec4's as
-π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier only if `t` is a root of `Z_bad = (y_0
-+ X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds it by `2^17`), about `2^-174` a query.
-**The recursion's rounds**: 158.98 bits at 128 signatures in D8t, 158.99 in S32 (`params/`), π2's and π1's openings the
-limit. What the Lean proves is a reduction (`Security.Recursion`): a break is π2's (`pi2Bound`: its rounds summed,
-`(2^29 + 2^15)/2^192` a call with two words a commitment ([`formal/README.md`](../formal/README.md), "One codeword a
-commitment"), `3 · 2^-160` for the extraction of π2's own three openings (the frame's last three) and the setups', and
-the collisions `(Q + 2^42)²/2^315`; **157.11 bits** in both folds), π1 broken by its recorded graph with Keccak-f[1600]
-as its Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no theorem bounds
-them. The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`, `ksBound +
-hazardBound`, the rounds summed: **155.64 bits**), for programs whose last instruction is not a `JUMP`; taking it for
-the π1 term is the Fiat–Shamir heuristic, as for π1 on its own ([`formal/README.md`](../formal/README.md)): the
-recursion at about 155.4 bits, the openings' extraction and the collisions the limit. Both layers are random-oracle
-Fiat–Shamir over one chain with a 40-byte state, whose collisions cost about one bit (π2 158.36 → 157.11 bits,
-[`formal/README.md`](../formal/README.md)); the statement's `h40` (SHAKE256-320) at 160.0 bits.
+Charged over the lists instead (`listHi`, `L_W L_Q` = 825 · 277 in D8t, 824 · 414 in S32), `t`'s round would be at
+148.2 and 148.6 bits.
+
+**π2's rounds: `2^-164.0` a query (D8t), `2^-165.0` (S32), over two words a commitment (the out-of-domain answer's
+survivor in each of the word's two readings, as the Lean charges it, [`formal/README.md`](../formal/README.md)), with
+the out-of-domain events; with the openings, `2^-160` a query charged once: 159.91 and 159.96 bits.** The circuit binds
+Keccak-f[1600] exactly (§3, §4). **The composition**: off an `h40` collision the statement's claims are π1's three as
+its verifier leaves them and π2's three ([`frame.md`](frame.md) §4); π2's knowledge soundness gives a π1 transcript on
+which π1's verifier (its graph, the chain bit for bit) outputs them; the block proves them, and π1's soundness applies.
+The errors add: π2's, and π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier
+only if `t` is a root of `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds
+it by `2^17`), about `2^-174` a query. **The recursion's rounds**: 158.94 bits at 128 signatures in D8t, 158.96 in S32
+(`params/`), π2's and π1's openings the limit. What the Lean proves is a reduction (`Security.Recursion`): a break is
+π2's (`pi2Bound`: its rounds summed, `(2^29 + 2^18)/2^192` a call with two words a commitment (as above) and the
+out-of-domain events, `3 · 2^-160` for the extraction of π2's own three openings (the frame's last three) and the
+setups', and the collisions `(Q + 2^42)²/2^315`; **157.11 bits** in both folds), π1 broken by its recorded graph with
+Keccak-f[1600] as its Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no
+theorem bounds them. The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`,
+`ksBound + hazardBound`, the rounds summed: **155.63 bits**), for programs whose last instruction is not a `JUMP`;
+taking it for the π1 term is the Fiat–Shamir heuristic, as for π1 on its own
+([`formal/README.md`](../formal/README.md)): the recursion at about 155.4 bits, the openings' extraction and the
+collisions the limit. Both layers are random-oracle Fiat–Shamir over one chain with a 40-byte state, whose
+collisions cost about one bit (π2 158.36 → 157.11 bits, [`formal/README.md`](../formal/README.md)); the statement's
+`h40` (SHAKE256-320) at 160.0 bits.
 
 **Completeness**: nonzero requirements (`t ∉ V`, `Y_1`, `Y_2`, `c_h`, `B`, `C_d`; S32 also `p_0 = (1 + x) u_0`), below
 `2^-160` in all.
@@ -248,18 +256,18 @@ Fiat–Shamir over one chain with a 40-byte state, whose collisions cost about o
 ## 8. The contract, gas, capacity
 
 The contract is the recorded Rust verifier compiled by `evm_link` (`pi2::contract`): input the resolved claim (`0x20 ‖
-0x20 ‖ piop ‖ bytes(12) ‖ public input`, 66 B) and the transcript (D8t 416 B: π1's claim hashes 120, `W`'s and `Q`'s
-roots 80, the 8 fold values and `σ(t)` 216; S32 680 B, its 20 values 480); it reverts on another length, on value, on
-lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code: 10,043 B at 8
-signatures, 10,428 at 128, 10,323 at 400 (D8t); 18,863 / 18,968 / 18,863 (S32), under EIP-170. D8t's frames are
-floor-bound, 522 B and 38,408 gas at 8, 128 and 400 signatures alike; S32's 786 B are not: 58,996 gas at 8 and 400
-signatures, 59,220 at 128 (the floor 55,304; at a PIOP address of 20 nonzero bytes: each zero byte of the claim saves
-12). On EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`: the chain's state kept in place, the message absorbed from
-calldata), the transcript's chain takes 1,446 gas of execution in S32 and 930 in D8t (one hash for `α, γ`, its wide word
-copied out of the sponge right after the permutation: `codegen`'s `WideWord`); the statement (three claims written and
-hashed, the statement's `h40`) about 5,000.
+0x20 ‖ piop ‖ bytes(12) ‖ public input`, 66 B) and the transcript (D8t 464 B: π1's claim hashes 120, `W`'s and `Q`'s
+commitments 128, the 8 fold values and `σ(t)` 216; S32 728 B, its 20 values 480); it reverts on another length, on
+value, on lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code:
+10,188 B at 8 signatures, 10,573 at 128, 10,713 at 400 (D8t); 18,940 / 19,045 / 18,940 (S32), under EIP-170. D8t's
+frames are floor-bound, 570 B and 41,480 gas at 8, 128 and 400 signatures alike; S32's 834 B are not: 59,865 gas at 8
+and 400 signatures, 60,089 at 128 (the floor 58,376; at a PIOP address of 20 nonzero bytes: each zero byte of the claim
+saves 12). On EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`: the chain's state kept in place, the message
+absorbed from calldata), the transcript's chain takes 1,452 gas of execution in S32 and 936 in D8t (one hash for `α, γ`, its wide word copied
+out of the sponge right after the permutation: `codegen`'s `WideWord`); the
+statement (three claims written and hashed, the statement's `h40`) about 5,000.
 
-**Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (94.1% in D8t); past it the
+**Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (94.8% in D8t); past it the
 compiler drops claim hashes, the last first. `2^22` is out of reach (below one position a bit and round).
 
 ## 9. Tests

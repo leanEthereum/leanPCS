@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (18, "ff17cb92cfcdb9223c33eb225e7bc7037a373ebba72a086e22034d0fcfc3f321"),
+        (19, "132b7fea9731e48bc469a111f538eb223192b476ab7c065275a7bdc9eaf8d2d7"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -3487,15 +3487,9 @@ fn attests(claims: &[(PcsClaim, Vec<u8>)]) {
 /// the draft's, little-endian.
 #[test]
 fn the_eip_statement_words_are_the_guests() {
-    let hex = "fbeb5dd013e4b4b471722c8991a01f47d446eee089206b2bc3217e5ad15cd5321885a84edcd6f45b";
+    let hex = "e7c231278fbd573505a1dc6b740905dbe19601d092e561ea6349100f87a3c129a452ac976c344f52";
     let statement: [u8; 40] = std::array::from_fn(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap());
-    let words = [
-        0xb4b4e413d05debfb,
-        0x471fa091892c7271,
-        0x2b6b2089e0ee46d4,
-        0x32d55cd15a7e21c3,
-        0x5bf4d6dc4ea88518,
-    ];
+    let words = [0x3557bd8f2731c2e7, 0xdb0509746bdca105, 0xea61e592d00196e1, 0x29c1a3870f104963, 0x524f346c97ac52a4];
     assert_eq!(
         lean_pcs_cells(&statement),
         [
@@ -3678,19 +3672,21 @@ fn a_child_statement_with_padding_is_refused() {
 
 // ------------------------------------------------------------------ leanPCS openings in the guest
 
-/// `pcs_open` under a `main` that takes the claim's record and its point as hints, which `pcs_claim` pins in the guest
-/// proper.
+/// `pcs_open` under a `main` that takes the claim's record, its point and its out-of-domain point as hints, which
+/// `pcs_claim` pins in the guest proper.
 fn pcs_open_guest() -> Program {
     guest_snippet(
         r#"    g_squares = exponent_tables()
     tabs = g_squares * GEN ** WIN_TAB_AT
     nsel = hint_witness("t_n")
     assert log(nsel) < PCS_N_SIZES
-    crec = HeapBuf(9)
-    hint_witness(crec[0:9], "t_claim")
+    crec = HeapBuf(10)
+    hint_witness(crec[0:10], "t_claim")
     point = HeapBuf(PCS_MAX_VARIABLES)
     hint_witness(point[0:PCS_MAX_VARIABLES], "t_point")
-    pcs_open(nsel, crec, point, tabs)
+    oodp = HeapBuf(PCS_MAX_VARIABLES)
+    hint_witness(oodp[0:PCS_MAX_VARIABLES], "t_oodp")
+    pcs_open(nsel, crec, point, oodp, tabs)
     return
 "#,
         20,
@@ -3719,6 +3715,7 @@ fn pcs_open_hints(claim: &PcsClaim, proof: &[u8]) -> Result<Hints, AggregateErro
             lane(w2),
             lane(w3),
             lane(w4),
+            from_scalar(claim.commitment.ood),
             from_scalar(claim.value),
             F192::new(s0, s1, 0),
             F192::new(s2, s3, 0),
@@ -3726,6 +3723,10 @@ fn pcs_open_hints(claim: &PcsClaim, proof: &[u8]) -> Result<Hints, AggregateErro
         ],
     );
     hints.push("t_point", padded(claim.point.clone()));
+    hints.push(
+        "t_oodp",
+        padded(lean_pcs_verifier::ood_point(n as u8, &claim.commitment.root)),
+    );
     hints.extend(super::lean_pcs::opening_hints(claim, proof)?);
     Ok(hints)
 }
@@ -3780,9 +3781,9 @@ fn pcs_open_refuses_another_claim() {
         let (claim, proof) = crate::pcs_openings_cache::pcs_opening(n);
         let honest = pcs_open_hints(&claim, &proof).unwrap();
         assert!(pcs_open_accepts(&guest, &honest));
-        // The root's lanes, the value and the seed's cells; the point's first and last coordinates.
-        let cells = (0..9).map(|k| ("t_claim", k));
-        for (stream, cell) in cells.chain([("t_point", 0), ("t_point", n - 1)]) {
+        // The root's lanes, the out-of-domain value, the value and the seed's cells; a coordinate of each point.
+        let cells = (0..10).map(|k| ("t_claim", k));
+        for (stream, cell) in cells.chain([("t_point", 0), ("t_point", n - 1), ("t_oodp", 0), ("t_oodp", n - 1)]) {
             let mut forged = pcs_open_hints(&claim, &proof).unwrap();
             forged.entry_mut(stream, 0)[cell] += F192::ONE;
             assert!(!pcs_open_accepts(&guest, &forged), "n = {n}: {stream}[{cell}]");
@@ -4028,14 +4029,17 @@ fn a_statement_of_the_largest_openings_aggregates() {
 
 // ============================ leanPCS: the claim's bytes and hashes ============================
 
-/// A claim of `n` variables, its root, point and value random.
+/// A claim of `n` variables, its root, `ood`, point and value random.
 fn random_pcs_claim(rng: &mut StdRng, n: usize) -> PcsClaim {
     let word = |rng: &mut StdRng| rand::Rng::random::<u64>(rng);
     let element = |rng: &mut StdRng| verifier::E::new(word(rng), word(rng), word(rng));
     let mut root = [0; lean_pcs_verifier::DIGEST_BYTES];
     rand::Rng::fill(rng, &mut root[..]);
     PcsClaim {
-        commitment: Commitment { root: PcsDigest(root) },
+        commitment: Commitment {
+            root: PcsDigest(root),
+            ood: element(rng),
+        },
         point: (0..n).map(|_| element(rng)).collect(),
         value: element(rng),
     }
@@ -4046,11 +4050,11 @@ fn lanes(bytes: &[u8]) -> Vec<F192> {
     bytes.chunks(8).map(low_limb).collect()
 }
 
-/// What `pcs_claim` writes for `claim`, from `lean_pcs_verifier`: its record and its point.
-fn pcs_claim_expected(claim: &PcsClaim) -> (Vec<F192>, Vec<F192>) {
+/// What `pcs_claim` writes for `claim`, from `lean_pcs_verifier`: its record, its point and its out-of-domain point.
+fn pcs_claim_expected(claim: &PcsClaim) -> (Vec<F192>, Vec<F192>, Vec<F192>) {
     let root = claim.commitment.root;
     let mut record: Vec<F192> = root.words().map(|lane| F192::new(lane, 0, 0)).to_vec();
-    record.push(from_scalar(claim.value));
+    record.extend([claim.commitment.ood, claim.value].map(from_scalar));
     // The seed is the hash's 40 bytes, then zeros.
     let seed = lean_pcs_verifier::claim_seed(claim);
     let seed = lanes(&seed.map(|digest| digest.0).as_flattened()[..40]);
@@ -4064,7 +4068,8 @@ fn pcs_claim_expected(claim: &PcsClaim) -> (Vec<F192>, Vec<F192>) {
         &claim.encode(),
     )));
     let point = claim.point.iter().map(|&x| from_scalar(x)).collect();
-    (record, point)
+    let ood_point = lean_pcs_verifier::ood_point(claim.n() as u8, &root);
+    (record, point, ood_point.into_iter().map(from_scalar).collect())
 }
 
 /// A `main` running `pcs_claim` on the hinted claim and asserting each word it writes.
@@ -4072,14 +4077,17 @@ const PCS_CLAIM_MAIN: &str = r#"    nsel = hint_witness("nsel")
     assert log(nsel) < PCS_N_SIZES
     tabs = exponent_tables() * GEN ** WIN_TAB_AT
     point = HeapBuf(PCS_MAX_VARIABLES)
+    oodp = HeapBuf(PCS_MAX_VARIABLES)
     out = HeapBuf(PCS_CLAIM_REC)
-    pcs_claim(nsel, tabs, point, out)
+    pcs_claim(nsel, tabs, point, oodp, out)
     for i in unroll(0, PCS_CLAIM_REC):
         want = hint_witness("want")
         assert out[GEN ** i] == want
     for b in mul_range(1, nsel * GEN ** PCS_MIN_VARIABLES):
         want_point = hint_witness("want_point")
         assert point[b] == want_point
+        want_ood = hint_witness("want_ood")
+        assert oodp[b] == want_ood
     return
 "#;
 
@@ -4088,8 +4096,8 @@ fn pcs_claim_run(hinted: &PcsClaim, checked: &PcsClaim) -> Hints {
     let mut hints = Hints::default();
     hints.push("nsel", vec![count(hinted.n() - lean_pcs_verifier::MIN_VARIABLES)]);
     hints.extend(lean_pcs_claim_hints(hinted));
-    let (record, point) = pcs_claim_expected(checked);
-    for (name, words) in [("want", record), ("want_point", point)] {
+    let (record, point, ood_point) = pcs_claim_expected(checked);
+    for (name, words) in [("want", record), ("want_point", point), ("want_ood", ood_point)] {
         for word in words {
             hints.push(name, vec![word]);
         }
@@ -4129,16 +4137,17 @@ fn forged_pcs_claim_hints_are_rejected() {
             other.commitment.root.0[byte] ^= 1;
             changed.push(other);
         }
-        // Each limb of a point's coordinate at either parity and of the value, at bytes of each of the four pieces.
+        // Each limb of ood, a point's coordinate at either parity, and the value, at bytes of each of the four pieces.
         for (limb, bit) in [(0, 0), (0, 15), (0, 16), (1, 0), (1, 63), (2, 0), (2, 16), (2, 63)] {
             let mut flip = [0u64; 3];
             flip[limb] = 1 << bit;
             let flip = verifier::E::new(flip[0], flip[1], flip[2]);
-            for at in [0, 1, n - 1, n] {
+            for at in [0, 1, 2, n, n + 1] {
                 let mut other = claim.clone();
                 match at {
-                    _ if at == n => other.value += flip,
-                    _ => other.point[at] += flip,
+                    0 => other.commitment.ood += flip,
+                    _ if at == n + 1 => other.value += flip,
+                    _ => other.point[at - 1] += flip,
                 }
                 changed.push(other);
             }
@@ -4152,7 +4161,7 @@ fn forged_pcs_claim_hints_are_rejected() {
         // The claim hash alone moves with every change too.
         let mut other = claim.clone();
         other.value += verifier::E::ONE;
-        assert_ne!(pcs_claim_expected(&claim).0[9..], pcs_claim_expected(&other).0[9..]);
+        assert_ne!(pcs_claim_expected(&claim).0[10..], pcs_claim_expected(&other).0[10..]);
         for lane in 0..5 {
             for outside in [F192::new(0, 1, 0), F192::new(0, 0, 1)] {
                 let mut hints = pcs_claim_run(&claim, &claim);
@@ -4258,8 +4267,8 @@ fn forged_lean_pcs_sizes_are_rejected() {
     for (claim, n) in [(0, 17), (0, 18), (1, 16)] {
         let size = count(n - lean_pcs_verifier::MIN_VARIABLES);
         let refused = pcs_forgery_refusal(&claims, &format!("claim {claim} read as 2^{n}"), forge(claim, size));
-        // The transcript of another claim fails its first grind, level 0's query grind (its folds grind none).
-        assert_refused_at(&refused, "pcs_level", "assert rebuilt * GEN ** nbits == lane");
+        // The transcript of another claim fails its first grind.
+        assert_refused_at(&refused, "pcs_fold_rounds", "assert rebuilt * GEN ** nbits == lane");
     }
 }
 
@@ -4359,7 +4368,13 @@ fn forged_pcs_byte_windows_are_rejected() {
     // Bytes 0 and 255 included, the two ends of `byte_value`'s range.
     let lanes = [0x00FF_4567_89AB_CD01_u64, 0xFF00_8040_2010_0804, 0xF1E2_D3C4_B5A6_9788];
     let cases = [
-        ("pcs_lane", "lane, lo, hi = pcs_lane(tabs, x)", 1, "assert lane == x"),
+        (
+            "pcs_lane",
+            "lane, a, b, c, d = pcs_lane(tabs, x)",
+            1,
+            "assert lane == x",
+        ),
+        ("pcs_reverse", "back = pcs_reverse(tabs, x)", 1, "assert forward == x"),
         (
             "pcs_element",
             "p, q, r, s = pcs_element(tabs, x)",

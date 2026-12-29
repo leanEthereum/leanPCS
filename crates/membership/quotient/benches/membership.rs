@@ -124,12 +124,12 @@ fn main() {
     // Pinned: no prover change (nor any knob above) may change a byte of the reference proof.
     assert_eq!(
         hex(&stream_digest[..8]),
-        "40cdafa48fd75bb3",
+        "aa0ace8a379df9d8",
         "the reference proof's stream"
     );
     assert_eq!(
         hex(&digest(&proof, &openings)),
-        "299b0ab6a47dede2f34fc71c39b6e567de16b62bd892e68a7cf882b26de76bc6",
+        "be4898a058b764c8e2a7c9fb4eaba89a52f1cc4d924c70e6ec654af151a45a01",
         "the reference proof with its openings"
     );
     println!(

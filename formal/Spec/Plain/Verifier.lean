@@ -11,7 +11,7 @@ same stream, transcript and arithmetic, stated once for both (`Spec.Membership.c
 `verifyFrameBy`), with
 
 * the transcript's name `quotient-v5p-plain` (`plainName`) in the label, in place of `membership-v5g`, with the same
-  IV (`Spec.Membership.iv`: the chain's state of `membership-iv-v5g ‖ index root`);
+  IV (`Spec.Membership.iv`: the chain's state of `membership-iv-v5g ‖ index root ‖ index ood`);
 * the sizes `2^14 … 2^23` rows (`plainSupported`);
 * the **witness claim** on `W` itself (`2^m` words, `m = logRows + 2`: `ũ`'s coefficients then `ṽ`'s), at the data
   point `(c₀, p₁ … p_{h−1}, t)`, not embedded in a masked layout (`embedPoint`);
@@ -19,7 +19,7 @@ same stream, transcript and arithmetic, stated once for both (`Spec.Membership.c
   half), at `(p₀ … p_{xb−1}, ε₀, ε₁, p_{xb} … p_{h−1}, ζ/(1 + ζ), κ)`: v5z's point without its `a = 0` coordinate.
 
 The wiring claim, the values and the checks are v5z's. The PIOP contract's function (`plainVerifyFrameAt`) reads the
-same `274`-byte input as membership's (`Spec.Membership.parseInput`). The deployment of interest has `2^23` rows
+same `322`-byte input as membership's (`Spec.Membership.parseInput`). The deployment of interest has `2^23` rows
 (`plainLogRows`): `W` `2^25` words, the index `2^25`, `T` `2^28`.
 -/
 
@@ -70,7 +70,7 @@ def plainVerifyWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (s
   verifyBy statement (plainReduceWith π index statement stream logRows)
 
 /-- **The plain PIOP contract's function** over `π`, at an index commitment and a size: `Spec.Membership.verifyFrameBy`
-on `plainVerifyWith` (membership's `274`-byte input). -/
+on `plainVerifyWith` (membership's `322`-byte input). -/
 def plainVerifyFrameAt (index : Spec.LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) :=
   verifyFrameBy (fun statement stream ↦ plainVerifyWith π index statement stream logRows) index input
 

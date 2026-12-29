@@ -51,7 +51,7 @@ theorem pcsBreak_imp {o : TraceOutcome} (h : PcsBreak sigma LeanPcs.pcsExtractor
   obtain ⟨v', hv', hi, -, -, -, hcl, -⟩ := view_of_accepted hacc
   rw [hv] at hv'
   cases hv'
-  obtain ⟨-, -, -, _, _, _, _, _, _, _, _, _, _, _, -, hca, -⟩ := claimsOfInput_spec hcl
+  obtain ⟨-, -, -, _, _, _, _, _, _, _, _, _, _, _, _, _, -, hca, -⟩ := claimsOfInput_spec hcl
   obtain ⟨h1, h2, h3⟩ := _root_.Plain.Claims.claimsAt_lengths hca
   have hext : ∀ i < 3, ∀ c, v.claimBytes[i]? = some c → PcsUse.ClaimExtracted LeanPcs.pcsExtractor o.log c :=
     fun i hi c hc' ↦ by

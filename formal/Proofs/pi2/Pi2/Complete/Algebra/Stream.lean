@@ -8,8 +8,8 @@ public import Spec.Pi2.Prover
 /-!
 # The honest stream
 
-`Spec.Pi2.streamWith` at a permutation of the identity monad, either fold: the stream is the reads, `W`'s root,
-`Q`'s, then the fold's tail (`foldTail`: D8t's fold values and `σ(t)`; the block fold's `P`'s
+`Spec.Pi2.streamWith` at a permutation of the identity monad, either fold: the stream is the reads, `W`'s root and
+out-of-domain answer, `Q`'s, then the fold's tail (`foldTail`: D8t's fold values and `σ(t)`; the block fold's `P`'s
 coefficients and the half row at `x`); its challenges are the chain's (`streamWith_eq`, `streamOf_some`).
 -/
 
@@ -107,8 +107,9 @@ abbrev kg (data : Bytes) : Bytes := Id.run (Spec.Pi1.chainStateWith (pg g) data)
 /-- The chain hash's rate at `g` (`α, γ`'s draw reads `γ` off it; `kg` is its first `40` bytes). -/
 abbrev rg (data : Bytes) : Bytes := Id.run (Spec.Pi1.chainRateWith (pg g) data)
 
-/-- A commitment's root bytes, as the stream carries them. -/
-def comBytes (com : Spec.LeanPcs.Commitment) : Bytes := Spec.LeanPcs.digestBytes com.root
+/-- A commitment's root bytes and out-of-domain answer, as the stream carries them. -/
+def comBytes (com : Spec.LeanPcs.Commitment) : Bytes := Spec.LeanPcs.digestBytes com.root ++ Pi1.scalarBytes
+    com.oodValue
 
 /-- The fold's inputs at `t`. -/
 def foldInputsOf (c : Circuit) (w : Array K) (t : E) : FoldInputs :=

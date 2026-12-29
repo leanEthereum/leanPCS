@@ -9,8 +9,8 @@ import LeanPcs.Common.QueryCost
 The statement's experiment (`zkCompletenessExperiment`), the refusal experiment
 (`zkRefusalExperiment`) and the cut experiment (`zkTicketOf`, then `honestV`) are each the
 adversary's choice followed by `zkInnerS`, `zkInnerR`, `zkInnerC`, three computations with the
-same first parts. The adversary's side of the cut makes at most `Q + 2^40 + 2^60` calls of `π`
-and `π⁻¹`.
+same first parts. The adversary's side of the cut makes at most `Q + 2 · 2^41 + 2^60` calls of
+`π` and `π⁻¹`.
 -/
 
 @[expose] public section
@@ -39,6 +39,19 @@ theorem liftCoins_bind_of_allOut {α β : Type} (cost : Rpm.Query → ℕ) (hc :
     refine ⟨by rw [hc]; omega, fun r ↦ ?_⟩
     rw [hc, Nat.sub_zero]
     exact ih r (hP r)
+
+/-- Every value of `draws count d` is a list of `count` values of `d`. -/
+theorem allOut_draws_length {A : Type} {draw : Rpm.Coins A} (h : AllOut (fun _ ↦ True) draw) :
+    ∀ count : ℕ, AllOut (fun l : List A ↦ l.length = count) (draws count draw)
+  | 0 => by
+    simp only [draws, List.replicate_zero, List.mapM_nil]
+    exact AllOut.pure' rfl
+  | count + 1 => by
+    simp only [draws, List.replicate_succ, List.mapM_cons]
+    refine AllOut.bind (P := fun _ ↦ True) h fun x _ ↦ ?_
+    refine AllOut.bind (P := fun l : List A ↦ l.length = count) (allOut_draws_length h count)
+      fun xs hxs ↦ ?_
+    exact AllOut.pure' (by simp [hxs])
 
 section Unfold
 
@@ -142,19 +155,20 @@ theorem zkTicket_eq (adversary : ZkCompletenessAdversary) :
     · simp [h, toOracleComp_free_bind, toOracleComp_free_pure, toOracleComp_proveLog]
     · simp [h, toOracleComp_free_pure, badTicket]
 
-/-- **The adversary's side makes at most `Q + 2^40 + 2^60` calls of `π` and `π⁻¹`**: the
-adversary's, the commitment's and the opening's. -/
+/-- **The adversary's side makes at most `Q + 2 · 2^41 + 2^60` calls of `π` and `π⁻¹`**: the
+adversary's, those of the commitments tried and the opening's. -/
 theorem queryCost_zkTicketOf {adversary : ZkCompletenessAdversary} {Q : Nat}
     (h : adversary.CallsAtMost Q) :
     Common.QueryCostAtMost (Rpm.toOracleComp (zkTicketOf adversary)) Common.permutationCallCost
-      (Q + (2 ^ 40 + 2 ^ 60)) := by
+      (Q + (zkAttempts * 2 ^ 41 + 2 ^ 60)) := by
   rw [← Rpm.queryCostAtMost_permutationCallCost_iff]
   unfold zkTicketOf
   refine free_within_bind _ h fun choice rest hnext ↦ ?_
-  refine liftCoins_bind_of_allOut _ (fun _ ↦ rfl) _ _ (allOut_true _) _ fun masks _ ↦ ?_
+  refine liftCoins_bind_of_allOut _ (fun _ ↦ rfl) _ _ (allOut_draws_length (allOut_true _) _) _
+    fun masks hmasks ↦ ?_
   have hcommit : (Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data
-      masks).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) := by
-    rw [Rpm.queryCostAtMost_permutationCallCost_iff, toOracleComp_zkCommit]
+      masks).QueryCostAtMost Rpm.permutationCallCost (zkAttempts * 2 ^ 41) := by
+    rw [Rpm.queryCostAtMost_permutationCallCost_iff, toOracleComp_zkCommit, ← hmasks]
     exact qc_simulate (qc_zkCommit _ _ _)
   rw [Nat.add_left_comm]
   refine free_bind _ hcommit fun o ↦ ?_

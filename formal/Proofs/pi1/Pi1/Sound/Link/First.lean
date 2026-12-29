@@ -25,14 +25,14 @@ theorem chunk0_commitment (shape : Shape) (hh : shape.heights.length = 6) (strea
     chunkCommitment (layout shape) 0 ((chunksFrom (layout shape) 0 (rounds shape) stream).getD 0 []) =
       c1Commitment stream := by
   have hc : 0 ≠ c2Round shape := by unfold c2Round; omega
-  have hb : (layout shape).roundBytes 0 ⟨true, shape.heights.length, 3⟩ = 64 := by
+  have hb : (layout shape).roundBytes 0 ⟨true, shape.heights.length + 1, 3⟩ = 88 := by
     simp [Layout.roundBytes, layout, hh]
-  have hg : (chunksFrom (layout shape) 0 (rounds shape) stream).getD 0 [] = stream.take 64 := by
+  have hg : (chunksFrom (layout shape) 0 (rounds shape) stream).getD 0 [] = stream.take 88 := by
     simp only [rounds, List.cons_append, chunksFrom, List.getD_cons_zero, hb]
   have hr : rootStart (layout shape) 0 = 24 := by simp [rootStart, layout, hh, hc]
   rw [hg]
   simp only [chunkCommitment, hr, c1Commitment]
-  rw [take_drop_take (by norm_num)]
+  rw [take_drop_take (by norm_num), take_drop_take (by norm_num)]
 
 /-- **The first link, contraposed**: an extracted witness that is not a valid execution makes round `0`'s relation
 false of `C1`'s extracted words. -/

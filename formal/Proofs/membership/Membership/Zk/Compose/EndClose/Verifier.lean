@@ -104,6 +104,10 @@ theorem fImpl_hash (data : Spec.Bytes) : simulateQ fImpl (fOps.hash data) = lazy
   simp only [fOps, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map]
   rfl
 
+theorem fImpl_perm (x : KeccakState) : simulateQ fImpl (fOps.perm x) = lazyOps.perm x := by
+  simp only [fOps, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map]
+  rfl
+
 theorem fImpl_note (leaves : List Spec.Bytes) : simulateQ fImpl (fOps.note leaves) = lazyOps.note leaves := by
   simp only [fOps, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map]
   rfl
@@ -117,14 +121,23 @@ theorem plantLevels_fwd (height : Nat) :
     fImpl_liftCoins, fImpl_hash]
 
 /-- **The Merkle-lazy commitment makes no inverse call.** -/
-theorem lazyCommit_fwd {k : Nat} (pick : Pick k) (logInvRate : Nat) (masks : Vector K (2 ^ (k + 2))) :
-    simulateQ fImpl (lazyCommit fOps pick logInvRate masks) = lazyCommit lazyOps pick logInvRate masks := by
-  simp only [lazyCommit]
-  split
-  · exact fImpl_pure _
-  · split
-    · simp only [fImpl_bind, plantLevels_fwd, fImpl_note, fImpl_pure]
+theorem lazyCommit_fwd {k : Nat} (pick : Pick k) (logInvRate : Nat) :
+    ∀ masks : List (Vector K (2 ^ (k + 2))),
+      simulateQ fImpl (lazyCommit fOps pick logInvRate masks) = lazyCommit lazyOps pick logInvRate masks
+  | [] => fImpl_pure _
+  | masks :: rest => by
+    simp only [lazyCommit]
+    split
     · exact fImpl_pure _
+    · split
+      · simp only [fImpl_bind, plantLevels_fwd, fImpl_note, fImpl_perm,
+          LeanPcs.Natural.oodPointWith_natural (fun {β} (x : OracleComp FSpec β) ↦ simulateQ fImpl x) fImpl_pure
+            fImpl_bind]
+        refine bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ ?_
+        split
+        · exact fImpl_pure _
+        · exact lazyCommit_fwd pick logInvRate rest
+      · exact fImpl_pure _
 
 /-- One call of `FSpec` keeps every forward call the simulator holds. -/
 theorem fImpl_step_edgesLe (t : FSpec.Domain) (σ : RomSim) (c : RomCache) :
@@ -187,7 +200,7 @@ theorem embedE_sampleWith (ch : Chain) :
 theorem embedE_alphaE_verifier (statement : Statement) (indexCom wCom : Commitment) :
     embedE (alphaE statement indexCom wCom) = hpGame (do
       let chain ← Chain.initWith hpPerm (label indexCom statement)
-      (chain.absorb (Spec.LeanPcs.digestBytes wCom.root)).sampleWith hpPerm) := by
+      (chain.absorb (Spec.LeanPcs.digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue)).sampleWith hpPerm) := by
   rw [alphaE, embedE_bind', hpGame_bind,
     Membership.Completeness.initWith_natural (fun {_} x ↦ embedE x) embedE_pure' embedE_bind',
     Membership.Completeness.initWith_natural (fun {_} x ↦ hpGame x) hpGame_pure hpGame_bind]
@@ -263,15 +276,17 @@ theorem verifier_agrees (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : 
   rw [h5, streamOf, Membership.Completeness.logRows_circuit] at er
   simp only [List.cons_append, List.nil_append] at er
   obtain ⟨-, wR, tR, hwR, htR, hcl, -⟩ :=
-    Membership.Completeness.verifyWith_spec π _ _ _ _ _ _ _ _ _ _ _ (er.trans hr)
+    Membership.Completeness.verifyWith_spec π _ _ _ _ _ _ _ _ _ _ _ _ _ (er.trans hr)
   obtain rfl := Option.some.inj (hwR.symm.trans (Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)))
   obtain rfl := Option.some.inj (htR.symm.trans (Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)))
   dsimp only at hcl
   have ea' : Id.run (((Id.run (Chain.initWith (m := Id) π (label (indexComOf zi.1.1) zg.1.1.1.1))).absorb
-      (Spec.LeanPcs.digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.root)).sampleWith
+      (Spec.LeanPcs.digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.root ++
+        Spec.elementBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.oodValue)).sampleWith
           (m := Id) π) = za.1.1 := ea
   have es' : Id.run ((za.1.1.2.absorb
-      (Spec.LeanPcs.digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).sampleWith
+      (Spec.LeanPcs.digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root ++
+        Spec.elementBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue)).sampleWith
           (m := Id) π) = zs.1.1 := es
   rw [ea', es'] at hcl
   exact ⟨_, _, hcl⟩

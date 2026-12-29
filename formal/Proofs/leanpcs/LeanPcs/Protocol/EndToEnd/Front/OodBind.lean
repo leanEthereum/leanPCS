@@ -1,7 +1,7 @@
 /-
-  LeanPcs.Protocol.EndToEnd.Front.StackAt
+  LeanPcs.Protocol.EndToEnd.Front.OodBind
 
-  The stack's multilinear extension at a point, what a claim reads.
+  The stack's multilinear extension at a point, what an out-of-domain claim reads.
 -/
 
 module
@@ -18,7 +18,7 @@ public import Mathlib.Data.Set.Card
 # The stack's extension at a point
 
 `stackAt q z`: the multilinear extension of the stack `q` at `z`, with the verifier's `eq_eval`
-against the cube points (`boolPoint`): what a claim `(eq(z, ·), y)` reads.
+against the cube points (`boolPoint`): what an out-of-domain claim `(eq(z, ·), y)` reads.
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Front

@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Moved here from `Pi1/Sound/Rate` (π1's, now
 -- every chain's wide draws). Adapted from `Proofs/pcs/PcsUse/Sponge.lean`
--- (`mem_simEvals_of_run`, `answersOf_of_run`, `always_recorded_pcsHashWith`) and
+-- (`mem_simEvals_of_run`, `answersOf_of_run`, `always_recorded_keccak256With`) and
 -- `LeanPcs.RpmCalls` (`pcsHashWith_lanePerm`, `pcsHashWith_eq_kit`), for the whole rate.
 module
 

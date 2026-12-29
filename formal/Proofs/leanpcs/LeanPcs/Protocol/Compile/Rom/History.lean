@@ -25,10 +25,11 @@ identity, `Completion.stock`), recording the scalars read, the challenges squeez
 work, the commitments with their extracted words, and the rows the openings return.
 
 * `xrunC_prefix`: the history extends the history the run starts from.
-* `answer_of_openWithHashC`: when the answers are injective (no collision), the leaves an
-  accepted opening rebuilds, completed to the commitment's width (`Completion.Fits`), are the rows
-  the extracted word holds (`answer`), so the extracted history of an accepted run is an
-  interactive run of the program (`LeanPcs.Protocol.Compile.Rom.Final`).
+* `answer_of_openWithHashC`: when the answers are injective off the programmed inputs (no
+  collision), the leaves an accepted opening rebuilds, completed to the commitment's width
+  (`Completion.Fits`), are the rows the extracted word holds (`answer`), so the extracted history
+  of an accepted run is an interactive run of the program
+  (`LeanPcs.Protocol.Compile.Rom.Final`).
 * `RootsInv`: the roots a run holds are the commitments of its extracted history, kept by every
   event (`rootsInv_append_commit`, …).
 -/
@@ -178,10 +179,11 @@ structure RootsInv (H : Bytes → Option (Digest dw)) (roots : List (Digest dw �
   /-- Every root's rows fit its leaves. -/
   fit : ∀ r ∈ roots, r.2.2.2 ≤ r.2.2.1
 
-/-- With injective answers, the completed leaves an accepted opening rebuilds, each of the
-commitment's width, are the rows the extracted word holds at the positions. -/
-theorem rows_of_openWithHashC {H : Bytes → Option (Digest dw)} (hH : AnswersInj H)
-    {root : Digest dw} {ht w row : ℕ} {complete : ℕ → List K → List K} {ps : List ℕ}
+/-- With answers injective off the programmed inputs, the completed leaves an accepted opening
+rebuilds, each of the commitment's width, are the rows the extracted word holds at the
+positions. -/
+theorem rows_of_openWithHashC {R : HashRefs kit} {H : Bytes → Option (Digest dw)}
+    (hH : AnswersInjOff R.progM H) {root : Digest dw} {ht w row : ℕ} {complete : ℕ → List K → List K} {ps : List ℕ}
     (hfit : ∀ q ∈ ps, ∀ words : List K, words.length = row →
       (complete q (List.replicate (w - row) 0 ++ words)).length = w)
     {bytes : Bytes} {openings : List (Merkle.Opening dw)} {rest : Bytes}
@@ -209,10 +211,11 @@ theorem length_le_of_openWithHashC {H : Bytes → Option (Digest dw)} {root : Di
   obtain ⟨-, ⟨post, rfl⟩, -⟩ := openWithHashC_some H h
   simp
 
-/-- **Openings with completed leaves answer from the extracted words.** With injective answers,
-an accepted opening of the `i`-th root whose completed leaves have the commitment's width returns
-the rows the `i`-th commitment of the extracted history holds. -/
-theorem answer_of_openWithHashC {H : Bytes → Option (Digest dw)} (hH : AnswersInj H)
+/-- **Openings with completed leaves answer from the extracted words.** With answers injective
+off the programmed inputs, an accepted opening of the `i`-th root whose completed leaves have the
+commitment's width returns the rows the `i`-th commitment of the extracted history holds. -/
+theorem answer_of_openWithHashC {R : HashRefs kit} {H : Bytes → Option (Digest dw)}
+    (hH : AnswersInjOff R.progM H)
     {roots : List (Digest dw × ℕ × ℕ × ℕ)} {h : List Ev} (hR : RootsInv H roots h) {i : ℕ}
     {root : Digest dw} {ht w row : ℕ} (hi : roots[i]? = some (root, ht, w, row))
     {complete : ℕ → List K → List K} {ps : List ℕ}

@@ -36,6 +36,7 @@ def valuesResult (spec : VerifierSpec) (head : Head) (a : Array E) (sigmaT rho :
   let w := digits head.t spec.logN
   { scalars := head.scalars, pairPoints := head.scalars.map pairPoint, hashes := head.hashes
     publicRoots := head.publicRoots, witnessRoot := head.witnessRoot, quotientRoot := head.quotientRoot
+    witnessOod := head.witnessOod, quotientOod := head.quotientOod
     witness := witnessByValues a rho w spec.logRow spec.logN, quotient
     setup := (padded (w.toList.take spec.logN) (stackVars spec.logN).2.2, sigmaT) }
 
@@ -152,7 +153,8 @@ theorem pushesR_is (spec : VerifierSpec) {cells : Array Nat} {ce : Array E} (hc 
 /-- The replay's head stands for the verifier's. -/
 def HeadRel (h : HeadR) (he : Head) : Prop :=
   C.IsL h.scalars he.scalars ∧ List.Forall₂ C.At h.hashes he.hashes ∧ C.At h.witnessRoot he.witnessRoot ∧
-    C.At h.quotientRoot he.quotientRoot ∧ C.Is h.alpha he.alpha ∧ C.Is h.gamma he.gamma ∧ C.Is h.t he.t
+    C.At h.quotientRoot he.quotientRoot ∧ C.Is h.witnessOod he.witnessOod ∧ C.Is h.quotientOod he.quotientOod ∧
+    C.Is h.alpha he.alpha ∧ C.Is h.gamma he.gamma ∧ C.Is h.t he.t
 
 /-- A claim's nodes. -/
 def ClaimIs (c : List Nat × Nat) (ce : Spec.Pi2.Claim) : Prop := C.IsL c.1 ce.1 ∧ C.Is c.2 ce.2
@@ -160,13 +162,14 @@ def ClaimIs (c : List Nat × Nat) (ce : Spec.Pi2.Claim) : Prop := C.IsL c.1 ce.1
 /-- **What the replay leaves stands for what the verifier's reduction leaves.** -/
 def RedRel (R : ReducedR) (r : Reduced) : Prop :=
   List.Forall₂ C.At R.head.hashes r.hashes ∧ C.At R.head.witnessRoot r.witnessRoot ∧
-    C.At R.head.quotientRoot r.quotientRoot ∧ C.ClaimIs R.witness r.witness ∧ C.ClaimIs R.quotient r.quotient ∧
+    C.At R.head.quotientRoot r.quotientRoot ∧ C.Is R.head.witnessOod r.witnessOod ∧
+    C.Is R.head.quotientOod r.quotientOod ∧ C.ClaimIs R.witness r.witness ∧ C.ClaimIs R.quotient r.quotient ∧
     C.ClaimIs R.setup r.setup
 
 /-- **The reduction with the fold values.** -/
 theorem Sim.reduceValues (spec : VerifierSpec) (hr : 1 ≤ spec.logRow) {h : HeadR} {he : Head}
     (hh : C.HeadRel h he) : C.Sim (reduceValuesR C.ix spec h) (reduceValuesWith keccakPerm spec he) C.RedRel := by
-  obtain ⟨hsc, hhs, hwr, hqr, ha, hg, ht⟩ := hh
+  obtain ⟨hsc, hhs, hwr, hqr, hwo, hqo, ha, hg, ht⟩ := hh
   refine Sim.congr_right C (fun c ↦ by rw [reduceValuesWith_eq]) ?_
   unfold reduceValuesR
   refine Sim.bind C (Sim.nextScalars C _) (fun _ ↦ by rmono) fun as asE has ↦ ?_
@@ -235,7 +238,7 @@ theorem Sim.reduceValues (spec : VerifierSpec) (hr : 1 ≤ spec.logRow) {h : Hea
   refine (C.witnessByValuesR_is hA hrho hw hr spec.logN).weaken fun wit hwit ↦ ?_
   apply Holds.bind
   refine (C.paddedR_is (List.forall₂_take _ hw) _).weaken fun sp hsp ↦ ?_
-  exact Holds.pure ⟨hhs, hwr, hqr, hwit, hq, ⟨hsp, hs⟩⟩
+  exact Holds.pure ⟨hhs, hwr, hqr, hwo, hqo, hwit, hq, ⟨hsp, hs⟩⟩
 
 end Ctx
 

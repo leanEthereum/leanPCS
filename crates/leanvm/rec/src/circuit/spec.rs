@@ -250,7 +250,9 @@ pub fn root_limbs(root: &[u8; ROOT_BYTES]) -> [u64; ROOT_BYTES / 8] {
 
 /// A root's tail word (`CallWord::RootTail`).
 pub fn root_tail(root: &[u8; ROOT_BYTES]) -> [u8; 32] {
-    evm_link::root_words(root)[1]
+    let mut word = [0u8; 32];
+    word[..ROOT_BYTES - 32].copy_from_slice(&root[32..]);
+    word
 }
 
 /// A 32-byte word's four limbs, limb `l` the big-endian `u64` of bytes `24−8l..32−8l` (an element word's fourth limb

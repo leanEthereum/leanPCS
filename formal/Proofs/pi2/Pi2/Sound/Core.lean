@@ -170,13 +170,15 @@ structure HeadFacts (statement : List E) (s : Bytes) (head : Head) : Prop where
   scalars : head.scalars = statement ++ head.hashes.flatMap hashLimbs
   roots : head.publicRoots = []
   wRoot : head.witnessRoot = slice s 120 136 ++ slice s 136 160
-  qRoot : head.quotientRoot = slice s 160 176 ++ slice s 176 200
+  wOod : head.witnessOod = Pi1.scalarOfBytes (slice s 160 184)
+  qRoot : head.quotientRoot = slice s 184 200 ++ slice s 200 224
+  qOod : head.quotientOod = Pi1.scalarOfBytes (slice s 224 248)
 
-/-- The head read from a stream of at least `200` bytes satisfies `HeadFacts`: three 40-byte hashes, its scalars, no
-  public roots, and `W`'s and `Q`'s roots at their offsets. -/
-theorem headFacts (statement : List E) {s : Bytes} (hs : 200 ≤ s.length) (alpha gamma t : E) :
+/-- The head read from a stream of at least `248` bytes satisfies `HeadFacts`: three 40-byte hashes, its scalars, no
+  public roots, and `W`'s and `Q`'s roots and answers at their offsets. -/
+theorem headFacts (statement : List E) {s : Bytes} (hs : 248 ≤ s.length) (alpha gamma t : E) :
     HeadFacts statement s (headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
-      (slice s 136 160) (slice s 160 176) (slice s 176 200) alpha gamma t) where
+      (slice s 136 160) (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) alpha gamma t) where
   hashes := rfl
   hashLen := by
     intro h hh
@@ -185,14 +187,16 @@ theorem headFacts (statement : List E) {s : Bytes} (hs : 200 ≤ s.length) (alph
   scalars := by simp [headOf, List.append_assoc]
   roots := rfl
   wRoot := rfl
+  wOod := rfl
   qRoot := rfl
+  qOod := rfl
 
 /-- **D8t's reads, viewed**: off the chain's rates, the head of the stream's slices. -/
 theorem viewValues_results (statement : List E) (s : Bytes) (sts : List Bytes) :
     ∃ vv, viewValues statement (results s 0 valuesBlocks sts) = some vv ∧
       vv.head = headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
-        (slice s 136 160) (slice s 160 176) (slice s 176 200) vv.head.alpha vv.head.gamma vv.head.t ∧
-        vv.a.size = 8 := by
+        (slice s 136 160) (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) vv.head.alpha
+        vv.head.gamma vv.head.t ∧ vv.a.size = 8 := by
   refine ⟨_, rfl, ?_, rfl⟩
   rfl
 
@@ -200,24 +204,27 @@ theorem viewValues_results (statement : List E) (s : Bytes) (sts : List Bytes) :
 theorem viewBlock_results (statement : List E) (s : Bytes) (sts : List Bytes) :
     ∃ bv, viewBlock statement (results s 0 blockBlocks sts) = some bv ∧
       bv.head = headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136)
-        (slice s 136 160) (slice s 160 176) (slice s 176 200) bv.head.alpha bv.head.gamma bv.head.t := by
+        (slice s 136 160) (slice s 160 184) (slice s 184 200) (slice s 200 224) (slice s 224 248) bv.head.alpha
+        bv.head.gamma bv.head.t := by
   refine ⟨_, rfl, ?_⟩
   rfl
 
 theorem blockFinish_head {spec : VerifierSpec} {head : Head} {theta : E} {tl : BlockTail} {x : E} {b : Array E}
     {rho sigma : E} {red : Reduced} (h : blockFinish spec head theta tl x b rho sigma = some red) :
-    red.hashes = head.hashes ∧ red.witnessRoot = head.witnessRoot ∧ red.quotientRoot = head.quotientRoot := by
+    red.hashes = head.hashes ∧ red.witnessRoot = head.witnessRoot ∧ red.witnessOod = head.witnessOod ∧
+      red.quotientRoot = head.quotientRoot ∧ red.quotientOod = head.quotientOod := by
   unfold blockFinish at h
   obtain ⟨q, -, hq⟩ := Option.map_eq_some_iff.mp h
   subst hq
   generalize stackVars spec.logN = sv
   obtain ⟨_, _, _⟩ := sv
-  exact ⟨rfl, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- The block tail's reduction keeps the head's hashes and roots. -/
+/-- The block tail's reduction keeps the head's hashes, roots and answers. -/
 theorem blockTail_head {spec : VerifierSpec} {head : Head} {c : List E} {x : E} {b : Array E} {rho : E}
     {red : Reduced} (h : blockTail spec head c x b rho = some red) :
-    red.hashes = head.hashes ∧ red.witnessRoot = head.witnessRoot ∧ red.quotientRoot = head.quotientRoot := by
+    red.hashes = head.hashes ∧ red.witnessRoot = head.witnessRoot ∧ red.witnessOod = head.witnessOod ∧
+      red.quotientRoot = head.quotientRoot ∧ red.quotientOod = head.quotientOod := by
   unfold blockTail at h
   dsimp only at h
   split at h
@@ -227,10 +234,10 @@ theorem blockTail_head {spec : VerifierSpec} {head : Head} {c : List E} {x : E} 
 /-! ## The events -/
 
 /-- `W`'s commitment of a reduction. -/
-def wCommit (R : Reduced) : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes R.witnessRoot⟩
+def wCommit (R : Reduced) : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes R.witnessRoot, R.witnessOod⟩
 
 /-- `Q`'s commitment of a reduction. -/
-def qCommit (R : Reduced) : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes R.quotientRoot⟩
+def qCommit (R : Reduced) : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes R.quotientRoot, R.quotientOod⟩
 
 variable (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
@@ -283,9 +290,9 @@ def ChainHit (fold : Fold) (bad : BadSets) (d : Spec.Recursion.Deployment) (o : 
 variable {pcsExt}
 
 theorem pi2Extractor_eq {cells : StreamCells} {fold : Fold} {d : Spec.Recursion.Deployment} {o : OutcomeF}
-    {v : ViewF} (hv : Viewed fold d o v) (hsh : Shaped fold (instanceAt d v.st)) (hlen : 160 ≤ v.stream.length)
-    (hw : wCommit v.reduced = ⟨Spec.LeanPcs.digestOfBytes (slice v.stream 120 136 ++ slice v.stream 136 160)⟩)
-    {W : WWords (instanceAt d v.st)}
+    {v : ViewF} (hv : Viewed fold d o v) (hsh : Shaped fold (instanceAt d v.st)) (hlen : 184 ≤ v.stream.length)
+    (hw : wCommit v.reduced = ⟨Spec.LeanPcs.digestOfBytes (slice v.stream 120 136 ++ slice v.stream 136 160),
+      Pi1.scalarOfBytes (slice v.stream 160 184)⟩) {W : WWords (instanceAt d v.st)}
     (hW : pcsExt (instanceAt d v.st).circuit.witnessShape (wCommit v.reduced) o.log = some W) :
     Security.Recursion.pi2Extractor cells pcsExt d v.st o.attempt o.log =
       pi1StreamOf (cells d v.st.pi1) (positionValues (instanceAt d v.st).circuit.logN W.toList) := by
@@ -323,7 +330,7 @@ theorem good_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algeb
     split_ifs at hcore with hall
     have hR : v.reduced = valuesReduced (instanceAt d v.st).spec vv.head vv.a vv.sigmaT vv.rho :=
       (Option.some.inj hcore).symm
-    have hl : v.stream.length = 416 := hlen.symm
+    have hl : v.stream.length = 464 := hlen.symm
     have HF := headFacts (statementWords v.publicInput) (s := v.stream) (by omega) vv.head.alpha vv.head.gamma
       vv.head.t
     rw [← hhead] at HF
@@ -333,24 +340,24 @@ theorem good_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algeb
       hnb'.1 hnb'.2.1 hnb'.2.2.1 hnb'.2.2.2
     refine ⟨v.st, v.reduced, C, hs, hred, ?_, hC, by rw [hR]; exact hH⟩
     simp only [OutcomeF.coarse]
-    rw [hpub, pi2Extractor_eq hv hsh (by omega) (by rw [hR]; simp only [wCommit, valuesReduced, HF.wRoot])
+    rw [hpub, pi2Extractor_eq hv hsh (by omega) (by rw [hR]; simp only [wCommit, valuesReduced, HF.wRoot, HF.wOod])
       hW]
     exact hrun
   | block =>
     obtain ⟨bv, hbv, hhead⟩ := viewBlock_results (statementWords v.publicInput) v.stream v.chain.rates
     simp only [coreOf, coreBlock, blocksOf, hbv, Option.bind_some] at hcore
-    have hl : v.stream.length = 680 := hlen.symm
+    have hl : v.stream.length = 728 := hlen.symm
     have HF := headFacts (statementWords v.publicInput) (s := v.stream) (by omega) bv.head.alpha bv.head.gamma
       bv.head.t
     rw [← hhead] at HF
-    obtain ⟨hhash, hwr, -⟩ := blockTail_head hcore
+    obtain ⟨hhash, hwr, hwo, -, -⟩ := blockTail_head hcore
     simp only [badHit, hbv, not_or] at hnb'
     obtain ⟨C, hrun, hC, hH⟩ := alg.block rfl d hd v.st v.publicInput bv.head bv.c bv.x bv.b bv.rho v.reduced W Q
       hPlen HF.hashes HF.hashLen HF.scalars HF.roots hcore hhW hhS hhQ
       hnb'.1 hnb'.2.1 hnb'.2.2.1 hnb'.2.2.2.1 hnb'.2.2.2.2
     refine ⟨v.st, v.reduced, C, hs, hred, ?_, hC, by rw [hhash]; exact hH⟩
     simp only [OutcomeF.coarse]
-    rw [hpub, pi2Extractor_eq hv hsh (by omega) (by simp only [wCommit, hwr, HF.wRoot]) hW]
+    rw [hpub, pi2Extractor_eq hv hsh (by omega) (by simp only [wCommit, hwr, hwo, HF.wRoot, HF.wOod]) hW]
     exact hrun
 
 end Pi2.Sound

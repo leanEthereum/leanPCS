@@ -4,7 +4,7 @@
 ML-DSA-87 verification (FIPS 204) as a leanPCS proof frame: a circuit of membership's gate over `GF(2^64)`, built for
 one public key, proven by **v5p** (`quotient::v5z::Variant::Plain`: membership's v5z protocol without zero knowledge,
 the signature need not be hidden), checked on the EVM by `evm::v5z::contract_with(Variant::Plain, …)`. The frame is
-membership's shape (314 bytes, three PCS claims). Design and figures: [`docs/mldsa.md`](../../../docs/mldsa.md).
+membership's shape (362 bytes, three PCS claims). Design and figures: [`docs/mldsa.md`](../../../docs/mldsa.md).
 
 - `src/mldsa.rs`: ML-DSA-87 from FIPS 204, the reference the witness comes from.
 - `src/gadgets.rs`: the circuit builder `Gb` (rows with their values, on `quotient::circuit::Gates`), exponent

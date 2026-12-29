@@ -17,7 +17,7 @@ public import Spec.Pi2.Compile
 contract is built for (`Pi2.Instance`: the compiled circuit, its setup commitment of `σ`, π1's contract IV, π1's
 claims the contract encodes), at the reference shape (128 signatures, π1's setup roots `SetupRoots::REFERENCE`:
 deployed) and at the benchmark's (8 signatures). The IV is the chain's state (`Spec.Chain`) of
-`"leanvm-rec-iv-v7" ‖ π1's contract IV ‖ the setup's root ‖ the circuit's digest ‖ log N`
+`"leanvm-rec-iv-v7" ‖ π1's contract IV ‖ the setup's root ‖ its out-of-domain answer ‖ the circuit's digest ‖ log N`
 (`prover::iv`).
 -/
 

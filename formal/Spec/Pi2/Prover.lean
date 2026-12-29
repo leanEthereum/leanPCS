@@ -319,7 +319,7 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
     send reads
     -- 1. `W`.
     let some wCom ← liftChan (Spec.LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
-    send (Spec.LeanPcs.digestBytes wCom.commitment.root)
+    send (Spec.LeanPcs.digestBytes wCom.commitment.root ++ Pi1.scalarBytes wCom.commitment.oodValue)
     let (alpha, gamma) ← samplePairWith π
     let gammas := at! (powers gamma (spec.maxGamma + 1))
     -- 2. `h` on `V_m`, its coefficients.
@@ -330,7 +330,7 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
     -- 4. `Q`.
     let some qCom ← liftChan (Spec.LeanPcs.Prover.commit π ⟨qv, Frame.logInvRate⟩ (stackOf qv (quotientWords mm hC qC)))
       | failure
-    send (Spec.LeanPcs.digestBytes qCom.commitment.root)
+    send (Spec.LeanPcs.digestBytes qCom.commitment.root ++ Pi1.scalarBytes qCom.commitment.oodValue)
     let t ← sampleWith π
     -- 5. The fold.
     foldStage π ⟨spec, publicScalars spec claim reads, alpha, gamma, t⟩ spec.fold

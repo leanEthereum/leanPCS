@@ -125,7 +125,7 @@ theorem doneFits_batch (np : ℕ) (B : Done)
 /-- **The batch's state at the end of a completed run**, off `Z_bad`'s roots. -/
 theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batchV D.shape = 2 * np + 1)
     (pi : Spec.Bytes) (done : Done) (tl : List E) (w1 w2 : Pi1.Sound.Chain.Words)
-    (hd : DoneFits (rec4Rounds 6 D.κ nV np) done)
+    (hd : DoneFits (rec4Rounds 7 D.κ nV np) done)
     (hgood : CountsFit D.shape (sOf pi done).2 ∧ FlockGood D.κ (fdD D.κ done) ∧ ValsFit (valsOf D done))
     (hzb : (zb D (fdD D.κ done)).eval (tOf D done) ≠ 0)
     (htl : tl.length = 3)

@@ -2,9 +2,6 @@ module
 
 public import Membership.Zk.T.Instance
 import Base.Facts
-import LeanPcs.Zk.FirstMessage
-import LeanPcs.Protocol.EndToEnd.Complete.Gkr
-import LeanPcs.Zk.Alg.Lines
 
 /-!
 # The algebra of `T`'s pruned layout (Lemma 6′)
@@ -187,17 +184,17 @@ theorem c2_inRange (Q : List ℕ) : ∀ y ∈ rowPoints (inRange (2 ^ (20 + 1 + 
   exact cTwo_ofBits_ne_zero π (by simpa [inRange] using (List.mem_filter.1 hπ).2)
 
 /-- **Lemma 6′'s cancelling masks in `T`'s layout.** -/
-theorem t_cancel (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins)
-    (hgood : tZkLayout.good (20 + 6) 1 p coins) (data : Vector K tDataLen)
+theorem t_cancel (p : Vector E (20 + 6)) (z : List E) (coins : LeanPcs.Zk.Level0Coins)
+    (hgood : tZkLayout.good (20 + 6) 1 p z coins) (data : Vector K tDataLen)
     (hdata : tZkLayout.value data p = 0) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (tZkLayout.point p).toList coins (tZkLayout.table data masks) := by
-  obtain ⟨⟨-, hα, hαK, hQ, hbad⟩, hw⟩ := hgood
-  have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas := by
+      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (tZkLayout.point p).toList z coins (tZkLayout.table data masks) := by
+  obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw, hkz⟩ := hgood
+  have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas z coins.queries := by
     have := hbad 21 rfl
     rwa [tShuffleN_eq] at this
-  have hN := tconds_of_not_bad (d := 20) (by norm_num) eKap_limb fstar_limb p hw coins.alphas hα
-    hαK coins.queries (2 ^ (20 + 1 + 1 + 1)) hQ hbad' (c2_inRange _)
+  have hN := tconds_of_not_bad (d := 20) (by norm_num) eKap_limb fstar_limb p hw coins.alphas z hα
+    hz hαK hzK coins.queries (2 ^ (20 + 1 + 1 + 1)) hQ hbad' (c2_inRange _) hkz
   obtain ⟨S, A, hS, hA, hview⟩ := exists_cells_cancelling (R := 1) (by norm_num) coins.queries hN
     (tD (tDataOf data.toArray)) (fun v x'' f₀ f₁ hv ↦ tD_high _ v hv x'' f₀ f₁)
   obtain ⟨masks, hcells⟩ := exists_masks_cells S A hS hA
@@ -205,24 +202,24 @@ theorem t_cancel (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins)
     rw [← multilinearEval_toList, ← tPt_toList]
     exact (t_layoutEval data masks p).trans (by simpa only [tZkLayout] using hdata)
   have hv := hview (tTab data masks) (hcells data) hP
-  rw [LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
+  rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
   refine ⟨masks, ?_⟩
   rw [show (tZkLayout.point p).toList = _ from tPt_toList p]
   exact LeanPcs.Zk.invisible_of_viewVanishes hα hv
 
 /-- **Lemma 6′'s row-moving masks in `T`'s layout.** -/
-theorem t_moveBlock (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins) (leaf : Nat)
-    (hgood : tZkLayout.good (20 + 6) 1 p { coins with queries := leaf :: coins.queries })
+theorem t_moveBlock (p : Vector E (20 + 6)) (z : List E) (coins : LeanPcs.Zk.Level0Coins) (leaf : Nat)
+    (hgood : tZkLayout.good (20 + 6) 1 p z { coins with queries := leaf :: coins.queries })
     (hleaf : leaf < 2 ^ (20 + 6 - 4 + 1))
     (hq : ∀ q ∈ coins.queries, q < 2 ^ (20 + 6 - 4 + 1) ∧ q ≠ leaf)
     (block : List K) (hblock : block.length = 17) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (tZkLayout.point p).toList coins
+      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (tZkLayout.point p).toList z coins
         (tZkLayout.table (Vector.replicate _ 0) masks) ∧
       tZkLayout.rowBlock (Spec.Prover.stackWordFast (20 + 6 + 2) 1
         (tZkLayout.table (Vector.replicate _ 0) masks).toArray leaf) = block := by
-  obtain ⟨⟨-, hα, hαK, hQ, hbad⟩, hw⟩ := hgood
-  have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas := by
+  obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw, hkz⟩ := hgood
+  have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas z (leaf :: coins.queries) := by
     have := hbad 21 rfl
     rwa [tShuffleN_eq] at this
   have hin : inRange (2 ^ (20 + 1 + 1 + 1)) (leaf :: coins.queries) = leaf :: coins.queries := by
@@ -230,8 +227,8 @@ theorem t_moveBlock (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins) (le
     rcases List.mem_cons.1 hq' with rfl | hq'
     · simpa using hleaf
     · simpa using (hq q hq').1
-  have hN := tconds_of_not_bad (d := 20) (by norm_num) eKap_limb fstar_limb p hw coins.alphas hα
-    hαK (leaf :: coins.queries) (2 ^ (20 + 1 + 1 + 1)) hQ hbad' (c2_inRange _)
+  have hN := tconds_of_not_bad (d := 20) (by norm_num) eKap_limb fstar_limb p hw coins.alphas z hα
+    hz hαK hzK (leaf :: coins.queries) (2 ^ (20 + 1 + 1 + 1)) hQ hbad' (c2_inRange _) hkz
   rw [hin] at hN
   obtain ⟨A, hA, hview⟩ := exists_cells_moving_row (R := 1) (by norm_num) (by norm_num)
     coins.queries leaf hleaf hq hN (fun i : Fin 17 ↦ block.getD i 0)
@@ -240,7 +237,7 @@ theorem t_moveBlock (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins) (le
       tCells (fun _ _ _ _ ↦ 0) (fun _ _ _ _ ↦ 0) A x h u := fun x h u ↦ by
     rw [hcells, tD_zero]
   obtain ⟨hv, hτ⟩ := hview _ hc
-  rw [LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
+  rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
   refine ⟨masks, ?_, ?_⟩
   · rw [show (tZkLayout.point p).toList = _ from tPt_toList p]
     exact LeanPcs.Zk.invisible_of_viewVanishes hα hv
@@ -287,6 +284,54 @@ theorem eval_freeOne (H : (Fin runBits → Bool) → K) (masks : Vector K (2 ^ (
     · have : Fin.tail u ≠ fun _ ↦ false := by
         intro h; apply hu; rw [← Fin.cons_self_tail u, hu0, h]; rfl
       simp [dsAt, dsPart, hu0, freeOne, this, mleK_zero]
+
+/-- A point with no coordinate in `K` reads the partner lane of group `0` with a nonzero weight. -/
+theorem weight_lane1 (w : Fin (20 + 1 + 7) → E) (hw : ∀ k, w k ∉ Set.range (algebraMap K E)) :
+    cubeEq (fun b ↦ w (laneC b)) lane1 * (eqb (w hC) false * eqb (w ⟨20, by omega⟩) false) ≠ 0 := by
+  have hne1 : ∀ k, 1 - w k ≠ 0 := fun k h ↦ hw k ⟨1, by rw [map_one]; exact (sub_eq_zero.mp h)⟩
+  have hne0 : ∀ k, w k ≠ 0 := fun k h ↦ hw k ⟨0, by rw [map_zero]; exact h.symm⟩
+  refine mul_ne_zero ?_ (mul_ne_zero (hne1 _) (hne1 _))
+  rw [lane1, cubeEq_cons]
+  refine mul_ne_zero (by simpa using hne0 (laneC 0)) ?_
+  exact Finset.prod_ne_zero_iff.2 fun b _ ↦ by simpa [αB] using hne1 (laneC b.succ)
+
+/-- **Masks alone set `T`'s out-of-domain value**, on the free words of the partner lane of group
+`0`. -/
+theorem t_existsOodMask (z : List E) (hlen : z.length = 20 + 6 + 2)
+    (hall : (z.all fun x ↦ !inK x) = true) (data : Vector K tDataLen) :
+    ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
+      LeanPcs.Zk.evalWords (tTab (n := 20 + 6) data masks) z = 0 := by
+  set zf : Fin (20 + 1 + 7) → E := fun k ↦ z.getD k 0
+  have hout : ∀ k, zf k ∉ Set.range (algebraMap K E) := fun k ↦ by
+    refine notMem_range_of_inK_eq_false ?_
+    have := List.all_eq_true.mp hall (zf k) (by
+      show z.getD k 0 ∈ z
+      rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _)
+    simpa using this
+  set v := LeanPcs.Zk.evalWords (tTab (n := 20 + 6) data (Vector.replicate _ 0)) z
+  have hc := weight_lane1 zf hout
+  obtain ⟨H, hH⟩ := lowExt_surjective (r := runBits) (e := 20) (by simp [runBits, lowBits])
+    (wPos zf) (b₁ := 0) (b₂ := 1) (by decide) (hout _) (hout _)
+    (fun _ _ ↦ ne_one_of_notMem (hout _))
+    (v / (cubeEq (fun b ↦ zf (laneC b)) lane1 * (eqb (zf hC) false * eqb (zf ⟨20, by omega⟩) false)))
+  obtain ⟨masks, hcells⟩ := exists_masks_cells (freeOne H) (fun _ _ ↦ 0) (freeOne_supp H)
+    (fun _ _ h ↦ absurd rfl h)
+  refine ⟨masks, ?_⟩
+  have hsplit : tTab (n := 20 + 6) data masks = LeanPcs.Zk.addWords
+      (tTab (n := 20 + 6) data (Vector.replicate _ 0))
+      (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) := by
+    rw [← tTab_add, LeanPcs.Zk.addWords_zero, LeanPcs.Zk.zero_addWords]
+  show LeanPcs.Zk.evalWords (tTab (n := 20 + 6) data masks) z = 0
+  rw [hsplit, LeanPcs.Zk.evalWords_add]
+  have h2 : LeanPcs.Zk.evalWords (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) z = v := by
+    show multilinearEval _ _ = _
+    rw [← LeanPcs.Zk.ofFn_getD z hlen, multilinearEval_toList, eval_freeOne H masks hcells, hH]
+    have key : ∀ a b c v : E, a * (b * c) ≠ 0 → a * (b * (c * (v / (a * (b * c))))) = v := by
+      intro a b c v h
+      rw [show a * (b * (c * (v / (a * (b * c))))) = (a * (b * c)) * (v / (a * (b * c))) by ring,
+        mul_div_cancel₀ _ h]
+    exact key _ _ _ _ hc
+  rw [h2, CharTwo.add_self_eq_zero]
 
 /-- `κ`-bumps at the first cell of the data lanes of the groups `0 … 16`. -/
 def bumps (t : Fin 17 → K) : (Fin 6 → Bool) → (Fin 20 → Bool) → K := fun u x'' ↦
@@ -459,59 +504,117 @@ theorem t_existsData (p : Vector E (20 + 6)) (hp : wHides p = true) (value : E) 
       simp [hu0, dsAt, dsPart, tD_lowData, ht, mleK_zero]
     · simp
 
-open LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd.Complete Spec.Prover in
-/-- **Masks set `T`'s first round message's coefficient of `X²`** at a point that hides the data in `W`'s sense:
-the free words `freeOne H` of the slot `(0, 0)` of the partner lane of group `0`, read with the weight of that slot
-(`fstar_limb`) and of group `0` (no coordinate of the point is `1`). -/
-theorem t_firstMessage (p : Vector E (20 + 6)) (hp : wHides p = true) (c : E) :
+/-- `κ`-masks on the first `2^12` cells of the data lane of group `0`. -/
+def kapOne (H : (Fin runBits → Bool) → K) : (Fin 6 → Bool) → (Fin 20 → Bool) → K := fun u x'' ↦
+  if u = lane0 then lowExt runBits (by simp [runBits, lowBits]) H x'' else 0
+
+theorem kapOne_supp (H : (Fin runBits → Bool) → K) (u : Fin 6 → Bool) (x'' : Fin 20 → Bool)
+    (h : kapOne H u x'' ≠ 0) : inLT u = true ∧ bitsToNat x'' < 2 ^ runBits := by
+  unfold kapOne at h
+  split_ifs at h with hu
+  · subst hu
+    exact ⟨by simp [inLT, lane0, bitsToNat], lt_of_lowExt_ne_zero h⟩
+  · exact absurd rfl h
+
+/-- **The table of lane `0`'s `κ`-masks `HA` and lane `1`'s free words `HB`** at any point `w`:
+lane `0`'s weight times `κ`'s and `HA`'s values, plus lane `1`'s weight times the free slot's and
+`HB`'s. -/
+theorem tableEval_kapOne_freeOne (HA HB : (Fin runBits → Bool) → K)
+    (Δ : Vector K (2 ^ (20 + 1 + 7)))
+    (hc : ∀ x h u, cell Δ x h u = tCells (fun _ _ _ _ ↦ 0) (freeOne HB) (kapOne HA) x h u)
+    (w : Fin (20 + 1 + 7) → E) :
+    tableEval Δ w =
+      cubeEq (fun b ↦ w (laneC b)) lane0 * (eKap (w ⟨20, by omega⟩) (w hC) *
+        mleK (lowExt runBits (by simp [runBits, lowBits]) HA) (wPos w)) +
+      cubeEq (fun b ↦ w (laneC b)) lane1 * (eqb (w hC) false * (eqb (w ⟨20, by omega⟩) false *
+        mleK (lowExt runBits (by simp [runBits, lowBits]) HB) (wPos w))) := by
+  have hl01 : lane0 ≠ lane1 := fun h ↦ by simpa [lane0, lane1] using congrFun h 0
+  rw [tableEval_tCells _ _ _ _ hc, Finset.sum_eq_add lane0 lane1 hl01 (fun u _ hu ↦ ?_)
+    (by simp) (by simp)]
+  · have k0 : kapOne HA lane0 = lowExt runBits (by simp [runBits, lowBits]) HA := by
+      funext x''; simp [kapOne]
+    have k1 : kapOne HA lane1 = fun _ ↦ 0 := by
+      funext x''; simp [kapOne, Ne.symm hl01]
+    rw [k0, k1]
+    congr 1
+    · simp [dsAt, dsPart, lane0, mleK_zero]
+    · simp [dsAt, dsPart, lane1, freeOne, mleK_zero]
+  · have hk : kapOne HA u = fun _ ↦ 0 := by funext x''; simp [kapOne, hu.1]
+    cases hu0 : u 0
+    · simp [dsAt, dsPart, hu0, hk, mleK_zero]
+    · have ht : Fin.tail u ≠ fun _ ↦ false := by
+        intro h; apply hu.2; rw [← Fin.cons_self_tail u, hu0, h]; rfl
+      simp [dsAt, dsPart, hu0, freeOne, ht, hk, mleK_zero]
+
+/-- On the line of the first fold, lane `1`'s weight is zero. -/
+theorem cubeEq_linePoint_lane1 (w : Fin (20 + 1 + 7) → E) :
+    cubeEq (fun b ↦ linePoint (fun _ ↦ 0) w 1 (laneC b)) lane1 = 0 := by
+  rw [lane1, cubeEq_cons]
+  simp [linePoint_lane, Rpt]
+
+/-- On the line of the first fold, lane `0`'s weight is that of the other five lane bits. -/
+theorem cubeEq_linePoint_lane0 (w : Fin (20 + 1 + 7) → E) :
+    cubeEq (fun b ↦ linePoint (fun _ ↦ 0) w 1 (laneC b)) lane0 =
+      ∏ b : Fin 5, (1 - w (laneC b.succ)) := by
+  rw [lane0, cubeEq_cons]
+  simp [linePoint_lane, Rpt, αB, cubeEq]
+
+/-- **Masks set `T`'s first round message and keep the committed value, when the out-of-domain
+point reads the `κ`-masks** (`eKap ≠ 0`): the `κ`-masks of lane `0` give the coefficient, the free
+words of lane `1` cancel its value at the out-of-domain point. The condition is needed: the first
+round message's constant coefficient reads the lanes `a = 0` only, whose masks are `κ`-masks, at
+the out-of-domain point's slot coordinates. -/
+theorem t_firstMessage (p : Vector E (20 + 6)) (z : List E) (hlen : z.length = 20 + 6 + 2)
+    (hood : ∀ x ∈ z, inK x = false) (hkz : eKap (z.getD 20 0) (z.getD 21 0) ≠ 0) (ε : E)
+    (hε : ε ≠ 0) (c : E) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      (Spec.Prover.prodRound (LeanPcs.Zk.level0Fold (tPt p).toList
-        (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) [])).getD 2 0 = c := by
-  have hp1 : ∀ k : Fin (20 + 6), qOf p k ≠ 1 := fun k ↦
-    ne_one_of_wHides hp (by
-      show p.toList.getD k 0 ∈ p.toList
-      rw [List.getD_eq_getElem _ _ (by simp)]; exact List.getElem_mem _)
-  set P := tPointFn (d := 20) c₁T c₂T (qOf p) with hPdef
-  set cw : E := cubeEq (qG (qOf p)) (fun _ ↦ false) * (eqb c₂T false * eqb c₁T false) with hcwdef
-  have hcw : cw ≠ 0 := by
-    refine mul_ne_zero (Finset.prod_ne_zero_iff.2 fun b _ ↦ ?_) fstar_limb
-    simpa [qG] using sub_ne_zero.2 (Ne.symm (hp1 ⟨20 + b, by omega⟩))
-  obtain ⟨b₁, b₂, hb, h₁, h₂⟩ := exists_two_notK_six (by omega) p hp
-  have hr : 6 ≤ runBits := by simp [runBits, lowBits]
-  obtain ⟨H, hH⟩ := lowExt_surjective (r := runBits) (e := 20) (by simp [runBits, lowBits]) (qPos (qOf p))
-    (b₁ := Fin.castLE hr b₁) (b₂ := Fin.castLE hr b₂) (fun h ↦ hb (Fin.castLE_injective hr h))
-    h₁ h₂
-    (fun b _ ↦ hp1 ⟨b, by omega⟩) (c / cw)
-  have hH' : mleK (lowExt runBits (by simp [runBits, lowBits]) H) (qPos (qOf p)) = c / cw := hH
-  obtain ⟨masks, hcells⟩ := exists_masks_cells (freeOne H) (fun _ _ ↦ 0) (freeOne_supp H)
-    (fun _ _ h ↦ absurd rfl h)
-  have hn : 6 ≤ 20 + 1 + 7 := by omega
-  set t := tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) masks with ht
-  refine ⟨masks, ?_⟩
-  rw [tPt_toList]
-  show (Spec.Prover.prodRound (Spec.Prover.basisTableA (20 + 1 + 7) [1] [.ood (List.ofFn P) 0],
-    Spec.Prover.stackTableA (20 + 1 + 7) t.toArray)).getD 2 0 = c
-  refine getD_two_prodRound _ _ ?_ c fun X ↦ ?_
-  · rw [← Array.length_toList, ← Array.length_toList, toList_basisTableA_ood,
-      toList_stackTableA_toArray, weight₀, basisTable, length_tableOf, stack₀, length_stackTable]
-  · rw [toList_basisTableA_ood, toList_stackTableA_toArray, dot_foldPairs_weight₀ hn]
-    have h0 : (whirPt P).getD 0 0 = 0 := (whirPt_getD hn P 0).trans
-      ((congrArg P (Fin.ext (show 20 + 1 + 7 - 6 + 0 = 20 + 1 + 1 + 0 by omega))).trans tPointFn_laneC_zero)
-    have hline : multilinearEval (stack₀ t) (X :: (whirPt P).drop 1) =
-        tableEval t (linePoint (fun _ ↦ X) P 1) := by
-      rw [eval_eq_multilinearEval_stack hn, whirPt_linePoint hn _ P (by norm_num : 1 ≤ 6)]
-      rfl
-    have hB : (αB fun b ↦ P (laneC b)) = qG (qOf p) := funext fun b ↦ tPointFn_laneC_succ b
-    have hhC : linePoint (fun _ ↦ X) P 1 hC = c₂T :=
-      (linePoint_one_of_ne X P hC (by show 20 + 1 ≠ 20 + 1 + 1; omega)).trans tPointFn_hC
-    have h20 : linePoint (fun _ ↦ X) P 1 ⟨20, by omega⟩ = c₁T :=
-      (linePoint_one_of_ne X P ⟨20, by omega⟩ (by show 20 ≠ 20 + 1 + 1; omega)).trans tPointFn_d
-    simp only [List.map_cons, List.map_nil, dot_cons, dot_nil_left, add_zero, one_mul, h0, hline]
-    rw [eval_freeOne H masks hcells, lane1, cubeEq_linePoint_one, hB, hhC, h20, wPos_linePoint, wPos_tPointFn,
-      hH', eqb_true]
-    calc _ = (X + X ^ 2) * (cw * (c / cw)) := by
-          simp only [hcwdef]; ring
-      _ = (X + X ^ 2) * c := by rw [mul_div_cancel₀ _ hcw]
+      LeanPcs.Zk.evalWords (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) z = 0 ∧
+      (Spec.Prover.prodRound (LeanPcs.Zk.level0Fold ε (tPt p).toList z
+        (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) [])).headD 0 = c := by
+  set zf : Fin (20 + 1 + 7) → E := fun k ↦ z.getD k 0
+  have hout : ∀ k, zf k ∉ Set.range (algebraMap K E) := fun k ↦
+    notMem_range_of_inK_eq_false (hood _ (by
+      show z.getD k 0 ∈ z
+      rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _))
+  have hne1 : ∀ k, 1 - zf k ≠ 0 := fun k h ↦ hout k ⟨1, by rw [map_one]; exact (sub_eq_zero.mp h)⟩
+  have hne0 : ∀ k, zf k ≠ 0 := fun k h ↦ hout k ⟨0, by rw [map_zero]; exact h.symm⟩
+  have hkz' : eKap (zf ⟨20, by omega⟩) (zf hC) ≠ 0 := hkz
+  set g0 : E := ∏ b : Fin 5, (1 - zf (laneC b.succ))
+  have hg0 : g0 ≠ 0 := Finset.prod_ne_zero_iff.2 fun b _ ↦ hne1 _
+  -- the coefficient's lane `0`
+  set cA : E := ε * ((1 - zf (laneC 0)) * (g0 * eKap (zf ⟨20, by omega⟩) (zf hC)))
+  have hcA : cA ≠ 0 := mul_ne_zero hε (mul_ne_zero (hne1 _) (mul_ne_zero hg0 hkz'))
+  have hsurj : ∀ v : E, ∃ H : (Fin runBits → Bool) → K,
+      mleK (lowExt runBits (by simp [runBits, lowBits]) H) (wPos zf) = v := fun v ↦
+    lowExt_surjective (r := runBits) (e := 20) (by simp [runBits, lowBits]) (wPos zf)
+      (b₁ := 0) (b₂ := 1) (by decide) (hout _) (hout _) (fun _ _ ↦ ne_one_of_notMem (hout _)) v
+  obtain ⟨HA, hHA⟩ := hsurj (c / cA)
+  -- the value at the out-of-domain point
+  set cB : E := cubeEq (fun b ↦ zf (laneC b)) lane1 * (eqb (zf hC) false *
+    eqb (zf ⟨20, by omega⟩) false)
+  have hcB : cB ≠ 0 := weight_lane1 zf hout
+  set vA : E := cubeEq (fun b ↦ zf (laneC b)) lane0 * (eKap (zf ⟨20, by omega⟩) (zf hC) *
+    (c / cA))
+  obtain ⟨HB, hHB⟩ := hsurj (-vA / cB)
+  obtain ⟨masks, hcells⟩ := exists_masks_cells (freeOne HB) (kapOne HA) (freeOne_supp HB)
+    (kapOne_supp HA)
+  have hc : ∀ x h u, cell (tTab (n := 20 + 1 + 5) (Vector.replicate _ 0) masks) x h u =
+      tCells (fun _ _ _ _ ↦ 0) (freeOne HB) (kapOne HA) x h u := fun x h u ↦ by
+    rw [hcells, tD_zero]
+  have heval := tableEval_kapOne_freeOne HA HB _ hc
+  refine ⟨masks, ?_, ?_⟩
+  · show multilinearEval _ _ = _
+    rw [← LeanPcs.Zk.ofFn_getD z hlen, multilinearEval_toList, heval, hHA, hHB]
+    calc _ = vA + cB * (-vA / cB) := by simp only [vA, cB]; ring
+      _ = 0 := by rw [mul_div_cancel₀ _ hcB]; exact add_neg_cancel vA
+  · rw [tPt_toList, ← LeanPcs.Zk.ofFn_getD z hlen]
+    refine (headD_prodRound_level0 ε (tPointFn (d := 20) c₁T c₂T (qOf p)) zf _).trans ?_
+    rw [heval, heval, cubeEq_linePoint_lane1, cubeEq_linePoint_lane1, cubeEq_linePoint_lane0,
+      cubeEq_linePoint_lane0, linePoint_d, linePoint_d, linePoint_hC, linePoint_hC,
+      wPos_linePoint, wPos_linePoint, tPointFn_d, tPointFn_hC, eKap_limb, hHA]
+    simp only [zero_mul, mul_zero, add_zero, zero_add]
+    calc _ = cA * (c / cA) := by simp only [cA, g0]; ring
+      _ = c := mul_div_cancel₀ _ hcA
 
 end Facts
 

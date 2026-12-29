@@ -66,11 +66,11 @@ instance : Rel (EqCache Nat) (EqCache E) where
       Rel.monoV h hc.2.2.2.2⟩
 
 instance : Rel (Reduced Nat) (Reduced E) where
-  R w r r' := Rel.R w r.roots r'.roots ∧ Rel.R w r.openings r'.openings ∧
+  R w r r' := Rel.R w r.roots r'.roots ∧ Rel.R w r.oods r'.oods ∧ Rel.R w r.openings r'.openings ∧
     r.relations = r'.relations ∧ r.stackVars = r'.stackVars
   monoV := by
     intro _ _ h _ _ hr
-    exact ⟨Rel.monoV h hr.1, Rel.monoV h hr.2.1, hr.2.2.1, hr.2.2.2⟩
+    exact ⟨Rel.monoV h hr.1, Rel.monoV h hr.2.1, Rel.monoV h hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2⟩
 
 /-- `term` at related points and coefficients gives related terms. -/
 theorem rel_term {w : Val} (column : Column) {point : List Nat} {point' : List E}

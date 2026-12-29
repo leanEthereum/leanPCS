@@ -16,8 +16,8 @@ opening that ends at that challenge, on both sides of the Fiat-Shamir run:
   `skip` samples and before any opening, whose challenge is in `K`.
 * `stopScript skip n S`: the prover's script `S` that returns at that challenge.
 
-For `verifyWhir` and `proveWhir` the pair is `skip = 0` and `n = Whir.initialFold`. Neither reads
-past an opening, which comes after the six samples.
+For `verifyWhir` and `proveWhir` the pair is `skip = 1` (the batching challenge) and
+`n = Whir.initialFold`. Neither reads past an opening, which comes after the seven samples.
 
 The definitions are `Stop/Defs.lean`'s. Here: a program that starts with a sample or returns still does when stopped
 (`startsSample_stopInK`), the stopped program keeps its moves (`moves_stopInK`), and the stopped script follows

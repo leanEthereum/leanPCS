@@ -93,7 +93,7 @@ theorem lazy_close_fake_of [ZkLayoutFacts L] (hbad : EverBadLe L) : LazyCloseFak
   intro env Q hD
   have hb := hbad env Q hD
   have key : ∀ pick : (n : Nat) → Vector K (L.dataLen n) → Pick n,
-      Pr{let b ← lazyWorld pick env}[b = true] =
+      Pr{let b ← lazyWorld false pick env}[b = true] =
         Pr{let x ← strategyRun plainBase pick env
             (Common.SimState.init Common.KState320.zero, ∅)}[x.1 = true] := fun pick ↦ by
     rw [lazyWorld_eq_strategyWorld, strategyWorld, prEvent_map]

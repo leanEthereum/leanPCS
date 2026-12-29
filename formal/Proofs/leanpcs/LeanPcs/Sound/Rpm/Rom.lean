@@ -10,7 +10,7 @@ import VCVio.EvalDist.Monad.Basic
 `detRun_le_romCommit` bounds the random-permutation experiment by the random-oracle game of the
 transfer, which still flips the indifferentiability simulator's coins. Here the coins are removed
 phase by phase, as `exists_det_twoPhase` does in the random-permutation model, and the game is
-put in the form the bounds at the commitment read (`commitExperiment`, `Rpm/Commit.lean`): a
+put in the form the out-of-domain bounds read (`commitExperiment`, `Rpm/Commit.lean`): a
 deterministic commit phase `A₁` against the two random oracles over one ordered log, then the
 opening phase `romOpening` and the verifier, recording the length `k` of the log at the
 commitment.

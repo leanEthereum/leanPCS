@@ -12,14 +12,14 @@ At a permutation fixed from the start, a report of the deployed prover is its se
 or raises a flag of the masked prover's own run (`UnifFlags`, proved in `Couple2.lean`). So, averaged over the
 permutations, a report is within the second report's probability (`atBad_le`, a union over the calls) and the flags'
 (`flGame … KFlags.any`), each flag's carried to the random-oracle model (`flGame_transfer`) and bounded there once
-(`flag_sn_le`, `flag_ws_le`, `flag_ts_le`); the sum is `gapSum N ≤ gapError N`
+(`flag_w1_le`, `flag_t1_le`, `flag_sn_le`, `flag_ws_le`, `flag_ts_le`); the sum is `gapSum N ≤ gapError N`
 (`GapArith.lean`).
 
 * `atPerm_deployedF2`, `deployedF2_relTriple_unif`: the second reporting prover at a fixed permutation, on uniform
   tables;
 * `deployedF2_flags`, `deployedGameF2_flags`: the flags' coupling, of the prover and of the game;
 * `report_le`: a report within the second report and the flags, in the model;
-* `flGame_any_le`: the flags' game within the three flags' games;
+* `flGame_any_le`: the flags' game within the five flags' games;
 * **`deployedBad_of_unif`**: `DeployedBad` from `UnifFlags`, given `wiringCheck`.
 -/
 
@@ -65,7 +65,7 @@ theorem proveCellsHF2_natural (draw : UInt64 → Nat → m' (List K)) (index : I
         LeanPcs.Prover.commitH_natural φ hpure hbind, Membership.Completeness.initWith_natural φ hpure hbind,
         Membership.Completeness.sampleWith_natural φ hpure hbind,
         Membership.Completeness.verifyWith_natural φ hpure hbind,
-        LeanPcs.Prover.proveH_natural φ hpure hbind,
+        LeanPcs.Prover.proveH_natural φ hpure hbind, oodBad_natural φ hpure hbind,
         openBad_natural φ hpure hbind, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind]))
 
 end Natural
@@ -205,10 +205,12 @@ theorem flGame_eq_base {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Sta
   · simp only [Functor.map_map]
     rfl
 
-/-- **The flags' game within the three flags' games.** -/
+/-- **The flags' game within the five flags' games.** -/
 theorem flGame_any_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
     Rpm.Pr (Rpm.run (flGame pre sel KFlags.any)) (· = true) ≤
-      Rpm.Pr (Rpm.run (flGame pre sel KFlags.sn)) (· = true) +
+      Rpm.Pr (Rpm.run (flGame pre sel KFlags.w1)) (· = true) +
+        Rpm.Pr (Rpm.run (flGame pre sel KFlags.t1)) (· = true) +
+        Rpm.Pr (Rpm.run (flGame pre sel KFlags.sn)) (· = true) +
         Rpm.Pr (Rpm.run (flGame pre sel KFlags.ws)) (· = true) +
         Rpm.Pr (Rpm.run (flGame pre sel KFlags.ts)) (· = true) := by
   simp only [flGame_eq_base, PcsUse.Pr_run_map]
@@ -219,10 +221,12 @@ theorem flGame_any_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Stat
       rcases o with _ | f
       · cases h
       · simpa [readFlag] using h).trans (PcsUse.Pr_run_or_le _ _ _)
-  have h4 := hor (fun f ↦ f.sn || f.ws) KFlags.ts
-  have h3 := hor KFlags.sn KFlags.ws
+  have h4 := hor (fun f ↦ f.w1 || f.t1 || f.sn || f.ws) KFlags.ts
+  have h3 := hor (fun f ↦ f.w1 || f.t1 || f.sn) KFlags.ws
+  have h2 := hor (fun f ↦ f.w1 || f.t1) KFlags.sn
+  have h1 := hor KFlags.w1 KFlags.t1
   have e : (fun o ↦ readFlag KFlags.any o = true) =
-      fun o ↦ readFlag (fun f ↦ (f.sn || f.ws) || f.ts) o = true := rfl
+      fun o ↦ readFlag (fun f ↦ (f.w1 || f.t1 || f.sn || f.ws) || f.ts) o = true := rfl
   rw [e]
   linarith
 
@@ -267,12 +271,16 @@ theorem deployedBad_of_unif (hU : UnifFlags) (hW : Completeness.wiringCheck = tr
   have tr : ∀ i, ENNReal.ofReal (Rpm.Pr (Rpm.run (flGame pre sel i)) (· = true)) ≤
       Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (embedZ (flGameZ pre sel i)))}[b = true] +
         ((N + 2 ^ 90 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508 := fun i ↦ (flGame_transfer pre sel i N hT h80).1
+  have f1 := (tr KFlags.w1).trans (add_le_add_left (flag_w1_le sel hpre) _)
+  have f2 := (tr KFlags.t1).trans (add_le_add_left (flag_t1_le hpre h74) _)
   have f3 := (tr KFlags.sn).trans (add_le_add_left (flag_sn_le hpre h74) _)
   have f4 := (tr KFlags.ws).trans (add_le_add_left (flag_ws_le hpre h74) _)
   have f5 := (tr KFlags.ts).trans (add_le_add_left (flag_ts_le hpre h74) _)
   have hsum := gapSum_le N
   -- in `ℝ≥0∞`
   have p0 := Rpm.Pr_nonneg (Rpm.run (deployedGameF2 pre sel dec)) (fun z ↦ z.2 = true)
+  have pw := Rpm.Pr_nonneg (Rpm.run (flGame pre sel KFlags.w1)) (· = true)
+  have pt := Rpm.Pr_nonneg (Rpm.run (flGame pre sel KFlags.t1)) (· = true)
   have ps := Rpm.Pr_nonneg (Rpm.run (flGame pre sel KFlags.sn)) (· = true)
   have pws := Rpm.Pr_nonneg (Rpm.run (flGame pre sel KFlags.ws)) (· = true)
   have pts := Rpm.Pr_nonneg (Rpm.run (flGame pre sel KFlags.ts)) (· = true)
@@ -280,19 +288,23 @@ theorem deployedBad_of_unif (hU : UnifFlags) (hW : Completeness.wiringCheck = tr
       ENNReal.ofReal ((gapError N : Rat) : ℝ) := by
     refine le_trans ?_ hsum
     have hr : Rpm.Pr (Rpm.run (deployedGameF pre sel dec)) (fun z ↦ z.2 = true) ≤
-        atError N + (Rpm.Pr (Rpm.run (flGame pre sel KFlags.sn)) (· = true) +
+        atError N + (Rpm.Pr (Rpm.run (flGame pre sel KFlags.w1)) (· = true) +
+          Rpm.Pr (Rpm.run (flGame pre sel KFlags.t1)) (· = true) +
+          Rpm.Pr (Rpm.run (flGame pre sel KFlags.sn)) (· = true) +
           Rpm.Pr (Rpm.run (flGame pre sel KFlags.ws)) (· = true) +
           Rpm.Pr (Rpm.run (flGame pre sel KFlags.ts)) (· = true)) := by linarith
     refine (ofReal_le_rat hr).trans ?_
     rw [← ofReal_add_rat (by unfold atError; positivity) (by positivity), ← ofReal_add_rat (by positivity) pts,
-      ← ofReal_add_rat ps pws]
+      ← ofReal_add_rat (by positivity) pws, ← ofReal_add_rat (by positivity) ps, ← ofReal_add_rat pw pt]
     unfold gapSum
     calc ENNReal.ofReal ((atError N : Rat) : ℝ) +
-          (ENNReal.ofReal ((Rpm.Pr (Rpm.run (flGame pre sel KFlags.sn)) (· = true) : Rat) : ℝ) +
+          (ENNReal.ofReal ((Rpm.Pr (Rpm.run (flGame pre sel KFlags.w1)) (· = true) : Rat) : ℝ) +
+            ENNReal.ofReal ((Rpm.Pr (Rpm.run (flGame pre sel KFlags.t1)) (· = true) : Rat) : ℝ) +
+            ENNReal.ofReal ((Rpm.Pr (Rpm.run (flGame pre sel KFlags.sn)) (· = true) : Rat) : ℝ) +
             ENNReal.ofReal ((Rpm.Pr (Rpm.run (flGame pre sel KFlags.ws)) (· = true) : Rat) : ℝ) +
             ENNReal.ofReal ((Rpm.Pr (Rpm.run (flGame pre sel KFlags.ts)) (· = true) : Rat) : ℝ))
-        ≤ ENNReal.ofReal ((atError N : Rat) : ℝ) + (_ + _ + _) := add_le_add le_rfl
-          (add_le_add (add_le_add f3 f4) f5)
+        ≤ ENNReal.ofReal ((atError N : Rat) : ℝ) + (_ + _ + _ + _ + _) := add_le_add le_rfl
+          (add_le_add (add_le_add (add_le_add (add_le_add f1 f2) f3) f4) f5)
       _ = _ := by ring
   have h := (ENNReal.ofReal_le_ofReal_iff (by exact_mod_cast gapError_nonneg N)).1 key
   exact_mod_cast h

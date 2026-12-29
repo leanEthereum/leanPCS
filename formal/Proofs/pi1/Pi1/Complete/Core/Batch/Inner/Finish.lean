@@ -43,7 +43,7 @@ theorem finish_honest (g : KeccakState → KeccakState) (c : KeccakChannel) (hc 
       Written c' ∧ c'.stream.toList = c.stream.toList ++ B ∧ point.length = batchVarsOf out.layouts ∧
       ∀ (rest : Bytes) (Z : Array E),
         runC (finish out : ChannelM Id (Reduced E)) (permOf g) (R c (B ++ rest) Z) =
-          pure (.ok ⟨out.roots, honestOpenings out stk point, out.relations,
+          pure (.ok ⟨out.roots, out.oods, honestOpenings out stk point, out.relations,
               out.layouts.map fun (c, l) ↦ (c, l.vars)⟩,
             R c' rest (Z.push 0)) := by
   have htarget := htarget_of_inner out.combined out.layouts out.ringMap out.lambda stk hsize hW hin

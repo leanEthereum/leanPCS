@@ -55,17 +55,17 @@ private theorem pr_lazy_pure_zero {α : Type} (a : α) (E : Common.PermutationEd
 
 /-! ## Facts in `Id` -/
 
-/-- **A commitment of the zero-knowledge layout holds the table of its masks**, and is the
+/-- **A commitment of the zero-knowledge layout holds the table of some masks**, and is the
 commitment to it, on a valid shape, for every permutation in `Id`. -/
 theorem zkCommit_table (π : KeccakState → Id KeccakState) {n logInvRate : ℕ}
     (hs : Shape.Valid ⟨n + 2, logInvRate⟩) (data : Vector K (2 ^ n))
-    (masks : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2, logInvRate⟩)
+    (masks : List (Vector K (2 ^ (n + 2)))) (c : Committed ⟨n + 2, logInvRate⟩)
     (h : Prover.Zk.commit (M := Id) π logInvRate data masks = some c) :
     ∃ m, Prover.commit (M := Id) π ⟨n + 2, logInvRate⟩ (Zk.table data m) = some c ∧
       c.words = Zk.table data m := by
-  have hc := zkCommit_some π logInvRate data masks c h
+  obtain ⟨m, -, hc⟩ := zkCommit_some π logInvRate data masks c h
   obtain ⟨first, rest, hl, -⟩ := exists_ladder hs
-  refine ⟨masks, hc, ?_⟩
+  refine ⟨m, hc, ?_⟩
   have hc' := hc
   rw [commit_eq (shape := ⟨n + 2, logInvRate⟩) π hl] at hc'
   obtain rfl := Option.some.inj hc'
@@ -86,7 +86,7 @@ theorem claimAt_table {n logInvRate : ℕ} (hn : 5 ≤ n) (data : Vector K (2 ^ 
 section Cases
 
 variable {n logInvRate : ℕ} (hs : Shape.Valid ⟨n + 2, logInvRate⟩) (data : Vector K (2 ^ n))
-  (masks : Vector K (2 ^ (n + 2))) (c : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
+  (masks : List (Vector K (2 ^ (n + 2)))) (c : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
   (r : Option Proof × Hints) (E : Common.PermutationEdges KeccakState)
 
 include hs in
@@ -202,12 +202,14 @@ theorem zk_inner_le {Q : ℕ} (choice : ZkCompletenessChoice)
   unfold zkInnerS zkInnerR zkInnerC
   -- The masks: the coins leave the edges.
   refine lazy_bind_le_add _ _ _ _ _ _ _ E1 fun r1 hr1 ↦ ?_
-  obtain ⟨hE, -⟩ := lazy_coins (allOut_true (uniformTable (choice.n + 2))) E1 r1 hr1
+  obtain ⟨hE, hlen⟩ := lazy_coins
+    (allOut_draws_length (allOut_true (uniformTable (choice.n + 2))) zkAttempts) E1 r1 hr1
   rw [hE]
   -- The commitment.
   refine lazy_bind_le_add _ _ _ _ _ _ _ E1 fun r2 hr2 ↦ ?_
   have hq := qc_simulate (qc_zkCommit choice.logInvRate choice.data r1.1)
-  obtain ⟨hext2, hlen2⟩ := ext_of_support hq E1 (by omega) r2 hr2
+  rw [hlen] at hq
+  obtain ⟨hext2, hlen2⟩ := ext_of_support hq E1 (by unfold zkAttempts; omega) r2 hr2
   rcases r2 with ⟨o, E2⟩
   dsimp only at hext2 hlen2
   rcases o with _ | c
@@ -218,7 +220,7 @@ theorem zk_inner_le {Q : ℕ} (choice : ZkCompletenessChoice)
     -- The adversary's point.
     refine lazy_bind_le_add _ _ _ _ _ _ _ E2 fun r3 hr3 ↦ ?_
     have hcp := (Rpm.queryCostAtMost_permutationCallCost_iff _ _).1 (hnext c.commitment)
-    obtain ⟨hext3, -⟩ := ext_of_support hcp E2 (by omega) r3 hr3
+    obtain ⟨hext3, -⟩ := ext_of_support hcp E2 (by unfold zkAttempts at hlen2; omega) r3 hr3
     by_cases hh : Zk.hides r3.1 = true
     · simp only [hh, ↓reduceIte]
       -- The opening.

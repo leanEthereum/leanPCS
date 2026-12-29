@@ -5,7 +5,7 @@
 //! This crate's leanPCS (`pcs_claim::lean_pcs`) against leanVM `10a632c8`'s: the prover's shape is
 //! `lean_pcs_verifier::config`'s at every `n` it commits; on stacks of many patterns (whole, partial, with interior
 //! and trailing zero lanes, sparse lanes that the encode keeps compact, one nonzero word) and at points of several
-//! kinds (random, boolean, in `K^n`, zero), every way this crate proves a claim (alone, from a kept
+//! kinds (random, boolean, the out-of-domain point, zero), every way this crate proves a claim (alone, from a kept
 //! codeword or encoded again, owned, batched, through a scratch buffer or fresh words) gives `lean_pcs_prover`'s
 //! bytes, and its verifier accepts; adversarial bytes are rejected without a panic.
 //!
@@ -109,12 +109,12 @@ fn stack(rng: &mut StdRng, n: usize, pattern: usize) -> (Vec<F64>, &'static str)
 
 const PATTERNS: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
-/// A point: random, boolean, in `K^n`, or zero.
-fn point(rng: &mut StdRng, n: usize, kind: usize) -> Vec<F192> {
+/// A point: random, boolean, the commitment's out-of-domain point, or zero.
+fn point(rng: &mut StdRng, n: usize, kind: usize, z: &[F192]) -> Vec<F192> {
     match kind {
         0 => (0..n).map(|_| rng.random()).collect::<Vec<F192>>(),
         1 => (0..n).map(|_| if rng.next_u64() & 1 == 1 { F192::ONE } else { F192::ZERO }).collect(),
-        2 => (0..n).map(|_| F192::new(rng.next_u64(), 0, 0)).collect(),
+        2 => z.to_vec(),
         _ => vec![F192::ZERO; n],
     }
 }
@@ -125,9 +125,10 @@ fn check_one(n: usize, pattern: usize, seed: u64, heavy: bool) {
     let (w, name) = stack(&mut rng, n, pattern);
     let lane = 1usize << (n - LANE_FOLD);
     let clock = std::time::Instant::now();
+    let z = ood_point(n, &commit_leading(w.to_vec(), n, false).root);
     let kinds: &[usize] = if heavy { &[0] } else { &[0, 1, 2, 3] };
     for &kind in kinds {
-        let p = point(&mut rng, n, kind);
+        let p = point(&mut rng, n, kind, &z);
         let (reference_claim, reference) = reference_proof(&w, n, &p);
         let value = evaluate(&w, &p);
         for keep in [false, true] {
@@ -151,7 +152,7 @@ fn check_one(n: usize, pattern: usize, seed: u64, heavy: bool) {
             assert!(committed.words().len() <= w.len().max(lane));
             let claim = committed.claim_at(p.clone());
             assert_eq!(claim.reference(), reference_claim, "n {n} {name}: trimmed claim");
-            let p2 = point(&mut rng, n, 0);
+            let p2 = point(&mut rng, n, 0, &z);
             let other = committed.claim_at(p2.clone());
             let batch: Vec<Vec<u8>> =
                 [&claim, &other, &claim].iter().map(|c| open(&committed, c)).collect();
@@ -376,7 +377,7 @@ fn the_verifier_rejects_adversarial_bytes() {
     }
     // Every `n` byte with the length of a claim of that `n`.
     for nb in 0..=255usize {
-        let mut b = vec![0u8; claim_len(nb)];
+        let mut b = vec![0u8; 90 + 24 * nb];
         b[0] = VERSION;
         b[1] = nb as u8;
         assert_eq!(PcsClaim::decode(&b).is_some(), (16..=32).contains(&nb), "n byte {nb}");

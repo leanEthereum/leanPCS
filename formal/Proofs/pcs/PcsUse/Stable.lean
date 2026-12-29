@@ -6,9 +6,9 @@ public import PcsUse.Fs
 # The extracted words are fixed when their root is known
 
 leanPCS's extractor reads a commitment's words off the Merkle tree under its root, in the hash
-answers of the log (`LeanPcs.wordUnder`: the leaves whose openings climb to the root), then takes
-that word's sole candidate (`LeanPcs.Protocol.EndToEnd.Candidates`, level `0` in the unique-decoding regime). A
-Fiat–Shamir challenge drawn after the root is known is independent of that
+answers of the log (`LeanPcs.wordUnder`: the leaves whose openings climb to the root), then picks
+among that word's candidates (`LeanPcs.Protocol.EndToEnd.Candidates`, at most `listMax0` of them) by the commitment's
+out-of-domain value. A Fiat–Shamir challenge drawn after the root is known is independent of that
 word: off the bad set `stableBad` of `PcsUse.Fs` (at most three digests an evaluation before,
 `card_stableBad_le`), the word under every root known at a prefix of the transcript is the word under
 it at the end. So the candidates, and the extracted words among them (`pcsExtractor_mem_candidates`),
@@ -350,7 +350,12 @@ theorem pcsExtractor_mem_candidates {shape : Spec.LeanPcs.Shape} {c : Spec.LeanP
   unfold pcsExtractor extractOn extractAt at h
   split at h
   · rename_i hex
-    exact ⟨hex.choose, (Set.ext_iff.mp hex.choose_spec _).mpr (Set.mem_singleton _), Option.some.inj h⟩
+    refine ⟨hex.choose, ?_, Option.some.inj h⟩
+    have hmem : hex.choose ∈ survivors shape.n shape.logInvRate (thr0 shape)
+        (wordUnder (lookupEval (commitEvals log)) shape c.root)
+        (pointOf (lookupEval (commitEvals log)) shape.n c.root) c.oodValue :=
+      (Set.ext_iff.mp hex.choose_spec _).mpr (Set.mem_singleton _)
+    exact hmem.1
   · cases h
 
 end PcsUse

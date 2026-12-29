@@ -400,12 +400,15 @@ theorem whirLevels_cost (H n : Nat) (laneFolds : Nat) (evaluateBasis : List E �
       refine (ih (index + 1) _ (a + level.fold) (by simp [glueLevel, ha, hr']) hho
         (fun l hl ↦ hw l (List.mem_cons_of_mem _ (by simpa using hl)))).mono (fun _ h ↦ h) (by omega)
 
-/-- **The verifier's program** within `whirCost`. -/
+/-- **The verifier's program** within `1 + whirCost`. -/
 theorem verifyWhir_cost (H : Nat) (levels : List Level) (n : Nat) (point : List E) (value : E)
-    (hr : heightsOk H n 0 levels = true) (hw : ∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 96) :
-    PCost H 96 (fun _ ↦ True) (Spec.LeanPcs.verifyWhir levels n point value)
-      (whirCost H 96 n 0 levels) :=
-  whirLevels_cost H n _ _ levels 0 _ 0 rfl hr hw
+    (oodPoint : List E) (oodValue : E) (hr : heightsOk H n 0 levels = true)
+    (hw : ∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 96) :
+    PCost H 96 (fun _ ↦ True) (Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue)
+      (1 + whirCost H 96 n 0 levels) := by
+  unfold Spec.LeanPcs.verifyWhir
+  refine PCost.bind sampleChallenge_cost (by omega) fun _ _ ↦ ?_
+  exact (whirLevels_cost H n _ _ levels 0 _ 0 rfl hr hw).mono (fun _ h ↦ h) (by omega)
 
 /-! ## The run -/
 
@@ -496,19 +499,62 @@ end Run
 
 /-! ## The verifier of an opening -/
 
+/-- The bytes of `l` elements of `E` are `24` an element. -/
+theorem flatMap_elementBytes_length (l : List E) :
+    (l.flatMap Spec.LeanPcs.elementBytes).length = 24 * l.length := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.flatMap_cons, List.length_append, ih, List.length_cons,
+      Spec.LeanPcs.elementBytes, List.length_reverse, E.toBytes, kBytes_length]
+    omega
+
+/-- An element of `E` is `24` bytes. -/
+theorem elementBytes_length (x : E) : (Spec.LeanPcs.elementBytes x).length = 24 := by
+  simp only [Spec.LeanPcs.elementBytes, List.length_reverse, E.toBytes, List.length_append,
+    kBytes_length]
+
+/-- A claim's bytes: `90 + 24 n`. -/
+theorem claimBytes_length (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+    (claimBytes shape commitment claim).length = 90 + 24 * shape.n := by
+  have h : (Spec.LeanPcs.digestBytes commitment.root).length = 8 * 5 :=
+    digestBytes_length (dw := 5) commitment.root
+  simp only [claimBytes, Commitment.bytes, List.length_append, flatMap_elementBytes_length,
+    Vector.length_toList, h, elementBytes_length, List.length_cons, List.length_nil]
+  omega
+
 section Verify
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
   {S : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
+  {Kc : Bytes → OracleComp spec Digest256}
+
+/-- **The out-of-domain point** costs one block for each of its `n` coordinates. -/
+theorem oodPointWithHash_cost (hK : ∀ data : Bytes, Common.QueryCostAtMost (Kc data) w
+    (blocks data.length)) (shape : Spec.LeanPcs.Shape) (root : Digest320) :
+    Common.QueryCostAtMost (oodPointWithHash Kc shape root) w shape.n := by
+  unfold oodPointWithHash
+  have h := mapM_cost (w := w) (fun b : Nat ↦ do
+      let digest ← Kc ("leanPCS-ood".toUTF8.toList ++
+        [version.toUInt8, shape.n.toUInt8] ++ Spec.LeanPcs.digestBytes root ++ [b.toUInt8])
+      pure (elementOfBytes ((Spec.Keccak.digestBytes digest).drop (32 - 24)))) 1
+    (List.range shape.n) fun b _ ↦ by
+      refine cost_bind ((hK _).mono ?_) (fun _ ↦ cost_pure _ 0) le_rfl
+      have hd : (Spec.LeanPcs.digestBytes root).length = 8 * 5 :=
+        digestBytes_length (dw := 5) root
+      have hs : "leanPCS-ood".toUTF8.toList.length = 11 := by decide +kernel
+      simp only [blocks, List.length_append, hs, hd, List.length_cons, List.length_nil]
+      omega
+  rwa [List.length_range, Nat.mul_one] at h
 
 /-- **The claim's seed** costs the blocks of the claim's bytes and one call. -/
 theorem claimSeedWithHash_cost (hc : HashCost w S F) (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) :
     Common.QueryCostAtMost (claimSeedWithHash S F shape commitment claim) w
-      (blocks (66 + 24 * shape.n) + 1) :=
+      (blocks (90 + 24 * shape.n) + 1) :=
   cost_bind (by
     have := hc.hash (claimBytes shape commitment claim)
-    rwa [length_claimBytes] at this) (fun _ ↦ hc.perm _) le_rfl
+    rwa [claimBytes_length] at this) (fun _ ↦ hc.perm _) le_rfl
 
 end Verify
 
@@ -518,9 +564,10 @@ end Verify
 `n + ν_0`. -/
 def heightBound (n logInvRate : Nat) : Nat := n + logInvRate
 
-/-- **The calls of the verifier at `levels`**, at most: the seed and the run. -/
+/-- **The calls of the verifier at `levels`**, at most: the out-of-domain point, the seed, and the
+run. -/
 def totalCalls (n logInvRate : Nat) (levels : List Level) : Nat :=
-  (blocks (66 + 24 * n) + 1) + whirCost (heightBound n logInvRate) 96 n 0 levels
+  n + (blocks (90 + 24 * n) + 1) + (1 + whirCost (heightBound n logInvRate) 96 n 0 levels)
 
 /-- Whether the levels of the shape `(n, logInvRate)` have commitments of heights at most
 `heightBound`, later commitments of at most `96` words a leaf, and the verifier at most `2^15 - 2`
@@ -560,9 +607,10 @@ theorem calls_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) {levels : Li
 /-- **The verifier's run of an opening** makes at most `verifierCallBound` calls. -/
 theorem verifyFoldsWithHash_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
     {S : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
-    (hc : HashCost w S F) (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (proof : Proof) :
-    Common.QueryCostAtMost (verifyFoldsWithHash S F shape commitment claim proof) w
+    {Kc : Bytes → OracleComp spec Digest256} (hc : HashCost w S F)
+    (hK : ∀ data : Bytes, Common.QueryCostAtMost (Kc data) w (blocks data.length))
+    (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) (proof : Proof) :
+    Common.QueryCostAtMost (verifyFoldsWithHash S Kc F shape commitment claim proof) w
       verifierCallBound := by
   unfold verifyFoldsWithHash
   split
@@ -571,13 +619,16 @@ theorem verifyFoldsWithHash_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : 
     obtain ⟨hh, hf, hw, ht⟩ := calls_facts hv hl
     unfold totalCalls at ht
     unfold verifierCallBound
-    refine cost_bind (a := blocks (66 + 24 * shape.n) + 1)
-      (b := whirCost (heightBound shape.n shape.logInvRate) 96 shape.n 0 (first :: rest))
-      (claimSeedWithHash_cost hc shape commitment claim) (fun seed ↦ ?_) (by omega)
-    refine cost_bind (a := whirCost (heightBound shape.n shape.logInvRate) 96 shape.n 0
+    refine cost_bind (a := shape.n) (b := (blocks (90 + 24 * shape.n) + 1) +
+      (1 + whirCost (heightBound shape.n shape.logInvRate) 96 shape.n 0 (first :: rest)))
+      (oodPointWithHash_cost hK shape _) (fun oodPoint ↦ ?_) (by omega)
+    refine cost_bind (a := blocks (90 + 24 * shape.n) + 1)
+      (b := 1 + whirCost (heightBound shape.n shape.logInvRate) 96 shape.n 0 (first :: rest))
+      (claimSeedWithHash_cost hc shape commitment claim) (fun seed ↦ ?_) le_rfl
+    refine cost_bind (a := 1 + whirCost (heightBound shape.n shape.logInvRate) 96 shape.n 0
       (first :: rest)) (b := 0) (runWithHashC_cost hc (by norm_num) LeanPcs.kit
       (heightBound shape.n shape.logInvRate) 96 (fun _ ↦ True) _ _ _ _
-      (verifyWhir_cost _ _ _ _ _ hh hw) ?_) (fun r ↦ ?_) (by omega)
+      (verifyWhir_cost _ _ _ _ _ _ _ hh hw) ?_) (fun r ↦ ?_) (by omega)
     · intro r hr
       obtain rfl := List.mem_singleton.1 hr
       exact ⟨hf first (by simp), le_rfl, by simp [Shape.lanes, Spec.Verifier.Whir.initialFold]⟩

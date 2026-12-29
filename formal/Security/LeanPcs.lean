@@ -175,7 +175,7 @@ def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Bool 
 /-- **The completeness bound** for `Q` calls of `π` and `π⁻¹`: `2^-188` for each call of the
 adversary and each of the at most `2^52` of the honest prover and the verifier, which covers a
 proof of work whose `Prover.grindTries` nonces all fail, and `(Q + 2^82)² · 2^-508` for building
-SHAKE256-320 and Keccak-f[1600] from one permutation:
+Keccak-256, SHAKE256-320 and Keccak-f[1600] from one permutation:
 `(Q + 2^52) / 2^188 + (Q + 2^82)² / 2^508`. -/
 def completenessBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 52) / 2 ^ 188 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
@@ -203,6 +203,10 @@ def draws {A : Type} (count : Nat) (draw : Rpm.Coins A) : Rpm.Coins (List A) :=
 /-- A table of `2^m` uniform words of `K`, drawn in order. -/
 def uniformTable (m : Nat) : Rpm.Coins (Vector K (2 ^ m)) :=
   (fun words ↦ Vector.ofFn fun i ↦ words.getD i.val 0) <$> draws (2 ^ m) uniformWord
+
+/-- **The commitments the honest prover tries** in the zero-knowledge layout before it gives up:
+each is refused with probability at most `2^-123`. -/
+def zkAttempts : Nat := 2
 
 /-- **The data size and the rate exponent admit the zero-knowledge layout**: the table of
 `2^(n+2)` words has a valid shape and at least `2^Zk.minVariables` words. -/
@@ -241,15 +245,15 @@ structure ZkCompletenessOutcome where
   claimsData : Bool
 
 /-- **The completeness experiment in the zero-knowledge layout**: the adversary's choice; the
-honest commitment with a fresh table of uniform words (`Prover.Zk.commit`); the adversary's data
-point; the honest opening there (`Prover.Zk.prove`); then the verifier over the same `π` on the
-claim on the table at `Zk.point`, at the shape of the table. An outcome with no commitment counts
-as a point that hides the data, so that the bound counts it. -/
+honest commitment with `zkAttempts` fresh tables of uniform words (`Prover.Zk.commit`); the
+adversary's data point; the honest opening there (`Prover.Zk.prove`); then the verifier over the
+same `π` on the claim on the table at `Zk.point`, at the shape of the table. An outcome with no
+commitment counts as a point that hides the data, so that the bound counts it. -/
 def zkCompletenessExperiment (adversary : ZkCompletenessAdversary) :
     Rpm.Comp ZkCompletenessOutcome := do
   let choice ← adversary
   let shape : Shape := ⟨choice.n + 2, choice.logInvRate⟩
-  let masks ← Rpm.liftCoins (uniformTable (choice.n + 2))
+  let masks ← Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))
   let valid := decide (ZkValid choice.n choice.logInvRate)
   match ← Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data masks with
   | none => return ⟨valid, true, false, false⟩
@@ -265,8 +269,8 @@ def zkCompletenessExperiment (adversary : ZkCompletenessAdversary) :
       return ⟨valid, Zk.hides p, accepted, claimsData⟩
 
 /-- **The completeness bound in the zero-knowledge layout** for `Q` calls of `π` and `π⁻¹`:
-`completenessBound Q`, and `2^-120` for the opening that the prover refuses (a fold challenge of
-level `0` in `K`). -/
+`completenessBound Q`, and `2^-120` for the commitments and the opening that the prover refuses
+(a coordinate of the out-of-domain point or of a fold challenge of level `0` in `K`). -/
 def zkCompletenessBound (Q : Nat) : Rat :=
   completenessBound Q + 1 / 2 ^ 120
 
@@ -317,13 +321,13 @@ def ZeroKnowledgeDistinguisher.CallsAtMost (distinguisher : ZeroKnowledgeDisting
 /-! ### The real world -/
 
 /-- **The real world**: the distinguisher's choice; if the layout is admitted (`ZkValid`), the
-honest commitment to the data with a fresh uniform table (`Prover.Zk.commit`), the distinguisher's
+honest commitment to the data with fresh uniform tables (`Prover.Zk.commit`), the distinguisher's
 point, the honest opening there (`Prover.Zk.prove`), and the distinguisher's bit, all over `π`
 (`Security.Rpm.queryPermutation`). False if the layout is not admitted or no commitment is made. -/
 def realWorld (distinguisher : ZeroKnowledgeDistinguisher) : Rpm.Comp Bool := do
   let choice ← distinguisher
   if ZkValid choice.n choice.logInvRate then
-    let masks ← Rpm.liftCoins (uniformTable (choice.n + 2))
+    let masks ← Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))
     match ← Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data masks with
     | none => pure false
     | some committed =>
@@ -374,7 +378,7 @@ def idealWorld (simulator : Simulator) (distinguisher : ZeroKnowledgeDistinguish
 /-! ### Zero knowledge -/
 
 /-- **The zero-knowledge bound** for `Q` calls of `π` and `π⁻¹`: `2^-189` for each call of the
-distinguisher, `2^-154` whatever it calls, and `(Q + 2^82)² · 2^-508` for building
+distinguisher, `2^-154` whatever it calls, and `(Q + 2^82)² · 2^-508` for building Keccak-256,
 SHAKE256-320 and Keccak-f[1600] from one permutation:
 `(Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/
 def zeroKnowledgeBound (Q : Nat) : Rat :=

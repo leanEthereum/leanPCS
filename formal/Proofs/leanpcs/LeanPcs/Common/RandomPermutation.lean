@@ -96,15 +96,15 @@ section
 open Spec.Keccak
 
 /-- **The oracles of the random-permutation model**: coins, `π` and `π⁻¹` on Keccak states, and
-nothing else. Every party hashes with a sponge over `π`. -/
+nothing else. Every party hashes with Keccak-256 over `π` (`keccak256With queryPermutation`). -/
 abbrev RandomPermutationOracles := unifSpec + permutationOracleSpec KeccakState
 
 def permutationCallCost : RandomPermutationOracles.Domain → ℕ
   | .inl _ => 0
   | .inr _ => 1
 
-/-- A call `π x` of the permutation. A sponge over `π` makes one per block of the padded message
-(`⌊n / 136⌋ + 1` for `n` bytes). -/
+/-- A call `π x` of the permutation. Keccak-256 over `π`, `keccak256With queryPermutation`, makes
+one per block of the padded message (`⌊n / 136⌋ + 1` for `n` bytes). -/
 def queryPermutation (x : KeccakState) : OracleComp RandomPermutationOracles KeccakState :=
   liftM (RandomPermutationOracles.query (.inr (.forward x)))
 

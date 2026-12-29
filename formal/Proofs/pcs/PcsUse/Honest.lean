@@ -604,6 +604,7 @@ open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
+open PcsUse.Chain (KRun stateOf chalOf)
 section AlwaysR
 variable {ε α β : Type}
 /-- **Every recorded path of a staged computation ends in `P`** of its result and its log's transcript. -/
@@ -679,7 +680,8 @@ theorem always_commit_some {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (w : 
   obtain ⟨first, rest, hl, -⟩ := LeanPcs.Complete.exists_ladder hv
   unfold Spec.LeanPcs.Prover.commit
   rw [hl]
-  exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ rfl
+  exact PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦
+    PcsUse.always_bind (PcsUse.Chain.always_true _) fun _ _ ↦ rfl
 
 /-- A lifted `c` with values in `R`, then `f` with stops in `P` on `R`, stops only in `P`. -/
 theorem alwaysE_lift_bind {ε α β : Type} (c : Rpm.Comp α) {f : α → ExceptT ε Rpm.Comp β} {R : α → Prop}

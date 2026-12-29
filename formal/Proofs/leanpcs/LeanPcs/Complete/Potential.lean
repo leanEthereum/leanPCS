@@ -167,7 +167,7 @@ theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log 4}
   simp only [hl] at h
   obtain ⟨seed, -, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨b, sp', hb, hsp', hf⟩ := grindRun_eq_some_false grindTries Spec.Verifier.Whir.queryGrindingBits _ _ _ _
-    _ (moves_verifyWhir le_rfl _ hq _ _ _) ⟨by simp, by simp⟩ h
+    _ (moves_verifyWhir le_rfl _ hq _ _ _ _ _) ⟨by simp, by simp⟩ h
   exact one_le_powPot_of_findNonceBelow (by norm_num [grindTries]) (by norm_num [grindTries]) hb
     hsp' hf
 

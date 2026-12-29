@@ -1,8 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The membership specification's generated data, `formal/Spec/Membership/Data/{Circuit,Index,Layout}.lean`: the
 //! deployed circuit's padded wiring as its digest ([`sigma_digest`]) and its rows used, the index commitment (the
-//! wiring table's root, a constant of the contract's code), and the pruned layouts' lanes (`layout::w_lane_shapes`,
-//! `layout::t_lane_shapes`) at `2^22` rows. The Lean computes each of them itself
+//! wiring table's root and out-of-domain answer, a constant of the contract's code), and the pruned layouts' lanes
+//! (`layout::w_lane_shapes`, `layout::t_lane_shapes`) at `2^22` rows. The Lean computes each of them itself
 //! (`Spec.Membership.{paddedSigma, indexCommitment, wLayout, tLayout}`) and checks it equal to these (the lanes by
 //! `decide`, the wiring and the commitment by `lake exe membership-data-check`).
 //!
@@ -102,18 +102,26 @@ fn lean_files() -> Vec<(PathBuf, String)> {
         "/-!\n# Membership: the deployed index commitment (generated)\n\nWritten by \
          `crates/membership/quotient/tests/lean_data.rs` (`write_membership_lean_data`; checked by\n\
          `membership_lean_data_is_current`): the commitment of the membership circuit's wiring table (`2^22` rows), \
-         its\n40-byte root, a constant of the deployed contract's code.\n-/\n\n",
+         its\n40-byte root and its out-of-domain answer, a constant of the deployed contract's code.\n-/\n\n",
     );
-    i.push_str("@[expose] public section\n\nnamespace Spec.Membership.Data\n\n");
+    i.push_str("@[expose] public section\n\nnamespace Spec.Membership.Data\n\nopen Spec.Field\n\n");
     writeln!(
         i,
         "/-- The index commitment's root. -/\ndef indexRoot : Bytes :=\n  {}\n",
         bytes(&commitment.root)
     )
     .unwrap();
+    let ood = commitment.ood;
+    writeln!(
+        i,
+        "/-- The index commitment's out-of-domain answer. -/\ndef indexOod : E :=\n  E.ofLimbs (K.ofLane 0x{:016x}) \
+         (K.ofLane 0x{:016x}) (K.ofLane 0x{:016x})\n",
+        ood.c0, ood.c1, ood.c2
+    )
+    .unwrap();
     i.push_str(
         "/-- **The deployed index commitment** (`Index::new(&HalfCircuit::of(&membership())).commitment()`). -/\n\
-         def indexCommitment : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes indexRoot⟩\n\n\
+         def indexCommitment : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes indexRoot, indexOod⟩\n\n\
          end Spec.Membership.Data\n\nend\n",
     );
 

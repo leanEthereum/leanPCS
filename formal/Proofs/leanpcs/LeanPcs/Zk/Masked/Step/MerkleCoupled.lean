@@ -16,7 +16,7 @@ of `Y` are coupled so that the simulator's states are the same and `post` holds 
 the caches, or the log is bad with the leaves `e` planted. The rules:
 
 * `Coupled.bind`, `Coupled.mono`, `Coupled.pure_pure`, `Coupled.right_step`, `Coupled.of_pre`,
-  `Coupled.withInit`: sequencing and consequence;
+  `Coupled.withInit`, `Coupled.of_support`: sequencing and consequence;
 * `Coupled.ofZ`, `Coupled.frame`: a computation that calls coins, `H`, `π` and `π⁻¹` only (`IsZ`)
   is coupled with itself, and keeps every fact of the real cache and of the log that stays as
   they grow;
@@ -228,6 +228,14 @@ theorem frame (hX : IsZ X) {I : RomCache → List LazyEvent → Prop}
   obtain ⟨hR, hz, hw⟩ := h
   exact hR.imp id fun h ↦ ⟨h.1, h.2, hI _ _ _ _ (runS_cache_le hX σ c z hz)
     (runL_log_prefix Y σ s w hw) hp.2⟩
+
+/-- The value of the logged side is one its computation can return. -/
+theorem of_support (h : Coupled e X Y pre post) :
+    Coupled e X Y pre fun a b c s ↦ post a b c s ∧ b ∈ support Y := by
+  intro σ c s hp
+  refine relTriple_post_mono (relTriple_support (h σ c s hp)) fun z w h ↦ ?_
+  obtain ⟨hR, -, hw⟩ := h
+  exact hR.imp id fun h ↦ ⟨h.1, h.2, runL_output_mem Y σ s w hw⟩
 
 end Coupled
 

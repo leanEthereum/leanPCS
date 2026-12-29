@@ -18,7 +18,7 @@ public import Pi1.Ids.Functionals.ZbNe
 # π1-rec4's knowledge soundness, closed
 
 **The chain's sum over rounds at the reference shapes** (`hcs_reference`, `hcs_bench8`): with two words under each of
-`C1`'s and `C2`'s commitments (the sole candidate of the word under the root, in each of the word's two readings), the
+`C1`'s and `C2`'s commitments (the sole candidate fitting the out-of-domain answer, in each of two readings), the
 identity model's numbers (`numsOf`: the bus bound, the constraint vectors' length, the identities' degrees `degTotal`,
 at most `23,445,507` and `3,915,779` (`Pi1.Ids.degTotal_reference`, `degTotal_bench8`), the relations' number,
 `Z_bad`'s degree `2 · 2^κ`, the batch's pair rounds), the sum is at most `2^925` (`2^-163` a call).

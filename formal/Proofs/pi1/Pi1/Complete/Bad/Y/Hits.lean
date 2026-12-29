@@ -43,10 +43,10 @@ theorem challengeOf_prefix {st : Bytes} (h : st.length = stateBytes) (rest : Byt
   rw [show stateBytes - 24 = 16 from rfl, List.drop_append_of_le_length h16,
     List.take_append_of_le_length (by simp [h, stateBytes])]
 
-/-- The bytes a challenge hashes after a write: the channel's state, then the bytes not absorbed. -/
-theorem absorbing_write (c : KeccakChannel) (a : Bytes) :
-    (c.write a).absorbing = c.state ++ ((c.write a).stream.extract
-      (c.write a).absorbed (c.write a).cursor).toList := rfl
+/-- The bytes a challenge hashes after two writes: the channel's state, then the bytes not absorbed. -/
+theorem absorbing_write_write (c : KeccakChannel) (a b : Bytes) :
+    ((c.write a).write b).absorbing = c.state ++ (((c.write a).write b).stream.extract
+      ((c.write a).write b).absorbed ((c.write a).write b).cursor).toList := rfl
 
 /-- A list's first element by `getD 0`. -/
 theorem getD_zero_of_head? {α : Type} {l : List α} {a d : α} (h : l.head? = some a) : l.getD 0 d = a := by
@@ -76,8 +76,9 @@ theorem hitsY : HitsD Glue.BadYAt YCol := by
     rw [hseed]
     exact hfront
   -- the point draw's message and its chain of recorded calls
-  set W := s.cF.write (Spec.LeanPcs.digestBytes s.c2c.commitment.root) with hW
-  have hlen : 136 ≤ W.absorbing.length := absorbing_length_ge (front_tailed g _ _ _ _ _ _ hfront) _
+  set W := (s.cF.write (Spec.LeanPcs.digestBytes s.c2c.commitment.root)).write (scalarBytes s.c2c.commitment.oodValue)
+    with hW
+  have hlen : 136 ≤ W.absorbing.length := absorbing_length_ge (front_tailed g _ _ _ _ _ _ hfront) _ _
   obtain ⟨n, x, hn, hmem, h0, hstep, hend, hx0⟩ := spongeStateWith_chain_hd g W.absorbing hlen tape
   have hrec' : ∀ i ≤ n, (x i, g (x i)) ∈ r.2 := fun i hi ↦
     hrec _ (pointSponge_mem_tail g deployment cs.commitment r.1.choice s.htrace s.hc1 s.hf hr' s.hc2c tape
@@ -86,7 +87,7 @@ theorem hitsY : HitsD Glue.BadYAt YCol := by
   obtain ⟨hpt, hst⟩ := flockProve_last g (keccakR1csLogSize + deployment.shape.heights.getD Spec.KeccakVm.opSha3 0)
     (s.bus.getD 3 0) (qflockOf s.trace) s.cA (point := s.point) (slices := s.slices) (c' := s.cF) s.hF
   have hp0 : s.point.getD 0 0 = p0Of (x 0) := by
-    rw [getD_zero_of_head? hpt, hx0, p0Of_firstIn hlen, hW, absorbing_write]
+    rw [getD_zero_of_head? hpt, hx0, p0Of_firstIn hlen, hW, absorbing_write_write]
     exact (challengeOf_prefix hst _).symm
   -- `t` is the chain's last output's first challenge
   have ht : s.pointDraw.getD 0 0 = (chalsOfState 1 (g (x n))).headD 0 := by

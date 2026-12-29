@@ -6,9 +6,9 @@ public import Spec.Verifier.Whir
 # The leanPCS verifier
 
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
-`E^n`. The commitment is a Merkle root alone: the opening's level `0` is analysed in the
-unique-decoding regime, so the root binds at most one polynomial. The opening is the WHIR opening
-of `Verifier/Whir.lean` of the claim, for `securityBits` bits of security, with four differences:
+`E^n`. The public data hold the claimed value and the value `f` takes at a point that the
+commitment fixes. The opening is the WHIR opening of `Verifier/Whir.lean` of these two
+claims, batched by a challenge `ε`, for `securityBits` bits of security, with four differences:
 
 * the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
   (`rootScalars`);
@@ -25,9 +25,11 @@ uniform, and a claim on the data is a claim on the table.
 
 * **The levels** (`ladder`), from `n` and the rate exponent: leanPCS's ladder shape
   (`ladderShape`) with leanPCS's query counts and fold grinds.
-* **The claim.** A commitment is the Merkle root of level `0`, every lane committed. The transcript
-  starts from the hash of the claim's bytes (`claimSeedWith`).
-* **The target.** The claimed value, and the weight `eq(point, ·)`.
+* **The claim.** A commitment is the Merkle root of level `0`, every lane committed, and the value
+  of `f` at the point that `n` and the root fix (`oodPointWith`). The transcript starts from the
+  hash of the claim's bytes (`claimSeedWith`).
+* **The batching.** A challenge `ε`: the target is `value + ε oodValue`, and the weight
+  `eq(point, ·) + ε eq(oodPoint, ·)`.
 * **The levels' rounds** (`whirLevels`): the stock `whirLevels` with a grind before each fold
   challenge (`foldRounds`).
 
@@ -111,44 +113,43 @@ def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
 
 /-- The query counts: list `ν_0 - 1` for the rate exponent `ν_0`, entry `n - minVariables` for
 `2^n` words, one count `ω_i` for each level. They are tabulated, not derived. They come from a
-parameter search with the round-by-round analysis of WHIR (`thm:rbr`), level `0` in the
-unique-decoding regime and the later levels at the Johnson bound, for an error of at most
+parameter search with the round-by-round analysis of WHIR (`thm:rbr`), for an error of at most
 `2^-securityBits` for each verifier message, with a query grind of `Whir.queryGrindingBits` bits
 and the fold grinds of `foldGrindingTable`. -/
-def queryTable : List (List (List Nat)) :=
-  [[[345, 94], [345, 95, 36], [345, 95, 39], [345, 96, 40], [345, 96, 41], [345, 96, 41],
-   [345, 96, 41, 24], [345, 96, 41, 26], [345, 96, 41, 26], [345, 96, 41, 26], [345, 96, 41, 26],
-   [345, 96, 41, 26, 18], [345, 96, 41, 27, 19], [345, 96, 41, 27, 19], [345, 96, 41, 27, 20],
-   [345, 96, 41, 27, 20], [345, 96, 42, 27, 20, 15]],
-  [[211, 71], [211, 72, 32], [211, 72, 34], [211, 72, 35], [211, 72, 36], [211, 72, 36],
-   [211, 72, 36, 22], [211, 72, 36, 24], [211, 72, 36, 24], [211, 72, 36, 24], [211, 72, 36, 24],
-   [211, 72, 36, 24, 17], [211, 72, 36, 24, 18], [211, 72, 36, 24, 18], [211, 72, 36, 24, 18],
-   [211, 72, 36, 24, 18], [211, 72, 36, 24, 19, 14]],
-  [[173, 57], [173, 57, 29], [173, 58, 31], [173, 58, 32], [173, 58, 32], [173, 58, 32],
-   [173, 58, 32, 21], [173, 58, 32, 22], [173, 58, 32, 22], [173, 58, 32, 22], [173, 58, 32, 22],
-   [173, 58, 32, 23, 16], [173, 58, 32, 23, 17], [173, 58, 32, 23, 17], [173, 58, 32, 23, 17],
-   [173, 58, 32, 23, 18], [173, 58, 33, 23, 18, 16]],
-  [[157, 48], [157, 48, 26], [157, 48, 28], [157, 48, 29], [157, 48, 29], [157, 48, 29],
-   [157, 48, 29, 20], [157, 48, 29, 20], [157, 48, 29, 21], [157, 48, 29, 21], [157, 48, 29, 21],
-   [157, 48, 29, 21, 16], [157, 48, 29, 21, 16], [157, 48, 29, 21, 16], [157, 48, 29, 21, 17],
-   [157, 49, 29, 21, 17], [157, 49, 29, 21, 17, 19]]]
+def queryTable : List (List (List Nat)) := [
+  [[286, 94], [286, 95, 36], [287, 95, 39], [287, 96, 40], [287, 96, 41], [287, 96, 41],
+   [287, 96, 41, 24], [287, 96, 41, 26], [287, 96, 41, 26], [288, 96, 41, 26], [288, 96, 41, 26],
+   [288, 96, 41, 26, 18], [289, 96, 41, 27, 19], [289, 96, 41, 27, 19], [290, 96, 41, 27, 20],
+   [291, 96, 41, 27, 20], [292, 96, 42, 27, 20, 15]],
+  [[143, 71], [144, 72, 32], [144, 72, 34], [144, 72, 35], [144, 72, 36], [144, 72, 36],
+   [144, 72, 36, 22], [144, 72, 36, 24], [144, 72, 36, 24], [144, 72, 36, 24], [144, 72, 36, 24],
+   [144, 72, 36, 24, 17], [144, 72, 36, 24, 18], [145, 72, 36, 24, 18], [145, 72, 36, 24, 18],
+   [145, 72, 36, 24, 18], [146, 72, 36, 24, 19, 14]],
+  [[96, 57], [96, 57, 29], [96, 58, 31], [96, 58, 32], [96, 58, 32], [96, 58, 32],
+   [96, 58, 32, 21], [96, 58, 32, 22], [96, 58, 32, 22], [96, 58, 32, 22], [96, 58, 32, 22],
+   [96, 58, 32, 23, 16], [96, 58, 32, 23, 17], [97, 58, 32, 23, 17], [97, 58, 32, 23, 17],
+   [97, 58, 32, 23, 18], [97, 58, 33, 23, 18, 16]],
+  [[72, 48], [72, 48, 26], [72, 48, 28], [72, 48, 29], [72, 48, 29], [72, 48, 29],
+   [72, 48, 29, 20], [72, 48, 29, 20], [72, 48, 29, 21], [72, 48, 29, 21], [72, 48, 29, 21],
+   [72, 48, 29, 21, 16], [72, 48, 29, 21, 16], [73, 48, 29, 21, 16], [73, 48, 29, 21, 17],
+   [73, 49, 29, 21, 17], [73, 49, 29, 21, 17, 19]]]
 
 /-- The bits of the proof of work before each fold challenge `α` of a level, indexed as
 `queryTable`, one count for each level. They are tabulated, not derived, by the same parameter
 search. -/
-def foldGrindingTable : List (List (List Nat)) :=
-  [[[0, 0], [0, 0, 0], [0, 9, 0], [0, 0, 1], [0, 2, 0], [0, 3, 1], [0, 5, 4, 5], [0, 6, 6, 0],
-   [0, 7, 8, 3], [0, 8, 9, 7], [0, 9, 10, 11], [0, 10, 12, 15, 12], [0, 11, 13, 4, 8],
-   [0, 12, 14, 5, 13], [0, 13, 15, 6, 8], [0, 14, 16, 7, 9], [0, 15, 8, 8, 10, 14]],
-  [[0, 0], [0, 0, 0], [0, 0, 4], [0, 2, 5], [0, 3, 0], [0, 4, 2], [0, 5, 4, 15], [0, 6, 5, 1],
-   [0, 7, 7, 3], [0, 8, 8, 6], [0, 9, 9, 8], [0, 10, 10, 10, 12], [0, 11, 11, 12, 8],
-   [0, 12, 12, 13, 11], [0, 13, 13, 14, 14], [0, 14, 14, 15, 16], [0, 15, 15, 16, 12, 16]],
-  [[0, 1], [0, 9, 0], [0, 0, 0], [0, 0, 0], [0, 1, 1], [0, 2, 4], [0, 3, 5, 3], [0, 4, 7, 4],
-   [0, 5, 8, 7], [0, 6, 9, 11], [0, 7, 11, 15], [0, 8, 12, 6, 16], [0, 9, 13, 7, 10],
-   [0, 10, 14, 8, 12], [0, 11, 15, 9, 15], [0, 12, 16, 10, 13], [0, 13, 10, 11, 14, 16]],
-  [[0, 0], [0, 1, 6], [0, 2, 0], [0, 4, 0], [0, 5, 1], [0, 6, 3], [0, 7, 5, 4], [0, 9, 6, 10],
-   [0, 10, 7, 5], [0, 11, 8, 6], [0, 12, 9, 8], [0, 13, 10, 9, 12], [0, 14, 11, 10, 12],
-   [0, 15, 12, 11, 15], [0, 16, 13, 12, 14], [0, 11, 14, 13, 15], [0, 12, 15, 14, 16, 16]]]
+def foldGrindingTable : List (List (List Nat)) := [
+  [[8, 0], [13, 0, 0], [9, 9, 0], [10, 0, 1], [12, 2, 0], [13, 3, 1], [14, 5, 4, 5], [15, 6, 6, 0],
+   [16, 7, 8, 3], [14, 8, 9, 7], [15, 9, 10, 11], [16, 10, 12, 15, 12], [15, 11, 13, 4, 8],
+   [16, 12, 14, 5, 13], [16, 13, 15, 6, 8], [16, 14, 16, 7, 9], [16, 15, 8, 8, 10, 14]],
+  [[14, 0], [4, 0, 0], [5, 0, 4], [7, 2, 5], [8, 3, 0], [9, 4, 2], [10, 5, 4, 15], [11, 6, 5, 1],
+   [12, 7, 7, 3], [13, 8, 8, 6], [14, 9, 9, 8], [15, 10, 10, 10, 12], [16, 11, 11, 12, 8],
+   [14, 12, 12, 13, 11], [15, 13, 13, 14, 14], [16, 14, 14, 15, 16], [15, 15, 15, 16, 12, 16]],
+  [[3, 1], [5, 9, 0], [6, 0, 0], [7, 0, 0], [8, 1, 1], [9, 2, 4], [10, 3, 5, 3], [11, 4, 7, 4],
+   [12, 5, 8, 7], [13, 6, 9, 11], [14, 7, 11, 15], [15, 8, 12, 6, 16], [16, 9, 13, 7, 10],
+   [13, 10, 14, 8, 12], [14, 11, 15, 9, 15], [15, 12, 16, 10, 13], [16, 13, 10, 11, 14, 16]],
+  [[4, 0], [5, 1, 6], [6, 2, 0], [7, 4, 0], [8, 5, 1], [9, 6, 3], [10, 7, 5, 4], [11, 9, 6, 10],
+   [12, 10, 7, 5], [13, 11, 8, 6], [14, 12, 9, 8], [15, 13, 10, 9, 12], [16, 14, 11, 10, 12],
+   [13, 15, 12, 11, 15], [14, 16, 13, 12, 14], [15, 11, 14, 13, 15], [16, 12, 15, 14, 16, 16]]]
 
 /-- One level of the opening: a level of `Whir`'s opening, and its fold grind. -/
 structure Level where
@@ -417,13 +418,16 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
       let s := glueLevel s lam mu oodPoint oodValue queries queryWeights batched
       whirLevels logN laneFolds evaluateBasis (index + 1) rest s
 
-/-- **The verifier's program of the opening** on `levels` of the claim `(point, value)` on `2^n`
-words, the root of level `0` being commitment `0`: the target `value` and the weight
-`eq(point, ·)`. It returns the fold challenges, those of level `0` first. -/
-def verifyWhir (levels : List Level) (n : Nat) (point : List E) (value : E) :
-    VerifierProgram (List E) :=
-  whirLevels n ((levels.head?.map (·.whir.fold)).getD 0) (fun x ↦ eqEval point x) 0 levels
-    ⟨value, [], []⟩
+/-- **The verifier's program of the opening** on `levels` of the claim `(point, value)` and of the
+out-of-domain claim `(oodPoint, oodValue)` on `2^n` words, the root of level `0` being commitment
+`0`: a challenge `ε` batches the two claims, the target `value + ε oodValue` and the weight
+`eq(point, ·) + ε eq(oodPoint, ·)`. It returns the fold challenges, those of level `0` first. -/
+def verifyWhir (levels : List Level) (n : Nat) (point : List E) (value : E) (oodPoint : List E)
+    (oodValue : E) : VerifierProgram (List E) := do
+  let epsilon ← VerifierProgram.sampleChallenge
+  whirLevels n ((levels.head?.map (·.whir.fold)).getD 0)
+    (fun x ↦ eqEval point x + epsilon * eqEval oodPoint x) 0 levels
+    ⟨value + epsilon * oodValue, [], []⟩
 
 /-! ## The claim and its bytes -/
 
@@ -431,11 +435,12 @@ def verifyWhir (levels : List Level) (n : Nat) (point : List E) (value : E) :
 def version : Nat := 1
 
 /-- **A commitment** to `2^n` words with the multilinear extension `f`: the Merkle root of level
-`0`. The opening's level `0` is analysed in the unique-decoding regime, so except with a
-probability that the extraction bound counts, the root binds at most one polynomial, near the
-committed oracle. -/
+`0` and the value `f` takes at the point that `n` and the root fix (`oodPointWith`). Except with a
+probability that the knowledge-soundness bound counts, the value selects at most one polynomial
+near the committed oracle. -/
 structure Commitment where
   root : Digest320
+  oodValue : E
 
 /-- **A claim** on `2^n` committed words: their multilinear extension takes `value` at `point`. The
 commitment is given separately. -/
@@ -454,12 +459,12 @@ def elementOfBytes (bytes : Bytes) : E :=
   let limb := fun index ↦ K.ofLane (littleEndianLane bytes.reverse index)
   E.ofLimbs (limb 0) (limb 1) (limb 2)
 
-/-- The bytes of a commitment: the root. -/
+/-- The bytes of a commitment: the root, then the value. -/
 def Commitment.bytes (commitment : Commitment) : Bytes :=
-  digestBytes commitment.root
+  digestBytes commitment.root ++ elementBytes commitment.oodValue
 
 /-- **The bytes of a claim**: the header `[version, n]` of one byte each, then the commitment, the
-point and the value, `66 + 24 n` bytes. -/
+point and the value. -/
 def claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) : Bytes :=
   [version.toUInt8, shape.n.toUInt8] ++ commitment.bytes ++
     claim.point.toList.flatMap elementBytes ++ elementBytes claim.value
@@ -472,8 +477,8 @@ def decodeClaim (logInvRate : Nat) (bytes : Bytes) :
   let shape : Shape := ⟨n.toNat, logInvRate⟩
   let (root, rest) ← takeBytes 40 rest
   let element := fun k ↦ elementOfBytes ((rest.drop (24 * k)).take 24)
-  let commitment : Commitment := ⟨digestOfBytes root⟩
-  let claim : PcsClaim shape.n := ⟨Vector.ofFn fun j ↦ element j, element shape.n⟩
+  let commitment : Commitment := ⟨digestOfBytes root, element 0⟩
+  let claim : PcsClaim shape.n := ⟨Vector.ofFn fun j ↦ element (j + 1), element (shape.n + 1)⟩
   guard (shape.Valid ∧ claimBytes shape commitment claim = bytes)
   pure ⟨shape, commitment, claim⟩
 
@@ -482,6 +487,14 @@ def decodeClaim (logInvRate : Nat) (bytes : Bytes) :
 section Verify
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
+
+/-- **The out-of-domain point** of a root, over `π`. Its coordinate `b` is the element of the last
+24 bytes of the Keccak-256 hash of `leanPCS-ood`, the version, `n`, the root and `b`. -/
+def oodPointWith (shape : Shape) (root : Digest320) : M (List E) :=
+  (List.range shape.n).mapM fun b ↦ do
+    let digest ← keccak256With π ("leanPCS-ood".toUTF8.toList ++
+      [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [b.toUInt8])
+    pure (elementOfBytes ((Keccak.digestBytes digest).drop (32 - 24)))
 
 /-- **The sponge's seed of an opening**, over `π`, as the stock `spongeSeedWith`: `π` of the stock
 seed input (`seedInput`) from the SHAKE256-320 hash of the claim's bytes, its first four words the
@@ -499,8 +512,10 @@ def verifyFoldsWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim 
     (proof : Proof) : M (Option (List E)) :=
   match ladder shape.n shape.logInvRate with
   | some levels@(first :: _) => do
+    let oodPoint ← oodPointWith π shape commitment.root
     let seed ← claimSeedWith π shape commitment claim
-    let program := verifyWhir levels shape.n claim.point.toList claim.value
+    let program :=
+      verifyWhir levels shape.n claim.point.toList claim.value oodPoint commitment.oodValue
     let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes, shape.lanes)]
     match ← run π program ⟨⟨seed, [], none⟩, proof, roots⟩ with
     | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
@@ -529,9 +544,10 @@ whose other words are uniform in `K`. The data lies in the lanes of even index, 
 their cells whose top bit is one. A claim on the data at a point `p` is the claim on the table at
 `Zk.point p`, and its opening is an ordinary opening.
 
-Such an opening hides the data beyond the claim's value if `p` hides it (`Zk.hides`) and no fold
-challenge of level `0` lies in `K`. The honest prover gives no opening when a fold challenge does
-or `p` does not hide the data (`Prover.Zk`). -/
+Such an opening hides the data beyond the claim's value if `p` hides it (`Zk.hides`) and neither
+the commitment's out-of-domain point nor a fold challenge of level `0` has a coordinate in `K`.
+The honest prover commits again when the out-of-domain point has one, and gives no opening when a
+fold challenge has one or `p` does not hide the data (`Prover.Zk`). -/
 
 /-- Whether `x` lies in `K`. -/
 def inK (x : E) : Bool := decide (x.c1 = 0 ∧ x.c2 = 0)

@@ -18,7 +18,7 @@ leanPCS's hash (`LeanPcs.Common.transfer2_320`) whose adversary part is the whol
 distinguisher's three phases and the honest prover in the zero-knowledge layout, with its Merkle
 hashing (the leaves and nodes of its trees and of the verifier's run inside `prove`) a call of
 SHAKE256-320 of its own (`maskedCommitH`, `maskedProveH`), and every other call of `π`
-(the claim's seed, the duplex, the grinds, the distinguisher's) a call of
+(the out-of-domain point, the claim's seed, the duplex, the grinds, the distinguisher's) a call of
 `π`. The transfer's random oracle `H` takes an input with the suffix byte of its padding, so a
 call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SHAKE's suffix byte.
 

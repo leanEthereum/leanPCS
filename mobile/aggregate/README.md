@@ -19,8 +19,8 @@ leanPCS statements is valid. The transaction carries a frame; its PIOP contract 
   every file's statement in one node of `aggregation::aggregate` (no signatures, no children), verifies the proof,
   and prints its size and Keccak-256, the time (the setup apart, the median of the warm proofs after a cold one) and
   the peak resident memory. A node takes at most 64 openings (`RAW_PCS_WEIGHT`). The proof is the same in every
-  memory mode. Its guest is leanVM `6a633f64`'s but for `h40`, SHAKE256-320 since 2026-12-25, and leanPCS's commitment
-  without an out-of-domain answer since 2026-12-28 (below), so its proofs are no longer leanVM's.
+  memory mode. Its guest is leanVM `6a633f64`'s but for `h40`, SHAKE256-320 since 2026-12-25 (below), so its proofs
+  are no longer leanVM's.
 
 ```sh
 RUSTFLAGS="-C target-cpu=native" cargo run --release -p evm --example membership_statement -- membership.pcs
@@ -70,13 +70,6 @@ openings:
 | proof | 312,616 B | 325,680 B | 325,616 B |
 
 The peak resident memory is unchanged (2.20 / 4.15 / 4.14 GB in `full`, 0.88 / 1.55 / 1.55 GB in `low`).
-
-**No out-of-domain answer: leanPCS's level 0 in the unique-decoding regime** (2026-12-28;
-[`crates/upstream`](../../crates/upstream/README.md)): a claim loses its 24-byte answer and an opening its `epsilon`,
-but level 0 opens 345 rows (287–292 before), so the guest runs about 10–12% more cycles an opening. Apple M4 Max, 8
-threads, `full` (`bench.sh`, medians of 3 interleaved runs, each the median of 5 warm proofs): membership 0.464 s,
-Slow-Prover/Low-Gas 0.881 s, Fast-Prover/High-Gas 0.881 s, ML-DSA-87 0.464 s (0.44 / 0.82 / 0.82 / 0.43 s before);
-proofs 319,304 / 332,912 / 332,176 / 318,280 B; peak 2.61 / 4.91 / 4.91 / 2.61 GB.
 
 The recursion and its aggregation in one process, their setups overlapped (from a cold start, the same proofs):
 [`mobile/e2e`](../e2e/src/main.rs), [`docs/prover.md`](../../docs/prover.md). `BENCH=e2e sh mobile/android/build.sh`

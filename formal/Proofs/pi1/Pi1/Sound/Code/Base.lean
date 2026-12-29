@@ -229,6 +229,13 @@ theorem take_pushZero (c : KeccakChannel) (x : E) (n : Nat) :
   unfold KeccakChannel.take pushZero
   split_ifs <;> rfl
 
+/-- `nextScalar` is blind to the values required zero. -/
+theorem zeroBlind_nextScalar : ZeroBlind (Channel.nextScalar (S := E) (M := ChannelM m)) :=
+  zeroBlind_read KeccakChannel.read fun c x ↦ by
+    unfold KeccakChannel.read
+    rw [take_pushZero]
+    cases c.take 24 <;> rfl
+
 /-- `nextRoot` is blind to the values required zero. -/
 theorem zeroBlind_nextRoot : ZeroBlind (Channel.nextRoot (S := E) (M := ChannelM m)) :=
   zeroBlind_read KeccakChannel.readRoot fun c x ↦ by

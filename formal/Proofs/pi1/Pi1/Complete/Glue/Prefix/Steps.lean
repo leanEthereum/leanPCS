@@ -10,8 +10,8 @@ public import Pi1.Ids.Checks.Counts
 At the reader of a written stream (`R c rest Z`, `Pi1.Complete.Core.Batch.Reads`), each of the verifier's reads
 returns what the writer's matching step wrote, and its draws are the writer's, in `Id` over a function `g`:
 
-* an integer (`runC_nextInteger_R`), a root (`runC_nextRoot_R`), a wide draw (`runC_sampleWide_R`), a value required
-  zero (`runC_requireZero_R`);
+* an integer (`runC_nextInteger_R`), a root (`runC_nextRoot_R`), a scalar (`runC_nextScalar_R`), a wide draw
+  (`runC_sampleWide_R`), a value required zero (`runC_requireZero_R`);
 * the six row counts, their range checks and bits (`runC_counts_R`), as the writer's loop wrote them
   (`forIn_sendInteger_run`);
 * an integer of at most 32 bits reads back as itself (`beWord_integerBytes`), and a count in range has zero range
@@ -43,6 +43,13 @@ theorem runC_nextRoot_R {c : KeccakChannel} (h : Written c) {root : Bytes} (hr :
     runC (Channel.nextRoot (S := E) (M := ChannelM Id)) (permOf g) (R c (root ++ rest) Z) =
       pure (.ok (rootScalarsOf root), R (c.write root) rest Z) := by
   rw [runC_nextRoot, R_append_assoc, readRoot_on h hr]
+  rfl
+
+/-- **A scalar read** is the written one. -/
+theorem runC_nextScalar_R {c : KeccakChannel} (h : Written c) (x : E) (rest : Bytes) (Z : Array E) :
+    runC (Channel.nextScalar (S := E) (M := ChannelM Id)) (permOf g) (R c (scalarBytes x ++ rest) Z) =
+      pure (.ok x, R (c.write (scalarBytes x)) rest Z) := by
+  rw [runC_nextScalar, R_append_assoc, read_on h]
   rfl
 
 /-- **A wide draw** is the writer's. -/

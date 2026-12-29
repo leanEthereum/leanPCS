@@ -11,6 +11,8 @@ The deployed prover (`proveCellsH`) and `hybW1`'s masked prover (`maskedProverWi
 runs where the deployed one meets a degenerate challenge. `proveCellsHF` is the deployed prover that also reports
 those runs (`true`):
 
+* `W`'s or `T`'s commitment has an out-of-domain point with a coordinate in `K` (the masked prover refuses that
+  attempt and draws new masks);
 * `W`'s or `T`'s opening is made and its point does not hide the data (`wHides`), or the verifier's run on it gives no
   fold values or a fold challenge of level `0` in `K` (the stopped opening gives none there);
 * `T`'s data is degenerate (`tableData` none: the masked prover commits `T` all the same), or a commitment is not
@@ -44,6 +46,11 @@ section With
 variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : KeccakState → m KeccakState)
   (draw : UInt64 → Nat → m (List K))
 
+/-- **A commitment's out-of-domain point has a coordinate in `K`.** -/
+def oodBad {shape : Spec.LeanPcs.Shape} (committed : Prover.Committed shape) : m Bool := do
+  let z ← oodPointWith π shape committed.commitment.root
+  return !(z.all fun x ↦ !inK x)
+
 /-- **An opening made where the stopped opening gives none**: its point does not hide the data, or the verifier's
 run on it gives no fold values or a fold challenge of level `0` in `K`. -/
 def openBad {shape : Spec.LeanPcs.Shape} {k : Nat} (committed : Prover.Committed shape) (point : Vector E shape.n)
@@ -73,38 +80,45 @@ def openingsHFG {nI nW nT : Nat} (indexCommitted : Prover.Committed ⟨nI, Spec.
 
 /-- **The deployed prover reporting its degenerate runs**, its sizes from `mv`, its tables drawn by `wTbl`, `tTbl`
 (`proveCellsH` at `mv = index.vars` and the prover's draws, `proveCellsHFAt`):
-`true` where `openBad` holds of `W`'s or `T`'s opening, or where `T`'s data is degenerate (`tableData` none) or a
-commitment is not made. -/
+`true` where `oodBad` or `openBad` holds of `W`'s or `T`'s commitment or opening, or where `T`'s data is degenerate
+(`tableData` none) or a commitment is not made. Each report is kept to the end (`fun r ↦ (r.1, b || r.2)`). -/
 def proveCellsHFG (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K)) (mv : Nat) (index : Index)
     (statement : Statement) (cells : Array K) : m (Option Proof × Bool) := do
   let np := 2 ^ (mv - 1)
   let logRows := index.circuit.logRows
-  let some indexCommitted ← LeanPcs.Prover.commitH H ⟨index.vars, Spec.Frame.logInvRate⟩
+  let some indexCommitted ← LeanPcs.Prover.commitH H π ⟨index.vars, Spec.Frame.logInvRate⟩
       (toWords index.vars index.table) | return (none, true)
   let indexCom := indexCommitted.commitment
   let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
   let (u, v) := columnsOf index cells padding
   let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
   let wWords ← wTbl (uC ++ vC)
-  let some wCommitted ← LeanPcs.Prover.commitH H ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
+  let some wCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
     | return (none, true)
+  let wBad ← oodBad π wCommitted
+  (fun r ↦ (r.1, wBad || r.2)) <$> do
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
+  let wOod := wCommitted.commitment.oodValue
   let chain ← Chain.initWith π (label indexCom statement)
-  let (alpha, chain) ← (chain.absorb wRoot).sampleWith π
+  let (alpha, chain) ← (chain.absorb (wRoot ++ Spec.elementBytes wOod)).sampleWith π
   let hC := hCoefficients index u v alpha
   let (qC, ddC) := quotientCoefficients index statement.words uC vC hC alpha
   let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
     | return (none, true)
   let tWords ← tTbl data
-  let some tCommitted ← LeanPcs.Prover.commitH H ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
+  let some tCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
     | return (none, true)
+  let tBad ← oodBad π tCommitted
+  (fun r ↦ (r.1, tBad || r.2)) <$> do
   let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
-  let (s, _) ← (chain.absorb tRoot).sampleWith π
+  let tOod := tCommitted.commitment.oodValue
+  let (s, _) ← (chain.absorb (tRoot ++ Spec.elementBytes tOod)).sampleWith π
   let revealed := revealedAt index uC vC s
-  let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, (rootHalves tRoot).1, (rootHalves tRoot).2] ++ revealed
+  let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
+    tOod] ++ revealed
   let some (commitments, claims) ← verifyWith π indexCom statement stream logRows | return (none, false)
   openingsHFG H π indexCommitted wCommitted tCommitted commitments claims
-    (wRoot ++ tRoot ++ revealed.flatMap Spec.elementBytes)
+    (wRoot ++ Spec.elementBytes wOod ++ tRoot ++ Spec.elementBytes tOod ++ revealed.flatMap Spec.elementBytes)
 
 /-- **The deployed prover's tables**: `W`'s, `wTable` of the data and of its mask runs drawn (`wMasksWith`). -/
 def deployedWTbl (mv : Nat) (data : Array K) : m (Array K) :=

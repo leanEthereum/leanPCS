@@ -12,7 +12,7 @@ import Test.Common
 `crates/leanvm/univariate/tests/lean_keccak_vectors.rs` (random, accepting, mutated and the committed real proofs at 8,
 128 and 400 signatures). For each vector the Lean verifier (`Spec.Pi1.reduce` on `E` with the chain, `Spec.Chain`) must
 give the Rust's contract IV, error, every challenge drawn, every value required zero, verdict, relations' count,
-stacks' variables and claims (point and value); on the real proofs `Spec.Pi1.verify`'s claims
+out-of-domain answers, stacks' variables and claims (point and value); on the real proofs `Spec.Pi1.verify`'s claims
 must be the vector's leanPCS claims byte for byte; and the graph `Spec.Pi1.record` records at the vector's shape, run on
 the vector (`Graph.run`: the wide draws and the ring-switch weight included), must give what `verify` gives.
 The terminal vectors check the Keccak-f block's structured and walked terminals. Then `record` at the reference and
@@ -124,7 +124,8 @@ def checkVector (v : Lines) : List String := Id.run do
   let shape : Shape := ⟨shapeWords.getD 0 0, shapeWords.getD 1 0, shapeWords.drop 2⟩
   let programIv := hexBytes ((field v "PROGRAMIV").headD "")
   let setupWords := field v "SETUPROOTS"
-  let setup : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes (hexBytes (setupWords.headD ""))⟩
+  let setup : Spec.LeanPcs.Commitment :=
+    ⟨Spec.LeanPcs.digestOfBytes (hexBytes (setupWords.headD "")), element (setupWords.getD 1 "")⟩
   let iv := hexBytes ((field v "IV").headD "")
   let publicInput := hexBytes ((field v "PUBLIC").headD "")
   let stream := hexBytes ((field v "STREAM").getD 1 "")
@@ -149,6 +150,8 @@ def checkVector (v : Lines) : List String := Id.run do
   if accepts ≠ (field v "ACCEPT" == ["1"]) then fails := fails ++ ["verdict"]
   if let .ok r := result then
     if [toString r.relations] ≠ field v "RELATIONS" then fails := fails ++ ["relations"]
+    let (oods, _) := elements (field v "OODS")
+    if oods ≠ [r.oods.1, r.oods.2] then fails := fails ++ ["oods"]
     let vars := r.stackVars.flatMap fun (c, n) ↦ [commitmentName c, toString n]
     if (toString r.stackVars.length) :: vars ≠ field v "STACKVARS" then fails := fails ++ ["stack variables"]
     let openings := (v.filter (·.1 == "OPENING")).map (·.2)

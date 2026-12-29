@@ -13,12 +13,12 @@ verifier rejects. So `Security.Contracts.MembershipContractIsVerifier` holds (`c
 with no hypothesis. And the model of the games is the deployed verifier, by definition, given that the deployed
 index commitment is the games' honest one (`modelIsDeployed`).
 
-The proof: the entry's checks are the verifier's (`entryOk_iff`: the length, the lengths `32, 40`, a zero
+The proof: the entry's checks are the verifier's (`entryOk_iff`: the length, the lengths `32, 64`, a zero
 `piop_key`); the graph's leaves hold the verifier's transcript (`leafOK`); the node it requires nonzero holds the
 denominators' product times `s Z'(s)` (`checkId_spec`), which vanishes exactly where `claimsAt` rejects
 (`claimsAt_eq`); otherwise the claims' nodes hold the verifier's claims (`reduceIds_spec`) and the contract packs
-them, with the roots it copies from the calldata (or holds as constants, for the index), into the claims' bytes
-(`claimBytes_eq`), whose `pcs_statement` it returns.
+them, with the roots and answers it copies from the calldata (or holds as constants, for the index), into the
+claims' bytes (`claimBytes_eq`), whose `pcs_statement` it returns.
 
 Everything is over the whole input space: no hypothesis on the calldata, no evaluated check. The equality is at
 Keccak-f[1600], the deployed permutation (`Spec.Evm.run`); the games run the verifier over the random permutation
@@ -51,8 +51,8 @@ theorem beNat_pair (a b : UInt8) : beNat [a, b] = 256 * 32 + 40 ↔ [a, b] = ([3
 
 /-- **The entry's checks**: the length, the claim's lengths `32, 40`, a zero `piop_key`. -/
 theorem entryOk_iff (d : Bytes) : entryOk Data.graph d = true ↔
-    d.length = 274 ∧ d.take 2 = [32, 40] ∧ ((d.drop 22).take 12).all (· == 0) = true := by
-  simp only [entryOk, Bool.and_eq_true, beq_iff_eq, show Data.graph.inputLen = 274 from rfl,
+    d.length = 322 ∧ d.take 2 = [32, 40] ∧ ((d.drop 22).take 12).all (· == 0) = true := by
+  simp only [entryOk, Bool.and_eq_true, beq_iff_eq, show Data.graph.inputLen = 322 from rfl,
     show Data.graph.keyLen = 32 from rfl, show Data.graph.msgLen = 40 from rfl]
   constructor
   · rintro ⟨⟨hl, h2⟩, hk⟩
@@ -73,12 +73,12 @@ theorem entryOk_iff (d : Bytes) : entryOk Data.graph d = true ↔
 /-- The deployed graph's run: the entry, the value required nonzero, the statement of the claims it packs. -/
 theorem contract_eq (d : Bytes) : Spec.Membership.contract d =
     if entryOk Data.graph d = true then
-      if W d 154 = 0 then none
+      if W d 156 = 0 then none
       else some (Frame.h40 Frame.statementTag (Frame.statementInput
         (Data.graph.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals Data.graph d) c))))
     else none := by
   have hz : Data.graph.zero = [] := rfl
-  have hn : Data.graph.nonzero = [154] := rfl
+  have hn : Data.graph.nonzero = [156] := rfl
   have hg : Data.graph.given = (0, 0) := rfl
   unfold Spec.Membership.contract Evm.run runWith
   by_cases he : entryOk Data.graph d = true
@@ -86,9 +86,9 @@ theorem contract_eq (d : Bytes) : Spec.Membership.contract d =
       Bool.and_true, Bool.false_or]
     simp only [Id.run_bind]
     have hv : (evalWith keccakPerm Data.graph d).run = vals Data.graph d := rfl
-    have hw' : wordAt (vals Data.graph d) 154 = W d 154 := (W_def _ _).symm
+    have hw' : wordAt (vals Data.graph d) 156 = W d 156 := (W_def _ _).symm
     rw [hv, hw']
-    by_cases hw : W d 154 = 0
+    by_cases hw : W d 156 = 0
     · simp [hw]
     · simp [hw, bytesAt, Frame.statementInput]
       rfl
@@ -97,23 +97,24 @@ theorem contract_eq (d : Bytes) : Spec.Membership.contract d =
 
 /-! ## The verifier, unfolded -/
 
-/-- The commitments the input names: `W`'s and `T`'s roots. -/
+/-- The commitments the input names: `W`'s and `T`'s roots and answers. -/
 def commitmentsOf (d : Bytes) : Commitments :=
-  ⟨⟨Spec.LeanPcs.digestOfBytes ((d.drop 74).take 40)⟩, ⟨Spec.LeanPcs.digestOfBytes ((d.drop 114).take 40)⟩⟩
+  ⟨⟨Spec.LeanPcs.digestOfBytes ((d.drop 74).take 40), scalarAt d 114⟩,
+    ⟨Spec.LeanPcs.digestOfBytes ((d.drop 138).take 40), scalarAt d 178⟩⟩
 
-theorem wellFormed_iff {d : Bytes} (hlen : d.length = 274) :
+theorem wellFormed_iff {d : Bytes} (hlen : d.length = 322) :
     (stmtOf d).wellFormed = ((d.drop 22).take 12).all (· == 0) := by
   simp [stmtOf, parseInput, Statement.wellFormed, hlen, List.drop_take, List.drop_drop]
 
 /-- **The verifier**: the entry's checks, then the statement of `claimsAt`'s claims on the input's commitments. -/
 theorem verifyFrame_eq (d : Bytes) : verifyFrame d =
-    if d.length = 274 ∧ d.take 2 = [32, 40] ∧ ((d.drop 22).take 12).all (· == 0) = true then
+    if d.length = 322 ∧ d.take 2 = [32, 40] ∧ ((d.drop 22).take 12).all (· == 0) = true then
       (claimsAt 22 (leafVals d).words (leafVals d).α (leafVals d).s (leafVals d).t (leafVals d).r (leafVals d).x
         (leafVals d).c (leafVals d).sum (leafVals d).nU (leafVals d).nV).map fun cl ↦
           Frame.pcsStatement (cl.pcsClaims Data.indexCommitment (commitmentsOf d))
     else none := by
   unfold verifyFrame verifyFrameWith verifyFrameAt verifyFrameBy
-  by_cases hlen : d.length = 274
+  by_cases hlen : d.length = 322
   swap
   · simp [hlen, inputLen]
   by_cases h2 : d.take 2 = [32, 40]
@@ -129,7 +130,7 @@ theorem verifyFrame_eq (d : Bytes) : verifyFrame d =
   simp only [hk, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Id.run_bind]
   rw [reduce_eq]
   have h0 : halvesRoot (rootAt d 74) = some ((d.drop 74).take 40) := halvesRoot_rootHalves (by simp [hlen])
-  have h1 : halvesRoot (rootAt d 114) = some ((d.drop 114).take 40) := halvesRoot_rootHalves (by simp [hlen])
+  have h1 : halvesRoot (rootAt d 138) = some ((d.drop 138).take 40) := halvesRoot_rootHalves (by simp [hlen])
   rcases claimsAt 22 (leafVals d).words (leafVals d).α (leafVals d).s (leafVals d).t (leafVals d).r (leafVals d).x
     (leafVals d).c (leafVals d).sum (leafVals d).nU (leafVals d).nV with _ | cl
   · rfl
@@ -145,61 +146,52 @@ theorem drop_wordBytes {d : Bytes} {i : Nat} (h : isWord nodesL i = true) :
     (wordBytes (wordValue d (vals Data.graph d) (.node i))).drop 8 = elementBytes (V d i) := by
   rw [wordValue_node, ofE_V replayable d h, wordBytes_ofE, List.drop_left' (by simp)]
 
-/-- **A claim's packed bytes** are the verifier's claim's: its point and value at word nodes, its root words the
-commitment's bytes, the root tail's low 24 bytes replaced by the first coordinate's. -/
+/-- **A claim's packed bytes** are the verifier's claim's: its point and value at word nodes, its root and answer
+words the commitment's bytes. -/
 theorem claimBytes_eq {d : Bytes} (c : Evm.Claim) (pts : List Nat) (v : Nat) (hp : c.point = pts.map .node)
     (hv : c.value = .node v) (hw : ∀ i ∈ v :: pts, isWord nodesL i = true) (on : Spec.LeanPcs.Commitment)
-    (hroot : ∀ x : E, wordBytes (wordValue d (vals Data.graph d) c.rootHead) ++
-      wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) ||| ofE x) = on.bytes ++ elementBytes x)
+    (hroot : wordBytes (wordValue d (vals Data.graph d) c.rootHead) ++
+      wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) |||
+          wordValue d (vals Data.graph d) c.ood) = on.bytes)
     (cl : Spec.Membership.Claim) (hcp : pts.map (V d) = cl.point) (hcv : V d v = cl.value) :
     claimBytes d (vals Data.graph d) c = cl.bytes on := by
   obtain ⟨clp, clv⟩ := cl
   subst hcp hcv
-  set es : List Nat := pts ++ [v]
-  have hes : pts.map Word.node ++ [Word.node v] = es.map .node := by simp [es]
-  have hwe : ∀ i ∈ es, isWord nodesL i = true := fun i hi ↦ by
-    rcases List.mem_append.mp hi with hi | hi
-    · exact hw i (List.mem_cons_of_mem _ hi)
-    · rw [List.mem_singleton.mp hi]; exact hw v List.mem_cons_self
-  obtain ⟨e0, es', hes'⟩ : ∃ e0 es', es = e0 :: es' := by
-    rcases hc : es with _ | ⟨e0, es'⟩
-    · simp [es] at hc
-    · exact ⟨e0, es', rfl⟩
-  have hflat : (es.map (V d)).flatMap elementBytes = (pts.map (V d)).flatMap elementBytes ++ elementBytes (V d v) := by
-    simp [es, List.flatMap_append]
-  have hhead : wordValue d (vals Data.graph d) ((es.map Word.node).headD (.const 0)) = ofE (V d e0) := by
-    rw [hes', List.map_cons, List.headD_cons, wordValue_node, ofE_V replayable d (hwe e0 (by rw [hes']; simp))]
-  have htail : ((es.map Word.node).tail).flatMap (fun x ↦ (wordBytes (wordValue d (vals Data.graph d) x)).drop 8) =
-      (es'.map (V d)).flatMap elementBytes := by
-    rw [hes', List.map_cons, List.tail_cons, List.flatMap_map, List.flatMap_map]
-    exact List.flatMap_congr fun i hi ↦ drop_wordBytes (hwe i (by rw [hes']; exact List.mem_cons_of_mem _ hi))
+  have hpts : ((pts.map Word.node) ++ [Word.node v]).flatMap
+      (fun x ↦ (wordBytes (wordValue d (vals Data.graph d) x)).drop 8) =
+      (pts.map (V d)).flatMap elementBytes ++ elementBytes (V d v) := by
+    rw [List.flatMap_append, List.flatMap_map, List.flatMap_map]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    rw [drop_wordBytes (hw v List.mem_cons_self)]
+    congr 1
+    exact List.flatMap_congr fun i hi ↦ drop_wordBytes (hw i (List.mem_cons_of_mem _ hi))
+  have hroot' : ∀ rest, wordBytes (wordValue d (vals Data.graph d) c.rootHead) ++
+      (wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) |||
+          wordValue d (vals Data.graph d) c.ood) ++ rest) =
+        on.bytes ++ rest := fun rest ↦ by rw [← List.append_assoc, hroot]
   simp only [claimBytes, Spec.Membership.Claim.bytes, Spec.LeanPcs.claimBytes, hp, hv, List.length_map]
-  rw [hes, hhead, htail, List.append_assoc, List.append_assoc, ← List.append_assoc (wordBytes _), hroot,
-    List.append_assoc, ← List.flatMap_cons (f := elementBytes), ← List.map_cons (f := V d), ← hes', hflat]
-  simp only [Spec.LeanPcs.Commitment.bytes, List.append_assoc]
+  simp only [List.append_assoc]
+  rw [hroot', hpts]
   rfl
 
-/-- The index commitment's root, as the contract holds it: two words, the second its last 8 bytes then zeros. -/
+/-- The index commitment's root and answer, as the contract holds them: two words. -/
 def idxHead : Nat := 0xb7419357c93db1ec3f4ebcd41b116dc8f21acf7dd0184f1d1fb8ae56a7cf0d04
 
-def idxTail : Nat := 0x00ff907227dc969b000000000000000000000000000000000000000000000000
+def idxTail : Nat := 0x00ff907227dc969b6cc9c820e6183980343efafec4aa831fcc8bef21a91bfe54
 
-/-- The index root's tail word's 32 bytes: its last 8 bytes, then zeros. -/
-def idxTailBytes : Bytes := (Data.indexCommitment.bytes.drop 32) ++ List.replicate 24 0
-
-theorem idx_words : wordBytes (idxHead % wordModulus) ++ idxTailBytes.take 8 = Data.indexCommitment.bytes ∧
-    idxTail % wordModulus = beNat idxTailBytes ∧ idxTailBytes.length = 32 := by
+theorem idx_bytes_words : wordBytes (idxHead % wordModulus) ++
+    wordBytes ((idxTail % wordModulus >>> 192 <<< 192) ||| idxTail % wordModulus) = Data.indexCommitment.bytes := by
   decide +kernel
 
 theorem wordValue_const (d : Bytes) (vs : Array Value) (w : Nat) : wordValue d vs (.const w) = w % wordModulus :=
   rfl
 
-/-- The index claim's root words are the index commitment's bytes, the first coordinate's after them. -/
-theorem idx_bytes (d : Bytes) (vs : Array Value) (x : E) : wordBytes (wordValue d vs (.const idxHead)) ++
-    wordBytes ((wordValue d vs (.const idxTail) >>> 192 <<< 192) ||| ofE x) =
-      Data.indexCommitment.bytes ++ elementBytes x := by
-  obtain ⟨h1, h2, h3⟩ := idx_words
-  rw [wordValue_const, wordValue_const, h2, wordBytes_tail h3, ← List.append_assoc, h1]
+/-- The index claim's root words are the index commitment's bytes. -/
+theorem idx_bytes (d : Bytes) (vs : Array Value) : wordBytes (wordValue d vs (.const idxHead)) ++
+    wordBytes ((wordValue d vs (.const idxTail) >>> 192 <<< 192) ||| wordValue d vs (.const idxTail)) =
+      Data.indexCommitment.bytes := by
+  rw [wordValue_const, wordValue_const]
+  exact idx_bytes_words
 
 /-- The claims' points and values are word nodes. -/
 theorem words_isWord (o : Out) (ho : reduceIds = some o) :
@@ -211,20 +203,20 @@ theorem words_isWord (o : Out) (ho : reduceIds = some o) :
   simp only [Bool.and_eq_true, List.all_eq_true] at e
   exact ⟨e.1.1, e.1.2, e.2⟩
 
-/-- **The graph's claims**: their roots, and the program's points and values. -/
+/-- **The graph's claims**: their roots and answers, and the program's points and values. -/
 theorem graph_claims (o : Out) (h : outClaims o = Data.graph.claims.map fun c ↦ (c.point, c.value)) :
-    Data.graph.claims = [⟨.calldata 74, .calldata 106, o.wPt.map .node, .node o.wVal⟩,
-      ⟨.const idxHead, .const idxTail, o.fPt.map .node, .node o.fVal⟩,
-      ⟨.calldata 114, .calldata 146, o.cPt.map .node, .node o.cVal⟩] := by
-  have hh : Data.graph.claims.map (fun c ↦ (c.rootHead, c.rootTail)) =
-      [(.calldata 74, .calldata 106), (.const idxHead, .const idxTail), (.calldata 114, .calldata 146)] := by
-    decide +kernel
+    Data.graph.claims = [⟨.calldata 74, .calldata 106, .node 10, o.wPt.map .node, .node o.wVal⟩,
+      ⟨.const idxHead, .const idxTail, .const idxTail, o.fPt.map .node, .node o.fVal⟩,
+      ⟨.calldata 138, .calldata 170, .node 15, o.cPt.map .node, .node o.cVal⟩] := by
+  have hh : Data.graph.claims.map (fun c ↦ (c.rootHead, c.rootTail, c.ood)) =
+      [(.calldata 74, .calldata 106, .node 10), (.const idxHead, .const idxTail, .const idxTail),
+        (.calldata 138, .calldata 170, .node 15)] := by decide +kernel
   generalize Data.graph.claims = l at h hh ⊢
-  rcases l with _ | ⟨⟨a0, b0, p0, v0⟩, _ | ⟨⟨a1, b1, p1, v1⟩, _ | ⟨⟨a2, b2, p2, v2⟩, _ | ⟨c3, l⟩⟩⟩⟩ <;>
+  rcases l with _ | ⟨⟨a0, b0, o0, p0, v0⟩, _ | ⟨⟨a1, b1, o1, p1, v1⟩, _ | ⟨⟨a2, b2, o2, p2, v2⟩, _ | ⟨c3, l⟩⟩⟩⟩ <;>
     simp only [outClaims, List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, reduceCtorEq, and_false,
       and_true] at h hh ⊢
   obtain ⟨⟨hp0, hv0⟩, ⟨hp1, hv1⟩, ⟨hp2, hv2⟩⟩ := h
-  obtain ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩ := hh
+  obtain ⟨⟨rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl⟩⟩ := hh
   subst hp0 hv0 hp1 hv1 hp2 hv2
   exact ⟨rfl, rfl, rfl⟩
 
@@ -234,15 +226,17 @@ theorem graph_claims (o : Out) (h : outClaims o = Data.graph.claims.map fun c �
 theorem reduceIds_some : ∃ o, reduceIds = some o ∧ outClaims o = Data.graph.claims.map fun c ↦ (c.point, c.value) :=
   Option.map_eq_some_iff.mp reduceIds_eq
 
-/-- The graph's root words of a claim: the root's 40 bytes, then the first coordinate's 24. -/
-theorem root_words {d : Bytes} (hlen : d.length = 274) {o : Nat} (ho : o + 64 ≤ 274) (x : E) :
+/-- The graph's root words of a claim: the root's 40 bytes, then the answer's 24. -/
+theorem root_words {d : Bytes} (hlen : d.length = 322) {o : Nat} (ho : o + 64 ≤ 322) {k : Nat} (x : E)
+    (hk : W d k = ofE x) :
     wordBytes (wordValue d (vals Data.graph d) (.calldata o)) ++
-      wordBytes ((wordValue d (vals Data.graph d) (.calldata (o + 32)) >>> 192 <<< 192) ||| ofE x) =
-        (⟨Spec.LeanPcs.digestOfBytes ((d.drop o).take 40)⟩ : Spec.LeanPcs.Commitment).bytes ++ elementBytes x := by
+      wordBytes ((wordValue d (vals Data.graph d) (.calldata (o + 32)) >>> 192 <<< 192) |||
+          wordValue d (vals Data.graph d) (.node k)) =
+        (⟨Spec.LeanPcs.digestOfBytes ((d.drop o).take 40), x⟩ : Spec.LeanPcs.Commitment).bytes := by
   simp only [wordValue, Spec.LeanPcs.Commitment.bytes]
-  rw [wordBytes_beNat (length_bytesAt _ _ _), wordBytes_tail (length_bytesAt _ _ _),
-    digestBytes_digestOfBytes (by simp [hlen]; omega), bytesAt_eq (by omega), bytesAt_eq (by omega),
-    ← List.append_assoc]
+  rw [← W_def, hk, wordBytes_beNat (length_bytesAt _ _ _),
+    wordBytes_tail (length_bytesAt _ _ _), digestBytes_digestOfBytes (by simp [hlen]; omega),
+    bytesAt_eq (by omega), bytesAt_eq (by omega), ← List.append_assoc]
   congr 1
   rw [List.take_take, show min 8 32 = 8 from rfl, show (40 : Nat) = 32 + 8 from rfl, List.take_add, List.drop_drop,
     Nat.add_comm]
@@ -252,17 +246,17 @@ theorem root_words {d : Bytes} (hlen : d.length = 274) {o : Nat} (ho : o + 64 �
 theorem contract_eq_verifyFrame (d : Bytes) : Spec.Membership.contract d = verifyFrame d := by
   rw [contract_eq, verifyFrame_eq]
   simp only [entryOk_iff]
-  by_cases h : d.length = 274 ∧ d.take 2 = [32, 40] ∧ ((d.drop 22).take 12).all (· == 0) = true
+  by_cases h : d.length = 322 ∧ d.take 2 = [32, 40] ∧ ((d.drop 22).take 12).all (· == 0) = true
   swap
   · simp only [h, ↓reduceIte]
   simp only [h, and_self, ↓reduceIte]
   obtain ⟨hlen, h2, -⟩ := h
   have hI := leafOK hlen h2
-  have hcheck : checkId = some 154 := by
+  have hcheck : checkId = some 156 := by
     obtain ⟨c, hc, e⟩ := Option.map_eq_some_iff.mp checkId_eq
-    rw [hc, List.singleton_inj.mp (e.trans (rfl : Data.graph.nonzero = [154]))]
-  have hchk : V d 154 = checkVal (leafVals d) := checkId_spec (data := d) _ hI 154 hcheck
-  have h156 : W d 154 = ofE (V d 154) := ofE_V replayable d (by decide +kernel)
+    rw [hc, List.singleton_inj.mp (e.trans (rfl : Data.graph.nonzero = [156]))]
+  have hchk : V d 156 = checkVal (leafVals d) := checkId_spec (data := d) _ hI 156 hcheck
+  have h156 : W d 156 = ofE (V d 156) := ofE_V replayable d (by decide +kernel)
   simp only [claimsAt_eq, h156, hchk, ofE_zero_iff]
   by_cases hz : checkVal (leafVals d) = 0
   · simp only [hz, ↓reduceIte, Option.map_none]
@@ -270,12 +264,16 @@ theorem contract_eq_verifyFrame (d : Bytes) : Spec.Membership.contract d = verif
   obtain ⟨o, ho, hout⟩ := reduceIds_some
   obtain ⟨hw1, hw2, hf1, hf2, hc1, hc2⟩ := reduceIds_spec (data := d) (leafVals d) hI hz o ho
   have hwords := words_isWord o ho
-  have e1 := claimBytes_eq ⟨.calldata 74, .calldata 106, o.wPt.map .node, .node o.wVal⟩ o.wPt o.wVal rfl rfl
-    hwords.1 (commitmentsOf d).witness (root_words (o := 74) hlen (by norm_num)) _ hw1 hw2
-  have e2 := claimBytes_eq ⟨.const idxHead, .const idxTail, o.fPt.map .node, .node o.fVal⟩ o.fPt o.fVal rfl rfl
-    hwords.2.1 Data.indexCommitment (idx_bytes d (vals Data.graph d)) _ hf1 hf2
-  have e3 := claimBytes_eq ⟨.calldata 114, .calldata 146, o.cPt.map .node, .node o.cVal⟩ o.cPt o.cVal rfl rfl
-    hwords.2.2 (commitmentsOf d).table (root_words (o := 114) hlen (by norm_num)) _ hc1 hc2
+  have e1 := claimBytes_eq ⟨.calldata 74, .calldata 106, .node 10, o.wPt.map .node, .node o.wVal⟩ o.wPt o.wVal rfl
+    rfl hwords.1 (commitmentsOf d).witness (root_words (o := 74) (k := 10) hlen (by norm_num) (scalarAt d 114)
+      (by rw [ofE_V replayable d (by decide +kernel), V_scalar hlen (o := 114) (by decide +kernel) (by omega)])) _ hw1
+      hw2
+  have e2 := claimBytes_eq ⟨.const idxHead, .const idxTail, .const idxTail, o.fPt.map .node, .node o.fVal⟩ o.fPt
+    o.fVal rfl rfl hwords.2.1 Data.indexCommitment (idx_bytes d (vals Data.graph d)) _ hf1 hf2
+  have e3 := claimBytes_eq ⟨.calldata 138, .calldata 170, .node 15, o.cPt.map .node, .node o.cVal⟩ o.cPt o.cVal rfl
+    rfl hwords.2.2 (commitmentsOf d).table (root_words (o := 138) (k := 15) hlen (by norm_num) (scalarAt d 178)
+      (by rw [ofE_V replayable d (by decide +kernel), V_scalar hlen (o := 178) (by decide +kernel) (by omega)])) _ hc1
+      hc2
   rw [Frame.pcsStatement_eq, graph_claims o hout]
   simp only [List.map_cons, List.map_nil, Claims.pcsClaims]
   rw [e1, e2, e3]

@@ -20,6 +20,10 @@ proof of work (`grindError`), an opening whose challenges are in a set `B` is as
 of the challenges of the ideal opening (`StopView`) being in `B`. A view of the ideal challenges
 is completed by good ones with probability at least `1 - goodError`
 (`idealOpening_not_goodStop_le`).
+
+The set of challenges compared holds at every out-of-domain point that the layout does not admit
+(`ZkLayout.oodOk`), since good challenges have an admitted one (`ZkLayoutFacts.oodOk_of_good`): such
+points are paid for in `goodError`.
 -/
 
 @[expose] public section
@@ -46,7 +50,7 @@ as likely, after any draw of the environment's choice. -/
 theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     {event₁ event₂ : (choice : EnvChoice L) → GHistory choice.n → GameState choice.n →
       Prop}
-    (h : ∀ (choice : EnvChoice L) (masks : Vector K (2 ^ (choice.n + 2)))
+    (h : ∀ (choice : EnvChoice L) (masks : List (Vector K (2 ^ (choice.n + 2))))
       (τ : GHistory choice.n) (g : GameState choice.n),
       (gameStrategy L (pick choice.n choice.data) choice.logInvRate masks).Follows τ () →
         event₁ choice τ g → event₂ choice τ g)
@@ -76,9 +80,10 @@ theorem everBad_le [ZkLayoutFacts L] [ZkLayoutRare L] : EverBadLe L := by
   intro env Q hD
   rw [turnsBad_eq_runHas]
   refine (prEvent_runHas_mono (realPick L) (fun choice masks τ g _ h ↦ ?_) _).trans
-    ((run_le_ideal hD (fun n logInvRate p c ↦ ¬goodStop L n logInvRate p c)
-      (ENNReal.ofReal (goodError L)) fun n logInvRate hvalid p hp queries hqueries ↦
-        idealOpening_not_goodStop_le hvalid p hp queries hqueries).trans ?_)
+    ((run_le_ideal hD (fun n logInvRate p z' c ↦ ¬goodStop L n logInvRate p z' c)
+      (ENNReal.ofReal (goodError L)) (fun n logInvRate hvalid choose hchoose queries hqueries ↦
+        idealOpening_not_goodStop_le hvalid choose hchoose queries hqueries)
+      fun _ _ _ _ _ hz ⟨_, _, hg⟩ ↦ hz (ZkLayoutFacts.oodOk_of_good hg)).trans ?_)
   · rcases everBad_gBad h with h | h
     · exact .inl h
     · exact .inr (.inl h)

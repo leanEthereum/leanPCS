@@ -44,9 +44,12 @@ noncomputable def leanPcsLayout : ZkLayout where
   hides := Spec.LeanPcs.Zk.hides
   value data p := evalWords data p.toList
   rowBlock := List.take 17
-  good n logInvRate p c := LeanPcs.Zk.good n logInvRate p c
-  goodError := 15 / 2 ^ 192
+  oodOk _ := True
+  good n logInvRate p z c := LeanPcs.Zk.good n logInvRate p z c
+  goodError := 69 / 2 ^ 192 + 1024 / 2 ^ 256
+  leafError := 2 ^ 36 / 2 ^ 192
   goodError_nonneg := by positivity
+  leafError_nonneg := by positivity
 
 section Facts
 
@@ -58,56 +61,73 @@ instance leanPcs_facts : ZkLayoutFacts leanPcsLayout where
   existsHiding {n _} hv := ⟨LeanPcs.Zk.hidingPoint n, LeanPcs.Zk.hides_hidingPoint (by
     have := hv.2; simp only [Zk.minVariables] at this; omega)⟩
   existsData _ p hp value := LeanPcs.Zk.algFacts'.existsData _ p hp value
-  cancel hv p coins hgood data hdata := by
-    obtain ⟨masks, h⟩ := LeanPcs.Zk.algFacts'.cancel _ _ hv p coins hgood data hdata
+  existsOodMask hv z hlen hall data := LeanPcs.Zk.algFacts'.existsOodMask _ _ hv z hlen hall data
+  cancel hv p z coins hgood data hdata := by
+    obtain ⟨masks, h⟩ := LeanPcs.Zk.algFacts'.cancel _ _ hv p z coins hgood data hdata
     exact ⟨masks, h⟩
-  moveBlock hv p coins leaf hgood hleaf hq block hblock := by
+  moveBlock hv p z coins leaf hgood hleaf hq block hblock := by
     obtain ⟨masks, h, hb⟩ :=
-      LeanPcs.Zk.algFacts'.moveBlock _ _ hv p coins leaf hgood hleaf hq block hblock
+      LeanPcs.Zk.algFacts'.moveBlock _ _ hv p z coins leaf hgood hleaf hq block hblock
     exact ⟨masks, h, hb⟩
   freeRows hv x hx := LeanPcs.Zk.free_family hv x hx
-  firstMessage hv p hp c := LeanPcs.Zk.exists_masks_firstMessage hv p hp c
+  oodOk_of_good _ := trivial
+  firstMessage hv p z hlen hood _ ε hε c := LeanPcs.Zk.exists_masks_firstMessage hv p z hlen hood ε hε c
 
 /-- **Two planted leaves of leanPCS's layout are equal rarely** (`LeanPcs.Zk.plantedCollide_le`). -/
 instance leanPcs_m2 : ZkLayoutM2 leanPcsLayout where
   plantedCollide hv data := LeanPcs.Zk.plantedCollide_le hv data
 
 /-- `goodStop` of leanPCS's layout is leanPCS's. -/
-theorem goodStop_iff {n logInvRate : Nat} {p : Vector E n} {c : Level0Coins} :
-    goodStop leanPcsLayout n logInvRate p c ↔ LeanPcs.Zk.goodStop n logInvRate p c := Iff.rfl
+theorem goodStop_iff {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins} :
+    goodStop leanPcsLayout n logInvRate p z c ↔ LeanPcs.Zk.goodStop n logInvRate p z c := Iff.rfl
 
 /-- **A view in the layout's `LeafOpen` is in leanPCS's**: good challenges that are no more good
-with a leaf among their positions have too many positions (`LeanPcs.Zk.good_queries`). -/
-theorem leafOpen_leanPcs {n logInvRate : Nat} {p : Vector E n} {c : Level0Coins}
-    (h : LeafOpen leanPcsLayout n logInvRate p c) : LeanPcs.Zk.LeafOpen n logInvRate p c := by
-  rcases h with h | ⟨coins, hcomp, hgood, leaf, -, h⟩
+with a leaf among their positions have a lane of the leaves (`LeanPcs.Zk.good_queries`). -/
+theorem leafOpen_leanPcs {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
+    (h : LeafOpen leanPcsLayout n logInvRate p z c) : LeanPcs.Zk.LeafOpen n logInvRate p z c := by
+  rcases h with h | ⟨coins, hcomp, hgood, leaf, hleaf, h⟩
   · exact .inl h
-  · refine .inr fun hlen ↦ h ?_
-    have hq : coins.queries = c.queries := hcomp.1
-    have hl : (LeanPcs.Zk.otherRows (n - 4 + logInvRate) leaf coins.queries).length ≤
-        coins.queries.length := List.length_filter_le _ _
-    exact LeanPcs.Zk.good_queries (logInvRate := logInvRate) (coins := coins) hgood
-      (leaf :: LeanPcs.Zk.otherRows (n - 4 + logInvRate) leaf coins.queries)
-      (by simp only [List.length_cons]; rw [← hq] at hlen; omega)
+  · refine .inr ?_
+    have hq : coins.queries = c.queries := hcomp.2.1
+    by_cases hlen : c.queries.length + 3 ≤ 2 ^ LeanPcs.Zk.lowBits
+    · refine .inr ⟨leaf, hleaf, ?_⟩
+      rcases h with h | h
+      · exact .inl (Classical.byContradiction fun hz ↦ h
+          (LeanPcs.Zk.good_queries (logInvRate := logInvRate) (coins := coins) hgood [leaf]
+              (by simp [LeanPcs.Zk.lowBits]) hz))
+      · refine .inr (Classical.byContradiction fun hz ↦ h ?_)
+        have hl : (LeanPcs.Zk.otherRows (n - 4 + logInvRate) leaf coins.queries).length ≤
+            coins.queries.length := List.length_filter_le _ _
+        exact LeanPcs.Zk.good_queries (logInvRate := logInvRate) (coins := coins) hgood
+          (leaf :: LeanPcs.Zk.otherRows (n - 4 + logInvRate) leaf coins.queries)
+          (by simp only [List.length_cons]; rw [← hq] at hlen; omega) (by rw [hq]; exact hz)
+    · exact .inl hlen
 
 /-- The layout's `goodError` is leanPCS's. -/
 theorem goodError_eq : goodError leanPcsLayout = LeanPcs.Zk.goodError := by
-  show (((15 / 2 ^ 192 : ℚ)) : ℝ) = _
+  show (((69 / 2 ^ 192 + 1024 / 2 ^ 256 : ℚ)) : ℝ) = _
   unfold LeanPcs.Zk.goodError
+  push_cast
+  rfl
+
+/-- The layout's `leafError` is leanPCS's. -/
+theorem leafError_eq : leafError leanPcsLayout = LeanPcs.Zk.leafError := by
+  show (((2 ^ 36 / 2 ^ 192 : ℚ)) : ℝ) = _
+  unfold LeanPcs.Zk.leafError
   push_cast
   rfl
 
 /-- **The challenges of leanPCS's layout are good but rarely**: `LeanPcs.Zk`'s
 `idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le`. -/
 instance leanPcs_rare : ZkLayoutRare leanPcsLayout where
-  notGoodStop_le hv p hp queries hqueries := by
+  notGoodStop_le hv choose hchoose queries hqueries := by
     rw [goodError_eq]
-    exact LeanPcs.Zk.idealOpening_not_goodStop_le hv p hp queries hqueries
-  leafOpen_le hv p hp queries hqueries := by
-    rw [goodError_eq]
-    refine (prEvent_mono_of_support (LeanPcs.Zk.idealDraws queries) _ _
+    exact LeanPcs.Zk.idealOpening_not_goodStop_le hv choose hchoose queries hqueries
+  leafOpen_le hv choose hchoose queries hqueries := by
+    rw [goodError_eq, leafError_eq]
+    refine (prEvent_mono_of_support (LeanPcs.Zk.idealDraws choose queries) _ _
       fun y _ h ↦ ?_).trans
-      (LeanPcs.Zk.idealOpening_leafOpen_le hv p hp queries hqueries)
+      (LeanPcs.Zk.idealOpening_leafOpen_le hv choose hchoose queries hqueries)
     obtain ⟨c, hs, hl⟩ := h
     exact ⟨c, hs, leafOpen_leanPcs hl⟩
 
@@ -138,9 +158,13 @@ theorem envOf_callsAtMost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
 
 /-- The honest commitment in leanPCS's layout is the statement's (`Prover.Zk.commitH`). -/
 theorem maskedCommitH_eq {M : Type → Type} [Monad M] (H : Bytes → M Digest320)
-    {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
-    maskedCommitH leanPcsLayout H logInvRate data masks = Prover.Zk.commitH H logInvRate data masks :=
-  rfl
+    (π : KeccakState → M KeccakState) {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
+    ∀ masks : List (Vector K (2 ^ (n + 2))),
+      maskedCommitH leanPcsLayout H π logInvRate data masks = Prover.Zk.commitH H π logInvRate data masks
+  | [] => rfl
+  | masks :: rest => by
+    simp only [maskedCommitH, Prover.Zk.commitH, maskedCommitH_eq H π logInvRate data rest]
+    rfl
 
 /-- **Hybrid `H1` of a distinguisher is that of its environment** (`romWorld_eq`). -/
 theorem romWorld_eq_romWorldE (distinguisher : ZeroKnowledgeDistinguisher) :

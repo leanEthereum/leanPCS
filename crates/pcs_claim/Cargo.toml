@@ -4,7 +4,7 @@ name = "pcs_claim"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "The EIP draft's PCS claims, leanPCS's: their encoding, their commitment (a WHIR root) and their opening, by leanPCS's own prover"
+description = "The EIP draft's PCS claims, leanPCS's: their encoding, their commitment (a WHIR root and an out-of-domain answer) and their opening, by leanPCS's own prover"
 
 [lints]
 workspace = true
@@ -27,3 +27,5 @@ rand.workspace = true
 pcs.workspace = true
 fiat_shamir_prover.workspace = true
 primitives = { workspace = true, features = ["test-util"] }
+# leanVM's own leanPCS (`tests/leanvm_compat.rs`).
+leanvm_lean_pcs.workspace = true

@@ -33,10 +33,11 @@ opening's `2^31`, `setupCosts`; below `2^-119`), then from the log of the setups
 fresh answer in `PcsUse.stableBad`: `PcsUse.capBad_le`, `PcsUse.fresh_le` on their `2^41 + Q` calls). -/
 def setupBound (Q : Nat) : Rat := 1 / 2 ^ 119 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 318
 
-/-- **The chain's bound**: bad sets of at most `2^29 + 2^15` challenges a call (`Pi2.Sound.chainSum_le`: the rounds
-over two words a commitment, `2^29 + 2^14`; a leaf's start and the stream's answers), and the collisions. -/
+/-- **The chain's bound**: bad sets of at most `2^29 + 2^18` challenges a call (`Pi2.Sound.chainSum_le`: the rounds
+over two words a commitment, `2^29 + 2^14`; the out-of-domain events, `oodB` and `lateB`, below `2^17`; a leaf's start
+and the stream's answers), and the collisions. -/
 def chainBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 42) * (2 ^ 29 + 2 ^ 15) / 2 ^ 192 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 316
+  ((Q : Rat) + 2 ^ 42) * (2 ^ 29 + 2 ^ 18) / 2 ^ 192 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 316
 
 /-- **What the games must still bound**, below `2^158` calls, at leanPCS's extractor. -/
 structure Needs (fold : Fold) (bad : BadSets) : Prop where
@@ -75,7 +76,7 @@ theorem bounds_le (fold : Fold) (Q : Nat) :
     rw [e]
     exact add_le_add (div_le_div_of_nonneg_right hYA (by positivity))
       (div_le_div_of_nonneg_right hY2 (by positivity))
-  have h1 : A * (2 ^ 29 + 2 ^ 15) / 2 ^ 192 ≤ A * pi2RoundError fold := by
+  have h1 : A * (2 ^ 29 + 2 ^ 18) / 2 ^ 192 ≤ A * pi2RoundError fold := by
     rw [mul_div_assoc]
     exact mul_le_mul_of_nonneg_left hr hA0
   have hmul : A * (pi2RoundError fold + 3 / 2 ^ 160) = A * pi2RoundError fold + 3 * A / 2 ^ 160 := by ring

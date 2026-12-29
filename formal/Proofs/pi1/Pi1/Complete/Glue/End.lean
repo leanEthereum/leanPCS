@@ -17,8 +17,8 @@ import LeanPcs.OpenPruned
 # The deterministic core
 
 The verifier's claims on the honest proof are the openings' (`claims_eq`): each a commitment's claim at the batch's
-point cut to its stack's variables, its value the committed words' multilinear extension there, on the root the
-stream carries (`claimOf_eq`). With the honest prover at `g` (`proveAt_eq`) and the verifier
+point cut to its stack's variables, its value the committed words' multilinear extension there, on the root and
+out-of-domain answer the stream carries (`claimOf_eq`). With the honest prover at `g` (`proveAt_eq`) and the verifier
 at `g` (`verifyWith_honest`): **`coreFacts_of_pieces`**, `CorePieces → CoreFacts Bad`.
 -/
 
@@ -59,14 +59,14 @@ theorem openingWith_fst {sh : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Commi
 theorem claimOf_eq {sh : Spec.LeanPcs.Shape} (hr : sh.logInvRate = 1) (c : Spec.LeanPcs.Prover.Committed sh) (point :
     List E)
     (hlen : sh.n ≤ point.length) (rb : Bytes) (hrb : Spec.LeanPcs.digestOfBytes rb = c.commitment.root) :
-    claimOf rb (point.take sh.n)
+    claimOf rb c.commitment.oodValue (point.take sh.n)
         (Spec.Verifier.multilinearEval (c.words.toArray.toList.map ofK) (point.take sh.n)) =
       Spec.LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)) := by
   obtain ⟨n, r⟩ := sh
   simp only at hr hlen
   subst hr
   have hp := toList_pointVector point hlen
-  have hc : (⟨Spec.LeanPcs.digestOfBytes rb⟩ : Spec.LeanPcs.Commitment) = c.commitment := by
+  have hc : (⟨Spec.LeanPcs.digestOfBytes rb, c.commitment.oodValue⟩ : Spec.LeanPcs.Commitment) = c.commitment := by
     rw [hrb]
   unfold claimOf Spec.LeanPcs.claimBytes Spec.LeanPcs.Prover.Committed.claimAt
   rw [hc]
@@ -118,7 +118,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
     {a1 a2 a3 : Bytes × Bytes} (h1 : Id.run (openingWith (permOf g) s.c1 point) = some a1)
     (h2 : Id.run (openingWith (permOf g) s.c2c point) = some a2)
     (h3 : Id.run (openingWith (permOf g) s.f point) = some a3) :
-    claims s.f.commitment ⟨s.out.roots, honestOpenings s.out s.stacks point, s.out.relations,
+    claims s.f.commitment ⟨s.out.roots, s.out.oods, honestOpenings s.out s.stacks point, s.out.relations,
         s.out.layouts.map fun (c, l) ↦ (c, l.vars)⟩ = [a1.1, a2.1, a3.1] := by
   obtain ⟨hlm, hlb, hh⟩ := traceOf_shape s.htrace
   have hord := P.order g deployment hD choice hV s

@@ -99,20 +99,6 @@ theorem card_kRest320 : Fintype.card Common.KRest320 = 2 ^ 768 := by
 theorem card_rateAns : Fintype.card RateAns = 2 ^ 1088 := by
   rw [Fintype.card_prod, PcsUse.card_digestBytes320, card_kRest320, ← pow_add]
 
-/- The enumeration of the byte vectors must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeVector in
-/-- **The rate answers of one digest part**: at most `2^768`, the digest part read by any injection. -/
-theorem ncard_fst_eq_le {β : Type} {f : Common.DigestBytes320 → β} (hf : Function.Injective f) (r : β) :
-    {a : RateAns | f a.1 = r}.ncard ≤ 2 ^ 768 := by
-  have hinj : Set.InjOn (fun a : RateAns ↦ a.2) {a | f a.1 = r} := fun a ha b hb hab ↦
-    Prod.ext (hf ((show f a.1 = r from ha).trans (show f b.1 = r from hb).symm)) hab
-  refine (Set.ncard_le_ncard_of_injOn _ (Set.mapsTo_univ _ _) hinj (Set.toFinite _)).trans (le_of_eq ?_)
-  rw [Set.ncard_univ, Nat.card_eq_fintype_card, card_kRest320]
-
-/-- **The rate answers of one state**: at most `2^768`, the state being the digest part. -/
-theorem ncard_stateOfA_eq_le (st : Spec.Bytes) : {a : RateAns | stateOfA a = st}.ncard ≤ 2 ^ 768 := by
-  simpa only [stateOfA_eq] using ncard_fst_eq_le (f := Vector.toList) (fun _ _ h ↦ Vector.toList_inj.mp h) st
-
 open Classical in
 /-- **A uniform digest and uniform rest and capacity fall in a set of at most `b` rate blocks with probability at
 most `b / 2^1088`.** -/

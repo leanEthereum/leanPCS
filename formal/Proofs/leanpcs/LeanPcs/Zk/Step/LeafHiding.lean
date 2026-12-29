@@ -70,8 +70,9 @@ theorem prEvent_pure_le_of_imp (P : Prop) (mx : ProbComp Prop) (h : P → ∀ b 
 /-! ## The bad histories -/
 
 /-- The script's moves of a history that an `announce` ends are those of the history before. -/
-theorem iopPart_concat_announce {n : Nat} (pre : GHistory n) (r : Option (Vector E n × E)) :
-    iopPart (pre ++ [⟨.announce, r⟩]) = iopPart pre := by
+theorem iopPart_concat_announce {n : Nat} (pre : GHistory n) (o : E)
+    (r : Option (Vector E n × E × List E)) :
+    iopPart (pre ++ [⟨.announce o, r⟩]) = iopPart pre := by
   rw [iopPart, List.filterMap_append]
   exact List.append_nil _
 

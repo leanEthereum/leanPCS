@@ -312,7 +312,7 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
       Spec.LeanPcs.Prover.Committed ⟨qv, Spec.Frame.logInvRate⟩) := do
     send reads
     let some wCom ← liftChan (Spec.LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
-    send (Spec.LeanPcs.digestBytes wCom.commitment.root)
+    send (Spec.LeanPcs.digestBytes wCom.commitment.root ++ Spec.Pi1.scalarBytes wCom.commitment.oodValue)
     let (alpha, gamma) ← samplePairWith π
     let gammas := at! (powers gamma (spec.maxGamma + 1))
     let hC := limbwise (coefficientsK mm 0) (hValues c w alpha gammas)
@@ -321,7 +321,7 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
     let some qCom ← liftChan (Spec.LeanPcs.Prover.commit π ⟨qv, Spec.Frame.logInvRate⟩
         (stackOf qv (quotientWords mm hC qC)))
       | failure
-    send (Spec.LeanPcs.digestBytes qCom.commitment.root)
+    send (Spec.LeanPcs.digestBytes qCom.commitment.root ++ Spec.Pi1.scalarBytes qCom.commitment.oodValue)
     let t ← sampleWith π
     foldStage π ⟨spec, publicScalars spec claim reads, alpha, gamma, t⟩ spec.fold
       ⟨mm, c.logRow, wWords, sWords, digits t mm⟩

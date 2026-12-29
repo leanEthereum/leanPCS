@@ -83,7 +83,7 @@ def Dump.programIv (d : Dump) : Bytes := Test.unhex ((d.field "program_iv").head
 
 /-- The setup commitment. -/
 def Dump.setup (d : Dump) : Spec.LeanPcs.Commitment :=
-  ⟨Spec.LeanPcs.digestOfBytes (Test.unhex ((d.field "setup_root").headD ""))⟩
+  ⟨Spec.LeanPcs.digestOfBytes (Test.unhex ((d.field "setup_root").headD "")), hexE ((d.field "setup_ood").headD "")⟩
 
 /-- **An instruction** from its sixteen slots (`KeccakVm.encodeSlots`' inverse on encodings; checked by the caller). -/
 def decodeInstr (s : Nat → K) : KeccakVm.Instr :=

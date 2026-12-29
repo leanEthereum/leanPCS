@@ -37,17 +37,16 @@ public import LeanPcs.Common.Probability
 public import Base.Keccak.Bytes
 
 /-!
-# Costs, counts and births
+# Keccak-256 runs of a transcript, and costs
 
-What the chains' proofs share (the PIOPs' chains are the chain sponge's, `PcsUse.TranscriptChain`):
-
-* the query costs of composed computations (`cost_bind`, `cost_mapM`, …);
-* counting: a predicate's elements (`card_filter_or`, `card_filter_mono`, `card_exists_le`) and a set's
-  (`ncard_mono`, `ncard_or_le`, `ncard_exists_mem_le`);
-* a fresh bad answer is monotone in the bad set and the transcript (`freshBad_mono`, `freshBad_of_take`);
-* a message's first answer (`Born`): a message answered at the end was born at some step (`born_of_answer`), its
-  answer the transcript's from then on (`born_answer`, `born_answer_le`, `born_mem`), and no bad answer at its birth
-  (`not_bad_of_born`).
+Keccak-256 sponges over the permutation (leanPCS's out-of-domain coordinates; the PIOPs' chains are the chain sponge's,
+`PcsUse.TranscriptChain`): their 32-byte digests and a digest's last 24 bytes read as a challenge (`chalOfDigest`,
+`stateOf`, `chalOf`). A Keccak-256 call computed in a game is
+a run of its transcript (`KRun`, `always_recorded_keccak`); the bad states and answers are few (`card_chalOf_eq_le`,
+`card_stateOf_eq_le`, `card_stateBad_le`); a message's first answer (`Born`); a fresh bad answer is monotone in the bad
+set and the transcript (`freshBad_mono`, `freshBad_of_take`). Off a bad set holding `stateBad` and `keccakBad`, the
+chain's messages are born in order (`born_before`), and a state finds the message it is the answer of (`prevOf_eq`).
+And the query costs of composed computations (`cost_bind`, `cost_mapM`, …).
 -/
 
 @[expose] public section
@@ -146,10 +145,62 @@ theorem cost_mapM {α β : Type} (f : α → Rpm.Comp β) {b : ℕ} :
 
 end
 
-/-! ## Counting -/
+/-! ## Challenges -/
+
+section
+open Spec Spec.Field Spec.Keccak LeanPcs.Protocol
+open Security.Frame (recorded)
+open PcsUse (Always)
+/-- The challenge of a Keccak-256 digest: its last 24 bytes. -/
+def chalOfDigest (h : Digest256) : E := elementOfBytes ((digestBytes h).drop 8)
+
+end
+
+/-! ## Keccak-256 runs -/
+
+section
+open Spec Spec.Field Spec.Keccak LeanPcs.Protocol
+open Security.Frame (recorded)
+open PcsUse (Always)
+open LeanPcs (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
+/-- **A Keccak-256 run of the transcript**: the sponge run of `x` with the suffix byte, its 320-bit answer `d`. -/
+def KRun (T : LeanPcs.PermutationTranscript) (x : Bytes) (d : Digest320) : Prop :=
+  ∃ t, PcsUse.RunIn (PcsUse.FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.keccakTag])) t ∧
+    d = LeanPcs.pcsKit.digest.symm t.1.1
+
+theorem KRun.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x : Bytes} {d : Digest320}
+    (hr : KRun T x d) : KRun T' x d :=
+  let ⟨t, ht, he⟩ := hr
+  ⟨t, ht.mono fun _ hp ↦ PcsUse.FwdIn.mono h hp, he⟩
+
+/-- The chain state of an answer: its Keccak-256 digest's 32 bytes. -/
+def stateOf (d : Digest320) : Bytes := digestBytes (LeanPcs.truncate256 d)
+
+/-- The challenge of an answer: its state's last 24 bytes. -/
+def chalOf (d : Digest320) : E := chalOfDigest (LeanPcs.truncate256 d)
+
+/-- A Keccak-256 call computed in a game is a run of its transcript. -/
+theorem always_recorded_keccak (x : Bytes) :
+    Always (recorded (Keccak.keccak256With Rpm.queryPermutation x)) fun p ↦
+      ∃ d, KRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = LeanPcs.truncate256 d :=
+  (PcsUse.always_recorded_keccak256With x).mono fun _ ⟨t, ht, he⟩ ↦ ⟨_, ⟨t, ht, rfl⟩, he⟩
+
+end
+
+/-! ## Bad states and answers -/
 
 section
 attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
+open Spec Spec.Field Spec.Keccak LeanPcs.Protocol
+open PcsUse (Evals BadSet)
+open Spec.LeanPcs (Digest320)
+/-- **The Keccak-256 evaluation of `H` whose chain state is `st`**, the first found. -/
+def prevOf (H : Evals) (st : Bytes) : Option (Bytes × Digest320) :=
+  H.find? fun p ↦ p.1.getLast? == some LeanPcs.keccakTag && stateOf p.2 == st
+
+/-- **A state used before it is drawn.** -/
+def stateBad : BadSet := fun H m d ↦ (∃ p ∈ H, p.1.take 32 = stateOf d) ∨ m.take 32 = stateOf d
 
 /-- The count of `p ∨ q` is at most the counts of `p` and of `q` added. -/
 theorem card_filter_or {α : Type} [Fintype α] [DecidableEq α] (p q : α → Prop) [DecidablePred p] [DecidablePred q] :
@@ -181,41 +232,70 @@ theorem card_exists_le {ι α : Type} [Fintype α] [DecidableEq α] (C : Set ι)
     _ = hC.toFinset.card * b := by rw [Finset.sum_const, smul_eq_mul]
     _ ≤ n * b := Nat.mul_le_mul_right _ (by rw [← Set.ncard_eq_toFinset_card C hC]; exact hn)
 
-/-! ### Counting sets -/
+open Classical
+theorem take_stateOf (d : Digest320) : (stateOf d).take 8 = wordBytes d[0] := by
+  unfold stateOf digestBytes LeanPcs.truncate256
+  simp only [Vector.toList_mk, List.flatMap_cons]
+  exact List.take_left' (LeanPcs.Protocol.KeccakHash.wordBytes_length _)
 
-section Ncard
+/-- A chain state has 32 bytes. -/
+theorem length_stateOf (d : Digest320) : (stateOf d).length = 32 := KeccakHash.digestBytes_length _
 
-variable {α : Type} [Finite α]
+/-- **The answers of one challenge**: at most `2^128`, their first and last words free. -/
+theorem card_chalOf_eq_le (e : E) : (Finset.univ.filter fun d : Digest320 ↦ chalOf d = e).card ≤ 2 ^ 128 := by
+  rw [← Fintype.card_subtype]
+  have hinj : Function.Injective fun d : {d : Digest320 // chalOf d = e} ↦ ((d.1 : Vector UInt64 5)[0],
+      (d.1 : Vector UInt64 5)[4]) := by
+    rintro ⟨a, ha⟩ ⟨b, hb⟩ hab
+    simp only [Prod.mk.injEq] at hab
+    obtain ⟨h0, h4⟩ := hab
+    have hc : chalOf a = chalOf b := ha.trans hb.symm
+    have hd : (stateOf a).drop 8 = (stateOf b).drop 8 := by
+      have := congrArg Spec.elementBytes hc
+      unfold chalOf chalOfDigest at this
+      rwa [Base.Keccak.elementBytes_elementOfBytes (by rw [List.length_drop]; exact (length_stateOf a) ▸ rfl),
+        Base.Keccak.elementBytes_elementOfBytes (by rw [List.length_drop]; exact (length_stateOf b) ▸ rfl)] at this
+    have hs : stateOf a = stateOf b := by
+      rw [← List.take_append_drop 8 (stateOf a), ← List.take_append_drop 8 (stateOf b), take_stateOf,
+        take_stateOf, h0, hd]
+    have ht := KeccakHash.digestBytes_injective hs
+    refine Subtype.ext (Vector.ext fun i hi ↦ ?_)
+    simp only [LeanPcs.truncate256, Vector.mk.injEq, Array.mk.injEq, List.cons.injEq] at ht
+    interval_cases i <;> simp_all
+  refine (Fintype.card_le_of_injective _ hinj).trans (le_of_eq ?_)
+  rw [Fintype.card_prod, LeanPcs.Protocol.Compile.Rom.card_uint64]
+  norm_num
 
-/-- A weaker predicate holds of at least as many elements. -/
-theorem ncard_mono {p q : α → Prop} (h : ∀ a, p a → q a) : {a | p a}.ncard ≤ {a | q a}.ncard :=
-  Set.ncard_le_ncard h (Set.toFinite _)
+/-- **The answers of one state**: at most `2^64`. -/
+theorem card_stateOf_eq_le (s : Bytes) : (Finset.univ.filter fun d : Digest320 ↦ stateOf d = s).card ≤ 2 ^ 64 := by
+  by_cases hs : ∃ d₀ : Digest320, stateOf d₀ = s
+  · obtain ⟨d₀, rfl⟩ := hs
+    refine (card_filter_mono (q := fun d ↦ LeanPcs.truncate256 d = LeanPcs.truncate256 d₀)
+      fun d hd ↦ KeccakHash.digestBytes_injective hd).trans ?_
+    rw [← Fintype.card_subtype]
+    exact PcsUse.card_truncate256_le _
+  · push Not at hs
+    have h0 : Finset.univ.filter (fun d : Digest320 ↦ stateOf d = s) = ∅ :=
+      Finset.filter_eq_empty_iff.mpr fun d _ ↦ hs d
+    rw [h0, Finset.card_empty]
+    exact Nat.zero_le _
 
-omit [Finite α] in
-/-- The count of `p ∨ q` is at most the counts of `p` and `q` summed. -/
-theorem ncard_or_le (p q : α → Prop) : {a | p a ∨ q a}.ncard ≤ {a | p a}.ncard + {a | q a}.ncard := by
-  rw [Set.ofPred_or]
-  exact Set.ncard_union_le _ _
-
-/-- **A union over a list**, each part of its own count. -/
-theorem ncard_exists_mem_le_sum {ι : Type} (B : ι → α → Prop) (c : ι → ℕ) (hB : ∀ i, {a | B i a}.ncard ≤ c i) :
-    ∀ l : List ι, {a | ∃ i ∈ l, B i a}.ncard ≤ (l.map c).sum
-  | [] => by simp
-  | x :: l => by
-    have hsub : ∀ a, (∃ i ∈ x :: l, B i a) → B x a ∨ ∃ i ∈ l, B i a := fun a ⟨i, hi, hb⟩ ↦ by
-      rcases List.mem_cons.mp hi with rfl | hi
-      · exact Or.inl hb
-      · exact Or.inr ⟨i, hi, hb⟩
-    rw [List.map_cons, List.sum_cons]
-    exact (ncard_mono hsub).trans ((ncard_or_le _ _).trans (add_le_add (hB x) (ncard_exists_mem_le_sum B c hB l)))
-
-/-- **A union over a list.** -/
-theorem ncard_exists_mem_le {ι : Type} (B : ι → α → Prop) {b : ℕ} (hB : ∀ i, {a | B i a}.ncard ≤ b)
-    (l : List ι) : {a | ∃ i ∈ l, B i a}.ncard ≤ l.length * b := by
-  have h := ncard_exists_mem_le_sum B (fun _ ↦ b) hB l
-  rwa [List.map_const', List.sum_replicate, smul_eq_mul] at h
-
-end Ncard
+/-- At most `(H.length + 1) * 2^64` answers give a state used before. -/
+theorem card_stateBad_le (H : Evals) (m : Bytes) :
+    (Finset.univ.filter (stateBad H m)).card ≤ (H.length + 1) * 2 ^ 64 := by
+  let S : List Bytes := m.take 32 :: H.map fun p ↦ p.1.take 32
+  calc _ ≤ (Finset.univ.filter fun d : Digest320 ↦ ∃ s ∈ {s | s ∈ S}, stateOf d = s).card :=
+        card_filter_mono fun d hd ↦ by
+          rcases hd with ⟨p, hp, he⟩ | he
+          · exact ⟨_, List.mem_cons_of_mem _ (List.mem_map.mpr ⟨p, hp, rfl⟩), he.symm⟩
+          · exact ⟨_, List.mem_cons_self, he.symm⟩
+    _ ≤ (H.length + 1) * 2 ^ 64 := by
+          have hset : {s | s ∈ S} = (S.toFinset : Set Bytes) := by
+            ext s
+            simp
+          refine card_exists_le _ S.finite_toSet ?_ _ fun s ↦ by convert card_stateOf_eq_le s
+          rw [hset, Set.ncard_coe_finset]
+          exact (List.toFinset_card_le _).trans (by simp [S])
 
 end
 
@@ -248,7 +328,7 @@ structure Born (T : LeanPcs.PermutationTranscript) (m : Bytes) (d : Digest320) (
   before : answersOf (T.take k) m = none
   after : answersOf (T.take (k + 1)) m = some d
 
-/-! ## Births -/
+/-! ## Births off a bad set holding the collisions -/
 
 section Born
 
@@ -281,6 +361,45 @@ theorem born_mem {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) {j : 
 theorem not_bad_of_born {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) :
     ¬ Bad (LeanPcs.pcsEvaluations (T.take k)) m d :=
   fun hB ↦ hf ⟨k, hb.lt, m, d, hb.after, Or.inl ⟨hb.before, hB⟩⟩
+
+/-- **A chain message is born after the message whose state it starts with**, when the bad set holds `stateBad`. -/
+theorem born_before (hS : ∀ H m d, stateBad H m d → Bad H m d) {xp xn : Bytes} {dp dn : Digest320} {kp kn : ℕ}
+    (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp) (hn : Born T (xn ++ [LeanPcs.keccakTag]) dn kn)
+    (hxn : 32 ≤ xn.length) (hs : xn.take 32 = stateOf dp) : kp < kn := by
+  by_contra hle
+  push Not at hle
+  apply not_bad_of_born hf hp
+  refine hS _ _ _ ?_
+  have htake : (xn ++ [LeanPcs.keccakTag]).take 32 = stateOf dp := by
+    rw [List.take_append_of_le_length hxn, hs]
+  rcases Nat.lt_or_eq_of_le hle with hlt | heq
+  · exact Or.inl ⟨_, born_mem hf hn hlt, htake⟩
+  · subst heq
+    have e := PcsUse.eq_of_born_same hp.lt hn.before (by rw [hn.after]; simp) hp.before (by rw [hp.after]; simp)
+    exact Or.inr (e ▸ htake)
+
+/-- **The message a state finds** is the one whose answer it is, when the bad set holds `keccakBad`. -/
+theorem prevOf_eq (hK : ∀ H m d, PcsUse.keccakBad H m d → Bad H m d) {xp : Bytes} {dp : Digest320} {kp : ℕ}
+    (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp) {j : ℕ} (hj : kp < j) :
+    prevOf (LeanPcs.pcsEvaluations (T.take j)) (stateOf dp) = some (xp ++ [LeanPcs.keccakTag], dp) := by
+  have hmem := born_mem hf hp hj
+  have hfk : ¬ FreshBad PcsUse.keccakBad T := fun h ↦ hf (freshBad_mono hK h)
+  unfold prevOf
+  rcases hq : List.find? (fun p ↦ p.1.getLast? == some LeanPcs.keccakTag && stateOf p.2 == stateOf dp)
+    (LeanPcs.pcsEvaluations (T.take j)) with _ | q
+  · rw [List.find?_eq_none] at hq
+    exact (hq _ hmem (by simp)).elim
+  · have hP := List.find?_some hq
+    have hqm := List.mem_of_find?_eq_some hq
+    simp only [Bool.and_eq_true, beq_iff_eq] at hP
+    have hqT : answersOf T q.1 = some q.2 :=
+      PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (freshBad_of_take h)) hqm)
+    have h1 : q.1 = xp ++ [LeanPcs.keccakTag] :=
+      PcsUse.keccak_inj hfk (PcsUse.lookupEval_mem hqT) (PcsUse.lookupEval_mem (born_answer hf hp))
+        hP.1 (by simp [PcsUse.IsKeccakMsg]) (KeccakHash.digestBytes_injective hP.2)
+    have h2 : q.2 = dp := Option.some.inj (hqT.symm.trans (h1 ▸ born_answer hf hp))
+    rw [hq]
+    exact congrArg some (Prod.ext h1 h2)
 
 end Born
 

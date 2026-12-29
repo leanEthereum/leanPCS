@@ -13,8 +13,8 @@ function are stated once for both variants of `reduce_with` (`claimsAtWith`, `re
 v5z's at its label, sizes and claims, v5p's in `Spec.Plain`.
 
 **Transcript** (the chain on the label `membership-v5g ‖ IV ‖ resolved claim`, the IV the chain's state of
-`membership-iv-v5g ‖ index root` at Keccak-f[1600], a constant of the contract): `W`'s root → `α` → `T`'s root → `s`
-→ `X, C, S, next_u, next_v` → `t, r` (one step's two challenges).
+`membership-iv-v5g ‖ index root ‖ index ood` at Keccak-f[1600], a constant of the contract): `W` (root, answer) → `α`
+→ `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r` (one step's two challenges).
 
 **Claims**, `p_k = w_k(s) / (1 + w_k(s))` (`k < h = m − 1`):
 * **witness**, on `W` at `embedPoint (c₀, p₁ … p_{h−1}, t)`, `c₀ = (t + s)/(1 + t + s)`, value
@@ -24,13 +24,13 @@ v5z's at its label, sizes and claims, v5p's in `Spec.Plain`.
   `ε₁ = Y/(1 + Y)`, `ζ = Z'(s) s`, `κ = D_u D_v/(ζ + D_u D_v)`: `ε N/(1 + ζ) · s · rest/(ζ + D_u D_v)`,
   `ε = 1/((1 + Y)(1 + Y²))`, `rest = X S_u D_v + C S_v D_u + Y³ [Z' (X + v)/Z_{P'} D_v + Z_{R'}(s + 1) G]`.
 
-It rejects (`none`) a size outside `2^14 … 2^22` rows, a stream of other than nine scalars, a root whose first
+It rejects (`none`) a size outside `2^14 … 2^22` rows, a stream of other than eleven scalars, a root whose first
 scalar has a third limb, and a degenerate challenge (a zero among `1 + w_k(s)`, `1 + ζ`, `ζ + D_u D_v`, `s + p_k`,
 `1 + t + s`, `s`, `Z'(s)`). The Rust inverts one product after that check; here each inverse is taken alone, the
 same values.
 
-**The PIOP contract's function** (`verifyFrameAt`): on `claim ‖ transcript` (274 bytes: `32, 40`, the key, `msg`, then
-the stream as sent: `W`'s root (40 bytes), `T`'s, the five revealed values) it returns
+**The PIOP contract's function** (`verifyFrameAt`): on `claim ‖ transcript` (322 bytes: `32, 40`, the key, `msg`, then
+the stream as sent: `W`'s root (40 bytes) and answer (24), `T`'s, the five revealed values) it returns
 `pcs_statement` of the three claims, or reverts: input of another length, other lengths than `32, 40`, a nonempty
 `piop_key`, a proof the verifier rejects. (It also reverts on value, which a pure call never carries.)
 -/
@@ -73,9 +73,11 @@ structure Claims where
   copy : Claim
   deriving Inhabited, DecidableEq
 
-/-- **What the reduction leaves** (`Reduced`): the roots' scalars, the three claims, the revealed `X, C, S`. -/
+/-- **What the reduction leaves** (`Reduced`): the roots' scalars, the out-of-domain answers, the three claims, the
+revealed `X, C, S`. -/
 structure Reduced where
   roots : (E × E) × (E × E)
+  oods : E × E
   claims : Claims
   revealed : E × E × E
   deriving Inhabited
@@ -92,11 +94,11 @@ def limbCoordinates : (E × E) × E :=
   let d1 := 1 + ey * ey
   ((ey * ey * d1⁻¹, ey * d0⁻¹), (d0 * d1)⁻¹)
 
-/-- **`iv`**: the chain's state of `IV_TAG` and the index commitment's root, at Keccak-f[1600] (a constant of the
-contract). -/
+/-- **`iv`**: the chain's state of `IV_TAG`, the index commitment's root and answer, at Keccak-f[1600] (a constant of
+the contract). -/
 def iv (index : Spec.LeanPcs.Commitment) : Bytes :=
   Id.run (Spec.Chain.chainStateWith Frame.keccakPermutation
-    (ivTag ++ Spec.LeanPcs.digestBytes index.root))
+    (ivTag ++ Spec.LeanPcs.digestBytes index.root ++ elementBytes index.oodValue))
 
 /-- **`label`**: `NAME`, the circuit's `iv`, the proof frame's resolved claim; the seed is its chain state. -/
 def label (index : Spec.LeanPcs.Commitment) (statement : Statement) : Bytes :=
@@ -163,21 +165,21 @@ section With
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The reduction** over `π` of either variant (`reduce_with`), at its label (the seed is its chain state), whether
-it supports the size, and its claims at the challenges: the stream `W` root's two scalars, `T`'s two, `X, C, S`,
-`next_u`, `next_v` read through the chain (their bytes as sent: a root's 40, a scalar's 24), down to three
+it supports the size, and its claims at the challenges: the stream `W` root's two scalars, `W`'s answer, `T`'s three,
+`X, C, S`, `next_u`, `next_v` read through the chain (their bytes as sent: a root's 40, a scalar's 24), down to three
 claims. -/
 def reduceBy (label : Bytes) (supported : Bool) (claimsAt : E → E → E → E → E → E → E → E → E → Option Claims)
     (stream : List E) : m (Option Reduced) := do
-  let [w0, w1, t0, t1, x, c, sum, nextU, nextV] := stream | return none
+  let [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] := stream | return none
   if !supported then return none
   let some wRoot := halvesRoot (w0, w1) | return none
   let some tRoot := halvesRoot (t0, t1) | return none
   let chain ← Chain.initWith π label
-  let (alpha, chain) ← (chain.absorb wRoot).sampleWith π
-  let (s, chain) ← (chain.absorb tRoot).sampleWith π
+  let (alpha, chain) ← (chain.absorb (wRoot ++ elementBytes wOod)).sampleWith π
+  let (s, chain) ← (chain.absorb (tRoot ++ elementBytes tOod)).sampleWith π
   let ((t, r), _) ← (chain.absorb ([x, c, sum, nextU, nextV].flatMap elementBytes)).sampleTwoWith π
   return (claimsAt alpha s t r x c sum nextU nextV).map fun claims ↦
-    ⟨((w0, w1), (t0, t1)), claims, (x, c, sum)⟩
+    ⟨((w0, w1), (t0, t1)), (wOod, tOod), claims, (x, c, sum)⟩
 
 /-- **The verifier down to the commitments and the three claims** of either variant (`verify_with`), on its
 reduction `reduced` of the statement's stream: the statement well-formed (`Statement.wellFormed`), then `reduced`. -/
@@ -186,7 +188,8 @@ def verifyBy (statement : Statement) (reduced : m (Option Reduced)) : m (Option 
   let some reduced ← reduced | return none
   let some wRoot := halvesRoot reduced.roots.1 | return none
   let some tRoot := halvesRoot reduced.roots.2 | return none
-  return some (⟨⟨Spec.LeanPcs.digestOfBytes wRoot⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot⟩⟩, reduced.claims)
+  return some (⟨⟨Spec.LeanPcs.digestOfBytes wRoot, reduced.oods.1⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot, reduced.oods.2⟩⟩,
+    reduced.claims)
 
 /-- **The reduction** over `π` (`reduce`): `reduceBy` at `label`, `2^14 … 2^22` rows and `claimsAt`. -/
 def reduceWith (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E) (logRows : Nat) :
@@ -218,23 +221,26 @@ def Claim.bytes (claim : Claim) (on : Spec.LeanPcs.Commitment) : Bytes :=
 def Claims.pcsClaims (claims : Claims) (index : Spec.LeanPcs.Commitment) (commitments : Commitments) : List Bytes :=
   [claims.witness.bytes commitments.witness, claims.wiring.bytes index, claims.copy.bytes commitments.table]
 
-/-- The contract's input's length: the resolved claim (74), two commitments (40 each: a root), five scalars (120). -/
-def inputLen : Nat := 274
+/-- The contract's input's length: the resolved claim (74), two commitments (64 each: a root, an answer), five
+scalars (120). -/
+def inputLen : Nat := 322
 
 /-- The statement and the stream of the contract's input (`parse`): the key and `msg` from the claim; each
-commitment's root's two scalars (`rootHalves`), at `74` and `114`; then the five revealed values from `154`. -/
+commitment's root's two scalars (`rootHalves`) then its answer, at `74` and `138`; then the five revealed values from
+`202`. -/
 def parseInput (input : Bytes) : Statement × List E :=
   let scalar (at_ : Nat) : E := elementOfBytes ((input.drop at_).take 24)
   let root (at_ : Nat) : E × E := rootHalves ((input.drop at_).take 40)
   (⟨(input.drop 34).take 40, (input.drop 2).take 32⟩,
-    [(root 74).1, (root 74).2, (root 114).1, (root 114).2] ++ (List.range 5).map fun i ↦ scalar (154 + 24 * i))
+    [(root 74).1, (root 74).2, scalar 114, (root 138).1, (root 138).2, scalar 178] ++
+      (List.range 5).map fun i ↦ scalar (202 + 24 * i))
 
 section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The PIOP contract's function** of either variant over `π`, on its verifier `verify` of a statement and a stream:
-on `claim ‖ transcript` (274 bytes, `parseInput`), the three claims' bytes (`W`'s, the index's, `T`'s), whose
+on `claim ‖ transcript` (322 bytes, `parseInput`), the three claims' bytes (`W`'s, the index's, `T`'s), whose
 `pcs_statement` the contract returns, or `none` where it reverts. -/
 def verifyFrameBy (verify : Statement → List E → m (Option (Commitments × Claims))) (index : Spec.LeanPcs.Commitment)
     (input : Bytes) : m (Option (List Bytes)) := do

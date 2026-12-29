@@ -1,13 +1,13 @@
 /-
   LeanPcs.Protocol.Whir.Params.Deployed
 
-  A WHIR level's code from its certificate, and the arithmetic that puts the groups' escape
-  probabilities within a power of two.
+  A WHIR level's code from its Johnson certificate, and the arithmetic that puts the groups'
+  escape probabilities within a power of two.
 -/
 
 module
 
-public import LeanPcs.Protocol.Whir.Params.Unique
+public import LeanPcs.Protocol.Whir.Params.Cert
 public import LeanPcs.Protocol.Compile.SpecRules.Grind
 public import LeanPcs.Protocol.Whir.Sound.Spec
 import LeanPcs.Protocol.Whir.Sound.Descent
@@ -16,21 +16,31 @@ import LeanPcs.Protocol.Whir.Sound.Descent
 # The deployed WHIR parameters: codes and error arithmetic
 
 A level's certificate (`Cert`, `LeanPcs.Protocol.Whir.Params.Cert`) gives its `κ` (the variables
-left after its folds), its rate exponent, its threshold `Cert.A` (unique-decoding or Johnson) and
-its list bound `Cert.list`.
+left after its folds), its rate exponent and its Johnson threshold `thrHi`.
 
+* `listOf`: a level's list bound, `jl n A d` at the threshold `A = thrHi` and the degree
+  `d = 2^κ − 1`.
 * The error arithmetic, over `|E| = 2^192` (`div_card`): a count `N` with `N · 2^b ≤ |E|` is within
   `2^-b` (`div_card_le_pow`, `div_card_lt_one_pow`); the tail (`eTail_le_pow`), the query group
   after its grind (`eQuery_eq`, `eQ_le_pow`, `eQuery_lt_one_pow`), the out-of-domain point
   (`eOod_eq`), and a non-final level's query message with the next level's batching `λ`
   (`eQL_le_pow`).
-* `mkCode c ℓ`: the level's code `RS[E, D_{κ,R}, 2^κ]` at the threshold `Cert.A`, folding `ℓ`
+* `mkCode c ℓ`: the level's code `RS[E, D_{κ,R}, 2^κ]` at the threshold `thrHi`, folding `ℓ`
   variables; `code_facts`: a checked level's code reads its certificate.
 -/
 
 namespace LeanPcs.Protocol.Whir.Params
 
 @[expose] public section
+
+section
+
+open Spec.Field
+
+/-- A level's list bound, `jl n A d` at the threshold `A = thrHi` and the degree `d = 2^κ − 1`. -/
+def listOf (c : Cert) : ℕ := jl c.n c.thrHi c.D
+
+end
 
 section
 
@@ -165,21 +175,21 @@ theorem eQL_le_pow {P P' : LevelCode} {t bits : ℕ} (hq : Spec.Verifier.Whir.qu
 
 /-! ## The codes -/
 
-/-- A level's code from its certificate and its folds: threshold `Cert.A`. -/
+/-- A level's code from its certificate and its folds: threshold `thrHi`. -/
 def mkCode (c : Cert) (ℓ : ℕ) : LevelCode :=
-  if h : c.κ + c.R ≤ 64 ∧ 1 ≤ c.R then ⟨c.κ, c.R, ℓ, c.A, h.1, h.2⟩
+  if h : c.κ + c.R ≤ 64 ∧ 1 ≤ c.R then ⟨c.κ, c.R, ℓ, c.thrHi, h.1, h.2⟩
   else ⟨0, 1, ℓ, 1, by omega, le_rfl⟩
 
 theorem mkCode_eq {c : Cert} {ℓ : ℕ} (h : c.κ + c.R ≤ 64 ∧ 1 ≤ c.R) :
-    mkCode c ℓ = ⟨c.κ, c.R, ℓ, c.A, h.1, h.2⟩ := by
+    mkCode c ℓ = ⟨c.κ, c.R, ℓ, c.thrHi, h.1, h.2⟩ := by
   rw [mkCode]
   split_ifs
   rfl
 
 /-- A checked level's code reads its certificate. -/
 theorem code_facts {c : Cert} {ℓ : ℕ} (h : c.κ + c.R ≤ 64 ∧ 1 ≤ c.R) :
-    (mkCode c ℓ).κ = c.κ ∧ (mkCode c ℓ).R = c.R ∧ (mkCode c ℓ).A = c.A ∧
-      (mkCode c ℓ).n = c.n ∧ (mkCode c ℓ).deg = c.D ∧ (mkCode c ℓ).listMax = c.list := by
+    (mkCode c ℓ).κ = c.κ ∧ (mkCode c ℓ).R = c.R ∧ (mkCode c ℓ).A = c.thrHi ∧
+      (mkCode c ℓ).n = c.n ∧ (mkCode c ℓ).deg = c.D ∧ (mkCode c ℓ).listMax = listOf c := by
   rw [mkCode_eq h]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 

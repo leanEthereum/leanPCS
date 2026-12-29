@@ -5,7 +5,7 @@
 //!
 //! The format is lines of `key value`, the bytes in lowercase hex: `config`, `shape` (`log_memory log_bytecode` and
 //! the six row counts), `public`, `calldata`, one `claim` line per claim in order (the EIP draft's PCS claim as
-//! encoded, `crates/pcs_claim`: its commitment's root, as the prover committed it, the
+//! encoded, `crates/pcs_claim`: its commitment's root and out-of-domain answer, as the prover committed them, the
 //! point and the value; written by the prover's run, the claims its openings prove), `accepts`, `gas_straight` (0:
 //! π1 has no contract of its own); `#` starts a comment.
 
@@ -150,9 +150,12 @@ pub fn read(text: &str) -> Vector {
     v
 }
 
-/// The setup commitment a vector's verifier binds: its setup claim's (the third), `F`'s root, its program's and
-/// shape's own.
+/// The setup commitment a vector's verifier binds: its setup claim's (the third), `F`'s root and out-of-domain
+/// answer, its program's and shape's own.
 pub fn setup_roots(v: &Vector) -> leanvm_univariate::contract::SetupRoots {
     let claim = pcs_claim::lean_pcs::PcsClaim::decode(&v.claims[2]).expect("a well-formed setup claim");
-    leanvm_univariate::contract::SetupRoots { f: claim.root }
+    leanvm_univariate::contract::SetupRoots {
+        f: claim.root,
+        f_ood: claim.ood.into(),
+    }
 }

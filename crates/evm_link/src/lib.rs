@@ -54,8 +54,9 @@ pub enum Item {
     /// read from calldata, the others of [`StatementSpec::claims`] packed from output words and hashed, then
     /// `h40("leanPCS-statement", hashes || k)` (`k` the count, one byte), each `h40` SHAKE256-320 by the sponge on
     /// EIP-8563's `KECCAKF1600` ([`sponge`]). Each claim's fields are output words: the root's first 32 bytes (one word,
-    /// as the claim has them), its last 8 bytes (the top 8 bytes of another word, whatever its others), the point's `n`
-    /// coordinates and the value (elements of `E`, words with their top 64 bits zero);
+    /// as the claim has them), its last 8 bytes (the top 8 bytes of another word, whatever its others), the
+    /// out-of-domain answer (its top 64 bits zero or the root's last 8 bytes, as a storage slot `root[32..40] || ood`
+    /// holds them), the point's `n` coordinates and the value (elements of `E`, words with their top 64 bits zero);
     /// the words may be any outputs, in any order (claims may share a point's words). A claim is packed past the
     /// outputs as the EIP draft encodes it ([`wire::lean_claim_len`], `crates/pcs_claim`), after its tag.
     Statement(StatementSpec),
@@ -67,10 +68,12 @@ pub enum Item {
 
 /// A leanPCS claim's fields, as words of any kind (a code generator's, or the outputs' indices, [`LeanClaimWords`]):
 /// its root's first 32 bytes and, in the top 8 bytes of a second word, its last 8 (its other bytes ignored: the word
-/// `CALLDATALOAD` reads at the root's byte 32, say); its point's coordinates and its value.
+/// `CALLDATALOAD` reads at the root's byte 32, or a slot `root[32..40] || ood`); its out-of-domain answer (its top 64
+/// bits zero, or the root's last 8 bytes), its point's coordinates and its value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeanClaim<W> {
     pub root: [W; 2],
+    pub ood: W,
     pub point: Vec<W>,
     pub value: W,
 }
@@ -78,56 +81,32 @@ pub struct LeanClaim<W> {
 /// Where a leanPCS claim's fields are among the outputs ([`Item::Statement`]).
 pub type LeanClaimWords = LeanClaim<usize>;
 
-/// A 40-byte root as a claim's two root words: its first 32 bytes, then a word whose top 8 bytes are its last 8 and
-/// whose other bytes are zero.
-pub fn root_words(root: &[u8; wire::LEAN_ROOT_BYTES]) -> [[u8; 32]; 2] {
-    let mut tail = [0u8; 32];
-    tail[..wire::LEAN_ROOT_BYTES - 32].copy_from_slice(&root[32..]);
-    [root[..32].try_into().expect("32 bytes"), tail]
-}
-
 impl<W> LeanClaim<W> {
-    /// Its fields in the claim's order: the root's two words, the point, the value.
+    /// Its fields in the claim's order: the root's two words, the out-of-domain answer, the point, the value.
     pub fn words(&self) -> Vec<W>
     where
         W: Clone,
     {
         self.root
             .iter()
+            .chain([&self.ood])
             .chain(&self.point)
             .chain([&self.value])
             .cloned()
             .collect()
     }
 
-    /// The claim whose fields in order ([`Self::words`]) are `words`: the root's two, the point, the value.
-    ///
-    /// # Panics
-    ///
-    /// If there are fewer than three words.
-    pub fn from_words(words: &[W]) -> Self
-    where
-        W: Clone,
-    {
-        assert!(words.len() >= 3, "a claim's root (two words), point and value");
-        let (value, rest) = words.split_last().expect("words");
-        LeanClaim {
-            root: [rest[0].clone(), rest[1].clone()],
-            point: rest[2..].to_vec(),
-            value: value.clone(),
-        }
-    }
-
     /// The same claim, each field mapped.
     pub fn map<V>(&self, mut f: impl FnMut(&W) -> V) -> LeanClaim<V> {
         LeanClaim {
             root: [f(&self.root[0]), f(&self.root[1])],
+            ood: f(&self.ood),
             point: self.point.iter().map(&mut f).collect(),
             value: f(&self.value),
         }
     }
 
-    /// The claim's bytes: `66 + 24 n`.
+    /// The claim's bytes: `90 + 24 n`.
     pub fn claim_len(&self) -> usize {
         wire::lean_claim_len(self.point.len())
     }

@@ -68,6 +68,9 @@ allocator = { path = "crates/upstream/allocator" }
 lean_pcs_verifier = { path = "crates/upstream/lean_pcs/verifier" }
 lean_pcs_prover = { path = "crates/upstream/lean_pcs/prover" }
 leanvm_verifier = { path = "crates/upstream/verifier", package = "verifier" }
+# leanVM's own leanPCS at its latest commit (not the vendored copy), against which `pcs_claim/tests/leanvm_compat.rs`
+# checks this repository's commitments, claims, openings and statements byte for byte.
+leanvm_lean_pcs = { git = "https://github.com/leanEthereum/leanVM", rev = "80f9566a8cb9cfd6a6dbfd6e37da28bc520c2fd3", package = "lean_pcs" }
 # The names leanVM's own crates use.
 verifier = { path = "crates/upstream/verifier" }
 keccak256 = { path = "crates/upstream/keccak256" }

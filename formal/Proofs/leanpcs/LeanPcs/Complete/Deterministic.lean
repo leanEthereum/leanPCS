@@ -10,7 +10,8 @@ import LeanPcs.WhirProver.Ntt
 
 For every permutation `π` (in `Id`), on a valid shape:
 
-* `commit_eq`: the commitment is made, the root of the tree of the level-`0` word;
+* `commit_eq`: the commitment is made, the tree of the level-`0` word with the value of the
+  words at the out-of-domain point of its root;
 * `verifyFoldsWith_prove`: the verifier accepts every proof `prove` returns on that commitment,
   with every byte read (`follows_verifyWhir`, `moves_verifyWhir`, `run_runFrom`).
 
@@ -27,6 +28,17 @@ open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.
 
 variable (π : KeccakState → Id KeccakState)
 
+private theorem mapM_id' {α β : Type} (f : α → Id β) : ∀ l : List α, l.mapM f = l.map f
+  | [] => rfl
+  | a :: l => by rw [List.mapM_cons, mapM_id' f l]; rfl
+
+/-- The out-of-domain point has `n` coordinates. -/
+theorem length_oodPointWith (shape : Shape) (root : Digest320) :
+    List.length (oodPointWith (M := Id) π shape root) = shape.n := by
+  unfold oodPointWith
+  rw [mapM_id']
+  simp
+
 /-- The level-`0` word of the words. -/
 abbrev word0 (shape : Shape) (words : Vector K (2 ^ shape.n)) : Word :=
   stackWordFast shape.n shape.logInvRate words.toArray
@@ -35,12 +47,15 @@ abbrev word0 (shape : Shape) (words : Vector K (2 ^ shape.n)) : Word :=
 abbrev tree0 (shape : Shape) (first : Level) (words : Vector K (2 ^ shape.n)) : Prover.Tree :=
   treeOf π (levelHeight shape.n first.whir) (word0 shape words)
 
-/-- **The commitment on a shape with levels**: the tree of the level-`0` word and its root. -/
+/-- **The commitment on a shape with levels**: the tree of the level-`0` word, its root, and the
+value of the words at the out-of-domain point of the root. -/
 theorem commit_eq {shape : Shape} {first : Level} {rest : List Level}
     (hl : ladder shape.n shape.logInvRate = some (first :: rest))
     (words : Vector K (2 ^ shape.n)) :
     Prover.commit (M := Id) π shape words =
-      some ⟨words, ⟨(tree0 π shape first words).root⟩, tree0 π shape first words⟩ := by
+      some ⟨words, ⟨(tree0 π shape first words).root, multilinearEval (words.toList.map ofK)
+        (oodPointWith (M := Id) π shape (tree0 π shape first words).root)⟩,
+        tree0 π shape first words⟩ := by
   unfold Prover.commit
   simp only [hl]
   rfl
@@ -69,9 +84,13 @@ theorem verifyFoldsWith_prove {shape : Shape} (hs : shape.Valid) (words : Vector
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
   dsimp only at hf hr
   subst hf hr
-  have hfollow := follows_verifyWhir hs hl words point.toList (by simp)
+  set root := (tree0 π shape ⟨⟨laneBits, shape.logInvRate, queries⟩, bits⟩ words).root with hroot
+  set ood : List E := oodPointWith (M := Id) π shape root with hood
+  have hfollow := follows_verifyWhir hs hl words point.toList ood (by simp)
+    (length_oodPointWith π shape root)
   have hmoves := moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl _ hq shape.n point.toList
-    (multilinearEval (words.toList.map ofK) point.toList)
+    (multilinearEval (words.toList.map ofK) point.toList) ood
+    (multilinearEval (words.toList.map ofK) ood)
   have hrows : RowsOK [(shape.n - laneBits + shape.logInvRate, 2 ^ laneBits, word0 shape words)]
       [2 ^ laneBits] := List.Forall₂.cons (rowShaped_word0 hs words) List.Forall₂.nil
   unfold Prover.prove at hp

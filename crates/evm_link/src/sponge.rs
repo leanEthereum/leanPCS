@@ -680,7 +680,7 @@ mod tests {
     }
 
     /// Gas a hash, of the contracts' patterns (`--ignored --nocapture`): a message in memory; a claim's `h40` (the
-    /// tag's word, then the packed claim, `66 + 24n` bytes); the statement's (`33 + 40k`, its count a constant tail);
+    /// tag's word, then the packed claim, `90 + 24n` bytes); the statement's (`33 + 40k`, its count a constant tail);
     /// a transcript chain's step (its 40-byte state kept, then calldata) and seed (constants, then calldata). Each
     /// digest checked.
     #[test]
@@ -719,7 +719,7 @@ mod tests {
             );
         };
         for n in 16..=28 {
-            tagged(&format!("claim h40 n = {n}"), 32 + crate::wire::lean_claim_len(n), &[]);
+            tagged(&format!("claim h40 n = {n}"), 32 + 90 + 24 * n, &[]);
         }
         for k in [3u8, 6] {
             tagged(&format!("statement k = {k}"), 33 + 40 * usize::from(k), &[k]);

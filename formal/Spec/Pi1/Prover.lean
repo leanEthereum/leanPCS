@@ -14,10 +14,10 @@ no garbage), phase by phase:
 
 1. the placed trace of the execution (`traceOf`), `q_flock`'s words (`qflockOf`), `C1`'s and the setup's commitments
    by leanPCS's prover (`Spec.LeanPcs.Prover.commit`);
-2. the seed of the contract's IV (`contractIvWith`) and the public input; the six row counts, `C1`'s root; one wide
-   draw: `α`'s `c`, `β`, `γ`, Flock's first eq coordinate;
+2. the seed of the contract's IV (`contractIvWith`) and the public input; the six row counts, `C1`'s root and
+   out-of-domain answer; one wide draw: `α`'s `c`, `β`, `γ`, Flock's first eq coordinate;
 3. Flock on the Keccak-f block (`flockProve`);
-4. `C2` (`c2Of`: the heap, the quotients), its root; one wide draw: `t` and the ring map's
+4. `C2` (`c2Of`: the heap, the quotients), its root and out-of-domain answer; one wide draw: `t` and the ring map's
    `f_0 … f_3`;
 5. the values at `t` (`valuesAt`); one wide draw: `ρ`, `λ`, `f_4`, `f_5`;
 6. the combined claims, as the verifier makes them on the stream so far (`combinedOn`), and the batching sumcheck
@@ -67,6 +67,7 @@ def proveWith {m : Type → Type} [Monad m] (fs pcs : KeccakState → m KeccakSt
       List Commitment × List E)) := do
     for rows in trace.shape.tableRows do sendInteger rows 4
     sendRoot (Spec.LeanPcs.digestBytes c1.commitment.root)
+    send c1.commitment.oodValue
     let bus ← sampleWideW fs 4
     let alphas := busSquares (bus.getD 0 0) 4
     let (beta, gamma, eqFirst) := (bus.getD 1 0, bus.getD 2 0, bus.getD 3 0)
@@ -75,6 +76,7 @@ def proveWith {m : Type → Type} [Monad m] (fs pcs : KeccakState → m KeccakSt
     let some committed2 ← StateT.lift (Spec.LeanPcs.Prover.commit pcs (c2Shape shape c2) (Vector.ofFn fun i ↦
         c2.words.getD i.val 0)) | pure none
     sendRoot (Spec.LeanPcs.digestBytes committed2.commitment.root)
+    send committed2.commitment.oodValue
     let pointDraw ← sampleWideW fs 5
     sendAll (valuesAt trace c1.words.toArray f.words.toArray c2 alphas beta (pointDraw.getD 0 0))
     let _ ← sampleWideW fs 4

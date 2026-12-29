@@ -24,9 +24,9 @@ open Spec Spec.Field Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup deployments instanceAt)
 
 /-- **π2's claim bytes are leanPCS's**, on the commitment of the root's `40` bytes. -/
-theorem claimBytesOf_eq {root : Bytes} (hr : root.length = 40) (c : Spec.Pi2.Claim) :
-    claimBytesOf root c = Spec.LeanPcs.claimBytes ⟨c.1.length, Spec.Frame.logInvRate⟩
-      ⟨Spec.LeanPcs.digestOfBytes root⟩ ⟨⟨c.1.toArray, by simp⟩, c.2⟩ := by
+theorem claimBytesOf_eq {root : Bytes} (hr : root.length = 40) (ood : E) (c : Spec.Pi2.Claim) :
+    claimBytesOf root ood c = Spec.LeanPcs.claimBytes ⟨c.1.length, Spec.Frame.logInvRate⟩
+      ⟨Spec.LeanPcs.digestOfBytes root, ood⟩ ⟨⟨c.1.toArray, by simp⟩, c.2⟩ := by
   obtain ⟨pt, v⟩ := c
   simp only [claimBytesOf, Spec.LeanPcs.claimBytes, Spec.LeanPcs.Commitment.bytes, Base.Evm.digestBytes_digestOfBytes
     hr,
@@ -34,10 +34,10 @@ theorem claimBytesOf_eq {root : Bytes} (hr : root.length = 40) (c : Spec.Pi2.Cla
   rfl
 
 /-- **A claim's bytes extracted**, its point of a valid stack's variables: words of the stack of which it holds. -/
-theorem extracted_of {root : Bytes} (hr : root.length = 40) {c : Spec.Pi2.Claim} {n : Nat}
+theorem extracted_of {root : Bytes} (hr : root.length = 40) (ood : E) {c : Spec.Pi2.Claim} {n : Nat}
     (hn : c.1.length = n) (hv : (⟨n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) {log : Security.Rpm.Log}
-    (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimBytesOf root c)) :
-    ∃ words, LeanPcs.pcsExtractor ⟨n, Spec.Frame.logInvRate⟩ ⟨Spec.LeanPcs.digestOfBytes root⟩ log = some words ∧
+    (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimBytesOf root ood c)) :
+    ∃ words, LeanPcs.pcsExtractor ⟨n, Spec.Frame.logInvRate⟩ ⟨Spec.LeanPcs.digestOfBytes root, ood⟩ log = some words ∧
       Holds words c := by
   obtain ⟨pt, v⟩ := c
   simp only at hn

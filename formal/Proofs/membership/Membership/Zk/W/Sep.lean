@@ -4,11 +4,11 @@ public import Membership.Zk.W.Basic
 public import LeanPcs.Zk.Alg.Sep
 
 /-!
-# Separation on a set of lanes: (N3′)
+# Separation on a set of lanes: (N3′) and (N5′)
 
-`docs/membership.md` §6.4: the eight `eq` vectors of the lines of the claim's point and the conjugates
-of the fold challenges stay independent when restricted to the groups `G`, by **triangular
-separation**: each point has a product
+`docs/membership.md` §6.4: the eight (nine) `eq` vectors of the lines of the claim's (the
+out-of-domain) point and the conjugates of the fold challenges stay independent when restricted to
+the groups `G` (the lanes `L`), by **triangular separation**: each point has a product
 `Π_b (t_b − κ_b)` that is not zero at it, is zero at the points after it, and is supported (as a
 function on the cube) in the subset, `κ_b = 1` on the coordinates the support leaves clear.
 
@@ -18,7 +18,7 @@ function on the cube) in the subset, `κ_b = 1` on the coordinates the support l
   bits `2 … D − 2` are clear, and those with at most one bit set), when every `α_b` is outside `K`,
   no `c_b` is `1`, and no `α_b` is a conjugate of `c_b`. The order: `φ(α)`, `φ²(α)`, `α`, then
   `R_{D−1}`, …, `R_0`.
-* `sepSupp_inG`: `G` holds `SepSupp 5`.
+* `sepSupp_inG`, `sepSupp_inL`: `G` holds `SepSupp 5`, `L` holds `SepSupp 6`.
 -/
 
 @[expose] public section
@@ -306,6 +306,19 @@ theorem sepSupp_inG (v : Fin 5 → Bool) (h : SepSupp 5 v) : inG v = true := by
          | exact absurd (h 2 3 h2 h3) (by decide)
          | exact absurd (h 2 4 h2 h4) (by decide)
          | exact absurd (h 3 4 h3 h4) (by decide))
+
+/-- **`L` holds the supports of (N5′)'s separating products.** -/
+theorem sepSupp_inL (u : Fin 6 → Bool) (h : SepSupp 6 u) : inL u = true := by
+  unfold inL
+  cases hu : u 0
+  · rfl
+  · simp only [Bool.not_true, Bool.false_or]
+    apply sepSupp_inG
+    rcases h with h | h
+    · refine .inl fun b hb1 hb2 ↦ ?_
+      have := h b.succ (by simp; omega) (by simp; omega)
+      simpa [Fin.tail] using this
+    · exact .inr fun b b' hb hb' ↦ Fin.succ_injective _ (h b.succ b'.succ hb hb')
 
 end Membership.Zk.W
 

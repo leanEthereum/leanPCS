@@ -107,13 +107,16 @@ fn returned(input: &[u8]) -> Option<(Commitments, Claims)> {
 /// tag and the circuit's commitment), the resolved claim `32 || 40 || piop || msg`; the seed is the chain's seed of it.
 #[test]
 fn label_is_the_seeds_layout() {
-    let some = Commitment { root: [0xa5; 40] };
+    let some = Commitment {
+        root: [0xa5; 40],
+        ood: F192::new(1, 2, 3),
+    };
     let statement = Statement {
         msg: [0x11; 40],
         piop: [0x33; 32],
     };
     let claim = [&[32u8, 40][..], &statement.piop, &statement.msg].concat();
-    let iv = evm_link::chain::chain_seed(&[&[IV_TAG, &some.root[..]].concat()]);
+    let iv = evm_link::chain::chain_seed(&[&[IV_TAG, &some.root[..], &element_bytes(some.ood)].concat()]);
     let expected = [NAME, &iv, &claim].concat();
     assert_eq!(label(&some, &statement), expected);
     assert_eq!(seed(&some, &statement), evm_link::chain::chain_seed(&[&expected]));
@@ -122,17 +125,18 @@ fn label_is_the_seeds_layout() {
 }
 
 /// `input` and `parse` are inverse, the frame is `claim || statement || transcript`, and the transcript is the stream
-/// as sent: `W`'s root, `T`'s, then the five revealed values.
+/// as sent: `W`'s root and answer, `T`'s, then the five revealed values.
 #[test]
 fn input_round_trips() {
     let (index, statement, proof) = honest();
     assert_eq!(proof.stream.len(), stream::LEN);
     let data = input(&statement, &proof).unwrap();
-    assert_eq!((data.len(), INPUT_LEN, TRANSCRIPT_LEN), (274, 274, 200));
+    assert_eq!((data.len(), INPUT_LEN, TRANSCRIPT_LEN), (322, 322, 248));
     let s = &proof.stream;
     let mut expected = halves_root(&[s[stream::WITNESS_ROOT], s[stream::WITNESS_ROOT + 1]]).unwrap().to_vec();
+    expected.extend(element_bytes(s[stream::WITNESS_OOD]));
     expected.extend(halves_root(&[s[stream::TABLE_ROOT], s[stream::TABLE_ROOT + 1]]).unwrap());
-    expected.extend(s[stream::ROW_VALUES..].iter().flat_map(|&x| element_bytes(x)));
+    expected.extend(s[stream::TABLE_OOD..].iter().flat_map(|&x| element_bytes(x)));
     assert_eq!(data[CLAIM_BYTES..], expected[..]);
     assert_eq!(parse(&data), (statement, proof.clone()));
     let pcs = rust_statement(&index, &statement, &proof).unwrap();
@@ -153,10 +157,10 @@ fn the_frame_proves_the_statement() {
     let pcs = pcs_claims(index, &commitments, &claims);
     let data = frame_for(index, statement, proof);
     let gas = CHAIN.proof_frame_execution(&data).expect("a frame");
-    // The figures `AGENTS.md` quotes: 314 bytes of frame, `limits.execution` 15,687, 6,120 bytes of code.
+    // The figures `AGENTS.md` quotes: 362 bytes of frame, `limits.execution` 15,898, 6,205 bytes of code.
     assert_eq!(
         (data.len(), gas, contract(LOG_ROWS, index).code.len()),
-        (314, 15_687, 6_120)
+        (362, 15_898, 6_205)
     );
     let verified = CHAIN.leanpcs_verifier(&data, gas);
     assert!(verified.accepted);
@@ -254,7 +258,7 @@ fn the_frames_attacks_are_rejected() {
         }
     }
     // The claim's lengths: `proof_start` rejects some (`52, 20`, `20, 40`); the others it takes give the contract a
-    // 274-byte input (the frame less its statement, wherever the header puts it), which it rejects by its header.
+    // 322-byte input (the frame less its statement, wherever the header puts it), which it rejects by its header.
     for (k, m) in [(52, 20), (20, 40), (60, 40), (32, 32), (32, 39), (32, 64)] {
         let mut other = data.clone();
         other[..2].copy_from_slice(&[k, m]);
@@ -385,8 +389,9 @@ fn deployment_and_size() {
 }
 
 /// The v5z contracts' bytecode at the tests' circuit, pinned: the Keccak-256 of the contract's code and of the claims
-/// contract's. They depend on the frame (`docs/frame.md`), `h40`, the transcript's chain and the claims' layout
-/// (`docs/membership.md` §7).
+/// contract's (re-pinned 2026-12-19: the PIOP contract of a leanPCS proof frame, `docs/frame.md`; again
+/// for the key of 32 bytes, `k = 32`, and its empty `piop_key` checked; again for `h40` as SHAKE256-320; again
+/// 2026-12-26 for the transcript's chain on the streaming sponge, its scalars absorbed from calldata).
 #[test]
 fn v5z_bytecode_is_pinned() {
     let hex = |code: &[u8]| -> String {
@@ -403,8 +408,8 @@ fn v5z_bytecode_is_pinned() {
     assert_eq!(
         codes,
         [
-            "58f964f12a689263403c17e6ebcfe9125314a91d8534cbb20b5436e9f5590bbe",
-            "e576b631120ab84632082f296222222bf0eeb7a7dcf435b16e0ad2e2825b0204",
+            "319d27aef89343285ff7d37ad227e20f7f74ea3007284d15f38790c0b79527d5",
+            "3770e96ff1549ffb63aeb4f1c8e52742a32d1f2fe3a65df9947f1da2478baaa1",
         ]
     );
 }

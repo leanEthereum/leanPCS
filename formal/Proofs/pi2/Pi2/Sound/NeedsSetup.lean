@@ -24,7 +24,7 @@ its commitment from the calls of the setups and the adversary, but with probabil
   part in it.
 * **`LogBad`**: the log of the setups and the adversary has a bad step (`PcsUse.CapBad`) or a fresh answer in
   `PcsUse.stableBad` (`PcsUse.FreshBad`); off it, the extractor reads from the whole log what it reads from the
-  setups' (`PcsUse.pcsExtractor_prefix`: the setups' log holds π2's commitment's root,
+  setups' (`PcsUse.pcsExtractor_prefix`: the setups' log holds π2's commitment's root and out-of-domain point,
   `always_experimentF_setup`). `PcsUse.capBad_le` and `PcsUse.fresh_le` bound it on the setups and the adversary
   (`Pr_logBad_le`).
 
@@ -53,10 +53,10 @@ theorem instanceAt_setup (d : Spec.Recursion.Deployment) (st : Setup) : (instanc
 
 /-! ## The setups' log holds π2's commitment -/
 
-/-- **The setups' log holds π2's setup commitment's root.** -/
+/-- **The setups' log holds π2's setup commitment's root and out-of-domain point.** -/
 theorem always_setup_known (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) :
     Always (Security.Recursion.setup d program) fun s ↦ ∀ st, s = some st →
-      CommitKnown st.pi2 (LeanPcs.commitQueries st.log) := by
+      CommitKnown (circuitAt d st.pi1).setupShape st.pi2 (LeanPcs.commitQueries st.log) := by
   unfold Security.Recursion.setup
   refine PcsUse.always_bind (always_true _) fun p _ ↦ ?_
   obtain ⟨pi1, l1⟩ := p
@@ -64,13 +64,14 @@ theorem always_setup_known (d : Spec.Recursion.Deployment) (program : Spec.Kecca
   · intro st h
     cases h
   · dsimp only
-    generalize circuitAt d pi1 = C
+    generalize hC : circuitAt d pi1 = C
     refine PcsUse.always_bind (PcsUse.always_honestCommitment _ _) fun q hq ↦ ?_
     obtain ⟨pi2, l2⟩ := q
     intro st h
     rcases pi2 with _ | pi2
     · cases h
     · cases h
+      rw [hC]
       exact (hq pi2 rfl).mono fun _ ↦ PcsUse.mem_commitQueries_append_right
 
 /-- **The experiment's log starts with the setups' log, which holds π2's setup commitment.** -/
@@ -78,7 +79,7 @@ theorem always_experimentF_setup (fold : Fold) (d : Spec.Recursion.Deployment) (
     (adversary : Adversary) :
     Always (experimentF fold d program adversary) fun o ↦ ∀ st, o.setup = some st →
       o.log.take st.log.length = st.log ∧
-        CommitKnown st.pi2 (LeanPcs.commitQueries st.log) := by
+        CommitKnown (circuitAt d st.pi1).setupShape st.pi2 (LeanPcs.commitQueries st.log) := by
   unfold experimentF
   refine PcsUse.always_bind (always_setup_known d program) fun s hs ↦ ?_
   rcases s with _ | st
@@ -110,7 +111,7 @@ theorem not_logBad_nil : ¬ LogBad [] := by
 /-- **The setup's words not extracted is one of the two events.** -/
 theorem setupNotExtracted_imp {d : Spec.Recursion.Deployment} {o : OutcomeF}
     (hk : ∀ st, o.setup = some st → o.log.take st.log.length = st.log ∧
-      CommitKnown st.pi2 (LeanPcs.commitQueries st.log))
+      CommitKnown (circuitAt d st.pi1).setupShape st.pi2 (LeanPcs.commitQueries st.log))
     (h : SetupNotExtracted d o) : SetupLogNotExtracted d o ∨ LogBad o.log := by
   obtain ⟨st, hs, hne⟩ := h
   rw [instanceAt_setup, instanceAt_circuit] at hne
@@ -119,8 +120,7 @@ theorem setupNotExtracted_imp {d : Spec.Recursion.Deployment} {o : OutcomeF}
   left
   obtain ⟨htake, hknown⟩ := hk st hs
   rw [← htake] at hknown
-  have he := PcsUse.pcsExtractor_prefix (shape := (circuitAt d st.pi1).setupShape) (not_or.mp hb).1 (not_or.mp hb).2
-    hknown
+  have he := PcsUse.pcsExtractor_prefix (not_or.mp hb).1 (not_or.mp hb).2 hknown
   rw [he, htake] at hne
   exact ⟨st, hs, hne⟩
 

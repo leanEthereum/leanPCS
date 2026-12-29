@@ -3,7 +3,7 @@ module
 public import LeanPcs.Zk.Step.RunIdealOpening
 public import LeanPcs.Zk.Step.RunIdealOpeningCoins
 public import LeanPcs.Zk.Step.RunIdealPlant
-public import LeanPcs.Zk.Step.RunIdealSeed
+public import LeanPcs.Zk.Step.RunIdealSample
 public import LeanPcs.Protocol.Compile.Rom.Complete
 
 /-!
@@ -184,8 +184,8 @@ theorem SpFresh.sameF {s : RomSim} {c c' : RomCache} {sp : Sponge} (h : SpFresh 
     (hc : SameF c c') : SpFresh s c' sp := by
   unfold SpFresh at h ⊢
   split at h
-  · exact fun x hx hg ↦ (h x hx hg).sameF hc
   · exact fun x hx ↦ (h x hx).sameF hc
+  · exact fun x hx hg ↦ (h x hx hg).sameF hc
 
 /-! ## Computations that never call `π` -/
 
@@ -339,13 +339,13 @@ theorem fresh_call {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.KState32
   · intro x hlanes
     have hxy : x.2 = y.2 ∧ x.1.2[95] = y.1.2[95] := by
       have h := state320_keep (state320Equiv.symm x) (state320Equiv.symm y)
-        (Seed.keep_of_lanes hlanes)
+        (Sample.keep_of_lanes hlanes)
       rwa [state320Equiv.apply_symm_apply, state320Equiv.apply_symm_apply] at h
     have hne : x ≠ x₀ := fun e ↦ hy0 (by rw [← hxy.1, e])
     have hnone : Common.forwardLookup s.edges x = none :=
       Common.fwdLookup_eq_none_iff.mpr fun hmem ↦ hyE x hmem hxy.1.symm
     refine ⟨by rw [hedges, forwardLookup_cons_of_ne (Ne.symm hne)]; exact hnone, ?_, ?_⟩
-    · refine Seed.simKey_of_lastByte fun r hr hcap ↦ ?_
+    · refine Sample.simKey_of_lastByte fun r hr hcap ↦ ?_
       rcases hchains with h | ⟨path, h⟩
       · rw [h] at hr
         exact absurd (hcap.trans hxy.1).symm (hyC r hr)
@@ -380,17 +380,16 @@ theorem CallPost.freshAll' {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.
   have h' := h.freshAll
   rwa [state320Equiv.symm_apply_apply] at h'
 
-/-- The scalar in lanes `4` to `6` of an input is that of its second slot. -/
-theorem secondOf_eq_slotE (x : Common.KState320) :
-    secondOf x = Rom.slotE (state320Equiv.symm x) 1 := rfl
+/-- The scalar in the first three lanes of an input is that of its first slot. -/
+theorem headOf_eq_slotE (x : Common.KState320) :
+    headOf x = Rom.slotE (state320Equiv.symm x) 0 := rfl
 
-/-- The duplex input of a sponge holds the second waiting scalar in its second slot. -/
-theorem secondOf_duplexInput (st : KeccakState) (e : E × Nat) (g : E) (t : Nat)
-    (rest : List (E × Nat)) (gr : Option E) :
-    secondOf (state320Equiv (duplexInput ⟨st, e :: (g, t) :: rest, gr⟩)) = g := by
-  rw [secondOf_eq_slotE, state320Equiv.symm_apply_apply, Rom.duplexInput_eq]
-  show Rom.slotE (Rom.duplexOf (Rom.capOf st) (e :: (g, t) :: rest)) 1 = g
-  exact Rom.slotE_duplexOf (Rom.capOf st) (e :: (g, t) :: rest) (i := 1) (by simp)
+/-- The duplex input of a sponge holds the first waiting scalar in its first three lanes. -/
+theorem headOf_duplexInput (st : KeccakState) (g : E) (t : Nat) (rest : List (E × Nat))
+    (gr : Option E) : headOf (state320Equiv (duplexInput ⟨st, (g, t) :: rest, gr⟩)) = g := by
+  rw [headOf_eq_slotE, state320Equiv.symm_apply_apply, Rom.duplexInput_eq]
+  show Rom.slotE (Rom.duplexOf (Rom.capOf st) ((g, t) :: rest)) 0 = g
+  exact Rom.slotE_duplexOf (Rom.capOf st) ((g, t) :: rest) (i := 0) (Nat.succ_pos _)
     (by norm_num)
 
 /-- **The duplex input of a sponge whose next inputs are new is new and answered by `F`.** -/
@@ -401,21 +400,24 @@ theorem SpFresh.freshF_duplexInput {s : RomSim} {c : RomCache} {sp : Sponge} (h 
         F1600.lane sp.state i := by
     intro i hi hi'
     rw [state320Equiv.symm_apply_apply, lane_eq_getElem _ _ hi', lane_eq_getElem _ _ hi']
-    exact Seed.duplexInput_keep sp ⟨i, hi'⟩ hi
+    exact Sample.duplexInput_keep sp ⟨i, hi'⟩ hi
   obtain ⟨st, pending, gr⟩ := sp
-  match pending, h with
-  | [], h => exact h _ hl
-  | [_], h => exact h _ hl
-  | e :: (g, t) :: rest, h => exact h _ hl (secondOf_duplexInput st e g t rest gr)
+  cases pending with
+  | nil => exact h _ hl
+  | cons e rest =>
+    obtain ⟨g, t⟩ := e
+    exact h _ hl (headOf_duplexInput st g t rest gr)
 
 /-- A scalar that joins the waiting ones keeps the next inputs new. -/
 theorem SpFresh.append {s : RomSim} {c : RomCache} {sp : Sponge} (h : SpFresh s c sp)
     (e : E × Nat) : SpFresh s c { sp with pending := sp.pending ++ [e] } := by
   obtain ⟨st, pending, gr⟩ := sp
-  match pending, h with
-  | [], h => exact h
-  | [_], h => exact fun y hy _ ↦ h y hy
-  | _ :: _ :: _, h => exact h
+  obtain ⟨x, t⟩ := e
+  cases pending with
+  | nil => exact fun y hy _ ↦ h y hy
+  | cons e' rest =>
+    obtain ⟨g, t'⟩ := e'
+    exact h
 
 /-! ## A move against the ideal driver's -/
 
@@ -582,7 +584,7 @@ theorem nonceIn_cap (base : KeccakState) (pend : List (E × Nat)) (g : Option E)
   refine (state320_keep
     (duplexInput ⟨base, pend ++ [(Spec.Prover.nonceOf n, dsPowNonce)], g⟩)
     (duplexInput ⟨base, pend ++ [(Spec.Prover.nonceOf n', dsPowNonce)], g⟩) fun i hi ↦ ?_).1
-  rw [Seed.duplexInput_keep _ i hi, Seed.duplexInput_keep _ i hi]
+  rw [Sample.duplexInput_keep _ i hi, Sample.duplexInput_keep _ i hi]
 
 /-- **A scalar is absorbed with no new call**, into the queue `pend` on the state `base`: the
 queue of the sponge is not full, and they are its own; or it is full, the simulator answers its

@@ -5,8 +5,8 @@ public import LeanPcs.Zk.Hybrids
 /-!
 # The law of the honest prover's masks
 
-The masks of the zero-knowledge layout (`uniformTable m`) are uniform on the tables, so a bijection
-of the tables keeps their law, as VCVio's.
+The masks of the zero-knowledge layout (`draws zkAttempts (uniformTable m)`) are uniform on the
+lists of `zkAttempts` tables, so a bijection of these lists keeps their law, as VCVio's.
 -/
 
 @[expose] public section
@@ -338,18 +338,58 @@ theorem uniformTable_zUniformOn (m : Nat) : (uniformTable m).ZUniformOn Set.univ
     simp [F]
   rwa [himg] at this
 
-/-- The masks' law, in VCVio. -/
-noncomputable def masksLaw (m : Nat) : ProbComp (Vector K (2 ^ m)) :=
-  (uniformTable m).toProbComp
+/-- **The masks are uniform on the lists of `zkAttempts` tables.** -/
+theorem draws_zkAttempts_zUniformOn (m : Nat) :
+    (draws zkAttempts (uniformTable m)).ZUniformOn {l | l.length = zkAttempts} := by
+  have := draws_zUniformOn (uniformTable_zUniformOn m) zkAttempts
+  simpa using this
 
-/-- **A bijection of the tables keeps the masks' law.** -/
-theorem masksLaw_map_evalDistEq {m : Nat} {g : Vector K (2 ^ m) → Vector K (2 ^ m)}
-    (hg : Function.Bijective g) : g <$> masksLaw m =ᵈ masksLaw m := by
-  have hU := uniformTable_zUniformOn m
-  have hmap := Rpm.zUniformOn_map_self hU (Set.mapsTo_univ _ _) hg.injective.injOn
+/-- The masks' law, in VCVio. -/
+noncomputable def masksLaw (m : Nat) : ProbComp (List (Vector K (2 ^ m))) :=
+  (draws zkAttempts (uniformTable m)).toProbComp
+
+/-- Every draw of the masks has `zkAttempts` tables. -/
+theorem length_of_mem_support_masksLaw {m : Nat} {masks : List (Vector K (2 ^ m))}
+    (h : masks ∈ support (masksLaw m)) : masks.length = zkAttempts := by
+  by_contra hne
+  have h0 : Security.Rpm.Pr (draws zkAttempts (uniformTable m)) (· = masks) = 0 := by
+    classical
+    rw [(draws_zkAttempts_zUniformOn m).2.2 masks]
+    simp [hne]
+  have := Security.Rpm.prEvent_toProbComp (draws zkAttempts (uniformTable m)) (· = masks)
+  rw [h0] at this
+  simp only [Rat.cast_zero, ENNReal.ofReal_zero] at this
+  exact ((OracleComp.prEvent_eq_zero_iff _ _).mp this) masks h rfl
+
+/-- **A bijection of the lists of `zkAttempts` tables keeps the masks' law.** -/
+theorem masksLaw_map_evalDistEq {m : Nat} (f : List (Vector K (2 ^ m)) → List (Vector K (2 ^ m)))
+    (hf : Set.BijOn f {l | l.length = zkAttempts} {l | l.length = zkAttempts}) :
+    f <$> masksLaw m =ᵈ masksLaw m := by
+  have hU := draws_zkAttempts_zUniformOn m
+  have hmap := Rpm.zUniformOn_map_self hU hf.mapsTo hf.injOn
   have hsame := Rpm.Coins.ZSameLaw.of_uniformOn hmap hU
   rw [masksLaw, ← Security.Rpm.Coins.toProbComp_map]
   refine evalDistEq_of_forall_prEvent_eq_output fun x ↦ ?_
   rw [Security.Rpm.prEvent_toProbComp, Security.Rpm.prEvent_toProbComp, hsame]
+
+/-- **Replacing one table of the masks by a bijective image keeps their law.** -/
+theorem masksLaw_modify_evalDistEq {m : Nat} (i : Nat) {g : Vector K (2 ^ m) → Vector K (2 ^ m)}
+    (hg : Function.Bijective g) : (fun masks ↦ masks.modify i g) <$> masksLaw m =ᵈ masksLaw m := by
+  classical
+  refine masksLaw_map_evalDistEq _ ⟨fun l hl ↦ by simpa using hl, fun l₁ h₁ l₂ h₂ h ↦ ?_,
+    fun l hl ↦ ⟨l.modify i (Function.invFun g), by simpa using hl, ?_⟩⟩
+  · refine List.ext_getElem (h₁.trans h₂.symm) fun j hj₁ hj₂ ↦ ?_
+    have := congrArg (fun l ↦ l[j]?) h
+    simp only [List.getElem?_modify] at this
+    simp only [Set.mem_ofPred_eq] at h₁ h₂
+    by_cases hij : i = j
+    · subst hij
+      simpa [hj₁, hj₂, hg.injective.eq_iff] using this
+    · simpa [hij, hj₁, hj₂] using this
+  · refine List.ext_getElem (by simp) fun j hj₁ hj₂ ↦ ?_
+    by_cases hij : i = j
+    · subst hij
+      simp [Function.rightInverse_invFun hg.surjective _]
+    · simp [hij]
 
 end LeanPcs.Zk

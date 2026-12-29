@@ -8,8 +8,8 @@ public import Pi2.Sound.Algebra
 /-!
 # π2's honest stream, staged at its commitments
 
-`Spec.Pi2.streamWith` hashes its label, commits to `W`, sends `W`'s root and draws `α, γ` (`midWQ`),
-commits to `Q`'s words (`qWordsOf`, of `α, γ`), then sends `Q`'s root, draws `t` and runs the fold
+`Spec.Pi2.streamWith` hashes its label, commits to `W`, sends `W`'s root and answer and draws `α, γ` (`midWQ`),
+commits to `Q`'s words (`qWordsOf`, of `α, γ`), then sends `Q`'s root and answer, draws `t` and runs the fold
 (`tailQ`): **`streamWith_eq`**, so that each commitment of the honest run stands apart (the games of its openings).
 -/
 
@@ -45,12 +45,12 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 /-- The channel after the reads. -/
 def chan0 (seed reads : Bytes) : Chan := { Chan.init seed [] with data := [] ++ reads, cursor := 0 + reads.length }
 
-/-- **Between `W`'s and `Q`'s commitments**: `W`'s root sent, `α, γ` drawn. -/
+/-- **Between `W`'s and `Q`'s commitments**: `W`'s root and answer sent, `α, γ` drawn. -/
 def midWQ (wc : Spec.LeanPcs.Commitment) : ChanM m (E × E) := do
   send (comBytes wc)
   samplePairWith π
 
-/-- **After `Q`'s commitment**: its root sent, `t` drawn, the fold. -/
+/-- **After `Q`'s commitment**: its root and answer sent, `t` drawn, the fold. -/
 def tailQ (inst : Instance) (w : Array K) (claim reads : Bytes) (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) :
     ChanM m Unit := do
   send (comBytes qc)
@@ -91,13 +91,13 @@ theorem run_failure {α : Type} (s : Chan) : ((failure : ChanM m α).run s).run 
   simp only [StateT.run_failure, OptionT.run_failure]
 
 theorem midWQ_bind {β : Type} (c : Spec.LeanPcs.Commitment) (k : E × E → ChanM m β) :
-    (send (Spec.LeanPcs.digestBytes c.root) >>= fun _ ↦ samplePairWith π >>= k) =
+    (send (Spec.LeanPcs.digestBytes c.root ++ Pi1.scalarBytes c.oodValue) >>= fun _ ↦ samplePairWith π >>= k) =
       midWQ π c >>= k := by
   simp only [midWQ, comBytes, bind_assoc]
 
 theorem tailQ_bind {β : Type} (inst : Instance) (w : Array K) (claim reads : Bytes) (alpha gamma : E)
     (c : Spec.LeanPcs.Commitment) (b : β) :
-    (send (Spec.LeanPcs.digestBytes c.root) >>= fun _ ↦ sampleWith π >>= fun t ↦
+    (send (Spec.LeanPcs.digestBytes c.root ++ Pi1.scalarBytes c.oodValue) >>= fun _ ↦ sampleWith π >>= fun t ↦
         foldStage π ⟨inst.spec, publicScalars inst.spec claim reads, alpha, gamma, t⟩ inst.spec.fold
           ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
           (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩ >>= fun _ ↦ pure b) =

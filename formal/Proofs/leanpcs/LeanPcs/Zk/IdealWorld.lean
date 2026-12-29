@@ -15,15 +15,17 @@ commitment it made: the masks and the levels of the planted tree of level `0`.
 * `answer` answers a call of `π` or `π⁻¹` as the Merkle-lazy world does (`lazyImpl plainBase`): by
   the indifferentiability simulator over `H` and `F`, lazily sampled.
 * `commit` draws the masks and makes the Merkle-lazy commitment (`lazyCommit`) to zero data: the
-  root of a planted tree.
-* `prove` is the Merkle-lazy opening (`lazyProve`) of a table with the claimed value at the point.
-  It stops at the first fold challenge of level `0` in `K`, where it returns no proof: the
-  prover's script and the verifier's program end there (`stopScript`, `stopInK`).
+  root of a planted tree with the value of the masks' table at the out-of-domain point. If every
+  masks is refused it gives the commitment that stands for none.
+* `prove` is the Merkle-lazy opening (`lazyProve`) of a table with the claimed value at the point
+  and the committed value at the out-of-domain point. It stops at the first fold challenge of
+  level `0` in `K`, where it returns no proof: the prover's script and the verifier's program end
+  there (`stopScript`, `stopInK`).
 
 Each step is a computation of VCVio's coins, read as one of the statement's coins
-(`Security.Rpm.Coins.ofProbComp`). The ideal world is the Merkle-lazy world on the simulator's table,
-with the distinguisher as its environment (`envOf`, `IdealEq`): on an admitted shape the
-commitment is always made (`lazyGame_fake`).
+(`Security.Rpm.Coins.ofProbComp`). The ideal world is the Merkle-lazy world on the simulator's table that
+goes on when no commitment is made, with the distinguisher as its environment (`envOf`,
+`IdealEq`).
 -/
 
 @[expose] public section
@@ -58,9 +60,9 @@ noncomputable def SimWorld.run {α : Type} (world : SimWorld) (x : OracleComp LS
     ((simulateQ (lazyImpl plainBase) x).run world.sim).run world.cache
 
 /-- **The simulator's commitment** to data of `2^n` words: the masks, then the Merkle-lazy
-commitment to zero data, or the commitment that stands for none on a shape it does not admit. -/
+commitment to zero data, or the commitment that stands for none. -/
 noncomputable def simCommit (n logInvRate : Nat) : OracleComp LSpec (LazyCommitted n) := do
-  let masks ← Masked.lazyOps.lift (Rpm.liftCoins (uniformTable (n + 2)))
+  let masks ← Masked.lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (n + 2))))
   let made ← Masked.lazyCommit Masked.lazyOps (Masked.fakePick leanPcsLayout n) logInvRate masks
   pure (made.getD (LazyCommitted.none n))
 
@@ -90,13 +92,12 @@ of level `0` in `K` and returns no proof there (`simProve`). Reducible, so that 
   prove world n logInvRate _ p value := Rpm.Coins.ofProbComp
     (world.run (simProve world.committed n logInvRate p value))
 
-/-- **The ideal world is the Merkle-lazy world on the simulator's table**: they output `true` with
-the same probability. -/
+/-- **The ideal world is the Merkle-lazy world on the simulator's table** that goes on when no
+commitment is made: they output `true` with the same probability. -/
 def IdealEq : Prop :=
   ∀ distinguisher : ZeroKnowledgeDistinguisher,
     ENNReal.ofReal (Rpm.Pr (idealWorld zkSimulator distinguisher) (· = true)) =
-      Pr{let b ← Masked.lazyWorld (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher)}[
-        b = true]
+      Pr{let b ← Masked.lazyWorld true (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher)}[b = true]
 
 /-! ## The game's computations on the simulator's states -/
 
@@ -220,9 +221,10 @@ noncomputable def gameTail (choice : ZeroKnowledgeChoice) (committed : LazyCommi
     (multilinearEval (choice.data.toList.map ofK) pd.1.toList)
   Masked.lazyOps.lift (pd.2 proof)
 
-/-- **The Merkle-lazy game on the simulator's table**, by the simulator's commitment. -/
+/-- **The Merkle-lazy game on the simulator's table that goes on when no commitment is made**,
+by the simulator's commitment. -/
 theorem lazyGame_fake (distinguisher : ZeroKnowledgeDistinguisher) :
-    Masked.lazyGame (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher) =
+    Masked.lazyGame true (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher) =
       (do
         let choice ← Masked.lazyOps.lift distinguisher
         if ZkValid choice.n choice.logInvRate then
@@ -237,10 +239,7 @@ theorem lazyGame_fake (distinguisher : ZeroKnowledgeDistinguisher) :
     Masked.embedE_liftE, bind_map_left, hvalid_iff, hvalue]
   refine bind_congr fun choice ↦ ?_
   by_cases hvalid : ZkValid choice.n choice.logInvRate
-  · obtain ⟨first, rest, hl, -⟩ := ladder_zkValid hvalid
-    have hmin : ¬(choice.n + 2 < Spec.LeanPcs.Zk.minVariables) := Nat.not_lt.mpr hvalid.2
-    simp only [hvalid, ↓reduceIte, simCommit, gameTail, bind_assoc, pure_bind, bind_map_left,
-      Masked.lazyCommit, hmin, hl, Option.getD_some]
+  · simp only [hvalid, ↓reduceIte, simCommit, gameTail, bind_assoc, pure_bind, bind_map_left]
   · simp only [hvalid, ↓reduceIte]
 
 /-- **The ideal world's tail is the game's**, from a state that holds the commitment, which the
@@ -274,7 +273,7 @@ theorem idealTail_run (choice : ZeroKnowledgeChoice) (committed : LazyCommitted 
 theorem idealSteps_run (distinguisher : ZeroKnowledgeDistinguisher) (world : SimWorld) :
     Prod.fst <$> (idealSteps distinguisher).run world =
       Prod.fst <$> world.run
-          (Masked.lazyGame (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher)) := by
+          (Masked.lazyGame true (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher)) := by
   rw [lazyGame_fake, idealSteps, StateT.run_bind, SimWorld.run_bind, map_bind, map_bind]
   refine bind_congr fun r ↦ ?_
   by_cases hvalid : ZkValid r.1.n r.1.logInvRate
@@ -290,7 +289,7 @@ theorem idealSteps_run (distinguisher : ZeroKnowledgeDistinguisher) (world : Sim
 theorem ideal_eq : IdealEq := by
   intro distinguisher
   have h : (idealWorld zkSimulator distinguisher).toProbComp =
-      Masked.lazyWorld (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher) := by
+      Masked.lazyWorld true (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher) := by
     rw [idealWorld_toProbComp, idealSteps_run, Masked.lazyWorld, runRom, SimWorld.run]
     simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]
     rfl

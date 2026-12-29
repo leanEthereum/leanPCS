@@ -78,14 +78,15 @@ theorem ext_forIn_sendInteger (l : List Nat) :
 theorem ext_frontA (g : KeccakState → KeccakState) (trace : Trace) (c1 : Spec.LeanPcs.Commitment) :
     Ext (frontA (permOf g) trace c1) := by
   unfold frontA
-  exact ext_bind (ext_forIn_sendInteger _) fun _ ↦ ext_bind (ext_sendRoot _) fun _ ↦ ext_sampleWideW g 4
+  exact ext_bind (ext_forIn_sendInteger _) fun _ ↦ ext_bind (ext_sendRoot _) fun _ ↦
+    ext_bind (ext_send _) fun _ ↦ ext_sampleWideW g 4
 
 /-- `backPre` extends a written stream. -/
 theorem ext_backPre (g : KeccakState → KeccakState) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
     (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) :
     Ext (backPre (permOf g) trace c1w fw c2 alphas beta c2com) := by
   unfold backPre
-  exact ext_bind (ext_sendRoot _) fun _ ↦ ext_bind (ext_sampleWideW g 5) fun _ ↦
+  exact ext_bind (ext_sendRoot _) fun _ ↦ ext_bind (ext_send _) fun _ ↦ ext_bind (ext_sampleWideW g 5) fun _ ↦
     ext_bind (ext_sendAll _) fun _ ↦ ext_bind (ext_sampleWideW g 4) fun _ ↦ ext_pure _
 
 end Pi1.Complete.Glue

@@ -135,12 +135,14 @@ theorem forIn_sendInteger_run' (vs : List Nat) (c : KeccakChannel) :
     rw [ih, write_write]
     rfl
 
-/-- **The writer to the bus draw, run**: the row counts and `C1`'s root written, then the wide draw of four. -/
+/-- **The writer to the bus draw, run**: the row counts, `C1`'s root and out-of-domain answer written, then the wide
+draw of four. -/
 theorem frontA_run' (trace : Trace) (c1 : Spec.LeanPcs.Commitment) (c : KeccakChannel) :
     (frontA π trace c1).run c =
-      ((c.write (countsBytes trace.shape.tableRows)).write (Spec.LeanPcs.digestBytes c1.root)).sampleWideWith π 4 := by
+      (((c.write (countsBytes trace.shape.tableRows)).write (Spec.LeanPcs.digestBytes c1.root)).write
+        (scalarBytes c1.oodValue)).sampleWideWith π 4 := by
   unfold frontA
-  simp only [StateT.run_bind, forIn_sendInteger_run', sendRoot_run, sampleWideW_run, pure_bind]
+  simp only [StateT.run_bind, forIn_sendInteger_run', sendRoot_run, send_run, sampleWideW_run, pure_bind]
 
 end Writer
 
@@ -200,8 +202,8 @@ theorem busCall_mem_tail (deployment : Deployment) (commitment : Spec.LeanPcs.Co
   rw [Glue.front_eq]
   refine mem_writer_bind_left g ?_
   rw [frontA_run', sampleWideWith_eq, fwdLog_map, chainRateWith, fwdLog_map, absorbing_writes]
-  have e : ∀ s : Bytes, s ++ (countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.commitment.root) =
-      busMsg s trace c1.commitment := fun s ↦ by
+  have e : ∀ s : Bytes, s ++ (countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.commitment.root ++
+      scalarBytes c1.commitment.oodValue) = busMsg s trace c1.commitment := fun s ↦ by
     simp [busMsg, List.append_assoc]
   rw [e, spongeStateWith_single _ _ hlen, fwdLog_fwdF]
   exact List.mem_singleton_self _
@@ -236,7 +238,7 @@ theorem honestRecorded : HonestRecorded := by
   have hlt : (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (LeanPcs.Complete.gOf r.2 x)) deployment.shape
       deployment.programIv r.1.choice.publicInput f'.commitment)) trace c1.commitment).length <
       Spec.Keccak.rate := by
-    rw [hml]; exact (by decide : (104 : ℕ) < 136)
+    rw [hml]; exact (by decide : (128 : ℕ) < 136)
   rw [hseed]
   exact forwardLookup_isSome_of_mem r.2 _ _
     (hrec _ (busCall_mem_tail _ deployment cs.commitment r.1.choice htr hc1 hf' hlt tape))

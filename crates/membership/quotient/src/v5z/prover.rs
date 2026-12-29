@@ -295,6 +295,7 @@ pub(crate) fn prove_with_randomness(
     let witness = tracing::info_span!("W commit")
         .in_scope(|| opening::commit_leading_with(w_words, m + 2, &commit_options(&w_shapes, W_PARTS)));
     ps.send_root(&witness.root);
+    ps.send(witness.ood);
     // Its words dropped: the opening makes them again (`layout::committed_witness`).
     let (witness, w_words) = witness.into_parts();
     drop(w_words);
@@ -347,6 +348,7 @@ fn finish(
     // Returned to the system: the openings' buffers, of other sizes, would fragment it.
     prover_alloc::release();
     ps.send_root(&table.root);
+    ps.send(table.ood);
     drop(span);
 
     let s = ps.sample();
@@ -450,6 +452,7 @@ pub fn prove_plain(
         .in_scope(|| opening::commit_leading_with(w_data, m, &commit_options(&dense, W_PARTS)));
     prover_alloc::release();
     ps.send_root(&witness.root);
+    ps.send(witness.ood);
     drop(span);
     let alpha = ps.sample();
     let w_data = witness.words();

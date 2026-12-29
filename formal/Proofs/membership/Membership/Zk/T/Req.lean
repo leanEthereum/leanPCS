@@ -5,9 +5,13 @@ public import Membership.Zk.T.M2
 /-!
 # `tZkLayout` is `T`'s deployed layout, with leanPCS's facts (Lemma 6′)
 
-* `t_facts`: the algebra of `T`'s pruned layout (`ZkLayoutFacts`), from `Facts.lean`.
-* `t_rare`: `T`'s good challenges are leanPCS's at the shuffled point (`tShuffleN`): the ideal
-  opening misses them with leanPCS's bounds.
+* `t_facts`: the algebra of `T`'s pruned layout (`ZkLayoutFacts`), from `Facts.lean`. The first
+  round message is set by masks at the out-of-domain points that read the `κ`-masks
+  (`ZkLayout.oodOk`: `eKap(z₂₀, z₂₁) ≠ 0`), which good challenges have.
+* `t_rare`: `T`'s good challenges are leanPCS's at the shuffled point (`tShuffleN`), at an
+  out-of-domain point with `eKap(z₂₀, z₂₁) ≠ 0`. The ideal opening misses the first with
+  leanPCS's bounds, and the second with probability at most `2 / 2^192`: of the two uniform
+  points the ideal commitment tries, each has `eKap(z₂₀, z₂₁) = 0` for at most one value of `z₂₀`.
 * `t_isTLayout`: `tZkLayout` is `IsTLayout` (`PcsUse.Zk.Layouts`): its table is
   `Spec.Membership.tTable` of the data (`tDataOf`) and of masks read at their positions
   (`tMaskWords`), its point `tEmbedPoint`.
@@ -20,7 +24,8 @@ namespace Membership.Zk.T
 
 open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
-open LeanPcs.Zk (Level0Coins idealDraws otherRows)
+open LeanPcs.Zk (Level0Coins idealDraws idealPoint otherRows prEvent_bind_mono prEvent_idealPoint_le
+    prEvent_uniform_coord_le)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -34,25 +39,29 @@ instance t_facts : ZkLayoutFacts tZkLayout where
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     dsimp only [tZkLayout]
     exact t_layoutEval data masks p
-  hides_of_good h := h.2
+  hides_of_good h := h.2.1
+  oodOk_of_good h := h.2.2
   existsHiding {n _} hv := ⟨LeanPcs.Zk.hidingPoint n,
     wHides_hidingPoint (by rw [(valid_eq hv).1]; omega)⟩
   existsData {n logInvRate} hv p hp value := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     dsimp only [tZkLayout] at hp ⊢
     exact t_existsData p hp value
-  cancel {n logInvRate} hv p coins hgood data hdata := by
+  existsOodMask {n logInvRate} hv z hlen hall data := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    exact t_cancel p coins hgood data hdata
-  moveBlock {n logInvRate} hv p coins leaf hgood hleaf hq block hblock := by
+    exact t_existsOodMask z hlen hall data
+  cancel {n logInvRate} hv p z coins hgood data hdata := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    exact t_moveBlock p coins leaf hgood hleaf hq block hblock
+    exact t_cancel p z coins hgood data hdata
+  moveBlock {n logInvRate} hv p z coins leaf hgood hleaf hq block hblock := by
+    obtain ⟨rfl, rfl⟩ := valid_eq hv
+    exact t_moveBlock p z coins leaf hgood hleaf hq block hblock
   freeRows {n logInvRate} hv x hx := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     exact t_freeRows x hx
-  firstMessage {n logInvRate} hv p hp c := by
+  firstMessage {n logInvRate} hv p z hlen hood hok ε hε c := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    exact t_firstMessage p hp c
+    exact t_firstMessage p z hlen hood hok ε hε c
 
 /-! ## The ideal opening at the shuffled point -/
 
@@ -76,56 +85,170 @@ theorem hides_tShuffleN {p : Vector E (20 + 6)} (h : wHides p = true) :
   refine le_trans h1 (List.Sublist.length_le (List.Sublist.filter _ ?_))
   exact List.take_sublist_take_left (by omega)
 
+/-- The ideal draws at the shuffled points are those at the points, shuffled, as leanPCS's
+challenges. -/
+theorem idealDraws_shuffle {n : Nat} (choose : List E → Vector E n × E)
+    (queries : ProbComp (List Nat)) :
+    LeanPcs.Zk.idealDraws (fun z ↦ (tShuffleN (choose z).1, (choose z).2)) queries =
+      (fun y ↦ (tShuffleN y.1, y.2.1, y.2.2)) <$> idealDraws choose queries := by
+  simp only [LeanPcs.Zk.idealDraws, idealDraws, map_bind, map_pure]
+
+/-- `eKap(w₀, w₁) = 0` for at most one `w₀`. -/
+theorem card_eKap_zero (w₁ : E) :
+    (Finset.univ.filter fun x : E ↦ eKap x w₁ = 0).card ≤ 1 := by
+  refine Finset.card_le_one.mpr fun a ha b hb ↦ ?_
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and, eKap_eq] at ha hb
+  have h1 : a * (1 - w₁) = 1 := by linear_combination -ha
+  have h2 : b * (1 - w₁) = 1 := by linear_combination -hb
+  have hw : 1 - w₁ ≠ 0 := fun h ↦ by rw [h, mul_zero] at h1; exact zero_ne_one h1
+  exact mul_right_cancel₀ hw (h1.trans h2.symm)
+
+/-- **The ideal commitment's out-of-domain point reads no `κ`-mask** (`eKap(z₂₀, z₂₁) = 0`) with
+probability at most `2 / 2^192`: each of the two uniform points tried has it with probability at
+most `1 / 2^192`, by `z₂₀`. -/
+theorem idealDraws_eKap_le (choose : List E → Vector E (20 + 6) × E)
+    (queries : ProbComp (List Nat)) :
+    Pr{let y ← idealDraws choose queries}[eKap (y.2.1.getD 20 0) (y.2.1.getD 21 0) = 0] ≤
+      ENNReal.ofReal (2 / 2 ^ 192) := by
+  classical
+  have hdraw : Pr{let y ← idealDraws choose queries}[
+        eKap (y.2.1.getD 20 0) (y.2.1.getD 21 0) = 0] ≤
+      prEvent (idealPoint (20 + 6 + 2) (zkAttempts - 1) >>= fun w ↦
+        (pure (eKap ((List.ofFn w).getD 20 0) ((List.ofFn w).getD 21 0) = 0) :
+          ProbComp Prop)) := by
+    rw [idealDraws, map_bind]
+    refine prEvent_bind_mono _ _ _ fun w ↦ le_of_eq ?_
+    simp only [map_bind, map_pure]
+    rw [OracleComp.prEvent_bind_const, OracleComp.prEvent_bind_const]
+  refine hdraw.trans ((prEvent_idealPoint_le _ _ _).trans ?_)
+  have hu : Pr{let w ← $ᵗ (Fin (20 + 6 + 2) → E)}[
+      eKap ((List.ofFn w).getD 20 0) ((List.ofFn w).getD 21 0) = 0] ≤
+        ENNReal.ofReal (((1 : ℕ) : ℝ) / 2 ^ 192) := by
+    refine prEvent_uniform_coord_le ⟨20, by omega⟩ _ 1 fun f ↦ ?_
+    refine le_trans (Finset.card_le_card fun x hx ↦ ?_) (card_eKap_zero (f ⟨21, by omega⟩))
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx ⊢
+    have h20 : (List.ofFn (Function.update f ⟨20, by omega⟩ x)).getD 20 0 = x := by
+      rw [List.getD_eq_getElem _ _ (by simp), List.getElem_ofFn]
+      exact Function.update_self _ _ _
+    have h21 : (List.ofFn (Function.update f ⟨20, by omega⟩ x)).getD 21 0 = f ⟨21, by omega⟩ := by
+      rw [List.getD_eq_getElem _ _ (by simp), List.getElem_ofFn]
+      exact Function.update_of_ne (by simp) _ _
+    rwa [h20, h21] at hx
+  simp only [bind_pure_comp]
+  refine (mul_le_mul_right hu _).trans (le_of_eq ?_)
+  have h2 : ((zkAttempts - 1 + 1 : ℕ) : ℝ≥0∞) = ENNReal.ofReal 2 := by
+    rw [show zkAttempts - 1 + 1 = 2 from rfl]
+    simp
+  rw [h2, ← ENNReal.ofReal_mul (by norm_num)]
+  congr 1
+  push_cast
+  ring
+
 /-! ## The bad challenges -/
 
-/-- **At a point that hides the data in `W`'s sense, `T`'s challenges complete to good ones exactly when leanPCS's
-do at the shuffled point.** -/
-theorem goodStop_iffT {n logInvRate : Nat} {p : Vector E n} {c : Level0Coins} (hp : wHides p = true) :
-    goodStop tZkLayout n logInvRate p c ↔ LeanPcs.Zk.goodStop n logInvRate (tShuffleN p) c := by
+/-- The points the ideal opening reads are `choose`'s. -/
+theorem idealDraws_pointT {n : Nat} {choose : List E → Vector E n × E}
+    {queries : ProbComp (List Nat)} {y : Vector E n × List E × Level0Coins}
+    (hy : y ∈ support (idealDraws choose queries)) : ∃ w, y.1 = (choose w).1 := by
+  simp only [idealDraws, support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff,
+    exists_prop] at hy
+  obtain ⟨w, -, a, -, pos, -, rfl⟩ := hy
+  exact ⟨_, rfl⟩
+
+/-- **At a point that hides the data in `W`'s sense and an out-of-domain point that reads the
+`κ`-masks, `T`'s challenges complete to good ones exactly when leanPCS's do at the shuffled
+point.** -/
+theorem goodStop_iffT {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
+    (hp : wHides p = true) (hk : eKap (z.getD 20 0) (z.getD 21 0) ≠ 0) :
+    goodStop tZkLayout n logInvRate p z c ↔ LeanPcs.Zk.goodStop n logInvRate (tShuffleN p) z c := by
   constructor
   · rintro ⟨coins, hc, hg⟩
     exact ⟨coins, hc, hg.1⟩
   · rintro ⟨coins, hc, hg⟩
-    exact ⟨coins, hc, hg, hp⟩
+    exact ⟨coins, hc, hg, hp, hk⟩
 
-/-- **A view in `T`'s `LeafOpen`**, at such a point, is in leanPCS's `LeafOpen` at the shuffled point. -/
-theorem leafOpen_zkT {n logInvRate : Nat} {p : Vector E n} {c : Level0Coins} (hp : wHides p = true)
-    (h : LeafOpen tZkLayout n logInvRate p c) : LeanPcs.Zk.LeafOpen n logInvRate (tShuffleN p) c := by
+/-- **A view in `T`'s `LeafOpen`**, at such points, is in leanPCS's `LeafOpen` at the
+shuffled point. -/
+theorem leafOpen_zkT {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
+    (hp : wHides p = true) (hk : eKap (z.getD 20 0) (z.getD 21 0) ≠ 0)
+    (h : LeafOpen tZkLayout n logInvRate p z c) :
+    LeanPcs.Zk.LeafOpen n logInvRate (tShuffleN p) z c := by
   rcases h with h | ⟨coins, hcomp, hgood, leaf, hleaf, h⟩
-  · exact .inl (fun h' ↦ h ((goodStop_iffT hp).mpr h'))
-  · refine .inr fun hlen ↦ ?_
-    have hq : coins.queries = c.queries := hcomp.1
-    have hl : (otherRows (n - 4 + logInvRate) leaf coins.queries).length ≤
-        coins.queries.length := List.length_filter_le _ _
-    exact h ⟨LeanPcs.Zk.good_queries (coins := coins) hgood.1
-      (leaf :: otherRows (n - 4 + logInvRate) leaf coins.queries)
-      (by simp only [List.length_cons]; rw [← hq] at hlen; omega), hp⟩
+  · exact .inl (fun h' ↦ h ((goodStop_iffT hp hk).mpr h'))
+  · refine .inr ?_
+    have hq : coins.queries = c.queries := hcomp.2.1
+    by_cases hlen : c.queries.length + 3 ≤ 2 ^ LeanPcs.Zk.lowBits
+    · refine .inr ⟨leaf, hleaf, ?_⟩
+      rcases h with h | h
+      · refine .inl (Classical.byContradiction fun hz ↦ h ?_)
+        exact ⟨LeanPcs.Zk.good_queries (coins := coins) hgood.1 [leaf]
+          (by simp [LeanPcs.Zk.lowBits]) hz, hp, hk⟩
+      · refine .inr (Classical.byContradiction fun hz ↦ h ?_)
+        have hl : (otherRows (n - 4 + logInvRate) leaf coins.queries).length ≤
+            coins.queries.length := List.length_filter_le _ _
+        exact ⟨LeanPcs.Zk.good_queries (coins := coins) hgood.1
+          (leaf :: otherRows (n - 4 + logInvRate) leaf coins.queries)
+          (by simp only [List.length_cons]; rw [← hq] at hlen; omega)
+          (by rw [hq]; exact hz), hp, hk⟩
+    · exact .inl hlen
 
-theorem t_goodError_eq : goodError tZkLayout = LeanPcs.Zk.goodError := by
-  show (((15 / 2 ^ 192 : ℚ)) : ℝ) = _
-  unfold LeanPcs.Zk.goodError
-  push_cast
-  rfl
-
-/-- **The challenges of `T`'s layout are good but rarely**: leanPCS's `idealOpening_not_goodStop_le` and
-`idealOpening_leafOpen_le` at the shuffled points (which hide the data in leanPCS's sense, `hides_tShuffleN`). -/
+/-- **The challenges of `T`'s layout are good but rarely**: leanPCS's
+`idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le` at the shuffled points (which hide
+the data in leanPCS's sense, `hides_tShuffleN`), and the out-of-domain point reads the `κ`-masks
+but with probability `2 / 2^192` (`idealDraws_eKap_le`). -/
 instance t_rare : ZkLayoutRare tZkLayout where
-  notGoodStop_le {n logInvRate} hv p hp queries hqueries := by
+  notGoodStop_le {n logInvRate} hv choose hchoose queries hqueries := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    rw [t_goodError_eq]
-    refine (prEvent_mono_of_support (idealDraws queries) _ _ fun c _ h ↦ ?_).trans
-      (LeanPcs.Zk.idealOpening_not_goodStop_le (tZkLayout.valid_zk hv) (tShuffleN p) (hides_tShuffleN hp)
-        queries hqueries)
-    obtain ⟨c', hs, hg⟩ := h
-    exact ⟨c', hs, fun h' ↦ hg ((goodStop_iffT hp).mpr h')⟩
-  leafOpen_le {n logInvRate} hv p hp queries hqueries := by
+    have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides
+        ((fun z ↦ (tShuffleN (choose z).1, (choose z).2)) z).1 = true :=
+      fun z ↦ hides_tShuffleN (hchoose z)
+    have h1 := LeanPcs.Zk.idealOpening_not_goodStop_le (tZkLayout.valid_zk hv) _ hchoose' queries
+      hqueries
+    rw [LeanPcs.Zk.idealOpening, idealDraws_shuffle, Functor.map_map] at h1
+    refine (prEvent_mono_of_support (idealDraws choose queries) _
+      (fun y ↦ (∃ c, LeanPcs.Zk.StopView y.2.2 c ∧
+          ¬LeanPcs.Zk.goodStop (20 + 6) 1 (tShuffleN y.1) y.2.1 c) ∨
+        eKap (y.2.1.getD 20 0) (y.2.1.getD 21 0) = 0) fun y hy h ↦ ?_).trans
+      ((prEvent_or_le _ _ _).trans ((add_le_add h1 (idealDraws_eKap_le choose queries)).trans ?_))
+    · by_cases hk : eKap (y.2.1.getD 20 0) (y.2.1.getD 21 0) = 0
+      · exact .inr hk
+      obtain ⟨w, hw⟩ := idealDraws_pointT hy
+      have hp : wHides y.1 = true := by rw [hw]; exact hchoose w
+      obtain ⟨c, hs, hg⟩ := h
+      exact .inl ⟨c, hs, fun h' ↦ hg ((goodStop_iffT hp hk).mpr h')⟩
+    · rw [← ENNReal.ofReal_add (by unfold LeanPcs.Zk.goodError; positivity) (by positivity)]
+      refine ENNReal.ofReal_le_ofReal (le_of_eq ?_)
+      show _ = (((69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 / 2 ^ 192 : ℚ)) : ℝ)
+      unfold LeanPcs.Zk.goodError
+      push_cast
+      ring
+  leafOpen_le {n logInvRate} hv choose hchoose queries hqueries := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    rw [t_goodError_eq]
-    refine (prEvent_mono_of_support (idealDraws queries) _ _ fun c _ h ↦ ?_).trans
-      (LeanPcs.Zk.idealOpening_leafOpen_le (tZkLayout.valid_zk hv) (tShuffleN p) (hides_tShuffleN hp)
-        queries hqueries)
-    obtain ⟨c', hs, hl⟩ := h
-    exact ⟨c', hs, leafOpen_zkT hp hl⟩
+    have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides
+        ((fun z ↦ (tShuffleN (choose z).1, (choose z).2)) z).1 = true :=
+      fun z ↦ hides_tShuffleN (hchoose z)
+    have h1 := LeanPcs.Zk.idealOpening_leafOpen_le (tZkLayout.valid_zk hv) _ hchoose' queries
+      hqueries
+    rw [LeanPcs.Zk.idealOpening, idealDraws_shuffle, Functor.map_map] at h1
+    refine (prEvent_mono_of_support (idealDraws choose queries) _
+      (fun y ↦ (∃ c, LeanPcs.Zk.StopView y.2.2 c ∧
+          LeanPcs.Zk.LeafOpen (20 + 6) 1 (tShuffleN y.1) y.2.1 c) ∨
+        eKap (y.2.1.getD 20 0) (y.2.1.getD 21 0) = 0) fun y hy h ↦ ?_).trans
+      ((prEvent_or_le _ _ _).trans ((add_le_add h1 (idealDraws_eKap_le choose queries)).trans ?_))
+    · by_cases hk : eKap (y.2.1.getD 20 0) (y.2.1.getD 21 0) = 0
+      · exact .inr hk
+      obtain ⟨w, hw⟩ := idealDraws_pointT hy
+      have hp : wHides y.1 = true := by rw [hw]; exact hchoose w
+      obtain ⟨c, hs, hl⟩ := h
+      exact .inl ⟨c, hs, leafOpen_zkT hp hk hl⟩
+    · rw [← ENNReal.ofReal_add (by unfold LeanPcs.Zk.goodError LeanPcs.Zk.leafError; positivity)
+        (by positivity)]
+      refine ENNReal.ofReal_le_ofReal (le_of_eq ?_)
+      show _ = (((69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 / 2 ^ 192 : ℚ)) : ℝ) +
+        (((2 ^ 36 / 2 ^ 192 : ℚ)) : ℝ)
+      unfold LeanPcs.Zk.goodError LeanPcs.Zk.leafError
+      push_cast
+      ring
 
 /-! ## `T`'s deployed layout -/
 
@@ -157,10 +280,12 @@ theorem t_isTLayout : IsTLayout tZkLayout where
   table data masks := t_table data masks
   point p := t_point p
 
-/-- **`T`'s bad challenges' bound**: leanPCS's, `15 / 2^192`, below `2^-188`. -/
+/-- **`T`'s bad challenges' bounds**: leanPCS's and the `κ`-masks' `2 / 2^192`, below `2^-185`, and
+`2^-156`, below `2^-155`. -/
 theorem t_errors : MembershipErrors tZkLayout := by
-  show (15 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 188
-  norm_num
+  show (69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 185 ∧
+    (2 ^ 36 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 155
+  constructor <;> norm_num
 
 /-- **What `T`'s layout must satisfy holds** (Lemma 6′): `tZkLayout` is `T`'s deployed layout,
 with the facts of leanPCS's zero-knowledge proof and the bounds. -/

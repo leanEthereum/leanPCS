@@ -110,7 +110,7 @@ theorem bang_headD (l : List E) (n : ℕ) (hn : 0 < n) (h : 0 < l.length) : l[0]
 
 /-- **The reduction on a completed run, in the identity model's terms**: its batch's end. -/
 theorem finalE_eq_end (D : Dep) (pi : Spec.Bytes) (done : Done) (tl : List E) {nV np : ℕ}
-    (hd : DoneFits (rec4Rounds 6 D.κ nV np) done) (h6 : D.shape.heights.length = 6) :
+    (hd : DoneFits (rec4Rounds 7 D.κ nV np) done) (h6 : D.shape.heights.length = 6) :
     (finalE D.shape (publicWords pi) done tl).2 = (endOf D pi done tl).2 ∧
       (finalE D.shape (publicWords pi) done tl).1.openings = (endOf D pi done tl).1 := by
   have hc2 : c2Round D.shape = flockEnd D.κ := c2Round_eq _

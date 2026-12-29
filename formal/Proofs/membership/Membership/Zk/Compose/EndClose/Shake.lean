@@ -3,8 +3,6 @@ module
 
 public import Membership.Zk.Compose.EndClose.SimOk
 public import Base.Keccak.Sponge
-public import Base.Keccak.Bytes
-public import Membership.Zk.Compose.EndClose.PlantRoot
 
 /-!
 # The chain's hash over the simulator
@@ -121,9 +119,7 @@ theorem prEvent_shakeCoord_eq (z : E) :
   · obtain ⟨y₀, rfl⟩ := hz
     refine (prEvent_mono _ _ _ fun y hy ↦ ?_).trans (prEvent_tailBytes_eq (tailBytes y₀.1.1)).le
     rw [shakeCoord_eq, shakeCoord_eq] at hy
-    refine Vector.toList_inj.mp ?_
-    rw [← Base.Keccak.elementBytes_elementOfBytes (Vector.length_toList (xs := tailBytes y.1.1)),
-      ← Base.Keccak.elementBytes_elementOfBytes (Vector.length_toList (xs := tailBytes y₀.1.1)), hy]
+    exact Vector.toList_inj.mp (elementOfBytes_inj24 Vector.length_toList Vector.length_toList hy)
   · exact (prEvent_eq_zero_of_forall_not _ _ fun y hy ↦ hz ⟨y, hy⟩).le.trans zero_le
 
 /-- **A uniform answer's digest takes a value with probability at most `2^-320`.** -/
@@ -161,13 +157,26 @@ theorem prEvent_shakeCoord_mem_le (S : Finset E) :
 theorem prEvent_shakeCoord_inK :
     Pr{let y ← $ᵗ Common.KState320}[inK (shakeCoord (state320Equiv.symm y)) = true] ≤ 1 / 2 ^ 128 := by
   obtain ⟨S, hS, hc⟩ : ∃ S : Finset E, (∀ e, inK e = true → e ∈ S) ∧ S.card ≤ 2 ^ 64 :=
-    ⟨_, fun e he ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ e, he⟩, card_inK_le⟩
+    ⟨_, fun e he ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ e, he⟩, card_filter_inK_le⟩
   refine (prEvent_mono _ _ _ fun y hy ↦ hS _ hy).trans ((prEvent_shakeCoord_mem_le S).trans ?_)
   have hc' : (S.card : ℝ≥0∞) ≤ 2 ^ 64 := by exact_mod_cast hc
   refine (show (S.card : ℝ≥0∞) * (1 / 2 ^ 192) ≤ 2 ^ 64 * (1 / 2 ^ 192) by gcongr).trans (le_of_eq ?_)
   rw [show (2 : ℝ≥0∞) ^ 192 = 2 ^ 64 * 2 ^ 128 by rw [← pow_add], one_div, one_div,
     ENNReal.mul_inv (Or.inl (by simp)) (Or.inl (by simp)), ← mul_assoc,
     ENNReal.mul_inv_cancel (by simp) (by simp), one_mul]
+
+/-- **The paths after a new input's uniform answer**, but on a null event. -/
+theorem prEvent_or_not_chainsOk {q : Common.PermutationQuery Common.KState320} {s : RomSim} {c : RomCache}
+    {next : Common.KState320 → RomSim × RomCache} (hok : ChainsOk s)
+    (hdist : simStep q s c =ᵈ (fun y ↦ ((y, (next y).1), (next y).2)) <$> ($ᵗ Common.KState320))
+    (P : Common.KState320 → Prop) :
+    Pr{let y ← $ᵗ Common.KState320}[P y ∨ ¬ ChainsOk (next y).1] ≤ Pr{let y ← $ᵗ Common.KState320}[P y] := by
+  have h0 : Pr{let y ← $ᵗ Common.KState320}[¬ ChainsOk (next y).1] = 0 := by
+    have := hdist.prEvent_eq fun w ↦ ¬ ChainsOk w.1.2
+    rw [prEvent_map] at this
+    rw [← this]
+    exact prEvent_eq_zero_of_forall_mem_support _ _ fun w hw hn ↦ hn (hok.simStep _ hw)
+  exact (prEvent_or_le _ _ _).trans (by rw [h0, add_zero])
 
 /-! ## The sponge's calls -/
 

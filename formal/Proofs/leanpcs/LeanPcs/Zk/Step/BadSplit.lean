@@ -34,10 +34,11 @@ theorem iopPart_prefix {n : Nat} {τ' τ : GHistory n} (h : τ' <+: τ) :
   rw [iopPart, iopPart, List.filterMap_append]
   exact List.prefix_append _ _
 
-/-- **The challenges of level `0` of a history**: its first six challenges, and the positions of
-its openings of the committed matrix `0`. -/
+/-- **The challenges of level `0` of a history**: its first challenge, its next six, and the
+positions of its openings of the committed matrix `0`. -/
 def coinsOf (history : History) : Level0Coins where
-  alphas := (challengesOf history).take Spec.Verifier.Whir.initialFold
+  epsilon := (challengesOf history).headD 0
+  alphas := ((challengesOf history).drop 1).take Spec.Verifier.Whir.initialFold
   queries := history.flatMap fun
     | ⟨.query, opening⟩ =>
       if (show Nat × List Nat from opening).1 = 0 then (show Nat × List Nat from opening).2 else []
@@ -45,57 +46,64 @@ def coinsOf (history : History) : Level0Coins where
 
 /-- **A history is within its own challenges.** -/
 theorem within_coinsOf (history : History) : Within (coinsOf history) history := by
-  refine ⟨fun j c hj hc _ ↦ ?_, fun ps hmem x hx ↦ ?_⟩
-  · show ((challengesOf history).take Spec.Verifier.Whir.initialFold)[j]? = some c
-    rw [List.getElem?_take_of_lt hj]
+  refine ⟨fun c hc ↦ ?_, fun j c hj hc _ ↦ ?_, fun ps hmem x hx ↦ ?_⟩
+  · show c = (challengesOf history).headD 0
+    cases hl : challengesOf history with
+    | nil => rw [hl] at hc; exact absurd hc (by simp)
+    | cons a t =>
+      rw [hl] at hc
+      simpa using hc.symm
+  · show (((challengesOf history).drop 1).take Spec.Verifier.Whir.initialFold)[j]? = some c
+    rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
     exact hc
   · show x ∈ history.flatMap _
     exact List.mem_flatMap.mpr ⟨_, hmem, by simpa using hx⟩
 
 /-- **The challenges `coins` complete the challenges `c` of a history after its first fold
-challenge in `K`**: the same positions, and each fold challenge of `c` that is outside `K`, with
-those before it. -/
+challenge in `K`**: the same batching challenge and positions, and each fold challenge of `c`
+that is outside `K`, with those before it. -/
 def Completes (c coins : Level0Coins) : Prop :=
-  coins.queries = c.queries ∧
+  coins.epsilon = c.epsilon ∧ coins.queries = c.queries ∧
     ∀ (j : Nat) (x : E), c.alphas[j]? = some x →
       (∀ i ≤ j, ∀ x' : E, c.alphas[i]? = some x' → inK x' = false) → coins.alphas[j]? = some x
 
 /-- Challenges complete themselves. -/
-theorem Completes.refl (c : Level0Coins) : Completes c c := ⟨rfl, fun _ _ h _ ↦ h⟩
+theorem Completes.refl (c : Level0Coins) : Completes c c := ⟨rfl, rfl, fun _ _ h _ ↦ h⟩
 
 /-- **A history is within the challenges that complete its own**, up to its first fold challenge
 in `K`. -/
 theorem within_of_completes {history : History} {coins : Level0Coins}
     (h : Completes (coinsOf history) coins) : Within coins history := by
-  obtain ⟨hq, hα⟩ := h
+  obtain ⟨hε, hq, hα⟩ := h
   have hw := within_coinsOf history
   have key : ∀ j c, j < Spec.Verifier.Whir.initialFold →
-      ((challengesOf history)[j]? = some c ↔ (coinsOf history).alphas[j]? = some c) :=
+      ((challengesOf history)[j + 1]? = some c ↔ (coinsOf history).alphas[j]? = some c) :=
     fun j c hj ↦ by
-      show _ ↔ ((challengesOf history).take Spec.Verifier.Whir.initialFold)[j]? = some c
-      rw [List.getElem?_take_of_lt hj]
-  refine ⟨fun j c hj hc hK ↦ ?_, fun ps hmem x hx ↦ ?_⟩
+      show _ ↔ (((challengesOf history).drop 1).take Spec.Verifier.Whir.initialFold)[j]? = some c
+      rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
+  refine ⟨fun c hc ↦ (hw.1 c hc).trans hε.symm, fun j c hj hc hK ↦ ?_, fun ps hmem x hx ↦ ?_⟩
   · exact hα j c ((key j c hj).mp hc) fun i hi x' hx' ↦
       hK i hi x' ((key i x' (by omega)).mpr hx')
   · rw [hq]
-    exact hw.2 ps hmem x hx
+    exact hw.2.2 ps hmem x hx
 
 /-- **Some good challenges complete the challenges `c` of a history.** -/
-def goodStop (n logInvRate : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
-  ∃ coins, Completes c coins ∧ good n logInvRate p coins
+def goodStop (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins) : Prop :=
+  ∃ coins, Completes c coins ∧ good n logInvRate p z coins
 
 /-- Good challenges are good as challenges of a history. -/
-theorem good.goodStop {n logInvRate : Nat} {p : Vector E n} {c : Level0Coins}
-    (h : good n logInvRate p c) : goodStop n logInvRate p c :=
+theorem good.goodStop {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
+    (h : good n logInvRate p z c) : goodStop n logInvRate p z c :=
   ⟨c, Completes.refl c, h⟩
 
 /-- **The challenges of the opening of a history are in `B`**: an answer to `announce` gives a
-point `p`, and the challenges of level `0` of the script's moves of the history (`coinsOf`) are in
-`B p`. -/
-def OpenedIn {n : Nat} (B : Vector E n → Level0Coins → Prop) (history : GHistory n) : Prop :=
-  ∃ (p : Vector E n) (v : E),
-    (⟨.announce, some (p, v)⟩ : (q : GMove n) × q.Answer) ∈ history ∧
-      B p (coinsOf (iopPart history))
+point `p` and an out-of-domain point `z'`, and the challenges of level `0` of the script's moves
+of the history (`coinsOf`) are in `B p z'`. -/
+def OpenedIn {n : Nat} (B : Vector E n → List E → Level0Coins → Prop) (history : GHistory n) :
+    Prop :=
+  ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
+    (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ history ∧
+      B p z' (coinsOf (iopPart history))
 
 /-! ## The histories of the strategy -/
 

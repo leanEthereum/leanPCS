@@ -44,17 +44,17 @@ def blankColumns (padding : Array K) : Columns := colsOf #[] padding
 honestly; `W` and `T` committed and opened Merkle-lazily on the simulator's tables (`fakePick`), the openings at the
 verifier's points with the verifier's values; the revealed values of `blankColumns` of fresh padding words. -/
 noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option Proof) := do
-  let index ← embedE (Prover.commitH envOps.hash indexShapeD
+  let index ← embedE (Prover.commitH envOps.hash envOps.perm indexShapeD
     (toWords (deployedIndex ()).vars (deployedIndex ()).table))
-  let wMasks ← lazyOps.lift (Rpm.liftCoins (uniformTable (wDataVars + 2)))
+  let wMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
   let wCommitted := (← lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks).getD
     (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let (_, ch) ← embedE (alphaE statement (indexComOf index) wCommitted.commitment)
-  let tMasks ← lazyOps.lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
+  let tMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
   let tCommitted := (← lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
     (LeanPcs.Zk.LazyCommitted.none tDataVars)
   let tCom := tCommitted.commitment
-  let (s, _) ← embedE ((ch.absorb (digestBytes tCom.root)).sampleWith envOps.perm)
+  let (s, _) ← embedE ((ch.absorb (digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue)).sampleWith envOps.perm)
   let padding ← lazyOps.lift (Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount)
   let cols := blankColumns padding.toArray
   let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s

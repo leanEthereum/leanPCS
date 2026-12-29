@@ -156,13 +156,12 @@ def wordValue (data : Bytes) (vals : Array Value) : Word → Nat
   | .calldata offset => beNat (bytesAt data offset 32)
 
 /-- **A claim's bytes** as the contract packs them (`pack_claim`): `1 ‖ n`, the root head's word, the word of the
-root tail's top 8 bytes `OR` the first coordinate's word, the other coordinates' and the value's low 24 bytes. -/
+root tail's top 8 bytes `OR` the answer's word, each coordinate's and the value's low 24 bytes. -/
 def claimBytes (data : Bytes) (vals : Array Value) (c : Claim) : Bytes :=
   let w := wordValue data vals
-  let elements := c.point ++ [c.value]
   [Frame.version, c.point.length.toUInt8] ++ wordBytes (w c.rootHead) ++
-    wordBytes ((w c.rootTail >>> 192 <<< 192) ||| w (elements.headD (.const 0))) ++
-    elements.tail.flatMap fun x ↦ (wordBytes (w x)).drop 8
+    wordBytes ((w c.rootTail >>> 192 <<< 192) ||| w c.ood) ++
+    (c.point ++ [c.value]).flatMap fun x ↦ (wordBytes (w x)).drop 8
 
 /-- **The graph run on calldata** over `π`: `some statement` if the entry's and every check passes, `none` (revert)
 otherwise. -/

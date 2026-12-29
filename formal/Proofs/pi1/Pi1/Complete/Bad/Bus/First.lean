@@ -6,7 +6,7 @@ public import Pi1.Complete.Bad.Bus.First.Old
 /-!
 # The tree's calls before the bus draw
 
-**`treeFirst : TreeFirst`**: for edges `A ++ (x, y) :: E'`, `(x, y)` the bus draw's edge on the block of a `104`-byte
+**`treeFirst : TreeFirst`**: for edges `A ++ (x, y) :: E'`, `(x, y)` the bus draw's edge on the block of a `128`-byte
 message, every call of a recorded `C1` tree whose root is the message's bytes `64 … 104` is first answered by an edge
 older than the bus edge (`Old`), unless some edge is a binding collision (`BindColl`).
 
@@ -44,7 +44,7 @@ theorem pairMsg_drop (L : Array Digest320) (j : ℕ) :
 call of the levels above it is old and every node of the level is held so (by an older edge, below the top), unless
 some edge is a binding collision. -/
 theorem levels_old {A E' : PermutationEdges KeccakState} {x y : KeccakState} {msg : Spec.Bytes}
-    (hml : msg.length = 104) (hx : x = blockOf msg) :
+    (hml : msg.length = 128) (hx : x = blockOf msg) :
     ∀ (k : ℕ) (L : Array Digest320),
       (∀ c ∈ levelLog (gOf (A ++ (x, y) :: E')) k L, Recorded (A ++ (x, y) :: E') c) →
       HeldE E' x y (topOf (gOf (A ++ (x, y) :: E')) k L) →
@@ -125,7 +125,7 @@ theorem ladder_head {n r : ℕ} {first : Spec.LeanPcs.Level} {rest : List Spec.L
   rw [hfirst]
 
 /-- The bus message's root is its block's window at `64`. -/
-theorem windowAt_bus {msg : Spec.Bytes} (hml : msg.length = 104) : windowAt (blockOf msg) 64 = busRoot msg := by
+theorem windowAt_bus {msg : Spec.Bytes} (hml : msg.length = 128) : windowAt (blockOf msg) 64 = busRoot msg := by
   unfold windowAt busRoot
   rw [rateBytes_blockOf (by rw [hml]; decide)]
   have ht := take_padBlock (data := msg) (by rw [hml]; decide)

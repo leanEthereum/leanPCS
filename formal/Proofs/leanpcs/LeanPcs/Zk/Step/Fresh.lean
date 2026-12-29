@@ -412,55 +412,6 @@ theorem simStep_fresh {s : RomSim} {c : RomCache} {x : Common.KState320} (h : Fr
       simp only [bind_assoc, pure_bind]
       exact hb
 
-/-! ## Helpers of the runs -/
-
-section Helpers
-
-open LeanPcs.Protocol.Rpm
-
-/-- **The capacity of a uniform state takes a value with probability at most `2^-512`.** -/
-theorem prEvent_cap_eq (k : Common.KCap) :
-    Pr{let y ← $ᵗ Common.KState320}[y.2 = k] ≤ 1 / 2 ^ 512 := by
-  refine SampleableType.prEvent_uniformSample_prod_le_of_forall_fst (fun z ↦ z.2 = k) fun x ↦ ?_
-  rw [SampleableType.prEvent_uniformSample_eq_singleton, Common.card_kCap, one_div, Nat.cast_pow,
-    Nat.cast_ofNat]
-
-/-- The point the simulator asks at depends on the input's rooted path alone. -/
-theorem simKey_congr {s s' : RomSim} {x : Common.KState320}
-    (h : Common.chainOf s'.chains x = Common.chainOf s.chains x) : simKey s' x = simKey s x := by
-  unfold simKey
-  rw [h]
-
-/-- A rooted state of another capacity roots no path of the input. -/
-theorem chainOf_cons_of_ne {chains : List (Common.KState320 × List Common.KBlock320)}
-    {y x : Common.KState320} {path : List Common.KBlock320} (h : y.2 ≠ x.2) :
-    Common.chainOf ((y, path) :: chains) x = Common.chainOf chains x := by
-  simp [Common.chainOf, h]
-
-theorem forwardLookup_cons_of_ne {edges : Common.PermutationEdges Common.KState320}
-    {x y x' : Common.KState320} (h : x ≠ x') :
-    Common.forwardLookup ((x, y) :: edges) x' = Common.forwardLookup edges x' := by
-  simp [Common.forwardLookup, h]
-
-theorem forwardLookup_cons_self (edges : Common.PermutationEdges Common.KState320)
-    (x y : Common.KState320) : Common.forwardLookup ((x, y) :: edges) x = some y := by
-  simp [Common.forwardLookup]
-
-/-- The bytes of the zero lane are zero. -/
-theorem wordBytes_zero_getD (k : Nat) : (wordBytes 0).getD k 0 = 0 := by
-  rcases Nat.lt_or_ge k 8 with hk | hk
-  · rw [wordBytes_getD _ _ hk]
-    simp
-  · rw [List.getD_eq_default _ _ (by rw [wordBytes_len]; exact hk)]
-
-/-- A natural number over a power of two, as a real. -/
-theorem natCast_div_two_pow (a b : ℕ) :
-    (a : ℝ≥0∞) / 2 ^ b = ENNReal.ofReal ((a : ℝ) / 2 ^ b) := by
-  rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast,
-    ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat]
-
-end Helpers
-
 end LeanPcs.Zk
 
 end

@@ -1,7 +1,7 @@
 module
 
 public import Membership.Soundness.ChainWords
-public import PcsUse.Rate.Fresh
+public import PcsUse.Budget
 
 /-!
 # The chain's bound
@@ -11,12 +11,13 @@ collision (`PcsUse.CapBad`), a bad answer (`allBad`) or a bad rate answer (`wide
 are the answers to the four chain calls the verifier made (`always_experimentC`; `t`, `r` the last one's rate), each
 born after the one before (`PcsUse.TranscriptChain.born_before`, `chain_born_order`); at the birth of the challenge's
 message, the evaluations before it find the earlier messages (`PcsUse.TranscriptChain.prevOf_eq`), name the statement
-(`stOfLabel_label`), the roots (`rootAt_msg`) and the stream (`streamOf_msg`), so the bad sets read the chain's
-context (`ctxA_born` to `ctxT_born`), and the words the extractor reads under the commitments are the sole candidates
-there (`mem_survOf`); so `α`'s or `s`'s answer is in `chainBad`, the last step's first rate answer in `wideBad`.
-`PcsUse.capBad_le`, `PcsUse.fresh_le` with `card_allBad_le` and `PcsUse.Rate.freshRate_le` with `card_wideBad_le`, on
-at most `gameCalls Q` calls, give `chainTerm Q + stateTerm Q` and some of `modelTerm Q`, at the deployed bad sets'
-sizes.
+(`stOfLabel_label`), the roots (`rootAt_msg`, `oodAt_msg`) and the stream (`streamOf_msg`), so the bad sets read the
+chain's context (`ctxA_born` to `ctxT_born`), and the words the extractor reads under the commitments are the sole
+survivors there (`mem_survOf`, off the late fits `lateBad`); so `α`'s or `s`'s answer is in `chainBad`, the last
+step's first rate answer in `wideBad`. `PcsUse.capBad_le`, `PcsUse.fresh_le` with `card_allBad_le`,
+`PcsUse.fresh_budget_le` with `card_lateBad_le` and the potential `PcsUse.Ood.latePot`, and `PcsUse.Rate.freshRate_le`
+with `card_wideBad_le`, on at most `gameCalls Q` calls, give `chainTerm Q + stateTerm Q` and some of `modelTerm Q`, at
+the deployed bad sets' sizes.
 -/
 
 @[expose] public section
@@ -67,10 +68,18 @@ theorem rootHalves_of_halvesRoot {p : E × E} {r : Bytes} (h : halvesRoot p = so
   halvesRoot_inj (Base.Evm.halvesRoot_rootHalves (length_halvesRoot h)) h
 
 /-- The root a commitment's message names: its bytes `40 .. 80`. -/
-theorem rootAt_msg (d : Digest320) {r : Bytes} (hr : r.length = 40) :
-    rootAt (stateOf d ++ r) = some (Spec.LeanPcs.digestOfBytes r) := by
+theorem rootAt_msg (d : Digest320) {r : Bytes} (hr : r.length = 40) (v : E) :
+    rootAt (stateOf d ++ (r ++ elementBytes v)) = some (Spec.LeanPcs.digestOfBytes r) := by
   unfold rootAt
-  rw [List.drop_left' (length_stateOf d), List.take_of_length_le hr.le]
+  rw [List.drop_left' (length_stateOf d), List.take_left' hr]
+
+/-- The out-of-domain answer a commitment's message sends. -/
+theorem oodAt_msg (d : Digest320) {r : Bytes} (hr : r.length = 40) (v : E) :
+    oodAt (stateOf d ++ (r ++ elementBytes v)) = v := by
+  unfold oodAt
+  rw [show (80 : ℕ) = 40 + 40 from rfl, ← List.drop_drop, List.drop_left' (length_stateOf d), List.drop_left' hr,
+    List.take_of_length_le (by simp [Base.Keccak.length_elementBytes])]
+  exact Base.Keccak.elementOfBytes_elementBytes v
 
 theorem take_flatMap (xs : List E) (i : ℕ) (hi : i < xs.length) :
     ((xs.flatMap elementBytes).drop (24 * i)).take 24 = elementBytes xs[i] := by
@@ -92,19 +101,20 @@ theorem valueAt_msg (d : Digest320) (xs : List E) (i : ℕ) (hi : i < xs.length)
   exact Base.Keccak.elementOfBytes_elementBytes _
 
 /-- **The stream the three messages carry** is the proof's. -/
-theorem streamOf_msg (d0 dα ds : Digest320) {w0 w1 t0 t1 x c' sum nU nV : E} {wRoot tRoot : Bytes}
+theorem streamOf_msg (d0 dα ds : Digest320) {w0 w1 wOod t0 t1 tOod x c' sum nU nV : E} {wRoot tRoot : Bytes}
     (hw : halvesRoot (w0, w1) = some wRoot) (ht : halvesRoot (t0, t1) = some tRoot) :
-    streamOf (stateOf d0 ++ wRoot) (stateOf dα ++ tRoot) (stateOf ds ++ [x, c', sum, nU, nV].flatMap elementBytes) =
-      [w0, w1, t0, t1, x, c', sum, nU, nV] := by
+    streamOf (stateOf d0 ++ (wRoot ++ elementBytes wOod)) (stateOf dα ++ (tRoot ++ elementBytes tOod))
+        (stateOf ds ++ [x, c', sum, nU, nV].flatMap elementBytes) =
+      [w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV] := by
   have hw40 := length_halvesRoot hw
   have ht40 := length_halvesRoot ht
-  have rw0 : ((stateOf d0 ++ wRoot).drop 40).take 40 = wRoot := by
-    rw [List.drop_left' (length_stateOf d0), List.take_of_length_le hw40.le]
-  have rt0 : ((stateOf dα ++ tRoot).drop 40).take 40 = tRoot := by
-    rw [List.drop_left' (length_stateOf dα), List.take_of_length_le ht40.le]
+  have rw0 : ((stateOf d0 ++ (wRoot ++ elementBytes wOod)).drop 40).take 40 = wRoot := by
+    rw [List.drop_left' (length_stateOf d0), List.take_left' hw40]
+  have rt0 : ((stateOf dα ++ (tRoot ++ elementBytes tOod)).drop 40).take 40 = tRoot := by
+    rw [List.drop_left' (length_stateOf dα), List.take_left' ht40]
   have v := valueAt_msg ds [x, c', sum, nU, nV]
-  simp only [streamOf, rw0, rt0, rootHalves_of_halvesRoot hw, rootHalves_of_halvesRoot ht, v 0 (by simp),
-    v 1 (by simp), v 2 (by simp), v 3 (by simp), v 4 (by simp)]
+  simp only [streamOf, rw0, rt0, rootHalves_of_halvesRoot hw, rootHalves_of_halvesRoot ht, oodAt_msg d0 hw40,
+    oodAt_msg dα ht40, v 0 (by simp), v 1 (by simp), v 2 (by simp), v 3 (by simp), v 4 (by simp)]
   rfl
 
 /-- **The statement a label names is the statement.** -/
@@ -180,7 +190,7 @@ theorem ctxA_born {xℓ : Bytes} {d0 : Digest320} {k0 j : ℕ}
     (b0 : Born T (xℓ ++ [LeanPcs.chainTag]) d0 k0) (h0 : k0 < j) {wB : Bytes} {rW : Digest320}
     (hrW : rootAt (stateOf d0 ++ wB) = some rW) :
     ctxA kit (LeanPcs.pcsEvaluations (T.take j)) (stateOf d0 ++ wB) =
-      some ⟨kit.stOfLabel xℓ, rW, 0, rW, 0, []⟩ := by
+      some ⟨kit.stOfLabel xℓ, rW, oodAt (stateOf d0 ++ wB), 0, rW, oodAt (stateOf d0 ++ wB), 0, []⟩ := by
   simp only [ctxA, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf allBad_of_state b0 h0, hrW,
     List.dropLast_concat]
   rfl
@@ -192,7 +202,7 @@ theorem ctxS_born {xℓ wB tB : Bytes} {d0 dα : Digest320} {k0 kα j : ℕ}
     (bα : Born T (stateOf d0 ++ wB ++ [LeanPcs.chainTag]) dα kα) (h0 : k0 < j) (hα : kα < j)
     {rW rT : Digest320} (hrW : rootAt (stateOf d0 ++ wB) = some rW) (hrT : rootAt (stateOf dα ++ tB) = some rT) :
     ctxS kit (LeanPcs.pcsEvaluations (T.take j)) (stateOf dα ++ tB) =
-      some ⟨kit.stOfLabel xℓ, rW, chalOf dα, rT, 0, []⟩ := by
+      some ⟨kit.stOfLabel xℓ, rW, oodAt (stateOf d0 ++ wB), chalOf dα, rT, oodAt (stateOf dα ++ tB), 0, []⟩ := by
   simp only [ctxS, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf allBad_of_state bα hα,
     take_msg_tagged, prevOf_eq hf allBad_of_state b0 h0, List.dropLast_concat, hrW, hrT]
   rfl
@@ -206,8 +216,8 @@ theorem ctxT_born {xℓ wB tB xs : Bytes} {d0 dα ds : Digest320} {k0 kα ks j :
     (hs : ks < j) {rW rT : Digest320} (hrW : rootAt (stateOf d0 ++ wB) = some rW)
     (hrT : rootAt (stateOf dα ++ tB) = some rT) :
     ctxT kit (LeanPcs.pcsEvaluations (T.take j)) (stateOf ds ++ xs) =
-      some ⟨kit.stOfLabel xℓ, rW, chalOf dα, rT, chalOf ds, streamOf (stateOf d0 ++ wB) (stateOf dα ++ tB)
-        (stateOf ds ++ xs)⟩ := by
+      some ⟨kit.stOfLabel xℓ, rW, oodAt (stateOf d0 ++ wB), chalOf dα, rT, oodAt (stateOf dα ++ tB), chalOf ds,
+        streamOf (stateOf d0 ++ wB) (stateOf dα ++ tB) (stateOf ds ++ xs)⟩ := by
   simp only [ctxT, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf allBad_of_state bs hs,
     take_msg_tagged, prevOf_eq hf allBad_of_state bα hα, prevOf_eq hf allBad_of_state b0 h0,
     List.dropLast_concat, hrW, hrT]
@@ -229,10 +239,11 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
     (h : ChainHit LeanPcs.pcsExtractor bad₁ bad₂ bad₃t bad₃r o) :
     PcsUse.CapBad (LeanPcs.commitQueries (o.log ++ Lv)) ∨
       FreshBad (allBad memKit bad₁ bad₂) (LeanPcs.commitQueries (o.log ++ Lv)) ∨
+      FreshBad (lateBad memKit) (LeanPcs.commitQueries (o.log ++ Lv)) ∨
       PcsUse.Rate.FreshRateBad (wideBad memKit bad₃t bad₃r) (LeanPcs.commitQueries (o.log ++ Lv)) := by
   by_contra hno
   simp only [not_or] at hno
-  obtain ⟨hc, hf, hwb⟩ := hno
+  obtain ⟨hc, hf, hl, hwb⟩ := hno
   obtain ⟨hacc, v, W, Tw, hv, hW, hTw, hbad⟩ := h
   obtain ⟨v', hv', hi, hin, -, hrd, hcl, -⟩ := view_of_accepted hacc
   rw [hv] at hv'
@@ -240,13 +251,13 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
   obtain ⟨input, hin', hcr, -, -⟩ := hr v.index v.reads hi hrd
   rw [hin] at hin'
   cases hin'
-  obtain ⟨st, w0, w1, t0, t1, x, c, sum, nU, nV, wRoot, tRoot, hp, hwr, htr, d0, dα, ds, a, h0, hα, hs,
+  obtain ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, wRoot, tRoot, hp, hwr, htr, d0, dα, ds, a, h0, hα, hs,
     hwide, hch⟩ := hcr
-  obtain ⟨-, -, hwf, w0', w1', t0', t1', x', c', sum', nU', nV', wRoot', tRoot', hs', -, hw, ht', hcm⟩ :=
+  obtain ⟨-, -, hwf, w0', w1', wOod', t0', t1', tOod', x', c', sum', nU', nV', wRoot', tRoot', hs', -, hw, ht', hcm⟩ :=
     claimsOfInput_spec hcl
   rw [hp] at hs' hwf
   simp only [List.cons.injEq] at hs'
-  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, -⟩ := hs'
+  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, -⟩ := hs'
   obtain rfl : wRoot = wRoot' := Option.some.inj (hwr.symm.trans hw)
   obtain rfl : tRoot = tRoot' := Option.some.inj (htr.symm.trans ht')
   have hwf' : st.wellFormed = true := hwf
@@ -264,34 +275,43 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
   obtain ⟨o0, o1, o2⟩ := chain_born_order hf b0 bα bs bt
   obtain ⟨hlog, htc⟩ := commitQueries_prefix o.log Lv
   -- the roots and the words
-  have hrootα := rootAt_msg d0 hw40
-  have hroots := rootAt_msg dα ht40
+  have hrootα := rootAt_msg d0 hw40 wOod
+  have hroots := rootAt_msg dα ht40 tOod
   rw [hcm] at hW hTw
-  have hlen : ∀ (d : Digest320) {r : Bytes}, r.length = 40 → (stateOf d ++ r).length = 80 :=
-    fun d r hr ↦ by rw [length_msg, hr]
+  have hlen : ∀ (d : Digest320) {r : Bytes}, r.length = 40 → ∀ u : E,
+      (stateOf d ++ (r ++ elementBytes u)).length = 104 :=
+    fun d r hr u ↦ by rw [length_msg, List.length_append, hr, Base.Keccak.length_elementBytes]
   have memW : ∀ j, kα ≤ j → j ≤ T.length →
-      W ∈ survOf shapeW (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes wRoot) :=
-    fun j h1 h2 ↦ mem_survOf hf bα hrootα h1 h2 hlog htc hW
+      W ∈ survOf shapeW (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes wRoot)
+        (oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod))) :=
+    fun j h1 h2 ↦ mem_survOf hf hl (by simpa [List.append_assoc] using bα) (hlen d0 hw40 wOod)
+      (by simp [memShapes, memKit]) hrootα h1 h2 hlog htc (by rw [oodAt_msg d0 hw40]; exact hW)
   have memT : ∀ j, ks ≤ j → j ≤ T.length →
-      Tw ∈ survOf shapeT (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes tRoot) :=
-    fun j h1 h2 ↦ mem_survOf hf bs hroots h1 h2 hlog htc hTw
-  have hstream := streamOf_msg d0 dα ds (x := x) (c' := c) (sum := sum) (nU := nU) (nV := nV) hwr htr
+      Tw ∈ survOf shapeT (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes tRoot)
+        (oodAt (stateOf dα ++ (tRoot ++ elementBytes tOod))) :=
+    fun j h1 h2 ↦ mem_survOf hf hl (by simpa [List.append_assoc] using bs) (hlen dα ht40 tOod)
+      (by simp [memShapes, memKit]) hroots h1 h2 hlog htc (by rw [oodAt_msg dα ht40]; exact hTw)
+  have hstream := streamOf_msg d0 dα ds (wOod := wOod) (tOod := tOod) (x := x) (c' := c) (sum := sum) (nU := nU)
+    (nV := nV) hwr htr
   have ctxT_eq : ∀ j, kt ≤ j → ctxT memKit (LeanPcs.pcsEvaluations (T.take j)) (stateOf ds ++ xs) =
-      some ⟨st, Spec.LeanPcs.digestOfBytes wRoot, chalOf dα, Spec.LeanPcs.digestOfBytes tRoot, chalOf ds,
-        [w0, w1, t0, t1, x, c, sum, nU, nV]⟩ := fun j hj ↦ by
+      some ⟨st, Spec.LeanPcs.digestOfBytes wRoot, oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod)), chalOf dα,
+        Spec.LeanPcs.digestOfBytes tRoot, oodAt (stateOf dα ++ (tRoot ++ elementBytes tOod)), chalOf ds,
+        [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]⟩ := fun j hj ↦ by
     rw [ctxT_born hf b0 bα bs ((o0.trans o1).trans o2 |>.trans_le hj) ((o1.trans o2).trans_le hj) (o2.trans_le hj)
       hrootα hroots, stOfLabel_label v.index hwf', hstream]
   -- the challenges
   rw [hch] at hbad
-  have hpar : v.parsed = (st, [w0, w1, t0, t1, x, c, sum, nU, nV]) := hp
+  have hpar : v.parsed = (st, [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]) := hp
   rw [hpar] at hbad
   dsimp only at hbad
   rcases hbad with h1 | h2 | h34
-  · exact not_chalBad_of_born hf bα (Or.inl ⟨hlen d0 hw40,
-      ⟨st, Spec.LeanPcs.digestOfBytes wRoot, 0, Spec.LeanPcs.digestOfBytes wRoot, 0, []⟩,
+  · exact not_chalBad_of_born hf bα (Or.inl ⟨hlen d0 hw40 wOod,
+      ⟨st, Spec.LeanPcs.digestOfBytes wRoot, oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod)), 0,
+        Spec.LeanPcs.digestOfBytes wRoot, oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod)), 0, []⟩,
       by rw [ctxA_born hf b0 o0 hrootα, stOfLabel_label v.index hwf'], W, memW kα le_rfl bα.lt.le, h1⟩)
-  · refine not_chalBad_of_born hf bs (Or.inr ⟨hlen dα ht40,
-      ⟨st, Spec.LeanPcs.digestOfBytes wRoot, chalOf dα, Spec.LeanPcs.digestOfBytes tRoot, 0, []⟩,
+  · refine not_chalBad_of_born hf bs (Or.inr ⟨hlen dα ht40 tOod,
+      ⟨st, Spec.LeanPcs.digestOfBytes wRoot, oodAt (stateOf d0 ++ (wRoot ++ elementBytes wOod)), chalOf dα,
+        Spec.LeanPcs.digestOfBytes tRoot, oodAt (stateOf dα ++ (tRoot ++ elementBytes tOod)), 0, []⟩,
       by rw [ctxS_born hf b0 bα (o0.trans o1) o1 hrootα hroots, stOfLabel_label v.index hwf'], W,
       memW ks o1.le bs.lt.le, Tw, memT ks le_rfl bs.lt.le, h2⟩)
   · -- the last step: its first rate answer is the wide run's, in `wideBad`
@@ -328,18 +348,29 @@ theorem chainCountOf_add (b₁ b₂ b₃ b₄ : ℕ) : chainCountOf b₁ b₂ + 
   unfold chainCountOf wideCountOf
   ring
 
+/-- **The out-of-domain events' coordinates a call** (`Security.Membership.oodCount`) are `PcsUse.Ood`'s counts at
+the chain's shapes: `2 C(L, 2)` collisions a shape (`ncard_oodBad_le`) and `2 L · nmax` late fits a shape
+(`lateCap_add_latePot_le`), `L` leanPCS's level-0 list at `W`'s shape (the larger) and `nmax` `T`'s variables. -/
+theorem oodCount_eq : Security.Membership.oodCount =
+    (memShapes memKit).length * (2 * (LeanPcs.listMax0 shapeW).choose 2) +
+      (memShapes memKit).length * (2 * LeanPcs.listMax0 shapeW * shapeT.n) := by
+  rw [listMax0_W]
+  decide
+
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
-/-- The chain's arithmetic, at `G` game calls and the rounds' bad values `b₁ … b₄`: `fresh_le`'s and
-`freshRate_le`'s linear terms are the chain's `chain = G · count/2^192` and the states' `state = G (6G + 2)/2^320`
-(v5g's and v5p's). -/
+/-- The chain's arithmetic, at `G` game calls and the rounds' bad values `b₁ … b₄`: `fresh_le`'s, `fresh_budget_le`'s
+and `freshRate_le`'s linear terms are the chain's `chain = G (count + oodCount)/2^192` and the states'
+`state = G (7G + 2)/2^320` (v5g's and v5p's). -/
 theorem chain_arith (G b₁ b₂ b₃ b₄ : ℕ) (chain state : ℚ)
-    (hc : chain =
-      (G : ℚ) * ((b₁ * listW + b₂ * (listW * listT) + b₃ * (listW * listT) + b₄ * (listW * listT) : ℕ) : ℚ) / 2 ^ 192)
-    (hs : state = (G : ℚ) * (6 * G + 2) / 2 ^ 320) :
-    ((G : ℕ) : ℚ) * ((chainCountOf b₁ b₂ * 2 ^ 128 + (6 * G + 2) : ℕ) : ℚ) / 2 ^ 320 +
+    (hc : chain = (G : ℚ) * ((b₁ * listW + b₂ * (listW * listT) + b₃ * (listW * listT) + b₄ * (listW * listT) : ℕ) +
+      Security.Membership.oodCount) / 2 ^ 192)
+    (hs : state = (G : ℚ) * (7 * G + 2) / 2 ^ 320) :
+    ((G : ℕ) : ℚ) * (((chainCountOf b₁ b₂ + 4 * 3655) * 2 ^ 128 + (7 * G + 2) : ℕ) : ℚ) / 2 ^ 320 +
+      ((G : ℕ) : ℚ) * ((2 * (2 * 86 * 2 ^ 128 * 28) : ℕ) : ℚ) / 2 ^ 320 +
       ((G : ℕ) : ℚ) * ((wideCountOf b₃ b₄ * 2 ^ 896 : ℕ) : ℚ) / 2 ^ 1088 = chain + state := by
   rw [hc, hs, ← chainCountOf_add]
+  unfold Security.Membership.oodCount
   push_cast
   ring
 
@@ -358,22 +389,30 @@ theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statem
       Security.Membership.chainTerm Q + Security.Membership.stateTerm Q +
         ((((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
           ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-          2 * (((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) := by
+          3 * (((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) := by
   refine (Pr_capped adversary _ fun o h ↦ h.1).trans ?_
   rw [PcsUse.Pr_run_recorded]
   refine (PcsUse.Pr_run_le_of_always (always_experimentC adversary)
     (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨
       FreshBad (allBad memKit bad₁ bad₂) (LeanPcs.commitQueries p.2) ∨
+      FreshBad (lateBad memKit) (LeanPcs.commitQueries p.2) ∨
       PcsUse.Rate.FreshRateBad (wideBad memKit bad₃t bad₃r) (LeanPcs.commitQueries p.2)) fun p hp hm ↦ ?_).trans ?_
   · obtain ⟨Lv, hL, hr⟩ := hp
     rw [hL]
     exact chainHit_bad hr hm
   · have h1 := PcsUse.fresh_le _ (experimentC_cost hb) (allBad memKit bad₁ bad₂)
-      (b := chainCountOf Security.Membership.badAlpha Security.Membership.badS * 2 ^ 128 +
-        (6 * Security.Membership.gameCalls Q + 2)) fun L m hL ↦ by
+      (b := (chainCountOf Security.Membership.badAlpha Security.Membership.badS + 4 * 3655) * 2 ^ 128 +
+        (7 * Security.Membership.gameCalls Q + 2)) fun L m hL ↦ by
         refine (card_allBad_le memKit h₁ h₂ L m).trans ?_
         have : L.length ≤ Security.Membership.gameCalls Q := hL.le
         omega
+    have h2 := PcsUse.fresh_budget_le _ (experimentC_cost hb) (lateBad memKit)
+      (fun H m ↦ PcsUse.Ood.lateCap memNamed (memShapes memKit) (2 * 86 * 2 ^ 128) (H.map Prod.fst) m)
+      (PcsUse.Ood.latePot memNamed (memShapes memKit) (2 * 86 * 2 ^ 128)) (2 * (2 * 86 * 2 ^ 128 * 28))
+      (card_lateBad_le memKit)
+      (by simp [PcsUse.Ood.latePot])
+      (fun H m hm ↦ PcsUse.Ood.lateCap_add_latePot_le memNamed (memShapes memKit) (memNamed_shape memKit) _ hm)
+      (fun ks m _ ↦ PcsUse.Ood.latePot_cons_le memNamed (memShapes memKit) (memNamed_shape memKit) _ m ks)
     have h3 := PcsUse.Rate.freshRate_le _ (experimentC_cost hb) (wideBad memKit bad₃t bad₃r)
       (b := wideCountOf Security.Membership.badT Security.Membership.badR * 2 ^ 896)
       fun L m _ ↦ card_wideBad_le memKit h₃ h₄ L m
@@ -382,7 +421,7 @@ theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statem
       Security.Membership.badT Security.Membership.badR (Security.Membership.chainTerm Q)
       (Security.Membership.stateTerm Q) rfl rfl
     refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add h0 ((PcsUse.Pr_run_or_le _ _ _).trans
-      (add_le_add h1 h3))).trans (le_of_eq ?_))
+      (add_le_add h1 ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add h2 h3))))).trans (le_of_eq ?_))
     rw [← e]
     ring
 

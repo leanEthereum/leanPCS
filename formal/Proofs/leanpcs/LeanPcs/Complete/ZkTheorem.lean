@@ -92,20 +92,21 @@ theorem zkRefusalBound_nonneg (Q : ℕ) : 0 ≤ zkRefusalBound Q := by
 
 /-- **The errors of the cut fit `zkGrindBound`.** -/
 theorem zk_errors_le (Q : Nat) :
-    ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
+    ((Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
         missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries +
-      rpmError (Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77) ≤
+      rpmError (Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 77) ≤
     ENNReal.ofReal (zkGrindBound Q : ℝ) := by
   have hb : Spec.Verifier.Whir.queryGrindingBits = 17 := by decide
   have hf : grindTries = 2 ^ 17 * 4 * 64 := by decide
+  have hz : zkAttempts = 2 := rfl
   have hm : missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
     hb ▸ hf ▸ missProb_pow_four_le 17 64
-  have hq : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) ≤ Q + 2 ^ 62 := by
-    exact_mod_cast (by omega :
-      Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 ≤ Q + 2 ^ 62)
-  have hp : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77 : Nat) : ℝ≥0∞) ≤ Q + 2 ^ 82 := by
-    exact_mod_cast (by omega :
-      Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77 ≤ Q + 2 ^ 82)
+  have hq : ((Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) ≤ Q + 2 ^ 62 := by
+    exact_mod_cast (by rw [hz]; omega :
+      Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 47 ≤ Q + 2 ^ 62)
+  have hp : ((Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 77 : Nat) : ℝ≥0∞) ≤ Q + 2 ^ 82 := by
+    exact_mod_cast (by rw [hz]; omega :
+      Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 77 ≤ Q + 2 ^ 82)
   rw [zkGrindBound, Rpm.ofReal_bound Q 62 82 320 508, rpmError, ENNReal.div_eq_inv_mul,
     ENNReal.inv_pow, mul_comm _ (_ ^ 2)]
   refine add_le_add (mul_le_mul' hq hm) ?_

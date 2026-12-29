@@ -88,7 +88,7 @@ theorem c2Shape_valid {S : Shape} (hd : S ∈ shapes) : (c2Shape S).Valid := by
     · exact Or.inr c2Vars_bench8
   exact valid_of rfl (by rcases h with h | h <;> rw [h] <;> decide) (by rcases h with h | h <;> rw [h] <;> decide)
 
-theorem rounds_c2 (S : Shape) : (rounds S).getD (c2Round S) ⟨false, 0, 0⟩ = ⟨true, Spec.Pi1.kBits, 4⟩ := by
+theorem rounds_c2 (S : Shape) : (rounds S).getD (c2Round S) ⟨false, 0, 0⟩ = ⟨true, Spec.Pi1.kBits + 1, 4⟩ := by
   unfold rounds c2Round
   rw [List.getD_eq_getElem?_getD, show 1 + (flockRounds S).length = (flockRounds S).length + 1 by omega]
   simp only [List.append_assoc, List.cons_append, List.getElem?_cons_succ, List.nil_append]
@@ -101,14 +101,14 @@ theorem c2Round_ne_zero (S : Shape) : c2Round S ≠ 0 := by unfold c2Round; omeg
 /-- **A root's words**: a round with a root and one value after it, parsed from its chunk, whose claim at a point of
 `sh`'s variables was extracted, has words at `sh` under the chunk's commitment, which the claim holds of. -/
 theorem words_at {L : Layout} {j : ℕ} {s : RoundSpec} (hr : s.root = true)
-    (h1 : s.nv - L.ints j - L.pre j = 0) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
-    (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E}
-    (hroot : (parseRound L j s chunk).1 = some roots)
+    (h1 : s.nv - L.ints j - L.pre j = 1) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
+    (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E} {ood : E}
+    (hroot : (parseRound L j s chunk).1 = some roots) (hood : (parseRound L j s chunk).2.getLast? = some ood)
     {log : Rpm.Log} {sh : Spec.LeanPcs.Shape} {pt : List E} {v : E}
     (hsh : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = sh) (hv : sh.Valid)
-    (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf (rootBytes roots.1 roots.2) pt v)) :
+    (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf (rootBytes roots.1 roots.2) ood pt v)) :
     ∃ W, LeanPcs.pcsExtractor sh (chunkCommitment L j chunk) log = some W ∧ Pi1.Ids.HoldsW ⟨sh.n, W⟩ pt v := by
-  obtain ⟨W, hW, hH⟩ := words_of_claim hr h1 hb hfit hroot (by rw [hsh]; exact hv) hext
+  obtain ⟨W, hW, hH⟩ := words_of_claim hr h1 hb hfit hroot hood (by rw [hsh]; exact hv) hext
   obtain ⟨W', hW', heq⟩ := extracted_at hsh hW
   exact ⟨W', hW', by rw [← heq]; exact (Pi1.Ids.holdsW_iff _ _ _).mpr ⟨rfl, hH⟩⟩
 
@@ -177,7 +177,7 @@ variable (deployment : Deployment) {F : _root_.KeccakVm.KeccakFlockSpec} (hT : P
   {stack : (s : St4) → Stk → LeanPcs.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
   (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
   {d n degBad np : ℕ} (br : Bridges4 (depOf deployment) hT (rel4 deployment) B P d n degBad np)
-  (hr : rounds deployment.shape = rec4Rounds 6 (depOf deployment).κ valuesCount np)
+  (hr : rounds deployment.shape = rec4Rounds 7 (depOf deployment).κ valuesCount np)
   (hP : ∀ (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
     fd.length = 28 + (depOf deployment).κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
 
@@ -210,11 +210,11 @@ theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape �
   have hd' : DoneFits (rounds deployment.shape) done :=
     doneFits_of _ _ (layout_fits deployment.shape) _ done hdl fun k hk ↦ ⟨(hparse k hk).1, (hparse k hk).2.2⟩
   have htl3 : tl.length = 3 := htl.trans (prog_tail _ _)
-  obtain ⟨p1, v1, p2, v2, p3, v3, hop, hl1, hl2, hl3, hr0, hr2⟩ := hout (publicWords pi) done tl hd' htl3
+  obtain ⟨p1, v1, p2, v2, p3, v3, hop, hl1, hl2, hl3, hr0, ho0, hr2, ho2⟩ := hout (publicWords pi) done tl hd' htl3
   set out := (prog deployment.shape (publicWords pi)).out done tl
-  have hcls : claims setup out = [claimOf (rootBytes out.roots.1.1 out.roots.1.2) p1 v1,
-      claimOf (rootBytes out.roots.2.1 out.roots.2.2) p2 v2,
-      claimOf (Spec.LeanPcs.digestBytes setup.root) p3 v3] := by
+  have hcls : claims setup out = [claimOf (rootBytes out.roots.1.1 out.roots.1.2) out.oods.1 p1 v1,
+      claimOf (rootBytes out.roots.2.1 out.roots.2.2) out.oods.2 p2 v2,
+      claimOf (Spec.LeanPcs.digestBytes setup.root) setup.oodValue p3 v3] := by
     simp [claims, hop]
   have he0 := hcl 0 (by norm_num) _ (by rw [hcls]; rfl)
   have he1 := hcl 1 (by norm_num) _ (by rw [hcls]; rfl)
@@ -223,12 +223,12 @@ theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape �
   have hrd0 : roundAt done 0 = done[0] := by
     simp [roundAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hdl0]
   have hc2 := c2Round_ne_zero deployment.shape
-  have hs0 : (rounds deployment.shape).getD 0 ⟨false, 0, 0⟩ = ⟨true, deployment.shape.heights.length, 3⟩ := rfl
+  have hs0 : (rounds deployment.shape).getD 0 ⟨false, 0, 0⟩ = ⟨true, deployment.shape.heights.length + 1, 3⟩ := rfl
   have hp0 := hparse 0 hdl0
   obtain ⟨W1, hW1, hH1⟩ := words_at (L := layout deployment.shape) (j := 0)
     (s := (rounds deployment.shape).getD 0 ⟨false, 0, 0⟩) (by rw [hs0]) (by rw [hs0]; simp [layout, h6, Ne.symm hc2])
     hp0.2.1 (by rw [hs0]; exact (layout_fits deployment.shape 0 (by simp [rounds])).1)
-    (by rw [← hp0.1, ← hrd0]; exact hr0) (by rw [hl1]; rfl) (c1Shape_valid hd) he0
+    (by rw [← hp0.1, ← hrd0]; exact hr0) (by rw [← hp0.1, ← hrd0]; exact ho0) (by rw [hl1]; rfl) (c1Shape_valid hd) he0
   -- `C2`'s words, at round `c2Round`.
   have hc2l : c2Round deployment.shape < done.length := by
     rw [hdl]; simp [rounds, c2Round]; omega
@@ -238,7 +238,7 @@ theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape �
   obtain ⟨W2, hW2, hH2⟩ := words_at (L := layout deployment.shape) (j := c2Round deployment.shape)
     (s := (rounds deployment.shape).getD (c2Round deployment.shape) ⟨false, 0, 0⟩) (by rw [rounds_c2])
     (by rw [rounds_c2]; simp [layout, hc2]) hp2.2.1 (by rw [rounds_c2]; simp [layout, hc2])
-    (by rw [← hp2.1, ← hrd2]; exact hr2) (by rw [hl2]; rfl)
+    (by rw [← hp2.1, ← hrd2]; exact hr2) (by rw [← hp2.1, ← hrd2]; exact ho2) (by rw [hl2]; rfl)
     (c2Shape_valid hd) he1
   have hWc : LeanPcs.pcsExtractor (c1Shape deployment.shape) (c1Commitment stream) log = some W1 := by
     rw [← chunk0_commitment _ h6 stream]; exact hW1

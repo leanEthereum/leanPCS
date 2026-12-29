@@ -74,16 +74,16 @@ theorem BodyRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e
 
 /-- **The challenges a PIOP input gives, as runs of the transcript.** -/
 def ChalRuns (T : LeanPcs.PermutationTranscript) (index : Spec.LeanPcs.Commitment) (input : Bytes) (c : Chals) : Prop :=
-  ∃ st w0 w1 t0 t1 x c' sum nU nV wRoot tRoot,
-    parseInput input = (st, [w0, w1, t0, t1, x, c', sum, nU, nV]) ∧
+  ∃ st w0 w1 wOod t0 t1 tOod x c' sum nU nV wRoot tRoot,
+    parseInput input = (st, [w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV]) ∧
     halvesRoot (w0, w1) = some wRoot ∧ halvesRoot (t0, t1) = some tRoot ∧
-    BodyRuns T (label index st) wRoot tRoot
+    BodyRuns T (label index st) (wRoot ++ elementBytes wOod) (tRoot ++ elementBytes tOod)
       ([x, c', sum, nU, nV].flatMap elementBytes) c
 
 theorem ChalRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {index : Spec.LeanPcs.Commitment}
     {input : Bytes} {c : Chals} (hr : ChalRuns T index input c) : ChalRuns T' index input c :=
-  let ⟨st, w0, w1, t0, t1, x, c', sum, nU, nV, wRoot, tRoot, hp, hw, ht, hb⟩ := hr
-  ⟨st, w0, w1, t0, t1, x, c', sum, nU, nV, wRoot, tRoot, hp, hw, ht, hb.mono h⟩
+  let ⟨st, w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV, wRoot, tRoot, hp, hw, ht, hb⟩ := hr
+  ⟨st, w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV, wRoot, tRoot, hp, hw, ht, hb.mono h⟩
 
 /-- **A wide step computed in a game is a run of its transcript**, its bytes the run's rate block's. -/
 theorem always_recorded_wide (x : Bytes) :
@@ -130,14 +130,14 @@ theorem always_recorded_chalsBody (lab wB tB xs : Bytes) :
 theorem always_recorded_chalsWith (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     Always (recorded (chalsWith Rpm.queryPermutation index input)) fun p ↦
       ∀ c, p.1 = some c → ChalRuns (LeanPcs.commitQueries p.2) index input c := by
-  rcases chalsWith_cases Rpm.queryPermutation index input with h | ⟨st, w0, w1, t0, t1, x, c, sum, nU, nV,
+  rcases chalsWith_cases Rpm.queryPermutation index input with h | ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV,
     wRoot, tRoot, hp, -, hw, ht, h⟩
   · rw [h, PcsUse.recorded_pure]
     rintro c hc
     cases hc
   · rw [h]
     exact (always_recorded_chalsBody _ _ _ _).mono fun p hp' c' hc ↦
-      ⟨st, w0, w1, t0, t1, x, c, sum, nU, nV, wRoot, tRoot, hp, hw, ht, hp' c' hc⟩
+      ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, wRoot, tRoot, hp, hw, ht, hp' c' hc⟩
 
 /-! ## What the frame check read -/
 

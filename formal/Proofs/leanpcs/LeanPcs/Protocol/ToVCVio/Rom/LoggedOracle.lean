@@ -32,10 +32,6 @@ reading the final log as a cache has the same distribution of output and cache a
 order-aware potential on logs is a bound about `randomOracle`
 (`prEvent_run_randomOracle_eq_loggedRO`): the adversary-then-verifier experiment `romExperiment`
 is the experiment against `loggedRO` (`logExperiment`, `prEvent_romExperiment_eq_logExperiment`).
-
-For `Φ` on logs that a fresh answer raises by at most `δ k` in expectation at a log of length `k`
-(`LogStepAt Φ δ`), a payoff of the experiment's outcome that `Φ` of the final log bounds has
-expectation at most `Φ [] + δ 0 + ⋯ + δ (Q_A + Q_V - 1)` (`lintegral_logExperiment_le_of_stepAt`).
 -/
 
 namespace LeanPcs.Protocol
@@ -360,51 +356,6 @@ theorem prEvent_romExperiment_eq_logExperiment {α : Type}
     Pr{let z ← romExperiment A V}[ev z.1 z.2] =
       Pr{let z ← logExperiment A V}[ev z.1 (cacheOf z.2)] :=
   prEvent_run_randomOracle_eq_loggedRO _ ev
-
-omit [Fintype R₁] [Fintype R₂] in
-/-- The logged experiment of an adversary whose output is read through `f`. -/
-theorem logExperiment_map {α β : Type} (f : α → β) (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α)
-    (V : β → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool) :
-    logExperiment (f <$> A) V =
-      (fun z ↦ ((f z.1.1, z.1.2), z.2)) <$> logExperiment A fun a ↦ V (f a) := by
-  have e : (f <$> A >>= fun b ↦ (b, ·) <$> V b) =
-      (fun r : α × Bool ↦ (f r.1, r.2)) <$> (A >>= fun a ↦ (a, ·) <$> V (f a)) := by
-    simp only [bind_map_left, map_bind, Functor.map_map]
-  rw [logExperiment, e, simulateQ_map, StateT.run_map]
-  rfl
-
-omit [DecidableEq D₁] [DecidableEq D₂] [SampleableType R₁] [SampleableType R₂] in
-/-- The step condition of a potential on logs, at each log length: at a log of length `k`, a
-fresh uniform answer, to either oracle, raises `Φ` by at most `δ k` in expectation. -/
-def LogStepAt (Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞) (δ : ℕ → ℝ≥0∞) : Prop :=
-  (∀ (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (x : D₁), x ∉ (leftOf ℓ).map Prod.fst →
-    (∑ u : R₁, Φ (ℓ ++ [.inl (x, u)])) / Fintype.card R₁ ≤ Φ ℓ + δ ℓ.length) ∧
-  (∀ (ℓ : List (LogEntry D₁ R₁ D₂ R₂)) (s : D₂), s ∉ (rightOf ℓ).map Prod.fst →
-    (∑ u : R₂, Φ (ℓ ++ [.inr (s, u)])) / Fintype.card R₂ ≤ Φ ℓ + δ ℓ.length)
-
-/-- **The expected payoff of the logged experiment, length-indexed form.** If `Φ` on logs rises by
-at most `δ k` in expectation per fresh answer at a log of length `k`, a payoff of the adversary's
-output, the verdict and the final log that `Φ` of the final log bounds on every reachable outcome
-has expectation at most `Φ [] + δ 0 + ⋯ + δ (Q_A + Q_V - 1)`, for an adversary with at most `Q_A`
-queries and a verifier with at most `Q_V`. -/
-theorem lintegral_logExperiment_le_of_stepAt {α : Type}
-    [MeasurableSpace ((α × Bool) × List (LogEntry D₁ R₁ D₂ R₂))]
-    [DiscreteMeasurableSpace ((α × Bool) × List (LogEntry D₁ R₁ D₂ R₂))]
-    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (hΦ : LogStepAt Φ δ)
-    (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α)
-    (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool) (Q_A Q_V : ℕ)
-    (hA : IsTotalQueryBound A Q_A) (hV : ∀ a, IsTotalQueryBound (V a) Q_V)
-    (g : (α × Bool) × List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞)
-    (hg : ∀ z ∈ support (logExperiment A V), g z ≤ Φ z.2) :
-    ∫⁻ z, g z ∂𝒟[logExperiment A V] ≤ Φ [] + ∑ i ∈ Finset.range (Q_A + Q_V), δ i := by
-  have h := lintegral_run_le_of_stepAt loggedRO_isLazySampler
-    List.length (fun ℓ t u _ ↦ length_logRecord ℓ t u) (Φ := Φ) (δ := δ) (fun ℓ t ht ↦ ?_)
-    (A >>= fun a ↦ (a, ·) <$> V a) (Q_A + Q_V)
-    (isTotalQueryBound_bind hA fun a ↦ (isQueryBound_map_iff (V a) _ Q_V _ _).mpr (hV a)) [] g hg
-  · simpa only [logExperiment, List.length_nil, zero_add] using h
-  · rcases t with x | s
-    · exact hΦ.1 ℓ x ((lookL_eq_none_iff ℓ x).mp ht)
-    · exact hΦ.2 ℓ s ((lookR_eq_none_iff ℓ s).mp ht)
 
 end Rom
 

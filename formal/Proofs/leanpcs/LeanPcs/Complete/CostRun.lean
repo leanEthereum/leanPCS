@@ -154,10 +154,10 @@ theorem wordsLE_levelsA (height : ℕ) :
 /-- **The honest script commits rows of at most `96` words** on a ladder that passes
 `pcsHeightsLE`. -/
 theorem wordsLE_proveWhir (height : ℕ) (levels : List Level) (n : ℕ) (words : Array K)
-    (point : List E) (h : pcsHeightsLE height n levels = true) :
-    ScriptWordsLE 96 (Prover.proveWhir levels n words point) := by
+    (point oodPoint : List E) (h : pcsHeightsLE height n levels = true) :
+    ScriptWordsLE 96 (Prover.proveWhir levels n words point oodPoint) := by
   unfold Prover.proveWhir
-  exact wordsLE_levelsA height _ _ _ _ h
+  exact ScriptWordsLE.bind ScriptWordsLE.sampleE fun _ ↦ wordsLE_levelsA height _ _ _ _ h
 
 /-! ## The script after a move -/
 

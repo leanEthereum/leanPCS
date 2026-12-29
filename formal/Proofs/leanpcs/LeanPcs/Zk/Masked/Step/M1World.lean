@@ -12,9 +12,9 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 `prEvent_m1_le_quiet`: `M1` in the logged Merkle-lazy world on the honest table has at most the
 probability of `M1On` in `leafWorld`: the environment's choice, then on an admitted layout the
 masks, the game's strategy in the environment over `quietBase` and the end, with the leaves of
-the masks (`leafTail`). There the masks are a secret the environment never reads.
+all the masks (`leafTail`). There the masks are a secret the environment never reads.
 
-* `leafGame`: the Merkle-lazy game that also returns the leaves of the masks. It plants only
+* `leafGame`: the Merkle-lazy game that also returns the leaves of all the masks. It plants only
   such leaves (`plants_leafGame`), and its run on `quietBase` is `leafWorld`
   (`inRom_leafGame`).
 -/
@@ -31,16 +31,17 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 variable (L) in
-/-- **The leaves of the masks**: the leaves their commitment plants. -/
+/-- **The leaves of all the masks**: for each masks of a draw, the leaves its commitment would
+plant. -/
 def allLeaves (n logInvRate : Nat) (data : Vector K (L.dataLen n))
-    (masks : Vector K (2 ^ (n + 2))) : List Bytes :=
-  plantedLeaves L n logInvRate data masks
+    (masks : List (Vector K (2 ^ (n + 2)))) : List Bytes :=
+  masks.flatMap (plantedLeaves L n logInvRate data)
 
-/-- **The Merkle-lazy game on the honest table, with the leaves of the masks.** -/
+/-- **The Merkle-lazy game on the honest table, with the leaves of all the masks.** -/
 def leafGame (env : Environment L) : OracleComp LSpec (Bool × List Bytes) :=
   lazyOps.env env >>= fun choice ↦
     if L.Valid choice.n choice.logInvRate then
-      lazyOps.lift (Security.Rpm.liftCoins (uniformTable (choice.n + 2))) >>=
+      lazyOps.lift (Security.Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
         fun masks ↦ (fun b ↦ (b, allLeaves L choice.n choice.logInvRate choice.data masks)) <$>
           (lazyCommit lazyOps (realPick L choice.n choice.data) choice.logInvRate masks >>=
             commitTail choice (realPick L choice.n choice.data))
@@ -48,7 +49,7 @@ def leafGame (env : Environment L) : OracleComp LSpec (Bool × List Bytes) :=
 
 /-- The bit of `leafGame` is the Merkle-lazy game's. -/
 theorem fst_leafGame (env : Environment L) :
-    Prod.fst <$> leafGame env = lazyGame (realPick L) env := by
+    Prod.fst <$> leafGame env = lazyGame false (realPick L) env := by
   rw [lazyGame_eq_commitTail, leafGame, map_bind]
   refine bind_congr fun choice ↦ ?_
   by_cases hvalid : L.Valid choice.n choice.logInvRate
@@ -56,7 +57,8 @@ theorem fst_leafGame (env : Environment L) :
   · simp only [hvalid, ↓reduceIte, map_pure]
 
 /-- The game after the masks is the commitment and the game after it. -/
-theorem afterMasks_eq (choice : EnvChoice L) (masks : Vector K (2 ^ (choice.n + 2))) :
+theorem afterMasks_eq (choice : EnvChoice L)
+    (masks : List (Vector K (2 ^ (choice.n + 2)))) :
     M2.afterMasks choice masks =
       lazyCommit lazyOps (realPick L choice.n choice.data) choice.logInvRate masks >>=
         commitTail choice (realPick L choice.n choice.data) := by
@@ -111,8 +113,8 @@ theorem inRom_quietBase_coin (n : Nat) (s : RomSim × QState) :
   rw [inRom_run, h, h2, Functor.map_map]
 
 /-- **The game after the environment's choice, as the strategy in the environment over
-`quietBase`, with the leaves of the masks**: on an admitted layout the masks, the strategy's run
-from the game's first state, and the end; false with no leaf otherwise. -/
+`quietBase`, with the leaves of all the masks**: on an admitted layout the masks, the strategy's
+run from the game's first state, and the end; false with no leaf otherwise. -/
 noncomputable def leafTail (c : EnvChoice L × (RomSim × QState)) :
     ProbComp ((Bool × List Bytes) × (RomSim × QState)) :=
   if L.Valid c.1.n c.1.logInvRate then do
@@ -123,7 +125,7 @@ noncomputable def leafTail (c : EnvChoice L × (RomSim × QState)) :
     pure ((out.1, allLeaves L c.1.n c.1.logInvRate c.1.data masks), out.2)
   else pure ((false, []), c.2)
 
-/-- **The Merkle-lazy world over `quietBase` with the leaves of the masks**: the
+/-- **The Merkle-lazy world over `quietBase` with the leaves of all the masks**: the
 environment's choice, then `leafTail`. -/
 noncomputable def leafWorld (env : Environment L) :
     ProbComp ((Bool × List Bytes) × (RomSim × QState)) :=
@@ -140,14 +142,14 @@ theorem inRom_leafGame (env : Environment L) (s : RomSim × QState) :
     rw [inRom_bind, StateT.run_bind, inRom_liftCoins quietBase inRom_quietBase_coin, bind_map_left]
     refine bind_congr fun masks ↦ ?_
     rw [inRom_map, inRom_commitTail quietBase (fun _ ↦ rfl) c.1 hvalid _ masks
-      (GameState.start c.1.n), inRom_bind, StateT.run_map, StateT.run_bind, inRom_interp,
+      (GameState.start c.1.n) rfl, inRom_bind, StateT.run_map, StateT.run_bind, inRom_interp,
       bind_map_left, map_bind]
     simp only [bind_pure_comp]
     rfl
   · simp only [leafTail, hvalid, ↓reduceIte, inRom_pure, StateT.run_pure]
 
-/-- **`M1` in the logged world is `M1On` in the world over `quietBase`**, for the leaves of the
-masks. A bound on the number of queries of `H` of the logged world is carried along. -/
+/-- **`M1` in the logged world is `M1On` in the world over `quietBase`**, for the leaves of all
+the masks. A bound on the number of queries of `H` of the logged world is carried along. -/
 theorem prEvent_m1_le_quiet (env : Environment L) (N : Nat)
     (hN : ∀ z ∈ support (lazyWorldLogged env), (hashedOf z.2).length ≤ N) :
     Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤

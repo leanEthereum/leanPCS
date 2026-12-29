@@ -23,7 +23,10 @@ event in `Rat` (`Security.Rpm.Pr`). This module carries them to VCVio's, once fo
 * so a bound on a game's event is VCVio's (`Pr_run_le_iff`); a computation of VCVio's model is
   one of the statement's, read in VCVio (`ofOracleComp`, `toOracleComp_ofOracleComp`);
 * a query cost bound is VCVio's (`queryCostAtMost_iff`);
-* a bound of `Rat` is one of `ℝ≥0∞` (`ofReal_bound`).
+* a bound of `Rat` is one of `ℝ≥0∞` (`ofReal_bound`);
+* Keccak-256 over `π` commutes with any monad morphism (`KeccakHash.keccak256With_natural`,
+  `LeanPcs.Common.MonadMorphism`), so Keccak-256 over the model's `π` read in VCVio is Keccak-256
+  over VCVio's (`toOracleComp_keccak256With`).
 -/
 
 @[expose] public section
@@ -523,5 +526,15 @@ theorem ofReal_bound (Q a b k l : ℕ) :
     ofReal_ratCast_ofNat]
 
 end Bound
+
+/-! ## Keccak-256 over the model's `π` -/
+
+/-- **Keccak-256 over the model's `π`, read in VCVio, is Keccak-256 over VCVio's `π`.** -/
+@[simp] theorem toOracleComp_keccak256With (d : List UInt8) :
+    toOracleComp (Spec.Keccak.keccak256With Rpm.queryPermutation d) =
+      Spec.Keccak.keccak256With Common.queryPermutation d := by
+  rw [LeanPcs.Common.keccak256With_natural (fun x ↦ toOracleComp x) toOracleComp_pure
+    toOracleComp_bind]
+  simp only [toOracleComp_queryPermutation]
 
 end Security.Rpm

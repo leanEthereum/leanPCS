@@ -7,7 +7,7 @@ public import Membership.Zk.Compose.Real.Flags
 public import Membership.Zk.Compose.Real.Cost
 public import Membership.Zk.Compose.End.Cost
 public import Membership.Zk.Compose.EndClose.FreshSRun
-public import Membership.Zk.Compose.Real.FlagsSn
+public import Membership.Zk.Compose.Real.FlagsW1T1Sn
 
 /-!
 # The flags `ws` and `ts` in the random-oracle model
@@ -15,7 +15,7 @@ public import Membership.Zk.Compose.Real.FlagsSn
 The masked prover raises `ws` (`ts`) when `W`'s (`T`'s) stopped opening gives none at a point that hides the data.
 Cut around that opening, the masked prover is an environment of leanPCS's one-opening game whose choices count the
 refusals (`CountsRefusals`): its point is the opening's, and it decides `false` exactly at a refusal at a point that
-hides the data (`countPoint`). `romFalse_le` bounds such a `false`.
+hides the data (`countPoint`). `romFalse_le` (`romFalse_le_t`) bounds such a `false`.
 
 * `envWs pre sel`: the first phase and the statement (`sel`), the index committed and the padding drawn, `W`'s data;
   from `W`'s commitment, `α`, `T`'s honest commitment, `s` and the claims (`cpW`), `W`'s point.
@@ -37,7 +37,8 @@ namespace Membership.Zk.Compose
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec ZSpec RomCache RomSim plainBase runS runS_bind runS_pure runS_map runRom lazyImpl callH callPi
-  liftZ embedZ embedZ_pure embedZ_bind)
+  liftZ embedZ embedZ_pure embedZ_bind
+  length_of_mem_support_draws)
 open LeanPcs.Zk.Calls (blocks cost_bind cost_pure)
 open Spec.Prover (grindTries)
 open Spec.Keccak (KeccakState)
@@ -74,14 +75,14 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
   (lift : ∀ {α : Type}, Rpm.Comp α → m α)
 
 /-- **`W`'s point from `W`'s commitment**: `α`, `T`'s data, its masks and its honest commitment, `s` and the claims;
-none if `T`'s commitment is not made or the verifier gives no claims. -/
+none if `T` is refused at every attempt or the verifier gives no claims. -/
 noncomputable def cpW (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
     (wCom : Commitment) :
     m (Option (Vector E wDataVars)) := do
   let (alpha, ch) ← alphaWith π statement (indexComOf index) wCom
   let data := tDataAt statement cols alpha
-  let tMasks ← lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-  match ← maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
+  let tMasks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
+  match ← maskedCommitH tZkLayout H π (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
   | none => pure none
   | some tC => do
     let (_, r) ← claimsWith π statement (indexComOf index) wCom tC.commitment ch cols
@@ -119,7 +120,7 @@ theorem cpW_natural (statement : Statement) (index : Option (Prover.Committed in
   unfold cpW
   simp only [hbind, alphaWith_natural φ hpure hbind]
   refine bind_congr fun a ↦ bind_congr fun tm ↦ ?_
-  rw [maskedCommitH_natural (L := tZkLayout) φ hpure hbind H]
+  rw [maskedCommitH_natural (L := tZkLayout) φ hpure hbind H π]
   refine bind_congr fun c ↦ ?_
   rcases c with _ | tC
   · exact hpure _
@@ -197,16 +198,16 @@ noncomputable def envWs : Environment wZkLayout := do
     pure ⟨wDataVars, Spec.Frame.logInvRate, wDataOf cols, fun wCom ↦
       countPoint wZkLayout <$> cpW envOps.hash envOps.perm (fun c ↦ liftE c) statement index cols wCom⟩
 
-/-- **`T`'s environment that counts its refusals**: as `envWs`, then `W`'s masks, its honest commitment (not made:
-`constChoice`), `α`, `T`'s data; from `T`'s commitment, `T`'s point (`cpT`). -/
+/-- **`T`'s environment that counts its refusals**: as `envWs`, then `W`'s masks, its honest commitment (refused at
+every attempt: `constChoice`), `α`, `T`'s data; from `T`'s commitment, `T`'s point (`cpT`). -/
 noncomputable def envTs : Environment tZkLayout := do
   let c ← liftE pre
   match sel c with
   | none => pure (constChoice tZkLayout tDataVars Spec.Frame.logInvRate)
   | some (statement, witness) => do
     let (index, cols) ← prefixE witness
-    let wMasks ← liftE (Rpm.liftCoins (uniformTable (wDataVars + 2)))
-    match ← maskedCommitH wZkLayout envOps.hash (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols)
+    let wMasks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
+    match ← maskedCommitH wZkLayout envOps.hash envOps.perm (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols)
         wMasks with
     | none => pure (constChoice tZkLayout tDataVars Spec.Frame.logInvRate)
     | some wC => do
@@ -373,10 +374,16 @@ theorem envTs_callsAtMost : (envTs pre sel).CallsAtMost (N + envCalls) := by
     refine (prefixE_bind_cost w _ (wCommitCallsD + ((labelBlocks + 1) + cpTCalls)) fun x ↦ ?_).mono ?_
     · rcases x with ⟨index, cols⟩
       dsimp only
-      refine liftE_liftCoins_bind_cost _ _ _ fun wm _ ↦ ?_
+      refine liftE_liftCoins_bind_cost _ _ _ fun wm hwm ↦ ?_
+      have hlen : wm.length = zkAttempts := length_of_mem_support_draws _ _ wm hwm
       refine cost_bind (a := wCommitCallsD) (b := (labelBlocks + 1) + cpTCalls)
-        ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ _ wm).mono
-          LeanPcs.Zk.Masked.Calls.commitCost_26) (fun r ↦ ?_) le_rfl
+        ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ _ wm).mono ?_)
+        (fun r ↦ ?_) le_rfl
+      · rw [hlen]
+        have h := LeanPcs.Zk.Masked.Calls.commitCost_26
+        show zkAttempts * (LeanPcs.Zk.Masked.Calls.commitCost ⟨26, 1⟩ + 26) ≤ wCommitCallsD
+        unfold zkAttempts wCommitCallsD
+        omega
       rcases r with _ | wC
       · simp only [constChoice, pure_bind]
         exact cost_pure _ _
@@ -396,21 +403,22 @@ end Calls
 
 /-! ## Their refusals -/
 
-/-- **`envWs` says `false` rarely**: `romFalse_le` at `W`'s layout. -/
+/-- **`envWs` says `false` rarely**: `romFalse_le` at `W`'s layout, which admits every out-of-domain point. -/
 theorem envWs_false_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
     (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) :
     Pr{let b ← romWorldE (envWs pre sel)}[b = false] ≤
       ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + (lazyError wZkLayout (N + envCalls) : ℝ)) :=
-  romFalse_le (envWs_callsAtMost hN hb) (hcount_of (envWs_counts pre sel))
+  romFalse_le (fun _ ↦ trivial) (envWs_callsAtMost hN hb) (hcount_of (envWs_counts pre sel))
 
-/-- **`envTs` says `false` rarely**: `romFalse_le` at `T`'s layout. -/
+/-- **`envTs` says `false` rarely**: `romFalse_le_t`. -/
 theorem envTs_false_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
     (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) :
     Pr{let b ← romWorldE (envTs pre sel)}[b = false] ≤
-      ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + (lazyError tZkLayout (N + envCalls) : ℝ)) :=
-  romFalse_le (envTs_callsAtMost hN hb) (hcount_of (envTs_counts pre sel))
+      ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + 2 / 2 ^ 192 +
+        (lazyError tZkLayout (N + envCalls) : ℝ)) :=
+  romFalse_le_t (envTs_callsAtMost hN hb) (hcount_of (envTs_counts pre sel))
 
 /-! ## The flags against the counting environments -/
 
@@ -446,14 +454,15 @@ theorem flL_ws_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statemen
   dsimp only
   rw [runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun ym _ ↦ ?_
-  rw [runS_bind, runS_bind]
+  rw [← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun yw _ ↦ ?_
-  obtain ⟨⟨wres, σ''⟩, c''⟩ := yw
+  obtain ⟨⟨⟨wres, w1⟩, σ''⟩, c''⟩ := yw
   dsimp only
   rcases wres with _ | wC
   · simp [flAfterW, KFlags.none, runS_pure]
   dsimp only
   rw [embedE_map, embedE_cpW_lazy]
+  simp only [Functor.map_map]
   rw [flAfterW]
   unfold cpW
   rw [indexComOf_eq_G]
@@ -464,9 +473,9 @@ theorem flL_ws_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statemen
   dsimp only
   rw [runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun yt _ ↦ ?_
-  rw [runS_bind, runS_bind]
+  rw [← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun yc _ ↦ ?_
-  obtain ⟨⟨tres, σc⟩, cc⟩ := yc
+  obtain ⟨⟨⟨tres, t1⟩, σc⟩, cc⟩ := yc
   dsimp only
   rcases tres with _ | tC
   · refine le_of_eq_of_le ?_ zero_le
@@ -536,16 +545,16 @@ theorem flL_ts_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statemen
   dsimp only
   rw [runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun ym _ ↦ ?_
-  rw [runS_bind, runS_bind]
+  rw [← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun yw _ ↦ ?_
-  obtain ⟨⟨wres, σ''⟩, c''⟩ := yw
+  obtain ⟨⟨⟨wres, w1⟩, σ''⟩, c''⟩ := yw
   dsimp only
   rcases wres with _ | wC
   · refine le_of_eq_of_le ?_ zero_le
     simp [flAfterW, KFlags.none, runS_pure]
   dsimp only
   rw [flAfterW]
-  simp only [map_bind, bind_assoc, embedE_bind', embedE_alphaE]
+  simp only [Functor.map_map, map_bind, bind_assoc, embedE_bind', embedE_alphaE]
   rw [indexComOf_eq_G, runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun ya _ ↦ ?_
   obtain ⟨⟨⟨alpha, ch⟩, σa⟩, ca⟩ := ya
@@ -556,9 +565,9 @@ theorem flL_ts_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statemen
   simp only [tDataAt_eq_G]
   rw [runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun yt _ ↦ ?_
-  rw [runS_bind, runS_bind]
+  rw [← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun yc _ ↦ ?_
-  obtain ⟨⟨tres, σc⟩, cc⟩ := yc
+  obtain ⟨⟨⟨tres, t1⟩, σc⟩, cc⟩ := yc
   dsimp only
   rcases tres with _ | tC
   · refine le_of_eq_of_le ?_ zero_le
@@ -615,7 +624,8 @@ theorem flag_ts_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
     (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (embedZ (flGameZ pre sel KFlags.ts)))}[b = true] ≤
-      ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + (lazyError tZkLayout (N + envCalls) : ℝ)) := by
+      ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + 2 / 2 ^ 192 +
+        (lazyError tZkLayout (N + envCalls) : ℝ)) := by
   rw [embedZ_flGameZ]
   exact (flL_ts_le pre sel).trans (envTs_false_le hN hb)
 

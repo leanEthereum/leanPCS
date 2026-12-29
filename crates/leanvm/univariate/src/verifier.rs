@@ -303,9 +303,12 @@ pub fn constraint_count(shape: &Shape) -> u64 {
 /// `log2` of `q_flock`'s words a `SHA3` row: `2^(17 - 6)`, one Keccak-f block a row.
 pub const QFLOCK_ROW_BITS: usize = KECCAK_R1CS_LOG_SIZE - 6;
 
-/// What the verifier leaves: the two commitments (their roots) and one point claim on each commitment.
+/// What the verifier leaves: the two commitments (their roots, their out-of-domain answers) and one point claim on
+/// each commitment.
 pub struct Reduced<S> {
     pub roots: [[S; 2]; 2],
+    /// `C1`'s and `C2`'s out-of-domain answers (`crates/pcs_claim`), read after their roots.
+    pub oods: [S; 2],
     pub openings: Vec<(Commitment, Opening<S>)>,
     /// The relations combined, and each commitment's stack variables.
     pub relations: usize,
@@ -326,6 +329,7 @@ pub struct Opening<S> {
 /// combined into one weighted claim (docs/pi1.md), and what the batch draws its weights with.
 pub struct Combination<S> {
     pub roots: [[S; 2]; 2],
+    pub oods: [S; 2],
     /// One weighted claim per commitment, the ring switch's weight one term ([`RING_TWIST`]: [`expand_ring`] writes it
     /// as its 64 twisted terms).
     pub combined: Vec<(Commitment, Combined<S>)>,
@@ -374,7 +378,7 @@ pub fn expand_ring<S: Scalar>(claim: &Combined<S>, map: &[S]) -> Combined<S> {
 /// from one Keccak-f ([`Channel::sample_wide`]): `α`'s `c`, `β`, `γ` and the zerocheck's `c` from the call that
 /// absorbs `C1`'s commitment ([`bus_challenges`]); `t` and the ring switch's map's `f_0 … f_3` after `C2`'s
 /// ([`point_challenge`]); `ρ`, the batch's `λ` and `f_4`, `f_5` after the values at `t` ([`late_challenges`]). The
-/// batching sumcheck takes two variables a round ([`sumcheck_pairs`]). 106 Keccak-f in
+/// batching sumcheck takes two variables a round ([`sumcheck_pairs`]). 107 Keccak-f in
 /// π1's transcript at the reference shape. It has no EVM contract of its own: π2's circuit runs it.
 pub const KECCAK_REC4: Variant = Variant { skip: 3 };
 
@@ -410,6 +414,7 @@ pub fn reduce<S: Scalar + PartialEq, C: Channel<S>>(
     let openings = batch(channel, &c.combined, &c.layouts, &c.ring_map, c.lambda)?;
     Ok(Reduced {
         roots: c.roots,
+        oods: c.oods,
         openings,
         relations: c.relations,
         stack_vars: c.layouts.iter().map(|(c, l)| (*c, l.vars)).collect(),
@@ -446,8 +451,10 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
 
     // 1. C1, then the bus's and the constraints' challenges, one wide draw: α = (c, c², c⁴, c⁸) of one c (docs/pi1.md;
     // β stays independent of it).
-    // Its commitment: the root, which binds one polynomial (docs/pcs.md), before the challenges.
+    // Its commitment: the root and the out-of-domain answer, which binds the root to one polynomial
+    // (docs/pcs.md) before the challenges.
     let root1 = channel.next_root()?;
+    let ood1 = channel.next_scalar()?;
     let (alphas, beta, gamma, eq_first) = bus_challenges(channel);
     let weights = {
         let _phase = enter("bus: fingerprints and leaf products");
@@ -464,6 +471,7 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
     // 3. C2, then the point. π1-rec4: t and the ring switch's map's f_0 … f_3 are one wide draw, which absorbs the
     // slices and C2's commitment.
     let root2 = channel.next_root()?;
+    let ood2 = channel.next_scalar()?;
     let (t, mut ring_map_drawn) = point_challenge(channel);
     let digit_count = h.max(r_w + 4) + 2;
     let w = {
@@ -699,6 +707,7 @@ pub fn reduce_combined<S: Scalar + PartialEq, C: Channel<S>>(
     };
     Ok(Combination {
         roots: [root1, root2],
+        oods: [ood1, ood2],
         combined,
         relations: relations.list.len(),
         layouts: stack_layouts(shape, &c2_columns(h, &constraint_chunks, &leaf_chunks)),

@@ -17,7 +17,7 @@ use crate::domain::{chain, point};
 use crate::half::cell_at;
 use crate::opening::{self, Commitment};
 use crate::statement::Statement;
-use crate::transcript::{Proof, root_halves};
+use crate::transcript::Proof;
 
 /// A small circuit with the membership statement's shape: the message is the node `h40("membership-node", x ‖ x)` of
 /// the input `x` (40 bytes).
@@ -252,7 +252,7 @@ fn proofs_are_pinned() {
     // Pinned at v5g: its label (the name `membership-v5g`, the circuit's IV, the proof frame's resolved claim) and the
     // PIOPs' chain fix every challenge and the masks' key; leanPCS's WHIR shape (`crates/upstream/README.md`) the
     // openings.
-    assert_eq!(hex, "53ffdd3bcc7f5b52a135cb0394c4f94175866a0161cec424ef07d218c8bef153");
+    assert_eq!(hex, "ce8bee912c8cf906dd8e03c1ffcb7389b163a0a3e12475ed2aac70723d389f47");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -267,12 +267,8 @@ fn claims_hold_for_a_witness() {
     let st = &proved.proof.stream;
     assert_eq!(st.len(), stream::LEN);
     assert_eq!(
-        st[stream::WITNESS_ROOT..stream::ROW_VALUES],
-        [
-            root_halves(&proved.commitments.witness.root),
-            root_halves(&proved.commitments.table.root)
-        ]
-        .concat()
+        [st[stream::WITNESS_OOD], st[stream::TABLE_OOD]],
+        [proved.commitments.witness.ood, proved.commitments.table.ood]
     );
     let log_rows = s.circuit.log_rows;
     let witness_words = proved.tables.witness_words();
@@ -672,8 +668,8 @@ fn a_degenerate_copy_denominator_is_rejected() {
     assert!(verify(&s.commitment, &s.statement, &Proof { stream }, log_rows).is_ok());
 }
 
-/// `T`'s sparse masks run `2^{r+3}` positions, `2^r > |Q|` the least, at every supported size; `2^12` at the
-/// deployed `2^22` rows.
+/// `T`'s sparse masks run `2^{r+3}` positions (one out-of-domain answer), `2^r ≥ |Q| + 2` the least, at every
+/// supported size; `2^12` at the deployed `2^22` rows.
 #[test]
 fn the_sparse_mask_run_is_derived() {
     for log_rows in super::MIN_LOG_ROWS..=super::MAX_LOG_ROWS {
@@ -681,7 +677,7 @@ fn the_sparse_mask_run_is_derived() {
         let q = pcs_claim::lean_pcs::first_level_queries(m + 4);
         let r = mask_run(m) >> 3;
         assert!(
-            r.is_power_of_two() && r > q && r / 2 <= q,
+            r.is_power_of_two() && r >= q + 2 && r / 2 < q + 2,
             "2^{log_rows} rows: |Q| = {q}"
         );
     }
@@ -695,7 +691,10 @@ fn unsupported_sizes_are_rejected() {
         msg: [1; 40],
         piop: [3; 32],
     };
-    let index = Commitment { root: [0; 40] };
+    let index = Commitment {
+        root: [0; 40],
+        ood: F192::ZERO,
+    };
     let proof = Proof {
         stream: vec![F192::ZERO; stream::LEN],
     };
@@ -731,7 +730,7 @@ fn the_plain_variant() {
         .map(|b| format!("{b:02x}"))
         .collect();
     assert_eq!(
-        digest, "f0a898ea12ac4be940bb318ad9fb9e946be262077f2c7a6878018926a2a8e1d9",
+        digest, "46ca01f25fd1a7d4787736aae5a174c216bd5777889ec6e81674c34d4cc0e6c4",
         "v5p's proof"
     );
     let check = |statement: &Statement, proof: &Proof, variant: Variant, openings: &Openings| {
@@ -807,16 +806,20 @@ fn completeness_on_membership() {
     assert_eq!(truth(&index, &proved), [true; 3]);
     let openings = open(proved.tables, &proved.claims, &index);
     let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
-    let root = hex(&commitment.root);
+    let (root, ood) = (hex(&commitment.root), commitment.ood);
     let digest = hex(&super::verifier::digest(&proved.proof, &openings));
-    println!("index root {root}");
+    println!("index root {root}, ood {:016x} {:016x} {:016x}", ood.c0, ood.c1, ood.c2);
     println!("proof digest {digest}");
     assert_eq!(
-        root, "b7419357c93db1ec3f4ebcd41b116dc8f21acf7dd0184f1d1fb8ae56a7cf0d0400ff907227dc969b",
+        (root.as_str(), [ood.c0, ood.c1, ood.c2]),
+        (
+            "b7419357c93db1ec3f4ebcd41b116dc8f21acf7dd0184f1d1fb8ae56a7cf0d0400ff907227dc969b",
+            [0xcc8bef21a91bfe54, 0x343efafec4aa831f, 0x6cc9c820e6183980]
+        ),
         "the index commitment"
     );
     assert_eq!(
-        digest, "c2eba439e6dee1e5695d415e3bd151307f4821d1e0c31b705badee5acb0a92b7",
+        digest, "d8ae0c9feb36a80e80c7ffcc22f6d47531cdd26d4e9db98e7b1407c2de2a5e1d",
         "the proof (the pruned masks, docs/membership.md; v5g's label and chain, docs/frame.md; leanPCS's WHIR shape, \
          crates/upstream/README.md)"
     );
@@ -917,7 +920,7 @@ fn revealed_values_are_uniform_by_the_padding_rows() {
 
 /// The coins of an opening of `claim` (leanPCS) read off `proof`, in the format `pcs_claim::mask`'s ignored tests
 /// `lemma_6_at_the_real_coins_of_t` and `lemma_3_at_the_real_coins_of_w` read (`MASK_COINS_T`, `MASK_COINS_W`): `n`,
-/// level 0's six fold challenges, the claim's point (each element `c0 c1 c2` in
+/// level 0's six fold challenges, the commitment's out-of-domain point, the claim's point (each element `c0 c1 c2` in
 /// hex), the level-0 queries as drawn. A word of a row the opening shows is nonzero exactly when its lane is masked
 /// (`masked`, by lane: masks and data; the pruned layouts' other lanes zero).
 /// Returns the text and the query count, distinct and not. [Adopted from the adversarial review of the switch to
@@ -938,6 +941,7 @@ fn level0_coins(
         leanvm_verifier::Digest(digest)
     });
     let mut tr = leanvm_verifier::Transcript::new(proof, iv, public_input, false);
+    tr.sample();
     let mut out = format!("{n}\n");
     for _ in 0..shape.folds[0] {
         tr.next_scalars(2).expect("a round's message");
@@ -945,7 +949,10 @@ fn level0_coins(
         let a = tr.sample();
         writeln!(out, "{:x} {:x} {:x}", a.c0, a.c1, a.c2).unwrap();
     }
-    for x in &claim.point {
+    for x in pcs_claim::lean_pcs::ood_point(n, &claim.root)
+        .iter()
+        .chain(&claim.point)
+    {
         writeln!(out, "{:x} {:x} {:x}", x.c0, x.c1, x.c2).unwrap();
     }
     let (queries, rows) = pcs_claim::lean_pcs::first_level_rows(claim, proof).expect("the rows");
@@ -1160,7 +1167,7 @@ mod review_deployed {
     /// The witness claim binds `(X, C, S)` through one quadratic in `t`, `ΔX + t ΔS + t² (ΔX + ΔC + ΔS)`: at a `t`
     /// known before the revealed values (the coins fixed) a wrong triple on its kernel leaves the very same claim,
     /// true on `W`. So the binding is the transcript's order and nothing else: with the real chain the forged triple
-    /// moves `t` (and `r`), and the claim is false; every revealed scalar moves both, and each root's scalars move `s`.
+    /// moves `t` (and `r`), and the claim is false; every revealed scalar moves both, and `T`'s answer moves `s`.
     #[test]
     fn the_conics_kernel_is_closed_by_the_transcript_alone() {
         use crate::transcript::FIXED;
@@ -1230,7 +1237,7 @@ mod review_deployed {
                 "scalar {at}: s is drawn before it"
             );
         }
-        for at in stream::WITNESS_ROOT..stream::ROW_VALUES {
+        for at in [stream::WITNESS_OOD, stream::TABLE_OOD] {
             let mut changed = proved.proof.stream.clone();
             changed[at] += F192::ONE;
             assert_ne!(

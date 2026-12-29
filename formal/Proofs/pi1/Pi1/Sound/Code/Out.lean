@@ -9,7 +9,7 @@ public import Pi1.Sound.Code.Link
 
 **`outFacts`** (`Pi1.Sound.Inst.OutFacts`): on a transcript that fits π1-rec4's rounds and a tail of three values,
 the chain program's result opens `C1`, `C2` and the setup, in that order, at points of their stacks' variables (the
-batch's point cut to each stack), on the roots rounds `0` and `c2Round` read.
+batch's point cut to each stack), on the roots and out-of-domain answers rounds `0` and `c2Round` read.
 
 * `filterMap_combine_get`: the relations give one combined claim a commitment, in `commitments`' order;
 * `batchEndE_fst`: the batch's openings are its claims' commitments, the point cut to each stack, the stacks' values;
@@ -136,11 +136,16 @@ theorem stack_le_batchVars (shape : Shape) (c : Commitment × StackLayout)
 
 /-! ## The result's openings -/
 
+theorem getLast?_eq_getD {l : List E} {n : Nat} (h : l.length = n + 1) : l.getLast? = some (l.getD n 0) := by
+  rw [List.getLast?_eq_getElem?, h, Nat.add_sub_cancel, List.getD_eq_getElem?_getD]
+  have : n < l.length := by omega
+  simp [List.getElem?_eq_getElem this]
+
 /-- **What the chain program's result opens** (`Pi1.Sound.Inst.OutFacts`). -/
 theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
   intro pw done tl hd htl
-  have hr : rounds shape = ([⟨true, shape.heights.length, 3⟩] ++ flockRounds shape ++
-      [⟨true, Spec.Pi1.kBits, 4⟩, ⟨false, valuesCount, 3⟩]) ++ batchRounds (batchVars shape) := rfl
+  have hr : rounds shape = ([⟨true, shape.heights.length + 1, 3⟩] ++ flockRounds shape ++
+      [⟨true, Spec.Pi1.kBits + 1, 4⟩, ⟨false, valuesCount, 3⟩]) ++ batchRounds (batchVars shape) := rfl
   rw [hr] at hd
   obtain ⟨dA, dB, rfl, hA, hB⟩ := Pi1.Ids.doneFits_append_split _ _ _ hd
   obtain ⟨d01, dCV, rfl, h01, hCV⟩ := Pi1.Ids.doneFits_append_split _ _ _ hA
@@ -178,7 +183,7 @@ theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
   have h3 := stack_le_batchVars shape (.setup, StackLayout.new (setupColumns shape)) (by simp [stackLayouts])
   obtain ⟨⟨hs0, hl0⟩, -⟩ := h0
   obtain ⟨⟨hsc, hlc⟩, -⟩ := hCV
-  refine ⟨_, _, _, _, _, _, rfl, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨_, _, _, _, _, _, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [layoutOf, stackLayouts, List.length_take, hlen]
     simp only [BEq.rfl, List.find?_cons_of_pos, Option.map_some, Option.getD_some, c1Shape, inf_eq_left]; exact h1
   · simp only [layoutOf, stackLayouts, List.length_take, hlen]
@@ -191,9 +196,11 @@ theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
   · simp only [Option.isSome_iff_exists] at hs0
     obtain ⟨a, ha⟩ := hs0
     simp [ha]
+  · rw [getLast?_eq_getD hl0]
   · simp only [Option.isSome_iff_exists] at hsc
     obtain ⟨a, ha⟩ := hsc
     simp [ha]
+  · rw [getLast?_eq_getD hlc]
 
 end Pi1.Sound.Code
 

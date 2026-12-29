@@ -42,7 +42,7 @@ def restChunks (map : Array Nat) : List Spec.Pi1.Word → Option (List Chunk)
 
 /-- **A claim's chunks**: the tag and header, the root (the stream's 40 bytes, or a constant root), the other words. -/
 def claimChunks (map : Array Nat) (words : List Spec.Pi1.Word) : Option (List Chunk) :=
-  let header := Chunk.bytes (Spec.Frame.tag32 Spec.Frame.claimTag ++ [1, (words.length - 3).toUInt8])
+  let header := Chunk.bytes (Spec.Frame.tag32 Spec.Frame.claimTag ++ [1, (words.length - 4).toUInt8])
   match words with
   | .stream a :: .stream b :: rest =>
     if b = a + 32 then (restChunks map rest).map (header :: .stream a 40 :: ·) else none
@@ -159,7 +159,7 @@ def hashOk (i : Nat) (cr : ClaimRec) : Bool :=
 /-- **A hashed claim**: its message as its chunks' bits, its free elements, its hash. -/
 def claimOk (graph : Spec.Pi1.Graph) (i : Nat) (cr : ClaimRec) : Bool :=
   let words := graph.calls.getD cr.call []
-  decide (3 ≤ words.length) && decide (words.length - 3 < 256) &&
+  decide (4 ≤ words.length) && decide (words.length - 4 < 256) &&
   match claimChunks tr.map words with
   | none => false
   | some chunks =>

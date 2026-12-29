@@ -9,12 +9,12 @@ public import Membership.Zk.Compose.End.Games
 **`boundary_eq_with`**: after any first phase, `hybW2With` (`W` simulated, cut around `W`) and `hybT1With` (the same,
 cut around `T`) output `true` with the same probability.
 
-* `gameWith`: one game of both cuts, `W`'s commitment, opening and the branch where `T`'s commitment is not made left
-  open. `W`'s cut is it with `W`'s Merkle-lazy calls run by the game (`lazyGame_envW`); `T`'s with them run as an
-  environment's (`realGameE_envT`, by `maskedCommitH_natural` and `zkProveStopH_natural` through `embedE`).
+* `gameWith`: one game of both cuts, `W`'s commitment, opening and refused-`T` branch left open. `W`'s cut is it with
+  `W`'s Merkle-lazy calls run by the game (`lazyGame_envW`); `T`'s with them run as an environment's
+  (`realGameE_envT`, by `maskedCommitH_natural` and `zkProveStopH_natural` through `embedE`).
 * `REq`, `OEq`: two computations of the game run alike (value, simulator state and cache) or output alike, from every
   state. An environment's form of a game computation runs as it (`relTriple_toE` with `toE_lazyCommit`,
-  `toE_lazyProve`); where `T`'s commitment is not made, `W`'s cut still opens `W` before `false` (`OEq.then_false`).
+  `toE_lazyProve`); where `T` is refused, `W`'s cut still opens `W` before `false` (`OEq.then_false`).
 -/
 
 @[expose] public section
@@ -27,7 +27,6 @@ open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanP
   Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (History LSpec LazyCommitted RomCache RomSim lazyImpl plainBase runRom runS runS_bind runS_pure)
-open LeanPcs.Zk (Pick)
 open Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
@@ -35,22 +34,21 @@ open Membership.Zk.T (tZkLayout)
 section Game
 
 variable (start : OracleComp ESpec Start)
-  (wCommit : Vector K (2 ^ (wDataVars + 2)) → OracleComp LSpec (Option (LazyCommitted wDataVars)))
+  (wCommit : List (Vector K (2 ^ (wDataVars + 2))) → OracleComp LSpec (Option (LazyCommitted wDataVars)))
   (wProve : LazyCommitted wDataVars → Vector E wDataVars → E → OracleComp LSpec (Option Spec.Bytes × History))
   (refused : LazyCommitted wDataVars → Columns → OracleComp LSpec Bool)
 
-/-- **The game of both cuts**, `W`'s commitment and opening and what is done when `T`'s commitment is not made left
-open. -/
+/-- **The game of both cuts**, `W`'s commitment and opening and what is done when `T` is refused left open. -/
 noncomputable def gameWith : OracleComp LSpec Bool := do
   let (statement, witness, decide) ← embedE start
   let (index, cols) ← embedE (prefixE witness)
-  let wMasks ← lazyOps.lift (Rpm.liftCoins (uniformTable (wDataVars + 2)))
+  let wMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
   let made ← wCommit wMasks
   let wCommitted := made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let (alpha, ch) ← embedE (alphaE statement (indexComOf index) wCommitted.commitment)
   let data := tDataAt statement cols alpha
-  let tMasks ← lazyOps.lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-  match ← maskedCommitH tZkLayout lazyOps.hash (n := tDataVars) Spec.Frame.logInvRate
+  let tMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
+  match ← maskedCommitH tZkLayout lazyOps.hash lazyOps.perm (n := tDataVars) Spec.Frame.logInvRate
       (tWordsOf data) tMasks with
   | none => refused wCommitted cols
   | some tCommitted =>
@@ -68,16 +66,6 @@ noncomputable def gameWith : OracleComp LSpec Bool := do
     embedE (decide (proofOfAll index data wCommitted.commitment tCommitted.commitment revealed r wO iO tO))
 
 end Game
-
-/-- **On an admitted shape the Merkle-lazy commitment is made**: a continuation reads it as `some` of the commitment
-that stands for none in the other case. -/
-theorem lazyCommit_bind_some {β : Type} {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) (pick : Pick n)
-    (masks : Vector K (2 ^ (n + 2))) (g : Option (LazyCommitted n) → OracleComp LSpec β) :
-    lazyCommit lazyOps pick logInvRate masks >>= g =
-      lazyCommit lazyOps pick logInvRate masks >>= fun made ↦ g (some (made.getD (LazyCommitted.none n))) := by
-  obtain ⟨first, rest, hl, -⟩ := LeanPcs.Zk.ladder_zkValid hvalid
-  have hmin : ¬(n + 2 < Spec.LeanPcs.Zk.minVariables) := Nat.not_lt.mpr hvalid.2
-  simp only [lazyCommit, hmin, ↓reduceIte, hl, bind_assoc, pure_bind, Option.getD_some]
 
 /-- An environment's tree hash in the game is the game's. -/
 theorem embedE_envOps_hash : (fun x ↦ embedE (envOps.hash x)) = lazyOps.hash := by
@@ -104,11 +92,11 @@ theorem embedE_liftE' {α : Type} (c : Rpm.Comp α) : embedE (liftE c) = lazyOps
 
 /-- `T`'s honest commitment as an environment's, in the game. -/
 theorem embedE_maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (tZkLayout.dataLen n))
-    (masks : Vector K (2 ^ (n + 2))) :
-    embedE (maskedCommitH tZkLayout envOps.hash (n := n) logInvRate data masks) =
-      maskedCommitH tZkLayout lazyOps.hash (n := n) logInvRate data masks := by
+    (masks : List (Vector K (2 ^ (n + 2)))) :
+    embedE (maskedCommitH tZkLayout envOps.hash envOps.perm (n := n) logInvRate data masks) =
+      maskedCommitH tZkLayout lazyOps.hash lazyOps.perm (n := n) logInvRate data masks := by
   rw [maskedCommitH_natural (L := tZkLayout) (fun {_} x ↦ embedE x) (fun a ↦ embedE_pure' a)
-    (fun x f ↦ embedE_bind' x f), embedE_envOps_hash]
+    (fun x f ↦ embedE_bind' x f), embedE_envOps_hash, embedE_envOps_perm]
 
 /-- `T`'s honest opening as an environment's, in the game. -/
 theorem embedE_zkProveStopH {n logInvRate : Nat} (committed : Prover.Committed ⟨n + 2, logInvRate⟩)
@@ -152,9 +140,9 @@ section W
 variable (start : OracleComp ESpec Start)
 
 /-- **`W`'s cut, `W` simulated, is the game** with `W`'s Merkle-lazy commitment and opening run by the game, and,
-when `T`'s commitment is not made, `W`'s opening at the default point before `false`. -/
+when `T` is refused, `W`'s opening at the default point before `false`. -/
 theorem lazyGame_envW :
-    lazyGame (fun n _ ↦ fakePick wZkLayout n) (envWWith start) =
+    lazyGame true (fun n _ ↦ fakePick wZkLayout n) (envWWith start) =
       gameWith start
         (fun masks ↦ lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks)
         (fun committed p value ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate
@@ -168,9 +156,7 @@ theorem lazyGame_envW :
   refine bind_congr fun st ↦ ?_
   refine bind_congr fun x ↦ ?_
   refine bind_congr fun masks ↦ ?_
-  rw [lazyCommit_bind_some hv.zk]
   refine bind_congr fun made ↦ ?_
-  dsimp only
   refine bind_congr fun a ↦ ?_
   refine bind_congr fun tm ↦ ?_
   refine bind_congr fun m ↦ ?_
@@ -223,10 +209,10 @@ theorem OEq.then_false {α : Type} (X : OracleComp LSpec α) : OEq (X >>= fun _ 
 theorem OEq.symm {α : Type} {X Y : OracleComp LSpec α} (h : OEq X Y) : OEq Y X := fun σ c ↦
   relTriple_post_mono (relTriple_symm (h σ c)) fun _ _ e ↦ e.symm
 
-/-- **The game of both cuts outputs alike** when `W`'s commitments and openings run alike and what is done when `T`'s
-commitment is not made outputs alike. -/
+/-- **The game of both cuts outputs alike** when `W`'s commitments and openings run alike and what is done when `T`
+is refused outputs alike. -/
 theorem gameWith_oeq (start : OracleComp ESpec Start)
-    {c₁ c₂ : Vector K (2 ^ (wDataVars + 2)) → OracleComp LSpec (Option (LazyCommitted wDataVars))}
+    {c₁ c₂ : List (Vector K (2 ^ (wDataVars + 2))) → OracleComp LSpec (Option (LazyCommitted wDataVars))}
     {p₁ p₂ : LazyCommitted wDataVars → Vector E wDataVars → E → OracleComp LSpec (Option Spec.Bytes × History)}
     {r₁ r₂ : LazyCommitted wDataVars → Columns → OracleComp LSpec Bool}
     (hc : ∀ masks, REq (c₁ masks) (c₂ masks))
@@ -294,7 +280,7 @@ theorem boundary_eq_with (start : OracleComp ESpec Start) :
           Spec.Frame.logInvRate committed default (wZkLayout.value (wDataOf cols) default) >>=
             fun _ ↦ pure false)) (Common.SimState.init Common.KState320.zero) ∅ := by
     show runRom (simulateQ (lazyImpl plainBase)
-      (lazyGame (fun n _ ↦ fakePick wZkLayout n) (envWWith start))) = _
+      (lazyGame true (fun n _ ↦ fakePick wZkLayout n) (envWWith start))) = _
     rw [@lazyGame_envW start, runRom_eq_runS]
   have hT : hybT1With start = (fun z ↦ z.1.1) <$> runS (gameWith start
       (fun masks ↦ embedE (lazyCommit envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks))

@@ -1072,26 +1072,34 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
         ph.set(&format!("PCS_{name}_TAG_0"), pack_16_bytes(&tag32));
         ph.set(&format!("PCS_{name}_TAG_1"), pack_16_bytes(&tag32[16..]));
     }
-    // The guest reads the claim at the byte offsets of a 40-byte root and 24-byte elements.
-    const { assert!(pcs::DIGEST_BYTES == 40 && pcs::EXT_BYTES == 24) };
+    // `ood_point`'s input is the tag, the version, n, the root and a coordinate's byte. The guest builds it at the
+    // byte offsets of an 11-byte tag and a 40-byte root, and reads the claim at those of 24-byte elements.
+    let tag = pcs::OOD_TAG;
+    assert!(tag.len() == 11 && pcs::DIGEST_BYTES == 40 && pcs::EXT_BYTES == 24);
+    let mut head = [0; 16];
+    head[..tag.len()].copy_from_slice(tag);
+    head[tag.len()] = pcs::VERSION;
     // The guest hashes `tag32 || x`, x a claim or a statement's claim hashes and their count byte, by SHAKE256: its
     // whole blocks in a chain, then a last block holding what is left of `x` and the padding, 0x1F after `x` and 0x80
     // at the block's last byte (one byte 0x9F when `x` ends one byte short of a block; a block of padding alone when
-    // it ends on one). The 0x1F goes in the claim's last cell, at byte 2 + 8 (n % 2): a claim never ends on a cell.
+    // it ends on one). The 0x1F goes in the claim's last cell, at byte 10 - 8 (n % 2): a claim never ends on a cell.
     // A statement's count byte and 0x1F are one constant added to the cell after the hashes (`pcs_statement_shape`):
     // its input never ends on a block, so both are in its last block.
     for n in pcs::MIN_VARIABLES..=pcs::MAX_VARIABLES {
-        let length = pcs::claim_len(n);
-        assert!(length % 16 == 2 + 8 * (n % 2), "a claim of {n} variables");
+        let length = 2 + pcs::DIGEST_BYTES + pcs::EXT_BYTES * (n + 2);
+        assert!(length % 16 == 10 - 8 * (n % 2), "a claim of {n} variables");
     }
     for k in 1..=pcs::MAX_CLAIMS_PER_STATEMENT {
         assert!((32 + 40 * k + 1) % 136 != 0, "a statement of {k} claims");
     }
+    ph.set("PCS_OOD_HEAD", pack_16_bytes(&head));
+    ph.set("PCS_OOD_LEN", tag.len() + 2 + pcs::DIGEST_BYTES + 1);
     // The most pairs of whole blocks `pcs_absorb` chains: a claim's hash, `tag32 || claim`, at the most variables, or a
     // statement's, `tag32 || hashes || k`, at the most claims (9 pairs at 64 claims, past a claim's 3).
     let pairs = |bytes: usize| bytes / 136 / 2;
-    let claim_pairs = pairs(32 + pcs::claim_len(pcs::MAX_VARIABLES));
-    assert_eq!(claim_pairs, (98 + 24 * pcs::MAX_VARIABLES) / 272);
+    // A claim: `VERSION || n`, the root, the out-of-domain answer, the point's `n` coordinates and the value.
+    let claim_pairs = pairs(32 + 2 + pcs::DIGEST_BYTES + pcs::EXT_BYTES * (pcs::MAX_VARIABLES + 2));
+    assert_eq!(claim_pairs, (122 + 24 * pcs::MAX_VARIABLES) / 272);
     let statement_pairs = pairs(32 + 40 * pcs::MAX_CLAIMS_PER_STATEMENT + 1);
     ph.set("PCS_MAX_BLOCK_PAIRS", claim_pairs.max(statement_pairs));
 }

@@ -1,20 +1,22 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md. leanPCS is leanVM's (https://github.com/leanEthereum/leanVM,
 // branch `lean-pcs-zk-for-free`, commit 10a632c8554e5152299b1c6fa61f9b54863a2fc4, crates/lean_pcs): its claim's bytes,
-// its seed and its tables are `lean_pcs_verifier`'s, taken as a dependency, whose `verify` is
+// its out-of-domain point, its seed and its tables are `lean_pcs_verifier`'s, taken as a dependency, whose `verify` is
 // the reference this module's openings are checked by; the commitment and the opening are `lean_pcs_prover`'s.
 //! leanPCS: the PCS claim of leanVM's 160-bit plain PCS, its commitment and its opening.
 //!
 //! ```text
-//! PCS_claim  = 0x01 || n (1 byte) || commitment || point (24 n bytes) || value (24 bytes)     # 66 + 24 n bytes
-//! commitment = root (40 bytes)
+//! PCS_claim  = 0x01 || n (1 byte) || commitment || point (24 n bytes) || value (24 bytes)     # 90 + 24 n bytes
+//! commitment = root (40 bytes) || ood (24 bytes)
 //! ```
 //!
 //! `root` is the SHAKE256-320 Merkle root of WHIR's commitment to the `2^n` words at rate `1/2` (`64` lanes, a leaf
-//! the `64` words of a codeword position). An opening proves `f(point) = value`: its transcript is seeded by
-//! `SHAKE256-320(PCS_claim)` (`lean_pcs_verifier::claim_seed`), then leanVM `10a632c8`'s WHIR with leanPCS's query
-//! counts and fold grinds (`lean_pcs_verifier::config`: `345` first-level queries, level 0 in the unique-decoding
-//! regime, so that the root binds one table and needs no out-of-domain answer), every verifier message at `2^-160`.
-//! Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
+//! the `64` words of a codeword position); `ood = f(z)`, `z` = [`ood_point`]`(n, root)` (each coordinate the low 24
+//! bytes of `keccak256("leanPCS-ood" || 0x01 || n || root || j)`). An opening proves `f(point) = value` and
+//! `f(z) = ood` at one random combination: its transcript is seeded by `SHAKE256-320(PCS_claim)`
+//! (`lean_pcs_verifier::claim_seed`), whose first challenge `ε` makes the target `value + ε ood` and the weight
+//! `eq(point, ·) + ε eq(z, ·)`; then leanVM `10a632c8`'s WHIR with leanPCS's query counts and fold grinds
+//! (`lean_pcs_verifier::config`: `287 / 288 / 289` first-level queries at `n = 24 / 26 / 28`), every verifier message
+//! at `2^-160`. Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
 //!
 //! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`], [`PcsClaim::hash`] (`h40("leanPCS-claim",
 //!   claim)`); [`pcs_statement`] of a list of claims and [`block_proves`] (a leanPCS proof frame's statement); [`shake256_320`];
@@ -46,7 +48,7 @@ pub const MAX_VARIABLES: usize = lean_pcs_verifier::MAX_VARIABLES;
 /// WHIR's rate, `2^-LOG_INV_RATE`: [`VERSION`]'s.
 pub const LOG_INV_RATE: usize = 1;
 
-/// The bytes of a claim on `n` variables: `66 + 24 n` (`evm_link::wire::lean_claim_len`).
+/// The bytes of a claim on `n` variables: `90 + 24 n` (`evm_link::wire::lean_claim_len`).
 pub const fn claim_len(n: usize) -> usize {
     evm_link::wire::lean_claim_len(n)
 }
@@ -101,6 +103,8 @@ pub fn shake256_320(m: &[u8]) -> [u8; PAYLOAD_BYTES] {
 pub struct PcsClaim {
     pub n: u8,
     pub root: Root,
+    /// The out-of-domain answer, `f(ood_point(n, root))`.
+    pub ood: F192,
     pub point: Vec<F192>,
     pub value: F192,
 }
@@ -124,6 +128,7 @@ impl PcsClaim {
         lean_pcs_verifier::PcsClaim {
             commitment: lean_pcs_verifier::Commitment {
                 root: lean_pcs_verifier::Digest(self.root),
+                ood: E::from(self.ood),
             },
             point: self.point.iter().map(|&x| E::from(x)).collect(),
             value: E::from(self.value),
@@ -135,12 +140,13 @@ impl PcsClaim {
         Self {
             n: claim.n() as u8,
             root: claim.commitment.root.0,
+            ood: claim.commitment.ood.into(),
             point: claim.point.iter().map(|&x| x.into()).collect(),
             value: claim.value.into(),
         }
     }
 
-    /// `PCS_claim`: `VERSION || n || root || point_0 || ... || point_{n-1} || value`
+    /// `PCS_claim`: `VERSION || n || root || ood || point_0 || ... || point_{n-1} || value`
     /// (`lean_pcs_verifier::PcsClaim::encode`).
     pub fn encode(&self) -> Vec<u8> {
         self.reference().encode()
@@ -154,8 +160,8 @@ impl PcsClaim {
 
     /// The claim whose fields a contract holds as these words (`evm_link::LeanClaim`): the root's first 32 bytes, a
     /// word whose top 8 bytes are its last 8, each element's word (its top 64 bits zero, its low 24 bytes
-    /// [`crate::element_bytes`]). Panics on words no claim has: a point of more than 255 coordinates (`n` is one byte),
-    /// an element's top 64 bits not zero.
+    /// [`crate::element_bytes`]; the answer's top 64 bits may be the root's last 8 bytes instead). Panics on words no
+    /// claim has: a point of more than 255 coordinates (`n` is one byte), an element's top 64 bits not zero.
     pub fn of_words(words: &evm_link::LeanClaim<[u8; 32]>) -> Self {
         let n = u8::try_from(words.point.len())
             .unwrap_or_else(|_| panic!("a claim's point of {} coordinates: n is one byte", words.point.len()));
@@ -166,9 +172,14 @@ impl PcsClaim {
         let mut root = [0u8; DIGEST_BYTES];
         root[..32].copy_from_slice(&words.root[0]);
         root[32..].copy_from_slice(&words.root[1][..8]);
+        let mut ood = words.ood;
+        if ood[..8] == root[32..] {
+            ood[..8].fill(0);
+        }
         Self {
             n,
             root,
+            ood: element(&ood),
             point: words.point.iter().map(element).collect(),
             value: element(&words.value),
         }
@@ -177,8 +188,11 @@ impl PcsClaim {
     /// Its fields as a contract's words ([`Self::of_words`]'s inverse, the root's tail word zero but its top 8 bytes).
     pub fn words(&self) -> evm_link::LeanClaim<[u8; 32]> {
         let element = |x: &F192| evm_link::op::word([x.c0, x.c1, x.c2]);
+        let mut tail = [0u8; 32];
+        tail[..8].copy_from_slice(&self.root[32..]);
         evm_link::LeanClaim {
-            root: evm_link::root_words(&self.root),
+            root: [self.root[..32].try_into().expect("32 bytes"), tail],
+            ood: element(&self.ood),
             point: self.point.iter().map(element).collect(),
             value: element(&self.value),
         }
@@ -188,6 +202,15 @@ impl PcsClaim {
     pub fn hash(&self) -> [u8; PAYLOAD_BYTES] {
         evm_link::wire::claim_hash(&self.encode())
     }
+}
+
+/// The out-of-domain point of a commitment on `n` variables with root `root` (`lean_pcs_verifier::ood_point`).
+pub fn ood_point(n: usize, root: &Root) -> Vec<F192> {
+    assert!((1..=crate::MAX_PCS_VARIABLES).contains(&n));
+    lean_pcs_verifier::ood_point(n as u8, &lean_pcs_verifier::Digest(*root))
+        .into_iter()
+        .map(F192::from)
+        .collect()
 }
 
 /// The opening's seed, its IV then its public input: `SHAKE256-320(PCS_claim)`'s five words, then three zero words
@@ -203,7 +226,7 @@ pub fn config(n: usize) -> WhirConfig {
 }
 
 /// The first-level query count of an opening of `2^n` words: how many rows of the commitment it opens, at most
-/// (leanPCS's table: `345` at every `n`, level 0 in the unique-decoding regime).
+/// (leanPCS's table: `287 / 288 / 289` at `n = 24 / 26 / 28`).
 pub fn first_level_queries(n: usize) -> usize {
     config(n).queries[0]
 }
@@ -371,6 +394,7 @@ impl Committed {
         PcsClaim {
             n: self.n as u8,
             root: self.root,
+            ood: self.ood,
             point,
             value,
         }
@@ -395,7 +419,7 @@ pub fn evaluate(words: &[F64], point: &[F192]) -> F192 {
 
 fn check_claim(committed: &Committed, claim: &PcsClaim) {
     assert!(
-        claim.n as usize == committed.n && claim.root == committed.root,
+        claim.n as usize == committed.n && claim.root == committed.root && claim.ood == committed.ood,
         "a claim on this commitment"
     );
     assert!(claim.is_consistent(), "a claim's point of n = {} coordinates", claim.n);
@@ -458,6 +482,7 @@ pub fn first_level_rows(claim: &PcsClaim, proof: &[u8]) -> Option<(Vec<usize>, V
         leanvm_verifier::Digest(digest)
     });
     let mut tr = leanvm_verifier::Transcript::new(proof, iv, public_input, false);
+    tr.sample();
     for _ in 0..initial_k {
         tr.next_scalars(2).ok()?;
         tr.grind_check(shape.fold_grinding_bits[0]).ok()?;

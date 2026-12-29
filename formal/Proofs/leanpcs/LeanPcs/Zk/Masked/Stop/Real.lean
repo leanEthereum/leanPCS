@@ -285,12 +285,14 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : L.Valid n logInvRate)
   split
   · rfl
   · simp only [Prover.proveH, proveStopH, verifyFoldsH, hl, id_bind_eq]
+    generalize oodPointWith π _ _ = oodPoint
     generalize claimSeedWith π _ _ _ = seed
     have hT := tracks_verifyWhir (p := fun _ ↦ True) (fun _ ↦ trivial) first rest hfold (n + 2)
-      (L.point p).toList (committed.claimAt (L.point p)).value
-    rcases runFromH_stop_cases H π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2)
-      (L.point p).toList (committed.claimAt (L.point p)).value) 0 Spec.Verifier.Whir.initialFold
-      (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (L.point p).toList))
+      (L.point p).toList (committed.claimAt (L.point p)).value oodPoint committed.commitment.oodValue
+    rcases runFromH_stop_cases H π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (L.point p).toList
+      (committed.claimAt (L.point p)).value oodPoint committed.commitment.oodValue) 1
+        Spec.Verifier.Whir.initialFold
+      (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (L.point p).toList oodPoint))
       ⟨seed, [], none⟩ [(committed.tree, Shape.lanes ⟨n + 2, logInvRate⟩)] with
       h | ⟨front, hf, hp, hb⟩
     · simp only [Option.map_some] at h
@@ -300,7 +302,7 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : L.Valid n logInvRate)
       rw [hf]
       dsimp only
       have e := endOf_none H π (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (L.point p).toList
-        (committed.claimAt (L.point p)).value) hT
+        (committed.claimAt (L.point p)).value oodPoint committed.commitment.oodValue) hT
         ⟨seed, [], none⟩
         [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2, logInvRate⟩,
           Shape.lanes ⟨n + 2, logInvRate⟩)] front (fun back roots ↦ hb back roots)

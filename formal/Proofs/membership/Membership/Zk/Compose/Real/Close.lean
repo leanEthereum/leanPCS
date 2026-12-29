@@ -53,7 +53,7 @@ noncomputable def deployedGame : Rpm.Comp Bool :=
     | some (st, w) => Security.Membership.honestProof st w >>= dec c
 
 /-- **`hybW1`'s masked prover after a first phase**, in the random-permutation model (`maskedRpm`): `false` if a
-masked commitment is not made, otherwise the decision on its proof. -/
+masked commitment is refused at every attempt, otherwise the decision on its proof. -/
 noncomputable def maskedGame : Rpm.Comp Bool :=
   pre >>= fun c ↦ match sel c with
     | none => pure false
@@ -68,10 +68,11 @@ noncomputable def maskedGameZ : OracleComp ZSpec Bool :=
 end Games
 
 /-- **The error of the deployed prover's step**: its runs that differ from the masked prover's, the honest prover's
-own degenerate challenges (`21 / 2^128` a proof: a stopped opening refused, `s` near `sNear`, each charged once on the
-masked prover's run; `α ∈ alphaBad` or `t = 1` by a union, `2^-167` a call), and squares (`Real/GapArith.lean`). -/
+own degenerate challenges (`168 / 2^128` a proof: a first attempt refused, `s` near `sNear`, a stopped opening, each
+charged once on the masked prover's run; `α ∈ alphaBad` or `t = 1` by a union, `2^-168` a call), and squares
+(`Real/GapArith.lean`). -/
 def gapError (N : Nat) : Rat :=
-  21 / 2 ^ 128 + ((N : Rat) + 2 ^ 35) / 2 ^ 167 + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 398
+  168 / 2 ^ 128 + ((N : Rat) + 2 ^ 35) / 2 ^ 167 + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 398
 
 /-- `gapError` is nonnegative. -/
 theorem gapError_nonneg (N : Nat) : 0 ≤ gapError N := by unfold gapError; positivity

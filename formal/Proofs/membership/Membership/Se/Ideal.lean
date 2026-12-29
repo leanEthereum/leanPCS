@@ -106,7 +106,7 @@ theorem Pr_traced_capped {σ : Type} (h : (q : Rpm.Query) → StateT σ Rpm.Coin
 /-! ## The capped experiment's calls -/
 
 /-- The index's commitment's calls. -/
-theorem setupC_cost' : Soundness.setupC.QueryCostAtMost Rpm.permutationCallCost (5 * 2 ^ 19) :=
+theorem setupC_cost' : Soundness.setupC.QueryCostAtMost Rpm.permutationCallCost (5 * 2 ^ 19 + 24) :=
   Soundness.setupC_cost
 
 /-- **The capped experiment makes at most `Q + 2^23` calls.** -/

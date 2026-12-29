@@ -10,7 +10,7 @@
 //! `prove`'s byte for byte. Words are little-endian `u64`; an `E` is its three limbs `c0, c1, c2`.
 //!
 //! - `meta.txt`: `log_mem`, `log_bytecode`, `rows` (six), `steps` (their sum), `public` (32 bytes, hex), `program_iv`,
-//!   `setup_root` (40 bytes, hex), `stack c1|c2|setup VARS`, `offset NAME BYTES` (the
+//!   `setup_root` (40 bytes, hex), `setup_ood` (three limbs, hex), `stack c1|c2|setup VARS`, `offset NAME BYTES` (the
 //!   stream's length after each phase), `challenges NAME …` (hex limbs `c0:c1:c2`), `quotient NAME COUNT`,
 //!   `opening COMMITMENT VARS` then `claim HEX` and `proof HEX` lines.
 //! - `memory.bin`: the memory, `2^log_mem` words of three limbs (the witness `Spec.KeccakVm.Witness.memory`).
@@ -147,8 +147,12 @@ fn write_lean_prover_inputs() {
     write_words(&out.join("setup.bin"), &stack_f.words);
     stack_f.commit(true);
     let committed_f = stack_f.committed();
-    let roots = leanvm_univariate::contract::SetupRoots { f: committed_f.root };
+    let roots = leanvm_univariate::contract::SetupRoots {
+        f: committed_f.root,
+        f_ood: committed_f.ood.into(),
+    };
     writeln!(meta, "setup_root {}", hex(&roots.f)).unwrap();
+    writeln!(meta, "setup_ood {}", e_hex(roots.f_ood)).unwrap();
     writeln!(meta, "stack c1 {}", stack1.layout.vars).unwrap();
     writeln!(meta, "stack setup {}", stack_f.layout.vars).unwrap();
 
@@ -159,6 +163,7 @@ fn write_lean_prover_inputs() {
         writer.send_integer(rows, 4);
     }
     writer.send_root(&committed1.root);
+    writer.send(committed1.ood.into());
     writeln!(meta, "offset c1 {}", writer.stream.len()).unwrap();
     let (alphas, beta, gamma, eq_first) = bus_challenges(&mut writer);
     writeln!(
@@ -282,6 +287,7 @@ fn write_lean_prover_inputs() {
     stack2.commit(true);
     let committed2 = stack2.committed();
     writer.send_root(&committed2.root);
+    writer.send(committed2.ood.into());
     writeln!(meta, "offset c2 {}", writer.stream.len()).unwrap();
 
     let (t_e, map) = point_challenge(&mut writer);

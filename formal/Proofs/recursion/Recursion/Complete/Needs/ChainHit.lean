@@ -10,10 +10,10 @@ import PcsUse.Prefix
 
 A transcript that π1's setup commitment's record starts (`Tc`, with its facts `Pi2.Sound.CommitFacts`), and in it
 
-* **`HitA`**: a label's answer `d0`, then the answer `e` to `d0`'s state and a 160-byte segment (the reads, `W`'s
-  root), whose challenge is a degenerate `α` of the circuit at π1's setup commitment;
-* **`HitT`**: an answer `dα` (`α, γ`'s), then the answer to `dα`'s state and a 40-byte segment (`Q`'s root), whose
-  challenge is a degenerate `t` at `dα`'s `α`.
+* **`HitA`**: a label's answer `d0`, then the answer `e` to `d0`'s state and a 184-byte segment (the reads, `W`'s
+  root and answer), whose challenge is a degenerate `α` of the circuit at π1's setup commitment;
+* **`HitT`**: an answer `dα` (`α, γ`'s), then the answer to `dα`'s state and a 64-byte segment (`Q`'s root and
+  answer), whose challenge is a degenerate `t` at `dα`'s `α`.
 
 **`hit_bad`**: each is a capacity collision or a fresh bad answer (`rBad`). Born after the setup's record, the message
 finds π1's setup commitment among the answers (`CommitFacts`), and for `t` its `α` in the state it starts with; born
@@ -35,16 +35,16 @@ open PcsUse.Chain (born_of_answer not_bad_of_born)
 
 variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 
-/-- **A degenerate `α`**: the label's answer, then the answer to its state and a 160-byte segment, its challenge in
+/-- **A degenerate `α`**: the label's answer, then the answer to its state and a 184-byte segment, its challenge in
 `alphaBad c`. -/
 def HitA (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
-  ∃ lab d0 seg e, ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ seg) e ∧ seg.length = 160 ∧
+  ∃ lab d0 seg e, ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ seg) e ∧ seg.length = 184 ∧
     chalOf e ∈ Pi2.Complete.alphaBad c
 
-/-- **A degenerate `t`**: `α, γ`'s answer, then the answer to its state and a 40-byte segment, its challenge in
+/-- **A degenerate `t`**: `α, γ`'s answer, then the answer to its state and a 64-byte segment, its challenge in
 `tBad c α` at its `α`. -/
 def HitT (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
-  ∃ xα dα seg dt, ChainRun T xα dα ∧ ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 40 ∧
+  ∃ xα dα seg dt, ChainRun T xα dα ∧ ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 64 ∧
     chalOf dt ∈ Pi2.Complete.Alg.tBad c (chalOf dα)
 
 theorem HitA.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hA : HitA T c) : HitA T'

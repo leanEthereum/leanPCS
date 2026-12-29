@@ -40,7 +40,7 @@ def logPerm (g : KeccakState → KeccakState) (x : KeccakState) : StateM (List K
   pure (g x)
 
 /-- **The calls of leanPCS's tree of `words` at `g`**: the inputs of its leaves' and nodes' hashes (`buildTreeM`), in
-the commitment. -/
+the commitment (not those of its out-of-domain point, which follow the root). -/
 def treeCalls (g : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     List KeccakState :=
   match ladder shape.n shape.logInvRate with
@@ -104,7 +104,7 @@ def HonestRecorded : Prop :=
 message's root, is recorded in the edges older than it, unless an edge confuses a digest or a capacity. -/
 def TreeOrdered : Prop :=
   ∀ (A E' : PermutationEdges KeccakState) (x y : KeccakState) (T : Trace) (msg : Bytes),
-    msg.length = 104 → x = blockOf msg → TreeIn (A ++ (x, y) :: E') T (busRoot msg) →
+    msg.length = 128 → x = blockOf msg → TreeIn (A ++ (x, y) :: E') T (busRoot msg) →
       SomeBad BindColl (A ++ (x, y) :: E') ∨ TreeIn E' T (busRoot msg)
 
 /-! ## The pieces -/
@@ -181,8 +181,8 @@ theorem busRoot_busMsg {seed : Bytes} (hs : seed.length = stateBytes) {trace : T
   have hc : (seed ++ countsBytes trace.shape.tableRows).length = 64 := by
     rw [List.length_append, hs, length_countsBytes, hr]
   have e : busMsg seed trace c1 = (seed ++ countsBytes trace.shape.tableRows) ++
-      Spec.LeanPcs.digestBytes c1.root := by simp [busMsg]
-  rw [busRoot, e, List.drop_left' hc, List.take_of_length_le (le_of_eq (Pi1.Bytes.length_digestBytes _))]
+      (Spec.LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue) := by simp [busMsg]
+  rw [busRoot, e, List.drop_left' hc, List.take_left' (Pi1.Bytes.length_digestBytes _)]
 
 /-- **The bus message's row counts**: bytes `40 … 64`. -/
 theorem busCounts_busMsg {seed : Bytes} (hs : seed.length = stateBytes) {trace : Trace}
@@ -190,7 +190,7 @@ theorem busCounts_busMsg {seed : Bytes} (hs : seed.length = stateBytes) {trace :
     busCounts (busMsg seed trace c1) = countsBytes trace.shape.tableRows := by
   have hcl : (countsBytes trace.shape.tableRows).length = 24 := by rw [length_countsBytes, hr]
   have e : busMsg seed trace c1 = seed ++ (countsBytes trace.shape.tableRows ++
-      Spec.LeanPcs.digestBytes c1.root) := by simp [busMsg]
+      (Spec.LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue)) := by simp [busMsg]
   rw [busCounts, e, List.drop_left' hs, List.take_left' hcl]
 
 /-- The first two of four challenges. -/

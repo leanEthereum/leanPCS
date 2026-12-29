@@ -141,9 +141,10 @@ theorem chanCost_forIn_send {α : Type} (g : α → Bytes) {k : ℕ} (hg : ∀ a
 
 /-- **Between `W`'s and `Q`'s commitments**, from at most `p` bytes pending: one hash, `α, γ`. -/
 theorem midWQ_cost (wc : Spec.LeanPcs.Commitment) (p : ℕ) :
-    ChanCost (midWQ Rpm.queryPermutation wc) p 0 (LeanPcs.Sound.Calls.blocks (40 + (p + 40))) := by
-  have hc : (comBytes wc).length = 40 := by
-    rw [comBytes, LeanPcs.digestBytes_length _]
+    ChanCost (midWQ Rpm.queryPermutation wc) p 0 (LeanPcs.Sound.Calls.blocks (40 + (p + 64))) := by
+  have hc : (comBytes wc).length = 64 := by
+    rw [comBytes, List.length_append, LeanPcs.digestBytes_length _,
+      Pi1.Bytes.length_scalarBytes]
   have h : ChanCost (midWQ Rpm.queryPermutation wc) p 0
       (0 + LeanPcs.Sound.Calls.blocks (40 + (p + (comBytes wc).length))) := by
     unfold midWQ
@@ -154,9 +155,10 @@ theorem midWQ_cost (wc : Spec.LeanPcs.Commitment) (p : ℕ) :
 theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.circuit.logRow = 3) (w : Array K)
     (claim reads : Bytes) (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) :
     ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
-      (LeanPcs.Sound.Calls.blocks 80 + LeanPcs.Sound.Calls.blocks 256) := by
-  have hc : (comBytes qc).length = 40 := by
-    rw [comBytes, LeanPcs.digestBytes_length _]
+      (LeanPcs.Sound.Calls.blocks 104 + LeanPcs.Sound.Calls.blocks 256) := by
+  have hc : (comBytes qc).length = 64 := by
+    rw [comBytes, List.length_append, LeanPcs.digestBytes_length _,
+      Pi1.Bytes.length_scalarBytes]
   have hfv : ∀ t : E, (foldValues ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,
       (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩).length = 8 := fun _ ↦ by
     simp [foldValues, hr]
@@ -198,16 +200,16 @@ theorem tailQ_costF {F : Fold} {inst : Instance} (hf : inst.spec.fold = F)
   cases F
   · exact chanCost_mono (tailQ_cost hf hr w claim reads alpha gamma qc) le_rfl
       (by simp [LeanPcs.Sound.Calls.blocks, tailCalls])
-  · have hc : (comBytes qc).length = 40 := by
-      rw [comBytes, LeanPcs.digestBytes_length _]
+  · have hc : (comBytes qc).length = 64 := by
+      rw [comBytes, List.length_append, LeanPcs.digestBytes_length _, Pi1.Bytes.length_scalarBytes]
     have hr5 : inst.circuit.logRow = 5 := hr
     have h : ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
-        (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 40)) + (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 24 * 4)) +
+        (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 64)) + (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 24 * 4)) +
           (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 24 * 16)) + 0)))))) := by
       unfold tailQ
       rw [hf]
       simp only [foldStage, blockStage]
-      refine chanCost_bind (pmid := 0 + 40) (chanCost_mono (chanCost_send _ 0) (by rw [hc]) le_rfl) fun _ ↦ ?_
+      refine chanCost_bind (pmid := 0 + 64) (chanCost_mono (chanCost_send _ 0) (by rw [hc]) le_rfl) fun _ ↦ ?_
       refine chanCost_bind (pmid := 0) (chanCost_sampleWith _) fun t ↦ ?_
       have h1 := chanCost_forIn_send (fun a ↦ Pi1.scalarBytes a) (fun a ↦ Pi1.Bytes.length_scalarBytes a)
         (blockCoefficients ⟨inst.circuit.logN, inst.circuit.logRow, wWordsOf inst.circuit w,

@@ -50,8 +50,10 @@ fn recorded(graph: Graph, reduced: Reduced<Sym>, stream_len: usize, roots_at: [u
 }
 
 fn reduced(roots: [[Sym; 2]; 2], openings: Vec<(Commitment, Opening<Sym>)>) -> Reduced<Sym> {
+    let ood = openings.first().map_or(Sym(0), |(_, o)| o.value);
     Reduced {
         roots,
+        oods: [ood, ood],
         openings,
         relations: 0,
         stack_vars: vec![],

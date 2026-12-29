@@ -1,24 +1,21 @@
--- Adapted from leanVM `3f48028f`'s Lean (`LeanPcs.Zk.Step.FreshRoot`, `LeanPcs.Zk.Masked.Step.FreshRoot`): the root
--- of a planted tree is a fresh answer of `H`.
 module
 
-public import LeanPcs.Zk.Masked.Step.LazyCosts
+public import LeanPcs.Zk.Step.FreshOod
 
 /-!
 # The root of a planted tree is a fresh answer of `H`
 
-A planted tree (`plantLevels`) draws uniform leaf digests and hashes the nodes above them through the random oracle
-`H`. Its root is a fresh uniform answer of `H`, written last in the cache, unless the pair of its two children was
-asked before; and so on down the rightmost path: the last node of a level is fresh unless the last pair of the level
-below was asked before, and the last leaf is a fresh draw.
+A planted tree draws uniform leaf digests and hashes the nodes above them through the random oracle `H`.
+Its root is a fresh uniform answer of `H`, written last in the cache, unless the pair of its two children was
+asked before; and so on down the rightmost path: the last node of a level is fresh unless the last pair of
+the level below was asked before, and the last leaf is a fresh draw. The runs of the planted tree
+(`runS_plantLevels`) are `LeanPcs.Zk.Masked.Step.FreshRoot`'s.
 
-* `hashRun`, `levelsRun`: the run of the hashes of a level and of the levels above it, on the cache alone
-  (`runS_mapM_hash`, `runS_levelsH`); `runS_plantLevels`: the run of a planted tree; `runS_lazyCommit`: the run of
-  the Merkle-lazy commitment, a planted tree.
+* `hashRun`, `levelsRun`: the run of the hashes of a level and of the levels above it, on the cache alone.
 * `LastGood`: the last pair of a level was not asked, by the cache or by the pairs before it.
-* `levelsRun_root_le`: from such a level, an event of the root and the cache has at most its probability at a fresh
-  uniform root, plus `(M + 1) / 2^320` for each level above the first, where the cache holds at most `M` answers
-  before the root's.
+* `levelsRun_root_le`: from such a level, an event of the root and the cache has at most its
+  probability at a fresh uniform root, plus `(M + 1) / 2^320` for each level above the first,
+  where the cache holds at most `M` answers before the root's.
 * `plantRun_root_le`: the same for the planted tree, one more term for the leaves.
 -/
 
@@ -28,7 +25,7 @@ open Security
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
 open LeanPcs.Prover
 open OracleComp OracleSpec
@@ -47,8 +44,19 @@ theorem prEvent_mem_list_le_of_point {α β : Type} (μ : ProbComp α) {δ : ℝ
     · obtain ⟨a, rfl⟩ := hg
       exact (prEvent_mono _ _ _ fun x hx ↦ hf hx).trans (hμ a)
     · exact (prEvent_eq_zero_of_forall_mem_support _ _ fun x _ hx ↦ hg ⟨x, hx⟩).le.trans zero_le
-  exact (prEvent_mono _ _ _ fun x hx ↦ (⟨f x, hx, rfl⟩ : ∃ g ∈ l, f x = g)).trans
-    (Common.Interactive.prEvent_exists_mem_list_le μ l (fun g x ↦ f x = g) fun g _ ↦ hpt g)
+  induction l with
+  | nil =>
+    exact (prEvent_eq_zero_of_forall_mem_support _ _ fun x _ hx ↦
+      List.not_mem_nil hx).le.trans zero_le
+  | cons g l ih =>
+    calc Pr{let x ← μ}[f x ∈ g :: l]
+        ≤ Pr{let x ← μ}[f x = g ∨ f x ∈ l] := prEvent_mono _ _ _ fun x hx ↦ List.mem_cons.mp hx
+      _ ≤ Pr{let x ← μ}[f x = g] + Pr{let x ← μ}[f x ∈ l] := prEvent_or_le _ _ _
+      _ ≤ δ + l.length * δ := add_le_add (hpt g) ih
+      _ = ((g :: l).length : ℝ≥0∞) * δ := by
+        rw [List.length_cons]
+        push_cast
+        ring
 
 /-- A uniform digest of `H` takes each value with probability `2^-320`. -/
 theorem prEvent_uniform_sDigest_eq (d : Common.DigestBytes320) :
@@ -394,90 +402,5 @@ theorem plantRun_root_le (M : Nat) (Q : Digest320 → RomCache → Prop) (ε : �
         ring
 
 end LeanPcs.Zk
-
-namespace LeanPcs.Zk.Masked
-
-variable {L : ZkLayout}
-
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
-open LeanPcs.Prover
-open OracleComp OracleSpec
-open scoped ENNReal
-
-/-! ## The hashes of a level, on the cache -/
-
-/-- Calls of SHAKE256-320 in the game are `hashRun` at their inputs of the hash, the simulator
-untouched. -/
-theorem runS_mapM_hash {ι : Type} (key : ι → Bytes) (s : RomSim) :
-    ∀ (l : List ι) (c : RomCache), runS (l.mapM fun j ↦ lazyOps.hash (key j)) s c =
-      (fun r ↦ ((r.1.map digest320Equiv.symm, s), r.2)) <$>
-        hashRun (l.map fun j ↦ hKey (key j)) c
-  | [], c => by simp [hashRun, runS_pure]
-  | j :: l, c => by
-    rw [List.mapM_cons, runS_bind, runS_hash]
-    simp only [bind_map_left, bind_pure_comp, runS_map, runS_mapM_hash key s l, List.map_cons,
-      hashRun, map_bind, Functor.map_map]
-
-/-! ## The levels, on the cache -/
-
-/-- The levels of a tree in the game are `levelsRun`, the simulator untouched. -/
-theorem runS_levelsH (s : RomSim) : ∀ (k : Nat) (level : Array Digest320) (c : RomCache),
-    runS (levelsH lazyOps.hash k level) s c = (fun t ↦ ((t.1, s), t.2)) <$> levelsRun k level c
-  | 0, level, c => by simp [levelsH, levelsRun, runS_pure]
-  | k + 1, level, c => by
-    have e : (Array.range (2 ^ k)).mapM (fun j ↦ hashPairH lazyOps.hash
-        (level.getD (2 * j) default) (level.getD (2 * j + 1) default)) =
-        List.toArray <$> (List.range (2 ^ k)).mapM fun j ↦ lazyOps.hash (pairBytes level j) := by
-      rw [Array.mapM_eq_mapM_toList, Array.toList_range]
-      rfl
-    have ek : (fun j ↦ hKey (pairBytes level j)) = pairKey level := rfl
-    rw [levelsH, e, runS_bind, runS_map, runS_mapM_hash, ek]
-    simp only [bind_map_left, Functor.map_map, runS_map, runS_levelsH s k, levelsRun,
-      map_bind, bind_pure_comp]
-
-/-- Coins drawn in a row in the game are drawn as they are, the states untouched. -/
-theorem runS_mapM_liftCoins {α ι : Type} (coins : Rpm.Coins α) (s : RomSim) (c : RomCache) :
-    ∀ l : List ι, runS (l.mapM fun _ ↦ lazyOps.lift (Rpm.liftCoins coins)) s c =
-      (fun as ↦ ((as, s), c)) <$> l.mapM fun _ ↦ coins.toProbComp
-  | [] => by simp [runS_pure]
-  | j :: l => by
-    rw [List.mapM_cons, runS_bind, runS_liftCoins]
-    simp only [bind_map_left, bind_pure_comp, runS_map, runS_mapM_liftCoins coins s c l,
-      List.mapM_cons, map_bind, Functor.map_map]
-
-/-- **The run of a planted tree**: uniform leaf digests, then the levels above them on the cache,
-the simulator untouched. -/
-theorem runS_plantLevels (height : Nat) (s : RomSim) (c : RomCache) :
-    runS (plantLevels lazyOps height) s c =
-      (fun t ↦ ((t.1.toArray, s), t.2)) <$>
-        (((List.range (2 ^ height)).mapM fun _ ↦ uniformDigest.toProbComp) >>= fun leaves ↦
-          levelsRun height leaves.toArray c) := by
-  rw [plantLevels, Array.mapM_eq_mapM_toList, Array.toList_range, runS_bind, runS_map,
-    runS_mapM_liftCoins]
-  simp only [bind_map_left, Functor.map_map, runS_map, runS_levelsH, bind_pure_comp, map_bind]
-
-/-! ## The commitment -/
-
-/-- **The Merkle-lazy commitment, after its levels**: on an admitted layout with `n - 4 + logInvRate = k + 1`, the
-run of the commitment plants levels of height `k + 1` and commits the masks with their root. -/
-theorem runS_lazyCommit {n logInvRate k : Nat} (hv : L.Valid n logInvRate)
-    (hk : n - 4 + logInvRate = k + 1) (pick : Pick n) (m : Vector K (2 ^ (n + 2))) (s : RomSim)
-    (c : RomCache) :
-    runS (lazyCommit lazyOps pick logInvRate m) s c =
-      (fun t ↦ ((some ⟨m, t.1.toArray, ⟨rootAt (k + 1) t.1⟩⟩, s), t.2)) <$>
-        (((List.range (2 ^ (k + 1))).mapM fun _ ↦ uniformDigest.toProbComp) >>= fun leaves ↦
-          levelsRun (k + 1) leaves.toArray c) := by
-  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
-  have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
-  have hh := levelHeight_first hv.zk hl
-  rw [hk] at hh
-  simp only [lazyCommit, hmin, hl, ite_false, hh]
-  rw [runS_bind, runS_note, pure_bind, runS_bind, runS_plantLevels, bind_map_left, map_eq_bind_pure_comp]
-  refine bind_congr fun t ↦ ?_
-  rw [runS_pure]
-  rfl
-
-end LeanPcs.Zk.Masked
 
 end

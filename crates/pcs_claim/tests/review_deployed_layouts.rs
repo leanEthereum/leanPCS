@@ -156,7 +156,7 @@ fn the_deployed_commitment_paths_are_lean_pcs_byte_for_byte() {
             parts: 2,
         };
         let committed = commit_fresh(fresh, &options);
-        assert_eq!(committed.root, claim.root, "T: commitment");
+        assert_eq!((committed.root, committed.ood), (claim.root, claim.ood), "T: commitment");
         assert_eq!(committed.claim_at(point.clone()), claim, "T: claim");
         let ours = committed.open_once(&claim);
         assert!(ours == proof, "T: the opening's bytes");
@@ -172,7 +172,7 @@ fn the_deployed_commitment_paths_are_lean_pcs_byte_for_byte() {
         };
         let committed = commit_leading_with(w[..63 * lane].to_vec(), n, &options);
         assert_eq!(committed.words().len(), 63 * lane, "W's words but its last lane");
-        assert_eq!(committed.root, claim.root, "W: commitment");
+        assert_eq!((committed.root, committed.ood), (claim.root, claim.ood), "W: commitment");
         let (oracle, words) = committed.into_parts();
         drop(words);
         let ours = open_parts(oracle, w[..63 * lane].to_vec(), &claim);

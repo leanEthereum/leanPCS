@@ -57,7 +57,7 @@ pub enum Word {
     /// The word of the input at this offset.
     Calldata(usize),
     /// A constant of the code: one of the circuit's commitment's two words, `0` (`root[0..32]`) or `1`
-    /// (`root[32..40]` then zero bytes); distinct words even where their bytes are equal.
+    /// (`root[32..40] || ood`); distinct words even where their bytes are equal.
     Index(u8, [u8; 32]),
 }
 

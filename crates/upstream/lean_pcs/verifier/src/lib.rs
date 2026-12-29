@@ -6,19 +6,19 @@
 //!
 //! ```text
 //! claim      = VERSION (1 byte) || n (1 byte) || commitment || point (n elements of E) || value (1 element of E)
-//! commitment = root (40 bytes)
+//! commitment = root (40 bytes) || ood (1 element of E)
 //! ```
 //!
 //! An element `c_0 + c_1 y + c_2 y^2` of `E` is the big-endian integer `c_0 + c_1 2^64 + c_2 2^128` in 24 bytes, the
 //! low 24 bytes of the 256-bit EVM integer.
 //!
-//! `root` is the Merkle root of the encoded words. The opening's level 0 is analysed in the unique-decoding regime, so
-//! the root binds at most one polynomial (except with the knowledge-soundness error), and each claim on one commitment
-//! is a claim on the same polynomial: no out-of-domain answer is needed.
+//! `root` is the Merkle root of the encoded words. `ood` is the value of `f` at the out-of-domain point that `n` and
+//! `root` fix. The root alone leaves a short list of polynomials. Except with the knowledge-soundness error, `ood`
+//! selects at most one of them, so each claim on one commitment is a claim on the same polynomial.
 //!
-//! [`verify`] checks the opening proof of a claim. The protocol is leanVM's WHIR opening (`verifier::verify_whir`) in a
-//! Merkle tree of SHAKE256-320, with the query counts and the fold grinds of [`config`]. It is not zero knowledge: an
-//! opening reveals linear functions of the words.
+//! [`verify`] checks the opening proof of a claim, which opens `value` and `ood` together. The protocol is leanVM's
+//! WHIR opening (`verifier::verify_whir`) in a Merkle tree of SHAKE256-320, with the query counts and the fold grinds of
+//! [`config`]. It is not zero knowledge: an opening reveals linear functions of the words.
 
 #![forbid(unsafe_code)]
 
@@ -32,7 +32,9 @@ pub use params::{LADDER, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
 pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, Statement, h40, statement};
 
 use hash::{RecordedTree, ShakeTree};
-use verifier::{E, INITIAL_FOLDING_FACTOR, Transcript, Tree, VerifierError, WhirConfig, eq_eval, require, verify_whir};
+use verifier::{
+    E, INITIAL_FOLDING_FACTOR, Transcript, Tree, VerifierError, WhirConfig, eq_eval, keccak_hash, require, verify_whir,
+};
 
 /// The bytes of an element of `E` in a claim.
 pub const EXT_BYTES: usize = size_of::<E>();
@@ -44,16 +46,13 @@ pub const VERSION: u8 = 1;
 #[doc(hidden)]
 pub const LOG_INV_RATE: usize = 1;
 
-/// The bytes of a claim on `n` variables: `66 + 24 n`.
-pub const fn claim_len(n: usize) -> usize {
-    2 + DIGEST_BYTES + EXT_BYTES * (n + 1)
-}
-
 /// The commitment to `2^n` words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Commitment {
     /// The Merkle root of the encoded words.
     pub root: Digest,
+    /// The out-of-domain value of `f`.
+    pub ood: E,
 }
 
 /// The polynomial of the `2^n` words committed in `commitment` takes `value` at `point`, which has `n` coordinates.
@@ -91,7 +90,9 @@ impl PcsClaim {
 
     /// Encodes the claim.
     pub fn encode(&self) -> Vec<u8> {
-        let elements = self.point.iter().chain([&self.value]);
+        let elements = std::iter::once(&self.commitment.ood)
+            .chain(&self.point)
+            .chain([&self.value]);
         let mut bytes = vec![VERSION, self.n() as u8];
         bytes.extend(self.commitment.root.0);
         bytes.extend(elements.flat_map(|&x| element_bytes(x)));
@@ -105,17 +106,37 @@ impl PcsClaim {
         let (elements, []) = rest.as_chunks() else {
             return None;
         };
-        if version != VERSION || config(n.into(), LOG_INV_RATE).is_none() || elements.len() != usize::from(n) + 1 {
+        if version != VERSION || config(n.into(), LOG_INV_RATE).is_none() || elements.len() != usize::from(n) + 2 {
             return None;
         }
-        let mut point: Vec<E> = elements.iter().map(element_of_bytes).collect();
+        let mut elements = elements.iter().map(element_of_bytes);
+        let ood = elements.next()?;
+        let mut point: Vec<E> = elements.collect();
         let value = point.pop()?;
         Some(Self {
-            commitment: Commitment { root: Digest(root) },
+            commitment: Commitment {
+                root: Digest(root),
+                ood,
+            },
             point,
             value,
         })
     }
+}
+
+/// The tag of the hash that gives an out-of-domain point.
+#[doc(hidden)]
+pub const OOD_TAG: &[u8] = b"leanPCS-ood";
+
+/// The out-of-domain point for `n` and `root`. Its coordinate `b` is the last [`EXT_BYTES`] bytes of
+/// `keccak256("leanPCS-ood" || VERSION || n || root || b)`.
+#[doc(hidden)]
+pub fn ood_point(n: u8, root: &Digest) -> Vec<E> {
+    let coordinate = |b: u8| {
+        let digest = keccak_hash(&[OOD_TAG, &[VERSION, n], &root.0, &[b]].concat());
+        element_of_bytes(digest.0.last_chunk().expect("a digest of 32 bytes"))
+    };
+    (0..n).map(coordinate).collect()
 }
 
 /// The seed of the opening transcript, its IV then its public input: the five words of the SHAKE256-320 hash of the
@@ -127,26 +148,24 @@ pub fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
     seed.map(verifier::Digest)
 }
 
-/// Verifies the opening on `config`, in the trees `T`: one WHIR opening of the claim, every lane of level 0 committed.
-/// Returns the fold challenges, level 0's first, and the scalars read.
+/// Verifies the opening on `config`, in the trees `T`: one WHIR opening of the claim and of the commitment's
+/// out-of-domain claim, batched by a challenge `epsilon`, every lane of level 0 committed. Returns the fold challenges,
+/// level 0's first, and the scalars read.
 fn verify_folds<T: Tree<Root = Digest>>(
     claim: &PcsClaim,
     config: &WhirConfig,
     proof: &[u8],
 ) -> Result<(Vec<E>, Vec<E>), VerifierError> {
     require(config.log_n == claim.n(), VerifierError::WhirShape)?;
+    let commitment = &claim.commitment;
+    let ood_point = ood_point(claim.n() as u8, &commitment.root);
     let [iv, public_input] = claim_seed(claim);
     let mut transcript = Transcript::new(proof, iv, public_input, true);
-    let weight = |x: &[E]| eq_eval(&claim.point, x);
+    let epsilon = transcript.sample();
+    let target = claim.value + epsilon * commitment.ood;
+    let weight = |x: &[E]| eq_eval(&claim.point, x) + epsilon * eq_eval(&ood_point, x);
     let lanes = 1 << INITIAL_FOLDING_FACTOR;
-    let folds = verify_whir::<T>(
-        &mut transcript,
-        config,
-        lanes,
-        claim.value,
-        claim.commitment.root,
-        &weight,
-    )?;
+    let folds = verify_whir::<T>(&mut transcript, config, lanes, target, commitment.root, &weight)?;
     Ok((folds, transcript.finish()?.scalars))
 }
 

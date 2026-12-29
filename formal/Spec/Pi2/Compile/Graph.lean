@@ -31,7 +31,7 @@ inductive Word where
   deriving Inhabited, DecidableEq
 
 /-- **What the compiler reads of π1's recording** (`contract::Recorded`, `contract::calls`): the graph's nodes,
-checks and kernels; the claims' words (`LeanClaim::words`: the root's two, the point, the
+checks and kernels; the claims' words (`LeanClaim::words`: the root's two, the out-of-domain answer, the point, the
 value); where the stream holds the two roots; its length; the contract's IV (`Recorded::iv` of the program's); the
 claims the circuit may hash (`hashed_claims` of its Fiat–Shamir shape). -/
 structure Pi1Record where

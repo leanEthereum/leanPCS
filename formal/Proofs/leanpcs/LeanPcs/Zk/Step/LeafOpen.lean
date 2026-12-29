@@ -11,6 +11,7 @@ a history.
 
 * `mem_of_mem_iopPart`: a move of the script's part of a history is in the history.
 * `RowsBelow`: the history opens the matrix `0` at leaves of the tree of level `0` only.
+* `Announced`: each `announce` of the history is answered by a point.
 -/
 
 @[expose] public section
@@ -31,7 +32,7 @@ theorem mem_of_mem_iopPart {n : Nat} {τ : GHistory n} {x : (q : Move Word) × q
   obtain ⟨⟨q, a⟩, hmem, hx⟩ := h
   cases q with
   | plant => exact nomatch hx
-  | announce => exact nomatch hx
+  | announce o => exact nomatch hx
   | iop mv =>
     obtain rfl := Option.some.inj hx
     exact hmem
@@ -40,6 +41,11 @@ theorem mem_of_mem_iopPart {n : Nat} {τ : GHistory n} {x : (q : Move Word) × q
 def RowsBelow {n : Nat} (height : Nat) (τ : GHistory n) : Prop :=
   ∀ ps : List Nat, (⟨.iop .query, (0, ps)⟩ : (q : GMove n) × q.Answer) ∈ τ →
     ∀ x ∈ ps, x < 2 ^ height
+
+/-- **Each `announce` of a history is answered by a point.** -/
+def Announced {n : Nat} (τ : GHistory n) : Prop :=
+  ∀ (o : E) (r : Option (Vector E n × E × List E)),
+    (⟨.announce o, r⟩ : (q : GMove n) × q.Answer) ∈ τ → r ≠ none
 
 end LeanPcs.Zk
 

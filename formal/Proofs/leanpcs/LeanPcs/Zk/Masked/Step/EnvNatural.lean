@@ -30,7 +30,7 @@ open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
 open Spec.Prover (Script)
 open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
-open LeanPcs.Natural (claimSeedWith_natural arrayMapM_natural absorb_natural
+open LeanPcs.Natural (oodPointWith_natural claimSeedWith_natural arrayMapM_natural absorb_natural
   squeeze_natural absorbNonce_natural findNonceBelow_natural)
 open OracleComp OracleSpec
 
@@ -74,16 +74,22 @@ theorem plantLevels_natural (height : Nat) :
     LeanPcs.Prover.levelsH_natural φ hpure hbind, hhash]
 
 /-- **A monad morphism commutes with the Merkle-lazy commitment.** -/
-theorem lazyCommit_natural {k : Nat} (pick : Pick k) (logInvRate : Nat)
-    (masks : Vector K (2 ^ (k + 2))) :
-    φ (lazyCommit ops₁ pick logInvRate masks) = lazyCommit ops₂ pick logInvRate masks := by
-  simp only [lazyCommit]
-  split
-  · exact hpure _
-  · split
-    · simp only [hbind, hnote, plantLevels_natural φ hpure hbind ops₁ ops₂ hhash hperm hlift
-        hprogram hnote, hpure]
+theorem lazyCommit_natural {k : Nat} (pick : Pick k) (logInvRate : Nat) :
+    ∀ masks : List (Vector K (2 ^ (k + 2))),
+      φ (lazyCommit ops₁ pick logInvRate masks) = lazyCommit ops₂ pick logInvRate masks
+  | [] => hpure _
+  | masks :: rest => by
+    simp only [lazyCommit]
+    split
     · exact hpure _
+    · split
+      · simp only [hbind, hnote, plantLevels_natural φ hpure hbind ops₁ ops₂ hhash hperm hlift
+          hprogram hnote, oodPointWith_natural φ hpure hbind, hperm]
+        refine bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ ?_
+        split
+        · exact hpure _
+        · exact lazyCommit_natural pick logInvRate rest
+      · exact hpure _
 
 /-- **A monad morphism commutes with a move of the Merkle-lazy run**, from every state. -/
 theorem driveLazy_natural (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type}
@@ -141,8 +147,9 @@ theorem lazyProve_natural {k : Nat} (pick : Pick k) (logInvRate : Nat)
   split
   · exact hpure _
   · split
-    · simp only [hbind, claimSeedWith_natural φ hpure hbind, hperm]
-      refine bind_congr fun _ ↦ ?_
+    · simp only [hbind, oodPointWith_natural φ hpure hbind, claimSeedWith_natural φ hpure hbind,
+        hperm]
+      refine bind_congr fun _ ↦ bind_congr fun _ ↦ ?_
       rw [interp_run_natural φ hpure hbind _ _
         (driveLazy_natural φ hpure hbind ops₁ ops₂ hhash hperm hlift hprogram hnote _ _)]
       refine bind_congr fun r ↦ ?_
@@ -168,7 +175,7 @@ theorem toE_bind {α β : Type} (x : OracleComp LSpec α) (f : α → OracleComp
 /-- **A Merkle-lazy commitment run with the game's calls in an environment** is the game's, read
 as an environment's. -/
 theorem toE_lazyCommit {k : Nat} (pick : Pick k) (logInvRate : Nat)
-    (masks : Vector K (2 ^ (k + 2))) :
+    (masks : List (Vector K (2 ^ (k + 2)))) :
     toE (lazyCommit lazyOps pick logInvRate masks) = lazyCommit envOps pick logInvRate masks :=
   lazyCommit_natural (fun x ↦ toE x) toE_pure toE_bind lazyOps envOps
     (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_lift toE_lazyOps_program

@@ -39,11 +39,12 @@ pub struct Proof {
     pub openings: Vec<OpeningProof>,
 }
 
-/// One claim (the EIP draft's PCS claim, `crates/pcs_claim`: the stack in `vars` variables committed as `root`, at
-/// `point`, of value `value`) and its opening.
+/// One claim (the EIP draft's PCS claim, `crates/pcs_claim`: the stack in `vars` variables committed as `(root,
+/// ood)`, at `point`, of value `value`) and its opening.
 pub struct OpeningProof {
     pub commitment: Commitment,
     pub root: pcs_claim::lean_pcs::Root,
+    pub ood: F192,
     pub vars: usize,
     pub point: Vec<F192>,
     pub value: F192,
@@ -57,6 +58,7 @@ impl OpeningProof {
         pcs_claim::lean_pcs::PcsClaim {
             n: self.vars as u8,
             root: self.root,
+            ood: self.ood,
             point: self.point.clone(),
             value: self.value,
         }
@@ -219,11 +221,14 @@ pub fn prove_streaming_with(
     // The contract binds F's commitment (and its claim on F is against it): it must be this program's and shape's.
     // Garbage in the unused words makes another F, which only a contract built for it accepts: that contract's is used.
     let roots = if config.garbage {
-        SetupRoots { f: committed_f.root }
+        SetupRoots {
+            f: committed_f.root,
+            f_ood: committed_f.ood.into(),
+        }
     } else {
         config.roots
     };
-    if committed_f.root != roots.f {
+    if committed_f.root != roots.f || E::from(committed_f.ood) != roots.f_ood {
         return Err(
             "the contract's F commitment is not this program's and shape's (prover::setup::shape_roots)".into(),
         );
@@ -244,8 +249,10 @@ pub fn prove_streaming_with(
     for &rows in &trace.rows {
         writer.send_integer(rows, 4);
     }
-    // C1's commitment: its root, which binds one polynomial before any challenge (docs/pcs.md).
+    // C1's commitment: its root, then its out-of-domain answer, which binds the root to one polynomial before any
+    // challenge (docs/pcs.md).
     writer.send_root(&committed1.root);
+    writer.send(committed1.ood.into());
 
     // 2. The bus's and the constraints' challenges, as the verifier draws them (`verifier::bus_challenges`, squared in
     // E as the verifier squares them).
@@ -422,6 +429,7 @@ pub fn prove_streaming_with(
         .push((Commitment::C2, stack2.placed(), stack2.layout.vars));
     clock.lap(&mut report, "C2: WHIR commit");
     writer.send_root(&committed2.root);
+    writer.send(committed2.ood.into());
 
     // 7. The point and the values at it, in the verifier's order. π1-rec4: t with the ring switch's map's f_0 … f_3
     // (the verifier's; the prover's batch weights take the map from the verifier's replay below).
@@ -580,7 +588,7 @@ pub fn prove_streaming_with(
         };
         let committed = taken.as_ref().map_or(committed_f, |stack| stack.committed());
         let p = point[..committed.n].to_vec();
-        let (root, vars) = (committed.root, committed.n);
+        let (root, ood, vars) = (committed.root, committed.ood, committed.n);
         let proof = match taken {
             Some(stack) => opening::open_owned(stack.into_committed(), &p, value),
             None => opening::open(committed, &p, value),
@@ -588,6 +596,7 @@ pub fn prove_streaming_with(
         openings.push(OpeningProof {
             commitment: *c,
             root,
+            ood,
             vars,
             point: p,
             value,
@@ -636,11 +645,13 @@ pub fn verify(
         if *commitment != mine.commitment || F192::from(opening.value) != mine.value || point != mine.point {
             return Err(format!("{commitment:?}: the opening is not of the verifier's claim"));
         }
-        // The commitment: the stream's root for C1 and C2; the setup's is the contract's constant.
+        // The commitment: the stream's for C1 and C2 (its root and out-of-domain answer); the setup's is the
+        // contract's constant.
+        let ood = E::from(mine.ood);
         let commitment_ok = match commitment {
-            Commitment::C1 => reduced.roots[0] == root_halves(&mine.root),
-            Commitment::C2 => reduced.roots[1] == root_halves(&mine.root),
-            Commitment::Setup => mine.root == roots.f,
+            Commitment::C1 => reduced.roots[0] == root_halves(&mine.root) && reduced.oods[0] == ood,
+            Commitment::C2 => reduced.roots[1] == root_halves(&mine.root) && reduced.oods[1] == ood,
+            Commitment::Setup => mine.root == roots.f && ood == roots.f_ood,
         };
         if !commitment_ok {
             return Err(format!(

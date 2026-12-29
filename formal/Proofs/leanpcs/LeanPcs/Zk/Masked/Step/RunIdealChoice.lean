@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Zk.Masked.Step.RunIdealInv
-public import LeanPcs.Zk.Masked.Step.LazyCosts
+public import LeanPcs.Zk.Masked.Step.RefuseBound
 public import LeanPcs.Common.Weight
 public import LeanPcs.Zk.Step.RunIdealChoice
 
@@ -74,7 +74,7 @@ theorem choice_run_le {Q : Nat} (K : EnvChoice L × (RomSim × RomCache) → Pro
           (B - envCost t) := fun commitment proof ↦
       (Common.isWeightBound_query_bind_iff _ _ _ _).mp (by
         simpa only [bind_assoc] using hD commitment proof)
-    have hB : envCost t ≤ B := (hD' ⟨default⟩ none).1
+    have hB : envCost t ≤ B := (hD' ⟨default, 0⟩ none).1
     rw [lazyOps_env, embedE_bind]
     have hq : embedE (liftM (ESpec.query t) : OracleComp ESpec (ESpec.Range t)) = askE t := by
       simp [embedE]

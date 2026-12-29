@@ -68,20 +68,20 @@ theorem publicWords_map (pub : Bytes) :
 /-! ## The claims' bytes -/
 
 /-- **A claim's bytes**: the header, the root's 40 bytes, each element's 24. -/
-def claimCanon (root : Bytes) (point : List E) (value : E) : Bytes :=
-  [1, point.length.toUInt8] ++ root ++ point.flatMap scalarBytes ++ scalarBytes value
+def claimCanon (root : Bytes) (ood : E) (point : List E) (value : E) : Bytes :=
+  [1, point.length.toUInt8] ++ root ++ scalarBytes ood ++ point.flatMap scalarBytes ++ scalarBytes value
 
-theorem claimOf_eq {root : Bytes} (h : root.length = 40) (point : List E) (value : E) :
-    claimOf root point value = claimCanon root point value := by
+theorem claimOf_eq {root : Bytes} (h : root.length = 40) (ood : E) (point : List E) (value : E) :
+    claimOf root ood point value = claimCanon root ood point value := by
   have hf : Spec.LeanPcs.elementBytes = scalarBytes := funext elementBytes_eq_scalarBytes
   unfold claimOf Spec.LeanPcs.claimBytes Spec.LeanPcs.Commitment.bytes claimCanon
   rw [Base.Evm.digestBytes_digestOfBytes h, hf]
   simp only [List.append_assoc]
   rfl
 
-theorem claimOfWords_eq (r0 r1 : Bytes) (pts : List Bytes) (v : Bytes) :
-    claimOfWords ([r0, r1] ++ pts ++ [v]) =
-      [1, pts.length.toUInt8] ++ r0 ++ r1.take 8 ++ pts.flatMap (·.drop 8) ++ v.drop 8 := by
+theorem claimOfWords_eq (r0 r1 o : Bytes) (pts : List Bytes) (v : Bytes) :
+    claimOfWords ([r0, r1, o] ++ pts ++ [v]) =
+      [1, pts.length.toUInt8] ++ r0 ++ r1.take 8 ++ o.drop 8 ++ pts.flatMap (·.drop 8) ++ v.drop 8 := by
   simp only [List.cons_append, List.nil_append, claimOfWords, List.dropLast_concat, List.getLast?_concat,
     Option.map_some, Option.getD_some]
 
@@ -110,6 +110,11 @@ theorem setup_root1 (setup : Spec.LeanPcs.Commitment) :
   rw [beBytes_beNat _ 32 (by simp [hf]),
     show 32 - ((Spec.LeanPcs.digestBytes setup.root).drop 32 ++ List.replicate 24 (0 : UInt8)).length = 0 by simp [hf],
     List.replicate_zero, List.nil_append, List.take_left' (by simp [hf])]
+
+theorem setup_ood (x : E) : (beBytes 32 (wordNat (scalarBytes x))).drop 8 = scalarBytes x := by
+  unfold wordNat
+  rw [beBytes_beNat _ 32 (by simp [length_scalarBytes]), length_scalarBytes]
+  exact List.drop_left' (by simp)
 
 theorem rootRead {env : Env} {rF : Recorder} (hg : Good rF) {t : RootTag} (ht : Rel.R (valOf env rF) t ())
     {a b : Nat} {a' b' : E} (ha : Rel.R (valOf env rF) a a') (hb : Rel.R (valOf env rF) b b')
@@ -144,14 +149,15 @@ theorem scal {env : Env} {rF : Recorder} (hg : Good rF) {a : Nat} {y : E} (h : R
   rfl
 
 theorem words_claim {env : Env} {rF : Recorder} (hg : Good rF) {p : List Nat} {p' : List E}
-    (hp : Rel.R (valOf env rF) p p') {v : Nat} {v' : E} (hv : Rel.R (valOf env rF) v v') (r0 r1 : Word) :
-    claimOfWords ((r0 :: r1 :: [] ++ List.map Word.node p ++ [Word.node v]).map
+    (hp : Rel.R (valOf env rF) p p') {v : Nat} {v' : E} (hv : Rel.R (valOf env rF) v v') (r0 r1 o : Word) :
+    claimOfWords ((r0 :: r1 :: [] ++ [o] ++ List.map Word.node p ++ [Word.node v]).map
         (Word.bytes env.stream (vals env rF))) =
       [1, p'.length.toUInt8] ++ Word.bytes env.stream (vals env rF) r0 ++
-        (Word.bytes env.stream (vals env rF) r1).take 8 ++ p'.flatMap scalarBytes ++ scalarBytes v' := by
-  have e : (r0 :: r1 :: [] ++ List.map Word.node p ++ [Word.node v]).map
+        (Word.bytes env.stream (vals env rF) r1).take 8 ++ (Word.bytes env.stream (vals env rF) o).drop 8 ++
+        p'.flatMap scalarBytes ++ scalarBytes v' := by
+  have e : (r0 :: r1 :: [] ++ [o] ++ List.map Word.node p ++ [Word.node v]).map
       (Word.bytes env.stream (vals env rF)) = [Word.bytes env.stream (vals env rF) r0,
-        Word.bytes env.stream (vals env rF) r1] ++
+        Word.bytes env.stream (vals env rF) r1, Word.bytes env.stream (vals env rF) o] ++
         (p.map fun a ↦ Word.bytes env.stream (vals env rF) (.node a)) ++
         [Word.bytes env.stream (vals env rF) (.node v)] := by
     simp only [List.map_append, List.map_cons, List.map_nil, List.map_map, List.cons_append, List.nil_append,
@@ -171,7 +177,7 @@ theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : Spec.LeanP
     (callWords setup rF.roots.toList red).map
         (fun words ↦ claimOfWords (words.map (Word.bytes env.stream (vals env rF)))) = claims setup red' := by
   obtain ⟨o1, o2, ht1, ht2⟩ := hroots
-  obtain ⟨⟨⟨hr11, hr12⟩, hr21, hr22⟩, hops, -, -⟩ := h
+  obtain ⟨⟨⟨hr11, hr12⟩, hr21, hr22⟩, ⟨ho1, ho2⟩, hops, -, -⟩ := h
   obtain ⟨rb1, ri1⟩ := rootRead hg ht1 hr11 hr12 rfl rfl
   obtain ⟨rb2, ri2⟩ := rootRead hg ht2 hr21 hr22 rfl rfl
   unfold callWords claims
@@ -187,15 +193,17 @@ theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : Spec.LeanP
     rw [words_claim hg hp hv, claimOf_eq (by rw [rb1]; exact Base.Evm.length_bytesAt _ _ _), rb1, ri1]
     have e : bytesAt env.stream o1 40 = bytesAt env.stream o1 32 ++ bytesAt env.stream (o1 + 32) 8 :=
       bytesAt_add _ _ 32 8
-    simp only [Word.bytes, claimCanon, take_bytesAt _ _ (by omega : 8 ≤ 32), e, List.append_assoc]
+    simp only [Word.bytes, claimCanon, drop_nodeBytes, scal hg ho1, take_bytesAt _ _ (by omega : 8 ≤ 32), e,
+      List.append_assoc]
   · simp only [Function.comp_def]
     rw [words_claim hg hp hv, claimOf_eq (by rw [rb2]; exact Base.Evm.length_bytesAt _ _ _), rb2, ri2]
     have e : bytesAt env.stream o2 40 = bytesAt env.stream o2 32 ++ bytesAt env.stream (o2 + 32) 8 :=
       bytesAt_add _ _ 32 8
-    simp only [Word.bytes, claimCanon, take_bytesAt _ _ (by omega : 8 ≤ 32), e, List.append_assoc]
+    simp only [Word.bytes, claimCanon, drop_nodeBytes, scal hg ho2, take_bytesAt _ _ (by omega : 8 ≤ 32), e,
+      List.append_assoc]
   · simp only [Function.comp_def]
     rw [words_claim hg hp hv, claimOf_eq (length_digestBytes _)]
-    simp only [Word.bytes, claimCanon, setup_root0, setup_root1, List.append_assoc]
+    simp only [Word.bytes, claimCanon, setup_root0, setup_root1, setup_ood, List.append_assoc]
     rw [← List.append_assoc (List.take 32 _), List.take_append_drop]
 
 /-! ## The run's start and end -/

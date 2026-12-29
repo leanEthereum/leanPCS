@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! What the block's openings prove, for the univariate PIOP's commitments: each stack is the EIP draft's committed
 //! polynomial (`crates/pcs_claim`, `docs/pcs.md`): the multilinear in the stack's `vars` variables of its
-//! `2^vars` words (the zero tail past its blocks included), committed as its root and claimed at one point a
+//! `2^vars` words (the zero tail past its blocks included), committed as `(root, ood)` and claimed at one point a
 //! claim (docs/pi1.md), each claim opened by one opening of leanPCS (`pcs_claim::lean_pcs`: leanVM `10a632c8`'s WHIR at
 //! rate `1/2` with SHAKE256-320 trees, every verifier message at `2^-160`, `64` lanes at its first fold).
 //!
@@ -15,8 +15,8 @@ use primitives::field::{F64, F192};
 
 /// Commit to a stack of whole lanes in `vars` variables (`words.len()` a multiple of `2^(vars - 6)`), the words moved
 /// in. With `keep_codeword`, the codeword is kept too (two words per word of the stack, at rate `1/2`), from which the
-/// openings read the rows their queries open instead of encoding them again. The root and the proofs are the same
-/// either way.
+/// openings read the rows their queries open instead of encoding them again. The root, the out-of-domain answer and
+/// the proofs are the same either way.
 pub fn commit(words: Vec<F64>, vars: usize, keep_codeword: bool) -> Committed {
     lean_pcs::commit_leading(words, vars, keep_codeword)
 }

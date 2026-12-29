@@ -22,18 +22,19 @@ open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
 
 /-! ## The claims the replay packs -/
 
-/-- A claim on a commitment the stream carries, at its root's position. -/
-def claimOfR (rootPos : Nat) (c : List Nat × Nat) : Evm.Claim :=
-  ⟨.calldata (base + rootPos), .calldata (base + rootPos + 32), c.1.map .node, .node c.2⟩
+/-- A claim on a commitment the stream carries, at its root's position, with its answer's node. -/
+def claimOfR (rootPos ood : Nat) (c : List Nat × Nat) : Evm.Claim :=
+  ⟨.calldata (base + rootPos), .calldata (base + rootPos + 32), .node ood, c.1.map .node, .node c.2⟩
 
-/-- **The claims the contract packs**, from the replay: `W`, the setup (its root's two words constants), `Q`. -/
-def claimsOfR (R : ReducedR) (setup : Nat × Nat) : List Evm.Claim :=
-  [claimOfR R.head.witnessRoot R.witness, ⟨.const setup.1, .const setup.2, R.setup.1.map .node, .node R.setup.2⟩,
-    claimOfR R.head.quotientRoot R.quotient]
+/-- **The claims the contract packs**, from the replay: `W`, the setup (its words constants), `Q`. -/
+def claimsOfR (R : ReducedR) (setup : Nat × Nat × Nat) : List Evm.Claim :=
+  [claimOfR R.head.witnessRoot R.head.witnessOod R.witness,
+    ⟨.const setup.1, .const setup.2.1, .const setup.2.2, R.setup.1.map .node, .node R.setup.2⟩,
+    claimOfR R.head.quotientRoot R.head.quotientOod R.quotient]
 
 /-- **What a replay establishes of a deployed graph**, decided in the kernel. -/
 structure Facts (fold : Fold) (L : List Node) (spec : VerifierSpec) (R : ReducedR) (rsF : RS)
-    (setup : Nat × Nat) : Prop where
+    (setup : Nat × Nat × Nat) : Prop where
   replayable : Replayable fold.graph L
   replay : verifyR (Index.of L) spec = some (R, rsF)
   reads : ∀ r ∈ spec.reads, r = .hash
@@ -48,12 +49,14 @@ structure Facts (fold : Fold) (L : List Node) (spec : VerifierSpec) (R : Reduced
   given : fold.graph.given = (base, 3)
   hashes : R.head.hashes = [0, 40, 80]
   claims : fold.graph.claims = claimsOfR R setup
-  setupBytes : wordBytes (setup.1 % wordModulus) ++ (wordBytes (setup.2 % wordModulus)).take 8 =
-    Spec.LeanPcs.digestBytes (referenceInstance fold).setup.root
+  setupBytes : wordBytes (setup.1 % wordModulus) ++
+    wordBytes (((setup.2.1 % wordModulus) >>> 192 <<< 192) ||| (setup.2.2 % wordModulus)) =
+      Spec.LeanPcs.digestBytes (referenceInstance fold).setup.root ++ elementBytes (referenceInstance
+        fold).setup.oodValue
   calls : (referenceInstance fold).pi1Calls = []
 
 /-- **The facts, as one evaluation**: the replay's run and every fact of `Facts` but the nodes' list. -/
-def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat × Nat) : Bool :=
+def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat × Nat × Nat) : Bool :=
   match verifyR (Index.of L) spec with
   | none => false
   | some (R, rsF) =>
@@ -64,12 +67,14 @@ def factsCheck (fold : Fold) (L : List Node) (spec : VerifierSpec) (setup : Nat 
           rsF.nonzero.all (isWordAt (Index.of L)) &&
       decide (fold.graph.given = (base, 3)) && decide (R.head.hashes = [0, 40, 80]) &&
       decide (fold.graph.claims = claimsOfR R setup) &&
-      decide (wordBytes (setup.1 % wordModulus) ++ (wordBytes (setup.2 % wordModulus)).take 8 =
-          Spec.LeanPcs.digestBytes (referenceInstance fold).setup.root) &&
+      decide (wordBytes (setup.1 % wordModulus) ++
+        wordBytes (((setup.2.1 % wordModulus) >>> 192 <<< 192) ||| (setup.2.2 % wordModulus)) =
+          Spec.LeanPcs.digestBytes (referenceInstance fold).setup.root ++
+            elementBytes (referenceInstance fold).setup.oodValue) &&
       decide ((referenceInstance fold).pi1Calls = [])
 
 /-- A passing `factsCheck` gives the graph's `Facts`. -/
-theorem facts_of_check {fold : Fold} {L : List Node} {spec : VerifierSpec} {setup : Nat × Nat}
+theorem facts_of_check {fold : Fold} {L : List Node} {spec : VerifierSpec} {setup : Nat × Nat × Nat}
     (hL : fold.graph.nodes.toList = L) (h : factsCheck fold L spec setup = true) :
     ∃ R rsF, Facts fold L spec R rsF setup := by
   unfold factsCheck at h
@@ -203,52 +208,37 @@ theorem points_bytes {is : List Nat} {es : List E} (h : C.IsL is es) :
     simp only [List.map_cons, List.flatMap_cons] at ih ⊢
     rw [C.drop_wordBytes hx, ih]
 
-/-- **A packed claim** is the verifier's encoding, given its root's words: with any element's node, they pack the
-root and the element (the root's tail word's top 8 bytes `OR` the first element's word). -/
+/-- **A packed claim** is the verifier's encoding, given its root and answer words. -/
 theorem claimBytes_eq (c : Evm.Claim) {pts : List Nat} {v : Nat} (hp : c.point = pts.map .node)
-    (hv : c.value = .node v) {root : Bytes} {cl : Spec.Pi2.Claim}
-    (hroot : ∀ i e, C.Is i e → wordBytes (wordValue C.d (vals C.g C.d) c.rootHead) ++
-      wordBytes ((wordValue C.d (vals C.g C.d) c.rootTail >>> 192 <<< 192) |||
-        wordValue C.d (vals C.g C.d) (.node i)) = root ++ elementBytes e)
-    (hcl : C.ClaimIs (pts, v) cl) : claimBytes C.d (vals C.g C.d) c = claimBytesOf root cl := by
+    (hv : c.value = .node v) {root : Bytes} {ood : E} {cl : Spec.Pi2.Claim}
+    (hroot : wordBytes (wordValue C.d (vals C.g C.d) c.rootHead) ++
+      wordBytes ((wordValue C.d (vals C.g C.d) c.rootTail >>> 192 <<< 192) ||| wordValue C.d (vals C.g C.d) c.ood) =
+        root ++ elementBytes ood)
+    (hcl : C.ClaimIs (pts, v) cl) : claimBytes C.d (vals C.g C.d) c = claimBytesOf root ood cl := by
   obtain ⟨hpts, hval⟩ := hcl
   simp only at hpts hval
-  have hall : C.IsL (pts ++ [v]) (cl.1 ++ [cl.2]) := List.rel_append hpts (List.Forall₂.cons hval List.Forall₂.nil)
-  have hel : c.point ++ [c.value] = (pts ++ [v]).map Word.node := by rw [hp, hv, List.map_append]; rfl
+  have e1 : ((c.point ++ [c.value]).flatMap fun x ↦ (wordBytes (wordValue C.d (vals C.g C.d) x)).drop 8) =
+      cl.1.flatMap elementBytes ++ elementBytes cl.2 := by
+    rw [hp, hv, List.flatMap_append, C.points_bytes hpts]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    rw [C.drop_wordBytes hval]
   have hlen : c.point.length = cl.1.length := by rw [hp, List.length_map, hpts.length_eq]
-  obtain ⟨i, is', his⟩ : ∃ i is', pts ++ [v] = i :: is' := by cases pts <;> simp
-  rw [his] at hall hel
-  obtain ⟨e, es', hes, hx, hrest⟩ : ∃ e es', cl.1 ++ [cl.2] = e :: es' ∧ C.Is i e ∧ C.IsL is' es' := by
-    cases h : cl.1 ++ [cl.2] with
-    | nil => simp at h
-    | cons e es' =>
-      rw [h] at hall
-      cases hall with
-      | cons hx hr => exact ⟨e, es', rfl, hx, hr⟩
-  have hroot' : ∀ tl, wordBytes (wordValue C.d (vals C.g C.d) c.rootHead) ++
-      (wordBytes ((wordValue C.d (vals C.g C.d) c.rootTail >>> 192 <<< 192) |||
-        wordValue C.d (vals C.g C.d) (.node i)) ++ tl) = root ++ (elementBytes e ++ tl) := fun tl ↦ by
-    rw [← List.append_assoc, hroot i e hx, List.append_assoc]
-  have hcl' : cl.1.flatMap elementBytes ++ elementBytes cl.2 = elementBytes e ++ es'.flatMap elementBytes := by
-    rw [show cl.1.flatMap elementBytes ++ elementBytes cl.2 = (cl.1 ++ [cl.2]).flatMap elementBytes by simp, hes,
-      List.flatMap_cons]
   unfold claimBytes claimBytesOf
-  rw [hel, hlen]
-  simp only [List.map_cons, List.headD_cons, List.tail_cons, List.append_assoc]
-  rw [C.points_bytes hrest, hroot', hcl']
+  simp only [List.append_assoc] at hroot ⊢
+  rw [e1, hlen, ← List.append_assoc (wordBytes _), hroot]
+  simp only [List.append_assoc]
 
-/-- A root the stream carries, as the contract packs it into a claim's two root words: the root's 40 bytes, the
-tail's top 8 bytes `OR` the node of the claim's first coordinate. -/
-theorem root_words {p o : Nat} {root : Bytes} {x : E} (hr : C.At p root) (ho : C.Is o x) :
+/-- A root the stream carries, as the contract packs it: its two words and the answer's node. -/
+theorem root_words {p o : Nat} {root : Bytes} {ood : E} (hr : C.At p root) (ho : C.Is o ood) :
     wordBytes (wordValue C.d (vals C.g C.d) (.calldata (base + p))) ++
       wordBytes ((wordValue C.d (vals C.g C.d) (.calldata (base + p + 32)) >>> 192 <<< 192) |||
-        wordValue C.d (vals C.g C.d) (.node o)) = root ++ elementBytes x := by
+        wordValue C.d (vals C.g C.d) (.node o)) = root ++ elementBytes ood := by
   obtain ⟨rfl, hb⟩ := hr
   have l1 : (bytesAt C.d (base + p) 32).length = 32 := length_bytesAt _ _ _
   have l2 : (bytesAt C.d (base + p + 32) 32).length = 32 := length_bytesAt _ _ _
   show wordBytes (beNat (bytesAt C.d (base + p) 32)) ++
     wordBytes ((beNat (bytesAt C.d (base + p + 32) 32) >>> 192 <<< 192) ||| Base.Evm.W C.g C.d o) = _
-  have h1 : Base.Evm.V C.g C.d o = x := ho.1
+  have h1 : Base.Evm.V C.g C.d o = ood := ho.1
   rw [wordBytes_beNat l1, ofE_V C.hg C.d ho.2, wordBytes_tail l2, h1, ← List.append_assoc]
   congr 1
   have t8 : (bytesAt C.d (base + p + 32) 32).take 8 = (C.d.drop (base + p + 32)).take 8 := by
@@ -258,30 +248,26 @@ theorem root_words {p o : Nat} {root : Bytes} {x : E} (hr : C.At p root) (ho : C
   rw [t8, bytesAt_eq (by omega), show (40 : Nat) = 32 + 8 from rfl, List.take_add, List.drop_drop]
 
 /-- **The claims the contract packs** are the verifier's, when it encodes none of π1's. -/
-theorem claims_eq {inst : Instance} (hcalls : inst.pi1Calls = []) {setup : Nat × Nat}
-    (hsetup : wordBytes (setup.1 % wordModulus) ++ (wordBytes (setup.2 % wordModulus)).take 8 =
-      Spec.LeanPcs.digestBytes inst.setup.root)
+theorem claims_eq {inst : Instance} (hcalls : inst.pi1Calls = []) {setup : Nat × Nat × Nat}
+    (hsetup : wordBytes (setup.1 % wordModulus) ++
+      wordBytes (((setup.2.1 % wordModulus) >>> 192 <<< 192) ||| (setup.2.2 % wordModulus)) =
+        Spec.LeanPcs.digestBytes inst.setup.root ++ elementBytes inst.setup.oodValue)
     {R : ReducedR} {r : Reduced} (h : C.RedRel R r) :
     (claimsOfR R setup).map (claimBytes C.d (vals C.g C.d)) = inst.claims r := by
-  obtain ⟨-, hwr, hqr, hw, hq, hs⟩ := h
-  have cw := C.claimBytes_eq (claimOfR R.head.witnessRoot R.witness) rfl rfl
-    (fun _ _ ho ↦ C.root_words hwr ho) (cl := r.witness) hw
-  have cq := C.claimBytes_eq (claimOfR R.head.quotientRoot R.quotient) rfl rfl
-    (fun _ _ ho ↦ C.root_words hqr ho) (cl := r.quotient) hq
+  obtain ⟨-, hwr, hqr, hwo, hqo, hw, hq, hs⟩ := h
+  have cw := C.claimBytes_eq (claimOfR R.head.witnessRoot R.head.witnessOod R.witness) rfl rfl
+    (C.root_words hwr hwo) (cl := r.witness) hw
+  have cq := C.claimBytes_eq (claimOfR R.head.quotientRoot R.head.quotientOod R.quotient) rfl rfl
+    (C.root_words hqr hqo) (cl := r.quotient) hq
   have hw : ∀ w, wordValue C.d (vals C.g C.d) (.const w) = w % wordModulus := fun _ ↦ rfl
-  have hroot : ∀ i e, C.Is i e → wordBytes (wordValue C.d (vals C.g C.d) (.const setup.1)) ++
-      wordBytes ((wordValue C.d (vals C.g C.d) (.const setup.2) >>> 192 <<< 192) |||
-        wordValue C.d (vals C.g C.d) (.node i)) = Spec.LeanPcs.digestBytes inst.setup.root ++ elementBytes e := by
-    intro i e he
-    have hl : (wordBytes (setup.2 % wordModulus)).length = 32 := by simp [wordBytes]
-    have hb : beNat (wordBytes (setup.2 % wordModulus)) = setup.2 % wordModulus := by
-      rw [wordBytes, beNat_beBytes, show (256 : Nat) ^ 32 = wordModulus from rfl, Nat.mod_mod]
-    show wordBytes (setup.1 % wordModulus) ++
-      wordBytes (((setup.2 % wordModulus) >>> 192 <<< 192) ||| Base.Evm.W C.g C.d i) = _
-    have h1 : Base.Evm.V C.g C.d i = e := he.1
-    rw [ofE_V C.hg C.d he.2, h1, ← hb, wordBytes_tail hl, ← List.append_assoc, hsetup]
-  have cs := C.claimBytes_eq ⟨.const setup.1, .const setup.2, R.setup.1.map .node, .node R.setup.2⟩
-    (pts := R.setup.1) (v := R.setup.2) rfl rfl hroot (cl := r.setup) hs
+  have hroot : wordBytes (wordValue C.d (vals C.g C.d) (.const setup.1)) ++
+      wordBytes ((wordValue C.d (vals C.g C.d) (.const setup.2.1) >>> 192 <<< 192) |||
+        wordValue C.d (vals C.g C.d) (.const setup.2.2)) =
+      Spec.LeanPcs.digestBytes inst.setup.root ++ elementBytes inst.setup.oodValue := by
+    simp only [hw]
+    exact hsetup
+  have cs := C.claimBytes_eq ⟨.const setup.1, .const setup.2.1, .const setup.2.2, R.setup.1.map .node,
+    .node R.setup.2⟩ (pts := R.setup.1) (v := R.setup.2) rfl rfl hroot (cl := r.setup) hs
   unfold Instance.claims claimsOfR
   rw [hcalls]
   simp only [List.map_nil, List.nil_append, List.map_cons]
@@ -369,7 +355,7 @@ theorem W_ne_zero {g : Graph} {L : List Node} (hg : Replayable g L) (d : Bytes) 
 /-- **The contract is the verifier**, on every calldata, given what the replay establishes of its graph and the
 deployment's facts. -/
 theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSpec} {R : ReducedR} {rsF : RS}
-    {setup : Nat × Nat} (hF : Facts fold L spec R rsF setup) (hD : Deployed fold spec) (d : Bytes) :
+    {setup : Nat × Nat × Nat} (hF : Facts fold L spec R rsF setup) (hD : Deployed fold spec) (d : Bytes) :
     contract fold d = verifyFrame fold d := by
   obtain ⟨seed, st, rs1, hseed, hst, hred, hcur, hnz⟩ := verifyR_parts hF.replay
   have hseedNode := look_spec (Index.of_sound L) hseed

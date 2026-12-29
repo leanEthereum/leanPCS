@@ -1,12 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! Every test vector of the EIP draft's "Test Cases" (`eip-draft_leanPCS.md`): the Merkle tree's hash of two one-byte
-//! leaves, the claims' hashes, `pcs_statement` in both orders and its five `K` words, and the
+//! leaves, the out-of-domain point, the claims' hashes, `pcs_statement` in both orders and its five `K` words, and the
 //! claims at `n = 7, 24, 32`. Our claim encoding is
 //! `lean_pcs_verifier`'s, which is the draft's (big-endian `c || b || a` elements).
 
 use evm_link::wire::{claim_hash, pcs_statement};
-use lean_pcs_verifier::shake256_320;
+use lean_pcs_verifier::{Digest, shake256_320};
 use pcs_claim::element_bytes;
+use pcs_claim::lean_pcs::ood_point;
 use primitives::field::F192;
 
 fn hex(bytes: &[u8]) -> String {
@@ -22,23 +23,24 @@ fn the_drafts_test_cases() {
     assert_eq!(hex(&right.0), "94da6280b240ea6a2ab2cfdf0fb301fd77153d5b748baf796190856803d977ba5cc356e16eea587f");
     assert_eq!(hex(&root.0), "cfb91657fdb6811fc595cea5c2faf48aa6afa670677db0e7b54387a138d65625a90be13cba746d91");
 
-    // c_i = 0x0101 || root || i (24 bytes, big-endian) || bytes(24).
+    // z_0 at version 1, n = 1: the last 24 bytes of `keccak256("leanPCS-ood" || 1 || 1 || root || 0)`.
+    let z = ood_point(1, &root.0);
+    assert_eq!(hex(&element_bytes(z[0])), "a0466945fbc06cdd46464a539ce2cc13899000ba7624787e");
+    let direct = primitives::hash::hash(&[&b"leanPCS-ood"[..], &[1, 1], &root.0, &[0]].concat());
+    assert_eq!(element_bytes(z[0])[..], direct[8..]);
+    assert_eq!(lean_pcs_verifier::ood_point(1, &Digest(root.0))[0], z[0].into());
+
+    // c_i = 0x0101 || root || bytes(24) || i (24 bytes, big-endian) || bytes(24).
     let c = |i: u8| {
         let mut point = [0u8; 24];
         point[23] = i;
-        [&[1, 1][..], &root.0, &point, &[0; 24]].concat()
+        [&[1, 1][..], &root.0, &[0; 24], &point, &[0; 24]].concat()
     };
     let (c0, c1) = (c(0), c(1));
-    assert_eq!(c0.len(), 66 + 24);
+    assert_eq!(c0.len(), 90 + 24);
     assert!(evm_link::wire::well_formed(&c0));
-    assert_eq!(
-        hex(&claim_hash(&c0)),
-        "216e28a72fb4119c7f78f67d1dbfb9a99876cdd6d23eb0c23ed8823d1ad95aab3179d4f4bc221282"
-    );
-    assert_eq!(
-        hex(&claim_hash(&c1)),
-        "cdd49cacd9ac7d4d5c3cc55b7b597f313e79670489eeb71f043c2f60f11d71b01f110f4e5b15866d"
-    );
+    assert_eq!(hex(&claim_hash(&c0)), "5eb39581ed6702bfe0351b3a7b7ffa019b8ac2850af80928bdb61ed3857875914fc0b6a7120ecc13");
+    assert_eq!(hex(&claim_hash(&c1)), "5fbcf7e1f601d6677db864eb513a1e1fab67fd6565ce603514b6ed97e458b269132473a2c3794962");
     // h40 is SHAKE256-320 of `tag32 || x`.
     let tagged = [&b"leanPCS-claim"[..], &[0; 19], &c0].concat();
     assert_eq!(claim_hash(&c0), shake256_320(&tagged).0);
@@ -46,48 +48,27 @@ fn the_drafts_test_cases() {
     // The statement is SHAKE256-320 of `tag32 || hashes || k`, the count `k` one byte.
     let tagged = [&b"leanPCS-statement"[..], &[0; 15], &claim_hash(&c0), &claim_hash(&c1), &[2]].concat();
     assert_eq!(statement, shake256_320(&tagged).0);
-    assert_eq!(
-        hex(&statement),
-        "fbeb5dd013e4b4b471722c8991a01f47d446eee089206b2bc3217e5ad15cd5321885a84edcd6f45b"
-    );
+    assert_eq!(hex(&statement), "e7c231278fbd573505a1dc6b740905dbe19601d092e561ea6349100f87a3c129a452ac976c344f52");
     assert_eq!(
         hex(&pcs_statement(&[&c1, &c0])),
-        "784421a5fab121871622ba3a2b477f8bf63fddf923239fe952ec6488f3f27301450ee10f7c67c65c"
+        "c56c57aefc96f6c4a9c4a135a3ded5a05957402a628d9e0b05c606a7c6fa610d7a75566af3cfe131"
     );
     // The five K words, in circuit input order: 8-byte little-endian words, as the aggregation guest reads them
     // (`aggregation::statement::lean_pcs_cells`, `cells::low_limb`).
     let words: Vec<u64> = statement.chunks(8).map(|w| u64::from_le_bytes(w.try_into().unwrap())).collect();
     assert_eq!(
         words,
-        [
-            0xb4b4e413d05debfb,
-            0x471fa091892c7271,
-            0x2b6b2089e0ee46d4,
-            0x32d55cd15a7e21c3,
-            0x5bf4d6dc4ea88518
-        ]
+        [0x3557bd8f2731c2e7, 0xdb0509746bdca105, 0xea61e592d00196e1, 0x29c1a3870f104963, 0x524f346c97ac52a4]
     );
 
     // n = 7, 24 and 32.
     for (n, zeros, expected) in [
-        (
-            7u8,
-            232,
-            "e010b498406741f08848556a0ad92911efa9b045cbcb9c4d1aa53e86607e9e39c87de616f127206a",
-        ),
-        (
-            24,
-            640,
-            "4e0630e5aae8b71b748eaf8b557917dc953cee838abb9d75007f57a9eefc6a059c043fe2979d6a7e",
-        ),
-        (
-            32,
-            832,
-            "3aefa646ecc35969276cf80e93659fdfe8000b2a048956f1fc6514d74e1cd7d7efec294be0081e0f",
-        ),
+        (7u8, 256, "7ca0f26bd7ccf703f167cffd56360deb89c7810bd81691514e2a7154f946e395b0d567ca0af56cbb"),
+        (24, 664, "f5dc098d1f63f3ec811c2fec5269c12d62f68a895bab0a66ca1023e33f31a1c03b452f86e515abbf"),
+        (32, 856, "66aaeb2da7f6a42a76641de0d552bab7572eb602cb84dbb4d6808bbe1f5675d4c0fa5de1465e8b16"),
     ] {
         let claim = [&[1, n][..], &vec![0; zeros]].concat();
-        assert_eq!(claim.len(), 66 + 24 * n as usize);
+        assert_eq!(claim.len(), 90 + 24 * n as usize);
         assert_eq!(hex(&claim_hash(&claim)), expected, "n = {n}");
     }
 }

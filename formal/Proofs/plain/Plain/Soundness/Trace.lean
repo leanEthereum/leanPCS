@@ -51,13 +51,13 @@ def chalsWith (index : Spec.LeanPcs.Commitment) (input : Bytes) : m (Option Chal
   if input.length != inputLen || input.take 2 != [32, 40] then return none
   let (statement, stream) := parseInput input
   if !statement.wellFormed then return none
-  let [w0, w1, t0, t1, x, c, sum, nextU, nextV] := stream | return none
+  let [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] := stream | return none
   if !plainSupported plainLogRows then return none
   let some wRoot := halvesRoot (w0, w1) | return none
   let some tRoot := halvesRoot (t0, t1) | return none
   let chain ← Chain.initWith π (plainLabel index statement)
-  let (alpha, chain) ← (chain.absorb wRoot).sampleWith π
-  let (s, chain) ← (chain.absorb tRoot).sampleWith π
+  let (alpha, chain) ← (chain.absorb (wRoot ++ elementBytes wOod)).sampleWith π
+  let (s, chain) ← (chain.absorb (tRoot ++ elementBytes tOod)).sampleWith π
   let ((t, r), _) ← (chain.absorb ([x, c, sum, nextU, nextV].flatMap elementBytes)).sampleTwoWith π
   return some (alpha, s, t, r)
 
@@ -72,7 +72,7 @@ def claimsOfInput (_index : Spec.LeanPcs.Commitment) (input : Bytes) (chals : Ch
     if !statement.wellFormed then none
     else
       match stream with
-      | [w0, w1, t0, t1, x, c, sum, nextU, nextV] =>
+      | [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] =>
         if !plainSupported plainLogRows then none
         else
           match plainClaimsAt plainLogRows statement.words chals.1 chals.2.1 chals.2.2.1 chals.2.2.2 x c sum nextU
@@ -81,7 +81,7 @@ def claimsOfInput (_index : Spec.LeanPcs.Commitment) (input : Bytes) (chals : Ch
           | some claims =>
             match halvesRoot (w0, w1), halvesRoot (t0, t1) with
             | some wRoot, some tRoot =>
-              some (⟨⟨Spec.LeanPcs.digestOfBytes wRoot⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot⟩⟩, claims)
+              some (⟨⟨Spec.LeanPcs.digestOfBytes wRoot, wOod⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot, tOod⟩⟩, claims)
             | _, _ => none
       | _ => none
 
@@ -107,8 +107,8 @@ theorem verifyFrameAt_eq (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     by_cases h2 : (!statement.wellFormed) = true
     · simp only [h2, ↓reduceIte, pure_bind, map_pure, Option.bind_none]
     · simp only [h2, Bool.false_eq_true, ↓reduceIte]
-      rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨t0, _ | ⟨t1, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
-        ⟨nextU, _ | ⟨nextV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;>
+      rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
+        ⟨nextU, _ | ⟨nextV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;>
         simp only [pure_bind, map_pure, Option.bind_none]
       by_cases h3 : (!plainSupported plainLogRows) = true
       · simp only [h3, ↓reduceIte, pure_bind, map_pure, Option.bind_none]

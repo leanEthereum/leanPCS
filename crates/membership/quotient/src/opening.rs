@@ -1,9 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The commitments the membership proof's claims are on, and their openings: leanPCS's claims (leanVM `10a632c8`,
 //! `crates/pcs_claim`'s `lean_pcs`, `docs/pcs.md`). A table is committed as the multilinear of its `2^n` words
-//! (WHIR at rate `1/2` in a SHAKE256-320 tree), its root binding one table (leanPCS's level 0 in the unique-decoding
-//! regime); a claim is a plain evaluation of that multilinear at a point, one point a claim, each opened by one
-//! leanPCS opening.
+//! (WHIR at rate `1/2` in a SHAKE256-320 tree), with its out-of-domain answer, which binds the root to one table; a
+//! claim is a plain evaluation of that multilinear at a point, one point a claim, each opened by one leanPCS opening.
 //!
 //! The openings are not zero-knowledge: v5z's zero knowledge comes from what it commits (`docs/membership.md`).
 
@@ -21,15 +20,19 @@ pub struct Claim {
     pub value: F192,
 }
 
-/// A commitment as the claims name it: the Merkle root.
+/// A commitment as the claims name it: the Merkle root and the out-of-domain answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Commitment {
     pub root: Root,
+    pub ood: F192,
 }
 
 impl Commitment {
     pub fn of(committed: &Committed) -> Self {
-        Self { root: committed.root }
+        Self {
+            root: committed.root,
+            ood: committed.ood,
+        }
     }
 
     /// The PCS claim `claim` on this commitment (`n` its point's length).
@@ -37,6 +40,7 @@ impl Commitment {
         PcsClaim {
             n: claim.point.len() as u8,
             root: self.root,
+            ood: self.ood,
             point: claim.point.clone(),
             value: claim.value,
         }
@@ -44,8 +48,8 @@ impl Commitment {
 }
 
 /// Commit to a table of `2^n` words, keeping its codeword for the openings or not: its trailing zero lanes left out
-/// of the words kept and every zero lane out of the encodes (`pcs_claim::commit`: the root and every opening are the
-/// whole table's); [`Committed::words`] are the lanes kept.
+/// of the words kept and every zero lane out of the encodes (`pcs_claim::commit`: the root, the out-of-domain answer
+/// and every opening are the whole table's); [`Committed::words`] are the lanes kept.
 pub fn commit(words: Vec<F64>, keep_codeword: bool) -> Committed {
     pcs_claim::lean_pcs::commit(words, keep_codeword)
 }

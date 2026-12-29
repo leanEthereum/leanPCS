@@ -190,7 +190,7 @@ impl Piop {
         let spec = Spec::of(&circuit);
         assert_eq!(spec.values(), 8 + 1, "8 fold values and σ(t)");
         let setup = Setup::new(&circuit);
-        let iv = prover::iv(&PI1_IV, &circuit.digest(), &setup.root(), circuit.log_n);
+        let iv = prover::iv(&PI1_IV, &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
         Self {
             circuit,
             spec,
@@ -359,7 +359,14 @@ fn attacks() {
     proved.reduced = honest_reduced;
     let (reduced, roots, openings) = open(proved, &p.setup);
     assert_eq!(
-        verify_openings(p.circuit.log_n, &reduced, &roots, &p.setup.root(), &openings),
+        verify_openings(
+            p.circuit.log_n,
+            &reduced,
+            &roots,
+            &p.setup.root(),
+            p.setup.ood(),
+            &openings
+        ),
         Ok(()),
         "the honest openings verify"
     );
@@ -945,13 +952,20 @@ fn v8_constant_free() {
     let stream2 = proved2.stream.clone();
     let (reduced2, roots2, openings2) = open(proved2, &piop2.setup);
     assert_eq!(
-        verify_openings(log_n, &reduced2, &roots2, &piop2.setup.root(), &openings2),
+        verify_openings(
+            log_n,
+            &reduced2,
+            &roots2,
+            &piop2.setup.root(),
+            piop2.setup.ood(),
+            &openings2
+        ),
         Ok(()),
         "σ''s openings prove σ''s claims"
     );
-    assert!(verify_openings(log_n, &reduced2, &roots2, &p.setup.root(), &openings2).is_err());
+    assert!(verify_openings(log_n, &reduced2, &roots2, &p.setup.root(), p.setup.ood(), &openings2).is_err());
     let pi1: Vec<Vec<CallWord>> = Vec::new();
-    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), &PI1_IV, &pi1);
+    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &PI1_IV, &pi1);
     assert_eq!(inst.iv, p.iv);
     let recorded = record_verifier(&p.spec);
     let data2 = calldata(&contract::claim_of(&statement2), &stream2);
@@ -968,7 +982,7 @@ fn v8_constant_free() {
         "σ''s opening does not prove the contract's claim"
     );
     // A frame declaring the claims the cheater can open (on σ''s commitment): the contract rejects.
-    let cheater = prover::claims(log_n, &reduced2, &roots2, &piop2.setup.root());
+    let cheater = prover::claims(log_n, &reduced2, &roots2, &piop2.setup.root(), piop2.setup.ood());
     assert!(
         !contract::accepts(&inst, &recorded, &data2, &cheater),
         "a frame declaring σ''s claim"
@@ -1007,11 +1021,14 @@ fn v8_constant_free() {
     proved.reduced = honest_reduced;
     let (reduced, roots, mut openings) = open(proved, &p.setup);
     assert_eq!(
-        verify_openings(log_n, &reduced, &roots, &p.setup.root(), &openings),
+        verify_openings(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood(), &openings),
         Ok(())
     );
     let block = contract::expected_claims(&inst, &recorded, &reduced, &stream);
-    assert_eq!(block[..], prover::claims(log_n, &reduced, &roots, &p.setup.root())[..]);
+    assert_eq!(
+        block[..],
+        prover::claims(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood())[..]
+    );
     assert!(
         contract::accepts(&inst, &recorded, &data, &block),
         "the contract accepts the honest proof"
@@ -1069,7 +1086,7 @@ fn v8_constant_free() {
         }
         if k == 0 {
             let honest_setup = std::mem::replace(&mut openings.proofs[1], proof);
-            assert!(verify_openings(log_n, &reduced, &roots, &p.setup.root(), &openings).is_err());
+            assert!(verify_openings(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood(), &openings).is_err());
             openings.proofs[1] = honest_setup;
         }
     }
@@ -1151,10 +1168,10 @@ fn v8_setup_constants() {
     );
     proved.reduced = honest_reduced;
     let pi1: Vec<Vec<CallWord>> = Vec::new();
-    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), &PI1_IV, &pi1);
+    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), p.setup.ood(), &PI1_IV, &pi1);
     // The contract is built for its circuit's verifier only: a spec without the circuit's κ is refused.
     let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        Instance::new(&p.circuit, &blind, p.setup.root(), &PI1_IV, &pi1).iv
+        Instance::new(&p.circuit, &blind, p.setup.root(), p.setup.ood(), &PI1_IV, &pi1).iv
     }));
     assert!(refused.is_err(), "an instance of a spec that drops κ");
     let recorded = record_verifier(&p.spec);
@@ -1167,7 +1184,7 @@ fn v8_setup_constants() {
     );
     let (reduced, roots, openings) = open(proved, &p.setup);
     assert_eq!(
-        verify_openings(log_n, &reduced, &roots, &p.setup.root(), &openings),
+        verify_openings(log_n, &reduced, &roots, &p.setup.root(), p.setup.ood(), &openings),
         Ok(())
     );
     let block = contract::expected_claims(&inst, &recorded, &reduced, &stream);
@@ -1194,6 +1211,7 @@ fn v8_setup_constants() {
     c3.kappa[1].1 = c3.kappa[1].1 + K(0x100);
     let piop3 = Piop::new(&c3);
     assert_eq!(piop3.setup.root(), p.setup.root(), "the setup commits σ alone");
+    assert_eq!(piop3.setup.ood(), p.setup.ood());
     assert_ne!(
         piop3.circuit.digest(),
         p.circuit.digest(),
@@ -1233,7 +1251,7 @@ fn v8_setup_constants() {
         let cheat_stream = cheat.stream.clone();
         let (r, roots, o) = open(cheat, &p.setup);
         assert!(
-            verify_openings(log_n, &r, &roots, &p.setup.root(), &o).is_err(),
+            verify_openings(log_n, &r, &roots, &p.setup.root(), p.setup.ood(), &o).is_err(),
             "κ' with {label}: the openings"
         );
         let declared = contract::expected_claims(&inst, &recorded, &r, &cheat_stream);

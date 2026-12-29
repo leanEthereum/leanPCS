@@ -81,11 +81,11 @@ def iopPart {n : Nat} (history : GHistory n) : History :=
 def liftHistory {n : Nat} (history : History) : GHistory n :=
   history.map fun x ↦ ⟨.iop x.1, x.2⟩
 
-theorem iopPart_cons_plant {n : Nat} (z : Unit) (history : GHistory n) :
+theorem iopPart_cons_plant {n : Nat} (z : List E × List E) (history : GHistory n) :
     iopPart (⟨.plant, z⟩ :: history) = iopPart history := rfl
 
-theorem iopPart_cons_announce {n : Nat} (answer : Option (Vector E n × E))
-    (history : GHistory n) : iopPart (⟨.announce, answer⟩ :: history) = iopPart history := rfl
+theorem iopPart_cons_announce {n : Nat} (o : E) (answer : Option (Vector E n × E × List E))
+    (history : GHistory n) : iopPart (⟨.announce o, answer⟩ :: history) = iopPart history := rfl
 
 theorem iopPart_liftHistory {n : Nat} (history : History) :
     iopPart (liftHistory (n := n) history) = history := by

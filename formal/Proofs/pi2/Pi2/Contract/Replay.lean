@@ -264,6 +264,8 @@ structure HeadR where
   publicRoots : List Nat
   witnessRoot : Nat
   quotientRoot : Nat
+  witnessOod : Nat
+  quotientOod : Nat
   alpha : Nat
   gamma : Nat
   t : Nat
@@ -518,10 +520,13 @@ def reduceBlockR (spec : VerifierSpec) (head : HeadR) : RecM ReducedR := do
 def reduceR (spec : VerifierSpec) (statement : List Nat) : RecM ReducedR := do
   let (scalars, hashes, publicRoots) ← readPublicR g spec.reads statement
   let (_, witnessRoot) ← nextRootR g
+  let witnessOod ← inputR g 24
   let (alpha, gamma) ← samplePairR g
   let (_, quotientRoot) ← nextRootR g
+  let quotientOod ← inputR g 24
   let t ← sampleR g
-  let head : HeadR := ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, alpha, gamma, t⟩
+  let head : HeadR :=
+      ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, witnessOod, quotientOod, alpha, gamma, t⟩
   match spec.fold with
   | .values => reduceValuesR g spec head
   | .block => reduceBlockR g spec head

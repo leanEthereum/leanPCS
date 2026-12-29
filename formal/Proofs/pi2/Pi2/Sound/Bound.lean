@@ -19,8 +19,8 @@ namespace Pi2.Sound
 open Spec Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2Bound pi2RoundError)
 
-/-- π2's round error is `(2^29 + 2^15) / 2^192`. -/
-theorem roundError_ge (fold : Fold) : (2 ^ 29 + 2 ^ 15) / 2 ^ 192 ≤ pi2RoundError fold := by
+/-- π2's round error is `(2^29 + 2^18) / 2^192`. -/
+theorem roundError_ge (fold : Fold) : (2 ^ 29 + 2 ^ 18) / 2 ^ 192 ≤ pi2RoundError fold := by
   cases fold <;> norm_num [pi2RoundError]
 
 -- The bound's constants are powers of two past the default exponent threshold (256).

@@ -9,8 +9,9 @@ public import PcsUse.Cost
 # The reporting prover's calls
 
 The deployed prover reporting its degenerate runs (`deployedF`) makes the honest prover's calls (the index's, `W`'s
-and `T`'s commitments, the chain, the verifier's reduction, the three openings) and two more computations: the
-verifier's runs on `W`'s and `T`'s openings (`openBad`). Its draws cost nothing.
+and `T`'s commitments, the chain, the verifier's reduction, the three openings) and four more computations: the
+out-of-domain points of `W`'s and `T`'s roots (`oodBad`) and the verifier's runs on `W`'s and `T`'s openings
+(`openBad`). Its draws cost nothing.
 
 * **`deployedF_cost`**: for a well-formed statement (its label one block), at most `2^33` calls of `π`, `π⁻¹`
   (about `2^32.37`), from leanPCS's counts at `2^24`, `2^26` and `2^28` words (`PcsUse.Cost`);
@@ -45,7 +46,7 @@ section Pieces
 abbrev shakeR : List UInt8 → Rpm.Comp Digest320 := Spec.LeanPcs.shake256_320With Rpm.queryPermutation
 
 theorem commitHR_cost (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
-    (LeanPcs.Prover.commitH shakeR shape words).QueryCostAtMost Rpm.permutationCallCost
+    (LeanPcs.Prover.commitH shakeR Rpm.queryPermutation shape words).QueryCostAtMost Rpm.permutationCallCost
       (commitCost shape) := by
   rw [Rpm.queryCostAtMost_permutationCallCost_iff,
     LeanPcs.Prover.commitH_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
@@ -60,6 +61,16 @@ theorem proveHR_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Prover
     LeanPcs.Prover.proveH_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
       (fun x f ↦ Rpm.toOracleComp_bind x f)]
   exact Calls.proveH_cost' PcsUse.hashCost_toOracleComp hv c z _
+
+theorem oodBadR_cost {shape : Spec.LeanPcs.Shape} (c : Prover.Committed shape) :
+    (oodBad Rpm.queryPermutation c).QueryCostAtMost Rpm.permutationCallCost shape.n := by
+  unfold oodBad
+  rw [← Nat.add_zero shape.n]
+  refine cost_bind ?_ fun _ ↦ cost_pure _ 0
+  rw [Rpm.queryCostAtMost_permutationCallCost_iff,
+    LeanPcs.Natural.oodPointWith_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
+      (fun x f ↦ Rpm.toOracleComp_bind x f)]
+  exact LeanPcs.Zk.Calls.oodPointWith_cost PcsUse.hashCost_toOracleComp _ _
 
 theorem openBadR_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) {k : Nat} (c : Prover.Committed shape)
     (point : Vector E shape.n) (dataPoint : Vector E k) (proof : Spec.Bytes) :
@@ -101,11 +112,11 @@ theorem deployedTTbl_cost (mv : Nat) (data : TData) :
 
 /-! ## The reporting prover -/
 
-/-- **The reporting prover's budget** at `2^n` index words: the three commitments, the chain (`1 + 1 + 1`), the
-reduction (`5`), the three openings and the verifier's runs on two of them. -/
+/-- **The reporting prover's budget** at `2^n` index words: the three commitments, `W`'s and `T`'s out-of-domain
+points, the chain (`1 + 1 + 1`), the reduction (`5`), the three openings and the verifier's runs on two of them. -/
 def reportBudget (n : Nat) : Nat :=
-  commitCost ⟨n, Spec.Frame.logInvRate⟩ + commitCost ⟨n + 2, Spec.Frame.logInvRate⟩ + 1 + 1 +
-    commitCost ⟨n + 4, Spec.Frame.logInvRate⟩ + 1 + 5 +
+  commitCost ⟨n, Spec.Frame.logInvRate⟩ + commitCost ⟨n + 2, Spec.Frame.logInvRate⟩ + (n + 2) + 1 + 1 +
+    commitCost ⟨n + 4, Spec.Frame.logInvRate⟩ + (n + 4) + 1 + 5 +
     openCost grindTries ⟨n + 2, Spec.Frame.logInvRate⟩ + foldsCost ⟨n + 2, Spec.Frame.logInvRate⟩ +
     openCost grindTries ⟨n, Spec.Frame.logInvRate⟩ + openCost grindTries ⟨n + 4, Spec.Frame.logInvRate⟩ +
     foldsCost ⟨n + 4, Spec.Frame.logInvRate⟩
@@ -133,6 +144,8 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
   rcases wc with _ | wc
   · exact cost_pure _ _
   dsimp only
+  refine cost_bind_le (a := index.vars + 2) (cost_mono (oodBadR_cost _) le_rfl) (fun wBad ↦ ?_) (by omega)
+  refine cost_map _ ?_
   refine cost_bind_always_le (Completeness.initWith_cost _ (n := 128)
     (Membership.Soundness.length_label _ hwf).le) (Completeness.always_initWith _) (fun chain hch ↦ ?_) (by omega)
   refine cost_bind_always_le (Completeness.sampleWith_cost hch _ (n := 104) (by simp [LeanPcs.digestBytes_length]))
@@ -147,6 +160,8 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
   rcases tc with _ | tc
   · exact cost_pure _ _
   dsimp only
+  refine cost_bind_le (a := index.vars + 4) (cost_mono (oodBadR_cost _) le_rfl) (fun tBad ↦ ?_) (by omega)
+  refine cost_map _ ?_
   refine cost_bind_le (Completeness.sampleWith_cost hp _ (n := 104) (by simp [LeanPcs.digestBytes_length]))
     (fun q ↦ ?_) (by omega)
   obtain ⟨s, _⟩ := q

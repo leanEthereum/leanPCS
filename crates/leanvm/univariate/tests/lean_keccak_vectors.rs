@@ -8,9 +8,10 @@
 //!
 //! `KECCAK_VECTORS_OUT=$PWD/keccak_vectors.txt cargo test --release -p leanvm_univariate --test lean_keccak_vectors -- --ignored --nocapture`
 //!
-//! Each verifier vector carries the contract's setup: `SETUPROOTS <f>` the setup commitment it binds
-//! (`SetupRoots::REFERENCE`, or for a real proof its own `F`: the root), `CONTRACTIV`
-//! `contract::contract_iv(shape, KECCAK_REC4, program_iv, roots)`. A real proof's vector carries the contract's
+//! Each verifier vector carries the contract's setup: `SETUPROOTS <f> <ood>` the setup commitment it binds
+//! (`SetupRoots::REFERENCE`, or for a real proof its own `F`: the root, then the out-of-domain answer as an element),
+//! `CONTRACTIV` `contract::contract_iv(shape, KECCAK_REC4, program_iv, roots)`; an accepted run also `OODS 2 <C1>
+//! <C2>`, the commitments' out-of-domain answers the verifier read. A real proof's vector carries the contract's
 //! claims (`PCSCLAIM <hex>`, the vector file's `claim` lines: the EIP draft's leanPCS claims, `crates/pcs_claim`),
 //! which the Lean verifier's claims must equal byte for byte. Terminal vectors are one line each:
 //!
@@ -42,6 +43,7 @@ use leanvm_univariate::{KECCAK_REC4, Opening, Shape, Variant, reduce};
 /// What the verifier leaves, as the vectors print it.
 struct Reduced {
     relations: usize,
+    oods: [E; 2],
     stack_vars: Vec<(Commitment, usize)>,
     openings: Vec<(Commitment, Opening<E>)>,
 }
@@ -152,6 +154,7 @@ fn run(config: &Config, iv: &Iv, public: &[u8; 32], stream: &[u8]) -> Run {
         std::array::from_fn(|k| E::new(u64::from_be_bytes(public[8 * k..8 * k + 8].try_into().unwrap()), 0, 0));
     let reduced = reduce(&config.shape, words, &mut channel, VARIANT).map(|r| Reduced {
         relations: r.relations,
+        oods: r.oods,
         stack_vars: r.stack_vars,
         openings: r.openings,
     });
@@ -273,7 +276,13 @@ impl Writer {
         )
         .unwrap();
         writeln!(out, "PROGRAMIV {}", hex(&config.program_iv)).unwrap();
-        writeln!(out, "SETUPROOTS {}", hex(&config.roots.f)).unwrap();
+        writeln!(
+            out,
+            "SETUPROOTS {} {}",
+            hex(&config.roots.f),
+            element(config.roots.f_ood)
+        )
+        .unwrap();
         writeln!(out, "CONTRACTIV {}", hex(&config.contract_iv())).unwrap();
         let counts: Vec<String> = (0..6)
             .filter(|k| 4 * k + 4 <= stream.len())
@@ -293,6 +302,7 @@ impl Writer {
         writeln!(out, "ACCEPT {}", r.accepts() as u8).unwrap();
         if let Ok(reduced) = &r.result {
             writeln!(out, "RELATIONS {}", reduced.relations).unwrap();
+            writeln!(out, "OODS {}", elements(&reduced.oods)).unwrap();
             let mut vars = format!("STACKVARS {}", reduced.stack_vars.len());
             for (commitment, v) in &reduced.stack_vars {
                 write!(vars, " {commitment:?} {v}").unwrap();

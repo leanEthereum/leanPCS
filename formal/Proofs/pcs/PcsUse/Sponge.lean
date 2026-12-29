@@ -9,7 +9,7 @@ public import PcsUse.Run
 `PcsUse.fresh_le` reads the hash answers a transcript holds (`answersOf`,
 `LeanPcs.pcsEvaluations`: the messages whose whole sponge path the transcript holds as a chain of
 fresh forward queries from the initial state). A hash computed inside the game over the model's `π`
-(`LeanPcs.pcsHashWith Security.Rpm.queryPermutation x`, so SHAKE256-320 and the chain's hash) puts its sponge run
+(`LeanPcs.pcsHashWith Security.Rpm.queryPermutation x`, so Keccak-256 and SHAKE256-320) puts its sponge run
 in the transcript (`always_recorded_pcsHashWith`); the run is a chain of the replay, and its result
 the transcript's answer at `x` (`mem_pcsEvaluations_of_run`, `answersOf_of_run`), unless a fresh
 answer of `π` or `π⁻¹` repeats a capacity: the initial state's, an earlier edge's, or its query's
@@ -21,10 +21,14 @@ answer of `π` or `π⁻¹` repeats a capacity: the initial state's, an earlier 
 * `Always c P`: every path of the computation `c` ends in a value with `P`; recording composes
   (`always_recorded_bind`), and a game's probability reads `P` off every outcome
   (`Pr_run_le_of_always`), an event decided by its first part off that part (`Pr_bind_le_prefix`).
-  SHAKE256-320 computed in a game is a sponge run of its transcript (`always_recorded_shake256_320With`).
-* Collisions (`collisionBad`, `collision_inj`): two SHAKE256-320 runs of a transcript with one result are of one
-  input (`shake_eq_of_runs`), unless a new SHAKE256-320 answer equals an earlier one of another message (`shakeBad`,
-  through `fresh_le`: `shakeCollision_le`, `Q · Q / 2^320 + Q² / 2^508`).
+  Keccak-256 and SHAKE256-320 computed in a game are sponge runs of its transcript
+  (`always_recorded_keccak256With`, `always_recorded_shake256_320With`).
+* Collisions (`collisionBad`, `collision_inj`): two Keccak-256 runs of a transcript with one result are of one input
+  (`keccak_eq_of_runs`), unless a new Keccak-256 answer agrees on its first 256 bits with an earlier
+  one of another message (`keccakBad`, through `fresh_le`: `keccakCollision_le`,
+  `Q · Q · 2^64 / 2^320 + Q² / 2^508`); two SHAKE256-320 runs with one result are of one input
+  (`shake_eq_of_runs`), unless a new SHAKE256-320 answer equals an earlier one of another message (`shakeBad`:
+  `shakeCollision_le`, `Q · Q / 2^320 + Q² / 2^508`).
 -/
 
 @[expose] public section
@@ -397,6 +401,11 @@ theorem always_true {α : Type} : ∀ c : Rpm.Comp α, Always c fun _ ↦ True
   | .pure _ => trivial
   | .query _ k => fun r ↦ always_true (k r)
 
+/-- Keccak-256 computed in a game returns 32 bytes on every path. -/
+theorem always_keccak256With_length (d : Spec.Bytes) :
+    Always (Spec.keccak256With Rpm.queryPermutation d) fun h ↦ h.length = 32 :=
+  always_map ((always_true _).mono fun d _ ↦ LeanPcs.Protocol.KeccakHash.digestBytes_length d)
+
 /-- **A recorded sequence**: what the first part's record satisfies, the second's continues. -/
 theorem always_recorded_bind {α β : Type} {P : α × Rpm.Log → Prop} {Q : β × Rpm.Log → Prop}
     {c : Rpm.Comp α} {f : α → Rpm.Comp β} (h : Always (recorded c) P)
@@ -502,6 +511,15 @@ theorem always_recorded_pcsHashWith (x : Bytes) :
         p.1 = pcsKit.digest.symm t.1.1 := by
   rw [pcsHashWith_eq_kit, SpongeKit.hashWith, Common.spongeWith, recorded_map, recorded_map]
   exact always_map (always_map ((always_recorded_absorbAll _ _).mono fun p hp ↦ ⟨p.1, hp, rfl⟩))
+
+/-- **Keccak-256 computed in a game over the model's `π` is a sponge run of its transcript**: the
+run of its input with the suffix byte `0x01`, its result the first 256 bits of the run's end. -/
+theorem always_recorded_keccak256With (x : Bytes) :
+    Always (recorded (keccak256With Rpm.queryPermutation x)) fun p ↦
+      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag])) t ∧
+        p.1 = truncate256 (pcsKit.digest.symm t.1.1) := by
+  rw [← pcsHashWith_keccak, recorded_map]
+  exact always_map ((always_recorded_pcsHashWith _).mono fun _ ⟨t, ht, he⟩ ↦ ⟨t, ht, by rw [he]⟩)
 
 /-- **SHAKE256-320 computed in a game over the model's `π` is a sponge run of its transcript**: the
 run of its input with the suffix byte `0x1F`, its result the run end's digest part. -/
@@ -781,7 +799,50 @@ theorem capBad_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
   simp only [bind_pure] at hle
   exact hle.trans (prEvent_detRun_capBad_le hA)
 
-/-! ## Collisions -/
+/-! ## Keccak-256 collisions -/
+
+/-- A message of Keccak-256: with the suffix byte `0x01`. -/
+def IsKeccakMsg (m : Bytes) : Prop := m.getLast? = some keccakTag
+
+/-- **The collisions' bad set**: a new Keccak-256 answer whose first 256 bits are those of an
+earlier Keccak-256 answer to another message. -/
+def keccakBad : BadSet := fun L m d ↦
+  IsKeccakMsg m ∧ ∃ p ∈ L, p.1 ≠ m ∧ IsKeccakMsg p.1 ∧ truncate256 p.2 = truncate256 d
+
+/-- A digest with given first 256 bits: `2^64` of them. -/
+theorem card_truncate256_le (h : Digest256) [Fintype {d : Digest320 // truncate256 d = h}] :
+    Fintype.card {d : Digest320 // truncate256 d = h} ≤ 2 ^ 64 := by
+  refine (Fintype.card_le_of_injective (fun d : {d : Digest320 // truncate256 d = h} ↦
+    (d.1 : Vector UInt64 5)[4]) fun a b hab ↦ Subtype.ext ?_).trans
+    (le_of_eq Rom.card_uint64)
+  have ha := a.2
+  have hb := b.2
+  refine Vector.ext fun i hi ↦ ?_
+  have h4 : a.1[4] = b.1[4] := hab
+  have hab' : truncate256 a.1 = truncate256 b.1 := ha.trans hb.symm
+  simp only [truncate256, Vector.mk.injEq, Array.mk.injEq, List.cons.injEq] at hab'
+  interval_cases i <;> simp_all
+
+/-- **The collisions' bad set has at most `2^64` digests for each evaluation before.** -/
+theorem card_keccakBad_le (L : Evals) (m : Bytes) [Fintype {d // keccakBad L m d}] :
+    Fintype.card {d // keccakBad L m d} ≤ L.length * 2 ^ 64 := by
+  classical
+  let fib : Bytes × Digest320 → Finset Digest320 := fun p ↦
+    Finset.univ.filter fun d ↦ truncate256 d = truncate256 p.2
+  have hsub : Finset.univ.filter (keccakBad L m) ⊆ L.toFinset.biUnion fib := fun d hd ↦ by
+    obtain ⟨-, p, hp, -, -, ht⟩ := (Finset.mem_filter.mp hd).2
+    exact Finset.mem_biUnion.mpr ⟨p, List.mem_toFinset.mpr hp,
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, ht.symm⟩⟩
+  calc Fintype.card {d // keccakBad L m d}
+      = (Finset.univ.filter (keccakBad L m)).card := Fintype.card_subtype _
+    _ ≤ (L.toFinset.biUnion fib).card := Finset.card_le_card hsub
+    _ ≤ ∑ p ∈ L.toFinset, (fib p).card := Finset.card_biUnion_le
+    _ ≤ ∑ _p ∈ L.toFinset, 2 ^ 64 := Finset.sum_le_sum fun p _ ↦ by
+        rw [← Fintype.card_subtype]
+        exact card_truncate256_le _
+    _ ≤ L.length * 2 ^ 64 := by
+        rw [Finset.sum_const, smul_eq_mul]
+        exact Nat.mul_le_mul_right _ (List.toFinset_card_le _)
 
 /-- The transcript's evaluations before any query: none. -/
 theorem pcsEvaluations_nil : pcsEvaluations [] = [] := by
@@ -850,6 +911,38 @@ theorem collision_inj {α : Type} {P : Bytes → Prop} {f : Digest320 → α} {T
   · subst heq
     exact hne (eq_of_born_same hkT hk0 hk1 hk0' hk1')
   · exact key (Ne.symm hne) hk' hk hdd.symm ha' ha hgt hkT hk1' hk0 hk1
+
+/-- **Without a new answer in the collisions' bad set or a changed answer, two Keccak-256
+evaluations of a transcript with the same first 256 bits are of one message.** -/
+theorem keccak_inj {T : PermutationTranscript} (hT : ¬ FreshBad keccakBad T) {m m' : Bytes}
+    {d d' : Digest320} (hm : (m, d) ∈ pcsEvaluations T) (hm' : (m', d') ∈ pcsEvaluations T)
+    (hk : IsKeccakMsg m) (hk' : IsKeccakMsg m') (hdd : truncate256 d = truncate256 d') :
+    m = m' :=
+  collision_inj (P := IsKeccakMsg) (f := truncate256) hT hm hm' hk hk' hdd
+
+open Classical in
+/-- **Keccak-256 collisions among the transcript's evaluations, in the random-permutation model**:
+in a recorded game of at most `Q` calls, a new Keccak-256 answer agrees on its first 256 bits with
+an earlier one of another message, or an answer changes, with probability at most
+`Q · Q · 2^64 / 2^320 + Q² / 2^508`. -/
+theorem keccakCollision_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
+    (hG : G.QueryCostAtMost Rpm.permutationCallCost Q) :
+    Rpm.Pr (Rpm.run (recorded G)) (fun p ↦ FreshBad keccakBad (commitQueries p.2)) ≤
+      (Q : ℚ) * ((Q * 2 ^ 64 : ℕ) : ℚ) / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 :=
+  fresh_le G hG keccakBad fun L m hL ↦
+    (card_keccakBad_le L m).trans (Nat.mul_le_mul_right _ hL.le)
+
+/-- **Keccak-256 computed twice in a game, with one result, is computed on one input**, unless the
+transcript has a bad step, a new Keccak-256 answer colliding with an earlier one, or a changed
+answer. -/
+theorem keccak_eq_of_runs {T : PermutationTranscript} (hcap : ¬ CapBad T)
+    (hT : ¬ FreshBad keccakBad T) {x x' : Bytes} {t t' : SpSt}
+    (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag])) t)
+    (hrun' : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x' ++ [keccakTag])) t')
+    (heq : truncate256 (pcsKit.digest.symm t.1.1) = truncate256 (pcsKit.digest.symm t'.1.1)) :
+    x = x' :=
+  List.append_cancel_right (keccak_inj hT (mem_pcsEvaluations_of_run hcap hrun)
+    (mem_pcsEvaluations_of_run hcap hrun') (by simp [IsKeccakMsg]) (by simp [IsKeccakMsg]) heq)
 
 /-! ## SHAKE256-320 collisions -/
 

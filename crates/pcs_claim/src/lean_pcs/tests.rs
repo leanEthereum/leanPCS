@@ -92,6 +92,9 @@ fn changed_openings_are_rejected() {
     other.point[3] += F192::ONE;
     assert!(!verify(&other.encode(), &proof), "another point");
     let mut other = claim.clone();
+    other.ood += F192::ONE;
+    assert!(!verify(&other.encode(), &proof), "another out-of-domain answer");
+    let mut other = claim.clone();
     other.root[39] ^= 1;
     assert!(!verify(&other.encode(), &proof), "another root");
     // A false claim, proven by the honest prover's steps, is rejected.
@@ -100,7 +103,7 @@ fn changed_openings_are_rejected() {
     assert!(!verify(&false_claim.encode(), &proof));
 }
 
-/// The claim's bytes round-trip, its length is `66 + 24 n`, its payload is as specified.
+/// The claim's bytes round-trip, its length is `90 + 24 n`, its out-of-domain point and its payload are as specified.
 #[test]
 fn claims_and_payloads() {
     let n = 16;
@@ -109,10 +112,10 @@ fn claims_and_payloads() {
     let claim = commitment.claim(point(n, 2), F192::new(1, 2, 3));
     let bytes = claim.encode();
     assert_eq!(bytes.len(), claim_len(n));
-    assert_eq!(bytes.len(), 66 + 24 * n);
+    assert_eq!(bytes.len(), 90 + 24 * n);
     assert_eq!(&bytes[..2], &[VERSION, n as u8]);
     assert_eq!(&bytes[2..42], &claim.root);
-    assert_eq!(bytes[42..66], crate::element_bytes(claim.point[0]));
+    assert_eq!(bytes[42..66], crate::element_bytes(claim.ood));
     assert_eq!(PcsClaim::decode(&bytes), Some(claim.clone()));
     assert_eq!(PcsClaim::of_words(&claim.words()), claim);
     assert_eq!(PcsClaim::decode(&bytes[1..]), None);
@@ -126,10 +129,19 @@ fn claims_and_payloads() {
     let mut tagged = evm_link::wire::tag32(evm_link::wire::CLAIM_TAG).to_vec();
     tagged.extend(&bytes);
     assert_eq!(shake256_320(&tagged), evm_link::wire::claim_hash(&bytes));
-    // Level 0 in the unique-decoding regime: 345 queries at every size.
-    assert_eq!(first_level_queries(24), 345);
-    assert_eq!(first_level_queries(26), 345);
-    assert_eq!(first_level_queries(28), 345);
+    // The out-of-domain point of leanPCS's pinned root (`lean_pcs_verifier`'s `hash.rs`).
+    let leaf = |b: u8| lean_pcs_verifier::shake256_320(&[b]).0;
+    let root = lean_pcs_verifier::shake256_320(&[leaf(0), leaf(1)].concat()).0;
+    assert_eq!(
+        crate::element_bytes(ood_point(1, &root)[0]),
+        [
+            0xa0, 0x46, 0x69, 0x45, 0xfb, 0xc0, 0x6c, 0xdd, 0x46, 0x46, 0x4a, 0x53, 0x9c, 0xe2, 0xcc, 0x13, 0x89, 0x90,
+            0x00, 0xba, 0x76, 0x24, 0x78, 0x7e
+        ]
+    );
+    assert_eq!(first_level_queries(24), 287);
+    assert_eq!(first_level_queries(26), 288);
+    assert_eq!(first_level_queries(28), 289);
 }
 
 /// leanPCS at the membership proof's three sizes, `2^24`, `2^26` and `2^28` random words: accepted, and equal to
@@ -190,19 +202,21 @@ fn elements_are_the_low_24_bytes_of_the_evm_word() {
     assert_eq!(crate::element_of(&bytes), x);
 }
 
-/// Changing one word of f changes the root.
+/// Changing one word of f changes the root, and its out-of-domain answer.
 #[test]
-fn the_root_changes_with_any_word() {
+fn the_ood_answer_changes_with_any_word() {
     let f = words(16, 64, 4);
     let a = commit(f.clone(), false);
     let mut g = f;
     g[12345] = F64(g[12345].0 ^ 1);
     let b = commit(g, false);
     assert_ne!(a.root, b.root);
+    assert_ne!(a.ood, b.ood);
+    assert_eq!(a.ood, naive(a.words(), &ood_point(16, &a.root)));
 }
 
-/// Interior all-zero lanes (as π2's `Q` has four slots of them), told as zero lanes and not encoded: the root and every
-/// proof, borrowed or owned, from the kept codeword or encoded again, from moved or
+/// Interior all-zero lanes (as π2's `Q` has four slots of them), told as zero lanes and not encoded: the root, the
+/// out-of-domain answer and every proof, borrowed or owned, from the kept codeword or encoded again, from moved or
 /// fresh words, are leanPCS's own prover's on the whole stack.
 #[test]
 fn zero_lanes_left_out_change_no_proof() {
@@ -238,7 +252,7 @@ fn zero_lanes_left_out_change_no_proof() {
 
 /// Lanes told as runs of rows in each period (`LaneShape::Sparse`, as the membership proof's `T` and `W` have them),
 /// zero and dense lanes, a codeword not kept encoded in parts, and the words taken apart from the commitment and given
-/// back for the opening: the root and the proof are leanPCS's own prover's on the whole
+/// back for the opening: the root, the out-of-domain answer and the proof are leanPCS's own prover's on the whole
 /// stack.
 #[test]
 fn run_shaped_lanes_parts_and_words_apart_change_no_proof() {

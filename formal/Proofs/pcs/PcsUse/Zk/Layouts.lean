@@ -26,19 +26,21 @@ to stand for `W`'s and for `T`'s layout (`WLayoutReq`, `TLayoutReq`); `Membershi
     `N`'s masks vanish under the constants' weights `e_P ⊗ e_B`).
   - `existsHiding`, `existsData`, `hides_of_good`: some point hides the data, and at a hiding
     point the data takes any value; good challenges are at hiding points.
-  - `cancel`: the two stages, (N1′), (N3′), (K2′) for `T`, given `good`.
+  - `existsOodMask`: stage 3 alone (`ν ⊗ G ⊗ κ`, (N4), (N5′)) sets the out-of-domain answer.
+  - `cancel`: the three stages, (N1′), (N3′), (N5′), (K2′) for `T`, given `good`.
   - `moveBlock`: stage 2 with one more query, the unopened leaf, sets `rowBlock` of its row: 17
     words of lanes whose masks are short runs, outside the dense partner groups `D` from which
     stage 2's basis lanes are chosen (`W`: 32 data lanes; `T`: the 21 data lanes at `a = 0` and
     the 6 partner lanes of `S` at `a = 1`).
-  - `freeRows`, `firstMessage`: masks of no data give `2^1088` distinct rows at a leaf, and, at a
-    point that hides the data, any coefficient of `X²` of the first round message (masks in the half
-    `h = 1` of a partner lane of `D`).
+  - `freeRows`, `firstMessage`: masks of no data give `2^1088` distinct rows at a leaf, and any
+    constant coefficient of the first round message, the out-of-domain answer kept, at the
+    out-of-domain points the layout admits (`oodOk`: all for `W`; for `T` those that read the
+    `κ`-masks, `eKap(z₂₀, z₂₁) ≠ 0`, which its good challenges require: `oodOk_of_good`).
 * **`ZkLayoutM2`**: two planted leaves are equal with probability at most `m2Error = 2^-200`.
 * **`ZkLayoutRare`**: the ideal opening's challenges are not `good` with probability at most
-  `goodError`, and are in `LeafOpen` with at most `goodError` too: the bad set of
-  `docs/membership.md` §6.4 (`α_0, α_1, α_2 ∉ K`, (N2) and the separating points'
-  distinctness conditions), `15 · 2^-192` (`MembershipErrors`).
+  `goodError`, and are in `LeafOpen` with at most `goodError + leafError`: the bad set of
+  `docs/membership.md` §6.4 (`α_0, α_1, α_2 ∉ K`, (N2), (N4) and the separating points'
+  distinctness conditions), at most about `2^-185.9`, the leaves' `2^-156` (`MembershipErrors`).
 
 **`T`'s first sponge block.** The proof here, leanPCS's, runs its Merkle hybrid
 after the indifferentiability transfer, in the random-oracle model where a leaf's
@@ -127,19 +129,20 @@ structure IsTLayout (L : ZkLayout) : Prop where
       tTable tKernel (tDataOf data.toArray) (tMaskWords tKernel masks.toArray)
   point : ∀ p : Vector E tDataVars, (L.point p).toList = tEmbedPoint p.toList
 
-/-- **The bad challenges' bound of a membership layout**: `goodError ≤ 2^-188` (`W`'s and `T`'s
-leanPCS's, `15 · 2^-192`). -/
+/-- **The bad challenges' bounds of a membership layout**: `goodError ≤ 2^-185` and
+`leafError ≤ 2^-155` (`W`'s `69 · 2^-192 + 2^-246`, `T`'s with the `κ`-masks' `2 · 2^-192`; the leaves' lanes
+`2^-156`). -/
 def MembershipErrors (L : ZkLayout) : Prop :=
-  L.goodError ≤ 1 / 2 ^ 188
+  L.goodError ≤ 1 / 2 ^ 185 ∧ L.leafError ≤ 1 / 2 ^ 155
 
 /-- **What `W`'s layout must satisfy** (Lemma 3′): a `ZkLayout` of `W`'s deployed layout, with the
-facts of the proof and the bad challenges' bound. -/
+facts of the proof and the bad challenges' bounds. -/
 def WLayoutReq (L : ZkLayout) : Prop :=
   IsWLayout L ∧ ZkLayoutFacts L ∧
     ZkLayoutM2 L ∧ ZkLayoutRare L ∧ MembershipErrors L
 
 /-- **What `T`'s layout must satisfy** (Lemma 6′, masks at `r = 9`): a `ZkLayout` of `T`'s
-deployed layout, with the facts of the proof and the bad challenges' bound. -/
+deployed layout, with the facts of the proof and the bad challenges' bounds. -/
 def TLayoutReq (L : ZkLayout) : Prop :=
   IsTLayout L ∧ ZkLayoutFacts L ∧
     ZkLayoutM2 L ∧ ZkLayoutRare L ∧ MembershipErrors L
@@ -147,13 +150,14 @@ def TLayoutReq (L : ZkLayout) : Prop :=
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **A layout's bound under the membership bounds**: `zkBound Q` is at most
-`2^-187 + (Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/
+`2^-154 + (Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/
 theorem zkBound_le_of_errors {L : ZkLayout} (h : MembershipErrors L) (Q : Nat) :
     zkBound L Q ≤
-      1 / 2 ^ 187 + (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508) := by
+      1 / 2 ^ 154 + (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508) := by
   unfold zkBound
-  have h1 : L.goodError ≤ 1 / 2 ^ 188 := h
-  have : (2 : Rat) / 2 ^ 188 = 1 / 2 ^ 187 := by norm_num
+  have h1 := h.1
+  have h2 := h.2
+  have : (2 : Rat) / 2 ^ 185 + 1 / 2 ^ 155 ≤ 1 / 2 ^ 154 := by norm_num
   linarith
 
 end LeanPcs.Zk.Masked

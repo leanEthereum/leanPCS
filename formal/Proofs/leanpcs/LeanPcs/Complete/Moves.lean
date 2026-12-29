@@ -74,10 +74,10 @@ theorem moves_whirLevels (hB : Spec.Verifier.Whir.queryGrindingBits ≤ B) (logN
 bits. -/
 theorem moves_verifyWhir (hB : Spec.Verifier.Whir.queryGrindingBits ≤ B) (levels : List Level)
     (hq : ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) (n : ℕ) (point : List E)
-    (value : E) :
+    (value : E) (oodPoint : List E) (oodValue : E) :
     Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)
-      (Spec.LeanPcs.verifyWhir levels n point value) :=
-  moves_whirLevels hB _ _ _ _ _ hq _
+      (Spec.LeanPcs.verifyWhir levels n point value oodPoint oodValue) :=
+  Moves.seq' Moves.sampleE fun _ _ ↦ moves_whirLevels hB _ _ _ _ _ hq _
 
 end LeanPcs.Complete
 

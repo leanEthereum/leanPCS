@@ -41,8 +41,7 @@ opening's parts, in the order the verifier runs:
 * the tail rounds (`tailSpec`);
 * the final level (`FinalOK`, `finalTailSpec`);
 * the starting relation (`levelPre_zero`);
-* the ladder, the trace and the opening's starting relation (`LadderOK`, `traceGood`,
-  `OpeningPre`).
+* the ladder, the trace and the batching step (`LadderOK`, `traceGood`, `card_batch_bad_le`).
 -/
 
 namespace LeanPcs.Protocol.Whir.Sound
@@ -1038,7 +1037,7 @@ theorem escRet_mid_ood_le (hκ : P.κ = P'.ℓ + P'.κ) (gap : P'.n * P'.deg < P
   · rw [eOod]
     gcongr
     exact (card_oodSep_bad_le P' hκ Q').trans
-      (Nat.mul_le_mul_right _ (Nat.choose_le_choose 2 (card_tlist_le_listBound _ _ _ _ gap)))
+      (Nat.mul_le_mul_right _ (Nat.choose_le_choose 2 (card_tlist_le_jl _ _ _ _ gap)))
 
 open Classical in
 /-- **The query group's escape** is at most `eQuery`. -/
@@ -1101,7 +1100,7 @@ theorem card_mid_lambda_le (hκ : P.κ = P'.ℓ + P'.κ) (gap : P'.n * P'.deg < 
   have hb := fun lam ↦ batchedOf_eq P i cs hS rounds hr qs hqs lam
   refine (card_le_card fun lam hlam ↦ ?_).trans ((card_lambda_bad_le P P' hκ _ (runW w ℓ₀ s)
     s.claim z y (cOf P i cs rounds) (nextBn i P P' hκ B rounds cs) qs
-    hqs hQ).trans (by rw [mul_comm]; exact Nat.mul_le_mul_left _ (card_tlist_le_listBound _ _ _ _ gap)))
+    hqs hQ).trans (by rw [mul_comm]; exact Nat.mul_le_mul_left _ (card_tlist_le_jl _ _ _ _ gap)))
   simp only [mem_filter, mem_univ, true_and] at hlam ⊢
   by_contra hno
   refine hlam ⟨?_, hS', hlen⟩
@@ -1951,7 +1950,7 @@ theorem levelPre_zero {μ R : ℕ} (P₀ : LevelCode) (hκ : P₀.κ = μ - lane
 end
 
 /-!
-## The ladder, the trace and the opening
+## The ladder, the trace and the stacked opening
 
 For the ladder of levels `config = derive_config(μ, R)` (`Spec.Verifier.Whir.ladder`) and a
 code per level (`codes i`: message variables `κ_i` after its folds, rate, folds, threshold):
@@ -1960,9 +1959,12 @@ code per level (`codes i`: message variables `κ_i` after its folds, rate, folds
   within `εmax` after their grinds (`MidOK`, `FinalOK`).
 * `WhirTrace`, `traceGood`: each level's fold rounds' challenges, then the final polynomial's
   coefficients; a trace is good when the final polynomial's descent is (`FinGood`).
-* `ShapeOK₀`, `OpeningPre`: the opening's starting relation: the level-0 commitment is the history's
-  only one, of `2^(μ−6+R)` leaves of `2^6` words, and every bad candidate of its word at the
-  threshold `A₀` violates the claim.
+* `WhirPre`: the level-0 commitment is the history's only one, of level 0's shape, and every bad
+  candidate of its word at level 0's threshold violates `(w, t)`.
+* `StackedPre`: every bad candidate violates one of the stack claims; `batch_iff`,
+  `card_batch_bad_le`: **the batching step**, at most `(J − 1)·|C|` challenges let a stack of a
+  finite set `C` satisfy the batched claim when every member violates one of the claims, the
+  escape `eBatch J L₀ = (J − 1)·L₀/|E|`, `L₀` a bound on the candidates.
 -/
 
 section
@@ -2007,19 +2009,70 @@ def traceGood (codes : ℕ → LevelCode) :
       rounds.length = (codes i).ℓ ∧
         traceGood codes (i + 1) (nextPred i (codes i) (codes (i + 1)) h B rounds) rest cs
 
-/-! ### The opening in the lanes' form -/
+/-! ### The opening -/
+
+/-- WHIR's starting relation, relativised to the bad stacks `Bad`: the level-0 commitment is the
+history's only one, of level 0's shape, and every bad candidate of its word violates `(w, t)`. -/
+def WhirPre (μ R : ℕ) (P₀ : LevelCode) (w : List E → E) (t : E) (Bad : Column μ → Prop)
+    (cs : List (ℕ × ℕ × Word)) : Prop :=
+  ShapeOK 0 P₀ cs ∧ cs.length = 1 ∧
+    ∀ q ∈ Candidates μ R P₀.A (wordOf cs 0), Bad q → ¬ StackClaim.Holds μ (w, t) q
+
+/-! ### The stacked opening -/
+
+/-- `dot (powersFrom acc ρ J) (l.map f)` is `Σ_t acc ρ^t f(l_t)`. -/
+theorem dot_powersFrom_map {α : Type*} (ρ : E) (f : α → E) :
+    ∀ (l : List α) (acc : E), dot (powersFrom acc ρ l.length) (l.map f) =
+      ∑ k : Fin l.length, acc * ρ ^ (k : ℕ) * f l[k]
+  | [], acc => by simp [dot, powersFrom]
+  | x :: l, acc => by
+    have ih := dot_powersFrom_map ρ f l (acc * ρ)
+    rw [dot, List.foldl_add_eq_add_sum, zero_add] at ih ⊢
+    simp only [List.length_cons, powersFrom, List.map_cons, List.zipWith_cons_cons,
+      List.sum_cons, ih, Fin.sum_univ_succ, Fin.val_zero, pow_zero, mul_one, Fin.val_succ]
+    exact congrArg₂ (· + ·) (by simp) (Finset.sum_congr rfl fun k _ ↦ by
+      simp only [Fin.getElem_fin, Fin.val_succ, List.getElem_cons_succ]; ring)
+
+/-- `dot (powers ρ J) (l.map f)` is `Σ_t ρ^t f(l_t)`. -/
+theorem dot_powers_map {α : Type*} (ρ : E) (f : α → E) (l : List α) :
+    dot (powers ρ l.length) (l.map f) = ∑ k : Fin l.length, ρ ^ (k : ℕ) * f l[k] := by
+  rw [powers, dot_powersFrom_map]
+  simp
+
+/-- The batched claim holds exactly when the discrepancies' power combination vanishes. -/
+theorem batch_iff {J N : ℕ} (A : Fin J → Fin N → E) (g : Fin N → E) (c : Fin J → E) (ρ : E) :
+    (∑ j : Fin N, (∑ k : Fin J, ρ ^ (k : ℕ) * A k j) * g j = ∑ k : Fin J, ρ ^ (k : ℕ) * c k) ↔
+      ∑ k : Fin J, ((∑ j : Fin N, A k j * g j) - c k) * ρ ^ (k : ℕ) = 0 := by
+  have h : ∑ k : Fin J, ((∑ j : Fin N, A k j * g j) - c k) * ρ ^ (k : ℕ) =
+      (∑ j : Fin N, (∑ k : Fin J, ρ ^ (k : ℕ) * A k j) * g j) -
+        ∑ k : Fin J, ρ ^ (k : ℕ) * c k := by
+    calc ∑ k : Fin J, ((∑ j : Fin N, A k j * g j) - c k) * ρ ^ (k : ℕ)
+        = ∑ k : Fin J, (∑ j : Fin N, A k j * g j) * ρ ^ (k : ℕ) -
+            ∑ k : Fin J, c k * ρ ^ (k : ℕ) := by
+          rw [← Finset.sum_sub_distrib]
+          exact Finset.sum_congr rfl fun k _ ↦ by ring
+      _ = _ := by
+          refine congrArg₂ (· - ·) ?_ (Finset.sum_congr rfl fun k _ ↦ by ring)
+          simp only [Finset.sum_mul]
+          rw [Finset.sum_comm]
+          exact Finset.sum_congr rfl fun j _ ↦ Finset.sum_congr rfl fun k _ ↦ by ring
+  rw [h, sub_eq_zero]
+
+/-- The batching challenge's escape: `(J − 1)·L₀ / |E|`. -/
+noncomputable def eBatch (J L₀ : ℕ) : ENNReal := (((J - 1) * L₀ : ℕ) : ENNReal) / Fintype.card E
 
 /-- The level-0 commitment is the history's only one: `2^(μ−6+R)` leaves of `2^6` words. -/
 def ShapeOK₀ (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
   cs.length = 1 ∧ ∃ W, cs[0]? = some (μ - laneBits + R, 2 ^ laneBits, W) ∧
     WellShaped (2 ^ laneBits) W
 
-/-- **The opening's starting relation**, relativised to the bad stacks `Bad`: the level-0
-commitment has the shape of `2^(μ−6+R)` leaves of `2^6` words, and every bad candidate at the
-threshold `A₀` violates the claim. -/
-def OpeningPre (μ R A₀ : ℕ) (claim : StackClaim) (Bad : Column μ → Prop)
+/-- The opening's pooled relation, relativised to the bad stacks `Bad`: the level-0 commitment has
+the right shape and every bad candidate at the threshold `A₀` violates at least one of the
+claims. -/
+def StackedPre (μ R A₀ : ℕ) (claims : List StackClaim) (Bad : Column μ → Prop)
     (cs : List (ℕ × ℕ × Word)) : Prop :=
-  ShapeOK₀ μ R cs ∧ ∀ q ∈ Candidates μ R A₀ (wordOf cs 0), Bad q → ¬ StackClaim.Holds μ claim q
+  ShapeOK₀ μ R cs ∧
+    ∀ q ∈ Candidates μ R A₀ (wordOf cs 0), Bad q → ∃ c ∈ claims, ¬ StackClaim.Holds μ c q
 
 /-- `ShapeOK₀` is level 0's shape. -/
 theorem shapeOK_of_shapeOK₀ {μ R : ℕ} {P₀ : LevelCode} (hκ₀ : P₀.κ = μ - laneBits)
@@ -2029,6 +2082,40 @@ theorem shapeOK_of_shapeOK₀ {μ R : ℕ} {P₀ : LevelCode} (hκ₀ : P₀.κ 
   refine ⟨W, by rw [hW, hκ₀, hR₀, wdOf, hℓ]; rfl, fun v ↦ ?_⟩
   rw [hWs v, wdOf, hℓ]
   rfl
+
+/-- The batched weight of multiaffine claims is multiaffine. -/
+theorem isMultiaffine_batched {μ : ℕ} (claims : List StackClaim)
+    (hcl : ∀ c ∈ claims, IsMultiaffine μ c.1) (ρ : E) :
+    IsMultiaffine μ fun point ↦ dot (powers ρ claims.length) (claims.map fun c ↦ c.1 point) := by
+  simp only [dot_powers_map]
+  exact IsMultiaffine.sum _ _ fun k _ ↦ (hcl _ (List.getElem_mem _)).const_mul _
+
+open Classical in
+/-- **The batching step**: at most `(J − 1)·|C|` challenges `ρ` let a stack of a finite set `C`
+satisfy the batched claim when every member of `C` violates one of the claims. -/
+theorem card_batch_bad_le {μ : ℕ} (claims : List StackClaim) (C : Set (Column μ)) (hC : C.Finite)
+    (hviol : ∀ q ∈ C, ∃ c ∈ claims, ¬ StackClaim.Holds μ c q) :
+    (univ.filter fun ρ : E ↦ ∃ q ∈ C, StackClaim.Holds μ (fun point ↦ dot (powers ρ claims.length)
+        (claims.map fun c ↦ c.1 point), dot (powers ρ claims.length) (claims.map (·.2))) q).card ≤
+      C.ncard * (claims.length - 1) := by
+  let d : Column μ → Fin claims.length → E := fun q k ↦
+    (∑ j : Fin (2 ^ μ), claims[k].1 (boolPoint μ j) * ofK (q.values.getD j 0)) - claims[k].2
+  have hhold : ∀ ρ q, StackClaim.Holds μ (fun point ↦ dot (powers ρ claims.length)
+      (claims.map fun c ↦ c.1 point), dot (powers ρ claims.length) (claims.map (·.2))) q ↔
+      ∑ k : Fin claims.length, d q k * ρ ^ (k : ℕ) = 0 := by
+    intro ρ q
+    simp only [StackClaim.Holds, dot_powers_map]
+    exact batch_iff (fun k j ↦ claims[k].1 (boolPoint μ j)) (fun j ↦ ofK (q.values.getD j 0))
+      (fun k ↦ claims[k].2) ρ
+  refine (card_le_card fun ρ hρ ↦ ?_).trans ((card_filter_exists_le hC.toFinset
+    (fun q ρ ↦ ∑ k : Fin claims.length, d q k * ρ ^ (k : ℕ) = 0) (N := claims.length - 1)
+    fun q hq ↦ ?_).trans (by rw [Set.ncard_eq_toFinset_card C hC]))
+  · simp only [mem_filter, mem_univ, true_and, Set.Finite.mem_toFinset] at hρ ⊢
+    obtain ⟨q, hq, hh⟩ := hρ
+    exact ⟨q, hq, (hhold ρ q).mp hh⟩
+  · obtain ⟨c, hc, hnot⟩ := hviol q ((Set.Finite.mem_toFinset hC).mp hq)
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hc
+    exact card_powerBatch_eq_zero_le (d q) ⟨⟨k, hk⟩, by simp only [d, sub_ne_zero]; exact hnot⟩
 
 end
 

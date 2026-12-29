@@ -29,6 +29,7 @@ use std::fmt::Write;
 use leanvm_rec::REFERENCE;
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::Node;
+use leanvm_statement::field::E;
 use leanvm_statement::shapes::{PROGRAM_IV, reference};
 use leanvm_univariate::contract::{Recorded, SetupRoots, calls, record_verifier_with};
 use leanvm_univariate::{KECCAK_REC4, Shape};
@@ -188,8 +189,16 @@ fn bytes_text(bytes: &[u8]) -> String {
     list(bytes.iter(), |b| format!("0x{b:02x}"))
 }
 
+fn element_text(x: E) -> String {
+    format!("eNew 0x{:x} 0x{:x} 0x{:x}", x.c0, x.c1, x.c2)
+}
+
 fn setup_text(roots: &SetupRoots) -> String {
-    format!("⟨Spec.LeanPcs.digestOfBytes {}⟩", bytes_text(&roots.f))
+    format!(
+        "⟨Spec.LeanPcs.digestOfBytes {}, {}⟩",
+        bytes_text(&roots.f),
+        element_text(roots.f_ood)
+    )
 }
 
 /// The Lean file of the shapes, the setup commitments and the program's IV the graphs are recorded with.

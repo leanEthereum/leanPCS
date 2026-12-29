@@ -23,7 +23,7 @@ open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code
 
 /-- **The prefix's rounds**: π1-rec4's up to the values at `t`. -/
 def preRounds (shape : Shape) : List RoundSpec :=
-  [⟨true, shape.heights.length, 3⟩] ++ flockRounds shape ++ [⟨true, Spec.Pi1.kBits, 4⟩, ⟨false, valuesCount, 3⟩]
+  [⟨true, shape.heights.length + 1, 3⟩] ++ flockRounds shape ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩, ⟨false, valuesCount, 3⟩]
 
 /-- π1-rec4's rounds are `preRounds` followed by the batch's. -/
 theorem rounds_eq_pre (shape : Shape) : rounds shape = preRounds shape ++ batchRounds (batchVars shape) := rfl
@@ -74,10 +74,10 @@ theorem preRounds_eq_front (shape : Shape) : preRounds shape = frontRounds shape
   simp [preRounds, frontRounds]
 
 /-- Dropping the roots of the front's transcript leaves the front without `C1`'s root. -/
-theorem clearRoots_frontDone (ints : List E) (root1 : Option (E × E)) (bus coset : List E) (z : E)
+theorem clearRoots_frontDone (ints : List E) (root1 : Option (E × E)) (ood1 : E) (bus coset : List E) (z : E)
     (zc : List (List E × E)) (vab : List E) (alpha : E) (lc : List (List E × E)) :
-    clearRoots (frontDone ints root1 bus coset z zc vab alpha lc) =
-      frontDone ints none bus coset z zc vab alpha lc := by
+    clearRoots (frontDone ints root1 ood1 bus coset z zc vab alpha lc) =
+      frontDone ints none ood1 bus coset z zc vab alpha lc := by
   simp [clearRoots, frontDone, Function.comp_def]
 
 /-- **The prefix runs as its chain program**, read through `tf`: observationally equal to `runW (preProg shape pw)
@@ -91,8 +91,8 @@ theorem nfRels_obsEq (shape : Shape) (pw : List E) :
     runRoundsW_zeros (preProg shape pw) (prog shape pw) _ rfl]
   -- The row counts, `C1`, Flock, `C2`.
   apply front_obsEq
-  intro ints root1 bus coset z zc vab alpha lc slices root2 pointDraw _ hzc hlc _
-  have hl1 : (frontDone ints (some root1) bus coset z zc vab alpha lc).length = c2Round shape :=
+  intro ints root1 ood1 bus coset z zc vab alpha lc slices root2 ood2 pointDraw _ hzc hlc _
+  have hl1 : (frontDone ints (some root1) ood1 bus coset z zc vab alpha lc).length = c2Round shape :=
     length_frontDone shape hzc hlc
   -- The values at `t`, the wide draw of four; no tail.
   rw [runRoundsW_vals shape pw _ _ (by simp [hl1])]

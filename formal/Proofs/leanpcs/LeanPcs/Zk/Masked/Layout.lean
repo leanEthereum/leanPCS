@@ -40,7 +40,9 @@ words of which the layout may use only some. A claim on the data at a point `p` 
 the table at `point p`; `value data p` is the value the claim reveals (`Facts.layoutEval`). An
 opening is made only at a point that hides the data (`hides`). `good` are the challenges for which
 the layout's algebra completes the data's difference into an invisible table (`Facts.lean`), and
-`goodError` bounds the probability that fresh challenges are not good (`ZkLayoutRare`). -/
+`goodError`, `leafError` bound the probability that fresh challenges are not good
+(`ZkLayoutRare`). `oodOk` are the out-of-domain points at which masks alone set the first round
+message; good challenges have one, so the probability of the others is part of `goodError`. -/
 structure ZkLayout where
   /-- The admitted data sizes and rate exponents. -/
   Valid : Nat → Nat → Prop
@@ -65,11 +67,17 @@ structure ZkLayout where
   value : {n : Nat} → Vector K (dataLen n) → Vector E n → E
   /-- Words of a row (`17` of them in leanPCS's layout) that masks alone move freely (`Facts`). -/
   rowBlock : List K → List K
+  /-- The out-of-domain points at which masks alone set the first round message
+  (`ZkLayoutFacts.firstMessage`); good challenges have such a point (`ZkLayoutFacts.oodOk_of_good`). -/
+  oodOk : List E → Prop
   /-- The challenges of an opening at which the layout's algebra holds. -/
-  good : (n logInvRate : Nat) → Vector E n → Level0Coins → Prop
+  good : (n logInvRate : Nat) → Vector E n → List E → Level0Coins → Prop
   /-- A bound on the probability that fresh challenges are not good. -/
   goodError : Rat
+  /-- A bound on the probability that adding a leaf to the opened positions makes them not good. -/
+  leafError : Rat
   goodError_nonneg : 0 ≤ goodError
+  leafError_nonneg : 0 ≤ leafError
 
 instance ZkLayout.instDecidableValid (L : ZkLayout) (n logInvRate : Nat) :
     Decidable (L.Valid n logInvRate) :=

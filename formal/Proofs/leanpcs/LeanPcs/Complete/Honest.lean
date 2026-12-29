@@ -44,7 +44,7 @@ variable {M : Type → Type} [Monad M] (F : KeccakState → M KeccakState)
 
 /-- **The honest side** over the permutation `F`: on a shape with levels, the sponge's seed from
 the hinted digest, then the prover's run with the hinted roots (`grindRun`) beside the verifier's
-program. Whether every proof-of-work search found a nonce
+program at the hinted out-of-domain point. Whether every proof-of-work search found a nonce
 below `fuel`; true on a shape with no levels. -/
 def honestWith (fuel : ℕ) (t : Ticket) : M Bool :=
   match ladder t.shape.n t.shape.logInvRate with
@@ -52,8 +52,10 @@ def honestWith (fuel : ℕ) (t : Ticket) : M Bool :=
     let seed ← seedOf F t.hints.digest
     grindRun F fuel
       (Spec.LeanPcs.verifyWhir (first :: rest) t.shape.n t.point.toList
-        (multilinearEval (t.words.toList.map ofK) t.point.toList))
-      (some (Prover.proveWhir (first :: rest) t.shape.n t.words.toArray t.point.toList))
+        (multilinearEval (t.words.toList.map ofK) t.point.toList) t.hints.ood
+        (multilinearEval (t.words.toList.map ofK) t.hints.ood))
+      (some (Prover.proveWhir (first :: rest) t.shape.n t.words.toArray t.point.toList
+        t.hints.ood))
       ⟨seed, [], none⟩ [(levelHeight t.shape.n first.whir, word0 t.shape t.words)] t.hints.roots
   | _ => pure true
 
@@ -87,10 +89,15 @@ theorem honestWith_proveLog (π : KeccakState → Id KeccakState) {shape : Shape
   simp only [hl]
   have h := grindRun_runFromLog π fuel
     (Spec.LeanPcs.verifyWhir (first :: rest) shape.n point.toList
-      (multilinearEval (words.toList.map ofK) point.toList))
-    (some (Prover.proveWhir (first :: rest) shape.n words.toArray point.toList))
+      (multilinearEval (words.toList.map ofK) point.toList)
+      (oodPointWith (M := Id) π shape (tree0 π shape first words).root)
+      (multilinearEval (words.toList.map ofK)
+        (oodPointWith (M := Id) π shape (tree0 π shape first words).root)))
+    (some (Prover.proveWhir (first :: rest) shape.n words.toArray point.toList
+      (oodPointWith (M := Id) π shape (tree0 π shape first words).root)))
     ⟨seedOf (M := Id) π (shake256_320With (M := Id) π (claimBytes shape
-      ⟨(tree0 π shape first words).root⟩
+      ⟨(tree0 π shape first words).root, multilinearEval (words.toList.map ofK)
+        (oodPointWith (M := Id) π shape (tree0 π shape first words).root)⟩
       ⟨point, multilinearEval (words.toList.map ofK) point.toList⟩)), [], none⟩
     [(tree0 π shape first words, shape.lanes)]
   rw [List.map_cons, List.map_nil, buildTreeM_height, buildTreeM_word] at h
@@ -113,7 +120,7 @@ theorem isTotalQueryBound_honestV (t : Ticket) : IsTotalQueryBound (honestV t) (
   · next first rest hl =>
     have hs : t.shape.Valid := valid_of_ladder hl
     refine IsTotalQueryBound.mono (isTotalQueryBound_queryF_bind _ fun seed ↦
-      isTotalQueryBound_grindRun grindTries (costLE_verifyWhir hs hl _ _) _ _ _ _) ?_
+      isTotalQueryBound_grindRun grindTries (costLE_verifyWhir hs hl _ _ _ _) _ _ _ _) ?_
     norm_num [grindTries]
   · exact isTotalQueryBound_pure' _ _
 

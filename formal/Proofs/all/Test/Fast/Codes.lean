@@ -134,11 +134,14 @@ def commitP {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (
   let some (first :: _) := ladder shape.n shape.logInvRate | pure none
   let codes := stackCodesP shape.n shape.logInvRate (packK words.toArray)
   let tree ← Spec.LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir) (stackWordP codes)
-  return some ⟨words, ⟨tree.root⟩, tree⟩
+  let oodPoint ← oodPointWith π shape tree.root
+  let oodValue := mleK2 words.toArray oodPoint
+  return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
 
 @[csimp] theorem commit_eqP : @Spec.LeanPcs.Prover.commit = @commitP := by
+  rw [commit_eq]
   funext M _ π shape words
-  simp only [Spec.LeanPcs.Prover.commit, commitP, stackWordP_eq]
+  simp only [commitPar, commitP, stackWordP_eq, mleK2_eq]
   cases ladder shape.n shape.logInvRate with
   | none => rfl
   | some l => cases l <;> rfl

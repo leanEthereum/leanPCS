@@ -302,9 +302,10 @@ theorem toList_stackTableA_toArray {n : ℕ} (t : Vector K (2 ^ n)) :
     (stackTableA n t.toArray).toList = stack₀ t :=
   LeanPcs.WhirProver.Enc.toList_stackTableA (col t)
 
-/-- The prover's weight table of one claim is the weight table of its point. -/
-theorem toList_basisTableA_ood {n : ℕ} (P : Fin n → E) :
-    (basisTableA n [1] [.ood (List.ofFn P) 0]).toList = weight₀ [1] [P] := by
+/-- The prover's weight table of two claims is the weight table of their points. -/
+theorem toList_basisTableA_ood {n : ℕ} (scales : List E) (P z : Fin n → E) :
+    (basisTableA n scales [.ood (List.ofFn P) 0, .ood (List.ofFn z) 0]).toList =
+      weight₀ scales [P, z] := by
   rw [LeanPcs.WhirProver.Enc.toList_basisTableA]
   rfl
 
@@ -391,43 +392,39 @@ theorem multilinearEval_toList {n : ℕ} (t : Vector K (2 ^ n)) (w : Fin n → E
 
 /-! ## The view -/
 
-/-- **The view vanishes when the table vanishes on the lines of the claim.** If the words are
-zero at the line points `0` to `5` of the claim's point `P`, the folded table is zero, no fold
-challenge is the matching lane coordinate of `P`, and the rows at the positions `Q` are zero, then
-the view of level `0` vanishes. -/
-theorem viewVanishes_of_lines {n R : ℕ} (hn : 6 ≤ n) (α : Fin 6 → E) (P : Fin n → E)
+/-- **The view vanishes when the table vanishes on the lines of the claims.** If the words are
+zero at the line points `0` to `5` of the claim's point `P` and of the out-of-domain point `z`, the
+folded table is zero, no fold challenge is the matching lane coordinate of `P` or `z`, and the
+rows at the positions `Q` are zero, then the view of level `0` vanishes. -/
+theorem viewVanishes_of_lines {n R : ℕ} (hn : 6 ≤ n) (α : Fin 6 → E) (P z : Fin n → E)
     (Q : List ℕ) (Δ : Vector K (2 ^ n))
-    (hR : ∀ j < 6, tableEval Δ (linePoint α P j) = 0)
+    (hR : ∀ w ∈ [P, z], ∀ j < 6, tableEval Δ (linePoint α w j) = 0)
     (hf : ∀ x < 2 ^ (n - 6), (foldAll (stack₀ Δ) (List.ofFn α)).getD x 0 = 0)
-    (hα : ∀ b : Fin 6, α b ≠ P ⟨n - 6 + b, by omega⟩)
+    (hα : ∀ w ∈ [P, z], ∀ b : Fin 6, α b ≠ w ⟨n - 6 + b, by omega⟩)
     (hrows : ∀ q ∈ Q, stackWordFast n R Δ.toArray q = List.replicate 64 0) :
-    ViewVanishes n R (List.ofFn P) (List.ofFn α) Q Δ := by
+    ViewVanishes n R (List.ofFn P) (List.ofFn z) (List.ofFn α) Q Δ := by
   have hαl : (List.ofFn α).length = 6 := by simp
   have hg : (stack₀ Δ).length = 2 ^ ((List.ofFn α).length + (n - 6)) := by
     rw [stack₀, length_stackTable, hαl]; congr 1; omega
   have hfl : (foldAll (stack₀ Δ) (List.ofFn α)).length = 2 ^ (n - 6) := length_foldAll _ _ _ hg
   -- the table is zero at every line point, in the order of the opening
-  have hR' : ∀ w ∈ [P], ∀ j ≤ 6, multilinearEval (stack₀ Δ) (linePt α w j) = 0 := by
+  have hR' : ∀ w ∈ [P, z], ∀ j ≤ 6, multilinearEval (stack₀ Δ) (linePt α w j) = 0 := by
     intro w hw j hj
-    rw [List.mem_singleton] at hw
-    subst hw
     rcases Nat.lt_or_eq_of_le hj with hj | rfl
     · rw [← whirPt_linePoint hn α w hj.le, ← eval_eq_multilinearEval_stack hn]
-      exact hR j hj
+      exact hR w hw j hj
     · rw [linePt, List.take_of_length_le hαl.le, me_append,
         multilinearEval_eq_sum (n - 6) _ _ hfl (by simp)]
       exact sum_eq_zero fun x hx ↦ by rw [hf x (mem_range.mp hx), zero_mul]
-  have hα' : ∀ w ∈ [P], ∀ b : Fin 6, α b ≠ (whirPt w).getD b 0 := fun w hw b ↦ by
-    rw [List.mem_singleton] at hw
-    subst hw
-    rw [whirPt_getD hn]; exact hα b
-  have h0 : multilinearEval (Δ.toList.map ofK) (List.ofFn P) = 0 := by
-    rw [multilinearEval_toList, ← linePoint_zero α P]
-    exact hR 0 (by norm_num)
-  refine ⟨h0, fun i hi ↦ ?_, ?_, hrows⟩
+  have hα' : ∀ w ∈ [P, z], ∀ b : Fin 6, α b ≠ (whirPt w).getD b 0 := fun w hw b ↦ by
+    rw [whirPt_getD hn]; exact hα w hw b
+  have h0 : ∀ w ∈ [P, z], multilinearEval (Δ.toList.map ofK) (List.ofFn w) = 0 := fun w hw ↦ by
+    rw [multilinearEval_toList, ← linePoint_zero α w]
+    exact hR w hw 0 (by norm_num)
+  refine ⟨h0 P (by simp), h0 z (by simp), fun ε i hi ↦ ?_, ?_, hrows⟩
   · rw [hαl] at hi
     have hil : ((List.ofFn α).take i).length = i := by simp; omega
-    have hW : (weight₀ [1] [P]).length = 2 ^ (((List.ofFn α).take i).length + (n - i)) := by
+    have hW : (weight₀ [1, ε] [P, z]).length = 2 ^ (((List.ofFn α).take i).length + (n - i)) := by
       rw [weight₀, basisTable, length_tableOf, hil]; congr 1; omega
     have hg' : (stack₀ Δ).length = 2 ^ (((List.ofFn α).take i).length + (n - i)) := by
       rw [stack₀, length_stackTable, hil]; congr 1; omega
@@ -437,7 +434,7 @@ theorem viewVanishes_of_lines {n R : ℕ} (hn : 6 ≤ n) (α : Fin 6 → E) (P :
         length_foldAll _ _ _ hg']
     · rw [toList_foldedTable, toList_foldedTable, toList_basisTableA_ood,
         toList_stackTableA_toArray]
-      exact round_dot_eq_zero hn α [1] [P] Δ i hi hR' hα' X
+      exact round_dot_eq_zero hn α [1, ε] [P, z] Δ i hi hR' hα' X
   · apply Array.ext'
     rw [toList_foldedTable, toList_stackTableA_toArray, hαl, Array.toList_replicate]
     refine List.ext_getElem (by rw [hfl, List.length_replicate]) fun x h₁ _ ↦ ?_

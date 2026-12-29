@@ -14,7 +14,7 @@ leanPCS's hash (`LeanPcs.Common.transfer2_320`) whose adversary part is the whol
 distinguisher's three phases and the honest prover in the zero-knowledge layout, with its Merkle
 hashing (the leaves and nodes of its trees and of the verifier's run inside `prove`) a call of
 SHAKE256-320 of its own (`Prover.Zk.commitH`, `Prover.Zk.proveH`), and every other call of `π`
-(the claim's seed, the duplex, the grinds, the distinguisher's) a call of
+(the out-of-domain point, the claim's seed, the duplex, the grinds, the distinguisher's) a call of
 `π`. The transfer's random oracle `H` takes an input with the suffix byte of its padding, so a
 call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SHAKE's suffix byte.
 
@@ -60,8 +60,8 @@ def realWorldWith {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
     (distinguisher : ZeroKnowledgeDistinguisher) : m Bool := do
   let choice ← lift distinguisher
   if ZkValid choice.n choice.logInvRate then
-    let masks ← lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
-    match ← Prover.Zk.commitH H choice.logInvRate choice.data masks with
+    let masks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
+    match ← Prover.Zk.commitH H π choice.logInvRate choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lift (choice.choosePoint committed.commitment)
@@ -90,11 +90,13 @@ def proveStopH {shape : Shape} (committed : Committed shape) (point : Vector E s
     (fuel : Nat) : M (Option Proof) := do
   let some levels := ladder shape.n shape.logInvRate | pure none
   let claim := committed.claimAt point
+  let oodPoint ← oodPointWith π shape committed.commitment.root
   let seed ← claimSeedWith π shape committed.commitment claim
-  let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
-  let prover := proveWhir levels shape.n committed.words.toArray point.toList
-  runFromH H π fuel (stopInK 0 Spec.Verifier.Whir.initialFold verifier)
-    (some (stopScript 0 Spec.Verifier.Whir.initialFold prover)) ⟨seed, [], none⟩
+  let verifier :=
+    Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
+  let prover := proveWhir levels shape.n committed.words.toArray point.toList oodPoint
+  runFromH H π fuel (stopInK 1 Spec.Verifier.Whir.initialFold verifier)
+    (some (stopScript 1 Spec.Verifier.Whir.initialFold prover)) ⟨seed, [], none⟩
     [(committed.tree, shape.lanes)]
 
 /-- **`Prover.Zk.proveH` with the opening stopped** (`proveStopH`), and the same end: the
@@ -114,8 +116,8 @@ def realWorldStopWith (lift : ∀ {α : Type}, Rpm.Comp α → M α)
     (distinguisher : ZeroKnowledgeDistinguisher) : M Bool := do
   let choice ← lift distinguisher
   if ZkValid choice.n choice.logInvRate then
-    let masks ← lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
-    match ← Prover.Zk.commitH H choice.logInvRate choice.data masks with
+    let masks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
+    match ← Prover.Zk.commitH H π choice.logInvRate choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lift (choice.choosePoint committed.commitment)
@@ -170,7 +172,8 @@ theorem proveStopH_natural {shape : Shape} (committed : Committed shape) (point 
       proveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed point fuel := by
   unfold proveStopH
   split
-  · simp only [hbind, LeanPcs.Natural.claimSeedWith_natural φ hpure hbind,
+  · simp only [hbind, LeanPcs.Natural.oodPointWith_natural φ hpure hbind,
+      LeanPcs.Natural.claimSeedWith_natural φ hpure hbind,
       LeanPcs.Prover.runFromH_natural φ hpure hbind]
   · exact hpure _
 
@@ -304,13 +307,13 @@ def zCost : ZSpec.Domain → Nat
   | .inr (.inl data) => (Common.padding320.pad (hKey data)).length
   | .inr (.inr _) => 1
 
-/-- **The honest prover's calls** in the layout (an interface for the count): `commit` makes at
-most `2^81` permutation calls, and so does `prove`, the stopped opening, a call of SHAKE256-320
-counted by the blocks of its padded message. -/
+/-- **The honest prover's calls** in the layout (an interface for the count): `commit` on at most
+`zkAttempts` masks makes at most `2^81` permutation calls, and so does `prove`, the stopped
+opening, a call of SHAKE256-320 counted by the blocks of its padded message. -/
 structure HonestCalls : Prop where
   commit : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (data : Vector K (2 ^ n))
-    (masks : Vector K (2 ^ (n + 2))),
-    Common.QueryCostAtMost (Prover.Zk.commitH callH logInvRate data masks) zCost (2 ^ 81)
+    (masks : List (Vector K (2 ^ (n + 2)))), masks.length ≤ zkAttempts →
+    Common.QueryCostAtMost (Prover.Zk.commitH callH callPi logInvRate data masks) zCost (2 ^ 81)
   prove : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
     ∀ (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n),
     Common.QueryCostAtMost (zkProveStopH callH callPi committed p grindTries) zCost (2 ^ 81)
@@ -388,6 +391,27 @@ theorem liftZ_liftCoins_bind_cost {α β : Type} (c : Rpm.Coins α) (f : α → 
     simp only [Rpm.Coins.toProbComp_query, mem_support_bind_iff]
     exact ⟨i, by simp, ha⟩
 
+/-- `count` draws give `count` values. -/
+theorem length_of_mem_support_draws {A : Type} (draw : Rpm.Coins A) (count : Nat) :
+    ∀ l ∈ support (draws count draw).toProbComp, l.length = count := by
+  induction count with
+  | zero =>
+    intro l hl
+    simp [draws] at hl
+    simp [hl]
+  | succ c ih =>
+    intro l hl
+    have hb : ∀ {α β : Type} (c : Rpm.Coins α) (f : α → Rpm.Coins β),
+        (c >>= f).toProbComp = c.toProbComp >>= fun a ↦ (f a).toProbComp :=
+      fun c f ↦ Rpm.Free.interp_bind _ c f
+    simp only [draws, List.replicate_succ, List.mapM_cons, id_eq, hb,
+      mem_support_bind_iff] at hl
+    obtain ⟨a, -, l', hl', hl2⟩ := hl
+    have e : (pure (a :: l') : Rpm.Coins (List A)).toProbComp = pure (a :: l') := rfl
+    rw [e, support_pure, Set.mem_singleton_iff] at hl2
+    subst hl2
+    simpa using ih l' hl'
+
 /-- **The game's permutation calls** on lanes: the distinguisher's `Q` and the honest prover's
 `2^82`. -/
 theorem zkGame_cost (calls : HonestCalls) {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
@@ -397,9 +421,11 @@ theorem zkGame_cost (calls : HonestCalls) {distinguisher : ZeroKnowledgeDistingu
   refine liftZ_bind_cost distinguisher Q (2 ^ 82) _ hD _ fun choice rest hrest ↦ ?_
   split
   · next hvalid =>
-    refine liftZ_liftCoins_bind_cost _ _ _ fun masks _ ↦ ?_
+    refine liftZ_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
+    have hlen : masks.length ≤ zkAttempts :=
+      (length_of_mem_support_draws _ _ masks hmasks).le
     refine (cost_bind_of_support (b := rest + 2 ^ 81)
-      (calls.commit _ _ hvalid choice.data masks) fun c hc ↦ ?_).mono (by omega)
+      (calls.commit _ _ hvalid choice.data masks hlen) fun c hc ↦ ?_).mono (by omega)
     rcases c with _ | committed
     · trivial
     · refine liftZ_bind_cost _ rest (2 ^ 81) _ (hrest committed.commitment) _

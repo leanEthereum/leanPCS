@@ -88,12 +88,12 @@ abbrev tdAt (index : Index) (statement : Statement) (cells : Array K) (padding :
     (hCoefficients index (colsOf index cells padding).1 (colsOf index cells padding).2 alpha)
     (index.sigmaU.getD (2 ^ (index.vars - 1) - 1) 0 * index.sigmaV.getD (2 ^ (index.vars - 1) - 1) 0)
 
-/-- The scalars a root stands for in the verifier's stream. -/
+/-- The scalars a root and its answer stand for in the verifier's stream. -/
 abbrev sentOf (c : Spec.LeanPcs.Commitment) : List E :=
-  [(rootHalves (Spec.LeanPcs.digestBytes c.root)).1, (rootHalves (Spec.LeanPcs.digestBytes c.root)).2]
+  [(rootHalves (Spec.LeanPcs.digestBytes c.root)).1, (rootHalves (Spec.LeanPcs.digestBytes c.root)).2, c.oodValue]
 
-/-- The bytes a commitment sends: its root's 40. -/
-abbrev sentBytes (c : Spec.LeanPcs.Commitment) : Bytes := Spec.LeanPcs.digestBytes c.root
+/-- The bytes a commitment sends: its root's 40, its answer's 24. -/
+abbrev sentBytes (c : Spec.LeanPcs.Commitment) : Bytes := Spec.LeanPcs.digestBytes c.root ++ elementBytes c.oodValue
 
 /-- **After `W`**: the chain, `α`, `T`'s data (a stop at none) and `T`'s masks. -/
 def stageA (index : Index) (statement : Statement) (cells : Array K) (icom : Spec.LeanPcs.Commitment) (padding : List K)
@@ -120,8 +120,8 @@ def stageS (index : Index) (statement : Statement) (cells : Array K) (padding : 
 /-- The proof of the honest run's values. -/
 abbrev proofAt (icom wcom tcom : Spec.LeanPcs.Commitment) (rev : List E) (commitments : Commitments) (claims : Claims)
     (ow oi ot : Bytes) : Proof :=
-  ⟨Spec.LeanPcs.digestBytes wcom.root ++ Spec.LeanPcs.digestBytes tcom.root ++
-       rev.flatMap elementBytes,
+  ⟨Spec.LeanPcs.digestBytes wcom.root ++ elementBytes wcom.oodValue ++ Spec.LeanPcs.digestBytes tcom.root ++
+      elementBytes tcom.oodValue ++ rev.flatMap elementBytes,
     (claims.pcsClaims icom commitments).zip [ow, oi, ot]⟩
 
 /-- **The honest prover, staged**: `proveCellsWith`, each stop thrown with its name. -/

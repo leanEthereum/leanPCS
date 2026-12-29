@@ -1,14 +1,18 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 """Soundness of pi1-rec4, the univariate PIOP of docs/pi1.md on the Keccak VM (the recursion's inner proof), round by
-round with each of its two proof commitments binding one codeword, and the sizes of its commitments, at the workloads
-of crates/leanvm/statement/src/shapes.rs (the reference: 128 signatures; the benchmark: 8).
+round with each of its two proof commitments read as two words, as the Lean charges them (the level-0 lists for
+comparison), and the sizes of its commitments, at the workloads of crates/leanvm/statement/src/shapes.rs (the
+reference: 128 signatures; the benchmark: 8).
 
     python3 -I params/leanvm_univariate_params.py
 
-Each challenge's error is the Schwartz-Zippel bound of the polynomial it must avoid. leanPCS's level 0 is analysed in
-the unique-decoding regime, so each commitment's root binds one codeword before the challenges drawn after it, and a
-challenge is charged once, over that one polynomial; the setup commitment F is computed by anyone from the program.
-leanPCS's openings are at 2^-160 a query (docs/pcs.md).
+Each challenge's error is the Schwartz-Zippel bound of the polynomial it must avoid. Each commitment's out-of-domain
+answer singles out one element of its level-0 list before the challenges drawn after it, so a challenge is charged
+over two words a commitment (that element, in each of the word's two readings: the Lean's `listB = 2`), plus a
+query's out-of-domain events (`ood_term`); for comparison, the same rounds charged over the lists: L1 (C1's list)
+for those drawn after C1 and before C2, L1 L2 after C2. The setup commitment F is computed by anyone from the program
+(L = 1). The lists are leanPCS's level-0 lists by stack variables (`LIST_HI`: leanerVM's `listHi` bound at the
+level's slack; `JL`: the Johnson list leanPCS's parameter search uses), its openings at 2^-160 a query (docs/pcs.md).
 
 As the code states them (crates/leanvm/univariate/src/verifier.rs; tables, flushes and counters from
 crates/leanvm/statement/src/layout.rs):
@@ -27,15 +31,15 @@ crates/leanvm/statement/src/layout.rs):
   tower order (6/|E|, crates/leanvm/statement/src/ring_tower.rs);
 - several challenges are drawn from one Keccak-f (`Channel::sample_wide`): alpha's c, beta, gamma and the zerocheck's
   c from one query; t and the ring map's f_0 .. f_3 (after C2's commitment) from one; rho, lambda and f_4, f_5 from
-  one. A query's error is then the sum of its challenges' errors (the ring map's whole 6/|E| charged to both of its
-  queries);
+  one. A query's error is then the sum of its challenges' errors, each over the lists of the latest commitment before
+  it (the ring map's whole 6/|E| charged to both of its queries);
 - the batching sumcheck runs two variables a round (degree 8), its challenges whole elements of E, as every other
   round's.
 
-The figure printed is the rounds alone, not a security level: -log2 of a query's error, the weakest round plus the
-openings' 2^-160 (`rounds_bits`), the rounds summed printed too (the interactive protocol's error). It
+The figure printed is the rounds alone, not a security level: -log2 of a query's error, the weakest round after its
+lists plus the openings' 2^-160 (`rounds_bits`), the rounds summed printed too (the interactive protocol's error). It
 has no term for the transcript's collisions (the chain with a 40-byte state, `evm_link::chain`: `(Q + 2^41)^2 / 2^313` in the
-Lean's `Security.Pi1.ksBound`, 155.99 bits with its rounds summed), the worst case over every adversary and every number
+Lean's `Security.Pi1.ksBound`, 155.98 bits with its rounds summed), the worst case over every adversary and every number
 of calls T as -log2 sup eps/T (formal/README.md).
 """
 from fractions import Fraction
@@ -77,8 +81,22 @@ QFLOCK_ROW_BITS = FLOCK_LOG_SIZE - PACKING  # 11: q_flock's words a SHA3 row, an
 LINCHECK_ROUNDS = QFLOCK_ROW_BITS
 RING_MAP = 6
 
-# Every verifier message of a leanPCS opening is at 2^-160, charged once a query.
+# leanPCS's level-0 lists, by stack variables, from leanPCS's own parameter search (leanVM 7ded2a60,
+# crates/lean_pcs/verifier/tests/whir_table/search.rs, ported; it reproduces leanPCS's WHIR_QUERIES and
+# WHIR_FOLD_GRINDING at rate 1/2): `LIST_HI` = floor(1 / (2 eta sqrt(rho))) at the level's slack (leanerVM's bound,
+# what a Lean port would charge) and the Johnson list `JL` its search uses. Every verifier message of an opening is at
+# 2^-160, charged once a query.
+LIST_HI = {16: 933, 17: 2073, 18: 716, 19: 748, 20: 792, 21: 816, 22: 821, 23: 824, 24: 825, 25: 414, 26: 414,
+           27: 414, 28: 277, 29: 277, 30: 208, 31: 167, 32: 139}
+JL = {16: 194, 17: 429, 18: 148, 19: 155, 20: 164, 21: 169, 22: 170, 23: 171, 24: 171, 25: 86, 26: 86, 27: 86,
+      28: 58, 29: 58, 30: 43, 31: 35, 32: 29}
 EPS_OPEN = Fraction(1, 2 ** 160)
+# The out-of-domain answer: each commitment carries its polynomial's value at a point drawn from its root, which singles
+# out one element of its list; the rounds are then charged as the Lean charges them, over two words a commitment (the
+# survivor in each of two readings of the word, the Lean's `listB = 2`) (`OOD`), plus, a query, the chance
+# that a fresh coordinate makes two list elements agree (`C(L, 2)` values) or one fit an answer already named (`L`
+# values), with leanPCS's Johnson lists `JL` (the Lean's `Pi1.Sound.Chain.collBad`, `lateBad`).
+OOD = "ood"
 
 
 def log2_ceil(x):
@@ -211,27 +229,40 @@ def values_at_t():
     return sum(t["counters"] + t["factors"] + t["fingerprints"] for t in TABLES.values()) + 3 + 2 + 2
 
 
-def rounds(a):
-    """pi1-rec4's rounds: (label, error numerator, log2 of the field it is over, how many such rounds). Each round's
-    error is numerator / 2^bits; a row of several rounds has that error each. One query a wide draw: its error is its
-    challenges' summed (`Channel::sample_wide`)."""
+def lists(a, table=None):
+    if table == OOD:
+        return 2, 2
+    table = LIST_HI if table is None else table
+    return table.get(a["s1"]), table.get(a["s2"])
+
+
+def ood_term(stacks):
+    """A query's out-of-domain events over commitments of the given stack variables: `(C(L, 2) + L) n / |E|`."""
+    return sum(err((math.comb(JL[s], 2) + JL[s]) * s, LOGQ) for s in stacks)
+
+
+def rounds(a, l1, l2):
+    """pi1-rec4's rounds: (label, error numerator, log2 of the field it is over, how many such rounds, the lists'
+    union). Each round's error is numerator / 2^bits; a row of several rounds has that error each. One query a wide
+    draw: its error is its challenges' summed (`Channel::sample_wide`)."""
     drawn = a["log_n"] - FLOCK_SKIP - FLOCK_FIXED
     k = FLOCK_SKIP
     out = [
         ("α's c, β, γ, the zerocheck's c: one Keccak-f (bus, γ, the drawn coordinates)",
-         16 * a["side"] + a["constraints"] - 1 + (1 << drawn) - 1, LOGQ, 1),
-        (f"Flock: the skip's z (k = {k})", (1 << (k + 1)) - 1, LOGQ, 1),
-        (f"Flock: the zerocheck's {a['log_n'] - k} rounds, degree 3", 3, LOGQ, a["log_n"] - k),
-        ("Flock: the lincheck's α (4 claims)", 3, LOGQ, 1),
-        (f"Flock: the lincheck's {LINCHECK_ROUNDS} rounds, degree 2", 2, LOGQ, LINCHECK_ROUNDS),
-        ("t and the ring map's f_0 … f_3, after C2: one Keccak-f", sum(a["ids"].values()) + RING_MAP, LOGQ, 1),
+         16 * a["side"] + a["constraints"] - 1 + (1 << drawn) - 1, LOGQ, 1, l1),
+        (f"Flock: the skip's z (k = {k})", (1 << (k + 1)) - 1, LOGQ, 1, l1),
+        (f"Flock: the zerocheck's {a['log_n'] - k} rounds, degree 3", 3, LOGQ, a["log_n"] - k, l1),
+        ("Flock: the lincheck's α (4 claims)", 3, LOGQ, 1, l1),
+        (f"Flock: the lincheck's {LINCHECK_ROUNDS} rounds, degree 2", 2, LOGQ, LINCHECK_ROUNDS, l1),
+        ("t and the ring map's f_0 … f_3, after C2: one Keccak-f", sum(a["ids"].values()) + RING_MAP, LOGQ, 1,
+         l1 * l2),
         (f"ρ ({' + '.join(str(n) for n in a['rel'].values())} relations), λ (3 claims), the ring map's f_4, f_5:"
-         " one Keccak-f", sum(n - 1 for n in a["rel"].values()) + 2 + RING_MAP, LOGQ, 1),
+         " one Keccak-f", sum(n - 1 for n in a["rel"].values()) + 2 + RING_MAP, LOGQ, 1, l1 * l2),
     ]
     v = a["batch_vars"]
-    out.append((f"batch: {v // 2} pairs, degree 8", 8, LOGQ, v // 2))
+    out.append((f"batch: {v // 2} pairs, degree 8", 8, LOGQ, v // 2, l1 * l2))
     if v % 2:
-        out.append(("batch: the plain round, degree 2", 2, LOGQ, 1))
+        out.append(("batch: the plain round, degree 2", 2, LOGQ, 1, l1 * l2))
     return out
 
 
@@ -244,30 +275,33 @@ def bits(x):
 
 
 def weakest(rs):
-    """The largest round error: (label, error)."""
-    return max(((label, err(num, b)) for label, num, b, _ in rs), key=lambda p: p[1])
+    """The largest round error after its lists: (label, error)."""
+    return max(((label, err(num, b) * union) for label, num, b, _, union in rs), key=lambda p: p[1])
 
 
 def interactive(rs):
-    return sum(err(num, b) * count for _, num, b, count in rs)
+    return sum(err(num, b) * count * union for _, num, b, count, union in rs)
 
 
 def rounds_bits(e):
-    """The rounds alone, not a security level: -log2 of a query's error, `e` (the weakest round) plus the openings'
-    EPS_OPEN, charged once."""
+    """The rounds alone, not a security level: -log2 of a query's error, `e` (the weakest round after its lists)
+    plus the openings' EPS_OPEN, charged once."""
     return bits(e + EPS_OPEN)
 
 
-def pi1(xmss):
+def pi1(xmss, table=None):
     """pi1-rec4's figures: the analysis, the rounds, the weakest round, the rounds alone (`rounds_bits`)."""
     a = analyse(xmss)
-    rs = rounds(a)
+    l1, l2 = lists(a, table)
+    rs = rounds(a, l1, l2)
     label, w = weakest(rs)
+    if table == OOD:
+        w += ood_term([a["s1"], a["s2"]])
     return dict(a=a, rounds=rs, weakest=(label, w), total=rounds_bits(w), interactive=interactive(rs))
 
 
 def main():
-    print("== commitments (words) and the stacks (C1, C2: proof; F: setup)")
+    print("== commitments (words) and the stacks (C1, C2: proof; F: setup, L = 1)")
     for xmss in WORKLOADS:
         a = analyse(xmss)
         flag = "  ** over 2^32 **" if max(a["s1"], a["s2"]) > 32 else ""
@@ -285,17 +319,20 @@ def main():
           f" {a['values']}; batch over {a['batch_vars']} variables")
 
     for xmss in [8, 128, 400]:
-        p = pi1(xmss)
+        p = pi1(xmss, OOD)
         a = p["a"]
-        print(f"\n== {xmss} signatures, pi1-rec4, C1 (2^{a['s1']}) and C2 (2^{a['s2']}) each binding one codeword;"
-              " bits a round")
-        for label, num, b, count in p["rounds"]:
-            print(f"   {label:72s} {bits(err(num, b)):6.1f}" + (f"   (x{count})" if count > 1 else ""))
+        l1, l2 = lists(a, OOD)
+        print(f"\n== {xmss} signatures, pi1-rec4, the out-of-domain answer binding C1 (2^{a['s1']}) and C2"
+              f" (2^{a['s2']}) to one list element; bits a round")
+        for label, num, b, count, union in p["rounds"]:
+            e = err(num, b)
+            print(f"   {label:72s} {bits(e):6.1f} {bits(e * union):6.1f}" + (f"   (x{count})" if count > 1 else ""))
         label, w = p["weakest"]
-        print(f"   weakest round: {label} ({bits(w):.2f} bits); all rounds summed (interactive)"
-              f" {bits(p['interactive']):.2f}")
+        print(f"   weakest round: {label} ({bits(w):.2f} bits with the out-of-domain events);"
+              f" all rounds summed (interactive) {bits(p['interactive']):.2f}")
         print(f"   with the openings once (2^{-bits(EPS_OPEN):.0f}): {p['total']:.2f} bits, the rounds alone (params/),"
-              " not a security level")
+              f" not a security level; charged over the lists instead (listHi, jl): {pi1(xmss)['total']:.2f},"
+              f" {pi1(xmss, JL)['total']:.2f}")
 
 
 if __name__ == "__main__":

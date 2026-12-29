@@ -38,7 +38,9 @@ drawn. Here is that condition.
 
 ### Failure
 
-A fresh hash answer `u` at an input `x`, appended to the log `ℓ`, *fails* (`BadH`) if
+A hash entry whose input is programmed (`HashRefs.prog`) does not fail: its answer was not drawn.
+A fresh hash answer `u` at an input `x` that is not programmed, appended to the log `ℓ`, *fails*
+(`BadH`) if
 
 * `u` is the output of a hash entry of `ℓ` (a collision);
 * `u` is the chunk of `8 dw` bytes of `x`, or of a hash input `y` of `ℓ`, at one of the offsets at
@@ -72,7 +74,9 @@ and a straddling root, or one IV), and the `2 + extra` chunks of `x`; and each o
 
 In a log without failure, an entry whose output a later input refers to comes before it
 (`lt_of_chunk`, `lt_of_cap`, `lt_of_rootOf`, `lt_of_laneDigest`), hash outputs are distinct
-(`hOut_ne`), and so are the capacities of permutation outputs (`fCap_ne`), none of them zero.
+(`hOut_ne`), and so are the capacities of permutation outputs (`fCap_ne`), none of them zero. For
+the hash entries these hold of the entries that are not programmed, a hypothesis that fills
+itself for a stock family of seedings, which programs nothing.
 
 ### The seeding
 
@@ -391,20 +395,37 @@ theorem answered_of_hsRun {H : Bytes → Option (Digest dw)} {σ : Seed dw} {ds 
 def AnswersInj (H : Bytes → Option (Digest dw)) : Prop :=
   ∀ x y v, H x = some v → H y = some v → x = y
 
+/-- Answers that are injective off the inputs that satisfy `S`: one answer, one input, among the
+other inputs. -/
+def AnswersInjOff (S : Bytes → Prop) (H : Bytes → Option (Digest dw)) : Prop :=
+  ∀ x y v, ¬ S x → ¬ S y → H x = some v → H y = some v → x = y
+
 /-- **What the failure condition reads of the hash inputs**, at a hash kit: the byte offsets at
 which an input holds earlier answers (`offsOf`), at most `2 + extra` of them, a Merkle node's
-input holding its children at `0` and `8 dw`. They are read on the oracle's inputs, the kit's
-suffix included. -/
+input holding its children at `0` and `8 dw`; and the *programmed* inputs (`prog`), whose answers
+are fixed in advance and not drawn (`LeanPcs.Protocol.Rom.loggedROProg`), so that the failure
+condition does not read them. Both are read on the oracle's inputs, the kit's suffix included. No
+Merkle node's or leaf's input is programmed. -/
 structure HashRefs {dw : ℕ} (kit : HashKit dw) where
   /-- The byte offsets at which a hash input holds earlier answers. -/
   offsOf : Bytes → List ℕ
   /-- The offsets an input has beyond two. -/
   extra : ℕ
+  /-- The inputs whose answers are programmed. -/
+  prog : Bytes → Prop
   /-- An input has at most `2 + extra` offsets. -/
   offsOf_le : ∀ y, (offsOf y).length ≤ 2 + extra
   /-- A Merkle node's input holds its children at `0` and `8 dw`. -/
   node : ∀ a b : Digest dw, 0 ∈ offsOf (nodeBytes a b ++ kit.tag) ∧
     8 * dw ∈ offsOf (nodeBytes a b ++ kit.tag)
+  /-- No Merkle node's input is programmed. -/
+  nodeOff : ∀ a b : Digest dw, ¬ prog (nodeBytes a b ++ kit.tag)
+  /-- No leaf's input is programmed. -/
+  leafOff : ∀ leaf : List K, ¬ prog (leaf.flatMap K.toBytes ++ kit.tag)
+
+/-- The messages whose input in the oracle is programmed. -/
+def HashRefs.progM {kit : HashKit dw} (R : HashRefs kit) : Bytes → Prop :=
+  fun x ↦ R.prog (x ++ kit.tag)
 
 /-- **A family of seedings**, one per statement `x : X`: the seeding `seed x`, and the history
 `root x` of the verifier program at which its seed puts the sponge. Every hash answer of a
@@ -434,8 +455,11 @@ input holds earlier answers at `0`, `32` and the seeding offsets. -/
 def Seeds.refsOf {X : Type} (σ : Seeds X) : HashRefs HashKit.keccak where
   offsOf _ := 0 :: 32 :: σ.offs
   extra := σ.offs.length
+  prog _ := False
   offsOf_le _ := by simp only [List.length_cons]; omega
   node _ _ := ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩
+  nodeOff _ _ := id
+  leafOff _ := id
 
 /-- **A family of seedings with statement-given roots**, one per statement `x : X`, at a hash kit.
 Beside the seeding `seed x`, the statement gives the roots `pre x` of commitments the proof does
@@ -444,9 +468,10 @@ the program is `root x` of the words extracted for those roots, one per root in 
 (`SeedsGen.rootH`). What the failure condition reads of the hash inputs is the family's own
 (`toHashRefs`): every hash answer of a seeding is referred to by a later hash step, at one of its
 input's offsets, or by the first `dw` lanes of the permutation input (`refs`), and every
-statement-given root by a hash step of the seeding, at one of its input's offsets (`preRefs`).
-The permutation input names its statement for answers without collisions (`inj`). A stock family
-is `Seeds.gen`. -/
+statement-given root by a hash step of the seeding, at one of its input's offsets (`preRefs`). No
+hash step of a seeding is programmed (`seedOff`), and the permutation input names its statement
+for answers without collisions off the programmed inputs (`inj`). A stock family is
+`Seeds.gen`. -/
 structure SeedsGen {dw : ℕ} (kit : HashKit dw) (X : Type) extends HashRefs kit where
   /-- The seeding of a statement. -/
   seed : X → Seed dw
@@ -464,10 +489,13 @@ structure SeedsGen {dw : ℕ} (kit : HashKit dw) (X : Type) extends HashRefs kit
     ∃ (j : ℕ) (f : List (Digest dw) → Bytes), (seed x).hs[j]? = some f ∧
       ∃ o ∈ offsOf (f (ds.take j) ++ kit.tag),
         chunkAt dw o (f (ds.take j) ++ kit.tag) = Merkle.digestBytes r.1
+  /-- No hash step of a seeding is programmed. -/
+  seedOff : ∀ x, ∀ f ∈ (seed x).hs, ∀ ds, ¬ prog (f ds ++ kit.tag)
   /-- The permutation inputs have zero capacity. -/
   cap0 : ∀ x ds, capOf ((seed x).fin ds) = 0
-  /-- The permutation input names the statement, for answers without collisions. -/
-  inj : ∀ H : Bytes → Option (Digest dw), AnswersInj H → ∀ x x' ds ds',
+  /-- The permutation input names the statement, for answers without collisions off the programmed
+  inputs. -/
+  inj : ∀ H : Bytes → Option (Digest dw), AnswersInjOff toHashRefs.progM H → ∀ x x' ds ds',
     Answered H (seed x) ds → Answered H (seed x') ds' → (seed x).fin ds = (seed x').fin ds' →
       x = x'
 
@@ -482,8 +510,9 @@ def Seeds.gen {X : Type} (σ : Seeds X) : SeedsGen HashKit.keccak X where
     ⟨j, f, hij, hf, o, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ho),
       (congrArg (chunkAt 4 o) (List.append_nil _)).trans hc⟩
   preRefs _ _ _ _ hr := absurd hr List.not_mem_nil
+  seedOff _ _ _ _ := id
   cap0 := σ.cap0
-  inj := σ.inj
+  inj H hH := σ.inj H fun x y v hx hy ↦ hH x y v id id hx hy
 
 @[simp] theorem Seeds.gen_toHashRefs {X : Type} (σ : Seeds X) : σ.gen.toHashRefs = σ.refsOf := rfl
 
@@ -527,9 +556,10 @@ def BadH {kit : HashKit dw} (R : HashRefs kit) (ℓ : Log dw) (x : Bytes) (u : D
 def BadF (ℓ : Log dw) (s u : KeccakState) : Prop :=
   (∃ v ∈ fOuts ℓ, capOf v = capOf u) ∨ (∃ y ∈ s :: fIns ℓ, capOf y = capOf u) ∨ capOf u = 0
 
-/-- A fresh entry appended to `ℓ` fails, by its answer. -/
+/-- A fresh entry appended to `ℓ` fails: a hash entry whose input is not programmed, by its
+answer; a permutation entry, by its answer. A programmed entry does not fail. -/
 def BadEntry {kit : HashKit dw} (R : HashRefs kit) (ℓ : Log dw) : Entry dw → Prop
-  | .inl (x, u) => BadH R ℓ x u
+  | .inl (x, u) => ¬ R.prog x ∧ BadH R ℓ x u
   | .inr (s, u) => BadF ℓ s u
 
 /-- Some entry of the log failed with respect to the entries before it. -/
@@ -752,24 +782,26 @@ section Order
 
 variable {R : HashRefs kit} {ℓ : Log dw}
 
-/-- Without failure, the output of a hash entry differs from the outputs before it. -/
+/-- Without failure, the output of a hash entry that is not programmed differs from the outputs
+before it. -/
 theorem hOut_ne (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length) (hij : i < j)
-    {x y : Bytes} {u v : Digest dw} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, v)) :
-    u ≠ v := by
+    {x y : Bytes} {u v : Digest dw} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, v))
+    (hy : ¬ R.prog y := by exact not_false) : u ≠ v := by
   rintro rfl
-  refine h ⟨j, hj, ?_⟩
+  have hb := h
+  refine hb ⟨j, hj, ?_⟩
   rw [hej]
-  exact Or.inl (mem_hOuts_of_getElem (ℓ := ℓ.take j) (i := i) (by simp; omega)
-    (by simpa using hei))
+  exact ⟨hy, Or.inl (mem_hOuts_of_getElem (ℓ := ℓ.take j) (i := i) (by simp; omega)
+    (by simpa using hei))⟩
 
-/-- Without failure, two hash entries with one output are one entry. -/
+/-- Without failure, two hash entries with one output, neither programmed, are one entry. -/
 theorem index_eq_of_hOut (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
-    {x y : Bytes} {u : Digest dw} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, u)) :
-    i = j := by
+    {x y : Bytes} {u : Digest dw} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, u))
+    (hx : ¬ R.prog x := by exact not_false) (hy : ¬ R.prog y := by exact not_false) : i = j := by
   rcases lt_trichotomy i j with hij | rfl | hij
-  · exact absurd rfl (hOut_ne h hi hj hij hei hej)
+  · exact absurd rfl (hOut_ne h hi hj hij hei hej hy)
   · rfl
-  · exact absurd rfl (hOut_ne h hj hi hij hej hei)
+  · exact absurd rfl (hOut_ne h hj hi hij hej hei hx)
 
 /-- Without failure, the capacities of permutation outputs are distinct. -/
 theorem fCap_ne (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length) (hij : i < j)
@@ -805,15 +837,16 @@ theorem lt_of_cap (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j 
     cases hej
     exact List.mem_cons_self
 
-/-- Without failure, a hash entry whose output is a chunk of a hash input, at one of the input's
-offsets, comes before it. -/
+/-- Without failure, a hash entry, not programmed, whose output is a chunk of a hash input, at
+one of the input's offsets, comes before it. -/
 theorem lt_of_chunk (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {x y : Bytes} {u v : Digest dw} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, v)) {o : ℕ}
-    (ho : o ∈ R.offsOf y) (hc : chunkAt dw o y = Merkle.digestBytes u) : i < j := by
+    (ho : o ∈ R.offsOf y) (hc : chunkAt dw o y = Merkle.digestBytes u)
+    (hx : ¬ R.prog x := by exact not_false) : i < j := by
   by_contra hji
   refine h ⟨i, hi, ?_⟩
   rw [hei]
-  refine Or.inr (Or.inl ⟨y, ?_, o, ho, hc⟩)
+  refine ⟨hx, Or.inr (Or.inl ⟨y, ?_, o, ho, hc⟩)⟩
   rcases Nat.lt_or_eq_of_le (Nat.le_of_not_lt hji) with hlt | rfl
   · exact List.mem_cons_of_mem _ (mem_hIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
       (by simpa using hej))
@@ -821,17 +854,18 @@ theorem lt_of_chunk (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : 
     cases hej
     exact List.mem_cons_self
 
-/-- Without failure, a hash entry whose output is the IV a permutation input carries comes
-before it. -/
+/-- Without failure, a hash entry, not programmed, whose output is the IV a permutation input
+carries comes before it. -/
 theorem lt_of_laneDigest (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {x : Bytes} {u : Digest dw} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
-    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t = 0) (hc : laneDigest t = u) : i < j := by
+    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t = 0) (hc : laneDigest t = u)
+    (hx : ¬ R.prog x := by exact not_false) : i < j := by
   by_contra hji
   have hne : j ≠ i := fun e ↦ by subst e; rw [hei] at hej; cases hej
   refine h ⟨i, hi, ?_⟩
   rw [hei]
-  exact Or.inr (Or.inr ⟨t, mem_fIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
-    (by simpa using hej), by simpa [RefOf, h0] using hc⟩)
+  exact ⟨hx, Or.inr (Or.inr ⟨t, mem_fIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
+    (by simpa using hej), by simpa [RefOf, h0] using hc⟩)⟩
 
 /-- The predecessor found in a prefix is found in every longer prefix. -/
 theorem predIn_take_mono {ℓ : Log dw} {j i : ℕ} (hji : j ≤ i) {t t' : KeccakState}
@@ -856,17 +890,18 @@ theorem rootOf_take_mono {ℓ : Log dw} {j i : ℕ} (hji : j ≤ i) {t : KeccakS
     · rw [hp] at h; simp at h
     · rw [hp] at h; rw [predIn_take_mono hji hp]; exact h
 
-/-- Without failure, a hash entry whose output is a root a permutation input absorbs comes
-before it. -/
+/-- Without failure, a hash entry, not programmed, whose output is a root a permutation input
+absorbs comes before it. -/
 theorem lt_of_rootOf (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {x : Bytes} {u : Digest dw} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
-    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t ≠ 0) (hr : RootOf kit (ℓ.take j) t u) : i < j := by
+    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t ≠ 0) (hr : RootOf kit (ℓ.take j) t u)
+    (hx : ¬ R.prog x := by exact not_false) : i < j := by
   by_contra hji
   have hne : j ≠ i := fun e ↦ by subst e; rw [hei] at hej; cases hej
   refine h ⟨i, hi, ?_⟩
   rw [hei]
-  exact Or.inr (Or.inr ⟨t, mem_fIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
-    (by simpa using hej), by simpa [RefOf, h0] using rootOf_take_mono (by omega) hr⟩)
+  exact ⟨hx, Or.inr (Or.inr ⟨t, mem_fIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
+    (by simpa using hej), by simpa [RefOf, h0] using rootOf_take_mono (by omega) hr⟩)⟩
 
 end Order
 
@@ -886,14 +921,16 @@ The hash is a partial function `H : Bytes → Option (Digest dw)` on messages (t
 so far); the climb runs in `Option`, a missing answer failing it.
 
 * **Openings read the extracted rows** (`extract_eq_of_openOne`). If `H` is injective on its
-  answers (no collision), an accepted opening at position `q` has the leaf the extraction
+  answers off the programmed inputs (no collision; no node's or leaf's input is programmed), an
+  accepted opening at position `q` has the leaf the extraction
   chooses at `q mod 2^height`: two climbs to one root through injective answers pass through
   the same nodes (`climb_inj`), and leaves of one length with one hash are equal.
-* **Extraction is stable** (`extract_take_eq`), the hash on messages a log gives at the kit
-  (`HashKit.hashAt`). Without failure, if every hash entry answering the root comes before the
-  `j`-th entry (`HEntriesBefore`), the word extracted from the first `j` entries is the word
-  extracted from the whole log: each node of an accepted climb is an aligned chunk of its
-  parent's input, so its entry comes before the parent's (`climb_take`).
+* **Extraction is stable** (`extract_take_eq_off`), the hash on messages a
+  log gives at the kit (`HashKit.hashAt`). Without failure, if every
+  hash entry answering the root, the programmed ones apart, comes before the `j`-th entry
+  (`HEntriesBeforeOff`), the word extracted from the first
+  `j` entries is the word extracted from the whole log: each node of an accepted climb is an
+  aligned chunk of its parent's input, so its entry comes before the parent's (`climb_take`).
 -/
 
 section
@@ -940,8 +977,16 @@ theorem nodeInput_inj {n n' s s' : Digest dw} {q : ℕ}
   · exact (pairInput_inj h).1
   · exact (pairInput_inj h).2
 
-/-- Two climbs of one length to one root through injective answers start at one node. -/
-theorem climb_inj {H : Bytes → Option (Digest dw)} (hH : AnswersInj H) {r : Digest dw} :
+/-- No Merkle node's input is programmed. -/
+theorem HashRefs.nodeInputOff (R : HashRefs kit) (node s : Digest dw) (q : ℕ) :
+    ¬ R.prog (nodeInput node s q ++ kit.tag) := by
+  unfold nodeInput
+  split <;> exact R.nodeOff _ _
+
+/-- Two climbs of one length to one root through answers injective off the programmed inputs
+start at one node. -/
+theorem climb_inj {R : HashRefs kit} {H : Bytes → Option (Digest dw)} (hH : AnswersInjOff R.progM H)
+    {r : Digest dw} :
     ∀ (path path' : List (Digest dw)) (n n' : Digest dw) (q : ℕ), path.length = path'.length →
       Merkle.climb (m := Option) H n q path = some r → Merkle.climb (m := Option) H n' q path' = some r →
         n = n'
@@ -954,7 +999,7 @@ theorem climb_inj {H : Bytes → Option (Digest dw)} (hH : AnswersInj H) {r : Di
     obtain ⟨p', hp', hc'⟩ := h'
     have := climb_inj hH ss ss' p p' (q / 2) (by simpa using hl) hc hc'
     subst this
-    exact nodeInput_inj (hH _ _ _ hp hp')
+    exact nodeInput_inj (hH _ _ _ (R.nodeInputOff _ _ _) (R.nodeInputOff _ _ _) hp hp')
 
 /-- An accepted opening: the shapes match, the leaf is answered, and the climb reaches the
 root. -/
@@ -999,8 +1044,10 @@ theorem wellShaped_extract (H : Bytes → Option (Digest dw)) (r : Digest dw) (h
     exact ((openOne_eq_some_true_iff _ _ _ _ _ _).mp (Classical.choose_spec h)).1
   · simp
 
-/-- Two accepted openings at one position through injective answers have one leaf. -/
-theorem leaf_eq_of_openOne {H : Bytes → Option (Digest dw)} (hH : AnswersInj H) {r : Digest dw}
+/-- Two accepted openings at one position through answers injective off the programmed inputs
+have one leaf. -/
+theorem leaf_eq_of_openOne {R : HashRefs kit} {H : Bytes → Option (Digest dw)}
+    (hH : AnswersInjOff R.progM H) {r : Digest dw}
     {ht w q : ℕ} {o o' : Merkle.Opening dw} (h : Merkle.openOne (m := Option) H r ht w q o = some true)
     (h' : Merkle.openOne (m := Option) H r ht w q o' = some true) : o.leaf = o'.leaf := by
   rw [openOne_eq_some_true_iff] at h h'
@@ -1008,7 +1055,7 @@ theorem leaf_eq_of_openOne {H : Bytes → Option (Digest dw)} (hH : AnswersInj H
   obtain ⟨hw', hl', ld', hld', hc'⟩ := h'
   have := climb_inj hH _ _ ld ld' q (hl.trans hl'.symm) hc hc'
   subst this
-  exact flatMap_kBytes_inj (hw.trans hw'.symm) (hH _ _ _ hld hld')
+  exact flatMap_kBytes_inj (hw.trans hw'.symm) (hH _ _ _ (R.leafOff _) (R.leafOff _) hld hld')
 
 /-- An accepted opening at `q` is accepted at `q mod 2^height`. -/
 theorem openOne_mod {H : Bytes → Option (Digest dw)} {r : Digest dw} {ht w q : ℕ} {o : Merkle.Opening dw}
@@ -1021,7 +1068,8 @@ theorem openOne_mod {H : Bytes → Option (Digest dw)} {r : Digest dw} {ht w q :
   exact hc
 
 /-- **An accepted opening reads the extracted row.** -/
-theorem extract_eq_of_openOne {H : Bytes → Option (Digest dw)} (hH : AnswersInj H) {r : Digest dw}
+theorem extract_eq_of_openOne {R : HashRefs kit} {H : Bytes → Option (Digest dw)}
+    (hH : AnswersInjOff R.progM H) {r : Digest dw}
     {ht w q : ℕ} {o : Merkle.Opening dw} (h : Merkle.openOne (m := Option) H r ht w q o = some true) :
     extract H r ht w (q % 2 ^ ht) = o.leaf := by
   have hm := openOne_mod h
@@ -1052,29 +1100,30 @@ theorem openOne_mono {H H' : Bytes → Option (Digest dw)} (hH : ∀ x v, H x = 
   obtain ⟨hw, hl, ld, hld, hc⟩ := h
   exact ⟨hw, hl, ld, hH _ _ hld, climb_mono hH _ _ _ _ hc⟩
 
-/-- The answers a log without failure gives on messages are injective. -/
-theorem answersInj_hashAt {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) :
-    AnswersInj (kit.hashAt ℓ) := by
-  intro x y v hx hy
+/-- The answers a log without failure gives on messages are injective off the programmed
+inputs. -/
+theorem answersInjOff_hashAt {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) :
+    AnswersInjOff R.progM (kit.hashAt ℓ) := by
+  intro x y v hpx hpy hx hy
   obtain ⟨i, hi, hei, -⟩ := (hashAt_eq_some_iff kit ℓ x v).mp hx
   obtain ⟨j, hj, hej, -⟩ := (hashAt_eq_some_iff kit ℓ y v).mp hy
-  have := index_eq_of_hOut hf hi hj hei hej
+  have := index_eq_of_hOut hf hi hj hei hej hpx hpy
   subst this
   rw [hei] at hej
   exact List.append_cancel_right (Prod.mk.inj (Sum.inl.inj hej)).1
 
-/-- Every hash entry with output `r` comes before the `j`-th. -/
-def HEntriesBefore (ℓ : Log dw) (r : Digest dw) (j : ℕ) : Prop :=
-  ∀ (i : ℕ) (hi : i < ℓ.length) (x : Bytes), ℓ[i] = .inl (x, r) → i < j
+/-- Every hash entry with output `r` whose input does not satisfy `S` comes before the `j`-th. -/
+def HEntriesBeforeOff (S : Bytes → Prop) (ℓ : Log dw) (r : Digest dw) (j : ℕ) : Prop :=
+  ∀ (i : ℕ) (hi : i < ℓ.length) (x : Bytes), ℓ[i] = .inl (x, r) → ¬ S x → i < j
 
-/-- Without failure, a climb in the log whose root's entries all come before the `j`-th is a
-climb in the first `j` entries, and so are the entries of its start. -/
+/-- Without failure, a climb in the log whose root's entries, the programmed ones apart, all come
+before the `j`-th is a climb in the first `j` entries, and so are the entries of its start. -/
 theorem climb_take {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) {j : ℕ} {r : Digest dw}
-    (hr : HEntriesBefore ℓ r j) :
+    (hr : HEntriesBeforeOff R.prog ℓ r j) :
     ∀ (path : List (Digest dw)) (n : Digest dw) (q : ℕ),
       Merkle.climb (m := Option) (kit.hashAt ℓ) n q path = some r →
         Merkle.climb (m := Option) (kit.hashAt (ℓ.take j)) n q path = some r ∧
-          HEntriesBefore ℓ n j
+          HEntriesBeforeOff R.prog ℓ n j
   | [], n, q, h => by
     simp only [Merkle.climb, pure, Option.some.injEq] at h
     subst h
@@ -1084,33 +1133,34 @@ theorem climb_take {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) {j : �
     obtain ⟨p, hp, hc⟩ := h
     obtain ⟨hc', hpj⟩ := climb_take hf hr ss p (q / 2) hc
     obtain ⟨k, hk, hek, hn⟩ := (hashAt_eq_some_iff kit ℓ _ p).mp hp
-    have hkj : k < j := hpj k hk _ hek
-    refine ⟨?_, fun i hi x hin ↦ ?_⟩
+    have hkj : k < j := hpj k hk _ hek (R.nodeInputOff _ _ _)
+    refine ⟨?_, fun i hi x hin hx ↦ ?_⟩
     · rw [climb_cons, hashAt_take_of_first hk hek hn hkj]
       exact hc'
     · unfold nodeInput at hek
       split at hek
       · exact lt_trans (lt_of_chunk hf hi hk hin hek (o := 0) (R.node _ _).1
-          (chunkAt_zero_node _ _ _)) hkj
+          (chunkAt_zero_node _ _ _) hx) hkj
       · exact lt_trans (lt_of_chunk hf hi hk hin hek (o := 8 * dw) (R.node _ _).2
-          (chunkAt_width_node _ _ _)) hkj
+          (chunkAt_width_node _ _ _) hx) hkj
 
 /-- Without failure, an accepted opening in the log is accepted in the first `j` entries, if
-every entry answering the root comes before the `j`-th. -/
+every entry answering the root, the programmed ones apart, comes before the `j`-th. -/
 theorem openOne_take {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) {j : ℕ} {r : Digest dw}
-    (hr : HEntriesBefore ℓ r j) {ht w q : ℕ} {o : Merkle.Opening dw}
+    (hr : HEntriesBeforeOff R.prog ℓ r j) {ht w q : ℕ} {o : Merkle.Opening dw}
     (h : Merkle.openOne (m := Option) (kit.hashAt ℓ) r ht w q o = some true) :
     Merkle.openOne (m := Option) (kit.hashAt (ℓ.take j)) r ht w q o = some true := by
   rw [openOne_eq_some_true_iff] at h ⊢
   obtain ⟨hw, hl, ld, hld, hc⟩ := h
   obtain ⟨hc', hldj⟩ := climb_take hf hr o.path ld q hc
   obtain ⟨k, hk, hek, hn⟩ := (hashAt_eq_some_iff kit ℓ _ ld).mp hld
-  exact ⟨hw, hl, ld, hashAt_take_of_first hk hek hn (hldj k hk _ hek), hc'⟩
+  exact ⟨hw, hl, ld, hashAt_take_of_first hk hek hn (hldj k hk _ hek (R.leafOff _)), hc'⟩
 
-/-- **Extraction is stable.** Without failure, if every entry answering the root comes before the
-`j`-th, the word extracted from the first `j` entries is the word extracted from the log. -/
-theorem extract_take_eq {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) {j : ℕ}
-    {r : Digest dw} (hr : HEntriesBefore ℓ r j) (ht w : ℕ) :
+/-- **Extraction is stable.** Without failure, if every entry answering the root, the programmed
+ones apart, comes before the `j`-th, the word extracted from the first `j` entries is the word
+extracted from the log. -/
+theorem extract_take_eq_off {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) {j : ℕ}
+    {r : Digest dw} (hr : HEntriesBeforeOff R.prog ℓ r j) (ht w : ℕ) :
     extract (kit.hashAt (ℓ.take j)) r ht w = extract (kit.hashAt ℓ) r ht w := by
   have hpre : ∀ x v, kit.hashAt (ℓ.take j) x = some v → kit.hashAt ℓ x = some v := fun x v h ↦
     hashAt_of_prefix (List.take_prefix j ℓ) h

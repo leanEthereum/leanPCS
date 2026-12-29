@@ -215,6 +215,23 @@ def claimAtPar {shape : Spec.LeanPcs.Shape} (committed : Spec.LeanPcs.Prover.Com
   funext shape committed point
   simp only [Spec.LeanPcs.Prover.Committed.claimAt, claimAtPar, multilinearEval_eq_mleA, toArray_map_ofK, mleA_map_ofK]
 
+/-- `Spec.LeanPcs.Prover.commit`, the out-of-domain value on the words' array (`mleA`). -/
+def commitPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (shape : Spec.LeanPcs.Shape)
+    (words : Vector K (2 ^ shape.n)) : M (Option (Spec.LeanPcs.Prover.Committed shape)) := do
+  let some (first :: _) := ladder shape.n shape.logInvRate | pure none
+  let tree ← Spec.LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir)
+    (stackWordFast shape.n shape.logInvRate words.toArray)
+  let oodPoint ← oodPointWith π shape tree.root
+  let oodValue := mleKA words.toArray oodPoint
+  return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
+
+@[csimp] theorem commit_eq : @Spec.LeanPcs.Prover.commit = @commitPar := by
+  funext M _ π shape words
+  simp only [Spec.LeanPcs.Prover.commit, commitPar, multilinearEval_eq_mleA, toArray_map_ofK, mleA_map_ofK]
+  cases ladder shape.n shape.logInvRate with
+  | none => rfl
+  | some l => cases l <;> rfl
+
 end Test.Fast
 
 /-- info: 'Test.Fast.layer_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -245,6 +262,9 @@ end Test.Fast
 #guard_msgs in
 #print axioms Test.Fast.buildTreeM_eq
 
+/-- info: 'Test.Fast.commit_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.commit_eq
 
 /-- info: 'Test.Fast.claimAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -35,7 +35,7 @@ order. -/
 noncomputable def lazyWorldLogged (env : Environment L) :
     ProbComp (Bool × List LazyEvent) :=
   (fun r ↦ (r.1, r.2.2)) <$>
-    ((simulateQ (lazyImpl loggedBase) (lazyGame (realPick L) env)).run'
+    ((simulateQ (lazyImpl loggedBase) (lazyGame false (realPick L) env)).run'
       (Common.SimState.init Common.KState320.zero)).run (∅, [])
 
 variable (L) in
@@ -43,9 +43,9 @@ variable (L) in
 def MerkleUntilBad : Prop :=
   ∀ env : Environment L,
     Pr{let b ← romWorldE env}[b = true] ≤
-        Pr{let b ← lazyWorld (realPick L) env}[b = true] +
+        Pr{let b ← lazyWorld false (realPick L) env}[b = true] +
           Pr{let z ← lazyWorldLogged env}[M1 z.2 ∨ M2 z.2] ∧
-      Pr{let b ← lazyWorld (realPick L) env}[b = true] ≤
+      Pr{let b ← lazyWorld false (realPick L) env}[b = true] ≤
         Pr{let b ← romWorldE env}[b = true] +
           Pr{let z ← lazyWorldLogged env}[M1 z.2 ∨ M2 z.2]
 

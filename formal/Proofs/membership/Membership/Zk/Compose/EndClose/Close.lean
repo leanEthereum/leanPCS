@@ -29,21 +29,18 @@ open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
-/-- **The error of a challenge drawn after `T`'s commitment** at `Q` calls of the first phase and its decision: the
-challenge in `K`, `2^-128`, or degenerate at `α`, below `2^-166`, and `T`'s Merkle-lazy commitment and the calls
-(`(Q + 2^36) / 2^314`). -/
-def sError (Q : Nat) : Rat := 1 / 2 ^ 128 + 1 / 2 ^ 166 + ((Q : Rat) + 2 ^ 36) / 2 ^ 314
+/-- **The error of a challenge drawn after `T`'s commitment** at `Q` calls of the first phase and its decision:
+`T`'s Merkle-lazy commitment of two attempts (its out-of-domain coordinates, `3 · 28 / 2^128`) and the challenge's
+own set. -/
+def sError (Q : Nat) : Rat := 86 / 2 ^ 128 + (Q : Rat) / 2 ^ 197
 
 theorem sError_nonneg (Q : Nat) : 0 ≤ sError Q := by unfold sError; positivity
 
-/-- **The error of the honest run's bad event**: `α`'s and the verifier's, each within `halfError`, and `s`'s, within
-`sError`. -/
-def runError (Q : Nat) : Rat := 1 / 2 ^ 128 + 2 / 2 ^ 166 + 3 * ((Q : Rat) + 2 ^ 36) / 2 ^ 314
+/-- **The error of the honest run's bad event**: `α`'s, `s`'s and the verifier's, each within `sError`. -/
+def runError (Q : Nat) : Rat := 258 / 2 ^ 128 + 3 * (Q : Rat) / 2 ^ 197
 
 theorem runError_nonneg (Q : Nat) : 0 ≤ runError Q := by unfold runError; positivity
 
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 400 in
 /-- `endError` is `runError`, `sError` and `2^-126`. -/
 theorem endError_eq (Q : Nat) : endError Q = runError Q + sError Q + 1 / 2 ^ 126 := by
   unfold endError runError sError

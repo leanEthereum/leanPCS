@@ -122,15 +122,15 @@ local notation "CNST" => cnst_spec replayable nodeIndex_sound data
 /-- **The leaves hold `I`**: the statement's five words, the challenges, the five values. -/
 structure LeafOK (data : Bytes) (I : Vals) : Prop where
   s : ∀ k < 5, V data (leaves₀.s.getD k 0) = ofK (I.words.getD k 0)
-  α : V data 11 = I.α
-  sp : V data 15 = I.s
-  x : V data 16 = I.x
-  c : V data 17 = I.c
-  sm : V data 18 = I.sum
-  nU : V data 19 = I.nU
-  nV : V data 20 = I.nV
-  tc : V data 22 = I.t
-  r : V data 23 = I.r
+  α : V data 12 = I.α
+  sp : V data 17 = I.s
+  x : V data 18 = I.x
+  c : V data 19 = I.c
+  sm : V data 20 = I.sum
+  nU : V data 21 = I.nU
+  nV : V data 22 = I.nV
+  tc : V data 24 = I.t
+  r : V data 25 = I.r
 
 theorem chain_getD (x : E) (n k : Nat) (hk : k < n) : (chain x n).getD k 0 = sq^[k] x := by
   induction n generalizing x k with
@@ -175,7 +175,7 @@ theorem zero_val : V data leaves₀.zero = 0 := V_const replayable data (c := 0)
 
 theorem stageA_spec (I : Vals) (hI : LeafOK data I) : Holds (stageA leaves₀) (AOK data I) := by
   unfold stageA
-  stp (wChain_spec (data := data) 15 23) => w hw
+  stp (wChain_spec (data := data) 17 23) => w hw
   obtain ⟨-, hwv⟩ := hw
   have hW : ∀ k < 24, V data (w.getD k 0) = wk I k := fun k hk ↦ by
     rw [hwv k hk, wk_eq I k hk, hI.sp]

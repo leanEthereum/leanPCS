@@ -21,14 +21,14 @@ hybrids of `Games.lean`:
 | `layout_close` (`T`) | `hybT1` | `hybT2` | `layoutError (Q + envCalls)` |
 | `EndClose` | `hybT2` | the ideal world (`idealGame`, `ideal_Pr`) | `endError Q` (`Compose/EndClose/`) |
 
-* **`layout_close`** is proved: leanPCS's two one-opening steps for every environment (`rom_close_lazy`,
-  `lazy_close_fake`) in a membership layout (`W`'s and `T`'s requirements, `w_layoutReq`,
+* **`layout_close`** is proved: leanPCS's three one-opening steps for every environment (`rom_close_lazy`,
+  `lazy_close_fake`, `refuse_close`) in a membership layout (`W`'s and `T`'s requirements, `w_layoutReq`,
   `t_layoutReq`), within `layoutError`, for an environment of at most `Q + envCalls` calls (`envCost_holds`: the
   environments make at most `2^33` calls besides the first phase's, for statements whose resolved claims have at most
   `claimLen` bytes, as the well-formed statements in the relation do, `claimSmall`).
 * **`boundaryEq`** is proved (`Boundary.lean`), after any first phase.
 * **`RealClose`** (the deployed prover to the masked one in the random-oracle model: the transfer of leanPCS's hash,
-  its commitments against `maskedCommitH`'s, its openings against `zkProveStopH`, the runs where it
+  the prover's single attempts against `maskedCommitH`'s, its openings against `zkProveStopH`, the runs where it
   gives no proof) and **`EndClose`** (the values the openings claim, the revealed values by the padding rows, `T`'s
   data) are the hypotheses of `zeroKnowledge_of_steps`, with the errors this file gives them. The steps after the
   first are stated after any first phase in scope (`GoodStart`: a well-formed statement and a witness in the
@@ -45,7 +45,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open LeanPcs.Zk (chain lazyImpl plainBase runRom)
+open LeanPcs.Zk (chain lazyImpl plainBase refuseError runRom)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open Security.Membership (proofCalls)
@@ -53,9 +53,9 @@ open scoped ENNReal
 
 /-! ## leanPCS's steps in a membership layout -/
 
-/-- **The error of leanPCS's two steps in a membership layout** at `Q` calls: the bad challenges, `2^-187`, and
-the freshness of the oracles' answers. -/
-def layoutError (Q : Nat) : Rat := 1 / 2 ^ 187 + ((Q : Rat) + 2 ^ 35) / 2 ^ 189
+/-- **The error of leanPCS's three steps in a membership layout** at `Q` calls: the bad challenges and the leaves'
+lanes, `2^-154`, and the freshness of the oracles' answers. -/
+def layoutError (Q : Nat) : Rat := 1 / 2 ^ 154 + ((Q : Rat) + 2 ^ 35) / 2 ^ 189
 
 /-- `layoutError` is nonnegative. -/
 theorem layoutError_nonneg (Q : Nat) : 0 ≤ layoutError Q := by unfold layoutError; positivity
@@ -75,57 +75,70 @@ variable {L : ZkLayout}
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
-/-- **The two steps' errors** are at most `layoutError` under the membership bounds. -/
+/-- **The three steps' errors** are at most `layoutError` under the membership bounds. -/
 theorem steps_le (h : MembershipErrors L) (Q : Nat) :
-    lazyError L Q + wordsError L Q ≤ layoutError Q := by
+    lazyError L Q + wordsError L Q + refuseError Q ≤ layoutError Q := by
   have h1 := LeanPcs.Zk.Masked.errors_le (L := L) Q
   have h2 := zkBound_le_of_errors h Q
   unfold layoutError
   linarith
 
-/-- **leanPCS's two steps in a membership layout**: hybrid `H1` with an environment of at most `Q` calls and the
-Merkle-lazy world on the simulator's table are within `layoutError Q`. -/
+/-- **leanPCS's three steps in a membership layout**: hybrid `H1` with an environment of at most `Q` calls and the
+Merkle-lazy world on the simulator's table that goes on when no commitment is made are within `layoutError Q`. -/
 theorem layout_close [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (h : MembershipErrors L) (env : Environment L)
     (Q : Nat) (hE : env.CallsAtMost Q) :
     Pr{let b ← romWorldE env}[b = true] ≤
-        Pr{let b ← lazyWorld (fun n _ ↦ fakePick L n) env}[b = true] + ENNReal.ofReal (layoutError Q) ∧
-      Pr{let b ← lazyWorld (fun n _ ↦ fakePick L n) env}[b = true] ≤
+        Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true] + ENNReal.ofReal (layoutError Q) ∧
+      Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true] ≤
         Pr{let b ← romWorldE env}[b = true] + ENNReal.ofReal (layoutError Q) := by
   have h1 := rom_close_lazy env Q hE
   have h2 := lazy_close_fake env Q hE
+  have h3 := refuse_close env Q hE
   have hl := lazyError_nonneg (L := L) Q
   have hw := wordsError_nonneg (L := L) Q
-  have hsum : ENNReal.ofReal (lazyError L Q : ℝ) + ENNReal.ofReal (wordsError L Q : ℝ) ≤
-      ENNReal.ofReal (layoutError Q : ℝ) := by
-    rw [ofReal_add_rat hl hw]
-    exact ofReal_le_rat (steps_le h Q)
+  have hr : (0 : Rat) ≤ refuseError Q := by unfold refuseError; positivity
+  have hsum : ENNReal.ofReal (refuseError Q : ℝ) + ENNReal.ofReal (wordsError L Q : ℝ) +
+      ENNReal.ofReal (lazyError L Q : ℝ) ≤ ENNReal.ofReal (layoutError Q : ℝ) := by
+    rw [ofReal_add_rat hr hw, ofReal_add_rat (add_nonneg hr hw) hl]
+    exact ofReal_le_rat (by linarith [steps_le h Q])
   constructor
   · calc Pr{let b ← romWorldE env}[b = true]
-        ≤ Pr{let b ← lazyWorld (realPick L) env}[b = true] + ENNReal.ofReal (lazyError L Q) := h1.1
-      _ ≤ Pr{let b ← lazyWorld (fun n _ ↦ fakePick L n) env}[b = true] + ENNReal.ofReal (wordsError L Q) +
-            ENNReal.ofReal (lazyError L Q) := by gcongr; exact h2.1
-      _ ≤ _ := by rw [add_assoc, add_comm (ENNReal.ofReal _)]; gcongr
-  · calc Pr{let b ← lazyWorld (fun n _ ↦ fakePick L n) env}[b = true]
-        ≤ Pr{let b ← lazyWorld (realPick L) env}[b = true] + ENNReal.ofReal (wordsError L Q) := h2.2
-      _ ≤ Pr{let b ← romWorldE env}[b = true] + ENNReal.ofReal (lazyError L Q) +
-            ENNReal.ofReal (wordsError L Q) := by gcongr; exact h1.2
-      _ ≤ _ := by rw [add_assoc]; gcongr
+        ≤ Pr{let b ← lazyWorld false (realPick L) env}[b = true] + ENNReal.ofReal (lazyError L Q) := h1.1
+      _ ≤ Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true] + ENNReal.ofReal (refuseError Q) +
+            ENNReal.ofReal (wordsError L Q) + ENNReal.ofReal (lazyError L Q) := by
+          gcongr
+          exact h2.1.trans (by gcongr; exact h3.1)
+      _ ≤ _ := by rw [add_assoc, add_assoc, ← add_assoc (ENNReal.ofReal _)]; gcongr
+  · calc Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true]
+        ≤ Pr{let b ← lazyWorld false (fun n _ ↦ fakePick L n) env}[b = true] + ENNReal.ofReal (refuseError Q) := h3.2
+      _ ≤ Pr{let b ← romWorldE env}[b = true] + ENNReal.ofReal (lazyError L Q) + ENNReal.ofReal (wordsError L Q) +
+            ENNReal.ofReal (refuseError Q) := by
+          gcongr
+          exact h2.2.trans (by gcongr; exact h1.2)
+      _ ≤ _ := by
+          rw [add_assoc, add_assoc]
+          gcongr
+          calc ENNReal.ofReal (lazyError L Q : ℝ) + (ENNReal.ofReal (wordsError L Q : ℝ) +
+                ENNReal.ofReal (refuseError Q : ℝ))
+              = ENNReal.ofReal (refuseError Q : ℝ) + ENNReal.ofReal (wordsError L Q : ℝ) +
+                ENNReal.ofReal (lazyError L Q : ℝ) := by ring
+            _ ≤ _ := hsum
 
 end Layout
 
 /-! ## The steps -/
 
 /-- **The error of the first step**: the transfer of leanPCS's hash and the deployed prover's runs that differ from
-the masked one's (`Real/GapArith.lean`): the honest prover's own degenerate challenges, `21 / 2^128` a proof, and
+the masked one's (`Real/GapArith.lean`): the honest prover's own degenerate challenges, `168 / 2^128` a proof, and
 `2^-167` a call, then squares. -/
 def realError (Q : Nat) : Rat :=
-  21 / 2 ^ 128 + ((Q : Rat) + 2 ^ 35) / 2 ^ 167 + ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 397
+  168 / 2 ^ 128 + ((Q : Rat) + 2 ^ 35) / 2 ^ 167 + ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 397
 
 /-- **The error of the last step**: the revealed values off uniform (the padding rows' bad words, `s ∈ K`), the
 claimed values off the data's (a degenerate `α`, `s` or `t`), each a challenge drawn fresh after a Merkle-lazy
 commitment (`Compose/EndClose/`): `runError`, `sError` and the padding's `2^-126`. -/
 def endError (Q : Nat) : Rat :=
-  2 / 2 ^ 128 + 3 / 2 ^ 166 + 4 * ((Q : Rat) + 2 ^ 36) / 2 ^ 314 + 1 / 2 ^ 126
+  344 / 2 ^ 128 + 4 * (Q : Rat) / 2 ^ 197 + 1 / 2 ^ 126
 
 /-- `realError` is nonnegative. -/
 theorem realError_nonneg (Q : Nat) : 0 ≤ realError Q := by unfold realError; positivity
@@ -261,19 +274,17 @@ theorem errors_le {C : Nat} (hC : C ≤ 2 ^ 33) (Q : Nat) :
   have hC0 : (0 : Rat) ≤ C := Nat.cast_nonneg C
   unfold realError endError layoutError Security.Membership.zkBound
   push_cast
-  have hlin : ((Q : Rat) + 2 ^ 35) / 2 ^ 167 + 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) +
-      4 * ((Q : Rat) + 2 ^ 36) / 2 ^ 314 ≤
-      ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + (2 ^ 34 + 2 ^ 36 + 2 ^ 38 / 2 ^ 125) / 2 ^ 189 := by
-    have e : ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + (2 ^ 34 + 2 ^ 36 + 2 ^ 38 / 2 ^ 125) / 2 ^ 189 -
-        (((Q : Rat) + 2 ^ 35) / 2 ^ 167 + 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) +
-          4 * ((Q : Rat) + 2 ^ 36) / 2 ^ 314) =
-        ((2 ^ 147 - 2 ^ 126 - 4) * (Q : Rat) + (2 ^ 182 + 2 ^ 159 - 2 ^ 126 * C)) / 2 ^ 314 := by ring
-    have : 0 ≤ ((2 ^ 147 - 2 ^ 126 - 4) * (Q : Rat) + (2 ^ 182 + 2 ^ 159 - 2 ^ 126 * C)) / 2 ^ 314 := by
+  have hlin : ((Q : Rat) + 2 ^ 35) / 2 ^ 167 + 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197 ≤
+      ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 := by
+    have e : ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 -
+        (((Q : Rat) + 2 ^ 35) / 2 ^ 167 + 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197) =
+        ((2 ^ 30 - 512 - 4) * (Q : Rat) + (2 ^ 65 + 2 ^ 42 - 512 * C)) / 2 ^ 197 := by ring
+    have : 0 ≤ ((2 ^ 30 - 512 - 4) * (Q : Rat) + (2 ^ 65 + 2 ^ 42 - 512 * C)) / 2 ^ 197 := by
       apply div_nonneg _ (by positivity)
       nlinarith
     linarith
-  have hconst : (21 : Rat) / 2 ^ 128 + 2 / 2 ^ 187 + (2 ^ 34 + 2 ^ 36 + 2 ^ 38 / 2 ^ 125) / 2 ^ 189 +
-      (2 / 2 ^ 128 + 3 / 2 ^ 166) + 1 / 2 ^ 126 ≤ 28 / 2 ^ 128 := by norm_num
+  have hconst : (168 : Rat) / 2 ^ 128 + 2 / 2 ^ 154 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 + 344 / 2 ^ 128 + 1 / 2 ^ 126 ≤
+      517 / 2 ^ 128 := by norm_num
   linarith
 
 /-! ## Zero knowledge -/

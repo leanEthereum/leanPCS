@@ -60,30 +60,42 @@ theorem decodeClaim_claimBytes {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (
     simp only at this
     simpa [Nat.toUInt8, UInt8.toNat_ofNat] using Nat.mod_eq_of_lt this
   have hbytes : claimBytes ⟨n, r⟩ c claim = version.toUInt8 :: n.toUInt8 ::
-      (digestBytes c.root ++ (claim.point.toList.flatMap elementBytes ++ elementBytes claim.value)) := by
+      (digestBytes c.root ++ (elementBytes c.oodValue ++
+        (claim.point.toList.flatMap elementBytes ++ elementBytes claim.value))) := by
     simp [claimBytes, Commitment.bytes, List.append_assoc]
-  have htake : takeBytes 40 (digestBytes c.root ++
-      (claim.point.toList.flatMap elementBytes ++ elementBytes claim.value)) =
-      some (digestBytes c.root, claim.point.toList.flatMap elementBytes ++ elementBytes claim.value) := by
+  have htake : takeBytes 40 (digestBytes c.root ++ (elementBytes c.oodValue ++
+      (claim.point.toList.flatMap elementBytes ++ elementBytes claim.value))) =
+      some (digestBytes c.root, elementBytes c.oodValue ++
+        (claim.point.toList.flatMap elementBytes ++ elementBytes claim.value)) := by
     unfold takeBytes
     rw [ite_eq_left (by simp [LeanPcs.digestBytes_length]),
       List.take_left' (LeanPcs.digestBytes_length _), List.drop_left' (LeanPcs.digestBytes_length _)]
   have hlen : (claim.point.toList.flatMap elementBytes).length = 24 * n := by
     rw [List.length_flatMap]
     simp [LeanPcs.length_elementBytes, mul_comm]
-  have ej : ∀ j : Fin n, elementOfBytes (((claim.point.toList.flatMap elementBytes ++
-      elementBytes claim.value).drop (24 * j)).take 24) = claim.point[j] := fun j ↦ by
-    rw [take_drop_flatMap_elementBytes _ _ j (by simp), elementOfBytes_elementBytes]
+  have e0 : elementOfBytes (((elementBytes c.oodValue ++ (claim.point.toList.flatMap elementBytes ++
+      elementBytes claim.value)).drop (24 * 0)).take 24) = c.oodValue := by
+    rw [Nat.mul_zero, List.drop_zero, List.take_left' (LeanPcs.length_elementBytes _),
+      elementOfBytes_elementBytes]
+  have ej : ∀ j : Fin n, elementOfBytes (((elementBytes c.oodValue ++
+      (claim.point.toList.flatMap elementBytes ++ elementBytes claim.value)).drop
+        (24 * (j + 1))).take 24) = claim.point[j] := fun j ↦ by
+    rw [show 24 * ((j : ℕ) + 1) = (elementBytes c.oodValue).length + 24 * j by
+        rw [LeanPcs.length_elementBytes]; ring, ← List.drop_drop, List.drop_left,
+      take_drop_flatMap_elementBytes _ _ j (by simp), elementOfBytes_elementBytes]
     simp
-  have ev : elementOfBytes (((claim.point.toList.flatMap elementBytes ++
-      elementBytes claim.value).drop (24 * n)).take 24) = claim.value := by
-    rw [← hlen, List.drop_left,
+  have ev : elementOfBytes (((elementBytes c.oodValue ++
+      (claim.point.toList.flatMap elementBytes ++ elementBytes claim.value)).drop
+        (24 * (n + 1))).take 24) = claim.value := by
+    rw [show 24 * (n + 1) = (elementBytes c.oodValue).length +
+        (claim.point.toList.flatMap elementBytes).length by rw [LeanPcs.length_elementBytes, hlen]; ring,
+      ← List.drop_drop, List.drop_left, List.drop_left,
       List.take_of_length_le (le_of_eq (LeanPcs.length_elementBytes _)), elementOfBytes_elementBytes]
   unfold decodeClaim
   rw [hbytes]
   simp only [htake, Option.pure_def, Option.bind_eq_bind, Option.bind]
   rw [hn]
-  simp only [ej, ev, digestOfBytes_digestBytes]
+  simp only [e0, ej, ev, digestOfBytes_digestBytes]
   rw [← hbytes]
   simp [hv, guard]
 

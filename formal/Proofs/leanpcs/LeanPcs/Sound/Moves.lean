@@ -96,24 +96,27 @@ theorem moves_pcsLevelsG (hB : grindCap ≤ B) (logN laneFolds : ℕ) (eb : List
         Moves.seq' (moves_pcsLevelsG hB logN laneFolds eb (index + 1) (next :: rest) _
           fun l h ↦ hl l (List.mem_cons_of_mem _ h)) fun _ _ ↦ Moves.ret trivial
 
-/-- **The opening**: the levels. -/
+/-- **The opening**: a challenge, then the levels. -/
 theorem moves_verifyWhirG (hB : grindCap ≤ B) (levels : List Level) (n : ℕ) (point : List E)
-    (value : E) (hl : ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) :
-    Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (verifyWhirG levels n point value) :=
-  moves_pcsLevelsG hB _ _ _ _ _ _ hl
+    (value : E) (oodPoint : List E) (oodValue : E)
+    (hl : ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) :
+    Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)
+      (verifyWhirG levels n point value oodPoint oodValue) :=
+  Moves.seq' Moves.sampleE fun _ _ ↦ moves_pcsLevelsG hB _ _ _ _ _ _ hl
 
 /-- **The statement's part.** -/
 theorem moves_rootReads {g : ℕ → Prop} (shape : Shape) :
     Moves g True (fun _ ↦ True) (fun _ ↦ False) (rootReads shape) :=
   Moves.seq' (Moves.commitP trivial _ _ _) fun _ _ ↦ Moves.seq' (Moves.readN _) fun _ _ ↦
-    Moves.seq' Moves.readE fun _ _ ↦ Moves.pure trivial
+    Moves.seq' (Moves.readN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
+      Moves.seq' Moves.readE fun _ _ ↦ Moves.pure trivial
 
 /-- **The program on levels**, each of which queries and grinds at most `B` bits per fold. -/
 theorem moves_pcsProgramOn (hB : grindCap ≤ B) (shape : Shape) (levels : List Level)
     (hl : ∀ l ∈ levels, l.whir.queries ≠ 0 ∧ l.foldGrindingBits ≤ B) :
     Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False) (pcsProgramOn shape levels) :=
   Moves.seq' (moves_rootReads shape) fun _ _ ↦
-    Moves.seq' (moves_verifyWhirG hB _ _ _ _ hl) fun _ _ ↦ Moves.ret trivial
+    Moves.seq' (moves_verifyWhirG hB _ _ _ _ _ _ hl) fun _ _ ↦ Moves.ret trivial
 
 end Moves
 
@@ -186,9 +189,11 @@ theorem rows_pcsLevelsG (logN laneFolds : ℕ) (eb : List E → E) :
 theorem rows_pcsProgramOn (shape : Shape) (levels : List Level) :
     Rows (fun _ ↦ True) (pcsProgramOn shape levels) :=
   Rows.bind (Rows.bind (Rows.commitP le_rfl) fun _ _ ↦
-    Rows.bind (Moves.readN _).rows fun _ _ ↦ Rows.bind Moves.readE.rows fun _ _ ↦
-      (Rows.ret trivial : Rows (fun _ ↦ True) _))
-    fun _ _ ↦ Rows.bind (rows_pcsLevelsG _ _ _ _ _ _) fun _ _ ↦ Rows.ret trivial
+    Rows.bind (Moves.readN _).rows fun _ _ ↦ Rows.bind (Moves.readN _).rows fun _ _ ↦
+      Rows.bind Moves.readE.rows fun _ _ ↦ Rows.bind Moves.readE.rows fun _ _ ↦
+        (Rows.ret trivial : Rows (fun _ ↦ True) _))
+    fun _ _ ↦ Rows.bind (Rows.bind Moves.sampleE.rows fun _ _ ↦ rows_pcsLevelsG _ _ _ _ _ _)
+      fun _ _ ↦ Rows.ret trivial
 
 /-- **The program's commitments carry rows that fit.** -/
 theorem rows_pcsProgramI (shape : Shape) : Rows (fun _ ↦ True) (pcsProgramI shape) :=
@@ -285,39 +290,43 @@ variable (shape : Shape)
 theorem pcsProgramOn_eq (levels : List Level) :
     pcsProgramOn shape levels =
       .commit (rootHeight shape) (2 ^ laneBits) (2 ^ laneBits)
-        ((readScalars shape.n).bind fun point ↦ .read fun value ↦
-          (verifyWhirG levels shape.n point value).bind fun _ ↦ VerifierProgram.ret true) := by
+        ((readScalars shape.n).bind fun point ↦ (readScalars shape.n).bind fun oodPoint ↦
+          .read fun value ↦ .read fun oodValue ↦
+            (verifyWhirG levels shape.n point value oodPoint oodValue).bind fun _ ↦
+              VerifierProgram.ret true) := by
   simp only [pcsProgramOn, rootReads, bind_eq, readCommitment, readScalar,
     VerifierProgram.bind, VerifierProgram.bind_assoc]
 
 /-- A root history, its last scalar apart. -/
-theorem rootHistory_eq_concat (W₀ : Word) (point : List E) (value : E) :
-    rootHistory shape W₀ point value =
-      (Ev.commit (rootHeight shape) (2 ^ laneBits) W₀ :: point.map Ev.read) ++
-        [Ev.read value] := by
+theorem rootHistory_eq_concat (W₀ : Word) (point oodPoint : List E) (value oodValue : E) :
+    rootHistory shape W₀ point oodPoint value oodValue =
+      (Ev.commit (rootHeight shape) (2 ^ laneBits) W₀ ::
+        (point ++ oodPoint ++ [value]).map Ev.read) ++ [Ev.read oodValue] := by
   simp [rootHistory]
 
 /-- **Past the root history of a statement, the program is the opening on it.** -/
-theorem after_rootHistory_append (levels : List Level) (W₀ : Word) (point : List E) (value : E)
-    (hpoint : point.length = shape.n) (rest : List Ev) :
-    (pcsProgramOn shape levels).after (rootHistory shape W₀ point value ++ rest) =
-      ((verifyWhirG levels shape.n point value).bind fun _ ↦
+theorem after_rootHistory_append (levels : List Level) (W₀ : Word) (point oodPoint : List E)
+    (value oodValue : E) (hpoint : point.length = shape.n) (hood : oodPoint.length = shape.n)
+    (rest : List Ev) :
+    (pcsProgramOn shape levels).after (rootHistory shape W₀ point oodPoint value oodValue ++ rest) =
+      ((verifyWhirG levels shape.n point value oodPoint oodValue).bind fun _ ↦
         VerifierProgram.ret true).after rest := by
-  have hl : rootHistory shape W₀ point value ++ rest =
-      Ev.commit (rootHeight shape) (2 ^ laneBits) W₀ ::
-        (point.map Ev.read ++ (Ev.read value :: rest)) := by
+  have hl : rootHistory shape W₀ point oodPoint value oodValue ++ rest =
+      Ev.commit (rootHeight shape) (2 ^ laneBits) W₀ :: (point.map Ev.read ++
+        (oodPoint.map Ev.read ++ (Ev.read value :: Ev.read oodValue :: rest))) := by
     simp [rootHistory]
   rw [pcsProgramOn_eq, hl]
   simp only [VerifierProgram.after, and_self, ↓reduceIte]
-  rw [after_readScalars_bind' _ point hpoint]
+  rw [after_readScalars_bind' _ point hpoint, after_readScalars_bind' _ oodPoint hood]
   rfl
 
 /-- **A root history is a run of the program**, for a well-shaped word. -/
 theorem reachable_rootHistory (levels : List Level) (W₀ : Word)
-    (hW : WellShaped (2 ^ laneBits) W₀) (point : List E) (value : E)
-    (hpoint : point.length = shape.n) :
-    (pcsProgramOn shape levels).Reachable (rootHistory shape W₀ point value) := by
-  have ha := after_rootHistory_append shape levels W₀ point value hpoint []
+    (hW : WellShaped (2 ^ laneBits) W₀) (point oodPoint : List E) (value oodValue : E)
+    (hpoint : point.length = shape.n) (hood : oodPoint.length = shape.n) :
+    (pcsProgramOn shape levels).Reachable
+      (rootHistory shape W₀ point oodPoint value oodValue) := by
+  have ha := after_rootHistory_append shape levels W₀ point oodPoint value oodValue hpoint hood []
   rw [List.append_nil, after_nil] at ha
   refine reachable_of_after _ ha fun e he ↦ ?_
   simp only [rootHistory, List.mem_cons, List.mem_map] at he
@@ -326,8 +335,8 @@ theorem reachable_rootHistory (levels : List Level) (W₀ : Word)
   · trivial
 
 /-- The events of a root history are prover moves. -/
-theorem isMoveEv_rootHistory (W₀ : Word) (point : List E) (value : E) :
-    ∀ e ∈ rootHistory shape W₀ point value, IsMoveEv e := by
+theorem isMoveEv_rootHistory (W₀ : Word) (point oodPoint : List E) (value oodValue : E) :
+    ∀ e ∈ rootHistory shape W₀ point oodPoint value oodValue, IsMoveEv e := by
   intro e he
   simp only [rootHistory, List.mem_cons, List.mem_map] at he
   rcases he with rfl | ⟨x, -, rfl⟩ <;> trivial
@@ -366,11 +375,13 @@ theorem certD_of_moves {P : VerifierProgram Bool} {G : List Ev → Prop} {εmax 
 /-- **Doom holds after the statement**, whatever it is: the root history of a well-shaped word
 and points of `n` coordinates is doomed. -/
 theorem pcsCert_D_root (hv : shape.Valid) (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
-    (point : List E) (value : E) (hpoint : point.length = shape.n) :
-    (pcsCert shape hv).D (rootHistory shape W₀ point value) := by
+    (point oodPoint : List E) (value oodValue : E) (hpoint : point.length = shape.n)
+    (hood : oodPoint.length = shape.n) :
+    (pcsCert shape hv).D (rootHistory shape W₀ point oodPoint value oodValue) := by
   have hr := reachable_rootHistory shape ((ladder shape.n shape.logInvRate).getD []) W₀ hW point
-    value hpoint
-  refine certD_of_moves (pcsSpecF shape hv) ?_ hr (isMoveEv_rootHistory shape W₀ point value)
+    oodPoint value oodValue hpoint hood
+  refine certD_of_moves (pcsSpecF shape hv) ?_ hr
+    (isMoveEv_rootHistory shape W₀ point oodPoint value oodValue)
   have hD : (pcsSpecF shape hv).D = (pcsSpec0 shape hv).D := mono_D _ _ _ _ _ _
   rw [hD]
   exact (pcsSpec0 shape hv).start_D [] rfl
@@ -378,17 +389,18 @@ theorem pcsCert_D_root (hv : shape.Valid) (W₀ : Word) (hW : WellShaped (2 ^ la
 /-- **A root history is a root of the program**: reachable, a boundary with no grind, and the
 program after it is the opening on the levels of the shape's ladder. -/
 theorem rooted_rootHistory (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
-    (point : List E) (value : E) (hpoint : point.length = shape.n) :
-    (pcsProgramI shape).Reachable (rootHistory shape W₀ point value) ∧
-      Boundary (rootHistory shape W₀ point value) ∧
-      grindBits (rootHistory shape W₀ point value) = 0 ∧
-      (pcsProgramI shape).after (rootHistory shape W₀ point value) =
-        some ((verifyWhirG ((ladder shape.n shape.logInvRate).getD []) shape.n point
-          value).bind fun _ ↦ VerifierProgram.ret true) := by
+    (point oodPoint : List E) (value oodValue : E) (hpoint : point.length = shape.n)
+    (hood : oodPoint.length = shape.n) :
+    (pcsProgramI shape).Reachable (rootHistory shape W₀ point oodPoint value oodValue) ∧
+      Boundary (rootHistory shape W₀ point oodPoint value oodValue) ∧
+      grindBits (rootHistory shape W₀ point oodPoint value oodValue) = 0 ∧
+      (pcsProgramI shape).after (rootHistory shape W₀ point oodPoint value oodValue) =
+        some ((verifyWhirG ((ladder shape.n shape.logInvRate).getD []) shape.n point value
+          oodPoint oodValue).bind fun _ ↦ VerifierProgram.ret true) := by
   have hr := reachable_rootHistory shape ((ladder shape.n shape.logInvRate).getD []) W₀ hW point
-    value hpoint
+    oodPoint value oodValue hpoint hood
   have ha := after_rootHistory_append shape ((ladder shape.n shape.logInvRate).getD []) W₀ point
-    value hpoint []
+    oodPoint value oodValue hpoint hood []
   rw [List.append_nil, after_nil] at ha
   refine ⟨hr, ?_, ?_, ha⟩
   · rw [rootHistory_eq_concat]

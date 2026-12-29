@@ -177,10 +177,10 @@ theorem w_isWLayout : IsWLayout wZkLayout where
   table data masks := w_table data masks
   point p := w_point p
 
-/-- **`W`'s bad challenges' bound**: leanPCS's, `15 / 2^192`, below `2^-188`. -/
+/-- **`W`'s bad challenges' bounds**: leanPCS's, below `2^-185` and `2^-155`. -/
 theorem w_errors : MembershipErrors wZkLayout := by
-  show (15 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 188
-  norm_num
+  show (69 / 2 ^ 192 + 1024 / 2 ^ 256 : ℚ) ≤ 1 / 2 ^ 185 ∧ (2 ^ 36 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 155
+  constructor <;> norm_num
 
 /-- **What `W`'s layout must satisfy holds** (Lemma 3′): `wZkLayout` is `W`'s deployed layout,
 with the facts of leanPCS's zero-knowledge proof and the bounds. -/

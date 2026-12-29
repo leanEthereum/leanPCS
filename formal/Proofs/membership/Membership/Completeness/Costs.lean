@@ -15,7 +15,7 @@ makes at most `commitCost` calls and an opening `openCost` (`PcsUse.commit_cost'
 counts level by level, about `5 · 2^23` and `2^31` at `2^28` words); the chain's draws and the verifier's reduction
 a few calls each (`Membership.Soundness.chainState_cost_le`, `chainRate_cost_le`: a call a block of `136` bytes), the
 label `128` bytes for a well-formed statement (`stageA_cost`, `stageS_cost`, `reduceWith_cost`: `5`); the frame of an
-honest proof, whose three claims have at most `834` bytes (`alwaysOk_proveAll`), at most `2^8 + 2^20`
+honest proof, whose three claims have at most `858` bytes (`alwaysOk_proveAll`), at most `2^8 + 2^20`
 (`frameS_cost`).
 -/
 
@@ -163,13 +163,13 @@ theorem sampleTwoWith_cost {chain : Chain} (hc : freshChain chain) (bytes : Byte
   exact h
 
 /-- **The reduction of a well-formed statement makes at most `5` calls**: one block for the label (`128` bytes), for
-`α`'s and `s`'s messages (`80`), two for `t` and `r`'s (`160`). -/
+`α`'s and `s`'s messages (`104`), two for `t` and `r`'s (`160`). -/
 theorem reduceWith_cost (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf : st.wellFormed = true) (stream : List
     E) :
     (reduceWith Rpm.queryPermutation index st stream logRows).QueryCostAtMost Rpm.permutationCallCost 5 := by
   unfold reduceWith reduceBy
-  rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨t0, _ | ⟨t1, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
-    ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> try exact trivial
+  rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
+    ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> try exact trivial
   dsimp only
   split
   · exact trivial
@@ -182,9 +182,9 @@ theorem reduceWith_cost (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf 
   dsimp only
   have h0 := initWith_cost (label index st) (n := 128) (Membership.Soundness.length_label index hwf).le
   refine PcsUse.Chain.cost_bind_always (a := 1) (b := 4) h0 (always_initWith _) fun ch hch ↦ ?_
-  have h1 := sampleWith_cost hch wR (n := 80) (by simp [hwl])
+  have h1 := sampleWith_cost hch (wR ++ elementBytes wOod) (n := 104) (by simp [hwl])
   refine PcsUse.Chain.cost_bind_always (a := 1) (b := 3) h1 (always_sampleWith _) fun p hp ↦ ?_
-  have h2 := sampleWith_cost hp tR (n := 80) (by simp [htl])
+  have h2 := sampleWith_cost hp (tR ++ elementBytes tOod) (n := 104) (by simp [htl])
   refine PcsUse.Chain.cost_bind_always (a := 1) (b := 2) h2 (always_sampleWith _) fun q hq ↦ ?_
   have h3 := sampleTwoWith_cost hq ([x, c, sum, nU, nV].flatMap elementBytes) (n := 160) (by simp)
   exact cost_bind (a := 2) (b := 0) h3 fun _ ↦ cost_pure _ 0
@@ -208,9 +208,9 @@ theorem verifyWith_cost (index : Spec.LeanPcs.Commitment) (st : Statement) (stre
 
 /-! ## The frame's check -/
 
-/-- **The frame check of a frame of at most sixteen claims of at most `834` bytes makes at most `2^20` calls.** -/
+/-- **The frame check of a frame of at most sixteen claims of at most `858` bytes makes at most `2^20` calls.** -/
 theorem checkTWith_cost (index : Spec.LeanPcs.Commitment) (att : Security.Frame.Attempt)
-    (hk : (att.openings.map Prod.fst).length ≤ 16) (hl : ∀ c ∈ att.openings.map Prod.fst, c.length ≤ 834) :
+    (hk : (att.openings.map Prod.fst).length ≤ 16) (hl : ∀ c ∈ att.openings.map Prod.fst, c.length ≤ 858) :
     (checkTWith Rpm.queryPermutation index att).QueryCostAtMost Rpm.permutationCallCost (2 ^ 20) := by
   unfold checkTWith
   split
@@ -240,9 +240,9 @@ theorem checkTWith_cost (index : Spec.LeanPcs.Commitment) (att : Security.Frame.
         · exact trivial
   · exact trivial
 
-/-- **A proof of three claims of at most `834` bytes.** -/
+/-- **A proof of three claims of at most `858` bytes.** -/
 def ProofShape (proof : Proof) : Prop :=
-  (proof.openings.map Prod.fst).length = 3 ∧ ∀ c ∈ proof.openings.map Prod.fst, c.length ≤ 834
+  (proof.openings.map Prod.fst).length = 3 ∧ ∀ c ∈ proof.openings.map Prod.fst, c.length ≤ 858
 
 /-- **The frame of such a proof, checked, makes at most `2^8 + 2^20` calls.** -/
 theorem frameS_cost (index : Spec.LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) {proof : Proof}
@@ -283,7 +283,7 @@ theorem stageA_cost (index : Index) {st : Statement} (hwf : st.wellFormed = true
   refine costE_bind_always (a := 1) (b := 1) (costE_lift (initWith_cost (label icom st) (n := 128)
     (Membership.Soundness.length_label icom hwf).le)) (alwaysOk_lift _ (always_initWith _)) fun ch hch ↦ ?_
   rw [← Nat.add_zero 1]
-  refine costE_bind (costE_lift (sampleWith_cost hch _ (n := 80) (by simp [sentBytes, LeanPcs.digestBytes_length])))
+  refine costE_bind (costE_lift (sampleWith_cost hch _ (n := 104) (by simp [sentBytes, LeanPcs.digestBytes_length])))
     fun p ↦ ?_
   rcases tdAt index st cells padding p.1 with _ | data
   · exact costE_throw _ _
@@ -308,7 +308,7 @@ theorem stageS_cost (index : Index) (hl : index.circuit.logRows = logRows) (st :
     (tcom : Spec.LeanPcs.Commitment) :
     CostE (stageS Rpm.queryPermutation err index st cells padding icom wcom chain tcom) 6 := by
   unfold stageS
-  refine costE_bind (a := 1) (b := 5) (costE_lift (sampleWith_cost hc _ (n := 80)
+  refine costE_bind (a := 1) (b := 5) (costE_lift (sampleWith_cost hc _ (n := 104)
     (by simp [sentBytes, LeanPcs.digestBytes_length]))) fun q ↦ ?_
   rw [← Nat.add_zero 5]
   refine costE_bind (costE_lift ?_) fun o ↦ ?_
@@ -331,8 +331,8 @@ theorem always_verifyWith (index : Spec.LeanPcs.Commitment) (st : Statement) (st
   · exact fun r hr ↦ by cases hr
   · refine PcsUse.always_bind (P := fun o ↦ ∀ red, o = some red → ClaimLengths red.claims) ?_ fun o ho ↦ ?_
     · unfold reduceWith reduceBy
-      rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨t0, _ | ⟨t1, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
-        ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> try exact fun r hr ↦ by cases hr
+      rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
+        ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> try exact fun r hr ↦ by cases hr
       dsimp only
       split
       · exact fun r hr ↦ by cases hr
@@ -372,7 +372,7 @@ theorem alwaysOk_stageS (index : Index) (hl : index.circuit.logRows = logRows) (
   · exact alwaysOk_throw _ _
 
 theorem claimBytes_length (cl : Claim) (on : Spec.LeanPcs.Commitment) :
-    (cl.bytes on).length = 66 + 24 * cl.point.length := by
+    (cl.bytes on).length = 90 + 24 * cl.point.length := by
   unfold Claim.bytes
   rw [LeanPcs.length_claimBytes]
 

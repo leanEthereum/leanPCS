@@ -15,7 +15,7 @@ benchmark. Code: `crates/mldsa/circuit` (ML-DSA-87, the circuit, its witness;
   `t̂ = NTT(t1·2^d)` (`8 × 256`) being constants of its wiring: one index commitment (one PIOP contract) a key, as
   membership's is one a circuit. It is built with any valid signature under the key (its rows do not depend on it).
   The frame's message is `msg = h40("mldsa87-msg", μ)`, five pinned `K`-words, so the frame has membership's shape
-  (314 bytes) and its contract membership's code under v5p's transcript. `μ = H(tr ‖ M′, 64)` is computed by the
+  (362 bytes) and its contract membership's code under v5p's transcript. `μ = H(tr ‖ M′, 64)` is computed by the
   consumer (FIPS 204's external μ).
 - **Witness**: the signature `(c̃, z, h)`, which need not be hidden: hence v5p (§3).
 - **Relation**: some signature passes Verify_internal on `μ` (FIPS 204, Algorithm 8): `‖z‖∞ < γ1 − β`, at most `ω`
@@ -66,11 +66,11 @@ allows `2^23` (`Variant::Plain.max_log_rows()`).
 
 ## 4. Figures
 
-The frame, its gas, the contract's code and the soundness: AGENTS.md, "Numbers" (the ML-DSA-87
-column). End to end on an Apple M4 Max, 8 threads (`bench.sh`, the medians of 3 interleaved runs, 2026-12-28): **2.60
-s**, the proof 2.13 s (peak 6.02 GiB) and the aggregation of its three openings (`mobile/aggregate`) 0.46 s (2.61
-GB). The setup a key: the circuit 0.10 s, the index 0.68 s. The three claims are on `W` (`2^25` words), the key's
-index (`2^25`) and `T` (`2^28`).
+The frame, its gas, the contract's code, the soundness and the EPYC's prover: AGENTS.md, "Numbers" (the ML-DSA-87
+column). End to end on an Apple M4 Max, 8 threads (the median of 3, 2026-12-27): **2.55 s**, the proof 2.12 s (each
+stage's median: the witness 0.04, the reduction 1.45, the openings 0.62; peak 7.45 GiB) and the aggregation of its three openings
+(`mobile/aggregate`) 0.43 s (2.47 GB). The setup a key: the circuit 0.10 s, the index 0.68 s. The three claims are on
+`W` (`2^25` words), the key's index (`2^25`) and `T` (`2^28`).
 
 `cargo bench -p mldsa_circuit --bench mldsa` (the prover),
 `cargo test --release -p mldsa_circuit --test gas -- --ignored --nocapture` (the gas, on the test EVM),
@@ -82,7 +82,7 @@ index (`2^25`) and `T` (`2^28`).
 Each statement, its bound and its hypotheses: [`formal/README.md`](../formal/README.md), "ML-DSA-87 and v5p".
 
 - **v5p** (`Plain.Soundness.knowledgeSoundness_of_checks`): for any circuit whose padded wiring passes `permCheck`
-  and `poleCheck`, an accepted frame yields, except with probability `ksBound` (157.31 bits at `2^23` rows), cells
+  and `poleCheck`, an accepted frame yields, except with probability `ksBound` (157.29 bits at `2^23` rows), cells
   satisfying every gate, copy and pin.
 - **The circuit** (`Mldsa.*`): the Lean builder `Spec.Mldsa.Circuit` is the Rust's (`mldsa-circuit-check`: rows,
   inputs, wiring and padded wiring by digest), and each part means what FIPS 204 says: the exponent gadgets and their
@@ -108,7 +108,7 @@ Each statement, its bound and its hypotheses: [`formal/README.md`](../formal/REA
 ## 6. Security and use
 
 - On Ethereum the bound is leanVM's aggregation's (128 bits) and the EIP draft's 32-byte dependency digest's, as for
-  every benchmark here; the proof itself is at 157.31 bits, `h40` at 160.
+  every benchmark here; the proof itself is at 157.29 bits, `h40` at 160.
 - The consumer, a smart account holding the key's PIOP contract, recomputes `μ = H(tr ‖ M′, 64)` and tests the frame's
   claim with `HASCLAIM(LEANPCS_VERIFIER, …)`. The frame binds only `h40("mldsa87-msg", μ)`, so `μ` only up to
   SHAKE256-320's collisions (§5). The contract's index commitment is evaluated to be the honest one for OpenSSL's key

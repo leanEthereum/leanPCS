@@ -10,8 +10,8 @@ commitment, and at the benchmark's; D8t's rows of 8 and S32's of 32), evaluates 
 hypothesis `witness` of `EipFormal.RecursionHypotheses`, by its parts (`Pi2.Complete.witnessParts`, whose conjunction
 it is: `witnessCheck_eq_parts`), each a task, with their times. Arguments: label prefixes to run (default: all four);
 `--skip-sound` leaves soundness's `setupCheck` out (the verdict is then partial); `--points` evaluates instead
-`witnessCheck` at π1 setup commitments other than the deployed one (`otherSetups`: an all-zero root, a root of one
-bit, an all-ones root, the other shape's deployed commitment, and two pseudo-random ones), what the
+`witnessCheck` at π1 setup commitments other than the deployed one (`otherSetups`: an all-zero root with the answers
+`0` and `1`, an all-ones root and answer, the other shape's deployed commitment, and two pseudo-random ones), what the
 assumption `Pi2.Complete.WitnessUniform` says of every commitment. The checks run as tasks, together. It exits `1` when
 a check run fails; when all hold, `0` if the run is the whole hypothesis (every deployment, `setupCheck` included, at
 the deployed commitments) and `2` otherwise (a label, `--skip-sound` or `--points`), printing `partial` there.
@@ -30,21 +30,23 @@ def xorshift (x : UInt64) : UInt64 :=
   let x := x ^^^ (x >>> 7)
   x ^^^ (x <<< 17)
 
-/-- A pseudo-random commitment from a seed: five root words, by xorshift. -/
+/-- A pseudo-random commitment from a seed: five root words and three limbs, by xorshift. -/
 def pseudoSetup (seed : UInt64) : Spec.LeanPcs.Commitment :=
-  let w := ((List.range 5).foldl (fun (acc : List UInt64 × UInt64) _ ↦
+  let w := ((List.range 8).foldl (fun (acc : List UInt64 × UInt64) _ ↦
     let x := xorshift acc.2; (acc.1 ++ [x], x)) ([], seed)).1
-  ⟨Vector.ofFn fun (i : Fin 5) ↦ w.getD i.val 0⟩
+  ⟨Vector.ofFn fun (i : Fin 5) ↦ w.getD i.val 0,
+    Spec.Field.E.ofLimbs (.ofLane (w.getD 5 0)) (.ofLane (w.getD 6 0)) (.ofLane (w.getD 7 0))⟩
 
 /-- **The other π1 setup commitments** `--points` evaluates `witnessCheck` at, for a deployment whose deployed one is
-`deployed`: degenerate roots, the other shape's deployed commitment, and two pseudo-random ones. -/
+`deployed`: degenerate roots and answers, the other shape's deployed commitment, and two pseudo-random ones. -/
 def otherSetups (deployed : Spec.LeanPcs.Commitment) : List (String × Spec.LeanPcs.Commitment) :=
   let ones : UInt64 := 0xffffffffffffffff
   let other := if deployed.root == Spec.Pi1.Data.setupReference.root then Spec.Pi1.Data.setupBench8
     else Spec.Pi1.Data.setupReference
-  [("zero root", ⟨Vector.replicate 5 0⟩),
-    ("a root of one bit", ⟨(Vector.replicate 5 0).set 0 1⟩),
-    ("all-ones root", ⟨Vector.replicate 5 ones⟩),
+  [("zero root, answer 0", ⟨Vector.replicate 5 0, Spec.Field.E.ofLimbs (.ofLane 0) (.ofLane 0) (.ofLane 0)⟩),
+    ("zero root, answer 1", ⟨Vector.replicate 5 0, Spec.Field.E.ofLimbs (.ofLane 1) (.ofLane 0) (.ofLane 0)⟩),
+    ("all-ones root and answer",
+      ⟨Vector.replicate 5 ones, Spec.Field.E.ofLimbs (.ofLane ones) (.ofLane ones) (.ofLane ones)⟩),
     ("the other shape's deployed commitment", other),
     ("pseudo-random 1", pseudoSetup 0x9e3779b97f4a7c15),
     ("pseudo-random 2", pseudoSetup 0x2545f4914f6cdd1d)]

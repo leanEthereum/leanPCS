@@ -9,7 +9,7 @@ public import Recursion.Complete.Needs.ChainBlockBad
 In a transcript that π1's setup commitment's record starts, with `W`'s honest commitment of a witness read off its
 answers (`WFacts`), the chain's `α`-message (a state, the reads, `W`'s commitment; `α, γ` its rate's) and
 
-* **`HitTB`**: `t`'s (`α`'s state and a 40-byte segment), its challenge a degenerate `t` at the witness and `α`;
+* **`HitTB`**: `t`'s (`α`'s state and a 64-byte segment), its challenge a degenerate `t` at the witness and `α`;
 * **`HitXB`**: then `x`'s (`t`'s state and a 96-byte segment), its challenge a degenerate `x` at the witness, `α` and
   `t` (at any `γ`: `Pi2.Complete.Alg.xBadBlock_gamma`).
 
@@ -48,7 +48,7 @@ theorem WFacts.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e �
 def HitTB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα : Digest320) (seg : Bytes) (dt : Digest320),
     s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ ChainRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
-    ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 40 ∧
+    ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 64 ∧
     chalOf dt ∈ tBadBlock c w (chalOf dα)
 
 /-- **A degenerate `x` at the block fold.** -/
@@ -56,7 +56,7 @@ def HitXB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα : Digest320) (seg : Bytes) (dt : Digest320)
     (seg2 : Bytes) (dx : Digest320),
     s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ ChainRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
-    ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 40 ∧
+    ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 64 ∧
     ChainRun T (stateOf dt ++ seg2) dx ∧ seg2.length = 96 ∧
     chalOf dx ∈ xBadBlock c w (chalOf dα) 0 (chalOf dt)
 
@@ -65,7 +65,7 @@ theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : Spec.LeanP
       :
     ∃ hgt word, Pi2.Sound.treeOf shape words = some (hgt, word) ∧ Pi2.Sound.rootOf A hgt word = some c.root := by
   simp only [Pi2.Sound.honestCommitOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨⟨hgt, word⟩, htr, root, hr, e⟩ := h
+  obtain ⟨⟨hgt, word⟩, htr, root, hr, pt, -, e⟩ := h
   obtain rfl := (Option.some.inj e)
   exact ⟨hgt, word, htr, hr⟩
 
@@ -73,8 +73,8 @@ theorem rootOfMsg_alpha (s0 reads : Bytes) (h0 : s0.length = 40) (hr : reads.len
     (wc : Spec.LeanPcs.Commitment) : RootOfMsg (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.chainTag]) wc.root := by
   unfold RootOfMsg chunk40 comBytes
   rw [merkle_digestBytes]
-  have e : s0 ++ (reads ++ Spec.LeanPcs.digestBytes wc.root) ++ [LeanPcs.chainTag] =
-      (s0 ++ reads) ++ (Spec.LeanPcs.digestBytes wc.root ++ [LeanPcs.chainTag]) := by
+  have e : s0 ++ (reads ++ (Spec.LeanPcs.digestBytes wc.root ++ Pi1.scalarBytes wc.oodValue)) ++ [LeanPcs.chainTag] =
+      (s0 ++ reads) ++ (Spec.LeanPcs.digestBytes wc.root ++ (Pi1.scalarBytes wc.oodValue ++ [LeanPcs.chainTag])) := by
     simp
   rw [e, List.drop_left' (by simp [h0, hr]), List.take_left' (LeanPcs.digestBytes_length _)]
 

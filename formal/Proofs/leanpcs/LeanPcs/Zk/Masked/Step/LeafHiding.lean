@@ -77,46 +77,47 @@ theorem runTrace_iopMoves_hiding (c : EnvChoice L) {α : Type}
 
 /-- The moves of an opening run alike in the two environments. -/
 theorem runTrace_openingMoves_hiding (c : EnvChoice L) (pick : Pick c.n)
-    (m : Vector K (2 ^ (c.n + 2))) (r : Option (Vector E c.n × E))
+    (m : Vector K (2 ^ (c.n + 2))) (r : Option (Vector E c.n × E × List E))
     (st : GameState c.n × (RomSim × RomCache)) :
     (openingMoves L pick c.logInvRate m r).runTrace (gameEnv plainBase (hidingChoice c)) st =
       (openingMoves L pick c.logInvRate m r).runTrace (gameEnv plainBase c) st := by
-  rcases r with _ | ⟨p, v⟩
+  rcases r with _ | ⟨p, v, z⟩
   · rfl
   · exact runTrace_iopMoves_hiding c _ st
 
-/-- **The start of an opening at a point**, in the game's own state: the seed, and the first
-state of the run of the opening. -/
-def announceOpen (c : EnvChoice L) (g : GameState c.n) (p : Vector E c.n)
+/-- **The start of an opening at a point**, in the game's own state: the out-of-domain point and
+the seed, and the first state of the run of the opening. -/
+def announceOpen (c : EnvChoice L) (o : E) (g : GameState c.n) (p : Vector E c.n)
     (decide : Option Proof → OracleComp ESpec Bool) :
-    OracleComp LSpec (Option (Vector E c.n × E) × GameState c.n) :=
-  openStep L c.n c.logInvRate ⟨plantedRoot c.n c.logInvRate g.levels⟩ p
-      (L.value c.data p) >>= fun seed ↦
-    pure (some (p, L.value c.data p),
+    OracleComp LSpec (Option (Vector E c.n × E × List E) × GameState c.n) :=
+  openStep L c.n c.logInvRate ⟨plantedRoot c.n c.logInvRate g.levels, o⟩ p
+      (L.value c.data p) >>= fun w ↦
+    pure (some (p, L.value c.data p, w.1),
       { g with
-        commitment := ⟨plantedRoot c.n c.logInvRate g.levels⟩
+        commitment := ⟨plantedRoot c.n c.logInvRate g.levels, o⟩
         decide := some decide, claim := some (p, L.value c.data p)
-        driver := openDriver L c.n c.logInvRate g.levels p (L.value c.data p) seed })
+        driver := openDriver L c.n c.logInvRate g.levels
+          ⟨plantedRoot c.n c.logInvRate g.levels, o⟩ p (L.value c.data p) w.1 w.2 })
 
 /-- An `announce` in the game: the environment's point, and the start of an opening there if
 the point hides the data. -/
-theorem gameMove_announce_eq (c : EnvChoice L) (g : GameState c.n) :
-    (gameMove c .announce).run g =
-      lazyOps.env (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels⟩) >>= fun pd ↦
-        if L.hides pd.1 = true then announceOpen c g pd.1 pd.2
+theorem gameMove_announce_eq (c : EnvChoice L) (o : E) (g : GameState c.n) :
+    (gameMove c (.announce o)).run g =
+      lazyOps.env (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels, o⟩) >>= fun pd ↦
+        if L.hides pd.1 = true then announceOpen c o g pd.1 pd.2
         else pure (none,
           { g with
-            commitment := ⟨plantedRoot c.n c.logInvRate g.levels⟩
+            commitment := ⟨plantedRoot c.n c.logInvRate g.levels, o⟩
             decide := some pd.2, claim := none }) :=
-  gameMove_announce_run c g
+  gameMove_announce_run c o g
 
 /-- An `announce` in the game of a hiding choice: the environment's point, and the start of an
 opening at the point read through `hidePoint`. -/
-theorem gameMove_announce_hiding (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true)
+theorem gameMove_announce_hiding (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true) (o : E)
     (g : GameState c.n) :
-    (gameMove (hidingChoice c) .announce).run g =
-      lazyOps.env (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels⟩) >>= fun pd ↦
-        announceOpen c g (hidePoint L pd.1) pd.2 := by
+    (gameMove (hidingChoice c) (.announce o)).run g =
+      lazyOps.env (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels, o⟩) >>= fun pd ↦
+        announceOpen c o g (hidePoint L pd.1) pd.2 := by
   rw [gameMove_announce_run]
   show lazyOps.env (c.choosePoint _ >>= fun pd ↦ pure (hidePoint L pd.1, pd.2)) >>= _ = _
   rw [lazyOps_env, lazyOps_env, embedE_bind, bind_assoc]
@@ -137,19 +138,19 @@ theorem gameEnv_run_bind (c : EnvChoice L) (q : GMove c.n)
 
 /-! ## The comparison -/
 
-/-- **The attempt after the planting**, in the two environments: an event of the history that, if
-it holds when an `announce` answered by nothing ends the history, holds when the `announce` is
-answered by a point, however the history goes on, is at least as likely in the environment of the
-hiding choice. -/
-theorem attempt_le_hiding (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true)
-    (pick : Pick c.n) (m : Vector K (2 ^ (c.n + 2))) (ev : GHistory c.n → Prop)
-    (hev : ∀ (x : Vector E c.n × E) (rest : GHistory c.n),
-      ev [⟨.announce, none⟩] → ev (⟨.announce, some x⟩ :: rest))
+/-- **An attempt whose commitment is accepted**, in the two environments: an event of the
+history that, if it holds when an `announce` answered by nothing ends the history, holds when the
+`announce` is answered by a point, however the history goes on, is at least as likely in the
+environment of the hiding choice. -/
+theorem attempt_le_hiding (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true) (pick : Pick c.n)
+    (m : Vector K (2 ^ (c.n + 2))) (z₁ : List E) (ev : GHistory c.n → Prop)
+    (hev : ∀ (o : E) (x : Vector E c.n × E × List E) (rest : GHistory c.n),
+      ev [⟨.announce o, none⟩] → ev (⟨.announce o, some x⟩ :: rest))
     (st : GameState c.n × (RomSim × RomCache)) :
     prEvent ((fun y ↦ ev (Trace.transcript y.1)) <$>
-        (attemptMoves L pick c.logInvRate m).runTrace (gameEnv plainBase c) st) ≤
+        (attemptMoves L pick c.logInvRate m z₁).runTrace (gameEnv plainBase c) st) ≤
       prEvent ((fun y ↦ ev (Trace.transcript y.1)) <$>
-        (attemptMoves L pick c.logInvRate m).runTrace
+        (attemptMoves L pick c.logInvRate m z₁).runTrace
           (gameEnv plainBase (hidingChoice c)) st) := by
   rw [attemptMoves, Rpm.Free.prEvent_runTrace_query, Rpm.Free.prEvent_runTrace_query,
     gameEnv_run_bind, gameEnv_run_bind, gameMove_announce_eq, gameMove_announce_hiding c hn,
@@ -171,54 +172,75 @@ theorem attempt_le_hiding (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides 
     simp only [inRom_pure, StateT.run_pure, pure_bind, support_bind, support_map, Set.mem_iUnion,
       Set.mem_image, exists_prop] at hb
     obtain ⟨w, -, y, -, rfl⟩ := hb
-    exact hev _ _ hP
+    exact hev _ _ _ hP
 
 /-- **The strategy's run in the two environments**: an event of the history that, if it holds
 when an `announce` answered by nothing ends the history, holds when the `announce` is answered by
 a point, however the history goes on, is at least as likely in the environment of the hiding
 choice. -/
-theorem strategy_le_hiding (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true)
-    (pick : Pick c.n) (masks : Vector K (2 ^ (c.n + 2))) (ev : GHistory c.n → Prop)
-    (hev : ∀ (pre : GHistory c.n) (x : Vector E c.n × E) (rest : GHistory c.n),
-      ev (pre ++ [⟨.announce, none⟩]) → ev (pre ++ ⟨.announce, some x⟩ :: rest))
-    (st : GameState c.n × (RomSim × RomCache)) :
-    prEvent ((fun y ↦ ev (Trace.transcript y.1)) <$>
-        (gameStrategy L pick c.logInvRate masks).runTrace (gameEnv plainBase c) st) ≤
-      prEvent ((fun y ↦ ev (Trace.transcript y.1)) <$>
-        (gameStrategy L pick c.logInvRate masks).runTrace
-          (gameEnv plainBase (hidingChoice c)) st) := by
-  rw [gameStrategy, Rpm.Free.prEvent_runTrace_query, Rpm.Free.prEvent_runTrace_query,
-    gameEnv_hiding_plant]
-  refine prEvent_bind_mono _ _ _ fun z ↦ ?_
-  exact attempt_le_hiding c hn pick masks (fun τ ↦ ev (⟨.plant, z.1⟩ :: τ))
-    (fun x rest' h ↦ hev [⟨.plant, z.1⟩] x rest' h) z.2
+theorem strategy_le_hiding (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true) (pick : Pick c.n) :
+    ∀ (masks : List (Vector K (2 ^ (c.n + 2)))) (ev : GHistory c.n → Prop),
+      (∀ (pre : GHistory c.n) (o : E) (x : Vector E c.n × E × List E) (rest : GHistory c.n),
+        ev (pre ++ [⟨.announce o, none⟩]) → ev (pre ++ ⟨.announce o, some x⟩ :: rest)) →
+      ∀ st : GameState c.n × (RomSim × RomCache),
+        prEvent ((fun y ↦ ev (Trace.transcript y.1)) <$>
+            (gameStrategy L pick c.logInvRate masks).runTrace (gameEnv plainBase c) st) ≤
+          prEvent ((fun y ↦ ev (Trace.transcript y.1)) <$>
+            (gameStrategy L pick c.logInvRate masks).runTrace
+              (gameEnv plainBase (hidingChoice c)) st)
+  | [], ev, _, st => by
+    rw [gameStrategy, Rpm.Free.runTrace_pure, Rpm.Free.runTrace_pure]
+  | m :: rest, ev, hev, st => by
+    rw [gameStrategy, Rpm.Free.prEvent_runTrace_query, Rpm.Free.prEvent_runTrace_query,
+      gameEnv_hiding_plant]
+    refine prEvent_bind_mono _ _ _ fun z ↦ ?_
+    by_cases hacc : (z.1.2.all fun x ↦ !inK x) = true
+    · simp only [hacc, ↓reduceIte]
+      exact attempt_le_hiding c hn pick m z.1.1 (fun τ ↦ ev (⟨.plant, z.1⟩ :: τ))
+        (fun o x rest' h ↦ hev [⟨.plant, z.1⟩] o x rest' h) z.2
+    · simp only [hacc, Bool.false_eq_true, ↓reduceIte]
+      exact strategy_le_hiding c hn pick rest (fun τ ↦ ev (⟨.plant, z.1⟩ :: τ))
+        (fun pre o x rest' h ↦ hev (⟨.plant, z.1⟩ :: pre) o x rest' h) z.2
 
 /-! ## The bad histories -/
 
 /-- **A history that an `announce` answered by nothing ends is bad only if the history before
 is.** -/
 theorem leafBad_of_concat_none {n logInvRate : Nat} {data : Vector K (L.dataLen n)}
-    {pre : GHistory n} (h : LeafBad L logInvRate data (pre ++ [⟨.announce, none⟩])) :
+    {pre : GHistory n} {o : E} (h : LeafBad L logInvRate data (pre ++ [⟨.announce o, none⟩])) :
     LeafBad L logInvRate data pre := by
-  have hsome : ∀ y : Vector E n × E,
-      (⟨.announce, some y⟩ : (q : GMove n) × q.Answer) ∈ pre ++ [⟨.announce, none⟩] →
-        (⟨.announce, some y⟩ : (q : GMove n) × q.Answer) ∈ pre := fun y hy ↦ by
+  have hplant : ∀ z : List E × List E,
+      (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ pre ++ [⟨.announce o, none⟩] →
+        (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ pre := fun z hz ↦ by
+    rcases List.mem_append.mp hz with h | h
+    · exact h
+    · exact nomatch (Sigma.mk.inj (List.mem_singleton.mp h)).1
+  have hsome : ∀ (o' : E) (y : Vector E n × E × List E),
+      (⟨.announce o', some y⟩ : (q : GMove n) × q.Answer) ∈ pre ++ [⟨.announce o, none⟩] →
+        (⟨.announce o', some y⟩ : (q : GMove n) × q.Answer) ∈ pre := fun o' y hy ↦ by
     rcases List.mem_append.mp hy with h | h
     · exact h
-    · obtain ⟨-, h2⟩ := Sigma.mk.inj (List.mem_singleton.mp h)
+    · obtain ⟨h1, h2⟩ := Sigma.mk.inj (List.mem_singleton.mp h)
+      cases h1
       exact nomatch eq_of_heq h2
-  rcases h with ⟨p, v, hmem, h⟩ | ⟨p, v, hmem, leaf, hleaf, hop, hno⟩
-  · rw [iopPart_concat_announce] at h
-    exact .inl ⟨p, v, hsome _ hmem, h⟩
+  rcases h with (⟨z, hz, h⟩ | ⟨o', p, v, z', hmem, h⟩) | ⟨z, hz, hacc, hrest⟩ |
+    ⟨o', p, v, z', hmem, leaf, hleaf, hop, hno⟩
+  · exact .inl (.inl ⟨z, hplant z hz, h⟩)
+  · rcases h with h | ⟨z, hz, h⟩ | h
+    · exact .inl (.inr ⟨o', p, v, z', hsome o' _ hmem, .inl h⟩)
+    · exact .inl (.inr ⟨o', p, v, z', hsome o' _ hmem, .inr (.inl ⟨z, hplant z hz, h⟩)⟩)
+    · rw [iopPart_concat_announce] at h
+      exact .inl (.inr ⟨o', p, v, z', hsome o' _ hmem, .inr (.inr h)⟩)
+  · exact .inr (.inl ⟨z, hplant z hz, hacc, hrest⟩)
   · rw [iopPart_concat_announce] at hop hno
-    exact .inr ⟨p, v, hsome _ hmem, leaf, hleaf, hop, hno⟩
+    exact .inr (.inr ⟨o', p, v, z', hsome o' _ hmem, leaf, hleaf, hop, hno⟩)
 
 /-- **A history that turns bad when an `announce` answered by nothing ends it** turns bad when
 the `announce` is answered by a point, however it goes on. -/
 theorem everBad_leafBad_none {n logInvRate : Nat} {data : Vector K (L.dataLen n)}
-    {pre : GHistory n} (x : Vector E n × E) (rest : GHistory n)
-    (h : Rpm.Free.EverBad (LeafBad L logInvRate data) (pre ++ [⟨.announce, none⟩])) :
-    Rpm.Free.EverBad (LeafBad L logInvRate data) (pre ++ ⟨.announce, some x⟩ :: rest) := by
+    {pre : GHistory n} {o : E} (x : Vector E n × E × List E) (rest : GHistory n)
+    (h : Rpm.Free.EverBad (LeafBad L logInvRate data) (pre ++ [⟨.announce o, none⟩])) :
+    Rpm.Free.EverBad (LeafBad L logInvRate data) (pre ++ ⟨.announce o, some x⟩ :: rest) := by
   obtain ⟨τ', hp, hbad⟩ := h
   rcases List.prefix_concat_iff.mp hp with rfl | hp'
   · exact ⟨pre, List.prefix_append _ _, leafBad_of_concat_none hbad⟩
@@ -245,7 +267,7 @@ theorem turnsLeafBadPlain_le_hiding [ZkLayoutFacts L] (c : EnvChoice L × (RomSi
     simp only [hvalid, ↓reduceIte]
     refine prEvent_bind_mono _ _ _ fun masks ↦ ?_
     exact strategy_le_hiding c.1 hn _ masks _
-      (fun pre x rest h ↦ everBad_leafBad_none x rest h) _
+      (fun pre o x rest h ↦ everBad_leafBad_none x rest h) _
   · simp only [hvalid, ↓reduceIte]
     exact le_rfl
 

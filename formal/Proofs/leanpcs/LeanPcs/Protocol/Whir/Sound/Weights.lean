@@ -78,9 +78,8 @@ abbrev dom : Fin P.n ↪ E := domain P.κ P.R P.h64
 /-- The degree bound of every round of the level, `2^κ − 1`. -/
 abbrev deg : ℕ := 2 ^ P.κ - 1
 
-/-- The list bound of the level's rounds, `listBound(n, A, d)`: one in the unique-decoding regime
-`n + d < 2 A`, the Johnson count `jl(n, A, d)` otherwise. -/
-abbrev listMax : ℕ := listBound P.n P.A P.deg
+/-- The list bound of the level's rounds, `jl(n, A, d)`. -/
+abbrev listMax : ℕ := jl P.n P.A P.deg
 
 /-- The message variables are fewer than `64`. -/
 theorem κ_lt : P.κ < 64 := by have := P.h64; have := P.hR; omega

@@ -68,30 +68,34 @@ theorem doneFits_of (L : Layout) (rounds : List RoundSpec) (hfit : L.Fits rounds
 
 /-- **An extracted claim of `claimOf`** holds of the words leanPCS's extractor reads under the root and answer it
 names, at a valid shape. -/
-theorem claimExtracted_claimOf {log : Security.Rpm.Log} {root : Bytes} {pt : List E} {v : E}
+theorem claimExtracted_claimOf {log : Security.Rpm.Log} {root : Bytes} {ood : E} {pt : List E} {v : E}
     (hv : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
-    (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf root pt v)) :
-    ∃ words, LeanPcs.pcsExtractor ⟨pt.length, Spec.Frame.logInvRate⟩ ⟨Spec.LeanPcs.digestOfBytes root⟩ log =
+    (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf root ood pt v)) :
+    ∃ words, LeanPcs.pcsExtractor ⟨pt.length, Spec.Frame.logInvRate⟩ ⟨Spec.LeanPcs.digestOfBytes root, ood⟩ log =
       some words ∧ (⟨⟨pt.toArray, rfl⟩, v⟩ : Spec.LeanPcs.PcsClaim pt.length).Holds words :=
   h _ (PcsUse.decodeClaim_claimBytes hv _ _)
 
-/-- **A round's root read off a whole chunk is the commitment the chunk names**: its root's two halves written back
-are the chunk's root bytes, the root the chunk's last 40 bytes. -/
+/-- **A round's root and out-of-domain answer read off a whole chunk are the commitment the chunk names**: its root's
+two halves written back are the chunk's root bytes, and its last value (the one scalar after the root) is the answer. -/
 theorem parseRound_commitment (L : Layout) (j : ℕ) (s : RoundSpec) (hr : s.root = true)
-    (h1 : s.nv - L.ints j - L.pre j = 0) (b : Bytes) (hb : b.length = L.roundBytes j s)
+    (h1 : s.nv - L.ints j - L.pre j = 1) (b : Bytes) (hb : b.length = L.roundBytes j s)
     (hfit : L.ints j + L.pre j ≤ s.nv) :
     ∃ hd tl, (parseRound L j s b).1 = some (hd, tl) ∧
-      Spec.LeanPcs.digestOfBytes (rootBytes hd tl) = (chunkCommitment L j b).root := by
-  have hN : L.roundBytes j s = rootStart L j + 40 := by
+      Spec.LeanPcs.digestOfBytes (rootBytes hd tl) = (chunkCommitment L j b).root ∧
+      (parseRound L j s b).2.getLast? = some (chunkCommitment L j b).oodValue := by
+  have hN : L.roundBytes j s = rootStart L j + 40 + 24 := by
     unfold Layout.roundBytes rootStart
     rw [hr]
     simp only [↓reduceIte]
     omega
   refine ⟨rootHeadOfBytes ((b.drop (rootStart L j)).take 16), scalarOfBytes ((b.drop (rootStart L j + 16)).take 24),
-    by simp [parseRound, hr], ?_⟩
-  simp only [chunkCommitment]
-  rw [Pi1.Bytes.rootBytes_of_bytes (by simp; omega) (by simp; omega), show (40 : ℕ) = 16 + 24 from rfl,
-    List.take_add, List.drop_drop]
+    by simp [parseRound, hr], ?_, ?_⟩
+  · simp only [chunkCommitment]
+    congr 1
+    rw [Pi1.Bytes.rootBytes_of_bytes (by simp; omega) (by simp; omega), show (40 : ℕ) = 16 + 24 from rfl,
+      List.take_add, List.drop_drop]
+  · simp only [parseRound, chunkValues, hr, ↓reduceIte, h1]
+    simp [scalarsAt, chunkCommitment, List.getLast?_append]
 
 end Pi1.Sound.Link
 

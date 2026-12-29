@@ -9,9 +9,9 @@ public import LeanPcs.Zk.Masked.Hybrids
 The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
 `LeanPcs.Zk.Step.M2Defs`'s, which this module imports.
 
-The Merkle-lazy commitment on the honest table plants the tree of the rows of level `0` of the
-table of the data and the masks. `plantedLeaves` is the bytes of these rows, and `PlantedCollide`
-says that two of them are equal.
+The Merkle-lazy commitment on the honest table plants, for each masks it tries, the tree of the
+rows of level `0` of the table of the data and these masks. `plantedLeaves` is the bytes of these
+rows, and `PlantedCollide` says that two leaves among those of all the masks are equal.
 -/
 
 @[expose] public section
@@ -32,10 +32,10 @@ def plantedLeaves (n logInvRate : Nat) (data : Vector K (L.dataLen n))
     (stackWordFast (n + 2) logInvRate (L.table data masks).toArray)
 
 variable (L) in
-/-- **Two planted leaves are equal.** -/
+/-- **Two planted leaves are equal**, among those of all the masks. -/
 def PlantedCollide (n logInvRate : Nat) (data : Vector K (L.dataLen n))
-    (masks : Vector K (2 ^ (n + 2))) : Prop :=
-  ¬ (plantedLeaves L n logInvRate data masks).Nodup
+    (masks : List (Vector K (2 ^ (n + 2)))) : Prop :=
+  ¬ (masks.flatMap (plantedLeaves L n logInvRate data)).Nodup
 
 open OracleComp
 open scoped ENNReal

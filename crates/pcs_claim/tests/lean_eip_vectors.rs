@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The Lean-facing vectors of the proof frame (`formal/Proofs/all/Test/EipVectors/Data.lean`, checked by
 //! `lake exe eip-vectors` against `formal/Spec/Frame`): the EIP draft's test cases (`tests/eip_vectors.rs`: the
-//! SHAKE256-320 tree, the claims' hashes, `pcs_statement`, its `K` words, the claims at
+//! SHAKE256-320 tree, the out-of-domain point, the claims' hashes, `pcs_statement`, its `K` words, the claims at
 //! `n = 7, 24, 32`) and more of the same functions (`evm_link::wire`'s `h40`, `well_formed`, `pcs_statement`;
 //! `evm_link::frame`'s `proof_start`, `statement`, `block_proves`; `pcs_claim::element_bytes`), on deterministic
 //! pseudo-random inputs.
@@ -12,6 +12,7 @@ use evm_link::frame::{block_proves, proof_start, statement};
 use evm_link::wire::{claim_hash, h40, pcs_statement, well_formed};
 use lean_pcs_verifier::shake256_320;
 use pcs_claim::element_bytes;
+use pcs_claim::lean_pcs::ood_point;
 use primitives::field::F192;
 
 const OUT: &str = "../../formal/Proofs/all/Test/EipVectors/Data.lean";
@@ -73,7 +74,7 @@ fn render() -> String {
         out.push_str(&format!("/-- {doc} -/\ndef {name} : {ty} :=\n  {value}\n\n"));
     };
 
-    // The draft's tree and claims.
+    // The draft's tree, the out-of-domain point and claims.
     let left = shake256_320(&[0x00]);
     let right = shake256_320(&[0x01]);
     let root = shake256_320(&[left.0, right.0].concat());
@@ -89,10 +90,23 @@ fn render() -> String {
         "List (String × String)",
         list(shake.iter().map(|(d, h)| format!("({}, {})", s(d), s(h)))),
     );
+    let mut oods = vec![(1usize, root.0)];
+    for n in [16usize, 24, 32] {
+        oods.push((n, rng.bytes(40).try_into().unwrap()));
+    }
+    def(
+        "The out-of-domain point: `(n, root, z)`, the draft's `z_0` first.",
+        "ood",
+        "List (Nat × String × List String)",
+        list(oods.iter().map(|(n, r)| {
+            let z = ood_point(*n, r);
+            format!("({n}, {}, {})", s(r), list(z.iter().map(|&x| s(&element_bytes(x)))))
+        })),
+    );
     let c = |i: u8| {
         let mut point = [0u8; 24];
         point[23] = i;
-        [&[1, 1][..], &root.0, &point, &[0; 24]].concat()
+        [&[1, 1][..], &root.0, &[0; 24], &point, &[0; 24]].concat()
     };
     let (c0, c1) = (c(0), c(1));
 

@@ -6,7 +6,7 @@ public import Test.Fast.Base
 # leanPCS's first fold rounds without their tables
 
 `Spec.LeanPcs.Prover.proveWhir` starts WHIR's levels from two tables of `2^n` elements of `E`: the weight
-`basisTableA` (the claim's equality kernel at the rotated cube point) and the words `stackTableA`;
+`basisTableA` (the two claims' equality kernels, batched, at the rotated cube point) and the words `stackTableA`;
 the first rounds fold both. In the rotated order entry `64 b + l` is the stack's position `b + 2^(n−6) l`, and an
 equality kernel's entry there is a product taken bit by bit, the bits of `b` first: the kernel on the first `n − 6`
 coordinates at `b` (`eqTable`'s table `H` of `2^(n−6)` entries), then the last six coordinates by `eqFrom`
@@ -127,20 +127,25 @@ theorem getD_addSlice (off : Nat) (vals : Array E) (s : E) :
 theorem size_eqTable (z : List E) : (eqTable z).size = 2 ^ z.length := by
   rw [eqTable_eq_eqFrom, eqFrom, size_foldl_eqStep]; simp
 
-/-- **The weight of the claim** at a position: `0 + 1·eq(p, y)`. -/
-theorem getD_basisNat (μ : Nat) (p : List E) (hp : p.length = μ) (y : Nat) (hy : y < 2 ^ μ) :
-    (basisNat μ [1] [.ood p 0]).getD y 0 = 0 + 1 * (eqTable p).getD y 0 := by
-  simp only [basisNat, List.zip_cons_cons, List.zip_nil_left, List.foldl_cons, List.foldl_nil, addClaim, hp,
+/-- **The batched weight of two out-of-domain claims** at a position: `(0 + 1·eq(p, y)) + ε·eq(o, y)`. -/
+theorem getD_basisNat (μ : Nat) (eps : E) (p o : List E) (hp : p.length = μ) (ho : o.length = μ) (y : Nat)
+    (hy : y < 2 ^ μ) :
+    (basisNat μ [1, eps] [.ood p 0, .ood o 0]).getD y 0 =
+      0 + 1 * (eqTable p).getD y 0 + eps * (eqTable o).getD y 0 := by
+  simp only [basisNat, List.zip_cons_cons, List.zip_nil_left, List.foldl_cons, List.foldl_nil, addClaim, hp, ho,
     ite_true]
   have s1 := (getD_addSlice 0 (eqTable p) 1 (eqTable p).size (Array.replicate (2 ^ μ) 0) y)
-  rw [s1.2]
-  simp [size_eqTable, hp, hy, Array.getD_eq_getD_getElem?]
+  have s2 := (getD_addSlice 0 (eqTable o) eps (eqTable o).size
+    (addSlice 0 (eqTable p) 1 (eqTable p).size (Array.replicate (2 ^ μ) 0)) y)
+  rw [s2.2, s1.1, s1.2]
+  simp [size_eqTable, hp, ho, hy, Array.getD_eq_getD_getElem?]
 
-/-- Block `b`'s 64 entries of the weight table `basisTableA μ [1] [.ood p 0]`, from `hp`'s entry `b` (the kernel of
-`p`'s first `μ − 6` coordinates) and its last six coordinates `tp`. -/
-def blockW (hp : Array E) (tp : List E) (b : Nat) : Array E :=
+/-- Block `b`'s 64 entries of the weight table `basisTableA μ [1, ε] [.ood p 0, .ood o 0]`, from `hp`'s and `ho`'s
+entry `b` (the kernels of `p`'s and `o`'s first `μ − 6` coordinates) and their last six coordinates `tp`, `to`. -/
+def blockW (hp ho : Array E) (tp to : List E) (eps : E) (b : Nat) : Array E :=
   let e1 := eqFrom (hp.getD b 0) tp
-  Array.ofFn (n := 64) fun l ↦ 0 + 1 * e1.getD l.val 0
+  let e2 := eqFrom (ho.getD b 0) to
+  Array.ofFn (n := 64) fun l ↦ 0 + 1 * e1.getD l.val 0 + eps * e2.getD l.val 0
 
 /-- Block `b`'s 64 entries of the words' table `stackTableA μ words`, `B = 2^(μ−6)`. -/
 def blockP (words : Array K) (B b : Nat) : Array E :=
@@ -150,9 +155,10 @@ def blockP (words : Array K) (B b : Nat) : Array E :=
 def Blocked (T : Array E) (B c : Nat) (blk : Nat → Array E) : Prop :=
   T.size = B * c ∧ ∀ b, b < B → (blk b).size = c ∧ ∀ l, l < c → T.getD (c * b + l) 0 = (blk b).getD l 0
 
-theorem blocked_basisTableA (μ : Nat) (p : List E) (hμ : 6 ≤ μ) (hp : p.length = μ) :
-    Blocked (basisTableA μ [1] [.ood p 0]) (2 ^ (μ - 6)) 64
-      (blockW (eqTable (p.take (μ - 6))) (p.drop (μ - 6))) := by
+theorem blocked_basisTableA (μ : Nat) (eps : E) (p o : List E) (hμ : 6 ≤ μ) (hp : p.length = μ)
+    (ho : o.length = μ) :
+    Blocked (basisTableA μ [1, eps] [.ood p 0, .ood o 0]) (2 ^ (μ - 6)) 64
+      (blockW (eqTable (p.take (μ - 6))) (eqTable (o.take (μ - 6))) (p.drop (μ - 6)) (o.drop (μ - 6)) eps) := by
   have hμ' : 2 ^ μ = 2 ^ (μ - 6) * 64 := by
     rw [show (64 : Nat) = 2 ^ 6 from rfl, ← Nat.pow_add]; congr 1; omega
   refine ⟨by simp [basisTableA, hμ, hμ'], fun b hb ↦ ⟨by simp [blockW], fun l hl ↦ ?_⟩⟩
@@ -160,10 +166,11 @@ theorem blocked_basisTableA (μ : Nat) (p : List E) (hμ : 6 ≤ μ) (hp : p.len
   simp only [basisTableA, hμ, ite_true, blockW, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hi, hl]
   simp only [Option.getD_some, dite_true, show (64 * b + l) / 2 ^ 6 = b by omega,
     show (64 * b + l) % 2 ^ 6 = l by omega]
-  rw [← Array.getD_eq_getD_getElem?, getD_basisNat μ p hp _ (by
+  rw [← Array.getD_eq_getD_getElem?, getD_basisNat μ eps p o hp ho _ (by
     have : 2 ^ (μ - 6) * l ≤ 2 ^ (μ - 6) * 63 := Nat.mul_le_mul_left _ (by omega)
     omega)]
-  rw [eqTable_split p (μ - 6) b l (by omega) hb (by rw [hp, show μ - (μ - 6) = 6 by omega]; exact hl)]
+  rw [eqTable_split p (μ - 6) b l (by omega) hb (by rw [hp, show μ - (μ - 6) = 6 by omega]; exact hl),
+    eqTable_split o (μ - 6) b l (by omega) hb (by rw [ho, show μ - (μ - 6) = 6 by omega]; exact hl)]
   simp only [Array.getD_eq_getD_getElem?]
 
 theorem blocked_stackTableA (μ : Nat) (words : Array K) (hμ : 6 ≤ μ) :
@@ -286,17 +293,20 @@ theorem foldl_prodFold (rs : List E) (w p : Array E) :
     rw [show prodFold (w, p) r = (foldPairsA r w, foldPairsA r p) from rfl, ih]
     rfl
 
-/-- The first rounds' state: the claim's kernel on the first `μ − 6` coordinates and its last six coordinates, the
-words, the blocks' count `2^(μ−6)`, the fold challenges so far. -/
+/-- The first rounds' state: the claims' kernels on the first `μ − 6` coordinates and their last six coordinates,
+`ε`, the words, the blocks' count `2^(μ−6)`, the fold challenges so far. -/
 structure LazySt where
   hp : Array E
+  ho : Array E
   tp : List E
+  to : List E
+  eps : E
   words : Array K
   B : Nat
   rs : List E
 
 /-- Block `b` of the weight table, folded. -/
-def LazySt.blkW (st : LazySt) (b : Nat) : Array E := foldsOf st.rs (blockW st.hp st.tp b)
+def LazySt.blkW (st : LazySt) (b : Nat) : Array E := foldsOf st.rs (blockW st.hp st.ho st.tp st.to st.eps b)
 
 /-- Block `b` of the words' table, folded. -/
 def LazySt.blkP (st : LazySt) (b : Nat) : Array E := foldsOf st.rs (blockP st.words st.B b)
@@ -315,30 +325,31 @@ def LazySt.tables (st : LazySt) : Array E × Array E :=
     parOfFn (n := st.B * c) fun i ↦ (blocks.getD (i.val / c) default).2.getD (i.val % c) 0)
 
 /-- The statement's tables after the folds `rs`. -/
-def specTables (μ : Nat) (p : List E) (words : Array K) (rs : List E) : Array E × Array E :=
-  rs.foldl (fun wp r ↦ prodFold wp r) (basisTableA μ [1] [.ood p 0], stackTableA μ words)
+def specTables (μ : Nat) (eps : E) (p o : List E) (words : Array K) (rs : List E) : Array E × Array E :=
+  rs.foldl (fun wp r ↦ prodFold wp r) (basisTableA μ [1, eps] [.ood p 0, .ood o 0], stackTableA μ words)
 
-/-- The state of the claim at `p` on the words, on `2^μ` words. -/
-def LazySt.Inv (st : LazySt) (μ : Nat) (p : List E) : Prop :=
-  6 ≤ μ ∧ p.length = μ ∧ st.hp = eqTable (p.take (μ - 6)) ∧ st.tp = p.drop (μ - 6) ∧ st.B = 2 ^ (μ - 6) ∧
-    st.rs.length ≤ 6
+/-- The state of the claims at `p` and `o` on the words, `ε`, on `2^μ` words. -/
+def LazySt.Inv (st : LazySt) (μ : Nat) (p o : List E) : Prop :=
+  6 ≤ μ ∧ p.length = μ ∧ o.length = μ ∧ st.hp = eqTable (p.take (μ - 6)) ∧ st.ho = eqTable (o.take (μ - 6)) ∧
+    st.tp = p.drop (μ - 6) ∧ st.to = o.drop (μ - 6) ∧ st.B = 2 ^ (μ - 6) ∧ st.rs.length ≤ 6
 
-theorem LazySt.blocked (st : LazySt) (μ : Nat) (p : List E) (h : st.Inv μ p) :
-    Blocked (specTables μ p st.words st.rs).1 st.B (2 ^ (6 - st.rs.length)) st.blkW ∧
-      Blocked (specTables μ p st.words st.rs).2 st.B (2 ^ (6 - st.rs.length)) st.blkP := by
-  obtain ⟨hμ, hp, hhp, htp, hB, hrs⟩ := h
-  have e1 : st.blkW = fun b ↦ foldsOf st.rs (blockW (eqTable (p.take (μ - 6))) (p.drop (μ - 6)) b) := by
-    funext b; simp only [LazySt.blkW, hhp, htp]
+theorem LazySt.blocked (st : LazySt) (μ : Nat) (p o : List E) (h : st.Inv μ p o) :
+    Blocked (specTables μ st.eps p o st.words st.rs).1 st.B (2 ^ (6 - st.rs.length)) st.blkW ∧
+      Blocked (specTables μ st.eps p o st.words st.rs).2 st.B (2 ^ (6 - st.rs.length)) st.blkP := by
+  obtain ⟨hμ, hp, ho, hhp, hho, htp, hto, hB, hrs⟩ := h
+  have e1 : st.blkW = fun b ↦ foldsOf st.rs (blockW (eqTable (p.take (μ - 6))) (eqTable (o.take (μ - 6)))
+      (p.drop (μ - 6)) (o.drop (μ - 6)) st.eps b) := by
+    funext b; simp only [LazySt.blkW, hhp, hho, htp, hto]
   have e2 : st.blkP = fun b ↦ foldsOf st.rs (blockP st.words (2 ^ (μ - 6)) b) := by
     funext b; simp only [LazySt.blkP, hB]
   rw [e1, e2, hB]
   simp only [specTables, foldl_prodFold]
-  exact ⟨blocked_folds _ st.rs _ 6 _ (blocked_basisTableA μ p hμ hp) hrs,
+  exact ⟨blocked_folds _ st.rs _ 6 _ (blocked_basisTableA μ st.eps p o hμ hp ho) hrs,
     blocked_folds _ st.rs _ 6 _ (blocked_stackTableA μ st.words hμ) hrs⟩
 
-theorem LazySt.round_eq (st : LazySt) (μ : Nat) (p : List E) (h : st.Inv μ p) (hl : st.rs.length < 6) :
-    st.round = prodRound (specTables μ p st.words st.rs) := by
-  obtain ⟨hw, hp⟩ := st.blocked μ p h
+theorem LazySt.round_eq (st : LazySt) (μ : Nat) (p o : List E) (h : st.Inv μ p o) (hl : st.rs.length < 6) :
+    st.round = prodRound (specTables μ st.eps p o st.words st.rs) := by
+  obtain ⟨hw, hp⟩ := st.blocked μ p o h
   have e : 2 ^ (6 - st.rs.length) = 2 * 2 ^ (5 - st.rs.length) := by
     rw [← Nat.pow_succ']; congr 1; omega
   rw [e] at hw hp
@@ -362,9 +373,9 @@ theorem blocked_tables (T : Array E) (B c : Nat) (blk : Nat → Array E) (h : Bl
     rw [hbd, hsel, ← (he _ hib).2 _ (Nat.mod_lt _ hc), Nat.div_add_mod, Array.getD_eq_getD_getElem?,
       Array.getElem?_eq_getElem h2, Option.getD_some]
 
-theorem LazySt.tables_eq (st : LazySt) (μ : Nat) (p : List E) (h : st.Inv μ p) :
-    st.tables = specTables μ p st.words st.rs := by
-  obtain ⟨hw, hp⟩ := st.blocked μ p h
+theorem LazySt.tables_eq (st : LazySt) (μ : Nat) (p o : List E) (h : st.Inv μ p o) :
+    st.tables = specTables μ st.eps p o st.words st.rs := by
+  obtain ⟨hw, hp⟩ := st.blocked μ p o h
   simp only [LazySt.tables, parOfFn_eq]
   rw [blocked_tables _ _ _ _ hw _ (·.1) (fun _ ↦ rfl), blocked_tables _ _ _ _ hp _ (·.2) (fun _ ↦ rfl)]
 
@@ -378,24 +389,24 @@ def lazyRounds (bits : Nat) : Nat → LazySt → Script (Array E × Array E)
     let alpha ← Script.sampleE
     lazyRounds bits k (st.fold alpha)
 
-theorem lazyRounds_eq (bits μ : Nat) (p : List E) :
-    ∀ k (st : LazySt), st.Inv μ p → st.rs.length + k ≤ 6 →
+theorem lazyRounds_eq (bits μ : Nat) (p o : List E) :
+    ∀ k (st : LazySt), st.Inv μ p o → st.rs.length + k ≤ 6 →
       lazyRounds bits k st =
-        Spec.LeanPcs.Prover.groundFoldRounds bits k (specTables μ p st.words st.rs).1
-          (specTables μ p st.words st.rs).2
+        Spec.LeanPcs.Prover.groundFoldRounds bits k (specTables μ st.eps p o st.words st.rs).1
+          (specTables μ st.eps p o st.words st.rs).2
   | 0, st, h, _ => by
-    simp only [lazyRounds, Spec.LeanPcs.Prover.groundFoldRounds, st.tables_eq μ p h]
+    simp only [lazyRounds, Spec.LeanPcs.Prover.groundFoldRounds, st.tables_eq μ p o h]
   | k + 1, st, h, hk => by
     have ih : ∀ alpha, lazyRounds bits k (st.fold alpha) =
-        Spec.LeanPcs.Prover.groundFoldRounds bits k (prodFold (specTables μ p st.words st.rs) alpha).1
-          (prodFold (specTables μ p st.words st.rs) alpha).2 := by
+        Spec.LeanPcs.Prover.groundFoldRounds bits k (prodFold (specTables μ st.eps p o st.words st.rs) alpha).1
+          (prodFold (specTables μ st.eps p o st.words st.rs) alpha).2 := by
       intro alpha
-      have hinv : (st.fold alpha).Inv μ p := by
-        obtain ⟨a1, a2, a3, a4, a5, _⟩ := h
-        exact ⟨a1, a2, a3, a4, a5, by simp [LazySt.fold]; omega⟩
-      rw [lazyRounds_eq bits μ p k _ hinv (by simp [LazySt.fold]; omega)]
+      have hinv : (st.fold alpha).Inv μ p o := by
+        obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, _⟩ := h
+        exact ⟨a1, a2, a3, a4, a5, a6, a7, a8, by simp [LazySt.fold]; omega⟩
+      rw [lazyRounds_eq bits μ p o k _ hinv (by simp [LazySt.fold]; omega)]
       simp only [LazySt.fold, specTables, List.foldl_append, List.foldl_cons, List.foldl_nil]
-    simp only [lazyRounds, Spec.LeanPcs.Prover.groundFoldRounds, st.round_eq μ p h (by omega), ih]
+    simp only [lazyRounds, Spec.LeanPcs.Prover.groundFoldRounds, st.round_eq μ p o h (by omega), ih]
 
 /-! ## The opening -/
 
@@ -605,35 +616,43 @@ theorem levelsA_cons (mu : Nat) (level : Spec.Verifier.Whir.Level) (bits : Nat) 
 most. -/
 def lazyFolds (n : Nat) : Nat := min 6 (n - 25)
 
-/-- **`Spec.LeanPcs.Prover.proveWhir`**, its first level's first rounds lazily (`lazyRounds`), when the claim is on
-all `n ≥ 6` coordinates; the statement's otherwise. -/
-def proveWhirPar (levels : List Spec.LeanPcs.Level) (n : Nat) (words : Array K) (point : List E) : Script Unit :=
-  if 6 ≤ n ∧ point.length = n then
+/-- **`Spec.LeanPcs.Prover.proveWhir`**, its first level's first rounds lazily (`lazyRounds`), when the claims are on
+all
+`n ≥ 6` coordinates; the statement's otherwise. -/
+def proveWhirPar (levels : List Spec.LeanPcs.Level) (n : Nat) (words : Array K) (point oodPoint : List E) :
+    Script Unit := do
+  let epsilon ← Script.sampleE
+  if 6 ≤ n ∧ point.length = n ∧ oodPoint.length = n then
     match levels with
     | [] => return ()
     | ⟨level, bits⟩ :: rest =>
       let L := min level.fold (lazyFolds n)
-      let st : LazySt := ⟨eqTable (point.take (n - 6)), point.drop (n - 6), words, 2 ^ (n - 6), []⟩
+      let st : LazySt := ⟨eqTable (point.take (n - 6)), eqTable (oodPoint.take (n - 6)), point.drop (n - 6),
+        oodPoint.drop (n - 6), epsilon, words, 2 ^ (n - 6), []⟩
       (lazyRounds bits L st).bind fun wp ↦
         (Spec.LeanPcs.Prover.groundFoldRounds bits (level.fold - L) wp.1 wp.2).bind (levelsAfter n level rest)
   else
-    Spec.LeanPcs.Prover.levelsA n levels (basisTableA n [1] [.ood point 0]) (stackTableA n words)
+    Spec.LeanPcs.Prover.levelsA n levels (basisTableA n [1, epsilon] [.ood point 0, .ood oodPoint 0])
+      (stackTableA n words)
 
 @[csimp] theorem proveWhir_eq : @Spec.LeanPcs.Prover.proveWhir = @proveWhirPar := by
-  funext levels n words point
+  funext levels n words point oodPoint
   simp only [Spec.LeanPcs.Prover.proveWhir, proveWhirPar]
+  congr 1
+  funext epsilon
   split
   · rename_i h
-    obtain ⟨hn, hp⟩ := h
+    obtain ⟨hn, hp, ho⟩ := h
     match levels with
     | [] => rfl
     | ⟨level, bits⟩ :: rest =>
       simp only
       have e := groundFoldRounds_add bits (level.fold - min level.fold (lazyFolds n)) (min level.fold (lazyFolds n))
-        (basisTableA n [1] [.ood point 0]) (stackTableA n words)
+        (basisTableA n [1, epsilon] [.ood point 0, .ood oodPoint 0]) (stackTableA n words)
       rw [show min level.fold (lazyFolds n) + (level.fold - min level.fold (lazyFolds n)) = level.fold by omega] at e
       rw [levelsA_cons, e, script_bind_assoc,
-        lazyRounds_eq bits n point _ _ ⟨hn, hp, rfl, rfl, rfl, by simp⟩ (by simp [lazyFolds]; omega)]
+        lazyRounds_eq bits n point oodPoint _ _ ⟨hn, hp, ho, rfl, rfl, rfl, rfl, rfl, by simp⟩
+          (by simp [lazyFolds]; omega)]
       rfl
   · rfl
 
@@ -692,9 +711,11 @@ def provePar {shape : Spec.LeanPcs.Shape} (committed : Spec.LeanPcs.Prover.Commi
     M (Option Spec.Verifier.Compile.Proof) := do
   let some levels := Spec.LeanPcs.ladder shape.n shape.logInvRate | pure none
   let claim := committed.claimAt point
+  let oodPoint ← Spec.LeanPcs.oodPointWith π shape committed.commitment.root
   let seed ← Spec.LeanPcs.claimSeedWith π shape committed.commitment claim
-  let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
-  let prover := Spec.LeanPcs.Prover.proveWhir levels shape.n committed.words.toArray point.toList
+  let verifier :=
+    Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
+  let prover := Spec.LeanPcs.Prover.proveWhir levels shape.n committed.words.toArray point.toList oodPoint
   Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩ [(committed.tree, shape.lanes)]
 
 end Prove

@@ -23,7 +23,7 @@ namespace LeanPcs.Zk.Masked
 variable {L : ZkLayout}
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceBelow_natural claimSeedWith_natural)
+  findNonceBelow_natural claimSeedWith_natural oodPointWith_natural)
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier

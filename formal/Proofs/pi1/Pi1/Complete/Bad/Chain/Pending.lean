@@ -8,7 +8,7 @@ public import Pi1.Complete.Phase.Flock
 # The point draw absorbs more than a block
 
 The writer's last draw before the point draw is Flock's lincheck's last challenge; after it Flock's prover sends its
-`64` slices (`1536` bytes) and the writer after `C2`'s commitment its root (`40` bytes). So, at
+`64` slices (`1536` bytes) and the writer after `C2`'s commitment its root and out-of-domain answer (`64` bytes). So, at
 a function `g`, the writer before `C2`'s commitment ends with at least `1536` bytes not absorbed (**`front_tailed`**),
 and the point draw hashes at least `136` bytes (**`absorbing_length_ge`**): more than one block of the sponge's rate.
 -/
@@ -172,9 +172,9 @@ theorem front_tailed (shape : Shape) (program : Spec.KeccakVm.Program) (trace : 
     exact flockProve_tailed g _ _ z A.2 hA hF
 
 /-- **The point draw hashes more than a block**: from a channel with `1536` bytes not absorbed, after `C2`'s root
-(`40` bytes), the absorbed bytes are at least `136`. -/
-theorem absorbing_length_ge {c : KeccakChannel} (hc : Tailed c) (r : Bytes) :
-    136 ≤ (c.write r).absorbing.length := by
+(`40` bytes) and its out-of-domain answer (`24`), the absorbed bytes are at least `136`. -/
+theorem absorbing_length_ge {c : KeccakChannel} (hc : Tailed c) (r o : Bytes) :
+    136 ≤ ((c.write r).write o).absorbing.length := by
   obtain ⟨hw, hle⟩ := hc
   have hw' : c.cursor = c.stream.size := hw
   unfold KeccakChannel.absorbing

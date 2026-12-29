@@ -3,7 +3,7 @@ module
 public import LeanPcs.Zk.Masked.Step.RunIdealOpening
 public import LeanPcs.Zk.Masked.Step.RunIdealOpeningCoins
 public import LeanPcs.Zk.Masked.Step.RunIdealPlant
-public import LeanPcs.Zk.Masked.Step.RunIdealStart
+public import LeanPcs.Zk.Masked.Step.RunIdealSample
 public import LeanPcs.Protocol.Compile.Rom.Complete
 public import LeanPcs.Zk.Step.RunIdealDriver
 
@@ -188,7 +188,7 @@ theorem stepLe_absorb {α : Type} {M r : Nat} {s : RomSim} {c : RomCache} {sp : 
     rw [e, bind_assoc]
     simp only [pure_bind]
     refine stepLe_duplex_const hs hfr.freshF_duplexInput hr fun u s' c' hpost ↦ ?_
-    exact h _ s' c' hpost.sz hpost.freshAll' (Nat.le_of_ble_eq_true rfl) rfl
+    exact h _ s' c' hpost.sz (fun y hy _ ↦ hpost.freshAll' y hy) (Nat.le_of_ble_eq_true rfl) rfl
   · have e : absorb lazyOps.perm sp x tag =
         pure { sp with pending := sp.pending ++ [(x, tag)] } := by
       unfold absorb
@@ -632,7 +632,7 @@ theorem grind_le (bits : Nat) (hbits : bits ≤ 64) (fuel : Nat) (hfuel1 : 1 ≤
         (Or.inr ⟨hfull, hpost.held, rfl⟩)
         (fun m _ _ ↦ SpFresh.freshF_duplexInput
           (sp := ⟨u, [] ++ [(Spec.Prover.nonceOf m, dsPowNonce)], sp.ground⟩)
-          hpost.freshAll')
+          fun y hy _ ↦ hpost.freshAll' y hy)
         fun m u' s'' c'' _ _ hsz hq hl hfa ↦
           hpass _ u' s'' c'' hsz hfa (runS_absorbNonce_hit hq _ c'' hl)
     · rw [Finset.sum_const_zero, ENNReal.zero_div, zero_add]
@@ -760,17 +760,17 @@ theorem driverLeIdeal : DriverLeIdeal :=
 
 /-- **The opening's program keeps the verifier's moves and budget**: on an admitted layout, the
 verification on the zero-knowledge ladder, ended at the first fold challenge of level `0` in `K`,
-grinds within `queryGrindingBits` and costs at most the levels' costs; the ladder is crude
-(`Calls.Crude`). -/
+grinds within `queryGrindingBits` and costs at most a sample and the levels' costs; the ladder is
+crude (`Calls.Crude`). -/
 theorem opening_moves_cost {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
     {first : Level} {rest' : List Level} (hl : ladder (n + 2) logInvRate = some (first :: rest'))
-    (pt : List E) (v : E) :
+    (pt : List E) (v : E) (z : List E) (o : E) :
     LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Verifier.Whir.queryGrindingBits) True (fun _ ↦ True)
         (fun _ ↦ False)
-        (stopInK 0 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (n + 2) pt v)) ∧
+        (stopInK 1 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (n + 2) pt v z o)) ∧
       Calls.PCost lazyCosts (fun _ ↦ True)
-        (stopInK 0 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (n + 2) pt v))
-        ((first :: rest').length * Calls.levelCost lazyCosts) ∧
+        (stopInK 1 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (n + 2) pt v z o))
+        (lazyCosts.sample + (first :: rest').length * Calls.levelCost lazyCosts) ∧
       Calls.Crude (first :: rest') := by
   have hq : ∀ level ∈ first :: rest',
       level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ Spec.Verifier.Whir.queryGrindingBits := by
@@ -789,11 +789,11 @@ theorem opening_moves_cost {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
     have := hvalid.zk.1.2.1
     unfold Spec.LeanPcs.maxVariables at this
     exact this
-  refine ⟨moves_stopInK _ 0 Spec.Verifier.Whir.initialFold
+  refine ⟨moves_stopInK _ 1 Spec.Verifier.Whir.initialFold
     (LeanPcs.Complete.moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl
-      (first :: rest') hq (n + 2) pt v), Calls.pCost_stopInK _ 0 Spec.Verifier.Whir.initialFold _ ?_, hcr⟩
+      (first :: rest') hq (n + 2) pt v z o), Calls.pCost_stopInK _ 1 Spec.Verifier.Whir.initialFold _ ?_, hcr⟩
   refine Calls.verifyWhir_cost (c := lazyCosts) ?_ (fun _ _ _ ↦ le_rfl) le_rfl
-    (first :: rest') _ _ _ hn (fun l hm ↦ ⟨(hcr.2 l hm).1, (hcr.2 l hm).2.1⟩)
+    (first :: rest') _ _ _ _ _ hn (fun l hm ↦ ⟨(hcr.2 l hm).1, (hcr.2 l hm).2.1⟩)
     (fun l hm ↦ ?_)
   · intro a b hab
     exact Nat.add_le_add_right (Nat.mul_le_mul_right _
@@ -802,108 +802,99 @@ theorem opening_moves_cost {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
     show _ ≤ 54
     omega
 
-/-- **The opening's first state reads two scalars**: the stopped verification reads the first
-round message's two scalars, and the driver holds the planted tree, the sponge on the seed and
-no history. -/
-theorem openDriver_read_read {choice : EnvChoice L} {first : Level} {rest' : List Level}
+/-- **The opening's driver after its batching challenge**: the stopped verification samples it and
+then reads a scalar, and the driver holds the planted tree, the challenge in its history, and that
+read next. -/
+theorem sampledDriver_openDriver_read {choice : EnvChoice L} {first : Level} {rest' : List Level}
     (hl' : zkLevels choice.n choice.logInvRate = first :: rest')
     (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold) (levels : Array (Array Digest320))
-    (p : Vector E choice.n) (v : E) (seed : KeccakState) (c0 : E) :
-    ∃ (k₁ k₂ : E → VerifierProgram (List E)),
-      stopInK 0 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest')
-        (choice.n + 2) (L.point p).toList v) = .read k₁ ∧ k₁ c0 = .read k₂ ∧
-      openDriver L choice.n choice.logInvRate levels p v seed =
-        ⟨.read k₁, ⟨seed, [], none⟩,
+    (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
+    (seed state : KeccakState) (ε : E) :
+    ∃ (kV k' : E → VerifierProgram (List E)),
+      stopInK 1 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (choice.n + 2)
+        (L.point p).toList v z commitment.oodValue) = .sample kV ∧ kV ε = .read k' ∧
+      sampledDriver (openDriver L choice.n choice.logInvRate levels commitment p v z seed) ε
+          state =
+        ⟨.read k', ⟨state, [], none⟩,
           [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
             (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
-          [], [], [], false, false, false⟩ := by
+          [], [], [⟨.sample, ε⟩], false, false, false⟩ := by
   unfold openDriver
   rw [hl']
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
   obtain rfl : fold = Spec.Verifier.Whir.initialFold := hfold
   exact ⟨_, _, rfl, rfl, rfl⟩
 
-/-- **The second scalar sent at a program that reads**, one scalar waiting: it joins the queue,
-with no call. -/
-theorem driveLazy_send_second {A : Type} (fuel : Nat) (fallback : History → Nat × List Nat)
-    (x : E) (e : E × Nat) (k' : E → VerifierProgram A) (state : KeccakState)
-    (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) :
-    (driveLazy lazyOps fuel fallback (.send x)).run
-        ⟨.read k', ⟨state, [e], none⟩, trees, front, back, heard, false, false, false⟩ =
-      (pure ((), LazyDriver.hear ⟨k' x, ⟨state, [e, (x, dsObserve)], none⟩, trees,
-          front ++ x.toBytes, back, heard, false, false, false⟩ (.send x) ()) :
-        OracleComp LSpec (Move.Answer (Move.send x : Move Word) × LazyDriver A)) := by
-  rw [driveLazy_send]
-  simp [absorb, rateScalars]
-
 /-- **The opening's run against the ideal driver's**: the program, ended at the first fold
-challenge of level `0` in `K`, keeps its moves and its budget. The script first sends the first
-round message's two scalars, absorbed with no call; the sponge then holds the second, at which
-the start is fresh. -/
+challenge of level `0` in `K`, keeps its moves and its budget. -/
 theorem opening_le_idealDriver {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
-    (levels : Array (Array Digest320)) (p : Vector E choice.n) (v : E) (seed : KeccakState)
-    (table : Vector K (2 ^ (choice.n + 2))) (hs : Sized3 N s cch)
-    (hfresh : FreshStartAt s cch seed
-      ((prodRound (level0Fold (L.point p).toList table [])).getD 2 0))
+    (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
+    (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
+    (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
+    (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
+      choice.logInvRate (L.point p).toList z table = .query .sample rest)
+    (hs : Sized3 N s cch)
+    (hfresh : FreshStartAt s cch state
+      ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0))
     (Ev : History → Prop) :
-    Pr{let w ← runS (((tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-          choice.logInvRate (L.point p).toList table).interp
-            (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
-          (openDriver L choice.n choice.logInvRate levels p v seed)) s cch}[
-        Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
-      Pr{let w ← ((tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-          choice.logInvRate (L.point p).toList table).interp (driveIdeal fun _ ↦ (0, []))).run
-          (openDriver L choice.n choice.logInvRate levels p v seed)}[Ev w.2.heard] +
+    Pr{let w ← runS (((rest ε).interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
+          (sampledDriver (openDriver L choice.n choice.logInvRate levels commitment p v z seed)
+            ε state)) s cch}[Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
+      Pr{let w ← ((rest ε).interp (driveIdeal fun _ ↦ (0, []))).run
+          (sampledDriver (openDriver L choice.n choice.logInvRate levels commitment p v z seed)
+            ε state)}[Ev w.2.heard] +
         ENNReal.ofReal (openErr N) + ENNReal.ofReal grindError := by
   obtain ⟨first, rest', hl, hfold, -⟩ := ladder_zkValid hvalid.zk
   have hl' : zkLevels choice.n choice.logInvRate = first :: rest' := by
     simp only [zkLevels, hl, Option.getD_some]
-  obtain ⟨hM, hC, hcr⟩ := opening_moves_cost hvalid hl (L.point p).toList v
-  set c0 := (prodRound (level0Fold (L.point p).toList table [])).headD 0 with hc0
-  set c2 := (prodRound (level0Fold (L.point p).toList table [])).getD 2 0 with hc2
-  -- the script and the program: two scalars sent, two scalars read
-  obtain ⟨k, hk⟩ := tableMoves_eq_send_send (logInvRate := choice.logInvRate) first rest'
-    hfold (L.point p).toList table
-  rw [← hc0, ← hc2] at hk
-  obtain ⟨k₁, k₂, hV, hR, hshape⟩ := openDriver_read_read hl' hfold levels p v seed c0
+  obtain ⟨hM, hC, hcr⟩ := opening_moves_cost hvalid hl (L.point p).toList v z
+    commitment.oodValue
+  -- the script and the program after the batching challenge: a scalar sent, a scalar read
+  obtain ⟨k, hk⟩ := tableMoves_eq_sample_send (logInvRate := choice.logInvRate) first rest'
+    hfold (L.point p).toList z table
+  rw [hl', hk] at hrest
+  injection hrest with _ hrest'
+  obtain ⟨kV, k', hV, hR, hshape⟩ := sampledDriver_openDriver_read hl' hfold levels commitment p v z
+    seed state ε
   rw [hV] at hM hC
-  have hM2 := hM c0
-  have hC2 := hC.2 c0
+  have hM2 : LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Verifier.Whir.queryGrindingBits) True
+      (fun _ ↦ True) (fun _ ↦ False) (kV ε) := hM ε
+  have hC2 := hC.2 ε
   rw [hR] at hM2 hC2
-  have hM3 := hM2 c2
-  have hC3 := hC2.2 c2
-  have hbudget : (first :: rest').length * Calls.levelCost lazyCosts - lazyCosts.read -
-      lazyCosts.read ≤ 2 ^ 81 := by
+  have hM3 := hM2 ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0)
+  have hC3 := hC2.2 ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0)
+  have hbudget : lazyCosts.sample + (first :: rest').length * Calls.levelCost lazyCosts -
+      lazyCosts.sample - lazyCosts.read ≤ 2 ^ 81 := by
     have h7 := Nat.mul_le_mul_right (Calls.levelCost lazyCosts) hcr.1
     have hb := lazyProve_budget
     omega
-  -- the first two moves of the two drivers, and the comparison from the state after them
-  rw [hl', hk, hshape]
-  rw [interp_send_run (driveLazy lazyOps grindTries fun _ ↦ (0, [])), driveLazy_send_first,
+  -- the first move of the two drivers, and the comparison from the state after it
+  rw [← hrest', hshape]
+  beta_reduce
+  rw [interp_send_run, driveLazy_send_first, pure_bind, interp_send_run, driveIdeal_send_first,
     pure_bind]
-  rw [interp_send_run (driveIdeal fun _ ↦ (0, [])), driveIdeal_send_first, pure_bind]
-  rw [interp_send_run (driveLazy lazyOps grindTries fun _ ↦ (0, [])),
-    interp_send_run (driveIdeal fun _ ↦ (0, []))]
-  simp only [LazyDriver.hear]
-  rw [hR, driveLazy_send_second, pure_bind, driveIdeal_send_first, pure_bind]
-  have h := driverLeIdeal N (2 ^ 81) (k ())
-    (LazyDriver.hear ⟨k₂ c2, ⟨seed, [(c0, dsObserve), (c2, dsObserve)], none⟩,
+  have h := driverLeIdeal N (2 ^ 81) (k ε ())
+    (LazyDriver.hear ⟨k' ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0),
+      ⟨state, [((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0, dsObserve)],
+        none⟩,
       [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
         (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
-      [] ++ c0.toBytes ++ c2.toBytes, [], [] ++ [⟨.send c0, ()⟩], false, false, false⟩
-      (.send c2) ())
-    (LazyDriver.hear ⟨k₂ c2, ⟨seed, [], none⟩,
+      [] ++ ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0).toBytes, [],
+      [⟨.sample, ε⟩], false, false, false⟩
+      (.send ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0)) ())
+    (LazyDriver.hear ⟨k' ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0),
+      ⟨state, [], none⟩,
       [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
         (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
-      [], [], [] ++ [⟨.send c0, ()⟩], false, false, false⟩ (.send c2) ())
-    s cch Ev ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl
-    (Nat.le_of_ble_eq_true rfl) hs hfresh (Or.inr hM3)
+      [], [], [⟨.sample, ε⟩], false, false, false⟩
+      (.send ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0)) ())
+    s cch Ev ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (Nat.le_of_ble_eq_true rfl) hs hfresh
+    (Or.inr hM3)
     (Or.inr (hC3.mono (fun _ h ↦ h) hbudget))
-  simp only [LazyDriver.hear, List.nil_append] at h ⊢
   refine h.trans ?_
   rw [add_assoc]
-  refine add_le_add le_rfl ?_
+  refine add_le_add (le_of_eq rfl) ?_
   rw [← ENNReal.ofReal_add (by unfold openErr; positivity) (by unfold grindError; positivity)]
   exact ENNReal.ofReal_le_ofReal (hybridErr_le N)
 

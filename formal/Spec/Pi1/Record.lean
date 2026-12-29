@@ -55,7 +55,7 @@ inductive Word where
 
 /-- **A recorded verifier** (`record::Graph` and `contract::calls`): its nodes in creation order, the values it
 requires zero and nonzero, each ring-weight node's operands (the point, `1 + r`, the map), its claims' words (root's
-two words, point, value), the stream's length. -/
+two words, out-of-domain answer, point, value), the stream's length. -/
 structure Graph where
   nodes : Array Node
   zero : List Nat
@@ -160,16 +160,17 @@ instance : Channel Nat RecordM where
 def wordNat (bytes : Bytes) : Nat := Spec.beNat bytes
 
 /-- **The claims' words** (`contract::calls`): each opening's root (`C1`, `C2`: the stream's words at the root's
-offset and 32 bytes on; the setup's: its 40 bytes as two words, the last 8 bytes then zeros), point and value. -/
+offset and 32 bytes on; the setup's: its 40 bytes as two words, the last 8 bytes then zeros), out-of-domain answer
+(a node, or the setup's as a constant word), point and value. -/
 def callWords (setup : Spec.LeanPcs.Commitment) (roots : List Nat) (reduced : Reduced Nat) : List (List Word) :=
   let f := Spec.LeanPcs.digestBytes setup.root
   let fRoot := [Word.const (wordNat (f.take 32)), .const (wordNat (f.drop 32 ++ List.replicate 24 0))]
   reduced.openings.map fun (commitment, point, value) ↦
-    let root := match commitment with
-      | .c1 => [Word.stream (roots.getD 0 0), .stream (roots.getD 0 0 + 32)]
-      | .c2 => [Word.stream (roots.getD 1 0), .stream (roots.getD 1 0 + 32)]
-      | .setup => fRoot
-    root ++ point.map Word.node ++ [.node value]
+    let (root, ood) := match commitment with
+      | .c1 => ([Word.stream (roots.getD 0 0), .stream (roots.getD 0 0 + 32)], Word.node reduced.oods.1)
+      | .c2 => ([Word.stream (roots.getD 1 0), .stream (roots.getD 1 0 + 32)], Word.node reduced.oods.2)
+      | .setup => (fRoot, Word.const (wordNat (scalarBytes setup.oodValue)))
+    root ++ [ood] ++ point.map Word.node ++ [.node value]
 
 /-- **π1-rec4's verifier recorded** (`record_verifier_with`) at a shape, for a contract binding the setup commitment
 `setup` (the graph's nodes do not depend on it; its claims' constant words do). -/
@@ -239,9 +240,9 @@ def Word.bytes (stream : Bytes) (values : Array Value) : Word → Bytes
 element's low 24 bytes. -/
 def claimOfWords (words : List Bytes) : Bytes :=
   match words with
-  | root0 :: root1 :: rest =>
+  | root0 :: root1 :: ood :: rest =>
     let point := rest.dropLast
-    [1, point.length.toUInt8] ++ root0 ++ root1.take 8 ++ point.flatMap (·.drop 8) ++
+    [1, point.length.toUInt8] ++ root0 ++ root1.take 8 ++ ood.drop 8 ++ point.flatMap (·.drop 8) ++
       ((rest.getLast?.map (·.drop 8)).getD [])
   | _ => []
 

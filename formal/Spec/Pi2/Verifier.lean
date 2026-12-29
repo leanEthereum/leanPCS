@@ -13,8 +13,8 @@ public import Spec.Frame.Oracle
 `pi2/contract.rs` (`claim_words`, `expected_claims`, `Instance::new`, the statement the contract returns), over `E` with
 the chain (`Spec.Chain`) made of a permutation `π` (`Stream`), the deployed chain at `π = keccakPerm` (Keccak-f[1600]).
 
-The stream: the public data (`Read`s: π1's claim hashes first), `W`'s root, then `α, γ` (one hash,
-`samplePairWith`); `Q`'s, then `t`. With the fold values (D8t): the row's `2^r` fold values `a_k` and `σ(t)`, then
+The stream: the public data (`Read`s: π1's claim hashes first), `W`'s root and out-of-domain answer, then `α, γ` (one
+hash, `samplePairWith`); `Q`'s, then `t`. With the fold values (D8t): the row's `2^r` fold values `a_k` and `σ(t)`, then
 `ρ`; the identity at `t` (`docs/recursion.md`) gives the claim on `Q`. With the block fold (S32, `docs/recursion.md`):
 `P`'s four coefficients (`Θ = c₁ + c₂ + c₃`), `x`, the half row's `2^(r−1)` values, then `ρ`; `σ(t)` is solved from
 `P(x) = X p₀ + Y A`. The claims: `W`, the setup (`σ`) at `t`'s digits, `Q`. The contract returns `pcs_statement` of π1's
@@ -52,7 +52,7 @@ def Fold.ownClaims : Fold → Nat
 abbrev Claim := List E × E
 
 /-- **What the reduction leaves** (`Reduced`): the public scalars and their pair points, the claim hashes and π1's roots
-as the stream carries them (40 bytes each), `W`'s and `Q`'s roots (40 bytes), the claims. -/
+as the stream carries them (40 bytes each), `W`'s and `Q`'s roots (40 bytes) and out-of-domain answers, the claims. -/
 structure Reduced where
   scalars : List E
   pairPoints : List (E × E)
@@ -60,6 +60,8 @@ structure Reduced where
   publicRoots : List Bytes
   witnessRoot : Bytes
   quotientRoot : Bytes
+  witnessOod : E
+  quotientOod : E
   witness : Claim
   quotient : Claim
   setup : Claim
@@ -177,6 +179,8 @@ structure Head where
   publicRoots : List Bytes
   witnessRoot : Bytes
   quotientRoot : Bytes
+  witnessOod : E
+  quotientOod : E
   alpha : E
   gamma : E
   t : E
@@ -227,6 +231,7 @@ def reduceValuesWith (spec : VerifierSpec) (head : Head) : ChanM m Reduced := do
   let (_, _, sv) := stackVars mm
   return { scalars := head.scalars, pairPoints := head.scalars.map pairPoint, hashes := head.hashes
            publicRoots := head.publicRoots, witnessRoot := head.witnessRoot, quotientRoot := head.quotientRoot
+           witnessOod := head.witnessOod, quotientOod := head.quotientOod
            witness := witnessByValues a rho w r mm, quotient
            setup := (padded (w.toList.take mm) sv, sigmaT) }
 
@@ -358,6 +363,7 @@ def reduceBlockWith (spec : VerifierSpec) (head : Head) : ChanM m Reduced := do
   let (_, _, sv) := stackVars mm
   return { scalars := head.scalars, pairPoints := head.scalars.map pairPoint, hashes := head.hashes
            publicRoots := head.publicRoots, witnessRoot := head.witnessRoot, quotientRoot := head.quotientRoot
+           witnessOod := head.witnessOod, quotientOod := head.quotientOod
            witness := witnessByValues b rho (w.set! (r - 1) (at! w (r - 1) + x)) (r - 1) mm, quotient
            setup := (padded (w.toList.take mm) sv, sigmaT) }
 
@@ -366,10 +372,12 @@ def reduceBlockWith (spec : VerifierSpec) (head : Head) : ChanM m Reduced := do
 def reduceAnyWith (spec : VerifierSpec) (statement : List E) : ChanM m Reduced := do
   let (scalars, hashes, publicRoots) ← readPublic spec.reads statement
   let (_, witnessRoot) ← nextRoot
+  let witnessOod ← nextScalar
   let (alpha, gamma) ← samplePairWith π
   let (_, quotientRoot) ← nextRoot
+  let quotientOod ← nextScalar
   let t ← sampleWith π
-  let head : Head := ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, alpha, gamma, t⟩
+  let head : Head := ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, witnessOod, quotientOod, alpha, gamma, t⟩
   match spec.fold with
   | .values => reduceValuesWith π spec head
   | .block => reduceBlockWith π spec head
@@ -414,10 +422,10 @@ def Instance.spec (inst : Instance) : VerifierSpec := VerifierSpec.of inst.circu
 def ivTag : Bytes := ascii "leanvm-rec-iv-v7"
 
 /-- **The IV** (`prover::iv`): the chain's state (`Pi1.chainStateWith`, 40 bytes) of `leanvm-rec-iv-v7`, π1's contract
-IV, the setup's root, the circuit's digest and `log N`. -/
+IV, the setup's root and out-of-domain answer, the circuit's digest and `log N`. -/
 def Instance.iv (inst : Instance) : Bytes :=
   Id.run <| Pi1.chainStateWith keccakPerm (ivTag ++ inst.pi1Iv ++ Spec.LeanPcs.digestBytes inst.setup.root ++
-    inst.circuit.digest ++ [inst.circuit.logN.toUInt8])
+    elementBytes inst.setup.oodValue ++ inst.circuit.digest ++ [inst.circuit.logN.toUInt8])
 
 /-- **The shape of `W`'s commitment** for a circuit (`stack_vars`), at leanPCS's rate. -/
 def Circuit.witnessShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).1, Frame.logInvRate⟩
@@ -425,26 +433,30 @@ def Circuit.witnessShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.l
 /-- **The shape of the setup's commitment** for a circuit, `σ` alone (`stack_vars`), at leanPCS's rate. -/
 def Circuit.setupShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).2.2, Frame.logInvRate⟩
 
-/-- **`W`'s commitment as a transcript names it** (`reduce`'s reads): its root after the public data, if the
-transcript holds it. -/
+/-- **`W`'s commitment as a transcript names it** (`reduce`'s reads): its root and out-of-domain answer after the
+public data, if the transcript holds them. -/
 def Instance.witnessCommitment (inst : Instance) (transcript : Bytes) : Option Spec.LeanPcs.Commitment :=
   let read : ChanM Id Spec.LeanPcs.Commitment := do
     let _ ← readPublic (m := Id) inst.spec.reads []
     let (_, root) ← nextRoot
-    return ⟨Spec.LeanPcs.digestOfBytes root⟩
+    return ⟨Spec.LeanPcs.digestOfBytes root, ← nextScalar⟩
   (read.run' (Chan.init [] transcript)).run
 
 /-- An element's contract word: 8 zero bytes, then its 24 bytes (`element_word`). -/
 def elementWord (x : E) : Bytes := List.replicate 8 0 ++ elementBytes x
 
 /-- A leanPCS claim's bytes from its words (`PcsClaim::of_words`, then `encode`): the root's 32 bytes and its tail
-word's top 8, the point, the value, each element its word's low 24 bytes. -/
-def claimOfWords (root0 root1 : Bytes) (point : List Bytes) (value : Bytes) : Bytes :=
-  [Frame.version, point.length.toUInt8] ++ root0 ++ root1.take 8 ++ point.flatMap (·.drop 8) ++ value.drop 8
+word's top 8, the out-of-domain answer (its top 8 bytes cleared if they repeat the root's last 8), the point, the
+value, each element its word's low 24 bytes. -/
+def claimOfWords (root0 root1 ood : Bytes) (point : List Bytes) (value : Bytes) : Bytes :=
+  let root := root0 ++ root1.take 8
+  let ood := if ood.take 8 = root.drop 32 then List.replicate 8 0 ++ ood.drop 8 else ood
+  [Frame.version, point.length.toUInt8] ++ root ++ ood.drop 8 ++ point.flatMap (·.drop 8) ++ value.drop 8
 
-/-- A claim's bytes from its root (40 bytes), point and value (`PcsClaim::encode`). -/
-def claimBytesOf (root : Bytes) (claim : Claim) : Bytes :=
-  [Frame.version, claim.1.length.toUInt8] ++ root ++ claim.1.flatMap elementBytes ++ elementBytes claim.2
+/-- A claim's bytes from its root (40 bytes), out-of-domain answer, point and value (`PcsClaim::encode`). -/
+def claimBytesOf (root : Bytes) (ood : E) (claim : Claim) : Bytes :=
+  [Frame.version, claim.1.length.toUInt8] ++ root ++ elementBytes ood ++ claim.1.flatMap elementBytes ++
+    elementBytes claim.2
 
 /-- The public scalars' indices of the elements read (`read_indices`). -/
 def elementIndices (reads : List Read) : List Nat :=
@@ -467,10 +479,10 @@ def Instance.claims (inst : Instance) (reduced : Reduced) : List Bytes :=
   let spec := inst.spec
   let pi1 := inst.pi1Calls.map fun c ↦
     let w := c.map (callWord spec reduced)
-    claimOfWords (w.getD 0 []) (w.getD 1 []) ((w.drop 2).take (w.length - 3)) (w.getD (w.length - 1) [])
-  let pi2 := [claimBytesOf reduced.witnessRoot reduced.witness,
-    claimBytesOf (Spec.LeanPcs.digestBytes inst.setup.root) reduced.setup,
-    claimBytesOf reduced.quotientRoot reduced.quotient]
+    claimOfWords (w.getD 0 []) (w.getD 1 []) (w.getD 2 []) ((w.drop 3).take (w.length - 4)) (w.getD (w.length - 1) [])
+  let pi2 := [claimBytesOf reduced.witnessRoot reduced.witnessOod reduced.witness,
+    claimBytesOf (Spec.LeanPcs.digestBytes inst.setup.root) inst.setup.oodValue reduced.setup,
+    claimBytesOf reduced.quotientRoot reduced.quotientOod reduced.quotient]
   pi1 ++ pi2
 
 section Frame

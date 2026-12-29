@@ -8,8 +8,8 @@ public import Test.Pi1Prover.Dump
 From the dump's witness: the program decoded from the stacked bytecode (`Dump.program`), the placed trace
 (`Spec.Pi1.Prover.traceOf`) against `tables.bin`, `memory_final.bin` and `bytecode_final.bin`; `C1`'s words
 (`c1Words`, with the dump's `q_flock`) against `c1.bin`; the setup's words (`setupWords`) against `setup.bin`;
-then leanPCS's commitments over Keccak-f[1600]: `C1`'s root against the stream's (bytes `24 … 64`), the setup's
-against the dump's.
+then leanPCS's commitments over Keccak-f[1600]: `C1`'s root and out-of-domain answer against the stream's (bytes
+`24 … 88`), the setup's against the dump's.
 -/
 
 @[expose] public section
@@ -87,6 +87,8 @@ def check (d : Dump) : IO Bool := do
     IO.println s!"     trace: C1 committed in {← since t3} ms"
     ok := (← report "trace: C1's root" (Spec.LeanPcs.digestBytes committed.commitment.root)
       ((stream.drop 24).take 40)) && ok
+    ok := (← report "trace: C1's out-of-domain answer" (Spec.Pi1.scalarBytes committed.commitment.oodValue)
+      ((stream.drop 64).take 24)) && ok
   let t4 ← IO.monoMsNow
   match Id.run (Spec.LeanPcs.Prover.commit perm (setupShape shape) setup) with
   | none => IO.println "FAIL trace: no setup commitment"; ok := false

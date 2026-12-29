@@ -12,11 +12,11 @@ coordinate (`hC`), and six lane coordinates (`laneC`), the first of which separa
 lanes from the partner lanes. The data has the `e` cell coordinates and the last five lane
 coordinates.
 
-* `Conds α Y p` are the conditions under which a mask cancels a data difference, as rank
-  conditions on the fold challenges `α` of level `0`, the points `Y` of `K` at which rows are
-  opened, and the data's point `p`.
-* `Bad p αs` are the challenges for which the conditions are not proved, as conditions on single
-  coordinates, for a point that hides the data and challenges with no coordinate in `K`.
+* `Conds α z Y p` are the conditions under which a mask cancels a data difference, as rank
+  conditions on the fold challenges `α` of level `0`, the out-of-domain point `z`, the points `Y`
+  of `K` at which rows are opened, and the data's point `p`.
+* `Bad p αs z Q` are the challenges for which the conditions are not proved, as conditions on
+  single coordinates, for a point that hides the data and challenges with no coordinate in `K`.
 -/
 
 @[expose] public section
@@ -66,9 +66,10 @@ def hatW (m : ℕ) : Fin m → K → K := fun b y ↦ normVanishingAt b y
 
 /-! ## The conditions -/
 
-/-- **The conditions of the cancelling mask** at the fold challenges `α` of level `0`, the points
-`Y` of the opened rows and the data's point `p`. -/
-structure Conds (α : Fin 6 → E) (Y : Set K) (p : Fin (e + 5) → E) : Prop where
+/-- **The conditions of the cancelling mask** at the fold challenges `α` of level `0`, the
+out-of-domain point `z`, the points `Y` of the opened rows and the data's point `p`. -/
+structure Conds (α : Fin 6 → E) (z : Fin (e + 7) → E) (Y : Set K) (p : Fin (e + 5) → E) :
+    Prop where
   /-- Half a lane takes any values on `Y`. -/
   interp : ∀ t : K → K, ∃ A : (Fin e → Bool) → K, ∀ y ∈ Y, laneEval (hatW e) A y = t y
   /-- The weights `eq(α_B, ·)` of the partner lanes span `E` over `K`. -/
@@ -78,10 +79,19 @@ structure Conds (α : Fin 6 → E) (Y : Set K) (p : Fin (e + 5) → E) : Prop wh
   /-- The lines of the data's point against the conjugates of `α_B`. -/
   sepP : LinearIndependent E (Sum.elim (fun i : Fin 5 ↦ cubeEq (R'pt α p i))
     (fun t : Fin 3 ↦ cubeEq fun b ↦ frob^[t] (αB α b)))
+  /-- The half lanes that vanish on `Y` reach every value at the cell coordinates of `z`. -/
+  odd : ∀ v : E, ∃ G ∈ GQ (hatW e) Y, mleK G (zLo z) = v
+  /-- The lines of the out-of-domain point against the conjugates of `α`. -/
+  sepZ : LinearIndependent E (Sum.elim (fun j : Fin 6 ↦ cubeEq (Rpt α z j))
+    (fun t : Fin 3 ↦ cubeEq fun b ↦ frob^[t] (α b)))
+  /-- The out-of-domain point reads the half of a lane that holds no data. -/
+  zh : z hC ≠ 1
   /-- The first line of the data's point has two points. -/
   lineP0 : α 0 ≠ 0
   /-- The other lines of the data's point have two points. -/
   lineP : ∀ b : Fin 5, α b.succ ≠ pB p b
+  /-- The lines of the out-of-domain point have two points. -/
+  lineZ : ∀ b, α b ≠ z (laneC b)
   /-- The weights `eq(α, ·)` of the lanes `0` to `46`, outside the first `17` words of a row, span
   `E` over `K`. -/
   blockSpan : ∀ x : E, ∃ lam : (Fin 6 → Bool) → K, (∀ u, 47 ≤ bitsToNat u → lam u = 0) ∧
@@ -95,15 +105,27 @@ def IsConjugate (x y : E) : Prop := ∃ t : Fin 3, x = frob^[t] y
 /-- The points of `K` at which the rows at the positions `Q` read the lanes. -/
 def rowPoints (Q : List ℕ) : Set K := {y | ∃ q ∈ Q, y = K.ofBits q}
 
-/-- The opened positions are fewer than `2^lowBits`: lanes of `2^e ≥ 2^lowBits` cells interpolate
-on their points (`Conds.interp`). -/
+/-- The number of low cell coordinates of the out-of-domain point that the last stage of the
+construction reads apart from the others. Lanes of `2^lowBits` cells can vanish on every opened
+point. -/
 def lowBits : ℕ := 9
 
-/-- **The bad challenges** for data of `2^(e+5)` words at the point `p` and the fold challenges
-`αs` of level `0`: one of the last five fold challenges is a conjugate of the matching lane
-coordinate of `p`. -/
-def Bad (p : Vector E (e + 5)) (αs : List E) : Prop :=
-  ∃ b : Fin 5, IsConjugate (αs.getD (b + 1) 0) (p.toList.getD (e + b) 0)
+open Classical in
+/-- A lane of `2^lowBits` cells that vanishes on the points `Y` and is not zero, if there is one,
+and the zero lane otherwise. There is one when `Y` has fewer than `2^lowBits` points. -/
+noncomputable def vanishingLane (Y : Set K) : (Fin lowBits → Bool) → K :=
+  if h : ∃ U ∈ GQ (hatW lowBits) Y, U ≠ 0 then h.choose else 0
+
+/-- **The bad challenges** for data of `2^(e+5)` words at the point `p`, the fold challenges `αs`
+of level `0`, the out-of-domain point `z` and the query positions `Q`:
+
+* one of the last five fold challenges is a conjugate of the matching lane coordinate of `p`; or
+* a lane coordinate of `z` is a conjugate of the matching fold challenge; or
+* the extension of `vanishingLane` is zero at the first `lowBits` coordinates of `z`. -/
+def Bad (p : Vector E (e + 5)) (αs z : List E) (Q : List ℕ) : Prop :=
+  (∃ b : Fin 5, IsConjugate (αs.getD (b + 1) 0) (p.toList.getD (e + b) 0)) ∨
+    (∃ b : Fin 6, IsConjugate (z.getD (e + 1 + b) 0) (αs.getD b 0)) ∨
+    mleK (vanishingLane (rowPoints Q)) (fun b : Fin lowBits ↦ z.getD b 0) = 0
 
 end LeanPcs.Zk
 

@@ -17,8 +17,8 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
   tree. The indifferentiability simulator asks `H` at most once for each call of `π` or `π⁻¹`.
 * `hashedCount_le_of_cost`: a computation within a cost appends at most that many queries of `H`
   to the log of the logged run, from every state.
-* `lazyCommit_cost`, `lazyProve_cost`: the Merkle-lazy commitment and opening cost at most `2^54`
-  and `2^81`, as the honest prover's (`Calls.lean`), the planted tree and the programmed points costing
+* `lazyCommit_cost`, `lazyProve_cost`: the Merkle-lazy commitment and opening cost at most `2^81`
+  each, as the honest prover's (`Calls.lean`), the planted tree and the programmed points costing
   no more.
 * `lazyGame_cost`: the game costs at most `Q + 2^82`.
 -/
@@ -129,25 +129,44 @@ theorem plantLevels_cost_of (height : Nat) :
   exact h
 
 include hH hlift in
-/-- **The Merkle-lazy commitment costs at most `2^54` calls**, in oracles whose note of the leaves
-and lift of coins are free and whose hash and permutation cost as `HashCost` says: it plants its
-tree. -/
+/-- **The Merkle-lazy commitment on `k` masks costs at most `k (2^54 + 64)` calls**, in oracles
+whose note of the leaves and lift of coins are free and whose hash and permutation cost as
+`HashCost` says: a masks' attempt plants its tree (`2^54`) and reads the out-of-domain point twice
+(`32` each). -/
 theorem lazyCommit_cost_of (hnote : ∀ l, Common.QueryCostAtMost (ops.note l) w 0) {n : Nat}
-    (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate)
-    (masks : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (lazyCommit ops pick logInvRate masks) w (2 ^ 54) := by
-  unfold lazyCommit
-  split
-  · exact cost_pure _ _
-  · obtain ⟨first, rest', hl, hcr⟩ := Calls.ladder_crude hv.zk.1
-    have hl' : ladder (n + 2) logInvRate = some (first :: rest') := hl
-    have hh : levelHeight (n + 2) first.whir ≤ 54 := Calls.levelHeight_le hv.zk.1 hcr
-    have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 54 :=
-      Nat.pow_le_pow_right (by norm_num) hh
-    simp only [hl']
-    refine cost_bind (a := 0) (b := 2 ^ 54) (hnote _) (fun _ ↦ ?_) (by omega)
-    exact cost_bind (a := 2 ^ 54) (b := 0) ((plantLevels_cost_of ops hH hlift _).mono hp)
-      (fun _ ↦ cost_pure _ _) (by omega)
+    (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate) :
+    ∀ masks : List (Vector K (2 ^ (n + 2))),
+      Common.QueryCostAtMost (lazyCommit ops pick logInvRate masks) w
+        (masks.length * (2 ^ 54 + 64))
+  | [] => by
+    unfold lazyCommit
+    exact cost_pure _ _
+  | masks :: rest => by
+    unfold lazyCommit
+    rw [List.length_cons, Nat.succ_mul]
+    split
+    · exact cost_pure _ _
+    · obtain ⟨first, rest', hl, hcr⟩ := Calls.ladder_crude hv.zk.1
+      have hl' : ladder (n + 2) logInvRate = some (first :: rest') := hl
+      have hh : levelHeight (n + 2) first.whir ≤ 54 := Calls.levelHeight_le hv.zk.1 hcr
+      have hn : n + 2 ≤ 32 := by
+        have := hv.zk.1.2.1
+        unfold Spec.LeanPcs.maxVariables at this
+        exact this
+      have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 54 :=
+        Nat.pow_le_pow_right (by norm_num) hh
+      simp only [hl']
+      refine cost_bind (a := 0) (b := 2 ^ 54 + 32 + 32 + rest.length * (2 ^ 54 + 64))
+        (hnote _) (fun _ ↦ ?_) (by omega)
+      refine cost_bind (a := 2 ^ 54) (b := 32 + 32 + rest.length * (2 ^ 54 + 64))
+        ((plantLevels_cost_of ops hH hlift _).mono hp) (fun _ ↦ ?_) (by omega)
+      refine cost_bind (a := 32) (b := 32 + rest.length * (2 ^ 54 + 64))
+        ((Calls.oodPointWith_cost hH _ _).mono hn) (fun _ ↦ ?_) (by omega)
+      refine cost_bind (a := 32) (b := rest.length * (2 ^ 54 + 64))
+        ((Calls.oodPointWith_cost hH _ _).mono hn) (fun _ ↦ ?_) (by omega)
+      split
+      · exact cost_pure _ _
+      · exact (lazyCommit_cost_of hnote pick logInvRate hv rest).mono (by omega)
 
 end Generic
 
@@ -158,13 +177,13 @@ theorem plantLevels_cost (height : Nat) :
 
 /-! ## The commitment -/
 
-/-- **The Merkle-lazy commitment** costs at most `2^54` queries of `H`. -/
-theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate)
-    (masks : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate masks) askCost (2 ^ 54) :=
+/-- **The Merkle-lazy commitment** on `k` masks costs at most `k (2^54 + 64)` queries of `H`. -/
+theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate) :
+    ∀ masks : List (Vector K (2 ^ (n + 2))),
+      Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate masks) askCost
+        (masks.length * (2 ^ 54 + 64)) :=
   lazyCommit_cost_of lazyOps hashCost_lazyOps liftL_liftCoins_cost
     (fun _ ↦ Common.isWeightBound_query (spec := LSpec) askCost (.inr (.inr _))) pick logInvRate hv
-    masks
 
 /-! ## The opening -/
 
@@ -306,14 +325,14 @@ theorem interp_cost {β : Type} :
 
 end Driver
 
-/-- **The Merkle-lazy opening** costs at most `2^81` queries of `H`: the seed, the prover's moves
-run by the driver, and the verifier's run. -/
+/-- **The Merkle-lazy opening** costs at most `2^81` queries of `H`: the out-of-domain point and
+the seed, the prover's moves run by the driver, and the verifier's run. -/
 theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
     Common.QueryCostAtMost (lazyProve L lazyOps pick logInvRate committed p value) askCost
       (2 ^ 81) := by
-  refine Common.QueryCostAtMost.mono (Q := 8 + 7 * Calls.levelCost lazyCosts +
-      (8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))) ?_ lazyProve_budget
+  refine Common.QueryCostAtMost.mono (Q := 32 + 8 + (1 + 7 * Calls.levelCost lazyCosts) +
+      (32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)))) ?_ lazyProve_budget
   unfold lazyProve
   split
   · exact cost_pure _ _
@@ -325,15 +344,22 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Vali
       exact this
     have hcb := hcr.2
     simp only [hl']
-    refine cost_bind (a := 8) (b := 7 * Calls.levelCost lazyCosts +
-        (8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)))
-      ((Calls.claimSeedWith_cost hashCost_lazyOps _ _ _).mono (Calls.claimSeed_le hv.zk.1)) (fun _ ↦ ?_)
-      (by omega)
-    refine cost_bind (a := 7 * Calls.levelCost lazyCosts)
-      (b := 8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))
+    refine cost_bind (a := 32) (b := 8 + (1 + 7 * Calls.levelCost lazyCosts) +
+        (32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))))
+      ((Calls.oodPointWith_cost hashCost_lazyOps _ _).mono hn) (fun _ ↦ ?_) (by omega)
+    refine cost_bind (a := 8) (b := (1 + 7 * Calls.levelCost lazyCosts) +
+        (32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))))
+      ((Calls.claimSeedWith_cost hashCost_lazyOps _ _ _).mono ?_) (fun _ ↦ ?_) (by omega)
+    · show blocks (90 + 24 * (n + 2)) + 1 ≤ 8
+      have : blocks (90 + 24 * (n + 2)) ≤ blocks (90 + 24 * 32) :=
+          Calls.blocks_mono (Nat.add_le_add_left (Nat.mul_le_mul_left 24 hn) 90)
+      have h7 : blocks (90 + 24 * 32) = 7 := by decide
+      omega
+    refine cost_bind (a := 1 + 7 * Calls.levelCost lazyCosts)
+      (b := 32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)))
       (interp_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · refine (Calls.pCost_stopInK _ 0 Spec.Verifier.Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
-        (fun _ _ _ ↦ le_rfl) le_rfl (first :: rest) _ _ _ hn
+    · refine (Calls.pCost_stopInK _ 1 Spec.Verifier.Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
+        (fun _ _ _ ↦ le_rfl) le_rfl (first :: rest) _ _ _ _ _ hn
         (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_))).mono (fun _ h ↦ h) ?_
       · intro a b hab
         exact Nat.add_le_add_right (Nat.mul_le_mul_right _
@@ -342,10 +368,13 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Vali
         show _ ≤ 54
         omega
       · have := hcr.1
-        exact Nat.mul_le_mul_right (Calls.levelCost lazyCosts) this
+        have := Nat.mul_le_mul_right (Calls.levelCost lazyCosts) this
+        show 1 + _ ≤ _
+        omega
     · rcases hp : r.2.proof with _ | proof
       · exact cost_pure _ _
-      · refine cost_bind (a := 8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)) (b := 0)
+      · refine cost_bind (a := 32 + 8 + (1 + 7 * Calls.levelCost
+          (Calls.verifierCosts 54 192))) (b := 0)
           (Calls.verifyFoldsH_cost hashCost_lazyOps hv.zk.1 _ _ _) (fun w ↦ ?_) (by omega)
         rcases w with _ | folds
         · exact cost_pure _ _
@@ -357,21 +386,26 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Vali
 at most `2^82`. -/
 theorem lazyGame_cost (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (env : Environment L) (Q : Nat) (hD : env.CallsAtMost Q) :
-    Common.QueryCostAtMost (lazyGame pick env) askCost (Q + 2 ^ 82) := by
+    Common.QueryCostAtMost (lazyGame false pick env) askCost (Q + 2 ^ 82) := by
   unfold lazyGame lazyWorldWith
   refine embedE_bind_cost askCost askE_askCost env
     (fun (i : Commitment × Option Proof) c ↦ c.choosePoint i.1 >>= fun pd ↦ pd.2 i.2) _ Q
-    (2 ^ 82) (⟨default⟩, none) (fun i ↦ hD i.1 i.2) fun choice rest hrest ↦ ?_
+    (2 ^ 82) (⟨default, 0⟩, none) (fun i ↦ hD i.1 i.2) fun choice rest hrest ↦ ?_
   split
   · next hvalid =>
-    refine liftL_liftCoins_bind_cost _ _ _ fun masks _ ↦ ?_
+    refine liftL_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
+    have hlen : masks.length ≤ zkAttempts :=
+      (length_of_mem_support_draws _ _ masks hmasks).le
+    have hbud : masks.length * (2 ^ 54 + 64) ≤ 2 ^ 81 := by
+      have := Nat.mul_le_mul_right (2 ^ 54 + 64) hlen
+      unfold zkAttempts at this
+      omega
     refine (cost_bind_of_support (b := rest + 2 ^ 81)
       (lazyCommit_cost _ _ hvalid masks) fun c hc ↦ ?_).mono (by
-        have h54 : (2 : Nat) ^ 54 ≤ 2 ^ 81 := Nat.pow_le_pow_right (by norm_num) (by norm_num)
         have h82 : (2 : Nat) ^ 82 = 2 ^ 81 + 2 ^ 81 := by norm_num
         rw [h82]
-        generalize (2 : Nat) ^ 81 = B at h54 ⊢
-        generalize (2 : Nat) ^ 54 = A at h54 ⊢
+        generalize (2 : Nat) ^ 81 = B at hbud ⊢
+        generalize masks.length * (2 ^ 54 + 64) = A at hbud ⊢
         omega)
     rcases c with _ | committed
     · exact cost_pure _ _

@@ -22,7 +22,7 @@ open Spec.LeanPcs.Zk
 namespace LeanPcs.Zk
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceBelow_natural claimSeedWith_natural)
+  findNonceBelow_natural claimSeedWith_natural oodPointWith_natural)
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
@@ -217,18 +217,22 @@ theorem tracks_whirLevels (hp : ∀ f, p (3 * 2 ^ f)) (logN lf : ℕ) (basis : L
       obtain ⟨βs, h1, h2, -⟩ := h
       exact ⟨h₈.1.trans ((List.prefix_append _ _).trans h1), (List.prefix_append _ _).trans h2⟩
 
-/-- **The fold challenges of level `0` that the opening's program returns are its challenges `0`
-to `5`.** Every commitment it reads is three times a power of two wide. -/
+/-- **The fold challenges of level `0` that the opening's program returns are its challenges `1`
+to `6`**: the first is the batching challenge. Every commitment it reads is three times a power
+of two wide. -/
 theorem tracks_verifyWhir (hp : ∀ f, p (3 * 2 ^ f)) (first : Level) (rest : List Level)
-    (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold) (n : ℕ) (point : List E) (value : E) :
-    Tracks p (fun cs a ↦ a.take Spec.Verifier.Whir.initialFold = cs.take Spec.Verifier.Whir.initialFold) []
-      (Spec.LeanPcs.verifyWhir (first :: rest) n point value) := by
+    (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold) (n : ℕ) (point : List E) (value : E)
+    (oodPoint : List E) (oodValue : E) :
+    Tracks p (fun cs a ↦ a.take Spec.Verifier.Whir.initialFold = (cs.drop 1).take Spec.Verifier.Whir.initialFold) []
+      (Spec.LeanPcs.verifyWhir (first :: rest) n point value oodPoint oodValue) := by
   unfold Spec.LeanPcs.verifyWhir
-  refine Tracks.mono (fun cs' a h ↦ ?_) _ _ (tracks_whirLevels hp _ _ _ (first :: rest) 0 _ [])
+  simp only [VerifierProgram.bind_eq]
+  refine Tracks.bind (fun cs ε h ↦ ?_) _ _ (tracks_sample [])
+  subst h
+  refine Tracks.mono (fun cs' a h ↦ ?_) _ _ (tracks_whirLevels hp _ _ _ (first :: rest) 0 _ _)
   obtain ⟨αs, ⟨t₁, rfl⟩, ⟨t₂, rfl⟩, hl⟩ := h
   have hα : αs.length = Spec.Verifier.Whir.initialFold := by simpa [hfold] using hl
-  show List.take Spec.Verifier.Whir.initialFold (αs ++ t₂) =
-    List.take Spec.Verifier.Whir.initialFold (αs ++ t₁)
+  show List.take Spec.Verifier.Whir.initialFold (αs ++ t₂) = List.take Spec.Verifier.Whir.initialFold (αs ++ t₁)
   rw [List.take_left' hα, List.take_left' hα]
 
 end Tracks

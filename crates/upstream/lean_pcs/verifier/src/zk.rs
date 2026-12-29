@@ -5,13 +5,14 @@
 //! whose top bit is one. A claim on the data at a point `p` is the claim on the table at [`point`]`(p)`, and its
 //! opening is an ordinary opening: [`crate::verify`] checks it.
 //!
-//! An opening made in this layout hides the data beyond the claim's value from an honest verifier if `p` [`hides`] and
-//! no fold challenge of level 0 lies in `K` ([`good_opening`]). The prover gives no opening otherwise.
+//! An opening made in this layout hides the data beyond the claim's value from an honest verifier if `p` [`hides`],
+//! the commitment's out-of-domain point has no coordinate in `K` ([`good_commitment`]) and neither has a fold
+//! challenge of level 0 ([`good_opening`]). The prover makes another commitment or gives no opening otherwise.
 
 use verifier::{E, INITIAL_FOLDING_FACTOR, VerifierError};
 
 use crate::hash::ShakeTree;
-use crate::{LOG_INV_RATE, PcsClaim, config, verify_folds};
+use crate::{Digest, LOG_INV_RATE, PcsClaim, config, ood_point, verify_folds};
 
 /// The least number of variables `n` of a table in the layout.
 pub const MIN_VARIABLES: usize = 18;
@@ -40,6 +41,11 @@ pub fn point(p: &[E]) -> Vec<E> {
 pub fn hides(p: &[E]) -> bool {
     let cells = p.len().saturating_sub(INITIAL_FOLDING_FACTOR - 1);
     p[..cells].iter().filter(|&&x| !in_k(x)).count() >= 2
+}
+
+/// Whether the out-of-domain point of a commitment to `2^n` words has no coordinate in `K`.
+pub fn good_commitment(n: usize, root: &Digest) -> bool {
+    !ood_point(n as u8, root).into_iter().any(in_k)
 }
 
 /// Whether no fold challenge of level 0 of an opening lies in `K`.

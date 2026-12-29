@@ -3,8 +3,7 @@ module
 public import LeanPcs.Zk.Step.RunIdealDefs
 public import LeanPcs.Zk.Step.RunIdealQueries
 public import LeanPcs.Zk.Step.RunIdealChoice
-public import LeanPcs.Zk.Step.Fresh
-public import LeanPcs.Zk.Calls
+public import LeanPcs.Zk.Step.RefuseBound
 
 /-!
 # The histories before the opening
@@ -12,8 +11,8 @@ public import LeanPcs.Zk.Calls
 What the step "no edge holds the first round message" (`hit_le_proved`, `LeanPcs.Zk.Masked.Step.RunIdealHit`)
 reads that is not of the layout.
 
-* `isPlant`, `isAnnounce`, `isIop`, `PreOpen`: a history before the announcement: no move of the script, at
-  most one answer to `plant` and none to `announce` (`PreOpen.of_snoc`).
+* `isPlant`, `isAnnounce`, `isIop`, `PreOpen`: a history before the opening: no move of the script, at most
+  `zkAttempts` answers to `plant` and at most one to `announce` (`PreOpen.of_snoc`).
 * `sizeAfter`: the size of the states after such a history, from states of size `N`.
 -/
 
@@ -40,7 +39,7 @@ def isPlant {n : Nat} (x : (q : GMove n) × q.Answer) : Bool :=
 /-- Whether an entry of a history is an answer to `announce`. -/
 def isAnnounce {n : Nat} (x : (q : GMove n) × q.Answer) : Bool :=
   match x.1 with
-  | .announce => true
+  | .announce _ => true
   | _ => false
 
 /-- Whether an entry of a history is a move of the script. -/
@@ -49,10 +48,10 @@ def isIop {n : Nat} (x : (q : GMove n) × q.Answer) : Bool :=
   | .iop _ => true
   | _ => false
 
-/-- **A history before the announcement**: no move of the script, at most one answer to `plant`,
-none to `announce`. -/
+/-- **A history before the opening**: no move of the script, at most `zkAttempts` answers to
+`plant`, at most one to `announce`. -/
 def PreOpen {n : Nat} (τ : GHistory n) : Prop :=
-  τ.countP isIop = 0 ∧ τ.countP isPlant ≤ 1 ∧ τ.countP isAnnounce = 0
+  τ.countP isIop = 0 ∧ τ.countP isPlant ≤ zkAttempts ∧ τ.countP isAnnounce ≤ 1
 
 /-- The entries of a kind in a history with one more. -/
 theorem countP_snoc {α : Type} (p : α → Bool) (l : List α) (x : α) :
@@ -68,9 +67,9 @@ theorem PreOpen.of_snoc {n : Nat} {τ : GHistory n} {x : (q : GMove n) × q.Answ
 
 /-! ## The bound -/
 
-/-- The size of the states after a history before the announcement, from states of size `N`. -/
-def sizeAfter {n : Nat} (N : Nat) (τ : GHistory n) : Nat :=
-  N + τ.countP isPlant * plantCost
+/-- The size of the states after a history before the opening, from states of size `N`. -/
+def sizeAfter {n : Nat} (N Q₂ : Nat) (τ : GHistory n) : Nat :=
+  N + τ.countP isPlant * plantCost + τ.countP isAnnounce * (Q₂ + openCost)
 
 end LeanPcs.Zk
 

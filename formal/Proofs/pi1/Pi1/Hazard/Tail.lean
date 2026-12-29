@@ -181,7 +181,7 @@ theorem ringAll_of {shape : Shape} {out : RelsOut E} (hf : PrefixFacts shape out
 def tailT (w : Val) (outN : RelsOut Nat) (outE : RelsOut E) : ChannelM Id (Reduced E) := do
   let combined ← pure (combineAllT (tagRels w.v outN.relations.toList) (w.v outN.rho))
   let openings ← batch combined outE.layouts outE.ringMap outE.lambda
-  pure ⟨outE.roots, openings, outE.relations.size, outE.layouts.map fun (c, l) ↦ (c, l.vars)⟩
+  pure ⟨outE.roots, outE.oods, openings, outE.relations.size, outE.layouts.map fun (c, l) ↦ (c, l.vars)⟩
 
 /-- **The recorder's merges**: its claims, read at values, are those merged by tag; the ring switch's term long
 enough. -/
@@ -191,7 +191,7 @@ theorem sim_combineAll {w : Val} {shape : Shape} {outN : RelsOut Nat} {outE : Re
       (pure (combineAllT (tagRels w.v outN.relations.toList) (w.v outN.rho)))
       (· = ·) (fun _ out ↦ RingAll outE.layouts out) := by
   intro r hg hr
-  obtain ⟨-, hrels, -, -, hrho, -, -, -⟩ := hrel
+  obtain ⟨-, -, hrels, -, -, hrho, -, -, -⟩ := hrel
   have hbelow := nodesBelow_of_rel hrels
   have hsize : w.size ≤ r.nodes.size := by
     have := hr.1
@@ -221,13 +221,13 @@ theorem sim_combineAll {w : Val} {shape : Shape} {outN : RelsOut Nat} {outE : Re
 theorem sim_tailT {w : Val} {shape : Shape} {outN : RelsOut Nat} {outE : RelsOut E} (hrel : Rel.R w outN outE)
     (hf : PrefixFacts shape outE) : SimAt env w (tailOf (M := RecordM) outN) (tailT w outN outE) := by
   have hrel' := hrel
-  obtain ⟨hroots, hrels, hlay, hmap, -, hlam, -, -⟩ := hrel'
+  obtain ⟨hroots, hoods, hrels, hlay, hmap, -, hlam, -, -⟩ := hrel'
   unfold tailOf tailT
   rw [hlay]
   refine SimG.bindQ (sim_combineAll hrel hf) fun w1 out outT hw1 hout hring ↦ ?_
   refine SimAt.bind (sim_batch hout outE.layouts (Rel.mono hw1 hmap) (Rel.mono hw1 hlam) hring)
     fun w2 op op' hw2 hop ↦ ?_
-  exact SimAt.pure ⟨Rel.mono (hw1.trans hw2) hroots, hop, rel_arr_size hrels, rfl⟩
+  exact SimAt.pure ⟨Rel.mono (hw1.trans hw2) hroots, Rel.mono (hw1.trans hw2) hoods, hop, rel_arr_size hrels, rfl⟩
 
 /-! ## Off `Z_bad`'s roots, the verifier's tail -/
 
@@ -262,7 +262,7 @@ theorem sameRead_combineAll {shape : Shape} {out : RelsOut E} (hf : PrefixFacts 
 theorem tailT_eq {w : Val} {shape : Shape} {outN : RelsOut Nat} {outE : RelsOut E} (hrel : Rel.R w outN outE)
     (hf : PrefixFacts shape outE) (hz : zbAt shape outE ≠ 0) :
     tailT w outN outE = tailOf (M := ChannelM Id) outE := by
-  obtain ⟨-, hrels, -, -, hrho, -, -, -⟩ := hrel
+  obtain ⟨-, -, hrels, -, -, hrho, -, -, -⟩ := hrel
   have hp : outE.relations.toList = projRels (tagRels w.v outN.relations.toList) := (projRels_of_rel hrels).symm
   have hL : batchVarsOf outE.layouts ≤ 64 := by
     rw [hf.layouts]

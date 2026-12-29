@@ -2,7 +2,7 @@
 //! much time and memory to prove.
 //!
 //! The openings are in the directory `PCS_OPENINGS_CACHE` names, `target/pcs-openings-cache` if the variable is not
-//! set. The file `n<n>.bin` holds the tag `VERSION` as four little-endian bytes, the claim's `66 + 24 n` bytes
+//! set. The file `n<n>.bin` holds the tag `VERSION` as four little-endian bytes, the claim's `90 + 24 n` bytes
 //! ([`PcsClaim::encode`]), then the proof, to the end of the file.
 //!
 //! A loaded opening is verified, so a change to leanPCS that rejects it regenerates it. A change to the openings that
@@ -19,7 +19,7 @@ use rand::{Rng, SeedableRng};
 use verifier::E;
 
 /// The tag of a cache file.
-const VERSION: u32 = 2;
+const VERSION: u32 = 1;
 
 /// The words and the point of the opening of `2^n` words are drawn from [`StdRng`] seeded with `SEED + n`.
 const SEED: u64 = 0x1EA2_9C50_0000_0000;
@@ -77,7 +77,7 @@ fn cached(dir: &Path, n: usize) -> (PcsClaim, Vec<u8>) {
 fn load(bytes: &[u8], n: usize) -> Option<(PcsClaim, Vec<u8>)> {
     let (claim, proof) = bytes
         .strip_prefix(&VERSION.to_le_bytes())?
-        .split_at_checked(lean_pcs_verifier::claim_len(n))?;
+        .split_at_checked(90 + 24 * n)?;
     let claim = PcsClaim::decode(claim)?;
     (claim.n() == n && verify(&claim, proof)).then(|| (claim, proof.to_vec()))
 }
@@ -107,7 +107,7 @@ mod tests {
         assert!(verify(claim, proof));
         let path = dir.join("n16.bin");
         let file = fs::read(&path).expect("the cache file");
-        assert_eq!(file, [&VERSION.to_le_bytes()[..], &claim.encode(), proof].concat());
+        assert_eq!(file, [&1u32.to_le_bytes()[..], &claim.encode(), proof].concat());
         assert_eq!(cached(&dir, 16), opening);
 
         let mut changed = file.clone();

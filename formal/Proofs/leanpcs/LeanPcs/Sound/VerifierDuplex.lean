@@ -54,6 +54,10 @@ theorem duplexP_absorbNoncePcs {h : List KeccakState} {sp : Sponge} (hs : sp.sta
 theorem hOnly_callShake (x : Bytes) : HOnly (callShake x) :=
   hOnly_query (D := Digest320) _
 
+theorem hOnly_callKeccak (x : Bytes) : HOnly (callKeccak x) := by
+  rw [callKeccak, map_eq_bind_pure_comp]
+  exact (hOnly_query (D := Digest320) _).bind fun _ ↦ hOnly_pure _
+
 /-- An opening queries the hash only. -/
 theorem hOnly_openWithHashC (root : Digest320) (height width row : ℕ)
     (complete : ℕ → List K → List K) (ps : List ℕ) (bytes : Bytes) :
@@ -61,6 +65,11 @@ theorem hOnly_openWithHashC (root : Digest320) (height width row : ℕ)
   openWithHashC_induction callShake (fun {_} c (_ : ℕ) ↦ HOnly c) (fun _ ↦ trivial)
     (fun _ _ _ _ hx hf ↦ hx.bind hf) (fun _ _ _ _ h ↦ h) root height width row complete ps bytes
     (fun _ _ _ _ ↦ hOnly_callShake _) (fun _ _ ↦ hOnly_callShake _)
+
+/-- The out-of-domain point queries the hash only. -/
+theorem hOnly_oodPointWithHash (shape : Spec.LeanPcs.Shape) (root : Digest320) :
+    HOnly (oodPointWithHash callKeccak shape root) :=
+  hOnly_mapM _ (fun _ ↦ (hOnly_callKeccak _).bind fun _ ↦ hOnly_pure _) _
 
 /-- The seed: the hash of the claim, then the permutation of `seedInput`, an answer. -/
 theorem duplexP_claimSeedWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment)
@@ -124,6 +133,8 @@ theorem pcsV_duplex (z : ExtractionInput) : DuplexVm (pcsV z) [] := by
   unfold pcsV verifyWithHash verifyFoldsWithHash
   split
   · refine DuplexP.bind (Q := fun _ _ ↦ True) (R := fun _ _ ↦ True) ?_ fun _ _ _ ↦ trivial
+    refine ((hOnly_oodPointWithHash _ _).duplexP []).bind fun _ h' hh ↦ ?_
+    subst hh
     refine DuplexP.bind (duplexP_claimSeedWithHash z.shape z.commitment z.claim []) fun seed h' hs ↦ ?_
     refine (duplexP_runWithHashC _ _ _ h' hs).bind fun r _ _ ↦ ?_
     split <;> trivial
