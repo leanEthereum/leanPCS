@@ -26,9 +26,9 @@ benchmark. Code: `crates/mldsa/circuit` (ML-DSA-87, the circuit, its witness;
 
 ## 2. Circuit (`crates/mldsa/circuit/src/{gadgets,circuit}.rs`)
 
-Membership's rows `V = Y + C + X·C` and its wiring, with two additions to `quotient::circuit::Builder`: an assertion
-`assert_eq(a, b)` puts two sources on one cycle (a union-find over the sources at `finish`), and a free cell
-(`Builder::cell`). The builder `Gb` records
+Membership's rows `V = Y + C + X·C` and its wiring, with three additions to `quotient::circuit::Builder`: an assertion
+`assert_eq(a, b)` puts two sources on one cycle (a union-find over the sources at `finish`), a free cell
+(`Builder::cell`), and a wire (`Builder::wire`), a value that no row outputs. The builder `Gb` records
 each row's value as it goes; its Keccak-f and SHAKE256 are membership's (`quotient::circuit::Gates`, the rows they
 emit the same). A bit is an input row (`v² = v`), a free cell a row `(0, self, 0)` (`Gb::free`).
 
@@ -36,9 +36,10 @@ emit the same). A bit is an input row (`v² = v`), a free cell a row `(0, self, 
   a constant multiple `ζ·v` the product of the squares of `g^v` at the bits of `ζ`, `v` from bits
   `Π (1 + b_i (g^{w_i} + 1))` (two rows a bit). Every value carries bounds `[lo, hi]` that hold for every satisfying
   assignment; every assertion `g^u = g^v` has `|u|, |v| < 2^62`, so it is `u = v` over the integers.
-- **The NTTs, lazily reduced.** Each product `ζ·b` is reduced to `t ∈ [0, 2^23)` with its quotient's bits;
-  `a ← a + t`, `b ← a + 2q − t` (a free cell) are left to grow (below `2^28` after 8 layers). Three groups:
-  `NTT(z_j)` (7), `NTT(c)`, `NTT(w_i)` (8).
+- **The NTTs, lazily reduced.** Each product `ζ·b` is reduced to `t ≡ ζ·b (mod q)`, `t ∈ [0, 2^23)`, by a fraction
+  `ζ ≡ u/d (mod q)` with `|u|, d < 2^12`: `u·b + qM = d·t + qk`, `M` a constant (`|u|·b + d·t = qk` if `u < 0`),
+  `t` and `k` from wires, two rows a bit (`Gb::scale_reduce`); `a ← a + t`, `b ← a + 2q − t` (a free cell) are left
+  to grow (below `2^28` after 8 layers). Three groups: `NTT(z_j)` (7), `NTT(c)`, `NTT(w_i)` (8).
 - **The pointwise check**, a slot at a time: `Σ_j Â_ij ẑ_j + (q − t̂_i) ĉ + qM = ŵ_i + qk` (`ŵ_i = NTT(w_i)`), `k`'s
   bits free.
 - **`w`** is the witness's decomposition `(r1, e = r0 + γ2)`: `r1 < 16`, `e ≤ 2γ2`, `e = 0 ⇒ r1 = 0` make it unique
@@ -49,8 +50,8 @@ emit the same). A bit is an input row (`v² = v`), a free cell a row `(0, self, 
   accepted byte selected by the count and packed into a `K` word, 60 steps of a 256-wide one-hot swap. A signature
   whose SampleInBall reads past the block (about `2^-88`) is not provable; the signer re-signs.
 
-Rows (`cargo test --release -p mldsa_circuit --test circuit -- --nocapture`): **5,201,163 of `2^23`** — the NTTs
-2.92M (z 1.28M, c 0.18M, w 1.46M), Keccak 1.27M (11 Keccak-f), the pointwise check 0.41M, `w`'s decomposition and
+Rows (`cargo test --release -p mldsa_circuit --test circuit -- --nocapture`): **4,041,744 of `2^22`** — the NTTs
+1.76M (z 0.77M, c 0.11M, w 0.88M), Keccak 1.27M (11 Keccak-f), the pointwise check 0.42M, `w`'s decomposition and
 UseHint 0.32M, `z`'s range 0.14M, SampleInBall 0.12M. The rows depend on the key only, never on the witness
 (`tests/circuit.rs` satisfies the circuit with another signature's cells; the bench proves both).
 
@@ -67,10 +68,10 @@ allows `2^23` (`Variant::Plain.max_log_rows()`).
 ## 4. Figures
 
 The frame, its gas, the contract's code and the soundness: AGENTS.md, "Numbers" (the ML-DSA-87
-column). End to end on an Apple M4 Max, 8 threads (`bench.sh`, the medians of 3 interleaved runs, 2026-12-28): **2.60
-s**, the proof 2.13 s (peak 6.02 GiB) and the aggregation of its three openings (`mobile/aggregate`) 0.46 s (2.61
-GB). The setup a key: the circuit 0.10 s, the index 0.68 s. The three claims are on `W` (`2^25` words), the key's
-index (`2^25`) and `T` (`2^28`).
+column). End to end on an Apple M4 Max, 8 threads (`bench.sh`, the medians of 3 interleaved runs, 2026-12-28, the
+`2^23`-row circuit): **2.60 s**, the proof 2.13 s (peak 6.02 GiB) and the aggregation of its three openings
+(`mobile/aggregate`) 0.46 s (2.61 GB). The setup a key at `2^23` rows: the circuit 0.10 s, the index 0.68 s. The three
+claims are on `W` (`2^24` words), the key's index (`2^24`) and `T` (`2^27`).
 
 `cargo bench -p mldsa_circuit --bench mldsa` (the prover),
 `cargo test --release -p mldsa_circuit --test gas -- --ignored --nocapture` (the gas, on the test EVM),
@@ -82,7 +83,7 @@ index (`2^25`) and `T` (`2^28`).
 Each statement, its bound and its hypotheses: [`formal/README.md`](../formal/README.md), "ML-DSA-87 and v5p".
 
 - **v5p** (`Plain.Soundness.knowledgeSoundness_of_checks`): for any circuit whose padded wiring passes `permCheck`
-  and `poleCheck`, an accepted frame yields, except with probability `ksBound` (157.31 bits at `2^23` rows), cells
+  and `poleCheck`, an accepted frame yields, except with probability `ksBound` (157.32 bits at `2^22` rows), cells
   satisfying every gate, copy and pin.
 - **The circuit** (`Mldsa.*`): the Lean builder `Spec.Mldsa.Circuit` is the Rust's (`mldsa-circuit-check`: rows,
   inputs, wiring and padded wiring by digest), and each part means what FIPS 204 says: the exponent gadgets and their
@@ -102,13 +103,13 @@ Each statement, its bound and its hypotheses: [`formal/README.md`](../formal/REA
 - **Not covered**: that `μ` is the consumer's (the frame carries only `h40("mldsa87-msg", μ)`: SHAKE256-320's
   collision resistance at the fixed Keccak-f[1600], which no theorem bounds); that the plain contract computes
   `verifyFrame` (tested against `verify_with`: a real proof's every input bit at `2^17` rows, random and degenerate
-  inputs at every size to `2^23`, the honest frame at `2^23`; not proved as membership's is); keys other than
+  inputs at every size to `2^23`, the honest frame at `2^22`; not proved as membership's is); keys other than
   OpenSSL's (the builder's assertions are evaluated at that one); quantum security.
 
 ## 6. Security and use
 
 - On Ethereum the bound is leanVM's aggregation's (128 bits) and the EIP draft's 32-byte dependency digest's, as for
-  every benchmark here; the proof itself is at 157.31 bits, `h40` at 160.
+  every benchmark here; the proof itself is at 157.32 bits, `h40` at 160.
 - The consumer, a smart account holding the key's PIOP contract, recomputes `μ = H(tr ‖ M′, 64)` and tests the frame's
   claim with `HASCLAIM(LEANPCS_VERIFIER, …)`. The frame binds only `h40("mldsa87-msg", μ)`, so `μ` only up to
   SHAKE256-320's collisions (§5). The contract's index commitment is evaluated to be the honest one for OpenSSL's key

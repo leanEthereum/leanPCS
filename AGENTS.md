@@ -130,7 +130,7 @@ its commitments and claims are leanPCS's.
   `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`. The benchmark is at 8 signatures (`bench.sh`, memory
   `2^16`; the real proof `keccak8_rec4.txt`); `keccak_rec4.txt` is at 400.
 
-**ML-DSA-87 verification** (FIPS 204), a circuit of 5,201,163 of `2^23` rows proven by v5p.
+**ML-DSA-87 verification** (FIPS 204), a circuit of 4,041,744 of `2^22` rows proven by v5p.
 
 - `crates/mldsa/circuit` ([its README](crates/mldsa/circuit/README.md)): ML-DSA-87 from FIPS 204 (`mldsa`, tested
   against OpenSSL 3.6.2), the circuit builder with values (`gadgets::Gb`, on `quotient::circuit::Gates`) and the
@@ -177,15 +177,15 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | | Membership (v5g) | Recursion, Slow-Prover/Low-Gas (π2v12, D8t) | Recursion, Fast-Prover/High-Gas (π2v12, S32) | ML-DSA-87 (v5p) |
 |---|---|---|---|---|
 | Proof frame | **314 B**: claim 74 (lengths 2, key 32, msg 40: `h40("membership-msg", y ‖ root)`), statement 40, transcript 200 (`W`'s and `T`'s roots 80, five scalars 120) | **522 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 416 (π1's claim hashes 120, π2's stream 296) | **786 B**: as Slow-Prover/Low-Gas, transcript 680 (π2's stream 560: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) | **314 B**: as membership's, msg `h40("mldsa87-msg", μ)` |
-| PIOP execution (pure context) | 13,087 (the transcript's 5 and the statement's 19 `KECCAKF1600`) | 20,888 (the transcript 930, the claims and statement 4,925) | 38,964 (the transcript 1,446, the claims and statement 4,885) | 13,351 |
-| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 15,687 | 23,488 | 41,564 | 15,951 |
-| Gas, standard / floor, **paid** | **25,567** (standard) / 25,096 = 64 · 314 + 5,000 | 36,696 / **38,408** = 64 · 522 + 5,000 (floor) | **58,996** (standard) / 55,304 | **25,831** (standard) / 25,096 |
+| PIOP execution (pure context) | 11,340 (the transcript's 5 and the statement's 19 `KECCAKF1600`) | 20,888 (the transcript 930, the claims and statement 4,925) | 38,964 (the transcript 1,446, the claims and statement 4,885) | 11,151 |
+| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 13,940 | 23,488 | 41,564 | 13,751 |
+| Gas, standard / floor, **paid** | 23,820 / **25,096** = 64 · 314 + 5,000 (floor) | 36,696 / **38,408** = 64 · 522 + 5,000 (floor) | **58,996** (standard) / 55,304 | 23,631 / **25,096** (floor) |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) | 3 |
-| Contract code (EIP-170: 24,576 B) | 6,120 B | 10,043 B | 18,863 B | 6,194 B |
-| Circuit (used of all) | 3,899,810 rows of `2^22` | π2: 14,267,136 positions of `2^24` | π2: 6,164,320 of `2^23` (the block layout) | 5,201,163 rows of `2^23` |
-| The prover end to end, the proof plus the aggregation of its openings (`mobile/aggregate`; the EIP's prover table), Apple M4 Max, 8 threads (2026-12-28, `bench.sh`, the medians of 3 interleaved runs); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.35 s (1.891 + 0.464) | 2.67 s (1.790 + 0.881) | 2.00 s (1.117 + 0.881) | 2.60 s (2.134 + 0.464) |
-| Peak memory (RSS), the M4 Max: the proof, the aggregation | 4.90 GiB, 2.61 GB | 6.27 GB, 4.91 GB | 3.51 GB, 4.91 GB | 6.02 GiB, 2.61 GB |
-| Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.64; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas | **157.31 bits** (v5p; its contract tested, not proved, to be its verifier) |
+| Contract code (EIP-170: 24,576 B) | 5,529 B | 10,043 B | 18,863 B | 5,476 B |
+| Circuit (used of all) | 3,899,810 rows of `2^22` | π2: 14,267,136 positions of `2^24` | π2: 6,164,320 of `2^23` (the block layout) | 4,041,744 rows of `2^22` |
+| The prover end to end, the proof plus the aggregation of its openings (`mobile/aggregate`; the EIP's prover table), Apple M4 Max, 8 threads (2026-12-28, before the π2 prover of 2026-12-29 and ML-DSA-87's `2^22` rows; `bench.sh`, the medians of 3 interleaved runs); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.35 s (1.891 + 0.464) | 2.67 s (1.790 + 0.881) | 2.00 s (1.117 + 0.881) | 2.60 s (2.134 + 0.464) |
+| Peak memory (RSS), the M4 Max on 2026-12-28: the proof, the aggregation | 4.90 GiB, 2.61 GB | 6.27 GB, 4.91 GB | 3.51 GB, 4.91 GB | 6.02 GiB, 2.61 GB |
+| Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.64; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas | **157.32 bits** (v5p; its contract tested, not proved, to be its verifier) |
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into one
   leanVM proof): on 2026-12-28 the Pixel 10 takes 9.0 / 10.0 / 7.7 s (membership, Slow-Prover/Low-Gas,
@@ -194,20 +194,21 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   iPhone 13, a Galaxy A56 and a Galaxy S21, 46–47 s on 4 GB Androids (Slow-Prover/Low-Gas 6.3 s to 105 s, membership
   5.6 s to 62 s).
 - **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README): on the M4 Max, 8 threads,
-  its default mode (`bench.sh`, 2026-12-28): membership's 3 in 0.464 s, ML-DSA-87's 3 in 0.464 s (2.61 GB),
+  its default mode (`bench.sh`, 2026-12-28, before ML-DSA-87's `2^22` rows):
+  membership's 3 in 0.464 s, ML-DSA-87's 3 in 0.464 s (2.61 GB),
   Slow-Prover/Low-Gas's 6 in 0.881 s and Fast-Prover/High-Gas's 6 in 0.881 s (4.91 GB); `medium` and `low` give the same
   proof with less memory, slower ([`mobile/aggregate`](mobile/aggregate/README.md)).
 - **At 128 and 400 signatures** the frames are the same (522 B; 786 B), and so is Slow-Prover/Low-Gas's paid gas
   (38,408, floor-bound). Slow-Prover/Low-Gas at 128: PIOP 21,695, standard 37,503, 10,428 B of code (400: 21,475,
   37,283, 10,323 B). Fast-Prover/High-Gas at 128: PIOP 39,188, standard and paid 59,220, 18,968 B of code (400:
   38,964, 58,996, 18,863 B). The same soundness (the Lean's bounds hold at 128 and 8 signatures).
-- **Membership, ML-DSA-87 and Fast-Prover/High-Gas pay their standard gas**: membership past its floor (25,096) by 471,
-  ML-DSA-87 by 735, Fast-Prover/High-Gas past its floor (55,304) by 3,692 at 8 signatures and 3,916 at 128 (its
+- **Membership and ML-DSA-87 pay their floor** (25,096), above their standard gas by 1,276 and 1,465.
+- **Fast-Prover/High-Gas pays its standard gas**: past its floor (55,304) by 3,692 at 8 signatures and 3,916 at 128 (its
   transcript's chain and its statement's `h40` run on EIP-8563's `KECCAKF1600`, 60 gas a permutation, the sponge's
-  words moved and XORed by hand). So their price depends on the zero bytes of their claim (12 gas each: the address,
-  the message or public input).
-- **The openings' sizes** (membership): 521.8 / 481.2 / 583.4 KiB (`W`, the index, `T`; ML-DSA-87's 502.0 / 500.5 /
-  585.0): level 0's 345 queries.
+  words moved and XORed by hand). So its price depends on the zero bytes of its claim (12 gas each: the address,
+  the public input).
+- **The openings' sizes** (membership): 521.8 / 481.2 / 583.4 KiB (`W`, the index, `T`; ML-DSA-87's 482.3 / 481.1 /
+  562.7): level 0's 345 queries.
 - **π2's circuit** fills 92.5% of `2^24` at 128 signatures (15,522,848 positions) and 94.1% at 400 (15,785,272); S32
   6,702,848 and 6,821,856 of `2^23` (79.9%, 81.3%); each of π1's claims hashed on its own with its tag. A shape that
   does not fit drops the last hashes, and the contract encodes those claims itself: `F`'s claim dropped at 128
@@ -223,8 +224,8 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   `g²/2^320`); completeness 159.0. Zero knowledge: 156.2 bits, `2^-123.2` a proof over its `2^33` calls (`zkBound =
   28/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: the honest proof's own degenerate challenges, level-0 fold
   coordinates in `K` and `s` near `sNear` charged once each; `α ∈ alphaBad` and `t = 1` charged on every call in the
-  first step, `2^-168` a call of the bound's `2^-166`, and once in the last), for uniform coins. ML-DSA-87: 157.31 bits
-  (`Plain.Model.ksBound`: membership v5g's terms at `2^23` rows, `2^-163.19` a call, the four extractions' `4 · 2^-160`
+  first step, `2^-168` a call of the bound's `2^-166`, and once in the last), for uniform coins. ML-DSA-87: 157.32 bits
+  (`Plain.Model.ksBound`: membership v5g's terms at `2^22` rows, `2^-164.19` a call, the four extractions' `4 · 2^-160`
   the limit). The recursion, at 8 and 128 signatures: π2 157.11 bits in both folds (`pi2Bound`: its rounds summed,
   `(2^29 + 2^15)/2^192` a call, two words a commitment as membership's; `3 · 2^-160` for its openings' and the setups'
   extraction; and the collisions `(Q + 2^42)²/2^315`); π1-rec4 155.99 bits (`ksBound`: its rounds summed, `2^-163` a
@@ -232,7 +233,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   the recursion only as a reduction, at most about 155.4 bits plus π1's Fiat–Shamir at Keccak-f[1600] and `h40`
   collisions there, which no theorem bounds; 400 signatures outside it. The quadratic terms (the collisions of the
   transcripts' 40-byte chain states, of leanPCS's digests, of the frame's `h40`) cost about one bit: π1-rec4 156.98 →
-  155.99 bits, π2 158.36 → 157.11, membership 157.98 → 157.32, ML-DSA-87's v5p 157.96 → 157.31 (the linear terms alone,
+  155.99 bits, π2 158.36 → 157.11, membership 157.98 → 157.32, ML-DSA-87's v5p 157.98 → 157.32 (the linear terms alone,
   then all). They are the Lean's charges (`/2^313` for π1, `/2^315` for π2), which reach 1 near `2^157` calls, not a
   320-bit birthday bound. The statement: `h40` (SHAKE256-320) collisions, `T²/2^320`, 160.0 bits; over `π`, membership's
   message binds `(y, root)`, its tree the leaf at a given position, and the leaf and `y` bind `x`, 160.0 bits each

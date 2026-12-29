@@ -139,14 +139,14 @@ def leanpcs_verifier(input, gas) -> bool:
 
 | Application | Frame data | Gas | PCS claims | Soundness | Zero knowledge |
 |---|---|---|---|---|---|
-| Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 314 bytes | 25,567 | 3 | 157 bits | 156 bits |
+| Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 314 bytes | 25,096 | 3 | 157 bits | 156 bits |
 | Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 522 bytes | 38,408 | 6 | 155 bits | none |
 | Recursion, Fast-Prover/High-Gas: the same | 786 bytes | 58,996 | 6 | 155 bits | none |
-| ML-DSA-87: a FIPS 204 signature valid under one fixed public key; `msg` is a hash of the signed `μ` | 314 bytes | 25,831 | 3 | 157 bits | none |
+| ML-DSA-87: a FIPS 204 signature valid under one fixed public key; `msg` is a hash of the signed `μ` | 314 bytes | 25,096 | 3 | 157 bits | none |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
-<!-- The fast phone's and the old phone's figures are their measurements of 2026-12-24 and 25 (Galaxy S25 5.6 / 6.3 / 4.5 s, Pixel 3a 50.9 / 88.3 / 46.6 s), with the first level at the Johnson radius, whose openings are about 10% smaller, plus 10%: AWS Device Farm no longer offers either phone. -->
+<!-- The fast phone's and the old phone's figures are their measurements of 2026-12-24 and 25 (Galaxy S25 5.6 / 6.3 / 4.5 s, Pixel 3a 50.9 / 88.3 / 46.6 s), with the first level at the Johnson radius, whose openings are about 10% smaller, plus 10%: AWS Device Farm no longer offers either phone. The laptop's figures are of 2026-12-28, before the membership and π2 provers of 2026-12-29 and ML-DSA-87's `2^22` rows. -->
 
 | Device | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas | ML-DSA-87 |
 |---|---|---|---|---|
