@@ -16,6 +16,10 @@ cargo run --release -p mldsa_circuit --example mldsa_statement -- mldsa.pcs
 cargo run --release --manifest-path crates/leanvm_compat/Cargo.toml -- --threads 32 membership.pcs mldsa.pcs
 ```
 
-On the EPYC (2026-12-30, 32 threads): membership's 3 openings aggregated in 0.26 s, ML-DSA-87's in 0.18 s, each a
-247 KB proof, 2.4 GB peak. The byte-level checks (the same claims, openings and statements as leanVM's `lean_pcs`) are
+The recursion's files (6 openings: π1's three, then π2's) come from `leanvm_rec`'s example `recursion_statement` on an
+8-signature trace (`bench.sh` writes it; `PI2_ROWS=32` for Fast-Prover/High-Gas).
+
+On the EPYC (2026-12-30, 32 threads), each statement aggregated by leanVM and its aggregate verified: membership's 3
+openings in 0.26 s and ML-DSA-87's in 0.18 s (247 KB proofs, 2.4 GB peak), the recursion's 6 in 0.47 s
+(Slow-Prover/Low-Gas) and 0.32 s (Fast-Prover/High-Gas), 255 KB proofs. The byte-level checks (the same claims, openings and statements as leanVM's `lean_pcs`) are
 `pcs_claim`'s test `leanvm_compat`.
