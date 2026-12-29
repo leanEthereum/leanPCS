@@ -138,7 +138,9 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     the guest's Fiat–Shamir IV pinned anew.
 
   Not ported from `80f9566a`: leanVM's `2^32` stack (`MAX_STACKED_LOG` 32, its WHIR table and the guest's exponent
-  widths). Here the stack stays at `2^30`, so a node near the budget may not fit a stack: the prover then refuses it.
+  widths). Here the stack stays at `2^30`: a node of 64 openings of `2^16` to `2^19` words proves in it (the ignored
+  tests `the_most_lean_pcs_claims_of_mixed_sizes_aggregate` and `statements_of_every_size`, 31 GB on the EPYC); a node
+  at the budget of larger openings is untested, and the prover refuses one whose stack would pass `2^30`.
 
 - **Removed: what this repository does not reach** (2026-12-21; what the aggregation needs is back since 2026-12-23,
   above):
