@@ -9,7 +9,7 @@ public import Membership.Se.Main
 **`simExtractable_holds`**: `Security.Membership.SimExtractable` for knowledge soundness's extractor
 (`Soundness.membershipExtractor`) and membership's simulator (`simulator`). An adversary of at most `Q` calls and `k`
 requests for simulated proofs wins with probability at most what its reduction (`reduction`) breaks knowledge
-soundness in the simulator's world with (`se_le_ideal`), at most `ksBound (Q + c) + (Q + c + 2^22)² / 2^508` for its
+soundness in the simulator's world with (`se_le_ideal`), at most `ksBound (Q + c) + (Q + c + 2^23)² / 2^508` for its
 `Q + c` calls (`idealExperiment_le`), `c` the setup's `5 · 2^19 + 24` when `k ≥ 1`, none when `k = 0` (no proof
 asked, no setup run again): within `seBound k Q`.
 -/
@@ -89,7 +89,7 @@ theorem simExtractable_holds :
   · subst hk0
     simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.cast_zero, zero_mul,
       add_zero]
-    have hT : ((Q : ℚ) + 2 ^ 22) ^ 2 / 2 ^ 508 ≤ ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 508 := by
+    have hT : ((Q : ℚ) + 2 ^ 23) ^ 2 / 2 ^ 508 ≤ ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 508 := by
       gcongr
       norm_num [proofCalls]
     linarith
@@ -100,7 +100,7 @@ theorem simExtractable_holds :
       unfold proofCalls at this ⊢
       omega)
     have hkq : (1 : ℚ) ≤ k := by exact_mod_cast hk1
-    have hT : (((Q + (5 * 2 ^ 19) : ℕ) : ℚ) + 2 ^ 22) ^ 2 / 2 ^ 508 ≤
+    have hT : (((Q + (5 * 2 ^ 19) : ℕ) : ℚ) + 2 ^ 23) ^ 2 / 2 ^ 508 ≤
         ((Q : ℚ) + (k : ℚ) * proofCalls + proofCalls) ^ 2 / 2 ^ 508 := by
       unfold proofCalls
       push_cast

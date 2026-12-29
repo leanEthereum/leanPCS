@@ -15,9 +15,9 @@ there, every call of the setup, the adversary and the frame check answered by th
 (`idealExperiment`):
 
 * **`idealExperiment_le`**: an adversary of at most `Q` calls breaks it with probability at most
-  `ksBound Q + (Q + 2^22)² / 2^508`: knowledge soundness (`Soundness.knowledgeSoundness_holds`) and leanPCS's hash
+  `ksBound Q + (Q + 2^23)² / 2^508`: knowledge soundness (`Soundness.knowledgeSoundness_holds`) and leanPCS's hash
   transfer (`Zk.Compose.transferZ`) for the experiment whose check skips a frame that could not be accepted
-  (`Soundness.experimentC`, at most `Q + 2^22` calls: `experimentC_cost'`).
+  (`Soundness.experimentC`, at most `Q + 2^23` calls: `experimentC_cost'`).
 
 Both moves read a run through its coins: an event of a computation run from any state with any answers is the same
 when a last part whose value is discarded is dropped (`Pr_run'_map_const`), which the check of a frame that could not
@@ -109,9 +109,9 @@ theorem Pr_traced_capped {σ : Type} (h : (q : Rpm.Query) → StateT σ Rpm.Coin
 theorem setupC_cost' : Soundness.setupC.QueryCostAtMost Rpm.permutationCallCost (5 * 2 ^ 19) :=
   Soundness.setupC_cost
 
-/-- **The capped experiment makes at most `Q + 2^22` calls.** -/
+/-- **The capped experiment makes at most `Q + 2^23` calls.** -/
 theorem experimentC_cost' {adversary : Adversary} {Q : Nat} (h : Soundness.Budget adversary Q) :
-    (breaks <$> experimentC adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 22) :=
+    (breaks <$> experimentC adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 23) :=
   PcsUse.Chain.cost_map _ (PcsUse.Chain.cost_mono (Soundness.experimentC_cost h) (by
     unfold Security.Membership.gameCalls Security.Membership.setupCalls Security.Membership.checkCalls
     omega))
@@ -168,10 +168,10 @@ theorem transferError_eq (N : Nat) :
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **Knowledge soundness in the simulator's world**: an adversary of at most `Q` calls on every path breaks
-`idealExperiment` with probability at most `ksBound Q + (Q + 2^22)² / 2^508`. -/
+`idealExperiment` with probability at most `ksBound Q + (Q + 2^23)² / 2^508`. -/
 theorem idealExperiment_le (adversary : Adversary) (Q : Nat) (hQ : Soundness.Budget adversary Q) :
     Rpm.Pr (idealExperiment adversary) (BreaksKnowledgeSoundness Soundness.membershipExtractor) ≤
-      ksBound Q + ((Q : Rat) + 2 ^ 22) ^ 2 / 2 ^ 508 := by
+      ksBound Q + ((Q : Rat) + 2 ^ 23) ^ 2 / 2 ^ 508 := by
   have hideal : Rpm.Pr (idealExperiment adversary) (BreaksKnowledgeSoundness Soundness.membershipExtractor) =
       Rpm.Pr (((breaks <$> experimentC adversary).interp simulator.handle).run' simulator.start) (· = true) := by
     rw [idealExperiment, Pr_experiment_breaks, Pr_traced_capped]
@@ -183,7 +183,7 @@ theorem idealExperiment_le (adversary : Adversary) (Q : Nat) (hQ : Soundness.Bud
     (LeanPcs.Zk.liftZ_cost _ _ (experimentC_cost' hQ))
   rw [← ofReal_Pr_simulator, ← ofReal_Pr_run, transferError_eq] at h1
   rw [hideal]
-  have hT : 0 ≤ (((Q + 2 ^ 22 : ℕ) : Rat)) ^ 2 / 2 ^ 508 := by positivity
+  have hT : 0 ≤ (((Q + 2 ^ 23 : ℕ) : Rat)) ^ 2 / 2 ^ 508 := by positivity
   have hP := Rpm.Pr_nonneg (Rpm.run (breaks <$> experimentC adversary)) (· = true)
   rw [← ENNReal.ofReal_add (Rat.cast_nonneg.mpr hP) (Rat.cast_nonneg.mpr hT), ← Rat.cast_add,
     ENNReal.ofReal_le_ofReal_iff (Rat.cast_nonneg.mpr (add_nonneg hP hT)), Rat.cast_le] at h1

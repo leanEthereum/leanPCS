@@ -183,7 +183,8 @@ theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Fram
                 simpa [Spec.Frame.maxPcsClaimsPerStatement] using hk
               exact Nat.mul_le_mul_right _ h64
             · rw [← Nat.add_zero (2 ^ 9)]
-              refine cost_bind (pcsStatement_cost_max _ (by simpa using hk) hl) fun _ ↦ cost_pure _ 0
+              refine cost_bind (pcsStatement_cost_max _ (by simpa using hk) fun c hc ↦ (hl c hc).trans (by norm_num))
+                fun _ ↦ cost_pure _ 0
           · exact trivial
     · exact trivial
   · exact trivial
