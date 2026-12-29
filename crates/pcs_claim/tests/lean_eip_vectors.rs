@@ -234,20 +234,24 @@ fn render() -> String {
     for (k, failing, bad_form, other_statement) in [
         (1usize, None, false, false),
         (2, None, false, false),
-        (16, None, false, false),
+        (64, None, false, false),
         (3, Some(1), false, false),
         (3, None, true, false),
         (3, None, false, true),
         (0, None, false, false),
-        (17, None, false, false),
+        (65, None, false, false),
     ] {
         let mut claims: Vec<Vec<u8>> = (0..k).map(|_| claim(&mut rng, None)).collect();
         if bad_form {
             claims[2].pop();
         }
         let verifies: Vec<bool> = (0..k).map(|i| Some(i) != failing).collect();
-        let mut st: [u8; 40] = if (1..=16).contains(&k) {
+        // Past the cap, the statement the claims would have (refused for its count alone); none for no claim.
+        let mut st: [u8; 40] = if (1..=evm_link::wire::MAX_PCS_CLAIMS_PER_STATEMENT).contains(&k) {
             pcs_statement(&claims)
+        } else if k > 0 {
+            let hashes: Vec<u8> = claims.iter().flat_map(|c| claim_hash(c)).collect();
+            h40(evm_link::wire::STATEMENT_TAG, &[&hashes[..], &[k as u8]].concat())
         } else {
             rng.bytes(40).try_into().unwrap()
         };

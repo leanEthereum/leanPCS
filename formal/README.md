@@ -46,7 +46,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `frameTerm = g²/2^320`.
 - **Bits** are the worst case over every adversary and every number of calls: `−log₂ sup_T min(1, ε)/T`, `T` the
   game's calls in all (the adversary's `Q` and the honest calls the bound charges: `Q + 2^33` for membership's
-  completeness and zero knowledge, `Q + 1,279,706,258 ≈ Q + 2^30.25` for its knowledge soundness, `Q + 2^41` for π1,
+  completeness and zero knowledge, `Q + 1,281,279,282 ≈ Q + 2^30.25` for its knowledge soundness, `Q + 2^41` for π1,
   `Q + 2^42` for π2). The collisions (the transcripts' 40-byte chain states, leanPCS's digests, the frame's `h40`)
   are the quadratic terms, and cost about one bit: π1 156.98 → 155.99 bits, π2 158.36 → 157.11, membership 157.98 →
   157.32 (the linear terms alone, then all). They are the Lean's charges (`(Q + 2^41)²/2^313`, `(Q + 2^42)²/2^315`),
@@ -396,7 +396,7 @@ most two runners at a time; the time to start (until `main`), the wall time and 
 
 | Runner | Result | Start | Time | Memory |
 |---|---|---|---|---|
-| `eip-vectors` | 93 of 93 checks pass | 0.2 s | 0.03 s | 9 MB |
+| `eip-vectors` | 94 of 94 checks pass | 0.2 s | 0.03 s | 9 MB |
 | `evm-graph-diff` (membership, D8t, S32) | 38, 52, 54 cases agree (membership's graph of 483 nodes; π2's at 8 signatures, `PI2_VECTOR`'s default, 1,178 and 2,431 nodes; `Data/{D8t,S32}Graph.lean` hold the 128-signature graphs, 1,233 and 2,449) | 0.1 s | 0.1 s | 15 MB |
 | `membership-differential VECTORS --prover --index --evm FILE` | 563 cases in 8 groups agree, 0 disagree | 0.2 s | 39 s | 4.1 GB |
 | `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 545 cases in 7 groups agree, 0 disagree; the 4 honest proofs of the group `Q` (the honest prover's cases) byte for byte, the deployed circuit's included | 0.2 s | 14 min | 23 GB |

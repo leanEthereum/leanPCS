@@ -169,7 +169,7 @@ theorem experimentT_eq (adversary : Security.Membership.Adversary) :
 
 /-! ## The capped experiment -/
 
-/-- **A frame that could be accepted**: at most sixteen claims, each well-formed. -/
+/-- **A frame that could be accepted**: at most 64 claims, each well-formed. -/
 def capped (attempt : Security.Frame.Attempt) : Bool :=
   decide ((attempt.openings.map Prod.fst).length ≤ Spec.Frame.maxPcsClaimsPerStatement) &&
     (attempt.openings.map Prod.fst).all Spec.Frame.wellFormed

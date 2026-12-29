@@ -76,7 +76,7 @@ def piopInput (data : Bytes) : Option Bytes := do
   let e ← proofStart data
   return data.take e ++ data.drop (e + statementLen)
 
-/-- What the block proves of a statement (`frame::block_proves`): `1 ≤ k ≤ 16` claims, each well-formed and verified
+/-- What the block proves of a statement (`frame::block_proves`): `1 ≤ k ≤ 64` claims, each well-formed and verified
 (`claimVerifies`, given the claim's index and bytes), and `pcs_statement(claims) = statement`. -/
 def blockProves (statement : Bytes) (claims : List Bytes) (claimVerifies : Nat → Bytes → Bool) : Bool :=
   decide (1 ≤ claims.length) && decide (claims.length ≤ maxPcsClaimsPerStatement) &&

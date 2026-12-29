@@ -43,7 +43,7 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
   environment, storage, transient-storage, call, log, creation and `SELFDESTRUCT` opcode halts) on
   `claim ‖ transcript` with exactly the rest of the gas; accepted iff it succeeds and returns exactly the statement.
   `Chain::proof_frame_execution(data)` is the frame's `limits.execution`: 2,600 plus the PIOP's gas.
-- The block: `frame::block_proves(statement, claims, verify)`: `1 ≤ k ≤ 16`, each claim well-formed with a successful
+- The block: `frame::block_proves(statement, claims, verify)`: `1 ≤ k ≤ 64`, each claim well-formed with a successful
   `pcs_verify`, `pcs_statement(claims) = statement`. With `lean_pcs_verifier`: `pcs_claim::lean_pcs::block_proves`.
 - Each PIOP contract reads only its input and its code (no storage, no call: its commitments are code constants, one
   contract a circuit), is straight-line (no `GAS`), needs the draft's `MULFIELD` and EIP-8563's `KECCAKF1600` (its

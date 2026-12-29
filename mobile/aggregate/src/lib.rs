@@ -116,7 +116,7 @@ fn read(path: &str, keep: Option<&[usize]>) -> Statement {
         Some(keep) => {
             let opened: Vec<_> = keep.iter().map(|&i| opened[i].clone()).collect();
             let claims: Vec<PcsClaim> = opened.iter().map(|(c, _)| c.clone()).collect();
-            let statement = statement_of(&claims).unwrap_or_else(|| panic!("{path}: 1 to 16 openings kept"));
+            let statement = statement_of(&claims).unwrap_or_else(|| panic!("{path}: 1 to 64 openings kept"));
             Statement { statement, opened }
         }
     }

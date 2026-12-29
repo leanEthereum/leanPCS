@@ -33,7 +33,7 @@ section With
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **What the block proves of `statement`** with `openings` (each a claim's bytes and its opening), the openings
-checked by leanPCS's verifier over `π` and `pcs_statement` computed by `pcsStatementOf`: `1 ≤ k ≤ 16` claims, each
+checked by leanPCS's verifier over `π` and `pcs_statement` computed by `pcsStatementOf`: `1 ≤ k ≤ 64` claims, each
 well-formed and its opening accepted, and `pcs_statement(claims) = statement` (`frame::block_proves`). -/
 def blockProvesWith (pcsStatementOf : List Bytes → m Bytes) (statement : Bytes) (openings : List (Bytes × Bytes)) :
     m Bool := do

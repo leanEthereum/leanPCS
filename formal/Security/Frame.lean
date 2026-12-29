@@ -51,7 +51,7 @@ structure FrameOutcome where
 
 /-- **A frame accepted**, in the model: the frame parses (`Spec.Frame.proofStart`); the PIOP contract (`piop`) returns
 `S` on `claim ‖ transcript`; `S` is the frame's statement; and the block proves `S` with `openings`
-(`Spec.Frame.blockProvesWith`: one to sixteen well-formed claims, each opening accepted by leanPCS's verifier over the
+(`Spec.Frame.blockProvesWith`: one to 64 well-formed claims, each opening accepted by leanPCS's verifier over the
 random permutation, and `pcs_statement` of the claims, computed by `pcsStatementOf`, equal to `S`). -/
 def frameAccepts (piop : Bytes → Rpm.Comp (Option Bytes)) (pcsStatementOf : List Bytes → Rpm.Comp Bytes)
     (data : Bytes) (openings : List (Bytes × Bytes)) : Rpm.Comp Bool :=

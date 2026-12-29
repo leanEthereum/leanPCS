@@ -275,10 +275,10 @@ theorem checkT_frameOf (d : Spec.Recursion.Deployment) (st : Setup) {choice : Co
   simp only
   split <;> rfl
 
-/-- **A block of accepted openings proves their statement**: `1 ≤ k ≤ 16` openings, each claim well-formed and
+/-- **A block of accepted openings proves their statement**: `1 ≤ k ≤ 64` openings, each claim well-formed and
 accepted by leanPCS's verifier at `π`; the block proves `pcs_statement` of their claims. -/
 theorem blockProves_of_accepted {L : List (Bytes × Bytes)} (h1 : 1 ≤ L.length)
-    (h16 : L.length ≤ Frame.maxPcsClaimsPerStatement)
+    (hk : L.length ≤ Frame.maxPcsClaimsPerStatement)
     (hL : ∀ o ∈ L, Frame.wellFormed o.1 = true ∧
       Id.run (Spec.LeanPcs.verifyBytesWith π Frame.logInvRate o.1 o.2) = true) :
     Id.run (Frame.blockProvesWith π (fun c ↦ pure (Frame.pcsStatement c)) (Frame.pcsStatement (L.map Prod.fst))
@@ -288,7 +288,7 @@ theorem blockProves_of_accepted {L : List (Bytes × Bytes)} (h1 : 1 ≤ L.length
     exact (hL o ho).1
   unfold Frame.blockProvesWith
   simp only [Id.run_bind, Id.run_pure, hwf, List.length_map]
-  simpa [h1, h16] using fun a b h ↦ (hL (a, b) h).2
+  simpa [h1, hk] using fun a b h ↦ (hL (a, b) h).2
 
 /-- **π2's three honest openings are well-formed and accepted**: on the claims of a reduction of the honest stream
 that hold on the committed words (`Pi2.Complete.HonestClaims`), `W`'s, the setup's and `Q`'s openings made by the honest

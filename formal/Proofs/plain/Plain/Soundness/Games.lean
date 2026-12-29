@@ -20,7 +20,7 @@ public import LeanPcs.Natural
 The traced experiment (`experimentT`) is the setup's record, the adversary's record, then the frame check
 (`experimentT_eq`, the shape of `PcsUse.recordedSeq`). Its events that need an accepted frame are no likelier than
 in the **capped experiment** (`experimentC`, `Pr_capped`), which verifies the openings only when the frame could be
-accepted: at most sixteen claims, each well-formed, so its calls are bounded (`Chals.lean`, `experimentC_cost`).
+accepted: at most 64 claims, each well-formed, so its calls are bounded (`Chals.lean`, `experimentC_cost`).
 -/
 
 @[expose] public section
