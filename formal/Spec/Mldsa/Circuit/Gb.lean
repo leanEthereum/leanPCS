@@ -24,10 +24,10 @@ exponent integer within `2^62`, a scaled or reduced integer nonnegative, `gt_con
 `squares` of a row, `int_from_bits`' lengths, `Gates::shake`'s lengths): it stays `true` exactly when the Rust's
 recording pass would not panic on them.
 
-**The gadgets**, each a definition, as the Rust's methods: `row`, `bit`, `bits`, `free`, `assertEq`; on bits `not`,
+**The gadgets**, as the Rust's methods: `row`, `bit`, `bits`, `free`, `wire`, `assertEq`; on bits `not`,
 `xor`, `chi` (membership's `Gates` on `row`, `gates`), `mul` (AND), `sqr`, `or`, `andn` (`b ∧ ¬a`), `mux`,
 `gt`, `gtConst`, `any`, `pack`; the constants `konst` (Horner's rule on `1` and `3`); the exponent integers
-`intFromBits`, `intBits`, `add`, `addConst`, `squares`, `scale`, `assertIntEq`, `reduceScaled`, `reduce`, `subLazy`.
+`intFromBits`, `intBits`, `intWires`, `add`, `addConst`, `squares`, `scale`, `assertIntEq`, `scaleReduce`, `subLazy`.
 -/
 
 @[expose] public section
@@ -59,18 +59,23 @@ structure ExpInt where
   hi : Int
   deriving Inhabited
 
+/-- `Int::ZERO`: zero held by the constant one. -/
+def ExpInt.zero : ExpInt := ⟨.one, 0, 0⟩
+
 /-- The builder's state (`Gb`, recording): the rows from row `8` on, the bit rows (their indices), the equalities
-asserted, `konst`'s cache, `squares`'s cache, and whether every value-free assertion held. -/
+asserted, the first read of each wire, the two caches and whether every value-free assertion held. -/
 structure Gb where
   rows : Array Row
   bitRows : Array Nat
   equal : Array (Src × Src)
+  /-- For each wire, the first cell reading it (the factor row's `X`). -/
+  wires : Array Nat
   consts : Std.HashMap UInt64 Src
   squareCache : Std.HashMap Nat (Array Src)
   ok : Bool
 
 /-- `Gb::new(true)`: no row yet (the anchors, rows `0 … 7`, come at `finish`). -/
-def Gb.new : Gb := ⟨#[], #[], #[], {}, {}, true⟩
+def Gb.new : Gb := ⟨#[], #[], #[], #[], {}, {}, true⟩
 
 /-- Building with the gadgets. -/
 abbrev GbM := StateM Gb
@@ -105,6 +110,10 @@ def bits (n : Nat) : GbM (Array Src) := do
 def free : GbM Src := do
   let at_ ← next
   row .zero (.row at_) .zero
+
+/-- `wire`: a source with no output row. Its first use is the next row's `X`. -/
+def wire : GbM Src :=
+  modifyGet fun g ↦ (.wire g.wires.size, { g with wires := g.wires.push (4 * (publicRows + g.rows.size)) })
 
 /-- `assert_eq`: `a = b`, recorded for the wiring. -/
 def assertEq (a b : Src) : GbM Unit :=
@@ -247,6 +256,25 @@ def intBits (n : Nat) : GbM (ExpInt × Array Src) := do
   let i ← intFromBits bs (binaryWeights n) 0
   return (i, bs)
 
+/-- `int_wires`: wire `u` of weight `w` satisfies `u² + u = r/(1+r)²`, `r = g^w`.
+Restore the product of the denominators once, after all the factors. -/
+def intWires (n : Nat) (unit : Int) : GbM ExpInt := do
+  require (unit > 0)
+  let mut cell := Src.one
+  let mut denominator : K := 1
+  for i in [0:n] do
+    let r := gexp (unit * 2 ^ i)
+    let c ← konst (r * (r + 1)⁻¹ ^ 2)
+    let u ← wire
+    let z ← row u c u
+    assertEq z .zero
+    cell ← mul cell u
+    denominator := denominator * (r + 1)
+  let restore ← konst denominator
+  let t : ExpInt := ⟨← mul cell restore, 0, unit * (2 ^ n - 1)⟩
+  check t
+  return t
+
 /-- `add`: `a + b`, the product of the cells. -/
 def add (a b : ExpInt) : GbM ExpInt := do
   let r : ExpInt := ⟨← mul a.cell b.cell, a.lo + b.lo, a.hi + b.hi⟩
@@ -294,21 +322,22 @@ def assertIntEq (a b : ExpInt) : GbM Unit := do
   check b
   assertEq a.cell b.cell
 
-/-- `reduce`: `p = t + q k` with `t ∈ [0, 2^tbits)` and `k ∈ [0, 2^kbits)` free bits, `kbits` the bit length of
-`⌊p.hi / q⌋` (`p ≥ 0` asserted); returns `t`. -/
-def reduce (p : ExpInt) (q : Int) (tbits : Nat) : GbM ExpInt := do
-  require (p.lo ≥ 0)
-  let kbits := bitLen (p.hi.tdiv q)
-  let (t, _) ← intBits tbits
-  let kb ← bits kbits
-  let qk ← intFromBits kb ((Array.range kbits).map fun i ↦ q * 2 ^ i) 0
-  let sum ← add t qk
-  assertIntEq p sum
+/-- `scale_reduce`: for `ζ ≡ a/b` modulo prime `q`, return `t ≡ ζ·v` in `tbits` bits. Assert
+`a·v + q·⌈b·t.hi/q⌉ = b·t + q·k` for positive `a`, or `|a|·v + b·t = q·k` for negative `a`. -/
+def scaleReduce (v : ExpInt) (zeta : Nat) (frac : Int × Int) (q : Int) (tbits : Nat) : GbM ExpInt := do
+  let (a, b) := frac
+  require (a != 0 && 0 < b && b < q && (b * zeta - a) % q == 0)
+  let t ← intWires tbits 1
+  let bt ← scale t b.toNat
+  let av ← scale v a.natAbs
+  let (lhs, rhs) ← if a > 0 then do
+      pure (← addConst av (q * ((b * t.hi + q - 1).tdiv q)), bt)
+    else do
+      pure (← add av bt, ExpInt.zero)
+  let k ← intWires (bitLen ((lhs.hi - rhs.lo).tdiv q)) q
+  let sum ← add rhs k
+  assertIntEq lhs sum
   return t
-
-/-- `reduce(scale(b, ζ))` (the NTT's butterfly, `circuit.rs`'s `ntt`): `ζ · b = t + q k`, returns `t`. -/
-def reduceScaled (b : ExpInt) (zeta : Nat) (q : Int) (tbits : Nat) : GbM ExpInt := do
-  reduce (← scale b zeta) q tbits
 
 /-- `sub_lazy`: `a + c − t` for a constant `c ≥ t.hi`, by a free cell `f` with `f · g^t = g^a · g^c`: three rows. -/
 def subLazy (a t : ExpInt) (c : Int) : GbM ExpInt := do

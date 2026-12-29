@@ -1,6 +1,7 @@
 module
 
 public import Spec.Mldsa.Circuit.Deployed
+public import Spec.Plain.Circuit
 public import Spec.Mldsa.Fips204
 
 /-!
@@ -26,13 +27,18 @@ namespace Spec.Mldsa.Circuit
 open Spec.Field Spec.Membership
 
 /-- **The sources' values in numbered cells**: row `r` its `V` cell `cells (4 r + 3)`, the constants `0`, `1`, `3`
-themselves, a free source `0`. -/
-def valOf (cells : Nat → K) : Src → K
+themselves, wire `i` the first cell reading it, a free source `0`. -/
+def valOfWith (wires : Array Nat) (cells : Nat → K) : Src → K
   | .zero => 0
   | .one => 1
   | .three => three
   | .row r => cells (4 * r + 3)
+  | .wire i => cells (wires.getD i Spec.Plain.plainCells)
   | .free => 0
+
+/-- Sources in the circuit for OpenSSL's key, including the factor rows' wire inputs. -/
+def valOf (cells : Nat → K) : Src → K :=
+  valOfWith ((Gb.run key).run Gb.new).run.2.wires cells
 
 /-- The bytes wires spell under `val`: BitsToBytes of their bits, a wire's bit `1` when its value is `1`. -/
 def wiresBytes (val : Src → K) (ws : Array Src) : Bytes :=

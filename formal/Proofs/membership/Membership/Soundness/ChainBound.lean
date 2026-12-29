@@ -150,7 +150,7 @@ theorem commitQueries_prefix (L Lv : Rpm.Log) :
 section Ctx
 
 variable {kit : ChainKit} {bad₁ : Statement → kit.WWords → E → Prop}
-  {bad₂ : Statement → kit.WWords → E → TWords → E → Prop} {T : LeanPcs.PermutationTranscript}
+  {bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop} {T : LeanPcs.PermutationTranscript}
   (hf : ¬ FreshBad (allBad kit bad₁ bad₂) T)
 include hf
 

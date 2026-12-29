@@ -69,7 +69,7 @@ def read (v : Nat → Bool) : Src → Bool
   | .one => true
   | .three => false
   | .row r => v r
-  | .free => false
+  | .wire _ | .free => false
 
 @[simp] theorem read_zero (v : Nat → Bool) : read v .zero = false := rfl
 @[simp] theorem read_one (v : Nat → Bool) : read v .one = true := rfl
@@ -90,7 +90,7 @@ def Below (r : Nat) : Src → Prop
   | .zero => True
   | .one => True
   | .three => False
-  | .free => False
+  | .wire _ | .free => False
 
 /-- A source a new row of `b` may read. -/
 def Valid (b : Builder) (s : Src) : Prop := Below b.rows.size s
@@ -306,7 +306,7 @@ theorem spec_notG {a : Src} {b : Builder} (hb : WF b) (ha : Valid b a) :
   | zero => exact Spec.pure hb ⟨fun h => h.elim, computes_one b⟩
   | one => exact Spec.pure hb ⟨fun h => h.elim, computes_zero b⟩
   | three => exact ha.elim
-  | free => exact ha.elim
+  | wire _ | free => exact ha.elim
   | row r =>
     exact (spec_row (x := .zero) (y := .one) hb trivial trivial ha).mono (Nat.le_refl _) fun a b' _ ⟨hr, hc⟩ =>
       ⟨fun _ => hr, hc.congr fun v _ => by simp [gateBits]⟩
@@ -316,18 +316,18 @@ theorem spec_xorG {a c : Src} {b : Builder} (hb : WF b) (ha : Valid b a) (hc : V
     Spec (xorG a c) b 1 (Out (IsRow a ∨ IsRow c) fun v => read v a ^^ read v c) := by
   cases a with
   | three => exact ha.elim
-  | free => exact ha.elim
+  | wire _ | free => exact ha.elim
   | zero =>
     cases c with
     | three => exact hc.elim
-    | free => exact hc.elim
+    | wire _ | free => exact hc.elim
     | zero => exact Spec.pure hb ⟨fun h => by simp [IsRow] at h, computes_zero b⟩
     | one => exact Spec.pure hb ⟨fun h => by simp [IsRow] at h, computes_one b⟩
     | row r => exact Spec.pure hb ⟨fun _ => trivial, (Computes.self hc).congr fun v _ => by simp⟩
   | one =>
     cases c with
     | three => exact hc.elim
-    | free => exact hc.elim
+    | wire _ | free => exact hc.elim
     | zero => exact Spec.pure hb ⟨fun h => by simp [IsRow] at h, computes_one b⟩
     | one => exact Spec.pure hb ⟨fun h => by simp [IsRow] at h, computes_zero b⟩
     | row r =>
@@ -336,7 +336,7 @@ theorem spec_xorG {a c : Src} {b : Builder} (hb : WF b) (ha : Valid b a) (hc : V
   | row r =>
     cases c with
     | three => exact hc.elim
-    | free => exact hc.elim
+    | wire _ | free => exact hc.elim
     | zero => exact Spec.pure hb ⟨fun _ => trivial, (Computes.self ha).congr fun v _ => by simp⟩
     | one =>
       exact (spec_notG hb ha).mono (Nat.le_refl _) fun a b' _ ⟨hr, hc'⟩ =>
@@ -363,13 +363,13 @@ theorem spec_chiG {a b c : Src} {bld : Builder} (hbld : WF bld) (ha : Valid bld 
       (Out (IsRow a ∧ IsRow b ∧ IsRow c) fun v => read v a ^^ (!read v b && read v c)) := by
   cases b with
   | three => exact hb.elim
-  | free => exact hb.elim
+  | wire _ | free => exact hb.elim
   | one =>
     exact Spec.pure hbld ⟨fun h => h.1, (Computes.self ha).congr fun v _ => by simp⟩
   | zero =>
     cases c with
     | three => exact hc.elim
-    | free => exact hc.elim
+    | wire _ | free => exact hc.elim
     | zero => exact Spec.pure hbld ⟨fun h => h.1, (Computes.self ha).congr fun v _ => by simp⟩
     | one =>
       exact (spec_xorG hbld ha hc).mono (by simp [chiCost]) fun r b' _ ⟨_, hc'⟩ =>
@@ -380,7 +380,7 @@ theorem spec_chiG {a b c : Src} {bld : Builder} (hbld : WF bld) (ha : Valid bld 
   | row rb =>
     cases c with
     | three => exact hc.elim
-    | free => exact hc.elim
+    | wire _ | free => exact hc.elim
     | zero => exact Spec.pure hbld ⟨fun h => h.1, (Computes.self ha).congr fun v _ => by simp⟩
     | one =>
       show Spec (notG (.row rb) >>= xorG a) bld 2 _

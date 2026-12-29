@@ -2,23 +2,21 @@
 module
 
 public import Mldsa.Exp.ExpInt
+public import Mathlib.Data.Nat.Prime.Basic
 import Mathlib.Algebra.BigOperators.Ring.List
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 
 /-!
-# Binary integers, `reduce` and `assert_congruent`, over the integers
+# Binary integers, `scale_reduce` and `assert_congruent`, over the integers
 
 - `binary s bits`: bits of weights `s·2^i` (the Rust's `q << i`; `int_bits` is `s = 1`), `binVal` the integer they
   spell: `holds_binary` (`fromBits 0 (binary s bits)` holds `s · binVal bits`), `binVal_bounds`
   (`0 ≤ binVal bits < 2^len`), `fromBits_binary_bounds` (the Rust's bounds: `[0, s(2^len − 1)]`).
-- `reduce(p, q, tbits)` (`gadgets.rs`): `t` from `tbits` free bits (`reduceT`), `q·k` from `k`'s free bits
-  (`reduceQK`), their sum (`reduceSum`) asserted equal to `p` as exponent integers. `reduce_sound`: every assignment
-  satisfying these rows has `p = t + q·k` over `ℤ`, `0 ≤ t < 2^tbits`, `0 ≤ k < 2^kbits`. Soundness needs neither
-  `p.lo ≥ 0` nor `kbits = size(p.hi / q)` (those are the Rust's completeness); it needs `p` and the sum checked.
-  `t` is not canonical: at `tbits = 23 > log₂ q` both `ζ·b mod q` and `ζ·b mod q + q` may satisfy the rows, so the
-  NTT is reasoned about modulo `q` (`Mldsa.Ntt.Lazy`).
+- `wire_roots`: the two values a factor row permits, after restoring its denominator. `wire_step` extends the
+  product by one binary digit, within the checked bound.
+- `scaleReduce_sound`: the small fraction's integer equation gives `t ≡ ζ v` modulo prime `q`.
 - `congruent_sound`: `assert_congruent(lhs, x)` (`circuit.rs`) gives `lhs + q·M = x + q·k`, `0 ≤ k < 2^kbits`.
 -/
 
@@ -106,37 +104,70 @@ theorem binVal_bounds {bits : List K} (hb : ∀ b ∈ bits, b * b = b) :
   rw [h2] at hh
   constructor <;> linarith
 
-/-! ## `reduce` -/
+/-! ## Wires and the small fraction -/
 
-/-- `reduce`'s remainder `t`: `int_bits` of `tbits` free bits. -/
+/-- The row `(u, r/(r+1)², u)` outputs zero exactly at the two normalized roots. -/
+theorem wire_roots {r u : K} (hr : r ≠ 1) :
+    r * (r + 1)⁻¹ ^ 2 + u + u * u = 0 ↔ (r + 1) * u = 1 ∨ (r + 1) * u = r := by
+  have hd : r + 1 ≠ 0 := mt CharTwo.add_eq_zero.mp hr
+  have e : (r + 1) ^ 2 * (r * (r + 1)⁻¹ ^ 2 + u + u * u) =
+      ((r + 1) * u + 1) * ((r + 1) * u + r) := by
+    rw [inv_pow, mul_add, mul_add, mul_left_comm _ r, mul_inv_cancel₀ (pow_ne_zero 2 hd)]
+    ring
+  rw [← mul_eq_zero_iff_left (pow_ne_zero 2 hd), e, mul_eq_zero, CharTwo.add_eq_zero, CharTwo.add_eq_zero]
+
+/-- One more wire doubles the range. The checked upper bound keeps the weight below the order of `g`. -/
+theorem wire_step {unit v : ℤ} {i n : ℕ} {u : K} (hu : 0 < unit) (hi : i < n)
+    (hb : unit * (2 ^ n - 1) < intBound) (hv : 0 ≤ v) (hv' : v < 2 ^ i)
+    (hz : gz (unit * 2 ^ i) * (gz (unit * 2 ^ i) + 1)⁻¹ ^ 2 + u + u * u = 0) :
+    ∃ x : ℤ, 0 ≤ x ∧ x < 2 ^ (i + 1) ∧
+      gz (unit * v) * ((gz (unit * 2 ^ i) + 1) * u) = gz (unit * x) := by
+  have hw : 0 < unit * 2 ^ i := by positivity
+  have hlt : unit * 2 ^ i < intBound :=
+    lt_of_le_of_lt (mul_le_mul_of_nonneg_left (by
+      have : (2 : ℤ) ^ i < 2 ^ n := pow_lt_pow_right₀ (by decide) hi
+      omega) hu.le) hb
+  have hr : gz (unit * 2 ^ i) ≠ 1 := by
+    intro h
+    rw [← gz_zero] at h
+    have := eq_of_gz_eq h (by rw [sub_zero, abs_of_pos hw]; exact hlt.trans (by decide : intBound < (N : ℤ)))
+    omega
+  rw [pow_succ]
+  rcases (wire_roots hr).mp hz with h | h
+  · exact ⟨v, hv, by omega, by rw [h, mul_one]⟩
+  · exact ⟨v + 2 ^ i, by omega, by omega, by rw [h, ← gz_add, mul_add]⟩
+
+/-- The two signs give `b t ≡ a v`. Cancel the denominator using `0 < b < q` and primality. -/
+theorem scaleReduce_sound {q : ℕ} {a b ζ v t k M : ℤ} (hq : q.Prime) (hb : 0 < b) (hb' : b < q)
+    (hfrac : (b * ζ - a) % q = 0)
+    (he : if 0 < a then a * v + q * M = b * t + q * k else -a * v + b * t = q * k) :
+    t ≡ ζ * v [ZMOD (q : ℤ)] := by
+  have ht : b * t ≡ a * v [ZMOD (q : ℤ)] := by
+    apply Int.modEq_of_dvd
+    split at he
+    · exact ⟨k - M, by linarith⟩
+    · exact ⟨-k, by linarith⟩
+  have hf : b * ζ ≡ a [ZMOD (q : ℤ)] := Int.emod_eq_emod_iff_emod_sub_eq_zero.mpr hfrac
+  have h := ht.trans (hf.symm.mul_right v)
+  rw [mul_assoc] at h
+  have hg : (q : ℤ).gcd b = 1 := by
+    rw [Int.gcd_eq_natAbs, Int.natAbs_natCast]
+    exact (hq.coprime_iff_not_dvd.mpr (Nat.not_dvd_of_pos_of_lt (by omega) (by omega))).gcd_eq_one
+  have hc := Int.ModEq.cancel_left_div_gcd (by omega) h
+  rwa [hg, Nat.cast_one, Int.ediv_one] at hc
+
+/-! ## Binary inputs and the pointwise check -/
+
+/-- `int_bits` of free bits. -/
 def reduceT (tb : List K) : ExpInt := fromBits 0 (binary 1 tb)
 
-/-- `reduce`'s `q·k`: `int_from_bits` of `k`'s free bits, weights `q·2^i`. -/
+/-- `assert_congruent`'s `q·k`: `int_from_bits` of `k`'s free bits, weights `q·2^i`. -/
 def reduceQK (q : ℤ) (kb : List K) : ExpInt := fromBits 0 (binary q kb)
-
-/-- `reduce`'s sum `t + q·k`, asserted equal to `p`. -/
-def reduceSum (q : ℤ) (tb kb : List K) : ExpInt := (reduceT tb).add (reduceQK q kb)
 
 /-- `t`'s bounds are `[0, 2^tbits − 1]`. -/
 theorem reduceT_bounds (tb : List K) : (reduceT tb).lo = 0 ∧ (reduceT tb).hi = 2 ^ tb.length - 1 := by
   obtain ⟨h1, h2⟩ := fromBits_binary_bounds one_pos tb
   exact ⟨h1, h2.trans (one_mul _)⟩
-
-/-- **`reduce` is sound**: if `p` holds `pv`, the bits are bits, `p` and the sum are checked, and the cells of `p` and
-`t + q·k` are equal (the assertion), then `pv = t + q·k` over `ℤ` with `0 ≤ t < 2^tbits` and `0 ≤ k < 2^kbits`;
-the returned `t` holds `t`. -/
-theorem reduce_sound {p : ExpInt} {pv q : ℤ} {tb kb : List K} (hp : p.Holds pv)
-    (htb : ∀ b ∈ tb, b * b = b) (hkb : ∀ b ∈ kb, b * b = b) (hpc : p.Checked) (hsc : (reduceSum q tb kb).Checked)
-    (hassert : p.cell = (reduceSum q tb kb).cell) :
-    (reduceT tb).Holds (binVal tb) ∧ pv = binVal tb + q * binVal kb ∧
-      0 ≤ binVal tb ∧ binVal tb < 2 ^ tb.length ∧ 0 ≤ binVal kb ∧ binVal kb < 2 ^ kb.length := by
-  have hT : (reduceT tb).Holds (binVal tb) := by
-    have h := holds_binary 1 htb
-    rwa [one_mul] at h
-  have hS : (reduceSum q tb kb).Holds (binVal tb + q * binVal kb) := hT.add (holds_binary q hkb)
-  obtain ⟨t0, t1⟩ := binVal_bounds htb
-  obtain ⟨k0, k1⟩ := binVal_bounds hkb
-  exact ⟨hT, eq_of_cell_eq hp hS hpc hsc hassert, t0, t1, k0, k1⟩
 
 /-- **`assert_congruent(lhs, x)` is sound** (`circuit.rs`): `add_const(lhs, q·M)` asserted equal to `add(x, q·k)`
 (`k`'s bits `kb`), both checked, gives `lhs + q·M = x + q·k` with `0 ≤ k < 2^kbits`, for any `M` and `kbits`. -/

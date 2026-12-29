@@ -129,7 +129,7 @@ theorem below_cases {r : ℕ} {s : Src} (h : ChiCircuit.Below r (srcTr s)) :
   | zero => exact Or.inl rfl
   | one => exact Or.inr (Or.inl rfl)
   | three => exact h.elim
-  | free => exact h.elim
+  | wire _ | free => exact h.elim
   | row r' => exact Or.inr (Or.inr ⟨r', rfl, h⟩)
 
 /-- **A built row**: an input reads its own output three times; another row reads zero, one or earlier rows from

@@ -42,13 +42,13 @@ def wApprox {ι : Type*} [Fintype ι] (A : ι → Fin 256 → ZMod q) (tHat : Fi
     (c : Fin 256 → ZMod q) : Fin 256 → ZMod q :=
   intt fun s => ∑ j, A j s * ntt (z j) s - ntt c s * tHat s
 
-/-- **The check gives `NTT(w)`**: if `ẑ_j`, `ĉ`, `x_i = ŵ_i` are lazy NTTs of `Z j 0`, `C 0`, `W i 0` (any quotient
-widths) and the pointwise check holds at every slot, then `NTT(w_i) = Σ_j Â_ij ∘ NTT(z_j) − NTT(c) ∘ t̂_i` in
+/-- **The check gives `NTT(w)`**: if `ẑ_j`, `ĉ`, `x_i = ŵ_i` are lazy NTTs of `Z j 0`, `C 0`, `W i 0`
+and the pointwise check holds at every slot, then `NTT(w_i) = Σ_j Â_ij ∘ NTT(z_j) − NTT(c) ∘ t̂_i` in
 `ZMod q`. -/
-theorem ntt_w_eq {ι κ : Type*} [Fintype ι] {kz : ι → ℕ → ℕ → ℕ} {kc : ℕ → ℕ → ℕ} {kw : κ → ℕ → ℕ → ℕ}
+theorem ntt_w_eq {ι κ : Type*} [Fintype ι]
     {Z : ι → ℕ → Fin 256 → ℤ} {C : ℕ → Fin 256 → ℤ} {W : κ → ℕ → Fin 256 → ℤ} {A : κ → ι → Fin 256 → ℤ}
-    {T : κ → Fin 256 → ℤ} {M : κ → Fin 256 → ℤ} (hZ : ∀ j, LazyNtt (kz j) (Z j)) (hC : LazyNtt kc C)
-    (hW : ∀ i, LazyNtt (kw i) (W i))
+    {T : κ → Fin 256 → ℤ} {M : κ → Fin 256 → ℤ} (hZ : ∀ j, LazyNtt (Z j)) (hC : LazyNtt C)
+    (hW : ∀ i, LazyNtt (W i))
     (hP : ∀ i s, PointwiseCheck (fun j => A i j s) (T i s) (fun j => Z j 8 s) (C 8 s) (W i 8 s) (M i s)) (i : κ) :
     ntt (toZMod (W i 0)) =
       fun s => ∑ j, (A i j s : ZMod q) * ntt (toZMod (Z j 0)) s - ntt (toZMod (C 0)) s * (T i s : ZMod q) := by
@@ -59,10 +59,10 @@ theorem ntt_w_eq {ι κ : Type*} [Fintype ι] {kz : ι → ℕ → ℕ → ℕ} 
 
 /-- **The witness's `w` is FIPS 204's `w'_approx`**: under `ntt_w_eq`'s hypotheses, `w_i mod q` is
 `NTT⁻¹(Σ_j Â_ij ∘ NTT(z_j) − NTT(c) ∘ t̂_i)`, coefficient by coefficient. -/
-theorem w_eq_wApprox {ι κ : Type*} [Fintype ι] {kz : ι → ℕ → ℕ → ℕ} {kc : ℕ → ℕ → ℕ} {kw : κ → ℕ → ℕ → ℕ}
+theorem w_eq_wApprox {ι κ : Type*} [Fintype ι]
     {Z : ι → ℕ → Fin 256 → ℤ} {C : ℕ → Fin 256 → ℤ} {W : κ → ℕ → Fin 256 → ℤ} {A : κ → ι → Fin 256 → ℤ}
-    {T : κ → Fin 256 → ℤ} {M : κ → Fin 256 → ℤ} (hZ : ∀ j, LazyNtt (kz j) (Z j)) (hC : LazyNtt kc C)
-    (hW : ∀ i, LazyNtt (kw i) (W i))
+    {T : κ → Fin 256 → ℤ} {M : κ → Fin 256 → ℤ} (hZ : ∀ j, LazyNtt (Z j)) (hC : LazyNtt C)
+    (hW : ∀ i, LazyNtt (W i))
     (hP : ∀ i s, PointwiseCheck (fun j => A i j s) (T i s) (fun j => Z j 8 s) (C 8 s) (W i 8 s) (M i s)) (i : κ) :
     toZMod (W i 0) =
       wApprox (fun j s => (A i j s : ZMod q)) (fun s => (T i s : ZMod q)) (fun j => toZMod (Z j 0)) (toZMod (C 0)) := by

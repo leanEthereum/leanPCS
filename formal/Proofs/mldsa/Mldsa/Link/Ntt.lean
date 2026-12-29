@@ -14,7 +14,7 @@ import Mathlib.Tactic.IntervalCases
 # The builder's NTT is `Mldsa.Ntt`'s lazy NTT
 
 `Gb.ntt` (`circuit.rs`'s `ntt`) runs Algorithm 41's three loops in place on exponent integers, each butterfly
-`reduce_scaled`, `sub_lazy`, `add` (`Mldsa.Link.Exp`). Under every valuation satisfying the final state, if the state
+`scale_reduce`, `sub_lazy`, `add` (`Mldsa.Link.Exp`). Under every valuation satisfying the final state, if the state
 stays `ok` (the Rust's value-free assertions, among them every `2^62` check; `ok` is `build`'s flag, which the deployed
 check evaluates):
 
@@ -23,7 +23,7 @@ check evaluates):
 - `spec_jloop`, `spec_layer`: a block's and a layer's loops, in place, read through `Done` (the pairs processed);
 - **`spec_ntt`**: for an input of `256` exponent integers with one bound `[lo₀, hi₀]`, `0 ≤ lo₀`, `hi₀ ≤ 2^24` (the
   circuit's three inputs, `Mldsa.Ntt`'s `inputs_ok`): the outputs' bounds are `Mldsa.Ntt`'s `bdUpTo 8`, and for input
-  integers `x0` there are integers `x` with `x 0 = x0`, `Mldsa.Ntt`'s `LazyNtt kb x` (so `LazyNtt.ntt_eq`: the output is
+  integers `x0` there are integers `x` with `x 0 = x0`, `Mldsa.Ntt`'s `LazyNtt x` (so `LazyNtt.ntt_eq`: the output is
   `NTT(x0 mod q)`), and the outputs holding `x 8`.
 -/
 
@@ -37,23 +37,38 @@ open Base (getD_set!_ne getD_set!_eq)
 
 /-! ## One butterfly -/
 
+/-- The modulus of ML-DSA is prime. -/
+theorem qMod_prime : qMod.Prime := by
+  rw [Nat.prime_def_minFac]
+  decide +kernel
+
+/-- The part of `scale_reduce` used by a butterfly, independent of the quotient width. -/
+private theorem spec_twiddle (b : ExpInt) (ζ : ℕ) (frac : ℤ × ℤ) (g : Gb) :
+    GSpecAt (Gb.scaleReduce b ζ frac qMod 23) g fun t g' => g'.ok = true → 0 ≤ b.lo ∧
+      Forced g' (fun val => t.lo = 0 ∧ t.hi = 2 ^ 23 - 1 ∧ ∀ bv, (toE val b).Holds bv →
+        ∃ tv : Int, (toE val t).Holds tv ∧ tv ≡ ζ * bv [ZMOD (qMod : ℤ)] ∧ 0 ≤ tv ∧ tv < 2 ^ 23) := by
+  refine (spec_scaleReduce b ζ frac _ 23 qMod_prime g).mono fun t g' _ _ h hok =>
+    ⟨(h hok).1, fun val hv => ?_⟩
+  obtain ⟨h0, hhi, hr⟩ := (h hok).2 val hv
+  refine ⟨h0, hhi, fun bv hb => ?_⟩
+  obtain ⟨tv, _, ht, he, hl, hu, -⟩ := hr bv hb
+  exact ⟨tv, ht, he, hl, hu⟩
+
 /-- **One butterfly's relation** under `val`, as `Mldsa.Ntt`'s `Butterfly`: the outputs' bounds are the Rust's and
-checked, and for inputs holding `av`, `bv` there are `t`, `k` with `ζ·bv = t + q·k`, `0 ≤ t < 2^23`, `0 ≤ k < 2^kbits`
-(`kbits` the Rust's), `a'` holding `av + t`, `b'` holding `av + 2q − t`. -/
+checked, and for inputs holding `av`, `bv` there is `t ≡ ζ·bv` modulo `q`, `0 ≤ t < 2^23`, with
+`a'` holding `av + t`, `b'` holding `av + 2q − t`. -/
 def BflyR (val : Src → K) (ζ : ℕ) (a b a' b' : ExpInt) : Prop :=
   a'.lo = a.lo ∧ a'.hi = a.hi + (2 ^ 23 - 1) ∧ b'.lo = a.lo + 2 * (qMod : ℤ) - (2 ^ 23 - 1) ∧
   b'.hi = a.hi + 2 * (qMod : ℤ) ∧ CheckedB a' ∧ CheckedB b' ∧
   ∀ av bv, (toE val a).Holds av → (toE val b).Holds bv →
-    ∃ t k : ℤ, (ζ : ℤ) * bv = t + (qMod : ℤ) * k ∧ 0 ≤ t ∧ t < 2 ^ 23 ∧ 0 ≤ k ∧
-      k < 2 ^ bitLen ((b.hi * ζ).tdiv (qMod : ℤ)) ∧
+    ∃ t : ℤ, t ≡ ζ * bv [ZMOD (qMod : ℤ)] ∧ 0 ≤ t ∧ t < 2 ^ 23 ∧
       (toE val a').Holds (av + t) ∧ (toE val b').Holds (av + 2 * (qMod : ℤ) - t)
 
 /-- The three gadgets of a butterfly give `BflyR`. -/
 theorem bflyR_of {a b t hi lo : ExpInt} {ζ : ℕ} {g2 g3 g4 : Gb} (he3 : Ext g2 g3) (he4 : Ext g3 g4)
     (hred : g2.ok = true → 0 ≤ b.lo ∧
       Forced g2 (fun val => t.lo = 0 ∧ t.hi = 2 ^ 23 - 1 ∧ ∀ bv, (toE val b).Holds bv →
-        ∃ tv kv : Int, (toE val t).Holds tv ∧ bv * ζ = tv + (qMod : ℤ) * kv ∧ 0 ≤ tv ∧ tv < 2 ^ 23 ∧
-          0 ≤ kv ∧ kv < 2 ^ bitLen ((b.hi * ζ).tdiv (qMod : ℤ))))
+        ∃ tv : Int, (toE val t).Holds tv ∧ tv ≡ ζ * bv [ZMOD (qMod : ℤ)] ∧ 0 ≤ tv ∧ tv < 2 ^ 23))
     (hsub : (g3.ok = true → CheckedB hi) ∧
       Forced g3 (fun val => toE val hi = (toE val a).subLazy (toE val t) (2 * (qMod : ℤ)) (val hi.cell) ∧
         val hi.cell * (toE val t).cell = ((toE val a).addConst (2 * (qMod : ℤ))).cell))
@@ -72,8 +87,8 @@ theorem bflyR_of {a b t hi lo : ExpInt} {ζ : ℕ} {g2 g3 g4 : Gb} (he3 : Ext g2
   have hhi_hi : hi.hi = a.hi + 2 * (qMod : ℤ) - t.lo := congrArg Mldsa.Exp.ExpInt.hi hs1
   refine ⟨by rw [hlo_lo, htlo, add_zero], by rw [hlo_hi, hthi], by rw [hhi_lo, hthi],
     by rw [hhi_hi, htlo, sub_zero], hadd.2 hok, hsub.1 (he4.ok hok), fun av bv ha hb => ?_⟩
-  obtain ⟨tv, kv, htv, h1, h2, h3, h4, h5⟩ := hrel bv hb
-  refine ⟨tv, kv, by rw [mul_comm]; exact h1, h2, h3, h4, h5, ?_, ?_⟩
+  obtain ⟨tv, htv, h1, h2, h3⟩ := hrel bv hb
+  refine ⟨tv, h1, h2, h3, ?_, ?_⟩
   · rw [ha1]
     exact ha.add htv
   · exact holds_subLazy ⟨hs1, hs2⟩ ha htv
@@ -147,7 +162,8 @@ block's. -/
 theorem spec_jloop {l : ℕ} (hl : l < 8) (A : Array ExpInt) (blk : ℕ) (hblk : blk < 2 ^ l) (m : ℕ)
     (hm : m + 1 = 2 ^ l + blk) (arr : Array ExpInt) (g : Gb) (hJ : LayerInv l A (2 * len l * blk) arr g) :
     GSpecAt (forIn [2 * (128 >>> l) * blk : 2 * (128 >>> l) * blk + (128 >>> l)] arr fun j s => do
-        let t ← Gb.reduceScaled (s.getD (j + (128 >>> l)) default) (zetas.getD (m + 1) 0) (↑qMod) 23
+        let t ← Gb.scaleReduce (s.getD (j + (128 >>> l)) default) (zetas.getD (m + 1) 0)
+          (Gb.fractions.getD (m + 1) (0, 0)) (↑qMod) 23
         let hi ← Gb.subLazy (s.getD j default) t (2 * ↑qMod)
         let lo ← Gb.add (s.getD j default) t
         pure (ForInStep.yield ((s.set! (j + (128 >>> l)) hi).set! j lo))) g
@@ -180,7 +196,7 @@ theorem spec_jloop {l : ℕ} (hl : l < 8) (A : Array ExpInt) (blk : ℕ) (hblk :
     have hsa : s.getD j default = A.getD j default := hun j (by omega) hnd_j
     have hsb : s.getD (j + len l) default = A.getD (j + len l) default := hun _ hjl hnd_jl
     rw [hz, hsa, hsb]
-    refine (spec_reduceScaled _ _ _ _ g1).bind fun t g2 he2 _ hred => (spec_subLazy _ _ _ g2).bind
+    refine (spec_twiddle _ _ _ g1).bind fun t g2 he2 _ hred => (spec_subLazy _ _ _ g2).bind
       fun hi g3 he3 _ hsub => (spec_add _ _ g3).bind fun lo g4 he4 _ hadd => GSpecAt.pure ⟨_, rfl, ?_, ?_, ?_⟩
     · simp [hsz]
     · intro p hp' hnd
@@ -227,7 +243,8 @@ theorem spec_layer {l : ℕ} (hl : l < 8) (A : Array ExpInt) (hA : A.size = 256)
     (g : Gb) :
     GSpecAt (forIn [:2 ^ l] (A, m) fun blk (st : Array ExpInt × ℕ) => do
         let a' ← forIn [2 * (128 >>> l) * blk : 2 * (128 >>> l) * blk + (128 >>> l)] st.1 fun j s => do
-          let t ← Gb.reduceScaled (s.getD (j + (128 >>> l)) default) (zetas.getD (st.2 + 1) 0) (↑qMod) 23
+          let t ← Gb.scaleReduce (s.getD (j + (128 >>> l)) default) (zetas.getD (st.2 + 1) 0)
+            (Gb.fractions.getD (st.2 + 1) (0, 0)) (↑qMod) 23
           let hi ← Gb.subLazy (s.getD j default) t (2 * ↑qMod)
           let lo ← Gb.add (s.getD j default) t
           pure (ForInStep.yield ((s.set! (j + (128 >>> l)) hi).set! j lo))
@@ -304,7 +321,7 @@ theorem intOf_eq {val : Src → K} {e : ExpInt} {v : ℤ} (h : (toE val e).Holds
 
 /-- **The builder's NTT is `Mldsa.Ntt`'s lazy NTT.** For `256` exponent integers with one bound `[lo₀, hi₀]`, `0 ≤ lo₀`,
 `hi₀ ≤ 2^24`: if `ok`, under every satisfying valuation the outputs' bounds are `Mldsa.Ntt`'s `bdUpTo 8`, and input
-integers `x0` extend to integers `x` with `x 0 = x0`, `LazyNtt kb x`, the outputs holding `x 8`. -/
+integers `x0` extend to integers `x` with `x 0 = x0`, `LazyNtt x`, the outputs holding `x 8`. -/
 theorem spec_ntt (a : Array ExpInt) (ha : a.size = 256) (lo₀ hi₀ : ℤ)
     (hb : ∀ p < 256, (a.getD p default).lo = lo₀ ∧ (a.getD p default).hi = hi₀) (hlo : 0 ≤ lo₀)
     (hhi : hi₀ ≤ 2 ^ 24) (g : Gb) :
@@ -312,7 +329,7 @@ theorem spec_ntt (a : Array ExpInt) (ha : a.size = 256) (lo₀ hi₀ : ℤ)
       (∀ j : Fin 256, (out.getD j default).lo = (Mldsa.Ntt.bdUpTo 8 (fun _ => (lo₀, hi₀)) j).1 ∧
         (out.getD j default).hi = (Mldsa.Ntt.bdUpTo 8 (fun _ => (lo₀, hi₀)) j).2) ∧
       ∀ x0 : Fin 256 → ℤ, (∀ j : Fin 256, (toE val (a.getD j default)).Holds (x0 j)) →
-        ∃ (kb : ℕ → ℕ → ℕ) (x : ℕ → Fin 256 → ℤ), x 0 = x0 ∧ Mldsa.Ntt.LazyNtt kb x ∧
+        ∃ x : ℕ → Fin 256 → ℤ, x 0 = x0 ∧ Mldsa.Ntt.LazyNtt x ∧
           ∀ j : Fin 256, (toE val (out.getD j default)).Holds (x 8 j) := by
   refine (spec_ntt_layers a ha g).mono fun out g' _ _ ⟨As, h0, h8, hsz, hrel⟩ hok => ⟨h8 ▸ hsz 8 le_rfl,
     fun val hv => ?_⟩
@@ -375,23 +392,22 @@ theorem spec_ntt (a : Array ExpInt) (ha : a.size = 256) (lo₀ hi₀ : ℤ)
       by_cases ht : Mldsa.Ntt.IsTop l j
       · obtain ⟨h1, -, -, -⟩ := Mldsa.Ntt.top_geom (by omega) j.isLt ht
         obtain ⟨-, -, -, -, -, -, hrel'⟩ := BF l (by omega) j j.isLt ht
-        obtain ⟨t, k, -, -, -, -, -, ha', -⟩ := hrel' _ _ (ih (by omega) j) (ih (by omega) ⟨_, h1⟩)
+        obtain ⟨t, -, -, -, ha', -⟩ := hrel' _ _ (ih (by omega) j) (ih (by omega) ⟨_, h1⟩)
         exact intOf_holds ha'
       · obtain ⟨h1, h2, -, -⟩ := Mldsa.Ntt.bot_geom (by omega) j.isLt ht
         have hlt : j.val - len l < 256 := by omega
         obtain ⟨-, -, -, -, -, -, hrel'⟩ := BF l (by omega) _ hlt h2
-        obtain ⟨t, k, -, -, -, -, -, -, hb'⟩ := hrel' _ _ (ih (by omega) ⟨_, hlt⟩)
+        obtain ⟨t, -, -, -, -, hb'⟩ := hrel' _ _ (ih (by omega) ⟨_, hlt⟩)
           (ih (by omega) ⟨_, by omega⟩)
         rw [Nat.sub_add_cancel h1] at hb'
         exact intOf_holds hb'
-  refine ⟨fun l j => bitLen ((((As l).getD (j + len l) default).hi * (Mldsa.Ntt.zetas (zIdx l j) : ℤ)).tdiv qMod),
-    x, hx0', fun l hl j ht => ?_, H 8 le_rfl⟩
+  refine ⟨x, hx0', fun l hl j ht => ?_, H 8 le_rfl⟩
   obtain ⟨h1, -, -, -⟩ := Mldsa.Ntt.top_geom hl j.isLt ht
   obtain ⟨-, -, -, -, -, -, hrel'⟩ := BF l hl j j.isLt ht
-  obtain ⟨t, k, e1, e2, e3, e4, e5, ha', hb'⟩ := hrel' _ _ (H l hl.le j) (H l hl.le ⟨_, h1⟩)
+  obtain ⟨t, e1, e2, e3, ha', hb'⟩ := hrel' _ _ (H l hl.le j) (H l hl.le ⟨_, h1⟩)
   rw [Mldsa.Ntt.get_lt _ h1, Mldsa.Ntt.get_lt _ h1, hxs, hxs, intOf_eq ha' (hchk _ hl j j.isLt),
     intOf_eq hb' (hchk _ hl _ h1)]
-  exact ⟨t, k, e1, e2, e3, e4, e5, rfl, rfl⟩
+  exact ⟨t, e1, e2, e3, rfl, rfl⟩
 
 /-! ## Congruences, the pointwise check -/
 

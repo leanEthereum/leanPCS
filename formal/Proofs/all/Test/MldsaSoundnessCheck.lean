@@ -56,7 +56,7 @@ example : Security.Mldsa.deployedIndexCheck () = Security.Mldsa.deployedIndexChe
 
 /-- The control wiring: no term of rows `100`, `101` can be peeled. -/
 def controlSigma (_ : Unit) : Array Nat :=
-  ((((Array.range (2 ^ 25)).set! 400 404).set! 404 400).set! 402 406).set! 406 402
+  ((((Array.range Spec.Plain.plainCells).set! 400 404).set! 404 400).set! 402 406).set! 406 402
 
 /-- Evaluates a check, prints its result and time, and returns it. -/
 def timedCheck (name : String) (f : Unit → Bool) : IO Bool := do

@@ -61,12 +61,13 @@ def pinnedCell (k : Nat) : Nat := 4 * k + 3
 def anchorValues (words : List K) (k : Nat) : K :=
   if k < publicWords then words.getD k 0 else if k = 5 then 0 else if k = 6 then 1 else three
 
-/-- What a cell reads (`Src`): a constant, row `r`'s `V` cell, or nothing (a free cell, its own cycle). -/
+/-- What a cell reads (`Src`): a constant, row `r`'s `V` cell, wire `i`, or nothing (a free cell, its own cycle). -/
 inductive Src where
   | zero
   | one
   | three
   | row (r : Nat)
+  | wire (i : Nat)
   | free
   deriving DecidableEq, Inhabited
 
@@ -114,6 +115,7 @@ structure Circuit where
   inputs : Array Nat
   sigma : Array Nat
   packing : Nat × Nat
+  wires : Nat
   deriving Inhabited
 
 /-! ## The gadgets -/
@@ -254,7 +256,8 @@ end Build
 
 /-- The wiring of `2^logRows` rows (`finish`): every cell its own successor; each row's `V` cell opens its row's
 cycle (row order), then each reading cell joins the cycle of what it reads (row order, roles `X, Y, C`; a free cell
-none), the last cell of a cycle sending back to its first. The slots: `0`, `1`, `3`, then row `r` at `3 + r`. -/
+none), the last cell of a cycle sending back to its first. The slots: `0`, `1`, `3`, then row `r` at `3 + r`.
+Membership has no wires (unused sources read zero here). ML-DSA uses `wiringEq` for its wire slots. -/
 def wiring (logRows : Nat) (rows : Array Row) : Array Nat := Id.run do
   let n := 2 ^ logRows
   let none := 4 * n
@@ -262,7 +265,7 @@ def wiring (logRows : Nat) (rows : Array Row) : Array Nat := Id.run do
   let mut last : Array Nat := Array.replicate (n + 3) none
   let mut sigma : Array Nat := Array.range (4 * n)
   let slot : Src → Option Nat
-    | .zero => some 0
+    | .zero | .wire _ => some 0
     | .one => some 1
     | .three => some 2
     | .row r => some (3 + r)
@@ -307,7 +310,7 @@ def finish (logRows : Nat) (public_ : List (List Src)) (b : Builder) : Circuit :
     if r.val < publicRows then ⟨.zero, .zero, sources.getD r.val .zero⟩
     else if n - randomRows ≤ r.val then (RandomShape.of (n - 1 - r.val)).row
     else b.rows.getD r.val idle
-  ⟨logRows, b.rows.size, rows, b.inputs, wiring logRows rows, (start, b.rows.size - start)⟩
+  ⟨logRows, b.rows.size, rows, b.inputs, wiring logRows rows, (start, b.rows.size - start), 0⟩
 
 /-- `public_words`: the message's `320` wires (bit `i` bit `i % 8` of byte `i / 8`) as the five public words, a word
 being eight bytes, big-endian: bit `j` of word `k` is bit `j % 8` of the message's byte `8k + 7 − j / 8`. -/
@@ -370,7 +373,7 @@ def readBit (v : Array Bool) : Src → Bool
   | .one => true
   | .three => false
   | .row r => v.getD r false
-  | .free => false
+  | .wire _ | .free => false
 
 /-- Every row's output bit from the free inputs (`Circuit::outputs`): the inputs set, then each row from `8` on
 and the anchors last. -/
@@ -389,7 +392,7 @@ def readK (v : Array K) : Src → K
   | .one => 1
   | .three => three
   | .row r => v.getD r 0
-  | .free => 0
+  | .wire _ | .free => 0
 
 /-- Every row's output over `K` (`Circuit::cells`): the rows' bits, then the packing rows and the anchors. -/
 def Circuit.outputsK (c : Circuit) (inputs : List Bool) : Array K := Id.run do

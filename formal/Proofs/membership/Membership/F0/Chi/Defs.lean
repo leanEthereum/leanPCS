@@ -26,12 +26,13 @@ open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-! ## Rows -/
 
-/-- What a cell reads (`circuit::Src`): a constant, row `r`'s `V` cell, or nothing (a free cell). -/
+/-- What a cell reads (`circuit::Src`): a constant, row `r`'s `V` cell, wire `i`, or nothing (a free cell). -/
 inductive Src where
   | zero
   | one
   | three
   | row (r : Nat)
+  | wire (i : Nat)
   | free
   deriving DecidableEq, Repr, Inhabited
 

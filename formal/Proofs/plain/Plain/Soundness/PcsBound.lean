@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from
--- `Proofs/membership/Membership/Soundness/PcsBound.lean`, for v5p at `2^23` rows and any circuit.
+-- `Proofs/membership/Membership/Soundness/PcsBound.lean`, for v5p at `2^22` rows and any circuit.
 module
 
 public import Plain.Soundness.Runs
@@ -17,7 +17,7 @@ index's committed words is one of
   at `k = 3` bounds it by `openingsTerm Q = 3 · extractionBound (setupCalls + Q + 2^9 + 3 · verifierCallBound)`;
 * an index whose extracted words are not its committed ones (`IndexNotExtracted`), decided before the frame check:
   the setup and the adversary are a game with an honest commitment (`recorded_indexGame`), so
-  `honest_extracted_at` bounds it by `indexTerm Q`, its honest commitment and opening at the index's `2^25` words.
+  `honest_extracted_at` bounds it by `indexTerm Q`, its honest commitment and opening at the index's `2^24` words.
 -/
 
 @[expose] public section

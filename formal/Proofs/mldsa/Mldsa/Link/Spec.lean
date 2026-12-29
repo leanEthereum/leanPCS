@@ -281,6 +281,14 @@ theorem spec_free (g : Gb) :
   rw [grun_free]
   exact ⟨ext_push_row g _, hc.of_ext (ext_push_row g _) rfl rfl, rfl⟩
 
+/-- A wire names a fresh source and adds no row. -/
+theorem spec_wire (g : Gb) :
+    GSpecAt Gb.wire g fun o _ => o = .wire g.wires.size := by
+  intro hc
+  have he : Ext g (grun Gb.wire g).2 :=
+    ⟨List.prefix_refl _, List.prefix_refl _, List.prefix_refl _, id⟩
+  exact ⟨he, hc.of_ext he rfl rfl, rfl⟩
+
 /-- Running `assertEq`. -/
 theorem grun_assertEq (a b : Src) (g : Gb) :
     grun (Gb.assertEq a b) g = ((), { g with equal := g.equal.push (a, b) }) := rfl
@@ -397,7 +405,7 @@ theorem spec_mux (s x0 x1 : Src) (g : Gb) :
   | one => exact spec_pure_eq fun val hv => by char2 hv
   | three => exact hd _
   | row r => exact hd _
-  | free => exact hd _
+  | wire _ | free => exact hd _
 
 /-- **χ** (`a ⊕ (¬b ∧ c)`): `a + c + b·c`. -/
 theorem spec_chi (a b c : Src) (g : Gb) :

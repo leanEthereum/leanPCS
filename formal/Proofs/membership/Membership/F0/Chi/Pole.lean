@@ -155,7 +155,7 @@ theorem slots_lt : ∀ r < (membershipT 22).rows.size, ∀ a,
   have key : ∀ s : Src, RowBelow (qr.2.rows.size + 315) s → kSlot s = some a → a < 2 ^ 22 + 3 := by
     intro s hs h
     cases s with
-    | zero => cases h; omega
+    | zero | wire _ => cases h; omega
     | one => cases h; omega
     | three => cases h; omega
     | free => cases h
@@ -206,7 +206,7 @@ theorem slot_read_row {c r' : ℕ} (hc : c < 4 * 2 ^ 22) (h3 : c % 4 ≠ 3)
   have key : ∀ s : Src, RowBelow (qr.2.rows.size + 315) s → kSlot s = some (3 + r') → r' < qr.2.rows.size + 315 := by
     intro s hs h
     cases s with
-    | zero => simp only [kSlot, Option.some.injEq] at h; omega
+    | zero | wire _ => simp only [kSlot, Option.some.injEq] at h; omega
     | one => simp only [kSlot, Option.some.injEq] at h; omega
     | three => simp only [kSlot, Option.some.injEq] at h; omega
     | free => simp [kSlot] at h

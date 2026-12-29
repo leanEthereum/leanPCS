@@ -11,7 +11,7 @@ public import Test.Common
 `lake exe plain-differential VECTORS` reads the vectors `crates/membership/quotient/examples/v5z_statement_vectors.rs`
 writes (`cargo run --release -p quotient --example v5z_statement_vectors -- VECTORS --plain`) and checks
 `Spec.Plain.plainVerify` against each `R` line: the plain reduction to the commitments and three claims (their points
-and values), or its rejection, on random streams at `2^13` to `2^24` rows (the `2^23` rows of the deployment of
+and values), or its rejection, on random streams at `2^13` to `2^24` rows (the `2^22` rows of the deployment of
 interest among them) and on an honest plain proof's stream on a `2^14`-row circuit and its changes. It prints the
 count and fails if any line disagrees, or if there is none.
 -/

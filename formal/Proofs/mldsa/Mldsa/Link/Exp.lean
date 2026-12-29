@@ -16,7 +16,7 @@ lemmas apply; the Rust's value-free assertions (`check`'s `2^62` bounds, `scale`
 - `spec_check`, `spec_intFromBits` (`Mldsa.Exp`'s `fromBits` exactly), `spec_bits` (`AllBits`: each value a bit, under
   the rows alone), `spec_intBits` (`Mldsa.Exp`'s `reduceT`), `spec_add`, `spec_addConst`, `spec_assertIntEq`;
 - `spec_squares` (a chain of squares, `SqChain`, the cache sound), `spec_scale` (`Mldsa.Exp`'s `scale` by `Squares`);
-- `spec_reduce` (`Mldsa.Exp`'s `reduce_sound`), `spec_reduceScaled` (`ζ·b = t + q·k`), `spec_subLazy` (`holds_subLazy`).
+- `spec_intWires` (binary factors), `spec_scaleReduce` (`t ≡ ζ·v`), `spec_subLazy` (`holds_subLazy`).
 -/
 
 @[expose] public section
@@ -332,68 +332,142 @@ theorem spec_scale (a : ExpInt) (zeta : Nat) (g : Gb) :
     rw [h]
     rfl
 
-/-! ## `reduce`, `reduce_scaled`, `sub_lazy` -/
+/-! ## `int_wires`, `scale_reduce`, `sub_lazy` -/
 
-/-- **`reduce(p, q, tbits)`** (`Mldsa.Exp`'s `reduce_sound`): if `ok`, `p.lo ≥ 0` and, under every satisfying valuation,
-the result `t` has bounds `[0, 2^tbits − 1]` and, for `p` holding `pv`, holds `tv` with `pv = tv + q·kv`,
-`0 ≤ tv < 2^tbits`, `0 ≤ kv < 2^kbits`, `kbits = bitLen ⌊p.hi / q⌋` (any `q`). -/
-theorem spec_reduce (p : ExpInt) (q : Int) (tbits : Nat) (g : Gb) :
-    GSpecAt (Gb.reduce p q tbits) g fun t g' => g'.ok = true → 0 ≤ p.lo ∧
-      Forced g' (fun val => t.lo = 0 ∧ t.hi = 2 ^ tbits - 1 ∧ ∀ pv, (toE val p).Holds pv →
-        ∃ tv kv : Int, (toE val t).Holds tv ∧ pv = tv + q * kv ∧ 0 ≤ tv ∧ tv < 2 ^ tbits ∧
-          0 ≤ kv ∧ kv < 2 ^ bitLen (p.hi.tdiv q)) := by
-  unfold Gb.reduce
+/-- **`int_wires`**: the product with its denominator restored holds `unit · v` for an `n`-bit integer `v`. -/
+theorem spec_intWires (n : Nat) (unit : Int) (g : Gb) :
+    GSpecAt (Gb.intWires n unit) g fun t g' => g'.ok = true →
+      t.lo = 0 ∧ t.hi = unit * (2 ^ n - 1) ∧ CheckedB t ∧
+      Forced g' fun val => ∃ v : Int, 0 ≤ v ∧ v < 2 ^ n ∧ (toE val t).Holds (unit * v) := by
+  unfold Gb.intWires
   dsimp only
   refine (spec_require _ g).bind fun _ g1 _ _ hreq => ?_
-  refine (spec_intBits tbits g1).bind fun r g2 he2 _ ⟨htsz, htb, ht, _⟩ => ?_
-  refine (spec_bits _ g2).bind fun kb g3 he3 _ ⟨hksz, hkb⟩ => ?_
-  refine (spec_intFromBits _ _ 0 g3).bind fun qk g4 he4 _ ⟨hqk, _⟩ => ?_
-  refine (spec_add _ _ g4).bind fun sum g5 he5 _ ⟨hsum, hsc⟩ => ?_
-  refine (spec_assertIntEq _ _ g5).bind fun _ g6 he6 _ ⟨hassert, hpc⟩ => GSpecAt.pure fun hok => ?_
-  have hok5 := he6.ok hok
-  refine ⟨by simpa using hreq (he2.ok (he3.ok (he4.ok (he5.ok hok5)))), fun val hv => ?_⟩
-  have hv5 := hv.of_ext he6
-  have hv4 := hv5.of_ext he5
-  have hv3 := hv4.of_ext he4
-  have hv2 := hv3.of_ext he3
-  have hT := ht val hv2
-  have hQK : toE val qk = Mldsa.Exp.ExpInt.reduceQK q (kb.toList.map val) := by
-    rw [hqk val hv4, bitPairs_binary val kb q hksz]
-    rfl
-  have hS : toE val sum = Mldsa.Exp.ExpInt.reduceSum q (r.2.toList.map val) (kb.toList.map val) := by
-    rw [hsum val hv5, hT, hQK]
-    rfl
-  have hbt := Mldsa.Exp.ExpInt.reduceT_bounds (r.2.toList.map val)
-  rw [← hT] at hbt
-  simp only [List.length_map, Array.length_toList, htsz] at hbt
-  refine ⟨hbt.1, hbt.2, fun pv hp => ?_⟩
-  have hpc' := hpc hok
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Mldsa.Exp.ExpInt.reduce_sound hp (htb.map hv2) (hkb.map hv3) hpc'.1
-    (by rw [← hS]; exact hpc'.2) (by rw [← hS]; exact hassert val hv)
-  simp only [List.length_map, Array.length_toList, htsz, hksz] at h4 h6
-  exact ⟨_, _, hT ▸ h1, h2, h3, h4, h5, h6⟩
+  let I : Nat → Src × K → Gb → Prop := fun i st g' =>
+    0 < unit → unit * (2 ^ n - 1) < Mldsa.Exp.intBound →
+      Forced g' fun val => ∃ v : Int, 0 ≤ v ∧ v < 2 ^ i ∧ val st.1 * st.2 = Mldsa.Exp.gz (unit * v)
+  refine (GSpecAt.forIn_range 0 n (Src.one, 1) _ I g1
+    (fun _ _ val hv => ⟨0, le_rfl, by simp, by simp [hv.one]⟩) ?_).bind fun st g2 he2 _ hI => ?_
+  · intro i _ hi st g' _ hst
+    refine (spec_konst _ g').bind fun c g3 he3 _ hc => (spec_wire g3).bind fun u g4 he4 _ _ =>
+      (spec_row _ _ _ g4).bind fun z g5 he5 _ ⟨_, hz⟩ => (spec_assertEq _ _ g5).bind fun _ g6 he6 _ heq =>
+        (spec_mul _ _ g6).bind fun x g7 he7 _ hx => GSpecAt.pure ⟨_, rfl, fun hu hb val hv => ?_⟩
+    have hv6 := hv.of_ext he7
+    have hv5 := hv6.of_ext he6
+    have hv3 := (hv5.of_ext he5).of_ext he4
+    obtain ⟨v, hv0, hvlt, hprod⟩ := hst hu hb val (hv3.of_ext he3)
+    have h : val z = val .zero := heq val hv6
+    rw [hz val hv5.toRSat, hc val hv3, gexp_eq_gz, hv.zero] at h
+    obtain ⟨v', h0, hlt, hval⟩ := Mldsa.Exp.ExpInt.wire_step hu hi hb hv0 hvlt h
+    refine ⟨v', h0, hlt, ?_⟩
+    dsimp only
+    rw [hx val hv.toRSat, gexp_eq_gz, ← hval, ← hprod]
+    ac_rfl
+  · refine (spec_konst _ g2).bind fun restore g3 he3 _ hr => (spec_mul _ _ g3).bind fun x g4 he4 _ hx =>
+      (spec_check _ g4).bind fun _ g5 he5 _ hchk => GSpecAt.pure fun hok =>
+        ⟨rfl, rfl, hchk hok, fun val hv => ?_⟩
+    have hv4 := hv.of_ext he5
+    have hv3 := hv4.of_ext he4
+    have hu : 0 < unit := of_decide_eq_true (hreq (he2.ok (he3.ok (he4.ok (he5.ok hok)))))
+    rw [Nat.zero_add, Nat.sub_zero] at hI
+    obtain ⟨v, h0, hlt, hval⟩ := hI hu (hchk hok).2 val (hv3.of_ext he3)
+    refine ⟨v, h0, hlt, ?_, mul_nonneg hu.le h0, mul_le_mul_of_nonneg_left (by omega) hu.le⟩
+    show val x = _
+    rw [hx val hv4.toRSat, hr val hv3, hval]
 
-/-- **`reduce_scaled(b, ζ, q, tbits)`**: `ζ·b = t + q·k` (`Mldsa.Exp`'s `Holds.scale` and `reduce_sound`): if `ok`,
-`b.lo ≥ 0` and, under every satisfying valuation, `t`'s bounds are `[0, 2^tbits − 1]` and, for `b` holding `bv`, `t`
-holds `tv` with `bv·ζ = tv + q·kv`, `0 ≤ tv < 2^tbits`, `0 ≤ kv < 2^kbits`, `kbits = bitLen ⌊b.hi·ζ / q⌋`. -/
-theorem spec_reduceScaled (b : ExpInt) (zeta : Nat) (q : Int) (tbits : Nat) (g : Gb) :
-    GSpecAt (Gb.reduceScaled b zeta q tbits) g fun t g' => g'.ok = true → 0 ≤ b.lo ∧
-      Forced g' (fun val => t.lo = 0 ∧ t.hi = 2 ^ tbits - 1 ∧ ∀ bv, (toE val b).Holds bv →
-        ∃ tv kv : Int, (toE val t).Holds tv ∧ bv * zeta = tv + q * kv ∧ 0 ≤ tv ∧ tv < 2 ^ tbits ∧
-          0 ≤ kv ∧ kv < 2 ^ bitLen ((b.hi * zeta).tdiv q)) := by
-  unfold Gb.reduceScaled
-  refine (spec_scale b zeta g).bind fun p g1 _ _ hp => (spec_reduce p q tbits g1).mono
-    fun t g2 he2 _ hr hok => ?_
-  obtain ⟨hblo, _, hsc⟩ := hp (he2.ok hok)
-  obtain ⟨_, hred⟩ := hr hok
-  refine ⟨hblo, fun val hv => ?_⟩
-  obtain ⟨h1, h2, h3⟩ := hred val hv
-  obtain ⟨σ, hσ, hpe⟩ := hsc val (hv.of_ext he2)
-  have hphi : p.hi = b.hi * zeta := congrArg Mldsa.Exp.ExpInt.hi hpe
-  refine ⟨h1, h2, fun bv hb => ?_⟩
-  have := h3 (bv * zeta) (by rw [hpe]; exact hb.scale hσ)
-  rw [hphi] at this
-  exact this
+/-- The final assertion of `scale_reduce`: the difference is `q·k` with `k` in the allocated range. -/
+private theorem spec_multiple (lhs rhs t : ExpInt) (q : Int) (g : Gb) :
+    GSpecAt (do
+      let k ← Gb.intWires (bitLen ((lhs.hi - rhs.lo).tdiv q)) q
+      let sum ← Gb.add rhs k
+      Gb.assertIntEq lhs sum
+      return t) g fun out g' => out = t ∧ (g'.ok = true → Forced g' fun val =>
+        ∀ l r, (toE val lhs).Holds l → (toE val rhs).Holds r →
+          ∃ k : Int, 0 ≤ k ∧ k < 2 ^ bitLen ((lhs.hi - rhs.lo).tdiv q) ∧ l = r + q * k) := by
+  refine (spec_intWires _ _ g).bind fun k g1 _ _ hk => (spec_add _ _ g1).bind fun sum g2 he2 _ ⟨hs, _⟩ =>
+    (spec_assertIntEq _ _ g2).bind fun _ g3 he3 _ ⟨heq, hc⟩ =>
+      GSpecAt.pure ⟨rfl, fun hok val hv l r hl hr => ?_⟩
+  have hv2 := hv.of_ext he3
+  obtain ⟨kv, h0, hlt, hkv⟩ := (hk (he2.ok (he3.ok hok))).2.2.2 val (hv2.of_ext he2)
+  have hsum : (toE val sum).Holds (r + q * kv) := by rw [hs val hv2]; exact hr.add hkv
+  exact ⟨kv, h0, hlt, Mldsa.Exp.ExpInt.eq_of_cell_eq hl hsum (hc hok).1 (hc hok).2 (heq val hv)⟩
+
+/-- The quotient width computed from the bounds of the two sides of `scale_reduce`. -/
+def scaleBits (frac : Int × Int) (q vHi tHi : Int) : Nat :=
+  let (a, b) := frac
+  let top := if 0 < a then a * vHi + q * ((b * tHi + q - 1).tdiv q) else -a * vHi + b * tHi
+  bitLen (top.tdiv q)
+
+/-- **`scale_reduce`**: the wires give bounded `t` and `k`. The checked integer equation for either sign gives
+`t ≡ ζ·v` modulo prime `q`, independently of the choice of fraction. -/
+theorem spec_scaleReduce (v : ExpInt) (zeta : Nat) (frac : Int × Int) (q tbits : Nat) (hq : q.Prime) (g : Gb) :
+    GSpecAt (Gb.scaleReduce v zeta frac q tbits) g fun t g' => g'.ok = true → 0 ≤ v.lo ∧
+      Forced g' fun val => t.lo = 0 ∧ t.hi = 2 ^ tbits - 1 ∧ ∀ x, (toE val v).Holds x →
+        ∃ tv kv : Int, (toE val t).Holds tv ∧ tv ≡ zeta * x [ZMOD (q : Int)] ∧ 0 ≤ tv ∧ tv < 2 ^ tbits ∧
+          0 ≤ kv ∧ kv < 2 ^ scaleBits frac q v.hi t.hi ∧
+          if 0 < frac.1 then frac.1 * x + q * ((frac.2 * t.hi + q - 1).tdiv q) = frac.2 * tv + q * kv
+          else -frac.1 * x + frac.2 * tv = q * kv := by
+  obtain ⟨a, b⟩ := frac
+  unfold Gb.scaleReduce
+  dsimp only
+  refine (spec_require _ g).bind fun _ g1 _ _ hreq => (spec_intWires _ _ g1).bind fun t g2 he2 _ ht =>
+    (spec_scale _ _ g2).bind fun bt g3 he3 _ hbt => (spec_scale _ _ g3).bind fun av g4 he4 _ hav => ?_
+  split_ifs with ha
+  on_goal 1 =>
+    refine (spec_addConst _ _ g4).bind fun lhs g5 he5 _ ⟨hl, _⟩ => ?_
+    simp only [pure_bind]
+    refine (spec_multiple lhs bt t q g5).mono ?_
+  on_goal 2 =>
+    refine (spec_add _ _ g4).bind fun lhs g5 he5 _ ⟨hl, _⟩ => ?_
+    simp only [pure_bind]
+    refine (spec_multiple lhs ExpInt.zero t q g5).mono ?_
+  all_goals
+    rintro out g6 he6 _ ⟨hout, hm⟩ hok
+    subst out
+    have ok4 := he5.ok (he6.ok hok)
+    have ok3 := he4.ok ok4
+    have ok2 := he3.ok ok3
+    have hf := hreq (he2.ok ok2)
+    simp only [Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq, beq_iff_eq] at hf
+    obtain ⟨⟨⟨_, hb⟩, hb'⟩, hfrac⟩ := hf
+    obtain ⟨ht0, hthi, _, htval⟩ := ht ok2
+    rw [one_mul] at hthi
+    refine ⟨(hav ok4).1, fun val hv => ⟨ht0, hthi, fun x hx => ?_⟩⟩
+    have hv5 := hv.of_ext he6
+    have hv4 := hv5.of_ext he5
+    have hv3 := hv4.of_ext he4
+    obtain ⟨tv, h0, hlt, htv⟩ := htval val (hv3.of_ext he3)
+    rw [one_mul] at htv
+    obtain ⟨σ, hσ, hbe⟩ := (hbt ok3).2.2 val hv3
+    obtain ⟨τ, hτ, hae⟩ := (hav ok4).2.2 val hv4
+    have hbtv : (toE val bt).Holds (tv * b.toNat) := by rw [hbe]; exact htv.scale hσ
+    have havx : (toE val av).Holds (x * a.natAbs) := by rw [hae]; exact hx.scale hτ
+    have hahi : av.hi = v.hi * a.natAbs := congrArg Mldsa.Exp.ExpInt.hi hae
+    have hle := hl val hv5
+    have hbcast := Int.toNat_of_nonneg hb.le
+    rw [hbcast, mul_comm] at hbtv
+    rw [Int.natCast_natAbs, mul_comm] at havx
+    rw [Int.natCast_natAbs, mul_comm] at hahi
+  · have hlo : bt.lo = t.lo * b.toNat := congrArg Mldsa.Exp.ExpInt.lo hbe
+    have hhi : lhs.hi = av.hi + q * ((b * t.hi + q - 1).tdiv q) := congrArg Mldsa.Exp.ExpInt.hi hle
+    rw [abs_of_pos ha] at havx hahi
+    obtain ⟨k, hk, hk', he⟩ := hm hok val hv _ _ (by rw [hle]; exact havx.addConst _) hbtv
+    rw [hhi, hahi, hlo, ht0, zero_mul, sub_zero] at hk'
+    refine ⟨tv, k, htv, Mldsa.Exp.ExpInt.scaleReduce_sound (M := (b * t.hi + q - 1).tdiv q)
+      (k := k) hq hb hb' hfrac (by rwa [ite_eq_left ha]), h0, hlt, hk, ?_, ?_⟩
+    · simpa only [scaleBits, ite_eq_left ha] using hk'
+    · simpa only [ite_eq_left ha] using he
+  · have hbhi : bt.hi = t.hi * b.toNat := congrArg Mldsa.Exp.ExpInt.hi hbe
+    have hhi : lhs.hi = av.hi + bt.hi := congrArg Mldsa.Exp.ExpInt.hi hle
+    rw [abs_of_nonpos (le_of_not_gt ha)] at havx hahi
+    have hz : (toE val ExpInt.zero).Holds 0 := ⟨by rw [Mldsa.Exp.gz_zero]; exact hv.one, le_rfl, le_rfl⟩
+    obtain ⟨k, hk, hk', he⟩ := hm hok val hv _ _ (by rw [hle]; exact havx.add hbtv) hz
+    rw [hbcast, mul_comm] at hbhi
+    rw [hhi, hahi, hbhi, show ExpInt.zero.lo = 0 from rfl, sub_zero] at hk'
+    rw [zero_add] at he
+    refine ⟨tv, k, htv, Mldsa.Exp.ExpInt.scaleReduce_sound (M := 0) (k := k) hq hb hb' hfrac
+      (by rwa [ite_eq_right ha]), h0, hlt, hk, ?_, ?_⟩
+    · simpa only [scaleBits, ite_eq_right ha] using hk'
+    · simpa only [ite_eq_right ha] using he
 
 /-- **`sub_lazy(a, t, c)`**: if `ok`, the result is checked; under every satisfying valuation it reads `Mldsa.Exp`'s
 `subLazy` of the readings with its free cell `f`, and `f · g^t = g^a · g^c` (the assertion), so `Mldsa.Exp`'s

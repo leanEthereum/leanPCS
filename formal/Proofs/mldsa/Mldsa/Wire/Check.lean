@@ -8,7 +8,7 @@ public import Spec.Plain.Circuit
 # The wiring's evaluated check
 
 What v5p's relation (`Spec.Plain.Satisfies σ words cells`) says about the builder's sources depends on the wiring
-alone: two cells on one cycle of `σ` hold one value (the copies), and every row holds the gate (all `2^23` of them).
+alone: two cells on one cycle of `σ` hold one value (the copies), and every row holds the gate (all `2^22` of them).
 `wireCheck σ g pub` checks, on `σ` and the gadgets' state `g` (rows from row `8`, equalities) and the public words'
 bits `pub` (`Gb.run`'s result), that the cells the soundness argument reads lie on the cycles it needs:
 
@@ -20,7 +20,7 @@ bits `pub` (`Gb.run`'s result), that the cells the soundness argument reads lie 
   representative of anchor `5`'s `C` cell, which reads the constant `0`; with the pins `0, 1, 3` the `C` cells of the
   anchors `5, 6, 7` hold `0, 1, 3` (`refCell` of the constants);
 * **`rowsOk`**: every gadget row `i` (circuit row `8 + i`): its `X`, `Y`, `C` cells share their sources'
-  representatives (`refCell`: a row's `V` cell, or a constant's anchor `C` cell);
+  representatives (`refCell`: a row's `V`, a wire's first read, or a constant's anchor `C`);
 * **`equalOk`**: every asserted pair's sources share a representative;
 * **`packOk`**: the packing rows (from row `8 + |g.rows|`, `63` a word, `(3, b, acc)` from bit `62` down to bit `0`,
   `acc` bit `63` first) and the anchors `0 … 4` (`(0, 0, s_k)`, `s_k` the last packing row of word `k`) read as
@@ -35,19 +35,20 @@ namespace Mldsa.Wire
 
 open Spec.Membership Spec.Mldsa.Circuit
 
-/-- The cells of v5p's circuit: `4 · 2^23`. -/
+/-- The cells of v5p's circuit: `4 · 2^22`. -/
 abbrev cellCount : Nat := Spec.Plain.plainCells
 
 /-- `p i` for every `i < n` (`Nat.all`, compiled tail-recursive). -/
 def allBelow (n : Nat) (p : Nat → Bool) : Bool := Nat.all n fun i _ ↦ p i
 
 /-- The cell whose value a source is: row `r`'s `V` cell; for the constants `0`, `1`, `3` the `C` cell of the anchor
-`5`, `6`, `7` that reads it (`22`, `26`, `30`); a free source none (`cellCount`, past the cells). -/
-def refCell : Src → Nat
+`5`, `6`, `7` that reads it (`22`, `26`, `30`); a wire its first read, a free source none (`cellCount`). -/
+def refCell (wires : Array Nat) : Src → Nat
   | .zero => 22
   | .one => 26
   | .three => 30
   | .row r => 4 * r + 3
+  | .wire i => wires.getD i cellCount
   | .free => cellCount
 
 /-- Two cells, both cells of the circuit, with one representative. -/
@@ -97,12 +98,12 @@ def rowsOk (R : Array Nat) (g : Gb) : Bool :=
   allBelow g.rows.size fun i ↦
     let row := g.rows.getD i idle
     let r := publicRows + i
-    same R (4 * r) (refCell row.x) && same R (4 * r + 1) (refCell row.y) && same R (4 * r + 2) (refCell row.c) &&
-      4 * r + 3 < cellCount
+    same R (4 * r) (refCell g.wires row.x) && same R (4 * r + 1) (refCell g.wires row.y) &&
+      same R (4 * r + 2) (refCell g.wires row.c) && 4 * r + 3 < cellCount
 
 /-- **The equalities**: every asserted pair's sources share a representative. -/
 def equalOk (R : Array Nat) (g : Gb) : Bool :=
-  g.equal.all fun p ↦ same R (refCell p.1) (refCell p.2)
+  g.equal.all fun p ↦ same R (refCell g.wires p.1) (refCell g.wires p.2)
 
 /-- Packing row `j < 63` of word `k`: after the gadgets' rows (`8 + |g.rows|`, `QBuilder.finish`'s `start`), `63` a
 word. -/
@@ -117,8 +118,8 @@ def packOk (R : Array Nat) (g : Gb) (pub : List (List Src)) : Bool :=
     same R (4 * k) 22 && same R (4 * k + 1) 22 && same R (4 * k + 2) (4 * packRow g k 62 + 3) &&
       allBelow 63 fun j ↦
         let p := packRow g k j
-        let acc := if j = 0 then refCell (w.getD 63 .zero) else 4 * (p - 1) + 3
-        same R (4 * p) (refCell .three) && same R (4 * p + 1) (refCell (w.getD (62 - j) .zero)) &&
+        let acc := if j = 0 then refCell g.wires (w.getD 63 .zero) else 4 * (p - 1) + 3
+        same R (4 * p) (refCell g.wires .three) && same R (4 * p + 1) (refCell g.wires (w.getD (62 - j) .zero)) &&
           same R (4 * p + 2) acc && 4 * p + 3 < cellCount
 
 /-- **The wiring's check**: `σ`'s cycles certified (`cycleCert`, `certOk`), and the anchors, the gadget rows, the

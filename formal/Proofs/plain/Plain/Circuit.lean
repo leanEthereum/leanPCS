@@ -6,15 +6,15 @@ public import Plain.Claims.Accepts
 public import Base.Chi.Protocol
 
 /-!
-# A circuit on the half domain of `2^23` rows
+# A circuit on the half domain of `2^22` rows
 
 A circuit is its padded wiring `σ` (`Spec.Plain`). Here:
 
-* **`wiringOf σ hσ`**: for `σ` a permutation of the `2^25` cells (`Spec.Plain.PermOn`), F1's wiring on the cells
+* **`wiringOf σ hσ`**: for `σ` a permutation of the `2^24` cells (`Spec.Plain.PermOn`), F1's wiring on the cells
   `R' × Fin 4` numbered `4 r + role` (`Plain.idx`): a cell's successor is `σ`'s at its number (`idx_wiringOf`), the
   pins the `V` cells of rows `0 … 7` (`pins_wiringOf`).
 * **`PoleCondition σ hσ`**: (P5z) of that wiring (`docs/membership.md` §5): the hypothesis knowledge soundness takes.
-* **`cellsOf`**: cells on `R' × Fin 4`, by number (`0` past `2^25`); **`satisfies_of_sat`**: cells satisfying F1's
+* **`cellsOf`**: cells on `R' × Fin 4`, by number (`0` past `2^24`); **`satisfies_of_sat`**: cells satisfying F1's
   `Params.Sat` at a statement's pins, for any F1 wiring whose successors are `σ`'s and whose pin `k` is row `k`, are
   numbered cells satisfying the circuit (`Spec.Plain.Satisfies σ`).
 * **`decodeCells`**: the cells plain `W` holds, by number: `X, Y, C, V` of row `r` are `ũ(y), ṽ(y), ṽ(y + 1),
@@ -36,9 +36,9 @@ open Membership.F1 (Wiring Cell pinCount)
 variable (sigma : Array ℕ)
 
 /-- `σ` on the cells' numbers. -/
-theorem plainCells_eq : Spec.Plain.plainCells = 2 ^ 25 := rfl
+theorem plainCells_eq : Spec.Plain.plainCells = 2 ^ 24 := rfl
 
-def sigFin (hσ : Spec.Plain.PermOn sigma) (c : Fin (2 ^ 25)) : Fin (2 ^ 25) :=
+def sigFin (hσ : Spec.Plain.PermOn sigma) (c : Fin (2 ^ 24)) : Fin (2 ^ 24) :=
   ⟨sigma.getD c 0, by have := hσ.1 c (by rw [plainCells_eq]; exact c.isLt); rwa [plainCells_eq] at this⟩
 
 theorem sigFin_injective (hσ : Spec.Plain.PermOn sigma) : Function.Injective (sigFin sigma hσ) := fun c d h =>
@@ -71,13 +71,13 @@ def PoleCondition (hσ : Spec.Plain.PermOn sigma) : Prop := (wiringOf sigma hσ)
 
 /-! ## Cells by number -/
 
-/-- **Cells on `R' × Fin 4`, by number**: cell `c < 2^25` is `cellE.symm c`; `0` past. -/
-noncomputable def cellsOf (w : Cell R' → K) (c : ℕ) : K := if h : c < 2 ^ 25 then w (cellE.symm ⟨c, h⟩) else 0
+/-- **Cells on `R' × Fin 4`, by number**: cell `c < 2^24` is `cellE.symm c`; `0` past. -/
+noncomputable def cellsOf (w : Cell R' → K) (c : ℕ) : K := if h : c < 2 ^ 24 then w (cellE.symm ⟨c, h⟩) else 0
 
 /-- A cell's value, by its number. -/
 theorem cellsOf_idx (w : Cell R' → K) (i : Cell R') : cellsOf w (idx i) = w i := by
   unfold cellsOf
-  rw [dite_eq_left (show idx i < 2 ^ 25 by have := idx_lt i; omega)]
+  rw [dite_eq_left (show idx i < 2 ^ 24 by have := idx_lt i; omega)]
   congr 1
   apply cellE.injective
   rw [Equiv.apply_symm_apply]
@@ -92,7 +92,7 @@ theorem satisfies_of_sat (wiring : Wiring R') (hσ : ∀ i, idx (wiring.σ i) = 
     Spec.Plain.Satisfies sigma st.words (cellsOf w) := by
   obtain ⟨hg, hc, hp⟩ := h
   refine ⟨fun r hr' => ?_, fun c hcl => ?_, fun k hk => ?_⟩
-  · have hr : r < 2 ^ 23 := hr'
+  · have hr : r < 2 ^ 22 := hr'
     have e : ∀ j : Fin 4, cellsOf w (4 * r + j) = w (rowE ⟨r, hr⟩, j) := fun j => by
       rw [show 4 * r + (j : ℕ) = idx (rowE ⟨r, hr⟩, j) from (idx_row ⟨r, hr⟩ j).symm, cellsOf_idx]
     have e0 := e 0
@@ -119,20 +119,20 @@ theorem satisfies_of_sat (wiring : Wiring R') (hσ : ∀ i, idx (wiring.σ i) = 
 /-! ## The cells plain `W` holds -/
 
 /-- **The cells plain `W` holds, by number**: `X, Y, C, V` of row `r` are `ũ(y), ṽ(y), ṽ(y + 1), ũ(y + 1)`,
-`y = point(2r)`, `ũ, ṽ` the novel-basis polynomials of `W`'s halves (`0` past `2^25`). -/
-noncomputable def decodeCells (W : Vector K (2 ^ 25)) (c : ℕ) : K :=
+`y = point(2r)`, `ũ, ṽ` the novel-basis polynomials of `W`'s halves (`0` past `2^24`). -/
+noncomputable def decodeCells (W : Vector K (2 ^ 24)) (c : ℕ) : K :=
   let u := QuotientSecurity.tablePoly (Claims.uTab W)
   let v := QuotientSecurity.tablePoly (Claims.vTab W)
   let y := point (2 * (c / 4))
-  if c < 2 ^ 25 then ![u.eval y, v.eval y, v.eval (y + 1), u.eval (y + 1)] ⟨c % 4, Nat.mod_lt _ (by norm_num)⟩
+  if c < 2 ^ 24 then ![u.eval y, v.eval y, v.eval (y + 1), u.eval (y + 1)] ⟨c % 4, Nat.mod_lt _ (by norm_num)⟩
   else 0
 
 /-- **F1's cells of `readW W`, numbered, are `decodeCells W`.** -/
-theorem cellsOf_cells (wiring : Wiring R') (W : Vector K (2 ^ 25)) :
+theorem cellsOf_cells (wiring : Wiring R') (W : Vector K (2 ^ 24)) :
     cellsOf (Membership.F1.cells (Claims.params wiring) (Claims.readW wiring W).1) = decodeCells W := by
   funext c
   unfold cellsOf decodeCells
-  by_cases hc : c < 2 ^ 25
+  by_cases hc : c < 2 ^ 24
   · rw [dite_eq_left hc, ite_eq_left hc]
     set i := cellE.symm ⟨c, hc⟩ with hi
     have hidx : idx i = c := by

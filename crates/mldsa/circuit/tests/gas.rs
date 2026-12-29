@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The ML-DSA-87 proof frame's gas: membership's PIOP contract in its plain variant (`evm::v5z::contract_with`) for
-//! this circuit's index at `2^23` rows, on the tests' EVM (EIP-8563's `KECCAKF1600`, `FIELD_MUL` at 10, a mock
+//! this circuit's index at `2^22` rows, on the tests' EVM (EIP-8563's `KECCAKF1600`, `FIELD_MUL` at 10, a mock
 //! `LEANPCS_VERIFIER` in EIP-8141's pure context), run on a real proof of OpenSSL's signature; the frame accepted, its
 //! statement the Rust verifier's.
 //!

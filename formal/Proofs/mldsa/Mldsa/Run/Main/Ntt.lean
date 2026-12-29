@@ -26,11 +26,11 @@ open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 /-! ## One NTT, `Array.mapM` -/
 
 /-- **An NTT's output** for the input `a`: if `ok`, `256` entries, and under every satisfying valuation input integers
-`x0` extend to `Mldsa.Ntt.LazyNtt kb x` with `x 0 = x0`, the outputs holding `x 8`. -/
+`x0` extend to `Mldsa.Ntt.LazyNtt x` with `x 0 = x0`, the outputs holding `x 8`. -/
 def NttOut (a out : Array ExpInt) (g : Gb) : Prop :=
   g.ok = true → out.size = 256 ∧ Forced g fun val => ∀ x0 : Fin 256 → ℤ,
     (∀ j : Fin 256, (toE val (a.getD j default)).Holds (x0 j)) →
-      ∃ (kb : ℕ → ℕ → ℕ) (x : ℕ → Fin 256 → ℤ), x 0 = x0 ∧ Mldsa.Ntt.LazyNtt kb x ∧
+      ∃ x : ℕ → Fin 256 → ℤ, x 0 = x0 ∧ Mldsa.Ntt.LazyNtt x ∧
         ∀ j : Fin 256, (toE val (out.getD j default)).Holds (x 8 j)
 
 /-- Extensions keep an NTT's output. -/
@@ -137,15 +137,15 @@ theorem spec_nttPointwise (key : ExpandedKey) (hkey : ∀ i < kRows, ∀ s < nCo
   choose zx hzx hzxq using hzr
   choose cx hcx hcxq using hcr
   choose wx hwx hwxq using hwr
-  have HZ : ∀ j : Fin 7, ∃ (kb : ℕ → ℕ → ℕ) (x : ℕ → Fin 256 → ℤ), x 0 = zx j ∧ Mldsa.Ntt.LazyNtt kb x ∧
+  have HZ : ∀ j : Fin 7, ∃ x : ℕ → Fin 256 → ℤ, x 0 = zx j ∧ Mldsa.Ntt.LazyNtt x ∧
       ∀ s : Fin 256, (toE val ((zHat.getD j #[]).getD s default)).Holds (x 8 s) := fun j =>
     (HZo j j.isLt ok1).2 val (hv.of_ext e1) (zx j) (hzx j)
-  have HW : ∀ i : Fin 8, ∃ (kb : ℕ → ℕ → ℕ) (x : ℕ → Fin 256 → ℤ), x 0 = wx i ∧ Mldsa.Ntt.LazyNtt kb x ∧
+  have HW : ∀ i : Fin 8, ∃ x : ℕ → Fin 256 → ℤ, x 0 = wx i ∧ Mldsa.Ntt.LazyNtt x ∧
       ∀ s : Fin 256, (toE val ((wHat.getD i #[]).getD s default)).Holds (x 8 s) := fun i =>
     (HWo i i.isLt ok3).2 val (hv.of_ext he4) (wx i) (hwx i)
-  choose kz Z hZ0 hZ hZ8 using HZ
-  choose kw W hW0 hW hW8 using HW
-  obtain ⟨kc, C, hC0, hC, hC8⟩ := (hcH ok2).2 val (hv.of_ext e2) cx hcx
+  choose Z hZ0 hZ hZ8 using HZ
+  choose W hW0 hW hW8 using HW
+  obtain ⟨C, hC0, hC, hC8⟩ := (hcH ok2).2 val (hv.of_ext e2) cx hcx
   have hP : ∀ (i : Fin 8) (s : Fin 256), Mldsa.Ntt.PointwiseCheck (fun j : Fin 7 => (key.a i j s : ℤ))
       (key.t i s : ℤ) (fun j => Z j 8 s) (C 8 s) (W i 8 s)
       (((wHat.getD i #[]).getD s default).hi.tdiv qMod + 1) := fun i s =>

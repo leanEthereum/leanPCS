@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from
--- `Proofs/membership/Membership/Soundness/Core.lean`, for v5p at `2^23` rows and any circuit.
+-- `Proofs/membership/Membership/Soundness/Core.lean`, for v5p at `2^22` rows and any circuit.
 module
 
 public import Plain.Soundness.Events
@@ -14,7 +14,7 @@ from cells, (P5z), `Y³ ∉ K`, the claims holding only if F1's verifier accepts
 satisfying `P` satisfying the circuit (`relation`).
 
 The bad sets are F1's: `α` (`bad₁`) and `s` (`bad₂`) whose drawing turns a false state of the round-by-round argument
-true (`State₁ … State₄`), at most `E1 ≤ 3 · 2^25 + 4` (`badAlpha`) and `D2 = 2^26` (`badS`) of them; `t` passing the
+true (`State₁ … State₄`), at most `E1 ≤ 3 · 2^24 + 4` (`badAlpha`) and `D2 = 2^25` (`badS`) of them; `t` passing the
 conic witness claim on a wrong revealed triple (`bad₃t`, at most two, `badT`) and `r` passing the wiring claim on wrong
 `next_u, next_v` (`bad₃r`, at most one, `badR`), the two ways F1's verifier accepts at a false `State₄`
 (`Rounds.lean`'s step 1). **`extracts_of`**: an accepted traced outcome outside `FrameMismatch`, `PcsBreak` and
@@ -86,9 +86,9 @@ theorem witnessCommitment_eq {data input : Bytes} (hin : Spec.Frame.piopInput da
 
 /-- **What a circuit and the plain claims give** (`Plain.Claims`), for the circuit's padded wiring `σ`. -/
 structure Ingredients (sigma : Array Nat) where
-  /-- F1's instance on the half domain of `2^23` rows. -/
+  /-- F1's instance on the half domain of `2^22` rows. -/
   P : Params K
-  hR : P.R'.card = 2 ^ 23
+  hR : P.R'.card = 2 ^ 22
   /-- The committed index, as F1's. -/
   I : Index P
   /-- `W`'s data as F1's first message. -/
@@ -123,12 +123,12 @@ abbrev bad₃t : Statement → WWords → E → TWords → E → List E → E �
 abbrev bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop := bad₃rOf ing.I
 
 open Classical in
-/-- At most `badAlpha = 3 · 2^25 + 4` values of `α` are bad. -/
+/-- At most `badAlpha = 3 · 2^24 + 4` values of `α` are bad. -/
 theorem card_bad₁ (st : Statement) (W : WWords) : (Finset.univ.filter (bad₁ ing st W)).card ≤ badAlpha :=
   card_bad₁Of_le ing.I ing.readW ing.hR ing.p5z ing.hY st W
 
 open Classical in
-/-- At most `badS = 2^26` values of `s` are bad. -/
+/-- At most `badS = 2^25` values of `s` are bad. -/
 theorem card_bad₂ (st : Statement) (W : WWords) (α : E) (T : TWords) :
     (Finset.univ.filter (bad₂ ing st W α T)).card ≤ badS :=
   card_bad₂Of_le ing.I ing.readW ing.readT ing.hR st W α T

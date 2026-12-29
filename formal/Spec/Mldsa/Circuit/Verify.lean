@@ -62,8 +62,8 @@ def ctildeBytes : Nat := Fips204.ctildeBytes
 /-- `ZETA`: `ζ = 1753`, a primitive 512-th root of unity mod `q`. -/
 def zeta : Nat := Fips204.zeta
 
-/-- `LOG_ROWS`: the circuit's rows, `2^23`. -/
-def logRows : Nat := 23
+/-- `LOG_ROWS`: the circuit's rows, `2^22`. -/
+def logRows : Nat := 22
 
 /-- `MSG_TAG`: the tag of the frame's message `h40("mldsa87-msg", μ)`. -/
 def msgTag : Bytes := ascii "mldsa87-msg"
@@ -95,6 +95,16 @@ namespace Gb
 
 /-! ## The pieces -/
 
+/-- `fractions`: for each twiddle choose the centred `a ≡ b ζ` with least `(max(|a|, b), b)`.
+The denominators run in increasing order, so ties keep the earlier pair. -/
+def fractions : Array (Int × Int) := zetas.map fun z ↦ Id.run do
+  let mut best : Int × Int := (0, qMod)
+  for b in [1:Nat.sqrt qMod + 1] do
+    let r : Int := (b * z % qMod : Nat)
+    let a := if r > (qMod : Int) / 2 then r - qMod else r
+    if max a.natAbs b < max best.1.natAbs best.2.toNat then best := (a, b)
+  return best
+
 /-- `ntt`: the forward NTT (FIPS 204, Algorithm 41) on exponent integers, lazily reduced: for `len = 128, 64, …, 1`
 and each block (`m` counting from `1`), each `j` of the block: `t = ζ_m · a[j + len]` reduced to `23` bits,
 `a[j + len] ← a[j] + 2q − t`, `a[j] ← a[j] + t`. -/
@@ -107,7 +117,7 @@ def ntt (a : Array ExpInt) : GbM (Array ExpInt) := do
       let start := 2 * len * blk
       m := m + 1
       for j in [start:start + len] do
-        let t ← reduceScaled (a.getD (j + len) default) (zetas.getD m 0) qMod 23
+        let t ← scaleReduce (a.getD (j + len) default) (zetas.getD m 0) (fractions.getD m (0, 0)) qMod 23
         let hi ← subLazy (a.getD j default) t (2 * qMod)
         let lo ← add (a.getD j default) t
         a := (a.set! (j + len) hi).set! j lo
@@ -320,7 +330,7 @@ def run (key : ExpandedKey) : GbM (List (List Src)) := do
 
 end Gb
 
-/-- **`build`**: the circuit for `key` on `2^23` rows (`Gb::finish` of `run`), with whether every value-free
+/-- **`build`**: the circuit for `key` on `2^22` rows (`Gb::finish` of `run`), with whether every value-free
 assertion of the Rust holds. -/
 def build (key : ExpandedKey) : Membership.Circuit × Bool :=
   let (public_, g) := (Gb.run key).run Gb.new |>.run

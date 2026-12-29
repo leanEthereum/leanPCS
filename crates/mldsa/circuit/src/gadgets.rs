@@ -5,12 +5,14 @@
 //! **Rows.** `mul(a, b)` is `(a, b, b)`, `sqr(a)` `(a, a, a)`, `or` `(a, a, b)`, `andn(a, b) = b ∧ ¬a` `(a, 0, b)`;
 //! XOR, NOT, χ, Keccak-f and SHAKE256 are membership's ([`Gates`]). A **bit** is membership's input row (its three
 //! inputs its own output: `v² = v`). A **free cell** is a row `(0, self, 0)` (`Builder::cell`): any `K` value, which an
-//! assertion must then pin. An **assertion** `a = b` puts both sources on one cycle of the wiring
+//! assertion must then pin. A **wire** is a value that no row outputs (`Builder::wire`), which the rows reading it must
+//! pin. An **assertion** `a = b` puts both sources on one cycle of the wiring
 //! (`quotient::circuit::Builder::assert_eq`).
 //!
 //! **Exponent integers** ([`Int`]): an integer `v` is the cell `g^v`, `g = x` the generator of `K^×`, of order
 //! `N = 2^64 − 1`. Addition is a product; `v` from bits `b_i` of weights `w_i` is `Π (1 + b_i (g^{w_i} + 1))`, two
-//! rows a bit (the factor, the product); times a constant `ζ` it is `Π_{i ∈ bits(ζ)} σ_i`, `σ_i` the `i`-th square.
+//! rows a bit (the factor, the product), or from wires `Π u_i · Π (1 + g^{w_i})`, `u_i ∈ {1, g^{w_i}} / (1 + g^{w_i})`,
+//! two rows a bit ([`Gb::int_wires`]); times a constant `ζ` it is `Π_{i ∈ bits(ζ)} σ_i`, `σ_i` the `i`-th square.
 //! Every [`Int`] carries bounds `[lo, hi]` that hold for every assignment the rows allow, so a relation `g^u = g^v`
 //! with `|u|, |v| < 2^62` is `u = v` over the integers ([`Gb::assert_int_eq`]).
 
@@ -58,9 +60,14 @@ pub struct Gb {
     builder: Option<Builder>,
     /// Every row's output value, the anchors' left zero (the circuit's [`cells`] evaluates them).
     pub(crate) vals: Vec<F64>,
+    /// Every wire's value.
+    pub(crate) wires: Vec<F64>,
     consts: HashMap<u64, Src>,
     /// The constants `g^w`, `g^w + 1` of a factor of weight `w` ([`Gb::int_from_bits`]).
     factors: HashMap<i128, (Src, Src)>,
+    /// The constant `r / (1 + r)²`, the roots `{1, r} / (1 + r)` and `1 + r` of a wire of weight `w`, `r = g^w`
+    /// ([`Gb::int_wires`]).
+    roots: HashMap<i128, (Src, [F64; 2], F64)>,
     /// The squares `σ_i(y)` made so far of a cell `y`.
     squares: HashMap<u32, Vec<Src>>,
     /// Rows by what they are for ([`Gb::section`]).
@@ -88,8 +95,10 @@ impl Gb {
         Self {
             builder: record.then(|| Builder::with_capacity(rows)),
             vals,
+            wires: Vec::new(),
             consts: HashMap::new(),
             factors: HashMap::new(),
+            roots: HashMap::new(),
             squares: HashMap::new(),
             sections: Vec::new(),
             section: (String::new(), PUBLIC_ROWS),
@@ -110,7 +119,7 @@ impl Gb {
     }
 
     pub fn val(&self, s: Src) -> F64 {
-        read_k(&self.vals, s)
+        read_k(&self.vals, &self.wires, s)
     }
 
     fn push(&mut self, value: F64) -> Src {
@@ -137,6 +146,15 @@ impl Gb {
             b.cell();
         }
         self.push(v)
+    }
+
+    /// A wire holding `v`: the rows reading it must pin it.
+    pub fn wire(&mut self, v: F64) -> Src {
+        if let Some(b) = &mut self.builder {
+            b.wire();
+        }
+        self.wires.push(v);
+        Src::Wire(self.wires.len() as u32 - 1)
     }
 
     /// Asserts `a = b` (one cycle of the wiring); the witness must satisfy it.
@@ -291,6 +309,36 @@ impl Gb {
         self.int_from_bits(&bits, (0..n).map(|i| unit << i), 0)
     }
 
+    /// Wires of `v ∈ [0, 2^n)` with weights `unit · 2^i`: the integer `unit · v`. Wire `i` is a root of
+    /// `u² + u = r / (1 + r)²`, `r = g^{unit 2^i}` (the row `(u, r / (1 + r)², u)`, its output asserted `0`), so
+    /// `u ∈ {1, r} / (1 + r)`: the cell is `Π u_i · Π (1 + r_i)`, two rows a bit.
+    pub fn int_wires(&mut self, v: i128, n: usize, unit: i128) -> Int {
+        assert!(unit > 0 && (0..1i128 << n).contains(&v), "{v} in {n} bits");
+        let mut cell = Src::One;
+        let mut denominator = F64::ONE;
+        for i in 0..n {
+            let w = unit << i;
+            let (c, roots, one_r) = match self.roots.get(&w) {
+                Some(&root) => root,
+                None => {
+                    let r = gexp(w);
+                    let inverse = (r + F64::ONE).inv();
+                    let root = (self.konst(r * inverse.square()), [inverse, r * inverse], r + F64::ONE);
+                    self.roots.insert(w, root);
+                    root
+                }
+            };
+            let u = self.wire(roots[((v >> i) & 1) as usize]);
+            let zero = self.row(u, c, u);
+            self.assert_eq(zero, Src::Zero);
+            cell = self.mul(cell, u);
+            denominator = denominator * one_r;
+        }
+        let restore = self.konst(denominator);
+        let cell = self.mul(cell, restore);
+        Int::checked(self, cell, unit * v, 0, unit * ((1 << n) - 1))
+    }
+
     pub fn add(&mut self, a: &Int, b: &Int) -> Int {
         let cell = self.mul(a.cell, b.cell);
         Int::checked(self, cell, a.val + b.val, a.lo + b.lo, a.hi + b.hi)
@@ -345,11 +393,26 @@ impl Gb {
         self.assert_int_eq(p, &sum);
     }
 
-    /// `p = t + q k`, `t ∈ [0, 2^tbits)` and `k ≥ 0` free bits: returns `t` (`p ≥ 0`).
-    pub fn reduce(&mut self, p: &Int, q: i128, tbits: usize) -> Int {
-        assert!(p.lo >= 0);
-        let t = self.int_bits(p.val.rem_euclid(q), tbits, 1);
-        self.assert_multiple(p, &t, q, p.hi / q);
+    /// `t ≡ ζ v (mod q)`, `t ∈ [0, 2^tbits)` from wires, for `ζ ≡ a / b` (`q` prime, `0 < b < q`, `v ≥ 0`):
+    /// `a v + q M = b t + q k` if `a > 0` (`M = ⌈b t_max / q⌉`), `|a| v + b t = q k` if `a < 0`, `k ≥ 0` from wires.
+    /// Either is `b t ≡ a v (mod q)`.
+    pub fn scale_reduce(&mut self, v: &Int, zeta: i64, (a, b): (i64, i64), q: i128, tbits: usize) -> Int {
+        let (zeta, a, b) = (zeta as i128, a as i128, b as i128);
+        assert!(
+            a != 0 && 0 < b && b < q && (b * zeta - a).rem_euclid(q) == 0,
+            "ζ ≡ a / b"
+        );
+        let t = self.int_wires((zeta * v.val).rem_euclid(q), tbits, 1);
+        let bt = self.scale(&t, b as u64);
+        let av = self.scale(v, a.unsigned_abs() as u64);
+        let (lhs, rhs) = if a > 0 {
+            (self.add_const(&av, q * ((b * t.hi + q - 1) / q)), bt)
+        } else {
+            (self.add(&av, &bt), Int::ZERO)
+        };
+        let k = self.int_wires((lhs.val - rhs.val) / q, bit_len((lhs.hi - rhs.lo) / q), q);
+        let sum = self.add(&rhs, &k);
+        self.assert_int_eq(&lhs, &sum);
         t
     }
 
@@ -375,6 +438,13 @@ impl Gb {
 }
 
 impl Int {
+    const ZERO: Self = Self {
+        cell: Src::One,
+        val: 0,
+        lo: 0,
+        hi: 0,
+    };
+
     /// The integer `val ∈ [lo, hi]` at `cell`, its bounds checked against `2^62`.
     fn checked(g: &Gb, cell: Src, val: i128, lo: i128, hi: i128) -> Self {
         assert!(lo <= val && val <= hi, "{val} in [{lo}, {hi}]");
@@ -384,10 +454,75 @@ impl Int {
     }
 }
 
-/// Every cell's value: the rows' values from a witness pass ([`Gb::vals`]), then the packing rows and the anchors
-/// evaluated over `K` (`Circuit::cells_from_outputs`).
-pub(crate) fn cells(circuit: &Circuit, mut vals: Vec<F64>) -> Vec<F64> {
+/// Every cell's value: the rows' and the wires' values from a witness pass ([`Gb::vals`], [`Gb::wires`]), then the
+/// packing rows and the anchors evaluated over `K` (`Circuit::cells_from_outputs`).
+pub(crate) fn cells(circuit: &Circuit, mut vals: Vec<F64>, wires: Vec<F64>) -> Vec<F64> {
     assert_eq!(circuit.packing.0, vals.len(), "the witness pass is the circuit's");
     vals.resize(circuit.rows.len(), F64::ZERO);
+    vals.extend(wires);
     circuit.cells_from_outputs(vals)
+}
+
+#[cfg(test)]
+mod tests {
+    use primitives::field::F64;
+    use quotient::circuit::{Src, WORD_BITS, gate_k};
+
+    use crate::circuit::fractions;
+    use crate::gadgets::{Gb, cells, gexp};
+    use crate::mldsa::{N, Q, zetas};
+
+    /// [`Gb::int_wires`] and [`Gb::scale_reduce`] against the integers, at the ends of their ranges and at
+    /// pseudo-random points (powers of `g`): the cells are `g^{unit v}` and `g^{ζ v mod q}` (every twiddle, `ζ v mod q`
+    /// at `0` and `q − 1`, `v` up to `2^28 − 1`), and the circuit holds on them. At each wire's row
+    /// `(u, r / (1 + r)², u)` the other root `u + 1` holds too, and `0` and `u + 2` do not.
+    #[test]
+    fn wire_gadgets_agree_with_integers() {
+        let q = Q as i128;
+        let random = |i: i128, bits: usize| gexp(i).0 as i128 & ((1 << bits) - 1);
+        let power = |x: i128, e: i128| {
+            (0..24)
+                .rev()
+                .fold(1, |acc, i| acc * acc % q * [1, x][(e >> i) as usize & 1] % q)
+        };
+        let mut g = Gb::new(true, 1 << 19);
+        for (n, unit) in [(1, 1), (23, 1), (16, q), (30, q)] {
+            for v in [0, 1, (1 << n) - 1, random(n as i128, n)] {
+                let x = g.int_wires(v, n, unit);
+                assert_eq!(g.val(x.cell), gexp(unit * v), "{v} in {n} bits of {unit}");
+            }
+        }
+        for m in 1..N {
+            let zeta = zetas()[m] as i128;
+            let top = (q - 1) * power(zeta, q - 2) % q;
+            for v in [0, top, (1 << 28) - 1, random(m as i128, 28)] {
+                let v = g.int_bits(v, 28, 1);
+                let t = g.scale_reduce(&v, zetas()[m], fractions()[m], q, 23);
+                assert_eq!(g.val(t.cell), gexp(zeta * v.val % q), "ζ_{m} {}", v.val);
+            }
+        }
+        let circuit = g.finish(19, &std::array::from_fn(|_| vec![Src::Zero; WORD_BITS]));
+        let cells = cells(&circuit, g.vals, g.wires);
+        let gate = |r: usize| gate_k(cells[4 * r], cells[4 * r + 1], cells[4 * r + 2]);
+        assert!(
+            (0..circuit.rows.len()).all(|r| gate(r) == cells[4 * r + 3]),
+            "a gate fails"
+        );
+        assert!(
+            (0..cells.len()).all(|i| cells[circuit.sigma[i] as usize] == cells[i]),
+            "a copy fails"
+        );
+        let roots: Vec<usize> = (0..circuit.rows.len())
+            .filter(|&r| matches!(circuit.rows[r].x, Src::Wire(_)) && circuit.rows[r].x == circuit.rows[r].c)
+            .collect();
+        assert_eq!(roots.len(), circuit.wires);
+        for r in roots {
+            let at = |u: F64| gate_k(u, cells[4 * r + 1], u);
+            assert_eq!(at(cells[4 * r] + F64::ONE), F64::ZERO, "the other root");
+            assert!(
+                at(F64::ZERO) != F64::ZERO && at(cells[4 * r] + F64(2)) != F64::ZERO,
+                "off the roots"
+            );
+        }
+    }
 }

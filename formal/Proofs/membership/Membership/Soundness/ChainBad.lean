@@ -29,7 +29,7 @@ from one rate answer, past the 40-byte digest: its bad answers are rate blocks (
 `PcsUse.Rate.freshRate_le`), `t` in its bad set or `r` in its, at most `(b₃ + b₄) · listW · listT · 2^896`
 (`card_wideBad_le`, by `PcsUse.Rate.card_chals_le`).
 
-All of it is stated at a chain kit (`ChainKit`: the statement a label names, `W`'s shape), v5g's `memKit` and v5p's
+All of it is stated at a chain kit (`ChainKit`: the statement a label names and both shapes), v5g's `memKit` and v5p's
 `Plain.Soundness.plainKit`.
 -/
 
@@ -69,25 +69,23 @@ noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest
     Set (Vector K (2 ^ shape.n)) :=
   PcsUse.Words.survOf shape (Rpm.lookupEval H) r
 
-/-- **`T`'s words under a root**: at most `listT`. -/
-theorem survOf_T (H : Evals) (r : Digest320) :
-    (survOf shapeT H r).Finite ∧ (survOf shapeT H r).ncard ≤ Security.Membership.listT :=
-  PcsUse.Words.survOf_facts shapeT _ r
-
 /-! ## What the chain's bad answers depend on -/
 
 /-- **A chain kit**: what the chain's bad answers depend on of the protocol (v5g's `memKit`, v5p's
-`Plain.Soundness.plainKit`): the statement its label names and `W`'s shape (`T`'s is `shapeT`, `2^28` words, in
-both). -/
+`Plain.Soundness.plainKit`): the statement its label names and the shapes of `W` and `T`. -/
 structure ChainKit where
   stOfLabel : Bytes → Statement
   shapeW : Spec.LeanPcs.Shape
+  shapeT : Spec.LeanPcs.Shape
 
 /-- `W`'s words at a kit's shape. -/
 abbrev ChainKit.WWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeW.n)
 
-/-- **v5g's chain kit**: its label's statement (`stOfLabel`), `W`'s `2^26` words. -/
-def memKit : ChainKit := ⟨stOfLabel, shapeW⟩
+/-- `T`'s words at a kit's shape. -/
+abbrev ChainKit.TWords (c : ChainKit) : Type := Vector K (2 ^ c.shapeT.n)
+
+/-- **v5g's chain kit**: its label's statement (`stOfLabel`), `W`'s `2^26` words and `T`'s `2^28`. -/
+def memKit : ChainKit := ⟨stOfLabel, shapeW, shapeT⟩
 
 variable (kit : ChainKit)
 
@@ -100,8 +98,8 @@ theorem survOf_W (H : Evals) (r : Digest320) :
 
 section Bad
 
-variable (bad₁ : Statement → kit.WWords → E → Prop) (bad₂ : Statement → kit.WWords → E → TWords → E → Prop)
-  (bad₃t bad₃r : Statement → kit.WWords → E → TWords → E → List E → E → Prop)
+variable (bad₁ : Statement → kit.WWords → E → Prop) (bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop)
+  (bad₃t bad₃r : Statement → kit.WWords → E → kit.TWords → E → List E → E → Prop)
 
 /-- **What came before a chain message**, as far as `H` says: the statement, `W`'s root, `α`, `T`'s root, `s` and the
 stream. -/
@@ -143,7 +141,7 @@ def BadA (H : Evals) (x : Bytes) (c : E) : Prop :=
 /-- `s` in its bad set. -/
 def BadS (H : Evals) (x : Bytes) (c : E) : Prop :=
   x.length = 80 ∧ ∃ k, ctxS kit H x = some k ∧
-    ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf shapeT H k.rT, bad₂ k.st W k.α T c
+    ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf kit.shapeT H k.rT, bad₂ k.st W k.α T c
 
 /-- **A chain message's challenge in its bad set**: `α`'s or `s`'s. -/
 def ChalBad (H : Evals) (x : Bytes) (c : E) : Prop :=
@@ -154,7 +152,7 @@ def chainBad : BadSet := fun H m d ↦ ChalBad kit bad₁ bad₂ H m.dropLast (c
 
 /-- `t` or `r` of the last step in its bad set, given the context `k`: `t` the rate's challenge 0, `r` its 1. -/
 def BadTR (H : Evals) (k : Ctx) (a : PcsUse.Rate.RateAns) : Prop :=
-  ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf shapeT H k.rT,
+  ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf kit.shapeT H k.rT,
     bad₃t k.st W k.α T k.s k.stream (PcsUse.Rate.chalAtRate a 0) ∨
       bad₃r k.st W k.α T k.s k.stream (PcsUse.Rate.chalAtRate a 1)
 
@@ -171,7 +169,7 @@ end Bad
 def rootBad : BadSet := fun H m d ↦ (∃ p ∈ H, rootAt p.1.dropLast = some d) ∨ rootAt m.dropLast = some d
 
 /-- **The transcript's bad answers** (on digests; the last step's are `wideBad`'s). -/
-def allBad (bad₁ : Statement → kit.WWords → E → Prop) (bad₂ : Statement → kit.WWords → E → TWords → E → Prop) :
+def allBad (bad₁ : Statement → kit.WWords → E → Prop) (bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop) :
     BadSet := fun H m d ↦
   chainBad kit bad₁ bad₂ H m d ∨ PcsUse.stableBad H m d ∨ rootBad H m d ∨ stateBad H m d
 
@@ -181,8 +179,8 @@ open Classical
 
 section Count
 
-variable {bad₁ : Statement → kit.WWords → E → Prop} {bad₂ : Statement → kit.WWords → E → TWords → E → Prop}
-  {bad₃t bad₃r : Statement → kit.WWords → E → TWords → E → List E → E → Prop} {b₁ b₂ b₃ b₄ : ℕ}
+variable {bad₁ : Statement → kit.WWords → E → Prop} {bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop}
+  {bad₃t bad₃r : Statement → kit.WWords → E → kit.TWords → E → List E → E → Prop} {b₁ b₂ b₃ b₄ : ℕ}
   (h₁ : ∀ st W, (Finset.univ.filter (bad₁ st W)).card ≤ b₁)
   (h₂ : ∀ st W α T, (Finset.univ.filter (bad₂ st W α T)).card ≤ b₂)
   (h₃ : ∀ st W α T s stream, (Finset.univ.filter (bad₃t st W α T s stream)).card ≤ b₃)
@@ -203,21 +201,21 @@ theorem card_badA (H : Evals) (x : Bytes) : (Finset.univ.filter (BadA kit bad₁
   exact hc
 
 /-- A round after both roots: at most `listW · listT` times its bad values. -/
-theorem card_two_roots {H : Evals} {rW rT : Digest320} {B : kit.WWords → TWords → E → Prop} {b : ℕ}
+theorem card_two_roots {H : Evals} {rW rT : Digest320} {B : kit.WWords → kit.TWords → E → Prop} {b : ℕ}
     (hB : ∀ W T, (Finset.univ.filter (B W T)).card ≤ b) :
-    (Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H rW, ∃ T ∈ survOf shapeT H rT, B W T c).card ≤
+    (Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H rW, ∃ T ∈ survOf kit.shapeT H rT, B W T c).card ≤
       listW * (listT * b) := by
   obtain ⟨hfW, hnW⟩ := survOf_W kit H rW
-  obtain ⟨hfT, hnT⟩ := survOf_T H rT
-  exact card_exists_le _ hfW hnW (fun W c ↦ ∃ T ∈ survOf shapeT H rT, B W T c) fun W ↦
-    by convert card_exists_le _ hfT hnT (fun T ↦ B W T) fun T ↦ hB W T
+  obtain ⟨hfT, hnT⟩ := PcsUse.Words.survOf_facts kit.shapeT (Rpm.lookupEval H) rT
+  exact card_exists_le _ hfW hnW (fun W c ↦ ∃ T ∈ survOf kit.shapeT H rT, B W T c) fun W ↦
+    by convert card_exists_le _ hfT (n := listT) hnT (fun T ↦ B W T) fun T ↦ hB W T
 
 include h₂ in
 theorem card_badS (H : Evals) (x : Bytes) : (Finset.univ.filter (BadS kit bad₂ H x)).card ≤ listW * (listT * b₂) := by
   rcases hk : ctxS kit H x with _ | k
   · rw [card_filter_false fun c ⟨_, k', hk', _⟩ ↦ by rw [hk] at hk'; cases hk']
     exact Nat.zero_le _
-  refine (card_filter_mono (q := fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf shapeT H k.rT,
+  refine (card_filter_mono (q := fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf kit.shapeT H k.rT,
       bad₂ k.st W k.α T c) fun c ⟨_, k', hk', hc⟩ ↦ ?_).trans (card_two_roots kit fun W T ↦ h₂ _ W _ T)
   rw [hk] at hk'
   cases hk'
@@ -259,9 +257,9 @@ theorem card_wideBad_le (L : PcsUse.Rate.RateEvals) (m : Bytes) :
   rcases hk : ctxT kit H m.dropLast with _ | k
   · rw [card_filter_false fun a ⟨_, _, k', hk', _⟩ ↦ by rw [hk] at hk'; cases hk']
     exact Nat.zero_le _
-  set St : Finset E := Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf shapeT H k.rT,
+  set St : Finset E := Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf kit.shapeT H k.rT,
     bad₃t k.st W k.α T k.s k.stream c
-  set Sr : Finset E := Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf shapeT H k.rT,
+  set Sr : Finset E := Finset.univ.filter fun c ↦ ∃ W ∈ survOf kit.shapeW H k.rW, ∃ T ∈ survOf kit.shapeT H k.rT,
     bad₃r k.st W k.α T k.s k.stream c
   have hSt : St.card ≤ listW * (listT * b₃) := card_two_roots kit fun W T ↦ h₃ _ W _ T _ _
   have hSr : Sr.card ≤ listW * (listT * b₄) := card_two_roots kit fun W T ↦ h₄ _ W _ T _ _
@@ -307,8 +305,8 @@ theorem card_rootBad_le (H : Evals) (m : Bytes) : (Finset.univ.filter (rootBad H
 
 section All
 
-variable {bad₁ : Statement → kit.WWords → E → Prop} {bad₂ : Statement → kit.WWords → E → TWords → E → Prop} {b₁ b₂ : ℕ}
-  (h₁ : ∀ st W, (Finset.univ.filter (bad₁ st W)).card ≤ b₁)
+variable {bad₁ : Statement → kit.WWords → E → Prop} {bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop}
+  {b₁ b₂ : ℕ} (h₁ : ∀ st W, (Finset.univ.filter (bad₁ st W)).card ≤ b₁)
   (h₂ : ∀ st W α T, (Finset.univ.filter (bad₂ st W α T)).card ≤ b₂)
 
 include h₁ h₂ in

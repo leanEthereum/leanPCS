@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from `Security/Membership.lean` (membership
--- v5g's knowledge-soundness statement), for v5p at `2^23` rows and any circuit.
+-- v5g's knowledge-soundness statement), for v5p at `2^22` rows and any circuit.
 module
 
 public import Security.Membership
@@ -9,7 +9,7 @@ public import Spec.Plain.Circuit
 /-!
 # v5p's knowledge-soundness statement
 
-In the random-permutation model (`Security/Rpm.lean`), for v5p (`Spec.Plain`) at `2^23` rows and **any circuit** of
+In the random-permutation model (`Security/Rpm.lean`), for v5p (`Spec.Plain`) at `2^22` rows and **any circuit** of
 membership's gate, given by its padded wiring `σ`: its PIOP contract run in a proof frame (`Security.Frame`), the
 circuit's index committed honestly by leanPCS over the permutation (`setup σ`), every sponge call of the game (the
 transcript's chain, domain byte `0x02`; leanPCS's trees and the frame's `pcs_statement`, SHAKE256-320) a call of the
@@ -18,8 +18,8 @@ cells holding every gate, every copy and the pins at the statement's words.
 
 **Knowledge soundness** (`KnowledgeSoundness σ`): a straight-line extractor reads the statement, the frame and the
 queries the setup and the adversary made, and finds satisfying cells whenever the frame is accepted, but with
-probability `ksBound Q`, a sum of named terms (membership's, at v5p's sizes: `W` and the index `2^25` words, `T`
-`2^28`, `2^25` cells). No running time is asked of the extractor.
+probability `ksBound Q`, a sum of named terms (membership's, at v5p's sizes: `W` and the index `2^24` words, `T`
+`2^27`, `2^24` cells). No running time is asked of the extractor.
 
 The adversary, the frame and the outcome are membership's types (`Security.Membership.Adversary`, `Outcome`); the
 statement a frame names is membership's (`statementOf`: its `msg`, its key); so are the bound's sizes that do not
@@ -55,7 +55,7 @@ def accepts (index : Spec.LeanPcs.Commitment) (attempt : Frame.Attempt) : Rpm.Co
   Frame.frameAccepts (piop index) Frame.idealPcsStatement attempt.data attempt.openings
 
 /-- **A deployed index commitment is the circuit's honest one**: leanPCS's commitment with Keccak-f[1600] of the
-words the game's setup commits (`plainIndexWords σ`, `2^25` words). The theorems are in the model, where the setup
+words the game's setup commits (`plainIndexWords σ`, `2^24` words). The theorems are in the model, where the setup
 commits honestly; a deployment's constant `c` is the game's when this holds (an evaluated fact, as membership's
 `Security.Contracts.MembershipIndexIsDeployed`). -/
 def IndexIsDeployed (c : Spec.LeanPcs.Commitment) : Prop :=
@@ -93,22 +93,22 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (outcome : Outcome) : Prop 
 
 /-! ### The knowledge-soundness bound, term by term -/
 
-/-- **The setup's calls**: the index's honest commitment (leanPCS's `commitCost` at its `2^25` words). -/
-def setupCalls : Nat := 5 * 2 ^ 20
+/-- **The setup's calls**: the index's honest commitment (leanPCS's `commitCost` at its `2^24` words). -/
+def setupCalls : Nat := 5 * 2 ^ 19
 
 /-- **The game's calls** at `Q` calls of the adversary: the setup's, the adversary's, the frame check's (membership's
 `checkCalls`). -/
 def gameCalls (Q : Nat) : Nat := setupCalls + Q + checkCalls
 
-/-- **The index's honest opening's calls** (leanPCS's `openCost` at `2^25` words), charged only in the reduction that
+/-- **The index's honest opening's calls** (leanPCS's `openCost` at `2^24` words), charged only in the reduction that
 extracts the index's words from its commitment. -/
-def indexOpenCalls : Nat := 1278051003
+def indexOpenCalls : Nat := 1276560045
 
-/-- **`α`'s bad values**: `E1 = 2 · 2^25 + d + 4 ≤ 3 · 2^25 + 4` (`2^25` cells). -/
-def badAlpha : Nat := 3 * 2 ^ 25 + 4
+/-- **`α`'s bad values**: `E1 = 2 · 2^24 + d + 4 ≤ 3 · 2^24 + 4` (`2^24` cells). -/
+def badAlpha : Nat := 3 * 2 ^ 24 + 4
 
-/-- **`s`'s bad values**: the identity's degree `D2 = 4 n' = 2^26`. -/
-def badS : Nat := 2 ^ 26
+/-- **`s`'s bad values**: the identity's degree `D2 = 4 n' = 2^25`. -/
+def badS : Nat := 2 ^ 25
 
 /-- **The bad challenges of one chain message**, each round's bad values times its commitments' words (`t`'s and `r`'s
 bad values, `badT` and `badR`, and the words `listW`, `listT`, membership's). -/
@@ -129,10 +129,10 @@ def openingsTerm (Q : Nat) : Rat :=
   3 * Security.LeanPcs.extractionBound (setupCalls + Q + (2 ^ 9 + 3 * (2 ^ 15 - 2)))
 
 /-- **The index's words extracted from its honest commitment**: leanPCS's completeness and extraction of an honest
-opening at a uniform point, and Schwartz–Zippel at `2^25` words. -/
+opening at a uniform point, and Schwartz–Zippel at `2^24` words. -/
 def indexTerm (Q : Nat) : Rat :=
   Security.LeanPcs.completenessBound Q + Security.LeanPcs.extractionBound (setupCalls + Q + indexOpenCalls) +
-    25 / 2 ^ 192
+    24 / 2 ^ 192
 
 /-- **The permutation's model**: capacity collisions, in the chain's and the frame's games, and the lazy sampling (the
 last chain step's rate answer's included). -/

@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! One ML-DSA-87 verification proof (`docs/mldsa.md`): the circuit for OpenSSL's key (`2^23` rows), the plain variant
+//! One ML-DSA-87 verification proof (`docs/mldsa.md`): the circuit for OpenSSL's key (`2^22` rows), the plain variant
 //! of membership's prover on it (v5p, no zero knowledge), its three openings, and the verifier; timed stage by stage,
 //! with the sizes and the peak memory. `bench.sh` reads its lines `prover total` and `peak memory`.
 //!
