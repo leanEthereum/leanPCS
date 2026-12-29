@@ -12,7 +12,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   `pcs_statement(c_1, …, c_k) = h40("leanPCS-statement", h40("leanPCS-claim", c_1) ‖ … ‖ h40("leanPCS-claim", c_k) ‖ k)`,
   the count `k` one byte, `h40(tag, x)` SHAKE256-320 of `tag32 ‖ x`, `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 64`
   (`evm_link::wire`; leanVM's: a node of its aggregation verifies at most 64 raw openings, `RAW_PCS_WEIGHT` 12,500 of
-  800,000, as in leanVM `80f9566a`). The PCS gas is a flat 5,000 a proof frame.
+  800,000). The PCS gas is a flat 5,000 a proof frame.
 - **leanPCS** is leanVM's 160-bit plain PCS: SHAKE256-320 trees, 40-byte roots, its opening's level 0 in the
   unique-decoding regime so that a root binds one table and a commitment is its root alone (no out-of-domain answer;
   [`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
