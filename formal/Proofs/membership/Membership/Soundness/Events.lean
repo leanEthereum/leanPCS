@@ -93,7 +93,7 @@ theorem view_of_accepted {o : TraceOutcome} (h : o.accepted = true) :
   simp [TraceOutcome.view, hi, hin, hst, hr, hc]
 
 /-- **The openings' claims and their statement**: an accepted traced outcome's frame statement is the
-`pcs_statement` of its openings' claims, and its openings number one to sixteen. -/
+`pcs_statement` of its openings' claims, and its openings number one to 64. -/
 theorem checked_of_accepted {o : TraceOutcome} (h : o.accepted = true) {v : View} (hv : o.view = some v) :
     ∃ verdicts computed, v.reads.checked = some (verdicts, computed) ∧ computed = v.statement ∧
       1 ≤ (o.attempt.openings.map Prod.fst).length ∧ verdicts.all id = true := by

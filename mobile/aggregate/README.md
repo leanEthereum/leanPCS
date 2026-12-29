@@ -18,7 +18,7 @@ leanPCS statements is valid. The transaction carries a frame; its PIOP contract 
   file's statement with its `statement` (byte-equal: the contracts' statement is the one leanVM attests), proves
   every file's statement in one node of `aggregation::aggregate` (no signatures, no children), verifies the proof,
   and prints its size and Keccak-256, the time (the setup apart, the median of the warm proofs after a cold one) and
-  the peak resident memory. A node takes at most 16 openings (`RAW_PCS_WEIGHT`). The proof is the same in every
+  the peak resident memory. A node takes at most 64 openings (`RAW_PCS_WEIGHT`). The proof is the same in every
   memory mode. Its guest is leanVM `6a633f64`'s but for `h40`, SHAKE256-320 since 2026-12-25, and leanPCS's commitment
   without an out-of-domain answer since 2026-12-28 (below), so its proofs are no longer leanVM's.
 

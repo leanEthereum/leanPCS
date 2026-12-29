@@ -128,6 +128,18 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     guest about 10–12% more cycles (`print_pcs_opening_costs`: level 0's 345 queries; the claim's part halves).
 
   The aggregate proofs attest the new statements.
+- **Statements of 64 claims, a node budget of 800,000** (2026-12-29, as leanVM `80f9566a`): `lean_pcs_verifier`'s
+  `MAX_CLAIMS_PER_STATEMENT` is 64 (from 16), and `aggregation`'s `NODE_BUDGET` 800,000 (from 200,000) with the same
+  weights, so a node takes 64 raw openings (`RAW_PCS_WEIGHT` 12,500, `PCS_MAX_OPENINGS` 64).
+  - the guest: `PCS_MAX_BLOCK_PAIRS` is a placeholder, the larger of a claim's block pairs at the most variables (3)
+    and a statement's at the most claims (`(33 + 40 · 64) // 136 // 2 = 9`): `pcs_absorb`'s chain held 3 pairs, a
+    statement of at most 26 claims;
+  - `aggregation`: the budget's tests at 800,000; the statements' tests at 64 claims; `PROTOCOL_VERSION` 18 (from 17),
+    the guest's Fiat–Shamir IV pinned anew.
+
+  Not ported from `80f9566a`: leanVM's `2^32` stack (`MAX_STACKED_LOG` 32, its WHIR table and the guest's exponent
+  widths). Here the stack stays at `2^30`, so a node near the budget may not fit a stack: the prover then refuses it.
+
 - **Removed: what this repository does not reach** (2026-12-21; what the aggregation needs is back since 2026-12-23,
   above):
   - `bench_harness` prints its trace tree's percentages with its own `pretty_f64` (`src/trace.rs`), not `isa`'s;

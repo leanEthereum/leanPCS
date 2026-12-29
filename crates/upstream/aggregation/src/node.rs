@@ -28,14 +28,14 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F192;
 use std::sync::{Mutex, PoisonError};
 
-/// The weight of a raw leanPCS opening in a node's size budget: a sixteenth of it, so that a statement of the most
+/// The weight of a raw leanPCS opening in a node's size budget: a sixty-fourth of it, so that a statement of the most
 /// claims fits one node. The test `print_pcs_opening_costs` prints what an opening of each size takes of the guest's
 /// run.
 pub const RAW_PCS_WEIGHT: usize = 12_500;
 const _: () = assert!(RAW_PCS_WEIGHT * lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT <= NODE_BUDGET);
 
 /// The most a node weighs.
-pub(super) const NODE_BUDGET: usize = 200_000;
+pub(super) const NODE_BUDGET: usize = 800_000;
 
 /// The most raw leanPCS openings of a node, which the budget admits and the guest checks (`PCS_MAX_OPENINGS`).
 pub(super) const MAX_RAW_PCS_OPENINGS: usize = NODE_BUDGET / RAW_PCS_WEIGHT;
@@ -59,8 +59,8 @@ thread_local! {
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
 ///   higher gives smaller proof size but slower proving time.
-/// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, [`RAW_PCS_WEIGHT`] a raw leanPCS opening (so at most 16 of them), `1` a child's claim of any
+/// - The node weighs at most `800000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
+///   leanSPHINCS claim, [`RAW_PCS_WEIGHT`] a raw leanPCS opening (so at most 64 of them), `1` a child's claim of any
 ///   list.
 ///
 /// Calls run one at a time: a second waits for the first. Of several signatures on one claim, or several lists of
@@ -136,7 +136,7 @@ pub fn aggregate(
     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
     // Every statement's size is checked before any is hashed.
     if !(raw_lean_pcs.iter()).all(|openings| (1..=MAX_CLAIMS_PER_STATEMENT).contains(&openings.len())) {
-        return Err(AggregateError::InvalidInput("a leanPCS statement takes 1 to 16 claims"));
+        return Err(AggregateError::InvalidInput("a leanPCS statement takes 1 to 64 claims"));
     }
     let mut raw_lean_pcs: Vec<_> = (raw_lean_pcs.into_iter())
         .map(|openings| {

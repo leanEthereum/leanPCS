@@ -19,7 +19,7 @@
 //!
 //! A node also takes leanPCS statements, each of an ordered list of claims with their openings, and publishes them
 //! in one more list, with its own region of slots. A raw statement's check verifies the opening of each of its claims
-//! and writes the statement of the bytes it verified into the slot it covers. A node's raw statements hold at most 16
+//! and writes the statement of the bytes it verified into the slot it covers. A node's raw statements hold at most 64
 //! claims in all.
 //!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
@@ -69,10 +69,10 @@ pub use guest::unified_guest;
 pub use node::{RAW_PCS_WEIGHT, aggregate};
 pub use proof::AggregateProof;
 
-/// The most children of a node. [`aggregate`]'s size budget admits fewer.
+/// The most children of a node.
 pub const MAX_RECURSIONS: usize = 32;
 
 /// Bumped when old proofs or signatures stop verifying.
-pub const PROTOCOL_VERSION: u32 = 17;
+pub const PROTOCOL_VERSION: u32 = 18;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};

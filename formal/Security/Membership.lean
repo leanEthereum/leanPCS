@@ -129,8 +129,9 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (outcome : Outcome) : Prop 
 def setupCalls : Nat := 5 * 2 ^ 19
 
 /-- **The frame check's calls**, of a frame that could be accepted: the chain's `5` (one a hash, two the last step's),
-two `pcs_statement`s' `2^8` each, sixteen openings' `2^15 − 2` each. -/
-def checkCalls : Nat := 5 + 2 ^ 8 + 16 * (2 ^ 15 - 2) + 2 ^ 8
+the contract's `pcs_statement` of its three claims, `2^8`, at most `MAX_PCS_CLAIMS_PER_STATEMENT = 64` openings'
+`2^15 − 2` each, and the block's `pcs_statement` of them, `2^9`. -/
+def checkCalls : Nat := 5 + 2 ^ 8 + 64 * (2 ^ 15 - 2) + 2 ^ 9
 
 /-- **The game's calls** at `Q` calls of the adversary: the setup's, the adversary's, the frame check's. -/
 def gameCalls (Q : Nat) : Nat := setupCalls + Q + checkCalls

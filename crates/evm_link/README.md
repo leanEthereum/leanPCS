@@ -2,7 +2,7 @@
 # evm_link
 
 Compiles a recorded verifier graph to straight-line EVM code and assembles it into one contract (`front`, `assemble`).
-`wire`: the EIP draft's PCS claim encoding and `pcs_statement` (`MAX_PCS_CLAIMS_PER_STATEMENT = 16`; `h40` is
+`wire`: the EIP draft's PCS claim encoding and `pcs_statement` (`MAX_PCS_CLAIMS_PER_STATEMENT = 64`; `h40` is
 SHAKE256-320, which contracts compute with `sponge` on EIP-8563's `KECCAKF1600`); `chain`: the PIOPs' Fiat–Shamir chain,
 SHAKE256's sponge with the domain byte `0x02` (in contracts `sponge::Sponge::with_domain`); `frame`: the leanPCS proof
 frame, the block's check and the frame's gas. With the feature `machine`, the EVM the contracts run on in tests: revm

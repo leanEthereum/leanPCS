@@ -252,11 +252,11 @@ def OpeningsBrokenOut (out : Security.Recursion.Outcome) : Prop :=
     ¬ PcsUse.ClaimExtracted LeanPcs.pcsExtractor out.log op.1
 
 /-- **The openings' bound**: an accepted frame with one of its last three openings not extracted, at most
-`3 · extractionBound (2^41 + Q + 2^6 + 16 · verifierCallBound)`. -/
+`3 · extractionBound (2^41 + Q + 2^6 + 64 · verifierCallBound)`. -/
 theorem Pr_openingsBroken_le {fold : Fold} {d : Spec.Recursion.Deployment} (h : ∀ st, Shaped fold (instanceAt d st))
     (program : Spec.KeccakVm.Program) (adversary : Adversary) {Q : ℕ} (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (OpeningsBroken d) ≤
-      3 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) := by
+      3 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 64 * LeanPcs.verifierCallBound)) := by
   have e1 := Pr_traced h program adversary fun t ↦ OpeningsBrokenOut (t.outcome d)
   have e2 := Pr_experiment d program adversary OpeningsBrokenOut
   rw [experiment_frame, PcsUse.Pr_run_map] at e2

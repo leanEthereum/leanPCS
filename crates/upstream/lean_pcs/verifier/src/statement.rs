@@ -3,7 +3,7 @@
 use crate::PcsClaim;
 
 /// The most claims in a statement.
-pub const MAX_CLAIMS_PER_STATEMENT: usize = 16;
+pub const MAX_CLAIMS_PER_STATEMENT: usize = 64;
 
 /// The bytes of a [`Statement`].
 pub const STATEMENT_BYTES: usize = 40;

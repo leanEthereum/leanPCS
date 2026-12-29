@@ -17,7 +17,7 @@ public import LeanPcs.Natural
 The traced experiment (`experimentT`) is the setup's record, the adversary's record, then the frame check
 (`experimentT_eq`, the shape of `PcsUse.recordedSeq`). Its events that need an accepted frame are no likelier than
 in the **capped experiment** (`experimentC`, `Pr_capped`), which verifies the openings only when the frame could be
-accepted: at most sixteen claims, each well-formed, so its calls are bounded (`Chals.lean`, `experimentC_cost`).
+accepted: at most 64 claims, each well-formed, so its calls are bounded (`Chals.lean`, `experimentC_cost`).
 -/
 
 @[expose] public section
@@ -104,6 +104,33 @@ theorem pcsStatement_cost (claims : List Bytes) (hk : claims.length ≤ 16) (hl 
     rw [this, hhs.1]
     omega
   · have : claims.length * 7 ≤ 16 * 7 := Nat.mul_le_mul_right _ hk
+    omega
+
+/-- **`pcs_statement` of at most `MAX_PCS_CLAIMS_PER_STATEMENT = 64` claims of at most `858` bytes makes at most
+`2^9` calls**: each claim's hash `7`, the statement's `20` (`33 + 40 · 64` bytes after the tag). -/
+theorem pcsStatement_cost_max (claims : List Bytes) (hk : claims.length ≤ Spec.Frame.maxPcsClaimsPerStatement)
+    (hl : ∀ c ∈ claims, c.length ≤ 858) :
+    (Spec.Frame.pcsStatementWith Rpm.queryPermutation claims).QueryCostAtMost Rpm.permutationCallCost (2 ^ 9) := by
+  unfold Spec.Frame.maxPcsClaimsPerStatement at hk
+  unfold Spec.Frame.pcsStatementWith
+  have hc : ∀ c ∈ claims, (Spec.Frame.claimHashWith Rpm.queryPermutation c).QueryCostAtMost
+      Rpm.permutationCallCost 7 := fun c hc ↦ by
+    refine h40_cost _ _ (n := 890) ?_
+    rw [List.length_append, Spec.Frame.tag32_length]
+    have := hl c hc
+    omega
+  have ha : Always (claims.mapM (Spec.Frame.claimHashWith Rpm.queryPermutation)) fun hs ↦
+      hs.length = claims.length ∧ ∀ h ∈ hs, h.length = 40 :=
+    always_mapM _ (fun c ↦ always_h40 _ _) claims
+  refine cost_mono (cost_bind_always (b := 20) (cost_mapM _ claims hc) ha fun hs hhs ↦ ?_) ?_
+  · unfold Spec.Frame.statementOfHashesWith Spec.Frame.statementInput
+    refine h40_cost _ _ (n := 2593) ?_
+    rw [List.length_append, List.length_append, Spec.Frame.tag32_length, List.length_flatten, List.length_singleton]
+    have : (hs.map List.length).sum = hs.length * 40 := by
+      rw [List.map_congr_left (g := fun _ ↦ 40) hhs.2, List.map_const', List.sum_replicate, smul_eq_mul]
+    rw [this, hhs.1]
+    omega
+  · have : claims.length * 7 ≤ 64 * 7 := Nat.mul_le_mul_right _ hk
     omega
 
 /-! ## The traced experiment's parts -/

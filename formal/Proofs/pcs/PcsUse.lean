@@ -43,7 +43,7 @@ random-permutation model (`Security.Rpm.Comp`, `Security.Rpm.Pr`), generic in th
   commitment from the game's log, but with probability `k · extractionBound (Q + Qpre + m · 2^15)`, the indices at
   most `m`; claims on one commitment read one set of words;
 * `PcsUse.Frame`: **a frame accepted, its openings extracted** (`frame_extracted_lt`, the first `k`;
-  `frame_extracted_last`, the last `k`, at most 16 claims);
+  `frame_extracted_last`, the last `k`, at most 64 claims);
 * `PcsUse.Fs`: **fresh answers** (`fresh_le`): at some query of a recorded game's transcript a message gets its first
   hash answer in a bad set of at most `b` digests of the evaluations before it, or a changed answer, with probability
   at most `Q · b / 2^320 + Q² / 2^508`: the Fiat–Shamir challenges of the transcript's evaluations;

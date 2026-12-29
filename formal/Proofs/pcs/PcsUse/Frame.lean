@@ -15,8 +15,8 @@ opened have the statement the PIOP contract returned.
   words leanPCS's extractor reads under its commitment from the game's log, with probability at most
   `k · extractionBound (Q + Qpiop + m · verifierCallBound)`, the claims' indices at most `m`
   (`frame_extracted_idx`): `frameAccepts` is a game with openings (`frameAccepts_eq`, `PcsUse.Multi`). The first
-  `k` claims (`frame_extracted_lt`, `m = k`), or the last `k` (`frame_extracted_last`, `m = 16`: an accepted frame
-  opens at most `MAX_PCS_CLAIMS_PER_STATEMENT = 16` claims).
+  `k` claims (`frame_extracted_lt`, `m = k`), or the last `k` (`frame_extracted_last`, `m = 64`: an accepted frame
+  opens at most `MAX_PCS_CLAIMS_PER_STATEMENT = 64` claims).
 -/
 
 @[expose] public section
@@ -236,8 +236,8 @@ theorem frameVerdict_length {data : Bytes} {openings : List (Bytes × Bytes)} {r
 /-- **A frame accepted, its last `k` openings extracted.** A game of at most `Q` calls whose contract makes at
 most `Qpiop`: the frame is accepted while one of its last `k` opened claims does not hold of the words leanPCS's
 extractor reads under its commitment from the game's log, with probability at most
-`k · extractionBound (Q + Qpiop + 16 · verifierCallBound)`: `frame_extracted_idx` at the indices
-`len − 1 − j`, `j < k`, below `16` since an accepted frame opens at most `16` claims (`frameVerdict_length`). -/
+`k · extractionBound (Q + Qpiop + 64 · verifierCallBound)`: `frame_extracted_idx` at the indices
+`len − 1 − j`, `j < k`, below `64` since an accepted frame opens at most `64` claims (`frameVerdict_length`). -/
 theorem frame_extracted_last (k : ℕ) {Q Qpiop : ℕ} (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
     (hpiop : ∀ a input, (piop a input).QueryCostAtMost Rpm.permutationCallCost Qpiop) :
     Rpm.Pr (Rpm.run (frameExperiment game piop pcsStatementOf attempt))

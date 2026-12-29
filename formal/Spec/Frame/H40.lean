@@ -24,7 +24,7 @@ def h40Bytes : Nat := 40
 def tagBytes : Nat := 32
 
 /-- The EIP draft's `MAX_PCS_CLAIMS_PER_STATEMENT`. -/
-def maxPcsClaimsPerStatement : Nat := 16
+def maxPcsClaimsPerStatement : Nat := 64
 
 /-- The tag of a claim's hash (`CLAIM_TAG`). -/
 def claimTag : Bytes := ascii "leanPCS-claim"

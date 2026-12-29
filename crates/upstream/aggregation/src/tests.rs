@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (17, "17107198ce7fbbc11d0b7a317f3e69941a3ba18c985f95e104a0de59866ce81d"),
+        (18, "ff17cb92cfcdb9223c33eb225e7bc7037a373ebba72a086e22034d0fcfc3f321"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -2867,16 +2867,16 @@ fn size_budget_weighs_each_input() {
     };
     let one = prove(&[], std::slice::from_ref(&xmss), &[]);
     let two = prove(&[], std::slice::from_ref(&xmss), std::slice::from_ref(&sphincs));
-    assert!(!refused(&[], x(12_500), vec![], 0) && refused(&[], x(12_501), vec![], 0));
-    assert!(!refused(&[], [x(12_500), x(1)].concat(), vec![], 0));
-    assert!(!refused(&[], vec![], s(2_000), 0) && refused(&[], vec![], s(2_001), 0));
-    assert!(!refused(&[], x(10_900), vec![], 32) && refused(&[], x(10_901), vec![], 32));
+    assert!(!refused(&[], x(50_000), vec![], 0) && refused(&[], x(50_001), vec![], 0));
+    assert!(!refused(&[], [x(50_000), x(1)].concat(), vec![], 0));
+    assert!(!refused(&[], vec![], s(8_000), 0) && refused(&[], vec![], s(8_001), 0));
+    assert!(!refused(&[], x(48_400), vec![], 32) && refused(&[], x(48_401), vec![], 32));
     let mut children = vec![two.clone(); 24];
-    assert!(!refused(&children, x(197), vec![], 0) && refused(&children, x(198), vec![], 0));
+    assert!(!refused(&children, x(37_697), vec![], 0) && refused(&children, x(37_698), vec![], 0));
     children.fill(one);
-    assert!(!refused(&children, x(186), s(2), 0));
+    assert!(!refused(&children, x(37_686), s(2), 0));
     children[0] = two;
-    assert!(refused(&children, x(186), s(2), 0));
+    assert!(refused(&children, x(37_686), s(2), 0));
 }
 
 /// A proof's bytes truncated, extended, with a bit flipped or replaced by random bytes never verify, nor panic.
@@ -3423,7 +3423,7 @@ fn verify_refuses_repeated_or_unsorted_statements() {
 #[test]
 fn size_budget_weighs_each_raw_opening() {
     let (claim, _) = crate::pcs_openings_cache::pcs_opening(16);
-    // `n` openings in statements of 16 claims at most, all distinct. None is verified before the refusal, so their
+    // `n` openings in statements of 64 claims at most, all distinct. None is verified before the refusal, so their
     // proofs are left empty.
     let statements = |n: usize| -> Vec<Vec<(PcsClaim, Vec<u8>)>> {
         let claims: Vec<_> = (0..n as u64)
@@ -3446,7 +3446,7 @@ fn size_budget_weighs_each_raw_opening() {
     let within = Some(AggregateError::InvalidInput(
         "a requested claim is not covered by the inputs",
     ));
-    let most = 200_000 / RAW_PCS_WEIGHT;
+    let most = 800_000 / RAW_PCS_WEIGHT;
     assert_eq!(refused(statements(most)), within);
     assert_eq!(refused(statements(most + 1)), over);
     let mut twice = statements(most);
@@ -3512,13 +3512,13 @@ fn a_statement_of_six_claims() {
     attests(&openings(0..6));
 }
 
-/// Statements of every size, 1 to 16 claims of `2^16` words, and of claims of 17 to 19 variables (both parities of
+/// Statements of every size, 1 to 64 claims of `2^16` words, and of claims of 17 to 19 variables (both parities of
 /// `n` and of the claim's whole blocks).
 #[test]
 #[ignore]
 fn statements_of_every_size() {
-    let claims = openings(0..16);
-    for k in 1..=16 {
+    let claims = openings(0..64);
+    for k in 1..=64 {
         attests(&claims[..k]);
     }
     for n in [17, 18, 19] {
@@ -3529,7 +3529,7 @@ fn statements_of_every_size() {
 /// The statement of the claims of `openings`.
 fn statement_of(openings: &[(PcsClaim, Vec<u8>)]) -> LeanPcsStatement {
     let claims: Vec<PcsClaim> = openings.iter().map(|(claim, _)| claim.clone()).collect();
-    lean_pcs_verifier::statement(&claims).expect("1 to 16 claims")
+    lean_pcs_verifier::statement(&claims).expect("1 to 64 claims")
 }
 
 fn sorted(mut statements: Vec<LeanPcsStatement>) -> Vec<LeanPcsStatement> {
@@ -3597,14 +3597,14 @@ fn aggregate_lean_pcs_statements() {
 fn invalid_lean_pcs_statements_are_refused() {
     let claim = openings(0..1);
     let refused = |raw| aggregate_pcs(&[], vec![raw], OutputClaims::All).err();
-    let bad_size = Some(AggregateError::InvalidInput("a leanPCS statement takes 1 to 16 claims"));
+    let bad_size = Some(AggregateError::InvalidInput("a leanPCS statement takes 1 to 64 claims"));
     assert_eq!(refused(vec![]), bad_size);
-    assert_eq!(refused(vec![claim[0].clone(); 17]), bad_size);
-    // Two statements of 16 and 9 openings weigh past the budget.
+    assert_eq!(refused(vec![claim[0].clone(); 65]), bad_size);
+    // Two statements of 64 and 9 openings weigh past the budget.
     assert_eq!(
         aggregate_pcs(
             &[],
-            vec![vec![claim[0].clone(); 16], vec![claim[0].clone(); 9]],
+            vec![vec![claim[0].clone(); 64], vec![claim[0].clone(); 9]],
             OutputClaims::All
         )
         .err(),
@@ -3630,17 +3630,17 @@ fn forged_lean_pcs_hints_are_rejected() {
 }
 
 /// The guest refuses a node whose raw statements hold more claims than the size budget admits, which `aggregate`
-/// refuses first: here a statement of 16 claims and one of 1, past the budget's check.
+/// refuses first: here a statement of 64 claims and one of 1, past the budget's check.
 #[test]
 fn the_guest_refuses_too_many_raw_openings() {
     let opening = openings(0..1).remove(0);
-    let statements = vec![vec![opening.clone(); 16], vec![opening]];
+    let statements = vec![vec![opening.clone(); 64], vec![opening]];
     assert_eq!(
         aggregate_pcs(&[], statements.clone(), OutputClaims::All).err(),
         Some(AggregateError::InvalidInput("the node exceeds the size budget"))
     );
     super::node::OVER_BUDGET.with(|over| over.set(true));
-    let refused = refusal(aggregate_pcs(&[], statements, OutputClaims::All), "17 raw openings");
+    let refused = refusal(aggregate_pcs(&[], statements, OutputClaims::All), "65 raw openings");
     assert_refused_at(
         &refused,
         "main",
@@ -4184,7 +4184,7 @@ fn pcs_statement_is_the_native_statement() {
     let mut rng = StdRng::seed_from_u64(22);
     for k in 1..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT {
         let claims: Vec<PcsClaim> = (0..k).map(|_| random_pcs_claim(&mut rng, 16)).collect();
-        let statement = lanes(&lean_pcs_verifier::statement(&claims).expect("1 to 16 claims"));
+        let statement = lanes(&lean_pcs_verifier::statement(&claims).expect("1 to 64 claims"));
         let y = F192::new(0, 1, 0);
         let want = [
             statement[0] + statement[1] * y,
@@ -4262,14 +4262,14 @@ fn forged_lean_pcs_sizes_are_rejected() {
     }
 }
 
-/// The guest refuses a statement's claim count outside 1 to 16, and another count than that of the claims it is given:
+/// The guest refuses a statement's claim count outside 1 to 64, and another count than that of the claims it is given:
 /// one claim fewer, or one more with its own witness.
 #[test]
 fn forged_lean_pcs_counts_are_rejected() {
     let claims = two_sizes();
     let forge = |last: F192| -> Forgery { Box::new(move |hints| hints.entry_mut("pcs_claims", 0)[0] = last) };
     // The hint is g^(count - 1).
-    for last in [count(16), count(17), count(1000), F192::ZERO, F192::new(0, 1, 0)] {
+    for last in [count(64), count(65), count(1000), F192::ZERO, F192::new(0, 1, 0)] {
         let refused = pcs_forgery_refusal(&claims, &format!("the count {last:?}"), forge(last));
         assert_refused_at(
             &refused,
@@ -4309,7 +4309,7 @@ fn lean_pcs_claims_of_three_sizes_aggregate() {
 
 /// A statement of the most claims, of mixed small sizes, aggregates and verifies.
 #[test]
-#[ignore = "a node of 16 openings, slow to prove"]
+#[ignore = "a node of 64 openings, slow to prove"]
 fn the_most_lean_pcs_claims_of_mixed_sizes_aggregate() {
     let claims: Vec<_> = (0..lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT)
         .map(|i| crate::pcs_openings_cache::pcs_opening(16 + i % 4))

@@ -16,7 +16,7 @@ state (`plainLabel`), then the state with `W`'s root (`α`, the new state's last
 (`s`), and one wide step with the five revealed values' bytes (`t` and `r`, the rate's bytes `16 .. 40` and
 `40 .. 64`). So it makes at most `5` calls (`chalsWith_cost`: messages of `132`, `80`, `80` and `160` bytes); the
 PIOP contract at most `2^9` (`piop_cost`: the challenges, then `pcs_statement` of claims of `25`, `25`, `28`
-coordinates); the capped frame check at most `checkCalls` (`acceptsC_cost`: sixteen openings' and two
+coordinates); the capped frame check at most `checkCalls` (`acceptsC_cost`: 64 openings' and two
 `pcs_statement`s' calls besides); the capped experiment at most `gameCalls Q` (`experimentC_cost`).
 -/
 
@@ -30,7 +30,7 @@ open PcsUse.Chain (cost_bind cost_bind_always cost_mono cost_pure cost_map cost_
 
 open Spec Spec.Membership Spec.Field Spec.Keccak LeanPcs.Protocol Spec.Plain
 open Membership.Soundness (chalsBody chainState_cost_le chainRate_cost_le always_chainState length_halvesRoot
-  length_iv pcsStatement_cost)
+  length_iv pcsStatement_cost pcsStatement_cost_max)
 open Plain.Model (gameCalls)
 open Security.Membership (checkCalls)
 
@@ -143,8 +143,8 @@ theorem piop_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
       obtain ⟨h3, hl⟩ := claimBytesOf_facts h
       exact cost_map _ (pcsStatement_cost claims (by omega) hl)
 
-/-- **The frame check of a frame that could be accepted makes at most `checkCalls` calls**: the chain's `5`, two
-`pcs_statement`s' `2^8` each, sixteen openings' `verifierCallBound` each. -/
+/-- **The frame check of a frame that could be accepted makes at most `checkCalls` calls**: the chain's `5`, the
+returned `pcs_statement`'s `2^8` and the block's `2^9`, 64 openings' `verifierCallBound` each. -/
 theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt) :
     (acceptsC index attempt).QueryCostAtMost Rpm.permutationCallCost checkCalls := by
   unfold acceptsC
@@ -166,7 +166,7 @@ theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Fram
       · simp at this
     unfold acceptsT
     split
-    · refine cost_mono (cost_bind (b := 2 ^ 8 + (16 * LeanPcs.verifierCallBound + 2 ^ 8)) (chalsWith_cost _ _)
+    · refine cost_mono (cost_bind (b := 2 ^ 8 + (64 * LeanPcs.verifierCallBound + 2 ^ 9)) (chalsWith_cost _ _)
         fun o ↦ ?_) (by unfold checkCalls LeanPcs.verifierCallBound; norm_num)
       rcases o with _ | chals
       · exact trivial
@@ -179,12 +179,11 @@ theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Fram
           split
           · refine cost_bind ?_ fun _ ↦ ?_
             · refine cost_mono (cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _ _) ?_
-              have h16 : attempt.openings.length ≤ 16 := by
+              have h64 : attempt.openings.length ≤ 64 := by
                 simpa [Spec.Frame.maxPcsClaimsPerStatement] using hk
-              exact Nat.mul_le_mul_right _ h16
-            · rw [← Nat.add_zero (2 ^ 8)]
-              refine cost_bind (pcsStatement_cost _ (by simpa [Spec.Frame.maxPcsClaimsPerStatement] using hk) hl)
-                fun _ ↦ cost_pure _ 0
+              exact Nat.mul_le_mul_right _ h64
+            · rw [← Nat.add_zero (2 ^ 9)]
+              refine cost_bind (pcsStatement_cost_max _ (by simpa using hk) hl) fun _ ↦ cost_pure _ 0
           · exact trivial
     · exact trivial
   · exact trivial

@@ -53,18 +53,18 @@ structure Needs (fold : Fold) (bad : BadSets) : Prop where
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **The three bounds add up below `pi2Bound`**: the setup's constant `2^-119` within the openings' share of the
-`2^42` calls (their `2^41 + 2^20` calls at `3 / 2^160` leave `3 · (2^41 − 2^20) / 2^160 ≥ 2^41 / 2^160`). -/
+`2^42` calls (their `2^41 + 2^22` calls at `3 / 2^160` leave `3 · (2^41 − 2^22) / 2^160 ≥ 2^41 / 2^160`). -/
 theorem bounds_le (fold : Fold) (Q : Nat) :
-    3 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) + setupBound Q +
+    3 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 64 * LeanPcs.verifierCallBound)) + setupBound Q +
       chainBound Q ≤ pi2Bound fold Q := by
   have hr := roundError_ge fold
   have hq : (0 : Rat) ≤ Q := Nat.cast_nonneg _
   set A : Rat := (Q : Rat) + 2 ^ 42 with hA
   have hA0 : (0 : Rat) ≤ A := by rw [hA]; positivity
-  have hE : 3 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) +
+  have hE : 3 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 64 * LeanPcs.verifierCallBound)) +
       1 / 2 ^ 119 ≤ 3 * A / 2 ^ 160 + 3 * A ^ 2 / 2 ^ 319 := by
     unfold Security.LeanPcs.extractionBound LeanPcs.verifierCallBound
-    set Y : Rat := ((2 ^ 41 + Q + (2 ^ 6 + 16 * (2 ^ 15 - 2)) : Nat) : Rat) + 2 ^ 15 with hY
+    set Y : Rat := ((2 ^ 41 + Q + (2 ^ 6 + 64 * (2 ^ 15 - 2)) : Nat) : Rat) + 2 ^ 15 with hY
     have hY0 : 0 ≤ Y := by rw [hY]; positivity
     have hYA : 3 * Y + 2 ^ 41 ≤ 3 * A := by rw [hY, hA]; push_cast; norm_num; linarith
     have hY2 : 3 * Y ^ 2 ≤ 3 * A ^ 2 := by

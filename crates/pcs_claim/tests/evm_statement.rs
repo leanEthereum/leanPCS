@@ -134,7 +134,7 @@ fn the_contracts_statement_is_pcs_statement() {
     assert_eq!(c.hash(), claim_hash(&c.encode()));
 }
 
-/// Every count of claims, 1 to 16 (6 is the recursion's: `33 + 40 k = 273` bytes, two blocks and the count), each
+/// Every count of claims, 1 to 64 (6 is the recursion's: `33 + 40 k = 273` bytes, two blocks and the count), each
 /// statement SHAKE256-320 of `tag32 || hashes || k` computed directly, the contract's with every claim computed and
 /// with the first half given in calldata.
 #[test]

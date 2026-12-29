@@ -1087,6 +1087,13 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     for k in 1..=pcs::MAX_CLAIMS_PER_STATEMENT {
         assert!((32 + 40 * k + 1) % 136 != 0, "a statement of {k} claims");
     }
+    // The most pairs of whole blocks `pcs_absorb` chains: a claim's hash, `tag32 || claim`, at the most variables, or a
+    // statement's, `tag32 || hashes || k`, at the most claims (9 pairs at 64 claims, past a claim's 3).
+    let pairs = |bytes: usize| bytes / 136 / 2;
+    let claim_pairs = pairs(32 + pcs::claim_len(pcs::MAX_VARIABLES));
+    assert_eq!(claim_pairs, (98 + 24 * pcs::MAX_VARIABLES) / 272);
+    let statement_pairs = pairs(32 + 40 * pcs::MAX_CLAIMS_PER_STATEMENT + 1);
+    ph.set("PCS_MAX_BLOCK_PAIRS", claim_pairs.max(statement_pairs));
 }
 
 /// Both signature schemes' addresses and dispatch tables.

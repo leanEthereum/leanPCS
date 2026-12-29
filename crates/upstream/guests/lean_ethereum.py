@@ -674,8 +674,9 @@ PCS_PAIRS_CAP = PCS_ELEMS_CAP // 2                  # element pairs, a loop iter
 PCS_STMT_CELLS = 5 * PCS_MAX_CLAIMS // 2            # the whole cells of a statement's claim hashes
 # The cells of a claim's hashed message: the tag's two, then the claim's, (8 + 3 n) // 2 + 1 of them.
 PCS_MSG_CELLS = 2 + (8 + 3 * PCS_MAX_VARIABLES) // 2 + 1
-# The most block pairs of a claim's hashes and of a statement's, the state records of their chain, and the tails.
-PCS_MAX_BLOCK_PAIRS = (98 + 24 * PCS_MAX_VARIABLES) // 272
+# The most block pairs of a claim's hashes and of a statement's (the larger of the two, `lean_pcs_claim_placeholders`),
+# the state records of their chain, and the tails.
+PCS_MAX_BLOCK_PAIRS = PCS_MAX_BLOCK_PAIRS_PLACEHOLDER
 PCS_CHAIN_CELLS = KECCAK_STATE * (PCS_MAX_BLOCK_PAIRS + 1)
 PCS_TAILS = 18
 
