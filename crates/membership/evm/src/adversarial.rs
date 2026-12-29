@@ -11,16 +11,23 @@ use std::collections::BTreeMap;
 
 use evm_link::machine::{Chain, FIELD_MUL_GAS, KECCAKF1600_GAS, Outcome};
 use evm_link::op::FIELD_MUL;
+use pcs_claim::element_bytes;
 use primitives::field::F192;
+use quotient::circuit::{PUBLIC_ROWS, PUBLIC_WORDS};
+use quotient::domain::point;
 use quotient::opening::Commitment;
-use quotient::scalar::VerifyError;
+use quotient::scalar::{Channel, Stream, VerifyError};
 use quotient::statement::Statement;
-use quotient::transcript::{Proof, TranscriptError, halves_root, root_halves};
-use quotient::v5z::verifier::{stream, verify};
+use quotient::transcript::{Proof, STATE_BYTES, TranscriptError, VerifierChain, halves_root, root_halves};
+use quotient::v5z::circuit::pins;
+use quotient::v5z::verifier::{Reduced, iv, reduce_with, stream, verify};
+use quotient::v5z::{NAME, Variant};
 use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::Address;
 
-use crate::codegen::{PIOP_KEY_AT, PIOP_KEY_BYTES, ROOT_BYTES, SCALAR_BYTES, TRANSCRIPT};
+use crate::codegen::{Ending, PIOP_KEY_AT, PIOP_KEY_BYTES, ROOT_BYTES, SCALAR_BYTES, TRANSCRIPT, Word, compile};
+use crate::contract::Recorder;
+use crate::record::{Node, Sym, record};
 use crate::v5z::{INPUT_LEN, claims_contract, contract, decode, input, parse, statement};
 
 /// The sizes of circuit the contract takes.
@@ -199,8 +206,114 @@ fn bit_flips_agree() {
     }
 }
 
+const GIVEN_AT: Address = Address::with_last_byte(0xc3);
+
+/// A channel whose challenges are given, not drawn: the statement and the stream read from `reads`.
+struct Given<C, S> {
+    reads: C,
+    challenges: std::vec::IntoIter<S>,
+}
+
+impl<S, C: Channel<S>> Channel<S> for Given<C, S> {
+    fn statement(&mut self) -> [S; PUBLIC_WORDS] {
+        self.reads.statement()
+    }
+
+    fn next_root(&mut self) -> Result<[S; 2], TranscriptError> {
+        self.reads.next_root()
+    }
+
+    fn next(&mut self) -> Result<S, TranscriptError> {
+        self.reads.next()
+    }
+
+    fn sample(&mut self) -> S {
+        self.challenges.next().expect("a challenge")
+    }
+
+    fn sample_wide(&mut self, count: usize) -> Vec<S> {
+        self.challenges.by_ref().take(count).collect()
+    }
+
+    fn finish(&mut self) -> Result<(), TranscriptError> {
+        self.reads.finish()
+    }
+}
+
+/// What a reduction leaves, in the claims contract's order: the roots, then each claim's point and value.
+fn words<S: Copy>(reduced: &Reduced<S>) -> Vec<S> {
+    let claims = [&reduced.witness, &reduced.wiring, &reduced.copy];
+    let claims = claims
+        .into_iter()
+        .flat_map(|(point, value)| point.iter().chain([value]));
+    reduced.roots.iter().flatten().chain(claims).copied().collect()
+}
+
+/// The claims contract with the challenges `α, s, t, r` read after the input, 24 bytes each: it returns [`words`].
+fn given_contract(variant: Variant, index: &Commitment, log_rows: usize) -> Vec<u8> {
+    let (reduced, graph) = record(|| {
+        let challenges = (0..4).map(|k| {
+            let offset = (INPUT_LEN + SCALAR_BYTES * k) as u16;
+            Sym::new(Node::Calldata {
+                offset,
+                len: SCALAR_BYTES as u8,
+            })
+        });
+        let challenges = challenges.collect::<Vec<_>>().into_iter();
+        let mut given = Given {
+            reads: Recorder::new(),
+            challenges,
+        };
+        reduce_with(variant, &mut given, log_rows).expect("a supported size")
+    });
+    let outputs: Vec<Word> = words(&reduced).iter().map(|sym| Word::Node(sym.0)).collect();
+    compile(
+        NAME,
+        &iv(index),
+        &graph,
+        &outputs,
+        &Ending::Return,
+        INPUT_LEN + 4 * SCALAR_BYTES,
+    )
+    .code
+}
+
+/// The Rust verifier and [`given_contract`] at the challenges `α, s, t, r` on `data`: the same words, or both reject.
+/// The Rust verifier's outcome.
+fn agree_at(
+    variant: Variant,
+    codes: &Chain,
+    data: &[u8],
+    log_rows: usize,
+    challenges: [F192; 4],
+) -> Result<(), VerifyError> {
+    let (statement_, proof) = parse(data);
+    let reads = Stream {
+        chain: VerifierChain::new([0; STATE_BYTES], &proof),
+        statement: statement_,
+    };
+    let mut given = Given {
+        reads,
+        challenges: challenges.to_vec().into_iter(),
+    };
+    let rust = reduce_with(variant, &mut given, log_rows).map(|reduced| words(&reduced));
+    // A word is an element's 24 bytes after 8 zero bytes.
+    let expected: Option<Vec<u8>> = (rust.as_ref().ok()).map(|words| {
+        words
+            .iter()
+            .flat_map(|&x| [[0; 8].as_slice(), &element_bytes(x)].concat())
+            .collect()
+    });
+    let calldata = [data, &challenges.map(element_bytes).concat()].concat();
+    assert_eq!(call(codes, GIVEN_AT, &calldata).output, expected, "{challenges:?}");
+    rust.map(|_| ())
+}
+
 /// The one rejection a prover can reach without grinding a hash: both contracts revert where the Rust verifier
-/// finds a zero denominator; one bit off, both agree with it again.
+/// finds a zero denominator; one bit off, both agree with it again. At given challenges ([`agree_at`]), each other
+/// factor of the nonzero check, `Z'(s) = 0` (`s` in the domain: `0`, a pin or another point), `1 + ζ = 0` and
+/// `1 + t + s = 0`, makes both reject, in both variants; the random challenges each starts from, both accept with the
+/// same claims.
 /// No other test reaches the contract's nonzero check: with it compiled out (`ISZERO` and its jump replaced by a
 /// `POP`), every other test of the crate passes.
 #[test]
@@ -221,6 +334,30 @@ fn degenerate_proofs_revert() {
             // `next_u`'s last byte: the scalar the prover chose to make the denominator vanish.
             near[NEXT_U_AT + 23] ^= 1;
             assert!(agree(&index, log_rows, &codes, &near));
+        }
+    }
+    let sizes =
+        |variant: Variant| (*LOG_ROWS.start()..=variant.max_log_rows()).map(move |log_rows| (variant, log_rows));
+    for (variant, log_rows) in [Variant::Zk, Variant::Plain].into_iter().flat_map(sizes) {
+        let h = log_rows + 1;
+        let mut codes = Chain::default();
+        codes.install(GIVEN_AT, &given_contract(variant, &random_index(&mut rng), log_rows));
+        let data = random_input(&mut rng);
+        let [alpha, s, t, r] = std::array::from_fn(|_| rng.random::<F192>());
+        assert_eq!(agree_at(variant, &codes, &data, log_rows, [alpha, s, t, r]), Ok(()));
+        let in_domain = F192::from(point(rng.random_range(1..1 << h)));
+        let pin = F192::from(pins().0[rng.random_range(0..PUBLIC_ROWS)]);
+        // `Y` has trace 0 in `GF(8)`, so `Z'(1 + Y) = Y^(4^h)` and `ζ = (1 + Y) Y^(4^h) = 1` when `h ≡ 1 (mod 3)`.
+        let unit_zeta = (h % 3 == 1).then_some(F192::ONE + F192::Y);
+        let cases = [F192::ZERO, in_domain, pin]
+            .into_iter()
+            .chain(unit_zeta)
+            .map(|s| [alpha, s, t, r]);
+        for challenges in cases.chain([[alpha, s, F192::ONE + s, r]]) {
+            assert_eq!(
+                agree_at(variant, &codes, &data, log_rows, challenges),
+                Err(VerifyError::Degenerate)
+            );
         }
     }
 }

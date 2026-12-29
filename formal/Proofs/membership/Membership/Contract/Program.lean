@@ -14,7 +14,7 @@ recorder does on constants (`Base.Evm.add`, `Base.Evm.mul`, `frob`: constants fo
 operands ordered). The program is
 `reduceIds`. `reduceIds_eq` checks, by evaluation in the kernel, that it finds every node it asks for and that the
 points and values of the three claims the contract returns are, node for node, the program's; `checkId_eq`, that the
-node it requires nonzero is the program's `all · s · Z'(s)`. The constants are written out (`tauK`, `pinPointsK`, …);
+node it requires nonzero is the program's `all`. The constants are written out (`tauK`, `pinPointsK`, …);
 `Constants.lean` proves them the statement's.
 
 Nothing here is trusted: a node the program asks for and the graph lacks makes `reduceIds` `none` and
@@ -143,6 +143,16 @@ def backInv : Nat → List (Nat × Nat) → Option (List Nat)
     let tail ← backInv running' rest
     pure (inv :: tail)
 
+/-- The inverses down the `w` chain, from `top = 1/w_n`: `1/w_k = (1 + w_k) · 1/w_{k+1}`, `k = n - 1 … 0`. The
+result is `1/w_0 … 1/w_n`. -/
+def wInverseChain (one : Nat) (w : List Nat) : Nat → Nat → Option (List Nat)
+  | top, 0 => some [top]
+  | top, n + 1 => do
+    let ow ← add nodeIndex one (w.getD n 0)
+    let inv ← mul nodeIndex ow top
+    let rest ← wInverseChain one w inv n
+    pure (rest ++ [top])
+
 /-- What the first stage of `reduce` leaves: the `w` chain (`w_23 = Z'(s)`), `ζ = Z'(s) s`, `γ`, `D_u`, `D_v` and
 their product. -/
 structure StageA where
@@ -168,19 +178,17 @@ def stageA (L : Leaves) : Option StageA := do
   let dd ← mul nodeIndex du dv
   pure { w, zeta, gamma, du, dv, dd }
 
-/-- What the second stage leaves: the denominators, their prefix products, their product and the value required
+/-- What the second stage leaves: the denominators, their prefix products and their product, the value required
 nonzero. -/
 structure StageB where
   dens : List Nat
   pre : List Nat
   all : Nat
-  check : Nat
   deriving Repr, DecidableEq
 
-/-- `reduce`'s denominators (every `1 + w_k`, `k < 23`, `1 + ζ`, `ζ + D_u D_v`, every `s + p_k`, `1 + t + s`), their
-prefix products, and the value it requires nonzero, `all · s · Z'(s)`. -/
+/-- `reduce`'s denominators (`Z'(s)`, `1 + ζ`, `ζ + D_u D_v`, every `s + p_k`, `1 + t + s`), their prefix products,
+and their product `all`, the value it requires nonzero. -/
 def stageB (L : Leaves) (A : StageA) : Option StageB := do
-  let ws ← mapO (fun k ↦ add nodeIndex L.one (A.w.getD k 0)) (List.range 23)
   let oz ← add nodeIndex L.one A.zeta
   let zp ← add nodeIndex A.zeta A.dd
   let ps ← mapO (fun k ↦ do
@@ -188,12 +196,10 @@ def stageB (L : Leaves) (A : StageA) : Option StageB := do
       add nodeIndex L.sp p) (List.range 8)
   let ot ← add nodeIndex L.one L.tc
   let ots ← add nodeIndex ot L.sp
-  let dens := ws ++ [oz, zp] ++ ps ++ [ots]
+  let dens := [A.w.getD 23 0, oz, zp] ++ ps ++ [ots]
   let pre ← prefixes L.one dens
   let all := pre.getD dens.length 0
-  let as ← mul nodeIndex all L.sp
-  let check ← mul nodeIndex as (A.w.getD 23 0)
-  pure { dens, pre, all, check }
+  pure { dens, pre, all }
 
 /-- What `reduce` leaves, as indices: each claim's point and value. -/
 structure Out where
@@ -233,13 +239,16 @@ def stageC (L : Leaves) (A : StageA) (B : StageB) : Option Out := do
   let running ← inverse B.all
   let invsRev ← backInv running ((List.range dens.length).reverse.map fun i ↦ (B.pre.getD i 0, dens.getD i 0))
   let inverses := invsRev.reverse
-  let p ← mapO (fun k ↦ mul nodeIndex (w.getD k 0) (inverses.getD k 0)) (List.range h)
-  let zetaInverse := inverses.getD h 0
-  let copyInverse := inverses.getD (h + 1) 0
-  let pinInv (k : Nat) : Nat := inverses.getD (h + 2 + k) 0
-  let conicInverse := inverses.getD (h + 2 + 8) 0
-  let nRest ← foldO (fun acc k ↦ mul nodeIndex acc (inverses.getD k 0)) (inverses.getD 1 0) (List.range' 2 (h - 2))
-  let nAll ← mul nodeIndex nRest (inverses.getD 0 0)
+  let wInverses ← wInverseChain one w (inverses.getD 0 0) h
+  let p ← mapO (fun k ↦ do
+      let a ← add nodeIndex one (wInverses.getD k 0)
+      add nodeIndex a (wInverses.getD (k + 1) 0)) (List.range h)
+  let zetaInverse := inverses.getD 1 0
+  let copyInverse := inverses.getD 2 0
+  let pinInv (k : Nat) : Nat := inverses.getD (3 + k) 0
+  let conicInverse := inverses.getD (3 + 8) 0
+  let nRest ← mul nodeIndex (w.getD 1 0) (wInverses.getD h 0)
+  let nAll ← mul nodeIndex s (wInverses.getD h 0)
   -- the witness claim
   let ts ← add nodeIndex L.tc s
   let c0 ← mul nodeIndex ts conicInverse
@@ -311,7 +320,7 @@ def reduceIds : Option Out := do
 def checkId : Option Nat := do
   let A ← stageA leaves₀
   let B ← stageB leaves₀ A
-  pure B.check
+  pure B.all
 
 /-- The claims' points and values, as words. -/
 def outClaims (o : Out) : List (List Word × Word) :=

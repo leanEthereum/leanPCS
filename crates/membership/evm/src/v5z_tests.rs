@@ -153,10 +153,10 @@ fn the_frame_proves_the_statement() {
     let pcs = pcs_claims(index, &commitments, &claims);
     let data = frame_for(index, statement, proof);
     let gas = CHAIN.proof_frame_execution(&data).expect("a frame");
-    // The figures `AGENTS.md` quotes: 314 bytes of frame, `limits.execution` 15,687, 6,120 bytes of code.
+    // The figures `AGENTS.md` quotes: 314 bytes of frame, `limits.execution` 13,940, 5,529 bytes of code.
     assert_eq!(
         (data.len(), gas, contract(LOG_ROWS, index).code.len()),
-        (314, 15_687, 6_120)
+        (314, 13_940, 5_529)
     );
     let verified = CHAIN.leanpcs_verifier(&data, gas);
     assert!(verified.accepted);
@@ -403,8 +403,8 @@ fn v5z_bytecode_is_pinned() {
     assert_eq!(
         codes,
         [
-            "58f964f12a689263403c17e6ebcfe9125314a91d8534cbb20b5436e9f5590bbe",
-            "e576b631120ab84632082f296222222bf0eeb7a7dcf435b16e0ad2e2825b0204",
+            "b0d3b0200a4e1201787b56043836a102d69375a0701d334262da129ab73b45dd",
+            "867ffe39daa4975b5911ed9d8ca07bfb60f14642bb5368fe2d1f1e6a1e3b4c12",
         ]
     );
 }
