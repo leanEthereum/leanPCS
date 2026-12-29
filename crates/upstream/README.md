@@ -138,9 +138,12 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     the guest's Fiat–Shamir IV pinned anew.
 
   Not ported from `80f9566a`: leanVM's `2^32` stack (`MAX_STACKED_LOG` 32, its WHIR table and the guest's exponent
-  widths). Here the stack stays at `2^30`: a node of 64 openings of `2^16` to `2^19` words proves in it (the ignored
-  tests `the_most_lean_pcs_claims_of_mixed_sizes_aggregate` and `statements_of_every_size`, 31 GB on the EPYC); a node
-  at the budget of larger openings is untested, and the prover refuses one whose stack would pass `2^30`.
+  widths). Here the stack stays at `2^30`. It holds every leanPCS node within the budget: 64 openings of `2^32` words
+  commit 876M words (`2^29.71`; `a_statement_of_the_largest_openings_aggregates` with `PCS_N=32 PCS_K=64`, 104 GB on the
+  EPYC, with making the openings), 64 of `2^26` to `2^30` words 813M, 64 of `2^16` to `2^19` words prove in 31 GB.
+  It does not hold every raw-signature node within the budget: past about 29,000 leanXMSS signatures (its XOR table
+  past `2^23` rows) or 4,500 leanSPHINCS ones (its KECCAK table past `2^22`), where the budget admits 50,000 and 8,000,
+  the prover refuses the node (`ProvingFailed`, a stack of `2^31` words); 200,000 admitted 12,500 and 2,000, which fit.
 
 - **Removed: what this repository does not reach** (2026-12-21; what the aggregation needs is back since 2026-12-23,
   above):

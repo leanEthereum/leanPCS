@@ -2871,12 +2871,13 @@ fn size_budget_weighs_each_input() {
     assert!(!refused(&[], [x(50_000), x(1)].concat(), vec![], 0));
     assert!(!refused(&[], vec![], s(8_000), 0) && refused(&[], vec![], s(8_001), 0));
     assert!(!refused(&[], x(48_400), vec![], 32) && refused(&[], x(48_401), vec![], 32));
-    let mut children = vec![two.clone(); 24];
-    assert!(!refused(&children, x(37_697), vec![], 0) && refused(&children, x(37_698), vec![], 0));
+    // `MAX_RECURSIONS` children, which the budget admits with room to spare.
+    let mut children = vec![two.clone(); MAX_RECURSIONS];
+    assert!(!refused(&children, x(33_596), vec![], 0) && refused(&children, x(33_597), vec![], 0));
     children.fill(one);
-    assert!(!refused(&children, x(37_686), s(2), 0));
+    assert!(!refused(&children, x(33_573), s(4), 0));
     children[0] = two;
-    assert!(refused(&children, x(37_686), s(2), 0));
+    assert!(refused(&children, x(33_573), s(4), 0));
 }
 
 /// A proof's bytes truncated, extended, with a bit flipped or replaced by random bytes never verify, nor panic.
