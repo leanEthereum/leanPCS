@@ -155,6 +155,8 @@ its commitments and claims are leanPCS's.
   `machine`, the EVM the contracts run on in tests (revm with `FIELD_MUL` at 10 gas, EIP-8563's `KECCAKF1600` and a
   mock `LEANPCS_VERIFIER` in EIP-8141's pure context, exact gas); `sponge`, SHAKE256 in contract code on
   `KECCAKF1600`. Both contracts fit EIP-170.
+- `crates/leanvm_compat`: the benchmarks' statement files verified and aggregated by leanVM's own Rust binding
+  `lean-pq` at `80f9566a` (a workspace of its own).
 - `crates/prover_alloc`: the provers' global allocator (jemalloc, and on Linux one first-fit arena for allocations of
   at least 2 MiB; [`docs/prover.md`](docs/prover.md)).
 - `crates/upstream`: leanVM `10a632c8`'s crates, vendored in leanVM's layout (its README lists them and every change),
@@ -275,7 +277,8 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 - **leanPCS**: every opening byte-equal to `lean_pcs_prover`'s dense one and accepted by `lean_pcs_verifier`
   (`pcs_claim/tests/lean_pcs_reference.rs`; the deployed layouts' paths, `review_deployed_layouts.rs`); leanVM's own
   `lean_pcs` at `80f9566a` (a git dependency) gives the same claims, openings and statements and accepts ours
-  (`leanvm_compat.rs`; ignored, at the benchmarks' sizes and on their statement files).
+  (`leanvm_compat.rs`; ignored, at the benchmarks' sizes and on their statement files); leanVM's Rust binding
+  `lean-pq` verifies and aggregates the benchmarks' statement files (`crates/leanvm_compat`, its own workspace).
 - **Membership**: the statement's bytes against Python's `hashlib` (`statement_known_answer`) and the circuit's `h40`
   (`h40_matches`); a consumer in the test EVM rebuilding the real frame's claim from its stored root and its `y`
   (`a_consumer_recomputes_the_message`); the conic's binding, the pole condition (P5z) asserted by `Index::new`, the

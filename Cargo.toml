@@ -33,6 +33,8 @@ members = [
     "crates/upstream/prover/primitives",
     "crates/upstream/zkdsl_compiler",
 ]
+# leanVM's own Rust binding, in a workspace of its own (its README).
+exclude = ["crates/leanvm_compat"]
 resolver = "3"
 
 [workspace.package]

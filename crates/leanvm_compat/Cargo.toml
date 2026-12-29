@@ -1,0 +1,18 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+# A workspace of its own, outside the repository's (the root Cargo.toml excludes it): leanVM's Rust binding
+# `lean-pq` at 80f9566a, whose build fetches leanVM's compiled aggregation guest and installs jemalloc as the global
+# allocator, which the repository's provers must not link.
+[package]
+name = "leanvm_compat"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The benchmarks' leanPCS statements, verified and aggregated by leanVM's own Rust binding"
+
+[dependencies]
+lean-pq = { git = "https://github.com/leanEthereum/leanVM", rev = "80f9566a8cb9cfd6a6dbfd6e37da28bc520c2fd3" }
+
+[workspace]
+
+[profile.release]
+debug = false
