@@ -12,11 +12,8 @@
 //!    row, a port's fingerprint at a hole, its own value at a forward; eight rows at a time, one batched inversion per
 //!    run, `h_on_v`), in `Q`'s stack (in the zero slot `G`, until step 4); its sum is `c(α) = Σ_J F_J / (α + τ_J)`, its
 //!    top novel coefficient; `h`'s novel coefficients;
-//! 3. on the coset `D = β_{m+1} + V_{m+1}` (`2N` points, disjoint from `V_m`), one coset of `V_m` at a time: `w`, `h`
-//!    by transforms (`σ`, `κ` the setup's), the row's cells `w(x + ω_c)` (a coset of `V_r` stays in `D`), every pair's
-//!    indicator (one batched inversion per chunk of points), `P_v` (the internal groups' pushes as one quadratic form of
-//!    the cells, `Quadratic`; the ports' fingerprints), `q = (h D + w (α + σ) + (P_v + κ)(α + x)) / Z_V`, `D = (α +
-//!    x)(α + σ)`; its novel coefficients (degree below `2N`);
+//! 3. on the two cosets of `V_m` in `D = β_{m+1} + V_{m+1}`, the internal pushes in `K`; with linear ports only
+//!    the first coset needs the full quotient in `E` (see [`assemble`]);
 //! 4. the stack `Q`: `H = x h'` (`h' = h + c(α) L_0`, degree below `N`: `quotient::poly::mul_x`, which drops `x h`'s
 //!    coefficient `N`) and `q`'s two chunks, three limbs each, in sixteen slots of `N` words
 //!    (`verifier::QUOTIENT_SLOTS`, seven of them zero: `G` and limb code 3), committed;
@@ -61,13 +58,13 @@ fn copy_into(dst: &mut [F64], src: &[F64]) {
     parallel::chunks_mut(dst, RUN, |i, c| c.copy_from_slice(&src[i * RUN..][..c.len()]));
 }
 
-/// Each column's coefficients from its values on `offset + V`, the columns in a file mapping
+/// Each column's coefficients from its values on `offsets[c] + V`, the columns in a file mapping
 /// ([`Setup::map_files`]): one at a time through a buffer on the heap (copied in, transformed, copied back), so that
 /// the transform's passes run over anonymous memory and the file's pages are written once, not once a pass (a phone
 /// writes a mapping's dirty pages back to its storage, again after each pass that dirties them).
-fn coefficients_through_heap(cols: [&mut [F64]; 3], offset: F64) {
+fn coefficients_through_heap<const C: usize>(cols: &mut [&mut [F64]; C], offsets: [F64; C]) {
     let mut buffer = ntt::zeros(cols[0].len());
-    for col in cols {
+    for (col, offset) in cols.iter_mut().zip(offsets) {
         copy_into(&mut buffer, col);
         ntt::coefficients_cols(&mut [&mut buffer[..]], offset);
         copy_into(col, &buffer);
@@ -674,29 +671,56 @@ impl Compiled {
     }
 }
 
-/// `f(i, a_i, b_i, c_i)` for every chunk `i` of `chunk` words of the three slices, of the same length, in parallel.
-fn chunks_mut3<F>(a: &mut [F64], b: &mut [F64], c: &mut [F64], chunk: usize, f: F)
-where
-    F: Fn(usize, &mut [F64], &mut [F64], &mut [F64]) + Sync,
-{
-    assert!(
-        [b.len(), c.len()].iter().all(|&l| l == a.len()),
-        "chunks_mut3: slices differ in length"
-    );
-    parallel::map_reduce_chunks_mut(
-        [a, b, c],
-        [chunk; 3],
-        || (),
-        || (),
-        |(), (), i, [a, b, c]| f(i, a, b, c),
-        |(), ()| (),
-    );
+/// `f(i, c_i)` for every chunk `i` of `run` words of the columns `c`, of one length or empty (absent), in parallel.
+fn chunks<const C: usize>(cols: [&mut [F64]; C], run: usize, f: impl Fn(usize, [&mut [F64]; C]) + Sync) {
+    let len = cols.iter().map(|c| c.len()).max().unwrap_or(0);
+    assert!(cols.iter().all(|c| c.is_empty() || c.len() == len));
+    parallel::map_reduce_chunks_mut(cols, [run; C], || (), || (), |(), (), i, cols| f(i, cols), |(), ()| ());
 }
 
-/// `q`'s values on `D = β_{m+1} + V_{m+1}` (`extension_offset`), limb by limb, eight consecutive points at a time
-/// (`quotient::ntt`'s lanes: one carry-less product for eight), then its novel coefficients (degree below `2N`): `q =
-/// (h D + w (α + σ) + (P_v + κ)(α + x)) / Z_V`, `D = (α + x)(α + σ)`, `P_v = w + Σ_p I_p (E_p + w)` over every pair (the
-/// internal ones in `K`, the ports' fingerprints in `E`).
+/// Write `q = low + Z high` for `Z = Z_V`. The base pushes (including κ) are `P + Z (g₀ + Z g₁)`, with
+/// interpolants `p0, pa, pb` at `Z = 0, a, b`. Since `a + b = 1`, `g₁ = (pa + p0)/a + (pb + p0)/b`.
+/// With linear ports the rest of the numerator has degree below `2N`, so only `(α + x)(g₀ + Z g₁)`
+/// contributes to `high`. The top coefficient of `g₀` carries into `high[0]`. The first three columns
+/// hold `low + a high`.
+fn assemble([l0, l1, l2, pa, pb, p0]: [&mut [F64]; 6], alpha: F192, a: F64, [ia, ib]: [F64; 2]) {
+    // Only the first coefficient of each block of `x g₁` reads outside it (quotient::poly::mul_x).
+    let n = pa.len();
+    let run = n.min(4096);
+    let g1 = |i: usize| (pa[i] + p0[i]) * ia + (pb[i] + p0[i]) * ib;
+    assert_eq!(g1(n - 1), F64::ZERO);
+    let mut first = Vec::with_capacity(n / run);
+    first.push((pa[n - 1] + p0[n - 1]) * ia);
+    for j in (run..n).step_by(run) {
+        first.push(g1(j - 1) + g1(j + j.isolate_lowest_one() - 1));
+    }
+    chunks([l0, l1, l2, pa, pb, p0], run, |chunk, [l0, l1, l2, pa, pb, p0]| {
+        for i in (0..run).step_by(8) {
+            let t = Kx8::load(&p0[i..]);
+            let g = (Kx8::load(&pa[i..]) + t) * Kx8::splat(ia) + (Kx8::load(&pb[i..]) + t) * Kx8::splat(ib);
+            pa[i..i + 8].copy_from_slice(&lanes(g));
+        }
+        pb[0] = first[chunk];
+        for j in 1..run {
+            pb[j] = pa[j - 1] + pa[j + j.isolate_lowest_one() - 1];
+        }
+        for i in (0..run).step_by(8) {
+            let high = Ex8::splat(alpha).mul_k(Kx8::load(&pa[i..])) + Ex8::from_k(Kx8::load(&pb[i..]));
+            for ((lo, hi), h) in [(&mut *l0, &mut *pa), (&mut *l1, &mut *pb), (&mut *l2, &mut *p0)]
+                .into_iter()
+                .zip(high.limbs())
+            {
+                let low = Kx8::load(&lo[i..]) + h * Kx8::splat(a);
+                lo[i..i + 8].copy_from_slice(&lanes(low));
+                hi[i..i + 8].copy_from_slice(&lanes(h));
+            }
+        }
+    });
+}
+
+/// `q = (h D + w (α + σ) + (P_v + κ)(α + x)) / Z_V`, `D = (α + x)(α + σ)`, on the extension cosets.
+/// With linear ports, reuse the three high slots for the base pushes on each coset and on `V` (from `h_on_v`).
+/// A quadratic port can contribute to the high digit, so evaluate all three limbs of `q` on both cosets.
 #[allow(clippy::too_many_arguments)]
 fn quotient_on_extension(
     circuit: &Circuit,
@@ -796,12 +820,20 @@ fn quotient_on_extension(
         .map(|p| period <= run && r + p.log_rows >= log_run)
         .collect();
     // Pair `p`'s vectors in a chunk's table: from `at[p]`, `pv` of them if wide, else `run / 8`.
-    let mut at = Vec::with_capacity(spec.pairs.len());
-    let mut vectors = 0;
-    for &w in &wide {
-        at.push(vectors);
-        vectors += if w { pv } else { run / 8 };
-    }
+    // Put the port indicators at the end so the base-only coset skips their inversions.
+    let mut at = vec![0; wide.len()];
+    let mut count = 0;
+    let mut reserve = |pulls| {
+        for (p, pair) in circuit.pairs.iter().enumerate() {
+            if pair.pulls == pulls {
+                at[p] = count;
+                count += if wide[p] { pv } else { run / 8 };
+            }
+        }
+        count
+    };
+    let internal_vectors = reserve(true);
+    let vectors = reserve(false);
     let narrow = |members: &[usize]| -> Vec<usize> { members.iter().copied().filter(|&p| !wide[p]).collect() };
 
     let pairs: Vec<(usize, F64)> = spec.pairs.iter().map(|p| (p.log_rows, p.z)).collect();
@@ -828,6 +860,7 @@ fn quotient_on_extension(
     let has_wide: Vec<bool> = spec.groups.iter().map(|g| g.pairs.iter().any(|&p| wide[p])).collect();
     let internal_narrow: Vec<usize> = internal.iter().copied().filter(|&g| !groups[g].2.is_empty()).collect();
     let ports: Vec<usize> = (0..groups.len()).filter(|&g| !spec.groups[g].pulls).collect();
+    let split = ports.iter().all(|&g| spec.groups[g].formula.products.is_empty());
     let alpha8 = Ex8::splat(alpha);
     let alpha2 = Ex8::splat(alpha * alpha);
     let zero8 = Kx8::splat(F64::ZERO);
@@ -839,10 +872,7 @@ fn quotient_on_extension(
         .collect();
 
     assert!(l0.len() == big && l1.len() == big && l2.len() == big);
-    // One coset `offset + ω_(c N) + V_m = ω_((2 + c) N) + V_m` of `D` at a time: `w`'s and `h`'s values there (one
-    // transform of `N` each, from their coefficients, the four in the same dispatches, into buffers the cosets share),
-    // then the numerators on it.
-    // With `Memory::Low`, `σ`'s and `κ`'s values on each coset too, from their coefficients (`σ`'s kept on `D` in a
+    // With `Memory::Low`, `σ`'s and `κ`'s values on a coset from their coefficients (`σ`'s kept on `D` in a
     // file with `Setup::map_files`): the setup's words are `σ`'s `B` coefficients, whose subset sums are its novel
     // ones; `κ`'s are kept (none in D8t's circuits).
     let sigma_again = sd.is_empty();
@@ -860,11 +890,13 @@ fn quotient_on_extension(
             sk_clock.elapsed().as_secs_f64()
         );
     }
-    let mut polys: Vec<&[F64]> = vec![w_novel, h_novel[0], h_novel[1], h_novel[2]];
-    polys.extend(sk_novel.iter().map(|c| &c[..]));
+    let mut polys = vec![w_novel];
     if kappa_again {
         polys.push(&setup.kappa_novel);
     }
+    let shared = polys.len();
+    polys.extend(h_novel);
+    polys.extend(sk_novel.iter().map(|c| &c[..]));
     let mut on_coset: Vec<Vec<F64>> = vec![];
     let (mut transforms, mut numerator) = (0.0, 0.0);
     // With `Memory::Low`, each coset in `parts` sub-cosets of `V_{m - log parts}`, the columns' values on one at a time
@@ -880,40 +912,58 @@ fn quotient_on_extension(
         let clock = Instant::now();
         let first = ((2 * parts) + sub) << (m - lp);
         debug_assert_eq!(point(first), offset + point(sub * per));
+        let full = !split || coset == 0;
+        let vectors = if full { vectors } else { internal_vectors };
+        let inputs = if full { &polys[..] } else { &polys[..shared] };
         if sub == 0 || parts > 1 {
             // The last sub-coset's buffers freed first.
             drop(std::mem::take(&mut on_coset));
-            on_coset = ntt::on_coset_prefix_cols(&polys, first, m - lp);
+            on_coset = ntt::on_coset_prefix_cols(inputs, first, m - lp);
         } else {
-            let mut buffers: Vec<&mut [F64]> = on_coset.iter_mut().map(|b| &mut b[..]).collect();
-            ntt::values_from_cols(&polys, &mut buffers, point(first));
+            // A whole coset: reuse the first coset's buffers for the columns still needed.
+            let mut buffers: Vec<_> = on_coset[..inputs.len()].iter_mut().map(Vec::as_mut_slice).collect();
+            ntt::values_from_cols(inputs, &mut buffers, point(first));
         }
-        let [wd, h0d, h1d, h2d] = &on_coset[..4] else {
-            unreachable!("four columns")
-        };
-        // `σ` and `κ` on the coset, by the index in it (the setup's words are `σ`'s alone).
-        let sd: &[F64] = if sigma_again {
-            &on_coset[4]
+        let wd = &on_coset[0];
+        let range = sub * per..(sub + 1) * per;
+        let sd: &[F64] = if !full {
+            &[]
+        } else if sigma_again {
+            &on_coset[shared + 3]
         } else {
-            &sd[sub * per..(sub + 1) * per]
+            &sd[range.clone()]
         };
         let kd: &[F64] = if kappa_zero {
             &[]
         } else if kappa_again {
-            &on_coset[4 + sigma_again as usize]
+            &on_coset[1]
         } else {
-            &kd[sub * per..(sub + 1) * per]
+            &kd[range.clone()]
         };
-        let hd = [h0d, h1d, h2d];
+        let hd = &on_coset[shared..];
         transforms += clock.elapsed().as_secs_f64();
         let clock = Instant::now();
-        let quarter = sub * per..(sub + 1) * per;
-        let (l0, l1, l2) = (&mut l0[quarter.clone()], &mut l1[quarter.clone()], &mut l2[quarter]);
-        chunks_mut3(l0, l1, l2, run, |chunk, o0, o1, o2| {
+        let outputs: [&mut [F64]; 4] = if !split {
+            [&mut l0[range.clone()], &mut l1[range.clone()], &mut l2[range], &mut []]
+        } else if full {
+            let (lo, pa) = l0.split_at_mut(n);
+            [
+                &mut lo[range.clone()],
+                &mut l1[range.clone()],
+                &mut l2[range.clone()],
+                &mut pa[range],
+            ]
+        } else {
+            [&mut [], &mut [], &mut [], &mut l1[range]]
+        };
+        chunks(outputs, run, |chunk, [o0, o1, o2, pk]| {
             let start = sub * per + chunk * run;
             // The chunk's indicators: denominators, then one batched inversion, times `Z_V`.
             let mut table = vec![one8; vectors];
             for (p, &(s, z)) in pairs.iter().enumerate() {
+                if at[p] >= vectors {
+                    continue;
+                }
                 let len = if wide[p] { pv } else { run / 8 };
                 for v in 0..len {
                     let i = start + 8 * v;
@@ -943,7 +993,7 @@ fn quotient_on_extension(
             let wide_sum = |members: &[usize], k: usize| {
                 members
                     .iter()
-                    .filter(|&&p| wide[p])
+                    .filter(|&&p| wide[p] && at[p] < vectors)
                     .fold(zero8, |acc, &p| acc + table[at[p] + k])
             };
             let group_wide: Vec<Kx8> = groups
@@ -979,10 +1029,16 @@ fn quotient_on_extension(
                 }
                 let ix = i & (per - 1);
                 let kappa = if kappa_zero { zero8 } else { Kx8::load(&kd[ix..]) };
-                let sigma = Kx8::load(&sd[ix..]);
-                let x = x_start + x_low[j];
                 // `p = P_v + κ` but the ports' share, in `K`.
                 let p = w + (pushed + Kx8U::product(w, selected)).reduce() + kappa;
+                if split {
+                    pk[8 * j..8 * j + 8].copy_from_slice(&lanes(p));
+                }
+                if !full {
+                    continue;
+                }
+                let sigma = Kx8::load(&sd[ix..]);
+                let x = x_start + x_low[j];
                 let h = Ex8::from_limbs([
                     Kx8::load(&hd[0][ix..]),
                     Kx8::load(&hd[1][ix..]),
@@ -1012,14 +1068,26 @@ fn quotient_on_extension(
         numerator += clock.elapsed().as_secs_f64();
     }
     drop(on_coset);
+    drop(sk_novel);
     if profile {
         eprintln!("    q: {transforms:7.3} s  w, h on D");
         eprintln!("    q: {numerator:7.3} s  the numerators over Z_V");
     }
     lap(""); // the clock, from here
-    // The three columns' transforms in the same dispatches; in a file, one at a time through the heap.
-    if in_file {
-        coefficients_through_heap([l0, l1, l2], offset);
+    if split {
+        let (l0, pa) = l0.split_at_mut(n);
+        let (l1, pb) = l1.split_at_mut(n);
+        let (l2, p0) = l2.split_at_mut(n);
+        let mut cols = [l0, l1, l2, pa, pb, p0];
+        let offsets = [offset, offset, offset, offset, offset + point(n), F64::ZERO];
+        if in_file {
+            coefficients_through_heap(&mut cols, offsets);
+        } else {
+            ntt::coefficients_cols_each(&mut cols, &offsets);
+        }
+        assemble(cols, alpha, zv[0], zv_inv);
+    } else if in_file {
+        coefficients_through_heap(&mut [l0, l1, l2], [offset; 3]);
     } else {
         ntt::coefficients_cols(&mut [l0, l1, l2], offset);
     }
@@ -1033,6 +1101,7 @@ fn quotient_on_extension(
 /// intervals), else lane by lane. `h = (w (α + σ) + (P_v + κ)(α + x)) / ((α + x)(α + σ))`: with `P_v + κ = p` in `K`,
 /// the numerator is `α (w + p) + (w σ + p x)` and the denominator `α² + α (x + σ) + x σ`; a chunk's denominators are
 /// one batched inversion (eight chains).
+/// The fourth output is `P_v + κ` but the ports' share, in `K` (the base pushes).
 fn h_on_v(
     circuit: &Circuit,
     sigma_on_v: &[F64],
@@ -1041,7 +1110,7 @@ fn h_on_v(
     alpha: F192,
     gammas: &[F192],
     run: usize,
-    [o0, o1, o2]: [&mut [F64]; 3],
+    outputs: [&mut [F64]; 4],
 ) {
     let (r, n, width) = (circuit.log_row, circuit.n(), circuit.width());
     let tile = 8 * width;
@@ -1066,8 +1135,8 @@ fn h_on_v(
         }
     };
     // A position's push without `κ`: the formula of its pair, or its own value at a forward.
-    let push = |i: usize, cells: &dyn Fn(usize) -> F64| -> F192 {
-        match column(i >> r, i & (width - 1)).0 {
+    let push = |pair: Option<usize>, i: usize, cells: &dyn Fn(usize) -> F64| -> F192 {
+        match pair {
             None => F192::from(w[i]),
             Some(p) => {
                 let formula = &circuit.formulas[circuit.pairs[p].formula];
@@ -1084,7 +1153,7 @@ fn h_on_v(
     let one8 = Ex8::splat(F192::ONE);
     let lane_x = Kx8::new(std::array::from_fn(|l| point(l << r)));
     let cell_x: Vec<F64> = (0..width).map(point).collect();
-    chunks_mut3(o0, o1, o2, run, |chunk, o0, o1, o2| {
+    chunks(outputs, run, |chunk, [o0, o1, o2, pk]| {
         let start = chunk * run;
         let mut den: Vec<Ex8> = Vec::with_capacity(run / 8);
         let mut num: Vec<Ex8> = Vec::with_capacity(run / 8);
@@ -1106,8 +1175,13 @@ fn h_on_v(
                 let own = cells[c];
                 den.push(alpha2 + alpha8.mul_k(x + sigma) + Ex8::from_k(x * sigma));
                 let (pair, whole) = column(row0, c);
-                let k_push = |p: Kx8| {
+                // The base push at a port is the forward, even for a fingerprint in K.
+                let mut base_push = own + kappa;
+                let mut k_push = |p: Kx8| {
                     let p = p + kappa;
+                    if pair.is_some_and(|p| circuit.pairs[p].pulls) {
+                        base_push = p;
+                    }
                     alpha8.mul_k(own + p) + Ex8::from_k(own * sigma + p * x)
                 };
                 num.push(if whole {
@@ -1121,14 +1195,24 @@ fn h_on_v(
                     }
                 } else {
                     let (x, sigma, kappa) = (lanes(x), lanes(sigma), lanes(kappa));
-                    ex8(std::array::from_fn(|l| {
+                    let mut values = lanes(base_push);
+                    let result = ex8(std::array::from_fn(|l| {
                         let i = at(l, c);
                         let base = i & !(width - 1);
-                        let p = push(i, &|c| w[base + c]) + F192::from(kappa[l]);
+                        let pair = column(row0 + l, c).0;
+                        let p = push(pair, i, &|c| w[base + c]) + F192::from(kappa[l]);
+                        if pair.is_some_and(|p| circuit.pairs[p].pulls) {
+                            values[l] = F64(p.c0);
+                        }
                         let wi = F192::from(w[i]);
                         wi * (alpha + F192::from(sigma[l])) + p * (alpha + F192::from(x[l]))
-                    }))
+                    }));
+                    base_push = Kx8::new(values);
+                    result
                 });
+                for (l, value) in lanes(base_push).into_iter().enumerate() {
+                    pk[t * tile + (l << r) + c] = value;
+                }
             }
         }
         // The batched inversion, eight chains in the lanes.
@@ -1448,7 +1532,7 @@ fn prove_inner(
                 alpha,
                 &gammas,
                 run,
-                [&mut *a, &mut *b, &mut *c],
+                [&mut *a, &mut *b, &mut *c, &mut q2[n..]],
             );
             // Not read again (freed here if taken).
             drop(w);
@@ -1472,6 +1556,7 @@ fn prove_inner(
         lap("h on V_m, its coefficients", &mut timings);
         if files.is_some() && Q_ON_HEAP {
             let mut q_heap = ntt::zeros(6 * n);
+            copy_into(&mut q_heap[5 * n..], &q2[n..]);
             {
                 let (a, rest) = q_heap.split_at_mut(2 * n);
                 let (b, c) = rest.split_at_mut(2 * n);

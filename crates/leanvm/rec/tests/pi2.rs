@@ -26,7 +26,7 @@ static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
 use leanvm_rec::circuit::spec::{self, CallWord};
 use leanvm_rec::pi2::adapt;
-use leanvm_rec::pi2::circuit::{Circuit, NONE};
+use leanvm_rec::pi2::circuit::{Circuit, Coeff, Lin, NONE};
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{
     self, Cheat, Proved, PublicValue, Setup, claims_hold, open, prove, prove_cheating, prove_with, public_scalars,
@@ -249,6 +249,38 @@ fn honest_and_mutated(f: &Fixture, mutations: usize) {
 #[test]
 fn small_d16v() {
     honest_and_mutated(&built(&synth::small_d16v(11)), 24);
+}
+
+/// A port formula with a product that is zero at the port's row: the ports then reach `q`'s high digit, and the
+/// prover evaluates the full quotient on both cosets, with each memory mode of the setup. At `2^13` positions
+/// `Memory::Low` takes each coset in two sub-cosets.
+#[test]
+fn small_d16v_quadratic_port() {
+    [11, 13].into_iter().for_each(quadratic_port);
+}
+
+fn quadratic_port(log_n: usize) {
+    let Built {
+        mut circuit,
+        witness,
+        public_input,
+        values,
+        ..
+    } = synth::build(&synth::small_d16v(log_n), 0x5eed);
+    let width = circuit.width();
+    let pair = circuit.pairs.iter_mut().find(|p| !p.pulls && p.log_rows == 0).unwrap();
+    let formula = &circuit.formulas[pair.formula];
+    let c = formula.cells()[0];
+    let factor = Lin::cell(c).with_constant(Coeff::k(witness[pair.first_row * width + c].0));
+    let formula = formula.clone().plus_product(Coeff::gamma(1), Lin::cell(c), factor);
+    pair.formula = circuit.formulas.len();
+    circuit.formulas.push(formula);
+    let mut f = fixture(circuit, witness, public_input, values);
+    honest_and_mutated(&f, 8);
+    f.setup = Setup::with_memory(&f.circuit, prover::Memory::Low);
+    honest_and_mutated(&f, 0);
+    f.setup.map_files(&std::env::temp_dir()).unwrap();
+    honest_and_mutated(&f, 0);
 }
 
 /// The block fold (`docs/recursion.md`) on the small circuit: the honest proof's three claims hold and the openings
@@ -614,10 +646,14 @@ fn block_identity_on_formulas_with_constants() {
 /// `Memory::Low` (`Q`'s codeword encoded again, `σ` and `κ` on the extension coset made again, no stack kept) proves
 /// what `Memory::Fast` proves, byte for byte, twice in a row (the second `Fast` proof on the stack the first kept); so
 /// does `Memory::Low` with its tables in files (`Setup::map_files`; the second proof in the files the first handed
-/// back), the witness taken (`prove_owned`).
+/// back), the witness taken (`prove_owned`). At `2^13` positions `Memory::Low` takes each coset in two sub-cosets.
 #[test]
 fn low_memory_proves_the_same() {
-    let f = built(&synth::small_d16v(11));
+    [11, 13].into_iter().for_each(low_memory_proves_the_same_at);
+}
+
+fn low_memory_proves_the_same_at(log_n: usize) {
+    let f = built(&synth::small_d16v(log_n));
     let low = Setup::with_memory(&f.circuit, prover::Memory::Low);
     assert!(low.root() == f.setup.root(), "the same setup commitment");
     let mut files = Setup::with_memory(&f.circuit, prover::Memory::Low);
