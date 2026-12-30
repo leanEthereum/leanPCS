@@ -811,11 +811,11 @@ fn completeness_on_membership() {
     println!("index root {root}");
     println!("proof digest {digest}");
     assert_eq!(
-        root, "b7419357c93db1ec3f4ebcd41b116dc8f21acf7dd0184f1d1fb8ae56a7cf0d0400ff907227dc969b",
+        root, "77f9f4cad76c9024db02cf9ec742db91d09ce6b522c5d0cee3c8e203d07c2e4a24c0d4600ede6d6c",
         "the index commitment"
     );
     assert_eq!(
-        digest, "c2eba439e6dee1e5695d415e3bd151307f4821d1e0c31b705badee5acb0a92b7",
+        digest, "0e28158fca019b432435de6d3a24cf680668606c54422f662147291101690fba",
         "the proof (the pruned masks, docs/membership.md; v5g's label and chain, docs/frame.md; leanPCS's WHIR shape, \
          crates/upstream/README.md)"
     );

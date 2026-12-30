@@ -153,7 +153,7 @@ fn the_frame_proves_the_statement() {
     let pcs = pcs_claims(index, &commitments, &claims);
     let data = frame_for(index, statement, proof);
     let gas = CHAIN.proof_frame_execution(&data).expect("a frame");
-    // The figures `AGENTS.md` quotes: 314 bytes of frame, `limits.execution` 15,687, 6,120 bytes of code.
+    // The figures `AGENTS.md` quotes: 314 bytes of frame, `limits.execution` 15,687, 6,121 bytes of code.
     assert_eq!(
         (data.len(), gas, contract(LOG_ROWS, index).code.len()),
         (314, 15_687, 6_121)
