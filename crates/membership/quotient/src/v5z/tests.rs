@@ -951,7 +951,7 @@ fn level0_coins(
     assert_eq!(queries.len(), pcs_claim::lean_pcs::first_level_queries(n));
     assert!(
         rows.iter()
-            .all(|row| row.len() == 64 && row.iter().enumerate().all(|(i, w)| (*w != F64::ZERO) == masked(i))),
+            .all(|row| row.len() == 64 && row.iter().enumerate().all(|(l, w)| (*w != F64::ZERO) == masked(l))),
         "a word of an opened row nonzero exactly in the masked lanes"
     );
     let mut distinct = queries.clone();

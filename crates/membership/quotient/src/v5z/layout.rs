@@ -37,8 +37,7 @@ pub const MASK_GROUPS: usize = 4;
 
 /// Whether `T`'s `a = 0` lanes of the groups `25 ..` (no data) carry short `μ` masks. Off: those seven lanes are zero.
 /// No argument needs them: the Merkle hybrid (`docs/membership.md`, (V5)) is at a leaf's first sponge block, lanes
-/// `0 .. 16` (a leaf lists its lanes from lane 0), which holds 14 masked lanes, `a = 0` of the groups `0 .. 8` and
-/// the partner lanes of the groups `0 .. 4`, in `T` as in `W`.
+/// `0 .. 16`, which holds 14 masked lanes in `T` as in `W`.
 pub const MASK_EMPTY_GROUPS: bool = false;
 
 /// `T`'s groups whose `a = 0` lane holds data: `0 .. 24`, and `B_1` in `24`.
