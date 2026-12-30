@@ -412,32 +412,30 @@ theorem sum_rowTarget {α : Fin 6 → E} (tv lam : (Fin 6 → Bool) → K)
   · simp only [hy, ↓reduceIte, map_add, add_mul, Finset.sum_add_distrib, hlam, add_neg_cancel]
   · simp [hy]
 
-/-- **Every other word of a stacked row down from `o`**: the words `o - 2k`, `k < 17`, of the
-stacked row `π` (in range) are the table's lanes `o - 2k` at the row's point (a row lists its lanes
-from lane `0`). -/
+/-- **17 words of a stacked row**: the words `idx k`, `k < 17`, of the stacked row `π` (in range)
+are the table's lanes `idx k` at the row's point. -/
 theorem block_stackWordFast {m : ℕ} (he : m + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (m + 7)))
-    {π : ℕ} (hπ : π < 2 ^ (m + 1 + R)) (o : ℕ) (ho : 32 ≤ o ∧ o < 64) (f : Fin 17 → K)
-    (h : ∀ k : Fin 17, laneAt t (fun b : Fin 6 ↦ (o - 2 * k).testBit b) (K.ofBits π) = f k) :
-    (List.range 17).map (fun k ↦ (Spec.Prover.stackWordFast (m + 7) R t.toArray π).getD
-      (o - 2 * k) 0) = List.ofFn f := by
+    {π : ℕ} (hπ : π < 2 ^ (m + 1 + R)) (idx : ℕ → ℕ) (hidx : ∀ k < 17, idx k < 64) (f : Fin 17 → K)
+    (h : ∀ k : Fin 17, laneAt t (fun b : Fin 6 ↦ (idx k).testBit b) (K.ofBits π) = f k) :
+    (List.range 17).map (fun k ↦ (Spec.Prover.stackWordFast (m + 7) R t.toArray π).getD (idx k) 0) =
+      List.ofFn f := by
   rw [stackWordFast_eq_laneAt he]
   refine List.ext_getElem (by simp) fun k h₁ h₂ ↦ ?_
   have hk : k < 17 := by simpa using h₂
   rw [List.getElem_map, List.getElem_range, List.getElem_ofFn,
-    List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, List.getElem_range]
+    List.getD_eq_getElem _ _ (by simpa using hidx k hk), List.getElem_map, List.getElem_range]
   simp only [hπ, ↓reduceIte]
   exact h ⟨k, hk⟩
 
+/-- **The words of a row that `W`'s masks move**: words `30, 32, …, 62` of the row, the data lanes
+`30, 32, …, 62`. -/
+def wBlock (row : List K) : List K := (List.range 17).map fun k ↦ row.getD (30 + 2 * k) 0
 
-/-- **The words of a row that `W`'s masks move**: words `62, 60, …, 30` of the row, those of the
-data lanes `62, 60, …, 30` (a row lists its lanes from lane `0`). -/
-def wBlock (row : List K) : List K := (List.range 17).map fun k ↦ row.getD (62 - 2 * k) 0
-
-/-- **The lane values that `wBlock` reads as `τ`**: `τ`'s words on the data lanes `62, 60, …, 30` (`u_0 = 0`,
+/-- **The lane values that `wBlock` reads as `τ`**: `τ`'s words on the data lanes `30, 32, …, 62` (`u_0 = 0`,
 `30 ≤ u`), zero on the other lanes. -/
 def rowTarget (τ : Fin 17 → K) (u : Fin 6 → Bool) : K :=
   if h : u 0 = false ∧ 30 ≤ bitsToNat u then
-    τ ⟨(62 - bitsToNat u) / 2, by have : bitsToNat u < 64 := (by simpa using bitsToNat_lt u); omega⟩
+    τ ⟨(bitsToNat u - 30) / 2, by have : bitsToNat u < 64 := (by simpa using bitsToNat_lt u); omega⟩
   else 0
 
 /-- A lane off `L` is a partner lane: `u_0 = 1`. -/
@@ -463,15 +461,14 @@ theorem wBlock_of_rowTarget {m : ℕ} (he : m + 7 ≤ 64) (R : ℕ) (t : Vector 
     (hπ : π < 2 ^ (m + 1 + R)) (τ : Fin 17 → K)
     (h : ∀ u : Fin 6 → Bool, u 0 = false → laneAt t u (K.ofBits π) = rowTarget τ u) :
     wBlock (Spec.Prover.stackWordFast (m + 7) R t.toArray π) = List.ofFn τ := by
-  unfold wBlock
-  refine block_stackWordFast he R t hπ 62 (by norm_num) τ fun ⟨k, hk⟩ ↦ ?_
-  have hnat : bitsToNat (fun b : Fin 6 ↦ (62 - 2 * k).testBit b) = 62 - 2 * k :=
+  refine block_stackWordFast he R t hπ (30 + 2 * ·) (fun k _ ↦ by omega) τ fun ⟨k, hk⟩ ↦ ?_
+  have hnat : bitsToNat (fun b : Fin 6 ↦ (30 + 2 * k).testBit b) = 30 + 2 * k :=
     nat_bits_lt64 _ (by omega)
-  have hc : (62 - 2 * k).testBit (0 : Fin 6) = false ∧
-      30 ≤ bitsToNat (fun b : Fin 6 ↦ (62 - 2 * k).testBit b) := by
+  have hc : (30 + 2 * k).testBit (0 : Fin 6) = false ∧
+      30 ≤ bitsToNat (fun b : Fin 6 ↦ (30 + 2 * k).testBit b) := by
     refine ⟨?_, by rw [hnat]; omega⟩
-    simp only [Fin.val_zero, Nat.testBit_zero]; simp; omega
-  rw [h (fun b : Fin 6 ↦ (62 - 2 * k).testBit b) hc.1, rowTarget, dite_eq_left hc]
+    simp only [Fin.val_zero, Nat.testBit_zero, decide_eq_false_iff_not]; omega
+  rw [h (fun b : Fin 6 ↦ (30 + 2 * k).testBit b) hc.1, rowTarget, dite_eq_left hc]
   congr 1
   apply Fin.ext
   simp only [hnat]

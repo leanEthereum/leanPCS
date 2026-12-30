@@ -130,9 +130,9 @@ theorem exists_masks_cells (S : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool 
     intro v x'' hv hx
     have h2 : 2 * bitsToNat v / 2 = bitsToNat v := by omega
     have h3 : 2 * bitsToNat v % 2 = 0 := by omega
-    simp only [tOn, h2, h3, tLaneMasked, ↓reduceIte, tDataGroups, maskEmptyGroups, Bool.or_false,
-      Bool.and_eq_true, decide_eq_true_eq, maskedInChunk_t]
-    refine ⟨hv, ?_⟩
+    simp only [tOn, h2, h3, tLaneMasked, ↓reduceIte, tDataGroups, Bool.or_eq_true, Bool.and_eq_true,
+      decide_eq_true_eq, maskedInChunk_t]
+    refine ⟨.inl hv, ?_⟩
     split_ifs <;> omega
   have hW1 : ∀ v x'' f₀ f₁, S v x'' f₀ f₁ + kap f₀ f₁ * A (Fin.cons true v) x'' ≠ 0 →
       tOn (2 * bitsToNat v + 1) (bitsToNat x'') = true := by
