@@ -309,20 +309,6 @@ pub fn commit_leading(words: Vec<F64>, n: usize, keep_codeword: bool) -> Committ
     commit_leading_with(words, n, &Options::keeping(keep_codeword))
 }
 
-/// [`commit_leading`] keeping no codeword, each coset encoded in `parts` parts (a power of two).
-pub fn commit_leading_in_parts(words: Vec<F64>, n: usize, parts: usize) -> Committed {
-    commit_leading_with(
-        words,
-        n,
-        &Options {
-            shapes: &[],
-            keep_codeword: false,
-            parts,
-            first_lane: 0,
-        },
-    )
-}
-
 /// [`commit_leading`] with `options`: the lanes' shapes told (else the all-zero lanes found), the parts, and the
 /// lane `words` start at ([`Options::first_lane`]: the lanes before it zero).
 pub fn commit_leading_with(words: Vec<F64>, n: usize, options: &Options<'_>) -> Committed {
