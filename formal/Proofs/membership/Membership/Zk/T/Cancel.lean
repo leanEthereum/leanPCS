@@ -308,9 +308,9 @@ theorem exists_cells_cancelling {R : ℕ} (he : d + 1 + 7 ≤ 64) (Q : List ℕ)
 
 /-! ## Moving a row that is not opened -/
 
-/-- **The words of a row that `T`'s masks move**: words `31, 33, …, 63` of the row, those of the
-lanes `a = 0` of the groups `16, 15, …, 0` (a row holds the lanes in reverse order). -/
-def tBlock (row : List K) : List K := (List.range 17).map fun k ↦ row.getD (31 + 2 * k) 0
+/-- **The words of a row that `T`'s masks move**: words `32, 30, …, 0` of the row, those of the
+lanes `a = 0` of the groups `16, 15, …, 0` (a row lists its lanes from lane `0`). -/
+def tBlock (row : List K) : List K := (List.range 17).map fun k ↦ row.getD (32 - 2 * k) 0
 
 /-- **`T`'s cells moving a row that is not opened**: under the conditions `TConds` at the points
 of the rows at `Q` and at a position `π` that is not in `Q`, for every `τ` there are `κ`-masks
@@ -373,18 +373,17 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
     · rw [hrow0, zero_add, hArow u y (hmemQ y hy)]
       simp only [T, hneQ y hy, ↓reduceIte, mul_zero]
     · simp [hdsAt]
-  · refine block_stackWordFast he R Δ hπ 31 (by norm_num) τ fun ⟨k, hk⟩ ↦ ?_
-    have hs : 64 - 1 - (31 + 2 * k) = 32 - 2 * k := by omega
-    have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - (31 + 2 * k)).testBit b) = 32 - 2 * k := by
-      rw [hs]; exact nat_bits_lt64 _ (by omega)
-    have hu0 : (64 - 1 - (31 + 2 * k)).testBit (0 : Fin 6) = false := by
-      rw [hs]; simp only [Fin.val_zero, Nat.testBit_zero]; simp; omega
+  · refine block_stackWordFast he R Δ hπ 32 (by norm_num) τ fun ⟨k, hk⟩ ↦ ?_
+    have hnat : bitsToNat (fun b : Fin 6 ↦ (32 - 2 * k).testBit b) = 32 - 2 * k :=
+      nat_bits_lt64 _ (by omega)
+    have hu0 : (32 - 2 * k).testBit (0 : Fin 6) = false := by
+      simp only [Fin.val_zero, Nat.testBit_zero]; simp; omega
     rw [laneAt_tCells D0 D0 A Δ hcell, hrow0, zero_add, hArow _ _ hmemπ]
-    have hl : lam (fun b : Fin 6 ↦ (64 - 1 - (31 + 2 * k)).testBit b) = 0 :=
+    have hl : lam (fun b : Fin 6 ↦ (32 - 2 * k).testBit b) = 0 :=
       hlam0 _ fun h ↦ by simp_all
     simp only [T, ↓reduceIte, hl, add_zero, tv]
     rw [dite_eq_left ⟨hu0, by rw [hnat]; omega⟩]
-    have hidx : (⟨(32 - bitsToNat fun b : Fin 6 ↦ (64 - 1 - (31 + 2 * k)).testBit b) / 2,
+    have hidx : (⟨(32 - bitsToNat fun b : Fin 6 ↦ (32 - 2 * k).testBit b) / 2,
         by rw [hnat]; omega⟩ : Fin 17) = ⟨k, hk⟩ := Fin.ext (by simp only [hnat]; omega)
     rw [hidx]
     field_simp
