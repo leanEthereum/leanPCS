@@ -45,11 +45,9 @@ use super::verifier::{
     theta_coefficients,
 };
 
-/// The last slots of `Q`'s stack, which the prover holds and commits (`q`, `H` for limb 2; `G`, `q`, `H` for limbs 1,
-/// 0: the slots from `verifier::FIRST_SLOT` on): the code 0 and `G`'s limb 2, the first five slots, are zero, so the
-/// commitment of these `11 N` words from the stack's lane 20 on is the whole stack's
-/// (`pcs_claim::lean_pcs::Options::first_lane`), and each leaf of its tree hashes its first 20 lanes' zeros, a whole
-/// SHAKE256 block of them (17 lanes), from one precomputed state (`lean_pcs_prover`'s trees).
+/// The slots of `Q`'s stack the prover holds and commits, those from [`FIRST_SLOT`] on (`q`, `H` for limb 2; `G`, `q`,
+/// `H` for limbs 1, 0): the slots before them are zero, so the commitment of these `11 N` words from the stack's lane
+/// 20 on ([`first_lane`]) is the whole stack's.
 const QUOTIENT_WORDS: usize = QUOTIENT_SLOTS - FIRST_SLOT;
 
 /// Words copied by the workers in runs of this many (`parallel::map_collect` writes each run whole).
@@ -123,9 +121,9 @@ fn commit_quotient(words: Vec<F64>, vars: usize, first_lane: usize, memory: Memo
     pcs_claim::lean_pcs::commit_leading_with(words, vars, &options)
 }
 
-/// The lane of `Q`'s stack (`2^vars` words) its held words start at, `held` of its sixteen slots of `n` words held
-/// (its last ones): four lanes a slot in a stack of sixteen slots, so 20 with the eleven of [`QUOTIENT_WORDS`]; fewer
-/// in leanPCS's smallest stack, which a small circuit's slots do not fill (`stack_vars`).
+/// The lane of `Q`'s stack (`2^vars` words) its held words start at (`pcs_claim::lean_pcs::Options::first_lane`), the
+/// last `held` of its sixteen slots of `n` words: four lanes a slot in a stack of sixteen slots, so 20 with the eleven
+/// of [`QUOTIENT_WORDS`]; fewer in leanPCS's smallest stack, which a small circuit's slots do not fill (`stack_vars`).
 fn first_lane(held: usize, n: usize, vars: usize) -> usize {
     let (words, lane) = ((QUOTIENT_SLOTS - held) * n, 1usize << (vars - pcs_claim::LANE_FOLD));
     assert!(words.is_multiple_of(lane), "the slots not held are whole lanes");
@@ -1382,13 +1380,11 @@ fn prove_inner(
 
     // h on V_m, limb by limb ([`h_on_v`]).
     let gammas = super::circuit::gamma_powers(gamma, circuit.max_gamma());
-    // Q's stack, built in place: sixteen slots of `N` words (`verifier::QUOTIENT_SLOTS`): the code 0, then the zero
-    // slot `G`, `q`'s two digits and `H`, for the limbs 2, 1, 0. The code 0 and `G`'s limb 2 (slots 0 … 4) are zero: the
-    // stack's head, which is not held (the commitment of its last `11 N` words, [`QUOTIENT_WORDS`], from its lane 20
-    // on, is the whole stack's, and its leaves hash their 20 zero lanes' first SHAKE block from one precomputed
-    // state). Every word held is written below (`h_on_v` writes `h` into `G`'s slots, which are zeroed once `H = x h'`
-    // is made from them, `h`'s limb 2 in a buffer of its own; then `quotient_on_extension`), whatever it held. A test's
-    // cheat writing the head holds the whole stack.
+    // Q's stack, built in place: of its sixteen slots of `N` words (`verifier::QUOTIENT_SLOTS`) the last
+    // [`QUOTIENT_WORDS`], the five before them (the code 0 and `G`'s limb 2) zero and not held. Every word held is
+    // written below (`h_on_v` writes `h` into `G`'s slots, which are zeroed once `H = x h'` is made from them, `h`'s
+    // limb 2 in a buffer of its own; then `quotient_on_extension`), whatever it held. A test's cheat writing one of
+    // the five holds the whole stack.
     let held = if matches!(
         cheat,
         Cheat::AbsorbInK(_) | Cheat::FillK(..) | Cheat::AbsorbInG | Cheat::FillG(_)
@@ -1451,8 +1447,10 @@ fn prove_inner(
             None if held == QUOTIENT_WORDS => (g0, g1, &mut h2_buffer[..]),
             None => (g0, g1, g2),
         };
-        debug_assert_eq!((h_slot(1), q_slot(1), EMPTY_SLOTS), (11, 9, [12, 8, 4, 0, 1, 2, 3]));
-        debug_assert_eq!(QUOTIENT_WORDS, 11);
+        debug_assert_eq!(
+            (h_slot(1), q_slot(1), EMPTY_SLOTS, FIRST_SLOT),
+            (11, 9, [12, 8, 4, 0, 1, 2, 3], 5)
+        );
         // `κ` read only if nonzero (none in D8t's circuits).
         let kappa_zero = setup.kappa_on_d.is_empty() && setup.kappa_novel.is_empty();
         // With files, `h` made and transformed on the heap (`3 N` words, before the quotient's buffers), then written
@@ -1562,12 +1560,12 @@ fn prove_inner(
             // The allocators' freed pages returned before `Q`'s commitment sweeps its file: a system short of memory
             // then keeps `Q`'s pages rather than swapping those.
             prover_alloc::release();
-            // The lanes inside `G`'s slots (8 and 12) zero: the file holds the stack from `FIRST_SLOT` on.
+            // The lanes inside `G`'s slots zero: the file holds the stack from `FIRST_SLOT` on.
             let lane = 1usize << (qv - pcs_claim::LANE_FOLD);
             let shapes: Vec<LaneShape> = (0..q.len() / lane)
                 .map(|l| {
-                    let slots = (FIRST_SLOT + l * lane / n)..(FIRST_SLOT + ((l + 1) * lane).div_ceil(n));
-                    if slots.clone().all(|s| s == 8 || s == 12) {
+                    let mut slots = (FIRST_SLOT + l * lane / n)..(FIRST_SLOT + ((l + 1) * lane).div_ceil(n));
+                    if slots.all(|s| EMPTY_SLOTS.contains(&s)) {
                         LaneShape::Zero
                     } else {
                         LaneShape::Dense
@@ -1801,23 +1799,19 @@ pub fn verify_openings(
 
 /// Whether each claim holds on the stacks (by evaluation), in the contract's order: `W`, the setup, `Q`.
 pub fn claims_hold(proved: &Proved, setup: &Setup) -> Vec<bool> {
-    let holds = |words: &[F64], c: &(Vec<E>, E)| {
+    // A stack's words are its lanes from `first_lane` on.
+    let holds = |words: &[F64], first_lane: usize, c: &(Vec<E>, E)| {
         let (point, value) = claim(c);
-        pcs_claim::evaluate_lanes(words, &point) == value
-    };
-    // `Q`'s words are its stack's from its commitment's first lane on.
-    let quotient_holds = |c: &(Vec<E>, E)| {
-        let (point, value) = claim(c);
-        pcs_claim::evaluate_lanes_from(proved.quotient.words(), proved.quotient.first_lane(), &point) == value
+        pcs_claim::evaluate_lanes_from(words, first_lane, &point) == value
     };
     proved
         .reduced
         .claims()
         .into_iter()
         .map(|(stack, c)| match stack {
-            Pi2Stack::Witness => holds(proved.witness.words(), c),
-            Pi2Stack::Setup => holds(setup.words(), c),
-            Pi2Stack::Quotient => quotient_holds(c),
+            Pi2Stack::Witness => holds(proved.witness.words(), 0, c),
+            Pi2Stack::Setup => holds(setup.words(), 0, c),
+            Pi2Stack::Quotient => holds(proved.quotient.words(), proved.quotient.first_lane(), c),
         })
         .collect()
 }
@@ -1828,8 +1822,8 @@ mod tests {
 
     /// `Q`'s slots: `H`, `q` (two digits) of three limbs and seven zero slots, sixteen in all, each where its bits say
     /// (`b_0 + 2 b_1 + 4 code`, limb `l` at the code `3 - l`): `G` at `(0, 0)`, the two digits at `(1, 0)` and `(0, 1)`
-    /// (contiguous slots), `H` at `(1, 1)`, the code 0 zero (`docs/recursion.md`); the zero slots before the first
-    /// one held are the stack's first 20 lanes, more than a SHAKE256 block of a leaf (17 lanes).
+    /// (contiguous slots), `H` at `(1, 1)`, the code 0 zero (`docs/recursion.md`); the slots before [`FIRST_SLOT`]
+    /// zero, the stack's first 20 lanes (5 in leanPCS's smallest stack at `2^10` positions).
     #[test]
     fn quotient_slots_are_their_bits() {
         let mut used = vec![false; QUOTIENT_SLOTS];
@@ -1854,6 +1848,6 @@ mod tests {
             assert_eq!(first_lane(QUOTIENT_WORDS, 1 << m, qv), 20, "2^{m} positions");
             assert_eq!(first_lane(QUOTIENT_SLOTS, 1 << m, qv), 0);
         }
-        assert_eq!((first_lane(QUOTIENT_WORDS, 1 << 10, stack_vars(10)[1]), QUOTIENT_WORDS), (5, 11));
+        assert_eq!(first_lane(QUOTIENT_WORDS, 1 << 10, stack_vars(10)[1]), 5);
     }
 }
