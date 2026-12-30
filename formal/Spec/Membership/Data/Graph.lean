@@ -515,9 +515,9 @@ def graph : Graph where
   given := (0, 0)
   claims := [
     ⟨.calldata 74, .calldata 106, [.node 346, .node 301, .node 302, .node 303, .node 304, .node 305, .node 306, .node 307, .node 308, .node 309, .node 310, .node 311, .node 312, .node 313, .node 314, .node 315, .node 316, .node 317, .node 318, .node 1, .node 2, .node 319, .node 320, .node 321, .node 322, .node 22], .node 356⟩,
-    ⟨.const 0xb7419357c93db1ec3f4ebcd41b116dc8f21acf7dd0184f1d1fb8ae56a7cf0d04, .const 0x00ff907227dc969b000000000000000000000000000000000000000000000000, [.node 300, .node 301, .node 302, .node 303, .node 304, .node 305, .node 306, .node 307, .node 308, .node 309, .node 310, .node 311, .node 312, .node 313, .node 314, .node 315, .node 316, .node 317, .node 318, .node 319, .node 320, .node 321, .node 322, .node 23], .node 361⟩,
+    ⟨.const 0x77f9f4cad76c9024db02cf9ec742db91d09ce6b522c5d0cee3c8e203d07c2e4a, .const 0x24c0d4600ede6d6c000000000000000000000000000000000000000000000000, [.node 300, .node 301, .node 302, .node 303, .node 304, .node 305, .node 306, .node 307, .node 308, .node 309, .node 310, .node 311, .node 312, .node 313, .node 314, .node 315, .node 316, .node 317, .node 318, .node 319, .node 320, .node 321, .node 322, .node 23], .node 361⟩,
     ⟨.calldata 114, .calldata 146, [.node 300, .node 301, .node 302, .node 303, .node 304, .node 305, .node 306, .node 307, .node 308, .node 309, .node 310, .node 311, .node 312, .node 313, .node 314, .node 315, .node 316, .node 317, .node 318, .node 319, .node 468, .node 475, .node 2, .node 320, .node 321, .node 322, .node 482, .node 481], .node 480⟩]
-  seedPrefix := [0x6d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x68, 0x69, 0x70, 0x2d, 0x76, 0x35, 0x67, 0xfb, 0x7d, 0x33, 0xa4, 0xab, 0x8a, 0x51, 0x46, 0x1f, 0x83, 0x6e, 0xfb, 0x83, 0x0e, 0x62, 0xa6, 0x2e, 0xfa, 0x1c, 0xcb, 0xdb, 0x91, 0xdd, 0x41, 0xff, 0x77, 0x7e, 0x9c, 0x72, 0x61, 0xa2, 0x9d, 0x59, 0xb0, 0xa2, 0xd9, 0xcd, 0xbf, 0x80, 0x4f]
+  seedPrefix := [0x6d, 0x65, 0x6d, 0x62, 0x65, 0x72, 0x73, 0x68, 0x69, 0x70, 0x2d, 0x76, 0x35, 0x67, 0x1a, 0x95, 0xc2, 0x80, 0x04, 0x9e, 0x9c, 0xc0, 0xca, 0xf3, 0xad, 0x62, 0xec, 0x76, 0x7d, 0x52, 0x9f, 0xb5, 0xf4, 0xc0, 0x51, 0xe5, 0xd8, 0x7a, 0x8b, 0xcb, 0x99, 0x97, 0x76, 0x45, 0x83, 0xf4, 0x2f, 0x78, 0x36, 0x2c, 0xa1, 0xb1, 0xf0, 0xcd]
   seedLen := 74
   keyLen := 32
   msgLen := 40
