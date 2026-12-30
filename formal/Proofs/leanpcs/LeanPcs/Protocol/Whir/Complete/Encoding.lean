@@ -133,11 +133,11 @@ theorem extRow_levelWord (κ k R : ℕ) (g : List E) {p : ℕ} (hp : p < 2 ^ (κ
 def blockK (μ : ℕ) (q : Column μ) (u : ℕ) : (Fin (μ - laneBits) → Bool) → K :=
   fun x ↦ q.values.getD (bitsToNat x + 2 ^ (μ - laneBits) * u) 0
 
-/-- **The stack's level-0 word**: leaf `p` holds the `64` blocks' codeword entries at `x_p`, in
-reverse lane order, on the domain `p < 2^(μ−6+R)`; zero entries off it (as `levelWord`). -/
+/-- **The stack's level-0 word**: leaf `p` holds the `64` blocks' codeword entries at `x_p`, lane
+`0` first, on the domain `p < 2^(μ−6+R)`; zero entries off it (as `levelWord`). -/
 def stackWord (μ R : ℕ) (q : Column μ) : Word :=
-  fun p ↦ ((List.range (2 ^ laneBits)).map fun u ↦
-    if p < 2 ^ (μ - laneBits + R) then encKAt (μ - laneBits) (blockK μ q u) p else 0).reverse
+  fun p ↦ (List.range (2 ^ laneBits)).map fun u ↦
+    if p < 2 ^ (μ - laneBits + R) then encKAt (μ - laneBits) (blockK μ q u) p else 0
 
 /-- The stack word has `64` words per leaf, the width `commitStack` announces. -/
 theorem wellShaped_stackWord (μ R : ℕ) (q : Column μ) :
@@ -153,13 +153,13 @@ def stackTable (μ : ℕ) (q : Column μ) : List E :=
 @[simp] theorem length_stackTable (μ : ℕ) (q : Column μ) : (stackTable μ q).length = 2 ^ μ := by
   simp [stackTable]
 
-/-- The rows the verifier reads from the stack's word (`row.reverse`, lifted to `E`) are the
-lanes' entries of the stack table. -/
+/-- The rows the verifier reads from the stack's word (lifted to `E`) are the lanes' entries of the
+stack table. -/
 theorem readRow_stackWord {μ R : ℕ} (hμ : laneBits ≤ μ) (q : Column μ) {p : ℕ}
     (hp : p < 2 ^ (μ - laneBits + R)) :
-    (stackWord μ R q p).reverse.map ofK =
+    (stackWord μ R q p).map ofK =
       laneCodes (μ - laneBits) laneBits (stackTable μ q) p := by
-  simp only [stackWord, hp, ite_true, List.reverse_reverse, List.map_map, laneCodes]
+  simp only [stackWord, hp, ite_true, List.map_map, laneCodes]
   refine List.map_congr_left fun u hu ↦ ?_
   have hu' : u < 2 ^ laneBits := List.mem_range.mp hu
   simp only [Function.comp_apply, ofK_encKAt]

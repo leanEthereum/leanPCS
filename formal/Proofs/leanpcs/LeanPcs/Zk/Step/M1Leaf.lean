@@ -84,9 +84,9 @@ theorem rowAt_add_cancel {n logInvRate : Nat} (a b b' : Vector K (2 ^ (n + 2))) 
     (h : rowAt n logInvRate (addWords a b) x = rowAt n logInvRate (addWords a b') x) :
     rowAt n logInvRate b x = rowAt n logInvRate b' x := by
   simp only [rowAt, stackWordFast, stackWordFast.stackWordOf] at h ⊢
-  refine congrArg List.reverse (List.map_congr_left fun u hu ↦ ?_)
+  refine List.map_congr_left fun u hu ↦ ?_
   have hu' : u < 64 := by simpa using hu
-  have h' := List.map_inj_left.1 (List.reverse_injective h) u hu
+  have h' := List.map_inj_left.1 h u hu
   rw [stackCodes_getD_add _ _ a b hu', stackCodes_getD_add _ _ a b' hu'] at h'
   exact add_left_cancel h'
 

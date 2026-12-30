@@ -165,7 +165,7 @@ theorem laneAt_eq_of_bytes_eq (he : e + 7 ≤ 64) (R : ℕ) (t t' : Vector K (2 
     laneAt t u (K.ofBits π) = laneAt t' u (K.ofBits π') := by
   rw [stackWordFast_eq_laneAt he, stackWordFast_eq_laneAt he] at h
   simp only [hπ, hπ', ↓reduceIte] at h
-  have h' := List.reverse_injective (Rom.flatMap_kBytes_inj (by simp) h)
+  have h' := Rom.flatMap_kBytes_inj (by simp) h
   have hs : bitsToNat u < 64 := bitsToNat_lt u
   have hu := List.map_inj_left.1 h' (bitsToNat u) (List.mem_range.2 hs)
   simpa [testBit_bitsToNat] using hu

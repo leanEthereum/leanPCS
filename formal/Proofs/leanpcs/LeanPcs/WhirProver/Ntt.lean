@@ -351,7 +351,6 @@ theorem stackWordFast_eq {μ : ℕ} (hμ : μ ≤ 64) (R : ℕ) (q : Column μ) 
     stackWordFast μ R q.values.toArray = stackWord μ R q := by
   funext p
   simp only [stackWordFast, stackWordFast.stackWordOf, stackWord, laneBits]
-  refine congrArg List.reverse ?_
   rw [show (2 : ℕ) ^ 6 = 64 from rfl]
   refine List.map_congr_left fun u hu ↦ ?_
   have hu' : u < 64 := by simpa using hu

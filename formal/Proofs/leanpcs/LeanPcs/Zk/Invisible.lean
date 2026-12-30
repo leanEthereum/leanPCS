@@ -183,9 +183,9 @@ theorem stackWordFast_add_eq {m R : Nat} (a b : Vector K (2 ^ m)) {x : Nat}
     (hb : ∀ y ∈ stackWordFast m R b.toArray x, y = 0) :
     stackWordFast m R (addWords a b).toArray x = stackWordFast m R a.toArray x := by
   simp only [stackWordFast, stackWordFast.stackWordOf] at hb ⊢
-  refine congrArg List.reverse (List.map_congr_left fun u hu ↦ ?_)
+  refine List.map_congr_left fun u hu ↦ ?_
   have hu' : u < 64 := by simpa using hu
-  rw [stackCodes_getD_add m R a b hu', hb _ (List.mem_reverse.mpr (List.mem_map_of_mem hu)),
+  rw [stackCodes_getD_add m R a b hu', hb _ (List.mem_map_of_mem hu),
     add_zero]
 
 /-! ## Computations followed alike -/

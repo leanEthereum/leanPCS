@@ -406,7 +406,7 @@ theorem require_bind_of {α : Type} {c : Prop} [Decidable c] (hc : c) (G : Unit 
 
 /-- The rows the verifier reads at level `index`. -/
 def lanesOfV (index : ℕ) (row : List K) : List E :=
-  if index = 0 then row.reverse.map ofK else extRow row
+  if index = 0 then row.map ofK else extRow row
 
 theorem size_queryTableA {κ : ℕ} (hκ : κ ≤ 64) (qs : List ℕ) (ws : List E) :
     (queryTableA κ qs ws).size = 2 ^ κ := by

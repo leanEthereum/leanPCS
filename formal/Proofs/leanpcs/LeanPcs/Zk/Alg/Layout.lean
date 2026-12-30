@@ -222,17 +222,17 @@ def laneAt (t : Vector K (2 ^ (e + 7))) (u : Fin 6 → Bool) (y : K) : K :=
   laneEval (hatW e) (fun x ↦ cell t x false u) y +
     normVanishingAt e y * laneEval (hatW e) (fun x ↦ cell t x true u) y
 
-/-- **The rows by cells**: the row of level `0` at the position `π` holds, in reverse lane order,
-the `64` lanes at the point `K.ofBits π`, and zeros off the domain. -/
+/-- **The rows by cells**: the row of level `0` at the position `π` holds, lane `0` first, the `64`
+lanes at the point `K.ofBits π`, and zeros off the domain. -/
 theorem stackWordFast_eq_laneAt (he : e + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (e + 7))) (π : ℕ) :
     Spec.Prover.stackWordFast (e + 7) R t.toArray π =
-      ((List.range 64).map fun s ↦
+      (List.range 64).map fun s ↦
         if π < 2 ^ (e + 1 + R) then laneAt t (fun b : Fin 6 ↦ s.testBit b) (K.ofBits π)
-        else 0).reverse := by
+        else 0 := by
   have h := congrFun (LeanPcs.WhirProver.Enc.stackWordFast_eq he R (col t)) π
   rw [show (col t).values.toArray = t.toArray from rfl] at h
   rw [h, stackWord]
-  refine congrArg List.reverse (List.map_congr_left fun s hs ↦ ?_)
+  refine List.map_congr_left fun s hs ↦ ?_
   have hs' : s < 64 := List.mem_range.mp hs
   show (if π < 2 ^ (e + 1 + R) then encKAt (e + 1) (blockK (e + 7) (col t) s) π else 0) = _
   split

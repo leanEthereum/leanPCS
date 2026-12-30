@@ -54,8 +54,8 @@ namespace LeanPcs.Protocol.Whir.Sound
 
 The level-0 oracle of the deployed WHIR opening (`verify_whir` level `0`,
 `crates/verifier/src/whir.rs`)
-is the committed word read lane by lane: lane `u` of column `v` is `laneOf W u v`, word `63 − u`
-of leaf `v` (the program's `row.reverse.map ofK`), `laneWord μ R W`.
+is the committed word read lane by lane: lane `u` of column `v` is `laneOf W u v`, word `u` of
+leaf `v` (the program's `row.map ofK`), `laneWord μ R W`.
 
 `Whir.Sound.Candidates` proves the list members `K`-valued: `isInK_of_agree` for codewords and
 `exists_map_of_isInK` for polynomials, so a level-0 list member at a threshold above its degree is
@@ -283,7 +283,7 @@ evaluated at the terminal point. Read as a weighted claim:
   the query batch to the claim, and the matching weights to the glued claims
   (`runW_glue`).
 * `laneO i cs`: the lane oracle of commitment `i`: lane `j` of column `v` is entry `j` of the
-  reversed leaf (level `0`, `row.reverse.map ofK`) or of the leaf regrouped into `E`, three limbs
+  leaf as it is (level `0`, `row.map ofK`) or of the leaf regrouped into `E`, three limbs
   per lane (deeper levels, `extRow`).
 * `foldsA alphas O`: the oracle folded by the level's rounds, lanes `2m` and `2m + 1` becoming
   `(1 + α)·v_2m + α·v_(2m+1)`; `rowsOf_foldsA_concat`: on lanes split at the first variable it is
@@ -379,9 +379,9 @@ theorem glueLevel_eq (s : WhirState) (lam : E) (mu : ℕ) (z : List E) (y : E)
 def wordOf (cs : List (ℕ × ℕ × Word)) (i : ℕ) : Word :=
   (cs[i]?.map fun c ↦ c.2.2).getD fun _ ↦ []
 
-/-- The lanes of a leaf: reversed at level `0`, regrouped into `E` deeper. -/
+/-- The lanes of a leaf: as it is at level `0`, lane `0` first, regrouped into `E` deeper. -/
 def lanesOf (i : ℕ) (row : List K) : List E :=
-  if i = 0 then row.reverse.map ofK else extRow row
+  if i = 0 then row.map ofK else extRow row
 
 /-- **The lane oracle of commitment `i`**: lane `j` of column `v`. -/
 def laneO (i : ℕ) (cs : List (ℕ × ℕ × Word)) (n : ℕ) : ℕ → Fin n → E :=
@@ -1689,7 +1689,7 @@ the lanes, which are the stack's six high bits, and its weight at a point `p` is
 `w(p[6:] ++ p[:6])` (`runW` of the initial state, the terminal check's rotated point).
 
 * `rowsOf_laneO_zero`: the level-0 lane oracle is the candidates' lane word (`laneWord`, leaf
-  words reversed) with lanes indexed by their bits.
+  words lane `0` first) with lanes indexed by their bits.
 * `claimSum_encStack`: the running claim of the encoding of a stack `q` is `Σ_j w(j) q_j`: the
   rotation exactly undoes the stack/lane relayout `f(u, x) = q(x, u)`.
 * `exists_candidate_of_tuple`: a member of level 0's list, at its degree `2^κ − 1` and a
