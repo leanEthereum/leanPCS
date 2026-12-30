@@ -252,7 +252,7 @@ fn proofs_are_pinned() {
     // Pinned at v5g: its label (the name `membership-v5g`, the circuit's IV, the proof frame's resolved claim) and the
     // PIOPs' chain fix every challenge and the masks' key; leanPCS's WHIR shape (`crates/upstream/README.md`) the
     // openings.
-    assert_eq!(hex, "53ffdd3bcc7f5b52a135cb0394c4f94175866a0161cec424ef07d218c8bef153");
+    assert_eq!(hex, "ccc8c440eff1ae1a1746ae87bb4611ba42518d851d8788a3a86b0b0b951f6e9a");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -462,9 +462,8 @@ fn the_openings_rows_carry_the_masks() {
         assert!(rows.len() > 100, "queried rows");
         for row in rows {
             assert_eq!(row.len(), 64);
-            // Row word 63 − l is lane l (the codeword leads with the last lane).
-            for (i, w) in row.iter().enumerate() {
-                let l = 63 - i;
+            // Row word `l` is lane `l` (a leaf lists its lanes from lane 0).
+            for (l, w) in row.iter().enumerate() {
                 let masked = if k == 0 {
                     layout::w_lane_masked(l)
                 } else {
@@ -731,7 +730,7 @@ fn the_plain_variant() {
         .map(|b| format!("{b:02x}"))
         .collect();
     assert_eq!(
-        digest, "f0a898ea12ac4be940bb318ad9fb9e946be262077f2c7a6878018926a2a8e1d9",
+        digest, "8c8946154c70eeba69712e1ab7042033dba01227247d930d5347ff1f46e88d34",
         "v5p's proof"
     );
     let check = |statement: &Statement, proof: &Proof, variant: Variant, openings: &Openings| {
@@ -952,7 +951,7 @@ fn level0_coins(
     assert_eq!(queries.len(), pcs_claim::lean_pcs::first_level_queries(n));
     assert!(
         rows.iter()
-            .all(|row| row.len() == 64 && row.iter().enumerate().all(|(i, w)| (*w != F64::ZERO) == masked(63 - i))),
+            .all(|row| row.len() == 64 && row.iter().enumerate().all(|(i, w)| (*w != F64::ZERO) == masked(i))),
         "a word of an opened row nonzero exactly in the masked lanes"
     );
     let mut distinct = queries.clone();

@@ -156,7 +156,7 @@ fn the_frame_proves_the_statement() {
     // The figures `AGENTS.md` quotes: 314 bytes of frame, `limits.execution` 15,687, 6,120 bytes of code.
     assert_eq!(
         (data.len(), gas, contract(LOG_ROWS, index).code.len()),
-        (314, 15_687, 6_120)
+        (314, 15_687, 6_121)
     );
     let verified = CHAIN.leanpcs_verifier(&data, gas);
     assert!(verified.accepted);
@@ -403,8 +403,8 @@ fn v5z_bytecode_is_pinned() {
     assert_eq!(
         codes,
         [
-            "58f964f12a689263403c17e6ebcfe9125314a91d8534cbb20b5436e9f5590bbe",
-            "e576b631120ab84632082f296222222bf0eeb7a7dcf435b16e0ad2e2825b0204",
+            "e90c537f5871d99dac9769e7127de69c87bccfed11cdd177ad624c49874b3f6d",
+            "32e652d97e6895dbb9bbf609f49467ea60d5dddc013e378c2a1553988098a06b",
         ]
     );
 }
