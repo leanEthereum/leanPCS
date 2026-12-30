@@ -7,7 +7,7 @@
 //!   a flipped byte of the stream gives claims the openings do not prove;
 //! - `the_copy_sum_from_the_layout`: no claim reads the copy argument's sum (`docs/recursion.md`): a dishonest
 //!   port leaves the identity's claim false whatever the prover does with `x h`'s coefficient `N`; the negative
-//!   control: the same cheat meets the relation of a layout reading `G` through `Z_V`; `G` or limb code 3 filled in an
+//!   control: the same cheat meets the relation of a layout reading `G` through `Z_V`; `G` or the code 0 filled in an
 //!   honest `Q`: a false claim; `σ(t)` or `κ(t)` sent off: the setup's claim false;
 //! - `the_interface_example`: the circuit compiler's own example (`circuit::spec::example`), padded, through the
 //!   adapter;
@@ -863,7 +863,7 @@ fn the_copy_sum_from_the_layout() {
     // Slots an honest `Q` leaves zero, filled; `H(0)` moved.
     let proved = prove_as(&f.values, &f.witness, Cheat::FillG(F192::new(1, 2, 3)));
     assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "G filled");
-    for slot in [0, 1, 2, 3] {
+    for slot in 0..4 {
         let proved = prove_as(&f.values, &f.witness, Cheat::FillK(slot, F64(5)));
         assert_eq!(
             claims_hold(&proved, &f.setup),
