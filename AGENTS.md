@@ -315,8 +315,7 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   Merkle hybrid at a leaf's first sponge block, lanes 0..16, 14 of them masked in `W` and in `T`), argued and tested,
   and proved in the Lean for uniform coins given `wiringCheck` (one proof, a proof after calls; "Numbers"), the Merkle
   hybrid in another form, at a leaf's whole row ([`formal/README.md`](formal/README.md), "The Merkle hybrid").
-  `layout::MASK_EMPTY_GROUPS` restores the masks of `T`'s empty groups, which no argument needs. Masks and padding come
-  from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label and the cells' digest
+  Masks and padding come from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label and the cells' digest
   (`prover::Randomness::derive`): zero knowledge is computational.
 - **π2's IV binds at `2^128`**: it binds π2's width, layout and program through the circuit's Keccak-256 digest
   (`Circuit::digest`) and leanVM's 32-byte program IV, so at `2^128` collision resistance, not `2^160`

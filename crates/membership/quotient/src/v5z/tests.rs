@@ -363,17 +363,14 @@ fn the_tables_are_laid_out() {
             );
         }
     }
-    // The pruned layouts' zero lanes (`docs/membership.md`): 29 of T's (22 with `MASK_EMPTY_GROUPS`), 22 of W's.
+    // The pruned layouts' zero lanes (`docs/membership.md`): 29 of T's, 22 of W's.
     let lane_t = 1usize << (m - 2);
     let zero_t = pcs_claim::zero_lanes(&t, lane_t);
     assert!(
         (0..64).all(|l| zero_t[l] == !layout::t_lane_masked(l & 1, l >> 1)),
         "T's zero lanes"
     );
-    assert_eq!(
-        zero_t.iter().filter(|&&z| z).count(),
-        if layout::MASK_EMPTY_GROUPS { 22 } else { 29 }
-    );
+    assert_eq!(zero_t.iter().filter(|&&z| z).count(), 29);
     let zero_w = pcs_claim::zero_lanes(&w, 1 << (m - 4));
     assert!(
         (0..64).all(|l| zero_w[l] == !layout::w_lane_masked(l)),

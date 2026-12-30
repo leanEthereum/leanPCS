@@ -243,8 +243,8 @@ rest a margin).
   at `x < R`); of `S`, `h = 0` at `x < R` and `h = 1` at `x < 64`; the 22 other partner lanes zero: 42 of 64 lanes
   nonzero.
 - `T` (`layout::kernel_masks`): dense in the groups `D`; at `x'' < R` at `a = 0` of the groups `4 ..= 24` (the data's
-  and `B_1`'s) and at `a = 1` of `S`; nothing at `a = 0` of the groups `25 .. 31` (no data; masked if
-  `layout::MASK_EMPTY_GROUPS`, off as deployed) nor at `a = 1` of the 22 groups outside `G`: 35 lanes nonzero.
+  and `B_1`'s) and at `a = 1` of `S`; nothing at `a = 0` of the groups `25 .. 31` (no data) nor at `a = 1` of the 22
+  groups outside `G`: 35 lanes nonzero.
 
 **Lemmas 3′, 6′** are Lemmas 3 and 6's stages on these lanes: (N1′) `{c'_g}_{g ∈ D}` spans `E` (the 2-cube on lane bits
 1, 2: fails only if `α_1` or `α_2 ∈ K`); stage 2 uses each nonzero lane's own short run; zero lanes have zero rows in
