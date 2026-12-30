@@ -294,8 +294,8 @@ theorem runReports_grind (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ 
 
 /-- A commitment: the root's two scalars absorbed, then the program after it. -/
 theorem runReports_commit (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ → Prop}
-    {Q : List E → A → Prop} {ht w row : ℕ} {k : VerifierProgram A}
-    (ih : RunReports H p Q k) : RunReports H p Q (.commit ht w row k) := by
+    {Q : List E → A → Prop} {ht w : ℕ} {k : VerifierProgram A}
+    (ih : RunReports H p Q k) : RunReports H p Q (.commit ht w k) := by
   intro cs s T0 hT hs hcs
   rcases htk : takeRoot s.proof with _ | ⟨root, low, high, rest⟩
   · simp only [runH, htk]; exact always_none
@@ -305,7 +305,7 @@ theorem runReports_commit (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ
   simp only [runH, htk, hg]
   refine always_recorded_bind (always_recorded_absorb s.sponge low _ hs.1) fun q hq ↦ ?_
   refine always_recorded_bind (always_recorded_absorb q.1 high _ hq.1) fun q' hq' ↦ ?_
-  refine (ih cs { s with sponge := q'.1, proof := rest, roots := s.roots ++ [(root, ht, w, row)] }
+  refine (ih cs { s with sponge := q'.1, proof := rest, roots := s.roots ++ [(root, ht, w)] }
     (T0 ++ commitQueries q.2 ++ commitQueries q'.2) hT.2 ⟨hq'.1, fun c hc ↦ ?_⟩
     fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ (List.mem_append_left _ he)).mono
       fun r hr ↦ reported_append (r := (r.1, q'.2 ++ r.2)) (reported_append hr)
@@ -317,7 +317,7 @@ theorem runReports_query (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ 
     {Q : List E → A → Prop} {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram A}
     (ih : ∀ leaves, RunReports H p Q (k leaves)) : RunReports H p Q (.query i ps k) := by
   intro cs s T0 hT hs hcs
-  rcases hroot : s.roots[i]? with _ | ⟨root, height, width, row⟩
+  rcases hroot : s.roots[i]? with _ | ⟨root, height, width⟩
   · simp only [runH, hroot]; exact always_none
   simp only [runH, hroot]
   refine always_recorded_bind (always_true _) fun q _ ↦ ?_
@@ -351,7 +351,7 @@ theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : 
   | read k ih => exact runReports_read H ih
   | sample k ih => exact runReports_sample H ih
   | grind bits k ih => exact runReports_grind H ih
-  | commit ht w row k ih => exact runReports_commit H ih
+  | commit ht w k ih => exact runReports_commit H ih
   | query i ps k ih => exact runReports_query H ih
 
 /-- **The seed of an opening** is a state of a duplex run. -/

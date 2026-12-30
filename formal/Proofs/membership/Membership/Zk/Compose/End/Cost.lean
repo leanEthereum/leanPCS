@@ -550,11 +550,11 @@ theorem driveStepE_commit (word : Word) (d : LazyDriver A) (b : Nat) (hd : Drive
     ∃ s, StepOkE b s ((driveLazy envOps grindTries fallback (.commit word)).run d) := by
   simp only [driveLazy, StateT.run]
   split
-  · next height width row k heqs heqa heqp =>
+  · next height width k heqs heqa heqp =>
     rcases hd with hd | hd
     · rw [heqs] at hd; exact absurd hd (by simp)
     · rw [heqp] at hd
-      obtain ⟨-, -, -, h1, h2⟩ := hd
+      obtain ⟨-, -, h1, h2⟩ := hd
       simp only [lazyCostsE] at h1 h2
       refine ⟨2 ^ height * 2 + (1 + (1 + 0)), StepOkE.bind (buildTreeE_cost height word)
         (by omega) fun tree ↦ ?_⟩

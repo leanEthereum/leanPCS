@@ -146,7 +146,7 @@ theorem whirLevels_cost' (hmQ : ∀ a b, a ≤ b → c.query a ≤ c.query b) (l
         unfold levelHeight; omega
       refine PCost.bind (Q := fun _ ↦ True)
         (a := c.commit (levelHeight (logN - (s.alphas.length + level.fold)) next)) ?_ (by omega) fun _ _ ↦ ?_
-      · exact ⟨hh, le_rfl, hnl.1, le_rfl, trivial⟩
+      · exact ⟨hh, hnl.1, le_rfl, trivial⟩
       generalize hmu : logN - (s.alphas.length + level.fold) = mu
       refine PCost.bind (sampleChallenges_cost _) (a := mu * c.sample) (by omega) fun _ _ ↦ ?_
       refine PCost.bind readScalar_cost (by omega) fun _ _ ↦ ?_
@@ -290,7 +290,7 @@ theorem verifyFoldsH_cost' {shape : Shape} (hv : shape.Valid) (commitment : Comm
   · intro r hr
     obtain rfl := List.mem_singleton.1 hr
     have h1 := (hf first (by simp)).2
-    refine ⟨?_, le_rfl, ?_⟩
+    refine ⟨?_, ?_⟩
     · show shape.n - first.whir.fold + first.whir.logInvRate ≤ 54
       omega
     · unfold Shape.lanes Spec.Verifier.Whir.initialFold
