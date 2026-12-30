@@ -5,9 +5,8 @@ public import Pi2.Complete.Algebra.QPoly
 /-!
 # `Q`'s slots
 
-`Spec.Pi2.quotientWords`: the slot `slotOf s e` (role `s`'s slot among the four of the code `3 − e`, `roleSlot`)
-holds limb `e` of `H = mul_x(h)` (`s = 0`, at `(1, 1)`), of `q`'s low and high halves (`s = 1, 2`, at `(1, 0)` and
-`(0, 1)`), and zeros (`s = 3`, `G` at `(0, 0)`; the code `0`, `e = 3`). So the verifier's slot polynomials
+`Spec.Pi2.quotientWords`: the slot `slotOf s e` holds limb `e` of `H = mul_x(h)` (the role `s = 0`), of `q`'s low and
+high halves (`s = 1, 2`), and zeros (`s = 3`, `G`; and `e = 3`, the code `0`). So the verifier's slot polynomials
 (`Pi2.Sound.slotPoly`, the limbs on `1, Y, Y², Y³`) are `novE m (mul_x(h))`, `q`'s halves (`A = A₀ + Z_V A₁ = q`) and
 zero.
 -/
@@ -46,17 +45,11 @@ def slotElem (m : Nat) (hC qC : Array E) (s k : Nat) : E :=
   if s = 0 then (Membership.mulX hC).getD k 0
   else if s = 1 ∨ s = 2 then qC.getD ((s - 1) * 2 ^ m + k) 0 else 0
 
-/-- A slot of `Q`'s sixteen. -/
-theorem slotOf_lt {s e : Nat} (hs : s < 4) : slotOf s e < 16 := by
-  have := roleSlot_lt hs; unfold slotOf; omega
-
 /-- A word of a slot of `Q`'s sixteen is a word of `Q`. -/
 theorem slot_word_lt {m k s e : Nat} (hk : k < 2 ^ m) (hs : s < 4) : k + 2 ^ m * slotOf s e < 16 * 2 ^ m := by
-  have := slotOf_lt (e := e) hs
-  calc k + 2 ^ m * slotOf s e < 2 ^ m + 2 ^ m * slotOf s e := by omega
-    _ = 2 ^ m * (slotOf s e + 1) := by ring
-    _ ≤ 2 ^ m * 16 := Nat.mul_le_mul_left _ (by omega)
-    _ = 16 * 2 ^ m := by ring
+  have h := Nat.mul_le_mul_left (2 ^ m) (show slotOf s e + 1 ≤ 16 by have := roleSlot_lt hs; unfold slotOf; omega)
+  rw [Nat.mul_succ] at h
+  omega
 
 theorem quotientWords_getD (m : Nat) (hC qC : Array E) {k s e : Nat} (hk : k < 2 ^ m) (hs : s < 4) (he : e < 4) :
     (quotientWords m hC qC).getD (k + 2 ^ m * slotOf s e) 0 =

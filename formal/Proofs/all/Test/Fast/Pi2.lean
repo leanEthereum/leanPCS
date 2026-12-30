@@ -256,11 +256,10 @@ def quotientWordsPar (m : Nat) (hC qC : Array E) : Array K :=
   let hh := Spec.Membership.mulX hC
   parOfFn (n := 16 * n) fun j ↦
     let (slot, k) := (j.val / n, j.val % n)
-    let l := 3 - slot / 4
-    if 0 < slot / 4 ∧ slot % 4 = 3 then Spec.Membership.limbOf (hh.getD k 0) l
-    else if 0 < slot / 4 ∧ (slot % 4 = 1 ∨ slot % 4 = 2) then
-      Spec.Membership.limbOf (qC.getD ((slot % 4 - 1) * n + k) 0) l
-    else 0
+    let (b, code) := (slot % 4, slot / 4)
+    if code = 0 ∨ b = 0 then 0
+    else if b = 3 then Spec.Membership.limbOf (hh.getD k 0) (3 - code)
+    else Spec.Membership.limbOf (qC.getD ((b - 1) * n + k) 0) (3 - code)
 
 @[csimp] theorem quotientWords_eq : @Spec.Pi2.quotientWords = @quotientWordsPar := by
   funext m hC qC
