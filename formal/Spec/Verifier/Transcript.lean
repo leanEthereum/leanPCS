@@ -307,9 +307,10 @@ def siblingIn (pairs : List (Nat × Digest256 × Digest256)) (q : Nat) : Digest2
   | none => default
 
 /-- **Open a commitment** at `positions` from the back of the proof's bytes, a token at a time:
-the leaves at the distinct positions, ascending, each the `width` words read; then, a level at a time from the leaves up, each node beside its sibling, a digest read where
-no other node gives it; reject unless every node reached at the top is `root`, or if the bytes run
-out. Each query's opening, in order, and the bytes left before those read. -/
+the leaves at the distinct positions, ascending, each the `width` words read; then, a level at a
+time from the leaves up, each node beside its sibling, a digest read where no other node gives it;
+reject unless every node reached at the top is `root`, or if the bytes run out. Each query's
+opening, in order, and the bytes left before those read. -/
 def openWith (root : Digest256) (height width : Nat) (positions : List Nat) (bytes : Bytes) :
     m (Option (List Opening × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)

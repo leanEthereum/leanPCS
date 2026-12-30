@@ -298,9 +298,10 @@ def climbLevels : Nat → List (Nat × Digest320) → Bytes →
 
 /-- **Open a commitment** at `positions` from the back of the proof's bytes, a token at a time, as
 the stock `Compile.openWith` in the tree of SHAKE256-320: the leaves at the distinct positions,
-ascending, each the `width` words read; then, a level at a time from the leaves up, each node beside its sibling, a digest read where no other node gives it. It rejects
-on a missing byte or unless every node reached at the top is `root`, and otherwise gives the leaves
-in query order and the bytes left before those read. -/
+ascending, each the `width` words read; then, a level at a time from the leaves up, each node
+beside its sibling, a digest read where no other node gives it. It rejects on a missing byte or
+unless every node reached at the top is `root`, and otherwise gives the leaves in query order and
+the bytes left before those read. -/
 def openWith (root : Digest320) (height width : Nat) (positions : List Nat) (bytes : Bytes) :
     M (Option (List (List K) × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
