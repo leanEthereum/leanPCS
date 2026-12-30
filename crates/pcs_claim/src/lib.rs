@@ -72,8 +72,9 @@ pub fn evaluate_lanes_from(words: &[F64], first_lane: usize, point: &[F192]) -> 
         "whole lanes of the 2^n words"
     );
     let weights = primitives::multilinear::eq_table(&point[d..]);
-    let values = parallel::map_collect(words.len() / lane, |l| mle_eval_par(&words[l * lane..][..lane], &point[..d]));
-    values.iter().zip(&weights[first_lane..]).map(|(&v, &w)| v * w).sum()
+    // Lane by lane (each evaluated by the workers), weighted by the point's lane coordinates.
+    let lanes = words.chunks_exact(lane).map(|words| mle_eval_par(words, &point[..d]));
+    lanes.zip(&weights[first_lane..]).map(|(v, &w)| v * w).sum()
 }
 
 /// A commitment with its words: `lean_pcs_prover`'s, which holds the committed words (the whole lanes of the `2^n`
@@ -132,6 +133,11 @@ impl Oracle {
     fn new(inner: lean_pcs_prover::CommittedOracle, n: usize) -> Self {
         let root = inner.commitment().root.0;
         Self { n, root, inner }
+    }
+
+    /// The lane of `f`'s `2^n` words the committed words start at (`lean_pcs::Options::first_lane`).
+    pub fn first_lane(&self) -> usize {
+        self.inner.first_lane()
     }
 
     /// The commitment, its words given back: `words` must be the committed words (`lean_pcs_prover::Committed::

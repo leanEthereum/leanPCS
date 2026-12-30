@@ -724,11 +724,12 @@ fn the_interface_example() {
 
 /// `Q`'s identity at `t`, read off the stack slot by slot: the relation the claim checks, and the one a layout reading
 /// `G` through `Z_V` alone would (the negative control). With `F_s` the slot `s` at `t`'s position coordinates (`(t /
-/// Z_V) f_s(t)`), `E_jk = Σ_{l<3} Y^l F_(j + 2k + 4l)`, `K_jk = F_(j + 2k + 12)` and the identity's ratios `a = z_0 / (1
-/// + z_0) = t Z_V / c_h`, `b = a Z_V`: the claim holds iff `E_00 + a E_10 + b E_01 + a b E_11 = target`, `target` its
-/// value over `(1 + z_0)(1 + z_1) scale` less the limb code 3's share `Y³ (K_00 + a K_10 + b K_01 + a b K_11)`. The
-/// other layout (`H`, `G` at one kind, `q`'s digits at the other: `G` weighs `Z_V` against `H`) checks `E_00 + Z_V E_11
-/// + a E_10 + b E_01 = target`. Returns whether each holds: (this layout's, the other's).
+/// Z_V) f_s(t)`), the kinds `H, q_0, q_1, G` at the slots `3, 1, 2, 0` of a code, `E_kind = Σ_{l<3} Y^l F_(kind + 4 (3 -
+/// l))`, `K_kind = F_kind` (the code 0) and the identity's ratios `a = (1 + z_1) / z_1 = t Z_V / c_h`, `b = (1 + z_0) /
+/// z_0 = a Z_V`: the claim holds iff `E_H + a E_q0 + b E_q1 + a b E_G = target`, `target` its value over `z_0 z_1
+/// scale` less the code 0's share `Y³ (K_H + a K_q0 + b K_q1 + a b K_G)`. The other layout (`H`, `G` at one kind,
+/// `q`'s digits at the other: `G` weighs `Z_V` against `H`) checks `E_H + Z_V E_G + a E_q0 + b E_q1 = target`. Returns
+/// whether each holds: (this layout's, the other's).
 fn identity_relations(proved: &Proved) -> (bool, bool) {
     let (point, value) = leanvm_rec::pi2::verifier::claim(&proved.reduced.quotient);
     let q = proved.quotient.words();
@@ -736,23 +737,26 @@ fn identity_relations(proved: &Proved) -> (bool, bool) {
     // `u_0 = t / (1 + t)`.
     let t = point[0] * (F192::ONE + point[0]).inv();
     let z = (0..m).fold(t, |x, _| x * x + x);
-    let ratio = |c: F192| c * (F192::ONE + c).inv();
-    let (a, b) = (ratio(point[m]), ratio(point[m + 1]));
+    let ratio = |c: F192| (F192::ONE + c) * c.inv();
+    let (a, b) = (ratio(point[m + 1]), ratio(point[m]));
     assert_eq!(b, a * z, "the identity's digit ratio");
+    let first_lane = proved.quotient.first_lane();
     let at = |slot: usize| {
         let bits: Vec<F192> = (0..4).map(|k| F192::from(F64(((slot >> k) & 1) as u64))).collect();
-        pcs_claim::evaluate_lanes(q, &[&point[..m], &bits[..]].concat())
+        pcs_claim::evaluate_lanes_from(q, first_lane, &[&point[..m], &bits[..]].concat())
     };
     let f: Vec<F192> = (0..16).map(at).collect();
     let y = F192::Y;
     let y3 = y * y * y;
-    let e = |j: usize, k: usize| f[j + 2 * k] + y * f[j + 2 * k + 4] + y * y * f[j + 2 * k + 8];
-    let kp = |j: usize, k: usize| f[j + 2 * k + 12];
+    // The kinds' slots in a code: `H`, `q`'s digits 0 and 1, `G`.
+    let (h, q0, q1, g) = (3, 1, 2, 0);
+    let e = |kind: usize| f[kind + 12] + y * f[kind + 8] + y * y * f[kind + 4];
+    let kp = |kind: usize| f[kind];
     let (_, scale) = leanvm_rec::pi2::verifier::extension();
-    let weights = (F192::ONE + point[m]) * (F192::ONE + point[m + 1]) * scale;
-    let target = value * weights.inv() + y3 * (kp(0, 0) + a * kp(1, 0) + b * kp(0, 1) + a * b * kp(1, 1));
-    let this = e(0, 0) + a * e(1, 0) + b * e(0, 1) + a * b * e(1, 1);
-    let other = e(0, 0) + z * e(1, 1) + a * e(1, 0) + b * e(0, 1);
+    let weights = point[m] * point[m + 1] * scale;
+    let target = value * weights.inv() + y3 * (kp(h) + a * kp(q0) + b * kp(q1) + a * b * kp(g));
+    let this = e(h) + a * e(q0) + b * e(q1) + a * b * e(g);
+    let other = e(h) + z * e(g) + a * e(q0) + b * e(q1);
     (this == target, other == target)
 }
 
@@ -762,12 +766,12 @@ fn identity_relations(proved: &Proved) -> (bool, bool) {
 ///
 /// - A dishonest port (a public element changed): the sum is not `c(α)`, and whatever the prover does with `δ`, `x h +
 ///   c(α) Z_V`'s coefficient `N` (drops it, which moves `h'(0)`; keeps it in `q`; drops it and puts it in `G` or in a
-///   limb-code-3 alias), the claim on `Q` is false and the other two hold.
+///   code-0 alias), the claim on `Q` is false and the other two hold.
 /// - The negative control: `Cheat::AbsorbInG` meets the identity's relation of a layout that reads `G` through `Z_V`
 ///   (`H` and `G` at one kind, `q`'s two digits at the other): there `D Z_V G` cancels `δ D Z_V` as polynomials. Here it
 ///   does not. On a witness (`δ = 0`) the cheats are the honest proof: every claim holds.
 /// - A broken internal copy, with the sum absorbed: a false claim each.
-/// - An honest `Q` with `G` or a limb-code-3 slot filled, or `H(0)` moved: the claim on `Q` is false. `σ(t)` or `κ(t)`
+/// - An honest `Q` with `G` or a code-0 slot filled, or `H(0)` moved: the claim on `Q` is false. `σ(t)` or `κ(t)`
 ///   sent off: the setup's claim (`κ(t) + ρ σ(t)`, `ρ` drawn after both) is false.
 #[test]
 fn the_copy_sum_from_the_layout() {
@@ -791,8 +795,8 @@ fn the_copy_sum_from_the_layout() {
         Cheat::None,
         Cheat::AbsorbInG,
         Cheat::OverflowInQ,
-        Cheat::AbsorbInK(12),
-        Cheat::AbsorbInK(15),
+        Cheat::AbsorbInK(3),
+        Cheat::AbsorbInK(0),
     ] {
         let proved = prove_as(&f.values, &f.witness, cheat);
         assert_eq!(claims_hold(&proved, &f.setup), [true; 3], "{cheat:?} on a witness");
@@ -823,7 +827,7 @@ fn the_copy_sum_from_the_layout() {
         );
     }
     // The sum absorbed in the limb-code-3 aliases (of `H`: 12; of `G`: 15).
-    for cheat in [Cheat::AbsorbInK(12), Cheat::AbsorbInK(13), Cheat::AbsorbInK(15)] {
+    for cheat in [Cheat::AbsorbInK(3), Cheat::AbsorbInK(2), Cheat::AbsorbInK(0)] {
         let proved = prove_as(&values, &f.witness, cheat);
         assert_eq!(
             claims_hold(&proved, &f.setup),
@@ -838,7 +842,7 @@ fn the_copy_sum_from_the_layout() {
         .expect("a constrained position");
     let mut bad = f.witness.clone();
     bad[i] += F64(3);
-    for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::AbsorbInK(12), Cheat::OverflowInQ] {
+    for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::AbsorbInK(3), Cheat::OverflowInQ] {
         let proved = prove_as(&f.values, &bad, cheat);
         assert!(
             claims_hold(&proved, &f.setup).contains(&false),
@@ -859,12 +863,12 @@ fn the_copy_sum_from_the_layout() {
     // Slots an honest `Q` leaves zero, filled; `H(0)` moved.
     let proved = prove_as(&f.values, &f.witness, Cheat::FillG(F192::new(1, 2, 3)));
     assert_eq!(claims_hold(&proved, &f.setup), [true, true, false], "G filled");
-    for slot in [12, 13, 14, 15] {
+    for slot in [0, 1, 2, 3] {
         let proved = prove_as(&f.values, &f.witness, Cheat::FillK(slot, F64(5)));
         assert_eq!(
             claims_hold(&proved, &f.setup),
             [true, true, false],
-            "limb-code-3 slot {slot} filled"
+            "code-0 slot {slot} filled"
         );
     }
     let proved = prove_as(&f.values, &f.witness, Cheat::ConstH(F192::new(3, 0, 1)));

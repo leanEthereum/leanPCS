@@ -57,7 +57,7 @@ const fn hex40(text: &[u8; 80]) -> [u8; ROOT_BYTES] {
 
 impl SetupRoots {
     pub const REFERENCE: Self = Self {
-        f: hex40(b"b01dc755a4b1ba3b177db874509b8c4fc5c8c084459a0d5f1abc82acab74f81192340d4ddee57ec5"),
+        f: hex40(b"c0a9ff78fe167bccd285e706fb9d391d5e9a73b100e8c8dc1c5185da5ccf3aba9985870439eea32e"),
     };
 }
 

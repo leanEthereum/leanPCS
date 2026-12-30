@@ -230,8 +230,8 @@ fn false_statements_end_to_end() {
             Cheat::None,
             Cheat::AbsorbInG,
             Cheat::OverflowInQ,
-            Cheat::AbsorbInK(12),
-            Cheat::AbsorbInK(15),
+            Cheat::AbsorbInK(3),
+            Cheat::AbsorbInK(0),
         ];
         let pi1_honest: Vec<PcsClaim> = v.claims.iter().map(|c| PcsClaim::decode(c).expect("a claim")).collect();
         let (public_input, values) = adapt::public_values(&honest.public);
@@ -416,7 +416,7 @@ fn false_statements_end_to_end() {
                 let mut changed = word;
                 changed[byte] ^= 0x10;
                 bad[k] = PublicValue::Hash(changed);
-                for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ, Cheat::AbsorbInK(12)] {
+                for cheat in [Cheat::None, Cheat::AbsorbInG, Cheat::OverflowInQ, Cheat::AbsorbInK(3)] {
                     let (hold, verified, _) = attempt(
                         &format!("claim hash {k}'s byte {byte} changed"),
                         &witness,
