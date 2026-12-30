@@ -211,9 +211,9 @@ mod tests {
         Transcript::new(proof, verifier::Digest([0; 32]), verifier::Digest([0; 32]), true)
     }
 
-    /// Every query set of trees of up to 8 leaves, a leaf two words: the opening reads back, and
-    /// a changed, short or long one fails. [`RecordedTree`] returns the same rows and errors, and records each query's
-    /// path of the tree only when the opening passes.
+    /// Every query set of trees of up to 8 leaves, a leaf two words: the opening reads back, and a changed, short or
+    /// long one fails. [`RecordedTree`] returns the same rows and errors, and records each query's path of the tree
+    /// only when the opening passes.
     #[test]
     fn open_reads_the_opening_the_doc_gives() {
         let leaf = |q: u64| vec![K(q + 1), K(7 * q + 3)];

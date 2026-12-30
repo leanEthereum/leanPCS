@@ -402,9 +402,10 @@ pub fn hash_pair(left: &[u8; OUT_LEN], right: &[u8; OUT_LEN]) -> [u8; OUT_LEN] {
 
 /// The state after absorbing `n_blocks` all-zero blocks.
 ///
-/// A leaf image that starts with whole zero blocks (the PCS's absent interleaving lanes) shares that prefix with
-/// every other leaf, so the committer computes this once and starts each leaf's sponge here. Nothing about the digest
-/// changes: a prefix's permutations depend on nothing after them, so the result is still the hash of the whole image.
+/// A leaf that starts with whole zero blocks (the first lanes of the PCS's stack, when they are zero) shares that
+/// prefix with every other leaf, so the committer computes this once and starts each leaf's sponge here. Nothing about
+/// the digest changes: a prefix's permutations depend on nothing after them, so the result is still the hash of the
+/// whole leaf.
 pub fn zero_prefix_state(n_blocks: usize) -> [u64; STATE_LANES] {
     let mut state = [0; STATE_LANES];
     for _ in 0..n_blocks {

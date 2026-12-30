@@ -363,7 +363,8 @@ fn fold_rounds(
 /// weight, so the folds are the weight's point. A non-final level then commits the folded polynomial, and glues its
 /// OOD claim and its queries, each opened row folded as the lanes were. The final level sends the folded polynomial,
 /// checks the queries against it, and closes with a sumcheck over it. Level 0 commits the first `lanes` of its
-/// `2^config.folds[0]` lanes, the others zero: a level-0 leaf is their `lanes` words, lane 0 first. Returns the fold challenges, level 0's first.
+/// `2^config.folds[0]` lanes, the others zero: a level-0 leaf is their `lanes` words, lane 0 first. Returns the fold
+/// challenges, level 0's first.
 pub fn verify_whir<T: Tree>(
     transcript: &mut Transcript,
     config: &WhirConfig,
@@ -400,7 +401,8 @@ pub fn verify_whir<T: Tree>(
                 let subspace = Subspace::new(mu);
                 for (&query, row) in queries.iter().zip(words) {
                     require(
-                        fold_row(lanes_of(level, fold_count, &row), &level_folds) == novel_eval(&residual, &subspace.at(K(query))),
+                        fold_row(lanes_of(level, fold_count, &row), &level_folds)
+                            == novel_eval(&residual, &subspace.at(K(query))),
                         VerifierError::WhirFinalQuery,
                     )?;
                 }

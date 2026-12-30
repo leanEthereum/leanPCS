@@ -4,8 +4,8 @@
 //!
 //! A proof is bytes read by two cursors until they meet: 24 bytes a scalar, 32 a digest, 8 a word. The front cursor
 //! reads every absorbed value, in transcript order. The back cursor reads the Merkle openings from the end, a token at
-//! a time: a row, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the rows at
-//! the distinct positions, ascending, then each sibling no path gives, bottom level first, left to right.
+//! a time: a leaf, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the leaves
+//! at the distinct positions, ascending, then each sibling no path gives, bottom level first, left to right.
 
 use crate::field::{E, K};
 use crate::hash::{Digest, STATE_LANES, keccak_f};
