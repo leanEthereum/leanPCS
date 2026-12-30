@@ -1852,12 +1852,10 @@ fn aggregate_two_to_one() {
     }
     // A flipped byte of level 0's first sibling, read right below its rows at the proof's end: the paths climb to
     // another root, refused where it meets the commitment.
-    let kbc = unified_guest().prog.len().trailing_zeros() as usize;
-    let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
-    let lanes = layout_of(kbc, summary.log_memory, rows).shape.n_lanes;
+    let leaf_words = summary.read.openings[0][0].leaf.len();
     let positions: Vec<u64> = summary.read.openings[0].iter().map(|path| path.leaf_index).collect();
     let mut forged = left.clone();
-    let at = forged.1.proof.len() - 8 * lanes * distinct(&positions).len() - 1;
+    let at = forged.1.proof.len() - 8 * leaf_words * distinct(&positions).len() - 1;
     forged.1.proof[at] ^= 1;
     let leaves = |node: &Node| {
         replay(node).read.openings[0]
@@ -2199,14 +2197,16 @@ fn level0_rows_are_the_native_leaves() {
     );
     let mut rng = StdRng::seed_from_u64(6);
     for z in 0..(1 << FOLDS) / 2 {
+        let n = (1 << FOLDS) - z;
         let alphas: Vec<F192> = (0..FOLDS)
             .map(|_| {
                 let limbs: [u64; 3] = rand::Rng::random(&mut rng);
                 F192::from_limbs(limbs)
             })
             .collect();
+        let row = |leaf: &[u64]| -> Vec<F192> { leaf.iter().map(|&word| F192::new(word, 0, 0)).collect() };
         let fold = |leaf: &[u64], _x: F192| {
-            let mut lanes: Vec<F192> = leaf.iter().map(|&word| F192::new(word, 0, 0)).collect();
+            let mut lanes = row(leaf);
             lanes.resize(1 << FOLDS, F192::ZERO);
             for &alpha in &alphas {
                 lanes = lanes
@@ -2217,10 +2217,9 @@ fn level0_rows_are_the_native_leaves() {
             lanes[0]
         };
         let digest = |leaf: &[u64]| hash_to_scalars(&hash_words(leaf.iter().copied()));
-        let mut leaf = || -> Vec<u64> { (z..1 << FOLDS).map(|_| rand::Rng::random(&mut rng)).collect() };
+        let mut leaf = || -> Vec<u64> { (0..n).map(|_| rand::Rng::random(&mut rng)).collect() };
         let (leaf0, leaf1) = (leaf(), leaf());
         let [x0, x1] = [(); 2].map(|()| F192::new(rand::Rng::random(&mut rng), 0, 0));
-        let row = |leaf: &[u64]| -> Vec<F192> { leaf.iter().map(|&word| F192::new(word, 0, 0)).collect() };
         let run = |forge: &dyn Fn(&mut Hints)| {
             let mut hints = Hints::default();
             hints.push("zeros", vec![count(z)]);
@@ -2240,7 +2239,7 @@ fn level0_rows_are_the_native_leaves() {
         };
         assert!(run(&|_| ()).is_ok(), "{z} lanes left out");
         // The first hinted word of the single row, the last of the pair's second.
-        for (entry, word) in [(0, 0), (2, (1 << FOLDS) - z - 1)] {
+        for (entry, word) in [(0, 0), (2, n - 1)] {
             let Err(err) = run(&|hints| hints.entry_mut("merkle_leaf_rows", entry)[word] += F192::new(0, 1, 0)) else {
                 panic!("a row word outside K passed, {z} lanes left out");
             };
