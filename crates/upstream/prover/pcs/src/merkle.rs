@@ -745,6 +745,75 @@ mod tests {
         let _ = builder.finish();
     }
 
+    /// [Review, 2026-12-30.] Every geometry of a leaf of a row: rows and leaves of 1 to 70 words, every count of zero
+    /// words heading the row, trees that cross a staging tile and a hash batch, uncut and cut, the latter opened.
+    #[test]
+    fn review_every_leaf_geometry_matches_its_image() {
+        let widths = [1usize, 2, 7, 8, 16, 17, 18, 24, 33, 34, 35, 40, 48, 51, 52, 56, 63, 64, 65, 68, 70];
+        for &row_words in &widths {
+            for &leaf_words in &widths {
+                for zero_words in 0..=row_words.min(leaf_words) {
+                    for (num_leaves, cut) in [(4usize, 0usize), (256, 0), (256, CUT)] {
+                        let data: Vec<F64> = (0..row_words * num_leaves)
+                            .map(|i| {
+                                if i % row_words < zero_words {
+                                    F64::ZERO
+                                } else {
+                                    F64(i.wrapping_mul(0x9E37_79B9_7F4A_7C15) as u64 | 1)
+                                }
+                            })
+                            .collect();
+                        let image = |row: &[F64]| {
+                            let mut image: Vec<u8> = cast_slice(&row[..row_words.min(leaf_words)]).to_vec();
+                            image.resize(8 * leaf_words, 0);
+                            image
+                        };
+                        let want = merkle_tree_sequential(data.chunks(row_words).map(|row| hash(&image(row))), num_leaves);
+                        let context = format!(
+                            "num_leaves={num_leaves} cut={cut} row_words={row_words} zero_words={zero_words} leaf_words={leaf_words}"
+                        );
+                        let builder =
+                            Builder::with_bytes(num_leaves, 8 * row_words, 8 * zero_words, 8 * leaf_words, cut);
+                        // One block of every leaf: a hash call that crosses the staging tile and the batch.
+                        builder.absorb_bytes(0, cast_slice(&data));
+                        let tree = builder.finish();
+                        assert_eq!(tree.root(), *want.last().unwrap(), "{context}");
+                        if cut == 0 {
+                            assert_eq!(&tree.nodes[..], &want[..], "{context}");
+                            continue;
+                        }
+                        let leaves: Vec<Vec<F64>> = data
+                            .chunks(row_words)
+                            .map(|row| {
+                                let mut leaf = row[..row_words.min(leaf_words)].to_vec();
+                                leaf.resize(leaf_words, F64::ZERO);
+                                leaf
+                            })
+                            .collect();
+                        let positions = vec![3usize, 3, 17, 100, 255];
+                        let group = tree.group_positions(&positions);
+                        let rows: Vec<F64> = group
+                            .iter()
+                            .flat_map(|&q| &data[q * row_words..][..row_words])
+                            .copied()
+                            .collect();
+                        let got = tree.open::<Keccak256>(&positions, row_words, zero_words, leaf_words, &rows, |q| {
+                            &leaves[q][..]
+                        });
+                        let level_start = |level: usize| 2 * num_leaves - ((2 * num_leaves) >> level);
+                        let node = |level: usize, i: usize| want[level_start(level) + i];
+                        let leaf = |q: usize| leaves[q].iter().map(|word| word.0);
+                        assert_eq!(
+                            got,
+                            fiat_shamir_prover::merkle::open(num_leaves, &positions, node, leaf),
+                            "{context}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     #[should_panic(expected = "a block absorbed twice")]
     fn a_repeated_block_is_rejected() {

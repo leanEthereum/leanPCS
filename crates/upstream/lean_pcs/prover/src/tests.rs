@@ -679,3 +679,121 @@ fn open_many_gives_the_proofs_of_each_opening_alone() {
         }
     }
 }
+
+/// [Review, 2026-12-30.] A commitment from a first lane, over first lanes and lane counts that are not multiples of 8
+/// or 17, one lane, lanes ending at lane 64, with zero, sparse and dense lanes mixed (a zero lane heading the
+/// commitment or not, no dense lane at all, every lane zero), a codeword kept or not, in parts, words owned or lent:
+/// the commitment and every opening are the dense ones of the zero-extended table, and they verify. `REVIEW_NS`
+/// lists the `n` (by default 16, 17, 19, 21).
+#[test]
+fn review_first_lanes_of_every_shape_give_the_dense_bytes() {
+    let ns: Vec<usize> = std::env::var("REVIEW_NS")
+        .ok()
+        .map(|v| v.split(',').map(|n| n.trim().parse().expect("an n")).collect())
+        .unwrap_or_else(|| vec![16, 17, 19, 21]);
+    fn run(log_period: u32, offset: usize, len: usize) -> LaneShape {
+        LaneShape::Sparse {
+            log_period,
+            offset,
+            len,
+        }
+    }
+    let mut checked = 0;
+    for n in ns {
+        let log_rows = n - 6;
+        let lane = 1usize << log_rows;
+        #[rustfmt::skip]
+        let all: &[(usize, usize)] = &[
+            (1, 1), (2, 3), (5, 11), (7, 9), (8, 8), (9, 7), (10, 22), (15, 17), (16, 48), (17, 47), (18, 1), (20, 44),
+            (33, 31), (34, 1), (50, 14), (51, 13), (52, 12), (62, 2), (63, 1), (3, 61), (1, 63), (17, 17), (34, 17),
+        ];
+        let few: &[(usize, usize)] = &[(5, 11), (20, 44), (17, 47), (51, 13), (63, 1), (3, 30), (33, 9)];
+        let lanes_of = if n <= 17 { all } else { few };
+        for &(first, lanes) in lanes_of {
+            for layout in 0..6 {
+                let p = (log_rows as u32).min(9);
+                let shape = |l: usize| -> LaneShape {
+                    match layout {
+                        // Every lane dense.
+                        0 => LaneShape::Dense,
+                        // Mixed, a dense lane first.
+                        1 => [
+                            LaneShape::Dense,
+                            LaneShape::Zero,
+                            run(3, l % 8, 1),
+                            run(p, (37 * l) % (1 << p), 2 + l % 7),
+                            LaneShape::Dense,
+                            run(p, (1 << p) - 2, 5),
+                        ][l % 6],
+                        // The first half zero, then sparse and dense, the last lane zero.
+                        2 if l < lanes / 2 || l + 1 == lanes => LaneShape::Zero,
+                        2 => [run(1, 0, 1), LaneShape::Dense, run(p, l, 3)][l % 3],
+                        // No dense lane: sparse and zero.
+                        3 => [run(4, l % 16, 2), LaneShape::Zero, run(p, 5, 1)][l % 3],
+                        // One sparse lane, the last; the others zero.
+                        4 if l + 1 == lanes => run(2, 1, 1),
+                        4 => LaneShape::Zero,
+                        // Every lane zero.
+                        _ => LaneShape::Zero,
+                    }
+                };
+                let shapes: Vec<LaneShape> = (0..lanes).map(shape).collect();
+                let mut rng = StdRng::seed_from_u64(977 + (4096 * n + 64 * first + lanes) as u64 * 8 + layout);
+                let held: Vec<F64> = (0..lanes * lane)
+                    .map(|i| {
+                        if shapes[i / lane].allows(i % lane) {
+                            F64(rng.random::<u64>() | 1)
+                        } else {
+                            F64::ZERO
+                        }
+                    })
+                    .collect();
+                let mut table = vec![F64::ZERO; first * lane];
+                table.extend_from_slice(&held);
+                table.resize(1 << n, F64::ZERO);
+                let points = [point(n, &mut rng), point(n, &mut rng)];
+                let full = commit(table);
+                let want = open_many(&full, &points);
+                let context = format!("n {n}, lanes {first}.., {lanes} of them, layout {layout}");
+                assert!(want.iter().all(|(claim, proof)| verify(claim, proof)), "{context}");
+                let mut wrong = want[0].0.clone();
+                wrong.value += E::ONE;
+                assert!(!verify(&wrong, &want[0].1), "{context}: a wrong value");
+                for (told, keep_codeword, parts) in [
+                    (false, true, 1),
+                    (true, true, 1),
+                    (true, false, 1),
+                    (false, false, 1),
+                    (true, false, 4),
+                    (false, false, 2),
+                    (true, false, 1 << 10),
+                ] {
+                    let options = CommitOptions {
+                        shapes: if told { &shapes } else { &[] },
+                        keep_codeword,
+                        parts,
+                        first_lane: first,
+                        ..CommitOptions::default()
+                    };
+                    let context = format!("{context}, told {told}, keep {keep_codeword}, {parts} parts");
+                    let committed = commit_leading_with(held.clone(), n, &options);
+                    assert_eq!(committed.first_lane(), first, "{context}");
+                    assert_eq!(committed.commitment(), full.commitment(), "{context}: the commitment");
+                    assert_eq!(open_many(&committed, &points), want, "{context}: open_many");
+                    assert_eq!(open_claim(&committed, &want[0].0), want[0].1, "{context}: open_claim");
+                    assert_eq!(open(&committed, &points[1]), want[1], "{context}: open by reference");
+                    assert_eq!(open(committed, &points[0]), want[0], "{context}: open owned");
+                    if !keep_codeword {
+                        let oracle = crate::commit_leading_lent(&held, n, &options);
+                        assert_eq!(oracle.commitment(), full.commitment(), "{context}: lent");
+                        assert_eq!(oracle.first_lane(), first, "{context}: lent");
+                        let proof = crate::open_claim_parts(&oracle, &held, &want[1].0);
+                        assert_eq!(proof, want[1].1, "{context}: lent, open_claim_parts");
+                    }
+                    checked += 1;
+                }
+            }
+        }
+    }
+    assert!(checked > 0);
+}
