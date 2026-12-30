@@ -129,12 +129,12 @@ def buildTreeM (height : Nat) (word : Word) : M Tree := do
   let levels ← levelsM π height leaves
   pure ⟨height, word, levels.toArray⟩
 
-/-- **The prover's program `S` against the verifier's program `P`**, from the sponge `sp` and the
-trees `cs` committed so far: the bytes the proof holds from there on, what
-the verifier reads from the front, then the openings, the later ones first. A scalar is absorbed and
-sent at each `read`, a challenge squeezed at each `sample`; a `grind` takes the smallest nonce below
-`Spec.Prover.grindTries` that passes (none if none does); a `commit` builds the matrix's tree
-of SHAKE256-320 and sends its root as its two scalars (`rootScalars`); a `query` gives the script the
+/-- **The prover's program `S` against the verifier's program `P`**, from the sponge `sp` and the trees
+`cs` committed so far: the bytes the proof holds from there on, what the verifier reads from the
+front, then the openings, the later ones first. A scalar is absorbed and sent at each `read`, a
+challenge squeezed at each `sample`; a `grind` takes the smallest nonce below
+`Spec.Prover.grindTries` that passes (none if none does); a `commit` builds the matrix's tree of
+SHAKE256-320 and sends its root as its two scalars (`rootScalars`); a `query` gives the script the
 rows at the positions and puts their pruned opening (`Tree.openingBytes`) after the rest of the
 proof. Where the script's move is not the program's, the run sends `0`, commits the empty matrix and
 gives the script nothing more; a script that follows the program never meets it. -/
