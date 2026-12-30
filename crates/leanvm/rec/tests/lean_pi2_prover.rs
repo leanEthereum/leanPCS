@@ -222,14 +222,27 @@ fn write_openings(proved: prover::Proved, setup: &Setup, log_n: usize, out: &mut
     }
 }
 
-/// A fingerprint of `2^vars` words (the words, then zeros): FNV-1a over the 64-bit words.
-fn fingerprint(words: &[F64], vars: usize) -> u64 {
-    let zeros = (1usize << vars).saturating_sub(words.len());
-    words
-        .iter()
-        .map(|w| w.0)
-        .chain(std::iter::repeat_n(0, zeros))
+/// A fingerprint of a stack of `2^vars` words, `words` from its lane `first_lane` (of 64) on and zeros elsewhere:
+/// FNV-1a over the 64-bit words, in the stack's order.
+fn fingerprint(words: &[F64], first_lane: usize, vars: usize) -> u64 {
+    let before = (first_lane << vars) / 64;
+    let after = (1usize << vars).saturating_sub(before + words.len());
+    std::iter::repeat_n(0, before)
+        .chain(words.iter().map(|w| w.0))
+        .chain(std::iter::repeat_n(0, after))
         .fold(0xcbf2_9ce4_8422_2325u64, |h, w| (h ^ w).wrapping_mul(0x0000_0100_0000_01b3))
+}
+
+/// The fingerprint of words held from a first lane is their whole stack's, zeros written out.
+#[test]
+fn a_fingerprint_is_its_stacks() {
+    let (vars, first_lane) = (10usize, 20usize);
+    let held: Vec<F64> = (1..=11u64 << (vars - 6)).map(|i| F64(i * 0x9E37_79B9_7F4A_7C15)).collect();
+    let mut stack = vec![F64::ZERO; 1 << vars];
+    let first = first_lane << (vars - 6);
+    stack[first..first + held.len()].copy_from_slice(&held);
+    assert_eq!(fingerprint(&held, first_lane, vars), fingerprint(&stack, 0, vars));
+    assert_ne!(fingerprint(&held, first_lane, vars), fingerprint(&held, 0, vars));
 }
 
 #[test]
@@ -265,9 +278,9 @@ fn lean_pi2_prover_real() {
     writeln!(out, "PI1STREAM {}", hex(&stream)).unwrap();
     writeln!(out, "IV {}", hex(&iv)).unwrap();
     writeln!(out, "SETUPROOT {}", hex(&setup.root())).unwrap();
-    writeln!(out, "WITNESS {:x}", fingerprint(&witness, circuit.log_n)).unwrap();
-    writeln!(out, "WWORDS {:x}", fingerprint(proved.witness.words(), wv)).unwrap();
-    writeln!(out, "QWORDS {:x}", fingerprint(proved.quotient.words(), qv)).unwrap();
+    writeln!(out, "WITNESS {:x}", fingerprint(&witness, 0, circuit.log_n)).unwrap();
+    writeln!(out, "WWORDS {:x}", fingerprint(proved.witness.words(), proved.witness.first_lane(), wv)).unwrap();
+    writeln!(out, "QWORDS {:x}", fingerprint(proved.quotient.words(), proved.quotient.first_lane(), qv)).unwrap();
     writeln!(out, "READBYTES {}", hex(&reads_bytes(&circuit.reads, &values))).unwrap();
     writeln!(out, "STREAM {}", hex(&proved.stream)).unwrap();
     write_openings(proved, &setup, circuit.log_n, &mut out);
