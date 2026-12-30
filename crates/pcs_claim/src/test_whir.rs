@@ -41,8 +41,8 @@ pub(crate) fn eq_bits(point: &[F192], x: usize) -> F192 {
     })
 }
 
-/// The rows at `positions` (in that order, repeats allowed) of the leanPCS codeword of the `2^n` words `table` (lanes of
-/// `2^(n-6)` words, lane-major), each as an opening shows it: its `64` words, lane 0 first. By leanVM's encode
+/// The rows at `positions` (in that order, repeats allowed) of the leanPCS codeword of the `2^n` words `table` (lanes
+/// of `2^(n-6)` words, lane-major), each as an opening shows it: its `64` words, lane 0 first. By leanVM's encode
 /// (`pcs::ntt::AdditiveNttF64::encode_interleaved_in_place` of the row-major message), whole: for small tables.
 pub(crate) fn encoded_rows(table: &[F64], n: usize, positions: &[usize]) -> Vec<Vec<F64>> {
     assert_eq!(table.len(), 1 << n);
@@ -166,7 +166,7 @@ pub(crate) fn run_opening(table: &[F64], n: usize, point: &[F192], seed: u64) ->
         scalars: vec![F192::ONE],
         projections: projections.iter().map(|p| &p[..]).collect(),
     }];
-    open_points(&config, pcs::Oracle::Owned(data), Cow::Borrowed(table), 1 << LANE_FOLD, Some(1 << 26), &mut openings)
+    open_points(&config, pcs::Oracle::Owned(data), Cow::Borrowed(table), Some(1 << 26), &mut openings)
         .expect("a grind finds a nonce");
     let [opening] = openings;
     let proof = opening.ps.into_proof();

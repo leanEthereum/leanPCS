@@ -158,7 +158,15 @@ impl<'a> LaneRounds<'a> {
     /// The folded lane and its weight once the rounds are done, and the stack if `keep_stack`.
     pub(crate) fn finish(self, keep_stack: bool) -> (Vec<F192>, Vec<F192>, Cow<'a, [F64]>) {
         let (w, weights) = self.weight();
-        let fold = || fold_lanes(&self.stack, self.lane_block, &[weights], self.terms.shapes(), self.first);
+        let fold = || {
+            fold_lanes(
+                &self.stack,
+                self.lane_block,
+                &[weights],
+                self.terms.shapes(),
+                self.first,
+            )
+        };
         let f = tracing::info_span!("Fold lanes")
             .in_scope(fold)
             .pop()

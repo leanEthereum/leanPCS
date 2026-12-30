@@ -361,9 +361,7 @@ fn open_oracle(
         });
         claims.push(claim);
     }
-    let lanes = 1 << INITIAL_FOLDING_FACTOR;
-    open_points(config, oracle, words, lanes, Some(KEEP_DEEPER_MAX_BYTES), &mut openings)
-        .expect("a grind finds a nonce");
+    open_points(config, oracle, words, Some(KEEP_DEEPER_MAX_BYTES), &mut openings).expect("a grind finds a nonce");
     claims
         .into_iter()
         .zip(openings)

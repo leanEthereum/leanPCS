@@ -238,7 +238,6 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
         ring.claims.is_empty() || prover_data.first_lane == 0,
         "a ring switch on a stack from lane 0"
     );
-    let lanes = prover_data.leaf_words;
     super::whir::recursive_prover_with_prepared_basis(
         config,
         log_n,
@@ -246,7 +245,6 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
         initial_basis,
         target,
         prover_data.into(),
-        lanes,
         // In low memory, the deeper levels keep no codeword either.
         (super::whir::memory() == super::whir::Memory::Low).then_some(0),
         ps,
@@ -266,10 +264,8 @@ pub struct PointOpening<'p> {
 /// switch. Each opening's transcript is the one it gives alone: several share the sweep that folds the stack's lanes.
 ///
 /// `oracle` is owned, which a lone opening drops once nothing reads it, or borrowed, for another opening of the same
-/// commitment. Each opened level-0 leaf is `carried_lanes` words, the commitment's leaves: the lanes up to the last
-/// `stack` holds, or all `2^INITIAL_FOLDING_FACTOR`, those outside the committed ones zero. A deeper level's codeword of
-/// more than `keep_deeper` bytes is not kept where its rows can be rebuilt from its message, which is kept instead;
-/// with no `keep_deeper`, every one is kept.
+/// commitment. A deeper level's codeword of more than `keep_deeper` bytes is not kept where its rows can be rebuilt
+/// from its message, which is kept instead; with no `keep_deeper`, every one is kept.
 ///
 /// # Panics
 ///
@@ -283,7 +279,6 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
     config: &WhirConfig,
     oracle: impl Into<Oracle<'a, N, H>>,
     stack: impl Into<Cow<'a, [F64]>>,
-    carried_lanes: usize,
     keep_deeper: Option<usize>,
     openings: &mut [PointOpening<'_>],
 ) -> Result<(), GrindFailed> {
@@ -336,19 +331,9 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
     if let [_] = bases[..] {
         let (basis, target, ps) = bases.pop().expect("one opening");
         let prove = super::whir::recursive_prover_with_prepared_basis;
-        prove(
-            config,
-            log_n,
-            stack,
-            basis,
-            target,
-            oracle,
-            carried_lanes,
-            keep_deeper,
-            ps,
-        )
+        prove(config, log_n, stack, basis, target, oracle, keep_deeper, ps)
     } else {
-        super::whir::recursive_prover_many(config, log_n, &stack, bases, &oracle, carried_lanes, keep_deeper)
+        super::whir::recursive_prover_many(config, log_n, &stack, bases, &oracle, keep_deeper)
     }
 }
 
