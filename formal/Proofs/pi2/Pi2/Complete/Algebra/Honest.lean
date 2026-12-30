@@ -5,10 +5,10 @@ public import Pi2.Complete.Algebra.Identity
 /-!
 # The honest identity on `Q`'s committed slots
 
-On the honest `Q` (`Spec.Pi2.quotientWords` stacked, `qTable`), the slot of role `0` (`H`, at `(1, 1)`,
-`Pi2.Sound.roleSlot`) is `x h + c(α) Z_V` (`h`'s top coefficient is its sum over `V_m`, `c(α)` by the copy argument),
-those of roles `1, 2` are `q`'s halves and that of role `3` (`G`, at `(0, 0)`) is zero: the identity's polynomial is
-zero (`iPoly_slots_honest`, given `h`'s top coefficient).
+On the honest `Q` (`Spec.Pi2.quotientWords` stacked, `qTable`), the slot of the role `0` (`H`) is `x h + c(α) Z_V`
+(`h`'s top coefficient is its sum over `V_m`, `c(α)` by the copy argument), those of the roles `1, 2` are `q`'s halves
+and that of the role `3` (`G`) is zero: the identity's polynomial is zero (`iPoly_slots_honest`, given `h`'s top
+coefficient).
 -/
 
 @[expose] public section
