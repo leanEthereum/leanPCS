@@ -20,12 +20,6 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   at `n = 16 … 20` and 24, 26, 28 are `lean_pcs_prover`'s here). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
   `lean_pcs_verifier` is the reference verifier.
-- **The Lean does not follow yet.** `formal/` states and proves the protocols before the leaf's order changed: leanPCS's
-  leaves from the last lane down, π2v12 with `Q`'s zero slots last, the Merkle hybrid of membership's zero knowledge on
-  the old sponge blocks, and the previous proofs' data in its differential runners. Until it follows, every sentence
-  below about what the Lean proves is about that protocol, and the Rust tests that compare with `formal/`'s files fail
-  (`graph_lean_is_current`, `keccak_graph_lean_is_current`, `membership_lean_data_is_current`,
-  `mldsa_circuit_data_is_current`; ignored: `lean_keccak_vectors`).
 - **The membership benchmark, v5g** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320 Merkle
   membership proof as the PIOP contract of a proof frame (the leaf and the tag `y` the two halves of one SHAKE256 of
   `x`, the tree and the message `h40("membership-msg", y ‖ root)` by `h40` with their own tags; their binding:
