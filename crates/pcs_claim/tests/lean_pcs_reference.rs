@@ -167,6 +167,7 @@ fn check_one(n: usize, pattern: usize, seed: u64, heavy: bool) {
                 shapes: &[],
                 keep_codeword: keep,
                 parts: if keep { 1 } else { 2 },
+                first_lane: 0,
             };
             let committed = commit_fresh(fresh, &options);
             let claim = committed.claim_at(p.clone());

@@ -230,6 +230,7 @@ fn zero_lanes_left_out_change_no_proof() {
             shapes: &[],
             keep_codeword: keep,
             parts: if keep { 1 } else { 4 },
+            first_lane: 0,
         };
         let committed = commit_fresh(fresh, &options);
         assert_eq!(&committed.open_once(&claims[2]), &want[2], "once, fresh (kept: {keep})");
@@ -276,6 +277,7 @@ fn run_shaped_lanes_parts_and_words_apart_change_no_proof() {
             shapes: &shapes,
             keep_codeword: keep,
             parts,
+            first_lane: 0,
         };
         let committed = commit_leading_with(full.clone(), n, &options);
         let claim = committed.claim(p.clone(), evaluate(&full, &p));

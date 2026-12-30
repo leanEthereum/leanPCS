@@ -42,7 +42,7 @@ pub(crate) fn eq_bits(point: &[F192], x: usize) -> F192 {
 }
 
 /// The rows at `positions` (in that order, repeats allowed) of the leanPCS codeword of the `2^n` words `table` (lanes of
-/// `2^(n-6)` words, lane-major), each as an opening shows it: its `64` words, the last lane first. By leanVM's encode
+/// `2^(n-6)` words, lane-major), each as an opening shows it: its `64` words, lane 0 first. By leanVM's encode
 /// (`pcs::ntt::AdditiveNttF64::encode_interleaved_in_place` of the row-major message), whole: for small tables.
 pub(crate) fn encoded_rows(table: &[F64], n: usize, positions: &[usize]) -> Vec<Vec<F64>> {
     assert_eq!(table.len(), 1 << n);
@@ -57,7 +57,7 @@ pub(crate) fn encoded_rows(table: &[F64], n: usize, positions: &[usize]) -> Vec<
     pcs::ntt::AdditiveNttF64::standard(log_rows + LOG_INV_RATE).encode_interleaved_in_place(&mut data, lanes, LOG_INV_RATE);
     positions
         .iter()
-        .map(|&q| data[q * lanes..(q + 1) * lanes].iter().rev().copied().collect())
+        .map(|&q| data[q * lanes..(q + 1) * lanes].to_vec())
         .collect()
 }
 
@@ -101,7 +101,6 @@ impl Tree for Recorder {
         _root: (),
         height: usize,
         queries: &[u64],
-        row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
         let mut known: Vec<u64> = queries.to_vec();
@@ -109,7 +108,7 @@ impl Tree for Recorder {
         known.dedup();
         let mut rows = Vec::with_capacity(known.len());
         for _ in &known {
-            let bytes = transcript.back(8 * row_words)?;
+            let bytes = transcript.back(8 * leaf_words)?;
             rows.push(bytes.chunks(8).map(|w| K(u64::from_le_bytes(w.try_into().unwrap()))).collect::<Vec<K>>());
         }
         let by_position: Vec<(u64, Vec<K>)> = known.iter().copied().zip(rows).collect();
@@ -130,10 +129,9 @@ impl Tree for Recorder {
                 siblings,
             ))
         });
-        let leaf = |row: &[K]| [vec![K(0); leaf_words - row_words], row.to_vec()].concat();
         Ok(queries
             .iter()
-            .map(|q| leaf(&by_position[by_position.binary_search_by_key(q, |(p, _)| *p).unwrap()].1))
+            .map(|q| by_position[by_position.binary_search_by_key(q, |(p, _)| *p).unwrap()].1.clone())
             .collect())
     }
 }

@@ -1552,6 +1552,7 @@ fn prove_inner(
                 shapes: &shapes,
                 keep_codeword: false,
                 parts: FILES_QUOTIENT_PARTS,
+                first_lane: 0,
             };
             Stack::Lent(
                 pcs_claim::lean_pcs::commit_leading_lent(&q, qv, &options),

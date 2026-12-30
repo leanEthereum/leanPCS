@@ -486,15 +486,13 @@ mod tests {
         assert_eq!(Support::pruned_t_first_block().lanes().len(), 32 + 10);
         assert!((0..32).all(|g| partner_masked(g) == Support::pruned_w().partners().contains(&g)));
         // T's zero lanes: the partner lanes outside the ten groups and a = 0 of the groups 25 .. A leaf's first
-        // sponge block (lanes 47 .. 63) holds 8 masked lanes in W's and T's first-block layouts, one in T's
-        // deployed one, whose second (lanes 30 .. 46) holds 13.
+        // sponge block (lanes 0 .. 16: a leaf lists its lanes from lane 0) holds 14 masked lanes in W's layout and in
+        // T's.
         let zero: Vec<usize> = (0..64).filter(|l| !Support::pruned_t().lanes().contains(l)).collect();
         assert_eq!(zero.len(), 29);
         let in_block = |sup: &Support, b: std::ops::Range<usize>| sup.lanes().iter().filter(|l| b.contains(l)).count();
-        assert_eq!(in_block(&Support::pruned_w(), 47..64), 8);
-        assert_eq!(in_block(&Support::pruned_t_first_block(), 47..64), 8);
-        assert_eq!(in_block(&Support::pruned_t(), 47..64), 1);
-        assert_eq!(in_block(&Support::pruned_t(), 30..47), 13);
+        assert_eq!(in_block(&Support::pruned_w(), 0..17), 14);
+        assert_eq!(in_block(&Support::pruned_t(), 0..17), 14);
         assert_eq!(short_run(28), 1 << 12);
         assert_eq!(short_run(26), 1 << 12);
     }
@@ -566,13 +564,13 @@ mod tests {
         };
         let rows: Vec<Vec<verifier::K>> = queries.iter().map(|&q| row_of(q)).collect();
 
-        // The rows: lane s at row position 63 - s (the codeword leads with the last lane).
+        // The rows: lane s at row position s (a leaf lists its lanes from lane 0).
         let sub = Subspace::new(d);
         for (&pi, row) in queries.iter().zip(&rows) {
             let w = sub.at(F64(pi));
             for s in 0..64 {
                 assert_eq!(
-                    F64(row[63 - s].0),
+                    F64(row[s].0),
                     novel_eval(lane(&table, N, s), &w),
                     "row {pi}, lane {s}"
                 );
@@ -1043,21 +1041,20 @@ mod tests {
         n
     }
 
-    /// Rows `[query][lane]` of the PCS's encoding (re-indexed so that lane `u` is at `u`: the codeword leads with the
-    /// last lane), checked against [`novel_eval`] at the first query. (The orientation is not inferred from the rows:
-    /// rows the construction made zero read the same either way.)
+    /// Rows `[query][lane]` of the PCS's encoding (lane `u` at `u`: a leaf lists its lanes from lane 0), checked
+    /// against [`novel_eval`] at the first query. (The orientation is not inferred from the rows: rows the
+    /// construction made zero read the same either way.)
     fn lane_rows(t: &[F64], n: usize, queries: &[usize], sub: &Subspace) -> Vec<Vec<F64>> {
         let rows = encoded_rows(t, n, queries);
         let w = sub.at(F64(queries[0] as u64));
         for u in [3usize, 60] {
             assert_eq!(
-                rows[0][63 - u],
+                rows[0][u],
                 novel_eval(lane(t, n, u), &w),
-                "encoded_rows: lane {u} at index {}",
-                63 - u
+                "encoded_rows: lane {u} at index {u}"
             );
         }
-        rows.into_iter().map(|r| r.into_iter().rev().collect()).collect()
+        rows
     }
 
     /// The kernel layout's fixed coordinates `(P_{d-2}, P_{d-1}, P_d)` (limb bit 0, the digit, limb bit 1): weights
@@ -1686,14 +1683,13 @@ mod tests {
         assert_eq!(evaluate(t, point), F192::ZERO, "the claim");
     }
 
-    /// A random `τ` on the lanes `from .. 63` of a leaf that `sup` does not leave zero (its image leads with the last
-    /// lane: lanes `47 .. 63` are the first sponge block, 17 words of SHAKE256's 136-byte rate, `30 .. 46` the
-    /// second), zero on the other lanes.
-    fn block_tau(rng: &mut StdRng, sup: &Support, from: usize) -> Vec<F64> {
+    /// A random `τ` on the lanes `.. upto` of a leaf that `sup` does not leave zero (a leaf lists its lanes from lane
+    /// 0: lanes `0 .. 16` are the first sponge block, 17 words of SHAKE256's 136-byte rate), zero on the other lanes.
+    fn block_tau(rng: &mut StdRng, sup: &Support, upto: usize) -> Vec<F64> {
         let lanes = sup.lanes();
         (0..64)
             .map(|l| {
-                if l >= from && lanes.contains(&l) {
+                if l < upto && lanes.contains(&l) {
                     random_k(rng)
                 } else {
                     F64::ZERO
@@ -1747,15 +1743,10 @@ mod tests {
                 assert!(!queries[..q].contains(&s));
                 queries[q] = s;
             }
-            // τ on the masked lanes of the leaf's first two sponge blocks (lanes 30 .. 63) of the deployed layout
-            // (one in the first block, B_1's, thirteen in the second), or of the first block (lanes 47 .. 63) of the
-            // first-block layout (eight).
-            let (sup, from) = if seed & 1 == 0 {
-                (Support::pruned_t(), 30)
-            } else {
-                (Support::pruned_t_first_block(), 47)
-            };
-            let tau = block_tau(&mut rng, &sup, from);
+            // τ on the masked lanes of the leaf's first sponge block (lanes 0 .. 16: fourteen of them), or of its first
+            // two (lanes 0 .. 33).
+            let (sup, upto) = (Support::pruned_t(), if seed & 1 == 0 { 17 } else { 34 });
+            let tau = block_tau(&mut rng, &sup, upto);
             let c = KCoins {
                 alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
                 point,
@@ -1772,7 +1763,7 @@ mod tests {
             }
             assert_in_t_masks(|i| t[i], n, &sup, short_run(n));
             let rows = lane_rows(&t, n, &c.queries, &Subspace::new(d));
-            assert_eq!(&rows[q][from..], &tau[from..], "the unopened row's blocks moved by τ");
+            assert_eq!(&rows[q][..upto], &tau[..upto], "the unopened row's blocks moved by τ");
             view_is_cancelled(&t, n, &c.alpha, &c.point, &rows[..q]);
         }
     }
@@ -1789,7 +1780,7 @@ mod tests {
             let s = queries[0] ^ 1;
             assert!(!queries[..q].contains(&s));
             queries[q] = s;
-            let tau = block_tau(&mut rng, &Support::pruned_w(), 47);
+            let tau = block_tau(&mut rng, &Support::pruned_w(), 17);
             let c = Coins {
                 alpha: (0..LANE_FOLD).map(|_| rng.random()).collect::<Vec<F192>>(),
                 point: embed_point(&p),
@@ -1799,7 +1790,7 @@ mod tests {
             let t = cancel(&vec![F64::ZERO; 1 << (n - 2)], &c, &Support::pruned_w());
             assert_in_w_masks(&t, &vec![F64::ZERO; 1 << (n - 2)], n, &Support::pruned_w());
             let rows = lane_rows(&t, n, &c.queries, &Subspace::new(d));
-            assert_eq!(&rows[q][47..], &tau[47..], "the unopened row's first block moved by τ");
+            assert_eq!(&rows[q][..17], &tau[..17], "the unopened row's first block moved by τ");
             view_is_cancelled(&t, n, &c.alpha, &c.point, &rows[..q]);
         }
     }

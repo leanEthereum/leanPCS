@@ -59,8 +59,25 @@ pub fn evaluate_lanes(words: &[F64], point: &[F192]) -> F192 {
     mle_eval_par(words, point)
 }
 
-/// A commitment with its words: `lean_pcs_prover`'s, which holds the committed words (the leading whole lanes of the
-/// `2^n`, the rest zero) and what its openings need, with its `n` and root.
+/// [`evaluate`] of the `2^n` words (`n = point.len()`) whose whole lanes from lane `first_lane` on are `words` and the
+/// rest zero.
+pub fn evaluate_lanes_from(words: &[F64], first_lane: usize, point: &[F192]) -> F192 {
+    if first_lane == 0 {
+        return evaluate_lanes(words, point);
+    }
+    let d = point.len() - LANE_FOLD;
+    let lane = 1usize << d;
+    assert!(
+        !words.is_empty() && words.len().is_multiple_of(lane) && first_lane * lane + words.len() <= 1 << point.len(),
+        "whole lanes of the 2^n words"
+    );
+    let weights = primitives::multilinear::eq_table(&point[d..]);
+    let values = parallel::map_collect(words.len() / lane, |l| mle_eval_par(&words[l * lane..][..lane], &point[..d]));
+    values.iter().zip(&weights[first_lane..]).map(|(&v, &w)| v * w).sum()
+}
+
+/// A commitment with its words: `lean_pcs_prover`'s, which holds the committed words (the whole lanes of the `2^n`
+/// from the commitment's first lane on, the rest zero) and what its openings need, with its `n` and root.
 pub struct Committed {
     pub n: usize,
     pub root: lean_pcs::Root,
@@ -73,9 +90,14 @@ impl Committed {
         Self { n, root, inner }
     }
 
-    /// The committed words: the leading whole lanes of `f`'s `2^n` (the rest zero).
+    /// The committed words: the whole lanes of `f`'s `2^n` from lane [`Self::first_lane`] on (the rest zero).
     pub fn words(&self) -> &[F64] {
         self.inner.words()
+    }
+
+    /// The lane of `f`'s `2^n` words the committed words start at (`lean_pcs::Options::first_lane`).
+    pub fn first_lane(&self) -> usize {
+        self.inner.first_lane()
     }
 
     /// The committed words, the commitment dropped: for a buffer reused by the next proof.

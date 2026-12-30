@@ -247,6 +247,7 @@ fn commit_options(shapes: &[pcs_claim::lean_pcs::LaneShape], parts: usize) -> op
         shapes,
         keep_codeword: false,
         parts,
+        first_lane: 0,
     }
 }
 

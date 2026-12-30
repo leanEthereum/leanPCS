@@ -69,12 +69,22 @@ impl CommittedOracle {
     pub fn commitment(&self) -> Commitment {
         self.head.commitment
     }
+
+    /// The lane of the table the committed words start at. [Added here.]
+    pub fn first_lane(&self) -> usize {
+        self.head.first_lane
+    }
 }
 
 impl Committed {
     /// Returns the public commitment.
     pub fn commitment(&self) -> Commitment {
         self.oracle.head.commitment
+    }
+
+    /// The lane of the table the committed words start at. [Added here.]
+    pub fn first_lane(&self) -> usize {
+        self.oracle.head.first_lane
     }
 
     /// Returns the committed words: the lanes [`commit_leading_with`] was given, or the whole table.

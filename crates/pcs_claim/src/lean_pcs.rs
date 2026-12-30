@@ -230,6 +230,11 @@ pub struct Options<'a> {
     /// Without a kept codeword, each coset encoded in that many pieces (a power of two), one at a time in a buffer
     /// of that fraction of the coset: less memory, the encode's gathered pass run again for each.
     pub parts: usize,
+    /// The lane of the `2^n` words the commitment's words start at (zero unless told): the lanes before it are zero,
+    /// and are neither held, encoded nor read. A leaf lists its lanes from lane 0, so every whole SHAKE256 block of
+    /// zeros they head it with (17 lanes a block) is absorbed once for all leaves (π2's `Q`, whose first 20 lanes are
+    /// zero: `docs/recursion.md`). Unlike the other options this is part of what is committed.
+    pub first_lane: usize,
 }
 
 impl Options<'_> {
@@ -239,6 +244,7 @@ impl Options<'_> {
             shapes: &[],
             keep_codeword,
             parts: 1,
+            first_lane: 0,
         }
     }
 }
@@ -280,15 +286,17 @@ fn commit_options<'a>(
         shapes,
         keep_codeword: options.keep_codeword,
         parts: options.parts,
+        first_lane: options.first_lane,
+        ..CommitOptions::default()
     }
 }
 
-fn check_leading(words: &[F64], n: usize) {
+fn check_leading(words: &[F64], n: usize, first_lane: usize) {
     check_vars(n);
     let lane = 1usize << (n - LANE_FOLD);
     assert!(
-        !words.is_empty() && words.len().is_multiple_of(lane) && words.len() <= 1 << n,
-        "whole leading lanes of the 2^n words"
+        !words.is_empty() && words.len().is_multiple_of(lane) && first_lane * lane + words.len() <= 1 << n,
+        "whole lanes of the 2^n words"
     );
 }
 
@@ -310,13 +318,15 @@ pub fn commit_leading_in_parts(words: Vec<F64>, n: usize, parts: usize) -> Commi
             shapes: &[],
             keep_codeword: false,
             parts,
+            first_lane: 0,
         },
     )
 }
 
-/// [`commit_leading`] with `options`: the lanes' shapes told (else the all-zero lanes found), the parts.
+/// [`commit_leading`] with `options`: the lanes' shapes told (else the all-zero lanes found), the parts, and the
+/// lane `words` start at ([`Options::first_lane`]: the lanes before it zero).
 pub fn commit_leading_with(words: Vec<F64>, n: usize, options: &Options<'_>) -> Committed {
-    check_leading(&words, n);
+    check_leading(&words, n, options.first_lane);
     let zero = options
         .shapes
         .is_empty()
@@ -328,7 +338,7 @@ pub fn commit_leading_with(words: Vec<F64>, n: usize, options: &Options<'_>) -> 
 /// commitment's [`crate::Oracle`], which [`crate::Oracle::open`] opens with the same words lent back. The same
 /// commitment.
 pub fn commit_leading_lent(words: &[F64], n: usize, options: &Options<'_>) -> crate::Oracle {
-    check_leading(words, n);
+    check_leading(words, n, options.first_lane);
     assert!(!options.keep_codeword, "no codeword kept");
     let zero = options
         .shapes
@@ -378,7 +388,7 @@ impl Committed {
 
     /// The claim at `point` with `f`'s value there.
     pub fn claim_at(&self, point: Vec<F192>) -> PcsClaim {
-        let value = crate::evaluate_lanes(self.words(), &point);
+        let value = crate::evaluate_lanes_from(self.words(), self.first_lane(), &point);
         self.claim(point, value)
     }
 

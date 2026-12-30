@@ -154,6 +154,7 @@ fn the_deployed_commitment_paths_are_lean_pcs_byte_for_byte() {
             shapes: &t_shapes,
             keep_codeword: false,
             parts: 2,
+            first_lane: 0,
         };
         let committed = commit_fresh(fresh, &options);
         assert_eq!(committed.root, claim.root, "T: commitment");
@@ -169,6 +170,7 @@ fn the_deployed_commitment_paths_are_lean_pcs_byte_for_byte() {
             shapes: &w_shapes,
             keep_codeword: false,
             parts: 1,
+            first_lane: 0,
         };
         let committed = commit_leading_with(w[..63 * lane].to_vec(), n, &options);
         assert_eq!(committed.words().len(), 63 * lane, "W's words but its last lane");
