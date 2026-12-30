@@ -58,7 +58,7 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 pub const HASHED_CLAIMS: [usize; 3] = [0, 1, 2];
 
 /// The positions `π2`'s circuit must fit: `2^24`, D8t's design point; its quotient commitment `Q` is then a `2^28` stack
-/// (sixteen slots of `N` words, the leading `11N` committed, `pi2::prover`; leanPCS commits up to `2^32` words).
+/// (sixteen slots of `N` words, the last `11N` committed, `pi2::prover`; leanPCS commits up to `2^32` words).
 const FIT_LOG_N: u8 = 24;
 
 /// D8t's rows, the deployed default: 8 positions ([`super::keccak8::D8`]: Keccak-f in 122,880 positions, two row
