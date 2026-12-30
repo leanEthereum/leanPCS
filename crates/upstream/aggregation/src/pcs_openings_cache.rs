@@ -19,7 +19,7 @@ use rand::{Rng, SeedableRng};
 use verifier::E;
 
 /// The tag of a cache file.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// The words and the point of the opening of `2^n` words are drawn from [`StdRng`] seeded with `SEED + n`.
 const SEED: u64 = 0x1EA2_9C50_0000_0000;

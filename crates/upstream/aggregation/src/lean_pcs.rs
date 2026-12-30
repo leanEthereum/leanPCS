@@ -147,7 +147,7 @@ fn tree_hints(level: usize, shape: &PcsLevel, paths: &[ShakePath], hints: &mut S
         before = Some(path.leaf_index);
         queries.push(("merkle_slots", vec![count(query), count(tie)]));
         let leaf: Vec<u64> = path.leaf.iter().map(|word| word.0).collect();
-        // Level 0's rows are K lanes, a cell each; later ones the leaf's cells, two words each.
+        // Level 0's rows are K lanes, lane 0 first, a cell each; later ones the leaf's cells, two words each.
         let row = if level == 0 {
             leaf.iter().map(|&word| F192::new(word, 0, 0)).collect()
         } else {

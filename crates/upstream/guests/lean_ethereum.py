@@ -297,9 +297,9 @@ COL_KAPPA_ADJ = COL_KAPPA_ADJ_PLACEHOLDER
 N_COL_GROUPS = N_COL_GROUPS_PLACEHOLDER
 COL_GROUP_START = COL_GROUP_START_PLACEHOLDER  # a column group's first column, then N_COMMITTED_COLS
 PCS_MIN_MU = PCS_MIN_MU_PLACEHOLDER
-# Level 0's lanes, its leaves' words: the stack's 2^lane_folds rows. Its leaves lead with
-# fewer zero lanes than ZERO_LANES_CAP, half of them: every execution stacks above the PCS
-# floor, so its placed words fill more than half the stack.
+# Level 0's lanes, the stack's 2^lane_folds rows. The stack's commitment leaves out fewer
+# of them than ZERO_LANES_CAP, half of them: every execution stacks above the PCS floor, so
+# its placed words fill more than half the stack.
 LANES_0 = LANES_0_PLACEHOLDER
 ZERO_LANES_CAP = ZERO_LANES_CAP_PLACEHOLDER
 # Global maxima; StackBuf frame sizes are parse-time, so they must be baked.
@@ -354,7 +354,6 @@ VANISH_BY_COLS = VANISH_BY_COLS_PLACEHOLDER  # the subspace-vanishing values of 
 VANISH_INVS_BY_COLS = VANISH_INVS_BY_COLS_PLACEHOLDER  # and their inverses
 LIG_QUERIES = LIG_QUERIES_PLACEHOLDER
 LIG_FOLDS = LIG_FOLDS_PLACEHOLDER
-LIG_LEAF_CELLS = LIG_LEAF_CELLS_PLACEHOLDER
 LIG_ROW_CAP = LIG_ROW_CAP_PLACEHOLDER
 LIG_TREE_DEPTH = LIG_TREE_DEPTH_PLACEHOLDER
 LIG_SQUEEZES = LIG_SQUEEZES_PLACEHOLDER
@@ -1572,60 +1571,54 @@ def novel_eval(coefs, ws, n: Const, nbits: Const):
 
 
 @inline
-def level0_leaf(row, digest, interleave: Const, z: Const):
-    # The leaf digest of a level-0 row whose first z words are the compile-time zeros of
-    # the lanes the commitment leaves out, the rest hinted. Packing proves each hinted lane
-    # is in K before hashing or folding it.
-    hint_witness(row[z:interleave], "merkle_leaf_rows")
+def level0_leaf(row, digest, n: Const):
+    # The digest of a level-0 leaf, the words w_0 to w_(n-1) of the n lanes the commitment
+    # holds, hinted. Packing two a cell proves each in K before hashing or folding it. An odd
+    # n's last cell is one word: it is proved in K, and the hash takes its 8 bytes.
+    hint_witness(row[0:n], "merkle_leaf_rows")
     packed = StackBuf(LANES_0 // 2)
-    for jb in unroll(0, interleave // 2):
-        if const((2 * jb + 2) // (z + 1) == 0):  # both words below z: zero
-            packed[jb] = 0
-        elif const((2 * jb + 1) // (z + 1) == 0):  # the first below z
-            assert_in_k(row[2 * jb + 1], row[2 * jb + 1])
-            packed[jb] = Y_TOWER * row[2 * jb + 1]
-        else:
-            packed[jb] = pack64x2(row[2 * jb], row[2 * jb + 1])
-    keccak_cells(packed[0:interleave // 2], digest)
+    for jb in unroll(0, n // 2):
+        packed[jb] = pack64x2(row[2 * jb], row[2 * jb + 1])
+    if const(n % 2 == 1):
+        assert_in_k(row[n - 1], row[n - 1])
+        packed[n // 2] = row[n - 1]
+    keccak_cells(packed[0:(n + 1) // 2], digest, len=8 * n)
     return
 
 
 @inline
-def level0_fold(row, eqw, interleave: Const, z: Const):
-    # A level-0 row folded at the level's challenges: sum_l eqw[l] v_l over the committed lanes
-    # l < interleave - z, lane l the leaf word interleave - 1 - l; the others are zero.
+def level0_fold(row, eqw, n: Const):
+    # A level-0 row folded at the level's challenges: sum_l eqw[l] v_l over the lanes l < n its
+    # leaf holds, lane l the leaf's word l; the others are zero.
     acc = StackBuf(LANES_0)
-    acc[0] = eqw[GEN ** 0] * row[interleave - 1]
-    for l in unroll(1, const(interleave - z)):
-        acc[l] = acc[l - 1] + eqw[GEN ** l] * row[interleave - 1 - l]
-    return acc[interleave - z - 1]
+    acc[0] = eqw[GEN ** 0] * row[0]
+    for l in unroll(1, n):
+        acc[l] = acc[l - 1] + eqw[GEN ** l] * row[l]
+    return acc[n - 1]
 
 
-def level0_row(eqw, query, folds: Const, z: Const):
-    # A level-0 row: 2^folds K lanes, its leaf image listing them from the top down, its
-    # first z words the lanes the commitment leaves out (`open_stacked`). Those are the
-    # compile-time zeros the native verifier puts there: only the rest is hinted, packed,
-    # hashed and folded. Returns the leaf's digest, and leaves in the query's fold cell the
-    # row folded at the level's challenges, whose eq table is eqw (`level0_fold`).
-    interleave = const(2 ** folds)
+def level0_row(eqw, query, n: Const):
+    # A level-0 row: its leaf is the n lanes the commitment holds, lane 0 first, the others all
+    # zero (`open_stacked`). They are hinted, packed, hashed and folded. Returns the leaf's
+    # digest, and leaves in the query's fold cell the row folded at the level's challenges,
+    # whose eq table is eqw (`level0_fold`).
     row = StackBuf(LANES_0)
     digest = StackBuf(2)
-    level0_leaf(row, digest, interleave, z)
-    query[GEN ** Q_FOLD] = level0_fold(row, eqw, interleave, z)
+    level0_leaf(row, digest, n)
+    query[GEN ** Q_FOLD] = level0_fold(row, eqw, n)
     return digest[0], digest[1]
 
 
-def level0_rows(eqw, query0, query1, folds: Const, z: Const):
+def level0_rows(eqw, query0, query1, n: Const):
     # `level0_row` for two queries.
-    interleave = const(2 ** folds)
     row0 = StackBuf(LANES_0)
     row1 = StackBuf(LANES_0)
     digest0 = StackBuf(2)
     digest1 = StackBuf(2)
-    level0_leaf(row0, digest0, interleave, z)
-    level0_leaf(row1, digest1, interleave, z)
-    query0[GEN ** Q_FOLD] = level0_fold(row0, eqw, interleave, z)
-    query1[GEN ** Q_FOLD] = level0_fold(row1, eqw, interleave, z)
+    level0_leaf(row0, digest0, n)
+    level0_leaf(row1, digest1, n)
+    query0[GEN ** Q_FOLD] = level0_fold(row0, eqw, n)
+    query1[GEN ** Q_FOLD] = level0_fold(row1, eqw, n)
     return digest0[0], digest0[1], digest1[0], digest1[1]
 
 
@@ -1643,20 +1636,21 @@ def open_query(queries, n_last, mark):
 
 
 @inline
-def opening_query(cap, flags, eqw, queries, link, mark, tabs, n_last, zeros, base: Const, folds: Const, leaf_cells: Const, path_depth: Const):
+def opening_query(cap, flags, eqw, queries, link, mark, tabs, n_last, zeros, base: Const, folds: Const, path_depth: Const):
     # One opened query: the hinted row hashed up its Merkle path, tied to the path whose run is at link[0], and
     # folded as the prover folded the lanes, into the query's fold cell, a dot product with the level's eq table eqw.
-    # A level-0 row is one hinted K word a lane, its leaf image listing the lanes from the top down. A deeper row is
-    # its leaf's hinted cells, three for every two E lanes, (c0, c1) (c2, c0') (c1', c2'): the middle one's limbs
-    # exposed (`split_limbs`), they are the lanes again. Stores the path's run at link[1], before the walk reads
-    # through it. Marks the query with `mark`.
+    # A level-0 row is one hinted K word a lane its leaf holds, lane 0 first. A deeper row is its leaf's hinted
+    # cells, three for every two E lanes, (c0, c1) (c2, c0') (c1', c2'): the middle one's limbs exposed
+    # (`split_limbs`), they are the lanes again. Stores the path's run at link[1], before the walk reads through it.
+    # Marks the query with `mark`.
     query, tie = open_query(queries, n_last, mark)
     walk = walk_run(path_depth)
     if const(base == 1):
-        # The row's shape depends on its zero lanes, one arm each.
-        walk[0], walk[1] = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_row(eqw, query, folds, z))
+        # The leaf's shape depends on the count of lanes left out, one arm each.
+        walk[0], walk[1] = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_row(eqw, query, 2 ** folds - z))
     else:
         interleave = const(2 ** folds)
+        leaf_cells = const(3 * interleave // 2)
         cells = StackBuf(3 * LIG_ROW_CAP // 2)
         hint_witness(cells[0:leaf_cells], "merkle_leaf_rows")
         keccak_cells(cells[0:leaf_cells], walk[0:2])
@@ -1676,15 +1670,15 @@ def opening_query(cap, flags, eqw, queries, link, mark, tabs, n_last, zeros, bas
     return
 
 
-def opening_first(cap, flags, eqw, queries, links, tabs, n_last, zeros, folds: Const, leaf_cells: Const, path_depth: Const):
+def opening_first(cap, flags, eqw, queries, links, tabs, n_last, zeros, folds: Const, path_depth: Const):
     # A level-0 opening's odd first query, the first of all, marked 0: tied to nothing, its run
     # stored for the path after it (`opening_query`). A function of its own, where its path's
     # dispatches chain.
-    opening_query(cap, flags, eqw, queries, links, 0, tabs, n_last, zeros, 1, folds, leaf_cells, path_depth)
+    opening_query(cap, flags, eqw, queries, links, 0, tabs, n_last, zeros, 1, folds, path_depth)
     return
 
 
-def opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros, base: Const, folds: Const, leaf_cells: Const, path_depth: Const):
+def opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros, base: Const, folds: Const, path_depth: Const):
     # A level's queries, each opened, in the order of their positions, its path tied to the one
     # before it: two an iteration at level 0, in one call for their rows, after one alone when
     # odd_g = g; one an iteration deeper, odd_g = 1. A query at another's position is opened
@@ -1698,7 +1692,7 @@ def opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, ze
         links[GEN ** 0] = 0
         if odd_g != 1:
             assert odd_g == GEN
-            opening_first(cap, flags, eqw, queries, links, tabs, n_last, zeros, folds, leaf_cells, path_depth)
+            opening_first(cap, flags, eqw, queries, links, tabs, n_last, zeros, folds, path_depth)
         loop_links = links * odd_g
     else:
         links = HeapBuf(n_iters_g * GEN * GEN)
@@ -1712,7 +1706,7 @@ def opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, ze
             query_b, tie_b = open_query(queries, n_last, mark * GEN)
             walk_a = walk_run(path_depth)
             walk_b = walk_run(path_depth)
-            walk_a[0], walk_a[1], walk_b[0], walk_b[1] = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_rows(eqw, query_a, query_b, folds, z))
+            walk_a[0], walk_a[1], walk_b[0], walk_b[1] = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_rows(eqw, query_a, query_b, 2 ** folds - z))
             run_a = addr(walk_a)
             link[GEN ** 1] = run_a
             walk_path(walk_a, run_a, query_a[GEN ** Q_WINS], query_a[GEN ** Q_FOLD], link[GEN ** 0], tie_a, tabs, cap, flags, path_depth)
@@ -1721,7 +1715,7 @@ def opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, ze
             walk_path(walk_b, run_b, query_b[GEN ** Q_WINS], query_b[GEN ** Q_FOLD], run_a, tie_b, tabs, cap, flags, path_depth)
         else:
             link = loop_links * xi
-            opening_query(cap, flags, eqw, queries, link, xi, tabs, n_last, 0, base, folds, leaf_cells, path_depth)
+            opening_query(cap, flags, eqw, queries, link, xi, tabs, n_last, 0, base, folds, path_depth)
     return
 
 
@@ -1859,14 +1853,11 @@ def level_positions(word0, fs0, queries, tabs, squeezes_g, depth: Const, cap_dep
     return last[GEN ** 0]
 
 
-def level_queries(lam, alphas, hs, queries, zeros, tabs, n_queries: Const, base: Const, folds: Const, leaf_cells: Const, depth: Const, cap_depth: Const, mu: Const, final: Const):
+def level_queries(lam, alphas, hs, queries, zeros, tabs, n_queries: Const, base: Const, folds: Const, depth: Const, cap_depth: Const, mu: Const, final: Const):
     # A level's Merkle cap, hinted and checked up to its root, and its queries opened and walked
     # into it (`opening_queries`), which leaves every query's fold in its cell: for
     # `level_residual`, or at the final level for `final_folds`. Returns the root and
-    # lam^n_queries. At level 0 a leaf image lists its lanes from the top down: the lanes a
-    # padding-free commitment leaves out are its LEADING words, whose whole blocks the committer
-    # hashes once for all leaves. The flip is a compile-time index. Every opened row folds by the
-    # eq table of the level's challenges.
+    # lam^n_queries. Every opened row folds by the eq table of the level's challenges.
     eqs = HeapBuf(GEN ** (2 ** (folds + 1) - 2))
     eqtree(alphas, eqs, folds)
     eqw = eqs * GEN ** (2 ** folds - 2)
@@ -1883,7 +1874,7 @@ def level_queries(lam, alphas, hs, queries, zeros, tabs, n_queries: Const, base:
         n_iters_g = GEN ** n_queries
         odd_g = 1
     # A cap leaf's cells and flag, offset past the levels above it.
-    opening_queries(cap * GEN ** (2 ** (cap_depth + 1)), flags * GEN ** (2 ** cap_depth), eqw, queries, tabs, n_iters_g, odd_g, GEN ** (n_queries - 1), zeros, base, folds, leaf_cells, depth - cap_depth)
+    opening_queries(cap * GEN ** (2 ** (cap_depth + 1)), flags * GEN ** (2 ** cap_depth), eqw, queries, tabs, n_iters_g, odd_g, GEN ** (n_queries - 1), zeros, base, folds, depth - cap_depth)
     if const(final == 1):
         final_folds(queries, hs, GEN ** n_queries, mu)
     return root_0, root_1, lam ** n_queries
@@ -1921,13 +1912,13 @@ def open_stacked(m_idx: Const, rate_sel, fs0, target, commit_root_0, commit_root
     n_levels = LIG_N_LEVELS[m_idx]
     last = LIG_YR_LEVEL[m_idx]  # the final level, n_levels - 1
     # Level 0 commits the lanes holding the g_total = g^placed placed words, n =
-    # ceil(placed / L) of the 2^lane_folds, each L = 2^lane_log words, and its leaves
-    # lead with the others' zeros (verifier::layout::committed_lanes). n is advice, lanes[0]
+    # ceil(placed / L) of the 2^lane_folds, each L = 2^lane_log words, and leaves out the
+    # others, which are zero (verifier::layout::committed_lanes). n is advice, lanes[0]
     # = g^n, pinned by 0 <= placed + L - 1 - n L and 0 <= n L - placed, each a small g-power.
     # Those two pin only spread = lanes[0]^L, to g^(placed + a) for some 0 <= a < L: g has
-    # odd order, so each such power has an L-th root. The range check on the zero lanes,
-    # 2^lane_folds - n, is what makes that root g^n, so n L = placed + a. 2^(m - 1) < placed
-    # <= 2^m puts the honest zero lanes under ZERO_LANES_CAP.
+    # odd order, so each such power has an L-th root. The range check on the count of the
+    # others, zeros = g^(2^lane_folds - n), is what makes that root g^n, so n L = placed + a.
+    # 2^(m - 1) < placed <= 2^m puts the honest count under ZERO_LANES_CAP.
     lane_folds = LIG_FOLDS[m_idx * LIG_MAX_LEVELS]
     lane_log = LIG_MIN_LOG_SIZE + m_idx - lane_folds
     lane_len = 2 ** lane_log
@@ -2028,7 +2019,7 @@ def open_stacked(m_idx: Const, rate_sel, fs0, target, commit_root_0, commit_root
                 hs[GEN ** c] = final_msg[GEN ** c] * sc
 
         fin = (lvl + 1) // (last + 1)  # 1 at the final level, whose queries are checks
-        root_0, root_1, lam_pow = match(log(rate_sel), range(0, LIG_N_RATES), lambda r: level_queries(lam, fold_challenges * GEN ** folds_off, hs, lvl_queries, zeros, tabs, LIG_QUERIES[ml + r * LIG_RATE_STRIDE], 1 // (lvl + 1), folds, LIG_LEAF_CELLS[ml], LIG_TREE_DEPTH[ml + r * LIG_RATE_STRIDE], LIG_CAP_DEPTH[ml + r * LIG_RATE_STRIDE], mu * fin, fin))
+        root_0, root_1, lam_pow = match(log(rate_sel), range(0, LIG_N_RATES), lambda r: level_queries(lam, fold_challenges * GEN ** folds_off, hs, lvl_queries, zeros, tabs, LIG_QUERIES[ml + r * LIG_RATE_STRIDE], 1 // (lvl + 1), folds, LIG_TREE_DEPTH[ml + r * LIG_RATE_STRIDE], LIG_CAP_DEPTH[ml + r * LIG_RATE_STRIDE], mu * fin, fin))
         level_roots[GEN ** (2 * lvl)] = root_0
         level_roots[GEN ** (2 * lvl + 1)] = root_1
 
@@ -4454,9 +4445,9 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
 
 
 def pcs_leaf0(eqw, query):
-    # A level-0 row: its 2^PCS_FOLD_0 lanes of K hinted, packed two a cell, which proves each in K, and hashed, the
-    # padding's two bytes in cells of their own. Leaves in the query's fold cell the row folded at the level's
-    # challenges, whose eq table is eqw (`level0_fold`). Returns a pointer to the leaf's node.
+    # A level-0 row: its 2^PCS_FOLD_0 lanes of K hinted, lane 0 first, packed two a cell, which proves each in K, and
+    # hashed, the padding's two bytes in cells of their own. Leaves in the query's fold cell the row folded at the
+    # level's challenges, whose eq table is eqw (`level0_fold`). Returns a pointer to the leaf's node.
     row = StackBuf(LANES_0)
     hint_witness(row, "pcs_rows")
     msg = StackBuf(LANES_0 // 2 + 2)
@@ -4465,7 +4456,7 @@ def pcs_leaf0(eqw, query):
     msg[LANES_0 // 2] = PCS_PAD
     msg[LANES_0 // 2 + 1] = PCS_CLOSE_HI
     st = sponge_blocks(msg, 4, 1)
-    query[GEN ** Q_FOLD] = level0_fold(row, eqw, LANES_0, 0)
+    query[GEN ** Q_FOLD] = level0_fold(row, eqw, LANES_0)
     leaf = addr(st)
     return leaf
 

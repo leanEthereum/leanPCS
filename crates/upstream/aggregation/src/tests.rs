@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (18, "ff17cb92cfcdb9223c33eb225e7bc7037a373ebba72a086e22034d0fcfc3f321"),
+        (19, "b5453f7a248062fce52155096c30cb19b89d1bbdce33ff44c44d1ad693d14d30"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -1563,6 +1563,27 @@ fn forged_opening_hints_are_rejected() {
     }
 }
 
+/// A level-0 leaf of an odd number of lanes ends on a cell of one lane: the child aggregates, and a word outside `K`
+/// forged there is refused where the guest proves the lane in `K`.
+#[test]
+fn an_odd_leafs_last_lane_is_proved_in_k() {
+    let (signers, sphincs) = (get_signers(SMALL_LEAF_SIZE), get_lean_sphincs_signers(2));
+    let child = (0..=sphincs.len())
+        .flat_map(|s| (1..=signers.len()).map(move |x| (x, s)))
+        .map(|(x, s)| prove(&[], &signers[..x], &sphincs[..s]))
+        .find(|child| replay(child).read.openings[0][0].leaf.len() % 2 == 1)
+        .expect("a child of an odd number of lanes");
+    aggregate(std::slice::from_ref(&child), vec![], vec![], None, OutputClaims::All).expect("the honest hints");
+    let forgery = Box::new(|hints: &mut Hints| {
+        *hints.entry_mut("merkle_leaf_rows", 0).last_mut().unwrap() += F192::new(0, 1, 0);
+    });
+    let refused = refusal(
+        aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
+        "a last lane outside K",
+    );
+    assert_refused_at(&refused, "", "assert_in_k(row[n - 1], row[n - 1])");
+}
+
 /// An unflagged cap node unflags its children, so the root hashes every cap leaf a path reaches: with each node
 /// between the root and the leaves unflagged, and the leaves the paths reach still flagged, every level is refused. A
 /// node with one reached child, its left or its right, is refused where it unflags that child, which nothing else
@@ -2138,9 +2159,9 @@ fn level_residual_slow_is_the_factored_sum() {
     }
 }
 
-/// `level0_row` and `level0_rows`, at every count of zero lanes, give the native verifier's leaf digest and fold of
-/// the leaf, its zeros then the row (`verifier::whir`'s `fold_row` of the leaf reversed), and refuse a row word outside
-/// `K`.
+/// `level0_row` and `level0_rows`, at every count of lanes left out, give the native verifier's leaf digest and fold
+/// of the leaf, the lanes it holds from lane 0 (`verifier::whir`'s `fold_row` of the leaf's words, then zeros), and
+/// refuse a row word outside `K`: an odd leaf's last word, alone in its cell, too.
 #[test]
 fn level0_rows_are_the_native_leaves() {
     const FOLDS: usize = verifier::INITIAL_FOLDING_FACTOR;
@@ -2158,13 +2179,13 @@ fn level0_rows_are_the_native_leaves() {
     hint_witness(want[0:6], "want")
     queries = HeapBuf(GEN ** (Q_FOLD + 3))
     hint_witness(queries[0:3], "points")
-    h0, h1 = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_row(eqw, queries, {FOLDS}, z))
+    h0, h1 = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_row(eqw, queries, 2 ** {FOLDS} - z))
     assert h0 == want[0]
     assert h1 == want[1]
     assert queries[GEN ** Q_FOLD] == want[2]
     first = queries * GEN
     second = queries * GEN ** 2
-    a0, a1, b0, b1 = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_rows(eqw, first, second, {FOLDS}, z))
+    a0, a1, b0, b1 = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_rows(eqw, first, second, 2 ** {FOLDS} - z))
     assert a0 == want[0]
     assert a1 == want[1]
     assert first[GEN ** Q_FOLD] == want[2]
@@ -2185,7 +2206,8 @@ fn level0_rows_are_the_native_leaves() {
             })
             .collect();
         let fold = |leaf: &[u64], _x: F192| {
-            let mut lanes: Vec<F192> = leaf.iter().rev().map(|&word| F192::new(word, 0, 0)).collect();
+            let mut lanes: Vec<F192> = leaf.iter().map(|&word| F192::new(word, 0, 0)).collect();
+            lanes.resize(1 << FOLDS, F192::ZERO);
             for &alpha in &alphas {
                 lanes = lanes
                     .chunks(2)
@@ -2195,13 +2217,10 @@ fn level0_rows_are_the_native_leaves() {
             lanes[0]
         };
         let digest = |leaf: &[u64]| hash_to_scalars(&hash_words(leaf.iter().copied()));
-        let mut leaf = || -> Vec<u64> {
-            let words = (z..1 << FOLDS).map(|_| rand::Rng::random(&mut rng));
-            std::iter::repeat_n(0, z).chain(words).collect()
-        };
+        let mut leaf = || -> Vec<u64> { (z..1 << FOLDS).map(|_| rand::Rng::random(&mut rng)).collect() };
         let (leaf0, leaf1) = (leaf(), leaf());
         let [x0, x1] = [(); 2].map(|()| F192::new(rand::Rng::random(&mut rng), 0, 0));
-        let row = |leaf: &[u64]| -> Vec<F192> { leaf[z..].iter().map(|&word| F192::new(word, 0, 0)).collect() };
+        let row = |leaf: &[u64]| -> Vec<F192> { leaf.iter().map(|&word| F192::new(word, 0, 0)).collect() };
         let run = |forge: &dyn Fn(&mut Hints)| {
             let mut hints = Hints::default();
             hints.push("zeros", vec![count(z)]);
@@ -2219,11 +2238,11 @@ fn level0_rows_are_the_native_leaves() {
             forge(&mut hints);
             execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
         };
-        assert!(run(&|_| ()).is_ok(), "{z} zero lanes");
+        assert!(run(&|_| ()).is_ok(), "{z} lanes left out");
         // The first hinted word of the single row, the last of the pair's second.
         for (entry, word) in [(0, 0), (2, (1 << FOLDS) - z - 1)] {
             let Err(err) = run(&|hints| hints.entry_mut("merkle_leaf_rows", entry)[word] += F192::new(0, 1, 0)) else {
-                panic!("a row word outside K passed, {z} zero lanes");
+                panic!("a row word outside K passed, {z} lanes left out");
             };
             assert!(err.to_string().contains("K-valued"), "rejected elsewhere: {err}");
         }
@@ -2482,12 +2501,11 @@ fn a_final_query_off_the_lane_is_refused() {
             if const((c // 2 ** i) % 2 == 1):
                 sc = sc * VANISH_INVS_BY_COLS[{vanish} + i]
         hs[GEN ** c] = lane[GEN ** c] * sc
-    root_0, root_1, lam_pow = level_queries(0, alphas, hs, queries, 1, tabs, {n}, 0, {folds}, {cells}, {depth}, {cap}, {yr}, 1)
+    root_0, root_1, lam_pow = level_queries(0, alphas, hs, queries, 1, tabs, {n}, 0, {folds}, {depth}, {cap}, {yr}, 1)
     return
 "#,
             words = n.div_ceil(per_word),
             vanish = yr * (yr + 1) / 2,
-            cells = 3 * (1 << folds) / 2,
         ),
         kbc,
     );
