@@ -128,6 +128,26 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     guest about 10–12% more cycles (`print_pcs_opening_costs`: level 0's 345 queries; the claim's part halves).
 
   The aggregate proofs attest the new statements.
+- **A level-0 leaf lists its lanes from lane 0** (2026-12-30, as leanVM pull request 1289): a leaf of a level-0 tree
+  is the words of its lanes in order, lane 0 first, where it was the zeros of the lanes a commitment leaves out, then
+  the committed lanes from the last down. In leanVM's own trees a leaf is the committed lanes alone; a leanPCS leaf is
+  all 64 lanes. The plain pinned digests of `lean_pcs_prover` at `n = 16 … 20` are that pull request's.
+  - `verifier`: `Tree::open` and `Transcript::merkle` take the leaf's words alone (`leaf_words`: no `row_words`, no
+    zeros in front), `whir.rs`'s `lanes_of` reads a level-0 leaf as it comes and pads it with zeros; `lean_pcs_verifier`
+    (`hash.rs`) the same.
+  - `prover/pcs`: the encoder's rows are lane 0 first, their zero padding at the end (`ntt/stage.rs`, `split.rs`,
+    `plan.rs`'s `pad`); `merkle.rs` hashes a row cut or zero-extended to its leaf (`MerkleBuilder::new(num_leaves,
+    row_words, zero_words, leaf_words)`); `whir.rs` opens rows in that order.
+  - **Kept here, turned around**: leanVM deleted the hashing from a shared sponge state (`keccak256::zero_prefix_state`,
+    `LeafHasher`'s state), which its shorter leaves no longer need. A leanPCS leaf is all 64 lanes, so the state stays,
+    for the zeros at the head of a leaf: `CommitOptions::first_lane` (a commitment whose first lanes are zero leaves
+    them out: neither held, encoded nor read; `Split::new`'s `first`, `LaneRounds::new`'s and `fold_lanes`'s `first`,
+    `lean_pcs_prover`'s `Committed::first_lane`) and the leading lanes told zero give `zero_words`, whose whole blocks
+    are absorbed once (π2's `Q`, `docs/recursion.md`). `CommitOptions::whole_leaves` says whether a leaf is every lane
+    (`lean_pcs_prover` sets it) or the committed ones (leanVM's).
+  - Tests added: `pcs`'s `truncated_lanes_match_an_explicit_zero_tail` (a first lane, both kinds of leaves) and
+    `split_lanes_give_the_plain_encode` (lanes left out in front), `merkle.rs`'s `leaves_of_rows_match_their_images`,
+    `lean_pcs_prover`'s `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`.
 - **Statements of 64 claims, a node budget of 800,000** (2026-12-29, as leanVM `80f9566a`): `lean_pcs_verifier`'s
   `MAX_CLAIMS_PER_STATEMENT` is 64 (from 16), and `aggregation`'s `NODE_BUDGET` 800,000 (from 200,000) with the same
   weights, so a node takes 64 raw openings (`RAW_PCS_WEIGHT` 12,500, `PCS_MAX_OPENINGS` 64).
@@ -182,8 +202,8 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   in NEON. A batch's remainder is hashed as one zero-extended group, not one state at a time. Same digests;
   [`docs/mobile/PHONES.md`](../../docs/mobile/PHONES.md).
 - `prover/pcs/src/ntt` (the commitments' encode on aarch64, `docs/mobile/PHONES.md`): the NEON product's reduction by
-  PMULL2 and a `TBL` lookup (`kernels.rs`, `reduce_pair_tbl`, the default `NTT_RED=tbl` off macOS); the leading zero
-  words of a lane-major message's rows (`Plan::pad`) left out of the NEON sweeps (`run_layers_skipping`, the sweeps'
+  PMULL2 and a `TBL` lookup (`kernels.rs`, `reduce_pair_tbl`, the default `NTT_RED=tbl` off macOS); the zero
+  words ending a lane-major message's rows (`Plan::pad`) left out of the NEON sweeps (`run_layers_skipping`, the sweeps'
   `zero` mask); sweeps that fuse only layers whose blocks are all live when some rows are wanted (`layers.rs`,
   `live_radix`, every target); on aarch64, a lane-major gathered pass's and a rebuild's tasks one octet of lanes of a
   residue batch (`stage.rs`, `octet_tasks`), and software prefetch of their strided reads (`scratch.rs`, `prefetch`).

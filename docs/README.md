@@ -10,7 +10,7 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
   pole condition, zero knowledge over plain WHIR (masked and pruned layouts, padding rows), the contract.
 - [`pi1.md`](pi1.md): π1-rec4, the univariate PIOP for the Keccak VM: statement, heap bus, Flock on the Keccak-f
   block, Fiat–Shamir shape, soundness, prover.
-- [`recursion.md`](recursion.md): π2v12: the circuit compiler, D8t and S32, the linear copy argument with virtual
+- [`recursion.md`](recursion.md): π2v13: the circuit compiler, D8t and S32, the linear copy argument with virtual
   pushes, the block fold of recursion Fast-Prover/High-Gas, soundness, the contract.
 - [`mldsa.md`](mldsa.md): ML-DSA-87 verification (FIPS 204) as a circuit of membership's gate, proven by
   v5p (v5z without zero knowledge); its figures and what its Lean proves.
