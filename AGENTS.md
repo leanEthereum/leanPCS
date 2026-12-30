@@ -15,9 +15,9 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   800,000). The PCS gas is a flat 5,000 a proof frame.
 - **leanPCS** is leanVM's 160-bit plain PCS: SHAKE256-320 trees, 40-byte roots, its opening's level 0 in the
   unique-decoding regime so that a root binds one table and a commitment is its root alone (no out-of-domain answer;
-  [`docs/pcs.md`](docs/pcs.md)). A leaf of its tree lists its 64 lanes from lane 0, as leanVM's does since `eaeedfd1`
-  (its pull request 1289): the same claims, openings and statements as leanVM's `lean_pcs` there (its pinned digests
-  at `n = 16 … 20` and 24, 26, 28 are `lean_pcs_prover`'s here). leanVM `10a632c8` is vendored in `crates/upstream`
+  [`docs/pcs.md`](docs/pcs.md)). A leaf of its tree lists its 64 lanes from lane 0: the claims, openings and
+  statements of leanVM `eaeedfd1`'s `lean_pcs` (its pull request 1289; its pinned digests, at `n = 16 … 20` and 24,
+  26, 28, are `lean_pcs_prover`'s plain ones here). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
   `lean_pcs_verifier` is the reference verifier.
 - **The membership benchmark, v5g** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320 Merkle
@@ -142,8 +142,8 @@ its commitments and claims are leanPCS's.
 
 **Shared.**
 - `crates/pcs_claim`: the PCS claims and their encoding; `lean_pcs`, leanPCS's commitments and openings by
-  `lean_pcs_prover` (`lean_pcs::Options`: the lanes' shapes, the codeword kept or not, a commitment in parts),
-  checked by `lean_pcs_verifier`; `mask`, the masked layouts and their tests.
+  `lean_pcs_prover` (`lean_pcs::Options`: the lanes' shapes, the codeword kept or not, a commitment in parts, its
+  first lane), checked by `lean_pcs_verifier`; `mask`, the masked layouts and their tests.
 - `crates/evm_link`: a recorded verifier graph compiled to straight-line EVM code and assembled into one contract;
   the claims' wire format and `pcs_statement` (`wire`); the proof frame and its gas (`frame`); with the feature
   `machine`, the EVM the contracts run on in tests (revm with `FIELD_MUL` at 10 gas, EIP-8563's `KECCAKF1600` and a
@@ -189,16 +189,15 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Peak memory (RSS), the M4 Max: the proof, the aggregation | 4.90 GiB, 2.61 GB | 6.27 GB, 4.91 GB | 3.51 GB, 4.91 GB | 6.02 GiB, 2.61 GB |
 | Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.64; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas | **157.31 bits** (v5p; its contract tested, not proved, to be its verifier) |
 
-- **The provers' times and memory above are from before the leaf's lanes were listed from lane 0** (2026-12-30). That
-  change and π2v13 moved none of them: on the Ryzen 7 PRO 8700GE, 8 threads, medians of 5 interleaved runs before and
-  after, membership 2.184 and 2.171 s, Slow-Prover/Low-Gas 2.565 and 2.550 s (3.44 GB both), Fast-Prover/High-Gas
-  1.510 and 1.507 s (1.86 and 1.87 GB), ML-DSA-87 2.707 and 2.712 s; the aggregation of the openings on the EPYC, the
-  fastest of 13 interleaved runs, 0.262 and 0.262 s (membership, ML-DSA-87), 0.477 and 0.477 s, 0.474 and 0.472 s
-  (the recursions), the same peak memory. At 128 signatures the recursion is 0.9% slower (the Ryzen, the same
-  medians: Slow-Prover/Low-Gas 4.164 and 4.202 s, Fast-Prover/High-Gas 3.095 and 3.121 s, the same memory): π1's
-  stacks fill 37 to 41 of their 64 lanes, and the zeros of the others, which headed a leaf and shared a SHAKE256
-  block, now end it and are hashed leaf by leaf (4 Keccak-f a leaf, from 3; at 8 signatures `C1` alone, `2^18` leaves).
-  Placing π1's blocks from the top of their stacks would give the block back ("Remaining").
+- **The provers' times and memory above are from before the leaf's order and π2v13** (2026-12-30), which moved none
+  of them. Before and after, the Ryzen 7 PRO 8700GE, 8 threads, medians of 5 interleaved runs: membership 2.184 and
+  2.171 s, Slow-Prover/Low-Gas 2.565 and 2.550 s (3.44 GB both), Fast-Prover/High-Gas 1.510 and 1.507 s (1.86 and
+  1.87 GB), ML-DSA-87 2.707 and 2.712 s. The aggregation of the openings, the EPYC, the fastest of 13 interleaved runs
+  ([`mobile/aggregate`](mobile/aggregate/README.md)): 0.262 and 0.262 s (membership, ML-DSA-87), 0.477 and 0.477 s,
+  0.474 and 0.472 s (the recursions), the same peak memory. At 128 signatures the recursion is 0.9% slower (the Ryzen,
+  the same medians: Slow-Prover/Low-Gas 4.164 and 4.202 s, Fast-Prover/High-Gas 3.095 and 3.121 s, the same memory):
+  π1's stacks fill 37 to 41 of their 64 lanes, and the zeros of the others end a leaf, 4 Keccak-f a leaf, where
+  heading it they shared a SHAKE256 block, 3 a leaf (at 8 signatures `C1` alone, `2^18` leaves; "Remaining").
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into one
   leanVM proof): on 2026-12-28 the Pixel 10 takes 9.0 / 10.0 / 7.7 s (membership, Slow-Prover/Low-Gas,
   Fast-Prover/High-Gas), the Pixel 8a 12.9 / 17.3 / 13.1 s and the iPhone 18 Pro 5.7 / 7.2 / 5.3 s; before leanPCS's
@@ -313,14 +312,11 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   repeated seed breaks zero knowledge.
 - **Hiding.** leanPCS's openings are not zero knowledge; the membership proof is, by its masked layouts and padding
   rows ([`docs/membership.md`](docs/membership.md): Theorems 1 and 5, the pruned layouts' Lemmas 3' and 6', the
-  Merkle hybrid), proved in the Lean for uniform coins given `wiringCheck` (one proof, a proof after calls;
-  "Numbers"). The Merkle hybrid has two forms. The document's (§6.5), argued and tested (`pcs_claim::mask`), follows
-  the sponge: a leaf's first block, lanes 0..16, holds 14 masked lanes in `W` and in `T`, uniform given the view. The
-  Lean's is another: after SHAKE256-320's transfer to a random oracle a leaf's digest is the oracle at its whole row,
-  and 17 words of an unopened row are uniform given the view wherever they are in the leaf (`W`'s data lanes
-  30, 32, …, 62, `T`'s lanes 0, 2, …, 32; [`formal/README.md`](formal/README.md), "The Merkle hybrid").
-  `layout::MASK_EMPTY_GROUPS` restores the masks of `T`'s empty groups, which no argument needs. Masks and padding come
-  from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label and the cells' digest
+  Merkle hybrid at a leaf's first sponge block, lanes 0..16, 14 of them masked in `W` and in `T`), argued and tested
+  (`pcs_claim::mask`), and proved in the Lean for uniform coins given `wiringCheck` (one proof, a proof after calls;
+  "Numbers"), the Merkle hybrid in another form, at a leaf's whole row ([`formal/README.md`](formal/README.md), "The
+  Merkle hybrid"). `layout::MASK_EMPTY_GROUPS` restores the masks of `T`'s empty groups, which no argument needs.
+  Masks and padding come from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label and the cells' digest
   (`prover::Randomness::derive`): zero knowledge is computational.
 - **π2's IV binds at `2^128`**: it binds π2's width, layout and program through the circuit's Keccak-256 digest
   (`Circuit::digest`) and leanVM's 32-byte program IV, so at `2^128` collision resistance, not `2^160`
@@ -356,8 +352,8 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 - leanVM: capacity past 400 signatures (π2's circuit at 94.1% of `2^24` there).
 - π1: its stacks' blocks placed from the top (a block of `2^k` words at `2^vars − offset − 2^k`: the selectors'
   complements, the same claims' points), so that the unused lanes head a leaf and their whole SHAKE256 blocks are
-  hashed once (`Options::first_lane`, as π2's `Q`): 0.9% of the recursion's prover at 128 signatures. It changes π1's
-  transcript, π2's circuits and the Lean's π1.
+  hashed once (`Options::first_lane`, as π2's `Q`): 0.9% of the recursion's prover at 128 signatures ("Numbers"). It
+  changes π1's transcript, π2's circuits and the Lean's π1.
 
 ## Provenance and licensing
 
