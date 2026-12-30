@@ -43,7 +43,7 @@ noncomputable def leanPcsLayout : ZkLayout where
   point := Spec.LeanPcs.Zk.point
   hides := Spec.LeanPcs.Zk.hides
   value data p := evalWords data p.toList
-  rowBlock := List.take 17
+  rowBlock := List.drop 47
   good n logInvRate p c := LeanPcs.Zk.good n logInvRate p c
   goodError := 15 / 2 ^ 192
   goodError_nonneg := by positivity

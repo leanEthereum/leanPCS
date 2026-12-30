@@ -52,8 +52,8 @@ theorem exists_cancelling_masks {e R : ℕ} (he : 11 ≤ e) (he' : e + 7 ≤ 64)
 
 /-- **A mask difference moves a row that is not opened.** Under the hypotheses of
 `exists_cancelling_masks`, for a position `π` that is not queried: for every `τ` there are masks
-`ρ` such that the view of the table of zero data and `ρ` vanishes and the first `17` words of its
-row at `π` are `τ`. -/
+`ρ` such that the view of the table of zero data and `ρ` vanishes and the last `17` words of its
+row at `π`, the lanes `47 … 63`, are `τ`. -/
 theorem exists_masks_moving_row {e R : ℕ} (he : 11 ≤ e) (he' : e + 7 ≤ 64)
     (hR : e + 1 + R ≤ 64) (p : Vector E (e + 5)) (hp : hides p = true) (αs : List E)
     (hα : αs.length = 6) (hαK : ∀ x ∈ αs, inK x = false) (Q : List ℕ) (π : ℕ)
@@ -62,7 +62,7 @@ theorem exists_masks_moving_row {e R : ℕ} (he : 11 ≤ e) (he' : e + 7 ≤ 64)
     ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
       (∀ i : Fin (2 ^ (e + 5 + 2)), (dataWord (e + 5) i).isSome → ρ[i] = 0) ∧
         ViewVanishes (e + 5 + 2) R (point p).toList αs Q (table (Vector.replicate _ 0) ρ) ∧
-        (stackWordFast (e + 5 + 2) R (table (Vector.replicate _ 0) ρ).toArray π).take 17 =
+        (stackWordFast (e + 5 + 2) R (table (Vector.replicate _ 0) ρ).toArray π).drop 47 =
           List.ofFn τ := by
   have hN := conds_of_not_bad he he' p hp αs hα hαK (π :: Q)
     (by rw [List.length_cons]; omega) hbad
