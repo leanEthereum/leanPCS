@@ -282,8 +282,8 @@ evaluated at the terminal point. Read as a weighted claim:
 * `glueLevel_eq`: gluing a level's claims adds `λ` times the out-of-domain value and `λ²` times
   the query batch to the claim, and the matching weights to the glued claims
   (`runW_glue`).
-* `laneO i cs`: the lane oracle of commitment `i`: lane `j` of column `v` is entry `j` of the
-  leaf as it is (level `0`, `row.map ofK`) or of the leaf regrouped into `E`, three limbs
+* `laneO i cs`: the lane oracle of commitment `i`: lane `j` of column `v` is word `j` of the
+  leaf (level `0`, `row.map ofK`) or entry `j` of the leaf regrouped into `E`, three limbs
   per lane (deeper levels, `extRow`).
 * `foldsA alphas O`: the oracle folded by the level's rounds, lanes `2m` and `2m + 1` becoming
   `(1 + α)·v_2m + α·v_(2m+1)`; `rowsOf_foldsA_concat`: on lanes split at the first variable it is
@@ -379,7 +379,7 @@ theorem glueLevel_eq (s : WhirState) (lam : E) (mu : ℕ) (z : List E) (y : E)
 def wordOf (cs : List (ℕ × ℕ × Word)) (i : ℕ) : Word :=
   (cs[i]?.map fun c ↦ c.2.2).getD fun _ ↦ []
 
-/-- The lanes of a leaf: as it is at level `0`, lane `0` first, regrouped into `E` deeper. -/
+/-- The lanes of a leaf: its words at level `0`, regrouped into `E` deeper. -/
 def lanesOf (i : ℕ) (row : List K) : List E :=
   if i = 0 then row.map ofK else extRow row
 
@@ -1688,8 +1688,8 @@ The verifier's sumcheck runs in the order (lanes, message bits): the first `ℓ�
 the lanes, which are the stack's six high bits, and its weight at a point `p` is
 `w(p[6:] ++ p[:6])` (`runW` of the initial state, the terminal check's rotated point).
 
-* `rowsOf_laneO_zero`: the level-0 lane oracle is the candidates' lane word (`laneWord`, leaf
-  words lane `0` first) with lanes indexed by their bits.
+* `rowsOf_laneO_zero`: the level-0 lane oracle is the candidates' lane word (`laneWord`) with
+  lanes indexed by their bits.
 * `claimSum_encStack`: the running claim of the encoding of a stack `q` is `Σ_j w(j) q_j`: the
   rotation exactly undoes the stack/lane relayout `f(u, x) = q(x, u)`.
 * `exists_candidate_of_tuple`: a member of level 0's list, at its degree `2^κ − 1` and a

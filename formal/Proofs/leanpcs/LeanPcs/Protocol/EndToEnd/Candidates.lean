@@ -17,9 +17,8 @@ public import Spec.Prover.Script
 
 The deployed commitment (`verify_execution` step 2 and `verify_whir` level 0,
 `crates/verifier/src/lib.rs` and `whir.rs`) is a Merkle
-root of a word of `2^(μ − 6 + R)` columns, each a leaf of `64` words of `K`. The
-leaf stores the lanes of its column from lane `0`: lane `u` of column `v` is word `u` of leaf `v`
-(`laneOf`). Lane `u` of an honest word is the encoding (`enc`, the
+root of a word of `2^(μ − 6 + R)` columns, each a leaf of `64` words of `K`: lane `u` of column
+`v` is word `u` of leaf `v` (`laneOf`). Lane `u` of an honest word is the encoding (`enc`, the
 novel-basis Reed-Solomon code) of the stack's block `u`: the `2^(μ−6)` consecutive cells at offset
 `u · 2^(μ−6)`, so that the stack's coordinates are the message's `μ − 6` low bits and the lane's
 six high bits (`blockOf`, Annex B "Optimizations", `f(u, x) = q(x, u)`).
@@ -45,8 +44,8 @@ open Spec.Field Spec.Prover LeanPcs.Protocol.Whir
 /-- The number of lanes of the level-0 commitment: `2^6`. -/
 abbrev laneBits : ℕ := 6
 
-/-- Lane `u` of column `v` of a committed level-0 word, as an element of `E`: word `u` of the leaf
-(the leaf stores the lanes from lane `0`; a missing word reads `0`). -/
+/-- Lane `u` of column `v` of a committed level-0 word, as an element of `E`: word `u` of leaf `v`
+(a missing word reads `0`). -/
 def laneOf (W : Word) (u : Fin (2 ^ laneBits)) (v : ℕ) : E :=
   ofK ((W v).getD u 0)
 
