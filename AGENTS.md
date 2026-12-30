@@ -24,8 +24,8 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   leaves from the last lane down, π2v12 with `Q`'s zero slots last, the Merkle hybrid of membership's zero knowledge on
   the old sponge blocks, and the previous proofs' data in its differential runners. Until it follows, every sentence
   below about what the Lean proves is about that protocol, and the Rust tests that compare with `formal/`'s files fail
-  (`graph_lean_is_current`, `membership_lean_data_is_current`, `mldsa_circuit_data_is_current`,
-  `lean_keccak_vectors`).
+  (`graph_lean_is_current`, `keccak_graph_lean_is_current`, `membership_lean_data_is_current`,
+  `mldsa_circuit_data_is_current`; ignored: `lean_keccak_vectors`).
 - **The membership benchmark, v5g** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320 Merkle
   membership proof as the PIOP contract of a proof frame (the leaf and the tag `y` the two halves of one SHAKE256 of
   `x`, the tree and the message `h40("membership-msg", y ‖ root)` by `h40` with their own tags; their binding:
@@ -195,6 +195,12 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Peak memory (RSS), the M4 Max: the proof, the aggregation | 4.90 GiB, 2.61 GB | 6.27 GB, 4.91 GB | 3.51 GB, 4.91 GB | 6.02 GiB, 2.61 GB |
 | Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.64; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas | **157.31 bits** (v5p; its contract tested, not proved, to be its verifier) |
 
+- **The provers' times and memory above are from before the leaf's lanes were listed from lane 0** (2026-12-30). That
+  change and π2v13 moved none of them: on the Ryzen 7 PRO 8700GE, 8 threads, medians of 5 interleaved runs before and
+  after, membership 2.184 and 2.171 s, Slow-Prover/Low-Gas 2.565 and 2.550 s (3.44 GB both), Fast-Prover/High-Gas
+  1.510 and 1.507 s (1.86 and 1.87 GB), ML-DSA-87 2.707 and 2.712 s; the aggregation of the openings on the EPYC, the
+  fastest of 13 interleaved runs, 0.262 and 0.262 s (membership, ML-DSA-87), 0.477 and 0.477 s, 0.474 and 0.472 s
+  (the recursions), the same peak memory.
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into one
   leanVM proof): on 2026-12-28 the Pixel 10 takes 9.0 / 10.0 / 7.7 s (membership, Slow-Prover/Low-Gas,
   Fast-Prover/High-Gas), the Pixel 8a 12.9 / 17.3 / 13.1 s and the iPhone 18 Pro 5.7 / 7.2 / 5.3 s; before leanPCS's
