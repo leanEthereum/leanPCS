@@ -82,7 +82,7 @@ structure Conds (α : Fin 6 → E) (Y : Set K) (p : Fin (e + 5) → E) : Prop wh
   lineP0 : α 0 ≠ 0
   /-- The other lines of the data's point have two points. -/
   lineP : ∀ b : Fin 5, α b.succ ≠ pB p b
-  /-- The weights `eq(α, ·)` of the lanes `0` to `46`, outside the first `17` words of a row, span
+  /-- The weights `eq(α, ·)` of the lanes `0` to `46`, outside the last `17` words of a row, span
   `E` over `K`. -/
   blockSpan : ∀ x : E, ∃ lam : (Fin 6 → Bool) → K, (∀ u, 47 ≤ bitsToNat u → lam u = 0) ∧
     ∑ u, algebraMap K E (lam u) * cubeEq α u = x

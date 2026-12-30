@@ -195,8 +195,8 @@ noncomputable def runRom {α : Type} (x : StateT RomSim (StateT RomCache ProbCom
 
 /-! ## The error term -/
 
-/-- The error of `M2`: two rows of a table with uniform masks, or of two such tables, agree on
-their first `17` words with probability `2^-1088`. -/
+/-- The error of `M2`: two leaves that a commitment of a table with uniform masks plants are equal
+with probability at most this (`plantedCollide_le`). -/
 def m2Error : Rat := 1 / 2 ^ 200
 
 end LeanPcs.Zk

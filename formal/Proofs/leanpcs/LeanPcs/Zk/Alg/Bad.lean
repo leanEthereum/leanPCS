@@ -12,8 +12,8 @@ with no coordinate in `K`, every data difference that is zero at the point is ca
 difference (`exists_cancelling_masks`), unless the challenges are bad (`Bad`). Few challenges are
 bad (`card_bad_le`): at most `15 / |E|` of them.
 
-The same construction moves the first `17` words of a row that is not opened by any amount, with
-no data difference and a view that stays zero (`exists_masks_moving_row`).
+The same construction moves the last `17` words (the lanes `47 … 63`) of a row that is not opened
+by any amount, with no data difference and a view that stays zero (`exists_masks_moving_row`).
 -/
 
 @[expose] public section

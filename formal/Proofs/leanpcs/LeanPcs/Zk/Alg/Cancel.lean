@@ -17,8 +17,8 @@ The masks are built by cells, in two stages.
   `h = 0` of the folded table is zero.
 
 The same construction with no data difference, and one more opened point at which the second stage
-asks any values instead of zero, moves the first `17` words of a row that is not opened
-(`exists_masks_moving_row_of_conds`).
+asks any values instead of zero, moves the last `17` words (the lanes `47 … 63`) of a row that is
+not opened (`exists_masks_moving_row_of_conds`).
 -/
 
 @[expose] public section
