@@ -128,7 +128,7 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     guest about 10–12% more cycles (`print_pcs_opening_costs`: level 0's 345 queries; the claim's part halves).
 
   The aggregate proofs attest the new statements.
-- **A level-0 leaf lists its lanes from lane 0** (2026-12-30, as leanVM pull request 1289): a leaf of a level-0 tree
+- **A level-0 leaf lists its lanes from lane 0** (2026-12-30, as leanVM pull request 1289, merged as `eaeedfd1`): a leaf of a level-0 tree
   is the words of its lanes in order, lane 0 first, where it was the zeros of the lanes a commitment leaves out, then
   the committed lanes from the last down. In leanVM's own trees a leaf is the committed lanes alone; a leanPCS leaf is
   all 64 lanes. The plain pinned digests of `lean_pcs_prover` at `n = 16 … 20` are that pull request's.

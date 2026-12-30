@@ -15,9 +15,9 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   800,000). The PCS gas is a flat 5,000 a proof frame.
 - **leanPCS** is leanVM's 160-bit plain PCS: SHAKE256-320 trees, 40-byte roots, its opening's level 0 in the
   unique-decoding regime so that a root binds one table and a commitment is its root alone (no out-of-domain answer;
-  [`docs/pcs.md`](docs/pcs.md)). A leaf of its tree lists its 64 lanes from lane 0, as leanVM pull request 1289 does:
-  the same claims, openings and statements as that pull request's `lean_pcs` (its pinned digests at `n = 16 … 20` and
-  24, 26, 28 are `lean_pcs_prover`'s here). leanVM `10a632c8` is vendored in `crates/upstream`
+  [`docs/pcs.md`](docs/pcs.md)). A leaf of its tree lists its 64 lanes from lane 0, as leanVM's does since `eaeedfd1`
+  (its pull request 1289): the same claims, openings and statements as leanVM's `lean_pcs` there (its pinned digests
+  at `n = 16 … 20` and 24, 26, 28 are `lean_pcs_prover`'s here). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
   `lean_pcs_verifier` is the reference verifier.
 - **The Lean does not follow yet.** `formal/` states and proves the protocols before the leaf's order changed: leanPCS's
