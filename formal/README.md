@@ -502,6 +502,17 @@ the verifier's points and values). The chain, its errors summing to at most `zkB
 | `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck` (`endClose`, `Compose/EndClose/`: `alphaFresh`, `verifierAccepts`, `freshS`, `pr_preA_sBad_le`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `183,677` padding rows (the deployed circuit has `294,494`), `badX ≤ 2^-126`) |
 | `envCost_holds` | | | proved: the environments make at most `2^33` calls besides the distinguisher's, for statements of at most `74` bytes (`Compose/End/Cost.lean`, the deployed shapes' counts; the label one block) |
 
+**The Merkle hybrid** (`layout_close`, leanPCS's `rom_close_lazy`) runs after `RealClose`'s indifferentiability transfer
+of SHAKE256-320 (`transferZ`, from `LeanPcs.Common.transfer2_320`; `gapError`'s quadratic term), in the random-oracle
+model where a leaf's digest is `H` of its whole row's bytes: an unopened leaf of a planted tree is hit only if `H` is
+asked at those bytes, and the words `ZkLayout.rowBlock` of its row, 17 lanes `a = 0` (`W`: the data lanes `30, 32, …,
+62`, `wBlock`; `T`: lanes `0, 2, …, 32`, `tBlock`), are uniform given the view (`moveBlock`: Lemmas 3′ and 6′'s stage 2
+with the leaf as one more query, the basis lanes the partner lanes of `D`, `1, 3, 5, 7`): `2^31 / 2^1088` a call
+(`leafProb`), within `m1Error`'s `(Q + 2^82) / 2^1000`, inside each layout's `(Q + 2^35) / 2^189`. No sponge block is
+used, so the leaf's order of its lanes enters only through which word of the row a lane is
+(`Spec.Prover.stackWordFast`); the argument of [`docs/membership.md`](../docs/membership.md) §6.5 from the leaf's first
+sponge block (`2^-896` a call) is not the one proved.
+
 The well-formed statements in the relation have resolved claims of `74` bytes (`resolvedClaim_length`,
 `claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
 

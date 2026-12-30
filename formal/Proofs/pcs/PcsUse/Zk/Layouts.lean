@@ -27,10 +27,10 @@ to stand for `W`'s and for `T`'s layout (`WLayoutReq`, `TLayoutReq`); `Membershi
   - `existsHiding`, `existsData`, `hides_of_good`: some point hides the data, and at a hiding
     point the data takes any value; good challenges are at hiding points.
   - `cancel`: the two stages, (N1′), (N3′), (K2′) for `T`, given `good`.
-  - `moveBlock`: stage 2 with one more query, the unopened leaf, sets `rowBlock` of its row: 17
-    words of lanes whose masks are short runs, outside the dense partner groups `D` from which
-    stage 2's basis lanes are chosen (`W`: 32 data lanes; `T`: the 21 data lanes at `a = 0` and
-    the 6 partner lanes of `S` at `a = 1`).
+  - `moveBlock`: stage 2 with one more query, the unopened leaf, sets `rowBlock` of its row: the
+    words of 17 lanes `a = 0` (`W`: the data lanes `30, 32, …, 62`; `T`: the lanes of the groups
+    `0 … 16`, lanes `0, 2, …, 32`), by masks in short runs, stage 2's basis lanes being the
+    partner lanes of the dense groups `D` (lanes `1, 3, 5, 7`), which `rowBlock` does not read.
   - `freeRows`, `firstMessage`: masks of no data give `2^1088` distinct rows at a leaf, and, at a
     point that hides the data, any coefficient of `X²` of the first round message (masks in the half
     `h = 1` of a partner lane of `D`).
@@ -40,13 +40,14 @@ to stand for `W`'s and for `T`'s layout (`WLayoutReq`, `TLayoutReq`); `Membershi
   `docs/membership.md` §6.4 (`α_0, α_1, α_2 ∉ K`, (N2) and the separating points'
   distinctness conditions), `15 · 2^-192` (`MembershipErrors`).
 
-**`T`'s first sponge block.** The proof here, leanPCS's, runs its Merkle hybrid
-after the indifferentiability transfer, in the random-oracle model where a leaf's
-digest is `H` of the leaf's whole row. A planted leaf is hit when `H` is asked at the row's bytes,
-so what the hybrid needs is `moveBlock` for any 17 words of the row (`ZkLayout.rowBlock`), not for
-the first sponge block. The pruned `T` has 27 such lanes (one of them in the first block): it fails
-no hypothesis here, and neither `MASK_EMPTY_GROUPS` nor a hybrid from the second absorption is
-needed.
+**The Merkle hybrid reads no sponge block.** The proof here, leanPCS's, runs its Merkle hybrid
+after an indifferentiability transfer (`LeanPcs.Common.transfer2_320`), in the random-oracle model
+where a leaf's digest is `H` of the bytes of the leaf's whole row. A planted leaf is hit when `H` is
+asked at those bytes, so what the hybrid needs is `moveBlock` for some 17 words of the row
+(`ZkLayout.rowBlock`, `17 · 64 = 1088` bits: `leafProb`), wherever they are in the leaf, not for its
+first sponge block (`docs/membership.md` §6.5 argues from the sponge blocks instead). The leaf's
+order enters only through the row's index of a lane (`Spec.Prover.stackWordFast`), which
+`rowBlock` reads; `MASK_EMPTY_GROUPS` (the groups `25 … 31` at `a = 0`) is not needed.
 -/
 
 @[expose] public section
