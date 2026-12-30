@@ -826,7 +826,7 @@ fn the_copy_sum_from_the_layout() {
             "{cheat:?}: the other layout's relation (the negative control)"
         );
     }
-    // The sum absorbed in the limb-code-3 aliases (of `H`: 12; of `G`: 15).
+    // The sum absorbed in the code-0 aliases (of `H`: 3; of `q`'s second digit: 2; of `G`: 0).
     for cheat in [Cheat::AbsorbInK(3), Cheat::AbsorbInK(2), Cheat::AbsorbInK(0)] {
         let proved = prove_as(&values, &f.witness, cheat);
         assert_eq!(

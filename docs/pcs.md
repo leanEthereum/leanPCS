@@ -58,7 +58,8 @@ scalars from the front, Merkle openings from the back. `pcs_claim::lean_pcs::ope
 makes one opening a claim; its `Options` choose the lanes' shapes (zero, dense, runs of rows), whether the codeword is
 kept, a commitment in parts, and the first lane held; every option gives `lean_pcs_prover`'s dense bytes
 (`src/lean_pcs/tests.rs`,
-`tests/lean_pcs_reference.rs`, `tests/review_deployed_layouts.rs`).
+`tests/lean_pcs_reference.rs`, `tests/review_deployed_layouts.rs`; the first lane: `tests/review_first_lane.rs` and
+`lean_pcs_prover`'s `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`).
 
 ## 3. Why a root binds one table
 

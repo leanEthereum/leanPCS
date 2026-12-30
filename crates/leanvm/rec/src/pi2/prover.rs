@@ -1274,14 +1274,14 @@ mod cheat {
         /// weighs `Z_V` against `H` (a layout with `q`'s two digits in one kind: the negative control), not `x² Z_V³ /
         /// c_h`.
         AbsorbInG,
-        /// As `None`, and the limb-code-3 slot `slot` (12 … 15, an alias of super-slot `slot − 12` weighed by `Y³`) the
-        /// constant `δ`'s low limb.
+        /// As `None`, and the code-0 slot `slot` (0 … 3, an alias of the kind at `slot` weighed by `Y³`) the constant
+        /// `δ`'s low limb.
         AbsorbInK(usize),
         /// `δ` kept in `q`'s second digit's constant coefficient (`q + δ Z_V`).
         OverflowInQ,
         /// An honest `Q` with this constant in every limb of `G`.
         FillG(F192),
-        /// An honest `Q` with this constant in the limb-code-3 slot `slot` (12 … 15).
+        /// An honest `Q` with this constant in the code-0 slot `slot` (0 … 3).
         FillK(usize, F64),
         /// `H`'s constant coefficient moved by this (`H(0) ≠ 0`).
         ConstH(F192),

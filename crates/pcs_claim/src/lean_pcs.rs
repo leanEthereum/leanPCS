@@ -449,7 +449,7 @@ pub fn verify_claim(claim: &PcsClaim, proof: &[u8]) -> Result<(), leanvm_verifie
 }
 
 /// What an opening of `claim` shows of the committed words at its first level: its query positions (in the order
-/// drawn, repeats kept) and the row of `64` words it opens at each (the codeword's lanes, the last first), read off
+/// drawn, repeats kept) and the row of `64` words it opens at each (the codeword's lanes, lane 0 first), read off
 /// `proof` by replaying its transcript to them (nothing checked). For tests of what the openings reveal. `None` if
 /// the proof is too short, or the claim is not one leanPCS opens (`n` outside its tables, or a point of other than `n`
 /// coordinates).
