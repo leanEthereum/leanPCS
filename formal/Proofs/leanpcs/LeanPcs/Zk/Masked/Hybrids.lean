@@ -225,27 +225,27 @@ def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
           { d with program := k, sponge := sponge, front := d.front ++ n.toBytes } .grind ())
     | _, _, _ => pure ((), d.stop.hear .grind ())
   | .commit word => fun d ↦ match d.stopped, d.awaiting, d.program with
-    | false, false, .commit height _ row k => do
+    | false, false, .commit height _ k => do
       let tree ← buildTreeH ops.hash height word
       let (low, high) := rootScalars tree.root
       let sp0 ← Compile.absorb ops.perm d.sponge low dsObserve
       let sp1 ← Compile.absorb ops.perm sp0 high dsObserve
       pure ((), LazyDriver.hear
         { d with
-          program := k, sponge := sp1, trees := d.trees ++ [(tree, row)]
+          program := k, sponge := sp1, trees := d.trees ++ [tree]
           front := d.front ++ (low.toBytes ++ high.toBytes) } (.commit word) ())
     | _, _, _ => pure ((), d.stop.hear (.commit word) ())
   | .query => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, false, .query i ps _ => match d.trees[i]? with
       | none => pure (fallback d.heard, d.stop.hear .query (fallback d.heard))
-      | some (tree, _) =>
+      | some tree =>
         pure ((i, ps.map (· % 2 ^ tree.height)),
           LazyDriver.hear { d with awaiting := true } .query (i, ps.map (· % 2 ^ tree.height)))
     | _, _, _ => pure (fallback d.heard, d.stop.hear .query (fallback d.heard))
   | .rows opened => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, true, .query i ps k => match d.trees[i]? with
       | none => pure ((), d.stop.hear (.rows opened) ())
-      | some (tree, row) => do
+      | some tree => do
         let leaves := (ps.map (· % 2 ^ tree.height)).zip opened
         if i = 0 then
           leaves.forM fun (x, leaf) ↦
@@ -254,7 +254,7 @@ def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
         pure ((), LazyDriver.hear
           { d with
             program := k opened, awaiting := false
-            back := rowTree.openingBytes row ps ++ d.back } (.rows opened) ())
+            back := rowTree.openingBytes ps ++ d.back } (.rows opened) ())
     | _, _, _ => pure ((), d.stop.hear (.rows opened) ())
 
 variable (L) in
@@ -279,7 +279,7 @@ def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyComm
   let height := levelHeight shape.n ((levels.head?.map (·.whir)).getD ⟨0, 0, 0⟩)
   let planted : Tree := ⟨height, fun _ ↦ [], committed.levels⟩
   let start : LazyDriver (List E) :=
-    ⟨stopInK 0 Spec.Verifier.Whir.initialFold verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [],
+    ⟨stopInK 0 Spec.Verifier.Whir.initialFold verifier, ⟨seed, [], none⟩, [planted], [], [],
       [], false, false, false⟩
   let (_, driver) ←
     (((stopScript 0 Spec.Verifier.Whir.initialFold prover).moves id

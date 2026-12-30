@@ -56,13 +56,13 @@ variable {A B : Type} [Inhabited B] (fuel : ℕ) (fallback : History → ℕ × 
 final history is in `K`; or the conclusion of `lazyWalk`, with the verifier's run on the
 unstopped program. -/
 theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits → B → A → Prop}
-    {Qc : List E → A → Prop} (s₀ n₀ : ℕ) (T : Tree) (width₀ row₀ len : ℕ)
-    (hshape : RowShaped width₀ row₀ T.word) (hlen : ∀ x, (leafBytesOf T x).length = len)
+    {Qc : List E → A → Prop} (s₀ n₀ : ℕ) (T : Tree) (width₀ len : ℕ)
+    (hshape : WellShaped width₀ T.word) (hlen : ∀ x, (leafBytesOf T x).length = len)
     (h80 : len ≠ 80)
     (hclash : ∀ x < 2 ^ T.height, ∀ x' < 2 ^ T.height, leafBytesOf T x = leafBytesOf T x' →
       leafDigestOf T x = leafDigestOf T x')
     (P : VerifierProgram A) :
-    ∀ (S : Script B) (s n : ℕ) (sp : Sponge) (rest : List (Tree × ℕ × ℕ)) (front back : Bytes)
+    ∀ (S : Script B) (s n : ℕ) (sp : Sponge) (rest : List (Tree × ℕ)) (front back : Bytes)
       (heard : History) (σ : RomSim) (c : RomCache),
       s = s₀ - (challengesOf heard).length →
       n + ((challengesOf heard).length - s₀) = n₀ →
@@ -73,7 +73,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       NodesIn c T.height T.levels → (∀ b ∈ rest, BuiltOK len c b) →
       ∀ z ∈ support (runS ((((stopScript s n S).moves id (scriptWords T rest)).interp
           (driveLazy lazyOps fuel fallback)).run
-          ⟨stopInK s n P, sp, drvTrees T row₀ rest, front, back, heard, false, false, false⟩) σ c),
+          ⟨stopInK s n P, sp, drvTrees T rest, front, back, heard, false, false, false⟩) σ c),
         z.1.1.2.failed = true ∨
           (∃ x ∈ ((challengesOf z.1.1.2.heard).drop s₀).take n₀, inK x = true) ∨
           (EdgesLe σ z.1.2 ∧
@@ -83,7 +83,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
               z.1.1.2.back = Bk ++ back ∧ st.proof = [] ∧ Qc (challengesOf z.1.1.2.heard) a ∧
               ∀ (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState),
                 HashExt z.2 H → PermExt z.1.2 π →
-                runH (M := Id) H π P ⟨sp, F ++ Bk, vRoots T width₀ row₀ rest⟩ = some (a, st)) := by
+                runH (M := Id) H π P ⟨sp, F ++ Bk, vRoots T width₀ rest⟩ = some (a, st)) := by
   induction P with
   | ret b =>
     intro S s n sp rest front back heard σ c hs hn hl hF hM hT hg hN hB z hz
@@ -92,7 +92,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       support_pure, Set.mem_singleton_iff] at hz
     subst hz
     exact Or.inr (Or.inr ⟨EdgesLe.refl _, CFrame.refl _ _ _ _ _, [], [], b,
-      ⟨sp, [], vRoots T width₀ row₀ rest⟩, rfl, (List.append_nil _).symm, rfl, rfl, hT,
+      ⟨sp, [], vRoots T width₀ rest⟩, rfl, (List.append_nil _).symm, rfl, rfl, hT,
       fun H π _ _ ↦ rfl⟩)
   | fail =>
     intro S s n sp rest front back heard σ c hs hn hl hF
@@ -164,7 +164,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
         obtain ⟨y, hy, hz⟩ := hz
         obtain ⟨he₁, hc₁, hfz⟩ := (isHP_squeeze sp).frozen_perm σ c y hy
         have hgr := ground_of_squeeze hy
-        rcases lazyWalk fuel fallback T width₀ row₀ len hshape hlen h80 hclash (k y.1.1.1)
+        rcases lazyWalk fuel fallback T width₀ len hshape hlen h80 hclash (k y.1.1.1)
             (S y.1.1.1) y.1.1.2 rest front back
             (heard ++ [(⟨.sample, y.1.1.1⟩ : (q : Move Word) × q.Answer)]) y.1.2
             y.2 (hF _) (hM _) (by rw [challengesOf_snoc_sample]; exact hT _) (.inl hgr)
@@ -228,7 +228,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       simp only [pure_bind] at hz
       obtain ⟨a', heard', hrun'⟩ := interp_driveLazy_stopped fuel fallback
         ((stopScript s n S).moves id (scriptWords T rest))
-        (LazyDriver.hear (⟨.grind bits (stopInK s n k), sp, drvTrees T row₀ rest, front, back,
+        (LazyDriver.hear (⟨.grind bits (stopInK s n k), sp, drvTrees T rest, front, back,
           heard, false, true, true⟩ : LazyDriver A) .grind ()) rfl
       rw [hrun', runS_pure, support_pure, Set.mem_singleton_iff] at hz
       subst hz
@@ -262,7 +262,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
         simp only [powStep, Id.run] at hpow
         simp only [hpow, ↓reduceIte]
         exact h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro S s n sp rest front back heard σ c hs hn hl hF hM hT hg hN hB z hz
     cases S <;> simp only [Follows] at hF
     rename_i W S
@@ -286,17 +286,17 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       ((ground_of_absorb hy₃).trans (ground_of_absorb hy₂)).trans hg0
     have hc₂₃ : y₁.2 ≤ y₃.2 := hc₂.trans hc₃
     have hc₁₃ : c ≤ y₃.2 := hc₁.trans hc₂₃
-    have hwords : scriptWords T (rest ++ [(y₁.1.1, w, r)]) = scriptWords T rest ++ [W] := by
+    have hwords : scriptWords T (rest ++ [(y₁.1.1, w)]) = scriptWords T rest ++ [W] := by
       simp [scriptWords, hwd]
-    have htrees : drvTrees T row₀ (rest ++ [(y₁.1.1, w, r)]) =
-        drvTrees T row₀ rest ++ [(y₁.1.1, r)] := by
+    have htrees : drvTrees T (rest ++ [(y₁.1.1, w)]) =
+        drvTrees T rest ++ [y₁.1.1] := by
       simp [drvTrees, eraseTrees]
-    have hcm : cmts T width₀ (rest ++ [(y₁.1.1, w, r)]) = cmts T width₀ rest ++ [(ht, w, W)] := by
+    have hcm : cmts T width₀ (rest ++ [(y₁.1.1, w)]) = cmts T width₀ rest ++ [(ht, w, W)] := by
       simp [cmts, hht, hwd]
-    have hroots : vRoots T width₀ row₀ (rest ++ [(y₁.1.1, w, r)]) =
-        vRoots T width₀ row₀ rest ++ [(y₁.1.1.root, ht, w, r)] := by
+    have hroots : vRoots T width₀ (rest ++ [(y₁.1.1, w)]) =
+        vRoots T width₀ rest ++ [(y₁.1.1.root, ht, w)] := by
       simp [vRoots, hht]
-    have hB' : ∀ b ∈ rest ++ [(y₁.1.1, w, r)], BuiltOK len y₃.2 b := by
+    have hB' : ∀ b ∈ rest ++ [(y₁.1.1, w)], BuiltOK len y₃.2 b := by
       intro b hb
       rcases List.mem_append.mp hb with hb | hb
       · exact (hB b hb).mono hc₁₃
@@ -308,10 +308,10 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
         · show NodesIn y₃.2 y₁.1.1.height y₁.1.1.levels
           rw [hht]
           exact fun l hl j hj ↦ hc₂₃ (hNd l hl j hj)
-        · show RowShaped w r y₁.1.1.word
+        · show WellShaped w y₁.1.1.word
           rw [hwd]
           exact hW
-    rcases ih S s n y₃.1.1 (rest ++ [(y₁.1.1, w, r)])
+    rcases ih S s n y₃.1.1 (rest ++ [(y₁.1.1, w)])
         (front ++ ((rootScalars y₁.1.1.root).1.toBytes ++ (rootScalars y₁.1.1.root).2.toBytes))
         back (heard ++ [(⟨.commit W, ()⟩ : (q : Move Word) × q.Answer)]) y₃.1.2 y₃.2
         (by rw [challengesOf_snoc_commit]; exact hs) (by rw [challengesOf_snoc_commit]; exact hn)
@@ -340,23 +340,23 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
     rw [answerOf] at hans
     obtain ⟨C, hC, rfl⟩ := Option.map_eq_some_iff.mp hans
     have hlt' := hlt C hC
-    obtain ⟨tr, wd, rw', tl, hCeq, hdrv, hroot, hword, hth, htl, hsh, hcases⟩ :
-        ∃ (tr : Tree) (wd rw' : ℕ) (tl : Tree), C = (tr.height, wd, tr.word) ∧
-          (drvTrees T row₀ rest)[i]? = some (tl, rw') ∧
-          (vRoots T width₀ row₀ rest)[i]? = some (tr.root, tr.height, wd, rw') ∧
+    obtain ⟨tr, wd, tl, hCeq, hdrv, hroot, hword, hth, htl, hsh, hcases⟩ :
+        ∃ (tr : Tree) (wd : ℕ) (tl : Tree), C = (tr.height, wd, tr.word) ∧
+          (drvTrees T rest)[i]? = some tl ∧
+          (vRoots T width₀ rest)[i]? = some (tr.root, tr.height, wd) ∧
           (scriptWords T rest).getD i (fun _ ↦ []) = tr.word ∧
-          tl.height = tr.height ∧ tl.levels = tr.levels ∧ RowShaped wd rw' tr.word ∧
-          ((i = 0 ∧ T = tr) ∨ (i ≠ 0 ∧ ∃ b ∈ rest, b.1 = tr ∧ b.2.1 = wd)) := by
+          tl.height = tr.height ∧ tl.levels = tr.levels ∧ WellShaped wd tr.word ∧
+          ((i = 0 ∧ T = tr) ∨ (i ≠ 0 ∧ ∃ b ∈ rest, b.1 = tr ∧ b.2 = wd)) := by
       cases i with
       | zero =>
         simp only [cmts, List.getElem?_cons_zero, Option.some.injEq] at hC
         subst hC
-        exact ⟨T, width₀, row₀, ⟨T.height, fun _ ↦ [], T.levels⟩, rfl, rfl, rfl, rfl, rfl, rfl,
+        exact ⟨T, width₀, ⟨T.height, fun _ ↦ [], T.levels⟩, rfl, rfl, rfl, rfl, rfl, rfl,
           hshape, Or.inl ⟨rfl, rfl⟩⟩
       | succ j =>
         simp only [cmts, List.getElem?_cons_succ, List.getElem?_map] at hC
         obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp hC
-        exact ⟨b.1, b.2.1, b.2.2, b.1, rfl, by simp [drvTrees, eraseTrees, hb],
+        exact ⟨b.1, b.2, b.1, rfl, by simp [drvTrees, eraseTrees, hb],
           by simp [vRoots, hb], by simp [scriptWords, List.getD_eq_getElem?_getD, hb], rfl, rfl,
           (hB b (List.mem_of_getElem? hb)).2.2.1,
           Or.inr ⟨Nat.succ_ne_zero j, b, List.mem_of_getElem? hb, rfl, rfl⟩⟩
@@ -367,10 +367,10 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       rfl
     simp only [stopInK, stopScript, Script.moves] at hz
     rw [Rpm.Free.interp_query, StateT.run_bind,
-      driveLazy_query_some fuel fallback i ps k sp _ front back heard tl rw' hdrv, pure_bind] at hz
+      driveLazy_query_some fuel fallback i ps k sp _ front back heard tl hdrv, pure_bind] at hz
     simp only [hword] at hz
     rw [Rpm.Free.interp_query, StateT.run_bind,
-      driveLazy_rows fuel fallback _ i ps k sp _ front back _ tl rw' hdrv, bind_assoc] at hz
+      driveLazy_rows fuel fallback _ i ps k sp _ front back _ tl hdrv, bind_assoc] at hz
     simp only [hword, pure_bind] at hz
     rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨y, hy, hz⟩ := hz
@@ -396,21 +396,21 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
         have hb' := hB b hb
         refine ⟨rfl, CFrame.refl _ _ _ _ _, fun c' hc' ↦ ⟨fun q hq ↦ hc'.off _ _ ?_
           (hb'.1 q (hlt' q hq)), hb'.2.1.frame hc' h80⟩⟩
-        rw [length_flatMap_toBytes, hsh.wellShaped q]
+        rw [length_flatMap_toBytes, hsh q]
         exact hb'.2.2.2
     obtain ⟨hσ, hcf₁, hkeep⟩ := key
     have hob : Tree.openingBytes { tl with word := fun x ↦
         ((((ps.map (· % 2 ^ tl.height)).zip ((ps.map (· % 2 ^ tl.height)).map tr.word)).lookup
-          x).getD []) } rw' ps = tr.openingBytes rw' ps := by
-      show Tree.openingBytes ⟨tl.height, _, tl.levels⟩ rw' ps =
-        Tree.openingBytes ⟨tr.height, tr.word, tr.levels⟩ rw' ps
+          x).getD []) } ps = tr.openingBytes ps := by
+      show Tree.openingBytes ⟨tl.height, _, tl.levels⟩ ps =
+        Tree.openingBytes ⟨tr.height, tr.word, tr.levels⟩ ps
       rw [htl]
       simp only [hth]
-      refine openingBytes_congr tr.height tr.levels _ tr.word rw' ps fun q hq ↦ ?_
+      refine openingBytes_congr tr.height tr.levels _ tr.word ps fun q hq ↦ ?_
       rw [lookup_zip_map tr.word (ps.map (· % 2 ^ tr.height)) (q % 2 ^ tr.height)
         (List.mem_map.mpr ⟨q, hq, rfl⟩)]
       rfl
-    rcases lazyWalk fuel fallback T width₀ row₀ len hshape hlen h80 hclash
+    rcases lazyWalk fuel fallback T width₀ len hshape hlen h80 hclash
         (k ((ps.map (· % 2 ^ tl.height)).map tr.word))
         (S ((ps.map (· % 2 ^ tl.height)).map tr.word)) sp rest front _ _ y.1.2 y.2
         (by rw [hrows]; exact hF) (hM _)
@@ -419,7 +419,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       hfail | ⟨he, hcf, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
     · exact Or.inl hfail
     · rw [hσ] at he
-      refine Or.inr (Or.inr ⟨he, hcf₁.trans hcf, F, Bk ++ tr.openingBytes rw' ps, a, st, hnf,
+      refine Or.inr (Or.inr ⟨he, hcf₁.trans hcf, F, Bk ++ tr.openingBytes ps, a, st, hnf,
         hfront, (hback.trans (congrArg (fun t ↦ Bk ++ (t ++ back)) hob)).trans
           (List.append_assoc _ _ _).symm, hst, hQ, fun H π hH hπ ↦ ?_⟩)
       obtain ⟨hleaf, hnode⟩ := hkeep z.2 hcf
@@ -429,10 +429,10 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       have h := hrun H π hH hπ
       rw [hrows] at h
       simp only [runH, hroot]
-      change (match openH (M := Id) H tr.root tr.height wd rw' ps
-          (F ++ (Bk ++ tr.openingBytes rw' ps)) with
+      change (match openH (M := Id) H tr.root tr.height wd ps
+          (F ++ (Bk ++ tr.openingBytes ps)) with
         | some (leaves, rem) =>
-          runH (M := Id) H π (k leaves) ⟨sp, rem, vRoots T width₀ row₀ rest⟩
+          runH (M := Id) H π (k leaves) ⟨sp, rem, vRoots T width₀ rest⟩
         | none => none) = _
       rw [← List.append_assoc, hopen]
       exact h

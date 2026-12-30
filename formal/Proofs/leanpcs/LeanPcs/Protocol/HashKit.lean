@@ -158,12 +158,12 @@ structure HashKit (w : ℕ) where
   width_le : w ≤ 9
 
 /-- The state of a run at a hash kit: the sponge, the bytes not yet read, and the roots read so
-far, each with its tree's height, leaf width and row width. -/
+far, each with its tree's height and leaf width. -/
 structure RunState (w : ℕ) where
   sponge : Sponge
   /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
   proof : Bytes
-  roots : List (Digest w × ℕ × ℕ × ℕ)
+  roots : List (Digest w × ℕ × ℕ)
 
 end LeanPcs.Protocol.Compile
 end

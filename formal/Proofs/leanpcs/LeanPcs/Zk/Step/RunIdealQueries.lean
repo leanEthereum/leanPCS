@@ -42,7 +42,7 @@ theorem sampleRun_bind_ret {α β : Type} (f : α → β) :
   | .grind b k, r, h => by
     simp only [VerifierProgram.bind, sampleRun, support_pure, Set.mem_singleton_iff] at h
     exact ⟨none, by simp [sampleRun], by simp [h]⟩
-  | .commit _ _ _ k, r, h => by
+  | .commit _ _ k, r, h => by
     simp only [VerifierProgram.bind, sampleRun, support_pure, Set.mem_singleton_iff] at h
     exact ⟨none, by simp [sampleRun], by simp [h]⟩
   | .query _ _ k, r, h => by

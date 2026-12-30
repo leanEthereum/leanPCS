@@ -566,10 +566,10 @@ noncomputable def grindInv (I : CInv) {b : ℕ} (hb : b ≠ 0) (hT : (2 : ENNRea
   Spec.grindPos hb (fun h₀ hI ↦ by simpa using hI) hT
 
 /-- A commitment appends its word. -/
-noncomputable def commitInv (I I' : CInv) (ht wd row : ℕ)
+noncomputable def commitInv (I I' : CInv) (ht wd : ℕ)
     (hI : ∀ cs W, I cs → WellShaped wd W → I' (cs ++ [(ht, wd, W)])) (hT : T ≤ εmax) :
-    Spec (readCommitment ht wd row) (fun h ↦ I (commits h)) (fun _ h ↦ I' (commits h)) εmax 0 T :=
-  Spec.commitP ht wd row (fun h₀ W hI0 hW ↦ by simpa using hI _ W hI0 hW) hT
+    Spec (readCommitment ht wd) (fun h ↦ I (commits h)) (fun _ h ↦ I' (commits h)) εmax 0 T :=
+  Spec.commitP ht wd (fun h₀ W hI0 hW ↦ by simpa using hI _ W hI0 hW) hT
 
 end
 
@@ -911,8 +911,7 @@ open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.
 continuation `k` given the next level's state. -/
 def midTailC {α : Type} (logN : ℕ) (index : ℕ) (level next : Spec.Verifier.Whir.Level)
     (k : WhirState → VerifierProgram α) (s : WhirState) (alphas : List E) : VerifierProgram α :=
-  readCommitment (levelHeight (logN - s.alphas.length) next) (3 * 2 ^ next.fold)
-      (3 * 2 ^ next.fold) >>= fun _ ↦
+  readCommitment (levelHeight (logN - s.alphas.length) next) (3 * 2 ^ next.fold) >>= fun _ ↦
   sampleChallenges (logN - s.alphas.length) >>= fun z ↦
   readScalar >>= fun y ↦
   grindProofOfWork Spec.Verifier.Whir.queryGrindingBits >>= fun _ ↦
@@ -1136,7 +1135,7 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
   (commitInv (T := eOod P P' + 0)
       (fun cs ↦ (RoundInv μ ℓ₀ w i P pre B s rounds cs ∧ (ShapeOK i P cs ∧ cs.length = i + 1)) ∧
         rounds.length = P.ℓ)
-      (MidI1 μ ℓ₀ w i P P' pre B s rounds) _ _ _ (fun cs W hI hW ↦ by
+      (MidI1 μ ℓ₀ w i P P' pre B s rounds) _ _ (fun cs W hI hW ↦ by
         obtain ⟨⟨hR, hshape, hlen⟩, hr⟩ := hI
         obtain ⟨h1, h2, h3, h4⟩ := mid_commit (logN := logN) M.hκ hnext s rounds cs hR hB
           hshape hlen hmu.1 W hW

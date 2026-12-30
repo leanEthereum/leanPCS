@@ -34,11 +34,6 @@ query positions (`moves_sampleQueriesAux`, `startsSample_sampleQueries`: a level
 starts its positions with a challenge). The only proofs of work are WHIR's query grinds, of
 `grindCap` bits (`Spec.Verifier.Whir.queryGrindingBits`); `G64` is the bound `64`, the cap at which the
 random-oracle theorem discounts a group.
-
-`Rows Q p` is the like predicate for the rows a proof carries of a commitment's leaves: every
-commitment of `p` carries at most a leaf's width, so every run has `RowsFit` (`Rows.rowsFit`),
-which the random-oracle theorem's opening step reads; a program that reads no commitment has it
-(`Moves.rows`).
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Sound
@@ -59,7 +54,7 @@ def Moves (g : ℕ → Prop) (c : Prop) (Q G : α → Prop) : VerifierProgram α
   | .read k => ∀ x, Moves g c Q G (k x)
   | .sample k => ∀ x, Moves g c Q G (k x)
   | .grind b k => g b ∧ k.StartsSample G ∧ Moves g c Q G k
-  | .commit _ _ _ k => c ∧ Moves g c Q G k
+  | .commit _ _ k => c ∧ Moves g c Q G k
   | .query _ _ k => ∀ rows, Moves g c Q G (k rows)
 
 namespace Moves
@@ -75,7 +70,7 @@ theorem mono {g' : ℕ → Prop} {c' : Prop} {Q' G' : α → Prop} (hg : ∀ b, 
   | .read _, h => fun x ↦ mono hg hc hQ hG (h x)
   | .sample _, h => fun x ↦ mono hg hc hQ hG (h x)
   | .grind b _, h => ⟨hg b h.1, h.2.1.mono hG, mono hg hc hQ hG h.2.2⟩
-  | .commit _ _ _ _, h => ⟨hc h.1, mono hg hc hQ hG h.2⟩
+  | .commit _ _ _, h => ⟨hc h.1, mono hg hc hQ hG h.2⟩
   | .query _ _ _, h => fun rows ↦ mono hg hc hQ hG (h rows)
 
 /-- **Sequencing**: the follower runs on every value `p` returns, and starts with a challenge
@@ -95,7 +90,7 @@ theorem bind {Q' G' : β → Prop} {p : VerifierProgram α} {f : α → Verifier
     | sample k' => trivial
     | ret a => exact hs a hm hk
     | _ => exact hk.elim
-  | commit ht w r k ih => exact ⟨hp.1, ih hp.2⟩
+  | commit ht w k ih => exact ⟨hp.1, ih hp.2⟩
   | query i ps k ih => exact fun rows ↦ ih rows (hp rows)
 
 /-- Sequencing in `do` notation. -/
@@ -151,8 +146,8 @@ theorem grindP {b : ℕ} (hb : b ≠ 0 → g b) :
   · exact ⟨hb h, trivial, trivial⟩
 
 /-- A commitment. -/
-theorem commitP (hc : c) (ht w r : ℕ) :
-    Moves g c (fun _ ↦ True) (fun _ ↦ False) (readCommitment ht w r) := ⟨hc, trivial⟩
+theorem commitP (hc : c) (ht w : ℕ) :
+    Moves g c (fun _ ↦ True) (fun _ ↦ False) (readCommitment ht w) := ⟨hc, trivial⟩
 
 /-- An opening. -/
 theorem queryP (i : ℕ) (ps : List ℕ) :
@@ -193,7 +188,7 @@ theorem after {p : VerifierProgram α} (hp : Moves g c Q G p) :
       split at h
       · exact ih hp.2.2 h
       · cases h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro l q h
     rcases l with _ | ⟨e, l⟩
     · simp only [VerifierProgram.after, Option.some.injEq] at h
@@ -211,7 +206,7 @@ theorem grindBits_le {B : ℕ} {P : VerifierProgram α} (hP : Moves (· ≤ B) c
   | read x _ _ => simp [grindBits]
   | sample x _ _ => simp [grindBits]
   | grind _ ha => simpa [grindBits] using (hP.after ha).1
-  | commit word _ _ _ => simp [grindBits]
+  | commit word _ _ => simp [grindBits]
   | query _ _ _ => simp [grindBits]
 
 end Moves
@@ -284,102 +279,6 @@ theorem startsSample_sampleQueries {R : β → Prop} {depth count : ℕ} (hc : c
   trivial
 
 end Phases
-
-/-! ## The rows of the commitments -/
-
-/-- Every commitment `p` reads carries rows that fit its leaves, and every value it returns
-satisfies `Q`: `RowsFit`, by the program's structure. -/
-def Rows (Q : α → Prop) : VerifierProgram α → Prop
-  | .ret a => Q a
-  | .fail => True
-  | .read k => ∀ x, Rows Q (k x)
-  | .sample k => ∀ x, Rows Q (k x)
-  | .grind _ k => Rows Q k
-  | .commit _ w r k => r ≤ w ∧ Rows Q k
-  | .query _ _ k => ∀ rows, Rows Q (k rows)
-
-namespace Rows
-
-variable {Q : α → Prop}
-
-/-- Sequencing: the follower runs on every value `p` returns. -/
-theorem bind {Q' : β → Prop} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    (hp : Rows Q p) (hf : ∀ a, Q a → Rows Q' (f a)) : Rows Q' (p >>= f) := by
-  show Rows Q' (p.bind f)
-  induction p with
-  | ret a => exact hf a hp
-  | fail => trivial
-  | read k ih => exact fun x ↦ ih x (hp x)
-  | sample k ih => exact fun x ↦ ih x (hp x)
-  | grind b k ih => exact ih hp
-  | commit ht w r k ih => exact ⟨hp.1, ih hp.2⟩
-  | query i ps k ih => exact fun rows ↦ ih rows (hp rows)
-
-/-- A return. -/
-theorem ret {a : α} (h : Q a) : Rows Q (VerifierProgram.ret a) := h
-
-/-- A proof of work. -/
-theorem grindP (b : ℕ) : Rows (fun _ ↦ True) (grindProofOfWork b) := by
-  unfold grindProofOfWork
-  split <;> trivial
-
-/-- A commitment whose proofs carry at most a leaf. -/
-theorem commitP {ht w r : ℕ} (h : r ≤ w) : Rows (fun _ ↦ True) (readCommitment ht w r) :=
-  ⟨h, trivial⟩
-
-/-- The program after a history. -/
-theorem after {p : VerifierProgram α} (hp : Rows Q p) :
-    ∀ {l : List Ev} {q : VerifierProgram α}, p.after l = some q → Rows Q q := by
-  induction p with
-  | ret a | fail =>
-    intro l q h
-    rcases l with _ | ⟨e, l⟩
-    · simp only [VerifierProgram.after, Option.some.injEq] at h
-      exact h ▸ hp
-    · cases e <;> simp [VerifierProgram.after] at h
-  | read k ih | sample k ih | query i ps k ih =>
-    intro l q h
-    rcases l with _ | ⟨e, l⟩
-    · simp only [VerifierProgram.after, Option.some.injEq] at h
-      exact h ▸ hp
-    · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
-      exact ih _ (hp _) h
-  | grind b k ih =>
-    intro l q h
-    rcases l with _ | ⟨e, l⟩
-    · simp only [VerifierProgram.after, Option.some.injEq] at h
-      exact h ▸ hp
-    · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
-      split at h
-      · exact ih hp h
-      · cases h
-  | commit ht w r k ih =>
-    intro l q h
-    rcases l with _ | ⟨e, l⟩
-    · simp only [VerifierProgram.after, Option.some.injEq] at h
-      exact h ▸ hp
-    · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
-      split at h
-      · exact ih hp.2 h
-      · cases h
-
-/-- **The rows fit along every run.** -/
-theorem rowsFit {P : VerifierProgram α} (hP : Rows Q P) : RowsFit P :=
-  fun _ _ _ _ _ ha ↦ (hP.after ha).1
-
-end Rows
-
-/-- A program that reads no commitment. -/
-theorem Moves.rows {Q : α → Prop} {p : VerifierProgram α}
-    (h : Moves G64 False Q (fun _ ↦ False) p) : Rows Q p := by
-  induction p with
-  | ret a => exact h
-  | fail => trivial
-  | read k ih => exact fun x ↦ ih x (h x)
-  | sample k ih => exact fun x ↦ ih x (h x)
-  | grind b k ih => exact ih h.2.2
-  | commit ht w r k ih => exact h.1.elim
-  | query i ps k ih => exact fun rows ↦ ih rows (h rows)
 
 end
 end LeanPcs.Protocol.EndToEnd.Sound

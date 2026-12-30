@@ -46,7 +46,7 @@ theorem startsSample_stopInK {R : A → Prop} (s n : Nat) :
   | .fail, h => h.elim
   | .read _, h => h.elim
   | .grind _ _, h => h.elim
-  | .commit _ _ _ _, h => h.elim
+  | .commit _ _ _, h => h.elim
   | .query _ _ _, h => h.elim
 
 /-- **The stopped program keeps its moves**: every move allowed, every proof of work followed by
@@ -71,7 +71,7 @@ theorem moves_stopInK {g : ℕ → Prop} {c : Prop} {Q G : A → Prop} (P : Veri
   | grind bits k ih =>
     intro s n h
     exact ⟨h.1, startsSample_stopInK s n h.2.1, ih s n h.2.2⟩
-  | commit ht w r k ih => intro s n h; exact ⟨h.1, ih s n h.2⟩
+  | commit ht w k ih => intro s n h; exact ⟨h.1, ih s n h.2⟩
   | query i ps k _ => intro s n h; exact h
 
 end Program
@@ -117,7 +117,7 @@ theorem weakFollows_stopScript [Inhabited B] (P : VerifierProgram A) :
     cases S with
     | grind k' => exact ih k' s n cs h
     | _ => simp only [WeakFollows] at h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro S s n cs h
     cases S with
     | commit W k' => exact ih k' s n _ h

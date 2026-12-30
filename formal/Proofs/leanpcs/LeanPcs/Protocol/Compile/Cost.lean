@@ -30,7 +30,7 @@ costs `1`, a sample `4`, a proof of work `5`, a commitment `2`, and an opening o
 `4 · k · (1 + height)` (`openCost`).
 
 A program's cost depends on the heights of its commitments. `VerifierProgram.Costs height p n Q`
-says: every commitment `p` reads has height at most `height` and rows of at most `64` words, every
+says: every commitment `p` reads has height at most `height` and leaves of at most `64` words, every
 run of `p` costs at most `n` quarters, and every value `p` returns satisfies `Q`. The postcondition
 is what lets a cost depend on the values earlier parts of the program return (the announced sizes,
 the number of query positions): the sequencing rule (`VerifierProgram.Costs.bind`) charges the
@@ -63,7 +63,7 @@ variable {α β : Type}
 def openCost (height k : ℕ) : ℕ := 4 * (k * (1 + height))
 
 /-- **The cost of a program**, in quarters of a query. `Costs height p n Q`: every commitment of
-`p` has height at most `height` and rows of at most `64` words, every run of `p` costs at most `n`
+`p` has height at most `height` and leaves of at most `64` words, every run of `p` costs at most `n`
 (a read `1`, a sample `4`, a
 proof of work `5`, a commitment `2`, an opening of `k` positions `openCost height k`), and every
 value `p` returns satisfies `Q`. -/
@@ -73,7 +73,7 @@ def Costs (height : ℕ) : VerifierProgram α → ℕ → (α → Prop) → Prop
   | read k, n, Q => 1 ≤ n ∧ ∀ x, Costs height (k x) (n - 1) Q
   | sample k, n, Q => 4 ≤ n ∧ ∀ c, Costs height (k c) (n - 4) Q
   | grind _ k, n, Q => 5 ≤ n ∧ Costs height k (n - 5) Q
-  | commit h _ r k, n, Q => h ≤ height ∧ r ≤ 64 ∧ 2 ≤ n ∧ Costs height k (n - 2) Q
+  | commit h w k, n, Q => h ≤ height ∧ w ≤ 64 ∧ 2 ≤ n ∧ Costs height k (n - 2) Q
   | query _ ps k, n, Q => openCost height ps.length ≤ n ∧
       ∀ rows, Costs height (k rows) (n - openCost height ps.length) Q
 
@@ -91,7 +91,7 @@ theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs
   | read k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | sample k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | grind b k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     obtain ⟨hht, hr, hn, hk⟩ := h
     exact ⟨hht, hr, by omega, ih hk (by omega)⟩
   | query i ps k ih => exact ⟨by have := h.1; omega, fun r ↦ ih r (h.2 r) (by omega)⟩
@@ -117,7 +117,7 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ
     refine ⟨by have := hp.1; omega, ?_⟩
     have := ih hp.2
     rwa [show n - 5 + m = n + m - 5 by have := hp.1; omega] at this
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     obtain ⟨hht, hr, hn, hk⟩ := hp
     refine ⟨hht, hr, by omega, ?_⟩
     have := ih hk

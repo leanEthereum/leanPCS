@@ -102,17 +102,17 @@ def runWithHashC {α : Type} : VerifierProgram α → RunState dw → List Ev �
         runWithHashC k { s with sponge := sponge, proof := rest } (h ++ [Ev.grind bits])
       else pure none
     | _, _ => pure none
-  | .commit height width row k, s, h => match kit.takeRoot s.proof, s.sponge.ground with
+  | .commit height width k, s, h => match kit.takeRoot s.proof, s.sponge.ground with
     | some (root, rest), none => do
       let sponge ← absorb F s.sponge (kit.scalars root).1 dsObserve
       let sponge ← absorb F sponge (kit.scalars root).2 dsObserve
-      let roots := s.roots ++ [(root, height, width, row)]
+      let roots := s.roots ++ [(root, height, width)]
       runWithHashC k { s with sponge := sponge, proof := rest, roots := roots }
         (h ++ [Ev.commit height width fun _ ↦ []])
     | _, _ => pure none
   | .query i ps k, s, h => match s.roots[i]? with
-    | some (root, height, width, row) => do
-      match ← openWithHashC H root height width row (cmp h) ps s.proof with
+    | some (root, height, width) => do
+      match ← openWithHashC H root height width (cmp h) ps s.proof with
       | some (openings, rest) =>
         runWithHashC (k (openings.map (·.leaf))) { s with proof := rest }
           (h ++ [Ev.query (openings.map (·.leaf))])
@@ -167,7 +167,7 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
         exact ⟨hist, by simp only [xrunC, hs, hg, hr0, Option.bind_some, hp, ↓reduceIte, hh]⟩
       · simp [pure] at hr
     · simp [pure] at hr
-  | .commit height width row k, s, h, _, _, hr => by
+  | .commit height width k, s, h, _, _, hr => by
     simp only [runWithHashC] at hr
     split at hr
     next root rest hs hg =>
@@ -181,7 +181,7 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
   | .query i ps k, s, h, a, s', hr => by
     simp only [runWithHashC] at hr
     split at hr
-    · next root height width row hroot =>
+    · next root height width hroot =>
       simp only [bind, Option.bind_eq_some_iff] at hr
       obtain ⟨o, ho, hr⟩ := hr
       rcases o with _ | ⟨openings, rest⟩

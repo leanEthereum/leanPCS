@@ -52,7 +52,7 @@ theorem retExp_shift (g : α → List Ev → ENNReal) :
   | .fail, h₀, l, m => by simp [retExp]
   | .read k, h₀, l, m => by simp [retExp]
   | .grind b k, h₀, l, m => by simp [retExp]
-  | .commit ht w _ k, h₀, l, m => by simp [retExp]
+  | .commit ht w k, h₀, l, m => by simp [retExp]
   | .sample k, h₀, l, m => by
     simp only [retExp, List.append_assoc]
     congr 1
@@ -73,7 +73,7 @@ theorem retExp_bind (g : β → List Ev → ENNReal) (f : α → VerifierProgram
   | .fail, h₀, l => by simp [VerifierProgram.bind, retExp]
   | .read k, h₀, l => by simp [VerifierProgram.bind, retExp]
   | .grind b k, h₀, l => by simp [VerifierProgram.bind, retExp]
-  | .commit ht w _ k, h₀, l => by simp [VerifierProgram.bind, retExp]
+  | .commit ht w k, h₀, l => by simp [VerifierProgram.bind, retExp]
   | .sample k, h₀, l => by
     simp only [VerifierProgram.bind, retExp]
     congr 1
@@ -91,7 +91,7 @@ theorem retExp_mono {g g' : α → List Ev → ENNReal} (hg : ∀ a h, g a h ≤
   | .fail, h₀, l => by simp [retExp]
   | .read k, h₀, l => by simp [retExp]
   | .grind b k, h₀, l => by simp [retExp]
-  | .commit ht w _ k, h₀, l => by simp [retExp]
+  | .commit ht w k, h₀, l => by simp [retExp]
   | .sample k, h₀, l => by
     simp only [retExp]
     gcongr with c
@@ -110,7 +110,7 @@ theorem retExp_const_mul (c : ENNReal) (g : α → List Ev → ENNReal) :
   | .fail, h₀, l => by simp [retExp]
   | .read k, h₀, l => by simp [retExp]
   | .grind b k, h₀, l => by simp [retExp]
-  | .commit ht w _ k, h₀, l => by simp [retExp]
+  | .commit ht w k, h₀, l => by simp [retExp]
   | .sample k, h₀, l => by
     simp only [retExp]
     simp_rw [retExp_const_mul c g (k _) h₀, ← Finset.mul_sum]
@@ -142,7 +142,7 @@ theorem retExp_commits (G : α → List (ℕ × ℕ × Word) → ENNReal) :
   | .fail, h₀, l => by simp [retExp]
   | .read k, h₀, l => by simp [retExp]
   | .grind b k, h₀, l => by simp [retExp]
-  | .commit ht w _ k, h₀, l => by simp [retExp]
+  | .commit ht w k, h₀, l => by simp [retExp]
   | .sample k, h₀, l => by
     simp only [retExp]
     congr 1

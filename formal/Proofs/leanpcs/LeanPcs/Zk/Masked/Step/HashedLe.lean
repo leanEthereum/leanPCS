@@ -232,11 +232,11 @@ theorem step_commit (word : Word) (d : LazyDriver A) (b : Nat) (hd : DriverOk b 
     ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback (.commit word)).run d) := by
   simp only [driveLazy, StateT.run]
   split
-  · next height width row k heqs heqa heqp =>
+  · next height width k heqs heqa heqp =>
     rcases hd with hd | hd
     · rw [heqs] at hd; exact absurd hd (by simp)
     · rw [heqp] at hd
-      obtain ⟨-, -, -, h1, h2⟩ := hd
+      obtain ⟨-, -, h1, h2⟩ := hd
       simp only [lazyCosts] at h1 h2
       refine ⟨2 ^ height * 2 + (1 + (1 + 0)), StepOk.bind (buildTreeH_cost height word)
         (by omega) fun tree ↦ ?_⟩

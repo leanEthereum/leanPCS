@@ -36,7 +36,7 @@ def WF {α β : Type} (R : α → β → Prop) : Script α → VerifierProgram �
   | .send x k, .read k', cs => WF R k (k' x) cs
   | .sample k, .sample k', cs => ∀ c, WF R (k c) (k' c) cs
   | .grind k, .grind _ k', cs => WF R k k' cs
-  | .commit W k, .commit height _ _ k', cs => WF R k k' (cs ++ [(height, W)])
+  | .commit W k, .commit height _ k', cs => WF R k k' (cs ++ [(height, W)])
   | .query k, .query i ps k', cs => ∀ C, cs[i]? = some C →
     WF R (k (ps.map fun q ↦ C.2 (q % 2 ^ C.1))) (k' (ps.map fun q ↦ C.2 (q % 2 ^ C.1))) cs
   | _, _, _ => False
@@ -140,8 +140,8 @@ theorem grindBits_grindProofOfWork (bits : ℕ) (cs : List (ℕ × Word)) :
   by_cases h : bits = 0 <;> simp [WF, Script.grindBits, VerifierProgram.grindProofOfWork, h]
 
 /-- Committing a matrix meets reading its commitment. -/
-theorem commitS_readCommitment (W : Word) (ht w r : ℕ) (cs : List (ℕ × Word)) :
-    WF (fun _ _ ↦ True) (Script.commitS W) (VerifierProgram.readCommitment ht w r) cs := by
+theorem commitS_readCommitment (W : Word) (ht w : ℕ) (cs : List (ℕ × Word)) :
+    WF (fun _ _ ↦ True) (Script.commitS W) (VerifierProgram.readCommitment ht w) cs := by
   simp [WF, Script.commitS, VerifierProgram.readCommitment]
 
 /-- Receiving rows meets an opening. -/
@@ -156,7 +156,7 @@ theorem follow_of_samplesOnly [Inhabited β] {Q : β → Prop} :
   | .ret _, _, _ => rfl
   | .sample k, h, cs => fun c ↦ follow_of_samplesOnly (k c) (h c) cs
   | .grind _ k, h, cs => follow_of_samplesOnly k h cs
-  | .fail, h, _ | .read _, h, _ | .commit _ _ _ _, h, _ | .query _ _ _, h, _ => h.elim
+  | .fail, h, _ | .read _, h, _ | .commit _ _ _, h, _ | .query _ _ _, h, _ => h.elim
 
 end WF
 
@@ -283,7 +283,7 @@ theorem wf_levels (μ lf : ℕ) (B : List E → E) :
         rw [LeanPcs.Complete.ladderOK] at hok
         simp only [Bool.and_eq_true] at hok
         exact hok.2
-      refine WF.bind (fun _ _ _ cs₂ ↦ ?_) _ _ _ (WF.commitS_readCommitment _ _ _ _ cs₁)
+      refine WF.bind (fun _ _ _ cs₂ ↦ ?_) _ _ _ (WF.commitS_readCommitment _ _ _ cs₁)
       refine WF.bind (fun z z' h cs₃ ↦ ?_) _ _ _ (WF.sampleN_sampleChallenges cs₂ κ)
       obtain ⟨rfl, hz⟩ := h
       refine WF.bind (fun _ _ _ cs₄ ↦ ?_) _ _ _ (WF.sendE_readScalar _ cs₃)

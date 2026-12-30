@@ -95,7 +95,7 @@ theorem runWithHashC_natural {α : Type} :
       · exact runWithHashC_natural _ _ _
       · exact hpure _
     · exact hpure _
-  | .commit ht w row k, s, h => by
+  | .commit ht w k, s, h => by
     simp only [runWithHashC]
     split
     · simp only [hbind, absorb_natural φ hpure hbind]

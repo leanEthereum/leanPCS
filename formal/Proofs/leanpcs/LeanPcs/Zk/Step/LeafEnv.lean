@@ -111,7 +111,7 @@ theorem Keeps.of_pure {P : α → Prop} {a : α} (h : Keeps (pure a : OracleComp
 
 /-- **The trees of a run that has not stopped start with a tree of a given height.** -/
 def TreeInv {A : Type} (height : Nat) (d : LazyDriver A) : Prop :=
-  d.stopped = false → ∃ tree row, d.trees[0]? = some (tree, row) ∧ tree.height = height
+  d.stopped = false → ∃ tree, d.trees[0]? = some tree ∧ tree.height = height
 
 /-- A run that has stopped keeps `TreeInv`. -/
 theorem TreeInv.of_stopped {A : Type} {height : Nat} {d : LazyDriver A} (h : d.stopped = true) :
@@ -125,12 +125,12 @@ theorem TreeInv.congr {A : Type} {height : Nat} {d d' : LazyDriver A} (h : TreeI
   exact h (hs ▸ h')
 
 /-- A state with one more tree after those of a state with `TreeInv`, and its flag, has it. -/
-theorem TreeInv.append {A : Type} {height : Nat} {d d' : LazyDriver A} {x : Tree × Nat}
+theorem TreeInv.append {A : Type} {height : Nat} {d d' : LazyDriver A} {x : Tree}
     (h : TreeInv height d) (hs : d'.stopped = d.stopped) (ht : d'.trees = d.trees ++ [x]) :
     TreeInv height d' := by
   intro h'
-  obtain ⟨tree, row, htree, hh⟩ := h (hs ▸ h')
-  refine ⟨tree, row, ?_, hh⟩
+  obtain ⟨tree, htree, hh⟩ := h (hs ▸ h')
+  refine ⟨tree, ?_, hh⟩
   rw [ht, List.getElem?_append_left (List.getElem?_eq_some_iff.mp htree).1]
   exact htree
 

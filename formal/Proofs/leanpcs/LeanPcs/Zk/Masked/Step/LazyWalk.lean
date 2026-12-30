@@ -192,12 +192,11 @@ def leafBytesOf (T : Tree) (x : ℕ) : Bytes := (T.word x).flatMap K.toBytes
 /-- The digest of leaf `x` of a tree. -/
 def leafDigestOf (T : Tree) (x : ℕ) : Digest320 := (T.levels.getD 0 #[]).getD x default
 
-/-- **A tree the opening built, with its width and the words of a leaf the proof carries, is in
-the cache of `H`**: its leaves and nodes, its matrix fits its commitment, and its leaves have not
-`len` bytes. -/
-def BuiltOK (len : ℕ) (c : RomCache) (b : Tree × ℕ × ℕ) : Prop :=
+/-- **A tree the opening built, with its leaves' width, is in the cache of `H`**: its leaves and
+nodes, its matrix of that width, and its leaves have not `len` bytes. -/
+def BuiltOK (len : ℕ) (c : RomCache) (b : Tree × ℕ) : Prop :=
   LeavesIn c b.1.height b.1.word b.1.levels ∧ NodesIn c b.1.height b.1.levels ∧
-    RowShaped b.2.1 b.2.2 b.1.word ∧ 8 * b.2.1 ≠ len
+    WellShaped b.2 b.1.word ∧ 8 * b.2 ≠ len
 
 /-- The nodes of a tree stay in the cache under what the opening keeps, if its planted leaves
 have not the `80` bytes of two nodes. -/
@@ -207,34 +206,33 @@ theorem NodesIn.frame {len : ℕ} {lb : ℕ → Bytes} {ld : ℕ → Digest320} 
   fun l hl j hj ↦ hf.off _ _
     (by rw [List.length_append, digestBytes_length, digestBytes_length]; omega) (h l hl j hj)
 
-theorem BuiltOK.mono {len : ℕ} {c c' : RomCache} {b : Tree × ℕ × ℕ} (h : BuiltOK len c b)
+theorem BuiltOK.mono {len : ℕ} {c c' : RomCache} {b : Tree × ℕ} (h : BuiltOK len c b)
     (hc : c ≤ c') : BuiltOK len c' b :=
   ⟨h.1.mono hc, fun l hl j hj ↦ hc (h.2.1 l hl j hj), h.2.2⟩
 
 /-- A built tree stays in the cache under what the opening keeps. -/
 theorem BuiltOK.frame {len : ℕ} {lb : ℕ → Bytes} {ld : ℕ → Digest320} {n : ℕ} {c c' : RomCache}
-    {b : Tree × ℕ × ℕ} (h : BuiltOK len c b) (hf : CFrame len lb ld n c c') (h80 : len ≠ 80) :
+    {b : Tree × ℕ} (h : BuiltOK len c b) (hf : CFrame len lb ld n c c') (h80 : len ≠ 80) :
     BuiltOK len c' b :=
   ⟨fun x hx ↦ hf.off _ _
-      (by rw [length_flatMap_toBytes, h.2.2.1.wellShaped x]; exact h.2.2.2) (h.1 x hx),
+      (by rw [length_flatMap_toBytes, h.2.2.1 x]; exact h.2.2.2) (h.1 x hx),
     h.2.1.frame hf h80, h.2.2⟩
 
 /-- The trees of the Merkle-lazy run: the planted tree, its matrix unknown, then the built
 ones. -/
-def drvTrees (T : Tree) (row₀ : ℕ) (rest : List (Tree × ℕ × ℕ)) : List (Tree × ℕ) :=
-  eraseTrees (T, row₀) (rest.map fun b ↦ (b.1, b.2.2))
+def drvTrees (T : Tree) (rest : List (Tree × ℕ)) : List Tree :=
+  eraseTrees T (rest.map (·.1))
 
 /-- The commitments of the trees, the planted tree's with its true matrix. -/
-def cmts (T : Tree) (width₀ : ℕ) (rest : List (Tree × ℕ × ℕ)) : Commits :=
-  (T.height, width₀, T.word) :: rest.map fun b ↦ (b.1.height, b.2.1, b.1.word)
+def cmts (T : Tree) (width₀ : ℕ) (rest : List (Tree × ℕ)) : Commits :=
+  (T.height, width₀, T.word) :: rest.map fun b ↦ (b.1.height, b.2, b.1.word)
 
 /-- The verifier's roots of the trees. -/
-def vRoots (T : Tree) (width₀ row₀ : ℕ) (rest : List (Tree × ℕ × ℕ)) :
-    List (Digest320 × ℕ × ℕ × ℕ) :=
-  (T.root, T.height, width₀, row₀) :: rest.map fun b ↦ (b.1.root, b.1.height, b.2.1, b.2.2)
+def vRoots (T : Tree) (width₀ : ℕ) (rest : List (Tree × ℕ)) : List (Digest320 × ℕ × ℕ) :=
+  (T.root, T.height, width₀) :: rest.map fun b ↦ (b.1.root, b.1.height, b.2)
 
 /-- The matrices of the trees. -/
-def scriptWords (T : Tree) (rest : List (Tree × ℕ × ℕ)) : List Word :=
+def scriptWords (T : Tree) (rest : List (Tree × ℕ)) : List Word :=
   T.word :: rest.map (·.1.word)
 
 /-! ## The walk -/
@@ -252,13 +250,13 @@ at the front and `Bk` at the back, and over every hash and permutation that answ
 do at the end, the verifier's run of the program on `F ++ Bk` returns, every byte read, a value
 that `Qc` relates to the challenges of the history. -/
 theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits → B → A → Prop}
-    {Qc : List E → A → Prop} (T : Tree) (width₀ row₀ len : ℕ)
-    (hshape : RowShaped width₀ row₀ T.word) (hlen : ∀ x, (leafBytesOf T x).length = len)
+    {Qc : List E → A → Prop} (T : Tree) (width₀ len : ℕ)
+    (hshape : WellShaped width₀ T.word) (hlen : ∀ x, (leafBytesOf T x).length = len)
     (h80 : len ≠ 80)
     (hclash : ∀ x < 2 ^ T.height, ∀ x' < 2 ^ T.height, leafBytesOf T x = leafBytesOf T x' →
       leafDigestOf T x = leafDigestOf T x')
     (P : VerifierProgram A) :
-    ∀ (S : Script B) (sp : Sponge) (rest : List (Tree × ℕ × ℕ)) (front back : Bytes)
+    ∀ (S : Script B) (sp : Sponge) (rest : List (Tree × ℕ)) (front back : Bytes)
       (heard : History) (σ : RomSim) (c : RomCache),
       Follows R S P (cmts T width₀ rest) → Moves g cP Qm (fun _ ↦ False) P →
       Tracks (fun w ↦ 8 * w ≠ len) Qc (challengesOf heard) P →
@@ -266,7 +264,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       NodesIn c T.height T.levels → (∀ b ∈ rest, BuiltOK len c b) →
       ∀ z ∈ support (runS (((S.moves id (scriptWords T rest)).interp
           (driveLazy lazyOps fuel fallback)).run
-          ⟨P, sp, drvTrees T row₀ rest, front, back, heard, false, false, false⟩) σ c),
+          ⟨P, sp, drvTrees T rest, front, back, heard, false, false, false⟩) σ c),
         z.1.1.2.failed = true ∨
           (EdgesLe σ z.1.2 ∧
             CFrame len (leafBytesOf T) (leafDigestOf T) (2 ^ T.height) c z.2 ∧
@@ -275,7 +273,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
               z.1.1.2.back = Bk ++ back ∧ st.proof = [] ∧ Qc (challengesOf z.1.1.2.heard) a ∧
               ∀ (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState),
                 HashExt z.2 H → PermExt z.1.2 π →
-                runH (M := Id) H π P ⟨sp, F ++ Bk, vRoots T width₀ row₀ rest⟩ = some (a, st)) := by
+                runH (M := Id) H π P ⟨sp, F ++ Bk, vRoots T width₀ rest⟩ = some (a, st)) := by
   induction P with
   | ret b =>
     intro S sp rest front back heard σ c hF hM hT hg hN hB z hz
@@ -284,7 +282,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       Set.mem_singleton_iff] at hz
     subst hz
     exact Or.inr ⟨EdgesLe.refl _, CFrame.refl _ _ _ _ _, [], [], b,
-      ⟨sp, [], vRoots T width₀ row₀ rest⟩, rfl, (List.append_nil _).symm, rfl, rfl, hT,
+      ⟨sp, [], vRoots T width₀ rest⟩, rfl, (List.append_nil _).symm, rfl, rfl, hT,
       fun H π _ _ ↦ rfl⟩
   | fail =>
     intro S sp rest front back heard σ c hF
@@ -350,7 +348,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       simp only [pure_bind] at hz
       obtain ⟨a', heard', hrun'⟩ := interp_driveLazy_stopped fuel fallback
         (S.moves id (scriptWords T rest))
-        (LazyDriver.hear (⟨.grind bits k, sp, drvTrees T row₀ rest, front, back, heard, false,
+        (LazyDriver.hear (⟨.grind bits k, sp, drvTrees T rest, front, back, heard, false,
           true, true⟩ : LazyDriver A) .grind ()) rfl
       rw [hrun', runS_pure, support_pure, Set.mem_singleton_iff] at hz
       subst hz
@@ -380,7 +378,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
         simp only [powStep, Id.run] at hpow
         simp only [hpow, ↓reduceIte]
         exact h
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     intro S sp rest front back heard σ c hF hM hT hg hN hB z hz
     cases S <;> simp only [Follows] at hF
     rename_i W S
@@ -404,17 +402,17 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       ((ground_of_absorb hy₃).trans (ground_of_absorb hy₂)).trans hg0
     have hc₂₃ : y₁.2 ≤ y₃.2 := hc₂.trans hc₃
     have hc₁₃ : c ≤ y₃.2 := hc₁.trans hc₂₃
-    have hwords : scriptWords T (rest ++ [(y₁.1.1, w, r)]) = scriptWords T rest ++ [W] := by
+    have hwords : scriptWords T (rest ++ [(y₁.1.1, w)]) = scriptWords T rest ++ [W] := by
       simp [scriptWords, hwd]
-    have htrees : drvTrees T row₀ (rest ++ [(y₁.1.1, w, r)]) =
-        drvTrees T row₀ rest ++ [(y₁.1.1, r)] := by
+    have htrees : drvTrees T (rest ++ [(y₁.1.1, w)]) =
+        drvTrees T rest ++ [y₁.1.1] := by
       simp [drvTrees, eraseTrees]
-    have hcm : cmts T width₀ (rest ++ [(y₁.1.1, w, r)]) = cmts T width₀ rest ++ [(ht, w, W)] := by
+    have hcm : cmts T width₀ (rest ++ [(y₁.1.1, w)]) = cmts T width₀ rest ++ [(ht, w, W)] := by
       simp [cmts, hht, hwd]
-    have hroots : vRoots T width₀ row₀ (rest ++ [(y₁.1.1, w, r)]) =
-        vRoots T width₀ row₀ rest ++ [(y₁.1.1.root, ht, w, r)] := by
+    have hroots : vRoots T width₀ (rest ++ [(y₁.1.1, w)]) =
+        vRoots T width₀ rest ++ [(y₁.1.1.root, ht, w)] := by
       simp [vRoots, hht]
-    have hB' : ∀ b ∈ rest ++ [(y₁.1.1, w, r)], BuiltOK len y₃.2 b := by
+    have hB' : ∀ b ∈ rest ++ [(y₁.1.1, w)], BuiltOK len y₃.2 b := by
       intro b hb
       rcases List.mem_append.mp hb with hb | hb
       · exact (hB b hb).mono hc₁₃
@@ -426,10 +424,10 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
         · show NodesIn y₃.2 y₁.1.1.height y₁.1.1.levels
           rw [hht]
           exact fun l hl j hj ↦ hc₂₃ (hNd l hl j hj)
-        · show RowShaped w r y₁.1.1.word
+        · show WellShaped w y₁.1.1.word
           rw [hwd]
           exact hW
-    rcases ih S y₃.1.1 (rest ++ [(y₁.1.1, w, r)])
+    rcases ih S y₃.1.1 (rest ++ [(y₁.1.1, w)])
         (front ++ ((rootScalars y₁.1.1.root).1.toBytes ++ (rootScalars y₁.1.1.root).2.toBytes))
         back (heard ++ [(⟨.commit W, ()⟩ : (q : Move Word) × q.Answer)]) y₃.1.2 y₃.2
         (by rw [hcm]; exact hF) hM.2
@@ -455,23 +453,23 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
     rw [answerOf] at hans
     obtain ⟨C, hC, rfl⟩ := Option.map_eq_some_iff.mp hans
     have hlt' := hlt C hC
-    obtain ⟨tr, wd, rw', tl, hCeq, hdrv, hroot, hword, hth, htl, hsh, hcases⟩ :
-        ∃ (tr : Tree) (wd rw' : ℕ) (tl : Tree), C = (tr.height, wd, tr.word) ∧
-          (drvTrees T row₀ rest)[i]? = some (tl, rw') ∧
-          (vRoots T width₀ row₀ rest)[i]? = some (tr.root, tr.height, wd, rw') ∧
+    obtain ⟨tr, wd, tl, hCeq, hdrv, hroot, hword, hth, htl, hsh, hcases⟩ :
+        ∃ (tr : Tree) (wd : ℕ) (tl : Tree), C = (tr.height, wd, tr.word) ∧
+          (drvTrees T rest)[i]? = some tl ∧
+          (vRoots T width₀ rest)[i]? = some (tr.root, tr.height, wd) ∧
           (scriptWords T rest).getD i (fun _ ↦ []) = tr.word ∧
-          tl.height = tr.height ∧ tl.levels = tr.levels ∧ RowShaped wd rw' tr.word ∧
-          ((i = 0 ∧ T = tr) ∨ (i ≠ 0 ∧ ∃ b ∈ rest, b.1 = tr ∧ b.2.1 = wd)) := by
+          tl.height = tr.height ∧ tl.levels = tr.levels ∧ WellShaped wd tr.word ∧
+          ((i = 0 ∧ T = tr) ∨ (i ≠ 0 ∧ ∃ b ∈ rest, b.1 = tr ∧ b.2 = wd)) := by
       cases i with
       | zero =>
         simp only [cmts, List.getElem?_cons_zero, Option.some.injEq] at hC
         subst hC
-        exact ⟨T, width₀, row₀, ⟨T.height, fun _ ↦ [], T.levels⟩, rfl, rfl, rfl, rfl, rfl, rfl,
+        exact ⟨T, width₀, ⟨T.height, fun _ ↦ [], T.levels⟩, rfl, rfl, rfl, rfl, rfl, rfl,
           hshape, Or.inl ⟨rfl, rfl⟩⟩
       | succ j =>
         simp only [cmts, List.getElem?_cons_succ, List.getElem?_map] at hC
         obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp hC
-        exact ⟨b.1, b.2.1, b.2.2, b.1, rfl, by simp [drvTrees, eraseTrees, hb],
+        exact ⟨b.1, b.2, b.1, rfl, by simp [drvTrees, eraseTrees, hb],
           by simp [vRoots, hb], by simp [scriptWords, List.getD_eq_getElem?_getD, hb], rfl, rfl,
           (hB b (List.mem_of_getElem? hb)).2.2.1,
           Or.inr ⟨Nat.succ_ne_zero j, b, List.mem_of_getElem? hb, rfl, rfl⟩⟩
@@ -482,10 +480,10 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       rfl
     simp only [Script.moves] at hz
     rw [Rpm.Free.interp_query, StateT.run_bind,
-      driveLazy_query_some fuel fallback i ps k sp _ front back heard tl rw' hdrv, pure_bind] at hz
+      driveLazy_query_some fuel fallback i ps k sp _ front back heard tl hdrv, pure_bind] at hz
     simp only [hword] at hz
     rw [Rpm.Free.interp_query, StateT.run_bind,
-      driveLazy_rows fuel fallback _ i ps k sp _ front back _ tl rw' hdrv, bind_assoc] at hz
+      driveLazy_rows fuel fallback _ i ps k sp _ front back _ tl hdrv, bind_assoc] at hz
     simp only [hword, pure_bind] at hz
     rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨y, hy, hz⟩ := hz
@@ -511,17 +509,17 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
         have hb' := hB b hb
         refine ⟨rfl, CFrame.refl _ _ _ _ _, fun c' hc' ↦ ⟨fun q hq ↦ hc'.off _ _ ?_
           (hb'.1 q (hlt' q hq)), hb'.2.1.frame hc' h80⟩⟩
-        rw [length_flatMap_toBytes, hsh.wellShaped q]
+        rw [length_flatMap_toBytes, hsh q]
         exact hb'.2.2.2
     obtain ⟨hσ, hcf₁, hkeep⟩ := key
     have hob : Tree.openingBytes { tl with word := fun x ↦
         ((((ps.map (· % 2 ^ tl.height)).zip ((ps.map (· % 2 ^ tl.height)).map tr.word)).lookup
-          x).getD []) } rw' ps = tr.openingBytes rw' ps := by
-      show Tree.openingBytes ⟨tl.height, _, tl.levels⟩ rw' ps =
-        Tree.openingBytes ⟨tr.height, tr.word, tr.levels⟩ rw' ps
+          x).getD []) } ps = tr.openingBytes ps := by
+      show Tree.openingBytes ⟨tl.height, _, tl.levels⟩ ps =
+        Tree.openingBytes ⟨tr.height, tr.word, tr.levels⟩ ps
       rw [htl]
       simp only [hth]
-      refine openingBytes_congr tr.height tr.levels _ tr.word rw' ps fun q hq ↦ ?_
+      refine openingBytes_congr tr.height tr.levels _ tr.word ps fun q hq ↦ ?_
       rw [lookup_zip_map tr.word (ps.map (· % 2 ^ tr.height)) (q % 2 ^ tr.height)
         (List.mem_map.mpr ⟨q, hq, rfl⟩)]
       rfl
@@ -533,7 +531,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       hfail | ⟨he, hcf, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
     · exact Or.inl hfail
     · rw [hσ] at he
-      refine Or.inr ⟨he, hcf₁.trans hcf, F, Bk ++ tr.openingBytes rw' ps, a, st, hnf, hfront,
+      refine Or.inr ⟨he, hcf₁.trans hcf, F, Bk ++ tr.openingBytes ps, a, st, hnf, hfront,
         (hback.trans (congrArg (fun t ↦ Bk ++ (t ++ back)) hob)).trans
           (List.append_assoc _ _ _).symm, hst, hQ, fun H π hH hπ ↦ ?_⟩
       obtain ⟨hleaf, hnode⟩ := hkeep z.2 hcf
@@ -543,10 +541,10 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       have h := hrun H π hH hπ
       rw [hrows] at h
       simp only [runH, hroot]
-      change (match openH (M := Id) H tr.root tr.height wd rw' ps
-          (F ++ (Bk ++ tr.openingBytes rw' ps)) with
+      change (match openH (M := Id) H tr.root tr.height wd ps
+          (F ++ (Bk ++ tr.openingBytes ps)) with
         | some (leaves, rem) =>
-          runH (M := Id) H π (k leaves) ⟨sp, rem, vRoots T width₀ row₀ rest⟩
+          runH (M := Id) H π (k leaves) ⟨sp, rem, vRoots T width₀ rest⟩
         | none => none) = _
       rw [← List.append_assoc, hopen]
       exact h

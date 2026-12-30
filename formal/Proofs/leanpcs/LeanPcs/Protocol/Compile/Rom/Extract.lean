@@ -439,7 +439,7 @@ def Seeds.refsOf {X : Type} (σ : Seeds X) : HashRefs HashKit.keccak where
 
 /-- **A family of seedings with statement-given roots**, one per statement `x : X`, at a hash kit.
 Beside the seeding `seed x`, the statement gives the roots `pre x` of commitments the proof does
-not carry, each with its height, leaf width and row width, and the history at which the seed puts
+not carry, each with its height and leaf width, and the history at which the seed puts
 the program is `root x` of the words extracted for those roots, one per root in order
 (`SeedsGen.rootH`). What the failure condition reads of the hash inputs is the family's own
 (`toHashRefs`): every hash answer of a seeding is referred to by a later hash step, at one of its
@@ -450,8 +450,8 @@ is `Seeds.gen`. -/
 structure SeedsGen {dw : ℕ} (kit : HashKit dw) (X : Type) extends HashRefs kit where
   /-- The seeding of a statement. -/
   seed : X → Seed dw
-  /-- The roots the statement gives, each with its height, leaf width and row width. -/
-  pre : X → List (Digest dw × ℕ × ℕ × ℕ)
+  /-- The roots the statement gives, each with its height and leaf width. -/
+  pre : X → List (Digest dw × ℕ × ℕ)
   /-- The history at which the seed puts the program, from the words of the statement's roots. -/
   root : X → List Word → List Ev
   /-- Every hash answer is referred to later. -/
@@ -1125,9 +1125,9 @@ theorem extract_take_eq {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) {
 /-! ### The statement's roots -/
 
 /-- The words extracted for roots under the answers `H`, one per root. -/
-noncomputable def preWords (H : Bytes → Option (Digest dw)) (pre : List (Digest dw × ℕ × ℕ × ℕ)) :
+noncomputable def preWords (H : Bytes → Option (Digest dw)) (pre : List (Digest dw × ℕ × ℕ)) :
     List Word :=
-  pre.map fun r ↦ extract H r.1 r.2.1 r.2.2.1
+  pre.map fun r ↦ extract H r.1 r.2.1 r.2.2
 
 /-- **The root history of a statement under the answers `H`**: the family's root, of the words
 extracted for the statement's roots. -/

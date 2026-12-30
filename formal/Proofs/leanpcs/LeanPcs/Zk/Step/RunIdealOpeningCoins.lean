@@ -90,7 +90,7 @@ variable {A α : Type}
 
 /-- A scalar sent at a program that reads. -/
 theorem driveIdeal_send (fallback : History → Nat × List Nat) (x : E)
-    (k' : E → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat)) (front back : Bytes)
+    (k' : E → VerifierProgram A) (sp : Sponge) (trees : List Tree) (front back : Bytes)
     (heard : History) (failed : Bool) :
     (driveIdeal fallback (.send x)).run
         ⟨.read k', sp, trees, front, back, heard, false, false, failed⟩ =
@@ -100,7 +100,7 @@ theorem driveIdeal_send (fallback : History → Nat × List Nat) (x : E)
 /-- A challenge asked at a program that samples, no proof of work before it: a uniform draw. -/
 theorem driveIdeal_sample_none (fallback : History → Nat × List Nat)
     (k' : E → VerifierProgram A) (st : KeccakState) (pend : List (E × Nat))
-    (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) (failed : Bool) :
+    (trees : List Tree) (front back : Bytes) (heard : History) (failed : Bool) :
     (driveIdeal fallback .sample).run
         ⟨.sample k', ⟨st, pend, none⟩, trees, front, back, heard, false, false, failed⟩ =
       (($ᵗ E) >>= fun c ↦ pure (c, ⟨k' c, ⟨st, pend, none⟩, trees, front, back,
@@ -110,7 +110,7 @@ theorem driveIdeal_sample_none (fallback : History → Nat × List Nat)
 /-- A challenge asked at a program that samples, after a proof of work: the draw it left. -/
 theorem driveIdeal_sample_some (fallback : History → Nat × List Nat)
     (k' : E → VerifierProgram A) (st : KeccakState) (pend : List (E × Nat)) (c : E)
-    (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) (failed : Bool) :
+    (trees : List Tree) (front back : Bytes) (heard : History) (failed : Bool) :
     (driveIdeal fallback .sample).run
         ⟨.sample k', ⟨st, pend, some c⟩, trees, front, back, heard, false, false, failed⟩ =
       (pure (c, ⟨k' c, ⟨st, pend, none⟩, trees, front, back, heard ++ [⟨.sample, c⟩], false, false,
@@ -120,7 +120,7 @@ theorem driveIdeal_sample_some (fallback : History → Nat × List Nat)
 /-- A proof of work at a program that asks one: a uniform draw, left for the next challenge. -/
 theorem driveIdeal_grind (fallback : History → Nat × List Nat) (bits : Nat)
     (k' : VerifierProgram A) (st : KeccakState) (pend : List (E × Nat)) (g : Option E)
-    (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) (failed : Bool) :
+    (trees : List Tree) (front back : Bytes) (heard : History) (failed : Bool) :
     (driveIdeal fallback .grind).run
         ⟨.grind bits k', ⟨st, pend, g⟩, trees, front, back, heard, false, false, failed⟩ =
       (($ᵗ E) >>= fun c ↦ pure ((), ⟨k', ⟨st, pend, some c⟩, trees, front, back,
@@ -129,17 +129,17 @@ theorem driveIdeal_grind (fallback : History → Nat × List Nat) (bits : Nat)
 
 /-- A matrix committed at a program that reads a commitment: the height of its tree kept. -/
 theorem driveIdeal_commit (fallback : History → Nat × List Nat) (word : Word)
-    (height width row : Nat) (k' : VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
+    (height width : Nat) (k' : VerifierProgram A) (sp : Sponge) (trees : List Tree)
     (front back : Bytes) (heard : History) (failed : Bool) :
     (driveIdeal fallback (.commit word)).run
-        ⟨.commit height width row k', sp, trees, front, back, heard, false, false, failed⟩ =
-      (pure ((), ⟨k', sp, trees ++ [(⟨height, word, #[]⟩, row)], front, back,
+        ⟨.commit height width k', sp, trees, front, back, heard, false, false, failed⟩ =
+      (pure ((), ⟨k', sp, trees ++ [⟨height, word, #[]⟩], front, back,
           heard ++ [⟨.commit word, ()⟩], false, false, failed⟩) :
         ProbComp (Move.Answer (Move.commit word) × LazyDriver A)) := rfl
 
 /-- An opening of a missing commitment stops the script's moves from counting. -/
 theorem driveIdeal_query_none (fallback : History → Nat × List Nat) (i : Nat) (ps : List Nat)
-    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
+    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List Tree)
     (front back : Bytes) (heard : History) (failed : Bool) (h : trees[i]? = none) :
     (driveIdeal fallback .query).run
         ⟨.query i ps k', sp, trees, front, back, heard, false, false, failed⟩ =
@@ -151,9 +151,9 @@ theorem driveIdeal_query_none (fallback : History → Nat × List Nat) (i : Nat)
 
 /-- An opening asked at a program that opens: the positions named, the rows awaited. -/
 theorem driveIdeal_query_some (fallback : History → Nat × List Nat) (i : Nat) (ps : List Nat)
-    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
-    (front back : Bytes) (heard : History) (failed : Bool) (tree : Tree) (row : Nat)
-    (h : trees[i]? = some (tree, row)) :
+    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List Tree)
+    (front back : Bytes) (heard : History) (failed : Bool) (tree : Tree)
+    (h : trees[i]? = some tree) :
     (driveIdeal fallback .query).run
         ⟨.query i ps k', sp, trees, front, back, heard, false, false, failed⟩ =
       (pure ((i, ps.map (· % 2 ^ tree.height)), ⟨.query i ps k', sp, trees, front, back,
@@ -165,8 +165,8 @@ theorem driveIdeal_query_some (fallback : History → Nat × List Nat) (i : Nat)
 /-- The rows sent at an awaited opening: the program goes on with them. -/
 theorem driveIdeal_rows (fallback : History → Nat × List Nat) (opened : List (List K)) (i : Nat)
     (ps : List Nat) (k' : List (List K) → VerifierProgram A) (sp : Sponge)
-    (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) (failed : Bool)
-    (tree : Tree) (row : Nat) (h : trees[i]? = some (tree, row)) :
+    (trees : List Tree) (front back : Bytes) (heard : History) (failed : Bool)
+    (tree : Tree) (h : trees[i]? = some tree) :
     (driveIdeal fallback (.rows opened)).run
         ⟨.query i ps k', sp, trees, front, back, heard, true, false, failed⟩ =
       (pure ((), ⟨k' opened, sp, trees, front, back, heard ++ [⟨.rows opened, ()⟩], false, false,
@@ -293,7 +293,7 @@ noncomputable def walkBound {A : Type} (τ : List E → List Nat → ℝ≥0∞)
   | .sample k, hts, cs, qs =>
     ∑ c : E, Pr{let x ← ($ᵗ E : ProbComp E)}[x = c] * walkBound τ φ (k c) hts (cs ++ [c]) qs
   | .grind _ k, hts, cs, qs => walkBound τ φ k hts cs qs
-  | .commit height _ _ k, hts, cs, qs => walkBound τ φ k (hts ++ [height]) cs qs
+  | .commit height _ k, hts, cs, qs => walkBound τ φ k (hts ++ [height]) cs qs
   | .query i ps k, hts, cs, qs =>
     match hts[i]? with
     | none => τ cs qs
@@ -318,7 +318,7 @@ theorem walkBound_bind (τ : List E → List Nat → ℝ≥0∞)
   | read k ih => intro hts cs qs; simp only [VerifierProgram.bind, walkBound, ih]
   | sample k ih => intro hts cs qs; simp only [VerifierProgram.bind, walkBound, ih]
   | grind b k ih => intro hts cs qs; simp only [VerifierProgram.bind, walkBound, ih]
-  | commit h w r k ih => intro hts cs qs; simp only [VerifierProgram.bind, walkBound, ih]
+  | commit h w k ih => intro hts cs qs; simp only [VerifierProgram.bind, walkBound, ih]
   | query i ps k ih => intro hts cs qs; simp only [VerifierProgram.bind, walkBound, ih]
 
 variable {φ : A → List Nat → List E → List Nat → ℝ≥0∞} {hts : List Nat} {cs : List E}
@@ -346,9 +346,9 @@ theorem walkBound_readScalar (τ : List E → List Nat → ℝ≥0∞)
 
 /-- A commitment read adds its height. -/
 theorem walkBound_readCommitment (τ : List E → List Nat → ℝ≥0∞)
-    (φ : Unit → List Nat → List E → List Nat → ℝ≥0∞) (height width row : Nat) (hts : List Nat)
+    (φ : Unit → List Nat → List E → List Nat → ℝ≥0∞) (height width : Nat) (hts : List Nat)
     (cs : List E) (qs : List Nat) :
-    walkBound τ φ (VerifierProgram.readCommitment height width row) hts cs qs =
+    walkBound τ φ (VerifierProgram.readCommitment height width) hts cs qs =
       φ () (hts ++ [height]) cs qs := rfl
 
 /-- A proof of work is worth what comes after it. -/
@@ -407,7 +407,7 @@ theorem OnlySamples.bind {A B : Type} {f : A → VerifierProgram B}
     ∀ P : VerifierProgram A, OnlySamples P → OnlySamples (P.bind f)
   | .ret a, _ => hf a
   | .sample k, h => fun c ↦ OnlySamples.bind hf (k c) (h c)
-  | .fail, h | .read _, h | .grind _ _, h | .commit _ _ _ _, h | .query _ _ _, h => h.elim
+  | .fail, h | .read _, h | .grind _ _, h | .commit _ _ _, h | .query _ _ _, h => h.elim
 
 /-- The loop of the query sampling only samples. -/
 theorem onlySamples_sampleQueriesAux (depth : Nat) : ∀ (fuel remaining : Nat),
@@ -441,7 +441,7 @@ theorem walkBound_le_sampleRun {A : Type} {τ : List E → List Nat → ℝ≥0�
     exact Finset.sum_le_sum fun c _ ↦ mul_le_mul' le_rfl
       (walkBound_le_sampleRun (k c) (cs ++ [c]) (hP c) fun a cs' ↦ by
         simpa only [List.append_assoc] using h a ([c] ++ cs'))
-  | .fail, _, hP, _ | .read _, _, hP, _ | .grind _ _, _, hP, _ | .commit _ _ _ _, _, hP, _
+  | .fail, _, hP, _ | .read _, _, hP, _ | .grind _ _, _, hP, _ | .commit _ _ _, _, hP, _
   | .query _ _ _, _, hP, _ => hP.elim
 
 /-! ## Programs that never open the committed matrix `0` -/
@@ -453,7 +453,7 @@ def NoZero {A : Type} : VerifierProgram A → Prop
   | .read k => ∀ x, NoZero (k x)
   | .sample k => ∀ c, NoZero (k c)
   | .grind _ k => NoZero k
-  | .commit _ _ _ k => NoZero k
+  | .commit _ _ k => NoZero k
   | .query i _ k => i ≠ 0 ∧ ∀ rows, NoZero (k rows)
 
 /-- Sequencing. -/
@@ -465,14 +465,14 @@ theorem NoZero.bind {A B : Type} {P : VerifierProgram A} {f : A → VerifierProg
   | read k ih => exact fun x ↦ ih x (hP x)
   | sample k ih => exact fun c ↦ ih c (hP c)
   | grind b k ih => exact ih hP
-  | commit h w r k ih => exact ih hP
+  | commit h w k ih => exact ih hP
   | query i ps k ih => exact ⟨hP.1, fun rows ↦ ih rows (hP.2 rows)⟩
 
 /-- A program that only samples opens nothing. -/
 theorem noZero_of_onlySamples {A : Type} : ∀ P : VerifierProgram A, OnlySamples P → NoZero P
   | .ret _, _ => trivial
   | .sample k, h => fun c ↦ noZero_of_onlySamples (k c) (h c)
-  | .fail, h | .read _, h | .grind _ _, h | .commit _ _ _ _, h | .query _ _ _, h => h.elim
+  | .fail, h | .read _, h | .grind _ _, h | .commit _ _ _, h | .query _ _ _, h => h.elim
 
 /-- Reading scalars opens nothing. -/
 theorem noZero_readScalars : ∀ n, NoZero (VerifierProgram.readScalars n)
@@ -557,7 +557,7 @@ theorem noZero_whirLevels (logN lf : Nat) (basis : List E → E) :
     | cons next rest' =>
       obtain ⟨next, nextBits⟩ := next
       dsimp only
-      exact NoZero.bind (show NoZero (VerifierProgram.readCommitment _ _ _) from trivial) fun _ ↦
+      exact NoZero.bind (show NoZero (VerifierProgram.readCommitment _ _) from trivial) fun _ ↦
         NoZero.bind (noZero_sampleChallenges _) fun _ ↦ NoZero.bind (fun _ ↦ trivial) fun _ ↦
         NoZero.bind (noZero_grindProofOfWork _) fun _ ↦
         NoZero.bind (noZero_of_onlySamples _ (onlySamples_sampleQueriesAux _ _ _)) fun _ ↦
@@ -584,7 +584,7 @@ theorem walkBound_le_of_noZero {A : Type} (τ : List E → List Nat → ℝ≥0�
     exact (Finset.sum_le_sum fun c _ ↦ mul_le_mul' le_rfl
       ((ih c hts _ qs (hP c)).trans (hmono cs c qs))).trans (sum_prEvent_mul_le _)
   | grind b k ih => intro hts cs qs hP; exact ih hts cs qs hP
-  | commit h w r k ih => intro hts cs qs hP; exact ih _ cs qs hP
+  | commit h w k ih => intro hts cs qs hP; exact ih _ cs qs hP
   | query i ps k ih =>
     intro hts cs qs hP
     simp only [walkBound]
@@ -607,10 +607,10 @@ theorem idealRun_le_walkBound {A β : Type} (Ev : List E → List Nat → Prop)
     (τ : List E → List Nat → ℝ≥0∞) (hτ : ∀ cs cs' qs, Ev (cs ++ cs') qs → 1 ≤ τ cs qs)
     (P : VerifierProgram A) :
     ∀ (S : Script β) (cs0 : List (Nat × Word)) (st : KeccakState) (pend : List (E × Nat))
-      (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) (failed : Bool)
+      (trees : List Tree) (front back : Bytes) (heard : History) (failed : Bool)
       (gd : ProbComp (Option E)),
       WeakFollows S P cs0 → (gd = pure none ∨ gd = some <$> ($ᵗ E)) →
-      cs0.map (·.1) = trees.map (·.1.height) →
+      cs0.map (·.1) = trees.map (·.height) →
       Pr{let w ← gd >>= fun g ↦
           ((S.moves id (cs0.map (·.2))).interp (driveIdeal fun _ ↦ (0, []))).run
             ⟨P, ⟨st, pend, g⟩, trees, front, back, heard, false, false, failed⟩}[
@@ -672,13 +672,13 @@ theorem idealRun_le_walkBound {A β : Type} (Ev : List E → List Nat → Prop)
       (.inr rfl) hts
     rw [bind_map_left, challengesOf_snoc_grind, zeroQueries_snoc_grind] at h
     exact h
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro S cs0 st pend trees front back heard failed gd hF hgd hts
     cases S <;> simp only [WeakFollows] at hF
     rename_i W S
     simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, id_eq, driveIdeal_commit,
       pure_bind, walkBound]
-    have h := ih S (cs0 ++ [(height, W)]) st pend (trees ++ [(⟨height, W, #[]⟩, row)]) front back
+    have h := ih S (cs0 ++ [(height, W)]) st pend (trees ++ [⟨height, W, #[]⟩]) front back
       (heard ++ [(⟨.commit W, ()⟩ : (q : Move Word) × q.Answer)]) failed gd hF hgd
       (by simp [hts])
     simp only [List.map_append, List.map_cons, List.map_nil] at h
@@ -702,8 +702,7 @@ theorem idealRun_le_walkBound {A β : Type} (Ev : List E → List Nat → Prop)
       dsimp only
       rw [challengesOf_snoc_query, zeroQueries_snoc_query]
       simp
-    | some tr =>
-      obtain ⟨tree, row⟩ := tr
+    | some tree =>
       have hsome : (cs0.map (·.1))[i]? = some tree.height := by
         rw [hts, List.getElem?_map, htree]
         rfl
@@ -721,8 +720,8 @@ theorem idealRun_le_walkBound {A β : Type} (Ev : List E → List Nat → Prop)
       have hF' := hF C hC
       rw [← hrows] at hF'
       simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind,
-        driveIdeal_query_some _ _ _ _ _ _ _ _ _ _ _ _ htree, pure_bind,
-        driveIdeal_rows _ _ _ _ _ _ _ _ _ _ _ _ _ htree, walkBound, hsome]
+        driveIdeal_query_some _ _ _ _ _ _ _ _ _ _ _ htree, pure_bind,
+        driveIdeal_rows _ _ _ _ _ _ _ _ _ _ _ _ htree, walkBound, hsome]
       have h := ih _ (S _) cs0 st pend trees front back
         (heard ++ [(⟨.query, (i, ps.map (· % 2 ^ tree.height))⟩ : (q : Move Word) × q.Answer)] ++
           [(⟨.rows ((ps.map (· % 2 ^ tree.height)).map ((cs0.map (·.2)).getD i fun _ ↦ [])), ()⟩ :

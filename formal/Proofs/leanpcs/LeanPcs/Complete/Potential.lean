@@ -70,7 +70,7 @@ theorem grindRun_eq_some_false {F : KeccakState → Option KeccakState} (fuel B 
         obtain ⟨sp', -, u, -, rfl⟩ := (absorbNonce_option _ _ _ _).mp hr
         exact ⟨by simp, by simp⟩
       exact ih _ _ _ _ hm.2.2 hsp' h
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro S sp cs roots hm hsp h
     simp only [grindRun] at h
     obtain ⟨sp0, h0, h⟩ := Option.bind_eq_some_iff.mp h

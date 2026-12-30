@@ -71,7 +71,7 @@ def Tracks (p : ℕ → Prop) (Q : List E → A → Prop) : List E → VerifierP
   | cs, .read k => ∀ x, Tracks p Q cs (k x)
   | cs, .sample k => ∀ c, Tracks p Q (cs ++ [c]) (k c)
   | cs, .grind _ k => Tracks p Q cs k
-  | cs, .commit _ w _ k => p w ∧ Tracks p Q cs k
+  | cs, .commit _ w k => p w ∧ Tracks p Q cs k
   | cs, .query _ _ k => ∀ rows, Tracks p Q cs (k rows)
 
 /-- **Sequencing.** -/
@@ -85,7 +85,7 @@ theorem Tracks.bind {Q' : List E → A → Prop} {Q : List E → B → Prop} {f 
   | read k ih => intro cs h x; exact ih x cs (h x)
   | sample k ih => intro cs h c; exact ih c _ (h c)
   | grind b k ih => intro cs h; exact ih cs h
-  | commit ht w r k ih => intro cs h; exact ⟨h.1, ih cs h.2⟩
+  | commit ht w k ih => intro cs h; exact ⟨h.1, ih cs h.2⟩
   | query i ps k ih => intro cs h rows; exact ih rows cs (h rows)
 
 /-- A weaker relation. -/
@@ -98,7 +98,7 @@ theorem Tracks.mono {Q Q' : List E → A → Prop} (hQ : ∀ cs a, Q cs a → Q'
   | read k ih => intro cs h x; exact ih x cs (h x)
   | sample k ih => intro cs h c; exact ih c _ (h c)
   | grind b k ih => intro cs h; exact ih cs h
-  | commit ht w r k ih => intro cs h; exact ⟨h.1, ih cs h.2⟩
+  | commit ht w k ih => intro cs h; exact ⟨h.1, ih cs h.2⟩
   | query i ps k ih => intro cs h rows; exact ih rows cs (h rows)
 
 /-- **A program that reads no commitment only adds challenges**, and returns what its moves
@@ -115,13 +115,13 @@ theorem tracks_of_moves {g : ℕ → Prop} {R G : A → Prop} :
     intro cs₀ cs h hc c
     exact ih c cs₀ _ (h c) (hc.trans (List.prefix_append _ _))
   | grind b k ih => intro cs₀ cs h hc; exact ih cs₀ cs h.2.2 hc
-  | commit ht w r k ih => intro cs₀ cs h; exact h.1.elim
+  | commit ht w k ih => intro cs₀ cs h; exact h.1.elim
   | query i ps k ih => intro cs₀ cs h hc rows; exact ih rows cs₀ cs (h rows) hc
 
 /-- A commitment of a width in `p` adds no challenge. -/
-theorem tracks_readCommitment {w : ℕ} (hw : p w) (ht r : ℕ) {cs₀ cs : List E} (hc : cs₀ <+: cs) :
+theorem tracks_readCommitment {w : ℕ} (hw : p w) (ht : ℕ) {cs₀ cs : List E} (hc : cs₀ <+: cs) :
     Tracks p (fun cs' (_ : Unit) ↦ cs₀ <+: cs' ∧ True) cs
-      (VerifierProgram.readCommitment ht w r) :=
+      (VerifierProgram.readCommitment ht w) :=
   ⟨hw, hc, trivial⟩
 
 /-- A challenge sampled is the next challenge. -/
@@ -199,7 +199,7 @@ theorem tracks_whirLevels (hp : ∀ f, p (3 * 2 ^ f)) (logN lf : ℕ) (basis : L
       obtain ⟨next, nextBits⟩ := next
       dsimp only
       refine Tracks.bind (fun cs₂ _ h₂ ↦ ?_) _ _
-        (tracks_readCommitment (hp _) _ _ (List.prefix_refl _))
+        (tracks_readCommitment (hp _) _ (List.prefix_refl _))
       refine Tracks.bind (fun cs₃ _ h₃ ↦ ?_) _ _ (tracks_of_moves _ _ _
         (Moves.sampleN (g := fun _ ↦ True) _) h₂.1)
       refine Tracks.bind (fun cs₄ _ h₄ ↦ ?_) _ _ (tracks_of_moves _ _ _

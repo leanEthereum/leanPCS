@@ -243,12 +243,12 @@ A program of the stock language is read in the tree of SHAKE256-320: `run` is th
 `Compile.run` with the roots and the openings of this tree, and it records nothing. -/
 
 /-- The state of a run: the sponge, the bytes not yet read, and the roots read so far, each with
-the height of its tree, the width of its leaves and the width of its rows. -/
+the height of its tree and the width of its leaves. -/
 structure PcsState where
   sponge : Sponge
   /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
   proof : Bytes
-  roots : List (Digest320 × Nat × Nat × Nat)
+  roots : List (Digest320 × Nat × Nat)
 
 /-- A digest from the back: the last `40` bytes. -/
 def takeDigestBack (bytes : Bytes) : Option (Digest320 × Bytes) :=
@@ -298,17 +298,15 @@ def climbLevels : Nat → List (Nat × Digest320) → Bytes →
 
 /-- **Open a commitment** at `positions` from the back of the proof's bytes, a token at a time, as
 the stock `Compile.openWith` in the tree of SHAKE256-320: the leaves at the distinct positions,
-ascending, each `width - row` zeros then a row of `row` words read; then, a level at a time from
-the leaves up, each node beside its sibling, a digest read where no other node gives it. It rejects
+ascending, each the `width` words read; then, a level at a time from the leaves up, each node beside its sibling, a digest read where no other node gives it. It rejects
 on a missing byte or unless every node reached at the top is `root`, and otherwise gives the leaves
 in query order and the bytes left before those read. -/
-def openWith (root : Digest320) (height width row : Nat) (positions : List Nat) (bytes : Bytes) :
+def openWith (root : Digest320) (height width : Nat) (positions : List Nat) (bytes : Bytes) :
     M (Option (List (List K) × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
   let leaves? := distinct.foldlM (m := Option) (init := (([] : List (Nat × List K)), bytes))
     fun (acc, bytes) q ↦
-    (takeRowBack row bytes).map fun (words, bytes) ↦
-      (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
+    (takeRowBack width bytes).map fun (words, bytes) ↦ (acc ++ [(q, words)], bytes)
   match leaves? with
   | none => pure none
   | some (leaves, bytes) => do
@@ -342,16 +340,16 @@ def run {A : Type} : VerifierProgram A → PcsState → M (Option (A × PcsState
       if powOk bits pow then run k { s with sponge := sponge, proof := rest }
       else pure none
     | _, _ => pure none
-  | .commit height width row k, s => match takeRoot s.proof, s.sponge.ground with
+  | .commit height width k, s => match takeRoot s.proof, s.sponge.ground with
     | some (root, low, high, rest), none => do
       let sponge ← absorb π s.sponge low dsObserve
       let sponge ← absorb π sponge high dsObserve
-      let roots := s.roots ++ [(root, height, width, row)]
+      let roots := s.roots ++ [(root, height, width)]
       run k { s with sponge := sponge, proof := rest, roots := roots }
     | _, _ => pure none
   | .query i ps k, s => match s.roots[i]? with
-    | some (root, height, width, row) => do
-      match ← openWith π root height width row ps s.proof with
+    | some (root, height, width) => do
+      match ← openWith π root height width ps s.proof with
       | some (leaves, rest) => run (k leaves) { s with proof := rest }
       | none => pure none
     | none => pure none
@@ -383,6 +381,8 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     let s := { s with claim := claim, alphas := s.alphas ++ alphas }
     let mu := logN - s.alphas.length
     let depth := mu + level.logInvRate
+    -- An opened row's lanes in `eqKernel` order: level 0's leaf, its `2^ℓ_0` words (every lane is
+    -- committed, so no zero lane follows them); a deeper level's regrouped.
     let lanesOf : List K → List E := fun row ↦
       if index = 0 then row.map ofK else extRow row
     match rest with
@@ -404,7 +404,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     | ⟨next, _⟩ :: _ => do
       -- A level before the last: the next commitment, its out-of-domain sample, then the queries
       -- and `λ`, one message under one grind.
-      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
+      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
@@ -501,7 +501,7 @@ def verifyFoldsWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim 
   | some levels@(first :: _) => do
     let seed ← claimSeedWith π shape commitment claim
     let program := verifyWhir levels shape.n claim.point.toList claim.value
-    let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes, shape.lanes)]
+    let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes)]
     match ← run π program ⟨⟨seed, [], none⟩, proof, roots⟩ with
     | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
     | none => pure none

@@ -14,22 +14,22 @@ level sends the folded polynomial, checks the queries against it, and closes wit
 it.
 
 **Commitments.** A root is read and opened a level later. The language's
-`commit height width row` fixes the matrix shape when the root is read, so the shape is computed
+`commit height width` fixes the matrix shape when the root is read, so the shape is computed
 from the ladder (`Spec.Verifier.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
 exponent `ν_i`:
 
 * the stack's root (commitment `0`, read before the bus phase, `commitStack`) is opened at level
-  `0`: `2^(μ − ℓ_0 + ν_0)` leaves of `2^ℓ_0` words, word `u` lane `u`, `μ` the stack's variables;
-  the proof carries each leaf's last `lanes` words, its first `2^ℓ_0 − lanes` being zero. This is
-  `verify_whir`'s leaf (`crates/verifier/src/whir.rs`) when `lanes = 2^ℓ_0`, leanPCS's case; with
-  fewer lanes the Rust commits the first `lanes` lanes, its leaf their words alone;
+  `0`: `2^(μ − ℓ_0 + ν_0)` leaves of `lanes` words, word `u` lane `u`, `μ` the stack's variables;
+  the commitment encodes the first `lanes` of the `2^ℓ_0` lanes, the others zero, and a leaf is
+  their words alone, lane `0` first (`verify_whir`'s leaf, `crates/verifier/src/whir.rs`; leanPCS
+  has `lanes = 2^ℓ_0`);
 * the root read at level `i` (commitment `i + 1`) is opened at level `i + 1`:
   `2^(μ_i − ℓ_(i+1) + ν_(i+1))` leaves of `3 · 2^ℓ_(i+1)` words, `μ_i` the variables left after
   level `i`'s folds.
 
 Level `i` therefore opens commitment `i` (`VerifierProgram.queryOpenings i`). The rows come back as
-raw words; a level-0 row's words are its lanes, and the regrouping of deeper rows into `E`
-(`extRow`) is the program's.
+raw words, the leaves the proof carries; the program appends level `0`'s zero lanes and regroups
+deeper rows into `E` (`lanesOf`).
 
 Every glued claim is evaluated at the terminal point from its `foldStart` on, the `α`s from there
 and then the tail's, of length `μ` of its level, the dimension `inducedWeight` takes. An empty
@@ -160,10 +160,11 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     let s := { s with claim := claim, alphas := s.alphas ++ alphas }
     let mu := logN - s.alphas.length
     let depth := mu + level.logInvRate
-    -- The opened rows' lanes in `eqKernel` order: level 0's leaf words, a deeper level's
-    -- regrouped.
+    -- An opened row's `2^ℓ` lanes in `eqKernel` order (Rust's `lanes_of`): level 0's leaf words,
+    -- lane 0 first, then the zero lanes its commitment leaves out; a deeper level's regrouped.
     let lanesOf : List K → List E := fun row ↦
-      if index = 0 then row.map ofK else extRow row
+      if index = 0 then row.map ofK ++ List.replicate (2 ^ level.fold - row.length) 0
+      else extRow row
     match rest with
     | [] => do
       -- The final level.
@@ -182,7 +183,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     | next :: _ => do
       -- A non-final level: the next commitment, its out-of-domain sample, then the queries and
       -- `λ`, one message under one grind.
-      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
+      VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
@@ -205,13 +206,13 @@ def verifyWhir (logN logInvRate : Nat) (target : E) (evaluateBasis : List E → 
   whirLevels logN ((config.head?.map (·.fold)).getD 0) evaluateBasis 0 config ⟨target, [], []⟩
 
 /-- Read the stack's root (step 2 of `verifyExecution`): commitment `0`, the shape level `0`
-opens it at, of which the proof carries `lanes` words a leaf. -/
+opens it at, a leaf the `lanes` words of its committed lanes. -/
 def commitStack (logN logInvRate lanes : Nat) : VerifierProgram Unit := do
   let config ← liftOption (Spec.Verifier.Whir.ladder logN logInvRate)
   match config with
   | [] => VerifierProgram.fail
   | level :: _ =>
-    VerifierProgram.readCommitment (levelHeight logN level) (2 ^ level.fold) lanes
+    VerifierProgram.readCommitment (levelHeight logN level) lanes
 
 /-- The stacked opening: at most `maxStackedClaims` claims, batched with the powers of one
 challenge into one WHIR opening. -/

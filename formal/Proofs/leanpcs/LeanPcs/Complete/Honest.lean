@@ -92,7 +92,7 @@ theorem honestWith_proveLog (π : KeccakState → Id KeccakState) {shape : Shape
     ⟨seedOf (M := Id) π (shake256_320With (M := Id) π (claimBytes shape
       ⟨(tree0 π shape first words).root⟩
       ⟨point, multilinearEval (words.toList.map ofK) point.toList⟩)), [], none⟩
-    [(tree0 π shape first words, shape.lanes)]
+    [tree0 π shape first words]
   rw [List.map_cons, List.map_nil, buildTreeM_height, buildTreeM_word] at h
   exact h
 

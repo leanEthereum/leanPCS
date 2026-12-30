@@ -72,19 +72,19 @@ theorem climbLevels_eq : ∀ (height : ℕ) (nodes : List (ℕ × Digest320)) (b
 
 /-- **An opening of the statement is the opening at the kit's width with the identity
 completion**, its leaves kept. -/
-theorem openWith_eq (root : Digest320) (height width row : ℕ) (positions : List ℕ)
+theorem openWith_eq (root : Digest320) (height width : ℕ) (positions : List ℕ)
     (bytes : Bytes) :
-    Spec.LeanPcs.openWith π root height width row positions bytes =
+    Spec.LeanPcs.openWith π root height width positions bytes =
       (Option.map fun r ↦ (r.1.map (·.leaf), r.2)) <$>
-        openWithHashC (shake256_320With π) root height width row (fun _ leaf ↦ leaf) positions
+        openWithHashC (shake256_320With π) root height width (fun _ leaf ↦ leaf) positions
           bytes := by
   rw [openWithHashC_eq]
   unfold Spec.LeanPcs.openWith
-  change (match readLeavesC width row (fun _ leaf ↦ leaf) (distinctPositions positions) [] bytes
+  change (match readLeavesC width (fun _ leaf ↦ leaf) (distinctPositions positions) [] bytes
     with
     | none => pure none
     | some (leaves, bytes) => _) = _
-  rcases readLeavesC width row (fun _ leaf ↦ leaf) (distinctPositions positions) [] bytes with
+  rcases readLeavesC width (fun _ leaf ↦ leaf) (distinctPositions positions) [] bytes with
     _ | ⟨leaves, b0⟩
   · simp
   · simp only [climbLevels_eq, map_bind, bind_map_left, hashLeafWith]
@@ -131,7 +131,7 @@ theorem run_eq {α : Type} (p : VerifierProgram α) :
       · exact ih ⟨r.2, rest, s.roots⟩ _
       · simp
     · simp
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro s h
     simp only [Spec.LeanPcs.run, runWithHashC, PcsState.toRun, kit_takeRoot, kit_scalars]
     rcases ht : takeRoot s.proof with _ | ⟨root, low, high, rest⟩ <;>
@@ -141,12 +141,12 @@ theorem run_eq {α : Type} (p : VerifierProgram α) :
     · obtain ⟨hs, -⟩ := takeRoot_eq_some ht
       simp only [Option.map_some, hs, map_bind]
       exact bind_congr fun sp0 ↦ bind_congr fun sp1 ↦
-        ih ⟨sp1, rest, s.roots ++ [(root, height, width, row)]⟩ _
+        ih ⟨sp1, rest, s.roots ++ [(root, height, width)]⟩ _
     · simp
   | query i ps k ih =>
     intro s h
     simp only [Spec.LeanPcs.run, runWithHashC, PcsState.toRun]
-    rcases s.roots[i]? with _ | ⟨root, height, width, row⟩
+    rcases s.roots[i]? with _ | ⟨root, height, width⟩
     · simp
     · simp only [openWith_eq, map_bind, bind_map_left,
         show Completion.stock h = (fun _ leaf ↦ leaf) from rfl]

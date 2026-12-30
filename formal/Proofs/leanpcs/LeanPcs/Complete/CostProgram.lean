@@ -11,8 +11,8 @@ rounds, each a round polynomial, a proof of work and a challenge (`costs_foldRou
 levels' commitments, samples and openings (`costs_whirLevels`). On every valid shape the levels
 are admitted and `pcsCost` is at most `2^20` at height `36` (`pcsCheck`, `pcsCheck_of_valid`).
 
-The calculus bounds a commitment's rows by `64` words; leanPCS's later levels commit rows of
-`3 · 2^5 = 96` words. `RCosts W` is the same calculus with rows of at most `W` words
+The calculus bounds a commitment's leaves by `64` words; leanPCS's later levels commit leaves of
+`3 · 2^5 = 96` words. `RCosts W` is the same calculus with leaves of at most `W` words
 (`RCosts.ofCosts` lifts `Costs` to it).
 -/
 
@@ -23,10 +23,10 @@ namespace LeanPcs.Complete
 open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
 
-/-! ## The calculus with rows of `W` words -/
+/-! ## The calculus with leaves of `W` words -/
 
-/-- **`VerifierProgram.Costs` with rows of at most `W` words**: every commitment of `p` has height
-at most `height` and rows of at most `W` words, every run of `p` costs at most `n` quarters, and
+/-- **`VerifierProgram.Costs` with leaves of at most `W` words**: every commitment of `p` has height
+at most `height` and leaves of at most `W` words, every run of `p` costs at most `n` quarters, and
 every value `p` returns satisfies `Q`. -/
 def RCosts (W height : ℕ) {α : Type} : VerifierProgram α → ℕ → (α → Prop) → Prop
   | .ret a, _, Q => Q a
@@ -34,7 +34,7 @@ def RCosts (W height : ℕ) {α : Type} : VerifierProgram α → ℕ → (α →
   | .read k, n, Q => 1 ≤ n ∧ ∀ x, RCosts W height (k x) (n - 1) Q
   | .sample k, n, Q => 4 ≤ n ∧ ∀ c, RCosts W height (k c) (n - 4) Q
   | .grind _ k, n, Q => 5 ≤ n ∧ RCosts W height k (n - 5) Q
-  | .commit h _ r k, n, Q => h ≤ height ∧ r ≤ W ∧ 2 ≤ n ∧ RCosts W height k (n - 2) Q
+  | .commit h w k, n, Q => h ≤ height ∧ w ≤ W ∧ 2 ≤ n ∧ RCosts W height k (n - 2) Q
   | .query _ ps k, n, Q => VerifierProgram.openCost height ps.length ≤ n ∧
       ∀ rows, RCosts W height (k rows) (n - VerifierProgram.openCost height ps.length) Q
 
@@ -46,7 +46,7 @@ namespace RCosts
 
 variable {W height : ℕ} {α β : Type}
 
-/-- **`Costs` are costs with rows of `W ≥ 64` words.** -/
+/-- **`Costs` are costs with leaves of `W ≥ 64` words.** -/
 theorem ofCosts (hW : 64 ≤ W) {p : VerifierProgram α} {n : ℕ} {Q : α → Prop}
     (h : VerifierProgram.Costs height p n Q) : RCosts W height p n Q := by
   induction p generalizing n with
@@ -55,7 +55,7 @@ theorem ofCosts (hW : 64 ≤ W) {p : VerifierProgram α} {n : ℕ} {Q : α → P
   | read k ih => exact ⟨h.1, fun x ↦ ih x (h.2 x)⟩
   | sample k ih => exact ⟨h.1, fun x ↦ ih x (h.2 x)⟩
   | grind b k ih => exact ⟨h.1, ih h.2⟩
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     obtain ⟨hht, hw, hn, hk⟩ := h
     exact ⟨hht, hw.trans hW, hn, ih hk⟩
   | query i ps k ih => exact ⟨h.1, fun r ↦ ih r (h.2 r)⟩
@@ -69,7 +69,7 @@ theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : RCost
   | read k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | sample k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | grind b k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     obtain ⟨hht, hw, hn, hk⟩ := h
     exact ⟨hht, hw, by omega, ih hk (by omega)⟩
   | query i ps k ih => exact ⟨by have := h.1; omega, fun r ↦ ih r (h.2 r) (by omega)⟩
@@ -94,7 +94,7 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ
     refine ⟨by have := hp.1; omega, ?_⟩
     have := ih hp.2
     rwa [show n - 5 + m = n + m - 5 by have := hp.1; omega] at this
-  | commit ht w r k ih =>
+  | commit ht w k ih =>
     obtain ⟨hht, hw, hn, hk⟩ := hp
     refine ⟨hht, hw, by omega, ?_⟩
     have := ih hk
@@ -112,10 +112,10 @@ theorem seq {p : VerifierProgram α} {f : α → VerifierProgram β} {a n : ℕ}
     (ha : a ≤ n) : RCosts W height (p >>= f) n R :=
   (bind hp hf).mono (by omega) fun _ h ↦ h
 
-/-- A commitment of height at most `height` and rows of at most `W` words costs `2`. -/
-theorem commitP {ht r : ℕ} (w : ℕ) (hht : ht ≤ height) (hr : r ≤ W) :
-    RCosts W height (VerifierProgram.readCommitment ht w r) 2 fun _ ↦ True :=
-  ⟨hht, hr, le_rfl, trivial⟩
+/-- A commitment of height at most `height` and leaves of at most `W` words costs `2`. -/
+theorem commitP {ht w : ℕ} (hht : ht ≤ height) (hw : w ≤ W) :
+    RCosts W height (VerifierProgram.readCommitment ht w) 2 fun _ ↦ True :=
+  ⟨hht, hw, le_rfl, trivial⟩
 
 end RCosts
 
@@ -227,8 +227,7 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     simp only at hr
     have hm : logN - (s.alphas ++ alphas).length = μ - level.fold := by
       rw [List.length_append, hr]; omega
-    refine RCosts.seq (RCosts.commitP _
-        (by rw [hm]; exact hH.1.1) hH.1.2) (fun _ _ ↦
+    refine RCosts.seq (RCosts.commitP (by rw [hm]; exact hH.1.1) hH.1.2) (fun _ _ ↦
       RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.sampleN _)) (fun _ _ ↦
       RCosts.seq (RCosts.ofCosts (by norm_num) VerifierProgram.Costs.readE) (fun _ _ ↦
       RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.grindP _)) (fun _ _ ↦

@@ -203,8 +203,7 @@ theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : Spec.Ve
         Script.queryS.bind fun _ ↦
         Prover.levelsA κ (⟨next, nextBits⟩ :: rest')
           (glueTablesA lam w' [eqTable z, queryTableA κ queries (powers lam queries.length)]) p')
-      ((VerifierProgram.readCommitment (levelHeight κ next) (3 * 2 ^ next.fold)
-          (3 * 2 ^ next.fold)).bind fun _ ↦
+      ((VerifierProgram.readCommitment (levelHeight κ next) (3 * 2 ^ next.fold)).bind fun _ ↦
         (VerifierProgram.sampleChallenges κ).bind fun oodPoint ↦
         VerifierProgram.readScalar.bind fun oodValue ↦
         (VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits).bind fun _ ↦
@@ -222,8 +221,7 @@ theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : Spec.Ve
   dsimp only at hn1
   have hwf := levelWordFast_eq (κ := κ - next.fold) (by omega) next.fold next.logInvRate p'
   refine Follows.bind (fun cs₂ _ _ h ↦ ?_) _ _ _
-    (Follows.commitS_commitP
-      (rowShaped_self.mpr (by rw [hwf]; exact wellShaped_levelWord _ _ _ _)) cs)
+    (Follows.commitS_commitP (by rw [hwf]; exact wellShaped_levelWord _ _ _ _) cs)
   subst h
   refine Follows.bind (fun cs₄ z z' h ↦ ?_) _ _ _ (Follows.sampleN_sampleN _ κ)
   obtain ⟨rfl, rfl, hz⟩ := h

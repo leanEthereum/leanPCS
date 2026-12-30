@@ -104,7 +104,7 @@ def DoomedGen {X : Type} {P : VerifierProgram Bool} {G : List Ev → Prop} (C : 
 
 /-- **The root histories of a family are roots of the program**: under every answers, the root
 history of every statement is a root of the program, and its commitments are the statement's
-roots, with the words extracted for them, each one's rows fitting its leaves. -/
+roots, with the words extracted for them. -/
 def RootOkGen {X : Type} (P : VerifierProgram Bool) (σ : SeedsGen kit X) : Prop :=
   ∀ x (H : Bytes → Option (Digest dw)),
     Rooted P (σ.rootH x H) ∧ RootsInv H (σ.pre x) (σ.rootH x H)
@@ -136,7 +136,7 @@ private theorem pot_logStepAt {X : Type} {P : VerifierProgram Bool} {G : List Ev
 verifier `V` accepts while `bad` holds is at most `(QA + QV) · εmax + failBound σ (QA + QV)`. -/
 theorem romSound_logGen_lintegral {X : Type} (P : VerifierProgram Bool) {G : List Ev → Prop}
     (C : CertG P G) (σ : SeedsGen kit X) (cmp : Completion)
-    (hcmp : cmp.Fits P) (hroot : RootOkGen P σ) (hfit : RowsFit P) (εmax : ℝ≥0∞) (hlt : εmax < 1)
+    (hcmp : cmp.Fits P) (hroot : RootOkGen P σ) (εmax : ℝ≥0∞) (hlt : εmax < 1)
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
     (A : OracleComp (HashCalls dw) (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
     (V : X × Proof → OracleComp (HashCalls dw) Bool) (QV : ℕ)
@@ -170,7 +170,7 @@ theorem romSound_logGen_lintegral {X : Type} (P : VerifierProgram Bool) {G : Lis
         rw [hv] at hs
         obtain ⟨hD, hG⟩ := hbad z.1.1 z.2 hf hs hb
         obtain ⟨seed, s, hseed, hx⟩ := (hacc z.1.1 z.2 hf hs).xrunC_eq
-        exact final_ineqGen C hf hcmp hfit hε1 (hroot _ _).1 (hroot _ _).2 hseed hx hG hD
+        exact final_ineqGen C hf hcmp hε1 (hroot _ _).1 (hroot _ _).2 hseed hx hG hD
     · rw [ind_of_not hev]
       exact bot_le
 

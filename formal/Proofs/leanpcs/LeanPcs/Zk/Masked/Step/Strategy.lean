@@ -123,7 +123,7 @@ def openDriver (n logInvRate : Nat) (levels : Array (Array Digest320)) (p : Vect
   ⟨stopInK 0 Spec.Verifier.Whir.initialFold
       (Spec.LeanPcs.verifyWhir (zkLevels n logInvRate) (n + 2) (L.point p).toList value),
     ⟨seed, [], none⟩,
-    [(⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩, (⟨n + 2, logInvRate⟩ : Shape).lanes)],
+    [⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩],
     [], [], [], false, false, false⟩
 
 variable (L) in

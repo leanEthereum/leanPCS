@@ -695,7 +695,7 @@ def provePar {shape : Spec.LeanPcs.Shape} (committed : Spec.LeanPcs.Prover.Commi
   let seed ← Spec.LeanPcs.claimSeedWith π shape committed.commitment claim
   let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
   let prover := Spec.LeanPcs.Prover.proveWhir levels shape.n committed.words.toArray point.toList
-  Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩ [(committed.tree, shape.lanes)]
+  Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩ [committed.tree]
 
 end Prove
 

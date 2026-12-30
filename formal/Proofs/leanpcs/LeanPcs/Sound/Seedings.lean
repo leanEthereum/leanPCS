@@ -179,13 +179,13 @@ def pcsAnyRoot (R : ℕ) (x : PcsStatement) : List Word → List Ev
 
 /-- **The seedings of leanPCS's openings** at a rate exponent: `pcsRefs`' reading of the hash
 inputs, the seeding `pcsSeed`, the commitment's root given by the statement at a valid shape, a
-tree of `rootHeight` levels with leaves and rows of `2^6` words, and the root histories
+tree of `rootHeight` levels with leaves of `2^6` words, and the root histories
 `pcsAnyRoot`. -/
 def pcsSeeds (R : ℕ) : SeedsGen kit PcsStatement where
   toHashRefs := pcsRefs
   seed := pcsSeed R
   pre x := if Shape.Valid ⟨x.n, R⟩ then
-    [(x.commitment.root, rootHeight ⟨x.n, R⟩, 2 ^ laneBits, 2 ^ laneBits)] else []
+    [(x.commitment.root, rootHeight ⟨x.n, R⟩, 2 ^ laneBits)] else []
   root := pcsAnyRoot R
   refs x ds hds i hi := by
     have hl : ds.length = 1 := hds

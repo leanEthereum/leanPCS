@@ -90,10 +90,10 @@ the challenges and of the positions opened in the committed matrix `0` is at mos
 bound of `P`, worth `τ` at its end. -/
 def IdealRunLe (β : Type) (P : VerifierProgram A) : Prop :=
   ∀ (S : Script β) (cs0 : List (Nat × Word)) (st : KeccakState) (pend : List (E × Nat))
-    (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) (failed : Bool)
+    (trees : List Tree) (front back : Bytes) (heard : History) (failed : Bool)
     (gd : ProbComp (Option E)),
     WeakFollows S P cs0 → (gd = pure none ∨ gd = some <$> ($ᵗ E)) →
-    cs0.map (·.1) = trees.map (·.1.height) →
+    cs0.map (·.1) = trees.map (·.height) →
     Pr{let w ← gd >>= fun g ↦
         ((S.moves id (cs0.map (·.2))).interp (driveIdeal fun _ ↦ (0, []))).run
           ⟨P, ⟨st, pend, g⟩, trees, front, back, heard, false, false, failed⟩}[
@@ -165,23 +165,23 @@ theorem idealRunLe_grind {bits : ℕ} {k : VerifierProgram A} (ih : IdealRunLe E
 
 /-- **A commitment**: the script's matrix appended to the committed ones and to the trees, with
 its height; the same bound. -/
-theorem idealRunLe_commit {height width row : ℕ} {k : VerifierProgram A}
-    (ih : IdealRunLe Ev τ β k) : IdealRunLe Ev τ β (.commit height width row k) := by
+theorem idealRunLe_commit {height width : ℕ} {k : VerifierProgram A}
+    (ih : IdealRunLe Ev τ β k) : IdealRunLe Ev τ β (.commit height width k) := by
   intro S cs0 st pend trees front back heard failed gd hF hgd hts
   cases S <;> simp only [WeakFollows] at hF
   rename_i W S
   simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, id_eq, driveIdeal_commit,
     pure_bind, walkBound]
-  have h := ih S (cs0 ++ [(height, W)]) st pend (trees ++ [(⟨height, W, #[]⟩, row)]) front back
+  have h := ih S (cs0 ++ [(height, W)]) st pend (trees ++ [⟨height, W, #[]⟩]) front back
     (heard ++ [(⟨.commit W, ()⟩ : (q : Move Word) × q.Answer)]) failed gd hF hgd
     (by simp [hts])
   simp only [List.map_append, List.map_cons, List.map_nil] at h
   rwa [challengesOf_snoc_commit, zeroQueries_snoc_commit] at h
 
 /-- The committed matrix at a position where the driver holds a tree, of the tree's height. -/
-theorem exists_committed_of_tree {cs0 : List (Nat × Word)} {trees : List (Tree × Nat)}
-    (hts : cs0.map (·.1) = trees.map (·.1.height)) {i : ℕ} {tree : Tree} {row : ℕ}
-    (htree : trees[i]? = some (tree, row)) : ∃ C, cs0[i]? = some C ∧ C.1 = tree.height := by
+theorem exists_committed_of_tree {cs0 : List (Nat × Word)} {trees : List Tree}
+    (hts : cs0.map (·.1) = trees.map (·.height)) {i : ℕ} {tree : Tree}
+    (htree : trees[i]? = some tree) : ∃ C, cs0[i]? = some C ∧ C.1 = tree.height := by
   have hsome : (cs0.map (·.1))[i]? = some tree.height := by
     rw [hts, List.getElem?_map, htree]
     rfl
@@ -212,8 +212,7 @@ theorem idealRunLe_query (hτ : ∀ cs cs' qs, Ev (cs ++ cs') qs → 1 ≤ τ cs
     dsimp only
     rw [challengesOf_snoc_query, zeroQueries_snoc_query]
     simp
-  | some tr =>
-    obtain ⟨tree, row⟩ := tr
+  | some tree =>
     obtain ⟨C, hC, hC1⟩ := exists_committed_of_tree hts htree
     have hsome : (cs0.map (·.1))[i]? = some tree.height := by
       rw [List.getElem?_map, hC, ← hC1]
@@ -226,8 +225,8 @@ theorem idealRunLe_query (hτ : ∀ cs cs' qs, Ev (cs ++ cs') qs → 1 ≤ τ cs
     have hF' := hF C hC
     rw [← hrows] at hF'
     simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind,
-      driveIdeal_query_some _ _ _ _ _ _ _ _ _ _ _ _ htree, pure_bind,
-      driveIdeal_rows _ _ _ _ _ _ _ _ _ _ _ _ _ htree, walkBound, hsome]
+      driveIdeal_query_some _ _ _ _ _ _ _ _ _ _ _ htree, pure_bind,
+      driveIdeal_rows _ _ _ _ _ _ _ _ _ _ _ _ htree, walkBound, hsome]
     have h := ih _ (S _) cs0 st pend trees front back
       (heard ++ [(⟨.query, (i, ps.map (· % 2 ^ tree.height))⟩ : (q : Move Word) × q.Answer)] ++
         [(⟨.rows ((ps.map (· % 2 ^ tree.height)).map ((cs0.map (·.2)).getD i fun _ ↦ [])), ()⟩ :
@@ -249,7 +248,7 @@ theorem openDriver_eq (n logInvRate : Nat) (levels : Array (Array Digest320)) (p
           (Spec.LeanPcs.whirLevels (n + 2) (((zkLevels n logInvRate).head?.map (·.whir.fold)).getD 0)
             (fun x ↦ eqEval (L.point p).toList x) 0 (zkLevels n logInvRate) ⟨v, [], []⟩),
         ⟨seed, [], none⟩,
-        [(⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩, (⟨n + 2, logInvRate⟩ : Shape).lanes)],
+        [⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩],
         [], [], [], false, false, false⟩ := rfl
 
 /-- **The challenges read are a view**: if the fold challenges `a` first meet `K` at `j`, the
@@ -318,8 +317,7 @@ theorem idealDriver_coins_le_proved {choice : EnvChoice L}
     (one_le_endValue _) _ _ _ seed [] _ [] [] [] false (pure none) hwf (.inl rfl)
     (show [(levelHeight (choice.n + 2) ⟨Spec.Verifier.Whir.initialFold, rate, queries⟩,
         stackWordFast (choice.n + 2) choice.logInvRate table.toArray)].map (·.1) =
-      [((⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩ : Tree),
-        (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)].map (·.1.height) by
+      [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩ : Tree)].map (·.height) by
       simp [hheight])
   rw [pure_bind] at key
   rw [openDriver_eq, tableMoves, hzl]

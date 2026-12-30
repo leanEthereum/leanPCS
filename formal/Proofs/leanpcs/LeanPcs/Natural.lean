@@ -142,10 +142,10 @@ theorem climbLevels_natural : ∀ (height : Nat) (nodes : List (Nat × Digest320
         hashPairWith_natural φ hpure hbind, climbLevels_natural height]
 
 /-- A monad morphism commutes with the opening of a commitment. -/
-theorem openWith_natural (root : Digest320) (height width row : Nat) (positions : List Nat)
+theorem openWith_natural (root : Digest320) (height width : Nat) (positions : List Nat)
     (bytes : Bytes) :
-    φ (Spec.LeanPcs.openWith π root height width row positions bytes) =
-      Spec.LeanPcs.openWith (fun x ↦ φ (π x)) root height width row positions bytes := by
+    φ (Spec.LeanPcs.openWith π root height width positions bytes) =
+      Spec.LeanPcs.openWith (fun x ↦ φ (π x)) root height width positions bytes := by
   unfold Spec.LeanPcs.openWith
   dsimp only
   split
@@ -182,7 +182,7 @@ theorem run_natural {A : Type} (P : VerifierProgram A) : ∀ s : PcsState,
       · exact ih _
       · exact hpure _
     · exact hpure _
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro s
     simp only [Spec.LeanPcs.run]
     split
@@ -244,7 +244,7 @@ theorem buildTreeM_natural (height : Nat) (word : Word) :
 
 /-- A monad morphism commutes with the prover's run. -/
 theorem runFrom_natural {A B : Type} (P : VerifierProgram A) :
-    ∀ (S : Option (Spec.Prover.Script B)) (sp : Sponge) (cs : List (Prover.Tree × Nat)),
+    ∀ (S : Option (Spec.Prover.Script B)) (sp : Sponge) (cs : List Prover.Tree),
       φ (Prover.runFrom π P S sp cs) =
         Prover.runFrom (fun x ↦ φ (π x)) P S sp cs := by
   induction P with
@@ -263,7 +263,7 @@ theorem runFrom_natural {A B : Type} (P : VerifierProgram A) :
     split
     · exact hpure _
     · simp only [hbind, hpure, absorbNonce_natural φ hpure hbind, ih]
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     intro S sp cs
     simp only [Prover.runFrom, hbind, buildTreeM_natural φ hpure hbind]
     refine bind_congr fun tree ↦ ?_

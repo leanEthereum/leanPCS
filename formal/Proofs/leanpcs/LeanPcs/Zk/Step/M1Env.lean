@@ -41,8 +41,8 @@ stopped, and the verifier's program is at a query of the tree `0` whose position
 tree's height, are `ps`. -/
 def Awaiting (d : LazyDriver (List E)) (ps : List Nat) : Prop :=
   d.stopped = false ∧ d.awaiting = true ∧
-    ∃ (ps₀ : List Nat) (k : List (List K) → VerifierProgram (List E)) (tree : Tree) (row : Nat),
-      d.program = .query 0 ps₀ k ∧ d.trees[0]? = some (tree, row) ∧
+    ∃ (ps₀ : List Nat) (k : List (List K) → VerifierProgram (List E)) (tree : Tree),
+      d.program = .query 0 ps₀ k ∧ d.trees[0]? = some tree ∧
         ps = ps₀.map (· % 2 ^ tree.height)
 
 /-! ## What a computation of the game appends to the log -/

@@ -210,7 +210,7 @@ variable {A : Type} (fallback : History → Nat × List Nat)
 
 /-- The rows of an opening of a missing commitment stop the driver. -/
 theorem driveLazy_rows_none (fuel : Nat) (opened : List (List K)) (i : Nat) (ps : List Nat)
-    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
+    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List Tree)
     (front back : Bytes) (heard : History) (h : trees[i]? = none) :
     (driveLazy lazyOps fuel fallback (.rows opened)).run
         ⟨.query i ps k', sp, trees, front, back, heard, true, false, false⟩ =
@@ -234,7 +234,7 @@ from drivers that have stopped or await rows, the move stops both. -/
 theorem stepLe_of_ready (q : Move Word) (hq : ∀ opened, q ≠ .rows opened) {M r : Nat}
     {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache} (hinv : HInv M r d d' s c)
     (h : ∀ (program : VerifierProgram (List E)) (sp sp' : Sponge)
-      (trees trees' : List (Tree × Nat))
+      (trees trees' : List Tree)
       (front back front' back' : Bytes) (heard : History) (failed' : Bool),
       HInv M r ⟨program, sp, trees, front, back, heard, false, false, false⟩
         ⟨program, sp', trees', front', back', heard, false, false, failed'⟩ s c →
@@ -332,33 +332,33 @@ theorem stepLe_commit (word : Word) {M r : Nat} {d d' : LazyDriver (List E)} {s 
   obtain ⟨-, -, -, -, hg, ht⟩ := hinv.agree
   dsimp only at hg ht
   cases program with
-  | commit height width row k =>
+  | commit height width k =>
     have hmv : True ∧ MovesOk k := Or.resolve_left hinv.moves Bool.false_ne_true
-    have hbd : height ≤ lazyCosts.height ∧ row ≤ width ∧ width ≤ lazyCosts.width ∧
+    have hbd : height ≤ lazyCosts.height ∧ width ≤ lazyCosts.width ∧
         lazyCosts.commit height ≤ r ∧
           Calls.PCost lazyCosts (fun _ ↦ True) k (r - lazyCosts.commit height) :=
       Or.resolve_left hinv.budget Bool.false_ne_true
     have hc2 : 2 ≤ lazyCosts.commit height := by
       show 2 ≤ 2 ^ height * 2 + 2
       omega
-    have hcr := hbd.2.2.2.1
+    have hcr := hbd.2.2.1
     rw [driveLazy_commit]
     show StepLe M r _ (pure ((), LazyDriver.hear
-      ⟨k, sp', trees' ++ [((⟨height, word, #[]⟩ : Tree), row)], front', back', heard, false,
+      ⟨k, sp', trees' ++ [(⟨height, word, #[]⟩ : Tree)], front', back', heard, false,
         false, failed'⟩ (.commit word) ())) s c
     refine stepLe_bind_piFree (buildTreeH_permCost height word) fun tree htree c₁ hc₁ ↦ ?_
     have hth := height_of_mem_support_buildTreeH height word tree htree
-    have hheights : (trees ++ [(tree, row)]).map (·.1.height) =
-        (trees' ++ [((⟨height, word, #[]⟩ : Tree), row)]).map (·.1.height) := by
+    have hheights : (trees ++ [tree]).map (·.height) =
+        (trees' ++ [(⟨height, word, #[]⟩ : Tree)]).map (·.height) := by
       rw [List.map_append, List.map_append, ht]
-      exact congrArg (fun h ↦ trees'.map (·.1.height) ++ [h]) hth
+      exact congrArg (fun h ↦ trees'.map (·.height) ++ [h]) hth
     refine stepLe_absorb (hinv.sz.sameF hc₁) (hinv.fresh.sameF hc₁) hinv.pending
       (by omega) _ _ fun sp₀ s₁ c₂ hsz₁ hfr₁ hlen₁ hgr₁ ↦ ?_
     refine stepLe_absorb hsz₁ hfr₁ hlen₁ (by omega) _ _
       fun sp₁ s₂ c₃ hsz₂ hfr₂ hlen₂ hgr₂ ↦ ?_
     exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, (hgr₂.trans hgr₁).trans hg, hheights⟩, rfl,
       hlen₂, hsz₂, hfr₂, Or.inr hmv.2,
-      Or.inr (hbd.2.2.2.2.mono (fun _ h ↦ h) (by omega))⟩ le_rfl
+      Or.inr (hbd.2.2.2.mono (fun _ h ↦ h) (by omega))⟩ le_rfl
   | _ => exact stepLe_stop hinv rfl rfl
 
 /-- **An opening asked**: the positions named, by both drivers alike. -/
@@ -379,12 +379,11 @@ theorem stepLe_query {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : 
           ((getElem?_of_heights ht i).1 htr)]
       exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
         hinv.fresh, Or.inl rfl, Or.inl rfl⟩ le_rfl
-    | some tr =>
-      obtain ⟨tree, row⟩ := tr
-      obtain ⟨⟨tree', row'⟩, htr', hh'⟩ := (getElem?_of_heights ht i).2 (tree, row) htr
+    | some tree =>
+      obtain ⟨tree', htr', hh'⟩ := (getElem?_of_heights ht i).2 tree htr
       have hh'' : tree'.height = tree.height := hh'
-      rw [driveLazy_query_some _ _ i ps k sp trees front back heard tree row htr,
-        driveIdeal_query_some fb i ps k sp' trees' front' back' heard failed' tree' row'
+      rw [driveLazy_query_some _ _ i ps k sp trees front back heard tree htr,
+        driveIdeal_query_some fb i ps k sp' trees' front' back' heard failed' tree'
           htr', hh'']
       exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
         hinv.fresh, hinv.moves, hinv.budget⟩ le_rfl
@@ -421,11 +420,10 @@ theorem stepLe_rows (opened : List (List K)) {M r : Nat} {d d' : LazyDriver (Lis
               ((getElem?_of_heights ht i).1 htr)]
           exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
             hinv.fresh, Or.inl rfl, Or.inl rfl⟩ le_rfl
-        | some tr =>
-          obtain ⟨tree, row⟩ := tr
-          obtain ⟨⟨tree', row'⟩, htr', -⟩ := (getElem?_of_heights ht i).2 (tree, row) htr
-          rw [driveLazy_rows _ _ opened i ps k sp trees front back heard tree row htr,
-            driveIdeal_rows fb opened i ps k sp' trees' front' back' heard failed' tree' row'
+        | some tree =>
+          obtain ⟨tree', htr', -⟩ := (getElem?_of_heights ht i).2 tree htr
+          rw [driveLazy_rows _ _ opened i ps k sp trees front back heard tree htr,
+            driveIdeal_rows fb opened i ps k sp' trees' front' back' heard failed' tree'
               htr']
           refine stepLe_bind_piFree ?_ fun _ _ c₁ hc₁ ↦ stepLe_pure
             ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz.sameF hc₁,
@@ -814,8 +812,7 @@ theorem openDriver_read_read {choice : EnvChoice L} {first : Level} {rest' : Lis
         (choice.n + 2) (L.point p).toList v) = .read k₁ ∧ k₁ c0 = .read k₂ ∧
       openDriver L choice.n choice.logInvRate levels p v seed =
         ⟨.read k₁, ⟨seed, [], none⟩,
-          [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
-            (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
+          [⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩],
           [], [], [], false, false, false⟩ := by
   unfold openDriver
   rw [hl']
@@ -827,7 +824,7 @@ theorem openDriver_read_read {choice : EnvChoice L} {first : Level} {rest' : Lis
 with no call. -/
 theorem driveLazy_send_second {A : Type} (fuel : Nat) (fallback : History → Nat × List Nat)
     (x : E) (e : E × Nat) (k' : E → VerifierProgram A) (state : KeccakState)
-    (trees : List (Tree × Nat)) (front back : Bytes) (heard : History) :
+    (trees : List Tree) (front back : Bytes) (heard : History) :
     (driveLazy lazyOps fuel fallback (.send x)).run
         ⟨.read k', ⟨state, [e], none⟩, trees, front, back, heard, false, false, false⟩ =
       (pure ((), LazyDriver.hear ⟨k' x, ⟨state, [e, (x, dsObserve)], none⟩, trees,
@@ -889,13 +886,11 @@ theorem opening_le_idealDriver {choice : EnvChoice L}
   rw [hR, driveLazy_send_second, pure_bind, driveIdeal_send_first, pure_bind]
   have h := driverLeIdeal N (2 ^ 81) (k ())
     (LazyDriver.hear ⟨k₂ c2, ⟨seed, [(c0, dsObserve), (c2, dsObserve)], none⟩,
-      [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
-        (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
+      [⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩],
       [] ++ c0.toBytes ++ c2.toBytes, [], [] ++ [⟨.send c0, ()⟩], false, false, false⟩
       (.send c2) ())
     (LazyDriver.hear ⟨k₂ c2, ⟨seed, [], none⟩,
-      [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
-        (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
+      [⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩],
       [], [], [] ++ [⟨.send c0, ()⟩], false, false, false⟩ (.send c2) ())
     s cch Ev ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl
     (Nat.le_of_ble_eq_true rfl) hs hfresh (Or.inr hM3)

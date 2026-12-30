@@ -87,14 +87,13 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
     have := hvalid.zk.2
     simp only [Zk.minVariables] at this
     omega
-  have hshape : RowShaped (2 ^ laneBits) (2 ^ laneBits)
-      (stackWordFast (n + 2) r (L.table data masks).toArray) :=
-    LeanPcs.Complete.rowShaped_word0 (shape := ⟨n + 2, r⟩) hvalid.zk.1 (L.table data masks)
+  have hshape : WellShaped (2 ^ laneBits) (stackWordFast (n + 2) r (L.table data masks).toArray) :=
+    LeanPcs.Complete.wellShaped_word0 (shape := ⟨n + 2, r⟩) hvalid.zk.1 (L.table data masks)
   have hlen : ∀ x, (leafBytesOf ⟨zkHeight n r,
       stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩ x).length = 512 := by
     intro x
     show ((stackWordFast (n + 2) r (L.table data masks).toArray x).flatMap K.toBytes).length = 512
-    rw [length_flatMap_toBytes, hshape.wellShaped x]
+    rw [length_flatMap_toBytes, hshape x]
     rfl
   have hclash : ∀ x < 2 ^ zkHeight n r, ∀ x' < 2 ^ zkHeight n r,
       leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩ x =
@@ -136,7 +135,7 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
   rw [hzl] at hz
   rcases lazyWalkStop grindTries (fun _ ↦ (0, [])) 0 Spec.Verifier.Whir.initialFold
       ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
-      (2 ^ laneBits) (⟨n + 2, r⟩ : Shape).lanes 512 hshape hlen (by norm_num) hclash
+      (2 ^ laneBits) 512 hshape hlen (by norm_num) hclash
       (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (L.point p).toList (L.value data p))
       (proveWhir (first' :: rest') (n + 2) (L.table data masks).toArray (L.point p).toList) 0
       Spec.Verifier.Whir.initialFold ⟨seed, [], none⟩ [] [] [] [] σ c (by simp [challengesOf])
@@ -155,11 +154,9 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
       have hπσ : PermExt σ π := (hπ.mono he').mono he
       have hrun' := hrun H π (hH.mono hc') (hπ.mono he')
       have hroots : vRoots ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray,
-          levels⟩ (2 ^ laneBits) (⟨n + 2, r⟩ : Shape).lanes [] =
-          [(plantedRoot n r levels, levelHeight (n + 2) first'.whir, (⟨n + 2, r⟩ : Shape).lanes,
-            (⟨n + 2, r⟩ : Shape).lanes)] := by
-        show [(plantedRoot n r levels, zkHeight n r, (⟨n + 2, r⟩ : Shape).lanes,
-          (⟨n + 2, r⟩ : Shape).lanes)] = _
+          levels⟩ (2 ^ laneBits) [] =
+          [(plantedRoot n r levels, levelHeight (n + 2) first'.whir, (⟨n + 2, r⟩ : Shape).lanes)] := by
+        show [(plantedRoot n r levels, zkHeight n r, (⟨n + 2, r⟩ : Shape).lanes)] = _
         rw [hzh]
       rw [hroots, ← hseed π hπσ] at hrun'
       refine ⟨a, ?_, hQ⟩

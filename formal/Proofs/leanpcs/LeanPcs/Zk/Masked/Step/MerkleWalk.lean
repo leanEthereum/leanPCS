@@ -167,7 +167,7 @@ theorem interp_driveLazy_done (c : Rpm.Free (Move Word) Move.Answer α) (d : Laz
 
 /-- A scalar sent at a program that reads: absorbed. -/
 theorem driveLazy_send (x : E) (k' : E → VerifierProgram A) (sp : Sponge)
-    (trees : List (Tree × ℕ)) (front back : Bytes) (heard : History) :
+    (trees : List Tree) (front back : Bytes) (heard : History) :
     (driveLazy lazyOps fuel fallback (.send x)).run
         ⟨.read k', sp, trees, front, back, heard, false, false, false⟩ =
       (Compile.absorb lazyOps.perm sp x dsObserve >>= fun sponge ↦
@@ -176,7 +176,7 @@ theorem driveLazy_send (x : E) (k' : E → VerifierProgram A) (sp : Sponge)
         OracleComp LSpec (Move.Answer (Move.send x : Move Word) × LazyDriver A)) := rfl
 
 /-- A challenge asked at a program that samples: squeezed. -/
-theorem driveLazy_sample (k' : E → VerifierProgram A) (sp : Sponge) (trees : List (Tree × ℕ))
+theorem driveLazy_sample (k' : E → VerifierProgram A) (sp : Sponge) (trees : List Tree)
     (front back : Bytes) (heard : History) :
     (driveLazy lazyOps fuel fallback .sample).run
         ⟨.sample k', sp, trees, front, back, heard, false, false, false⟩ =
@@ -188,7 +188,7 @@ theorem driveLazy_sample (k' : E → VerifierProgram A) (sp : Sponge) (trees : L
 /-- A proof of work at a program that asks one: the nonce searched and absorbed, or the run
 failed. -/
 theorem driveLazy_grind (bits : ℕ) (k' : VerifierProgram A) (sp : Sponge)
-    (trees : List (Tree × ℕ)) (front back : Bytes) (heard : History) :
+    (trees : List Tree) (front back : Bytes) (heard : History) :
     (driveLazy lazyOps fuel fallback .grind).run
         ⟨.grind bits k', sp, trees, front, back, heard, false, false, false⟩ =
       (findNonceBelow lazyOps.perm bits sp fuel >>= fun r ↦ match r with
@@ -200,21 +200,21 @@ theorem driveLazy_grind (bits : ℕ) (k' : VerifierProgram A) (sp : Sponge)
         OracleComp LSpec (Move.Answer (Move.grind : Move Word) × LazyDriver A)) := rfl
 
 /-- A matrix committed at a program that reads a commitment: its tree built, its root absorbed. -/
-theorem driveLazy_commit (word : Word) (height width row : ℕ) (k' : VerifierProgram A)
-    (sp : Sponge) (trees : List (Tree × ℕ)) (front back : Bytes) (heard : History) :
+theorem driveLazy_commit (word : Word) (height width : ℕ) (k' : VerifierProgram A)
+    (sp : Sponge) (trees : List Tree) (front back : Bytes) (heard : History) :
     (driveLazy lazyOps fuel fallback (.commit word)).run
-        ⟨.commit height width row k', sp, trees, front, back, heard, false, false, false⟩ =
+        ⟨.commit height width k', sp, trees, front, back, heard, false, false, false⟩ =
       (Prover.buildTreeH lazyOps.hash height word >>= fun tree ↦
         Compile.absorb lazyOps.perm sp (rootScalars tree.root).1 dsObserve >>= fun sp0 ↦
         Compile.absorb lazyOps.perm sp0 (rootScalars tree.root).2 dsObserve >>= fun sp1 ↦
-        pure ((), LazyDriver.hear ⟨k', sp1, trees ++ [(tree, row)],
+        pure ((), LazyDriver.hear ⟨k', sp1, trees ++ [tree],
           front ++ ((rootScalars tree.root).1.toBytes ++ (rootScalars tree.root).2.toBytes), back,
           heard, false, false, false⟩ (.commit word) ()) :
         OracleComp LSpec (Move.Answer (Move.commit word) × LazyDriver A)) := rfl
 
 /-- An opening of a missing commitment stops the script's moves from counting. -/
 theorem driveLazy_query_none (i : ℕ) (ps : List ℕ) (k' : List (List K) → VerifierProgram A)
-    (sp : Sponge) (trees : List (Tree × ℕ)) (front back : Bytes) (heard : History)
+    (sp : Sponge) (trees : List Tree) (front back : Bytes) (heard : History)
     (h : trees[i]? = none) :
     (driveLazy lazyOps fuel fallback .query).run
         ⟨.query i ps k', sp, trees, front, back, heard, false, false, false⟩ =
@@ -226,8 +226,8 @@ theorem driveLazy_query_none (i : ℕ) (ps : List ℕ) (k' : List (List K) → V
 
 /-- An opening asked at a program that opens: the positions named, the rows awaited. -/
 theorem driveLazy_query_some (i : ℕ) (ps : List ℕ) (k' : List (List K) → VerifierProgram A)
-    (sp : Sponge) (trees : List (Tree × ℕ)) (front back : Bytes) (heard : History) (tree : Tree)
-    (row : ℕ) (h : trees[i]? = some (tree, row)) :
+    (sp : Sponge) (trees : List Tree) (front back : Bytes) (heard : History) (tree : Tree)
+    (h : trees[i]? = some tree) :
     (driveLazy lazyOps fuel fallback .query).run
         ⟨.query i ps k', sp, trees, front, back, heard, false, false, false⟩ =
       (pure ((i, ps.map (· % 2 ^ tree.height)), ⟨.query i ps k', sp,
@@ -241,8 +241,8 @@ theorem driveLazy_query_some (i : ℕ) (ps : List ℕ) (k' : List (List K) → V
 opening's bytes kept. -/
 theorem driveLazy_rows (opened : List (List K)) (i : ℕ) (ps : List ℕ)
     (k' : List (List K) → VerifierProgram A) (sp : Sponge)
-    (trees : List (Tree × ℕ)) (front back : Bytes) (heard : History) (tree : Tree) (row : ℕ)
-    (h : trees[i]? = some (tree, row)) :
+    (trees : List Tree) (front back : Bytes) (heard : History) (tree : Tree)
+    (h : trees[i]? = some tree) :
     (driveLazy lazyOps fuel fallback (.rows opened)).run
         ⟨.query i ps k', sp, trees, front, back, heard, true, false, false⟩ =
       ((if i = 0 then
@@ -251,7 +251,7 @@ theorem driveLazy_rows (opened : List (List K)) (i : ℕ) (ps : List ℕ)
         else pure ()) >>=
         fun _ ↦ pure ((), LazyDriver.hear ⟨k' opened, sp, trees, front,
           Tree.openingBytes { tree with word := fun x ↦
-            ((((ps.map (· % 2 ^ tree.height)).zip opened).lookup x).getD []) } row ps ++
+            ((((ps.map (· % 2 ^ tree.height)).zip opened).lookup x).getD []) } ps ++
               back, heard, false, false, false⟩ (.rows opened) ()) :
         OracleComp LSpec (Move.Answer (Move.rows opened : Move Word) × LazyDriver A)) := by
   by_cases hi : i = 0
@@ -293,20 +293,20 @@ the real cache and in the log, if the script `S` follows the program `P` until i
 run of `S` against `P` and the Merkle-lazy run of `S`'s moves from `P` give the same proof, the
 caches staying related; or the log turns bad. -/
 def WalkAt (fuel : ℕ) (fallback : History → ℕ × List ℕ) {A B : Type} (S : Script B)
-    (T : Tree × ℕ) (P : VerifierProgram A) : Prop :=
-  ∀ (sp : Sponge) (rest : List (Tree × ℕ)) (front back : Bytes) (heard : History),
-    WeakFollows S P ((T :: rest).map fun t ↦ (t.1.height, t.1.word)) →
+    (T : Tree) (P : VerifierProgram A) : Prop :=
+  ∀ (sp : Sponge) (rest : List Tree) (front back : Bytes) (heard : History),
+    WeakFollows S P ((T :: rest).map fun t ↦ (t.height, t.word)) →
     Coupled [] (runFromH lazyOps.hash lazyOps.perm fuel P (some S) sp (T :: rest))
-      (((S.moves id ((T :: rest).map (·.1.word))).interp
+      (((S.moves id ((T :: rest).map (·.word))).interp
         (driveLazy lazyOps fuel fallback)).run
         ⟨P, sp, eraseTrees T rest, front, back, heard, false, false, false⟩)
-      (fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 T.1)
+      (fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 T)
       fun r res c s ↦ CacheRel [] c s ∧
         res.2.proof = r.map fun bytes ↦ front ++ bytes ++ back
 
 /-- The walk at every program. -/
 def WalkFrom (fuel : ℕ) (fallback : History → ℕ × List ℕ) (A : Type) {B : Type} (S : Script B)
-    (T : Tree × ℕ) : Prop :=
+    (T : Tree) : Prop :=
   ∀ P : VerifierProgram A, WalkAt fuel fallback S T P
 
 section Walk
@@ -324,11 +324,11 @@ theorem Coupled.stopped (c : Rpm.Free (Move Word) Move.Answer B) (d : LazyDriver
   exact Coupled.pure_pure fun c s h ↦ ⟨h, rfl, rfl⟩
 
 /-- The walk at a program that has ended: both runs stop, the real one with the empty rest. -/
-theorem walkAt_ended {S : Script B} {T : Tree × ℕ} {P : VerifierProgram A}
+theorem walkAt_ended {S : Script B} {T : Tree} {P : VerifierProgram A}
     (hP : (∃ a, P = .ret a) ∨ P = .fail) : WalkAt fuel fallback S T P := by
   intro sp rest front back heard _
   obtain ⟨a, d', hrun, hproof⟩ := interp_driveLazy_done fuel fallback
-    (S.moves id ((T :: rest).map (·.1.word)))
+    (S.moves id ((T :: rest).map (·.word)))
     (⟨P, sp, eraseTrees T rest, front, back, heard, false, false, false⟩ : LazyDriver A) hP
   rw [hrun]
   have hreal : runFromH lazyOps.hash lazyOps.perm fuel P (some S) sp (T :: rest) =
@@ -340,7 +340,7 @@ theorem walkAt_ended {S : Script B} {T : Tree × ℕ} {P : VerifierProgram A}
   simp [LazyDriver.proof]
 
 /-- The walk at a program the script never follows. -/
-theorem walkAt_never {S : Script B} {T : Tree × ℕ} {P : VerifierProgram A}
+theorem walkAt_never {S : Script B} {T : Tree} {P : VerifierProgram A}
     (h : ∀ cs, ¬WeakFollows S P cs) : WalkAt fuel fallback S T P :=
   fun _ _ _ _ _ hF ↦ absurd hF (h _)
 
@@ -369,36 +369,36 @@ theorem walk_opened {X : OracleComp LSpec (Option Bytes)} {Y : OracleComp LSpec 
     simp [Option.map_map, Function.comp_def, List.append_assoc]⟩
 
 /-- **A scalar sent**, at a program that reads: absorbed on both sides, then the walk. -/
-theorem walkAt_send {x : E} {k : Script B} {T : Tree × ℕ} (ih : WalkFrom fuel fallback A k T)
+theorem walkAt_send {x : E} {k : Script B} {T : Tree} (ih : WalkFrom fuel fallback A k T)
     (k' : E → VerifierProgram A) : WalkAt fuel fallback (.send x k) T (.read k') := by
   intro sp rest front back heard hF
   simp only [WeakFollows] at hF
   simp only [runFromH, Script.msgOf, Script.afterSend, Script.moves, Rpm.Free.interp,
     StateT.run_bind, driveLazy_send, bind_assoc, pure_bind]
-  refine Coupled.bindZ (isZ_absorb _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+  refine Coupled.bindZ (isZ_absorb _ _ _) (I := fun c l ↦ TreesOK c l T) TreesOK.mono
     fun sponge ↦ ?_
   exact walk_sent front back _ (ih (k' x) sponge rest (front ++ x.toBytes) back _ hF)
 
 /-- **A challenge asked**, at a program that samples: squeezed on both sides, then the walk. -/
-theorem walkAt_sample {k : E → Script B} {T : Tree × ℕ}
+theorem walkAt_sample {k : E → Script B} {T : Tree}
     (ih : ∀ c, WalkFrom fuel fallback A (k c) T) (k' : E → VerifierProgram A) :
     WalkAt fuel fallback (.sample k) T (.sample k') := by
   intro sp rest front back heard hF
   simp only [WeakFollows] at hF
   simp only [runFromH, Script.afterSample, Script.moves, Rpm.Free.interp,
     StateT.run_bind, driveLazy_sample, bind_assoc, pure_bind]
-  exact Coupled.bindZ (isZ_squeeze _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+  exact Coupled.bindZ (isZ_squeeze _) (I := fun c l ↦ TreesOK c l T) TreesOK.mono
     fun p ↦ ih p.1 (k' p.1) p.2 rest front back _ (hF p.1)
 
 /-- **A proof of work**, at a program that asks one: the same search on both sides; a nonce found
 is absorbed on both sides, then the walk; none found stops both runs. -/
-theorem walkAt_grind {k : Script B} {T : Tree × ℕ} (ih : WalkFrom fuel fallback A k T)
+theorem walkAt_grind {k : Script B} {T : Tree} (ih : WalkFrom fuel fallback A k T)
     (bits : ℕ) (k' : VerifierProgram A) : WalkAt fuel fallback (.grind k) T (.grind bits k') := by
   intro sp rest front back heard hF
   simp only [WeakFollows] at hF
   simp only [runFromH, Script.afterGrind, Script.moves, Rpm.Free.interp,
     StateT.run_bind, driveLazy_grind, bind_assoc]
-  refine Coupled.bindZ (isZ_findNonceBelow _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+  refine Coupled.bindZ (isZ_findNonceBelow _ _ _) (I := fun c l ↦ TreesOK c l T) TreesOK.mono
     fun r ↦ ?_
   cases r with
   | none =>
@@ -407,25 +407,25 @@ theorem walkAt_grind {k : Script B} {T : Tree × ℕ} (ih : WalkFrom fuel fallba
       fun r res c s h ↦ ⟨h.1.1, by rw [h.2.2, h.2.1]; rfl⟩
   | some n =>
     simp only [bind_assoc, pure_bind]
-    refine Coupled.bindZ (isZ_absorbNonce _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+    refine Coupled.bindZ (isZ_absorbNonce _ _) (I := fun c l ↦ TreesOK c l T) TreesOK.mono
       fun p ↦ ?_
     exact walk_sent front back _ (ih k' p.2 rest (front ++ n.toBytes) back _ hF)
 
 /-- **A matrix committed**, at a program that reads a commitment: the same tree built and the same
 root absorbed on both sides, then the walk with the new tree appended. -/
-theorem walkAt_commit {word : Word} {k : Script B} {T : Tree × ℕ}
-    (ih : WalkFrom fuel fallback A k T) (height width row : ℕ) (k' : VerifierProgram A) :
-    WalkAt fuel fallback (.commit word k) T (.commit height width row k') := by
+theorem walkAt_commit {word : Word} {k : Script B} {T : Tree}
+    (ih : WalkFrom fuel fallback A k T) (height width : ℕ) (k' : VerifierProgram A) :
+    WalkAt fuel fallback (.commit word k) T (.commit height width k') := by
   intro sp rest front back heard hF
   simp only [WeakFollows] at hF
   simp only [runFromH, Script.wordOf, Script.afterCommit, Script.moves,
     Rpm.Free.interp, StateT.run_bind, driveLazy_commit, bind_assoc, pure_bind, id_eq,
     buildTreeH_eq, map_eq_bind_pure_comp]
-  refine Coupled.bindZ (isZ_treeLevels height word) (I := fun c l ↦ TreesOK c l T.1)
+  refine Coupled.bindZ (isZ_treeLevels height word) (I := fun c l ↦ TreesOK c l T)
     TreesOK.mono fun levels ↦ ?_
-  refine Coupled.bindZ (isZ_absorb _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+  refine Coupled.bindZ (isZ_absorb _ _ _) (I := fun c l ↦ TreesOK c l T) TreesOK.mono
     fun sp0 ↦ Coupled.bindZ (isZ_absorb _ _ _) TreesOK.mono fun sp1 ↦ ?_
-  have ih' := ih k' sp1 (rest ++ [(⟨height, word, levels⟩, row)])
+  have ih' := ih k' sp1 (rest ++ [⟨height, word, levels⟩])
     (front ++ ((rootScalars (Tree.root ⟨height, word, levels⟩)).1.toBytes ++
       (rootScalars (Tree.root ⟨height, word, levels⟩)).2.toBytes)) back
     (heard ++ [⟨.commit word, ()⟩]) (by simpa using hF)
@@ -434,24 +434,24 @@ theorem walkAt_commit {word : Word} {k : Script B} {T : Tree × ℕ}
   exact walk_sent front back _ ih'
 
 /-- The commitments of the Merkle-lazy run: where the real run has one, it has one with the same
-height, levels and row. -/
-theorem eraseTrees_getElem? {T : Tree × ℕ} {rest : List (Tree × ℕ)} {i : ℕ} {tree : Tree}
-    {row : ℕ} (hc : (T :: rest)[i]? = some (tree, row)) :
-    ∃ tl : Tree, (eraseTrees T rest)[i]? = some (tl, row) ∧
+height and levels. -/
+theorem eraseTrees_getElem? {T : Tree} {rest : List Tree} {i : ℕ} {tree : Tree}
+    (hc : (T :: rest)[i]? = some tree) :
+    ∃ tl : Tree, (eraseTrees T rest)[i]? = some tl ∧
       tl.height = tree.height ∧ tl.levels = tree.levels := by
   cases i with
   | zero =>
     simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
-    subst hc
+    subst T
     exact ⟨⟨tree.height, fun _ ↦ [], tree.levels⟩, by simp [eraseTrees], rfl, rfl⟩
   | succ i => exact ⟨tree, by simpa [eraseTrees] using hc, rfl, rfl⟩
 
 /-- The opening of a tree is that of the tree holding only its opened rows. -/
-theorem openingBytes_opened (tree : Tree) (row : ℕ) (ps : List ℕ) :
-    Tree.openingBytes tree row ps = Tree.openingBytes
+theorem openingBytes_opened (tree : Tree) (ps : List ℕ) :
+    Tree.openingBytes tree ps = Tree.openingBytes
       { tree with word := fun x ↦ ((((ps.map (· % 2 ^ tree.height)).zip
-        (ps.map fun x ↦ tree.word (x % 2 ^ tree.height))).lookup x).getD []) } row ps := by
-  refine openingBytes_congr tree.height tree.levels tree.word _ row ps fun q hq ↦ ?_
+        (ps.map fun x ↦ tree.word (x % 2 ^ tree.height))).lookup x).getD []) } ps := by
+  refine openingBytes_congr tree.height tree.levels tree.word _ ps fun q hq ↦ ?_
   rw [show ps.map (fun x ↦ tree.word (x % 2 ^ tree.height)) =
       (ps.map (· % 2 ^ tree.height)).map tree.word from (List.map_map ..).symm,
     lookup_zip_map tree.word (ps.map (· % 2 ^ tree.height)) (q % 2 ^ tree.height)
@@ -461,23 +461,23 @@ theorem openingBytes_opened (tree : Tree) (row : ℕ) (ps : List ℕ) :
 /-- **An opening of an existing commitment**, at a program that opens it: the real run sends the
 opened rows; the Merkle-lazy run names the positions, then hears the rows, programming `H` at their
 leaves if the tree is the planted one; then the walk. -/
-theorem walkAt_query_some {k : List (List K) → Script B} {T : Tree × ℕ}
+theorem walkAt_query_some {k : List (List K) → Script B} {T : Tree}
     (ih : ∀ rows, WalkFrom fuel fallback A (k rows) T) (i : ℕ) (ps : List ℕ)
-    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (rest : List (Tree × ℕ))
-    (front back : Bytes) (heard : History) (tree : Tree) (row : ℕ)
-    (hc : (T :: rest)[i]? = some (tree, row))
+    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (rest : List Tree)
+    (front back : Bytes) (heard : History) (tree : Tree)
+    (hc : (T :: rest)[i]? = some tree)
     (hF : WeakFollows (.query k) (.query i ps k')
-      ((T :: rest).map fun t ↦ (t.1.height, t.1.word))) :
+      ((T :: rest).map fun t ↦ (t.height, t.word))) :
     Coupled [] (runFromH lazyOps.hash lazyOps.perm fuel (.query i ps k') (some (.query k)) sp
         (T :: rest))
-      ((((Script.query k).moves id ((T :: rest).map (·.1.word))).interp
+      ((((Script.query k).moves id ((T :: rest).map (·.word))).interp
         (driveLazy lazyOps fuel fallback)).run
         ⟨.query i ps k', sp, eraseTrees T rest, front, back, heard, false, false, false⟩)
-      (fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 T.1)
+      (fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 T)
       fun r res c s ↦ CacheRel [] c s ∧
         res.2.proof = r.map fun bytes ↦ front ++ bytes ++ back := by
   simp only [WeakFollows] at hF
-  have hword : ((T :: rest).map (·.1.word)).getD i (fun _ ↦ []) = tree.word := by
+  have hword : ((T :: rest).map (·.word)).getD i (fun _ ↦ []) = tree.word := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_map, hc]
     rfl
   have hF' := hF (tree.height, tree.word) (by rw [List.getElem?_map, hc]; rfl)
@@ -486,15 +486,15 @@ theorem walkAt_query_some {k : List (List K) → Script B} {T : Tree × ℕ}
   obtain ⟨tl, hl, hth, htl⟩ := eraseTrees_getElem? hc
   simp only [runFromH, hc, Script.afterQuery, Script.moves]
   rw [Rpm.Free.interp_query, StateT.run_bind,
-    driveLazy_query_some _ _ _ _ _ _ _ _ _ _ _ _ hl, pure_bind]
+    driveLazy_query_some _ _ _ _ _ _ _ _ _ _ _ hl, pure_bind]
   simp only [hword, hth]
   rw [Rpm.Free.interp_query, StateT.run_bind,
-    driveLazy_rows _ _ _ _ _ _ _ _ _ _ _ _ _ hl, bind_assoc]
+    driveLazy_rows _ _ _ _ _ _ _ _ _ _ _ _ hl, bind_assoc]
   simp only [hword, hth, htl]
   by_cases hi : i = 0
   · subst hi
     simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
-    obtain rfl : T = (tree, row) := hc
+    obtain rfl : tree = T := hc.symm
     have hprog := Coupled.programLeaves tree (ps.map (· % 2 ^ tree.height)) fun x hx ↦ by
       obtain ⟨q, -, rfl⟩ := List.mem_map.mp hx
       exact Nat.mod_lt _ (by positivity)
@@ -503,22 +503,22 @@ theorem walkAt_query_some {k : List (List K) → Script B} {T : Tree × ℕ}
       (mid := fun _ c s ↦ CacheRel [] c s ∧ TreesOK c s.2 tree) hprog (fun _ ↦ ?_)
       fun _ ↦ badKeeps (List.Sublist.refl _) _
     simp only [pure_bind, hrows]
-    exact walk_opened front back (openingBytes_opened tree row ps)
+    exact walk_opened front back (openingBytes_opened tree ps)
       (ih _ (k' _) sp rest front _ _ hF')
   · simp only [hi, ite_false, pure_bind, hrows]
-    exact walk_opened front back (openingBytes_opened tree row ps)
+    exact walk_opened front back (openingBytes_opened tree ps)
       (ih _ (k' _) sp rest front _ _ hF')
 
 /-- **An opening**, at a program that opens: of a missing commitment, both runs stop; of an
 existing one, `walkAt_query_some`. -/
-theorem walkAt_query {k : List (List K) → Script B} {T : Tree × ℕ}
+theorem walkAt_query {k : List (List K) → Script B} {T : Tree}
     (ih : ∀ rows, WalkFrom fuel fallback A (k rows) T) (i : ℕ) (ps : List ℕ)
     (k' : List (List K) → VerifierProgram A) :
     WalkAt fuel fallback (.query k) T (.query i ps k') := by
   intro sp rest front back heard hF
   cases hc : (T :: rest)[i]? with
   | some tr =>
-    exact walkAt_query_some fuel fallback ih i ps k' sp rest front back heard tr.1 tr.2 hc hF
+    exact walkAt_query_some fuel fallback ih i ps k' sp rest front back heard tr hc hF
   | none =>
     have hl : (eraseTrees T rest)[i]? = none := by
       cases i with
@@ -536,15 +536,15 @@ real cache and in the log, the real run of the script against the program and th
 of the script's moves, from the same program, sponge and trees, give the same proof, and the caches
 stay related; or the log turns bad. By induction on the script: at each move, the program has
 ended (`walkAt_ended`), takes the same step (`walkAt_send`, …), or is never followed. -/
-theorem Coupled.walk (S : Script B) (T : Tree × ℕ) :
-    ∀ (P : VerifierProgram A) (sp : Sponge) (rest : List (Tree × ℕ)) (front back : Bytes)
+theorem Coupled.walk (S : Script B) (T : Tree) :
+    ∀ (P : VerifierProgram A) (sp : Sponge) (rest : List Tree) (front back : Bytes)
       (heard : History),
-      WeakFollows S P ((T :: rest).map fun t ↦ (t.1.height, t.1.word)) →
+      WeakFollows S P ((T :: rest).map fun t ↦ (t.height, t.word)) →
       Coupled [] (runFromH lazyOps.hash lazyOps.perm fuel P (some S) sp (T :: rest))
-        (((S.moves id ((T :: rest).map (·.1.word))).interp
+        (((S.moves id ((T :: rest).map (·.word))).interp
           (driveLazy lazyOps fuel fallback)).run
           ⟨P, sp, eraseTrees T rest, front, back, heard, false, false, false⟩)
-        (fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 T.1)
+        (fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 T)
         fun r res c s ↦ CacheRel [] c s ∧
           res.2.proof = r.map fun bytes ↦ front ++ bytes ++ back := by
   induction S with
@@ -580,7 +580,7 @@ theorem Coupled.walk (S : Script B) (T : Tree × ℕ) :
     cases P <;> first
       | exact walkAt_ended fuel fallback (.inl ⟨_, rfl⟩)
       | exact walkAt_ended fuel fallback (.inr rfl)
-      | exact walkAt_commit fuel fallback ih _ _ _ _
+      | exact walkAt_commit fuel fallback ih _ _ _
       | exact walkAt_never fuel fallback (by simp [WeakFollows])
   | query k ih =>
     intro P

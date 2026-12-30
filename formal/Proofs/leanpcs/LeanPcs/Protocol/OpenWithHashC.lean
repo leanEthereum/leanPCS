@@ -18,7 +18,7 @@ a completion applied to each leaf before it is hashed, its pieces named by `open
 (the leaves, `readLeavesC`):
 
 * `openWithHashC_some`: in `Option`, a missing answer stopping it, one opening per position, in
-  order, a function of the position, its leaf the completion of the zeros then the row, each
+  order, a function of the position, its leaf the completion of the `width` words read, each
   passing `Merkle.openOne` at its position and at its leaf's width; and what is left is a prefix
   of the bytes;
 * `openWithHashC_natural`: a monad morphism commutes with it;
@@ -37,16 +37,15 @@ open _root_.Spec.Field
 
 /-- Open a commitment at `positions` from the back of the proof's bytes, in the tree of digests of
 `w` words, as the statement's `openWith` does, with `complete q` applied to the leaf at the
-position `q`, the zeros then its row, before it is hashed: the openings hold the completed
+position `q`, the `width` words read, before it is hashed: the openings hold the completed
 leaves. -/
 def openWithHashC {m : Type → Type} [Monad m] {w : ℕ} (H : Bytes → m (Digest w)) (root : Digest w)
-    (height width row : ℕ) (complete : ℕ → List K → List K) (positions : List ℕ)
+    (height width : ℕ) (complete : ℕ → List K → List K) (positions : List ℕ)
     (bytes : Bytes) : m (Option (List (Merkle.Opening w) × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
   let leaves? := distinct.foldlM (m := Option) (init := (([] : List (ℕ × List K)), bytes))
     fun (acc, bytes) q ↦
-    (takeRowBack row bytes).map fun (words, bytes) ↦
-      (acc ++ [(q, complete q (List.replicate (width - row) 0 ++ words))], bytes)
+    (takeRowBack width bytes).map fun (words, bytes) ↦ (acc ++ [(q, complete q words)], bytes)
   match leaves? with
   | none => pure none
   | some (leaves, bytes) => do
@@ -61,21 +60,19 @@ def openWithHashC {m : Type → Type} [Monad m] {w : ℕ} (H : Bytes → m (Dige
       else pure none
 
 /-- The completed leaves an opening reads at the positions `qs`, after the leaves `acc`: each the
-completion of `width - row` zeros then `row` words; and the bytes left. -/
-def readLeavesC (width row : ℕ) (complete : ℕ → List K → List K) (qs : List ℕ)
+completion of the `width` words read; and the bytes left. -/
+def readLeavesC (width : ℕ) (complete : ℕ → List K → List K) (qs : List ℕ)
     (acc : List (ℕ × List K)) (bytes : Bytes) : Option (List (ℕ × List K) × Bytes) :=
   qs.foldlM (m := Option) (init := (acc, bytes)) fun (acc, bytes) q ↦
-    (takeRowBack row bytes).map fun (words, bytes) ↦
-      (acc ++ [(q, complete q (List.replicate (width - row) 0 ++ words))], bytes)
+    (takeRowBack width bytes).map fun (words, bytes) ↦ (acc ++ [(q, complete q words)], bytes)
 
-/-- The completed leaves read are one per position, in order, each the completion of the zeros
-then a row of `row` words. -/
-theorem readLeavesC_eq_some {width row : ℕ} {complete : ℕ → List K → List K} :
+/-- The completed leaves read are one per position, in order, each the completion of `width`
+words. -/
+theorem readLeavesC_eq_some {width : ℕ} {complete : ℕ → List K → List K} :
     ∀ (qs : List ℕ) {acc leaves : List (ℕ × List K)} {bytes rest : Bytes},
-      readLeavesC width row complete qs acc bytes = some (leaves, rest) →
+      readLeavesC width complete qs acc bytes = some (leaves, rest) →
       ∃ new : List (ℕ × List K), leaves = acc ++ new ∧ new.map (·.1) = qs ∧
-        (∀ p ∈ new, ∃ words : List K, words.length = row ∧
-          p.2 = complete p.1 (List.replicate (width - row) 0 ++ words)) ∧
+        (∀ p ∈ new, ∃ words : List K, words.length = width ∧ p.2 = complete p.1 words) ∧
         ∃ pre : Bytes, bytes = rest ++ pre
   | [], acc, leaves, bytes, rest, h => by
     simp only [readLeavesC, List.foldlM_nil, pure, Option.some.injEq, Prod.mk.injEq] at h
@@ -87,7 +84,7 @@ theorem readLeavesC_eq_some {width row : ℕ} {complete : ℕ → List K → Lis
     obtain ⟨_, ⟨⟨words, b0⟩, hw, rfl⟩, h⟩ := h
     obtain ⟨hlen, p0, -, rfl, -⟩ := takeRowBack_eq_some hw
     obtain ⟨new, rfl, hmap, hshape, p1, rfl⟩ := readLeavesC_eq_some qs h
-    refine ⟨(q, complete q (List.replicate (width - row) 0 ++ words)) :: new, by simp,
+    refine ⟨(q, complete q words) :: new, by simp,
       by simp [hmap], ?_, p1 ++ p0, by simp⟩
     intro p hp
     rcases List.mem_cons.mp hp with rfl | hp
@@ -97,9 +94,9 @@ theorem readLeavesC_eq_some {width row : ℕ} {complete : ℕ → List K → Lis
 /-- **`openWithHashC`, its pieces named**: the completed leaves, their digests, the climb, the
 root's check and each position's opening. -/
 theorem openWithHashC_eq {m : Type → Type} [Monad m] {w : ℕ} (H : Bytes → m (Digest w)) (root : Digest w)
-    (height width row : ℕ) (complete : ℕ → List K → List K) (ps : List ℕ) (bytes : Bytes) :
-    openWithHashC H root height width row complete ps bytes =
-      (match readLeavesC width row complete (distinctPositions ps) [] bytes with
+    (height width : ℕ) (complete : ℕ → List K → List K) (ps : List ℕ) (bytes : Bytes) :
+    openWithHashC H root height width complete ps bytes =
+      (match readLeavesC width complete (distinctPositions ps) [] bytes with
       | none => pure none
       | some (leaves, bytes) => do
         let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))
@@ -118,20 +115,20 @@ variable {w : ℕ} (H : Bytes → Option (Digest w))
 
 /-- **An opening with completed leaves read off the bytes, every hash answered.** One opening per
 position, in order, a function of the position; each at one of the positions, its leaf the
-completion of `width - row` zeros then `row` words; each passing `Merkle.openOne` at its position
+completion of `width` words; each passing `Merkle.openOne` at its position
 against the root, at its leaf's width; and what is left is a prefix of the bytes. -/
-theorem openWithHashC_some {root : Digest w} {height width row : ℕ}
+theorem openWithHashC_some {root : Digest w} {height width : ℕ}
     {complete : ℕ → List K → List K} {ps : List ℕ} {bytes : Bytes} {ops : List (Merkle.Opening w)}
     {rest : Bytes}
-    (h : openWithHashC H root height width row complete ps bytes = some (some (ops, rest))) :
+    (h : openWithHashC H root height width complete ps bytes = some (some (ops, rest))) :
     (∃ (leafAt : ℕ → List K) (pathAt : ℕ → List (Digest w)),
         ops = ps.map fun q ↦ ⟨q, leafAt q, pathAt q⟩) ∧
       (∃ post : Bytes, bytes = rest ++ post) ∧
-      ∀ o ∈ ops, o.leafIndex ∈ ps ∧ (∃ words : List K, words.length = row ∧
-          o.leaf = complete o.leafIndex (List.replicate (width - row) 0 ++ words)) ∧
+      ∀ o ∈ ops, o.leafIndex ∈ ps ∧ (∃ words : List K, words.length = width ∧
+          o.leaf = complete o.leafIndex words) ∧
         Merkle.openOne H root height o.leaf.length o.leafIndex o = some true := by
   rw [openWithHashC_eq] at h
-  rcases hl : readLeavesC width row complete (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
+  rcases hl : readLeavesC width complete (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
   · simp [hl, pure] at h
   simp only [hl, bind, Option.bind_eq_some_iff] at h
   obtain ⟨nodes, hnodes, r, hr, h⟩ := h
@@ -175,10 +172,10 @@ variable {w : ℕ} {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [La
 include hpure hbind
 
 /-- **A monad morphism commutes with an opening with completed leaves.** -/
-theorem openWithHashC_natural (root : Digest w) (height width row : ℕ)
+theorem openWithHashC_natural (root : Digest w) (height width : ℕ)
     (complete : ℕ → List K → List K) (ps : List ℕ) (bytes : Bytes) :
-    φ (openWithHashC H root height width row complete ps bytes) =
-      openWithHashC (fun x ↦ φ (H x)) root height width row complete ps bytes := by
+    φ (openWithHashC H root height width complete ps bytes) =
+      openWithHashC (fun x ↦ φ (H x)) root height width complete ps bytes := by
   simp only [openWithHashC_eq]
   split
   · exact hpure _
@@ -203,15 +200,15 @@ include hpure hbind hmono
 
 /-- **A property of computations that `pure` and `bind` keep holds of an opening with completed
 leaves**, its count the hashes': at most one per position for the leaves, each the completion of
-the zeros then a row, and one per position and level for the nodes, each of two digests. -/
-theorem openWithHashC_induction (root : Digest w) (height width row : ℕ)
+`width` words, and one per position and level for the nodes, each of two digests. -/
+theorem openWithHashC_induction (root : Digest w) (height width : ℕ)
     (complete : ℕ → List K → List K) (ps : List ℕ) (bytes : Bytes)
-    (hleaf : ∀ q ∈ ps, ∀ words : List K, words.length = row →
-      P (H ((complete q (List.replicate (width - row) 0 ++ words)).flatMap K.toBytes)) 1)
+    (hleaf : ∀ q ∈ ps, ∀ words : List K, words.length = width →
+      P (H ((complete q words).flatMap K.toBytes)) 1)
     (hnode : ∀ l r : Digest w, P (H (Merkle.digestBytes l ++ Merkle.digestBytes r)) 1) :
-    P (openWithHashC H root height width row complete ps bytes) (ps.length * (1 + height)) := by
+    P (openWithHashC H root height width complete ps bytes) (ps.length * (1 + height)) := by
   rw [openWithHashC_eq]
-  rcases hl : readLeavesC width row complete (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
+  rcases hl : readLeavesC width complete (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
   · exact hmono _ _ _ (Nat.zero_le _) (hpure _)
   · obtain ⟨new, hnew, hpos, hshape, -⟩ := readLeavesC_eq_some _ hl
     rw [List.nil_append] at hnew

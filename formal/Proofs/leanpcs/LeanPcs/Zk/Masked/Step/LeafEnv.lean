@@ -125,7 +125,7 @@ theorem zkHeight_eq {n logInvRate : Nat} (h : L.Valid n logInvRate) :
 theorem treeInv_openDriver {n logInvRate : Nat} (h : L.Valid n logInvRate)
     (levels : Array (Array Digest320)) (p : Vector E n) (value : E) (seed : KeccakState) :
     TreeInv (n - 4 + logInvRate) (openDriver L n logInvRate levels p value seed) :=
-  fun _ ↦ ⟨_, _, rfl, zkHeight_eq h⟩
+  fun _ ↦ ⟨_, rfl, zkHeight_eq h⟩
 
 /-! ## The answers of the environment -/
 
@@ -172,11 +172,11 @@ theorem keeps_gameMove_hiding [ZkLayoutFacts L] (c : EnvChoice L) (hvalid : L.Va
       have hT := hk.of_pure
       rw [hrun]
       refine keeps_pure ⟨hT, fun ps hps x hx ↦ ?_⟩
-      rcases hprop ps hps with rfl | ⟨hstop, -, ps₀, k, tree, row, -, htree, rfl⟩
+      rcases hprop ps hps with rfl | ⟨hstop, -, ps₀, k, tree, -, htree, rfl⟩
       · exact absurd hx List.not_mem_nil
-      · obtain ⟨tree', row', htree', hh⟩ := hT hstop
+      · obtain ⟨tree', htree', hh⟩ := hT hstop
         rw [htree] at htree'
-        obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj htree')
+        obtain rfl := Option.some.inj htree'
         obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
         rw [← hh]
         exact Nat.mod_lt _ (Nat.two_pow_pos _)

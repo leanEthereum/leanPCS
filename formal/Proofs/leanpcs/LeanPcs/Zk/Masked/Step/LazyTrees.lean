@@ -348,9 +348,9 @@ theorem climbLevelsH_pruned (node : ℕ → ℕ → Digest320) :
 
 /-- **`openH` in `Id`**: the leaves, their digests, the climb, the root's check and the leaves in
 query order. -/
-theorem openH_id_eq (root : Digest320) (height width row : ℕ) (ps : List ℕ) (bytes : Bytes) :
-    openH (M := Id) H root height width row ps bytes =
-      match readLeaves width row (distinctPositions ps) [] bytes with
+theorem openH_id_eq (root : Digest320) (height width : ℕ) (ps : List ℕ) (bytes : Bytes) :
+    openH (M := Id) H root height width ps bytes =
+      match readLeaves width (distinctPositions ps) [] bytes with
       | none => none
       | some (leaves, bytes) =>
         match climbLevelsH (M := Id) H height
@@ -364,33 +364,32 @@ theorem openH_id_eq (root : Digest320) (height width row : ℕ) (ps : List ℕ) 
   dsimp only
   split
   · next h =>
-    have h' : readLeaves width row (distinctPositions ps) [] bytes = none := h
+    have h' : readLeaves width (distinctPositions ps) [] bytes = none := h
     rw [h']
     rfl
   · next leaves b h =>
-    have h' : readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b) := h
+    have h' : readLeaves width (distinctPositions ps) [] bytes = some (leaves, b) := h
     rw [h']
     dsimp only
     rw [mapM_id']
     rfl
 
 /-- **The pruned opening of a labelled tree is accepted**, the digests `H`: for a labelling
-consistent along the paths of the positions and leaves of `width - row` zeros then `row` words,
+consistent along the paths of the positions and leaves of `width` words,
 `openH` reads `prunedBytes` and returns the leaves at the positions, with the bytes before
 them. -/
 theorem openH_pruned (node : ℕ → ℕ → Digest320) (leafAt : ℕ → List K) (root : Digest320)
-    (height width row : ℕ) (ps : List ℕ) (rest : Bytes)
-    (hleaf : ∀ q ∈ ps, ∃ words : List K, words.length = row ∧
-      leafAt q = List.replicate (width - row) 0 ++ words)
+    (height width : ℕ) (ps : List ℕ) (rest : Bytes)
+    (hleaf : ∀ q ∈ ps, (leafAt q).length = width)
     (h0 : ∀ q ∈ ps, node 0 q = hashLeafH H (leafAt q))
     (hnode : ∀ k < height, ∀ q ∈ ps, node (k + 1) (q / 2 ^ (k + 1)) =
       hashPairH H (node k (2 * (q / 2 ^ (k + 1)))) (node k (2 * (q / 2 ^ (k + 1)) + 1)))
     (hroot : ∀ q ∈ ps, node height (q / 2 ^ height) = root) :
-    openH (M := Id) H root height width row ps (rest ++ prunedBytes node leafAt height row ps) =
+    openH (M := Id) H root height width ps (rest ++ prunedBytes node leafAt height ps) =
       some (ps.map leafAt, rest) := by
   have hasc := distinctPositions_pairwise ps
   have hmem {q : ℕ} : q ∈ distinctPositions ps ↔ q ∈ ps := mem_distinctPositions
-  have hleaves := readLeaves_pruned (width := width) (row := row) leafAt (distinctPositions ps) []
+  have hleaves := readLeaves_pruned (width := width) leafAt (distinctPositions ps) []
     (rest ++ (prunedSiblings node 0 height (distinctPositions ps)).reverse.flatten)
     fun q hq ↦ hleaf q (hmem.mp hq)
   have hnodes : (([] : List (ℕ × List K)) ++ (distinctPositions ps).map fun q ↦ (q, leafAt q)).map
@@ -427,7 +426,7 @@ theorem openH_pruned (node : ℕ → ℕ → Digest320) (leafAt : ℕ → List K
 opened leaves and of the tree's nodes: under the tree's root, at positions that are leaves,
 `openH` reads `Tree.openingBytes` from the back and returns the rows at the positions, in query
 order, with the bytes before them. -/
-theorem openH_openingBytes (t : Tree) {width row : ℕ} (hw : RowShaped width row t.word)
+theorem openH_openingBytes (t : Tree) {width : ℕ} (hw : WellShaped width t.word)
     (ps : List ℕ) (hps : ∀ q ∈ ps, q < 2 ^ t.height)
     (hleaf : ∀ q ∈ ps, H ((t.word q).flatMap K.toBytes) = (t.levels.getD 0 #[]).getD q default)
     (hnode : ∀ l < t.height, ∀ j < 2 ^ (t.height - l - 1),
@@ -435,12 +434,12 @@ theorem openH_openingBytes (t : Tree) {width row : ℕ} (hw : RowShaped width ro
         digestBytes ((t.levels.getD l #[]).getD (2 * j + 1) default)) =
           (t.levels.getD (l + 1) #[]).getD j default)
     (rest : Bytes) :
-    openH (M := Id) H t.root t.height width row ps (rest ++ t.openingBytes row ps) =
+    openH (M := Id) H t.root t.height width ps (rest ++ t.openingBytes ps) =
       some (ps.map fun q ↦ t.word (q % 2 ^ t.height), rest) := by
   rw [Spec.LeanPcs.Prover.Tree.openingBytes_eq]
   refine openH_pruned H (fun l i ↦ (t.levels.getD l #[]).getD i default)
-    (fun q ↦ t.word (q % 2 ^ t.height)) _ t.height width row ps rest
-    (fun q _ ↦ hw.leaf _) (fun q hq ↦ ?_) (fun k hk q hq ↦ ?_) (fun q hq ↦ ?_)
+    (fun q ↦ t.word (q % 2 ^ t.height)) _ t.height width ps rest
+    (fun q _ ↦ hw _) (fun q hq ↦ ?_) (fun k hk q hq ↦ ?_) (fun q hq ↦ ?_)
   · have hq2 := hps q hq
     simp only [Nat.mod_eq_of_lt hq2]
     exact (hleaf q hq).symm

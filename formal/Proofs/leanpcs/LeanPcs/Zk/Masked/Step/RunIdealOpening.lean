@@ -201,7 +201,7 @@ theorem opening_run_le {choice : EnvChoice L}
 
 /-- **A scalar sent to a sponge with none waiting is absorbed with no call.** -/
 theorem driveLazy_send_first {A : Type} (fuel : Nat) (fallback : History → Nat × List Nat)
-    (x : E) (k' : E → VerifierProgram A) (state : KeccakState) (trees : List (Tree × Nat))
+    (x : E) (k' : E → VerifierProgram A) (state : KeccakState) (trees : List Tree)
     (front back : Bytes) (heard : History) :
     (driveLazy lazyOps fuel fallback (.send x)).run
         ⟨.read k', ⟨state, [], none⟩, trees, front, back, heard, false, false, false⟩ =

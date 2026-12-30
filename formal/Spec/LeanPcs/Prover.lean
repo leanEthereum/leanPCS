@@ -93,12 +93,11 @@ def Tree.root (t : Tree) : Digest320 := (t.levels.getD t.height #[]).getD 0 defa
 
 /-- The bytes of the pruned opening of a tree at `positions` (`openWith`), which the verifier reads
 from the back: its tokens, the last read first. In the order they are read, the tokens are the
-last `row` words of the leaf at each distinct position, ascending; then, a level at a time from
-the leaves up, the sibling of each node the paths climb through that no other path gives. -/
-def Tree.openingBytes (t : Tree) (row : Nat) (positions : List Nat) : Bytes :=
+words of the leaf at each distinct position, ascending; then, a level at a time from the leaves
+up, the sibling of each node the paths climb through that no other path gives. -/
+def Tree.openingBytes (t : Tree) (positions : List Nat) : Bytes :=
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
-  let rows := distinct.map fun q ↦
-    ((t.word (q % 2 ^ t.height)).drop ((t.word (q % 2 ^ t.height)).length - row)).flatMap K.toBytes
+  let rows := distinct.map fun q ↦ (t.word (q % 2 ^ t.height)).flatMap K.toBytes
   let siblings := (List.range t.height).foldl (fun (acc : List Bytes × List Nat) l ↦
       let nodes := acc.2
       (acc.1 ++ (nodes.filter fun i ↦ sibling i ∉ nodes).map fun i ↦
@@ -131,7 +130,7 @@ def buildTreeM (height : Nat) (word : Word) : M Tree := do
   pure ⟨height, word, levels.toArray⟩
 
 /-- **The prover's program `S` against the verifier's program `P`**, from the sponge `sp` and the
-trees `cs` committed so far, each with its row width: the bytes the proof holds from there on, what
+trees `cs` committed so far: the bytes the proof holds from there on, what
 the verifier reads from the front, then the openings, the later ones first. A scalar is absorbed and
 sent at each `read`, a challenge squeezed at each `sample`; a `grind` takes the smallest nonce below
 `Spec.Prover.grindTries` that passes (none if none does); a `commit` builds the matrix's tree
@@ -140,7 +139,7 @@ rows at the positions and puts their pruned opening (`Tree.openingBytes`) after 
 proof. Where the script's move is not the program's, the run sends `0`, commits the empty matrix and
 gives the script nothing more; a script that follows the program never meets it. -/
 def runFrom {A B : Type} :
-    VerifierProgram A → Option (Script B) → Sponge → List (Tree × Nat) → M (Option Bytes)
+    VerifierProgram A → Option (Script B) → Sponge → List Tree → M (Option Bytes)
   | .ret _, _, _, _ => pure (some [])
   | .fail, _, _, _ => pure (some [])
   | .read k, S, sp, cs => do
@@ -157,19 +156,19 @@ def runFrom {A B : Type} :
       let (_, sponge) ← absorbNonce π sp n
       let rest ← runFrom k (Script.afterGrind S) sponge cs
       pure (rest.map (n.toBytes ++ ·))
-  | .commit ht _ row k, S, sp, cs => do
+  | .commit ht _ k, S, sp, cs => do
     let tree ← buildTreeM π ht (Script.wordOf S)
     let (low, high) := rootScalars tree.root
     let sp0 ← absorb π sp low dsObserve
     let sp1 ← absorb π sp0 high dsObserve
-    let rest ← runFrom k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
+    let rest ← runFrom k (Script.afterCommit S) sp1 (cs ++ [tree])
     pure (rest.map (low.toBytes ++ high.toBytes ++ ·))
   | .query i ps k, S, sp, cs => match cs[i]? with
     | none => pure (some [])
-    | some (tree, row) => do
+    | some tree => do
       let rows := ps.map fun x ↦ tree.word (x % 2 ^ tree.height)
       let rest ← runFrom (k rows) (Script.afterQuery rows S) sp cs
-      pure (rest.map (· ++ tree.openingBytes row ps))
+      pure (rest.map (· ++ tree.openingBytes ps))
 
 /-! ## `commit` and `prove` -/
 
@@ -205,8 +204,7 @@ def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.
   let seed ← claimSeedWith π shape committed.commitment claim
   let verifier := verifyWhir levels shape.n point.toList claim.value
   let prover := proveWhir levels shape.n committed.words.toArray point.toList
-  Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩
-    [(committed.tree, shape.lanes)]
+  Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩ [committed.tree]
 
 /-! ## The zero-knowledge layout -/
 

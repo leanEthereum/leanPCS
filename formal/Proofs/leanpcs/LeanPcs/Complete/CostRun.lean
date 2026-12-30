@@ -208,7 +208,7 @@ def runUnit (fuel : ℕ) : ℕ := 5 * 2 ^ 36 + 2 * fuel + 2
 commitments have height at most `height ≤ 36`, if its script commits rows of at most `96` words. -/
 theorem calls_runFromLog (fuel height : ℕ) (hh : height ≤ 36) {α β : Type} :
     ∀ (P : VerifierProgram α) (S : Option (Script β)) (sp : Sponge)
-      (cs : List (Prover.Tree × ℕ)) (n : ℕ) (Q : α → Prop),
+      (cs : List Prover.Tree) (n : ℕ) (Q : α → Prop),
       RCosts 96 height P n Q → OptWordsLE 96 S →
       Calls (runFromLog callKeccakF1600 fuel P S sp cs) (n * runUnit fuel)
   | .ret _, _, _, _, _, _, _, _ => by
@@ -257,7 +257,7 @@ theorem calls_runFromLog (fuel height : ℕ) (hh : height ≤ 36) {α β : Type}
       obtain ⟨n', rfl⟩ : ∃ n', n = n' + 5 := ⟨n - 5, by omega⟩
       rw [Nat.add_sub_cancel, Nat.add_mul]
       omega
-  | .commit ht w row k, S, sp, cs, n, Q, hp, hS => by
+  | .commit ht w k, S, sp, cs, n, Q, hp, hS => by
     unfold runFromLog
     obtain ⟨hht0, -, h1, hk⟩ := hp
     have hht : ht ≤ 36 := hht0.trans hh

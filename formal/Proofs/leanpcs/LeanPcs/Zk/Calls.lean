@@ -335,9 +335,8 @@ theorem climbLevelsH_cost : ∀ (height : Nat) (nodes : List (Nat × Digest320))
 
 /-- **An opening of leaves of `width` words** costs at most `blocks (8 width) + height` for each
 position. -/
-theorem openH_cost (root : Digest320) (height width row : Nat) (ps : List Nat) (bytes : Bytes)
-    (hrow : row ≤ width) :
-    Common.QueryCostAtMost (openH H root height width row ps bytes) w
+theorem openH_cost (root : Digest320) (height width : Nat) (ps : List Nat) (bytes : Bytes) :
+    Common.QueryCostAtMost (openH H root height width ps bytes) w
       (ps.length * (blocks (8 * width) + height)) := by
   dsimp only [openH]
   split
@@ -348,9 +347,7 @@ theorem openH_cost (root : Digest320) (height width row : Nat) (ps : List Nat) (
       simp only [Option.map_eq_some_iff] at h
       obtain ⟨⟨words, b'⟩, hw, rfl⟩ := h
       refine ⟨_, rfl, ?_⟩
-      have := (takeRowBack_eq_some hw).1
-      simp only [List.length_append, List.length_replicate]
-      omega) _ _ _ hleaves
+      exact (takeRowBack_eq_some hw).1.le) _ _ _ hleaves
     simp only [List.length_nil, Nat.zero_add] at hlen
     have hd : leaves.length ≤ ps.length := by
       rw [hlen, List.length_mergeSort]; exact length_eraseDups_le ps
@@ -388,7 +385,7 @@ structure Costs where
   width : Nat
 
 /-- **A program within a budget**: on every path its moves cost at most `b`, its commitments have
-heights at most `c.height`, rows at most their widths and widths at most `c.width`, and its value
+heights at most `c.height` and widths at most `c.width`, and its value
 satisfies `post`. -/
 def PCost (c : Costs) {α : Type} (post : α → Prop) : VerifierProgram α → Nat → Prop
   | .ret a, _ => post a
@@ -396,7 +393,7 @@ def PCost (c : Costs) {α : Type} (post : α → Prop) : VerifierProgram α → 
   | .read k, b => c.read ≤ b ∧ ∀ x, PCost c post (k x) (b - c.read)
   | .sample k, b => c.sample ≤ b ∧ ∀ x, PCost c post (k x) (b - c.sample)
   | .grind _ k, b => c.grind ≤ b ∧ PCost c post k (b - c.grind)
-  | .commit height width row k, b => height ≤ c.height ∧ row ≤ width ∧ width ≤ c.width ∧
+  | .commit height width k, b => height ≤ c.height ∧ width ≤ c.width ∧
       c.commit height ≤ b ∧ PCost c post k (b - c.commit height)
   | .query _ ps k, b => c.query ps.length ≤ b ∧
       ∀ leaves, PCost c post (k leaves) (b - c.query ps.length)
@@ -413,8 +410,7 @@ theorem mono {post post' : α → Prop} (hp : ∀ a, post a → post' a) :
   | .read _, _, _, ⟨h1, h2⟩, hb => ⟨by omega, fun x ↦ mono hp (h2 x) (by omega)⟩
   | .sample _, _, _, ⟨h1, h2⟩, hb => ⟨by omega, fun x ↦ mono hp (h2 x) (by omega)⟩
   | .grind _ _, _, _, ⟨h1, h2⟩, hb => ⟨by omega, mono hp h2 (by omega)⟩
-  | .commit _ _ _ _, _, _, ⟨h0, h0', h0'', h1, h2⟩, hb =>
-    ⟨h0, h0', h0'', by omega, mono hp h2 (by omega)⟩
+  | .commit _ _ _, _, _, ⟨h0, h0', h1, h2⟩, hb => ⟨h0, h0', by omega, mono hp h2 (by omega)⟩
   | .query _ _ _, _, _, ⟨h1, h2⟩, hb => ⟨by omega, fun x ↦ mono hp (h2 x) (by omega)⟩
 
 /-- **A program, then a continuation**: the continuation runs on the rest of the budget. -/
@@ -429,7 +425,7 @@ theorem bind {Q : α → Prop} {post : β → Prop} {f : α → VerifierProgram 
       (hf y hy).mono (fun _ h ↦ h) (by omega)⟩
   | .grind _ k, a, b, ⟨h1, h2⟩, hab, hf => ⟨by omega, bind h2 (by omega) fun y hy ↦
       (hf y hy).mono (fun _ h ↦ h) (by omega)⟩
-  | .commit _ _ _ k, a, b, ⟨h0, h0', h0'', h1, h2⟩, hab, hf => ⟨h0, h0', h0'', by omega,
+  | .commit _ _ k, a, b, ⟨h0, h0', h1, h2⟩, hab, hf => ⟨h0, h0', by omega,
       bind h2 (by omega) fun y hy ↦ (hf y hy).mono (fun _ h ↦ h) (by omega)⟩
   | .query _ _ k, a, b, ⟨h1, h2⟩, hab, hf => ⟨by omega, fun x ↦ bind (h2 x) (by omega)
       fun y hy ↦ (hf y hy).mono (fun _ h ↦ h) (by omega)⟩
@@ -620,7 +616,7 @@ theorem whirLevels_cost (hmC : ∀ a b, a ≤ b → c.commit a ≤ c.commit b)
         unfold levelHeight; omega
       refine PCost.bind (Q := fun _ ↦ True) (a := c.commit c.height) ?_ (by omega) fun _ _ ↦ ?_
       · have := hh _ (hmu (s.alphas ++ alphas).length)
-        exact ⟨this, le_rfl, by omega, hmC _ _ this, trivial⟩
+        exact ⟨this, by omega, hmC _ _ this, trivial⟩
       refine PCost.bind ((sampleChallenges_cost _).mono (fun _ h ↦ h)
         (Nat.mul_le_mul_right _ (hmu _))) (a := 32 * c.sample) (by omega) fun _ _ ↦ ?_
       refine PCost.bind readScalar_cost (by omega) fun _ _ ↦ ?_
@@ -682,11 +678,11 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
 include hc
 
 /-- **The verifier's run within its program's budget**, from roots of heights at most `height`
-and rows at most their widths at most `width`. -/
+and widths at most `width`. -/
 theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
     ∀ (P : VerifierProgram α) (s : PcsState) (b : Nat),
       PCost (verifierCosts height width) post P b →
-      (∀ r ∈ s.roots, r.2.1 ≤ height ∧ r.2.2.2 ≤ r.2.2.1 ∧ r.2.2.1 ≤ width) →
+      (∀ r ∈ s.roots, r.2.1 ≤ height ∧ r.2.2 ≤ width) →
       Common.QueryCostAtMost (runH H F P s) w b := by
   intro P
   induction P with
@@ -718,9 +714,9 @@ theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
       · exact ih _ _ h2 hr
       · exact cost_pure _ _
     · exact cost_pure _ _
-  | commit ht wd row k ih =>
+  | commit ht wd k ih =>
     intro s b hP hr
-    obtain ⟨h0, h0', h0'', h1, h2⟩ := hP
+    obtain ⟨h0, h0', h1, h2⟩ := hP
     unfold runH
     split
     · refine cost_bind (absorb_cost hc _ _ _) (fun _ ↦ cost_bind (absorb_cost hc _ _ _)
@@ -729,17 +725,17 @@ theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
       rcases List.mem_append.1 hrm with hrm | hrm
       · exact hr r hrm
       · obtain rfl := List.mem_singleton.1 hrm
-        exact ⟨h0, h0', h0''⟩
+        exact ⟨h0, h0'⟩
     · exact cost_pure _ _
   | query i ps k ih =>
     intro s b hP hr
     obtain ⟨h1, h2⟩ := hP
     unfold runH
     split
-    · next root ht wd row hroot =>
-      obtain ⟨hh, hrw, hwd⟩ := hr _ (List.mem_of_getElem? hroot)
-      dsimp only at hh hrw hwd
-      refine cost_bind (openH_cost hc root ht wd row ps s.proof hrw)
+    · next root ht wd hroot =>
+      obtain ⟨hh, hwd⟩ := hr _ (List.mem_of_getElem? hroot)
+      dsimp only at hh hwd
+      refine cost_bind (openH_cost hc root ht wd ps s.proof)
         (fun r ↦ ?_) (b := b - (verifierCosts height width).query ps.length) ?_
       · split
         · exact ih _ _ _ (h2 _) hr
@@ -806,7 +802,7 @@ theorem follow {α : Type} [Inhabited α] : ∀ V : VerifierProgram α, WordsLe 
   | .read _ => trivial
   | .sample k => fun x ↦ follow (k x)
   | .grind _ k => follow k
-  | .commit _ _ _ _ => trivial
+  | .commit _ _ _ => trivial
   | .query _ _ _ => trivial
 
 /-- A sumcheck prover commits nothing. -/
@@ -932,7 +928,7 @@ include hc
 words. -/
 theorem runFromH_cost (fuel L height width : Nat) {α β : Type} {post : α → Prop} :
     ∀ (P : VerifierProgram α) (S : Option (Script β)) (sp : Sponge)
-      (cs : List (Prover.Tree × Nat)) (b : Nat),
+      (cs : List Prover.Tree) (b : Nat),
       PCost (proverCosts fuel L height width) post P b → OWordsLe L S →
       Common.QueryCostAtMost (Prover.runFromH H F fuel P S sp cs) w b := by
   intro P
@@ -962,9 +958,9 @@ theorem runFromH_cost (fuel L height width : Nat) {α β : Type} {post : α → 
     · refine cost_bind (b := b - 2 * fuel - 2) (absorbNonce_cost hc _ _) (fun ⟨_, _⟩ ↦ ?_)
         (by omega)
       exact cost_bind (b := 0) (ih _ _ _ _ h2 hS.afterGrind) (fun _ ↦ cost_pure _ _) (by omega)
-  | commit ht wd row k ih =>
+  | commit ht wd k ih =>
     intro S sp cs b hP hS
-    obtain ⟨-, -, -, h1, h2⟩ := hP
+    obtain ⟨-, -, h1, h2⟩ := hP
     simp only [proverCosts] at h1 h2
     refine cost_bind (buildTreeH_cost hc ht L _ hS.wordOf) (fun _ ↦ ?_)
       (b := b - 2 ^ ht * (blocks (8 * L) + 1)) (by omega)
@@ -1068,7 +1064,7 @@ theorem pCost_stopInK {c : Costs} {post : A → Prop}
         · exact ih x 0 n _ (h.2 x)
     · exact ⟨h.1, fun x ↦ ih x s n _ (h.2 x)⟩
   | grind bits k ih => intro s n b h; exact ⟨h.1, ih s n _ h.2⟩
-  | commit ht w r k ih => intro s n b h; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, ih s n _ h.2.2.2.2⟩
+  | commit ht w k ih => intro s n b h; exact ⟨h.1, h.2.1, h.2.2.1, ih s n _ h.2.2.2⟩
   | query i ps k _ => intro s n b h; exact h
 
 /-- **The stopped script commits the leaves of the script.** -/
@@ -1178,7 +1174,7 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
       exact Nat.mul_le_mul_right (levelCost (verifierCosts 54 192)) this
   · intro r hr
     obtain rfl := List.mem_singleton.1 hr
-    refine ⟨levelHeight_le hv hcr, le_rfl, ?_⟩
+    refine ⟨levelHeight_le hv hcr, ?_⟩
     unfold Shape.lanes Spec.Verifier.Whir.initialFold
     norm_num
   · split

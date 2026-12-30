@@ -95,7 +95,7 @@ def proveStopH {shape : Shape} (committed : Committed shape) (point : Vector E s
   let prover := proveWhir levels shape.n committed.words.toArray point.toList
   runFromH H π fuel (stopInK 0 Spec.Verifier.Whir.initialFold verifier)
     (some (stopScript 0 Spec.Verifier.Whir.initialFold prover)) ⟨seed, [], none⟩
-    [(committed.tree, shape.lanes)]
+    [committed.tree]
 
 /-- **`Prover.Zk.proveH` with the opening stopped** (`proveStopH`), and the same end: the
 verifier's run on the bytes, none if it rejects or if a fold challenge of level `0` is in `K`. -/

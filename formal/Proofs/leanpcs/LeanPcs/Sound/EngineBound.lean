@@ -46,7 +46,7 @@ theorem lintegral_engine_le (R : ℕ) {α : Type} (A : OracleComp PcsCalls α)
         (((QA + verifierCallBound) * (QA + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 := by
   let _ : MeasurableSpace (((PcsStatement × Proof) × Bool) × Rom.Log 5) := ⊤
   have h := romSound_logGen_lintegral (pcsAnyProgram R) (pcsAnyCert R) (pcsSeeds R)
-    Completion.stock (Completion.fits_stock _) (rootOkGen_pcs R) (rowsFit_pcsAnyProgram R)
+    Completion.stock (Completion.fits_stock _) (rootOkGen_pcs R)
     pcsEps pcsEps_lt_one (pcsAnyCert_bound R) (f <$> A) QA
     ((isTotalQueryBound_map_iff _ _ _).mpr hA)
     (fun z ↦ pcsV (PcsStatement.input R z)) verifierCallBound (fun z ↦ pcsV_queries _)

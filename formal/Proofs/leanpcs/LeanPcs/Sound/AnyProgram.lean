@@ -112,15 +112,6 @@ theorem after_read_pcsAnyProgram (R : ℕ) (e : E) :
     (pcsAnyProgram R).after [Ev.read e] = some (pcsProgramI (shapeOf R e)) :=
   after_nil _
 
-/-- The rows of every commitment of the program fit its leaves. -/
-theorem rowsFit_pcsAnyProgram (R : ℕ) : RowsFit (pcsAnyProgram R) := by
-  intro h ht w r k ha
-  rcases h with _ | ⟨_ | _ | _ | _ | _, h'⟩ <;>
-    simp only [pcsAnyProgram, VerifierProgram.after, reduceCtorEq, Option.some.injEq] at ha
-  exact rowsFit_pcsProgramI h' ht w r k ha
-
-
-
 /-! ## The certificate -/
 
 /-- **Doom for every shape**: past the read of a valid shape, its certificate's doom on the
@@ -183,7 +174,7 @@ noncomputable def pcsAnyCert (R : ℕ) : CertG (pcsAnyProgram R) (pcsAnyG R) whe
     exact ⟨e, _, rfl, hv, (pcsCertS _ hv).grind
       (reachable_drop (after_read_pcsAnyProgram R e) rfl hr h' rfl) ha hD⟩
   commit := by
-    rintro h ht w r k word hr ha hw ⟨e, h', rfl, hv, hD⟩
+    rintro h ht w k word hr ha hw ⟨e, h', rfl, hv, hD⟩
     exact ⟨e, _, rfl, hv, (pcsCertS _ hv).commit word
       (reachable_drop (after_read_pcsAnyProgram R e) rfl hr h' rfl) ha hw hD⟩
   group := by

@@ -201,8 +201,8 @@ theorem Coupled.zkProve [ZkLayoutFacts L] {n r : Nat} (hz : L.Valid n r) (data :
     have hwalk := Coupled.walk grindTries (fun _ ↦ ((0 : ℕ), ([] : List ℕ)))
       (stopScript 0 Spec.Verifier.Whir.initialFold
         (proveWhir (first :: rest) (n + 2) (L.table data lc.masks).toArray (L.point p).toList))
-      (⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (L.table data lc.masks).toArray,
-        lc.levels⟩, (⟨n + 2, r⟩ : Shape).lanes)
+      ⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (L.table data lc.masks).toArray,
+        lc.levels⟩
       (stopInK 0 Spec.Verifier.Whir.initialFold
         (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (L.point p).toList (L.value data p)))
       ⟨seed, [], none⟩ [] [] [] [] (by simpa using hF)

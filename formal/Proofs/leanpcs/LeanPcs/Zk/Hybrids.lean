@@ -98,14 +98,14 @@ section Lazy
 variable {M : Type → Type} [Monad M] (ops : LazyOps M)
 
 /-- **The state of the Merkle-lazy run of the verifier's program against a script's moves**: the
-program left, the sponge, the trees with their row widths, the planted tree of level `0` first,
+program left, the sponge, the trees, the planted tree of level `0` first,
 its matrix unknown, the proof's bytes so far, front and back, the history of the moves with their
 answers, whether an opening awaits its rows, whether the script's moves count no more, and
 whether a grind found no nonce. -/
 structure LazyDriver (A : Type) where
   program : VerifierProgram A
   sponge : Sponge
-  trees : List (Tree × Nat)
+  trees : List Tree
   front : Bytes
   back : Bytes
   heard : History

@@ -83,14 +83,14 @@ noncomputable def driveIdeal (fallback : History → Nat × List Nat) {A : Type}
         { d with program := k, sponge := { d.sponge with ground := some c } } .grind ())
     | _, _, _ => pure ((), d.stop.hear .grind ())
   | .commit word => fun d ↦ match d.stopped, d.awaiting, d.program with
-    | false, false, .commit height _ row k =>
+    | false, false, .commit height _ k =>
       pure ((), LazyDriver.hear
-        { d with program := k, trees := d.trees ++ [(⟨height, word, #[]⟩, row)] } (.commit word) ())
+        { d with program := k, trees := d.trees ++ [⟨height, word, #[]⟩] } (.commit word) ())
     | _, _, _ => pure ((), d.stop.hear (.commit word) ())
   | .query => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, false, .query i ps _ => match d.trees[i]? with
       | none => pure (fallback d.heard, d.stop.hear .query (fallback d.heard))
-      | some (tree, _) =>
+      | some tree =>
         pure ((i, ps.map (· % 2 ^ tree.height)),
           LazyDriver.hear { d with awaiting := true } .query (i, ps.map (· % 2 ^ tree.height)))
     | _, _, _ => pure (fallback d.heard, d.stop.hear .query (fallback d.heard))
@@ -107,7 +107,7 @@ the heights of the trees. -/
 def Agree {A : Type} (d d' : LazyDriver A) : Prop :=
   d.program = d'.program ∧ d.awaiting = d'.awaiting ∧ d.stopped = d'.stopped ∧
     d.heard = d'.heard ∧ d.sponge.ground = d'.sponge.ground ∧
-    d.trees.map (·.1.height) = d'.trees.map (·.1.height)
+    d.trees.map (·.height) = d'.trees.map (·.height)
 
 /-- **The error of the comparison of the two drivers**, from states of size `N`, for a driver
 within a budget of `b` calls: the answer to a new input has the capacity of one of the at most
@@ -173,7 +173,7 @@ theorem interp_send_run {m : Type → Type} [Monad m] [LawfulMonad m] {D α : Ty
 
 /-- **The ideal driver reads a scalar sent at a program that reads.** -/
 theorem driveIdeal_send_first {A : Type} (fallback : History → Nat × List Nat) (x : E)
-    (k' : E → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat)) (front back : Bytes)
+    (k' : E → VerifierProgram A) (sp : Sponge) (trees : List Tree) (front back : Bytes)
     (heard : History) :
     (driveIdeal fallback (.send x)).run
         ⟨.read k', sp, trees, front, back, heard, false, false, false⟩ =

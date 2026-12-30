@@ -213,13 +213,12 @@ def HashKit.keccak : HashKit 4 where
 /-- The distinct positions of an opening, ascending. -/
 def distinctPositions (positions : List ℕ) : List ℕ := positions.eraseDups.mergeSort (· ≤ ·)
 
-/-- The leaves an opening reads at the positions `qs`, after the leaves `acc`: each
-`width - row` zeros then `row` words; and the bytes left. -/
-def readLeaves (width row : ℕ) (qs : List ℕ) (acc : List (ℕ × List K)) (bytes : Bytes) :
+/-- The leaves an opening reads at the positions `qs`, after the leaves `acc`: each the `width`
+words read; and the bytes left. -/
+def readLeaves (width : ℕ) (qs : List ℕ) (acc : List (ℕ × List K)) (bytes : Bytes) :
     Option (List (ℕ × List K) × Bytes) :=
   qs.foldlM (m := Option) (init := (acc, bytes)) fun (acc, bytes) q ↦
-    (takeRowBack row bytes).map fun (words, bytes) ↦
-      (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
+    (takeRowBack width bytes).map fun (words, bytes) ↦ (acc ++ [(q, words)], bytes)
 
 private theorem nodup_eraseDups : ∀ (n : ℕ) (l : List ℕ), l.length ≤ n → l.eraseDups.Nodup
   | _, [], _ => by simp

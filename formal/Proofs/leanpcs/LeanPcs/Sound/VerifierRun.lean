@@ -74,7 +74,7 @@ theorem accepts_of_verifyWithHash {S : Bytes → Option Digest320}
       runWithHashC (m := Option) kit Completion.stock S F
         (Spec.LeanPcs.verifyWhir (first :: rest) shape.n claim.point.toList claim.value)
         ⟨⟨seed, [], none⟩, proof,
-          [(commitment.root, rootHeight shape, 2 ^ laneBits, 2 ^ laneBits)]⟩ [] =
+          [(commitment.root, rootHeight shape, 2 ^ laneBits)]⟩ [] =
         some (some (folds, s)) := by
   rw [verifyWithHash] at h
   obtain ⟨r, hr, hsome⟩ := Option.bind_eq_some_iff.mp h

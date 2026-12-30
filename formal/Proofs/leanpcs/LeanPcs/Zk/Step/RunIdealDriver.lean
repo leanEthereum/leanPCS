@@ -507,7 +507,7 @@ variable {A : Type} (fallback : History → Nat × List Nat)
 
 /-- The rows of an opening of a missing commitment stop the ideal driver. -/
 theorem driveIdeal_rows_none (opened : List (List K)) (i : Nat) (ps : List Nat)
-    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
+    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List Tree)
     (front back : Bytes) (heard : History) (failed : Bool) (h : trees[i]? = none) :
     (driveIdeal fallback (.rows opened)).run
         ⟨.query i ps k', sp, trees, front, back, heard, true, false, failed⟩ =
@@ -521,11 +521,11 @@ end Ideal
 
 /-- **The trees of two states of equal heights**: an index names a tree of both or of none, and
 the two have one height. -/
-theorem getElem?_of_heights {trees trees' : List (Tree × Nat)}
-    (ht : trees.map (·.1.height) = trees'.map (·.1.height)) (i : Nat) :
+theorem getElem?_of_heights {trees trees' : List Tree}
+    (ht : trees.map (·.height) = trees'.map (·.height)) (i : Nat) :
     (trees[i]? = none → trees'[i]? = none) ∧
-      ∀ tr, trees[i]? = some tr → ∃ tr', trees'[i]? = some tr' ∧ tr'.1.height = tr.1.height := by
-  have h : (trees[i]?).map (·.1.height) = (trees'[i]?).map (·.1.height) := by
+      ∀ tr, trees[i]? = some tr → ∃ tr', trees'[i]? = some tr' ∧ tr'.height = tr.height := by
+  have h : (trees[i]?).map (·.height) = (trees'[i]?).map (·.height) := by
     rw [← List.getElem?_map, ← List.getElem?_map, ht]
   constructor
   · intro hn

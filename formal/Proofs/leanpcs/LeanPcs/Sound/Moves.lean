@@ -13,7 +13,6 @@ no arithmetic.
 * `moves_pcsProgramI`: every proof of work has at most `B ≥ grindCap` bits and a challenge
   follows it (`Moves`, `LeanPcs.Protocol.EndToEnd.Sound.Moves`). The fold grinds of a valid shape's
   levels have at most `16` bits (`ladder_facts`), its query grinds `Whir.queryGrindingBits`.
-* `rows_pcsProgramI`: every commitment carries rows that fit its leaves (`Rows`, `RowsFit`).
 * `after_rootHistory_append`: past the root history of a statement, the program is the opening
   `verifyWhirG` on it.
 * `reachable_of_after`: a history a program follows, of well-shaped commitments and no opening, is
@@ -57,7 +56,7 @@ theorem moves_midTailC (hB : grindCap ≤ B) {A : Type} {Q : A → Prop} (logN i
     (alphas : List E) (hq : level.queries ≠ 0)
     (hk : ∀ s', Moves (· ≤ B) True Q (fun _ ↦ False) (k s')) :
     Moves (· ≤ B) True Q (fun _ ↦ False) (midTailC logN index level next k s alphas) :=
-  Moves.seq' (Moves.commitP trivial _ _ _) fun _ _ ↦
+  Moves.seq' (Moves.commitP trivial _ _) fun _ _ ↦
     Moves.seq' (Moves.liftTrue (Moves.sampleN _)) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
       Moves.seq (Moves.grindP fun _ ↦ le_of_le_grindCap hB le_rfl)
         (fun _ _ ↦ Moves.seq' (Moves.liftTrue (moves_sampleQueriesAux _ _ _)) fun _ _ ↦
@@ -105,7 +104,7 @@ theorem moves_verifyWhirG (hB : grindCap ≤ B) (levels : List Level) (n : ℕ) 
 /-- **The statement's part.** -/
 theorem moves_rootReads {g : ℕ → Prop} (shape : Shape) :
     Moves g True (fun _ ↦ True) (fun _ ↦ False) (rootReads shape) :=
-  Moves.seq' (Moves.commitP trivial _ _ _) fun _ _ ↦ Moves.seq' (Moves.readN _) fun _ _ ↦
+  Moves.seq' (Moves.commitP trivial _ _) fun _ _ ↦ Moves.seq' (Moves.readN _) fun _ _ ↦
     Moves.seq' Moves.readE fun _ _ ↦ Moves.pure trivial
 
 /-- **The program on levels**, each of which queries and grinds at most `B` bits per fold. -/
@@ -144,55 +143,6 @@ theorem moves_pcsProgramI {B : ℕ} (hB : grindCap ≤ B) (shape : Shape) :
   · unfold pcsProgramI
     rw [ladder_getD_of_not_valid hv]
     exact moves_pcsProgramOn hB shape [] (by simp)
-
-/-! ## The rows of the commitments -/
-
-/-- The fold rounds read no commitment. -/
-theorem rows_foldRounds (bits : ℕ) :
-    ∀ (n : ℕ) (claim : E), Rows (fun _ ↦ True) (foldRounds bits n claim)
-  | 0, claim => by
-    rw [foldRounds_zero]
-    exact Rows.ret trivial
-  | n + 1, claim => by
-    rw [foldRounds_succ]
-    exact Rows.bind (moves_sumcheckRoundPoly (g := G64) _ _ _).rows fun _ _ ↦
-      Rows.bind (Rows.grindP _) fun _ _ ↦ Rows.bind Moves.sampleE.rows fun _ _ ↦
-        Rows.bind (rows_foldRounds bits n _) fun _ _ ↦ Rows.ret trivial
-
-/-- **The levels**: every commitment carries the lanes of a leaf, at most its width. -/
-theorem rows_pcsLevelsG (logN laneFolds : ℕ) (eb : List E → E) :
-    ∀ (index : ℕ) (levels : List Level) (s : WhirState),
-      Rows (fun _ ↦ True) (pcsLevelsG logN laneFolds eb index levels s)
-  | _, [], _ => trivial
-  | index, [level], s =>
-    Rows.bind (rows_foldRounds _ _ _) fun _ _ ↦ by
-      simp only [finalTailG, bind_eq, VerifierProgram.bind_assoc]
-      exact Rows.bind (Moves.readN _).rows fun _ _ ↦ Rows.bind (Rows.grindP _) fun _ _ ↦
-        Rows.bind (moves_sampleQueriesAux (g := G64) _ _ _).rows fun _ _ ↦
-          Rows.bind (Moves.queryP _ _).rows fun _ _ ↦ Rows.bind (Moves.require _).rows fun _ _ ↦
-            Rows.bind (moves_sumcheck (g := G64) _ _ _).rows fun _ _ ↦
-              Rows.bind (Moves.require _).rows fun _ _ ↦ Rows.ret trivial
-  | index, level :: next :: rest, s =>
-    Rows.bind (rows_foldRounds _ _ _) fun _ _ ↦
-      Rows.bind (Rows.commitP le_rfl) fun _ _ ↦
-        Rows.bind (Moves.sampleN _).rows fun _ _ ↦ Rows.bind Moves.readE.rows fun _ _ ↦
-          Rows.bind (Rows.grindP _) fun _ _ ↦
-            Rows.bind (moves_sampleQueriesAux (g := G64) _ _ _).rows fun _ _ ↦
-              Rows.bind Moves.sampleE.rows fun _ _ ↦ Rows.bind (Moves.queryP _ _).rows fun _ _ ↦
-                Rows.bind (rows_pcsLevelsG logN laneFolds eb (index + 1) (next :: rest) _)
-                  fun _ _ ↦ Rows.ret trivial
-
-/-- **The program's commitments carry rows that fit.** -/
-theorem rows_pcsProgramOn (shape : Shape) (levels : List Level) :
-    Rows (fun _ ↦ True) (pcsProgramOn shape levels) :=
-  Rows.bind (Rows.bind (Rows.commitP le_rfl) fun _ _ ↦
-    Rows.bind (Moves.readN _).rows fun _ _ ↦ Rows.bind Moves.readE.rows fun _ _ ↦
-      (Rows.ret trivial : Rows (fun _ ↦ True) _))
-    fun _ _ ↦ Rows.bind (rows_pcsLevelsG _ _ _ _ _ _) fun _ _ ↦ Rows.ret trivial
-
-/-- **The program's commitments carry rows that fit.** -/
-theorem rows_pcsProgramI (shape : Shape) : Rows (fun _ ↦ True) (pcsProgramI shape) :=
-  rows_pcsProgramOn shape _
 
 /-! ## Runs of prover moves -/
 
@@ -284,7 +234,7 @@ variable (shape : Shape)
 /-- The program of an opening, its statement's part in the open. -/
 theorem pcsProgramOn_eq (levels : List Level) :
     pcsProgramOn shape levels =
-      .commit (rootHeight shape) (2 ^ laneBits) (2 ^ laneBits)
+      .commit (rootHeight shape) (2 ^ laneBits)
         ((readScalars shape.n).bind fun point ↦ .read fun value ↦
           (verifyWhirG levels shape.n point value).bind fun _ ↦ VerifierProgram.ret true) := by
   simp only [pcsProgramOn, rootReads, bind_eq, readCommitment, readScalar,
@@ -395,10 +345,6 @@ theorem rooted_rootHistory (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
     exact Rom.boundary_append_read _ _
   · rw [rootHistory_eq_concat]
     exact Rom.grindBits_append_read _ _
-
-/-- The rows of every commitment of the program fit its leaves. -/
-theorem rowsFit_pcsProgramI : RowsFit (pcsProgramI shape) :=
-  (rows_pcsProgramI shape).rowsFit
 
 end
 end LeanPcs

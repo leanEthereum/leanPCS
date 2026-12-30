@@ -77,10 +77,10 @@ end Steps
 its run on the program and script, or returns bytes that start every proof of that run, after
 which the stopped program's run rejects. -/
 def StopCases (fuel : ℕ) {A : Type} (B : Type) [Inhabited B] (P : VerifierProgram A) : Prop :=
-  ∀ (s n : ℕ) (S : Option (Script B)) (sp : Sponge) (cs : List (Tree × ℕ)),
+  ∀ (s n : ℕ) (S : Option (Script B)) (sp : Sponge) (cs : List Tree),
     StopDich (runFromH (M := Id) H π fuel (stopInK s n P) (S.map (stopScript s n)) sp cs)
       (runFromH (M := Id) H π fuel P S sp cs) fun front ↦
-        ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
+        ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ)),
           runH (M := Id) H π (stopInK s n P) ⟨sp, front ++ back, roots⟩ = none
 
 /-- A read: the scalar sent, absorbed by both runs, then the program after it. -/
@@ -152,8 +152,8 @@ theorem stopCases_grind (fuel : ℕ) {A B : Type} [Inhabited B] {bits : ℕ} {k 
       rfl
 
 /-- A commitment: the root sent and absorbed by both runs, then the program after it. -/
-theorem stopCases_commit (fuel : ℕ) {A B : Type} [Inhabited B] {ht w r : ℕ} {k : VerifierProgram A}
-    (ih : StopCases H π fuel B k) : StopCases H π fuel B (.commit ht w r k) := by
+theorem stopCases_commit (fuel : ℕ) {A B : Type} [Inhabited B] {ht w : ℕ} {k : VerifierProgram A}
+    (ih : StopCases H π fuel B k) : StopCases H π fuel B (.commit ht w k) := by
   intro s n S sp cs
   show StopDich _ _ _
   simp only [stopInK, runFromH_commit_eq, afterCommit_map_stopScript, wordOf_map_stopScript]
@@ -238,8 +238,8 @@ theorem stopTracks_grind {A : Type} {p : ℕ → Prop} {Q : List E → A → Pro
 
 /-- A commitment: the root taken and absorbed, then the program after it. -/
 theorem stopTracks_commit {A : Type} {p : ℕ → Prop} {Q : List E → A → Prop}
-    {ht w r : ℕ} {k : VerifierProgram A}
-    (ih : StopTracks H π p Q k) : StopTracks H π p Q (.commit ht w r k) := by
+    {ht w : ℕ} {k : VerifierProgram A}
+    (ih : StopTracks H π p Q k) : StopTracks H π p Q (.commit ht w k) := by
   intro s n cs st a' st' hT hr0
   rcases htk : takeRoot st.proof with _ | ⟨root, low, high, rest⟩
   · simp [runH, htk] at hr0
@@ -248,7 +248,7 @@ theorem stopTracks_commit {A : Type} {p : ℕ → Prop} {Q : List E → A → Pr
   · simp [runH, htk, hg] at hr0
   have hr : runH (M := Id) H π k
       { sponge := absorb π (absorb π st.sponge low dsObserve) high dsObserve, proof := rest,
-        roots := st.roots ++ [(root, ht, w, r)] } = some (a', st') := by
+        roots := st.roots ++ [(root, ht, w)] } = some (a', st') := by
     simp only [runH, htk, hg] at hr0
     exact hr0
   obtain ⟨cs', hQ, himp⟩ := ih s n cs _ a' st' hT.2 hr
@@ -263,9 +263,9 @@ theorem stopTracks_query {A : Type} {p : ℕ → Prop} {Q : List E → A → Pro
     {k : List (List K) → VerifierProgram A}
     (ih : ∀ leaves, StopTracks H π p Q (k leaves)) : StopTracks H π p Q (.query i ps k) := by
   intro s n cs st a' st' hT hr0
-  rcases hroot : st.roots[i]? with _ | ⟨root, height, width, row⟩
+  rcases hroot : st.roots[i]? with _ | ⟨root, height, width⟩
   · simp [runH, hroot] at hr0
-  rcases hop : openH H root height width row ps st.proof with _ | ⟨leaves, rest⟩
+  rcases hop : openH H root height width ps st.proof with _ | ⟨leaves, rest⟩
   · simp [runH, hroot, hop] at hr0
   have hr : runH (M := Id) H π (k leaves) { st with proof := rest } = some (a', st') := by
     simp only [runH, hroot, hop] at hr0
@@ -291,7 +291,7 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : L.Valid n logInvRate)
     rcases runFromH_stop_cases H π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2)
       (L.point p).toList (committed.claimAt (L.point p)).value) 0 Spec.Verifier.Whir.initialFold
       (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (L.point p).toList))
-      ⟨seed, [], none⟩ [(committed.tree, Shape.lanes ⟨n + 2, logInvRate⟩)] with
+      ⟨seed, [], none⟩ [committed.tree] with
       h | ⟨front, hf, hp, hb⟩
     · simp only [Option.map_some] at h
       rw [h]
@@ -302,8 +302,8 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : L.Valid n logInvRate)
       have e := endOf_none H π (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (L.point p).toList
         (committed.claimAt (L.point p)).value) hT
         ⟨seed, [], none⟩
-        [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2, logInvRate⟩,
-          Shape.lanes ⟨n + 2, logInvRate⟩)] front (fun back roots ↦ hb back roots)
+        [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2, logInvRate⟩)]
+        front (fun back roots ↦ hb back roots)
       have e0 := e []
       rw [List.append_nil] at e0
       split

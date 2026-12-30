@@ -60,7 +60,7 @@ theorem moves_whirLevels (hB : Spec.Verifier.Whir.queryGrindingBits ≤ B) (logN
           fun _ _ _ ↦ startsSample_sampleQueries hq0 _
     | cons next rest' =>
       obtain ⟨next, nextBits⟩ := next
-      exact Moves.seq' (Moves.commitP trivial _ _ _) fun _ _ ↦
+      exact Moves.seq' (Moves.commitP trivial _ _) fun _ _ ↦
         Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
           Moves.seq (Moves.grindP fun _ ↦ hB)
             (fun _ _ ↦ Moves.seq' (Moves.liftTrue (moves_sampleQueriesAux _ _ _))

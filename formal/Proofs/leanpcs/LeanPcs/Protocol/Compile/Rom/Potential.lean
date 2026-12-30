@@ -170,7 +170,7 @@ theorem settle_ok {P : VerifierProgram Bool} :
     simp only [settle, Option.some.injEq, Prod.mk.injEq] at hs
     obtain ⟨rfl, rfl⟩ := hs
     exact ⟨hr, ha⟩
-  | .commit _ _ _ _, h, _, _, hr, ha, hs => by
+  | .commit _ _ _, h, _, _, hr, ha, hs => by
     simp only [settle, Option.some.injEq, Prod.mk.injEq] at hs
     obtain ⟨rfl, rfl⟩ := hs
     exact ⟨hr, ha⟩
@@ -178,13 +178,13 @@ theorem settle_ok {P : VerifierProgram Bool} :
 /-! ### Positions and the consumption of waiting scalars -/
 
 /-- Where the program is, between two absorptions: at a node, or in the middle of a commitment
-of `2^ht` leaves of `w` words, each read as a row of `row`, continuing with `k`, whose root's first
+of `2^ht` leaves of `w` words, continuing with `k`, whose root's first
 half `x₀` has been absorbed. -/
 inductive Pos where
   /-- At a node of the program. -/
   | node (p : VerifierProgram Bool)
   /-- In the middle of a commitment. -/
-  | half (ht w row : ℕ) (k : VerifierProgram Bool) (x₀ : E)
+  | half (ht w : ℕ) (k : VerifierProgram Bool) (x₀ : E)
 
 /-- The result of consuming waiting scalars. -/
 inductive Cons where
@@ -205,10 +205,10 @@ def consume (kit : HashKit dw) (W : Digest dw → ℕ → ℕ → Word) :
   | h, .node p, (x, tag) :: rest => match settle h p with
     | some (h1, .read k) =>
       if tag = 1 then consume kit W (h1 ++ [Ev.read x]) (.node (k x)) rest else .bad
-    | some (h1, .commit ht w r k) => if tag = 1 then consume kit W h1 (.half ht w r k x) rest else .bad
+    | some (h1, .commit ht w k) => if tag = 1 then consume kit W h1 (.half ht w k x) rest else .bad
     | some (h1, .grind b k) => if tag = 4 ∧ rest = [] then .grd h1 b k x else .bad
     | _ => .bad
-  | h, .half ht w _ k x₀, (x, tag) :: rest =>
+  | h, .half ht w k x₀, (x, tag) :: rest =>
     if tag = 1 then
       consume kit W (h ++ [Ev.commit ht w (W (kit.ofScalars (x₀, x)) ht w)]) (.node k) rest
     else .bad
@@ -246,14 +246,14 @@ def forced (h : List Ev) (p : VerifierProgram Bool) (ps : List (E × ℕ)) : Sha
 
 /-- The record and the decoding of the output, once the waiting scalars are consumed. -/
 def decodeAt : Cons → List (E × ℕ) → Shape × (KeccakState → Option Info)
-  | .done h (.half ht w r k x₀), ps =>
-    if ps.length = 4 then (.none, fun _ ↦ some (h, .half ht w r k x₀)) else (.none, fun _ ↦ none)
+  | .done h (.half ht w k x₀), ps =>
+    if ps.length = 4 then (.none, fun _ ↦ some (h, .half ht w k x₀)) else (.none, fun _ ↦ none)
   | .done h (.node p), ps => match settle h p with
     | some (h1, .sample k) =>
       (if ps = [] then .none else .sq h p,
         fun u ↦ some (h1 ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u))))
     | some (h1, .read k) => forced h1 (.read k) ps
-    | some (h1, .commit ht w r k) => forced h1 (.commit ht w r k) ps
+    | some (h1, .commit ht w k) => forced h1 (.commit ht w k) ps
     | some (h1, .grind b k) => forced h1 (.grind b k) ps
     | _ => (.none, fun _ ↦ none)
   | .grd h b k n, _ =>
@@ -367,7 +367,7 @@ variable {X : Type} {σ : SeedsGen kit X} {P : VerifierProgram Bool}
 /-- A decoded state is at a reachable history where the program is at the recorded position. -/
 def InfoOk (P : VerifierProgram Bool) : Info → Prop
   | (h, .node p) => P.Reachable h ∧ P.after h = some p
-  | (h, .half ht w r k _) => P.Reachable h ∧ P.after h = some (.commit ht w r k)
+  | (h, .half ht w k _) => P.Reachable h ∧ P.after h = some (.commit ht w k)
 
 /-- A record is at a reachable boundary history where the program is at the recorded node, with
 the proof-of-work bits that precede it. -/
@@ -400,8 +400,8 @@ theorem after_grind_step {h : List Ev} {b : ℕ} {k : VerifierProgram Bool}
     (ha : P.after h = some (.grind b k)) : P.after (h ++ [Ev.grind b]) = some k := by
   rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after]
 
-theorem after_commit_step {h : List Ev} {ht w r : ℕ} {k : VerifierProgram Bool}
-    (ha : P.after h = some (.commit ht w r k)) (W : Word) :
+theorem after_commit_step {h : List Ev} {ht w : ℕ} {k : VerifierProgram Bool}
+    (ha : P.after h = some (.commit ht w k)) (W : Word) :
     P.after (h ++ [Ev.commit ht w W]) = some k := by
   rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after]
 
@@ -439,16 +439,16 @@ theorem consume_ok {W : Digest dw → ℕ → ℕ → Word} (hW : ∀ r ht w, We
           · exact hc
           · trivial
       · trivial
-    next h1 ht w r k hs =>
+    next h1 ht w k hs =>
       obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
       split
-      · have hc := consume_ok hW rest h1 (.half ht w r k x) ⟨hr1, ha1⟩
+      · have hc := consume_ok hW rest h1 (.half ht w k x) ⟨hr1, ha1⟩
         rcases hrest : rest with _ | ⟨y, rest'⟩
         · subst hrest
           exact ⟨⟨hr1, ha1⟩, fun _ p' hp' ↦ by cases hp'⟩
         · rw [← hrest]
           revert hc
-          generalize consume kit W h1 (.half ht w r k x) rest = c
+          generalize consume kit W h1 (.half ht w k x) rest = c
           intro hc
           rcases c with ⟨h', pos'⟩ | _ | _
           · exact ⟨hc.1, fun _ p' hp' ↦ hc.2 (by rw [hrest]; simp) p' hp'⟩
@@ -461,7 +461,7 @@ theorem consume_ok {W : Digest dw → ℕ → ℕ → Word} (hW : ∀ r ht w, We
       · exact ⟨hr1, ha1⟩
       · trivial
     · trivial
-  | (x, tag) :: rest, h, .half ht w row k x₀, hi => by
+  | (x, tag) :: rest, h, .half ht w k x₀, hi => by
     obtain ⟨hr, ha⟩ := hi
     simp only [consume]
     split
@@ -696,7 +696,7 @@ theorem esc_le_eps {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG 
   | fail => simp [esc]
   | read _ => simp [esc, hD]
   | grind _ _ => simp [esc, hD]
-  | commit _ _ _ _ => simp [esc, hD]
+  | commit _ _ _ => simp [esc, hD]
 
 /-- The average of a constant times an indicator. -/
 theorem avg_ind_mul_const_le (F : KeccakState → Prop) (c : ℝ≥0∞) :
@@ -732,7 +732,7 @@ noncomputable def gv (ℓ : Log dw) : KeccakState → List Ev → VerifierProgra
   | _, h, .fail => esc D h .fail
   | _, h, .read k => esc D h (.read k)
   | _, h, .grind b k => esc D h (.grind b k)
-  | _, h, .commit ht w r k => esc D h (.commit ht w r k)
+  | _, h, .commit ht w k => esc D h (.commit ht w k)
 
 /-- From a fresh state, the group value is the escape probability. -/
 theorem gv_fresh {ℓ : Log dw} {d : KeccakState} (hd : Fresh ℓ d) :
@@ -747,7 +747,7 @@ theorem gv_fresh {ℓ : Log dw} {d : KeccakState} (hd : Fresh ℓ d) :
   | _, .fail => rfl
   | _, .read _ => rfl
   | _, .grind _ _ => rfl
-  | _, .commit _ _ _ _ => rfl
+  | _, .commit _ _ _ => rfl
 
 /-- A hash entry leaves group values unchanged. -/
 theorem gv_append_inl (ℓ : Log dw) (e : Bytes × Digest dw) :
@@ -767,7 +767,7 @@ theorem gv_append_inl (ℓ : Log dw) (e : Bytes × Digest dw) :
   | _, _, .fail => rfl
   | _, _, .read _ => rfl
   | _, _, .grind _ _ => rfl
-  | _, _, .commit _ _ _ _ => rfl
+  | _, _, .commit _ _ _ => rfl
 
 /-- **Group values are supermartingales.** For a fresh permutation input `t`, the average over
 the answer `u` of the group value after the entry `(t, u)`, on the answers that are fresh, is at
@@ -814,7 +814,7 @@ theorem gv_step {ℓ : Log dw} {t : KeccakState} (ht : lookF ℓ t = none) :
   | d, h, .fail => by simp only [gv]; exact avg_ind_mul_const_le _ _
   | d, h, .read k => by simp only [gv]; exact avg_ind_mul_const_le _ _
   | d, h, .grind b k => by simp only [gv]; exact avg_ind_mul_const_le _ _
-  | d, h, .commit ht' w r k => by simp only [gv]; exact avg_ind_mul_const_le _ _
+  | d, h, .commit ht' w k => by simp only [gv]; exact avg_ind_mul_const_le _ _
 
 /-- The group value with its first squeeze answered by `u`: follow the openings to the squeeze,
 take `u`'s challenge, then `gv`. -/
@@ -827,7 +827,7 @@ noncomputable def gv1 (ℓ : Log dw) (u : KeccakState) : List Ev → VerifierPro
   | h, .fail => esc D h .fail
   | h, .read k => esc D h (.read k)
   | h, .grind b k => esc D h (.grind b k)
-  | h, .commit ht w r k => esc D h (.commit ht w r k)
+  | h, .commit ht w k => esc D h (.commit ht w k)
 
 theorem gv1_append_inl (ℓ : Log dw) (e : Bytes × Digest dw) (u : KeccakState) :
     ∀ (h : List Ev) (p : VerifierProgram Bool), gv1 D (ℓ ++ [.inl e]) u h p = gv1 D ℓ u h p
@@ -841,7 +841,7 @@ theorem gv1_append_inl (ℓ : Log dw) (e : Bytes × Digest dw) (u : KeccakState)
   | _, .fail => rfl
   | _, .read _ => rfl
   | _, .grind _ _ => rfl
-  | _, .commit _ _ _ _ => rfl
+  | _, .commit _ _ _ => rfl
 
 /-- `gv1` is a supermartingale, as `gv` is. -/
 theorem gv1_step {ℓ : Log dw} {t : KeccakState} (ht : lookF ℓ t = none) (u : KeccakState) :
@@ -858,7 +858,7 @@ theorem gv1_step {ℓ : Log dw} {t : KeccakState} (ht : lookF ℓ t = none) (u :
   | h, .fail => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .read k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .grind b k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
-  | h, .commit ht' w r k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
+  | h, .commit ht' w k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
 
 /-- **The first squeeze of a group, fresh, averages to the escape probability.** -/
 theorem gv1_new {ℓ : Log dw} {t : KeccakState} :
@@ -885,7 +885,7 @@ theorem gv1_new {ℓ : Log dw} {t : KeccakState} :
   | h, .fail => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .read k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .grind b k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
-  | h, .commit ht' w r k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
+  | h, .commit ht' w k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
 
 /-- The escape probability of a group whose first challenge is `c`: follow the openings to the
 first squeeze, take the challenge `c`, then `esc`. -/
@@ -898,7 +898,7 @@ noncomputable def escAt (c : E) : List Ev → VerifierProgram Bool → ℝ≥0�
   | h, .fail => esc D h .fail
   | h, .read k => esc D h (.read k)
   | h, .grind b k => esc D h (.grind b k)
-  | h, .commit ht w r k => esc D h (.commit ht w r k)
+  | h, .commit ht w k => esc D h (.commit ht w k)
 
 /-- From a fresh state, `gv1` is the escape probability after the state's challenge. -/
 theorem gv1_fresh {ℓ : Log dw} {u : KeccakState} (hu : Fresh ℓ u) :
@@ -913,7 +913,7 @@ theorem gv1_fresh {ℓ : Log dw} {u : KeccakState} (hu : Fresh ℓ u) :
   | _, .fail => rfl
   | _, .read _ => rfl
   | _, .grind _ _ => rfl
-  | _, .commit _ _ _ _ => rfl
+  | _, .commit _ _ _ => rfl
 
 /-- Averaging the first challenge gives the escape probability. -/
 theorem avg_escAt : ∀ (h : List Ev) (p : VerifierProgram Bool),
@@ -946,7 +946,7 @@ theorem avg_escAt : ∀ (h : List Ev) (p : VerifierProgram Bool),
     rw [mul_comm]
     exact ENNReal.mul_div_cancel_right (by exact_mod_cast Fintype.card_ne_zero)
       (ENNReal.natCast_ne_top _)
-  | h, .commit ht w r k => by
+  | h, .commit ht w k => by
     simp only [escAt, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
     rw [mul_comm]
     exact ENNReal.mul_div_cancel_right (by exact_mod_cast Fintype.card_ne_zero)

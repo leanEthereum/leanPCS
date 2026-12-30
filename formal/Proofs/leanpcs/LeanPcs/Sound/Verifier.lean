@@ -47,7 +47,7 @@ def verifyFoldsWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (
   | some levels@(first :: _) => do
     let seed ← claimSeedWithHash S F shape commitment claim
     let program := Spec.LeanPcs.verifyWhir levels shape.n claim.point.toList claim.value
-    let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes, shape.lanes)]
+    let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes)]
     match ← runWithHashC kit Completion.stock S F program ⟨⟨seed, [], none⟩, proof, roots⟩ [] with
     | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
     | none => pure none

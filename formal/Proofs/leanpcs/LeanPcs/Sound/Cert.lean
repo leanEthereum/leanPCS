@@ -43,7 +43,7 @@ def rootHeight : ℕ := shape.n - laneBits + shape.logInvRate
 /-- **The statement's part of the program**: the commitment of level `0`, the point and the
 value. -/
 def rootReads : VerifierProgram (List E × E) :=
-  readCommitment (rootHeight shape) (2 ^ laneBits) (2 ^ laneBits) >>= fun _ ↦
+  readCommitment (rootHeight shape) (2 ^ laneBits) >>= fun _ ↦
   readScalars shape.n >>= fun point ↦
   readScalar >>= fun value ↦
   VerifierProgram.ret (point, value)
@@ -150,7 +150,7 @@ noncomputable def rootReadsSpec {εmax T : ENNReal} (hT : T ≤ εmax) :
     Spec (rootReads shape) (fun h ↦ h = []) (fun r h ↦ RootAt shape r h) εmax 0 T :=
   (Spec.commitP (Pre := fun h ↦ h = [])
     (Post := fun _ h ↦ ∃ W₀ : Word, WellShaped (2 ^ laneBits) W₀ ∧
-      h = [Ev.commit (rootHeight shape) (2 ^ laneBits) W₀]) _ _ _
+      h = [Ev.commit (rootHeight shape) (2 ^ laneBits) W₀]) _ _
     (fun h₀ W hp hW ↦ ⟨W, hW, by rw [hp]; rfl⟩) zero_le).bind' fun _ ↦
   (readNTrack _ shape.n).bind' fun point ↦
   (readTrack _ hT).bind' fun value ↦

@@ -77,7 +77,7 @@ theorem reachable_drop (ha : P.after h₀ = some p) (hc : commits h₀ = []) :
     obtain ⟨rfl, rfl⟩ := split_concat he
     rw [List.concat_eq_append]
     exact VerifierProgram.Reachable.grind (k := k) (ih h'' rfl) (hk' hk)
-  | @commit h ht w r k word hr hk hw ih =>
+  | @commit h ht w k word hr hk hw ih =>
     intro h' he
     rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
     · exact VerifierProgram.Reachable.nil
@@ -126,7 +126,7 @@ theorem esc_drop (hc : commits h₀ = []) {D D' : List Ev → Prop}
     by_cases hd : D' h'
     · simp [hd, (hD h').mpr hd]
     · simp [hd, mt (hD h').mp hd]
-  | h', .commit ht w r k => by
+  | h', .commit ht w k => by
     simp only [esc]
     by_cases hd : D' h'
     · simp [hd, (hD h').mpr hd]

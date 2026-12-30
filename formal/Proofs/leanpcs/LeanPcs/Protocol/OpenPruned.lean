@@ -88,9 +88,9 @@ theorem takeRowBack_toBytes (ws : List K) (rest : Bytes) :
 /-- The positions of a level's parents. -/
 def parentsOf (is : List ℕ) : List ℕ := (is.map (· / 2)).eraseDups
 
-/-- The rows of the leaves at `qs`: the last `row` words of each. -/
-def leafRows (leafAt : ℕ → List K) (row : ℕ) (qs : List ℕ) : List Bytes :=
-  qs.map fun q ↦ ((leafAt q).drop ((leafAt q).length - row)).flatMap K.toBytes
+/-- The rows of the leaves at `qs`: the words of each. -/
+def leafRows (leafAt : ℕ → List K) (qs : List ℕ) : List Bytes :=
+  qs.map fun q ↦ (leafAt q).flatMap K.toBytes
 
 /-! ## One level -/
 
@@ -106,32 +106,25 @@ theorem mem_parentsOf {is : List ℕ} {p : ℕ} : p ∈ parentsOf is ↔ ∃ q �
 /-! ## The leaves -/
 
 /-- The rows of the leaves of a labelled tree are read back. -/
-theorem readLeaves_pruned {width row : ℕ} (leafAt : ℕ → List K) : ∀ (qs : List ℕ)
-    (acc : List (ℕ × List K)) (rest : Bytes),
-    (∀ q ∈ qs, ∃ words : List K, words.length = row ∧
-      leafAt q = List.replicate (width - row) 0 ++ words) →
-    readLeaves width row qs acc (rest ++ (leafRows leafAt row qs).reverse.flatten) =
+theorem readLeaves_pruned {width : ℕ} (leafAt : ℕ → List K) : ∀ (qs : List ℕ)
+    (acc : List (ℕ × List K)) (rest : Bytes), (∀ q ∈ qs, (leafAt q).length = width) →
+    readLeaves width qs acc (rest ++ (leafRows leafAt qs).reverse.flatten) =
       some (acc ++ qs.map fun q ↦ (q, leafAt q), rest)
   | [], acc, rest, _ => by simp [readLeaves, leafRows]
   | q :: qs, acc, rest, hleaf => by
-    obtain ⟨words, hw, he⟩ := hleaf q List.mem_cons_self
-    have hd : (leafAt q).drop ((leafAt q).length - row) = words := by
-      rw [he, List.length_append, List.length_replicate, hw, Nat.add_sub_cancel,
-        List.drop_left' (List.length_replicate ..)]
-    have ht := takeRowBack_toBytes words (rest ++ (leafRows leafAt row qs).reverse.flatten)
-    rw [hw] at ht
+    have ht := takeRowBack_toBytes (leafAt q) (rest ++ (leafRows leafAt qs).reverse.flatten)
+    rw [hleaf q List.mem_cons_self] at ht
     have ih := readLeaves_pruned leafAt qs (acc ++ [(q, leafAt q)]) rest
       fun q' hq' ↦ hleaf q' (List.mem_cons_of_mem _ hq')
     unfold readLeaves at ih ⊢
-    have hr : leafRows leafAt row (q :: qs) =
-        ((leafAt q).drop ((leafAt q).length - row)).flatMap K.toBytes :: leafRows leafAt row qs :=
+    have hr : leafRows leafAt (q :: qs) = (leafAt q).flatMap K.toBytes :: leafRows leafAt qs :=
       rfl
-    rw [hr, hd, List.reverse_cons, List.flatten_append,
+    rw [hr, List.reverse_cons, List.flatten_append,
       List.flatten_singleton, ← List.append_assoc, List.foldlM_cons]
     dsimp only
     rw [ht]
     simp only [Option.map_some, bind, Option.bind_some]
-    rw [← he, ih, List.append_assoc]
+    rw [ih, List.append_assoc]
     rfl
 
 end LeanPcs.Protocol.Compile

@@ -89,7 +89,7 @@ theorem isTotalQueryBound_grindRunAux (fuel W height : ℕ) {α β : Type} :
       obtain ⟨n', rfl⟩ : ∃ n', n = n' + 5 := ⟨n - 5, by omega⟩
       rw [Nat.add_sub_cancel, Nat.add_mul]
       omega
-  | .commit ht w row k, S, sp, cs, roots, n, Q, hp => by
+  | .commit ht w k, S, sp, cs, roots, n, Q, hp => by
     obtain ⟨-, -, h1, hk⟩ := hp
     simp only [grindRun]
     refine (isTotalQueryBound_absorb_le (n := (n - 2) * (2 * fuel + 2) + 1) _ _ _ fun sp0 ↦
@@ -132,7 +132,7 @@ theorem allQ_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S : 
     split
     · exact allQ_pure _
     · exact allQueriesSatisfy_bind (allQ_absorbNonce _ _) fun r ↦ ih _ _ _ _
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     simp only [grindRun]
     exact allQueriesSatisfy_bind (allQ_absorb _ _ _) fun _ ↦
       allQueriesSatisfy_bind (allQ_absorb _ _ _) fun _ ↦ ih _ _ _ _
@@ -162,7 +162,7 @@ theorem duplexP_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S
     split
     · trivial
     · exact (duplexP_absorbNonce hr _).bind fun r' h'' hr' ↦ ih _ _ _ _ hr'
-  | commit ht w row k ih =>
+  | commit ht w k ih =>
     simp only [grindRun]
     exact (duplexP_absorb hsp _ _).bind fun sp0 h0 hs0 ↦ (duplexP_absorb hs0 _ _).bind
       fun sp1 h1 hs1 ↦ ih _ _ _ _ hs1

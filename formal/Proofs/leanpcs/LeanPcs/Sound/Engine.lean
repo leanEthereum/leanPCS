@@ -61,7 +61,7 @@ theorem length_pcsRootOf (W₀ : Word) : (pcsRootOf R x W₀).length = rootLen x
 /-- The statement's roots at a valid shape: the commitment's root. -/
 theorem pre_pcsSeeds (hv : Shape.Valid ⟨x.n, R⟩) :
     (pcsSeeds R).pre x =
-      [(x.commitment.root, rootHeight ⟨x.n, R⟩, 2 ^ laneBits, 2 ^ laneBits)] := by
+      [(x.commitment.root, rootHeight ⟨x.n, R⟩, 2 ^ laneBits)] := by
   show (if Shape.Valid ⟨x.n, R⟩ then _ else _) = _
   exact ite_eq_left hv
 
@@ -106,7 +106,7 @@ theorem rootOkGen_pcs : RootOkGen (pcsAnyProgram R) (pcsSeeds R) := by
       x.claim.point.toList x.claim.value (Vector.length_toList ..)
     rw [rootH_pcsSeeds R x H hv] at ha ⊢
     rw [pre_pcsSeeds R x hv]
-    refine ⟨⟨?_, ?_, ?_, by rw [ha]; rfl⟩, ?_, ?_⟩
+    refine ⟨⟨?_, ?_, ?_, by rw [ha]; rfl⟩, ⟨?_⟩⟩
     · refine reachable_read_cons ?_
       rw [shapeOf_nScalar R (n_lt_of_valid hv)]
       exact hR.1
@@ -115,13 +115,9 @@ theorem rootOkGen_pcs : RootOkGen (pcsAnyProgram R) (pcsSeeds R) := by
     · rw [pcsRootOf, rootHistory_eq_concat]
       exact grindBits_append_read (Ev.read (nScalar x.n) :: _) _
     · exact commits_rootHistory ..
-    · intro r hr
-      obtain rfl := List.mem_singleton.mp hr
-      exact le_rfl
   · obtain ⟨hroot, hpre⟩ := rootH_pcsSeeds_of_not_valid R x H hv
     rw [hroot, hpre]
-    exact ⟨⟨reachable_read_cons .nil, trivial, rfl, by rw [after_read_pcsAnyProgram]; rfl⟩, rfl,
-      fun _ hr ↦ absurd hr List.not_mem_nil⟩
+    exact ⟨⟨reachable_read_cons .nil, trivial, rfl, by rw [after_read_pcsAnyProgram]; rfl⟩, ⟨rfl⟩⟩
 
 end Roots
 

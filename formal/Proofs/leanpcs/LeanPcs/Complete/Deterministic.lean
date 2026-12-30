@@ -45,14 +45,14 @@ theorem commit_eq {shape : Shape} {first : Level} {rest : List Level}
   simp only [hl]
   rfl
 
-/-- The level-`0` word fits its commitment, every lane carried. -/
-theorem rowShaped_word0 {shape : Shape} (hs : shape.Valid) (words : Vector K (2 ^ shape.n)) :
-    RowShaped (2 ^ laneBits) (2 ^ laneBits) (word0 shape words) := by
+/-- The level-`0` word has the commitment's leaf width, `2^ℓ_0` words. -/
+theorem wellShaped_word0 {shape : Shape} (hs : shape.Valid) (words : Vector K (2 ^ shape.n)) :
+    WellShaped (2 ^ laneBits) (word0 shape words) := by
   have hn64 : shape.n ≤ 64 := le_trans hs.2.1 (by decide)
   rw [word0, show stackWordFast shape.n shape.logInvRate words.toArray =
     stackWord shape.n shape.logInvRate (columnOf words) from
       stackWordFast_eq hn64 shape.logInvRate (columnOf words)]
-  exact rowShaped_self.mpr (wellShaped_stackWord _ _ _)
+  exact wellShaped_stackWord _ _ _
 
 /-- **The verifier accepts every proof the honest prover returns**: on a valid shape, for the
 commitment `commit` makes over `π` and every point, a proof of `prove` over `π` is accepted by
@@ -72,11 +72,13 @@ theorem verifyFoldsWith_prove {shape : Shape} (hs : shape.Valid) (words : Vector
   have hfollow := follows_verifyWhir hs hl words point.toList (by simp)
   have hmoves := moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl _ hq shape.n point.toList
     (multilinearEval (words.toList.map ofK) point.toList)
-  have hrows : RowsOK [(shape.n - laneBits + shape.logInvRate, 2 ^ laneBits, word0 shape words)]
-      [2 ^ laneBits] := List.Forall₂.cons (rowShaped_word0 hs words) List.Forall₂.nil
+  have hrows : WordsOK [(shape.n - laneBits + shape.logInvRate, 2 ^ laneBits, word0 shape words)] :=
+    fun c hc ↦ by
+      obtain rfl := List.mem_singleton.1 hc
+      exact wellShaped_word0 hs words
   unfold Prover.prove at hp
   simp only [hl] at hp
-  obtain ⟨res, s', hrun, hs', -⟩ := run_runFrom π _ _ _ _ _ proof hfollow hmoves hrows
+  obtain ⟨res, s', hrun, hs', -⟩ := run_runFrom π _ _ _ _ proof hfollow hmoves hrows
     (.inl rfl) hp
   refine ⟨res, ?_⟩
   unfold verifyFoldsWith

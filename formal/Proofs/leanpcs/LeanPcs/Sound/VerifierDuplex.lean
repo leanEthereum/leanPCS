@@ -55,11 +55,11 @@ theorem hOnly_callShake (x : Bytes) : HOnly (callShake x) :=
   hOnly_query (D := Digest320) _
 
 /-- An opening queries the hash only. -/
-theorem hOnly_openWithHashC (root : Digest320) (height width row : ℕ)
+theorem hOnly_openWithHashC (root : Digest320) (height width : ℕ)
     (complete : ℕ → List K → List K) (ps : List ℕ) (bytes : Bytes) :
-    HOnly (openWithHashC callShake root height width row complete ps bytes) :=
+    HOnly (openWithHashC callShake root height width complete ps bytes) :=
   openWithHashC_induction callShake (fun {_} c (_ : ℕ) ↦ HOnly c) (fun _ ↦ trivial)
-    (fun _ _ _ _ hx hf ↦ hx.bind hf) (fun _ _ _ _ h ↦ h) root height width row complete ps bytes
+    (fun _ _ _ _ hx hf ↦ hx.bind hf) (fun _ _ _ _ h ↦ h) root height width complete ps bytes
     (fun _ _ _ _ ↦ hOnly_callShake _) (fun _ _ ↦ hOnly_callShake _)
 
 /-- The seed: the hash of the claim, then the permutation of `seedInput`, an answer. -/
@@ -100,7 +100,7 @@ theorem duplexP_runWithHashC {α : Type} (P : VerifierProgram α) :
       · exact ih _ _ _ hr
       · trivial
     · trivial
-  | commit height width row k ih =>
+  | commit height width k ih =>
     intro s hh h hs
     simp only [runWithHashC]
     split
@@ -111,7 +111,7 @@ theorem duplexP_runWithHashC {α : Type} (P : VerifierProgram α) :
     intro s hh h hs
     simp only [runWithHashC]
     split
-    · refine ((hOnly_openWithHashC _ _ _ _ _ _ _).duplexP h).bind fun r h' he ↦ ?_
+    · refine ((hOnly_openWithHashC _ _ _ _ _ _).duplexP h).bind fun r h' he ↦ ?_
       subst he
       split
       · exact ih _ _ _ _ hs

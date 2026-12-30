@@ -41,7 +41,7 @@ def WeakFollows {A B : Type} : Script B → VerifierProgram A → List (ℕ × W
   | .send x k, .read k', cs => WeakFollows k (k' x) cs
   | .sample k, .sample k', cs => ∀ c, WeakFollows (k c) (k' c) cs
   | .grind k, .grind _ k', cs => WeakFollows k k' cs
-  | .commit W k, .commit height _ _ k', cs => WeakFollows k k' (cs ++ [(height, W)])
+  | .commit W k, .commit height _ k', cs => WeakFollows k k' (cs ++ [(height, W)])
   | .query k, .query i ps k', cs => ∀ C, cs[i]? = some C →
     WeakFollows (k (ps.map fun q ↦ C.2 (q % 2 ^ C.1))) (k' (ps.map fun q ↦ C.2 (q % 2 ^ C.1))) cs
   | _, _, _ => False
@@ -76,8 +76,8 @@ theorem TreesOK.mono {t : Tree} (c c' : RomCache) (l l' : List LazyEvent)
 
 /-- The trees of the Merkle-lazy run: those of the real run, the matrix of the planted tree
 unknown. -/
-def eraseTrees (t : Tree × ℕ) (rest : List (Tree × ℕ)) : List (Tree × ℕ) :=
-  (⟨t.1.height, fun _ ↦ [], t.1.levels⟩, t.2) :: rest
+def eraseTrees (t : Tree) (rest : List Tree) : List Tree :=
+  ⟨t.height, fun _ ↦ [], t.levels⟩ :: rest
 
 /-- A list zipped with its image is looked up at an entry: the entry's image. -/
 theorem lookup_zip_map {β : Type} (f : ℕ → β) : ∀ (xs : List ℕ) (x : ℕ), x ∈ xs →
@@ -92,9 +92,8 @@ theorem lookup_zip_map {β : Type} (f : ℕ → β) : ∀ (xs : List ℕ) (x : �
 
 /-- The opening of a tree reads its matrix at the opened rows only. -/
 theorem openingBytes_congr (height : ℕ) (levels : Array (Array Digest320)) (word word' : Word)
-    (row : ℕ) (ps : List ℕ) (hw : ∀ q ∈ ps, word (q % 2 ^ height) = word' (q % 2 ^ height)) :
-    Tree.openingBytes ⟨height, word, levels⟩ row ps =
-      Tree.openingBytes ⟨height, word', levels⟩ row ps := by
+    (ps : List ℕ) (hw : ∀ q ∈ ps, word (q % 2 ^ height) = word' (q % 2 ^ height)) :
+    Tree.openingBytes ⟨height, word, levels⟩ ps = Tree.openingBytes ⟨height, word', levels⟩ ps := by
   simp only [Tree.openingBytes]
   congr 3
   refine List.map_congr_left fun q hq ↦ ?_
