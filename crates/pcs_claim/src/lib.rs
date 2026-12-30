@@ -172,8 +172,7 @@ impl Oracle {
 
 /// Zero `words`, returning the memory of their whole pages to the system (Linux, Android: `MADV_DONTNEED`, the pages
 /// read as zeros and cost nothing until written again; elsewhere, and the partial pages at the ends, written with
-/// zeros): for a buffer kept between proofs whose zero region is large (π2's `Q`, its four zero slots, 0.5 GB at
-/// `2^24` positions).
+/// zeros): for a buffer kept between proofs whose zero region is large (the zero slots of π2's `Q`).
 pub fn zero_words(words: &mut [F64]) {
     #[cfg(any(target_os = "linux", target_os = "android"))]
     {

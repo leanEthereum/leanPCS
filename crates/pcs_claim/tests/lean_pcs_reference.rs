@@ -7,7 +7,8 @@
 //! and trailing zero lanes, sparse lanes that the encode keeps compact, one nonzero word) and at points of several
 //! kinds (random, boolean, in `K^n`, zero), every way this crate proves a claim (alone, from a kept
 //! codeword or encoded again, owned, batched, through a scratch buffer or fresh words) gives `lean_pcs_prover`'s
-//! bytes, and its verifier accepts; adversarial bytes are rejected without a panic.
+//! bytes, and its verifier accepts; so does a commitment from a first lane (`Options::first_lane`), against the table
+//! with its zeros written out; adversarial bytes are rejected without a panic.
 //!
 //! By default the small sizes run (`2^16`, `2^17`). Ignored, by hand:
 //!
@@ -24,7 +25,7 @@
 
 use leanvm_verifier::E;
 use pcs_claim::lean_pcs::*;
-use pcs_claim::{FreshWords, LANE_FOLD};
+use pcs_claim::{FreshWords, LANE_FOLD, evaluate_lanes_from};
 use primitives::field::{F64, F192};
 use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
 
@@ -199,6 +200,86 @@ fn small_stacks_are_lean_pcs_byte_for_byte() {
     }
 }
 
+/// Commitments from a first lane (`Options::first_lane`), against leanPCS's prover on the table with its zeros written
+/// out: the root, the claim and the opening's bytes on every path (words moved in, taken apart and given back, lent; a
+/// codeword kept or not; parts), with zero lanes found by reading the words or told, and what an opening shows of a
+/// leaf.
+#[test]
+fn a_first_lane_is_lean_pcs_byte_for_byte() {
+    for n in [16usize, 17, 18] {
+        let lane = 1usize << (n - LANE_FOLD);
+        for (first, lanes) in [(1usize, 1usize), (5, 11), (10, 22), (17, 30), (20, 44), (33, 3), (51, 13), (63, 1)] {
+            for zeros in 0..3 {
+                let mut rng = StdRng::seed_from_u64((1 << 20) + (4096 * n + 64 * first + lanes) as u64 * 4 + zeros);
+                // No zero lane; zero lanes inside (the held words start with a lane not zero); zero lanes at both ends
+                // of the held words.
+                let zero_lane = |l: usize| match zeros {
+                    0 => false,
+                    1 => l % 4 == 3,
+                    _ => l == 0 || l + 1 == lanes || l % 5 == 2,
+                };
+                let held: Vec<F64> = (0..lanes * lane)
+                    .map(|i| if zero_lane(i / lane) { F64::ZERO } else { F64(rng.next_u64() | 1) })
+                    .collect();
+                let mut table = vec![F64::ZERO; first * lane];
+                table.extend_from_slice(&held);
+                table.resize(1 << n, F64::ZERO);
+                let point: Vec<F192> = (0..n).map(|_| rng.random()).collect();
+                let (reference_claim, reference) = reference_proof(&table, n, &point);
+                let context = format!("n {n}, lanes {first}.., {lanes} of them, zeros {zeros}");
+                assert_eq!(evaluate_lanes_from(&held, first, &point), evaluate(&table, &point), "{context}");
+                let shapes: Vec<LaneShape> =
+                    (0..lanes).map(|l| if zero_lane(l) { LaneShape::Zero } else { LaneShape::Dense }).collect();
+                for (told, keep_codeword, parts) in
+                    [(false, true, 1), (true, true, 1), (false, false, 1), (true, false, 2), (false, false, 4)]
+                {
+                    let options = Options {
+                        shapes: if told { &shapes } else { &[] },
+                        keep_codeword,
+                        parts,
+                        first_lane: first,
+                    };
+                    let context = format!("{context}, told {told}, keep {keep_codeword}, {parts} parts");
+                    let committed = commit_leading_with(held.clone(), n, &options);
+                    assert_eq!(committed.first_lane(), first, "{context}");
+                    let claim = committed.claim_at(point.clone());
+                    assert_eq!(claim.reference(), reference_claim, "{context}: the claim");
+                    assert!(open(&committed, &claim) == reference, "{context}: open");
+                    // Taken apart and given back.
+                    let (oracle, words) = committed.into_parts();
+                    assert_eq!(oracle.first_lane(), first, "{context}");
+                    assert!(oracle.open(&words, &claim) == reference, "{context}: Oracle::open");
+                    assert!(open_parts(oracle, words, &claim) == reference, "{context}: open_parts");
+                    // Owned.
+                    let committed = commit_leading_with(held.clone(), n, &options);
+                    assert!(committed.open_once(&claim) == reference, "{context}: open_once");
+                    // Lent.
+                    if !keep_codeword {
+                        let oracle = commit_leading_lent(&held, n, &options);
+                        assert_eq!(oracle.root, claim.root, "{context}: lent, the root");
+                        assert!(oracle.open(&held, &claim) == reference, "{context}: lent, Oracle::open");
+                    }
+                }
+                // What the opening shows of each leaf: lane 0 first, so the lanes before the first held one lead it.
+                let claim = PcsClaim::of_reference(&reference_claim);
+                assert_eq!(verify_claim(&claim, &reference), Ok(()), "{context}");
+                let (queries, rows) = first_level_rows(&claim, &reference).expect("a proof's rows");
+                assert_eq!(queries.len(), first_level_queries(n), "{context}");
+                for row in &rows {
+                    assert_eq!(row.len(), 64, "{context}");
+                    assert!(row[..first].iter().all(|&w| w == F64::ZERO), "{context}: lanes before the first");
+                    assert!(row[first + lanes..].iter().all(|&w| w == F64::ZERO), "{context}: lanes past the last");
+                }
+                if zeros == 0 {
+                    // 345 rows of random codeword lanes: a held lane's column is not all zero.
+                    assert!(rows.iter().any(|row| row[first] != F64::ZERO), "{context}: the first held lane");
+                    assert!(rows.iter().any(|row| row[first + lanes - 1] != F64::ZERO), "{context}: the last");
+                }
+            }
+        }
+    }
+}
+
 /// [`small_stacks_are_lean_pcs_byte_for_byte`] at more sizes.
 #[test]
 #[ignore = "long: LEAN_PCS_NS, LEAN_PCS_PATTERNS, LEAN_PCS_HEAVY; see the file's header"]
@@ -267,8 +348,9 @@ fn pi1_sizes() {
 
 /// π2's commitments and openings at the reference (`m = 24`): `W` at `2^24` (its codeword kept, its claim opened once
 /// and the codeword freed), the setup at `2^25` (its codeword kept, opened by every proof: twice here, the codeword
-/// kept), `Q` at `2^28` (its codeword kept, its four zero slots of four lanes each flagged and left out, its two claims
-/// opened as one batch that frees the codeword; then again, encoded).
+/// kept), `Q` at `2^28` (from lane 20, its first five slots zero and not held; its codeword kept, `G`'s two zero slots
+/// of four lanes each flagged and left out, two claims opened as one batch that frees the codeword; then again,
+/// encoded).
 #[test]
 #[ignore = "about 20 GB: cargo test --release -p pcs_claim --test lean_pcs_reference -- --ignored pi2_path"]
 fn pi2_path() {
@@ -294,11 +376,13 @@ fn pi2_path() {
         assert!(open(&commitment, &claim) == reference, "{at}");
     }
     drop((s, commitment));
-    // Q: sixteen slots of 2^24 words, slots 3, 7, 11 (G) and 15 (S) zero.
+    // Q: sixteen slots of 2^24 words, slots 0 to 4 (the code 0, G) and 8, 12 (G) zero; the slots from 5 on held.
     let n = 28;
     let slot = 1usize << 24;
+    let lane = 1usize << (n - LANE_FOLD);
     let mut q = random(&mut rng, 1 << n);
-    for zero in [3usize, 7, 11, 15] {
+    q[..5 * slot].fill(F64::ZERO);
+    for zero in [8usize, 12] {
         q[zero * slot..(zero + 1) * slot].fill(F64::ZERO);
     }
     let points = [
@@ -306,9 +390,14 @@ fn pi2_path() {
         (0..n).map(|_| rng.random()).collect::<Vec<F192>>(),
     ];
     let want: Vec<Vec<u8>> = points.iter().map(|p| reference_proof(&q, n, p).1).collect();
-    let flagged = pcs_claim::zero_lanes(&q, 1 << (n - LANE_FOLD));
-    assert_eq!(flagged.iter().filter(|&&z| z).count(), 16, "Q's zero slots' lanes, which the commitment leaves out");
-    let commitment = commit_leading(q.to_vec(), n, true);
+    let held = q[5 * slot..].to_vec();
+    let flagged = pcs_claim::zero_lanes(&held, lane);
+    assert_eq!(flagged.iter().filter(|&&z| z).count(), 8, "G's slots' lanes, which the commitment leaves out");
+    let options = Options {
+        first_lane: 5 * slot / lane,
+        ..Options::keeping(true)
+    };
+    let commitment = commit_leading_with(held, n, &options);
     let claims: Vec<PcsClaim> = points.iter().map(|p| commitment.claim(p.clone(), evaluate(&q, p))).collect();
     assert!(claims.iter().map(|c| open(&commitment, c)).collect::<Vec<_>>() == want, "Q's batch");
     assert!(claims.iter().map(|c| open(&commitment, c)).collect::<Vec<_>>() == want, "Q's batch, encoded again");

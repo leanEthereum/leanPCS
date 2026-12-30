@@ -201,7 +201,7 @@ fn the_root_changes_with_any_word() {
     assert_ne!(a.root, b.root);
 }
 
-/// Interior all-zero lanes (as π2's `Q` has four slots of them), told as zero lanes and not encoded: the root and every
+/// Interior all-zero lanes (as π2's `Q` has two slots of them), told as zero lanes and not encoded: the root and every
 /// proof, borrowed or owned, from the kept codeword or encoded again, from moved or
 /// fresh words, are leanPCS's own prover's on the whole stack.
 #[test]

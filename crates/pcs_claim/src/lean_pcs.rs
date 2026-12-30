@@ -216,8 +216,8 @@ fn check_vars(n: usize) {
 }
 
 /// How a commitment is made (`lean_pcs_prover::CommitOptions`): the shape of each lane of its words, whether it keeps
-/// its codeword for the openings, and the parts each coset of a codeword not kept is encoded in. The root and every
-/// opening are the same whatever the options (the shapes must be the words').
+/// its codeword for the openings, the parts each coset of a codeword not kept is encoded in, and the lane its words
+/// start at. The root and every opening are the same whatever the first three (the shapes must be the words').
 #[derive(Clone, Copy, Debug)]
 pub struct Options<'a> {
     /// One a lane of the words (`LaneShape::Zero`, `Dense`, or `Sparse`: a run of rows in each period, zero
@@ -233,7 +233,7 @@ pub struct Options<'a> {
     /// The lane of the `2^n` words the commitment's words start at (zero unless told): the lanes before it are zero,
     /// and are neither held, encoded nor read. A leaf lists its lanes from lane 0, so every whole SHAKE256 block of
     /// zeros they head it with (17 lanes a block) is absorbed once for all leaves (π2's `Q`, whose first 20 lanes are
-    /// zero: `docs/recursion.md`). Unlike the other options this is part of what is committed.
+    /// zero: `docs/recursion.md`). This is part of what is committed.
     pub first_lane: usize,
 }
 
