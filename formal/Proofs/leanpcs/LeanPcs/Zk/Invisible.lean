@@ -185,8 +185,7 @@ theorem stackWordFast_add_eq {m R : Nat} (a b : Vector K (2 ^ m)) {x : Nat}
   simp only [stackWordFast, stackWordFast.stackWordOf] at hb ⊢
   refine List.map_congr_left fun u hu ↦ ?_
   have hu' : u < 64 := by simpa using hu
-  rw [stackCodes_getD_add m R a b hu', hb _ (List.mem_map_of_mem hu),
-    add_zero]
+  rw [stackCodes_getD_add m R a b hu', hb _ (List.mem_map_of_mem hu), add_zero]
 
 /-! ## Computations followed alike -/
 
