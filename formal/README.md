@@ -396,11 +396,11 @@ most two runners at a time; the time to start (until `main`), the wall time and 
 
 | Runner | Result | Start | Time | Memory |
 |---|---|---|---|---|
-| `eip-vectors` | 94 of 94 checks pass | 0.2 s | 0.03 s | 9 MB |
-| `evm-graph-diff` (membership) | 38 cases agree (membership's graph of 483 nodes) | 0.1 s | 0.1 s | 15 MB |
+| `eip-vectors` | 94 of 94 checks pass | 0.2 s | 0.06 s | 11 MB |
+| `evm-graph-diff` (membership) | 38 cases agree (membership's graph of 483 nodes) | 0.1 s | 0.05 s | 11 MB |
 | `evm-graph-diff` (D8t, S32) | 52, 54 cases agree (π2's graphs at 8 signatures, `PI2_VECTOR`'s default, 1,177 and 2,430 nodes; `Data/{D8t,S32}Graph.lean` hold the 128-signature graphs, 1,232 and 2,448) | 0.03 s | 0.08 s, 0.11 s | 11 MB, 15 MB |
 | `membership-differential VECTORS --prover --index --evm FILE` | 563 cases in 8 groups agree, 0 disagree | 0.2 s | 39 s | 4.1 GB |
-| `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 545 cases in 7 groups agree, 0 disagree; the 4 honest proofs of the group `Q` (the honest prover's cases) byte for byte, the deployed circuit's included | 0.2 s | 14 min | 23 GB |
+| `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 545 cases in 7 groups agree, 0 disagree; the 4 honest proofs of the group `Q` (the honest prover's cases) byte for byte, the deployed circuit's included | 0.2 s | 14 min | 18 GB |
 | `membership-data-check` | the circuit (`3,899,810` rows used; peel: `4,194,312` terms resolved) and the index commitment agree | 0.4 s | 25 s | 2.9 GB |
 | `eip-check-wiring` | `wiringCheck: true` | 0.2 s | 58 s | 5.1 GB |
 | `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 0.7 s | 27 s | 113 MB |
@@ -412,7 +412,7 @@ most two runners at a time; the time to start (until `main`), the wall time and 
 | `pi2-circuit-diff deployed` | the four deployed instances equal the compiler's | 0.6 s | 68 s | 6.2 GB |
 | `pi2-contract-check` | D8t and S32: the verifier view is the written-out one, the seed prefix is the name and the IV | 0.6 s | 4.4 s | 1.2 GB |
 | `pi2-setup-check` | `σ` and the four setup commitments agree (`Pi2SetupHolds`) | 9.3 s | 43 s | 6.8 GB |
-| `pi1-setup-check TRACE` (8 or 128 signatures) | `Pi1SetupsHold: true` (the same program in both traces) | 0.4 s | 40 s, 52 s | 774 MB |
+| `pi1-setup-check TRACE` (8 or 128 signatures) | `Pi1SetupsHold: true` (the same program in both traces) | 0.4 s | 24 s, 24 s | 774 MB |
 | `pi2-witness-check --points` | `witnessCheck` true at the 24 other commitments (all at once; `partial`, exit 2, as for any run that is not the whole hypothesis) | 10.6 s | 5.1 min | 42 GB |
 | `pi2-witness-check` | `witnessCheck` true at the four deployments | 10.6 s | 4.9 min | 8.5 GB |
 | `pi2-prover-diff Test/Pi2ProverVectors/example.txt` | 3 cases run, 0 failed: all checks pass | 0.4 s | 18 s | 155 MB |
@@ -673,7 +673,7 @@ SampleInBall (`Mldsa.Ball`), SHAKE256 (`Mldsa.Shake`); the sections (`Mldsa.Run.
 
 **Evaluated** (`lake exe mldsa-soundness-check`, the AMD EPYC 9355P, 59 s, 4.8 GB): `pkKeyCheck` (OpenSSL's public
 key, `Spec.Mldsa.Circuit.Data.pkHex`, generated from the vector file: its `2,592` bytes and its expanded key) 18 ms,
-`deployedKeyBoundCheck` 0 ms, `deployedOkCheck` (the builder's value-free assertions, `build`'s flag) 0.2 s,
+`deployedKeyBoundCheck` 0 ms, `deployedOkCheck` (the builder's value-free assertions, `build`'s flag) 0 ms,
 `deployedWireCheck` (a cycle certificate of the wiring) 3.0 s, `permCheck` 0.6 s, `poleCheck` 2.1 s,
 `deployedIndexCheck` (`Security.MldsaIndex`: leanPCS's commitment with Keccak-f[1600] of `plainIndexWords σ`, `2^25`
 words, by the Lean's prover, is `Spec/Mldsa/Circuit/Index.lean`'s, which
