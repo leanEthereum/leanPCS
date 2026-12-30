@@ -19,15 +19,15 @@ from the ladder (`Spec.Verifier.Whir.ladder`) there, level `i` folding `ℓ_i` v
 exponent `ν_i`:
 
 * the stack's root (commitment `0`, read before the bus phase, `commitStack`) is opened at level
-  `0`: `2^(μ − ℓ_0 + ν_0)` leaves of `2^ℓ_0` words, `μ` the stack's variables, the proof
-  carrying each leaf's last `lanes` words, the committed lanes, the others zero;
+  `0`: `2^(μ − ℓ_0 + ν_0)` leaves of `2^ℓ_0` words, lane `0` first, `μ` the stack's variables, the
+  proof carrying each leaf's last `lanes` words, the others zero (leanPCS commits every lane);
 * the root read at level `i` (commitment `i + 1`) is opened at level `i + 1`:
   `2^(μ_i − ℓ_(i+1) + ν_(i+1))` leaves of `3 · 2^ℓ_(i+1)` words, `μ_i` the variables left after
   level `i`'s folds.
 
 Level `i` therefore opens commitment `i` (`VerifierProgram.queryOpenings i`). The rows come back as
-raw words; the level-0 reversal and the regrouping of deeper rows into `E` (`extRow`) are the
-program's.
+raw words; level `0`'s are folded as they come, lane `0` first, and the regrouping of deeper rows
+into `E` (`extRow`) is the program's.
 
 Every glued claim is evaluated at the terminal point from its `foldStart` on, the `α`s from there
 and then the tail's, of length `μ` of its level, the dimension `inducedWeight` takes. An empty
@@ -158,10 +158,10 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     let s := { s with claim := claim, alphas := s.alphas ++ alphas }
     let mu := logN - s.alphas.length
     let depth := mu + level.logInvRate
-    -- The opened rows' lanes in `eqKernel` order: level 0's leaf image reversed, a deeper
-    -- level's regrouped.
+    -- The opened rows' lanes in `eqKernel` order: level 0's leaf as it is, lane `0` first, a
+    -- deeper level's regrouped.
     let lanesOf : List K → List E := fun row ↦
-      if index = 0 then row.reverse.map ofK else extRow row
+      if index = 0 then row.map ofK else extRow row
     match rest with
     | [] => do
       -- The final level.

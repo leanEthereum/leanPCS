@@ -98,8 +98,8 @@ def stackCodes (μ R : Nat) (stack : Array K) : Array (Array K) :=
   Array.ofFn (n := 64) fun u ↦
     ntt tws κ R (Array.ofFn (n := 2 ^ κ) fun v ↦ stack.getD (v.val + 2 ^ κ * u.val) 0)
 
-/-- **The stack's level-0 word**: leaf `p` holds the 64 lanes' codeword entries at `x_p`, in
-reverse lane order. -/
+/-- **The stack's level-0 word**: leaf `p` holds the 64 lanes' codeword entries at `x_p`, lane `0`
+first. -/
 @[macro_inline] def stackWordFast (μ R : Nat) (stack : Array K) : Word :=
   stackWordOf (stackCodes μ R stack)
 where
@@ -107,7 +107,7 @@ where
   them (`stackWordFast` is inlined where it is used, so that `codes` is evaluated before the
   closure is formed). -/
   stackWordOf (codes : Array (Array K)) (p : Nat) : List K :=
-    ((List.range 64).map fun u ↦ (codes.getD u #[]).getD p 0).reverse
+    (List.range 64).map fun u ↦ (codes.getD u #[]).getD p 0
 
 /-- The codewords of a level's lanes, limb by limb: entry `3j + l` encodes limb `l` of the lane
 `j`, `x ↦ g[j + 2^k·x]`. -/

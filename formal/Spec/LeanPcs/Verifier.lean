@@ -384,7 +384,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     let mu := logN - s.alphas.length
     let depth := mu + level.logInvRate
     let lanesOf : List K → List E := fun row ↦
-      if index = 0 then row.reverse.map ofK else extRow row
+      if index = 0 then row.map ofK else extRow row
     match rest with
     | [] => do
       -- The final level.

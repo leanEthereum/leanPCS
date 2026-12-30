@@ -119,13 +119,12 @@ theorem kAt_stackCodesP (μ R : Nat) (stack : Array K) (u : Nat) (hu : u < 64) (
 
 /-- The stack's level-0 word on packed codewords (`stackWordFast`'s). -/
 def stackWordP (codes : Array ByteArray) (p : Nat) : List K :=
-  ((List.range 64).map fun u ↦ kAt (codes.getD u ByteArray.empty) p).reverse
+  (List.range 64).map fun u ↦ kAt (codes.getD u ByteArray.empty) p
 
 theorem stackWordP_eq (μ R : Nat) (stack : Array K) :
     stackWordP (stackCodesP μ R (packK stack)) = stackWordFast μ R stack := by
   funext p
-  show ((List.range 64).map _).reverse =
-    ((List.range 64).map fun u ↦ ((stackCodes μ R stack).getD u #[]).getD p 0).reverse
+  show (List.range 64).map _ = (List.range 64).map fun u ↦ ((stackCodes μ R stack).getD u #[]).getD p 0
   rw [List.map_congr_left (fun u hu ↦ kAt_stackCodesP μ R stack u (List.mem_range.mp hu) p)]
 
 /-- `Spec.LeanPcs.Prover.commit` on packed codewords (`stackWordP`). -/
