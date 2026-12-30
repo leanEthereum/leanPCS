@@ -15,9 +15,17 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   800,000). The PCS gas is a flat 5,000 a proof frame.
 - **leanPCS** is leanVM's 160-bit plain PCS: SHAKE256-320 trees, 40-byte roots, its opening's level 0 in the
   unique-decoding regime so that a root binds one table and a commitment is its root alone (no out-of-domain answer;
-  [`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
+  [`docs/pcs.md`](docs/pcs.md)). A leaf of its tree lists its 64 lanes from lane 0, as leanVM pull request 1289 does:
+  the same claims, openings and statements as that pull request's `lean_pcs` (its pinned digests at `n = 16 … 20` and
+  24, 26, 28 are `lean_pcs_prover`'s here). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
   `lean_pcs_verifier` is the reference verifier.
+- **The Lean does not follow yet.** `formal/` states and proves the protocols before the leaf's order changed: leanPCS's
+  leaves from the last lane down, π2v12 with `Q`'s zero slots last, the Merkle hybrid of membership's zero knowledge on
+  the old sponge blocks, and the previous proofs' data in its differential runners. Until it follows, every sentence
+  below about what the Lean proves is about that protocol, and the Rust tests that compare with `formal/`'s files fail
+  (`graph_lean_is_current`, `membership_lean_data_is_current`, `mldsa_circuit_data_is_current`,
+  `lean_keccak_vectors`).
 - **The membership benchmark, v5g** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320 Merkle
   membership proof as the PIOP contract of a proof frame (the leaf and the tag `y` the two halves of one SHAKE256 of
   `x`, the tree and the message `h40("membership-msg", y ‖ root)` by `h40` with their own tags; their binding:
@@ -26,14 +34,14 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   lanes the constructions use) and random padding rows; three revealed row values (`X, C, V + Y`) bound by one claim on
   a conic. Transcript `membership-v5g` on the PIOPs' one chain (`evm_link::chain`: the stream's bytes as sent, the
   circuit's IV in the seed, `t, r` from one step; 5 permutations, the contract on EIP-8563's `KECCAKF1600`).
-- **The recursion benchmarks, leanVM proofs by recursion, π2v12** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
+- **The recursion benchmarks, leanVM proofs by recursion, π2v13** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
   π1-rec4's verifier minus its openings ([`docs/pi1.md`](docs/pi1.md)). π2's PIOP: the linear copy argument with virtual
   pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the hashes
   `h40("leanPCS-claim", c)` of π1's three claims, the transcript carries them, and the contract returns `pcs_statement`
   of π1's and π2's claims. **Recursion Slow-Prover/Low-Gas**: Keccak-f in D8t's rows of 8 at `2^24` positions
-  (transcript `leanvm-rec-pi2v12`). **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^23` positions with the
+  (transcript `leanvm-rec-pi2v13`). **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^23` positions with the
   block fold (every product in one half of the row, so the row's form is a sum over two points of a line: one cubic
-  round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v12-block`;
+  round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v13-block`;
   `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v7`. π1 is the same in both (transcript
   `leanVM-univar-v4`). π1's and π2's transcripts are one chain with a 40-byte state (`evm_link::chain`: SHAKE256's
   sponge with its own domain byte `0x02`, so that no chain input is a SHAKE256 input; the contract runs it with
@@ -174,14 +182,14 @@ the phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md). The recursion colu
 committed proof `keccak8_rec4.txt`): **recursion Slow-Prover/Low-Gas**, π2 in D8t's rows of 8; **recursion
 Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
-| | Membership (v5g) | Recursion, Slow-Prover/Low-Gas (π2v12, D8t) | Recursion, Fast-Prover/High-Gas (π2v12, S32) | ML-DSA-87 (v5p) |
+| | Membership (v5g) | Recursion, Slow-Prover/Low-Gas (π2v13, D8t) | Recursion, Fast-Prover/High-Gas (π2v13, S32) | ML-DSA-87 (v5p) |
 |---|---|---|---|---|
 | Proof frame | **314 B**: claim 74 (lengths 2, key 32, msg 40: `h40("membership-msg", y ‖ root)`), statement 40, transcript 200 (`W`'s and `T`'s roots 80, five scalars 120) | **522 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 416 (π1's claim hashes 120, π2's stream 296) | **786 B**: as Slow-Prover/Low-Gas, transcript 680 (π2's stream 560: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) | **314 B**: as membership's, msg `h40("mldsa87-msg", μ)` |
-| PIOP execution (pure context) | 13,087 (the transcript's 5 and the statement's 19 `KECCAKF1600`) | 20,888 (the transcript 930, the claims and statement 4,925) | 38,964 (the transcript 1,446, the claims and statement 4,885) | 13,351 |
-| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 15,687 | 23,488 | 41,564 | 15,951 |
-| Gas, standard / floor, **paid** | **25,567** (standard) / 25,096 = 64 · 314 + 5,000 | 36,696 / **38,408** = 64 · 522 + 5,000 (floor) | **58,996** (standard) / 55,304 | **25,831** (standard) / 25,096 |
+| PIOP execution (pure context) | 13,087 (the transcript's 5 and the statement's 19 `KECCAKF1600`) | 20,871 (the transcript 930, the claims and statement 4,925) | 38,955 (the transcript 1,446, the claims and statement 4,885) | 13,351 |
+| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 15,687 | 23,471 | 41,555 | 15,951 |
+| Gas, standard / floor, **paid** | **25,567** (standard) / 25,096 = 64 · 314 + 5,000 | 36,679 / **38,408** = 64 · 522 + 5,000 (floor) | **58,987** (standard) / 55,304 | **25,831** (standard) / 25,096 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) | 3 |
-| Contract code (EIP-170: 24,576 B) | 6,120 B | 10,043 B | 18,863 B | 6,194 B |
+| Contract code (EIP-170: 24,576 B) | 6,121 B | 10,038 B | 18,858 B | 6,194 B |
 | Circuit (used of all) | 3,899,810 rows of `2^22` | π2: 14,267,136 positions of `2^24` | π2: 6,164,320 of `2^23` (the block layout) | 5,201,163 rows of `2^23` |
 | The prover end to end, the proof plus the aggregation of its openings (`mobile/aggregate`; the EIP's prover table), Apple M4 Max, 8 threads (2026-12-28, `bench.sh`, the medians of 3 interleaved runs); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.35 s (1.891 + 0.464) | 2.67 s (1.790 + 0.881) | 2.00 s (1.117 + 0.881) | 2.60 s (2.134 + 0.464) |
 | Peak memory (RSS), the M4 Max: the proof, the aggregation | 4.90 GiB, 2.61 GB | 6.27 GB, 4.91 GB | 3.51 GB, 4.91 GB | 6.02 GiB, 2.61 GB |
@@ -198,11 +206,11 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   Slow-Prover/Low-Gas's 6 in 0.881 s and Fast-Prover/High-Gas's 6 in 0.881 s (4.91 GB); `medium` and `low` give the same
   proof with less memory, slower ([`mobile/aggregate`](mobile/aggregate/README.md)).
 - **At 128 and 400 signatures** the frames are the same (522 B; 786 B), and so is Slow-Prover/Low-Gas's paid gas
-  (38,408, floor-bound). Slow-Prover/Low-Gas at 128: PIOP 21,695, standard 37,503, 10,428 B of code (400: 21,475,
-  37,283, 10,323 B). Fast-Prover/High-Gas at 128: PIOP 39,188, standard and paid 59,220, 18,968 B of code (400:
-  38,964, 58,996, 18,863 B). The same soundness (the Lean's bounds hold at 128 and 8 signatures).
+  (38,408, floor-bound). Slow-Prover/Low-Gas at 128: PIOP 21,678, standard 37,486, 10,423 B of code (400: 21,457,
+  37,265, 10,318 B). Fast-Prover/High-Gas at 128: PIOP 39,179, standard and paid 59,211, 18,963 B of code (400:
+  38,955, 58,987, 18,858 B). The same soundness (the Lean's bounds hold at 128 and 8 signatures).
 - **Membership, ML-DSA-87 and Fast-Prover/High-Gas pay their standard gas**: membership past its floor (25,096) by 471,
-  ML-DSA-87 by 735, Fast-Prover/High-Gas past its floor (55,304) by 3,692 at 8 signatures and 3,916 at 128 (its
+  ML-DSA-87 by 735, Fast-Prover/High-Gas past its floor (55,304) by 3,683 at 8 signatures and 3,907 at 128 (its
   transcript's chain and its statement's `h40` run on EIP-8563's `KECCAKF1600`, 60 gas a permutation, the sponge's
   words moved and XORed by hand). So their price depends on the zero bytes of their claim (12 gas each: the address,
   the message or public input).
@@ -302,7 +310,8 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 - **Hiding.** leanPCS's openings are not zero knowledge; the membership proof is, by its masked layouts and padding
   rows ([`docs/membership.md`](docs/membership.md): Theorems 1 and 5, the pruned layouts' Lemmas 3' and 6', the
   Merkle hybrid at a leaf's first sponge block, lanes 0..16, 14 masked lanes in `W` and in `T`), argued and tested,
-  and proved in the Lean for uniform coins given `wiringCheck` (one proof, a proof after calls; "Numbers");
+  and proved in the Lean, for the leaf's previous order, for uniform coins given `wiringCheck` (one proof, a proof
+  after calls; "Numbers");
   `layout::MASK_EMPTY_GROUPS` restores the masks of `T`'s empty groups, which no argument needs. Masks and padding come
   from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label and the cells' digest
   (`prover::Randomness::derive`): zero knowledge is computational.
@@ -392,7 +401,7 @@ derived file lists its changes against upstream in its header.
   documents live in `docs/`, one a line of work, current only (git keeps the history); each crate's README says what it
   is, how to test it, and where its design is.
 - **Figures.** Current figures live in "Numbers" above; design documents give the figures their design explains.
-- **Names.** A transcript's or IV's tag (`membership-v5g`, `leanvm-rec-pi2v12`, …) names its PIOP's version, not
+- **Names.** A transcript's or IV's tag (`membership-v5g`, `leanvm-rec-pi2v13`, …) names its PIOP's version, not
   leanPCS's: while nothing is deployed, a change of the claim's bytes keeps the tags and the claim's version 1 (a proof
   for other claim bytes fails on its lengths).
 - **Committed vectors** (`crates/leanvm/univariate/tests/vectors/*_rec4.txt`) are real proofs: never edit them by
