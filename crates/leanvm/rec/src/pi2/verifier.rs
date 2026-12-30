@@ -869,15 +869,15 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     };
 
     let _phase = enter("pi2: identity and claims");
-    // The identity at `t` (`docs/recursion.md`): `c_h h'(t) + w_m q(t) = R`, `R = c(α) (w_m / t) c_h + v_0 (α +
-    // σ(t)) + (P_v(t) + κ(t))(α + t)`, `c_h = (α + t)(α + σ(t))`. Times `t B C_d`: `R t B C_d = num_1 = w_m c_h C_n B +
-    // t C_d (B (v_0 (α + σ(t)) + (v_0 + κ(t))(α + t)) + w_m A (α + t))`. A slot's weighted value at the position
-    // coordinates `u` is `(t / w_m)` times its polynomial's value at `t` (`Π_{l < m} (1 + w_l)^{-1}` telescopes); the
-    // limbs' `(y_0, y_1)` weigh limb `l`, at the code `3 - l`, by `scale Y^l`. The claim at `(u, z_0, z_1, y_0, y_1)`,
-    // slot ratios `a = t w_m / c_h`, `b = a w_m` (`z_0 = c_h / Y_2`, `z_1 = c_h / Y_1`, `Y_1 = c_h + t w_m`, `Y_2 = c_h +
-    // t w_m²`, so `1 + z_0 = t w_m² / Y_2`, `1 + z_1 = t w_m / Y_1`: `H` at `(1, 1)` weighs `z_0 z_1`, `q`'s digits `(1
-    // + z_1) z_0` and `(1 + z_0) z_1`, `G` `(1 + z_0)(1 + z_1)`): `H + a q_0 + b q_1 = t h' + a q = (t / c_h) R`; its
-    // value `scale t² c_h R / (w_m Y_1 Y_2) = scale t c_h num_1 / (w_m Y_1 Y_2 B C_d)`.
+    // The identity at `t` (`docs/recursion.md`): `c_h h'(t) + w_m q(t) = R`, `R = c(α) (w_m / t) c_h + v_0 (α + σ(t)) +
+    // (P_v(t) + κ(t))(α + t)`, `c_h = (α + t)(α + σ(t))`. Times `t B C_d`: `R t B C_d = num_1 = w_m c_h C_n B + t C_d
+    // (B (v_0 (α + σ(t)) + (v_0 + κ(t))(α + t)) + w_m A (α + t))`. A slot's weighted value at the position coordinates
+    // `u` is `(t / w_m)` times its polynomial's value at `t` (`Π_{l < m} (1 + w_l)^{-1}` telescopes); the limbs' `(y_0,
+    // y_1)` weigh limb `l`, at the code `3 - l`, by `scale Y^l`. The claim at `(u, z_0, z_1, y_0, y_1)`, slot ratios `a
+    // = t w_m / c_h`, `b = a w_m` (`z_0 = c_h / Y_2`, `z_1 = c_h / Y_1`, `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`, so
+    // `1 + z_0 = t w_m² / Y_2`, `1 + z_1 = t w_m / Y_1`: `H` at `(1, 1)` weighs `z_0 z_1`, `q`'s digits `(1 + z_1) z_0`
+    // and `(1 + z_0) z_1`, `G` `(1 + z_0)(1 + z_1)`): `H + a q_0 + b q_1 = t h' + a q = (t / c_h) R`; its value `scale
+    // t² c_h R / (w_m Y_1 Y_2) = scale t c_h num_1 / (w_m Y_1 Y_2 B C_d)`.
     let quotient = quotient_claim(channel, &w, alpha, t, sigma_t, den, c_den, |z, a_t, a_s, c_h| {
         z * c_h * c_num * den + t * c_den * (den * (v0 * a_s + v0 * a_t) + z * num * a_t)
     })?;

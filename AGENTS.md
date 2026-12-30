@@ -189,15 +189,15 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Peak memory (RSS), the M4 Max: the proof, the aggregation | 4.90 GiB, 2.61 GB | 6.27 GB, 4.91 GB | 3.51 GB, 4.91 GB | 6.02 GiB, 2.61 GB |
 | Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.64; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas | **157.31 bits** (v5p; its contract tested, not proved, to be its verifier) |
 
-- **The provers' times and memory above are from before the leaf's order and π2v13** (2026-12-30), which moved none
-  of them. Before and after, the Ryzen 7 PRO 8700GE, 8 threads, medians of 5 interleaved runs: membership 2.184 and
-  2.171 s, Slow-Prover/Low-Gas 2.565 and 2.550 s (3.44 GB both), Fast-Prover/High-Gas 1.510 and 1.507 s (1.86 and
-  1.87 GB), ML-DSA-87 2.707 and 2.712 s. The aggregation of the openings, the EPYC, the fastest of 13 interleaved runs
-  ([`mobile/aggregate`](mobile/aggregate/README.md)): 0.262 and 0.262 s (membership, ML-DSA-87), 0.477 and 0.477 s,
+- **The provers' times and memory above are from before the leaf's order and π2v13** (2026-12-30), which moved none of
+  them at 8 signatures. Before and after, the Ryzen 7 PRO 8700GE, 8 threads, medians of 5 interleaved runs: membership
+  2.184 and 2.171 s, Slow-Prover/Low-Gas 2.565 and 2.550 s (3.44 GB both), Fast-Prover/High-Gas 1.510 and 1.507 s (1.86
+  and 1.87 GB), ML-DSA-87 2.707 and 2.712 s. The aggregation of the openings, the EPYC, the fastest of 13 interleaved
+  runs ([`mobile/aggregate`](mobile/aggregate/README.md)): 0.262 and 0.262 s (membership, ML-DSA-87), 0.477 and 0.477 s,
   0.474 and 0.472 s (the recursions), the same peak memory. At 128 signatures the recursion is 0.9% slower (the Ryzen,
   the same medians: Slow-Prover/Low-Gas 4.164 and 4.202 s, Fast-Prover/High-Gas 3.095 and 3.121 s, the same memory):
-  π1's stacks fill 37 to 41 of their 64 lanes, and the zeros of the others end a leaf, 4 Keccak-f a leaf, where
-  heading it they shared a SHAKE256 block, 3 a leaf (at 8 signatures `C1` alone, `2^18` leaves; "Remaining").
+  π1's stacks fill 37 to 41 of their 64 lanes, and the zeros of the others end a leaf, 4 Keccak-f a leaf, where heading
+  it they shared a SHAKE256 block, 3 a leaf (at 8 signatures `C1` alone, `2^18` leaves; "Remaining").
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into one
   leanVM proof): on 2026-12-28 the Pixel 10 takes 9.0 / 10.0 / 7.7 s (membership, Slow-Prover/Low-Gas,
   Fast-Prover/High-Gas), the Pixel 8a 12.9 / 17.3 / 13.1 s and the iPhone 18 Pro 5.7 / 7.2 / 5.3 s; before leanPCS's

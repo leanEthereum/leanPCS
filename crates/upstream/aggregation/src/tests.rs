@@ -4019,6 +4019,44 @@ fn print_pcs_opening_costs() {
     }
 }
 
+/// Prints the guest's cycles for nodes of two children (`LEAVES`: the signatures a leaf, 6 and 50 unless told): the
+/// leaves', the nodes of two leaves and the node of two such nodes, each with the lanes its stack fills.
+#[test]
+#[ignore = "a measurement"]
+fn print_recursion_costs() {
+    TieredProver::init();
+    let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
+    let run = |children: &[Node], xmss: &[LeanXmssSigner]| {
+        let (claims, proof, stats) =
+            super::aggregate(children, xmss.to_vec(), vec![], vec![], None, OutputClaims::All, rate)
+                .expect("aggregates");
+        assert!(proof.verify(&claims));
+        ((claims, proof), stats.cycles)
+    };
+    let kbc = unified_guest().prog.len().trailing_zeros() as usize;
+    let n_lanes = |node: &Node| {
+        let summary = replay(node);
+        let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
+        layout_of(kbc, summary.log_memory, rows).shape.n_lanes
+    };
+    let sizes: Vec<usize> = std::env::var("LEAVES")
+        .ok()
+        .map_or(vec![6, 50], |s| s.split(',').map(|x| x.parse().unwrap()).collect());
+    for k in sizes {
+        let signers = get_signers(4 * k);
+        let leaves: Vec<Node> = (0..4).map(|i| run(&[], &signers[i * k..(i + 1) * k]).0).collect();
+        println!("leaves of {k} signatures: {} lanes", n_lanes(&leaves[0]));
+        let mut nodes = Vec::new();
+        for pair in leaves.chunks(2) {
+            let (node, cycles) = run(pair, &[]);
+            println!("  a node of two leaves: {cycles} cycles, {} lanes", n_lanes(&node));
+            nodes.push(node);
+        }
+        let (top, cycles) = run(&nodes, &[]);
+        println!("  a node of two such nodes: {cycles} cycles, {} lanes", n_lanes(&top));
+    }
+}
+
 /// A statement of the most claims, each the opening of `2^32` words, aggregates in one node.
 #[test]
 #[ignore = "on the openings cache; the largest node of leanPCS openings"]
@@ -4427,12 +4465,12 @@ fn forged_pcs_byte_windows_are_rejected() {
     }
 }
 
-// ============================ review: the level-0 leaf, lane 0 first, under attack ============================
+// =============================== the level-0 leaf, lane 0 first, under attack ===============================
 
-const REVIEW_FOLDS: usize = verifier::INITIAL_FOLDING_FACTOR;
+const LEVEL0_FOLDS: usize = verifier::INITIAL_FOLDING_FACTOR;
 
 /// The helpers of the guest `source` under a `main` of their own.
-fn review_snippet(source: &str, main: &str) -> Program {
+fn snippet_of(source: &str, main: &str) -> Program {
     let (helpers, _) = source.split_once("\ndef main():").unwrap();
     let source = format!("{helpers}\ndef main():\n{main}");
     Program::from(compile(
@@ -4441,34 +4479,34 @@ fn review_snippet(source: &str, main: &str) -> Program {
 }
 
 /// `level0_row` alone, at the arm of the hinted count of lanes left out: its digest and its fold are `want`'s.
-fn review_level0_guest(source: &str) -> Program {
+fn level0_guest(source: &str) -> Program {
     let main = format!(
         r#"    zeros = hint_witness("zeros")
-    alphas = HeapBuf(GEN ** {REVIEW_FOLDS})
-    hint_witness(alphas[0:{REVIEW_FOLDS}], "alphas")
+    alphas = HeapBuf(GEN ** {LEVEL0_FOLDS})
+    hint_witness(alphas[0:{LEVEL0_FOLDS}], "alphas")
     eqs = HeapBuf(GEN ** {eq_cells})
-    eqtree(alphas, eqs, {REVIEW_FOLDS})
+    eqtree(alphas, eqs, {LEVEL0_FOLDS})
     eqw = eqs * GEN ** {eq_start}
     want = StackBuf(3)
     hint_witness(want[0:3], "want")
     queries = HeapBuf(GEN ** (Q_FOLD + 3))
     hint_witness(queries[0:3], "points")
-    h0, h1 = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_row(eqw, queries, 2 ** {REVIEW_FOLDS} - z))
+    h0, h1 = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_row(eqw, queries, 2 ** {LEVEL0_FOLDS} - z))
     assert h0 == want[0]
     assert h1 == want[1]
     assert queries[GEN ** Q_FOLD] == want[2]
     return
 "#,
-        eq_cells = (2 << REVIEW_FOLDS) - 2,
-        eq_start = (1 << REVIEW_FOLDS) - 2,
+        eq_cells = (2 << LEVEL0_FOLDS) - 2,
+        eq_start = (1 << LEVEL0_FOLDS) - 2,
     );
-    review_snippet(source, &main)
+    snippet_of(source, &main)
 }
 
 /// `verifier::whir`'s `fold_row` of `lanes_of`: the lanes, then zeros, folded a challenge at a time.
-fn review_fold(lanes: &[F192], alphas: &[F192]) -> F192 {
+fn native_fold(lanes: &[F192], alphas: &[F192]) -> F192 {
     let mut lanes = lanes.to_vec();
-    lanes.resize(1 << REVIEW_FOLDS, F192::ZERO);
+    lanes.resize(1 << LEVEL0_FOLDS, F192::ZERO);
     for &alpha in alphas {
         lanes = lanes
             .chunks(2)
@@ -4478,16 +4516,16 @@ fn review_fold(lanes: &[F192], alphas: &[F192]) -> F192 {
     lanes[0]
 }
 
-fn review_digest(leaf: &[u64]) -> [F192; 2] {
+fn native_digest(leaf: &[u64]) -> [F192; 2] {
     hash_to_scalars(&hash_words(leaf.iter().copied()))
 }
 
-fn review_row(leaf: &[u64]) -> Vec<F192> {
+fn native_row(leaf: &[u64]) -> Vec<F192> {
     leaf.iter().map(|&word| F192::new(word, 0, 0)).collect()
 }
 
-/// [`review_level0_guest`] run at the arm `z` on the hinted `row`, wanting `digest` and `fold`: why it refuses.
-fn review_level0_run(
+/// [`level0_guest`] run at the arm `z` on the hinted `row`, wanting `digest` and `fold`: why it refuses.
+fn level0_run(
     guest: &Program,
     z: usize,
     alphas: &[F192],
@@ -4510,7 +4548,7 @@ fn review_level0_run(
     }
 }
 
-/// Review: at every count of lanes a commitment leaves out, the guest's level-0 row hashes and folds one leaf.
+/// At every count of lanes a commitment leaves out, the guest's level-0 row hashes and folds one leaf.
 ///
 /// - A hinted word outside `K` whose cell is the honest cell (so the leaf's digest is the honest one, and only the
 ///   fold moves) is refused, at every pair of lanes, in both limbs; a guest without `pack64x2`'s `assert_in_k` takes
@@ -4520,33 +4558,33 @@ fn review_level0_run(
 /// - The number of bytes hashed is the arm's: a leaf one lane shorter or longer, or zero-extended to 64 lanes, has
 ///   another digest, and the old leaf (the zeros of the lanes left out, then the lanes from the last down) too.
 #[test]
-fn review_level0_row_hashes_and_folds_one_leaf() {
-    let guest = review_level0_guest(GUEST_SOURCE);
+fn a_level0_row_hashes_and_folds_one_leaf() {
+    let guest = level0_guest(GUEST_SOURCE);
     let no_pair_check = "    assert_in_k(a, b)\n    return a + Y_TOWER * b\n";
     assert_eq!(GUEST_SOURCE.matches(no_pair_check).count(), 1);
-    let unpacked = review_level0_guest(&GUEST_SOURCE.replace(no_pair_check, "    return a + Y_TOWER * b\n"));
+    let unpacked = level0_guest(&GUEST_SOURCE.replace(no_pair_check, "    return a + Y_TOWER * b\n"));
     let last_check = "        assert_in_k(row[n - 1], row[n - 1])\n";
     assert_eq!(GUEST_SOURCE.matches(last_check).count(), 1);
-    let unlasted = review_level0_guest(&GUEST_SOURCE.replace(last_check, ""));
+    let unlasted = level0_guest(&GUEST_SOURCE.replace(last_check, ""));
     let y = F192::new(0, 1, 0);
     let mut rng = StdRng::seed_from_u64(0x1289);
     let (mut pairs, mut lasts) = (0, 0);
-    for z in 0..(1 << REVIEW_FOLDS) / 2 {
-        let n = (1 << REVIEW_FOLDS) - z;
-        let alphas: Vec<F192> = (0..REVIEW_FOLDS)
+    for z in 0..(1 << LEVEL0_FOLDS) / 2 {
+        let n = (1 << LEVEL0_FOLDS) - z;
+        let alphas: Vec<F192> = (0..LEVEL0_FOLDS)
             .map(|_| F192::from_limbs(rand::Rng::random::<[u64; 3]>(&mut rng)))
             .collect();
         let leaf: Vec<u64> = (0..n).map(|_| rand::Rng::random(&mut rng)).collect();
-        let row = review_row(&leaf);
-        let (digest, fold) = (review_digest(&leaf), review_fold(&row, &alphas));
+        let row = native_row(&leaf);
+        let (digest, fold) = (native_digest(&leaf), native_fold(&row, &alphas));
         let run = |guest: &Program, row: &[F192], digest: [F192; 2]| {
-            review_level0_run(guest, z, &alphas, row, digest, review_fold(row, &alphas))
+            level0_run(guest, z, &alphas, row, digest, native_fold(row, &alphas))
         };
         for guest in [&guest, &unpacked, &unlasted] {
             assert_eq!(run(guest, &row, digest), Ok(()), "{n} lanes");
         }
         // The fold is checked: the honest row with another fold.
-        let refused = review_level0_run(&guest, z, &alphas, &row, digest, fold + F192::ONE);
+        let refused = level0_run(&guest, z, &alphas, &row, digest, fold + F192::ONE);
         assert!(refused.is_err(), "{n} lanes: another fold");
 
         // A pair of words outside K with the honest cell: w0 + Y d and w1 + d, or w0 + Y^2 d and w1 + Y d.
@@ -4561,7 +4599,7 @@ fn review_level0_row_hashes_and_folds_one_leaf() {
                     row[2 * pair] + y * row[2 * pair + 1],
                     "the honest cell"
                 );
-                assert_ne!(review_fold(&forged, &alphas), fold, "another fold");
+                assert_ne!(native_fold(&forged, &alphas), fold, "another fold");
                 let refused = run(&guest, &forged, digest).expect_err("a pair outside K with the honest cell");
                 assert!(refused.contains("K-valued"), "{n} lanes, pair {pair}: {refused}");
                 assert_eq!(
@@ -4579,7 +4617,7 @@ fn review_level0_row_hashes_and_folds_one_leaf() {
         if n % 2 == 1 {
             let mut forged = row.clone();
             forged[n - 1] = F192::new(1, 1, 0);
-            let shorter = review_digest(&leaf[..n - 1]);
+            let shorter = native_digest(&leaf[..n - 1]);
             let refused = run(&guest, &forged, shorter).expect_err("a last lane outside K");
             assert!(refused.contains("K-valued"), "{n} lanes: {refused}");
             if n % 17 != 0 {
@@ -4603,21 +4641,21 @@ fn review_level0_row_hashes_and_folds_one_leaf() {
         // The arm fixes the bytes hashed. A leaf whose last lane is zero is not the leaf without it.
         let mut ends_in_zero = leaf.clone();
         ends_in_zero[n - 1] = 0;
-        let shorter = review_digest(&ends_in_zero[..n - 1]);
+        let shorter = native_digest(&ends_in_zero[..n - 1]);
         assert!(
-            run(&guest, &review_row(&ends_in_zero), shorter).is_err(),
+            run(&guest, &native_row(&ends_in_zero), shorter).is_err(),
             "{n} lanes read as {}",
             n - 1
         );
         assert_eq!(
-            run(&guest, &review_row(&ends_in_zero), review_digest(&ends_in_zero)),
+            run(&guest, &native_row(&ends_in_zero), native_digest(&ends_in_zero)),
             Ok(())
         );
         // Nor the leaf with one more zero lane, nor the leaf of all 64 lanes.
-        for longer in [n + 1, 1 << REVIEW_FOLDS] {
+        for longer in [n + 1, 1 << LEVEL0_FOLDS] {
             let mut extended = leaf.clone();
             extended.resize(longer, 0);
-            let accepted = run(&guest, &row, review_digest(&extended)).is_ok();
+            let accepted = run(&guest, &row, native_digest(&extended)).is_ok();
             assert_eq!(accepted, longer == n, "{n} lanes read as {longer}");
         }
         // A row of another length does not fill the arm's cells.
@@ -4631,11 +4669,11 @@ fn review_level0_row_hashes_and_folds_one_leaf() {
         assert!(run(&guest, &long, digest).is_err(), "{n} lanes, a row of {}", n + 1);
         // The neighbouring arms read another leaf.
         for other in [z.wrapping_sub(1), z + 1] {
-            if other < (1 << REVIEW_FOLDS) / 2 {
-                let lanes = (1 << REVIEW_FOLDS) - other;
+            if other < (1 << LEVEL0_FOLDS) / 2 {
+                let lanes = (1 << LEVEL0_FOLDS) - other;
                 let mut cut = row.clone();
                 cut.resize(lanes, F192::ZERO);
-                let refused = review_level0_run(&guest, other, &alphas, &cut, digest, review_fold(&cut, &alphas));
+                let refused = level0_run(&guest, other, &alphas, &cut, digest, native_fold(&cut, &alphas));
                 assert!(refused.is_err(), "{n} lanes at the arm of {lanes}");
             }
         }
@@ -4646,13 +4684,13 @@ fn review_level0_row_hashes_and_folds_one_leaf() {
         let old: Vec<u64> = std::iter::repeat_n(0, z).chain(leaf.iter().rev().copied()).collect();
         let reversed: Vec<F192> = row.iter().rev().copied().collect();
         assert!(
-            run(&guest, &row, review_digest(&old)).is_err(),
+            run(&guest, &row, native_digest(&old)).is_err(),
             "{n} lanes, the old leaf"
         );
-        let old_fold = review_level0_run(&guest, z, &alphas, &reversed, review_digest(&old), fold);
+        let old_fold = level0_run(&guest, z, &alphas, &reversed, native_digest(&old), fold);
         assert!(old_fold.is_err(), "{n} lanes, the old leaf with the old fold");
         assert_eq!(
-            run(&guest, &reversed, review_digest(&old)).is_ok(),
+            run(&guest, &reversed, native_digest(&old)).is_ok(),
             z == 0,
             "{n} lanes, the old leaf's rows"
         );
@@ -4660,11 +4698,11 @@ fn review_level0_row_hashes_and_folds_one_leaf() {
     assert_eq!((pairs, lasts), (2 * (33..=64).map(|n| n / 2).sum::<usize>(), 15));
 }
 
-/// Review: `open_stacked`'s count of committed lanes is the native verifier's, `committed_lanes`. The lines that pin
+/// `open_stacked`'s count of committed lanes is the native verifier's, `committed_lanes`. The lines that pin
 /// the hinted `g^n`, cut out of the guest with the advice read from the witness: at the smallest and the largest
 /// stacks, at every count of placed words on a lane's edge, the only `n` that passes is `committed_lanes`'.
 #[test]
-fn review_the_lane_count_is_committed_lanes() {
+fn the_lane_count_is_the_committed_lanes() {
     let (_, from) = GUEST_SOURCE
         .split_once("    lane_folds = LIG_FOLDS[m_idx * LIG_MAX_LEVELS]\n")
         .expect("the pin's first line");
@@ -4678,22 +4716,22 @@ fn review_the_lane_count_is_committed_lanes() {
     assert_eq!(GUEST_SOURCE.matches(sides).count(), 1);
     let kbc = 20;
     let (minm, maxm) = (verifier::min_execution_stacked_log(kbc), verifier::MAX_STACKED_LOG);
-    let lanes = 1usize << REVIEW_FOLDS;
+    let lanes = 1usize << LEVEL0_FOLDS;
     let mut refused_counts = 0;
     let (helpers, _) = GUEST_SOURCE.split_once("\ndef main():").unwrap();
     let source = format!(
-        "{helpers}\n\ndef review_pin(g_total, g_squares, m_idx: Const):\n    lane_folds = LIG_FOLDS[m_idx * \
+        "{helpers}\n\ndef pin_lanes(g_total, g_squares, m_idx: Const):\n    lane_folds = LIG_FOLDS[m_idx * \
          LIG_MAX_LEVELS]\n{pin}{sides}    return\n\n\ndef main():\n",
         pin = pin.replace(advice, "    hint_witness(lanes, \"lanes\")\n"),
     );
     for m in [minm, minm + 1, maxm] {
         let main = format!(
-            "    g_squares = exponent_tables()\n    g_total = hint_witness(\"g_total\")\n    review_pin(g_total, \
+            "    g_squares = exponent_tables()\n    g_total = hint_witness(\"g_total\")\n    pin_lanes(g_total, \
              g_squares, {})\n    return\n",
             m - minm
         );
-        let guest = review_snippet(&source, &main);
-        let lane = 1usize << (m - REVIEW_FOLDS);
+        let guest = snippet_of(&source, &main);
+        let lane = 1usize << (m - LEVEL0_FOLDS);
         let half = 1usize << (m - 1);
         let mut placed = vec![half + 1, (1 << m) - 1, 1 << m];
         for edge in [33, 34, 40, 51, 63, 64] {
@@ -4719,10 +4757,10 @@ fn review_the_lane_count_is_committed_lanes() {
     assert!(refused_counts > 1000);
 }
 
-/// Review: a child's level-0 rows, forged in the node's hints, are refused, for a child of an even and of an odd
+/// A child's level-0 rows, forged in the node's hints, are refused, for a child of an even and of an odd
 /// number of lanes, in the odd first query's row (`level0_row`) and in a pair's rows (`level0_rows`).
 #[test]
-fn review_forged_level0_rows_of_a_child_are_refused() {
+fn forged_level0_rows_of_a_child_are_refused() {
     let (signers, sphincs) = (get_signers(SMALL_LEAF_SIZE), get_lean_sphincs_signers(2));
     let lanes_of = |child: &Node| replay(child).read.openings[0][0].leaf.len();
     let even = prove(&[], &signers, &[]);
@@ -4831,28 +4869,28 @@ fn review_forged_level0_rows_of_a_child_are_refused() {
     }
 }
 
-/// Review: a level-0 row of every count of lanes is not only run but proved, and its proof verifies: the leaves of
+/// A level-0 row of every count of lanes is not only run but proved, and its proof verifies: the leaves of
 /// two, three and four blocks, the padding in the last lane's cell, in a cell of its own, and alone in a block (34
 /// and 51 lanes).
 #[test]
-fn review_every_level0_arm_proves() {
+fn every_level0_arm_proves() {
     TieredProver::init();
-    let guest = review_level0_guest(GUEST_SOURCE);
+    let guest = level0_guest(GUEST_SOURCE);
     let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
     let mut rng = StdRng::seed_from_u64(0x1290);
-    for z in 0..(1 << REVIEW_FOLDS) / 2 {
-        let n = (1 << REVIEW_FOLDS) - z;
-        let alphas: Vec<F192> = (0..REVIEW_FOLDS)
+    for z in 0..(1 << LEVEL0_FOLDS) / 2 {
+        let n = (1 << LEVEL0_FOLDS) - z;
+        let alphas: Vec<F192> = (0..LEVEL0_FOLDS)
             .map(|_| F192::from_limbs(rand::Rng::random::<[u64; 3]>(&mut rng)))
             .collect();
         let leaf: Vec<u64> = (0..n).map(|_| rand::Rng::random(&mut rng)).collect();
-        let row = review_row(&leaf);
-        let digest = review_digest(&leaf);
+        let row = native_row(&leaf);
+        let digest = native_digest(&leaf);
         let mut hints = Hints::default();
         hints.push("zeros", vec![count(z)]);
         hints.push("points", vec![F192::ONE; 3]);
         hints.push("alphas", alphas.clone());
-        hints.push("want", vec![digest[0], digest[1], review_fold(&row, &alphas)]);
+        hints.push("want", vec![digest[0], digest[1], native_fold(&row, &alphas)]);
         hints.push("merkle_leaf_rows", row);
         let public_input = [F192::ZERO; 2];
         let (proof, _) = TieredProver::prove(&guest, &hints.witness(), public_input.map(|x| to_scalar(&x)), rate)

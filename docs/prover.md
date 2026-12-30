@@ -114,4 +114,8 @@ circuit and `σ`'s commitment; the compiled guest) would take π2's setup off th
 lane) against its dense commitment and opening, byte for byte (`lean_pcs::tests`, `tests/lean_pcs_reference.rs`,
 `tests/review_deployed_layouts.rs`); Flock's skip kernels against the generic ones and leanVM's at skip 6
 (`tests/flock_skip.rs`); the pins above. The workspace's tests also run with
-`CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true`.
+`CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true`, five excepted: tests that
+hand a prover a false claim or other words, which its debug assertions refuse first (`pcs_claim`'s
+`changed_openings_are_rejected`, `leanvm_rec`'s `v8_attacks`, `lean_pcs_prover`'s `a_commitment_refuses_other_words`),
+an overflow in `leanvm_statement`'s `writer_and_channel_agree`, and a shape's assertion in `pcs`'s
+`split_lanes_give_the_plain_encode`.

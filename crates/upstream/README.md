@@ -167,10 +167,12 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     are absorbed once (π2's `Q`, `docs/recursion.md`). `CommitOptions::whole_leaves` says whether a leaf is every lane
     (`lean_pcs_prover` sets it) or the committed ones (leanVM's); an opening's leaves are its commitment's, so
     `open_points` and the level-0 provers take no `carried_lanes`.
-  - Tests added: `pcs`'s `truncated_lanes_match_an_explicit_zero_tail` (a first lane, both kinds of leaves) and
-    `split_lanes_give_the_plain_encode` (lanes left out in front), `merkle.rs`'s `leaves_of_rows_match_their_images`
-    and `every_leaf_geometry_hashes_and_opens_as_its_image`, `lean_pcs_prover`'s
-    `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`.
+  - Tests: `pcs`'s `truncated_lanes_match_an_explicit_zero_tail` takes a first lane and both kinds of leaves, and
+    `split_lanes_give_the_plain_encode` lanes left out in front; `merkle.rs`'s `leaves_of_rows_match_their_images`
+    (for `padded_rows_tree_matches_full_width`) and `every_leaf_geometry_hashes_and_opens_as_its_image`;
+    `lean_pcs_prover`'s `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`. Gone with what it
+    tested: `verifier`'s `merkle_rejects_a_leaf_with_a_nonzero_left_out_word`. `stack_open` asserts that a ring
+    switch reads a stack from lane 0.
 - **The level-0 leaf in the aggregation** (2026-12-30; the leaf: the item above): the guest hashes a child's leaf as
   the lanes it holds and folds its words as they come.
   - the guest: `level0_leaf` hashes a child's leaf as its `n` hinted lanes (`keccak_cells` with `len = 8 n`: an odd
@@ -186,10 +188,12 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     Fiat–Shamir IV pinned anew;
   - `lean_vm_core` (`pcs.rs`, `witness.rs`) and `aggregation`'s `lean_pcs.rs`: comments only.
 
-  A child's leaf costs the guest one `SET` less for every two lanes left out, and one `KECCAK` row less when it holds
-  at most 50 lanes (three blocks of 136 bytes, not four; two at 33 lanes): a node of two children runs 452,974 cycles
-  where it ran 453,521 (leaves of 6 leanXMSS signatures, 62 lanes each) and 416,447 for 427,343 (leaves of 50, 41
-  lanes), and a node of two such nodes 472,391 for 473,739 and 459,377 for 479,500 (the test rate). A leanPCS opening
+  A child's leaf of 62 lanes or fewer costs the guest less (a `SET` for every two lanes left out, more from 57 lanes
+  down), one of 63 lanes two cycles more for three rows (its last lane alone in a cell), and one `KECCAK` row less when
+  it holds at most 50 lanes (three blocks of 136 bytes, not four; two at 33 lanes): a node of two children runs 452,974
+  cycles where it ran 453,521 (leaves of 6 leanXMSS signatures, 62 lanes each) and 416,447 for 427,343 (leaves of 50, 41
+  lanes), and a node of two such nodes 472,391 for 473,739 and 459,377 for 479,500 (the test rate;
+  `print_recursion_costs`). A leanPCS opening
   costs the guest the same instructions as before, and the aggregation of the benchmarks' openings takes the same time
   and memory ([`mobile/aggregate`](../../mobile/aggregate/README.md)). The aggregate proofs attest the new openings.
 

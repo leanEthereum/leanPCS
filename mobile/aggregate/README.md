@@ -82,8 +82,9 @@ proofs 319,304 / 332,912 / 332,176 / 318,280 B; peak 2.61 / 4.91 / 4.91 / 2.61 G
 **A level-0 leaf is the committed lanes, lane 0 first** (2026-12-30, as leanVM's pull request 1289;
 [`crates/upstream`](../../crates/upstream/README.md)): leanPCS's leaves list their 64 lanes from lane 0, and the
 aggregate proof's own are the lanes its stack fills (38 of 64 on these statements). The guest runs the same
-instructions an opening: the statements' cycles move by 0.13% at most, either way (membership's 1,202,214 to
-1,201,654, ML-DSA-87's 1,205,639 to 1,207,203), their openings being other bytes, whose paths meet elsewhere. No
+instructions an opening: the statements' cycles move by 0.13% at most (ML-DSA-87's 1,205,639 to 1,207,203), their
+openings being other bytes, whose paths meet elsewhere (membership's proof draws its masks afresh, so its count moves
+by 0.05% from one run to the next). No
 table's padded size changes, and a leaf of 38 lanes is three Keccak-f blocks as before (its 26 lanes of zeros held one
 whole block, absorbed once for all leaves). AMD EPYC 9355P, 8 threads (`taskset -c 0-7`), `full`, 13 interleaved runs
 before and after, each the median of 5 warm proofs on its own code's statements; the host was shared with other jobs,

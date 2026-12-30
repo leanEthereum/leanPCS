@@ -724,11 +724,11 @@ fn the_interface_example() {
 
 /// `Q`'s identity at `t`, read off the stack slot by slot: the relation the claim checks, and the one a layout reading
 /// `G` through `Z_V` alone would (the negative control). With `F_s` the slot `s` at `t`'s position coordinates (`(t /
-/// Z_V) f_s(t)`), the kinds `H, q_0, q_1, G` at the slots `3, 1, 2, 0` of a code, `E_kind = Σ_{l<3} Y^l F_(kind + 4 (3 -
-/// l))`, `K_kind = F_kind` (the code 0) and the identity's ratios `a = (1 + z_1) / z_1 = t Z_V / c_h`, `b = (1 + z_0) /
-/// z_0 = a Z_V`: the claim holds iff `E_H + a E_q0 + b E_q1 + a b E_G = target`, `target` its value over `z_0 z_1
-/// scale` less the code 0's share `Y³ (K_H + a K_q0 + b K_q1 + a b K_G)`. The other layout (`H`, `G` at one kind,
-/// `q`'s digits at the other: `G` weighs `Z_V` against `H`) checks `E_H + Z_V E_G + a E_q0 + b E_q1 = target`. Returns
+/// Z_V) f_s(t)`), the kinds `H, q_0, q_1, G` at the slots `3, 1, 2, 0` of a code, `E_kind = Σ_{l<3} Y^l F_(kind + 4 (3
+/// - l))`, `K_kind = F_kind` (the code 0) and the identity's ratios `a = (1 + z_1) / z_1 = t Z_V / c_h`, `b = (1 + z_0)
+/// / z_0 = a Z_V`: the claim holds iff `E_H + a E_q0 + b E_q1 + a b E_G = target`, `target` its value over `z_0 z_1
+/// scale` less the code 0's share `Y³ (K_H + a K_q0 + b K_q1 + a b K_G)`. The other layout (`H`, `G` at one kind, `q`'s
+/// digits at the other: `G` weighs `Z_V` against `H`) checks `E_H + Z_V E_G + a E_q0 + b E_q1 = target`. Returns
 /// whether each holds: (this layout's, the other's).
 fn identity_relations(proved: &Proved) -> (bool, bool) {
     let (point, value) = leanvm_rec::pi2::verifier::claim(&proved.reduced.quotient);
