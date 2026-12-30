@@ -15,7 +15,7 @@ runner ([`mobile/ios`](../../mobile/ios/README.md)).
 |---|---|---|---|
 | **Membership** | a value is a leaf of a SHAKE256-320 Merkle tree of depth 32, without revealing which | 314 B | 25,567 |
 | **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (recursion), π2 in D8t's rows of 8 | 522 B | 38,408 |
-| **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 786 B | 58,996 |
+| **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 786 B | 58,987 |
 
 Fast-Prover/High-Gas is the block fold (`docs/recursion.md` §6: six claims, as Slow-Prover/Low-Gas).
 

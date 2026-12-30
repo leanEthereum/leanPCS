@@ -1,6 +1,6 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 
-# The recursion: π2v12
+# The recursion: π2v13
 
 π2 is a univariate quotient SNARK proving that π1-rec4's verifier ([`pi1.md`](pi1.md)), without its PCS openings,
 accepts and outputs its three PCS claims, and computes their hashes `h40("leanPCS-claim", c)`. Its contract is the PIOP
@@ -254,10 +254,10 @@ Fiat–Shamir over one chain with a 40-byte state, whose collisions cost about o
 The contract is the recorded Rust verifier compiled by `evm_link` (`pi2::contract`): input the resolved claim (`0x20 ‖
 0x20 ‖ piop ‖ bytes(12) ‖ public input`, 66 B) and the transcript (D8t 416 B: π1's claim hashes 120, `W`'s and `Q`'s
 roots 80, the 8 fold values and `σ(t)` 216; S32 680 B, its 20 values 480); it reverts on another length, on value, on
-lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code: 10,043 B at 8
-signatures, 10,428 at 128, 10,323 at 400 (D8t); 18,863 / 18,968 / 18,863 (S32), under EIP-170. D8t's frames are
-floor-bound, 522 B and 38,408 gas at 8, 128 and 400 signatures alike; S32's 786 B are not: 58,996 gas at 8 and 400
-signatures, 59,220 at 128 (the floor 55,304; at a PIOP address of 20 nonzero bytes: each zero byte of the claim saves
+lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code: 10,038 B at 8
+signatures, 10,423 at 128, 10,318 at 400 (D8t); 18,858 / 18,963 / 18,858 (S32), under EIP-170. D8t's frames are
+floor-bound, 522 B and 38,408 gas at 8, 128 and 400 signatures alike; S32's 786 B are not: 58,987 gas at 8 and 400
+signatures, 59,211 at 128 (the floor 55,304; at a PIOP address of 20 nonzero bytes: each zero byte of the claim saves
 12). On EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`: the chain's state kept in place, the message absorbed from
 calldata), the transcript's chain takes 1,446 gas of execution in S32 and 930 in D8t (one hash for `α, γ`, its wide word
 copied out of the sponge right after the permutation: `codegen`'s `WideWord`); the statement (three claims written and

@@ -14,7 +14,7 @@ verifier on `claim ‖ transcript` and returns `pcs_statement` of π1's three cl
 transcript) and π2's three.
 
 On the real π1-rec4 proofs (`crates/leanvm/univariate/tests/vectors/keccak{8,128}_rec4.txt`): a proof frame of 522 B
-and 38,408 gas in D8t, at 8 and 128 signatures; 786 B and 58,996 gas at 8 signatures in S32
+and 38,408 gas in D8t, at 8 and 128 signatures; 786 B and 58,987 gas at 8 signatures in S32
 ([`AGENTS.md`](../../../AGENTS.md), "Numbers"). Design: [`docs/recursion.md`](../../../docs/recursion.md) (π2, its
 circuit and PIOP) and [`docs/frame.md`](../../../docs/frame.md) (the proof frame).
 

@@ -317,7 +317,7 @@ honest proof charged once, at its own draw (one proof, a proof after calls; [`fo
 ## 7. The contract
 
 `crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
-graph to straight-line code (6,120 B). The transcript's chain runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge` with
+graph to straight-line code (6,121 B). The transcript's chain runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge` with
 the chain's domain byte: the name and the IV constants of the code, the stream absorbed from calldata, the first block
 copied into a 200-byte state, later blocks XORed in, the padding a constant; the chain's state, the first 40 bytes,
 stays there from one step to the next; `r` read from the last step's rate, which no later hash overwrites: 5
