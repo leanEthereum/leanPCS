@@ -47,7 +47,7 @@ asked at those bytes, so what the hybrid needs is `moveBlock` for some 17 words 
 (`ZkLayout.rowBlock`, `17 · 64 = 1088` bits: `leafProb`), wherever they are in the leaf, not for its
 first sponge block (`docs/membership.md` §6.5 argues from the sponge blocks instead). The leaf's
 order enters only through the row's index of a lane (`Spec.Prover.stackWordFast`), which
-`rowBlock` reads; `MASK_EMPTY_GROUPS` (the groups `25 … 31` at `a = 0`) is not needed.
+`rowBlock` reads.
 -/
 
 @[expose] public section
