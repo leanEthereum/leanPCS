@@ -108,17 +108,29 @@ fn copy_runs(runs: &[(usize, usize, usize)], from: &[F64], from_words: usize, to
 }
 
 impl Split {
-    /// The split of `lanes`, encoded at `2^-log_inv_rate` in rows of `row_words` words, or `None` if no lane is zero or
-    /// sparse.
-    pub(crate) fn new(ntt: &AdditiveNttF64, lanes: Lanes<'_>, row_words: usize, log_inv_rate: usize) -> Option<Self> {
+    /// The split of `lanes`, encoded at `2^-log_inv_rate` in rows of `row_words` words whose first `first` words are
+    /// zero lanes the message leaves out (lane block `b` is word `first + b` of a row), or `None` if no lane is zero
+    /// or sparse. [`first` added here.]
+    pub(crate) fn new(
+        ntt: &AdditiveNttF64,
+        lanes: Lanes<'_>,
+        first: usize,
+        row_words: usize,
+        log_inv_rate: usize,
+    ) -> Option<Self> {
         let (rows, n_lanes) = (lanes.rows, lanes.n_lanes);
-        if lanes.shapes.is_empty() {
+        assert!(first + n_lanes <= row_words, "a row holds its lanes");
+        if lanes.shapes.is_empty() && first == 0 {
             return None;
         }
         let log_rows = log2_strict_usize(rows);
+        let shapes: Vec<LaneShape> = if lanes.shapes.is_empty() {
+            vec![LaneShape::Dense; n_lanes]
+        } else {
+            lanes.shapes.to_vec()
+        };
         // Each block is dense (`None`), zero (`Some(None)`), or sparse at `(log_period, swept, pieces)`.
-        let mut kinds: Vec<Option<Option<Run>>> = lanes
-            .shapes
+        let mut kinds: Vec<Option<Option<Run>>> = shapes
             .iter()
             .map(|&shape| match shape.within(log_rows) {
                 LaneShape::Dense => None,
@@ -148,7 +160,7 @@ impl Split {
             })
             .collect();
         let mut dense: Vec<usize> = (0..n_lanes).filter(|&b| kinds[b].is_none()).collect();
-        if dense.len() == n_lanes {
+        if dense.len() == n_lanes && first == 0 {
             return None;
         }
         // The engine hands the rows over, so it encodes at least one lane.
@@ -157,15 +169,9 @@ impl Split {
             dense = vec![0];
         }
         let dense_words = dense.len().next_multiple_of(8);
-        let dense_shapes = dense.iter().map(|&b| lanes.shapes[b]).collect();
-        // Word `w` of a row is block `row_words - 1 - w`, and word `w` of a dense row dense block `dense_words - 1 - w`.
-        let dense_runs = runs(
-            dense
-                .iter()
-                .enumerate()
-                .rev()
-                .map(|(i, &b)| (row_words - 1 - b, dense_words - 1 - i)),
-        );
+        let dense_shapes = dense.iter().map(|&b| shapes[b]).collect();
+        // Word `first + b` of a row is block `b`, and word `w` of a dense row dense block `w`.
+        let dense_runs = runs(dense.iter().enumerate().map(|(i, &b)| (first + b, i)));
         let found: Vec<(usize, Run)> = (0..n_lanes)
             .filter_map(|b| kinds[b].take().flatten().map(|run| (b, run)))
             .collect();
@@ -174,7 +180,7 @@ impl Split {
             .into_iter()
             .zip(tiles)
             .map(|((b, (log_period, swept, pieces)), tiles)| Sparse {
-                word: row_words - 1 - b,
+                word: first + b,
                 log_period,
                 swept,
                 pieces,
@@ -182,7 +188,7 @@ impl Split {
             })
             .collect();
         let mut groups: Vec<Group> = Vec::new();
-        for (i, lane) in sparse.iter().enumerate().rev() {
+        for (i, lane) in sparse.iter().enumerate() {
             let swept = lane.swept;
             match groups.iter_mut().find(|g| g.swept == swept) {
                 Some(group) => group.lanes.push(i),

@@ -199,13 +199,13 @@ fn the_bytes_are_pinned() {
     for (shape, claim_hash, proof_hash) in [
         (
             (16, 1),
-            "12c20eb609a434c60967740094b927006e06e820a7f37de41470b0080418578e",
-            "75494b32e6f775b4b970531620d8567e7506ff85618c98e085f2f54e3088d48d",
+            "adc248ba6d28797c0010976dba5818d51213a24e9f5ebdd0d45739c76e95d8d9",
+            "09dbaa9556a18ce6a7b586e2e8f655414b9f4e8b8e679ec6e0e954293f7f4a8a",
         ),
         (
             (19, 3),
-            "588dbfc38fb5cd12f9859a44f3fba0745a9e4d8b719bd6392c0ab4fe84ee4136",
-            "999333d67240de88ede86febb8cf4c1caa8e8879875de8c77dbc297865487a82",
+            "dbb528b802f51ff4ecef9ab44d224d4cf7ae37f25e9be576f5be56de4d577b57",
+            "ae12d333efe02bdba9d85492272411d3aa17b40abfcbf8f530c01f524ef8c530",
         ),
     ] {
         let (claim, proof) = prove(shape, 0x5EED);
@@ -267,67 +267,67 @@ type Reference = (usize, [&'static str; 3]);
 #[rustfmt::skip]
 const PLAIN: [Reference; 5] = [
     (16, [
-        "6167d852b42e31a0c186d1a3621808cdeaed097c69cdbe15c0b2bc27ac2d181c",
-        "2f62b374026ee81fb976b1c0485a922bcf9e6b7bda29bf015d98d70f3ba43040",
-        "f64968cc66a9636fea2c2c83d11086e32cd6b4352a03391bb8db7fb876e0ec0a",
+        "87e0ab78609ea564990cacaa989fa6a47e5ed1e2033bfc7fb348010617e3b14a",
+        "19428bd3e892eab665fbd345ad9e5e7932a98f0603abb8a43506cd44cce40ab1",
+        "614b59f2f03ba84b3e1f8060d6075c95b6deceb74fe173c271cb63654c3505f4",
     ]),
     (17, [
-        "632ea696131d0d8ec996e29c829097a60f3cb65e79f016c883a27854ddfb243d",
-        "4d67f6b1e377c1ade9f9fbf0de4c4d1207353ee878dc3cde2f2cfd301f85b97a",
-        "59033b26480491a837b35aa055820d8cb95b77eabfdb42bcddb4b4533969cda2",
+        "464dc3aad2e8ba75b1369d0b8be450c0da65e9c4ffaac09269556149d564637a",
+        "ccff0f9095bd7428301214dad6297bc242f07f23253385a53085a5fee1bd6abc",
+        "fc64360167152c7bd21262e34c9fb5ec60e5497a3a237a7febf651f12617251f",
     ]),
     (18, [
-        "4e3f9d1dccc2c37976025cca5c1523c2fbed1463ffb90ae9ad72e13e48fddd26",
-        "e2d181b949f3139fe95966d0fe6cd8890a6ed32e437951771a700ae7d6193c88",
-        "c4f51037c8ade6f53542713b7a08157839353b43fa037c3116404bd53887cebf",
+        "0b3e03bdd839d1457d30b2e65c2ba75a0f9eb31bb51af68ebe29bec9b8d2aba2",
+        "de9a497dca1196320a40d25383371c2decba03207e738d3a229eb3b43b493bf3",
+        "fa16d4eaaf7658437ff489e0259f3b8bf3dc33e59464849c13b3a5c8f2eb0202",
     ]),
     (19, [
-        "b68d7261d3fe276aaa3a2edb6976df6061b58dea51ec3e4a70e577f7bd2cc5cf",
-        "8170491ce32a59693ff747396afa6c838842d5223215e61b877325307b01e651",
-        "7c984d314fdd610aae3163428e67b51ffb1cfa013f3eab4f7b33f68da7d73947",
+        "cb7fc511235a58e69dbeac81064f1e38863faf9a559ecf0e84750d1c2454794a",
+        "dca70add1886d25f458e52d74fe27ea138d5d31b2d3d91f30e6192deea6bdb29",
+        "1553b1d3b2b81f94658e33501633b245490356430be06560e7e6b3ab328b65b5",
     ]),
     (20, [
-        "e3e5dc9f7c2a39a994987d60967e802230a48c4db703e3602971fcf85350f24f",
-        "d1855e9e139dd33240f83b4f1fa968ea7da612232551fe3ccfdcc1c26b1a479b",
-        "57d05af6474694b0f8e726df1c1a1c69ab1dfe8fb2b2976783b3e438a38ecfa3",
+        "4b684432e6fffa500101d8a39023ffa23b5ffdb31c13e54d9dc6f5cb3408c199",
+        "32adb610ae508dca9255ffefe31e5c72ec854e96bf026c05385c938c84d142fc",
+        "5e4fd39235588f5ee7b79f5eb932dde01336c9a9b8306b0e161cbf47f07133a6",
     ]),
 ];
 
 #[rustfmt::skip]
 const PLAIN_LARGE: [Reference; 3] = [
     (24, [
-        "4cea374379e407278e1e35818904b7c616d97eb88786013183e36854fb06d6f6",
-        "9688e3b4218ed660d92f58dc4479904374ece743805aeda91431519e39218d04",
-        "197fda251cd0bfe7315e047a979900795c8e3dca5aff39edb0be7dab188dc1ff",
+        "f8105ebd6aeab29b2e3f5a7842dda1c9f1c466542cb0a692826ae2c922941359",
+        "d54db49a00bcb24515b04f8184046e4a866c99d925e501771c4705afde7e10cb",
+        "776a060a0c58c9c930c4417698060397d1fe51eec6026006c9fa15dd85c63f1f",
     ]),
     (26, [
-        "7902779b0c4ac45f66536f6f3b3fabe12edf92a005195c195eb73ddc9d76af8e",
-        "cce936d842b3ebbe21b2d5737d5220b8b1986de70b935464dd526c44cbdfc4e8",
-        "ed34d59cacd9a8a907f17ae8c256833b9d351c8187c80f39d353a11593c2ecf0",
+        "e00d377d3b304e93eda27e0b0aecd37991ae9fef8fa684ad19c5ab6d6b47dfe0",
+        "1860255a7e0a673aa7797c95cdea9e1933af47a9b5a879a1c577df675db3032d",
+        "69d5d6d1767569f2fab8673bf80fdcc524d3effa3df761384ef91cc06f14c01e",
     ]),
     (28, [
-        "248869cf247ef1aa4f95c83f3d39832cf312e65bb4d462dd9f752c4d2727e51c",
-        "a969f81d87ec919cad0d62afb69317eddba0324bec4552b0dfef8d941629af6f",
-        "31a5e1fcfade22e702aa154c05240c497c6f20032182416546275136b5a04285",
+        "2c2664e02eae53650bf7445cd75f82decd3efa4804d00f68db151d14bb22d9dd",
+        "d05f65188fa63a053917cd7de55eb5e0d84e98021f5d42a88f979847ba11ed2f",
+        "a84db335db9c25278bab7271930c6af00718dc80364af6c37e44ea81fd087cc7",
     ]),
 ];
 
 #[rustfmt::skip]
 const ZK: [Reference; 3] = [
     (18, [
-        "2be33e8fe97cdb66ca031619a7dd9f40a7fa0b739958d40aa2a2de79ea05e2d7",
-        "9d8dd6ae5501f344483074c0355bcc915bd573c034e8f390d04523eac0fbe894",
-        "1b87149d8317468b94e2b43013b1f6bc555ca851c3079050954089ffd179f504",
+        "d95fa230d4d74d15202301082e7003184c126d16952b3b2e16a73c222dc330ed",
+        "57fb652d0d6bd9c123e5c9288f053df342577b4d3a74f4f9ceb329399111b748",
+        "416d013e7a74b584aca1e4a90366a53074c930c325f6f03a7fdb9b80e8a7640a",
     ]),
     (19, [
-        "00b0d633537a346b324790499de625339cfa8bbf53e119830e31769253a58e90",
-        "c37f9431882aa889ea10dc81b72eff69368599b69bc5e7726cc417728de36820",
-        "d31880b0177eb86d25af4f45cab99b38c49a4f1296fc2ef77dc5cb3629a58b2e",
+        "1c710b35e2ff2a4406028623d12fb60db145278183683d4489125b4b4ca7cbdf",
+        "e51d9c2b686fd9f59810993980110b0e039febfaab91e73edca5ec59a6d03dd6",
+        "4534c2e3ffdbe48f2854ef5654074d0711ca17a44982b3d847d98f38ee66021c",
     ]),
     (20, [
-        "2a1612711c0aab1cc374387669dfe63e8df5b8f52239138eb88bc30995e10648",
-        "2541e68a8d4df48372e5dc7d1550cfa6a8dc87dd1f6ef62a12ff527bbe1738b1",
-        "9ea1bd75b43de6cc3647f7c992bc061123f0c1c561219bbf31411f5c11c950ba",
+        "adbe743e0d5654f20360e60c8bf24f913ca7ae2d672c5dbc090e7edb63fcb20f",
+        "1545c6197fa0fc6635de18db30944d7adfeb29ae509f03e5c28f900618799e73",
+        "b74beff527505269a7b7a3c92733d59da4171f7186613996f2c1302ce5ebc884",
     ]),
 ];
 
@@ -393,6 +393,60 @@ fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
         assert!(verify(&claim, &proof), "{lanes} lanes");
         assert_eq!((claim, proof), open(&full, &point), "{lanes} lanes");
         assert_eq!(full.into_words(), table, "{lanes} lanes");
+    }
+}
+
+/// A commitment to the lanes of a table from a first lane on, the lanes before it zero and left out, is the commitment
+/// to the table with its zeros written out, and so are its openings, which verify: with and without the lanes' shapes
+/// (a zero lane among them, as π2's `Q` has), a codeword kept or not, in one piece a coset or several. [Added here.]
+#[test]
+fn lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table() {
+    let n = 17;
+    let lane = 1usize << (n - 6);
+    for (first, lanes) in [(1usize, 5usize), (16, 8), (17, 20), (20, 44), (34, 30), (51, 13), (63, 1)] {
+        let mut rng = StdRng::seed_from_u64(131 + (64 * first + lanes) as u64);
+        // Every fourth lane zero, from the commitment's first.
+        let shapes: Vec<LaneShape> = (0..lanes)
+            .map(|l| if l % 4 == 0 { LaneShape::Zero } else { LaneShape::Dense })
+            .collect();
+        let mut held = words(n, &mut rng)[..lanes * lane].to_vec();
+        for (l, shape) in shapes.iter().enumerate() {
+            if *shape == LaneShape::Zero {
+                held[l * lane..(l + 1) * lane].fill(F64::ZERO);
+            }
+        }
+        let mut table = vec![F64::ZERO; first * lane];
+        table.extend_from_slice(&held);
+        table.resize(1 << n, F64::ZERO);
+        let points = [point(n, &mut rng), point(n, &mut rng)];
+        let full = commit(table);
+        let want = open_many(&full, &points);
+        assert!(want.iter().all(|(claim, proof)| verify(claim, proof)), "lanes {first}..");
+        for (shapes, keep_codeword, parts) in [
+            (&[][..], true, 1),
+            (&shapes[..], true, 1),
+            (&shapes[..], false, 1),
+            (&[][..], false, 1),
+            (&shapes[..], false, 4),
+        ] {
+            let options = CommitOptions {
+                shapes,
+                keep_codeword,
+                parts,
+                first_lane: first,
+                ..CommitOptions::default()
+            };
+            let context = format!(
+                "lanes {first}.., {lanes} of them, {} shapes, keep {keep_codeword}, {parts} parts",
+                shapes.len()
+            );
+            let committed = commit_leading_with(held.clone(), n, &options);
+            assert!(committed.words() == held, "{context}");
+            assert_eq!(committed.commitment(), full.commitment(), "{context}");
+            assert_eq!(open_many(&committed, &points), want, "{context}");
+            assert_eq!(open_claim(&committed, &want[0].0), want[0].1, "{context}");
+            assert_eq!(open(committed, &points[1]), want[1], "{context}");
+        }
     }
 }
 
@@ -481,6 +535,7 @@ fn lane_shapes_leave_the_bytes_unchanged() {
                 shapes,
                 keep_codeword,
                 parts,
+                ..CommitOptions::default()
             };
             let context = format!(
                 "layout {k}, {} shapes, keep {keep_codeword}, {parts} parts",

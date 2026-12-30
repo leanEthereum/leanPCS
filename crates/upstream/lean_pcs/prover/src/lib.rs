@@ -43,7 +43,8 @@ const KEEP_DEEPER_MAX_BYTES: usize = 1 << 26;
 /// The committed words and the prover's state for [`open`].
 pub struct Committed {
     oracle: CommittedOracle,
-    /// The leading words, whole blocks of the table's lanes: the table is zero past them.
+    /// The words from the commitment's first lane on (`CommitOptions::first_lane`, the table's first unless told),
+    /// whole blocks of the table's lanes: the table is zero before and past them.
     words: Vec<F64>,
 }
 
@@ -59,6 +60,8 @@ struct Head {
     config: WhirConfig,
     /// The number of committed words.
     len: usize,
+    /// The lane of the table the committed words start at: `CommitOptions::first_lane`. [Added here.]
+    first_lane: usize,
 }
 
 impl CommittedOracle {
@@ -74,7 +77,7 @@ impl Committed {
         self.oracle.head.commitment
     }
 
-    /// Returns the committed words: the leading lanes [`commit_leading_with`] was given, or the whole table.
+    /// Returns the committed words: the lanes [`commit_leading_with`] was given, or the whole table.
     pub fn words(&self) -> &[F64] {
         &self.words
     }
@@ -131,8 +134,11 @@ pub fn commit(words: Vec<F64>) -> Committed {
 
 /// Commits to the table of `2^n` words whose first words are `words` and the rest zero, for `16 <= n <= 32`. Only the
 /// leading lanes are encoded: `words` is a whole number of the `2^(n - 6)` words of a lane, at most `2^n`. The
-/// commitment and the openings are those of the table with its zeros written out. `options` do not change the
-/// commitment or its openings:
+/// commitment and the openings are those of the table with its zeros written out. `options.first_lane` (zero unless
+/// told) places `words` from that lane of the table on, the lanes before it zero: they are neither held, encoded nor
+/// read, and the whole SHAKE256 blocks of zeros they put at the head of every leaf (lane 0 is a leaf's first word)
+/// are absorbed once for all leaves. `options.whole_leaves` is ignored: a leanPCS leaf is every lane. The other
+/// `options` do not change the commitment or its openings:
 ///
 /// - `options.shapes` is empty, or the shape of each leading lane, lane `i` being words `i * 2^(n - 6)` to
 ///   `(i + 1) * 2^(n - 6)` and its row `r` the word `r` of it. The encode skips transforms of the zeros a shape
@@ -191,20 +197,26 @@ fn commit_words(words: &[F64], n: usize, log_inv_rate: usize, options: &CommitOp
     let config = config(n, log_inv_rate).expect("a supported number of words");
     let lane = 1usize << (n - INITIAL_FOLDING_FACTOR);
     assert!(
-        !words.is_empty() && words.len() <= 1 << n && words.len().is_multiple_of(lane),
+        !words.is_empty() && options.first_lane * lane + words.len() <= 1 << n && words.len().is_multiple_of(lane),
         "whole lanes of the table"
     );
     assert!(
         options.shapes.is_empty() || options.shapes.len() == words.len() / lane,
         "a shape for each lane"
     );
-    let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(words, n, log_inv_rate, options);
+    // A leanPCS leaf is every lane of the table, lane 0 first: its verifier reads `2^INITIAL_FOLDING_FACTOR` words.
+    let options = CommitOptions {
+        whole_leaves: true,
+        ..*options
+    };
+    let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(words, n, log_inv_rate, &options);
     let head = Head {
         commitment: Commitment {
             root: Digest(oracle.root()),
         },
         config,
         len: words.len(),
+        first_lane: options.first_lane,
     };
     CommittedOracle { head, prover: oracle }
 }
@@ -218,11 +230,11 @@ fn point_claim(low_point: &[F192], value: F192) -> StackClaim {
     }
 }
 
-/// The value at `point` of the table whose lanes project onto `point` as `projection`: the projection's lanes weighted
-/// by the point's lane coordinates.
-fn lanes_value(point: &[F192], projection: &[F192]) -> F192 {
+/// The value at `point` of the table whose lanes from `first_lane` on project onto `point` as `projection`, the
+/// others zero: the projection's lanes weighted by the point's lane coordinates.
+fn lanes_value(point: &[F192], projection: &[F192], first_lane: usize) -> F192 {
     let lanes = eq_table(&point[point.len() - INITIAL_FOLDING_FACTOR..]);
-    lanes.iter().zip(projection).map(|(&l, &p)| l * p).sum()
+    lanes[first_lane..].iter().zip(projection).map(|(&l, &p)| l * p).sum()
 }
 
 /// Opens the committed polynomial at `point` and returns the evaluation claim and its proof: one WHIR opening of the
@@ -304,6 +316,7 @@ fn open_oracle(
     let Head {
         commitment,
         ref config,
+        first_lane,
         ..
     } = *head;
     let n = config.log_n;
@@ -321,7 +334,7 @@ fn open_oracle(
     let mut claims = Vec::with_capacity(points.len());
     let mut openings = Vec::with_capacity(points.len());
     for ((&(point, given), field_point), projection) in points.iter().zip(&field_points).zip(&projections) {
-        let computed = lanes_value(field_point, projection);
+        let computed = lanes_value(field_point, projection, first_lane);
         debug_assert!(given.is_none_or(|v| F192::from(v) == computed), "the claim's value");
         let value = given.map_or(computed, F192::from);
         let claim = PcsClaim {

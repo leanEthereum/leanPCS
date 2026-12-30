@@ -15,18 +15,13 @@ use super::window::STREAM_MIN_WORDS;
 ///
 /// ```text
 ///     input, lane-major:   [ block 0 | block 1 | ... | block n-1 ]   each 2^log_rows words
-///     output, row-major:   row x = [ 0, ..., 0, block n-1 word x, ..., block 0 word x ]
+///     output, row-major:   row x = [ block 0 word x, ..., block n-1 word x, 0, ..., 0 ]
 /// ```
 ///
-/// - A row is `row_words >= n` words: the first `row_words - n` lanes are zero padding.
-/// - Codeword lane `t` past the padding takes message block `row_words - 1 - t`.
+/// - A row is `row_words >= n` words: the last `row_words - n` lanes are zero padding.
+/// - Codeword lane `t` takes message block `t`.
 /// - Any lane count works: a commitment encodes only the lanes that carry data, and a caller pads
 ///   the row to the vector width.
-///
-/// # Why descending
-///
-/// - The absent all-zero lanes lead every Merkle leaf image, so the proof can leave them out.
-/// - `whir::commit` has the full reason.
 ///
 /// # Performance
 ///
@@ -53,7 +48,6 @@ pub(super) fn transpose_lane_major(out: &mut [MaybeUninit<F64>], lanes: &Lanes<'
 
     // Nothing reads the output back before a buffer this large is evicted.
     let stream = out.len() >= STREAM_MIN_WORDS;
-    let pad = row_words - n_lanes;
     parallel::chunks_mut(out, tile_rows * row_words, |t, out_tile| {
         with_scratch(out_tile.len(), |tile| {
             // First message row this tile covers.
@@ -61,10 +55,10 @@ pub(super) fn transpose_lane_major(out: &mut [MaybeUninit<F64>], lanes: &Lanes<'
             // Fill the tile column by column: lane `lane` takes every `row_words`-th word.
             for lane in 0..row_words {
                 let slots = tile[lane..].iter_mut().step_by(row_words);
-                if lane < pad {
+                if lane >= n_lanes {
                     slots.for_each(|slot| *slot = F64::ZERO);
                 } else {
-                    let src = &lanes.words[lanes.start(row_words - 1 - lane) + r0..][..tile_rows];
+                    let src = &lanes.words[lanes.start(lane) + r0..][..tile_rows];
                     for (slot, &word) in slots.zip(src) {
                         *slot = word;
                     }
@@ -140,17 +134,15 @@ impl<'a> Stage<'a> {
     /// Whether [`Stage::fill`] of these residues and octet would write only zeros, by the lanes' shapes.
     pub(super) fn zero(&self, t0: usize, octet: usize) -> bool {
         let Lanes { n_lanes, shapes, .. } = self.lanes;
-        let pad = self.row_words - n_lanes;
         !shapes.is_empty()
-            && (8 * octet..8 * octet + 8).all(|w| {
-                w < pad || !shapes[self.row_words - 1 - w].allows_residues(t0, BATCH, 1 << self.log_step, self.msg_rows)
-            })
+            && (8 * octet..8 * octet + 8)
+                .all(|w| w >= n_lanes || !shapes[w].allows_residues(t0, BATCH, 1 << self.log_step, self.msg_rows))
     }
 
     /// Transpose one octet of lanes of a batch of [`BATCH`] consecutive residues from `t0` into `stage`.
     ///
     /// - Message row `j` is `msg_rows` words apart per lane block, and word `w` of a row of `row_words` words
-    ///   is lane block `row_words - 1 - w` of the message, or zero while `w` is below the padding.
+    ///   is lane block `w` of the message, or zero past the last one.
     /// - Residue `t0 + s` takes rows `t0 + s + i * step` for `i < rows`, `step = 2^log_step`.
     /// - The octet is lanes `8 * octet..8 * octet + 8`. Together with the residues, they are 64 lanes of one transform.
     /// - `stage` has `rows` rows of 64 words.
@@ -211,15 +203,14 @@ fn fill_stage_tiles(
     assert!(8 * octet + 8 <= row_words && n_lanes <= row_words);
     assert!(t0 + ((rows - 1) << log_step) + 8 <= msg_rows && msg_rows <= lanes.rows);
 
-    let pad = row_words - n_lanes;
     // The lines of a tile that are padding lanes.
-    let pad_lines = (0..8).filter(|k| 8 * octet + k < pad).fold(0u8, |m, k| m | 1 << k);
+    let pad_lines = (0..8).filter(|k| 8 * octet + k >= n_lanes).fold(0u8, |m, k| m | 1 << k);
     // Base pointer of each lane block at residue `t0` (padding lanes are never dereferenced).
     let bases: [*const F64; 8] = std::array::from_fn(|k| {
         if pad_lines >> k & 1 == 1 {
             core::ptr::null()
         } else {
-            let block = row_words - 1 - (8 * octet + k);
+            let block = 8 * octet + k;
             // SAFETY: `block < n_lanes`, so its `lanes.rows` words lie inside `lanes.words` (`Lanes`), and
             // `t0 + ((rows - 1) << log_step) + 8 <= msg_rows <= lanes.rows`.
             unsafe { lanes.words.as_ptr().add(lanes.start(block) + t0) }

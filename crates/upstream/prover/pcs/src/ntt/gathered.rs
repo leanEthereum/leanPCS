@@ -46,7 +46,7 @@ use super::window::Window;
 ///
 /// # With a lane-major message
 ///
-/// - Word `w` of message row `j` is word `j` of lane block `num_ntts - 1 - w`, and zero below the padding.
+/// - Word `w` of message row `j` is word `j` of lane block `w`, and zero past the last lane block.
 /// - A lane block's cache line holds [`BATCH`] consecutive rows, so a task takes that many residues.
 /// - It goes one octet of lanes at a time, and the octet of the residues is 64 lanes of one transform.
 /// - It transposes those lanes into a stage of `2^g` rows of 64 words, one line per residue.

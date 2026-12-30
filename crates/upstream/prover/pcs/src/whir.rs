@@ -82,8 +82,17 @@ pub struct ProverData<const N: usize = OUT_LEN, H = Keccak256> {
     /// The codeword of the encoded lanes: all of them, or the dense ones of `split`.
     codeword: Codeword,
     split: Option<Box<Split>>,
-    /// Words per codeword row: the committed lanes, with zero lanes in front up to the vector width.
+    /// Words per codeword row: the zero lanes the message leaves out in front, the committed lanes, then zero lanes
+    /// up to the vector width.
     row_words: usize,
+    /// The zero lanes of the stack before the message's first: [`CommitOptions::first_lane`]. [Added here.]
+    pub(crate) first_lane: usize,
+    /// The first words of every row that are zero: the lanes the message leaves out in front, and its own first lanes
+    /// told zero. [Added here.]
+    zero_words: usize,
+    /// The words of a level-0 leaf, the first of a row or the row then zeros: the lanes up to the message's last, or
+    /// every lane of the stack ([`CommitOptions::whole_leaves`]). [Added here.]
+    pub(crate) leaf_words: usize,
     /// The shape of each committed lane the commit was told, or none: the openings' sweeps skip what is zero.
     /// [Added here.]
     pub(crate) shapes: Vec<LaneShape>,
@@ -211,21 +220,15 @@ pub fn low_memory() -> bool {
 
 /// Commit to the `F64` message of a `2^log_n`-word witness: the message is its
 /// leading `n_lanes` lane blocks of `2^(log_n - INITIAL_FOLDING_FACTOR)` words each, one
-/// RS codeword per lane, Merkle-committed one leaf per codeword position, the
-/// leaf being that position across all `2^INITIAL_FOLDING_FACTOR` lanes.
+/// RS codeword per lane, Merkle-committed one leaf per codeword position. A leaf is the
+/// `n_lanes` words of its position, lane 0 first, lane `t` encoding message block `t`.
 ///
-/// `n_lanes` is read off the message length, and `n_lanes < 2^INITIAL_FOLDING_FACTOR` is
-/// the padding-free case: the stacked witness's zero tail is whole lanes, so those
-/// lanes are never encoded. Their codeword is zero (the encoding is linear), so the
-/// leaf image is the one a full-width commitment would have hashed, with those
-/// zeros LEADING it: lane `t` of the codeword is message block `n_lanes-1-t`, which
-/// puts them at the front of the image where their whole chunks are one sponge
-/// state every leaf shares. Only the image's tail, the committed lanes, rides
-/// the proof.
+/// `n_lanes` is read off the message length. The witness is zero past the message, and the
+/// lanes there, up to `2^INITIAL_FOLDING_FACTOR`, are neither encoded, hashed nor sent
+/// (with [`CommitOptions::whole_leaves`], leanPCS's, they are hashed and sent as zeros).
 ///
-/// The encoded row is padded to a whole AVX-512 vector of lanes with zero lanes
-/// in front, so the NTT has no masked tail. The padding is the image's zeros and
-/// never rides the proof.
+/// The encoded row ends with zero lanes up to a whole AVX-512 vector, so the NTT has no
+/// masked tail. They are not part of the leaf.
 pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
     let options = if low_memory() {
         CommitOptions {
@@ -254,6 +257,15 @@ pub struct CommitOptions<'a> {
     /// lowered to leave each piece a whole task of the deep pass; one, the default, encodes the cosets in halves of the
     /// codeword.
     pub parts: usize,
+    /// The lanes of the stack before the message's first, all zero: the message is the lane blocks from this one on.
+    /// They are neither encoded nor read, and the whole SHAKE or Keccak blocks of zeros they put at the head of every
+    /// leaf are absorbed once for all leaves. An opening takes the same message. This is part of what is committed:
+    /// the same message at another first lane is another table. [Added here.]
+    pub first_lane: usize,
+    /// Whether a level-0 leaf is every lane of the stack, zero past the message's last (leanPCS: its verifier reads
+    /// `2^INITIAL_FOLDING_FACTOR` words a leaf), or only the lanes up to the message's last (leanVM). This is part of
+    /// what is committed. [Added here.]
+    pub whole_leaves: bool,
 }
 
 impl Default for CommitOptions<'_> {
@@ -262,6 +274,8 @@ impl Default for CommitOptions<'_> {
             shapes: &[],
             keep_codeword: true,
             parts: 1,
+            first_lane: 0,
+            whole_leaves: false,
         }
     }
 }
@@ -286,18 +300,24 @@ pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
         (false, _) | (true, true) => None,
         (true, false) => Some(KEEP_CODEWORD_MAX_BYTES),
     };
-    commit_keeping(message, options.shapes, options.parts, log_n, log_inv_rate, max_keep)
+    commit_keeping(message, options, log_n, log_inv_rate, max_keep)
 }
 
 /// [`commit`], keeping a codeword up to `max_keep` bytes in place of [`KEEP_CODEWORD_MAX_BYTES`], or none.
 fn commit_keeping<const N: usize, H: TreeHash<N>>(
     message: &[F64],
-    shapes: &[LaneShape],
-    parts: usize,
+    options: &CommitOptions<'_>,
     log_n: usize,
     log_inv_rate: usize,
     max_keep: Option<usize>,
 ) -> ProverData<N, H> {
+    let CommitOptions {
+        shapes,
+        parts,
+        first_lane,
+        whole_leaves,
+        ..
+    } = *options;
     assert!(log_inv_rate >= 1, "log_inv_rate must be >= 1 for a non-trivial RS code");
     assert!(
         log_n > INITIAL_FOLDING_FACTOR,
@@ -306,10 +326,12 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
     let log_rows = log_n - INITIAL_FOLDING_FACTOR;
     let n_lanes = message.len() >> log_rows;
     assert_eq!(message.len(), n_lanes << log_rows, "message is whole lane blocks");
+    let all_lanes = 1usize << INITIAL_FOLDING_FACTOR;
     assert!(
-        (1..=1usize << INITIAL_FOLDING_FACTOR).contains(&n_lanes),
-        "at most 2^INITIAL_FOLDING_FACTOR lanes carry data"
+        n_lanes >= 1 && first_lane + n_lanes <= all_lanes,
+        "at most 2^INITIAL_FOLDING_FACTOR lanes, the message's inside them"
     );
+    assert!(shapes.is_empty() || shapes.len() == n_lanes, "a shape for each lane");
     debug_assert!(
         shapes
             .iter()
@@ -319,18 +341,25 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
     );
     let k_code = log_rows + log_inv_rate;
     let n_positions = 1usize << k_code;
-    let row_words = n_lanes.next_multiple_of(8).min(1usize << INITIAL_FOLDING_FACTOR);
+    let row_words = (first_lane + n_lanes).next_multiple_of(8);
+    let leaf_words = if whole_leaves { all_lanes } else { first_lane + n_lanes };
+    let shapes: Vec<LaneShape> = shapes.iter().map(|shape| shape.within(log_rows)).collect();
+    // The zeros every row starts with: the lanes before the message, and its own first lanes told zero.
+    let zero_words = first_lane + shapes.iter().take_while(|&&shape| shape == LaneShape::Zero).count();
+    let zero_words = zero_words.min(leaf_words);
 
     // Leaves are hashed as the encode finishes each block of rows.
-    let tree = merkle::MerkleBuilder::<N, H>::new(n_positions, row_words, n_lanes, 1usize << INITIAL_FOLDING_FACTOR);
+    let tree = merkle::MerkleBuilder::<N, H>::new(n_positions, row_words, zero_words, leaf_words);
     let ntt = AdditiveNttF64::standard(k_code);
-    let shapes: Vec<LaneShape> = shapes.iter().map(|shape| shape.within(log_rows)).collect();
     let lanes = Lanes::new(message, n_lanes, &shapes);
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
             // Zero and sparse lanes split off: the engine encodes the others, and the rows it hands over are filled.
-            let split = (!shapes.is_empty())
-                .then(|| tracing::info_span!("Split").in_scope(|| Split::new(&ntt, lanes, row_words, log_inv_rate)))
+            let split = (!shapes.is_empty() || first_lane > 0)
+                .then(|| {
+                    tracing::info_span!("Split")
+                        .in_scope(|| Split::new(&ntt, lanes, first_lane, row_words, log_inv_rate))
+                })
                 .flatten()
                 .map(Box::new);
             let encoded = split.as_ref().map_or(row_words, |split| split.dense_words);
@@ -361,6 +390,9 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
         codeword,
         split,
         row_words,
+        first_lane,
+        zero_words,
+        leaf_words,
         shapes,
         merkle_tree,
         hash: PhantomData,
@@ -400,7 +432,7 @@ impl<const N: usize, H: TreeHash<N>> LigeroWitness<N, H> {
                 .iter()
                 .map(|w| F192::new(w[0].0, w[1].0, w[2].0))
         }));
-        let opening = self.tree.open::<H>(queries, row_words, row_words, &group_rows, row);
+        let opening = self.tree.open::<H>(queries, row_words, 0, row_words, &group_rows, row);
         (rows, opening)
     }
 
@@ -432,7 +464,7 @@ pub(crate) fn ligero_commit_ext<const N: usize, H: TreeHash<N>>(
 
     // One leaf per row, its F192s as K words: hashed as the encode finishes each block.
     let row_words = 3 * num_interleaved;
-    let builder = merkle::MerkleBuilder::<N, H>::new(block_len, row_words, row_words, row_words);
+    let builder = merkle::MerkleBuilder::<N, H>::new(block_len, row_words, 0, row_words);
     let codeword = tracing::info_span!(
         "NTT",
         kind = "extension encode",
@@ -853,10 +885,10 @@ fn fold_rounds(
 /// Otherwise the last level-0 round reads it last, and the large committed stack is gone before the level-1 commit
 /// allocates.
 ///
-/// `witness` may be shorter than `2^log_n`: it is a whole number of lane blocks, zero past them. The level-0 rounds
-/// project only those, while `b_initial` keeps the weight over every lane. Each opened level-0 row carries its last
-/// `carried_lanes` words, at least the committed lanes and at most all of them: the lanes past the committed ones are
-/// zero.
+/// `witness` may be shorter than `2^log_n`: it is a whole number of lane blocks, the stack's from the commitment's
+/// first lane on, zero before and past them. The level-0 rounds project only those, while `b_initial` keeps the weight
+/// over every lane. Each opened level-0 leaf is `carried_lanes` words, the commitment's leaves: the lanes up to the
+/// last committed one, or all of them, those outside the committed ones zero.
 ///
 /// Every level's fold rounds are degree-2 sumcheck rounds on the folded polynomial against the running weight, each
 /// folding one lane variable. A non-final level then commits the whole folded polynomial as the next level's message,
@@ -879,7 +911,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
     let (lane_block, n_lanes) = level0_shape(config, log_n, &witness, &prover_data, carried_lanes);
     // A rebuilding L0 open recomputes its rows from the stack, so that lives until then.
     let keep_stack = matches!(prover_data.codeword, Codeword::Nothing(..));
-    let mut lanes = whir_lanes::LaneRounds::new(witness, b_initial, lane_block);
+    let mut lanes = whir_lanes::LaneRounds::new(witness, b_initial, lane_block, prover_data.first_lane);
     let (rs, claim) = level0_rounds(config, &mut lanes, target, ps)?;
     let (p, w, stack) = lanes.finish(keep_stack);
     let l0 = (prover_data, stack, n_lanes, carried_lanes);
@@ -902,14 +934,17 @@ pub(crate) fn recursive_prover_many<const N: usize, H: TreeHash<N>>(
     let mut rounds = Vec::with_capacity(openings.len());
     let mut weights = Vec::with_capacity(openings.len());
     for (basis, target, ps) in openings {
-        let mut lanes = whir_lanes::LaneRounds::new(Cow::Borrowed(witness), basis, lane_block);
+        let mut lanes =
+            whir_lanes::LaneRounds::new(Cow::Borrowed(witness), basis, lane_block, prover_data.first_lane);
         let (rs, claim) = level0_rounds(config, &mut lanes, target, ps)?;
         let (w, lane_weights) = lanes.weight();
         rounds.push((rs, claim, w, ps));
         weights.push(lane_weights);
     }
     let folded = tracing::info_span!("Fold lanes")
-        .in_scope(|| whir_lanes::fold_lanes(witness, lane_block, &weights, &prover_data.shapes));
+        .in_scope(|| {
+            whir_lanes::fold_lanes(witness, lane_block, &weights, &prover_data.shapes, prover_data.first_lane)
+        });
     for ((rs, claim, w, ps), p) in rounds.into_iter().zip(folded) {
         let l0 = (
             Oracle::Borrowed(prover_data),
@@ -938,16 +973,14 @@ fn level0_shape<const N: usize, H>(
     let lane_block = 1usize << (log_n - initial_k);
     let n_lanes = witness.len() / lane_block;
     assert_eq!(witness.len(), n_lanes * lane_block, "witness is whole lane blocks");
-    assert!(
-        n_lanes >= 1 && n_lanes <= num_interleaved_0,
-        "at most 2^initial_k lanes"
-    );
+    let committed = prover_data.first_lane + n_lanes;
+    assert!(n_lanes >= 1 && committed <= num_interleaved_0, "at most 2^initial_k lanes");
     assert_eq!(
         prover_data.codeword.plan().words(),
         block_len_0 * prover_data.encoded_words()
     );
-    assert!((n_lanes..=num_interleaved_0).contains(&prover_data.row_words));
-    assert!((n_lanes..=num_interleaved_0).contains(&carried_lanes));
+    assert_eq!(prover_data.row_words, committed.next_multiple_of(8), "the commitment's lanes");
+    assert_eq!(carried_lanes, prover_data.leaf_words, "the commitment's leaves");
     (lane_block, n_lanes)
 }
 
@@ -1078,38 +1111,40 @@ fn upper_levels<const N: usize, H: TreeHash<N>>(
             Some(prover_data) => {
                 let l0_tree = &prover_data.merkle_tree;
                 // The tree keeps no leaves: the rows of whole leaf groups are read back and rehashed.
-                let row_words = prover_data.row_words;
+                let (row_words, zero_words) = (prover_data.row_words, prover_data.zero_words);
                 let group = l0_tree.group_positions(&queries);
                 let group_rows = prover_data.rows(&stack, &group);
-                let image = |q| &fetched_row(&group, &group_rows, row_words, q)[row_words - n_lanes..];
-                // Lane `t` of the codeword is stack block `n_lanes-1-t`: reversing the image puts block `b` at index
-                // `b`, and the absent lanes' zeros at the end.
+                // Word `t` of a row is lane `t` of the stack, zero outside the committed lanes: before the message's
+                // first lane and past its last.
+                let committed = prover_data.first_lane + n_lanes;
                 let mut rows = Vec::with_capacity(queries.len() * num_interleaved_0);
                 for &q in &queries {
-                    let zeros = std::iter::repeat_n(F192::ZERO, num_interleaved_0 - n_lanes);
-                    rows.extend(image(q).iter().rev().map(|&k| F192::from(k)).chain(zeros));
+                    let row = &fetched_row(&group, &group_rows, row_words, q)[..committed];
+                    let zeros = std::iter::repeat_n(F192::ZERO, num_interleaved_0 - committed);
+                    rows.extend(row.iter().map(|&k| F192::from(k)).chain(zeros));
                 }
-                // The leaf's last `carried_lanes` words: the row's, or the row behind the zeros the proof carries.
+                // The leaf's `carried_lanes` words: the row's first ones, or the row and the zeros the proof carries.
                 let zero_padded = carried_lanes.saturating_sub(row_words);
                 let padded: Vec<F64> = group
                     .iter()
                     .flat_map(|&q| {
                         let row = fetched_row(&group, &group_rows, row_words, q);
                         (zero_padded > 0)
-                            .then(|| std::iter::repeat_n(F64::ZERO, zero_padded).chain(row.iter().copied()))
+                            .then(|| row.iter().copied().chain(std::iter::repeat_n(F64::ZERO, zero_padded)))
                             .into_iter()
                             .flatten()
                     })
                     .collect();
                 let carried = |q| match zero_padded {
-                    0 => &fetched_row(&group, &group_rows, row_words, q)[row_words - carried_lanes..],
+                    0 => &fetched_row(&group, &group_rows, row_words, q)[..carried_lanes],
                     _ => {
                         let k = group.binary_search(&q).expect("a fetched row");
                         &padded[k * carried_lanes..][..carried_lanes]
                     }
                 };
-                let opening = tracing::info_span!("Merkle open")
-                    .in_scope(|| l0_tree.open::<H>(&queries, row_words, num_interleaved_0, &group_rows, carried));
+                let opening = tracing::info_span!("Merkle open").in_scope(|| {
+                    l0_tree.open::<H>(&queries, row_words, zero_words, carried_lanes, &group_rows, carried)
+                });
                 ps.add_merkle_opening(opening);
                 // Nothing reads the L0 codeword, its stack or its tree again.
                 drop((prover_data, std::mem::take(&mut stack)));
@@ -1180,24 +1215,31 @@ pub(crate) mod tests {
         ));
     }
 
-    /// Committing only the lanes that carry data must be indistinguishable from
-    /// committing the whole `2^log_n` witness with an explicit zero tail: same
-    /// root and the same transcript. Only the level-0 rows differ, by those
-    /// lanes. The prover's own checks run on the way: every
-    /// query value is the folded lane's, and every level keeps the running claim.
+    /// With whole leaves (leanPCS's), committing only the lanes that carry data, from the stack's first lane or from
+    /// a later one, must be indistinguishable from committing the whole `2^log_n` witness with its zeros written out:
+    /// the same root and the same transcript. With leanVM's leaves, of the lanes up to the last committed one, the
+    /// commitment opens. The prover's own checks run on the way: every query value is the folded lane's, and every
+    /// level keeps the running claim. [The first lane and the two kinds of leaves added here.]
     #[test]
     fn truncated_lanes_match_an_explicit_zero_tail() {
-        for (log_n, lanes) in [(16usize, &[1usize, 5, 64][..]), (18, &[5, 64][..])] {
+        for (log_n, lanes) in [
+            (
+                16usize,
+                &[(0usize, 1usize), (0, 5), (0, 64), (3, 5), (17, 20), (20, 44), (40, 24)][..],
+            ),
+            (18, &[(0, 5), (0, 64), (34, 30), (20, 9)][..]),
+        ] {
             let pc = verifier::derive_config(log_n, MIN_LOG_INV_RATE).unwrap();
             let lane_block = 1usize << (log_n - pc.folds[0]);
-            for &n_lanes in lanes {
-                let mut rng = StdRng::seed_from_u64(0x5AFE + n_lanes as u64);
-                let used = n_lanes * lane_block;
+            for &(first, n_lanes) in lanes {
+                let mut rng = StdRng::seed_from_u64(0x5AFE + (64 * first + n_lanes) as u64);
+                let (start, used) = (first * lane_block, (first + n_lanes) * lane_block);
                 let mut witness: Vec<F64> = (0..1usize << log_n).map(|_| rng.random()).collect();
+                witness[..start].fill(F64::ZERO);
                 witness[used..].fill(F64::ZERO);
-                // The first and the last committed lane, and the whole stack, whose weight reaches past them.
+                // The first and the last committed lane, and the whole stack, whose weight reaches outside them.
                 let lane_vars = log_n - pc.folds[0];
-                let claims: Vec<_> = [(0, lane_vars), (used - lane_block, lane_vars), (0, log_n)]
+                let claims: Vec<_> = [(start, lane_vars), (used - lane_block, lane_vars), (0, log_n)]
                     .into_iter()
                     .map(|(offset, vars)| {
                         let low_point: Vec<F192> = (0..vars).map(|_| rng.random()).collect();
@@ -1217,13 +1259,23 @@ pub(crate) mod tests {
                     claims: Vec::new(),
                 };
 
-                let prove = |msg: &[F64]| {
-                    let (cm, pd) = commit(msg, log_n, pc.log_inv_rates[0]);
+                let prove = |msg: &[F64], first_lane: usize, whole_leaves: bool| {
+                    let options = CommitOptions {
+                        first_lane,
+                        whole_leaves,
+                        ..CommitOptions::default()
+                    };
+                    let pd: ProverData = commit_oracle(msg, log_n, pc.log_inv_rates[0], &options);
+                    let root = pd.root();
                     let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
                     open_batch_mixed_whir_stacked(&mut ps, log_n, msg.to_vec(), pd, &pc, &claims, &ring).unwrap();
-                    (cm.root, ps.sample())
+                    (root, ps.sample())
                 };
-                assert_eq!(prove(&witness[..used]), prove(&witness), "n_lanes = {n_lanes}");
+                let whole = prove(&witness, 0, true);
+                assert_eq!(prove(&witness[start..used], first, true), whole, "lanes {first}.., {n_lanes}");
+                assert_eq!(prove(&witness[..used], 0, true), whole, "lanes ..{}", first + n_lanes);
+                prove(&witness[start..used], first, false);
+                prove(&witness[..used], 0, false);
             }
         }
     }
@@ -1282,7 +1334,11 @@ pub(crate) mod tests {
                 claims: Vec::new(),
             };
             let prove = |max_keep: Option<usize>, shapes: &[LaneShape]| {
-                let pd: ProverData = commit_keeping(&witness, shapes, 1, log_n, pc.log_inv_rates[0], max_keep);
+                let options = CommitOptions {
+                    shapes,
+                    ..CommitOptions::default()
+                };
+                let pd: ProverData = commit_keeping(&witness, &options, log_n, pc.log_inv_rates[0], max_keep);
                 let root = pd.root();
                 assert_eq!(
                     matches!(pd.codeword, Codeword::Nothing(..)),

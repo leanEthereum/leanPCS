@@ -79,10 +79,9 @@ impl Tree for ShakeTree {
         root: Digest,
         height: usize,
         queries: &[u64],
-        row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
-        let (positions, leaves, _) = open_levels(transcript, root, height, queries, row_words, leaf_words)?;
+        let (positions, leaves, _) = open_levels(transcript, root, height, queries, leaf_words)?;
         let leaf_at = |query: &u64| leaves[positions.binary_search(query).expect("a queried position")].clone();
         Ok(queries.iter().map(leaf_at).collect())
     }
@@ -95,10 +94,10 @@ type Level = Vec<(u64, Digest)>;
 type Opened = (Vec<u64>, Vec<Vec<K>>, Vec<Level>);
 
 /// Reads and checks the opening at `queries` in a tree of `2^height` leaves against `root`: the distinct positions,
-/// ascending, their leaves, and each level's nodes, the bottom level first. Each leaf is `leaf_words - row_words`
-/// zeros, then the row the proof carries.
+/// ascending, their leaves, and each level's nodes, the bottom level first. Each leaf is the `leaf_words` words the
+/// proof carries.
 ///
-/// The proof holds the opening at its end, read from the back a token at a time: the rows at the distinct
+/// The proof holds the opening at its end, read from the back a token at a time: the leaves at the distinct
 /// positions, ascending, their words little-endian, then each sibling no path gives, bottom level first, left to
 /// right. Every query is below `2^height`, as sampling makes it, and there is at least one, as every level has.
 fn open_levels(
@@ -106,7 +105,6 @@ fn open_levels(
     root: Digest,
     height: usize,
     queries: &[u64],
-    row_words: usize,
     leaf_words: usize,
 ) -> Result<Opened, VerifierError> {
     let mut positions = queries.to_vec();
@@ -114,10 +112,8 @@ fn open_levels(
     positions.dedup();
     let mut leaves: Vec<Vec<K>> = Vec::with_capacity(positions.len());
     for _ in &positions {
-        let mut leaf = vec![K::ZERO; leaf_words - row_words];
-        let (row, _) = transcript.back(8 * row_words)?.as_chunks();
-        leaf.extend(row.iter().map(|&word| K(u64::from_le_bytes(word))));
-        leaves.push(leaf);
+        let (words, _) = transcript.back(8 * leaf_words)?.as_chunks();
+        leaves.push(words.iter().map(|&word| K(u64::from_le_bytes(word))).collect());
     }
     let mut nodes: Vec<(u64, Digest)> = (positions.iter().zip(&leaves))
         .map(|(&position, leaf)| (position, hash_leaf(leaf)))
@@ -184,10 +180,9 @@ impl Tree for RecordedTree {
         root: Digest,
         height: usize,
         queries: &[u64],
-        row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
-        let (positions, leaves, levels) = open_levels(transcript, root, height, queries, row_words, leaf_words)?;
+        let (positions, leaves, levels) = open_levels(transcript, root, height, queries, leaf_words)?;
         let at = |query: u64| positions.binary_search(&query).expect("a queried position");
         let sibling = |level: &Level, index: u64| level[level.binary_search_by_key(&index, |node| node.0).unwrap()].1;
         let path = |&query: &u64| ShakePath {
@@ -216,12 +211,12 @@ mod tests {
         Transcript::new(proof, verifier::Digest([0; 32]), verifier::Digest([0; 32]), true)
     }
 
-    /// Every query set of trees of up to 8 leaves, a leaf a zero word then its row of two: the opening reads back, and
+    /// Every query set of trees of up to 8 leaves, a leaf two words: the opening reads back, and
     /// a changed, short or long one fails. [`RecordedTree`] returns the same rows and errors, and records each query's
     /// path of the tree only when the opening passes.
     #[test]
     fn open_reads_the_opening_the_doc_gives() {
-        let leaf = |q: u64| vec![K(0), K(q + 1), K(7 * q + 3)];
+        let leaf = |q: u64| vec![K(q + 1), K(7 * q + 3)];
         for height in 0..=3 {
             let n = 1u64 << height;
             let mut levels = vec![(0..n).map(|q| hash_leaf(&leaf(q))).collect::<Vec<_>>()];
@@ -237,7 +232,7 @@ mod tests {
                 // The tokens in the order they are read, then the proof that carries them last first.
                 let mut tokens: Vec<Vec<u8>> = set
                     .iter()
-                    .map(|&q| leaf(q)[1..].iter().flat_map(|word| word.to_bytes()).collect())
+                    .map(|&q| leaf(q).iter().flat_map(|word| word.to_bytes()).collect())
                     .collect();
                 let mut known: BTreeSet<u64> = set.iter().copied().collect();
                 for level in &levels[..height] {
@@ -248,14 +243,14 @@ mod tests {
                 let proof: Vec<u8> = tokens.into_iter().rev().flatten().collect();
                 let open = |proof: &[u8]| {
                     let mut transcript = transcript(proof);
-                    let rows = ShakeTree::open(&mut transcript, levels[height][0], height, &queries, 2, 3)?;
+                    let rows = ShakeTree::open(&mut transcript, levels[height][0], height, &queries, 2)?;
                     transcript.finish().map(|_| rows)
                 };
                 let rows: Vec<Vec<K>> = queries.iter().map(|&q| leaf(q)).collect();
                 assert_eq!(open(&proof), Ok(rows.clone()));
                 let record = |proof: &[u8]| {
                     let mut transcript = transcript(proof);
-                    let rows = RecordedTree::open(&mut transcript, levels[height][0], height, &queries, 2, 3)?;
+                    let rows = RecordedTree::open(&mut transcript, levels[height][0], height, &queries, 2)?;
                     transcript.finish().map(|_| rows)
                 };
                 take_opened();

@@ -18,7 +18,7 @@ pub(crate) fn hash_leaf(image: &[K]) -> Digest {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MerklePath {
     pub leaf_index: u64,
-    /// The whole leaf image, its zero prefix included.
+    /// The leaf's words.
     pub leaf: Vec<K>,
     /// Bottom level first.
     pub siblings: Vec<[u8; 32]>,

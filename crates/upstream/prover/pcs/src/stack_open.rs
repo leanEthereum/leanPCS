@@ -233,8 +233,12 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     });
 
     // 4. One WHIR over the full stack against the combined claim (the
-    //    prover takes the stack; no copy).
-    let lanes = stack.len() >> lane_vars;
+    //    prover takes the stack; no copy). A ring switch reads the stack from its first lane.
+    assert!(
+        ring.claims.is_empty() || prover_data.first_lane == 0,
+        "a ring switch on a stack from lane 0"
+    );
+    let lanes = prover_data.leaf_words;
     super::whir::recursive_prover_with_prepared_basis(
         config,
         log_n,
@@ -262,8 +266,8 @@ pub struct PointOpening<'p> {
 /// switch. Each opening's transcript is the one it gives alone: several share the sweep that folds the stack's lanes.
 ///
 /// `oracle` is owned, which a lone opening drops once nothing reads it, or borrowed, for another opening of the same
-/// commitment. Each opened level-0 row carries its last `carried_lanes` words: at least the lanes `stack` holds, which
-/// are the committed ones, and at most all `2^INITIAL_FOLDING_FACTOR`, the others zero. A deeper level's codeword of
+/// commitment. Each opened level-0 leaf is `carried_lanes` words, the commitment's leaves: the lanes up to the last
+/// `stack` holds, or all `2^INITIAL_FOLDING_FACTOR`, those outside the committed ones zero. A deeper level's codeword of
 /// more than `keep_deeper` bytes is not kept where its rows can be rebuilt from its message, which is kept instead;
 /// with no `keep_deeper`, every one is kept.
 ///
@@ -495,7 +499,7 @@ mod tests {
                     &ring,
                     &rings,
                 );
-                let mut lanes = LaneRounds::new(Cow::Owned(stack.clone()), projected, lane_block);
+                let mut lanes = LaneRounds::new(Cow::Owned(stack.clone()), projected, lane_block, 0);
                 let context =
                     format!("lane_vars={lane_vars}, lanes={lanes_count}, qkeccak_vars={qkeccak_vars}, offset={offset}");
                 // The reference: the stack and the weight coefficient by coefficient, lanes interleaved, the stack's

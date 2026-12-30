@@ -208,10 +208,9 @@ fn fused_encode_matches_replicate_then_transform() {
 }
 
 /// Every lane of the codeword must be exactly the single-lane RS codeword of
-/// that lane's contiguous message block, which is what makes a commitment over
-/// `n_lanes` lanes equal to the `2^INITIAL_FOLDING_FACTOR`-lane one with a zero tail.
+/// that lane's contiguous message block, and every lane past the message zero.
 /// The shapes cover the transposing fused first pass, its fallback, and lane
-/// counts that are not powers of two (the padding-free commit's whole point).
+/// counts that are not a multiple of the vector width.
 #[test]
 fn lane_major_msg_encode_matches_per_lane_reference() {
     let mut rng = StdRng::seed_from_u64(0x1A2E);
@@ -240,11 +239,10 @@ fn lane_major_msg_encode_matches_per_lane_reference() {
 
         let block_len = 1usize << log_d;
         for lane in 0..row_words {
-            // The leading lanes are zero padding, the rest encode message block `row_words - 1 - lane`.
+            // Lane `lane` encodes message block `lane`, and the lanes past the message are zero padding.
             let mut want = vec![F64::ZERO; block_len];
-            if lane >= row_words - n_lanes {
-                let block = row_words - 1 - lane;
-                replicate_rows(&mut want, &msg[block * rows..(block + 1) * rows]);
+            if lane < n_lanes {
+                replicate_rows(&mut want, &msg[lane * rows..(lane + 1) * rows]);
                 let mut win = Window::new(&mut want, 1, 0);
                 ntt.transform(&mut win, log_inv_rate, Source::Replicas, None, false);
             }
@@ -483,7 +481,38 @@ fn split_lanes_give_the_plain_encode() {
                 &on_rows,
             );
             drop(on_rows);
-            let Some(split) = Split::new(&ntt, Lanes::new(&msg, n_lanes, &shapes), row_words, log_inv_rate) else {
+            // The same message from its lane `first` on, its lanes before zero and left out, gives the rows of the
+            // whole one. [Added here.]
+            let first = n_lanes / 3;
+            if first > 0 {
+                let rows = 1usize << log_rows;
+                let mut zeroed = msg.clone();
+                zeroed[..first * rows].fill(F64::ZERO);
+                let mut want = vec![F64::ZERO; len];
+                let on_rows = sink_into(&mut want, row_words);
+                let whole = Lanes::new(&zeroed, n_lanes, &[]);
+                ntt.encode_lane_major(whole, row_words, log_inv_rate, Keep::Whole, 1, &on_rows);
+                drop(on_rows);
+                let tail = &zeroed[first * rows..];
+                let lanes = Lanes::new(tail, n_lanes - first, &shapes[first..]);
+                let split = Split::new(&ntt, lanes, first, row_words, log_inv_rate).expect("lanes left out split");
+                for keep in [Keep::Whole, Keep::Nothing] {
+                    let mut got = vec![F64::ZERO; len];
+                    let fill = sink_into(&mut got, row_words);
+                    let on_rows = |row, rows: &[F64]| split.with_rows(&ntt, row, rows, &fill);
+                    let dense = split.dense_lanes(tail);
+                    let codeword = ntt.encode_lane_major(dense, split.dense_words, log_inv_rate, keep, 1, &on_rows);
+                    drop(fill);
+                    assert!(got == want, "handed-over rows from lane {first}, n_lanes={n_lanes}, shapes={shapes:?}");
+                    let rows = split.rows_at(&ntt, &positions, &ntt.rows(&codeword, Some(dense), &positions));
+                    let want_rows: Vec<F64> = positions
+                        .iter()
+                        .flat_map(|&q| want[q * row_words..][..row_words].to_vec())
+                        .collect();
+                    assert!(rows == want_rows, "opened rows from lane {first}, n_lanes={n_lanes}");
+                }
+            }
+            let Some(split) = Split::new(&ntt, Lanes::new(&msg, n_lanes, &shapes), 0, row_words, log_inv_rate) else {
                 continue;
             };
             splits += 1;

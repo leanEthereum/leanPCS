@@ -8,7 +8,8 @@
 //!
 //! Every lane projects every term: a round pairs a lane's projection with the other lanes' rows of `A`. The stack's
 //! absent lanes are zero, so they take no projection, but `A` keeps a row for every lane: a claim's weight may reach
-//! past the committed lanes.
+//! outside the committed lanes, which are the stack's from lane `first` on (zero unless a commitment leaves out its
+//! first lanes). [`first` added here.]
 
 use primitives::field::{Acc8, F64, F192, Prod8, msg_lone8_ext, mul_base_splat8};
 use primitives::multilinear::{eq_table, interp};
@@ -45,14 +46,15 @@ fn fold_rows(rows: &[F192], width: usize, r: F192) -> Vec<F192> {
     out
 }
 
-/// `sum_l weights[i][l] * lane_l` over the stack's lanes, `lane_block` words each, for each `i`. A task reads its
-/// chunk of the lanes once for every `i`, from cache after the first, but the rows `shapes` (one a lane, or none) say
-/// are zero. [Shapes added here.]
+/// `sum_l weights[i][first + l] * lane_l` over the stack's lanes, `lane_block` words each, for each `i`. A task reads
+/// its chunk of the lanes once for every `i`, from cache after the first, but the rows `shapes` (one a lane, or none)
+/// say are zero. [Shapes and `first` added here.]
 pub(crate) fn fold_lanes(
     stack: &[F64],
     lane_block: usize,
     weights: &[Vec<F192>],
     shapes: &[LaneShape],
+    first: usize,
 ) -> Vec<Vec<F192>> {
     assert!(lane_block.is_multiple_of(8), "a lane block is whole eights");
     let lanes: Vec<&[[F64; 8]]> = stack
@@ -70,7 +72,7 @@ pub(crate) fn fold_lanes(
             let out = unsafe { chunks.get(c) };
             let mut acc = [Prod8::ZERO; CHUNK];
             let rows = 8 * CHUNK * c..(8 * CHUNK * (c + 1)).min(lane_block);
-            for (l, (&w, lane)) in weights.iter().zip(&lanes).enumerate() {
+            for (l, (&w, lane)) in weights[first..].iter().zip(&lanes).enumerate() {
                 if shapes.get(l).is_some_and(|shape| !shape.allows_range(rows.clone())) {
                     continue;
                 }
@@ -93,6 +95,8 @@ pub(crate) struct LaneRounds<'a> {
     /// The committed lanes, read by the projection and the last fold.
     stack: Cow<'a, [F64]>,
     lane_block: usize,
+    /// The stack's lanes before the committed ones.
+    first: usize,
     terms: Terms,
     n_terms: usize,
     /// The rows of `A`, one per lane, and of `P`, one per lane that carries data, both folded by the rounds so far.
@@ -103,17 +107,20 @@ pub(crate) struct LaneRounds<'a> {
 }
 
 impl<'a> LaneRounds<'a> {
-    pub(crate) fn new(stack: Cow<'a, [F64]>, basis: InitialBasis, lane_block: usize) -> Self {
+    pub(crate) fn new(stack: Cow<'a, [F64]>, basis: InitialBasis, lane_block: usize, first: usize) -> Self {
         let InitialBasis { a, terms } = basis;
         let n_terms = terms.n_terms();
         assert!(lane_block > 0 && stack.len().is_multiple_of(lane_block));
         assert_eq!(lane_block, 1 << terms.lane_vars());
         let n_lanes = stack.len() / lane_block;
-        assert!(a.len().is_multiple_of(n_terms) && a.len() >= n_lanes * n_terms);
-        let p = tracing::info_span!("Project").in_scope(|| terms.project(&stack));
+        assert!(a.len().is_multiple_of(n_terms) && a.len() >= (first + n_lanes) * n_terms);
+        // The lanes before the committed ones are zero, and so are their projections.
+        let mut p = vec![F192::ZERO; first * n_terms];
+        p.extend(tracing::info_span!("Project").in_scope(|| terms.project(&stack)));
         Self {
             stack,
             lane_block,
+            first,
             terms,
             n_terms,
             a,
@@ -151,7 +158,7 @@ impl<'a> LaneRounds<'a> {
     /// The folded lane and its weight once the rounds are done, and the stack if `keep_stack`.
     pub(crate) fn finish(self, keep_stack: bool) -> (Vec<F192>, Vec<F192>, Cow<'a, [F64]>) {
         let (w, weights) = self.weight();
-        let fold = || fold_lanes(&self.stack, self.lane_block, &[weights], self.terms.shapes());
+        let fold = || fold_lanes(&self.stack, self.lane_block, &[weights], self.terms.shapes(), self.first);
         let f = tracing::info_span!("Fold lanes")
             .in_scope(fold)
             .pop()
