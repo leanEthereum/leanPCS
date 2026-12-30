@@ -48,7 +48,7 @@ theorem stackWordFast_inj {μ R : ℕ} (h6 : laneBits ≤ μ) (h64 : μ - laneBi
     refine encKAt_inj h64 fun p hp ↦ ?_
     have hp' := hw p hp
     simp only [stackWord, hp, ↓reduceIte] at hp'
-    have hl := List.reverse_injective hp'
+    have hl := hp'
     have := congrArg (fun l : List K ↦ l.getD u 0) hl
     simpa [List.getD_eq_getElem?_getD, hu] using this
   refine Vector.ext fun i hi ↦ ?_

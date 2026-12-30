@@ -254,7 +254,7 @@ theorem stackWordFast_inj {μ : ℕ} (hμ : 6 ≤ μ) (R : ℕ) (s₁ s₂ : Arr
         ((Spec.Prover.stackCodes μ R s₂).getD u #[]).getD p 0 := by
     intro u hu p hp
     have e := h p hp
-    simp only [Spec.Prover.stackWordFast, Spec.Prover.stackWordFast.stackWordOf, List.reverse_inj] at e
+    simp only [Spec.Prover.stackWordFast, Spec.Prover.stackWordFast.stackWordOf] at e
     have := congrArg (fun l ↦ l.getD u 0) e
     simpa [List.getD_eq_getElem?_getD, hu] using this
   intro i hi

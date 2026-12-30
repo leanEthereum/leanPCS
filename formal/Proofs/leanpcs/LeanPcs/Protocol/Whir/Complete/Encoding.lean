@@ -27,7 +27,7 @@ that the two words are equal (`LeanPcs.WhirProver.Enc.stackWordFast_eq`).
 
 * `stackWord μ R q`: the stack's level-0 word (`verify_execution` step 2, `commitStack`): the
   lanes are the stack's `64` blocks (`blockOf`, `LeanPcs.Protocol.EndToEnd.Candidates`), the
-  leaf stores their `K`-valued codeword entries in reverse lane order.
+  leaf stores their `K`-valued codeword entries lane `0` first.
 * `levelWord κ k R g`: a deeper level's word, each `E` entry written as its three limbs, the layout
   `ext_row` regroups (`crates/verifier/src/whir.rs`).
 * `stackTable μ q`: the stack as a table in the WHIR variable order: the six lane variables
