@@ -24,16 +24,14 @@
 //!    ports' too: their fingerprints are their pushes), accumulated as one fraction;
 //! 5. the public side `c(α) = C_n / C_d = Σ_J F_J / (α + ω_{τ_J})`;
 //! 6. the claim on `Q` (`docs/recursion.md`): `Q`'s sixteen slots of `2^m` are `slot = b_0 + 2 b_1 + 4 code`
-//!    ([`QUOTIENT_SLOTS`]): a zero slot `G` at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)`, `H = x h'` at
-//!    `(1, 1)`, limb `l` at the code `3 - l`; the code 0 zero. So the stack's first five slots, its first 20 lanes,
-//!    are zero. `h' = h + c(α) L_0` (`L_0 = Z_V / x`, the Lagrange polynomial of `0`)
-//!    sums to zero on `V_m`; the identity `Z_V q = h D + w (α + σ) + (P_v + κ)(α + x)` (`D = (α + x)(α + σ)`) reads
-//!    `c_h h'(t) + w_m q(t) = R = c(α) (w_m / t) c_h + v_0 (α + σ(t)) + (P_v(t) + κ(t))(α + t)` (`c_h = D(t)`), which,
-//!    times `t`, is the claim at `(u, z_0, z_1, y_0, y_1)` whose slot ratios are `a = (1 + z_1) / z_1 = t w_m / c_h` and
-//!    `b = (1 + z_0) / z_0 = a w_m`: `H + a q_0 + b q_1 = t h' + a q`, and `G` weighs `a b`, which carries `t² w_m³`
-//!    (`z_0 = c_h / Y_2`, `z_1 = c_h / Y_1`; `(y_0, y_1)` weigh the code `3 - l` by `scale Y^l`).
-//!    With `H` one slot (degree below `N`) the identity at `x = 0` forces `H(0) = 0`, so `h'` has degree below `N - 1`
-//!    and `Σ_V h' = 0`, that is `Σ_V h = c(α)`: no claim reads the sum;
+//!    ([`QUOTIENT_SLOTS`]): a zero slot `G` at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)`, `H = x h'` at `(1,
+//!    1)`, limb `l` at the code `3 - l`; the code 0 zero. `h' = h + c(α) L_0` (`L_0 = Z_V / x`, the Lagrange polynomial
+//!    of `0`) sums to zero on `V_m`; the identity `Z_V q = h D + w (α + σ) + (P_v + κ)(α + x)` (`D = (α + x)(α + σ)`)
+//!    reads `c_h h'(t) + w_m q(t) = R = c(α) (w_m / t) c_h + v_0 (α + σ(t)) + (P_v(t) + κ(t))(α + t)` (`c_h = D(t)`),
+//!    which, times `t`, is the claim at `(u, z_0, z_1, y_0, y_1)` whose slot ratios are `a = (1 + z_1) / z_1 = t w_m /
+//!    c_h` and `b = (1 + z_0) / z_0 = a w_m`: `H + a q_0 + b q_1 = t h' + a q`, and `G` weighs `a b`, which carries `t²
+//!    w_m³`. With `H` one slot (degree below `N`) the identity at `x = 0` forces `H(0) = 0`, so `h'` has degree below
+//!    `N - 1` and `Σ_V h' = 0`, that is `Σ_V h = c(α)`: no claim reads the sum;
 //! 7. one inversion of `w_m · Y_1 Y_2 · B C_d · c_h` (nonzero required; `Y_1 = c_h + t w_m`, `Y_2 = c_h + t w_m²`),
 //!    and the digits' inverses down from `1/w_m`: `1/w_l = (1 + w_l) / w_{l+1}`;
 //!
@@ -144,9 +142,7 @@ pub fn stack_vars(log_n: usize) -> [usize; 3] {
 
 /// `Q`'s sixteen slots of `2^m` words: slot `b_0 + 2 b_1 + 4 code` (`docs/recursion.md`), limb `l` at the code
 /// `3 - l`. For limbs 0, 1, 2: a zero slot `G` at `(0, 0)`, `q`'s two digits at `(1, 0)` and `(0, 1)` (slots
-/// `13 - 4 l`, `14 - 4 l`: contiguous), `H = x h'` (one digit) at `(1, 1)`; the code 0 (slots 0 … 3) zero. The zero
-/// slots lead: slots 0 … 4 are the stack's first 20 lanes, and a leanPCS leaf lists its lanes from lane 0, so each
-/// leaf of `Q`'s tree starts with a whole SHAKE256 block of zeros (17 lanes), absorbed once for all leaves.
+/// `13 - 4 l`, `14 - 4 l`: contiguous), `H = x h'` (one digit) at `(1, 1)`; the code 0 (slots 0 … 3) zero.
 pub const QUOTIENT_SLOTS: usize = 16;
 
 /// The slot of `H`'s limb `l`, of `q`'s limb `l` digit 0 (digit 1 the next).
@@ -158,8 +154,9 @@ pub fn q_slot(l: usize) -> usize {
 }
 /// The zero slots: `G`'s three limbs, then the code 0.
 pub const EMPTY_SLOTS: [usize; 7] = [12, 8, 4, 0, 1, 2, 3];
-/// The first slot that is not zero: the slots before it are the stack's first lanes, which `Q`'s commitment leaves
-/// out (`pcs_claim::lean_pcs::Options::first_lane`).
+/// The first slot that is not zero. The five before it are the stack's first 20 lanes, which `Q`'s commitment leaves
+/// out (`pcs_claim::lean_pcs::Options::first_lane`): a leaf of its tree lists its lanes from lane 0, so their zeros
+/// head it, a whole SHAKE256 block of them (17 lanes) absorbed once for all leaves.
 pub const FIRST_SLOT: usize = 5;
 
 /// π2's claims: `W`'s, the setup's, `Q`'s.
@@ -1006,9 +1003,8 @@ fn quotient_claim<S: Limbs, C: Channel<S>>(
         w_invs[l] = (one + w[l]) * w_invs[l + 1];
     }
     let ([ey0, ey1], escale) = extension();
-    // Limb `l` is at the code `3 - l`: the coordinates' complements weigh it as `(y_0, y_1)` weigh the code `l`.
+    // `(y_0, y_1)`: the complements of `extension`'s coordinates, which weigh the code `c` by `scale Y^c`.
     let (y0, y1c, scale) = (ext::<S>(ey0 + F192::ONE), ext::<S>(ey1 + F192::ONE), ext::<S>(escale));
-    // `H` at `(1, 1)`, `G` at `(0, 0)`: the complements of `t w_m / Y_1` and `t w_m² / Y_2`, swapped.
     let z0 = c_h * inv_y2;
     let z1 = c_h * inv_y1;
     let quotient_value = scale * t * c_h * num1 * inv_p4;
