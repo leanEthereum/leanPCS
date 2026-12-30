@@ -180,7 +180,7 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     `an_odd_leafs_last_lane_is_proved_in_k` (new, after leanVM's `a_second_lane_in_an_odd_leafs_last_cell_is_refused`:
     here a row is hinted a lane a cell); the openings cache's `VERSION` 3; `PROTOCOL_VERSION` 19 (from 18), the guest's
     Fiat–Shamir IV pinned anew;
-  - `lean_vm_core`: comments only (`witness.rs`).
+  - `lean_vm_core`: comments only (`pcs.rs`, `witness.rs`).
 
   A child's leaf costs the guest one `SET` less for every two lanes left out, and one `KECCAK` row less when it holds
   at most 50 lanes (three blocks of 136 bytes, not four; two at 33 lanes): a node of two children runs 452,974 cycles
