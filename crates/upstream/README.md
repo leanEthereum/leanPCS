@@ -165,6 +165,30 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   past `2^23` rows) or 4,500 leanSPHINCS ones (its KECCAK table past `2^22`), where the budget admits 50,000 and 8,000,
   the prover refuses the node (`ProvingFailed`, a stack of `2^31` words); 200,000 admitted 12,500 and 2,000, which fit.
 
+- **A level-0 Merkle leaf is the committed lanes, lane 0 first: the aggregation** (2026-12-30, as leanVM's pull
+  request 1289): a level-0 leaf of a WHIR opening is the `lanes` words its commitment holds, lane 0 first, where it was
+  `64 - lanes` zeros, then the lanes from the last down. No zeros are hashed, and the words fold as they come. leanPCS's
+  leaves hold 64 lanes (SHAKE256-320), a leanVM proof's the lanes its stack fills (Keccak-256, 33 to 64).
+  - the guest: `level0_leaf` hashes a child's leaf as its `n` hinted lanes (`keccak_cells` with `len = 8 n`: an odd
+    `n`'s last lane is alone in its cell and proved in `K`), `level0_fold` folds the leaf's word `l` by the eq table's
+    entry `l`, and `level0_row`, `level0_rows` take `n = 64 - z`, one arm for each count `z` of lanes left out
+    (`ZERO_LANES_CAP`, as before); `pcs_leaf0` folds a leanPCS leaf's lanes in that order (it hashes the same cells);
+    the table `LIG_LEAF_CELLS` is gone (`opening_query` computes a deeper level's `3 * 2^folds / 2` cells);
+  - `aggregation`: `child.rs`'s `merkle_hints` gives a level-0 row as its leaf's words (the replay's
+    `MerklePath::leaf`, now the proof's words); `placeholders.rs` without `LIG_LEAF_CELLS` and
+    `OpeningShape::row_words`; the tests `level0_rows_are_the_native_leaves` (the new leaf at every count of lanes) and
+    `an_odd_leafs_last_lane_is_proved_in_k` (new, after leanVM's `a_second_lane_in_an_odd_leafs_last_cell_is_refused`:
+    here a row is hinted a lane a cell); the openings cache's `VERSION` 3; `PROTOCOL_VERSION` 19 (from 18), the guest's
+    Fiat–Shamir IV pinned anew;
+  - `lean_vm_core`: comments only (`witness.rs`).
+
+  A child's leaf costs the guest one `SET` less for every two lanes left out, and one `KECCAK` row less when it holds
+  at most 50 lanes (three blocks of 136 bytes, not four; two at 33 lanes): a node of two children runs 452,974 cycles
+  where it ran 453,521 (leaves of 6 leanXMSS signatures, 62 lanes each) and 416,447 for 427,343 (leaves of 50, 41
+  lanes), and a node of two such nodes 472,391 for 473,739 and 459,377 for 479,500 (the test rate). A leanPCS opening
+  costs the guest the same instructions as before, and the aggregation of the benchmarks' openings takes the same time
+  and memory ([`mobile/aggregate`](../../mobile/aggregate/README.md)). The aggregate proofs attest the new openings.
+
 - **Removed: what this repository does not reach** (2026-12-21; what the aggregation needs is back since 2026-12-23,
   above):
   - `bench_harness` prints its trace tree's percentages with its own `pretty_f64` (`src/trace.rs`), not `isa`'s;
