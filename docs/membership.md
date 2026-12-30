@@ -269,15 +269,15 @@ block's three other lanes are zero).
 `Σ_s c_s L_s(y_π) = f_1(y_π)` (`c_s = eq(α, s)`: three `K`-equations). Given the view the row is uniform on the
 relation's solutions in the masked lanes (42 words less 3 in `W`, 35 less 3 in `T`): Lemma 3′ or 6′ with `δ = 0` and
 one more query `π` prescribes a shift `τ` of the row on every masked lane but stage 2's three basis lanes, whose words
-the relation gives. At `δ = 0` stage 1 is empty and stage 2 writes short runs alone (`2^r > |Q| + 1`), so the basis
+the relation gives. At `δ = 0` stage 1 is empty and stage 2 writes short runs alone (`2^r ≥ |Q| + 1`), so the basis
 lanes are any three masked lanes whose weights span `E`. The words of a set of lanes are then uniform given the view
 when three masked lanes outside it span.
 
 **The first block.** `a = 0` of the groups 20..23 (lanes 40, 42, 44, 46, in the leaf's third block) span `E`: their
-weights are `(1 + α_0) α_3 (1 + α_4) α_5` times the 2-cube on lane bits 1, 2, as (N1′)'s (it fails only if `α_1` or
-`α_2 ∈ K`, or the factor is zero). So the first block's 14 masked words are uniform given the view, in `W` and in `T`:
-`2^-896` a call and a leaf (the first two blocks' 24 masked words are uniform too). Given the row's other words as
-well, the relation is on the block, 11 words free: `2^192 · 2^-896`.
+weights are `(1 + α_0) α_3 (1 + α_4) α_5` times the 2-cube on lane bits 1, 2, as (N1′)'s (it fails only if `α_1` or `α_2
+∈ K`, or the factor is zero: a fold coordinate in `K`, charged in §6.7). So the first block's 14 masked words are
+uniform given the view, in `W` and in `T`: `2^-896` a call and a leaf (the first two blocks' 24 masked words are uniform
+too). Given the row's other words as well, the relation is on the block, 11 words free: `2^192 · 2^-896`.
 
 **The Lean** proves another form of the hybrid ([`formal/README.md`](../formal/README.md), "The Merkle hybrid"): after
 SHAKE256-320's transfer to a random oracle a leaf's digest is the oracle at its whole row, 17 of whose words are

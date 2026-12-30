@@ -217,8 +217,8 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   transcript's chain and its statement's `h40` run on EIP-8563's `KECCAKF1600`, 60 gas a permutation, the sponge's
   words moved and XORed by hand). So their price depends on the zero bytes of their claim (12 gas each: the address,
   the message or public input).
-- **The openings' sizes** (membership): 521.8 / 481.2 / 583.4 KiB (`W`, the index, `T`; ML-DSA-87's 502.0 / 500.5 /
-  585.0): level 0's 345 queries.
+- **The openings' sizes** (membership): 520.8 / 481.4 / 584.2 KiB (`W`, the index, `T`; ML-DSA-87's 502.2 / 503.3 /
+  585.7): level 0's 345 queries.
 - **π2's circuit** fills 92.5% of `2^24` at 128 signatures (15,522,848 positions) and 94.1% at 400 (15,785,272); S32
   6,702,848 and 6,821,856 of `2^23` (79.9%, 81.3%); each of π1's claims hashed on its own with its tag. A shape that
   does not fit drops the last hashes, and the contract encodes those claims itself: `F`'s claim dropped at 128
