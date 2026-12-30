@@ -481,57 +481,47 @@ fn split_lanes_give_the_plain_encode() {
                 &on_rows,
             );
             drop(on_rows);
-            // The same message from its lane `first` on, its lanes before zero and left out, gives the rows of the
-            // whole one. [Added here.]
-            let first = n_lanes / 3;
-            if first > 0 {
-                let rows = 1usize << log_rows;
-                let mut zeroed = msg.clone();
-                zeroed[..first * rows].fill(F64::ZERO);
-                let mut want = vec![F64::ZERO; len];
-                let on_rows = sink_into(&mut want, row_words);
-                let whole = Lanes::new(&zeroed, n_lanes, &[]);
-                ntt.encode_lane_major(whole, row_words, log_inv_rate, Keep::Whole, 1, &on_rows);
-                drop(on_rows);
-                let tail = &zeroed[first * rows..];
-                let lanes = Lanes::new(tail, n_lanes - first, &shapes[first..]);
-                let split = Split::new(&ntt, lanes, first, row_words, log_inv_rate).expect("lanes left out split");
-                for keep in [Keep::Whole, Keep::Nothing] {
+            // The rows a split hands over and those it reads back, the dense lanes of `msg` through the engine, are
+            // `want`'s.
+            let check = |split: &Split, msg: &[F64], want: &[F64], keeps: &[Keep], context: &str| {
+                for &keep in keeps {
                     let mut got = vec![F64::ZERO; len];
                     let fill = sink_into(&mut got, row_words);
                     let on_rows = |row, rows: &[F64]| split.with_rows(&ntt, row, rows, &fill);
-                    let dense = split.dense_lanes(tail);
+                    let dense = split.dense_lanes(msg);
                     let codeword = ntt.encode_lane_major(dense, split.dense_words, log_inv_rate, keep, 1, &on_rows);
                     drop(fill);
-                    assert!(got == want, "handed-over rows from lane {first}, n_lanes={n_lanes}, shapes={shapes:?}");
+                    assert!(got == want, "handed-over rows, {context}");
                     let rows = split.rows_at(&ntt, &positions, &ntt.rows(&codeword, Some(dense), &positions));
                     let want_rows: Vec<F64> = positions
                         .iter()
                         .flat_map(|&q| want[q * row_words..][..row_words].to_vec())
                         .collect();
-                    assert!(rows == want_rows, "opened rows from lane {first}, n_lanes={n_lanes}");
+                    assert!(rows == want_rows, "opened rows, {context}");
                 }
-            }
+            };
+            let shaped = format!("log_rows={log_rows}, rate={log_inv_rate}, n_lanes={n_lanes}, shapes={shapes:?}");
+            // The same message from its lane `first` on, its lanes before zero and left out, gives the rows of the
+            // whole one. [Added here.]
+            let (first, rows) = (n_lanes / 3, 1usize << log_rows);
+            let mut zeroed = msg.clone();
+            zeroed[..first * rows].fill(F64::ZERO);
+            let mut want_zeroed = vec![F64::ZERO; len];
+            let on_rows = sink_into(&mut want_zeroed, row_words);
+            let whole = Lanes::new(&zeroed, n_lanes, &[]);
+            ntt.encode_lane_major(whole, row_words, log_inv_rate, Keep::Whole, 1, &on_rows);
+            drop(on_rows);
+            let tail = &zeroed[first * rows..];
+            let lanes = Lanes::new(tail, n_lanes - first, &shapes[first..]);
+            let split = Split::new(&ntt, lanes, first, row_words, log_inv_rate).expect("lanes left out split");
+            let context = format!("from lane {first}, {shaped}");
+            check(&split, tail, &want_zeroed, &[Keep::Whole, Keep::Nothing], &context);
             let Some(split) = Split::new(&ntt, Lanes::new(&msg, n_lanes, &shapes), 0, row_words, log_inv_rate) else {
                 continue;
             };
             splits += 1;
-            for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
-                let context = format!("log_rows={log_rows}, rate={log_inv_rate}, n_lanes={n_lanes}, shapes={shapes:?}");
-                let mut got = vec![F64::ZERO; len];
-                let fill = sink_into(&mut got, row_words);
-                let on_rows = |row, rows: &[F64]| split.with_rows(&ntt, row, rows, &fill);
-                let dense = split.dense_lanes(&msg);
-                let codeword = ntt.encode_lane_major(dense, split.dense_words, log_inv_rate, keep, 1, &on_rows);
-                drop(fill);
-                assert!(got == want, "handed-over rows, {context}");
-                let rows = split.rows_at(&ntt, &positions, &ntt.rows(&codeword, Some(dense), &positions));
-                let want_rows: Vec<F64> = positions
-                    .iter()
-                    .flat_map(|&q| want[q * row_words..][..row_words].to_vec())
-                    .collect();
-                assert!(rows == want_rows, "opened rows, {context}");
-            }
+            let keeps = [Keep::Whole, Keep::BeforeDeep, Keep::Nothing];
+            check(&split, &msg, &want, &keeps, &shaped);
         }
     }
     assert!(splits > 0, "some shapes split");

@@ -109,8 +109,8 @@ fn copy_runs(runs: &[(usize, usize, usize)], from: &[F64], from_words: usize, to
 
 impl Split {
     /// The split of `lanes`, encoded at `2^-log_inv_rate` in rows of `row_words` words whose first `first` words are
-    /// zero lanes the message leaves out (lane block `b` is word `first + b` of a row), or `None` if no lane is zero
-    /// or sparse. [`first` added here.]
+    /// zero lanes the message leaves out (lane block `b` is word `first + b` of a row), or `None` if no lane is zero,
+    /// sparse or left out. [`first` added here.]
     pub(crate) fn new(
         ntt: &AdditiveNttF64,
         lanes: Lanes<'_>,

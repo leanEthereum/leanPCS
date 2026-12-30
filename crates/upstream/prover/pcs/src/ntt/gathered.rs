@@ -100,7 +100,7 @@ impl<'a> GatheredPass<'a> {
         let stage_len = if uses_stage { group_len } else { 0 };
         let scratch_len = if !uses_stage || blocks.len() > 1 { group_len } else { 0 };
         let staging = match src {
-            Source::Lanes(lanes) => Some(Stage::new(lanes, log_step, block_rows, num_ntts)),
+            Source::Lanes(lanes) => Some(Stage::new(lanes, log_step, block_rows)),
             _ => None,
         };
         // Whole aligned cache lines in every row stream out a line at a time; other rows are stored whole.

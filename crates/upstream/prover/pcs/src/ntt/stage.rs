@@ -110,24 +110,22 @@ pub(super) fn octet_batches(
 
 /// The transpose of a lane-major message through a stage, for one gathered pass.
 ///
-/// - It owns the message and the geometry of the fill: the step, the message rows and the row width.
+/// - It owns the message and the geometry of the fill: the step and the message rows.
 /// - [`Stage::fill`] moves one octet of lanes of a batch of residues into a stage buffer.
 /// - A task fills the stage, then each block of the pass transforms a copy of it.
 pub(super) struct Stage<'a> {
     lanes: Lanes<'a>,
     log_step: usize,
     msg_rows: usize,
-    row_words: usize,
 }
 
 impl<'a> Stage<'a> {
     /// The stage of a pass whose groups are `2^log_step` rows apart, over `lanes` of `msg_rows` rows each.
-    pub(super) fn new(lanes: Lanes<'a>, log_step: usize, msg_rows: usize, row_words: usize) -> Self {
+    pub(super) fn new(lanes: Lanes<'a>, log_step: usize, msg_rows: usize) -> Self {
         Self {
             lanes,
             log_step,
             msg_rows,
-            row_words,
         }
     }
 
@@ -141,8 +139,8 @@ impl<'a> Stage<'a> {
 
     /// Transpose one octet of lanes of a batch of [`BATCH`] consecutive residues from `t0` into `stage`.
     ///
-    /// - Message row `j` is `msg_rows` words apart per lane block, and word `w` of a row of `row_words` words
-    ///   is lane block `w` of the message, or zero past the last one.
+    /// - Message row `j` is `msg_rows` words apart per lane block, and word `w` of a row is lane block `w` of the
+    ///   message, or zero past the last one.
     /// - Residue `t0 + s` takes rows `t0 + s + i * step` for `i < rows`, `step = 2^log_step`.
     /// - The octet is lanes `8 * octet..8 * octet + 8`. Together with the residues, they are 64 lanes of one transform.
     /// - `stage` has `rows` rows of 64 words.
@@ -154,23 +152,22 @@ impl<'a> Stage<'a> {
             lanes,
             log_step,
             msg_rows,
-            row_words,
         } = *self;
         // SAFETY: AVX-512F is enabled at compile time.
         #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
         unsafe {
-            fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, row_words, octet)
+            fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, octet)
         }
         // SAFETY: AVX2 is enabled at compile time.
         #[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
         unsafe {
-            fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, row_words, octet)
+            fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, octet)
         }
         #[cfg(not(any(
             all(target_arch = "x86_64", target_feature = "avx512f"),
             all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f"))
         )))]
-        fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, row_words, octet);
+        fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, octet);
     }
 }
 
@@ -185,22 +182,13 @@ impl<'a> Stage<'a> {
     target_feature(enable = "avx2"),
     inline
 )]
-fn fill_stage_tiles(
-    stage: &mut [F64],
-    lanes: &Lanes<'_>,
-    t0: usize,
-    log_step: usize,
-    msg_rows: usize,
-    row_words: usize,
-    octet: usize,
-) {
+fn fill_stage_tiles(stage: &mut [F64], lanes: &Lanes<'_>, t0: usize, log_step: usize, msg_rows: usize, octet: usize) {
     let rows = stage.len() / (BATCH * 8);
     if rows == 0 {
         return;
     }
     let n_lanes = lanes.n_lanes;
     assert_eq!(stage.len(), rows * BATCH * 8);
-    assert!(8 * octet + 8 <= row_words && n_lanes <= row_words);
     assert!(t0 + ((rows - 1) << log_step) + 8 <= msg_rows && msg_rows <= lanes.rows);
 
     // The lines of a tile that are padding lanes.
