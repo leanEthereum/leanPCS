@@ -128,31 +128,6 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     guest about 10–12% more cycles (`print_pcs_opening_costs`: level 0's 345 queries; the claim's part halves).
 
   The aggregate proofs attest the new statements.
-- **A level-0 leaf lists its lanes from lane 0** (2026-12-30, as leanVM pull request 1289, merged as `eaeedfd1`): a
-  leaf of a level-0 tree is the words of its lanes in order, lane 0 first, where it was the zeros of the lanes a
-  commitment leaves out, then the committed lanes from the last down. In leanVM's own trees a leaf is the committed
-  lanes alone; a leanPCS leaf is all 64 lanes. The plain pinned digests of `lean_pcs_prover` at `n = 16 … 20` are that
-  pull request's.
-  - `verifier`: `Tree::open` and `Transcript::merkle` take the leaf's words alone (`leaf_words`: no `row_words`, no
-    zeros in front), `whir.rs`'s `lanes_of` reads a level-0 leaf as it comes and pads it with zeros; `lean_pcs_verifier`
-    (`hash.rs`) the same.
-  - `prover/pcs`: the encoder's rows are lane 0 first, their zero padding at the end (`ntt/stage.rs`, its `Stage`
-    without `row_words`; `split.rs`; `plan.rs`'s `pad`); `merkle.rs` hashes a row cut or zero-extended to its leaf
-    (`MerkleBuilder::new(num_leaves, row_words, zero_words, leaf_words)`), and its `CutTree` keeps the leaves' shape:
-    `leaf` gives a fetched row's part of its leaf and `open` takes the group's positions and rows (no `fetched_row`);
-    `whir.rs` opens rows in that order.
-  - **Kept here, turned around**: leanVM deleted the hashing from a shared sponge state (`keccak256::zero_prefix_state`,
-    `LeafHasher`'s state), which its shorter leaves no longer need. A leanPCS leaf is all 64 lanes, so the state stays,
-    for the zeros at the head of a leaf: `CommitOptions::first_lane` (a commitment whose first lanes are zero leaves
-    them out: neither held, encoded nor read; `Split::new`'s `first`, `LaneRounds::new`'s and `fold_lanes`'s `first`,
-    `lean_pcs_prover`'s `Committed::first_lane`) and the leading lanes told zero give `zero_words`, whose whole blocks
-    are absorbed once (π2's `Q`, `docs/recursion.md`). `CommitOptions::whole_leaves` says whether a leaf is every lane
-    (`lean_pcs_prover` sets it) or the committed ones (leanVM's); an opening's leaves are its commitment's, so
-    `open_points` and the level-0 provers take no `carried_lanes`.
-  - Tests added: `pcs`'s `truncated_lanes_match_an_explicit_zero_tail` (a first lane, both kinds of leaves) and
-    `split_lanes_give_the_plain_encode` (lanes left out in front), `merkle.rs`'s `leaves_of_rows_match_their_images`
-    and `every_leaf_geometry_hashes_and_opens_as_its_image`, `lean_pcs_prover`'s
-    `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`.
 - **Statements of 64 claims, a node budget of 800,000** (2026-12-29, as leanVM `80f9566a`): `lean_pcs_verifier`'s
   `MAX_CLAIMS_PER_STATEMENT` is 64 (from 16), and `aggregation`'s `NODE_BUDGET` 800,000 (from 200,000) with the same
   weights, so a node takes 64 raw openings (`RAW_PCS_WEIGHT` 12,500, `PCS_MAX_OPENINGS` 64).
@@ -170,22 +145,46 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   past `2^23` rows) or 4,500 leanSPHINCS ones (its KECCAK table past `2^22`), where the budget admits 50,000 and 8,000,
   the prover refuses the node (`ProvingFailed`, a stack of `2^31` words); 200,000 admitted 12,500 and 2,000, which fit.
 
-- **A level-0 Merkle leaf is the committed lanes, lane 0 first: the aggregation** (2026-12-30, as leanVM's pull
-  request 1289): a level-0 leaf of a WHIR opening is the `lanes` words its commitment holds, lane 0 first, where it was
-  `64 - lanes` zeros, then the lanes from the last down. No zeros are hashed, and the words fold as they come. leanPCS's
-  leaves hold 64 lanes (SHAKE256-320), a leanVM proof's the lanes its stack fills (Keccak-256, 33 to 64).
+- **A level-0 leaf lists its lanes from lane 0** (2026-12-30, as leanVM pull request 1289, merged as `eaeedfd1`): a
+  leaf of a level-0 tree is the words of its lanes in order, lane 0 first, where it was the zeros of the lanes a
+  commitment leaves out, then the committed lanes from the last down. In a leanVM proof's trees (Keccak-256) a leaf is
+  the committed lanes alone, the 33 to 64 its stack fills; a leanPCS leaf (SHAKE256-320) is all 64 lanes. The plain
+  pinned digests of `lean_pcs_prover`, at `n = 16 … 20` and 24, 26, 28, are that pull request's. The guest and
+  `aggregation`: the next item.
+  - `verifier`: `Tree::open` and `Transcript::merkle` take the leaf's words alone (`leaf_words`: no `row_words`, no
+    zeros in front), `whir.rs`'s `lanes_of` reads a level-0 leaf as it comes and pads it with zeros; `lean_pcs_verifier`
+    (`hash.rs`) the same.
+  - `prover/pcs`: the encoder's rows are lane 0 first, their zero padding at the end (`ntt/stage.rs`, its `Stage`
+    without `row_words`; `split.rs`; `plan.rs`'s `pad`); `merkle.rs` hashes a row cut or zero-extended to its leaf
+    (`MerkleBuilder::new(num_leaves, row_words, zero_words, leaf_words)`), and its `CutTree` keeps the leaves' shape:
+    `leaf` gives a fetched row's part of its leaf and `open` takes the group's positions and rows (no `fetched_row`);
+    `whir.rs` opens rows in that order.
+  - **Kept here, turned around**: leanVM deleted the hashing from a shared sponge state (`keccak256::zero_prefix_state`,
+    `LeafHasher`'s state), which its shorter leaves do not need. A leanPCS leaf is all 64 lanes, so the state stays,
+    for the zeros at the head of a leaf: `CommitOptions::first_lane` (a commitment whose first lanes are zero leaves
+    them out: neither held, encoded nor read; `Split::new`'s `first`, `LaneRounds::new`'s and `fold_lanes`'s `first`,
+    `lean_pcs_prover`'s `Committed::first_lane`) and the leading lanes told zero give `zero_words`, whose whole blocks
+    are absorbed once (π2's `Q`, `docs/recursion.md`). `CommitOptions::whole_leaves` says whether a leaf is every lane
+    (`lean_pcs_prover` sets it) or the committed ones (leanVM's); an opening's leaves are its commitment's, so
+    `open_points` and the level-0 provers take no `carried_lanes`.
+  - Tests added: `pcs`'s `truncated_lanes_match_an_explicit_zero_tail` (a first lane, both kinds of leaves) and
+    `split_lanes_give_the_plain_encode` (lanes left out in front), `merkle.rs`'s `leaves_of_rows_match_their_images`
+    and `every_leaf_geometry_hashes_and_opens_as_its_image`, `lean_pcs_prover`'s
+    `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`.
+- **The level-0 leaf in the aggregation** (2026-12-30; the leaf: the item above): the guest hashes a child's leaf as
+  the lanes it holds and folds its words as they come.
   - the guest: `level0_leaf` hashes a child's leaf as its `n` hinted lanes (`keccak_cells` with `len = 8 n`: an odd
     `n`'s last lane is alone in its cell and proved in `K`), `level0_fold` folds the leaf's word `l` by the eq table's
     entry `l`, and `level0_row`, `level0_rows` take `n = 64 - z`, one arm for each count `z` of lanes left out
     (`ZERO_LANES_CAP`, as before); `pcs_leaf0` folds a leanPCS leaf's lanes in that order (it hashes the same cells);
     the table `LIG_LEAF_CELLS` is gone (`opening_query` computes a deeper level's `3 * 2^folds / 2` cells);
   - `aggregation`: `child.rs`'s `merkle_hints` gives a level-0 row as its leaf's words (the replay's
-    `MerklePath::leaf`, now the proof's words); `placeholders.rs` without `LIG_LEAF_CELLS` and
-    `OpeningShape::row_words`; the tests `level0_rows_are_the_native_leaves` (the new leaf at every count of lanes) and
+    `MerklePath::leaf`, the proof's words); `placeholders.rs` without `LIG_LEAF_CELLS` and
+    `OpeningShape::row_words`; the tests `level0_rows_are_the_native_leaves` (the leaf at every count of lanes) and
     `an_odd_leafs_last_lane_is_proved_in_k` (new, after leanVM's `a_second_lane_in_an_odd_leafs_last_cell_is_refused`:
     here a row is hinted a lane a cell); the openings cache's `VERSION` 3; `PROTOCOL_VERSION` 19 (from 18), the guest's
     Fiat–Shamir IV pinned anew;
-  - `lean_vm_core`: comments only (`pcs.rs`, `witness.rs`).
+  - `lean_vm_core` (`pcs.rs`, `witness.rs`) and `aggregation`'s `lean_pcs.rs`: comments only.
 
   A child's leaf costs the guest one `SET` less for every two lanes left out, and one `KECCAK` row less when it holds
   at most 50 lanes (three blocks of 136 bytes, not four; two at 33 lanes): a node of two children runs 452,974 cycles
