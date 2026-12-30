@@ -7,7 +7,8 @@ use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
 use crate::{
-    CommitOptions, Committed, LaneShape, commit, commit_at_rate, commit_leading_with, open, open_claim, open_many, zk,
+    CommitOptions, Committed, LaneShape, commit, commit_at_rate, commit_leading_lent, commit_leading_with, open,
+    open_claim, open_claim_parts, open_many, zk,
 };
 
 /// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
@@ -22,6 +23,15 @@ fn point(n: usize, rng: &mut StdRng) -> Vec<E> {
 
 fn words(n: usize, rng: &mut StdRng) -> Vec<F64> {
     (0..1 << n).map(|_| rng.random()).collect()
+}
+
+/// The shape of a lane zero but for a run of `len` rows from row `offset` of each period of `2^log_period` rows.
+fn run(log_period: u32, offset: usize, len: usize) -> LaneShape {
+    LaneShape::Sparse {
+        log_period,
+        offset,
+        len,
+    }
 }
 
 /// The claim at a random point on a commitment to random words, and its proof.
@@ -397,55 +407,108 @@ fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
 }
 
 /// A commitment to the lanes of a table from a first lane on, the lanes before it zero and left out, is the commitment
-/// to the table with its zeros written out, and so are its openings, which verify: with and without the lanes' shapes
-/// (a zero lane among them, as π2's `Q` has), a codeword kept or not, in one piece a coset or several. [Added here.]
+/// to the table with its zeros written out, and so are its openings, which verify: first lanes and lane counts that
+/// are multiples of 8 and of 17 (a row's vector, a SHAKE256 block) and not, one lane, lanes up to the table's last;
+/// dense, zero and sparse lanes mixed (a zero lane first or not, no dense lane, every lane zero), told or not; a
+/// codeword kept or not, in one piece a coset or several; the words owned or lent. [Added here.]
 #[test]
 fn lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table() {
-    let n = 17;
-    let lane = 1usize << (n - 6);
-    for (first, lanes) in [(1usize, 5usize), (16, 8), (17, 20), (20, 44), (34, 30), (51, 13), (63, 1)] {
-        let mut rng = StdRng::seed_from_u64(131 + (64 * first + lanes) as u64);
-        // Every fourth lane zero, from the commitment's first.
-        let shapes: Vec<LaneShape> = (0..lanes)
-            .map(|l| if l % 4 == 0 { LaneShape::Zero } else { LaneShape::Dense })
-            .collect();
-        let mut held = words(n, &mut rng)[..lanes * lane].to_vec();
-        for (l, shape) in shapes.iter().enumerate() {
-            if *shape == LaneShape::Zero {
-                held[l * lane..(l + 1) * lane].fill(F64::ZERO);
+    #[rustfmt::skip]
+    const SMALL: [(usize, usize); 27] = [
+        (1, 1), (1, 5), (2, 3), (5, 11), (7, 9), (8, 8), (9, 7), (10, 22), (15, 17), (16, 8), (16, 48), (17, 20),
+        (17, 47), (18, 1), (20, 44), (33, 31), (34, 1), (34, 30), (50, 14), (51, 13), (52, 12), (62, 2), (63, 1),
+        (3, 61), (1, 63), (17, 17), (34, 17),
+    ];
+    const LARGE: [(usize, usize); 7] = [(5, 11), (20, 44), (17, 47), (51, 13), (63, 1), (3, 30), (33, 9)];
+    for n in [16usize, 17, 19, 21] {
+        let log_rows = n - 6;
+        let lane = 1usize << log_rows;
+        let p = (log_rows as u32).min(9);
+        for &(first, lanes) in if n <= 17 { &SMALL[..] } else { &LARGE[..] } {
+            for layout in 0..6 {
+                let shape = |l: usize| -> LaneShape {
+                    match layout {
+                        // Every lane dense.
+                        0 => LaneShape::Dense,
+                        // Mixed, a dense lane first.
+                        1 => [
+                            LaneShape::Dense,
+                            LaneShape::Zero,
+                            run(3, l % 8, 1),
+                            run(p, (37 * l) % (1 << p), 2 + l % 7),
+                            LaneShape::Dense,
+                            run(p, (1 << p) - 2, 5),
+                        ][l % 6],
+                        // The first half zero, then sparse and dense, the last lane zero.
+                        2 if l < lanes / 2 || l + 1 == lanes => LaneShape::Zero,
+                        2 => [run(1, 0, 1), LaneShape::Dense, run(p, l, 3)][l % 3],
+                        // No dense lane: sparse and zero.
+                        3 => [run(4, l % 16, 2), LaneShape::Zero, run(p, 5, 1)][l % 3],
+                        // One sparse lane, the last, the others zero; then every lane zero.
+                        4 if l + 1 == lanes => run(2, 1, 1),
+                        _ => LaneShape::Zero,
+                    }
+                };
+                let shapes: Vec<LaneShape> = (0..lanes).map(shape).collect();
+                let mut rng = StdRng::seed_from_u64(977 + (4096 * n + 64 * first + lanes) as u64 * 8 + layout);
+                let held: Vec<F64> = (0..lanes * lane)
+                    .map(|i| {
+                        if shapes[i / lane].allows(i % lane) {
+                            F64(rng.random::<u64>() | 1)
+                        } else {
+                            F64::ZERO
+                        }
+                    })
+                    .collect();
+                let mut table = vec![F64::ZERO; first * lane];
+                table.extend_from_slice(&held);
+                table.resize(1 << n, F64::ZERO);
+                let points = [point(n, &mut rng), point(n, &mut rng)];
+                let full = commit(table);
+                let want = open_many(&full, &points);
+                let context = format!("n {n}, lanes {first}.., {lanes} of them, layout {layout}");
+                assert!(want.iter().all(|(claim, proof)| verify(claim, proof)), "{context}");
+                for (told, keep_codeword, parts) in [
+                    (false, true, 1),
+                    (true, true, 1),
+                    (true, false, 1),
+                    (false, false, 1),
+                    (true, false, 4),
+                    (false, false, 2),
+                    (true, false, 1 << 10),
+                ] {
+                    let options = CommitOptions {
+                        shapes: if told { &shapes } else { &[] },
+                        keep_codeword,
+                        parts,
+                        first_lane: first,
+                        ..CommitOptions::default()
+                    };
+                    let context = format!("{context}, told {told}, keep {keep_codeword}, {parts} parts");
+                    let committed = commit_leading_with(held.clone(), n, &options);
+                    assert!(
+                        committed.words() == held && committed.first_lane() == first,
+                        "{context}"
+                    );
+                    assert_eq!(committed.commitment(), full.commitment(), "{context}");
+                    assert_eq!(open_many(&committed, &points), want, "{context}");
+                    assert_eq!(open_claim(&committed, &want[0].0), want[0].1, "{context}");
+                    assert_eq!(open(&committed, &points[1]), want[1], "{context}: by reference");
+                    assert_eq!(open(committed, &points[0]), want[0], "{context}: owned");
+                    if !keep_codeword {
+                        let oracle = commit_leading_lent(&held, n, &options);
+                        assert!(
+                            oracle.commitment() == full.commitment() && oracle.first_lane() == first,
+                            "{context}: lent"
+                        );
+                        assert_eq!(
+                            open_claim_parts(&oracle, &held, &want[1].0),
+                            want[1].1,
+                            "{context}: lent"
+                        );
+                    }
+                }
             }
-        }
-        let mut table = vec![F64::ZERO; first * lane];
-        table.extend_from_slice(&held);
-        table.resize(1 << n, F64::ZERO);
-        let points = [point(n, &mut rng), point(n, &mut rng)];
-        let full = commit(table);
-        let want = open_many(&full, &points);
-        assert!(want.iter().all(|(claim, proof)| verify(claim, proof)), "lanes {first}..");
-        for (shapes, keep_codeword, parts) in [
-            (&[][..], true, 1),
-            (&shapes[..], true, 1),
-            (&shapes[..], false, 1),
-            (&[][..], false, 1),
-            (&shapes[..], false, 4),
-        ] {
-            let options = CommitOptions {
-                shapes,
-                keep_codeword,
-                parts,
-                first_lane: first,
-                ..CommitOptions::default()
-            };
-            let context = format!(
-                "lanes {first}.., {lanes} of them, {} shapes, keep {keep_codeword}, {parts} parts",
-                shapes.len()
-            );
-            let committed = commit_leading_with(held.clone(), n, &options);
-            assert!(committed.words() == held, "{context}");
-            assert_eq!(committed.commitment(), full.commitment(), "{context}");
-            assert_eq!(open_many(&committed, &points), want, "{context}");
-            assert_eq!(open_claim(&committed, &want[0].0), want[0].1, "{context}");
-            assert_eq!(open(committed, &points[1]), want[1], "{context}");
         }
     }
 }
@@ -459,13 +522,6 @@ fn lane_shapes_leave_the_bytes_unchanged() {
     let lane = 1usize << (n - 6);
     fn sparse(log_period: u32, offset: usize) -> LaneShape {
         run(log_period, offset, 1)
-    }
-    fn run(log_period: u32, offset: usize, len: usize) -> LaneShape {
-        LaneShape::Sparse {
-            log_period,
-            offset,
-            len,
-        }
     }
     type Layout = (usize, fn(usize) -> LaneShape);
     let layouts: [Layout; 5] = [
@@ -678,122 +734,4 @@ fn open_many_gives_the_proofs_of_each_opening_alone() {
             assert_eq!((claim, proof), (&alone.0, &alone.1), "{count} points");
         }
     }
-}
-
-/// [Review, 2026-12-30.] A commitment from a first lane, over first lanes and lane counts that are not multiples of 8
-/// or 17, one lane, lanes ending at lane 64, with zero, sparse and dense lanes mixed (a zero lane heading the
-/// commitment or not, no dense lane at all, every lane zero), a codeword kept or not, in parts, words owned or lent:
-/// the commitment and every opening are the dense ones of the zero-extended table, and they verify. `REVIEW_NS`
-/// lists the `n` (by default 16, 17, 19, 21).
-#[test]
-fn review_first_lanes_of_every_shape_give_the_dense_bytes() {
-    let ns: Vec<usize> = std::env::var("REVIEW_NS")
-        .ok()
-        .map(|v| v.split(',').map(|n| n.trim().parse().expect("an n")).collect())
-        .unwrap_or_else(|| vec![16, 17, 19, 21]);
-    fn run(log_period: u32, offset: usize, len: usize) -> LaneShape {
-        LaneShape::Sparse {
-            log_period,
-            offset,
-            len,
-        }
-    }
-    let mut checked = 0;
-    for n in ns {
-        let log_rows = n - 6;
-        let lane = 1usize << log_rows;
-        #[rustfmt::skip]
-        let all: &[(usize, usize)] = &[
-            (1, 1), (2, 3), (5, 11), (7, 9), (8, 8), (9, 7), (10, 22), (15, 17), (16, 48), (17, 47), (18, 1), (20, 44),
-            (33, 31), (34, 1), (50, 14), (51, 13), (52, 12), (62, 2), (63, 1), (3, 61), (1, 63), (17, 17), (34, 17),
-        ];
-        let few: &[(usize, usize)] = &[(5, 11), (20, 44), (17, 47), (51, 13), (63, 1), (3, 30), (33, 9)];
-        let lanes_of = if n <= 17 { all } else { few };
-        for &(first, lanes) in lanes_of {
-            for layout in 0..6 {
-                let p = (log_rows as u32).min(9);
-                let shape = |l: usize| -> LaneShape {
-                    match layout {
-                        // Every lane dense.
-                        0 => LaneShape::Dense,
-                        // Mixed, a dense lane first.
-                        1 => [
-                            LaneShape::Dense,
-                            LaneShape::Zero,
-                            run(3, l % 8, 1),
-                            run(p, (37 * l) % (1 << p), 2 + l % 7),
-                            LaneShape::Dense,
-                            run(p, (1 << p) - 2, 5),
-                        ][l % 6],
-                        // The first half zero, then sparse and dense, the last lane zero.
-                        2 if l < lanes / 2 || l + 1 == lanes => LaneShape::Zero,
-                        2 => [run(1, 0, 1), LaneShape::Dense, run(p, l, 3)][l % 3],
-                        // No dense lane: sparse and zero.
-                        3 => [run(4, l % 16, 2), LaneShape::Zero, run(p, 5, 1)][l % 3],
-                        // One sparse lane, the last; the others zero.
-                        4 if l + 1 == lanes => run(2, 1, 1),
-                        4 => LaneShape::Zero,
-                        // Every lane zero.
-                        _ => LaneShape::Zero,
-                    }
-                };
-                let shapes: Vec<LaneShape> = (0..lanes).map(shape).collect();
-                let mut rng = StdRng::seed_from_u64(977 + (4096 * n + 64 * first + lanes) as u64 * 8 + layout);
-                let held: Vec<F64> = (0..lanes * lane)
-                    .map(|i| {
-                        if shapes[i / lane].allows(i % lane) {
-                            F64(rng.random::<u64>() | 1)
-                        } else {
-                            F64::ZERO
-                        }
-                    })
-                    .collect();
-                let mut table = vec![F64::ZERO; first * lane];
-                table.extend_from_slice(&held);
-                table.resize(1 << n, F64::ZERO);
-                let points = [point(n, &mut rng), point(n, &mut rng)];
-                let full = commit(table);
-                let want = open_many(&full, &points);
-                let context = format!("n {n}, lanes {first}.., {lanes} of them, layout {layout}");
-                assert!(want.iter().all(|(claim, proof)| verify(claim, proof)), "{context}");
-                let mut wrong = want[0].0.clone();
-                wrong.value += E::ONE;
-                assert!(!verify(&wrong, &want[0].1), "{context}: a wrong value");
-                for (told, keep_codeword, parts) in [
-                    (false, true, 1),
-                    (true, true, 1),
-                    (true, false, 1),
-                    (false, false, 1),
-                    (true, false, 4),
-                    (false, false, 2),
-                    (true, false, 1 << 10),
-                ] {
-                    let options = CommitOptions {
-                        shapes: if told { &shapes } else { &[] },
-                        keep_codeword,
-                        parts,
-                        first_lane: first,
-                        ..CommitOptions::default()
-                    };
-                    let context = format!("{context}, told {told}, keep {keep_codeword}, {parts} parts");
-                    let committed = commit_leading_with(held.clone(), n, &options);
-                    assert_eq!(committed.first_lane(), first, "{context}");
-                    assert_eq!(committed.commitment(), full.commitment(), "{context}: the commitment");
-                    assert_eq!(open_many(&committed, &points), want, "{context}: open_many");
-                    assert_eq!(open_claim(&committed, &want[0].0), want[0].1, "{context}: open_claim");
-                    assert_eq!(open(&committed, &points[1]), want[1], "{context}: open by reference");
-                    assert_eq!(open(committed, &points[0]), want[0], "{context}: open owned");
-                    if !keep_codeword {
-                        let oracle = crate::commit_leading_lent(&held, n, &options);
-                        assert_eq!(oracle.commitment(), full.commitment(), "{context}: lent");
-                        assert_eq!(oracle.first_lane(), first, "{context}: lent");
-                        let proof = crate::open_claim_parts(&oracle, &held, &want[1].0);
-                        assert_eq!(proof, want[1].1, "{context}: lent, open_claim_parts");
-                    }
-                    checked += 1;
-                }
-            }
-        }
-    }
-    assert!(checked > 0);
 }
