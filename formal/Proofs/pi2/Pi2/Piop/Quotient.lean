@@ -14,14 +14,14 @@ pushes' denominator `B` and the public side's `C_d`, one inversion of `w_m Y₁ 
 nonzero) gives the claim's point `(u, c_h/Y₂, c_h/Y₁, 1 + y₀, 1 + y₁)` and value (`quotientPure`; `quotientClaim_eq`:
 the channel's `quotientClaim` fails iff that product is zero, and returns `quotientPure` otherwise).
 
-`Q`'s slots are `G` at `(0, 0)`, `q`'s digits `A₀`, `A₁` at `(1, 0)`, `(0, 1)` and `H` at `(1, 1)`, limb `l` at the code
-`3 − l` (`docs/recursion.md` §6). With `z₀ = t w_m / Y₁ = 1 + c_h/Y₁` and `z₁ = t w_m² / Y₂ = 1 + c_h/Y₂` (the point's
-slot coordinates are `1 + z₁`, `1 + z₀`), the claim's value read through the slots (`SlotsValue`: `scale · (t/w_m) ·
-((1 + z₀)(1 + z₁) H + z₀ (1 + z₁) A₀ + (1 + z₀) z₁ A₁ + z₀ z₁ G)`, the table's reading of the point, which the soundness
-proof gets from `Q`'s layout, `Pi2.Sound.quotient_claim_slots`) **is the claim on `Q` of the layout lemma**
-(`qClaim_of_value`): `QClaim` with `A = A₀ + w_m A₁`, given the public side `c(α) = C_n / C_d` and the pushes
-`p(t) = v_0 + w_m A/B`, the identity's numerator `num₁` being `w_m c_h C_n B + t C_d (B v_0 (α + σ(t)) + B v_0 (α + t)
-+ w_m A (α + t))` (D8t's; the block fold's `w_m c_h C_n B + Θ` is the same once `Θ = X v_0 + Y A`).
+`Q`'s slots put `G` at `(0, 0)`, `q`'s digits `A₀`, `A₁` at `(1, 0)`, `(0, 1)` and `H` at `(1, 1)` (`docs/recursion.md`
+§6), so with `z₀ = t w_m / Y₁` and `z₁ = t w_m² / Y₂` the point's slot coordinates are `1 + z₁`, `1 + z₀`, and the
+claim's value read through the slots (`SlotsValue`: `scale · (t/w_m) · ((1 + z₀)(1 + z₁) H + z₀ (1 + z₁) A₀ +
+(1 + z₀) z₁ A₁ + z₀ z₁ G)`, the table's reading of the point, which the soundness proof gets from `Q`'s layout,
+`Pi2.Sound.quotient_claim_slots`) **is the claim on `Q` of the layout lemma** (`qClaim_of_value`): `QClaim` with
+`A = A₀ + w_m A₁`, given the public side `c(α) = C_n / C_d` and the pushes `p(t) = v_0 + w_m A/B`, the identity's
+numerator `num₁` being `w_m c_h C_n B + t C_d (B v_0 (α + σ(t)) + B v_0 (α + t) + w_m A (α + t))` (D8t's; the block
+fold's `w_m c_h C_n B + Θ` is the same once `Θ = X v_0 + Y A`).
 -/
 
 @[expose] public section
@@ -67,14 +67,12 @@ def quotientPure (w : Array E) (alpha t sigmaT den cDen : E) (num1 : E → E →
   let invZ := invP1 * y1
   let wInvs := ((List.range mm).reverse.foldl (fun (acc : List E) l ↦ (1 + at! w l) * acc.headD 0 :: acc) [invZ])
   let ((ey0, ey1), scale) := extension
-  let y0 := 1 + ey0
-  let y1c := 1 + ey1
   let z0 := cH * invY2
   let z1 := cH * invY1
   let value := scale * t * cH * n1 * invP4
   let u := (List.range mm).map fun l ↦ 1 + wInvs.getD l 0 + wInvs.getD (l + 1) 0
   let (_, qv, _) := stackVars mm
-  (padded (u ++ [z0, z1, y0, y1c]) qv, value)
+  (padded (u ++ [z0, z1, 1 + ey0, 1 + ey1]) qv, value)
 
 /-- **`quotient_claim` is its pure arithmetic behind one check.** -/
 theorem quotientClaim_eq {m : Type → Type} [Monad m] [LawfulMonad m] (w : Array E) (alpha t sigmaT den cDen : E)

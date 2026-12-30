@@ -10,12 +10,12 @@ import Mathlib.Tactic.LinearCombination
 # `Q`'s claim through its slots
 
 `Q`'s claim (`quotientPure`, `quotient_claim`) is at `u_l = 1 + 1/w_l + 1/w_(l+1)`, which is `w_l / (1 + w_l)`
-(`quotientPoint_eq`), then two slot coordinates `c_h/Y₂, c_h/Y₁` and the complements of the extension's two
-`Y/(1 + Y)`, `Y²/(1 + Y²)`. `Q`'s sixteen slots are `b₀ + 2 b₁ + 4 code`, limb `e` at the code `3 − e`: `G` at
-`(0, 0)`, `q`'s digits at `(1, 0)` and `(0, 1)`, `H` at `(1, 1)` (`roleSlot`, `slotOf`). So its value is that of
-`SlotsValue` (`quotient_claim_slots`) at the four slots' polynomials `slotPoly A s` (`s` the slot's role: `0` for `H`,
-`1, 2` for `q`'s digits, `3` for `G`): the slot's four limbs' tables (`QuotientSecurity.tablePoly`, the novel basis'
-digit products) on `1, Y, Y², Y³`, each of degree below `2^m` (`natDegree_slotPoly_lt`).
+(`quotientPoint_eq`), then `c_h/Y₂ = 1 + t w_m²/Y₂`, `c_h/Y₁ = 1 + t w_m/Y₁` and the extension's `1 + Y/(1 + Y)`,
+`1 + Y²/(1 + Y²)`: complements, as `Q`'s slots put `H` at `(1, 1)` and limb `e` at the code `3 − e` (`roleSlot`,
+`slotOf`). So its value is that of `SlotsValue` (`quotient_claim_slots`) at the four slots' polynomials `slotPoly A s`
+(`s` the slot's role: `0` for `H`, `1, 2` for `q`'s digits, `3` for `G`): the slot's four limbs' tables
+(`QuotientSecurity.tablePoly`, the novel basis' digit products) on `1, Y, Y², Y³`, each of degree below `2^m`
+(`natDegree_slotPoly_lt`).
 -/
 
 @[expose] public section
@@ -76,13 +76,14 @@ theorem u_eq {w : E} (hw : w ≠ 0) (hw1 : 1 + w ≠ 0) : 1 + w⁻¹ + (w * (1 +
 theorem padded_eq (L : List E) {v : ℕ} (h : L.length = v) : padded L v = L := by
   unfold padded; rw [h, Nat.sub_self, List.replicate_zero, List.append_nil]
 
-/-- **`Q`'s point**: `w_l / (1 + w_l)`, then `c_h / Y₂`, `c_h / Y₁`, `1 + Y/(1 + Y)`, `1 + Y²/(1 + Y²)`. -/
+/-- **`Q`'s point**: `w_l / (1 + w_l)`, then `1 + t w_m² / Y₂`, `1 + t w_m / Y₁`, `1 + Y/(1 + Y)`,
+`1 + Y²/(1 + Y²)`. -/
 theorem quotientPoint_eq {t alpha sigmaT den cDen : E} {num1 : E → E → E → E → E} {m : ℕ} (hm : 12 ≤ m)
     (hall : quotientAll (digits t m) alpha t sigmaT den cDen ≠ 0) :
     (quotientPure (digits t m) alpha t sigmaT den cDen num1).1 =
       (List.range m).map (fun l ↦ sq^[l] t / (1 + sq^[l] t)) ++
-        [(alpha + t) * (alpha + sigmaT) / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t * sq^[m] t),
-          (alpha + t) * (alpha + sigmaT) / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t),
+        [1 + t * sq^[m] t * sq^[m] t / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t * sq^[m] t),
+          1 + t * sq^[m] t / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t),
           1 + yE / (1 + yE), 1 + yE * yE / (1 + yE * yE)] := by
   have hz : at! (digits t m) m = sq^[m] t := by rw [at!, digits_getD _ _ le_rfl]
   unfold quotientAll at hall
@@ -128,6 +129,10 @@ theorem quotientPoint_eq {t alpha sigmaT den cDen : E} {num1 : E → E → E →
     have hl' := List.mem_range.mp hl
     rw [hinv l hl'.le, hinv (l + 1) hl', sq_iterate_succ]
     exact u_eq (digits_ne_zero hz0 hl'.le) (one_add_digits_ne_zero hz0 hl')
+  · have hc : ∀ {a b : E}, a + b ≠ 0 → a * (a + b)⁻¹ = 1 + b / (a + b) := fun h ↦ by
+      rw [← div_eq_mul_inv, one_add_div h, CharTwo.add_cancel_right]
+    rw [hc hy2, hc hy1]
+    rfl
 
 /-! ## The slots -/
 
@@ -168,10 +173,6 @@ theorem mleAt_two (a : ℕ → E) (y : ℕ → E) :
   rw [show (2 : ℕ) = 1 + 1 from rfl, mleAt_succ, mleAt_succ, mleAt_zero]
   simp only [pow_zero, pow_one, add_zero, Nat.reduceAdd]
   ring
-
-/-- `1 + (1 + a) = a` in characteristic two. -/
-theorem one_add_one_add (a : E) : 1 + (1 + a) = a := by
-  rw [← add_assoc, CharTwo.add_self_eq_zero, zero_add]
 
 /-- **The digits' product**: `∏_(k < m) (1 + sq^k(t)) = sq^m(t) / t`, where `sq^m(t) ≠ 0`. -/
 theorem prod_one_add_digits {t : E} {m : ℕ} (hz0 : sq^[m] t ≠ 0) :
@@ -219,25 +220,16 @@ theorem quotient_claim_slots {t alpha sigmaT den cDen : E} {num1 : E → E → E
   have hz0 : sq^[m] t ≠ 0 := by
     intro h; apply hall; unfold quotientAll; rw [hz, h]; ring
   have ht0 : t ≠ 0 := digits_ne_zero hz0 (Nat.zero_le m)
-  have hall' := hall
-  have hz' : at! (digits t m) m = sq^[m] t := by rw [at!, digits_getD _ _ le_rfl]
-  unfold quotientAll at hall'
-  simp only [digits_size, Nat.add_sub_cancel, hz'] at hall'
-  have hy1 : (alpha + t) * (alpha + sigmaT) + t * sq^[m] t ≠ 0 := by intro h; apply hall'; rw [h]; ring
-  have hy2 : (alpha + t) * (alpha + sigmaT) + t * sq^[m] t * sq^[m] t ≠ 0 := by intro h; apply hall'; rw [h]; ring
   rw [quotientPoint_eq hm hall, multilinearEval_eq_mleAt Q _ (by simp), mleAt_add_sum m 4]
   set A := tableOf Q.toList
-  set pt := (List.range m).map (fun l ↦ sq^[l] t / (1 + sq^[l] t)) ++
-    [(alpha + t) * (alpha + sigmaT) / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t * sq^[m] t),
-      (alpha + t) * (alpha + sigmaT) / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t),
-      1 + yE / (1 + yE), 1 + yE * yE / (1 + yE * yE)] with hpt
+  set top := [1 + t * sq^[m] t * sq^[m] t / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t * sq^[m] t),
+    1 + t * sq^[m] t / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t), 1 + yE / (1 + yE),
+    1 + yE * yE / (1 + yE * yE)] with htop
+  set pt := (List.range m).map (fun l ↦ sq^[l] t / (1 + sq^[l] t)) ++ top with hpt
   have hlow : ∀ l < m, pt.getD l 0 = sq^[l] t / (1 + sq^[l] t) := fun l hl ↦ by
     rw [hpt, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hl)]
     simp [hl]
-  have hhigh : ∀ j < 4, pt.getD (m + j) 0 =
-      [(alpha + t) * (alpha + sigmaT) / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t * sq^[m] t),
-        (alpha + t) * (alpha + sigmaT) / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t),
-        1 + yE / (1 + yE), 1 + yE * yE / (1 + yE * yE)].getD j 0 := fun j hj ↦ by
+  have hhigh : ∀ j < 4, pt.getD (m + j) 0 = top.getD j 0 := fun j hj ↦ by
     rw [hpt, List.getD_append_right _ _ _ _ (by simp)]
     simp
   -- each low table's extension is its polynomial at `t` over `Π (1 + w_l)`
@@ -254,7 +246,7 @@ theorem quotient_claim_slots {t alpha sigmaT den cDen : E} {num1 : E → E → E
     rw [mleAt_two]
     simp only [Nat.reducePow, Nat.reduceMul, mul_zero, mul_one, add_zero]
     rw [hhigh 2 (by norm_num), hhigh 3 (by norm_num)]
-    simp only [List.getD_cons_zero, List.getD_cons_succ, one_add_one_add]
+    simp only [htop, List.getD_cons_zero, List.getD_cons_succ, CharTwo.add_cancel_left]
     rw [show yE * yE = yE ^ 2 from (pow_two yE).symm]
     calc _ = (1 + yE ^ 2 / (1 + yE ^ 2)) * ((1 + yE / (1 + yE)) * lowAt m A t (p + 12) +
             yE / (1 + yE) * lowAt m A t (p + 8)) +
@@ -270,21 +262,8 @@ theorem quotient_claim_slots {t alpha sigmaT den cDen : E} {num1 : E → E → E
   rw [show (4 : ℕ) = 2 + 2 from rfl, mleAt_split 2 _ _ 2, mleAt_two]
   simp only [hV 3 0 rfl, hV 1 1 rfl, hV 2 2 rfl, hV 0 3 rfl]
   rw [hhigh 0 (by norm_num), hhigh 1 (by norm_num)]
-  simp only [List.getD_cons_zero, List.getD_cons_succ]
-  have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
-  set cH := (alpha + t) * (alpha + sigmaT)
-  set z := sq^[m] t
-  -- the point's slot coordinates are the complements of `SlotsValue`'s `z₀`, `z₁`
-  have e1 : 1 + cH / (cH + t * z) = t * z / (cH + t * z) := by
-    rw [eq_div_iff hy1, add_mul, div_mul_cancel₀ _ hy1, one_mul]
-    linear_combination cH * h2
-  have e2 : 1 + cH / (cH + t * z * z) = t * z * z / (cH + t * z * z) := by
-    rw [eq_div_iff hy2, add_mul, div_mul_cancel₀ _ hy2, one_mul]
-    linear_combination cH * h2
-  have f1 : 1 + t * z / (cH + t * z) = cH / (cH + t * z) := by rw [← e1, one_add_one_add]
-  have f2 : 1 + t * z * z / (cH + t * z * z) = cH / (cH + t * z * z) := by rw [← e2, one_add_one_add]
+  simp only [htop, List.getD_cons_zero, List.getD_cons_succ, CharTwo.add_cancel_left]
   unfold SlotsValue
-  rw [e1, e2, f1, f2]
   ring
 
 end Pi2.Sound
