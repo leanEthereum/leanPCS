@@ -1,7 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! π1's stacks against leanPCS's sizes, at every workload (docs/pi1.md).
+//! π1's stacks against leanPCS's sizes and the lanes they fill, at every workload (docs/pi1.md).
 //!
 //! `cargo test --release -p leanvm_univariate --test stacks -- --nocapture`
+
+mod vectors;
 
 use leanvm_statement::shapes::WORKLOADS;
 use leanvm_univariate::Shape;
@@ -44,5 +46,34 @@ fn stacks_against_lean_pcs() {
             other => panic!("a workload of {other} signatures"),
         };
         assert_eq!(largest, want, "xmss {}", workload.xmss);
+    }
+}
+
+/// The lanes of leanPCS's 64 each stack fills (`C1`, `C2`, the setup: its words are its leading lanes), at every
+/// workload and at the benchmark's 8 signatures (`keccak8_rec4.txt`'s shape). A leaf lists its lanes from lane 0, so
+/// the zeros of the lanes after them end it and are hashed with every leaf (4 Keccak-f a leaf); 17 lanes of zeros
+/// heading it are a whole SHAKE256 block, absorbed once for all leaves (`pcs_claim::lean_pcs::Options::first_lane`,
+/// π2's `Q`; AGENTS.md, "Remaining").
+#[test]
+fn lanes_the_stacks_fill() {
+    let shapes = WORKLOADS
+        .iter()
+        .map(|w| (w.xmss, Shape::of(&w.shape)))
+        .chain([(8, vectors::committed("keccak8_rec4").shape)]);
+    for (xmss, shape) in shapes {
+        let lanes: Vec<u64> = layouts(&shape)
+            .iter()
+            .map(|(_, l)| l.words().div_ceil(1 << (l.vars - pcs_claim::LANE_FOLD)))
+            .collect();
+        println!("xmss {xmss}: lanes {lanes:?} of 64");
+        let want = match xmss {
+            8 => [40, 63, 33],
+            32 => [38, 34, 34],
+            128 => [37, 41, 40],
+            400 => [40, 37, 64],
+            1000 => [37, 41, 48],
+            other => panic!("a workload of {other} signatures"),
+        };
+        assert_eq!(lanes, want, "xmss {xmss}");
     }
 }
