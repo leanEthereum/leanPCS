@@ -200,7 +200,11 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   after, membership 2.184 and 2.171 s, Slow-Prover/Low-Gas 2.565 and 2.550 s (3.44 GB both), Fast-Prover/High-Gas
   1.510 and 1.507 s (1.86 and 1.87 GB), ML-DSA-87 2.707 and 2.712 s; the aggregation of the openings on the EPYC, the
   fastest of 13 interleaved runs, 0.262 and 0.262 s (membership, ML-DSA-87), 0.477 and 0.477 s, 0.474 and 0.472 s
-  (the recursions), the same peak memory.
+  (the recursions), the same peak memory. At 128 signatures the recursion is 0.9% slower (the Ryzen, the same
+  medians: Slow-Prover/Low-Gas 4.164 and 4.202 s, Fast-Prover/High-Gas 3.095 and 3.121 s, the same memory): π1's
+  stacks fill 37 to 41 of their 64 lanes, and the zeros of the others, which headed a leaf and shared a SHAKE256
+  block, now end it and are hashed leaf by leaf (4 Keccak-f a leaf, from 3; at 8 signatures `C1` alone, `2^18` leaves).
+  Placing π1's blocks from the top of their stacks would give the block back ("Remaining").
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into one
   leanVM proof): on 2026-12-28 the Pixel 10 takes 9.0 / 10.0 / 7.7 s (membership, Slow-Prover/Low-Gas,
   Fast-Prover/High-Gas), the Pixel 8a 12.9 / 17.3 / 13.1 s and the iPhone 18 Pro 5.7 / 7.2 / 5.3 s; before leanPCS's
@@ -353,6 +357,10 @@ The deployed code rests on these tests (and on the Lean, "Status"):
     SHAKE256-320's collision resistance.
 - Membership: the prover's memory toward 2 GiB (the index and the working buffer at `T`'s commitment).
 - leanVM: capacity past 400 signatures (π2's circuit at 94.1% of `2^24` there).
+- π1: its stacks' blocks placed from the top (a block of `2^k` words at `2^vars − offset − 2^k`: the selectors'
+  complements, the same claims' points), so that the unused lanes head a leaf and their whole SHAKE256 blocks are
+  hashed once (`Options::first_lane`, as π2's `Q`): 0.9% of the recursion's prover at 128 signatures. It changes π1's
+  transcript, π2's circuits and the Lean's π1.
 
 ## Provenance and licensing
 
