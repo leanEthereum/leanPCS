@@ -56,10 +56,10 @@ codeword is unique), which needs no grind. Later levels are at the Johnson radiu
 `(2L + exc)/|E|` ([Jo26]) and the sharp Johnson list `jl`, an out-of-domain sample entering each. The proof is bytes:
 scalars from the front, Merkle openings from the back. `pcs_claim::lean_pcs::open` (and `open_parts`, `open_owned`)
 makes one opening a claim; its `Options` choose the lanes' shapes (zero, dense, runs of rows), whether the codeword is
-kept, a commitment in parts, and the first lane held; every option gives `lean_pcs_prover`'s dense bytes
-(`src/lean_pcs/tests.rs`,
-`tests/lean_pcs_reference.rs`, `tests/review_deployed_layouts.rs`; the first lane: `a_first_lane_is_lean_pcs_byte_for_byte` there and
-`lean_pcs_prover`'s `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`).
+kept, a commitment in parts, and its first lane; every option gives `lean_pcs_prover`'s dense bytes
+(`src/lean_pcs/tests.rs`, `tests/review_deployed_layouts.rs`, `tests/lean_pcs_reference.rs`, a first lane in its
+`a_first_lane_is_lean_pcs_byte_for_byte`; `lean_pcs_prover`'s
+`lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`).
 
 ## 3. Why a root binds one table
 

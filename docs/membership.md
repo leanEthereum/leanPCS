@@ -280,9 +280,9 @@ weights are `(1 + α_0) α_3 (1 + α_4) α_5` times the 2-cube on lane bits 1, 2
 well, the relation is on the block, 11 words free: `2^192 · 2^-896`.
 
 **The Lean** proves another form of the hybrid ([`formal/README.md`](../formal/README.md), "The Merkle hybrid"): after
-SHAKE256-320's transfer to a random oracle a leaf's digest is the oracle at its whole row, and 17 words of an unopened
-row are uniform given the view wherever they are in the leaf (`W`'s data lanes 30, 32, …, 62, `T`'s lanes 0, 2, …, 32).
-The form above, from the first sponge block, is argued here and tested (`pcs_claim::mask`), not proved.
+SHAKE256-320's transfer to a random oracle a leaf's digest is the oracle at its whole row, 17 of whose words are
+uniform given the view wherever they are in the leaf. The form above is argued and tested (`pcs_claim::mask`), not
+proved.
 
 ### 6.6 The revealed values
 

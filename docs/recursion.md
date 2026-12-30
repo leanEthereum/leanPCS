@@ -142,10 +142,10 @@ uncommitted. **The sum by the layout**: the prover commits `H = mul_x(h) = x h'`
 
 **Commitments**: `W` (`w`, `2^m` words, basis `B`); the setup (`σ`'s `B` coefficients alone, `2^m` words; its root a
 contract constant); `Q` (sixteen slots of `N`, `slot = b_0 + 2 b_1 + 4 code`, limb `l` at the code `3 − l`: `G` zero
-at `(0, 0)`, `q`'s digits at `(1, 0)` and `(0, 1)`, `H` at `(1, 1)`, the code 0 zero; novel basis). Its zero slots
-lead: slots 0 to 4 are the stack's first 20 lanes, and a leanPCS leaf lists its lanes from lane 0, so every leaf of
-`Q`'s tree starts with a whole SHAKE256 block of zeros (17 lanes), absorbed once for all leaves; the last `11N` words
-are held and committed, from lane 20 (`pcs_claim::lean_pcs::Options::first_lane`).
+at `(0, 0)`, `q`'s digits at `(1, 0)` and `(0, 1)`, `H` at `(1, 1)`, the code 0 zero; novel basis). Slots 0 to 4
+(the code 0 and `G`'s limb 2) are the stack's first 20 lanes: the prover holds and commits the last `11N` words, from
+lane 20 (`pcs_claim::lean_pcs::Options::first_lane`), and every leaf of `Q`'s tree starts with a whole SHAKE256 block
+of zeros (17 lanes), absorbed once for all leaves ([`pcs.md`](pcs.md) §1).
 
 **Transcript** `leanvm-rec-pi2v13` (S32: `leanvm-rec-pi2v13-block`), π1's chain with a 40-byte state ([`pi1.md`](pi1.md)
 §4, `evm_link::chain`): the seed the chain's state of `NAME ‖ IV ‖ resolved claim`; π1's claim hashes (five big-endian

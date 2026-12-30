@@ -110,8 +110,8 @@ circuit and `σ`'s commitment; the compiled guest) would take π2's setup off th
 
 ## Checks of the fast paths
 
-`pcs_claim`'s options on `lean_pcs_prover` (lanes' shapes, codeword kept or not, a commitment in parts) against its
-dense commitment and opening, byte for byte (`lean_pcs::tests`, `tests/lean_pcs_reference.rs`,
+`pcs_claim`'s options on `lean_pcs_prover` (lanes' shapes, codeword kept or not, a commitment in parts, its first
+lane) against its dense commitment and opening, byte for byte (`lean_pcs::tests`, `tests/lean_pcs_reference.rs`,
 `tests/review_deployed_layouts.rs`); Flock's skip kernels against the generic ones and leanVM's at skip 6
 (`tests/flock_skip.rs`); the pins above. The workspace's tests also run with
 `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true`.
