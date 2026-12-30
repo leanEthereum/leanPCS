@@ -24,8 +24,9 @@ prover at `π = keccakPerm` (`prove`):
    `w(x + ω_c)`; each pair's indicator `Z_V(x) / (Ẑ_s(x) + z_p)` (`Ẑ_s` by its recursion, the pairs' denominators
    inverted at once, `batchInverse`); `P = w + Σ_g S_g (E_g + w) + κ` over the verifier's groups;
    `q = (h (α + x)(α + σ) + w (α + σ) + P (α + x)) / Z_V`; its novel coefficients at the coset (degree below `2N`).
-4. **`Q`**: sixteen slots of `N` words: for each limb `l < 3`, `H = x h` (`mulX`, coefficient `N` dropped), `q`'s
-   `2N`, a zero slot; limb code `3` zero; committed; `t`.
+4. **`Q`**: sixteen slots of `N` words, `slot = b₀ + 2 b₁ + 4 code`: the code `0` zero; for each limb `l < 3`, at the
+   code `3 − l`, a zero slot `G`, `q`'s `2N`, `H = x h` (`mulX`, coefficient `N` dropped); committed (the whole stack:
+   the Rust commits it from its lane 20 on, the same commitment, `Options::first_lane`); `t`.
 5. **The fold**: with the fold values (D8t), the row's `2^r` values `a_k` (`W`'s words `(j << r) + k` at `t`'s digits
    `r … m − 1`) and `σ(t)`, then `ρ`; with the block fold (S32), the cubic `P`'s four coefficients, `x`, the half row's
    `2^(r−1)` values at `x`, then `ρ` (`blockStage`).
@@ -186,16 +187,18 @@ def qValues (spec : VerifierSpec) (wD sD kD : Array K) (hD : Array E) (alpha : E
     let (ax, asg) := (alpha + kE x, alpha + kE (sD.getD i 0))
     (hD.getD i 0 * ax * asg + kE wx * asg + p * ax) * kE zv⁻¹
 
-/-- **`Q`'s words** (`QUOTIENT_SLOTS`): slot `4l` limb `l` of `H = x h` (`mulX` of `h`'s `N` coefficients), slots
-`4l + 1, 4l + 2` limb `l` of `q`'s `2N` coefficients, `l < 3`; every other slot zero. -/
+/-- **`Q`'s words** (`QUOTIENT_SLOTS`, `h_slot`, `q_slot`): limb `l < 3` at the code `c = 3 − l`, slot `4c + 3` limb
+`l` of `H = x h` (`mulX` of `h`'s `N` coefficients), slots `4c + 1, 4c + 2` limb `l` of `q`'s `2N` coefficients; every
+other slot zero (`G` at `4c`, the code `0`: `EMPTY_SLOTS`). -/
 def quotientWords (m : Nat) (hC qC : Array E) : Array K :=
   let n := 2 ^ m
   let hh := Membership.mulX hC
   Array.ofFn (n := 16 * n) fun j ↦
     let (slot, k) := (j.val / n, j.val % n)
-    let l := slot / 4
-    if l < 3 ∧ slot % 4 = 0 then Membership.limbOf (hh.getD k 0) l
-    else if l < 3 ∧ (slot % 4 = 1 ∨ slot % 4 = 2) then Membership.limbOf (qC.getD ((slot % 4 - 1) * n + k) 0) l
+    let l := 3 - slot / 4
+    if 0 < slot / 4 ∧ slot % 4 = 3 then Membership.limbOf (hh.getD k 0) l
+    else if 0 < slot / 4 ∧ (slot % 4 = 1 ∨ slot % 4 = 2) then
+      Membership.limbOf (qC.getD ((slot % 4 - 1) * n + k) 0) l
     else 0
 
 /-! ## The prover -/

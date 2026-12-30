@@ -28,10 +28,10 @@ namespace Spec.Pi2
 open Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- The transcript's name with the fold values (`NAME`). -/
-def name : Bytes := ascii "leanvm-rec-pi2v12"
+def name : Bytes := ascii "leanvm-rec-pi2v13"
 
 /-- The transcript's name with the block fold (`NAME_BLOCK`). -/
-def nameBlock : Bytes := ascii "leanvm-rec-pi2v12-block"
+def nameBlock : Bytes := ascii "leanvm-rec-pi2v13-block"
 
 /-- The fold's transcript name (`Spec::name`). -/
 def Fold.name : Fold → Bytes
@@ -135,7 +135,9 @@ def readPublic (reads : List Read) (statement : List E) : ChanM m (List E × Lis
     (statement, [], [])
 
 /-- The identity at `t` as the claim on `Q` (`quotient_claim`): `num₁` from `w_m`, `α + t`, `α + σ(t)`, `c_h`; one
-inversion of `w_m Y₁ Y₂ B C_d c_h` (nonzero required), the digits' inverses down from `1/w_m`. -/
+inversion of `w_m Y₁ Y₂ B C_d c_h` (nonzero required), the digits' inverses down from `1/w_m`. The point is
+`(u, z₀, z₁, 1 + y₀, 1 + y₁)`, `z₀ = c_h / Y₂`, `z₁ = c_h / Y₁` (`Q`'s slots `b₀ + 2 b₁ + 4 code`, limb `l` at the code
+`3 − l`: `G` at `(0, 0)`, `q`'s digits at `(1, 0)` and `(0, 1)`, `H` at `(1, 1)`, the code 0 zero). -/
 def quotientClaim (w : Array E) (alpha t sigmaT den cDen : E) (num1 : E → E → E → E → E) : ChanM m Claim := do
   let mm := w.size - 1
   let z := at! w mm
@@ -163,12 +165,16 @@ def quotientClaim (w : Array E) (alpha t sigmaT den cDen : E) (num1 : E → E �
   -- `1/w_l = (1 + w_l) / w_(l+1)`, down from `1/w_m`: `wInvs[l]`, `l = 0 … m`.
   let wInvs := ((List.range mm).reverse.foldl (fun (acc : List E) l ↦ (1 + at! w l) * acc.headD 0 :: acc) [invZ])
   let ((ey0, ey1), scale) := extension
-  let z0 := tz * invY1
-  let z1 := tz * z * invY2
+  -- Limb `l` is at the code `3 − l`: the coordinates' complements weigh it as `(y_0, y_1)` weigh the code `l`.
+  let y0 := 1 + ey0
+  let y1c := 1 + ey1
+  -- `H` at `(1, 1)`, `G` at `(0, 0)`: the complements of `t w_m / Y₁` and `t w_m² / Y₂`, swapped.
+  let z0 := cH * invY2
+  let z1 := cH * invY1
   let value := scale * t * cH * n1 * invP4
   let u := (List.range mm).map fun l ↦ 1 + wInvs.getD l 0 + wInvs.getD (l + 1) 0
   let (_, qv, _) := stackVars mm
-  return (padded (u ++ [z0, z1, ey0, ey1]) qv, value)
+  return (padded (u ++ [z0, z1, y0, y1c]) qv, value)
 
 /-- What the reduction has read and drawn up to `t`. -/
 structure Head where

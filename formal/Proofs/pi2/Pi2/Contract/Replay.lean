@@ -227,11 +227,12 @@ def quotientPostR (w : Array Nat) (t den cDen : Nat) (q : QPre Nat) : Option (Li
   let one ← cnst g 1
   let wInvs ← (List.range mm).reverse.foldlM (fun (acc : List Nat) l ↦ do
     pure ((← mul g (← add g one (← atR w l)) (acc.headD 0)) :: acc)) [invZ]
-  let z0 ← mul g q.tz invY1
-  let z1 ← mul g (← mul g q.tz q.z) invY2
+  let z0 ← mul g q.cH invY2
+  let z1 ← mul g q.cH invY1
   let value ← mul g (← mul g (← mul g (← mul g (← cnst g extension.2) t) q.cH) q.n1) invP4
   let u ← (List.range mm).mapM fun l ↦ add3 g one (wInvs.getD l 0) (wInvs.getD (l + 1) 0)
-  let point ← paddedR g (u ++ [z0, z1, ← cnst g extension.1.1, ← cnst g extension.1.2]) (stackVars mm).2.1
+  let point ← paddedR g (u ++ [z0, z1, ← cnst g (1 + extension.1.1), ← cnst g (1 + extension.1.2)])
+    (stackVars mm).2.1
   pure (point, value)
 
 /-- `quotient_claim`: the claim on `Q` from the identity at `t`, `num₁` given. -/
