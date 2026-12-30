@@ -319,9 +319,12 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   repeated seed breaks zero knowledge.
 - **Hiding.** leanPCS's openings are not zero knowledge; the membership proof is, by its masked layouts and padding
   rows ([`docs/membership.md`](docs/membership.md): Theorems 1 and 5, the pruned layouts' Lemmas 3' and 6', the
-  Merkle hybrid at a leaf's first sponge block, lanes 0..16, 14 masked lanes in `W` and in `T`), argued and tested,
-  and proved in the Lean, for the leaf's previous order, for uniform coins given `wiringCheck` (one proof, a proof
-  after calls; "Numbers");
+  Merkle hybrid), proved in the Lean for uniform coins given `wiringCheck` (one proof, a proof after calls;
+  "Numbers"). The Merkle hybrid has two forms. The document's (§6.5), argued and tested (`pcs_claim::mask`), follows
+  the sponge: a leaf's first block, lanes 0..16, holds 14 masked lanes in `W` and in `T`, uniform given the view. The
+  Lean's is another: after SHAKE256-320's transfer to a random oracle a leaf's digest is the oracle at its whole row,
+  and 17 words of an unopened row are uniform given the view wherever they are in the leaf (`W`'s data lanes
+  30, 32, …, 62, `T`'s lanes 0, 2, …, 32; [`formal/README.md`](formal/README.md), "The Merkle hybrid").
   `layout::MASK_EMPTY_GROUPS` restores the masks of `T`'s empty groups, which no argument needs. Masks and padding come
   from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label and the cells' digest
   (`prover::Randomness::derive`): zero knowledge is computational.
