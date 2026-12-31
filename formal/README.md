@@ -459,9 +459,10 @@ reads at `W` and `T`, or of the index's committed words; `PcsBound`), `chain` (f
 from the words extracted under the commitments absorbed before them, `listW = listT = 2` words a commitment (`survOf`:
 the sole candidate of the word under its root, in each of the word's two readings, "What is proved"): an accepted frame
 whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound` (at a chain kit, `ChainKit`: the statement a label
-names, `stOfLabel`, and the shapes of `W` and `T`, `shapeW` and `shapeT`; v5g's `memKit`, v5p's too), on `PcsUse.WordChain`: `α`'s and `s`'s answers digests (`allBad`, `PcsUse.fresh_le`), the
-last step's rate answer `t` or `r` in its bad set (`wideBad`, `PcsUse.Rate.freshRate_le`, `card_wideBad_le`); a chain
-call and a SHAKE256 call are distinct queries, their suffix bytes `0x02` and `0x1F`, whatever the lengths).
+names, `stOfLabel`, and the shapes of `W` and `T`, `shapeW` and `shapeT`; v5g's `memKit`, v5p's too), on
+`PcsUse.WordChain`: `α`'s and `s`'s answers digests (`allBad`, `PcsUse.fresh_le`), the last step's rate answer `t` or
+`r` in its bad set (`wideBad`, `PcsUse.Rate.freshRate_le`, `card_wideBad_le`); a chain call and a SHAKE256 call are
+distinct queries, their suffix bytes `0x02` and `0x1F`, whatever the lengths).
 
 ## Membership v5g: completeness (`Proofs/membership`, `Membership.Completeness`)
 

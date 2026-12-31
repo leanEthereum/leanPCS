@@ -99,7 +99,7 @@ Each statement, its bound and its hypotheses: [`formal/README.md`](../formal/REA
   deployed index commitment (`Spec.Mldsa.Circuit.Data.indexCommitment`, from `circuit::setup`) is the game's honest one
   (`indexIsDeployed`, `Security.Mldsa.IndexIsDeployed`), and the contract's function `Spec.Mldsa.verifyFrame` is by
   definition v5p's verifier on it. Every hypothesis is an evaluated check, all true (`mldsa-soundness-check`, about
-  60 s, 5 GB).
+  30 s, 3 GB).
 - **Not covered**: that `μ` is the consumer's (the frame carries only `h40("mldsa87-msg", μ)`: SHAKE256-320's
   collision resistance at the fixed Keccak-f[1600], which no theorem bounds); that the plain contract computes
   `verifyFrame` (tested against `verify_with`: a real proof's every input bit at `2^17` rows, random and degenerate
