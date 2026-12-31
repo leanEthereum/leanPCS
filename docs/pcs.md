@@ -59,7 +59,8 @@ makes one opening a claim; its `Options` choose the lanes' shapes (zero, dense, 
 kept, a commitment in parts, and its first lane; every option gives `lean_pcs_prover`'s dense bytes
 (`src/lean_pcs/tests.rs`, `tests/review_deployed_layouts.rs`, `tests/lean_pcs_reference.rs`, a first lane in its
 `a_first_lane_is_lean_pcs_byte_for_byte`; `lean_pcs_prover`'s
-`lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`).
+`lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table` and, at every rate, `first_lane_tests.rs`), and
+the verifiers read one leaf, word `l` its lane `l`, every word bound in its place (`src/lean_pcs/leaf_tests.rs`).
 
 ## 3. Why a root binds one table
 
