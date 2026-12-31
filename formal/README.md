@@ -406,7 +406,7 @@ most two runners at a time; the time to start (until `main`), the wall time and 
 | `evm-graph-diff` (membership) | 38 cases agree (membership's graph of 441 nodes) | 0.1 s | 0.05 s | 11 MB |
 | `evm-graph-diff` (D8t, S32) | 52, 54 cases agree (π2's graphs at 8 signatures, `PI2_VECTOR`'s default, 1,177 and 2,430 nodes; `Data/{D8t,S32}Graph.lean` hold the 128-signature graphs, 1,232 and 2,448) | 0.03 s | 0.08 s, 0.11 s | 11 MB, 15 MB |
 | `membership-differential VECTORS --prover --index --evm FILE` | 563 cases in 8 groups agree, 0 disagree | 0.2 s | 39 s | 4.1 GB |
-| `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 545 cases in 7 groups agree, 0 disagree; the 4 honest proofs of the group `Q` (the honest prover's cases) byte for byte, the deployed circuit's included | 0.2 s | 14 min | 18 GB |
+| `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 545 cases in 7 groups agree, 0 disagree; the 4 honest proofs of the group `Q` (the honest prover's cases) byte for byte, the deployed circuit's included | 0.2 s | 14 min | 23 GB |
 | `membership-data-check` | the circuit (`3,899,810` rows used; peel: `4,194,312` terms resolved) and the index commitment agree | 0.4 s | 25 s | 2.9 GB |
 | `eip-check-wiring` | `wiringCheck: true` | 0.2 s | 58 s | 5.1 GB |
 | `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 0.7 s | 27 s | 113 MB |
@@ -426,6 +426,11 @@ most two runners at a time; the time to start (until `main`), the wall time and 
 | `pi2-prover-diff --open` on `keccak8_rec4_s32` (S32) | all checks pass, as for D8t | 0.4 s | 4.4 min | 11.3 GB |
 | `pi2-prover-diff` on `keccak8_rec4` (D8t) | all checks pass: the plan, the witness, the public reads, `W`'s and `Q`'s words, the stream | 0.4 s | 7.3 min | 22 GB |
 | `pi2-prover-diff` on `keccak8_rec4_s32` (S32) | all checks pass, as for D8t | 0.4 s | 4.1 min | 11.2 GB |
+
+The times and memory of the π1 and π2 rows, and the time of `membership-differential FULL`, are of the build before
+the merge of pull request 31 (which changed none of π1's and π2's Lean); this commit's build passes them all (but
+`pi1-prover-diff` at 128 signatures, not run on it), on a machine too busy to time them (`FULL` took 17 and 20 min
+there).
 
 A runner starts in under a second: the statement's costly constants are functions of `()` (above). `pi2-setup-check`
 and `pi2-witness-check` build the deployments they check when they start (about 9 to 11 s, the circuits' `σ`).
@@ -679,19 +684,19 @@ gives `w = w'_approx` (`Mldsa.Ntt`), the decomposition and UseHint, `z`'s range,
 SampleInBall (`Mldsa.Ball`), SHAKE256 (`Mldsa.Shake`); the sections (`Mldsa.Run.Inputs`, `Mldsa.Run.Hash`,
 `Mldsa.Run.Main`); and FIPS 204's `verifyMu` (`Spec.Mldsa.Fips204`) from the parts (`Mldsa.Fips.verifyMu_of_circuit`).
 
-**Evaluated** (`lake exe mldsa-soundness-check`, the AMD EPYC 9355P, 59 s, 4.8 GB): `pkKeyCheck` (OpenSSL's public
+**Evaluated** (`lake exe mldsa-soundness-check`, the AMD EPYC 9355P, 31 s, 2.7 GB): `pkKeyCheck` (OpenSSL's public
 key, `Spec.Mldsa.Circuit.Data.pkHex`, generated from the vector file: its `2,592` bytes and its expanded key) 18 ms,
 `deployedKeyBoundCheck` 0 ms, `deployedOkCheck` (the builder's value-free assertions, `build`'s flag) 0 ms,
-`deployedWireCheck` (a cycle certificate of the wiring) 3.0 s, `permCheck` 0.6 s, `poleCheck` 2.1 s,
+`deployedWireCheck` (a cycle certificate of the wiring) 2.4 s, `permCheck` 0.3 s, `poleCheck` 1.0 s,
 `deployedIndexCheck` (`Security.MldsaIndex`: leanPCS's commitment with Keccak-f[1600] of `plainIndexWords σ`, `2^24`
 words, by the Lean's prover, is `Spec/Mldsa/Circuit/Index.lean`'s, which
-`crates/mldsa/circuit/tests/lean_circuit_dump.rs` writes from the Rust's `circuit::setup`) 47.9 s: all true. The `ok`
+`crates/mldsa/circuit/tests/lean_circuit_dump.rs` writes from the Rust's `circuit::setup`) 23.5 s: all true. The `ok`
 flag is what the gadgets' specifications take (the Rust's static checks: the `2^62` bounds, the lengths); the theorems
 are for the deployed key.
 
 **Runners**: `mldsa-fips204-diff` (`Spec.Mldsa.Fips204` against the Rust and OpenSSL: 361 cases; and sigEncode inverting
 sigDecode on OpenSSL's signatures and the Rust's edited ones that decode, 27 cases), `mldsa-circuit-check` (the Lean
-circuit = the Rust's by digest, the pole condition: 22 s, 1.8 GB), `mldsa-wire-check` (3 s), `plain-differential`
+circuit = the Rust's by digest, the pole condition: 11 s, 1.0 GB), `mldsa-wire-check` (2.4 s), `plain-differential`
 (`Spec.Plain` against `verify_with(Variant::Plain, …)`: 58 cases), and `mldsa-soundness-check` above (with a control
 wiring that passes `permCheck` and fails `poleCheck`).
 
