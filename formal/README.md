@@ -448,8 +448,8 @@ reads at `W` and `T`, or of the index's committed words; `PcsBound`), `chain` (f
 3·2^24 + 4` values of `α`, `badS = 2^25` of `s`, `badT = 2` of the conic's `t`, `badR = 1` of the wiring's `r`, chosen
 from the words extracted under the commitments absorbed before them, `listW = listT = 2` words a commitment (`survOf`:
 the sole candidate of the word under its root, in each of the word's two readings, "What is proved"): an accepted frame
-whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound` (at a chain kit, `ChainKit`: the label's statement
-and `W`'s shape, v5p's too), on `PcsUse.WordChain`: `α`'s and `s`'s answers digests (`allBad`, `PcsUse.fresh_le`), the
+whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound` (at a chain kit, `ChainKit`: the statement a label
+names, `stOfLabel`, and the shapes of `W` and `T`, `shapeW` and `shapeT`; v5g's `memKit`, v5p's too), on `PcsUse.WordChain`: `α`'s and `s`'s answers digests (`allBad`, `PcsUse.fresh_le`), the
 last step's rate answer `t` or `r` in its bad set (`wideBad`, `PcsUse.Rate.freshRate_le`, `card_wideBad_le`); a chain
 call and a SHAKE256 call are distinct queries, their suffix bytes `0x02` and `0x1F`, whatever the lengths).
 
@@ -649,9 +649,9 @@ Fiat–Shamir heuristic, as for π1 on its own (π2's term is a proved bound). T
 
 ## ML-DSA-87 and v5p (`Proofs/plain`, `Proofs/mldsa`)
 
-Not among the EIP draft's benchmarks and not part of `EipFormal.theorems_hold`: ML-DSA-87 verification (FIPS 204) as a circuit of
-membership's gate over `K`, proven by **v5p**, membership's v5z without zero knowledge, on v5g's chain (the label
-`quotient-v5p-plain ‖ IV ‖ resolved claim`, `t` and `r` of one wide step; `docs/mldsa.md`). Each package
+One of the EIP draft's benchmarks, but not part of `EipFormal.theorems_hold`: ML-DSA-87 verification (FIPS 204) as a
+circuit of membership's gate over `K`, proven by **v5p**, membership's v5z without zero knowledge, on v5g's chain (the
+label `quotient-v5p-plain ‖ IV ‖ resolved claim`, `t` and `r` of one wide step; `docs/mldsa.md`). Each package
 audits its axioms (`Plain/Axioms.lean`, `Mldsa/Axioms.lean`: `[propext, Classical.choice, Quot.sound]`). `Spec.Plain`
 instantiates membership's one verifier (`Spec.Membership.claimsAtWith`, `reduceBy`, `verifyBy`, `verifyFrameBy`, as
 the Rust's one `reduce_with`); v5p's soundness proof applies membership's chain bad events (at its chain kit,
