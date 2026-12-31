@@ -8,7 +8,7 @@ public import Plain.Check
 # The pole condition and the permutation, as evaluated checks
 
 Knowledge soundness (`Plain.Soundness.knowledgeSoundness_holds`) takes two facts of a circuit's padded wiring `σ`:
-that it permutes the `2^25` cells (`Spec.Plain.PermOn`) and the pole condition (`Plain.PoleCondition`, F1's (P5z) of
+that it permutes the `2^24` cells (`Spec.Plain.PermOn`) and the pole condition (`Plain.PoleCondition`, F1's (P5z) of
 `wiringOf σ`). Both are decided by compiled code a runner evaluates (`Plain.Check`, as membership's `wiringCheck`):
 
 * **`permCheck σ`**: `σ` maps every cell `c` into the cells and an inverse table (`inverseOf σ`, any table: it is
@@ -19,7 +19,7 @@ that it permutes the `2^25` cells (`Spec.Plain.PermOn`) and the pole condition (
   (`Spec.Membership.predOf σ`) and checked; it holds when every term is resolved. **`poleCondition_of_poleCheck`**:
   every term resolved is peeled (`Membership.F1.Wiring.Peeled`), so (P5z).
 
-The terms by number: row `r`'s gate `r < 2^23`, pin `k` `2^23 + k` (`termOf`, `numOf`); the term owning a cell's out
+The terms by number: row `r`'s gate `r < 2^22`, pin `k` `2^22 + k` (`termOf`, `numOf`); the term owning a cell's out
 edge (`ownerNum`: `half::owner`) owns it in F1's sense (`owns_iff`).
 -/
 
@@ -50,11 +50,11 @@ theorem permOn_of_permCheck {sigma : Array ℕ} (h : permCheck sigma = true) : S
 /-- A term's number. -/
 noncomputable def numOf : Term R' → ℕ
   | .inl r => rowIdx r
-  | .inr k => 2 ^ 23 + k
+  | .inr k => 2 ^ 22 + k
 
-/-- The term of a number (row `u`'s gate below `2^23`, else pin `(u − 2^23) mod 8`). -/
+/-- The term of a number (row `u`'s gate below `2^22`, else pin `(u − 2^22) mod 8`). -/
 noncomputable def termOf (u : ℕ) : Term R' :=
-  if h : u < 2 ^ 23 then .inl (rowE ⟨u, h⟩) else .inr ⟨(u - 2 ^ 23) % 8, Nat.mod_lt _ (by norm_num)⟩
+  if h : u < 2 ^ 22 then .inl (rowE ⟨u, h⟩) else .inr ⟨(u - 2 ^ 22) % 8, Nat.mod_lt _ (by norm_num)⟩
 
 theorem termOf_numOf (t : Term R') : termOf (numOf t) = t := by
   rcases t with r | k
@@ -64,15 +64,15 @@ theorem termOf_numOf (t : Term R') : termOf (numOf t) = t := by
     apply rowE.symm.injective
     rw [Equiv.symm_apply_apply]
     rfl
-  · have hk : ¬ (2 ^ 23 + (k : ℕ) < 2 ^ 23) := by omega
+  · have hk : ¬ (2 ^ 22 + (k : ℕ) < 2 ^ 22) := by omega
     have hk8 := k.isLt
     unfold pinCount at hk8
     dsimp only [numOf, termOf]
     rw [dite_eq_right hk]
-    exact congrArg Sum.inr (Fin.ext (by show (2 ^ 23 + (k : ℕ) - 2 ^ 23) % 8 = k; omega))
+    exact congrArg Sum.inr (Fin.ext (by show (2 ^ 22 + (k : ℕ) - 2 ^ 22) % 8 = k; omega))
 
 theorem numOf_lt (t : Term R') : numOf t < termCount := by
-  unfold termCount
+  unfold termCount Spec.Plain.plainLogRows
   rcases t with r | k
   · have := rowIdx_lt r
     dsimp only [numOf]
@@ -90,15 +90,15 @@ theorem ownerNum_gate {r j : ℕ} (hj : j = 0 ∨ j = 2) : ownerNum (4 * r + j) 
   omega
 
 /-- The owner of a row's `V` cell below `8` is its pin. -/
-theorem ownerNum_pin {k : ℕ} (hk : k < 8) : ownerNum (4 * k + 3) = some (2 ^ 23 + k) := by
-  unfold ownerNum
+theorem ownerNum_pin {k : ℕ} (hk : k < 8) : ownerNum (4 * k + 3) = some (2 ^ 22 + k) := by
+  unfold ownerNum Spec.Plain.plainLogRows
   rw [ite_eq_right (by omega), ite_eq_left (by omega)]
   congr 1
   omega
 
 /-- What an owner says of its cell. -/
 theorem ownerNum_some {d u : ℕ} (h : ownerNum d = some u) :
-    ((d % 4 = 0 ∨ d % 4 = 2) ∧ u = d / 4) ∨ (d % 4 = 3 ∧ d / 4 < 8 ∧ u = 2 ^ 23 + d / 4) := by
+    ((d % 4 = 0 ∨ d % 4 = 2) ∧ u = d / 4) ∨ (d % 4 = 3 ∧ d / 4 < 8 ∧ u = 2 ^ 22 + d / 4) := by
   unfold ownerNum at h
   split_ifs at h with h1 h2
   · simp only [Option.some.injEq] at h
@@ -135,7 +135,7 @@ theorem owns_iff (t : Term R') (y : Cell R') :
   · have hk := k.isLt
     unfold pinCount at hk
     have hp : rowIdx (pinsOf k) = k := rowIdx_rowE _
-    show y = ((pinsOf k : R'), 3) ↔ ownerNum (idx y) = some (2 ^ 23 + (k : ℕ))
+    show y = ((pinsOf k : R'), 3) ↔ ownerNum (idx y) = some (2 ^ 22 + (k : ℕ))
     constructor
     · rintro rfl
       rw [idx_eq, hp]
@@ -153,7 +153,7 @@ theorem owns_iff (t : Term R') (y : Cell R') :
 theorem numOf_termOf_of_owner {d t : ℕ} (hd : d < Spec.Plain.plainCells) (h : ownerNum d = some t) :
     numOf (termOf t) = t := by
   rw [plainCells_eq] at hd
-  unfold ownerNum at h
+  unfold ownerNum Spec.Plain.plainLogRows at h
   split_ifs at h with h1 h2
   · simp only [Option.some.injEq] at h
     subst h
@@ -164,7 +164,7 @@ theorem numOf_termOf_of_owner {d t : ℕ} (hd : d < Spec.Plain.plainCells) (h : 
     subst h
     unfold termOf
     rw [dite_eq_right (by omega)]
-    show 2 ^ 23 + ((2 ^ 23 + d / 4 - 2 ^ 23) % 8) = _
+    show 2 ^ 22 + ((2 ^ 22 + d / 4 - 2 ^ 22) % 8) = _
     omega
 
 /-- Every resolved term is peeled. -/
@@ -184,8 +184,8 @@ theorem peeled_of_step {done : Array Bool} (hinv : Inv sigma hσ done) {t c p : 
   have hc' := hc
   have hp' := hp
   rw [plainCells_eq] at hc' hp'
-  obtain ⟨x, rfl⟩ := exists_idx (show c < 4 * 2 ^ 23 by omega)
-  obtain ⟨q, rfl⟩ := exists_idx (show p < 4 * 2 ^ 23 by omega)
+  obtain ⟨x, rfl⟩ := exists_idx (show c < 4 * 2 ^ 22 by omega)
+  obtain ⟨q, rfl⟩ := exists_idx (show p < 4 * 2 ^ 22 by omega)
   have hq : (wiringOf sigma hσ).σ.symm x = q := by
     rw [Equiv.symm_apply_eq]
     exact idx_injective (by rw [idx_wiringOf, hpc])

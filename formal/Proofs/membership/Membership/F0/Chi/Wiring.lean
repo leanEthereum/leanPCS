@@ -25,7 +25,7 @@ open PcsCircuit (Joins join JoinInv cellsOf OneSlot Cyclic iter)
 
 /-- `finishT`'s `slot`: `0`, `1`, `3` at `0`, `1`, `2`, row `r` at `3 + r`, a free cell none. -/
 def kSlot : Spec.Membership.Src → Option ℕ
-  | .zero => some 0
+  | .zero | .wire _ => some 0
   | .one => some 1
   | .three => some 2
   | .row r => some (3 + r)

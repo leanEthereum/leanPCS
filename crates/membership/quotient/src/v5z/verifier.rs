@@ -23,8 +23,9 @@
 //!   Y^3 [(Z'/Z_{P'})(X + v) D_v + Z_{R'}(s + 1) G]`, `G = S + C + X C`, `S_v = s + 1 + γ + next_v`,
 //!   `D_v = (α + s + 1 + γ)(α + next_v)`.
 //!
-//! The verifier checks one nonzero product (`VerifyError::Degenerate` otherwise): of the inverted `1 + w_k(s)`,
-//! `1 + ζ`, `ζ + D_u D_v`, `s + p_k` (the pins), `1 + t + s`, and of `s` and `Z'(s)`. It does not reject `s ∈ K`: soundness does
+//! The verifier checks one nonzero product (`VerifyError::Degenerate` otherwise): of the inverted `Z'(s)`,
+//! `1 + ζ`, `ζ + D_u D_v`, `s + p_k` (the pins), `1 + t + s`, so of `s` and `1 + w_k(s)`
+//! (`Z'(s) = s Π_k (1 + w_k(s))`). It does not reject `s ∈ K`: soundness does
 //! not need it, and zero knowledge counts `Pr[s ∈ K] = 2^-128` in its `ε_rev` (`docs/membership.md`).
 
 use primitives::field::{F64, F192};
@@ -152,9 +153,8 @@ pub fn reduce_with<S: Scalar>(
     let dd = du * dv;
     let (pin_points, lambda) = pins();
 
-    // One inversion: 1 + w_k (k < h), 1 + ζ, ζ + D_u D_v, s + p_k, 1 + t + s; s and Z'(s) only checked nonzero.
-    let mut denominators: Vec<S> = w[..h].iter().map(|&w| one + w).collect();
-    denominators.extend([one + zeta, zeta + dd]);
+    // One inversion: Z'(s), 1 + ζ, ζ + D_u D_v, s + p_k, 1 + t + s. Z'(s) ≠ 0 gives s ≠ 0 and 1 + w_k ≠ 0.
+    let mut denominators: Vec<S> = vec![z, one + zeta, zeta + dd];
     denominators.extend(pin_points.iter().map(|&p| s + base(p)));
     denominators.push(one + t + s);
     let mut prefix = vec![one];
@@ -162,7 +162,7 @@ pub fn reduce_with<S: Scalar>(
         prefix.push(*prefix.last().unwrap() * value);
     }
     let all = prefix[denominators.len()];
-    if !(all * s * z).is_nonzero() {
+    if !all.is_nonzero() {
         return Err(VerifyError::Degenerate);
     }
     let mut running = inverse(all);
@@ -171,14 +171,19 @@ pub fn reduce_with<S: Scalar>(
         inverses[i] = running * prefix[i];
         running = running * denominators[i];
     }
-    let p: Vec<S> = (0..h).map(|k| w[k] * inverses[k]).collect();
-    let (zeta_inverse, copy_inverse) = (inverses[h], inverses[h + 1]);
-    let pin_inverses = &inverses[h + 2..h + 2 + PUBLIC_ROWS];
-    let n_rest = (2..h).fold(inverses[1], |acc, k| acc * inverses[k]); // N'
-    let n_all = n_rest * inverses[0]; // N
+    // 1/w_k = (1 + w_k)/w_{k+1}, down from 1/w_h = 1/Z'(s); then 1/(1 + w_k) = 1/w_k + 1/w_{k+1}.
+    let mut w_inverses = vec![inverses[0]; h + 1];
+    for k in (0..h).rev() {
+        w_inverses[k] = (one + w[k]) * w_inverses[k + 1];
+    }
+    let p: Vec<S> = (0..h).map(|k| one + w_inverses[k] + w_inverses[k + 1]).collect();
+    let (zeta_inverse, copy_inverse) = (inverses[1], inverses[2]);
+    let pin_inverses = &inverses[3..3 + PUBLIC_ROWS];
+    let n_rest = w[1] * w_inverses[h]; // N'
+    let n_all = s * w_inverses[h]; // N
 
     // The witness claim: coordinate 0 at `c_0 = (t + s)/(1 + t + s)`, the top one at `t`.
-    let conic_inverse = inverses[h + 2 + PUBLIC_ROWS];
+    let conic_inverse = inverses[3 + PUBLIC_ROWS];
     let c0 = (t + s) * conic_inverse;
     let t2 = t * t;
     let witness_value = n_rest * conic_inverse * ((one + t2) * x + t2 * c + (t + t2) * sum);

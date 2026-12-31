@@ -77,7 +77,7 @@ def BreaksWith (spells : List K → (Nat → K) → Prop)
 
 /-- **The deployed index commitment is the circuit's honest one**: v5p's `Plain.Model.IndexIsDeployed` at the padded
 wiring of the circuit for OpenSSL's key and the deployed constant: leanPCS's commitment with Keccak-f[1600] of the words
-the game's setup commits (`plainIndexWords σ`, `2^25` words) is `Spec.Mldsa.Circuit.Data.indexCommitment`. -/
+the game's setup commits (`plainIndexWords σ`, `2^24` words) is `Spec.Mldsa.Circuit.Data.indexCommitment`. -/
 def IndexIsDeployed : Prop :=
   Plain.Model.IndexIsDeployed (deployedSigma ()) Spec.Mldsa.Circuit.Data.indexCommitment
 

@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from
--- `Proofs/membership/Membership/Soundness/Chals.lean`, for v5p at `2^23` rows and any circuit.
+-- `Proofs/membership/Membership/Soundness/Chals.lean`, for v5p at `2^22` rows and any circuit.
 module
 
 public import LeanPcs.Sound.Seedings
@@ -15,7 +15,7 @@ Past its checks, the plain PIOP contract's draw of the challenges (`chalsWith`) 
 state (`plainLabel`), then the state with `W`'s root (`α`, the new state's last 24 bytes), with `T`'s
 (`s`), and one wide step with the five revealed values' bytes (`t` and `r`, the rate's bytes `16 .. 40` and
 `40 .. 64`). So it makes at most `5` calls (`chalsWith_cost`: messages of `132`, `80`, `80` and `160` bytes); the
-PIOP contract at most `2^9` (`piop_cost`: the challenges, then `pcs_statement` of claims of `25`, `25`, `28`
+PIOP contract at most `2^9` (`piop_cost`: the challenges, then `pcs_statement` of claims of `24`, `24`, `27`
 coordinates); the capped frame check at most `checkCalls` (`acceptsC_cost`: 64 openings' and two
 `pcs_statement`s' calls besides); the capped experiment at most `gameCalls Q` (`experimentC_cost`).
 -/
@@ -114,7 +114,7 @@ theorem chalsWith_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
 
 /-! ## The PIOP contract's and the frame check's calls -/
 
-/-- `W`'s claim, the index's and `T`'s have `25`, `25` and `28` coordinates, so at most `834` bytes. -/
+/-- `W`'s claim, the index's and `T`'s have `24`, `24` and `27` coordinates, so at most `834` bytes. -/
 theorem claimBytesOf_facts {index : Spec.LeanPcs.Commitment} {input : Bytes} {chals : Chals} {claims : List Bytes}
     (h : claimBytesOf index input chals = some claims) : claims.length = 3 ∧ ∀ c ∈ claims, c.length ≤ 834 := by
   unfold claimBytesOf at h

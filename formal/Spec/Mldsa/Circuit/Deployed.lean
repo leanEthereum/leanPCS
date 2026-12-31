@@ -42,7 +42,7 @@ def key : ExpandedKey :=
 would be evaluated when every program importing this module starts. -/
 def deployed (_ : Unit) : Membership.Circuit × Bool := build key
 
-/-- **The circuit's padded wiring** `σ` (`paddedSigma`, `2^25` successors), on which v5p's game runs; a function of
+/-- **The circuit's padded wiring** `σ` (`paddedSigma`, `2^24` successors), on which v5p's game runs; a function of
 `()`, as `deployed`. -/
 def deployedSigma (_ : Unit) : Array Nat := paddedSigma (deployed ()).1
 

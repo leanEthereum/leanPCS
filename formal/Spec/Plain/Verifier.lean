@@ -19,8 +19,8 @@ same stream, transcript and arithmetic, stated once for both (`Spec.Membership.c
   half), at `(p₀ … p_{xb−1}, ε₀, ε₁, p_{xb} … p_{h−1}, ζ/(1 + ζ), κ)`: v5z's point without its `a = 0` coordinate.
 
 The wiring claim, the values and the checks are v5z's. The PIOP contract's function (`plainVerifyFrameAt`) reads the
-same `274`-byte input as membership's (`Spec.Membership.parseInput`). The deployment of interest has `2^23` rows
-(`plainLogRows`): `W` `2^25` words, the index `2^25`, `T` `2^28`.
+same `274`-byte input as membership's (`Spec.Membership.parseInput`). The deployment of interest has `2^22` rows
+(`plainLogRows`): `W` `2^24` words, the index `2^24`, `T` `2^27`.
 -/
 
 @[expose] public section
@@ -39,8 +39,8 @@ def plainMaxLogRows : Nat := 23
 /-- `Variant::Plain.supported`. -/
 def plainSupported (logRows : Nat) : Bool := decide (minLogRows ≤ logRows ∧ logRows ≤ plainMaxLogRows)
 
-/-- The deployment of interest: `2^23` rows (the ML-DSA-87 benchmark, `crates/mldsa/circuit`). -/
-def plainLogRows : Nat := 23
+/-- The deployment of interest: `2^22` rows (the ML-DSA-87 benchmark, `crates/mldsa/circuit`). -/
+def plainLogRows : Nat := 22
 
 /-- **`label_with(Variant::Plain, …)`**: the variant's name, the circuit's `iv` (membership's, of the index
 commitment), the proof frame's resolved claim; the seed is its chain state (`seed_with`). -/
@@ -74,7 +74,7 @@ on `plainVerifyWith` (membership's `274`-byte input). -/
 def plainVerifyFrameAt (index : Spec.LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) :=
   verifyFrameBy (fun statement stream ↦ plainVerifyWith π index statement stream logRows) index input
 
-/-- **The plain PIOP contract's function at `2^23` rows**, over `π`, at the index commitment `index`. -/
+/-- **The plain PIOP contract's function at `2^22` rows**, over `π`, at the index commitment `index`. -/
 def plainVerifyFrameWith (index : Spec.LeanPcs.Commitment) (input : Bytes) : m (Option (List Bytes)) :=
   plainVerifyFrameAt π index plainLogRows input
 

@@ -13,7 +13,7 @@ benchmark's among them) is, to the protocol, its **padded wiring** `σ` (`half::
 the statement's five words, then `0, 1, 3` (`anchorValues`). Nothing else of the circuit enters the verifier.
 
 * **`plainIndexTable`**: the index's committed table, `σ_u`'s then `σ_v`'s coefficients (`Index::new`; for a circuit
-  `c`, `(Index.of c).table` at `σ = paddedSigma c`), at `2^23` rows `2^25` words
+  `c`, `(Index.of c).table` at `σ = paddedSigma c`), at `2^22` rows `2^24` words
   (`plainIndexWords`, `plainIndexShape`).
 * **`PermOn σ`**: `σ` maps the cells into themselves, injectively.
 * **`Satisfies σ words cells`** (the relation): numbered cells holding every row's gate, every copy of `σ` and the
@@ -33,14 +33,14 @@ def plainIndexTable (logRows : Nat) (sigma : Array Nat) : Array K :=
   coefficients (logRows + 1) 0 (sigmaValues logRows sigma).1 ++
     coefficients (logRows + 1) 0 (sigmaValues logRows sigma).2
 
-/-- The index commitment's shape at `2^23` rows: `2^25` words at leanPCS's rate. -/
+/-- The index commitment's shape at `2^22` rows: `2^24` words at leanPCS's rate. -/
 def plainIndexShape : Spec.LeanPcs.Shape := ⟨plainLogRows + 2, Frame.logInvRate⟩
 
-/-- **The index's committed words** at `2^23` rows. -/
+/-- **The index's committed words** at `2^22` rows. -/
 def plainIndexWords (sigma : Array Nat) : Vector K (2 ^ plainIndexShape.n) :=
   toWords plainIndexShape.n (plainIndexTable plainLogRows sigma)
 
-/-- The cells at `2^23` rows: `2^25`. -/
+/-- The cells at `2^22` rows: `2^24`. -/
 def plainCells : Nat := 4 * 2 ^ plainLogRows
 
 /-- **`σ` is a permutation of the cells**: it maps them into themselves, injectively (decidable). -/

@@ -9,7 +9,7 @@ public import Spec.Mldsa.Circuit.Index
 # ML-DSA-87's deployed index commitment, decided
 
 `deployedIndexCheck ()`: leanPCS's commitment with Keccak-f[1600] (`Security.Contracts.keccakCommitment`) of the index
-words of the circuit for OpenSSL's key (`Spec.Plain.plainIndexWords (deployedSigma ())`, `2^25` words, as v5p's game's
+words of the circuit for OpenSSL's key (`Spec.Plain.plainIndexWords (deployedSigma ())`, `2^24` words, as v5p's game's
 setup commits them) is the deployed constant `Spec.Mldsa.Circuit.Data.indexCommitment` (generated from the Rust's
 `circuit::setup`). `Security.Mldsa.deployedIndexCheck_iff` reads it as `Security.Mldsa.IndexIsDeployed`, and
 `lake exe mldsa-soundness-check` evaluates it, as `deployedIndexCheckOf σ` on the `σ` it computes once

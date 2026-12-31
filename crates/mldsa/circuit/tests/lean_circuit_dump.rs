@@ -9,12 +9,12 @@
 //! **The data.** The expanded key (`ExpandedKey`: `t̂[i][s]` for `i < 8, s < 256`, then `Â[i][j][s]` for `i < 8,
 //! j < 7, s < 256`, in that order, each value in `[0, q)` as three big-endian bytes, in hexadecimal); OpenSSL's public
 //! key (the vector file's `pk`, in hexadecimal), which `mldsa-soundness-check` expands to the key; the rows count,
-//! the rows used, the inputs' count, the packing rows; `half::peel`'s counts on the padded wiring
+//! the rows used, the inputs' count, the packing rows, the wires' count; `half::peel`'s counts on the padded wiring
 //! (`HalfCircuit::of`); and four digests: of the rows, the inputs, the wiring and the padded wiring, each as
 //! `Spec.Membership.sigmaDigest` (the Keccak-256 of the Keccak-256 digests of runs of `2^12` items, each item's words
 //! four little-endian bytes): a row is three words, its sources `X, Y, C` coded as [`src_code`] (`0, 1, 2` the
-//! constants `0, 1, 3`, `3 + r` row `r`, `2^32 − 1` a free cell), an input one word (its row), a cell one word (its
-//! successor).
+//! constants `0, 1, 3`, `3 + r` row `r`, `3 + rows + i` wire `i`, `2^32 − 1` a free cell), an input one word (its
+//! row), a cell one word (its successor).
 //!
 //! `mldsa_circuit_data_is_current` fails when a checked-in file differs from what this writes; `LEAN_WRITE=1` writes
 //! them.
@@ -42,7 +42,7 @@ public import Spec.Mldsa.Circuit.Verify
 Written by `crates/mldsa/circuit/tests/lean_circuit_dump.rs` (`LEAN_WRITE=1`; checked by
 `mldsa_circuit_data_is_current`): OpenSSL 3.6.2's ML-DSA-87 key expanded (`ExpandedKey::of`,
 `crates/mldsa/circuit/tests/vectors/openssl_mldsa87.txt`), its public key (`pkHex`, which `mldsa-soundness-check`
-expands to the key), and what the Rust's circuit for it is (`circuit::build`, `2^23` rows): its counts, `half::peel`'s
+expands to the key), and what the Rust's circuit for it is (`circuit::build`, `2^22` rows): its counts, `half::peel`'s
 counts on its padded wiring, and the digests of its rows, inputs, wiring and padded wiring, which
 `lake exe mldsa-circuit-check` checks the Lean's `build key` against (`Test/MldsaCircuit.lean` says how they are
 computed).
@@ -64,7 +64,7 @@ public import Spec.Membership.Index
 
 Written by `crates/mldsa/circuit/tests/lean_circuit_dump.rs` (`LEAN_WRITE=1`; checked by
 `mldsa_circuit_data_is_current`): the commitment of the wiring table of the circuit for OpenSSL's key
-(`circuit::setup`, `2^23` rows, `2^25` words), its 40-byte root, a constant of the PIOP contract's code.
+(`circuit::setup`, `2^22` rows, `2^24` words), its 40-byte root, a constant of the PIOP contract's code.
 `lake exe mldsa-soundness-check` checks it is leanPCS's commitment with Keccak-f[1600] of the Lean's index words
 (`Security.Mldsa.deployedIndexCheck`).
 -/
@@ -81,13 +81,15 @@ fn bytes(b: &[u8]) -> String {
     format!("[{}]", items.join(", "))
 }
 
-/// A source as one word: the constants `0, 1, 3` as `0, 1, 2`, row `r` as `3 + r`, a free cell as `2^32 − 1`.
-fn src_code(s: Src) -> u32 {
+/// A source as one word: the constants `0, 1, 3` as `0, 1, 2`, row `r` as `3 + r`, wire `i` as `3 + rows + i`, a free
+/// cell as `2^32 − 1`.
+fn src_code(s: Src, rows: usize) -> u32 {
     match s {
         Src::Zero => 0,
         Src::One => 1,
         Src::Three => 2,
         Src::Row(r) => 3 + r,
+        Src::Wire(i) => 3 + rows as u32 + i,
         Src::Free => u32::MAX,
     }
 }
@@ -133,11 +135,15 @@ fn render() -> (String, String) {
         inputs,
         sigma,
         packing,
+        wires,
     } = &circuit;
     let half = HalfCircuit::of(&circuit);
     let p = peel(&half.sigma);
     assert!(p.complete(), "the pole condition");
-    let row_words: Vec<u32> = rows.iter().flat_map(|r| [r.x, r.y, r.c].map(src_code)).collect();
+    let row_words: Vec<u32> = rows
+        .iter()
+        .flat_map(|r| [r.x, r.y, r.c].map(|s| src_code(s, rows.len())))
+        .collect();
     let mut out = String::new();
     out += HEADER;
     let t_hat = values_hex(key.t_hat.iter().flatten().copied());
@@ -168,6 +174,7 @@ fn render() -> (String, String) {
     out += &nat("inputs", "The input rows (bits).", inputs.len());
     out += &nat("packingStart", "The first packing row.", packing.0);
     out += &nat("packingLen", "The packing rows.", packing.1);
+    out += &nat("wires", "The wires (values that no row outputs).", *wires);
     out += &nat("peelTerms", "`half::peel`'s terms on the padded wiring.", p.terms);
     out += &nat("peelResolved", "`half::peel`'s resolved terms.", p.resolved);
     out += &nat(

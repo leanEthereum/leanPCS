@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from
--- `Proofs/membership/Membership/Soundness/Games.lean`, for v5p at `2^23` rows and any circuit.
+-- `Proofs/membership/Membership/Soundness/Games.lean`, for v5p at `2^22` rows and any circuit.
 module
 
 public import Plain.Soundness.End
@@ -128,14 +128,14 @@ theorem Pr_capped (adversary : Security.Membership.Adversary) (E : TraceOutcome 
 
 /-! ## The capped experiment's calls -/
 
-/-- leanPCS's commitment at the index's `2^25` words makes `setupCalls` calls. -/
-theorem commitCost_index : LeanPcs.Zk.Masked.Calls.commitCost plainIndexShape = setupCalls := by
-  decide +kernel
+/-- leanPCS's commitment at the index's `2^24` words makes `setupCalls` calls. -/
+theorem commitCost_index : LeanPcs.Zk.Masked.Calls.commitCost plainIndexShape = setupCalls :=
+  Membership.Soundness.commitCost_index
 
-/-- leanPCS's opening at the index's `2^25` words makes at most `indexOpenCalls` calls. -/
+/-- leanPCS's opening at the index's `2^24` words makes at most `indexOpenCalls` calls. -/
 theorem openCost_index :
-    LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries plainIndexShape = indexOpenCalls := by
-  decide +kernel
+    LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries plainIndexShape = indexOpenCalls :=
+  Membership.Soundness.openCost_index
 
 /-- The capped setup costs at most `setupCalls`. -/
 theorem setupC_cost : (setupC sigma).QueryCostAtMost Rpm.permutationCallCost setupCalls :=

@@ -58,8 +58,8 @@ the rest at 4 tokens a byte whatever its value: a proof is elided from the signa
 execution, plus `PCS_GAS = 5,000` (EIP-8288's `dependency_proof_gas`, flat a frame); the floor `64 · len(data) + 5,000`
 (EIP-7976); **the larger is paid**. The 21,000 base and the per-transaction and per-frame costs are left out. Every
 figure assumes EIP-8563 as in its PR 12961 (`KECCAKF1600` at `0x21`, 60 gas: provisional). Slow-Prover/Low-Gas's frame
-is floor-bound (its bytes set the price). Membership's, ML-DSA-87's and Fast-Prover/High-Gas's pay their standard gas,
-above their floor, which depends on the zero bytes of the claim (the PIOP's address and the public input or message: 12
+is floor-bound (its bytes set the price), and so are membership's and ML-DSA-87's. Fast-Prover/High-Gas's pays its
+standard gas, above its floor, which depends on the zero bytes of the claim (the PIOP's address and the public input: 12
 gas each); the figures take an address of 20 nonzero bytes. The figures and the margins: `AGENTS.md`, "Numbers";
 measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
 

@@ -7,7 +7,7 @@ public import Spec.Mldsa.Circuit.Index
 # ML-DSA-87's PIOP contract's function
 
 The plain PIOP contract for the circuit built for OpenSSL's key (`evm::v5z::contract_with(Variant::Plain, …)` at the
-commitment `circuit::setup` returns, `crates/mldsa/circuit`): v5p's verifier at `2^23` rows (`Spec.Plain`) over
+commitment `circuit::setup` returns, `crates/mldsa/circuit`): v5p's verifier at `2^22` rows (`Spec.Plain`) over
 Keccak-f[1600], at the deployed index commitment (`Spec.Mldsa.Circuit.Data.indexCommitment`, generated), returning
 `pcs_statement` of its three claims. As membership's `Spec.Membership.verifyFrame`.
 -/

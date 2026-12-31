@@ -64,7 +64,7 @@ def valE (w : ℕ → E) : Src → E
   | .one => 1
   | .three => ofK three
   | .row r => w (4 * r + 3)
-  | .free => 0
+  | .wire _ | .free => 0
 
 /-- The anchors of the constants read them as `C`. -/
 theorem anchor_c (k : ℕ) (hk : 5 ≤ k) (hk' : k < 8) :
@@ -99,7 +99,7 @@ theorem read_cell {w : ℕ → E} (hc : CopiesIdx w) (hp : PinsC w) {c : ℕ} (h
     (hrow : ∀ r', src = .row r' → r' < 2 ^ 22) : w c = valE w src := by
   cases src with
   | free => exact absurd rfl hfree
-  | zero =>
+  | zero | wire _ =>
     rw [copies_slot hc hcl (by norm_num) hsrc (anchor_c 5 (by norm_num) (by norm_num))]
     exact hp.1
   | one =>

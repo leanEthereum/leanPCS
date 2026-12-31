@@ -679,7 +679,7 @@ theorem v5cRow_reads (r : ℕ) :
 theorem key_below {N a : ℕ} (hN : qr.2.rows.size + 315 ≤ N) {s : Src} (hs : RowBelow (qr.2.rows.size + 315) s)
     (h : kSlot s = some a) : a < N + 3 := by
   cases s with
-  | zero => cases h; omega
+  | zero | wire _ => cases h; omega
   | one => cases h; omega
   | three => cases h; omega
   | free => cases h

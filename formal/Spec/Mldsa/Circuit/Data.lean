@@ -8,7 +8,7 @@ public import Spec.Mldsa.Circuit.Verify
 Written by `crates/mldsa/circuit/tests/lean_circuit_dump.rs` (`LEAN_WRITE=1`; checked by
 `mldsa_circuit_data_is_current`): OpenSSL 3.6.2's ML-DSA-87 key expanded (`ExpandedKey::of`,
 `crates/mldsa/circuit/tests/vectors/openssl_mldsa87.txt`), its public key (`pkHex`, which `mldsa-soundness-check`
-expands to the key), and what the Rust's circuit for it is (`circuit::build`, `2^23` rows): its counts, `half::peel`'s
+expands to the key), and what the Rust's circuit for it is (`circuit::build`, `2^22` rows): its counts, `half::peel`'s
 counts on its padded wiring, and the digests of its rows, inputs, wiring and padded wiring, which
 `lake exe mldsa-circuit-check` checks the Lean's `build key` against (`Test/MldsaCircuit.lean` says how they are
 computed).
@@ -1064,47 +1064,50 @@ def pkHex : String :=
   9ca947c39dfc82d98eb1caa4a9cbe885f786fa86e55be062222f8ba90a974073326b31212aece0a34a60"
 
 /-- The circuit's rows, as a power of two. -/
-def logRows : Nat := 23
+def logRows : Nat := 22
 
 /-- The circuit's rows. -/
-def rows : Nat := 8388608
+def rows : Nat := 4194304
 
 /-- The rows the circuit uses (`used_rows`). -/
-def usedRows : Nat := 5201163
+def usedRows : Nat := 4041744
 
 /-- The input rows (bits). -/
-def inputs : Nat := 928704
+def inputs : Nat := 146136
 
 /-- The first packing row. -/
-def packingStart : Nat := 5200848
+def packingStart : Nat := 4041429
 
 /-- The packing rows. -/
 def packingLen : Nat := 315
 
+/-- The wires (values that no row outputs). -/
+def wires : Nat := 595063
+
 /-- `half::peel`'s terms on the padded wiring. -/
-def peelTerms : Nat := 8388616
+def peelTerms : Nat := 4194312
 
 /-- `half::peel`'s resolved terms. -/
-def peelResolved : Nat := 8388616
+def peelResolved : Nat := 4194312
 
 /-- `half::peel`'s terms resolved at a double pole. -/
-def peelDoubles : Nat := 3187453
+def peelDoubles : Nat := 185336
 
 /-- The rows' digest. -/
 def rowsDigest : String :=
-  "1645a1d8589da9303eb1fef457345da820e65f4241ca0a5bb3de58bcb7b7dd9f"
+  "4879f59abe7421bf5eafba9e2fc87c22677e658d4d8b0fffd93dfb7fcdef8ee4"
 
 /-- The inputs' digest. -/
 def inputsDigest : String :=
-  "b38fdb78a8304e7f1c747b2c5e511966b4b449917df1dd0c4eb14a055ef95d87"
+  "edcc579b0c5f4bb1d0312058655267d906eac1d5320735fd79fd5987e58f790b"
 
 /-- The wiring's digest. -/
 def sigmaDigest : String :=
-  "53fb7fb2d986311a9158d1b58cf8517a5a5a1379e1ab5bebcfba5313f2055a3b"
+  "2f7236dea49078414dfc1bfc1f94f10ba8c0eb55de304cb58be367b9164ecce3"
 
 /-- The padded wiring's digest. -/
 def paddedSigmaDigest : String :=
-  "93ebc587a3c826760608482c799aa8e92a52c21389dc4ee765f998b2a5723bb0"
+  "1e0a303371cda44c8e34ffefa8bd3338cd601e5676f75c796e653d889df31f52"
 
 end Spec.Mldsa.Circuit.Data
 

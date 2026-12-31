@@ -35,7 +35,7 @@ def finishT (logRows : Nat) (public_ : List (List Src)) (b : Builder) : Circuit 
       ⟨.zero, (if c = .one ∨ c = .three then c else .zero), c⟩
     else if n - randomRows ≤ r.val then (RandomShape.of (n - 1 - r.val)).row
     else b.rows.getD r.val idle
-  ⟨logRows, b.rows.size, rows, b.inputs, wiring logRows rows, (start, b.rows.size - start)⟩
+  ⟨logRows, b.rows.size, rows, b.inputs, wiring logRows rows, (start, b.rows.size - start), 0⟩
 
 /-- The membership circuit closed by `finishT`. -/
 def membershipT (logRows : Nat) : Circuit :=

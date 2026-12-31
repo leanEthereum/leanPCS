@@ -177,6 +177,7 @@ theorem slot_val (ins : List Bool) (padding : Array K) {d a : ℕ} (hd : d < 4 *
     | zero => obtain rfl := Option.some.inj h; rw [readK_zero, slotV_zero]
     | one => obtain rfl := Option.some.inj h; rw [readK_one, slotV_one]
     | three => obtain rfl := Option.some.inj h; rw [readK_three, slotV_two]
+    | wire _ => obtain rfl := Option.some.inj h; rw [slotV_zero]; rfl
     | free => cases h
     | row r' =>
       obtain rfl := Option.some.inj h

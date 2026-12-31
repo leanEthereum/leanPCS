@@ -15,7 +15,7 @@ index commitment is the games' honest one (`modelIsDeployed`).
 
 The proof: the entry's checks are the verifier's (`entryOk_iff`: the length, the lengths `32, 40`, a zero
 `piop_key`); the graph's leaves hold the verifier's transcript (`leafOK`); the node it requires nonzero holds the
-denominators' product times `s Z'(s)` (`checkId_spec`), which vanishes exactly where `claimsAt` rejects
+denominators' product (`checkId_spec`), which vanishes exactly where `claimsAt` rejects
 (`claimsAt_eq`); otherwise the claims' nodes hold the verifier's claims (`reduceIds_spec`) and the contract packs
 them, with the roots it copies from the calldata (or holds as constants, for the index), into the claims' bytes
 (`claimBytes_eq`), whose `pcs_statement` it returns.
@@ -73,12 +73,12 @@ theorem entryOk_iff (d : Bytes) : entryOk Data.graph d = true ↔
 /-- The deployed graph's run: the entry, the value required nonzero, the statement of the claims it packs. -/
 theorem contract_eq (d : Bytes) : Spec.Membership.contract d =
     if entryOk Data.graph d = true then
-      if W d 154 = 0 then none
+      if W d 108 = 0 then none
       else some (Frame.h40 Frame.statementTag (Frame.statementInput
         (Data.graph.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals Data.graph d) c))))
     else none := by
   have hz : Data.graph.zero = [] := rfl
-  have hn : Data.graph.nonzero = [154] := rfl
+  have hn : Data.graph.nonzero = [108] := rfl
   have hg : Data.graph.given = (0, 0) := rfl
   unfold Spec.Membership.contract Evm.run runWith
   by_cases he : entryOk Data.graph d = true
@@ -86,9 +86,9 @@ theorem contract_eq (d : Bytes) : Spec.Membership.contract d =
       Bool.and_true, Bool.false_or]
     simp only [Id.run_bind]
     have hv : (evalWith keccakPerm Data.graph d).run = vals Data.graph d := rfl
-    have hw' : wordAt (vals Data.graph d) 154 = W d 154 := (W_def _ _).symm
+    have hw' : wordAt (vals Data.graph d) 108 = W d 108 := (W_def _ _).symm
     rw [hv, hw']
-    by_cases hw : W d 154 = 0
+    by_cases hw : W d 108 = 0
     · simp [hw]
     · simp [hw, bytesAt, Frame.statementInput]
       rfl
@@ -260,11 +260,11 @@ theorem contract_eq_verifyFrame (d : Bytes) : Spec.Membership.contract d = verif
   simp only [h, and_self, ↓reduceIte]
   obtain ⟨hlen, h2, -⟩ := h
   have hI := leafOK hlen h2
-  have hcheck : checkId = some 154 := by
+  have hcheck : checkId = some 108 := by
     obtain ⟨c, hc, e⟩ := Option.map_eq_some_iff.mp checkId_eq
-    rw [hc, List.singleton_inj.mp (e.trans (rfl : Data.graph.nonzero = [154]))]
-  have hchk : V d 154 = checkVal (leafVals d) := checkId_spec (data := d) _ hI 154 hcheck
-  have h156 : W d 154 = ofE (V d 154) := ofE_V replayable d (by decide +kernel)
+    rw [hc, List.singleton_inj.mp (e.trans (rfl : Data.graph.nonzero = [108]))]
+  have hchk : V d 108 = checkVal (leafVals d) := checkId_spec (data := d) _ hI 108 hcheck
+  have h156 : W d 108 = ofE (V d 108) := ofE_V replayable d (by decide +kernel)
   simp only [claimsAt_eq, h156, hchk, ofE_zero_iff]
   by_cases hz : checkVal (leafVals d) = 0
   · simp only [hz, ↓reduceIte, Option.map_none]

@@ -10,7 +10,9 @@
 //! as its decomposition `(r1, r0)` (bits, the unique one: `r1 ∈ [0, 16)`, `r0 ∈ (−γ2, γ2]`, or `[−γ2, γ2]` when
 //! `r1 = 0`), from which UseHint makes `w'1`, hashed. The arithmetic checks `NTT(w) ≡ Â∘NTT(z) − NTT(c)∘t̂ (mod q)`
 //! slot by slot: three NTTs of exponent integers with lazy reduction (each product `ζ·b` reduced to `t ∈ [0, 2^23)`
-//! with its quotient's bits, the sums left to grow), then a congruence a slot.
+//! by a congruence of small coefficients, [`Gb::scale_reduce`], the sums left to grow), then a congruence a slot.
+
+use std::sync::LazyLock;
 
 use primitives::field::F64;
 use quotient::circuit::{Circuit, Gates, PUBLIC_WORDS, Src, input_bits, public_words};
@@ -25,8 +27,8 @@ use crate::mldsa::{
     sample_in_ball_bytes, verify_mu, zetas,
 };
 
-/// The circuit's rows: `2^23`.
-pub const LOG_ROWS: usize = 23;
+/// The circuit's rows: `2^22`.
+pub const LOG_ROWS: usize = 22;
 /// The tag of the frame's message `h40("mldsa87-msg", μ)`.
 pub const MSG_TAG: &[u8] = b"mldsa87-msg";
 
@@ -67,6 +69,25 @@ pub fn statement(mu: &[u8; 64], piop: [u8; KEY_BYTES]) -> Statement {
     }
 }
 
+/// Each twiddle `ζ_m ≡ a / b (mod q)` for [`Gb::scale_reduce`]: of `1 ≤ b ≤ ⌊√q⌋`, `a` centred, the least
+/// `(max(|a|, b), b, a)` (by Dirichlet's approximation theorem some such `b` has `|a| < √q`).
+pub(crate) fn fractions() -> &'static [(i64, i64); N] {
+    static FRACTIONS: LazyLock<[(i64, i64); N]> = LazyLock::new(|| {
+        std::array::from_fn(|m| {
+            (1..=Q.isqrt())
+                .map(|b| {
+                    let a = (b * zetas()[m]).rem_euclid(Q);
+                    let a = if a > Q / 2 { a - Q } else { a };
+                    (a.abs().max(b), b, a)
+                })
+                .min()
+                .map(|(_, b, a)| (a, b))
+                .expect("a fraction")
+        })
+    });
+    &FRACTIONS
+}
+
 /// The forward NTT (FIPS 204, Algorithm 41) on exponent integers, lazily reduced: `t = ζ·b` reduced, `b ← a + 2q − t`,
 /// `a ← a + t`.
 fn ntt(g: &mut Gb, mut a: Vec<Int>, zetas: &[i64; N]) -> Vec<Int> {
@@ -75,8 +96,7 @@ fn ntt(g: &mut Gb, mut a: Vec<Int>, zetas: &[i64; N]) -> Vec<Int> {
         for start in (0..N).step_by(2 * len) {
             m += 1;
             for j in start..start + len {
-                let product = g.scale(&a[j + len], zetas[m] as u64);
-                let t = g.reduce(&product, Q128, 23);
+                let t = g.scale_reduce(&a[j + len], zetas[m], fractions()[m], Q128, 23);
                 a[j + len] = g.sub_lazy(&a[j], &t, 2 * Q128);
                 a[j] = g.add(&a[j], &t);
             }
@@ -286,7 +306,7 @@ pub struct Built {
 pub fn build(key: &ExpandedKey, w: &Witness) -> Built {
     let (mut g, public) = run(key, w, true);
     let circuit = g.finish(LOG_ROWS, &public);
-    let cells = crate::gadgets::cells(&circuit, g.vals);
+    let cells = crate::gadgets::cells(&circuit, g.vals, g.wires);
     Built {
         circuit,
         cells,
@@ -297,7 +317,7 @@ pub fn build(key: &ExpandedKey, w: &Witness) -> Built {
 /// Every cell's value for a witness, on the circuit [`build`] made for its key.
 pub fn witness_cells(circuit: &Circuit, key: &ExpandedKey, w: &Witness) -> Vec<F64> {
     let (g, _) = run(key, w, false);
-    crate::gadgets::cells(circuit, g.vals)
+    crate::gadgets::cells(circuit, g.vals, g.wires)
 }
 
 /// What the prover and the contract are built from, once a key: the circuit's half-domain form, its index (the wiring,

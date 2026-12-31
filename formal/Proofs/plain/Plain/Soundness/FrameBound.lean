@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from
--- `Proofs/membership/Membership/Soundness/FrameBound.lean`, for v5p at `2^23` rows and any circuit.
+-- `Proofs/membership/Membership/Soundness/FrameBound.lean`, for v5p at `2^22` rows and any circuit.
 module
 
 public import Plain.Soundness.Runs

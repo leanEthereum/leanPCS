@@ -178,7 +178,7 @@ theorem spec_notG (a : Src) (b : Builder) :
   | one => exact Spec.pure fun val hv => by rw [hv.1, hv.2.1, CharTwo.add_self_eq_zero]
   | three => exact (spec_row _ _ _ b).mono fun o b' _ h val hv => by rw [h val hv, hv.1, hv.2.1]; ring
   | row r => exact (spec_row _ _ _ b).mono fun o b' _ h val hv => by rw [h val hv, hv.1, hv.2.1]; ring
-  | free => exact (spec_row _ _ _ b).mono fun o b' _ h val hv => by rw [h val hv, hv.1, hv.2.1]; ring
+  | wire _ | free => exact (spec_row _ _ _ b).mono fun o b' _ h val hv => by rw [h val hv, hv.1, hv.2.1]; ring
 
 /-- **XOR** (`Gates::xor`): `a + c`, its constant folding included. -/
 theorem spec_xor (a c : Src) (b : Builder) :

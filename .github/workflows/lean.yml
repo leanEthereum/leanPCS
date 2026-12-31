@@ -1,0 +1,109 @@
+name: Lean
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push cancels a pull request's run, never main's, whose runs save the caches. Each push to main has a group of
+# its own, so it neither waits for nor replaces another push's run; cancel one by hand to save runners.
+concurrency:
+  group: lean-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Pin the ISA, so a cached build (its proc macros included) runs on any runner.
+env:
+  RUSTFLAGS: -C target-cpu=haswell
+  # A Lean `panic!` aborts the process instead of printing and continuing with a default value,
+  # so a panic in elaboration, `#eval` or a compiled test fails its job.
+  LEAN_ABORT_ON_PANIC: "1"
+
+jobs:
+  statement:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Restore the Lake build
+        id: lake-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            formal/Spec/.lake
+            formal/Security/.lake
+          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Spec/lean-toolchain', 'formal/Spec/lake-manifest.json', 'formal/Spec/lakefile.toml', 'formal/Security/lean-toolchain', 'formal/Security/lake-manifest.json', 'formal/Security/lakefile.toml') }}-${{ hashFiles('formal/Spec/**/*.lean', 'formal/Security/**/*.lean') }}
+          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Spec/lean-toolchain', 'formal/Spec/lake-manifest.json', 'formal/Spec/lakefile.toml', 'formal/Security/lean-toolchain', 'formal/Security/lake-manifest.json', 'formal/Security/lakefile.toml') }}-
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
+        with:
+          lake-package-directory: formal/Spec
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+      - name: Build and check (check-all.sh statement)
+        working-directory: formal
+        run: ./check-all.sh statement
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            formal/Spec/.lake
+            formal/Security/.lake
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
+
+  formalization:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Restore the Lake build
+        id: lake-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            formal/Spec/.lake
+            formal/Security/.lake
+            formal/Proofs/*/.lake
+            formal/.packages/*
+            !formal/.packages/mathlib
+          key: lake-formalization-${{ runner.os }}-${{ hashFiles('formal/**/lean-toolchain', 'formal/**/lake-manifest.json', 'formal/**/lakefile.toml') }}-${{ hashFiles('formal/**/*.lean') }}
+          restore-keys: lake-formalization-${{ runner.os }}-${{ hashFiles('formal/**/lean-toolchain', 'formal/**/lake-manifest.json', 'formal/**/lakefile.toml') }}-
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
+        with:
+          lake-package-directory: formal/Proofs/all
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: auto
+      - name: Add swap
+        run: |
+          dir=/mnt; [ -d /mnt ] || dir=/
+          sudo fallocate -l 16G "$dir/swapfile.lean"
+          sudo chmod 600 "$dir/swapfile.lean"
+          sudo mkswap "$dir/swapfile.lean"
+          sudo swapon "$dir/swapfile.lean"
+          free -g
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build and check (check-all.sh proofs vectors)
+        working-directory: formal
+        run: ./check-all.sh proofs vectors
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            formal/Spec/.lake
+            formal/Security/.lake
+            formal/Proofs/*/.lake
+            formal/.packages/*
+            !formal/.packages/mathlib
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}

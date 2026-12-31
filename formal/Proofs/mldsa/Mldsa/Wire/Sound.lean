@@ -41,8 +41,8 @@ def packedWord (val : Src → K) (bits : List Src) : K :=
 
 /-! ## Reading the check -/
 
-/-- The cells: `4 · 2^23`. -/
-theorem cellCount_eq : cellCount = 4 * 2 ^ 23 := rfl
+/-- The cells: `4 · 2^22`. -/
+theorem cellCount_eq : cellCount = 4 * 2 ^ 22 := rfl
 
 /-- `allBelow n p`: `p i` for every `i < n`. -/
 theorem allBelow_true {n : ℕ} {p : ℕ → Bool} (h : allBelow n p = true) : ∀ i < n, p i = true := by
@@ -94,7 +94,7 @@ theorem same_cells {R : Array ℕ} {cells : ℕ → K} (hR : ∀ c < cellCount, 
 theorem gate_eq {sigma : Array ℕ} {words : List K} {cells : ℕ → K} (hs : Spec.Plain.Satisfies sigma words cells)
     {r : ℕ} (hr : 4 * r + 3 < cellCount) :
     cells (4 * r + 3) = gateK (cells (4 * r)) (cells (4 * r + 1)) (cells (4 * r + 2)) := by
-  exact eq_of_add_eq_zero (hs.1 r (by rw [cellCount_eq] at hr; exact (by omega : r < 2 ^ 23)))
+  exact eq_of_add_eq_zero (hs.1 r (by rw [cellCount_eq] at hr; exact (by omega : r < 2 ^ 22)))
 
 /-- **The anchors' constants**: anchor `5` is `(0, 0, 0)` pinned at `0`, so its cells (one value, `anchorsOk`) are
 `z` with `z + z + z² = 0`, `z = 0`; anchors `6`, `7` then read `0, 0` and are pinned at `1`, `3`: their `C` cells
@@ -128,19 +128,19 @@ theorem anchor_consts {sigma R : Array ℕ} {words : List K} {cells : ℕ → K}
   · linear_combination -g7
 
 /-- A source's reference cell, a cell, holds its value, given the anchors' constants. -/
-theorem refCell_val {cells : ℕ → K} (hk : cells 22 = 0 ∧ cells 26 = 1 ∧ cells 30 = three) {s : Src}
-    (hb : refCell s < cellCount) : cells (refCell s) = valOf cells s := by
+theorem refCell_val {wires : Array ℕ} {cells : ℕ → K} (hk : cells 22 = 0 ∧ cells 26 = 1 ∧ cells 30 = three) {s : Src}
+    (hb : refCell wires s < cellCount) : cells (refCell wires s) = valOfWith wires cells s := by
   cases s with
   | zero => exact hk.1
   | one => exact hk.2.1
   | three => exact hk.2.2
-  | row r => rfl
+  | row r | wire _ => rfl
   | free => exact absurd hb (lt_irrefl _)
 
 /-- A cell on a source's representative holds the source's value (`refCell`), given the anchors' constants. -/
-theorem read_val {R : Array ℕ} {cells : ℕ → K} (hR : ∀ c < cellCount, cells (R.getD c 0) = cells c)
-    (hk : cells 22 = 0 ∧ cells 26 = 1 ∧ cells 30 = three) {a : ℕ} {s : Src} (h : same R a (refCell s) = true) :
-    cells a = valOf cells s := by
+theorem read_val {wires R : Array ℕ} {cells : ℕ → K} (hR : ∀ c < cellCount, cells (R.getD c 0) = cells c)
+    (hk : cells 22 = 0 ∧ cells 26 = 1 ∧ cells 30 = three) {a : ℕ} {s : Src} (h : same R a (refCell wires s) = true) :
+    cells a = valOfWith wires cells s := by
   obtain ⟨e, _, hb⟩ := same_cells hR h
   rw [e, refCell_val hk hb]
 
@@ -170,14 +170,14 @@ Horner steps (`packOk`) give `Σ_{j < 64} val(pub[k][j]) g^j`. -/
 theorem packed_word {sigma R : Array ℕ} {words : List K} {cells : ℕ → K} {g : Gb} {pub : List (List Src)}
     (hs : Spec.Plain.Satisfies sigma words cells) (hR : ∀ c < cellCount, cells (R.getD c 0) = cells c)
     (hk : cells 22 = 0 ∧ cells 26 = 1 ∧ cells 30 = three) (hp : packOk R g pub = true) (k : ℕ)
-    (hk5 : k < publicWords) : packedWord (valOf cells) (pub.getD k []) = words.getD k 0 := by
+    (hk5 : k < publicWords) : packedWord (valOfWith g.wires cells) (pub.getD k []) = words.getD k 0 := by
   have h := allBelow_true hp k hk5
   simp only [Bool.and_eq_true] at h
   obtain ⟨⟨⟨hx, hy⟩, hc⟩, hrows⟩ := h
   have hrow := allBelow_true hrows
   set w := pub.getD k []
   set a : ℕ → K := fun j => cells (4 * packRow g k j + 3)
-  set b : ℕ → K := fun j => valOf cells (w.getD j .zero)
+  set b : ℕ → K := fun j => valOfWith g.wires cells (w.getD j .zero)
   have step : ∀ j < 63, a j = b (62 - j) +
       (if j = 0 then b 63 else a (j - 1)) + three * (if j = 0 then b 63 else a (j - 1)) := by
     intro j hj
@@ -217,12 +217,12 @@ theorem packed_word {sigma R : Array ℕ} {words : List K} {cells : ℕ → K} {
 /-! ## The end statements -/
 
 /-- **From satisfying cells to a satisfying valuation**: when `wireCheck σ g pub` holds, cells satisfying v5p's
-relation on `σ` at `words` give the valuation `valOf cells` (row `r` its `V` cell `cells (4 r + 3)`, the constants
-themselves), which satisfies `g`, and whose packed public words are `words`. -/
+relation on `σ` at `words` give the valuation `valOfWith g.wires cells` (a row its `V`, a wire its first read,
+constants themselves), which satisfies `g`, and whose packed public words are `words`. -/
 theorem wire_sound {sigma : Array ℕ} {g : Gb} {pub : List (List Src)} {words : List K} {cells : ℕ → K}
     (h : wireCheck sigma g pub = true) (hs : Spec.Plain.Satisfies sigma words cells) :
-    Mldsa.Link.GSat (valOf cells) g ∧
-      ∀ k < publicWords, packedWord (valOf cells) (pub.getD k []) = words.getD k 0 := by
+    Mldsa.Link.GSat (valOfWith g.wires cells) g ∧
+      ∀ k < publicWords, packedWord (valOfWith g.wires cells) (pub.getD k []) = words.getD k 0 := by
   unfold wireCheck at h
   generalize cycleCert sigma = cert at h
   obtain ⟨R, D⟩ := cert
@@ -234,8 +234,8 @@ theorem wire_sound {sigma : Array ℕ} {g : Gb} {pub : List (List Src)} {words :
   · have h := allBelow_true hrows i hi
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨⟨⟨hx, hy⟩, hc⟩, hv⟩ := h
-    show cells (4 * (publicRows + i) + 3) = gateK (valOf cells (g.rows.getD i idle).x)
-      (valOf cells (g.rows.getD i idle).y) (valOf cells (g.rows.getD i idle).c)
+    show cells (4 * (publicRows + i) + 3) = gateK (valOfWith g.wires cells (g.rows.getD i idle).x)
+      (valOfWith g.wires cells (g.rows.getD i idle).y) (valOfWith g.wires cells (g.rows.getD i idle).c)
     rw [gate_eq hs hv, read_val hR hk hx, read_val hR hk hy, read_val hR hk hc]
   · unfold equalOk at hequal
     have h := Array.all_eq_true_iff_forall_mem.mp hequal p hp
@@ -251,6 +251,7 @@ theorem deployed_sound {words : List K} {cells : ℕ → K} (h : deployedWireChe
       ∀ k < publicWords, packedWord (valOf cells) ((deployedRun ()).1.getD k []) = words.getD k 0 := by
   rw [deployedSigma, deployed_eq] at hs
   unfold deployedWireCheck at h
+  rw [show valOf cells = valOfWith (deployedRun ()).2.wires cells by unfold valOf deployedRun; rfl]
   generalize deployedRun () = x at h hs ⊢
   obtain ⟨pub, g⟩ := x
   exact wire_sound h hs

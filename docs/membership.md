@@ -6,7 +6,7 @@ A prover knows a leaf `x` and a depth-32 SHAKE256-320 Merkle path to a public `r
 The proof is a leanPCS proof frame ([`frame.md`](frame.md)) whose PIOP contract runs the protocol below (deployed as
 v5g: transcript `membership-v5g` on the PIOPs' one chain, `evm_link::chain`) and returns `pcs_statement` of three PCS
 claims. The openings are leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and
-from random padding rows. Figures: `AGENTS.md`, "Numbers" (314 B, 25,567 gas). Code: `crates/membership/quotient`
+from random padding rows. Figures: `AGENTS.md`, "Numbers" (314 B, 25,096 gas). Code: `crates/membership/quotient`
 (module `v5z`, the domain `half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
 
 Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 2^192`. `n = 2^24` cells, `n' = n/2`.
@@ -322,7 +322,7 @@ honest proof charged once, at its own draw (one proof, a proof after calls; [`fo
 ## 7. The contract
 
 `crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
-graph to straight-line code (6,121 B). The transcript's chain runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge` with
+graph to straight-line code (5,530 B). The transcript's chain runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge` with
 the chain's domain byte: the name and the IV constants of the code, the stream absorbed from calldata, the first block
 copied into a 200-byte state, later blocks XORed in, the padding a constant; the chain's state, the first 40 bytes,
 stays there from one step to the next; `r` read from the last step's rate, which no later hash overwrites: 5

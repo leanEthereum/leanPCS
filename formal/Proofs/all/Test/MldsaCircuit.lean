@@ -14,8 +14,8 @@ used, inputs and packing, and the digests of its rows, its inputs, its wiring an
 (`Spec.Membership.paddedSigma`, `HalfCircuit::of`); then it checks the Rust's value-free assertions (`build`'s flag),
 the pole condition and `peel`'s counts against the Rust's. Each digest is the
 Keccak-256 of the Keccak-256 digests of runs of `2^12` items, an item's words four little-endian bytes (a row: its
-sources coded `0, 1, 2` for the constants `0, 1, 3`, `3 + r` for row `r`, `2^32 − 1` for a free cell). It exits `0`
-exactly when every check holds.
+sources coded `0, 1, 2` for the constants `0, 1, 3`, `3 + r` for row `r`, `3 + rows + i` for wire `i`,
+`2^32 − 1` for a free cell). It exits `0` exactly when every check holds.
 -/
 
 open Spec Spec.Membership Spec.Mldsa.Circuit
@@ -23,11 +23,12 @@ open Spec Spec.Membership Spec.Mldsa.Circuit
 namespace Test.MldsaCircuit
 
 /-- A source as one word (the digest's code). -/
-def srcCode : Src → Nat
+def srcCode (rows : Nat) : Src → Nat
   | .zero => 0
   | .one => 1
   | .three => 2
   | .row r => 3 + r
+  | .wire i => 3 + rows + i
   | .free => 2 ^ 32 - 1
 
 /-- A word as four little-endian bytes. -/
@@ -64,7 +65,7 @@ public def main : IO UInt32 := do
   let t1 ← IO.monoMsNow
   let rowsD := digest c.rows.size fun r ↦
     let row := c.rows.getD r idle
-    [srcCode row.x, srcCode row.y, srcCode row.c]
+    [srcCode c.rows.size row.x, srcCode c.rows.size row.y, srcCode c.rows.size row.c]
   let inputsD := digest c.inputs.size fun i ↦ [c.inputs.getD i 0]
   let sigmaD := digest c.sigma.size fun i ↦ [c.sigma.getD i 0]
   let padded := paddedSigma c
@@ -78,6 +79,7 @@ public def main : IO UInt32 := do
     ("counts", c.logRows == Data.logRows && c.rows.size == Data.rows && c.usedRows == Data.usedRows &&
       c.inputs.size == Data.inputs && c.packing == (Data.packingStart, Data.packingLen),
       s!"2^{c.logRows} rows, {c.usedRows} used, {c.inputs.size} inputs, packing {c.packing.1} {c.packing.2}"),
+    ("wires", c.wires == Data.wires, s!"{c.wires} wires"),
     ("rows_digest", rowsD == Data.rowsDigest, rowsD),
     ("inputs_digest", inputsD == Data.inputsDigest, inputsD),
     ("sigma_digest", sigmaD == Data.sigmaDigest, sigmaD),

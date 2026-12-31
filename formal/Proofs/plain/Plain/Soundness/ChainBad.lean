@@ -10,8 +10,8 @@ public import Membership.Soundness.ChainWords
 
 The chain's bad answers, their counts and the transcript off them are membership's
 (`Membership/Soundness/{ChainBad,ChainWords}.lean`), at a chain kit (`Membership.Soundness.ChainKit`): v5p's
-(`plainKit`) names the statement of its label (`stOfLabel`, after the name `quotient-v5p-plain`) and `W`'s `2^25`
-words (`shapeW`; `T`'s `2^28` are membership's).
+(`plainKit`) names the statement of its label (`stOfLabel`, after the name `quotient-v5p-plain`) and the shapes
+of `W` and `T` (`shapeW`, `shapeT`).
 -/
 
 @[expose] public section
@@ -23,8 +23,8 @@ open Spec Spec.Membership
 /-- The statement a plain label names: `piop`, `msg` after the name (`18` bytes), the IV and the lengths. -/
 def stOfLabel (lab : Bytes) : Statement := ⟨(lab.drop 92).take 40, (lab.drop 60).take 32⟩
 
-/-- **v5p's chain kit**: its label's statement (`stOfLabel`), `W`'s `2^25` words. -/
-def plainKit : Membership.Soundness.ChainKit := ⟨stOfLabel, shapeW⟩
+/-- **v5p's chain kit**: its label's statement (`stOfLabel`), `W`'s `2^24` words and `T`'s `2^27`. -/
+def plainKit : Membership.Soundness.ChainKit := ⟨stOfLabel, shapeW, shapeT⟩
 
 end Plain.Soundness
 

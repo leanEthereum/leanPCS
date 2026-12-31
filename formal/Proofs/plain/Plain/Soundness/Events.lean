@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from
--- `Proofs/membership/Membership/Soundness/Events.lean`, for v5p at `2^23` rows and any circuit.
+-- `Proofs/membership/Membership/Soundness/Events.lean`, for v5p at `2^22` rows and any circuit.
 module
 
 public import Plain.Soundness.Trace
@@ -41,11 +41,11 @@ variable (sigma : Array Nat)
 
 /-! ## Shapes -/
 
-/-- Plain `W`'s shape: `2^25` words at leanPCS's rate. -/
+/-- Plain `W`'s shape: `2^24` words at leanPCS's rate. -/
 def shapeW : Spec.LeanPcs.Shape := ⟨plainLogRows + 2, Spec.Frame.logInvRate⟩
 
-/- Plain `T`'s shape and words are membership's: `2^28` words in both. -/
-export Membership.Soundness (shapeT TWords)
+/-- Plain `T`'s shape: `2^27` words at leanPCS's rate. -/
+def shapeT : Spec.LeanPcs.Shape := ⟨plainLogRows + 5, Spec.Frame.logInvRate⟩
 
 /-! ## The view of a traced outcome -/
 
@@ -140,6 +140,9 @@ def PcsBreak (o : TraceOutcome) : Prop :=
 
 /-- Plain `W`'s words. -/
 abbrev WWords : Type := Vector K (2 ^ (plainLogRows + 2))
+
+/-- Plain `T`'s words. -/
+abbrev TWords : Type := Vector K (2 ^ shapeT.n)
 
 /-- **A challenge falls in its bad set**: the frame is accepted, the words extracted at `W` and `T` are `W` and `T`,
 and `α` is in `bad₁` of the statement and `W`, or `s` in `bad₂` of those, `α` and `T`, or `t` in `bad₃t` of those, `s`

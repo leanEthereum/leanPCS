@@ -15,7 +15,7 @@ public import Mathlib.Data.List.Nodup
 
 The statement's circuit (`Spec.Membership`, `formal/Spec/Membership/Circuit.lean`) and `ChiCircuit` (`Defs.lean`)
 transcribe the same Rust builder (`quotient::circuit`) with two types of sources (`Spec.Membership.Src`,
-`ChiCircuit.Src`, the same five constructors). `srcTr` reads one as the other, `rowTr` a row, `bTr` a builder (its
+`ChiCircuit.Src`, the same six constructors). `srcTr` reads one as the other, `rowTr` a row, `bTr` a builder (its
 rows read, its inputs kept). **`Sim tr p q R`**: run from any state `s` of a statement builder (membership's, or
 ML-DSA-87's `Gb`), `p` and `q` (from `tr s`) end in states related by `tr` and with results related by `R`;
 membership's is `SimR`, through `bTr`. Simulations compose (`Sim.bind`). The gadgets of any statement builder
@@ -34,6 +34,7 @@ def srcTr : Spec.Membership.Src → ChiCircuit.Src
   | .one => .one
   | .three => .three
   | .row r => .row r
+  | .wire i => .wire i
   | .free => .free
 
 /-- An F0b source as the statement's. -/
@@ -42,6 +43,7 @@ def srcOf : ChiCircuit.Src → Spec.Membership.Src
   | .one => .one
   | .three => .three
   | .row r => .row r
+  | .wire i => .wire i
   | .free => .free
 
 @[simp] theorem srcOf_srcTr (s : Spec.Membership.Src) : srcOf (srcTr s) = s := by cases s <;> rfl

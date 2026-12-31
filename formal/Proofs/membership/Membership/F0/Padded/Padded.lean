@@ -105,7 +105,7 @@ theorem closedRow_pad {r : ℕ} (h1 : usedR ≤ r) (h2 : r < 2 ^ 22) :
 theorem kSlot_lt {s : Src} {a : ℕ} (hs : RowBelow usedR s) (h : kSlot s = some a) : a < 2 ^ 22 + 3 := by
   have := usedR_le
   cases s with
-  | zero => cases h; omega
+  | zero | wire _ => cases h; omega
   | one => cases h; omega
   | three => cases h; omega
   | free => cases h
@@ -267,7 +267,7 @@ theorem slot_read_ge {d r : ℕ} (hd : d < 4 * usedR) (h3 : d % 4 ≠ 3)
   have key : ∀ s : Src, (∀ r', s = .row r' → 8 ≤ r') → kSlot s = some (3 + r) → 8 ≤ r := by
     intro s hs h
     cases s with
-    | zero => simp only [kSlot, Option.some.injEq] at h; omega
+    | zero | wire _ => simp only [kSlot, Option.some.injEq] at h; omega
     | one => simp only [kSlot, Option.some.injEq] at h; omega
     | three => simp only [kSlot, Option.some.injEq] at h; omega
     | free => simp [kSlot] at h

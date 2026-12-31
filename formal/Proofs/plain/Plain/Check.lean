@@ -9,7 +9,7 @@ public import Spec.Plain.Circuit
 The checks `Plain.Pole` proves sound (`permOn_of_permCheck`, `poleCondition_of_poleCheck`), defined apart from their
 proofs with Lean's core alone, so that a runner (`lake exe mldsa-soundness-check`) compiles them without Mathlib:
 
-* **`permCheck σ`**: `σ` maps every one of the `2^25` cells into the cells, and an inverse table takes it back;
+* **`permCheck σ`**: `σ` maps every one of the `2^24` cells into the cells, and an inverse table takes it back;
 * **`poleCheck σ`**: `half::peel`'s peeling (`Spec.Membership.peel`) as a loop on a stack, every term resolved.
 -/
 
@@ -18,6 +18,7 @@ proofs with Lean's core alone, so that a runner (`lake exe mldsa-soundness-check
 namespace Plain
 
 open Spec.Membership (predOf)
+open Spec.Plain (plainLogRows)
 
 /-! ## The permutation -/
 
@@ -32,13 +33,14 @@ def permCheck (sigma : Array Nat) : Bool :=
   (List.range Spec.Plain.plainCells).all fun c ↦
     decide (sigma.getD c 0 < Spec.Plain.plainCells) && inv.getD (sigma.getD c 0) 0 == c
 
-/-- The terms: `2^23` gates and `8` pins. -/
-def termCount : Nat := 2 ^ 23 + 8
+/-- The terms: `2^22` gates and `8` pins. -/
+def termCount : Nat := 2 ^ plainLogRows + 8
 
 /-- **The term owning a cell's out edge** (`half::owner`), by number: row `c / 4`'s gate for an `X` or `C` cell, pin
 `c / 4` for the `V` cell of a row below `8`. -/
 def ownerNum (c : Nat) : Option Nat :=
-  if c % 4 = 0 ∨ c % 4 = 2 then some (c / 4) else if c % 4 = 3 ∧ c / 4 < 8 then some (2 ^ 23 + c / 4) else none
+  if c % 4 = 0 ∨ c % 4 = 2 then some (c / 4)
+  else if c % 4 = 3 ∧ c / 4 < 8 then some (2 ^ plainLogRows + c / 4) else none
 
 /-! ## The peeling -/
 
@@ -66,10 +68,10 @@ def stepOk (done : Array Bool) (t c p : Nat) : Bool :=
 
 /-- The cells whose edges a term owns, and their successors (pushed when it is resolved). -/
 def edgesOf (t : Nat) : List Nat :=
-  let cells := if t < 2 ^ 23 then [4 * t, 4 * t + 2] else [4 * (t - 2 ^ 23) + 3]
+  let cells := if t < 2 ^ plainLogRows then [4 * t, 4 * t + 2] else [4 * (t - 2 ^ plainLogRows) + 3]
   cells.flatMap fun e ↦ [sigma.getD e 0, e]
 
-/-- **The term resolved at cell `c`**, if any: for `c < 2^25` whose table predecessor `p` is one (`σ p = c`), the
+/-- **The term resolved at cell `c`**, if any: for `c < 2^24` whose table predecessor `p` is one (`σ p = c`), the
 picked term, if the step is sound. -/
 def stepAt (pred : Array Nat) (done : Array Bool) (c : Nat) : Option Nat :=
   if c < Spec.Plain.plainCells then
@@ -93,7 +95,7 @@ def peelLoop (pred : Array Nat) : Nat → Nat → List Nat → Array Bool → Ar
     | some t => peelLoop pred fuel (i + 1) (edgesOf sigma t) (done.set! t true)
     | none => peelLoop pred fuel (i + 1) [] done
 
-/-- **The pole condition, checked**: after the peeling (`2^25 + 4 · terms + 1` steps, `half::peel`'s), every term is
+/-- **The pole condition, checked**: after the peeling (`2^24 + 4 · terms + 1` steps, `half::peel`'s), every term is
 resolved. -/
 def poleCheck : Bool :=
   let done := peelLoop sigma (predOf sigma) (Spec.Plain.plainCells + 4 * termCount + 1) 0 []

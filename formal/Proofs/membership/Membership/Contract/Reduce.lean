@@ -10,7 +10,8 @@ import Base.Facts
 
 `Spec.Membership.claimsAt` at `2^22` rows, over its leaves (`Formula.Vals`: the statement's words, the challenges
 `α, s, t, r`, the values `X, C, S`, `next_u`, `next_v`), is `none` exactly when `checkVal` (the denominators'
-product times `s Z'(s)`) vanishes, and otherwise `some (claims I)` (`claimsAt_eq`, by unfolding).
+product) vanishes, and otherwise `some (claims I)` (`claimsAt_eq`: `claimsAt` checks `1 + w_k(s)`, `s` and `Z'(s)` too,
+and `Z'(s) = s Π_{k < 23} (1 + w_k(s))`).
 
 `checkId_spec`: on leaves that hold `I` (`LeafOK`), the node the contract requires nonzero holds `checkVal I`;
 `reduceIds_spec`: when it does not vanish, the claims' nodes the program leaves (the graph's, `reduceIds_eq`) hold
@@ -58,13 +59,12 @@ def dv : E := (I.α + I.s + gammaE) * (I.α + I.nV)
 
 def dd : E := du I * dv I
 
-/-- **The inverted denominators**: `1 + w_k(s)`, `k < 23`, `1 + ζ`, `ζ + D_u D_v`, `s + p_k`, `1 + t + s`. -/
+/-- **The inverted denominators**: `Z'(s)`, `1 + ζ`, `ζ + D_u D_v`, `s + p_k`, `1 + t + s`. -/
 def den : List E :=
-  (List.range 23).map (fun k ↦ 1 + wk I k) ++ [1 + zeta I, zeta I + dd I] ++
-    pinPoints.map (fun p ↦ I.s + ofK p) ++ [1 + I.t + I.s]
+  [z I, 1 + zeta I, zeta I + dd I] ++ pinPoints.map (fun p ↦ I.s + ofK p) ++ [1 + I.t + I.s]
 
-/-- **What the contract requires nonzero**: the denominators' product times `s Z'(s)`. -/
-def checkVal : E := (den I).foldl (· * ·) 1 * I.s * z I
+/-- **What the contract requires nonzero**: the denominators' product. -/
+def checkVal : E := (den I).prod
 
 /-- The pins' fold's step. -/
 def pinStepF (acc : E) (k : Nat) : E :=
@@ -99,12 +99,6 @@ def claims : Claims :=
     ⟨(p I).take 20 ++ [limbCoordinates.1.1, limbCoordinates.1.2, 0] ++ (p I).drop 20 ++
         [zeta I * (1 + zeta I)⁻¹, dd I * (zeta I + dd I)⁻¹],
       limbCoordinates.2 * nAll I * (1 + zeta I)⁻¹ * I.s * rest I * (zeta I + dd I)⁻¹⟩⟩
-
-/-- **`claimsAt` is `claims`**, off a vanishing `checkVal`. -/
-theorem claimsAt_eq : claimsAt 22 I.words I.α I.s I.t I.r I.x I.c I.sum I.nU I.nV =
-    if checkVal I = 0 then none else some (claims I) := by
-  unfold claimsAt claimsAtWith
-  rfl
 
 end Formula
 
@@ -145,6 +139,77 @@ theorem chain_getD (x : E) (n k : Nat) (hk : k < n) : (chain x n).getD k 0 = sq^
 
 theorem wk_eq (I : Vals) (k : Nat) (hk : k < 24) : wk I k = sq^[k] I.s := chain_getD _ _ _ hk
 
+/-! ## The chain's inverses
+
+`w_{k+1} = w_k (1 + w_k)`, so `Z'(s) ≠ 0` gives `s ≠ 0` and `1 + w_k(s) ≠ 0`, and the inverses go down the chain:
+`1/w_k = (1 + w_k)/w_{k+1}`, `p_k = 1 + 1/w_k + 1/w_{k+1}`, `N' = w_1/w_h`, `N = s/w_h`. And `claimsAt`, which checks
+`1 + w_k(s)`, `s` and `Z'(s)` too, rejects where `checkVal` vanishes (`claimsAt_eq`). -/
+
+/-- `w_{k+1} = w_k (1 + w_k)`. -/
+theorem iterate_sq_succ (x : E) (k : Nat) : sq^[k + 1] x = sq^[k] x * (1 + sq^[k] x) := by
+  rw [Function.iterate_succ_apply']
+  unfold QuotientSecurity.sq
+  ring
+
+/-- `w_{m+n} = w_m Π_{m ≤ k < m + n} (1 + w_k)`. -/
+theorem iterate_sq_eq_mul (x : E) (m : Nat) : ∀ n,
+    sq^[m + n] x = sq^[m] x * ((List.range' m n).map fun k ↦ 1 + sq^[k] x).prod
+  | 0 => by simp
+  | n + 1 => by
+    rw [← Nat.add_assoc, iterate_sq_succ, List.range'_concat, List.map_append, List.prod_append, List.map_singleton,
+      List.prod_singleton, one_mul, ← mul_assoc, ← iterate_sq_eq_mul x m n]
+
+/-- Below a nonzero `w_n`, no `w_k` and no `1 + w_k` vanishes. -/
+theorem iterate_sq_ne {x : E} {n k : Nat} (h : sq^[n] x ≠ 0) (hk : k < n) : sq^[k] x ≠ 0 ∧ 1 + sq^[k] x ≠ 0 := by
+  rw [← Nat.add_sub_cancel' hk, iterate_sq_eq_mul, iterate_sq_succ] at h
+  have h' := left_ne_zero_of_mul h
+  exact ⟨left_ne_zero_of_mul h', right_ne_zero_of_mul h'⟩
+
+/-- `1/w_k = (1 + w_k)/w_{k+1}`. -/
+theorem inv_iterate_sq {x : E} {k : Nat} (h : 1 + sq^[k] x ≠ 0) :
+    (sq^[k] x)⁻¹ = (1 + sq^[k] x) * (sq^[k + 1] x)⁻¹ := by
+  rw [iterate_sq_succ, mul_inv, mul_left_comm, mul_inv_cancel₀ h, mul_one]
+
+/-- `p_k = w_k/(1 + w_k) = 1 + 1/w_k + 1/w_{k+1}`. -/
+theorem coord_eq {x : E} {k : Nat} (h0 : sq^[k] x ≠ 0) (h1 : 1 + sq^[k] x ≠ 0) :
+    sq^[k] x * (1 + sq^[k] x)⁻¹ = 1 + (sq^[k] x)⁻¹ + (sq^[k + 1] x)⁻¹ := by
+  have two : (2 : E) = 0 := CharTwo.two_eq_zero
+  rw [iterate_sq_succ]
+  field_simp
+  linear_combination -(1 + sq^[k] x) * two
+
+/-- `w_m/w_{m+n} = Π_{m ≤ k < m + n} 1/(1 + w_k)`: `N'` at `m = 1`, `N` at `m = 0`. -/
+theorem mul_inv_iterate_sq {x : E} {m : Nat} (h : sq^[m] x ≠ 0) (n : Nat) :
+    sq^[m] x * (sq^[m + n] x)⁻¹ = ((List.range' m n).map fun k ↦ (1 + sq^[k] x)⁻¹).prod := by
+  rw [iterate_sq_eq_mul, mul_inv, ← mul_assoc, mul_inv_cancel₀ h, one_mul, List.prod_inv, List.map_map]
+  rfl
+
+/-- `Z'(s)` is a denominator. -/
+theorem checkVal_eq_zero (I : Vals) (h : z I = 0) : checkVal I = 0 := List.prod_eq_zero (by simp [den, h])
+
+/-- `claimsAt`'s check is `checkVal I · Z'(s)`: `Z'(s) = s Π_{k < 23} (1 + w_k(s))`. -/
+theorem claimsAt_check (I : Vals) : ((List.range 23).map (fun k ↦ 1 + wk I k) ++ [1 + zeta I, zeta I + dd I] ++
+    pinPoints.map (fun p ↦ I.s + ofK p) ++ [1 + I.t + I.s]).foldl (· * ·) 1 * I.s * z I = checkVal I * z I := by
+  have hw : ((List.range 23).map fun k ↦ 1 + wk I k) = (List.range' 0 23).map fun k ↦ 1 + sq^[k] I.s := by
+    rw [List.range_eq_range']
+    exact List.map_congr_left fun k hk ↦ by rw [wk_eq I k (by simp at hk; omega)]
+  have hz : z I = I.s * ((List.range 23).map fun k ↦ 1 + wk I k).prod := by
+    rw [hw, z, wk_eq I 23 (by norm_num)]
+    simpa using iterate_sq_eq_mul I.s 0 23
+  simp only [checkVal, den, Base.foldl_mul_eq_prod, one_mul, List.prod_append, List.prod_cons, List.prod_nil,
+    mul_one]
+  rw [hz]
+  ring
+
+/-- **`claimsAt` is `claims`**, off a vanishing `checkVal`. -/
+theorem Formula.claimsAt_eq (I : Vals) : claimsAt 22 I.words I.α I.s I.t I.r I.x I.c I.sum I.nU I.nV =
+    if checkVal I = 0 then none else some (claims I) := by
+  have h : checkVal I * z I = 0 ↔ checkVal I = 0 :=
+    ⟨fun h ↦ (mul_eq_zero.mp h).elim id (checkVal_eq_zero I), fun h ↦ by rw [h, zero_mul]⟩
+  rw [← if_congr h rfl rfl, ← claimsAt_check]
+  unfold claimsAt claimsAtWith
+  rfl
+
 /-! ## The stages -/
 
 variable (data) in
@@ -163,7 +228,6 @@ structure BOK (I : Vals) (B : StageB) : Prop where
   dens : B.dens.map (V data) = den I
   pre : ∀ i ≤ B.dens.length, V data (B.pre.getD i 0) = ((B.dens.take i).map (V data)).prod
   all : B.all = B.pre.getD B.dens.length 0
-  check : V data B.check = V data B.all * I.s * z I
 
 /-- A step of a program: bind, with the specification of its first operation. -/
 local macro "stp " h:term:max " => " x:ident hx:ident : tactic =>
@@ -204,15 +268,12 @@ theorem pinPoints_map (I : Vals) : pinPoints.map (fun p ↦ I.s + ofK p) =
   intro k h1 h2
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show k < pinPoints.length by simpa using h1)]
 
-theorem length_den (I : Vals) : (den I).length = 34 := by simp [den, pinPoints_length]
+theorem length_den (I : Vals) : (den I).length = 12 := by simp [den, pinPoints_length]
 
 theorem stageB_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data I A) :
     Holds (stageB leaves₀ A) (BOK data I) := by
   have hone := one_val (data := data)
   unfold stageB
-  stp (mapO_spec (data := data) (fun k ↦ 1 + wk I k) (List.range 23)
-    (fun k hk ↦ (ADD _ _).weaken fun r hr ↦ by
-      rw [hr, hone, hA.w k (by simp at hk; omega)])) => ws hws
   stp (ADD _ _) => oz hoz
   stp (ADD _ _) => zp hzp
   stp (mapO_spec (data := data) (fun k ↦ I.s + ofK (pinPoints.getD k 0)) (List.range 8)
@@ -222,22 +283,17 @@ theorem stageB_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
         rw [hr, hp.1, pinPoints_eq]; simp only [leaves₀]; rw [hI.sp])) => ps hps
   stp (ADD _ _) => ot hot
   stp (ADD _ _) => ots hots
-  stp (prefixes_spec (data := data) (ws ++ [oz, zp] ++ ps ++ [ots]) leaves₀.one) => pre hpre
+  stp (prefixes_spec (data := data) ([A.w.getD 23 0, oz, zp] ++ ps ++ [ots]) leaves₀.one) => pre hpre
   obtain ⟨-, hprev⟩ := hpre
-  stp (MUL _ _) => as has
-  stp (MUL _ _) => check hcheck
   apply Holds.pure
-  refine ⟨?_, fun i hi ↦ by rw [hprev i hi, hone, one_mul], rfl, ?_⟩
-  · simp only [List.map_append, List.map_cons, List.map_nil, hws, hps, hoz, hzp, hone, hA.zeta, hA.dd,
-      Formula.den, pinPoints_map, hots, hot]
-    simp only [leaves₀]
-    rw [hI.sp, hI.tc]
-  · rw [hcheck, has, hA.w 23 (by norm_num)]
-    simp only [leaves₀]
-    rw [hI.sp]
-    rfl
+  refine ⟨?_, fun i hi ↦ by rw [hprev i hi, hone, one_mul], rfl⟩
+  simp only [List.map_append, List.map_cons, List.map_nil, hA.w 23 (by norm_num), hps, hoz, hzp, hone, hA.zeta,
+    hA.dd, Formula.den, pinPoints_map, hots, hot]
+  simp only [leaves₀]
+  rw [hI.sp, hI.tc]
+  rfl
 
-theorem dens_length (I : Vals) (B : StageB) (hB : BOK data I B) : B.dens.length = 34 := by
+theorem dens_length (I : Vals) (B : StageB) (hB : BOK data I B) : B.dens.length = 12 := by
   have := congrArg List.length hB.dens
   simp only [List.length_map, length_den] at this
   exact this
@@ -255,7 +311,7 @@ theorem checkId_spec (I : Vals) (hI : LeafOK data I) : Holds checkId fun c ↦ V
   unfold checkId
   stp (stageA_spec (data := data) I hI) => A hA
   stp (stageB_spec (data := data) I hI A hA) => B hB
-  exact Holds.pure (by rw [hB.check, all_val I B hB, checkVal, Base.foldl_mul_eq_prod, one_mul])
+  exact Holds.pure (all_val I B hB)
 
 theorem getD_of_map_eq {l : List Nat} {g : List E} (h : l.map (V data) = g) (i : Nat) (hi : i < g.length) :
     V data (l.getD i 0) = g.getD i 0 := by
@@ -278,32 +334,20 @@ theorem prod_take_eq (l : List Nat) (i : Nat) (hi : i ≤ l.length) :
 
 /-! ## The denominators, one by one -/
 
-theorem den_w (I : Vals) (k : Nat) (hk : k < 23) : (den I).getD k 0 = 1 + wk I k := by
-  unfold den
-  rw [List.getD_append _ _ _ _ (by simp [pinPoints_length]; omega),
-    List.getD_append _ _ _ _ (by simp; omega), List.getD_append _ _ _ _ (by simp; omega)]
-  simp [List.getD_eq_getElem?_getD, hk]
+theorem den_0 (I : Vals) : (den I).getD 0 0 = z I := rfl
 
-theorem den_23 (I : Vals) : (den I).getD 23 0 = 1 + zeta I := by
-  unfold den
-  rw [List.getD_append _ _ _ _ (by simp [pinPoints_length]), List.getD_append _ _ _ _ (by simp),
-    List.getD_append_right _ _ _ _ (by simp)]
-  simp
+theorem den_1 (I : Vals) : (den I).getD 1 0 = 1 + zeta I := rfl
 
-theorem den_24 (I : Vals) : (den I).getD 24 0 = zeta I + dd I := by
-  unfold den
-  rw [List.getD_append _ _ _ _ (by simp [pinPoints_length]), List.getD_append _ _ _ _ (by simp),
-    List.getD_append_right _ _ _ _ (by simp)]
-  simp
+theorem den_2 (I : Vals) : (den I).getD 2 0 = zeta I + dd I := rfl
 
 theorem den_pin (I : Vals) (k : Nat) (hk : k < 8) :
-    (den I).getD (25 + k) 0 = I.s + ofK (pinPoints.getD k 0) := by
+    (den I).getD (3 + k) 0 = I.s + ofK (pinPoints.getD k 0) := by
   unfold den
   rw [List.getD_append _ _ _ _ (by simp [pinPoints_length]; omega),
     List.getD_append_right _ _ _ _ (by simp), pinPoints_map]
   simp [List.getD_eq_getElem?_getD, hk]
 
-theorem den_conic (I : Vals) : (den I).getD 33 0 = 1 + I.t + I.s := by
+theorem den_conic (I : Vals) : (den I).getD 11 0 = 1 + I.t + I.s := by
   unfold den
   rw [List.getD_append_right _ _ _ _ (by simp [pinPoints_length])]
   simp [pinPoints_length]
@@ -340,11 +384,11 @@ theorem pinStep_spec (I : Vals) (hI : LeafOK data I) (pinInv : Nat → Nat)
       rw [hr, hterm, hweight.1, ← pinConst_eq 7 (by omega), hpi 7 hk]
 
 /-- **The one inversion** (`backInv` after `inverse`): when the denominators do not vanish, the nodes it leaves
-hold, reversed, the inverses of the 34 denominators. -/
+hold, reversed, the inverses of the 12 denominators. -/
 theorem inverses_spec (I : Vals) (B : StageB) (hB : BOK data I B) (hnz : (den I).prod ≠ 0) (running : Nat)
     (hrunning : V data running = (V data B.all)⁻¹) :
     Holds (backInv running ((List.range B.dens.length).reverse.map fun i ↦ (B.pre.getD i 0, B.dens.getD i 0)))
-      fun invsRev ↦ ∀ i < 34, V data (invsRev.reverse.getD i 0) = ((den I).getD i 0)⁻¹ := by
+      fun invsRev ↦ ∀ i < 12, V data (invsRev.reverse.getD i 0) = ((den I).getD i 0)⁻¹ := by
   set P : Nat → E := fun i ↦ ((List.range i).map fun j ↦ V data (B.dens.getD j 0)).prod with hPdef
   have hPs : ∀ i, P (i + 1) = P i * V data (B.dens.getD i 0) := fun i ↦ by
     simp [hPdef, List.range_succ]
@@ -504,30 +548,71 @@ theorem witness_point_spec (I : Vals) (hI : LeafOK data I) {c0 : Nat} {p : List 
     List.map_nil, hone, hzero]
   rfl
 
-/-- **The point's coordinates and the normalizers** (`stageC`'s nodes): from the nodes of the `(1 + w_k(s))⁻¹`, the
-coordinates `p_k = w_k(s)(1 + w_k(s))⁻¹`, `N_rest` and `N_all`. -/
-theorem coords_spec {α : Type} (I : Vals) (A : StageA) (hA : AOK data I A) (inv : List Nat)
-    (hIw : ∀ k < 23, V data (inv.getD k 0) = (1 + wk I k)⁻¹) {k : List Nat → Nat → Nat → Option α}
+/-- `wInverseChain` gives the nodes of `g 0 … g n` when `top` holds `g n` and each `g k = (1 + w_k) g (k + 1)`. -/
+theorem wInverseChain_spec (w : List Nat) (g : Nat → E) : ∀ n top, V data top = g n →
+    (∀ k < n, g k = (1 + V data (w.getD k 0)) * g (k + 1)) →
+    Holds (wInverseChain leaves₀.one w top n) fun ws ↦ ws.length = n + 1 ∧ ∀ k ≤ n, V data (ws.getD k 0) = g k
+  | 0, top, htop, _ => Holds.some ⟨rfl, fun k hk ↦ by
+      obtain rfl : k = 0 := by omega
+      exact htop⟩
+  | n + 1, top, htop, hg => by
+    unfold wInverseChain
+    stp (ADD _ _) => ow how
+    stp (MUL _ _) => inv hinv
+    stp (wInverseChain_spec w g n inv (by rw [hinv, how, one_val, htop, ← hg n (by omega)])
+      fun k hk ↦ hg k (by omega)) => rest hrest
+    apply Holds.pure
+    obtain ⟨hlen, hr⟩ := hrest
+    refine ⟨by simp [hlen], fun k hk ↦ ?_⟩
+    by_cases hkn : k ≤ n
+    · rw [List.getD_append _ _ _ _ (by omega)]
+      exact hr k hkn
+    · obtain rfl : k = n + 1 := by omega
+      rw [List.getD_append_right _ _ _ _ (by omega), hlen, Nat.sub_self]
+      exact htop
+
+/-- **The point's coordinates and the normalizers** (`stageC`'s nodes): from the node of `Z'(s)⁻¹`, the `w_k(s)⁻¹`
+down the chain, the coordinates `p_k = 1 + w_k(s)⁻¹ + w_{k+1}(s)⁻¹`, `N_rest = w_1(s) Z'(s)⁻¹` and
+`N_all = s Z'(s)⁻¹`. -/
+theorem coords_spec {α : Type} (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data I A) (zInv : Nat)
+    (hzInv : V data zInv = (z I)⁻¹) (hz : z I ≠ 0) {k : List Nat → Nat → Nat → Option α}
     {Q : α → Prop} (h : ∀ p nRest nAll, p.map (V data) = Formula.p I → V data nRest = Formula.nRest I →
       V data nAll = Formula.nAll I → Holds (k p nRest nAll) Q) :
     Holds (do
-      let p ← mapO (fun k ↦ mul nodeIndex (A.w.getD k 0) (inv.getD k 0)) (List.range 23)
-      let nRest ← foldO (fun acc k ↦ mul nodeIndex acc (inv.getD k 0)) (inv.getD 1 0) (List.range' 2 (23 - 2))
-      let nAll ← mul nodeIndex nRest (inv.getD 0 0)
+      let wInverses ← wInverseChain leaves₀.one A.w zInv 23
+      let p ← mapO (fun k ↦ do
+          let a ← add nodeIndex leaves₀.one (wInverses.getD k 0)
+          add nodeIndex a (wInverses.getD (k + 1) 0)) (List.range 23)
+      let nRest ← mul nodeIndex (A.w.getD 1 0) (wInverses.getD 23 0)
+      let nAll ← mul nodeIndex leaves₀.sp (wInverses.getD 23 0)
       k p nRest nAll) Q := by
-  stp (mapO_spec (data := data) (fun k ↦ wk I k * (1 + wk I k)⁻¹) (List.range 23)
-    (fun k hk ↦ (MUL _ _).weaken fun r hr ↦ by
-      have hk' : k < 23 := by simpa using hk
-      rw [hr, hA.w k (by omega), hIw k hk'])) => p hp
-  stp (foldO_spec (data := data) (fun acc k ↦ acc * (1 + wk I k)⁻¹)
-    (List.range' 2 (23 - 2)) (fun acc k hk ↦ (MUL _ _).weaken fun r hr ↦ by
-      have hk' : k < 23 := by simp at hk; omega
-      rw [hr, hIw k hk']) (inv.getD 1 0)) => nRest hnRest
-  have hNR : V data nRest = Formula.nRest I := by
-    rw [hnRest, hIw 1 (by norm_num), Formula.nRest,
-      show List.range' 1 (23 - 1) = 1 :: List.range' 2 (23 - 2) from rfl, List.foldl_cons, one_mul]
+  rw [z, wk_eq I 23 (by norm_num)] at hz hzInv
+  have hN (m n : Nat) (hm : m < 23) (hmn : m + n = 23) : sq^[m] I.s * (sq^[23] I.s)⁻¹ =
+      ((List.range' m n).map fun k ↦ (1 + wk I k)⁻¹).prod := by
+    rw [← hmn, mul_inv_iterate_sq (iterate_sq_ne hz hm).1]
+    exact congrArg List.prod (List.map_congr_left fun k hk ↦ by rw [wk_eq I k (by simp at hk; omega)])
+  stp (wInverseChain_spec (data := data) A.w (fun k ↦ (sq^[k] I.s)⁻¹) 23 zInv hzInv fun k hk ↦ by
+    rw [hA.w k (by omega), wk_eq I k (by omega)]
+    exact inv_iterate_sq (iterate_sq_ne hz hk).2) => wInverses hwInverses
+  obtain ⟨-, hwi⟩ := hwInverses
+  stp (mapO_spec (data := data) (fun k ↦ wk I k * (1 + wk I k)⁻¹) (List.range 23) (fun k hk ↦ by
+    have hk' : k < 23 := by simpa using hk
+    stp (ADD _ _) => a ha
+    refine (ADD _ _).weaken fun r hr ↦ ?_
+    rw [hr, ha, one_val, hwi k hk'.le, hwi (k + 1) hk', wk_eq I k (by omega)]
+    exact (coord_eq (iterate_sq_ne hz hk').1 (iterate_sq_ne hz hk').2).symm)) => p hp
+  stp (MUL _ _) => nRest hnRest
   stp (MUL _ _) => nAll hnAll
-  exact h p nRest nAll hp hNR (by rw [hnAll, hNR, hIw 0 (by norm_num)]; rfl)
+  refine h p nRest nAll hp ?_ ?_
+  · rw [hnRest, hA.w 1 (by norm_num), hwi 23 le_rfl, Formula.nRest, Base.foldl_mul_eq, one_mul,
+      wk_eq I 1 (by norm_num)]
+    exact hN 1 22 (by norm_num) rfl
+  · have e := hN 0 23 (by norm_num) rfl
+    rw [Function.iterate_zero_apply, List.range'_succ, List.map_cons, List.prod_cons] at e
+    rw [hnAll, hwi 23 le_rfl, Formula.nAll, Formula.nRest, Base.foldl_mul_eq, one_mul]
+    simp only [leaves₀]
+    rw [hI.sp]
+    exact e.trans (mul_comm _ _)
 
 /-- **The wiring claim's value** (`stageC`'s nodes): `N_all ((1 + r) ν_U + r ν_V)`, from the node of `N_all`. -/
 theorem wiringValue_spec {α : Type} (I : Vals) (hI : LeafOK data I) (nAll : Nat)
@@ -590,16 +675,15 @@ theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
   -- the inverses
   stp (inverse_spec (data := data) _ hall) => running hrunning
   stp (inverses_spec I B hB hnz running hrunning) => invsRev hInv
-  have hIw : ∀ k < 23, V data (invsRev.reverse.getD k 0) = (1 + wk I k)⁻¹ := fun k hk ↦ by
-    rw [hInv k (by omega), den_w I k hk]
-  have hpi : ∀ k < 8, V data (invsRev.reverse.getD (23 + 2 + k) 0) = (I.s + ofK (pinPoints.getD k 0))⁻¹ :=
-    fun k hk ↦ by rw [hInv _ (by omega), show 23 + 2 + k = 25 + k by omega, den_pin I k hk]
-  have hIz : V data (invsRev.reverse.getD 23 0) = (1 + zeta I)⁻¹ := by
-    rw [hInv 23 (by norm_num), den_23]
-  have hIc : V data (invsRev.reverse.getD (23 + 1) 0) = (zeta I + dd I)⁻¹ := by
-    rw [hInv 24 (by norm_num), den_24]
+  have hpi : ∀ k < 8, V data (invsRev.reverse.getD (3 + k) 0) = (I.s + ofK (pinPoints.getD k 0))⁻¹ :=
+    fun k hk ↦ by rw [hInv _ (by omega), den_pin I k hk]
+  have hIz : V data (invsRev.reverse.getD 1 0) = (1 + zeta I)⁻¹ := by
+    rw [hInv 1 (by norm_num), den_1]
+  have hIc : V data (invsRev.reverse.getD 2 0) = (zeta I + dd I)⁻¹ := by
+    rw [hInv 2 (by norm_num), den_2]
   -- the coordinates, then the claims' values
-  refine coords_spec I A hA _ hIw fun p nRest nAll hP hNR hNA ↦ ?_
+  refine coords_spec I hI A hA _ (by rw [hInv 0 (by norm_num), den_0]) (fun h ↦ hnz (checkVal_eq_zero I h))
+    fun p nRest nAll hP hNR hNA ↦ ?_
   refine witness_spec I hI _ nRest (by rw [hInv _ (by norm_num), den_conic]) hNR fun c0 wVal hC0 hWV ↦ ?_
   refine wiringValue_spec I hI nAll hNA fun fVal hFV ↦ ?_
   refine copySums_spec I hI _ hA.w _ hpi fun gate zr pinned hgate hZR hPin ↦ ?_
@@ -638,9 +722,7 @@ theorem reduceIds_spec (I : Vals) (hI : LeafOK data I) (hnz : checkVal I ≠ 0) 
     have e := all_isWord
     rw [hA, Option.bind_some, hB, Option.bind_some] at e
     exact Option.some.inj e
-  have hprod : (den I).prod ≠ 0 := fun h ↦
-      hnz (by rw [checkVal, Base.foldl_mul_eq_prod, one_mul, h, zero_mul, zero_mul])
-  exact stageC_spec I hI A hAok B hBok hprod hall o hC
+  exact stageC_spec I hI A hAok B hBok hnz hall o hC
 
 end Membership.Contract
 

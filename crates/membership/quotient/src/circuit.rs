@@ -98,7 +98,7 @@ impl RandomShape {
     }
 }
 
-/// What a cell reads: a constant, row `r`'s `V` cell, or nothing (a free cell, its own cycle).
+/// What a cell reads: a constant, row `r`'s `V` cell, wire `i`, or nothing (a free cell, its own cycle).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Src {
     Zero,
@@ -106,6 +106,8 @@ pub enum Src {
     /// The constant [`THREE`], which the packing rows read.
     Three,
     Row(u32),
+    /// A value that no row outputs: the cells reading it are one cycle, with no `V` cell ([`Builder::wire`]).
+    Wire(u32),
     /// A cell on a cycle of its own: any value (the random rows').
     Free,
 }
@@ -151,6 +153,8 @@ pub struct Circuit {
     pub sigma: Vec<u32>,
     /// The packing rows `[start, start + len)`: `K`-valued, evaluated by [`Circuit::cells`] over `K`.
     pub packing: (usize, usize),
+    /// The wires ([`Src::Wire`]).
+    pub wires: usize,
 }
 
 pub struct Builder {
@@ -158,6 +162,7 @@ pub struct Builder {
     inputs: Vec<u32>,
     /// Pairs of sources asserted equal ([`Builder::assert_eq`]): their cycles are merged at [`Builder::finish`].
     equal: Vec<(Src, Src)>,
+    wires: u32,
 }
 
 impl Default for Builder {
@@ -180,6 +185,7 @@ impl Builder {
             rows: all,
             inputs: Vec::new(),
             equal: Vec::new(),
+            wires: 0,
         }
     }
 
@@ -220,6 +226,12 @@ impl Builder {
     pub fn cell(&mut self) -> Src {
         let at = Src::Row(self.rows.len() as u32);
         self.row(Src::Zero, at, Src::Zero)
+    }
+
+    /// A wire: no row, any `K` value, which the rows reading it must pin.
+    pub fn wire(&mut self) -> Src {
+        self.wires += 1;
+        Src::Wire(self.wires - 1)
     }
 
     /// `x`'s hash ([`crate::statement::xh`]): [`Gates::shake`] of `tag32("membership-x") | x` to 80 bytes, one
@@ -268,11 +280,13 @@ impl Builder {
             Src::One => Some(1),
             Src::Three => Some(2),
             Src::Row(r) => Some(3 + r as usize),
+            Src::Wire(i) => Some(n + 3 + i as usize),
             Src::Free => None,
         };
+        let slots = n + 3 + self.wires as usize;
         // The equalities asserted: a union-find over the slots, each cell joining its slot's representative's cycle
         // (none asserted, as in membership: every slot its own).
-        let mut rep: Vec<u32> = (0..n as u32 + 3).collect();
+        let mut rep: Vec<u32> = (0..slots as u32).collect();
         for &(a, b) in &self.equal {
             let (ra, rb) = (find(&mut rep, slot(a).unwrap()), find(&mut rep, slot(b).unwrap()));
             rep[ra.max(rb)] = ra.min(rb) as u32;
@@ -281,8 +295,8 @@ impl Builder {
             rep[x] = find(&mut rep, x) as u32;
         }
         let rep = |at: usize| rep[at] as usize;
-        let mut first = vec![NONE; n + 3];
-        let mut last = vec![NONE; n + 3];
+        let mut first = vec![NONE; slots];
+        let mut last = vec![NONE; slots];
         let mut sigma: Vec<u32> = (0..4 * n as u32).collect();
         let mut join = |at: usize, cell: u32, sigma: &mut Vec<u32>| {
             if first[at] == NONE {
@@ -310,6 +324,7 @@ impl Builder {
             inputs: self.inputs,
             sigma,
             packing,
+            wires: self.wires as usize,
         }
     }
 }
@@ -452,6 +467,7 @@ fn read(v: &[u8], src: Src) -> u8 {
         Src::Zero | Src::Three | Src::Free => 0,
         Src::One => 1,
         Src::Row(r) => v[r as usize],
+        Src::Wire(_) => unreachable!("a wire's value is the witness's"),
     }
 }
 
@@ -478,34 +494,40 @@ impl Circuit {
         self.cells_from_outputs(parallel::map_collect(bits.len(), |r| F64(bits[r] as u64)))
     }
 
-    /// Every cell's value from the rows' outputs `v` (one a row; the packing rows' and the anchors' are evaluated
-    /// here, over `K`): a row's `X, Y, C` are the values of what they read, its `V` its output.
+    /// Every cell's value from the rows' outputs `v` (one a row, then one a wire; the packing rows' and the anchors'
+    /// are evaluated here, over `K`): a row's `X, Y, C` are the values of what they read, its `V` its output.
     pub fn cells_from_outputs(&self, mut v: Vec<F64>) -> Vec<F64> {
-        assert_eq!(v.len(), self.rows.len());
+        assert_eq!(v.len(), self.rows.len() + self.wires);
+        let wires = v.split_off(self.rows.len());
         let (start, len) = self.packing;
         for r in (start..start + len).chain(0..PUBLIC_ROWS) {
             let row = self.rows[r];
-            v[r] = gate_k(read_k(&v, row.x), read_k(&v, row.y), read_k(&v, row.c));
+            v[r] = gate_k(
+                read_k(&v, &wires, row.x),
+                read_k(&v, &wires, row.y),
+                read_k(&v, &wires, row.c),
+            );
         }
         parallel::map_collect(4 * self.rows.len(), |cell| {
             let row = self.rows[cell / 4];
             match cell % 4 {
-                0 => read_k(&v, row.x),
-                1 => read_k(&v, row.y),
-                2 => read_k(&v, row.c),
+                0 => read_k(&v, &wires, row.x),
+                1 => read_k(&v, &wires, row.y),
+                2 => read_k(&v, &wires, row.c),
                 _ => v[cell / 4],
             }
         })
     }
 }
 
-/// The `K` value a source holds, given every row's output (a free cell's is the witness's `0`).
-pub fn read_k(v: &[F64], src: Src) -> F64 {
+/// The `K` value a source holds, given every row's output and every wire's value (a free cell's is the witness's `0`).
+pub fn read_k(v: &[F64], wires: &[F64], src: Src) -> F64 {
     match src {
         Src::Zero | Src::Free => F64::ZERO,
         Src::One => F64::ONE,
         Src::Three => THREE,
         Src::Row(r) => v[r as usize],
+        Src::Wire(i) => wires[i as usize],
     }
 }
 
@@ -748,6 +770,7 @@ mod tests {
                     Src::One => anchors[1],
                     Src::Three => anchors[2],
                     Src::Row(from) => 4 * from as usize + 3,
+                    Src::Wire(_) => panic!("row {r} reads a wire"),
                     Src::Free => {
                         assert_eq!(
                             circuit.sigma[4 * r + role] as usize,

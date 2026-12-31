@@ -10,10 +10,10 @@ public import Spec.Mldsa.Circuit.Gb
 
 **The equalities.** `Builder::assert_eq(a, b)` records `a = b` (unless `a = b` already; a free source cannot be
 asserted). `finish` puts the cells reading two asserted sources on one cycle of the wiring: a union-find over the
-slots (`0`, `1`, `3`, then row `r` at `3 + r`), linking the larger root under the smaller, with path halving
-(`classRep`); each cell then joins the cycle of its slot's representative, in membership's order
+slots (`0`, `1`, `3`, row `r` at `3 + r`, wire `i` at `n + 3 + i`), linking the larger root under the smaller
+with path halving (`classRep`). Each cell then joins the cycle of its slot's representative, in membership's order
 (`Spec.Membership.wiring`: every row's `V` cell in row order, then every reading cell in row order, roles `X, Y, C`).
-Without equalities this is membership's wiring.
+Without equalities or wires this is membership's wiring.
 
 **`Gb::finish`**: the Rust's `Gb` records each row into its `quotient` builder as it goes; here the gadgets' rows are
 replayed into one at the end (a bit row as `input`, every other as `row`: the same rows, the bits its inputs), the
@@ -33,17 +33,20 @@ structure QBuilder where
   rows : Array Row
   inputs : Array Nat
   equal : Array (Src × Src)
+  wires : Nat
 
 /-- `Builder::assert_eq`: `a = b` recorded unless the sources are one; `false` when one is free (the Rust panics). -/
 def QBuilder.assertEq (b : QBuilder) (x y : Src) : QBuilder × Bool :=
   (if x = y then b else { b with equal := b.equal.push (x, y) }, x != .free && y != .free)
 
-/-- A source's slot (`finish`'s `slot`): `0`, `1`, `3` at `0, 1, 2`, row `r` at `3 + r`, a free cell none. -/
-def slot : Src → Option Nat
+/-- A source's slot in `finish`. The constants `0, 1, 3` have slots `0, 1, 2`, row `r` has slot `3 + r`, wire `i` has
+slot `n + 3 + i`, and a free cell has none. -/
+def slot (n : Nat) : Src → Option Nat
   | .zero => some 0
   | .one => some 1
   | .three => some 2
   | .row r => some (3 + r)
+  | .wire i => some (n + 3 + i)
   | .free => none
 
 /-- `find` with path halving, `parent.size` steps at most (the depth of a tree of `size` slots is below `size`). -/
@@ -60,10 +63,10 @@ def findRoot (parent : Array Nat) (x : Nat) : Array Nat × Nat := Id.run do
 /-- **The representatives** (`finish`'s union-find over `size` slots): for each asserted pair, the roots of its two
 slots found; if they differ, the larger linked under the smaller; then each slot's root. (A root is the least slot
 of its class: linking keeps it so.) A pair with a free source is skipped (the Rust asserts there are none). -/
-def classRep (size : Nat) (equal : Array (Src × Src)) : Array Nat := Id.run do
+def classRep (n size : Nat) (equal : Array (Src × Src)) : Array Nat := Id.run do
   let mut parent := Array.range size
   for (a, b) in equal do
-    match slot a, slot b with
+    match slot n a, slot n b with
     | some sa, some sb =>
       let (p, ra) := findRoot parent sa
       let (p, rb) := findRoot p sb
@@ -78,12 +81,13 @@ def classRep (size : Nat) (equal : Array (Src × Src)) : Array Nat := Id.run do
 
 /-- **The wiring with equalities** (`finish`): membership's (`Spec.Membership.wiring`), each cell joining the cycle of
 its slot's representative (`classRep`). -/
-def wiringEq (logRows : Nat) (rows : Array Row) (equal : Array (Src × Src)) : Array Nat := Id.run do
+def wiringEq (logRows wires : Nat) (rows : Array Row) (equal : Array (Src × Src)) : Array Nat := Id.run do
   let n := 2 ^ logRows
   let none := 4 * n
-  let rep := classRep (n + 3) equal
-  let mut first : Array Nat := Array.replicate (n + 3) none
-  let mut last : Array Nat := Array.replicate (n + 3) none
+  let slots := n + 3 + wires
+  let rep := classRep n slots equal
+  let mut first : Array Nat := Array.replicate slots none
+  let mut last : Array Nat := Array.replicate slots none
   let mut sigma : Array Nat := Array.range (4 * n)
   for r in [0:n] do
     let (at_, cell) := (rep.getD (3 + r) (3 + r), 4 * r + 3)
@@ -94,7 +98,7 @@ def wiringEq (logRows : Nat) (rows : Array Row) (equal : Array (Src × Src)) : A
   for r in [0:n] do
     let row := rows.getD r idle
     for (role, src) in [(0, row.x), (1, row.y), (2, row.c)] do
-      match slot src with
+      match slot n src with
       | Option.none => pure ()
       | some s =>
         let at_ := rep.getD s s
@@ -121,8 +125,8 @@ def QBuilder.finish (logRows : Nat) (public_ : List (List Src)) (b : QBuilder) :
     else if n - randomRows ≤ r.val then (RandomShape.of (n - 1 - r.val)).row
     else built.rows.getD r.val idle
   let ok := public_.all (·.length == wordBits) && built.rows.size + randomRows ≤ n
-  (⟨logRows, built.rows.size, rows, built.inputs, wiringEq logRows rows b.equal, (start, built.rows.size - start)⟩,
-    ok)
+  (⟨logRows, built.rows.size, rows, built.inputs, wiringEq logRows b.wires rows b.equal,
+    (start, built.rows.size - start), b.wires⟩, ok)
 
 /-- `Gb::finish`'s flags: the bit rows among the rows so far. -/
 def Gb.isBit (g : Gb) : Array Bool :=
@@ -138,7 +142,7 @@ def Gb.replayStep (g : Gb) (isBit : Array Bool) (b : QBuilder) (i : Nat) : QBuil
 /-- The replay: a `quotient` builder holding the anchors, then every row of the gadgets in order (the Rust's builder at
 `Gb::finish`). -/
 def Gb.replay (g : Gb) : QBuilder :=
-  (List.range g.rows.size).foldl (g.replayStep g.isBit) ⟨Array.replicate publicRows idle, #[], #[]⟩
+  (List.range g.rows.size).foldl (g.replayStep g.isBit) ⟨Array.replicate publicRows idle, #[], #[], g.wires.size⟩
 
 /-- `Gb::finish`'s assertions: each equality asserted in order, with whether none reads a free cell. -/
 def QBuilder.assertAll (b : QBuilder) (equal : Array (Src × Src)) : QBuilder × Bool :=
