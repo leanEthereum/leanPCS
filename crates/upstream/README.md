@@ -174,9 +174,10 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     rejected) and `lean_pcs_prover`'s `first_lane_tests.rs` (the same on leanPCS's trees); `merkle.rs`'s
     `leaves_of_rows_match_their_images` (for `padded_rows_tree_matches_full_width`) and
     `every_leaf_geometry_hashes_and_opens_as_its_image`; `lean_pcs_prover`'s
-    `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`. Gone with what it tested: `verifier`'s
-    `merkle_rejects_a_leaf_with_a_nonzero_left_out_word`. `stack_open` asserts that a ring switch reads a stack from
-    lane 0.
+    `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table` (a few cases by default, every one in the
+    ignored `every_first_lane_gives_the_bytes_of_the_zero_extended_table`; the larger sweeps of the two files above are
+    ignored too). Gone with what it tested: `verifier`'s `merkle_rejects_a_leaf_with_a_nonzero_left_out_word`.
+    `stack_open` asserts that a ring switch reads a stack from lane 0.
 - **The level-0 leaf in the aggregation** (2026-12-30; the leaf: the item above): the guest hashes a child's leaf as
   the lanes it holds and folds its words as they come.
   - the guest: `level0_leaf` hashes a child's leaf as its `n` hinted lanes (`keccak_cells` with `len = 8 n`: an odd
