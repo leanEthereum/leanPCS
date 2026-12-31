@@ -19,8 +19,9 @@ Reads the vectors `crates/leanvm/rec/tests/lean_pi2_prover.rs` writes (`Test/Pi2
 * **a real proof** (`lean_pi2_prover_real`: `keccak8_rec4` in D8t's rows, or S32's with the block fold): the deployed
   instance at 8 signatures (`Spec.Pi2.bench8Instance`), its plan (`Spec.Pi2.planAt`): the plan's circuit is the
   instance's, the witness from π1's public input and stream (`Plan.words`, `Plan.witness`) and `W`'s words against the
-  Rust's fingerprints, the public reads byte for byte; then the stream (`Spec.Pi2.streamWith`) byte for byte (its roots
-  bind `W`'s and `Q`'s words); with `--open`, π2's claims and openings too (`Spec.Pi2.proveWitnessWith`).
+  Rust's fingerprints, the public reads byte for byte; then `Q`'s words against the Rust's fingerprint and the stream
+  (`Spec.Pi2.streamWith`) byte for byte (its roots bind `W`'s and `Q`'s words); with `--open` instead, the stream,
+  π2's claims and their openings (`Spec.Pi2.proveWitnessWith`).
 
 `lake exe pi2-prover-diff [--open] Test/Pi2ProverVectors/*.txt`
 -/
