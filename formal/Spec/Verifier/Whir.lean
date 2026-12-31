@@ -28,8 +28,9 @@ exponent `ν_i`:
   level `i`'s folds.
 
 Level `i` therefore opens commitment `i` (`VerifierProgram.queryOpenings i`). The rows come back as
-raw words, the leaves the proof carries; the program appends level `0`'s zero lanes and regroups
-deeper rows into `E` (`lanesOf`).
+raw words, the leaves the proof carries; the program resizes a level-`0` row to its `2^ℓ_0` lanes, the
+zero lanes after the committed ones (a longer row truncated, as Rust's `resize`), and regroups deeper
+rows into `E` (`lanesOf`).
 
 Every glued claim is evaluated at the terminal point from its `foldStart` on, the `α`s from there
 and then the tail's, of length `μ` of its level, the dimension `inducedWeight` takes. An empty
@@ -161,9 +162,10 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     let mu := logN - s.alphas.length
     let depth := mu + level.logInvRate
     -- An opened row's `2^ℓ` lanes in `eqKernel` order (Rust's `lanes_of`): level 0's leaf words,
-    -- lane 0 first, then the zero lanes its commitment leaves out; a deeper level's regrouped.
+    -- lane 0 first, then the zero lanes its commitment leaves out, resized to `2^ℓ` (Rust's
+    -- `resize`: words past `2^ℓ`, which no leaf width gives, dropped); a deeper level's regrouped.
     let lanesOf : List K → List E := fun row ↦
-      if index = 0 then row.map ofK ++ List.replicate (2 ^ level.fold - row.length) 0
+      if index = 0 then (row.map ofK ++ List.replicate (2 ^ level.fold - row.length) 0).take (2 ^ level.fold)
       else extRow row
     match rest with
     | [] => do
