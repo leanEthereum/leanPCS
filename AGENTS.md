@@ -189,15 +189,19 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Peak memory (RSS), the M4 Max on 2026-12-28: the proof, the aggregation | 4.90 GiB, 2.61 GB | 6.27 GB, 4.91 GB | 3.51 GB, 4.91 GB | 6.02 GiB, 2.61 GB |
 | Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.64; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas | **157.32 bits** (v5p; its contract tested, not proved, to be its verifier) |
 
-- **The provers' times and memory above are from before the leaf's order and π2v13** (2026-12-30), which moved none of
-  them at 8 signatures. Before and after, the Ryzen 7 PRO 8700GE, 8 threads, medians of 5 interleaved runs: membership
-  2.175 and 2.169 s, Slow-Prover/Low-Gas 2.562 and 2.560 s (3.44 GB both), Fast-Prover/High-Gas 1.507 and 1.495 s (1.86
-  and 1.87 GB), ML-DSA-87 2.706 and 2.702 s. The aggregation of the openings, the EPYC, the fastest of 13 interleaved
-  runs ([`mobile/aggregate`](mobile/aggregate/README.md)): 0.262 and 0.262 s (membership, ML-DSA-87), 0.477 and 0.477 s,
-  0.474 and 0.472 s (the recursions), the same peak memory. At 128 signatures the recursion is 0.9% slower (the Ryzen,
-  the same medians: Slow-Prover/Low-Gas 4.164 and 4.202 s, Fast-Prover/High-Gas 3.095 and 3.121 s, the same memory):
-  π1's stacks fill 37 to 41 of their 64 lanes, and the zeros of the others end a leaf, 4 Keccak-f a leaf, where heading
-  it they shared a SHAKE256 block, 3 a leaf (at 8 signatures `C1` alone, `2^18` leaves; "Remaining").
+- **The provers' times and memory above are the M4 Max's of 2026-12-28**, before the π2 prover of 2026-12-29,
+  ML-DSA-87's `2^22` rows and the leaf's order with π2v13 (2026-12-30). The last moved none of them at 8 signatures:
+  `main` with the first two, before and after it, the Ryzen 7 PRO 8700GE, 8 threads, medians of 5 interleaved runs:
+  membership 2.169 and 2.163 s (2.39 GiB both), Slow-Prover/Low-Gas 2.422 and 2.422 s (3.45 and 3.43 GB),
+  Fast-Prover/High-Gas 1.437 and 1.439 s (1.86 and 1.87 GB), ML-DSA-87 1.396 and 1.404 s (2.07 GiB both). The
+  aggregation of the openings, the EPYC, the fastest of 13 interleaved runs
+  ([`mobile/aggregate`](mobile/aggregate/README.md)): 0.254 and 0.253 s (membership), 0.459 and 0.459 s, 0.456 and
+  0.454 s (the recursions), 0.249 and 0.250 s (ML-DSA-87, of 24 runs), the same peak memory. At 128 signatures the
+  recursion is 1.5% and 2.1% slower (the Ryzen, the same medians: Slow-Prover/Low-Gas 3.992 and 4.050 s,
+  Fast-Prover/High-Gas 3.008 and 3.070 s, the same memory), in π1's commitments (π1 alone 1.714 and 1.761 s; `C1` with
+  the setup 0.266 and 0.294 s, `C2` 0.113 and 0.127 s): π1's stacks fill 37 to 41 of their 64 lanes, and the zeros of
+  the others end a leaf, 4 Keccak-f a leaf, where heading it they shared a SHAKE256 block, 3 a leaf (at 8 signatures
+  `C1` alone, `2^18` leaves; "Remaining").
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), the proof plus the aggregation of its openings into one
   leanVM proof): on 2026-12-28 the Pixel 10 takes 9.0 / 10.0 / 7.7 s (membership, Slow-Prover/Low-Gas,
   Fast-Prover/High-Gas), the Pixel 8a 12.9 / 17.3 / 13.1 s and the iPhone 18 Pro 5.7 / 7.2 / 5.3 s; before leanPCS's
@@ -218,8 +222,8 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   transcript's chain and its statement's `h40` run on EIP-8563's `KECCAKF1600`, 60 gas a permutation, the sponge's
   words moved and XORed by hand). So its price depends on the zero bytes of its claim (12 gas each: the address,
   the public input).
-- **The openings' sizes** (membership): 521.8 / 481.2 / 583.4 KiB (`W`, the index, `T`; ML-DSA-87's 482.3 / 481.1 /
-  562.7): level 0's 345 queries.
+- **The openings' sizes** (membership): 520.8 / 481.4 / 584.2 KiB (`W`, the index, `T`; ML-DSA-87's 481.7 / 483.1 /
+  565.7): level 0's 345 queries.
 - **π2's circuit** fills 92.5% of `2^24` at 128 signatures (15,522,848 positions) and 94.1% at 400 (15,785,272); S32
   6,702,848 and 6,821,856 of `2^23` (79.9%, 81.3%); each of π1's claims hashed on its own with its tag. A shape that
   does not fit drops the last hashes, and the contract encodes those claims itself: `F`'s claim dropped at 128
@@ -352,7 +356,8 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 - leanVM: capacity past 400 signatures (π2's circuit at 94.1% of `2^24` there).
 - π1: its stacks' blocks placed from the top (a block of `2^k` words at `2^vars − offset − 2^k`: the selectors'
   complements, the same claims' points), so that the unused lanes head a leaf and their whole SHAKE256 blocks are
-  hashed once (`Options::first_lane`, as π2's `Q`): 0.9% of the recursion's prover at 128 signatures ("Numbers"). It
+  hashed once (`Options::first_lane`, as π2's `Q`): 45 ms of π1's commitments at 128 signatures, 1.5% and 2.1% of the
+  recursion's prover there ("Numbers"). It
   changes π1's transcript, π2's circuits and the Lean's π1.
 
 ## Provenance and licensing
@@ -473,4 +478,5 @@ python3 -I params/leanvm_rec_params.py
 A trace is written by leanVM `9d50c92a3` itself, patched by `crates/leanvm/univariate/src/prover/dump_keccak/apply.sh`
 ([`docs/pi1.md`](docs/pi1.md)). The Lean builds (a Linux machine with 64 GB of RAM for 32 threads, about 3 min, Lean
 and Mathlib `v4.36.0`; leave out `.lake` and `.packages` when copying the repository):
-[`formal/README.md`](formal/README.md).
+[`formal/README.md`](formal/README.md). A pull request's CI (`.github/workflows`) runs `cargo test --release --workspace`
+and [`formal/check-all.sh`](formal/check-all.sh): the Lean's lint and build, then its runners on the Rust's vectors.

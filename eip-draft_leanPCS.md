@@ -146,7 +146,7 @@ def leanpcs_verifier(input, gas) -> bool:
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
-<!-- The fast phone's and the old phone's figures are their measurements of 2026-12-24 and 25 (Galaxy S25 5.6 / 6.3 / 4.5 s, Pixel 3a 50.9 / 88.3 / 46.6 s), with the first level at the Johnson radius, whose openings are about 10% smaller, plus 10%: AWS Device Farm no longer offers either phone. The laptop's figures are of 2026-12-28, before the membership and π2 provers of 2026-12-29 and ML-DSA-87's `2^22` rows. -->
+<!-- The fast phone's and the old phone's figures are their measurements of 2026-12-24 and 25 (Galaxy S25 5.6 / 6.3 / 4.5 s, Pixel 3a 50.9 / 88.3 / 46.6 s), with the first level at the Johnson radius, whose openings are about 10% smaller, plus 10%: AWS Device Farm no longer offers either phone. The laptop's figures are of 2026-12-28, before the π2 prover of 2026-12-29, ML-DSA-87's `2^22` rows and the leaf's order of 2026-12-30. -->
 
 | Device | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas | ML-DSA-87 |
 |---|---|---|---|---|

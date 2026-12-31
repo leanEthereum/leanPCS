@@ -1,6 +1,6 @@
 #!/bin/sh
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-# Reproduces the EIP draft's benchmarks (eip-draft_leanPCS.md, "Benchmarks"), 1 and 2, and ML-DSA-87, 3: `sh bench.sh`.
+# Reproduces the EIP draft's benchmarks (eip-draft_leanPCS.md, "Benchmarks"): `sh bench.sh`.
 #
 # 1. Zero-knowledge SHAKE256-320 Merkle membership (v5g, docs/membership.md): the prover's time, then the
 #    contract's gas.
@@ -19,7 +19,7 @@
 # every opening of a statement is proven in one leanVM proof (`aggregate`, leanVM's aggregation, its default memory
 # mode).
 #
-# It ends with the figures of the EIP draft's table, and ML-DSA-87's: the prover column, the proof plus the
+# It ends with the figures of the EIP draft's tables: the prover column, the proof plus the
 # aggregation of its openings; the proof's and the aggregation's times and peak memory; the calldata (the proof
 # frame's transcript), the PIOP column (the PIOP contract's execution gas in the pure context), the claims and the
 # total.
