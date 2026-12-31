@@ -191,8 +191,8 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
 - **The provers' times and memory above are from before the leaf's order and π2v13** (2026-12-30), which moved none of
   them at 8 signatures. Before and after, the Ryzen 7 PRO 8700GE, 8 threads, medians of 5 interleaved runs: membership
-  2.184 and 2.171 s, Slow-Prover/Low-Gas 2.565 and 2.550 s (3.44 GB both), Fast-Prover/High-Gas 1.510 and 1.507 s (1.86
-  and 1.87 GB), ML-DSA-87 2.707 and 2.712 s. The aggregation of the openings, the EPYC, the fastest of 13 interleaved
+  2.175 and 2.169 s, Slow-Prover/Low-Gas 2.562 and 2.560 s (3.44 GB both), Fast-Prover/High-Gas 1.507 and 1.495 s (1.86
+  and 1.87 GB), ML-DSA-87 2.706 and 2.702 s. The aggregation of the openings, the EPYC, the fastest of 13 interleaved
   runs ([`mobile/aggregate`](mobile/aggregate/README.md)): 0.262 and 0.262 s (membership, ML-DSA-87), 0.477 and 0.477 s,
   0.474 and 0.472 s (the recursions), the same peak memory. At 128 signatures the recursion is 0.9% slower (the Ryzen,
   the same medians: Slow-Prover/Low-Gas 4.164 and 4.202 s, Fast-Prover/High-Gas 3.095 and 3.121 s, the same memory):
