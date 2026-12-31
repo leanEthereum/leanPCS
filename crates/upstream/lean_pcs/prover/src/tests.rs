@@ -410,9 +410,20 @@ fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
 /// to the table with its zeros written out, and so are its openings, which verify: first lanes and lane counts that
 /// are multiples of 8 and of 17 (a row's vector, a SHAKE256 block) and not, one lane, lanes up to the table's last;
 /// dense, zero and sparse lanes mixed (a zero lane first or not, no dense lane, every lane zero), told or not; a
-/// codeword kept or not, in one piece a coset or several; the words owned or lent. [Added here.]
+/// codeword kept or not, in one piece a coset or several; the words owned or lent. A few of them by default, at
+/// `2^16`; every one, to `2^21`, in [`every_first_lane_gives_the_bytes_of_the_zero_extended_table`]. [Added here.]
 #[test]
 fn lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table() {
+    first_lanes(false);
+}
+
+#[test]
+#[ignore = "about a minute: cargo test --release -p lean_pcs_prover -- --ignored every_first_lane"]
+fn every_first_lane_gives_the_bytes_of_the_zero_extended_table() {
+    first_lanes(true);
+}
+
+fn first_lanes(every: bool) {
     #[rustfmt::skip]
     const SMALL: [(usize, usize); 27] = [
         (1, 1), (1, 5), (2, 3), (5, 11), (7, 9), (8, 8), (9, 7), (10, 22), (15, 17), (16, 8), (16, 48), (17, 20),
@@ -420,11 +431,18 @@ fn lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table() {
         (3, 61), (1, 63), (17, 17), (34, 17),
     ];
     const LARGE: [(usize, usize); 7] = [(5, 11), (20, 44), (17, 47), (51, 13), (63, 1), (3, 30), (33, 9)];
-    for n in [16usize, 17, 19, 21] {
+    const QUICK: [(usize, usize); 5] = [(5, 11), (17, 20), (20, 44), (34, 30), (63, 1)];
+    let sizes: &[usize] = if every { &[16, 17, 19, 21] } else { &[16] };
+    for &n in sizes {
         let log_rows = n - 6;
         let lane = 1usize << log_rows;
         let p = (log_rows as u32).min(9);
-        for &(first, lanes) in if n <= 17 { &SMALL[..] } else { &LARGE[..] } {
+        let lane_sets = match (every, n <= 17) {
+            (false, _) => &QUICK[..],
+            (true, true) => &SMALL[..],
+            (true, false) => &LARGE[..],
+        };
+        for &(first, lanes) in lane_sets {
             for layout in 0..6 {
                 let shape = |l: usize| -> LaneShape {
                     match layout {

@@ -20,7 +20,7 @@
 //!   claim)`); [`pcs_statement`] of a list of claims and [`block_proves`] (a leanPCS proof frame's statement); [`shake256_320`];
 //!   [`statement_file`], a statement with its openings, for leanVM's aggregation.
 //! - [`commit`], [`commit_leading`], [`commit_fresh`]: the commitments (`lean_pcs_prover::commit_leading_with`, its
-//!   zero lanes told as such and not encoded, its codeword kept or not).
+//!   zero lanes told as such and not encoded, its codeword kept or not, from a first lane: [`Options`]).
 //! - [`open`], [`open_owned`]: the opening's bytes (`lean_pcs_prover`'s `open_claim` and `open`), which
 //!   `lean_pcs_verifier::verify` reads; [`verify`], [`verify_claim`]: that verifier.
 //!
@@ -249,8 +249,8 @@ impl Options<'_> {
     }
 }
 
-/// `lean_pcs_prover::commit_leading_with` of `words` (whole lanes, the leading ones of the `2^n`), their shapes the
-/// options' or, if those are empty, their all-zero lanes `zero` (found by the caller) told as such.
+/// `lean_pcs_prover::commit_leading_with` of `words` (whole lanes of the `2^n`, from the options' first lane), their
+/// shapes the options' or, if those are empty, their all-zero lanes `zero` (found by the caller) told as such.
 fn commit_shaped(words: Vec<F64>, n: usize, zero: Option<&[bool]>, options: &Options<'_>) -> Committed {
     let mut found = Vec::new();
     let options = commit_options(words.len(), n, zero, options, &mut found);
@@ -496,3 +496,5 @@ pub fn first_level_rows(claim: &PcsClaim, proof: &[u8]) -> Option<(Vec<usize>, V
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod leaf_tests;

@@ -168,11 +168,15 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     (`lean_pcs_prover` sets it) or the committed ones (leanVM's); an opening's leaves are its commitment's, so
     `open_points` and the level-0 provers take no `carried_lanes`.
   - Tests: `pcs`'s `truncated_lanes_match_an_explicit_zero_tail` takes a first lane and both kinds of leaves, and
-    `split_lanes_give_the_plain_encode` lanes left out in front; `merkle.rs`'s `leaves_of_rows_match_their_images`
-    (for `padded_rows_tree_matches_full_width`) and `every_leaf_geometry_hashes_and_opens_as_its_image`;
-    `lean_pcs_prover`'s `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`. Gone with what it
-    tested: `verifier`'s `merkle_rejects_a_leaf_with_a_nonzero_left_out_word`. `stack_open` asserts that a ring
-    switch reads a stack from lane 0.
+    `split_lanes_give_the_plain_encode` lanes left out in front; `pcs`'s `tests/leaf_order.rs` (both kinds of leaves at
+    every rate, from a first lane, told or found, kept or rebuilt, in parts: the dense commitment's root and opening,
+    which `verifier::verify_whir` accepts with the leaf's lane count and no other; a changed, reversed or rotated leaf
+    rejected) and `lean_pcs_prover`'s `first_lane_tests.rs` (the same on leanPCS's trees); `merkle.rs`'s
+    `leaves_of_rows_match_their_images` (for `padded_rows_tree_matches_full_width`) and
+    `every_leaf_geometry_hashes_and_opens_as_its_image`; `lean_pcs_prover`'s
+    `lanes_from_a_first_lane_give_the_bytes_of_the_zero_extended_table`. Gone with what it tested: `verifier`'s
+    `merkle_rejects_a_leaf_with_a_nonzero_left_out_word`. `stack_open` asserts that a ring switch reads a stack from
+    lane 0.
 - **The level-0 leaf in the aggregation** (2026-12-30; the leaf: the item above): the guest hashes a child's leaf as
   the lanes it holds and folds its words as they come.
   - the guest: `level0_leaf` hashes a child's leaf as its `n` hinted lanes (`keccak_cells` with `len = 8 n`: an odd

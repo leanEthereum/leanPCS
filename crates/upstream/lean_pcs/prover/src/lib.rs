@@ -5,6 +5,8 @@
 pub mod zk;
 
 #[cfg(test)]
+mod first_lane_tests;
+#[cfg(test)]
 mod tests;
 
 use std::borrow::Cow;

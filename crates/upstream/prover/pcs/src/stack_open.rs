@@ -137,7 +137,8 @@ impl RingSwitchOpen {
 ///
 /// `stack` is the committed message (not stored in [`ProverData`]), consumed: it goes once nothing reads it, after
 /// level 0's fold rounds or, when the commit kept no codeword, after the L0 open. It is the `2^log_n`-word stack truncated
-/// to the lane blocks that carry data, zero past them. `config.log_inv_rates[0]` must be the commit's
+/// to the lane blocks that carry data, zero past them (and, [added here], from the commitment's first lane,
+/// `CommitOptions::first_lane`, zero before it: point claims only). `config.log_inv_rates[0]` must be the commit's
 /// `log_inv_rate` (enforced by shape asserts inside the WHIR prover).
 ///
 /// # Errors
@@ -168,6 +169,11 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     assert!(
         ring.claims.len() + point_claims.len() <= MAX_STACKED_CLAIMS,
         "at most MAX_STACKED_CLAIMS stacked claims"
+    );
+    // [Added here.] A ring switch reads `stack` at its offsets, so from lane 0.
+    assert!(
+        ring.claims.is_empty() || prover_data.first_lane == 0,
+        "a ring switch on a stack from lane 0"
     );
     let span = tracing::info_span!("Ring switch").entered();
 
@@ -233,11 +239,7 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     });
 
     // 4. One WHIR over the full stack against the combined claim (the
-    //    prover takes the stack; no copy). A ring switch reads the stack from its first lane.
-    assert!(
-        ring.claims.is_empty() || prover_data.first_lane == 0,
-        "a ring switch on a stack from lane 0"
-    );
+    //    prover takes the stack; no copy).
     super::whir::recursive_prover_with_prepared_basis(
         config,
         log_n,

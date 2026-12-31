@@ -414,8 +414,9 @@ derived file lists its changes against upstream in its header.
   hand. `tests/evm_vectors.rs` replays them; `tests/prove_real.rs` writes them (`WRITE_VECTORS=<dir>`,
   `VECTOR_FILE`).
 - **Lean-facing outputs.** These tests and examples write the inputs of `formal/`'s differential runners, or check
-  the files there they generated (`*_lean_is_current`; `LEAN_WRITE=1` or the `write_*` tests rewrite them); a change of
-  their output goes with the Lean side ([`formal/README.md`](formal/README.md), "Differential runners"):
+  the files there they generated (`*_lean_is_current`; `LEAN_WRITE=1`, `UPDATE_LEAN=1` or the `write_*` tests rewrite
+  them, as each file's header says); a change of their output goes with the Lean side
+  ([`formal/README.md`](formal/README.md), "Differential runners"):
   - membership: `crates/membership/quotient/tests/{lean_data,lean_chacha_vectors}.rs`,
     `crates/membership/quotient/examples/v5z_statement_vectors.rs`, `crates/membership/evm/src/{lean5,lean_evm}.rs`;
   - the frame: `crates/pcs_claim/tests/lean_eip_vectors.rs`;

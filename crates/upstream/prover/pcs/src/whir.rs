@@ -128,6 +128,8 @@ impl<const N: usize, H> ProverData<N, H> {
 
 /// A committed oracle an opening takes: owned, which the opening drops once nothing reads it, or borrowed, which a
 /// later opening reuses.
+// [Added here.] One a commitment, moved once: not worth a box.
+#[allow(clippy::large_enum_variant)]
 pub enum Oracle<'a, const N: usize = OUT_LEN, H = Keccak256> {
     Owned(ProverData<N, H>),
     Borrowed(&'a ProverData<N, H>),
@@ -1179,7 +1181,7 @@ pub(crate) mod tests {
     /// With whole leaves (leanPCS's), committing only the lanes that carry data, from the stack's first lane or from
     /// a later one, must be indistinguishable from committing the whole `2^log_n` witness with its zeros written out:
     /// the same root and the same transcript. With leanVM's leaves, of the lanes up to the last committed one, the
-    /// commitment opens. The prover's own checks run on the way: every query value is the folded lane's, and every
+    /// first lane changes neither (`tests/leaf_order.rs` verifies both kinds). The prover's own checks run on the way: every query value is the folded lane's, and every
     /// level keeps the running claim. [The first lane and the two kinds of leaves added here.]
     #[test]
     fn truncated_lanes_match_an_explicit_zero_tail() {
@@ -1239,8 +1241,11 @@ pub(crate) mod tests {
                     "lanes {first}.., {n_lanes}"
                 );
                 assert_eq!(prove(&witness[..used], 0, true), whole, "lanes ..{}", first + n_lanes);
-                prove(&witness[start..used], first, false);
-                prove(&witness[..used], 0, false);
+                assert_eq!(
+                    prove(&witness[start..used], first, false),
+                    prove(&witness[..used], 0, false),
+                    "lanes {first}.., {n_lanes}: leanVM's leaves"
+                );
             }
         }
     }

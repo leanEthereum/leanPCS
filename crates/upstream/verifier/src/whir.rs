@@ -11,7 +11,7 @@ use crate::{VerifierError, require};
 pub const MIN_LOG_INV_RATE: usize = 1;
 /// The largest `log_inv_rate` a proof can use.
 pub const MAX_LOG_INV_RATE: usize = 4;
-/// Level 0's fold count, which is also the number of lanes a level-0 leaf holds, `2^INITIAL_FOLDING_FACTOR`.
+/// Level 0's fold count: the stack is `2^INITIAL_FOLDING_FACTOR` lanes.
 pub const INITIAL_FOLDING_FACTOR: usize = 6;
 /// Every later level's fold count.
 pub const SUBSEQUENT_FOLDING_FACTOR: usize = 4;

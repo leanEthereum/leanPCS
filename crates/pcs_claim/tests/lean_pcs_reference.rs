@@ -349,8 +349,7 @@ fn pi1_sizes() {
 /// π2's commitments and openings at the reference (`m = 24`): `W` at `2^24` (its codeword kept, its claim opened once
 /// and the codeword freed), the setup at `2^25` (its codeword kept, opened by every proof: twice here, the codeword
 /// kept), `Q` at `2^28` (from lane 20, its first five slots zero and not held; its codeword kept, `G`'s two zero slots
-/// of four lanes each flagged and left out, two claims opened as one batch that frees the codeword; then again,
-/// encoded).
+/// of four lanes each flagged and left out; each of two claims opened by reference, twice).
 #[test]
 #[ignore = "about 20 GB: cargo test --release -p pcs_claim --test lean_pcs_reference -- --ignored pi2_path"]
 fn pi2_path() {
@@ -399,8 +398,8 @@ fn pi2_path() {
     };
     let commitment = commit_leading_with(held, n, &options);
     let claims: Vec<PcsClaim> = points.iter().map(|p| commitment.claim(p.clone(), evaluate(&q, p))).collect();
-    assert!(claims.iter().map(|c| open(&commitment, c)).collect::<Vec<_>>() == want, "Q's batch");
-    assert!(claims.iter().map(|c| open(&commitment, c)).collect::<Vec<_>>() == want, "Q's batch, encoded again");
+    assert!(claims.iter().map(|c| open(&commitment, c)).collect::<Vec<_>>() == want, "Q's claims");
+    assert!(claims.iter().map(|c| open(&commitment, c)).collect::<Vec<_>>() == want, "Q's claims, again");
     for (claim, proof) in claims.iter().zip(&want) {
         assert_eq!(verify_claim(claim, proof), Ok(()));
     }
