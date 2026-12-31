@@ -8,7 +8,7 @@
 //! kernel's peak physical footprint (`task_vm_info`'s `ledger_phys_footprint_peak`, what iOS's memory limit counts),
 //! with each phase's footprint and peak (`phases`).
 //!
-//! [`recursion::run`] does the same for the recursion's pipeline (`leanvm_rec::pipeline`), from a trace in a directory,
+//! [`recursion::run`] does the same for the recursion's pipeline (`leanvm_rec::pipeline`), from a prepared guest file,
 //! and [`lpq_aggregate_bench`] for the aggregation of the benchmarks' openings (`aggregate::run`).
 
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
@@ -297,20 +297,20 @@ pub extern "C" fn lpq_membership_bench(repeat: u32, log: Option<extern "C" fn(*c
     c_run(log, |emit| run(repeat.max(1) as usize, emit))
 }
 
-/// The C entry point of the recursion's pipeline: [`recursion::run`] on the trace in the directory `trace` (a
+/// The C entry point of the recursion's pipeline: [`recursion::run`] on the prepared guest file `guest` (a
 /// NUL-terminated path), π2 in rows of `rows` (32: S32; 8: D8t), as [`lpq_membership_bench`].
 ///
 /// # Safety
-/// `trace` is a valid NUL-terminated string.
+/// `guest` is a valid NUL-terminated string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lpq_recursion_bench(
-    trace: *const c_char,
+    guest: *const c_char,
     rows: u32,
     repeat: u32,
     log: Option<extern "C" fn(*const c_char)>,
 ) -> *mut c_char {
     // SAFETY: the caller's contract.
-    let dir = unsafe { std::ffi::CStr::from_ptr(trace) }
+    let file = unsafe { std::ffi::CStr::from_ptr(guest) }
         .to_string_lossy()
         .into_owned();
     c_run(log, |emit| {
@@ -319,7 +319,7 @@ pub unsafe extern "C" fn lpq_recursion_bench(
             32 => leanvm_rec::circuit::compile::S32_LOG_WIDTH,
             _ => panic!("rows of {rows}: 8 or 32"),
         };
-        recursion::run(std::path::Path::new(&dir), log_width, repeat.max(1) as usize, emit)
+        recursion::run(std::path::Path::new(&file), log_width, repeat.max(1) as usize, emit)
     })
 }
 

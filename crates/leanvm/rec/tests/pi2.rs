@@ -38,7 +38,7 @@ use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::field::E;
 use primitives::field::{F64, F192};
 
-const PI1_IV: Iv = [0x11; STATE_BYTES];
+const INNER_IV: Iv = [0x11; STATE_BYTES];
 
 struct Fixture {
     circuit: Circuit,
@@ -67,7 +67,7 @@ fn fixture_with(
         .expect("the witness satisfies the circuit");
     let spec = Spec::of(&circuit).with_fold(&circuit, fold);
     let setup = Setup::new(&circuit);
-    let iv = prover::iv(&PI1_IV, &circuit.digest(), &setup.root(), circuit.log_n);
+    let iv = prover::iv(&INNER_IV, &circuit.digest(), &setup.root(), circuit.log_n);
     Fixture {
         circuit,
         witness,
@@ -926,9 +926,9 @@ fn the_copy_sum_from_the_layout() {
     }
 }
 
-/// π1's claims for a small circuit: five claims of the real ones' kinds (each its root, point and value: the two
+/// Inner claims for a small circuit: five claims of the real ones' kinds (each its root, point and value: the two
 /// roots, constants, elements).
-fn small_pi1() -> Vec<Vec<CallWord>> {
+fn small_inner() -> Vec<Vec<CallWord>> {
     let c = |b: u8| CallWord::Const([b; 32]);
     // A root's tail word: its last 8 bytes on top.
     let t = |b: u8| {
@@ -950,8 +950,8 @@ fn small_pi1() -> Vec<Vec<CallWord>> {
 fn contract_checks(design: Design, fold: Fold) {
     deep(move || {
         let f = built_with(&design, fold);
-        let pi1 = small_pi1();
-        let inst = Instance::new(&f.circuit, &f.spec, f.setup.root(), &PI1_IV, &pi1);
+        let inner = small_inner();
+        let inst = Instance::new(&f.circuit, &f.spec, f.setup.root(), &INNER_IV, &inner);
         assert_eq!(inst.iv, f.iv, "the instance's IV is the prover's");
         let recorded = record_verifier(&f.spec);
         let proved = prove(
@@ -975,7 +975,7 @@ fn contract_checks(design: Design, fold: Fold) {
         );
         println!("parity: {words} words");
 
-        // The honest proof: the contract checks π1's claims and those the openings prove, declared.
+        // The honest proof: the contract checks the inner claims and those the openings prove, declared.
         let (reduced, roots, openings) = open(proved, &f.setup);
         assert_eq!(
             verify_openings(f.circuit.log_n, &reduced, &roots, &f.setup.root(), &openings),
@@ -994,7 +994,7 @@ fn contract_checks(design: Design, fold: Fold) {
         );
         // π2's claims are those `pcs_claim::verify_claim` accepted.
         let pi2 = prover::claims(f.circuit.log_n, &reduced, &roots, &f.setup.root());
-        assert_eq!(block[pi1.len()..], pi2[..]);
+        assert_eq!(block[inner.len()..], pi2[..]);
         assert_eq!(pi2[0].value, F192::from(reduced.witness.1));
         // Every byte of the resolved claim (its lengths, the key, the message) and some of the transcript.
         let mut ats: Vec<usize> = (0..contract::STREAM_AT).collect();

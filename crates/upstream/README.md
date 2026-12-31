@@ -157,19 +157,19 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   - `fiat_shamir_prover`: the re-export `SECURITY_BITS`;
   - `primitives`: `F192::pow` (its test now checks products against the verifier's);
   - `allocator`: the feature `library` (for a host program's `dlopen`).
-- The tests that read Lean files (`fiat_shamir_prover`'s `src/lib.rs`: `Spec/Prover/Run.lean`; `lean_pcs_verifier`'s
-  and `verifier`'s `tests/whir_table/main.rs`: `Spec/LeanPcs/Verifier.lean`, `Spec/Verifier/Parameters.lean`)
-  read the repository's `formal/`, whose leanPCS Lean is derived from leanVM's.
+- The tests that read Lean files (`fiat_shamir_prover`'s `src/lib.rs`: `LeanPCS/Spec/Prover/Run.lean`;
+  `lean_pcs_verifier`'s and `verifier`'s `tests/whir_table/main.rs`: `LeanPCS/Spec/LeanPcs/Verifier.lean`,
+  `LeanPCS/Spec/Verifier/Parameters.lean`) read the repository's `formal/`, whose leanPCS Lean is derived from leanVM's.
 - **leanPCS's WHIR shape** (2026-12-20): after level 0 the domain shrinks by 4 bits instead of 3 (level 1 at rate 1/8
   instead of 1/16), and every later level folds 5 variables instead of 4; level 0 is leanVM's (64 lanes, rate 1/2).
   `verifier`'s `whir.rs` gains `Ladder` and `WhirConfig::with_ladder` (`WhirConfig::new` is `with_ladder` on
   `LEANVM_LADDER`, its constants: leanVM's own WHIR and table are unchanged); `lean_pcs_verifier`'s `LADDER` is
   leanPCS's, which `config` and the `whir_table` search read; `WHIR_QUERIES` and `WHIR_FOLD_GRINDING` are the search's
-  output at that shape, as are `Spec/LeanPcs/Verifier.lean`'s `queryTable` and `foldGrindingTable`, and its `ladder`
-  reads leanPCS's own `ladderShape` (`initialReduction` 4, `subsequentFold` 5, pinned by `whir_table`; the proofs of
-  `formal/Proofs/leanpcs` state this shape); `lean_pcs_prover`'s pinned proof digests are the new proofs' (commitments
-  and claims unchanged). It makes the membership prover's deeper levels cheaper (Galaxy S21 about 17.5 to 14.5 s,
-  modelled) for about 2% more Keccak-f to verify the openings in leanVM.
+  output at that shape, as are `LeanPCS/Spec/LeanPcs/Verifier.lean`'s `queryTable` and `foldGrindingTable`, and its
+  `ladder` reads leanPCS's own `ladderShape` (`initialReduction` 4, `subsequentFold` 5, pinned by `whir_table`; the
+  proofs of `formal/Proofs/leanpcs` state this shape); `lean_pcs_prover`'s pinned proof digests are the new proofs'
+  (commitments and claims unchanged). It makes the membership prover's deeper levels cheaper (Galaxy S21 about 17.5 to
+  14.5 s, modelled) for about 2% more Keccak-f to verify the openings in leanVM.
 - **Added: `lean_pcs_prover`'s ignored test `every_n_proves_and_rejects`** (2026-12-21, from the review of the
   cleanup): every `n` of leanPCS's table at its rate (`REVIEW_LO..=REVIEW_HI`, by default `16..=30`; `n = 32` needs
   about 104 GB) proves, verifies, and rejects a wrong value.

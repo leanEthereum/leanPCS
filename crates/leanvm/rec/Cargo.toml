@@ -1,4 +1,4 @@
-# Part of this repository. Builds on crates/leanvm/univariate and crates/leanvm/statement (which adapts
+# Part of this repository. Builds on crates/leanvm/middle and crates/leanvm/statement (which adapts
 # leanVM (https://github.com/leanEthereum/leanVM), commit 42422001), MIT OR Apache-2.0; pi2 (src/pi2) also on
 # crates/membership/quotient (its Cantor basis and transforms) and crates/pcs_claim (its openings).
 # See AGENTS.md.
@@ -7,7 +7,7 @@ name = "leanvm_rec"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "Recursion for the univariate Keccak VM verifier: pi2, a SNARK of pi1-rec4's verifier compiled from its recorded graph, and the contract that runs pi2's verifier"
+description = "Recursion for the middle proof's verifier: pi2, a SNARK of M's verifier compiled from its recorded graph, and the contract that runs pi2's verifier"
 
 [lints]
 workspace = true
@@ -19,7 +19,13 @@ test-support = []
 
 [dependencies]
 leanvm_statement.workspace = true
-leanvm_univariate.workspace = true
+leanvm_middle.workspace = true
+# U by the stock prover (`dispatch`, the program as `isa` has it), M's circuit and its witness from U (the pipeline).
+dispatch.workspace = true
+isa.workspace = true
+leanvm_verifier_circuit.workspace = true
+# The stock prover's execution timed by its span (the pipeline).
+tracing-subscriber.workspace = true
 # The verifying contract's creation code (its deployment's gas).
 evm_link.workspace = true
 # pi2 (src/pi2): crates/membership/quotient's Cantor basis and transforms; leanPCS's commitments and openings.
@@ -36,6 +42,6 @@ prover_alloc.workspace = true
 [dev-dependencies]
 # This crate with its tests' cheating prover (`test-support`), for the integration tests.
 leanvm_rec = { path = ".", features = ["test-support"] }
-# The allocator of the proving runs: jemalloc, freed pages kept (leanVM's `allocator`), as crates/leanvm/univariate's.
+# The allocator of the proving runs: jemalloc, freed pages kept (leanVM's `allocator`).
 bench_harness.workspace = true
 allocator.workspace = true

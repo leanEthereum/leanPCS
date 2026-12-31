@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! `π2`'s witness replayed from a plan (the compiler's witness, [`super::compile`], without the compiler).
 //!
-//! The circuit depends on `π1`'s recorded verifier only; a proof's stream and public input change the words. A
+//! The circuit depends on M's recorded verifier only; a proof's stream and public input change the words. A
 //! [`WitnessPlan`] is made once per circuit from one compilation's layout ([`super::layout::Internals`]) and records
 //! how every word is computed; [`WitnessPlan::witness`] replays it on any stream, word for word the compiler's:
 //!
@@ -9,7 +9,7 @@
 //!    limbs given by the inputs, XORs, nonzero constants, packings, `E` units; a copy is its operand's word, a zero
 //!    constant the zero word), in value order, and each permutation's 1600 output bits, computed natively
 //!    (`primitives::hash::keccak_f`) where its first output was made. The chain's hashes and the claims'
-//!    SHAKE256-320 are so computed first, at the cost of their native permutations (124 at the reference shape).
+//!    SHAKE256-320 are so computed first, at the cost of their native permutations.
 //! 2. **The permutations' words** (in parallel): every permutation's rows are one *template*'s (checked when the
 //!    plan is made: the same local program on its inputs, its *leaves*: one template a last round's planes made), a program on bits
 //!    (coefficients 1, `κ` bits) that the plan compiles and runs on 64 permutations at once, bit `b` of a word
@@ -17,13 +17,13 @@
 //! 3. **The witness** (in parallel, a final row a task): each position's word, from the template (a permutation's
 //!    row), the row's sources (another row), or zero (no row). A free end's pull, which is anywhere, is a source.
 //!
-//! The plan is checked against the compiler (`tests/witness_plan.rs`): on the real streams, on a sample stream,
-//! made on a zero stream.
+//! The plan is checked against the compiler (`Pipeline::check_replay`): on the real streams, made on a zero stream.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
+use crate::inner::Recording;
+use leanvm_statement::FastMap;
 use leanvm_statement::field::{E, K};
-use leanvm_univariate::contract::Recorded;
 use primitives::hash::keccak_f;
 
 use super::compile::{Compiled, Given, Inputs, pi2_traced};
@@ -247,7 +247,6 @@ const EMPTY: u32 = u32::MAX;
 pub struct WitnessPlan {
     log_n: u8,
     log_width: u8,
-    program_iv: [u8; 32],
     stream_len: usize,
     roots_at: Vec<usize>,
     slots: usize,
@@ -268,57 +267,21 @@ pub struct WitnessPlan {
 
 impl WitnessPlan {
     /// Compile `recorded` on `inputs` ([`super::compile::pi2`]), and the plan of its circuit (for any
-    /// stream of `recorded` with `inputs.program_iv`), checked to replay this compilation. Needs the compiler's deep
+    /// stream of `recorded`), checked to replay this compilation. Needs the compiler's deep
     /// stack, as `pi2` does; not from inside a `parallel` task (the replay dispatches), as [`WitnessPlan::witness`].
-    pub fn compile(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> (Compiled, WitnessPlan) {
-        let (compiled, plan, ()) = Self::compile_with(recorded, inputs, log_width, |_| ());
+    pub fn compile(recorded: &Recording, inputs: &Inputs, log_width: u8) -> (Compiled, WitnessPlan) {
+        let (compiled, trace) = pi2_traced(recorded, inputs, log_width);
+        let plan = Self::of(&compiled, trace, recorded);
+        // The plan replays the compilation it was made from (its native permutations are the circuit's).
+        let (witness, public) = plan.witness(inputs);
+        assert!(
+            witness == compiled.finished.witness && public == compiled.public,
+            "the plan replays its compilation"
+        );
         (compiled, plan)
     }
 
-    /// [`WitnessPlan::compile`], with `meanwhile` run on the compilation, on a thread of its own, while its plan is
-    /// made and checked (one thread's work, which nothing else of a per-circuit setup waits for: `pipeline`).
-    pub fn compile_with<T: Send>(
-        recorded: &Recorded,
-        inputs: &Inputs,
-        log_width: u8,
-        meanwhile: impl FnOnce(&Compiled) -> T + Send,
-    ) -> (Compiled, WitnessPlan, T) {
-        let (compiled, trace) = pi2_traced(recorded, inputs, log_width);
-        let (plan, other) = std::thread::scope(|s| {
-            let compiled = &compiled;
-            let other = std::thread::Builder::new()
-                .stack_size(1 << 28)
-                .spawn_scoped(s, move || meanwhile(compiled))
-                .expect("a thread");
-            let plan = Self::of(compiled, trace, recorded, inputs.program_iv);
-            // The plan replays the compilation it was made from (its native permutations are the circuit's).
-            let (witness, public) = plan.witness(inputs);
-            assert!(
-                witness == compiled.finished.witness && public == compiled.public,
-                "the plan replays its compilation"
-            );
-            (plan, other.join().expect("no panic"))
-        });
-        (compiled, plan, other)
-    }
-
-    /// The plan of `recorded`'s circuit in rows of `2^log_width`, for π1's program IV `program_iv` (compiled on a
-    /// zero stream).
-    pub fn new(recorded: &Recorded, program_iv: [u8; 32], log_width: u8) -> WitnessPlan {
-        let stream = vec![0u8; recorded.stream_len];
-        Self::compile(
-            recorded,
-            &Inputs {
-                program_iv,
-                public: [0; 32],
-                stream: &stream,
-            },
-            log_width,
-        )
-        .1
-    }
-
-    fn of(compiled: &Compiled, trace: super::compile::Trace, recorded: &Recorded, program_iv: [u8; 32]) -> Self {
+    fn of(compiled: &Compiled, trace: super::compile::Trace, recorded: &Recording) -> Self {
         let it = &trace.internals;
         let w = it.width;
         let log_width = compiled.finished.circuit.log_width;
@@ -336,7 +299,7 @@ impl WitnessPlan {
             }
         };
 
-        let given: HashMap<u32, Given> = trace.given.iter().copied().collect();
+        let given: FastMap<u32, Given> = trace.given.iter().copied().collect();
         assert_eq!(given.len(), it.given.len(), "every given word has a source");
         for v in &it.given {
             assert!(given.contains_key(v), "every given word has a source");
@@ -381,7 +344,7 @@ impl WitnessPlan {
                 .filter(|&v| v != NONE && perm_of_value(v) == i as u32)
                 .collect();
             locals.sort_unstable();
-            let mut leaf_of: HashMap<u32, u32> = HashMap::new();
+            let mut leaf_of: FastMap<u32, u32> = FastMap::default();
             let mut leaves: Vec<u32> = Vec::new();
             for p in positions.clone() {
                 let v = it.cell[p];
@@ -681,7 +644,6 @@ impl WitnessPlan {
         WitnessPlan {
             log_n: compiled.finished.circuit.log_n,
             log_width,
-            program_iv,
             stream_len: recorded.stream_len,
             roots_at: compiled.roots_at.clone(),
             slots: slots as usize,
@@ -696,11 +658,6 @@ impl WitnessPlan {
             elements,
             claim_hashes,
         }
-    }
-
-    /// How many permutation templates the plan holds (one for each last round's planes made).
-    pub fn templates(&self) -> usize {
-        self.templates.len()
     }
 
     /// The circuit's `log N`: the witness has `2^log_n` words.
@@ -822,7 +779,6 @@ impl WitnessPlan {
 
     /// The witness (each word mapped by `to`) and the public inputs on `inputs`, as the compiler's.
     pub fn witness_with<T: Send>(&self, inputs: &Inputs, to: impl Fn(K) -> T + Sync) -> (Vec<T>, PublicInputs) {
-        assert_eq!(inputs.program_iv, self.program_iv, "the plan's program IV");
         let stream = inputs.stream;
         assert_eq!(stream.len(), self.stream_len);
         let words = self.sequential(&inputs.public, stream);

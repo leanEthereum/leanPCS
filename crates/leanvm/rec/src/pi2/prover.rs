@@ -127,7 +127,7 @@ pub enum Memory {
 /// computed once here, not per proof), and the committed stack of `σ`'s `B` coefficients
 /// (`docs/recursion.md`: `κ` is not committed; the verifier sums it, and D8t's circuits have none).
 pub struct Setup {
-    /// `σ`'s values on `V_m`, the points `ω_(σ(i))`.
+    /// `σ`'s values on `V_m`, the points `ω_(σ(i))` (`Memory::Fast`), else empty.
     pub sigma_on_v: Words,
     /// `σ` on `D` (`Memory::Fast`, or [`Setup::map_files`]), else empty.
     pub sigma_on_d: Words,
@@ -159,10 +159,14 @@ impl Setup {
     /// [`Self::new`], for proofs keeping what `memory` says.
     pub fn with_memory(circuit: &Circuit, memory: Memory) -> Self {
         let (m, n) = (circuit.log_n, circuit.n());
-        let sigma_on_v: Vec<F64> = parallel::map_collect(n, |i| point(circuit.sigma[i] as usize));
-        let sigma = ntt::coefficients_cols_of(&[&sigma_on_v], F64::ZERO)
-            .pop()
-            .expect("one column");
+        let mut sigma_on_v: Vec<F64> = parallel::map_collect(n, |i| point(circuit.sigma[i] as usize));
+        let fast = memory == Memory::Fast;
+        let mut sigma = if fast {
+            sigma_on_v.clone()
+        } else {
+            std::mem::take(&mut sigma_on_v)
+        };
+        ntt::coefficients(&mut sigma, F64::ZERO);
         let kappa_zero = circuit.kappa.iter().all(|&k| k == F64::ZERO);
         let kappa = if kappa_zero {
             Vec::new()
@@ -180,7 +184,6 @@ impl Setup {
         let offset = extension_offset(m);
         // With `Memory::Low`, `σ` and `κ` on `D` are made again each proof, coset by coset, from the stack's words
         // (`κ`'s from its coefficients, kept).
-        let fast = memory == Memory::Fast;
         let on_d = |novel: &[F64]| {
             if fast && !novel.is_empty() {
                 on_extension(novel, m, offset)
@@ -202,7 +205,7 @@ impl Setup {
         }
     }
 
-    /// For `Memory::Low`: `σ`'s values on `V_m` and the stack's words moved to read-only mappings of files in `dir`,
+    /// For `Memory::Low`: the stack's words moved to read-only mappings of files in `dir`,
     /// `σ` on `D` made once into a shared mapping of one (rather than each proof), and each proof's `W`, `h` and `Q`
     /// in shared mappings of files there ([`pcs_claim::FileWords`], [`pcs_claim::SharedWords`]): file pages, which
     /// iOS does not count in an app's footprint and Android can write back and drop under pressure (π2 at `2^24`
@@ -213,7 +216,7 @@ impl Setup {
     /// If a file cannot be made, written or mapped; the tables not moved stay where they are.
     pub fn map_files(&mut self, dir: &std::path::Path) -> std::io::Result<()> {
         assert_eq!(self.memory, Memory::Low, "the low-memory provers' files");
-        let n = self.sigma_on_v.len();
+        let n = self.words.len();
         let m = n.trailing_zeros() as usize;
         if self.sigma_on_d.is_empty() {
             let novel = b_coefficients(&self.words[..n]);
@@ -221,10 +224,8 @@ impl Setup {
             on_extension_into(&novel, m, extension_offset(m), &mut on_d);
             self.sigma_on_d = Words::Shared(on_d);
         }
-        for table in [&mut self.sigma_on_v, &mut self.words] {
-            if let Words::Heap(words) = table {
-                *table = Words::File(FileWords::new(words, dir)?);
-            }
+        if let Words::Heap(words) = &self.words {
+            self.words = Words::File(FileWords::new(words, dir)?);
         }
         self.files = Some(dir.to_owned());
         Ok(())
@@ -319,13 +320,19 @@ impl Stack {
     }
 }
 
-/// π2's IV: the chain's seed (`transcript::chain_seed`) of a tag, π1's contract IV, the setup commitment (its root),
+/// π2's IV: the chain's seed (`transcript::chain_seed`) of a tag, M's IV, the setup commitment (its root),
 /// the circuit's digest and `log_n` (one byte).
-pub fn iv(pi1_iv: &Iv, circuit_digest: &[u8; 32], setup_root: &Hash, log_n: usize) -> Iv {
-    leanvm_statement::transcript::chain_seed(&[b"leanvm-rec-iv-v7", pi1_iv, setup_root, circuit_digest, &[log_n as u8]])
+pub fn iv(inner_iv: &Iv, circuit_digest: &[u8; 32], setup_root: &Hash, log_n: usize) -> Iv {
+    leanvm_statement::transcript::chain_seed(&[
+        b"leanvm-rec-iv-v7",
+        inner_iv,
+        setup_root,
+        circuit_digest,
+        &[log_n as u8],
+    ])
 }
 
-/// A public value as the stream carries it, one per [`Read`]: an integer, a root's 40 bytes as they are (π1's roots,
+/// A public value as the stream carries it, one per [`Read`]: an integer, a root's 40 bytes as they are (M's roots,
 /// which its calls take as they are), an element of `E`.
 #[derive(Clone, Copy, Debug)]
 pub enum PublicValue {
@@ -1168,7 +1175,11 @@ fn h_on_v(
             let x_tile = point(row0 << r);
             for c in 0..width {
                 let x = lane_x + Kx8::splat(x_tile + cell_x[c]);
-                let sigma = Kx8::new(std::array::from_fn(|l| sigma_on_v[at(l, c)]));
+                let sigma = if sigma_on_v.is_empty() {
+                    Kx8::new(std::array::from_fn(|l| point(circuit.sigma[at(l, c)] as usize)))
+                } else {
+                    Kx8::new(std::array::from_fn(|l| sigma_on_v[at(l, c)]))
+                };
                 let kappa = kappa.map_or(Kx8::splat(F64::ZERO), |k| {
                     Kx8::new(std::array::from_fn(|l| k[at(l, c)]))
                 });
@@ -1271,7 +1282,7 @@ fn on_extension_into(novel: &[F64], m: usize, offset: F64, out: &mut [F64]) {
 }
 
 /// Prove that `w` satisfies `circuit` with the public data `values`, under the proof frame's resolved claim `claim`
-/// (`verifier::resolved_claim`: the seed hashes it; its message, π1's public input, is the statement): the stream, the
+/// (`verifier::resolved_claim`: the seed hashes it; its message, M's public input, is the statement): the stream, the
 /// committed tables and the claims. Panics if `w` does not (the public side's sum differs).
 pub fn prove(
     circuit: &Circuit,
@@ -1796,7 +1807,7 @@ pub fn open(proved: Proved, setup: &Setup) -> (Reduced<E>, [Hash; 2], Openings) 
         reduced,
         ..
     } = proved;
-    let m = setup.sigma_on_v.len().trailing_zeros() as usize;
+    let m = setup.words.len().trailing_zeros() as usize;
     let profile = std::env::var_os("PI2_PROFILE").is_some();
     let timed = |name: &str, f: &mut dyn FnMut() -> pcs_claim::lean_pcs::Proof| {
         let clock = Instant::now();

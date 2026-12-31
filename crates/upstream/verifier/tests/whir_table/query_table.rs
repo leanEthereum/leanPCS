@@ -5,7 +5,7 @@ use crate::search::{self, WhirLevelConfig};
 use crate::{read_formal, shapes};
 use verifier::{MAX_LOG_INV_RATE, MAX_STACKED_LOG, MIN_LOG_INV_RATE, MIN_STACKED_LOG};
 
-const LEAN_VERIFIER: &str = "Spec/Verifier/Parameters.lean";
+const LEAN_VERIFIER: &str = "LeanPCS/Spec/Verifier/Parameters.lean";
 
 /// A table's entries, per rate, per stack size in the window, each a list `[q,…]`.
 fn entries(queries: impl Fn(usize, usize) -> Vec<usize>) -> Vec<Vec<String>> {

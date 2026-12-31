@@ -1,0 +1,22 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "stock-guest"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+[dependencies]
+# prepare.sh materializes the pinned guest compiler and fixture builder.
+legacy_leaf = { package = "rec_aggregation", path = "../../../target/stock-guest-source/crates/rec_aggregation" }
+legacy_vm = { package = "leanvm_core", path = "../../../target/stock-guest-source/crates/leanvm_core" }
+legacy_fields = { package = "primitives", path = "../../../target/stock-guest-source/crates/primitives" }
+lean_vm_core = { path = "../../../crates/upstream/prover/lean_vm_core" }
+isa = { path = "../../../crates/upstream/isa" }
+leanvm_verifier = { path = "../../../crates/upstream/verifier", package = "verifier" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

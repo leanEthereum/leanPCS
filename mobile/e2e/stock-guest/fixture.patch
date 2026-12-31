@@ -1,0 +1,282 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -3,7 +3,7 @@
+ resolver = "3"
+ 
+ [workspace.package]
+-version = "0.1.0"
++version = "0.1.0-legacy"
+ edition = "2024"
+ 
+ # Numeric kernels legitimately index by loop variable and take many arguments.
+--- a/crates/lean_compiler/src/ir.rs
++++ b/crates/lean_compiler/src/ir.rs
+@@ -72,6 +72,7 @@
+     /// `tail` (4 cells), `cap` (5 cells) and the output `c` (13 cells) are
+     /// consecutive runs.
+     Sha3 {
++        stock_inputs: Option<(Off, Off)>,
+         m: [Off; 4],
+         tail: Off,
+         cap: Off,
+--- a/crates/lean_compiler/src/lib.rs
++++ b/crates/lean_compiler/src/lib.rs
+@@ -51,16 +51,21 @@
+ pub fn compile(ast: &Ast) -> Program {
+     // Every program carries, past `main`'s halt, the fill blocks that bring each table's
+     // row count up to a power of two, so that no table needs padding rows (see `filler`).
+-    compile_inner(ast, true)
++    compile_inner(ast, true, false)
+ }
+ 
+ /// [`compile`] without the fill blocks, so the program's own instruction mix is what
+ /// runs. Used by tests of instruction selection and execution.
+ pub fn compile_without_filler(ast: &Ast) -> Program {
+-    compile_inner(ast, false)
+-}
+-
+-fn compile_inner(ast: &Ast, with_filler: bool) -> Program {
++    compile_inner(ast, false, false)
++}
++
++/// Compile the unfilled guest for the stock KECCAK instruction.
++pub fn compile_stock(ast: &Ast) -> Program {
++    compile_inner(ast, false, true)
++}
++
++fn compile_inner(ast: &Ast, with_filler: bool, stock: bool) -> Program {
+     // Lower main first (entry pc 0), then the rest, expanding loop helpers.
+     let mut queue: Vec<Func> = Vec::new();
+     let main = ast
+@@ -107,6 +112,7 @@
+             &defs,
+             &const_arrays,
+             with_filler,
++            stock,
+             &mut loop_bounds,
+         );
+         if dbg_lower {
+@@ -240,7 +246,7 @@
+             Op::Jump { oc, od, of } => {
+                 format!("JUMP   if fp[{oc}]≠0: pc=fp[{od}], fp=fp[{of}]")
+             }
+-            Op::Sha3 { m, tail, cap, out } => {
++            Op::Sha3 { m, tail, cap, out, .. } => {
+                 format!(
+                     "SHA3   fp[{out}..+13] = step(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], cap=fp[{cap}..+5])",
+                     m[0], m[1], m[2], m[3]
+@@ -308,7 +314,8 @@
+             od: *od,
+             of: *of,
+         },
+-        LOp::Sha3 { m, tail, cap, c } => Op::Sha3 {
++        LOp::Sha3 { m, tail, cap, c, stock_inputs } => Op::Sha3 {
++            stock_inputs: *stock_inputs,
+             m: *m,
+             tail: *tail,
+             cap: *cap,
+--- a/crates/lean_compiler/src/lower/builtins.rs
++++ b/crates/lean_compiler/src/lower/builtins.rs
+@@ -305,7 +305,14 @@
+                 (m, tail, if lone_pad { pad } else { pad + 1 })
+             }
+         };
+-        self.emit(LOp::Sha3 { m, tail, cap, c });
++        let stock_inputs = self.stock.then(|| {
++            let zero_pair = self.sha3_pad_run() + 1;
++            let close = self.const_cell(F192::new(primitives::hash::END_BIT, 0, 0));
++            let b8 = self.fresh();
++            self.emit(LOp::Xor { a: cap, b: close, c: b8 });
++            (b8, zero_pair)
++        });
++        self.emit(LOp::Sha3 { m, tail, cap, c, stock_inputs });
+     }
+ 
+     /// The statement-position builtins, `true` if `f` was one of them (else the
+--- a/crates/lean_compiler/src/lower.rs
++++ b/crates/lean_compiler/src/lower.rs
+@@ -195,6 +195,7 @@
+     /// determine the reserved return area immediately after the arguments.
+     return_shapes: &'a [Shape],
+     is_main: bool,
++    stock: bool,
+     code: Vec<LInstr>,
+     /// Declared size of each `HeapBuf`, keyed by its pointer cell. Shifted
+     /// aliases resolve to the same base cell through their gaddr, so a
+@@ -486,6 +487,7 @@
+                         // otherwise only picks which state the dummy permutes, which
+                         // nothing reads (`leanvm_core::cpu::filler`).
+                         FillerOp::Sha3 => LOp::Sha3 {
++                            stock_inputs: None,
+                             m: [fr::SHA3_IN, fr::SHA3_IN + 1, fr::SHA3_IN + 2, fr::SHA3_IN + 3],
+                             tail: fr::SHA3_IN,
+                             cap: fr::SHA3_IN,
+@@ -1584,6 +1586,7 @@
+     defs: &HashMap<&str, &Func>,
+     const_arrays: &HashMap<&str, &[F192]>,
+     with_filler: bool,
++    stock: bool,
+     loop_bounds: &mut HashMap<String, (u64, Option<u64>)>,
+ ) -> Lowered {
+     let mut names: HashMap<String, Bound> = HashMap::new();
+@@ -1622,6 +1625,7 @@
+         arg_cells,
+         return_shapes: &f.return_shapes,
+         is_main: f.name == "main",
++        stock,
+         fn_name: &f.name,
+         tail_call: false,
+         code: Vec::new(),
+--- a/crates/leanvm_core/src/cpu/isa.rs
++++ b/crates/leanvm_core/src/cpu/isa.rs
+@@ -45,6 +45,7 @@
+     /// last five cells there, and XORs its message into the previous output's
+     /// first eight to form `m` and `tail`. The relation is proven by flock.
+     Sha3 {
++        stock_inputs: Option<(u32, u32)>,
+         m: [u32; 4],
+         tail: u32,
+         cap: u32,
+--- a/crates/leanvm_core/src/cpu/layout.rs
++++ b/crates/leanvm_core/src/cpu/layout.rs
+@@ -232,7 +232,7 @@
+             Op::Set { o, .. } => o,
+             Op::Deref { o1, o2, o3, .. } => o1.max(o2).max(o3),
+             Op::Jump { oc, od, of } => oc.max(od).max(of),
+-            Op::Sha3 { m, tail, cap, out } => m[0].max(m[1]).max(m[2]).max(m[3]).max(tail).max(cap).max(out),
++            Op::Sha3 { m, tail, cap, out, .. } => m[0].max(m[1]).max(m[2]).max(m[3]).max(tail).max(cap).max(out),
+         })
+         .max()
+         .unwrap_or(0) as usize;
+--- a/crates/leanvm_core/src/cpu/mod.rs
++++ b/crates/leanvm_core/src/cpu/mod.rs
+@@ -179,14 +179,14 @@
+     /// Prover-side frame/buffer allocation hints (keyed by global pc) and the
+     /// size of `main`'s frame: the nondeterminism [`Program::execute`] needs to
+     /// run the program. Public verification (§ `verify`) ignores them.
+-    pub(crate) hints: HashMap<u32, Vec<hints::RHint>>,
+-    pub(crate) main_frame: u32,
++    pub hints: HashMap<u32, Vec<hints::RHint>>,
++    pub main_frame: u32,
+     /// Named prover witness streams for the program's `hint_witness` calls
+     /// ([`Program::set_witness`]): a stream is a sequence of *entries* (one
+     /// slice of values per `hint_witness` call; the same symbol may be
+     /// hinted many times); each call pops the next entry, whose length must
+     /// match its destination. Prover-side only; verification ignores them.
+-    pub(crate) witness: HashMap<String, Vec<Vec<F192>>>,
++    pub witness: HashMap<String, Vec<Vec<F192>>>,
+     /// The fill blocks in the bytecode ([`filler`]): the cycles the interpreter
+     /// traverses, after the program halts, to bring every table's row count to a power
+     /// of two. Set by the compiler, prover-side only, and no program code reaches them,
+@@ -843,6 +843,7 @@
+             });
+         }
+         prog.push(Op::Sha3 {
++            stock_inputs: None,
+             m: [2, 3, 2, 3],
+             tail: 4,
+             cap: 8,
+--- a/crates/leanvm_core/src/tables.rs
++++ b/crates/leanvm_core/src/tables.rs
+@@ -380,7 +380,7 @@
+ /// Recovered from the instruction, not stored per row.
+ pub(crate) fn sha3_cells(prog: &[Op], pc: u32, fp: u32) -> [u32; crate::hash_flock::ROW_CELLS] {
+     match prog[pc as usize] {
+-        Op::Sha3 { m, tail, cap, out } => {
++        Op::Sha3 { m, tail, cap, out, .. } => {
+             let in_cell = |c: u32| match c {
+                 0..4 => m[c as usize],
+                 4..8 => tail + (c - 4),
+--- a/crates/rec_aggregation/src/aggregation.rs
++++ b/crates/rec_aggregation/src/aggregation.rs
+@@ -2059,6 +2059,36 @@
+     log_inv_rate: usize,
+     tamper: impl FnOnce(&mut Hints),
+ ) -> Result<(EthereumProof, leanvm_core::cpu::Stats), AggregationError> {
++    let (cover, da_roots, defer, mut hints, public_input) =
++        prepare_inputs(children, raw_xmss, raw_sphincs, declare, da_input, log_inv_rate)?;
++    let guest = unified_guest();
++    let mut program = guest.clone();
++    // Every aggregate is a potential child, and the guest has no opening arm below
++    // `2^MU_MIN`. A run smaller than that (a leaf of a few dozen signatures) grows
++    // its SET table until it clears the floor.
++    program.min_log_committed = MU_MIN;
++    tamper(&mut hints);
++    hints.install(&mut program);
++    let (proof, stats) = prove(&program, public_input, log_inv_rate).map_err(AggregationError::ProofError)?;
++    Ok((
++        EthereumProof {
++            xmss_signers: cover.declared().to_vec(),
++            sphincs_signers: cover.sphincs_signers,
++            da_roots,
++            defer,
++            proof,
++        },
++        stats,
++    ))
++}
++fn prepare_inputs(
++    children: &[EthereumProof],
++    raw_xmss: Vec<(XmssPublicKey, xmss::LeafIndex, xmss::Message, XmssSignature)>,
++    raw_sphincs: Vec<(SphincsPublicKey, sphincs::Message, SphincsSignature)>,
++    declare: Option<&SignatureClaims>,
++    da_input: DaInput<'_>,
++    log_inv_rate: usize,
++) -> Result<(Coverage, Vec<[u8; 32]>, DeferredClaim, Hints, [F192; 2]), AggregationError> {
+     // Otherwise this reaches `cpu::prove`, which asserts rather than reporting.
+     if !(leanvm_core::pcs::MIN_LOG_INV_RATE..=leanvm_core::pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
+         return Err(AggregationError::InvalidRate { log_inv_rate });
+@@ -2321,25 +2351,25 @@
+         da_list_digest(&da_roots),
+         &defer,
+     );
+-    let mut program = guest.clone();
+-    // Every aggregate is a potential child, and the guest has no opening arm below
+-    // `2^MU_MIN`. A run smaller than that (a leaf of a few dozen signatures) grows
+-    // its SET table until it clears the floor.
+-    program.min_log_committed = MU_MIN;
+-    tamper(&mut hints);
+-    hints.install(&mut program);
+-    let (proof, stats) = prove(&program, public_input, log_inv_rate).map_err(AggregationError::ProofError)?;
+-    Ok((
+-        EthereumProof {
+-            xmss_signers: cover.declared().to_vec(),
+-            sphincs_signers: cover.sphincs_signers,
+-            da_roots,
+-            defer,
+-            proof,
+-        },
+-        stats,
+-    ))
+-}
++    Ok((cover, da_roots, defer, hints, public_input))
++}
++
++/// The benchmark leaf with the original statement and witness and stock instruction operands.
++pub fn stock_fixture(signers: std::ops::Range<usize>) -> (Program, [F192; 2]) {
++    use crate::signers_cache::{get_signers, message, XMSS_LEAF_INDEX_A};
++    let message = message();
++    let raw_xmss = get_signers(signers.end).into_iter().skip(signers.start)
++        .map(|(pk, sig)| (pk, XMSS_LEAF_INDEX_A, message, sig)).collect();
++    let (_, _, _, hints, public_input) = prepare_inputs(
++        &[], raw_xmss, Vec::new(), None, DaInput { rows: &[], roots: None }, 1,
++    ).expect("valid benchmark signatures");
++    let constants = placeholder_map(unified_guest().prog.len().ilog2() as usize);
++    let ast = parse_with_replacements(include_str!("../guests/lean_ethereum.py"), &constants).unwrap();
++    let mut target = lean_compiler::compile_stock(&ast);
++    hints.install(&mut target);
++    (target, public_input)
++}
++
+ struct CoordinateDescriptor {
+     kind: usize,
+     constant: u128,
+--- a/crates/rec_aggregation/src/lib.rs
++++ b/crates/rec_aggregation/src/lib.rs
+@@ -9,5 +9,5 @@
+ pub use aggregation::{
+     AggregateVerifyError, AggregationError, ClaimSelection, DA_LOG_CELL, DA_LOG_K, DA_MAX_ROWS, EthereumProof,
+     MAX_DA_ROOTS, MAX_KEYS, MAX_LEAF_INDICES, MAX_RECURSIONS, SignatureClaims, SphincsClaim, XmssClaimGroup, aggregate,
+-    aggregate_with_stats, warm_up,
++    aggregate_with_stats, stock_fixture, warm_up,
+ };

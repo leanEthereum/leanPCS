@@ -54,7 +54,7 @@ use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_c
 
 /// π2's transcript's name (`docs/frame.md`: the EIP draft's proof frame): the seed hashes the name,
 /// the IV and the frame's resolved claim ([`resolved_claim`]: `k ‖ m ‖ key ‖ msg`, the key the PIOP contract's
-/// address, the message π1's public input); the stream starts with the hashes `h40("leanPCS-claim", c)` of π1's claims
+/// address, the message M's public input); the stream starts with the hashes `h40("leanPCS-claim", c)` of M's claims
 /// hashed in π2's circuit (`Read::Hash`), and the verifier returns the statement ([`statement`]) of those and of π2's
 /// own claims. One name for every row width with the fold values (D8t's 8, the tests' 16): the IV binds the width, as
 /// it hashes the circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment
@@ -88,7 +88,7 @@ pub enum Fold {
 /// The proof frame's key: the PIOP contract's 20-byte address, then its `piop_key`, 12 zero bytes (none: the
 /// contract's constants are its code; the EIP draft's `k = 32`). The one constant to change for another key length.
 pub const KEY_BYTES: usize = 32;
-/// The proof frame's message: π1's public input.
+/// The proof frame's message: M's public input.
 pub const MSG_BYTES: usize = 32;
 /// The resolved claim's bytes, `k ‖ m ‖ key ‖ msg`.
 pub const CLAIM_BYTES: usize = 2 + KEY_BYTES + MSG_BYTES;
@@ -108,7 +108,7 @@ pub fn resolved_claim(piop: &[u8; KEY_BYTES], public_input: &[u8; MSG_BYTES]) ->
     out
 }
 
-/// The message (π1's public input) of a resolved claim, if it is π2's: `k = 32`, `m = 32`, [`CLAIM_BYTES`] bytes, an
+/// The message (M's public input) of a resolved claim, if it is π2's: `k = 32`, `m = 32`, [`CLAIM_BYTES`] bytes, an
 /// empty `piop_key` (the key's 12 bytes after the address zero).
 pub fn public_input_of(claim: &[u8]) -> Result<[u8; MSG_BYTES], VerifierError> {
     match claim {
@@ -125,9 +125,7 @@ pub fn public_input_of(claim: &[u8]) -> Result<[u8; MSG_BYTES], VerifierError> {
 }
 
 /// The smallest stack leanPCS takes (its tables start at `2^16` words). Every stack is at least this, whatever the
-/// circuit's size. (Until 2026-12-22 circuits of `2^20` positions or more committed no stack below `2^24`, PCS claim
-/// version 1's certified ladder, which leanPCS does not have. No D8t circuit is in `2^20 … 2^23`, so their proofs are
-/// unchanged; S32's, at `2^23`, commit `W` and the setup at 23 variables: `docs/recursion.md`.)
+/// circuit's size.
 const MIN_LOG_STACK: usize = pcs_claim::lean_pcs::MIN_VARIABLES;
 
 /// The variables of π2's three committed stacks at `2^log_n` positions: `W` (its `2^m` words), `Q` (sixteen slots of
@@ -199,7 +197,7 @@ pub struct Spec {
     pub c: Vec<F64>,
     pub reads: Vec<Read>,
     /// The ports of nonzero value (in the order of the circuit's public terms): the public side's terms. The ports of
-    /// value zero (π1's zero checks and their padding) are in none: their pushes must be zero.
+    /// value zero (M's zero checks and their padding) are in none: their pushes must be zero.
     pub port_terms: Vec<PortTerm>,
     /// The setup's constants `κ_i ≠ 0` (public, not committed; none in D8t's circuits, whose constants are the
     /// `one` region's formulas), each the pair of its one position: `κ(t) = w_m Σ_i κ_i / (t + ω_i)`.
@@ -622,7 +620,7 @@ impl Spec {
 #[derive(Clone, Debug)]
 pub struct Reduced<S> {
     pub public: Vec<S>,
-    /// `transcript::pair_point` of every public scalar: the coordinates of π1's paired batch, which its calls
+    /// `transcript::pair_point` of every public scalar: the coordinates of a paired batch, which the calls
     /// take (`CallWord::Pair`); a contract computes only those its calls read.
     pub pair_points: Vec<[S; 2]>,
     pub roots: [[S; 2]; 2],
@@ -1318,7 +1316,7 @@ pub fn theta_coefficients<S: Scalar>(at: &AtT<S>, alpha: S, t: S, sigma_t: S, de
 }
 
 /// The transcript's seed: the chain's seed (`transcript::chain_seed`) of the name, the IV and the proof
-/// frame's resolved claim (π1's public input its message), so that the claim is absorbed before any challenge, as the
+/// frame's resolved claim (M's public input its message), so that the claim is absorbed before any challenge, as the
 /// EIP draft requires of a PIOP.
 pub fn seed(spec: &Spec, iv: &Iv, claim: &[u8]) -> [u8; STATE_BYTES] {
     chain_seed(&[spec.name(), iv, claim])
@@ -1342,7 +1340,7 @@ pub fn verify(
     Ok((reduced, channel.checks))
 }
 
-/// The hashes of π1's claims hashed in π2's circuit, as the stream carries them (its first `Read::Hash`es).
+/// The hashes of M's claims hashed in π2's circuit, as the stream carries them (its first `Read::Hash`es).
 pub fn claim_hashes(spec: &Spec, stream: &[u8]) -> Vec<[u8; PAYLOAD_BYTES]> {
     let hashes = spec.reads.iter().take_while(|r| **r == Read::Hash).count();
     assert_eq!(
@@ -1359,8 +1357,8 @@ pub fn claim_hashes(spec: &Spec, stream: &[u8]) -> Vec<[u8; PAYLOAD_BYTES]> {
         .collect()
 }
 
-/// The statement π2's PIOP returns (the EIP draft's `pcs_statement`): `h40("leanPCS-statement", …)` of π1's claims'
-/// hashes, as the stream carries those hashed in the circuit ([`claim_hashes`]), then of `claims`' (π1's others, which
+/// The statement π2's PIOP returns (the EIP draft's `pcs_statement`): `h40("leanPCS-statement", …)` of M's claims'
+/// hashes, as the stream carries those hashed in the circuit ([`claim_hashes`]), then of `claims`' (M's others, which
 /// the contract encodes, then π2's three: `contract::expected_claims`), in order.
 pub fn statement(spec: &Spec, stream: &[u8], claims: &[pcs_claim::lean_pcs::PcsClaim]) -> [u8; PAYLOAD_BYTES] {
     let hashes: Vec<[u8; PAYLOAD_BYTES]> = claim_hashes(spec, stream)

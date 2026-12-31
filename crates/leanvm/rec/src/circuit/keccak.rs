@@ -208,7 +208,7 @@ impl Template {
     }
 }
 
-/// The Keccak sponge on rows: SHAKE256 (π1's transcript chain) and SHAKE256-320 (the claims' `h40`).
+/// The Keccak sponge on rows: SHAKE256 (M's transcript chain) and SHAKE256-320 (the claims' `h40`).
 pub struct Sponge {
     /// Keccak-f's template ([`D8`], rows of 8; [`S32`], rows of 32).
     pub permutation: Template,

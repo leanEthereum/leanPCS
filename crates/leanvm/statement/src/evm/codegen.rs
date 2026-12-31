@@ -45,7 +45,7 @@ pub struct Entry {
     /// A PIOP contract of the EIP draft's proof frame (π2's, `docs/frame.md`): calldata is the resolved
     /// claim `k ‖ m ‖ key ‖ msg` (`k` this, `m = 32`: the message is the public input), then the stream; the seed hashes
     /// the whole claim, and the entry checks `k` and `m`. `None`: the public input at 0, the stream at [`STREAM_AT`]
-    /// (π1's own contract, not deployed: its transcript is π1's, which hashes the public input alone).
+    /// (a contract whose transcript hashes the public input alone, as the tests' own).
     pub claim_key: Option<u8>,
 }
 
@@ -93,7 +93,7 @@ pub enum Ending {
     /// Return the EIP draft's `pcs_statement` (40 bytes, `evm_link::Item::Statement`) of the `given` claim hashes the
     /// stream starts with (40 bytes each, which the contract does not check: π2's circuit computes them), then of these
     /// claims, each packed from its fields' words (written once each) and hashed: π2's, the PIOP contract of a leanPCS
-    /// proof frame ([`Entry::claim_key`]; `docs/frame.md`), and π1's own (not deployed).
+    /// proof frame ([`Entry::claim_key`]; `docs/frame.md`).
     Statement { given: usize, claims: Vec<Claim> },
 }
 
@@ -163,7 +163,6 @@ impl Dag for Nodes<'_> {
         match self.graph.nodes[id as usize] {
             Node::Add(a, b) | Node::Mul(a, b) => vec![a, b],
             Node::Hash(state, _, _) | Node::Low(state) | Node::Wide(state, _) | Node::Bits(state, _, _) => vec![state],
-            Node::RingWeight(kernel, _) => self.graph.kernels[kernel as usize].clone(),
             _ => vec![],
         }
     }
@@ -222,7 +221,6 @@ impl Dag for Nodes<'_> {
                 debug_assert_eq!(wide.hash, hash, "the word its hash's code copies");
                 front::code([&[POP][..], &push_usize(wide.at), &[MLOAD], &push(&[0xff; 24]), &[AND]].concat())
             }
-            Node::RingWeight(_, n) => front::code(crate::evm::kernel::ring_weight_code(n as usize)),
             Node::Bits(_, shift, width) => {
                 let mut code = Vec::new();
                 if shift > 0 {
@@ -320,13 +318,9 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
             ),
         })
         .collect();
-    // Below the slots: a ring-weight kernel's words, from 0 (free between nodes), then the chain's buffer, which keeps
-    // the state between hashes, then a word for each wide challenge.
-    let kernels = graph.nodes.iter().map(|node| match node {
-        Node::RingWeight(_, n) => 32 * crate::evm::kernel::scratch_words(*n as usize),
-        _ => 0,
-    });
-    let chain_at = kernels.max().unwrap_or(0).next_multiple_of(32);
+    // Below the slots: the chain's buffer, which keeps the state between hashes, from 0, then a word for each wide
+    // challenge.
+    let chain_at = 0;
     let wides_at = (chain_at + sponge::STATE_BYTES).next_multiple_of(32);
     graph.assert_chain();
     let wides: Vec<WideWord> = (0..graph.nodes.len() as u32)

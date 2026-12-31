@@ -9,9 +9,9 @@ leanPCS statements is valid. The transaction carries a frame; its PIOP contract 
   and its opening's, each after its length (`u32`, little-endian). The statement is what the contract returns,
   computed by running it on the proof's input in EIP-8141's pure context.
   - membership (3 claims): `crates/membership/evm/examples/membership_statement.rs`;
-  - recursion Slow-Prover/Low-Gas and Fast-Prover/High-Gas (6 claims each: π1's three, then π2's three):
-    `crates/leanvm/rec/examples/recursion_statement.rs`, on an 8-signature trace, `PI2_ROWS=32` for
-    Fast-Prover/High-Gas.
+  - recursion Slow-Prover/Low-Gas and Fast-Prover/High-Gas (6 claims each: M's three, then π2's three):
+    `crates/leanvm/rec/examples/recursion_statement.rs`, on a prepared guest of 8 signatures (`LEANVM_GUEST`),
+    `PI2_ROWS=32` for Fast-Prover/High-Gas.
 - **Aggregate** (this directory): leanVM's aggregation (branch `lean-pcs-zk-for-free` at `6a633f64`, vendored in
   [`crates/upstream`](../../crates/upstream/README.md)), called as leanVM's API `lean_vm` calls it, with the
   provers' allocator (`prover_alloc`). It checks each opening with leanVM's `lean_pcs_verifier::verify` and each
@@ -24,8 +24,8 @@ leanPCS statements is valid. The transaction carries a frame; its PIOP contract 
 
 ```sh
 RUSTFLAGS="-C target-cpu=native" cargo run --release -p evm --example membership_statement -- membership.pcs
-LEANVM_TRACE=<trace> RUSTFLAGS="-C target-cpu=native" cargo run --release -p leanvm_rec --example recursion_statement -- a.pcs
-PI2_ROWS=32 LEANVM_TRACE=<trace> RUSTFLAGS="-C target-cpu=native" cargo run --release -p leanvm_rec --example recursion_statement -- b.pcs
+LEANVM_GUEST=<prepared guest> RUSTFLAGS="-C target-cpu=native" cargo run --release -p leanvm_rec --example recursion_statement -- a.pcs
+PI2_ROWS=32 LEANVM_GUEST=<prepared guest> RUSTFLAGS="-C target-cpu=native" cargo run --release -p leanvm_rec --example recursion_statement -- b.pcs
 RUSTFLAGS="-C target-cpu=native" cargo build --release --locked -p aggregate
 taskset -c 0-7 target/release/aggregate --threads 8 --repeat 5 membership.pcs b.pcs   # one node, two statements
 BENCH=aggregate NDK=/path/to/android-ndk-r27c sh mobile/android/build.sh               # -> aggregate_base (Android)

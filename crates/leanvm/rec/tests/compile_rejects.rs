@@ -8,8 +8,7 @@
 //!   leave the high limbs unconstrained, while the graph's are zero;
 //! - a bit field of a 24-byte read: the circuit's field could take bits past the low limb, which `E::bits` ignores;
 //! - an empty hashed read (the recorder cannot make one: the graph is built by hand);
-//! - a graph not well typed (by hand): node 0 not the seed, a hash of an element, a sum of a state, a ring weight whose
-//!   map is not of 6 stages.
+//! - a graph not well typed (by hand): node 0 not the seed, a hash of an element, a sum of a state.
 //!
 //! `cargo test --release -p leanvm_rec --test compile_rejects`
 
@@ -17,82 +16,67 @@ mod support;
 
 use support::deep;
 
-use leanvm_rec::REFERENCE;
 use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, pi2};
 use leanvm_rec::eval::evaluate;
+use leanvm_rec::inner::Recording;
+use leanvm_statement::evm::codegen::{Claim, Word};
 use leanvm_statement::evm::record::{Graph, Node, Recorder, Sym, record};
 use leanvm_statement::field::K;
 use leanvm_statement::scalar::Scalar;
-use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_statement::transcript::{Channel, chain_seed};
-use leanvm_univariate::claims::Commitment;
-use leanvm_univariate::contract::{NAME, Recorded, SetupRoots};
-use leanvm_univariate::{KECCAK_REC4, Opening, Reduced};
 
 const PUBLIC: [u8; 32] = [3; 32];
+const NAME: &[u8] = b"compile-rejects";
+const IV: [u8; 40] = [0x11; 40];
 
-fn point(point: Vec<Sym>, value: Sym) -> Opening<Sym> {
-    Opening { point, value }
-}
-
-fn recorded(graph: Graph, reduced: Reduced<Sym>, stream_len: usize, roots_at: [usize; 2]) -> Recorded {
-    Recorded {
-        shape: REFERENCE,
-        // π1-rec4's: every claim of these graphs hashed in the circuit.
-        variant: KECCAK_REC4,
-        roots: SetupRoots::REFERENCE,
-        graph,
-        reduced,
-        stream_len,
-        roots_at,
-        reads: vec![],
+/// A claim on the root at stream byte `at`, its point and value nodes.
+fn claim(at: usize, point: Vec<Sym>, value: Sym) -> Claim {
+    Claim {
+        root: [Word::Stream(at), Word::Stream(at + 32)],
+        point: point.into_iter().map(|s| Word::Node(s.0)).collect(),
+        value: Word::Node(value.0),
     }
 }
 
-fn reduced(roots: [[Sym; 2]; 2], openings: Vec<(Commitment, Opening<Sym>)>) -> Reduced<Sym> {
-    Reduced {
-        roots,
-        openings,
-        relations: 0,
-        stack_vars: vec![],
-        layouts: vec![],
+fn recorded(graph: Graph, claims: Vec<Claim>, stream_len: usize, roots_at: [usize; 2]) -> Recording {
+    Recording {
+        graph,
+        stream_len,
+        roots_at: roots_at.to_vec(),
+        claims,
+        name: NAME,
+        iv: IV,
     }
 }
 
 /// A small verifier on the recorder's symbol: two roots and a scalar read, a challenge `c` (so all three are hashed),
-/// then `rest` (more reads and challenges), whose outputs are opening `C1`'s point after `c`. No zero check, so the
+/// then `rest` (more reads and challenges), whose outputs are the first claim's point after `c`. No zero check, so the
 /// circuit holds on any stream.
-fn small(rest: impl FnOnce(&mut Recorder) -> Vec<Sym>) -> Recorded {
-    let ((stream_len, roots_at, reduced), graph) = record(|| {
+fn small(rest: impl FnOnce(&mut Recorder) -> Vec<Sym>) -> Recording {
+    let ((stream_len, roots_at, claims), graph) = record(|| {
         let mut r = Recorder::new();
-        let root0 = r.next_root().unwrap();
-        let root1 = r.next_root().unwrap();
+        r.next_root().unwrap();
+        r.next_root().unwrap();
         let a = r.next_scalar().unwrap();
         let c = r.sample();
         let mut outputs = vec![c];
         outputs.extend(rest(&mut r));
-        let reduced = reduced(
-            [root0, root1],
-            vec![
-                (Commitment::C1, point(outputs, a)),
-                (Commitment::C2, point(vec![c], a * c)),
-            ],
-        );
-        (r.cursor as usize, [r.roots[0] as usize, r.roots[1] as usize], reduced)
+        let roots_at = [r.roots[0] as usize, r.roots[1] as usize];
+        let claims = vec![claim(roots_at[0], outputs, a), claim(roots_at[1], vec![c], a * c)];
+        (r.cursor as usize, roots_at, claims)
     });
-    recorded(graph, reduced, stream_len, roots_at)
+    recorded(graph, claims, stream_len, roots_at)
 }
 
-fn stream(recorded: &Recorded) -> Vec<u8> {
+fn stream(recorded: &Recording) -> Vec<u8> {
     (0..recorded.stream_len).map(|i| (i * 37 + 11) as u8).collect()
 }
 
-fn compile(recorded: &Recorded) -> Compiled {
+fn compile(recorded: &Recording) -> Compiled {
     let stream = stream(recorded);
     pi2(
         recorded,
         &Inputs {
-            program_iv: PROGRAM_IV,
             public: PUBLIC,
             stream: &stream,
         },
@@ -149,35 +133,23 @@ fn rejects_an_empty_read() {
             Node::Low(6),
         ]);
         let (empty, c) = (Sym(3), Sym(7));
-        let reduced = reduced(
-            [[Sym(1), Sym(2)], [Sym(4), Sym(5)]],
-            vec![
-                (Commitment::C1, point(vec![c, empty], c)),
-                (Commitment::C2, point(vec![c], c)),
-            ],
-        );
-        compile(&recorded(graph, reduced, 64, [0, 32]));
+        let claims = vec![claim(0, vec![c, empty], c), claim(32, vec![c], c)];
+        compile(&recorded(graph, claims, 64, [0, 32]));
     });
 }
 
-/// A graph by hand, its openings empty: the compiler panics before reading them.
-fn by_hand(nodes: &[Node], kernels: Vec<Vec<u32>>) -> Recorded {
+/// A graph by hand, its claims empty: the compiler panics before reading them.
+fn by_hand(nodes: &[Node]) -> Recording {
     let mut graph = Graph::default();
     graph.nodes.extend_from_slice(nodes);
-    graph.kernels = kernels;
-    recorded(
-        graph,
-        reduced([[Sym(0), Sym(0)], [Sym(0), Sym(0)]], vec![]),
-        64,
-        [0, 32],
-    )
+    recorded(graph, vec![], 64, [0, 32])
 }
 
 #[test]
 #[should_panic(expected = "node 0 is the seed")]
 fn rejects_a_graph_not_seeded_first() {
     deep(|| {
-        compile(&by_hand(&[Node::Input { offset: 0, len: 24 }, Node::Seed], vec![]));
+        compile(&by_hand(&[Node::Input { offset: 0, len: 24 }, Node::Seed]));
     });
 }
 
@@ -185,10 +157,11 @@ fn rejects_a_graph_not_seeded_first() {
 #[should_panic(expected = "a hash or a challenge reads a state")]
 fn rejects_a_hash_of_an_element() {
     deep(|| {
-        compile(&by_hand(
-            &[Node::Seed, Node::Input { offset: 0, len: 24 }, Node::Hash(1, 0, 24)],
-            vec![],
-        ));
+        compile(&by_hand(&[
+            Node::Seed,
+            Node::Input { offset: 0, len: 24 },
+            Node::Hash(1, 0, 24),
+        ]));
     });
 }
 
@@ -196,21 +169,11 @@ fn rejects_a_hash_of_an_element() {
 #[should_panic(expected = "a sum or a product reads elements")]
 fn rejects_a_sum_of_a_state() {
     deep(|| {
-        compile(&by_hand(
-            &[Node::Seed, Node::Input { offset: 0, len: 24 }, Node::Add(0, 1)],
-            vec![],
-        ));
-    });
-}
-
-#[test]
-#[should_panic(expected = "a ring weight's map has 6 stages")]
-fn rejects_a_ring_weight_of_a_short_map() {
-    deep(|| {
-        compile(&by_hand(
-            &[Node::Seed, Node::Input { offset: 0, len: 24 }, Node::RingWeight(0, 1)],
-            vec![vec![1; 7]],
-        ));
+        compile(&by_hand(&[
+            Node::Seed,
+            Node::Input { offset: 0, len: 24 },
+            Node::Add(0, 1),
+        ]));
     });
 }
 
@@ -231,7 +194,7 @@ fn compiles_the_boundary_cases() {
         assert_eq!(c.finished.circuit.check(&c.finished.witness, &c.public), Ok(()));
         // Every live node's limbs are the evaluator's value.
         let stream = stream(&recorded);
-        let seed = chain_seed(&[&NAME, &c.pi1_iv, &PUBLIC]);
+        let seed = chain_seed(&[NAME, &c.inner_iv, &PUBLIC]);
         let values = evaluate(&c.expanded, seed, &PUBLIC, &stream);
         for (&id, limbs) in &c.limbs {
             let x = values[id as usize].e();

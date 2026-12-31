@@ -5,6 +5,5 @@
 
 pub mod codegen;
 pub mod deploy;
-pub mod kernel;
 pub mod machine;
 pub mod record;

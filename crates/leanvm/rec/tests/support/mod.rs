@@ -1,13 +1,17 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! What the integration tests share (`mod support;`): a deep stack, hex, a fixed random stream, the Lean runners'
-//! circuit text, and an evaluator of π2's circuit from its description alone ([`Audit`], from the adversarial reviews
-//! of the leanPCS switch and of D8t).
+//! What the integration tests share (`mod support;`): a deep stack, hex, a fixed random stream, M's proof of a prepared
+//! guest, the Lean runners' circuit text, and an evaluator of π2's circuit from its description alone ([`Audit`], from
+//! the adversarial reviews of the leanPCS switch and of D8t).
 #![allow(dead_code)]
 
 use std::collections::HashMap;
 use std::fmt::Write;
+use std::path::Path;
 
+use leanvm_rec::circuit::compile::LOG_WIDTH;
 use leanvm_rec::circuit::spec::{CallWord, Circuit, Formula, PublicInputs, Source};
+use leanvm_rec::inner::Recording;
+use leanvm_rec::pipeline::{CAPACITY, Guest, Options, Pass, Pipeline};
 use leanvm_statement::field::{E, K};
 
 /// `f` on a thread of a 1 GiB stack (the recorder's and the compiler's recursion), its panic passed on.
@@ -40,6 +44,36 @@ pub fn xorshift(seed: &mut u64) -> u64 {
     *seed ^= *seed >> 7;
     *seed ^= *seed << 17;
     *seed
+}
+
+/// Runs the guest pipeline at the requested row width and keeps π2's witness for the test. The caller supplies a
+/// thread with a deep stack.
+pub fn middle_pass(log_width: u8) -> (Pipeline, Pass) {
+    parallel::init();
+    let file = std::env::var_os("LEANVM_GUEST").expect("LEANVM_GUEST: a prepared guest");
+    let guest = Guest::load(Path::new(&file)).expect("a prepared guest");
+    let options = Options {
+        log_width,
+        fast: false,
+        files: false,
+    };
+    let pipeline = Pipeline::new(&guest.program, CAPACITY, options).expect("the deployment");
+    let pass = pipeline
+        .prove(&guest, true, &|_| {})
+        .expect("a run within the capacity");
+    (pipeline, pass)
+}
+
+/// Returns M's recorded verifier, public input and proof stream for the prepared guest. The caller supplies a
+/// thread with a deep stack.
+pub fn middle_proof() -> (Recording, [u8; 32], Vec<u8>) {
+    let (pipeline, pass) = middle_pass(LOG_WIDTH);
+    let middle = &pipeline.middle;
+    (
+        Recording::middle(&middle.layout, middle.iv),
+        pass.public,
+        pass.middle.stream,
+    )
 }
 
 fn formula_text(f: &Formula) -> String {

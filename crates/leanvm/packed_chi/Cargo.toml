@@ -1,0 +1,22 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "packed_chi"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The packed χ argument for Keccak-f[1600]: sixteen calls in a word, one product per bit, a Frobenius fold and a cubic sumcheck on the rows"
+
+[lints]
+workspace = true
+
+[dependencies]
+leanvm_statement.workspace = true
+# leanVM's field, Keccak-f and embedding of sixteen bits (its Keccak's RMFE).
+leanvm_verifier.workspace = true
+primitives.workspace = true
+parallel.workspace = true
+# The fold weights' Frobenius map, eight elements at once with GFNI.
+gf2_linear.workspace = true
+
+[dev-dependencies]
+rand.workspace = true

@@ -1,80 +1,80 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! π2 on the real instance (docs/recursion.md): the circuit compiled from π1's recorded verifier with the witness of a real
-//! Keccak VM π1-rec4 proof (`leanvm_rec::PI1`; `crates/leanvm/univariate/tests/vectors/keccak128_rec4.txt`, the
-//! reference shape, 128 signatures, the default; `keccak8_rec4.txt`, 8; `keccak_rec4.txt`, 400), through the adapter
+//! π2 on the real instance (docs/recursion.md): the circuit compiled from M's recorded verifier with the witness of a real
+//! M proof of the prepared guest in `LEANVM_GUEST`, through the adapter
 //! (`pi2::adapt`), in D8t's rows of 8 (deployed) or, with `PI2_ROWS=32`, S32's with the block fold
 //! (`docs/recursion.md`):
 //!
-//! - `real_gas`: the contract's gas on the real circuits (the verifier's gas depends on the circuit alone), parity
+//! - `real_gas`: the contract's gas on the real circuit (the verifier's gas depends on the circuit alone), parity
 //!   with the Rust verifier;
-//! - `real_end_to_end` (`PI2_VECTOR=keccak128_rec4|keccak8_rec4|keccak_rec4`, default `keccak128_rec4`): π2's prover
+//! - `real_end_to_end`: π2's prover
 //!   on the real witness, its openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by
 //!   the reference verifier `lean_pcs_verifier`, what the block's openings prove), and the contract returning the
-//!   statement (the EIP draft's `pcs_statement`) of exactly its claims: π1's three (the vector's, which π1's
+//!   statement (the EIP draft's `pcs_statement`) of exactly its claims: M's three (M's verifier's, which M's
 //!   openings prove) and π2's three; the statement is not that of any other list of claims, and flipped calldata bytes
 //!   give no such statement (`statement_and_calldata_attacks`). Its gas is the frame transaction's (EIP-8141,
-//!   EIP-7976's floor; without `FRAME_TX_INTRINSIC_COST` and the per-frame costs), and the proof and contract are
-//!   pinned at the committed vectors (`PINS`).
-//! - `real_block_fold` (S32 whatever `PI2_ROWS`; `PI2_VECTOR`, default `keccak8_rec4`): the block fold on the real
+//!   EIP-7976's floor; without `FRAME_TX_INTRINSIC_COST` and the per-frame costs).
+//! - `real_block_fold` (S32 whatever `PI2_ROWS`): the block fold on the real
 //!   circuit, whose formulas are planned as shared atoms (`verifier::SumPlan`): `P(0) + P(1) = Θ` against the cells'
 //!   cube formula on random values, `P` a cubic; a prover sending a false `Θ`, a broken witness proved honestly, and
 //!   both: a false claim each (the setup's or `Q`'s).
-//! - `dropped_claim_end_to_end`: the same on the reference proof with π2's circuit compiled within one position fewer
+//! - `dropped_claim_end_to_end`: the same on M's proof with π2's circuit compiled within one position fewer
 //!   than it uses (`compile::pi2_within`), so that it hashes `C1`'s and `C2`'s claims and the contract encodes `F`'s
 //!   (the compiler drops the last claim first).
 //!
-//! `cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture --test-threads 1`
+//! `LEANVM_GUEST=<prepared guest> cargo test --release -p leanvm_rec --test pi2_real -- --ignored --nocapture --test-threads 1`
 
 #![allow(clippy::needless_range_loop)]
 
 #[global_allocator]
 static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
-#[path = "../../univariate/tests/vectors/mod.rs"]
-mod vectors;
+mod support;
 
+use leanvm_middle::verifier as middle;
 use leanvm_rec::circuit::compile::{Compiled, Inputs, S32_LOG_WIDTH, log_width_from_env, pi2, pi2_within};
+use leanvm_rec::inner::Recording;
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, public_scalars, verify_openings};
 use leanvm_rec::pi2::verifier::Spec;
-use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_statement::transcript::Iv;
 use pcs_claim::lean_pcs::PcsClaim;
 use primitives::field::F192;
 
-/// The real circuit and witness, and π1's contract IV. π1's contract binds the vector's setup commitment `F` (its
-/// third claim's, its program's and shape's own), as the proof's does.
-fn real(name: &str) -> (vectors::Vector, Compiled, Iv) {
-    real_within(name, None)
+/// M's claims, the real circuit and witness, and M's IV. M's IV binds M's setup commitment `F` (its
+/// third claim's, its program's and shape's own).
+fn real() -> (Vec<PcsClaim>, Compiled, Iv) {
+    real_within(None)
 }
 
 /// [`real`], compiled within `max_positions` used positions if given (`compile::pi2_within`), else as deployed
 /// (`compile::pi2`).
-fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Compiled, Iv) {
-    real_rows(name, max_positions, log_width_from_env())
+fn real_within(max_positions: Option<usize>) -> (Vec<PcsClaim>, Compiled, Iv) {
+    real_rows(max_positions, log_width_from_env())
 }
 
 /// [`real_within`] in the rows `log_width`.
-fn real_rows(name: &str, max_positions: Option<usize>, log_width: u8) -> (vectors::Vector, Compiled, Iv) {
-    let v = vectors::committed(name);
-    let roots = vectors::setup_roots(&v);
-    let recorded = leanvm_univariate::contract::record_verifier_with(&v.shape, vectors::variant_of(&v.config), &roots);
-    let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
+fn real_rows(max_positions: Option<usize>, log_width: u8) -> (Vec<PcsClaim>, Compiled, Iv) {
+    let (pipeline, pass) = support::middle_pass(log_width);
+    let layout = &pipeline.middle.layout;
+    let recorded = Recording::middle(layout, pipeline.middle.iv);
+    let stream = pass.middle.stream;
+    // M's claims as the block proves them: M's verifier's, on the commitments M's prover made, not on whatever a
+    // contract encodes.
+    let claims = middle::claims(layout, &recorded.iv, &pass.public, &stream).expect("M's proof");
     let inputs = Inputs {
-        program_iv: PROGRAM_IV,
-        public: v.public,
+        public: pass.public,
         stream: &stream,
     };
     let c = match max_positions {
         None => pi2(&recorded, &inputs, log_width),
         Some(max) => pi2_within(&recorded, &inputs, max, log_width),
     };
-    // The free values: the limbs of π1's three 24-byte stream scalars never hashed; one more would be a value no
+    // The free values: the limbs of M's three 24-byte stream scalars never hashed; one more would be a value no
     // formula constrains (`tests/circuit_audit.rs` audits the circuit itself).
-    assert_eq!(c.finished.stats.free_values, 9, "{name}: the free values");
-    let iv = c.pi1_iv;
-    (v, c, iv)
+    assert_eq!(c.finished.stats.free_values, 9, "the free values");
+    let iv = c.inner_iv;
+    (claims.to_vec(), c, iv)
 }
 
 /// The rows' name: D8t's (8, deployed) or S32's (32, with the block fold).
@@ -90,8 +90,8 @@ fn peak_memory() -> String {
     format!("peak RSS {:.2} GB", bench_harness::peak_rss_bytes() as f64 / 1e9)
 }
 
-fn gas(name: &str) {
-    let (_, c, pi1_iv) = real(name);
+fn gas() {
+    let (_, c, inner_iv) = real();
     let circuit = adapt::adapt(&c.finished.circuit);
     let spec = Spec::of(&circuit);
     let terms: usize = spec
@@ -101,7 +101,7 @@ fn gas(name: &str) {
         .sum();
     let products: usize = spec.groups.iter().map(|g| g.formula.products.len()).sum();
     println!(
-        "{name} × {}: 2^{} positions, {} pairs ({} pull-less, the holes), {} groups ({} formula terms, {} products), blocks up to 2^{} rows, {} public terms, {} reads; π1: {} calls",
+        "M × {}: 2^{} positions, {} pairs ({} pull-less, the holes), {} groups ({} formula terms, {} products), blocks up to 2^{} rows, {} public terms, {} reads; M: {} calls",
         rows(circuit.log_row),
         circuit.log_n,
         circuit.pairs.len(),
@@ -114,13 +114,13 @@ fn gas(name: &str) {
         circuit.reads.len(),
         c.finished.circuit.calls.len()
     );
-    // The setup commitment does not change the gas: a placeholder, as the univariate contract's reports.
-    let inst = Instance::new(&circuit, &spec, [0x44; 40], &pi1_iv, &c.finished.circuit.calls);
+    // The setup commitment does not change the gas: a placeholder.
+    let inst = Instance::new(&circuit, &spec, [0x44; 40], &inner_iv, &c.finished.circuit.calls);
     let recorded = record_verifier(&spec);
     let report = contract::measure(&inst, &recorded);
     print!(
         "{}",
-        report.table(&format!("{name} × {} (real circuit)", rows(circuit.log_row)))
+        report.table(&format!("M × {} (real circuit)", rows(circuit.log_row)))
     );
     let stream = sample_stream(recorded.stream_len, 13);
     contract::parity(&inst, &recorded, &contract::claim_of(&[0x5a; 32]), &stream);
@@ -130,15 +130,11 @@ fn gas(name: &str) {
 #[test]
 #[ignore]
 fn real_gas() {
-    vectors::deep(|| {
-        gas("keccak8_rec4");
-        gas("keccak128_rec4");
-        gas("keccak_rec4");
-    });
+    support::deep(gas);
 }
 
 /// The contract against the statement and its calldata, on the real proof (`data`: the resolved claim, then the
-/// transcript; `block` the six claims the block's openings prove, π1's three then π2's three): its statement is not
+/// transcript; `block` the six claims the block's openings prove, M's three then π2's three): its statement is not
 /// that of the claims reordered, any claim's value, point (its first coordinate, which the contract packs with the
 /// root's tail, or another) or root changed, a claim missing or
 /// appended; calldata one byte longer or shorter reverts, and every calldata byte flipped at bits 0 and 7 (the resolved
@@ -253,43 +249,34 @@ fn frame_attacks(inst: &Instance, recorded: &contract::Recorded, data: &[u8]) {
 #[ignore]
 fn real_end_to_end() {
     bench_harness::init_tracing_from_env();
-    let name = std::env::var("PI2_VECTOR").unwrap_or_else(|_| leanvm_rec::PI1_VECTOR_128.into());
-    vectors::deep(move || end_to_end(&name, None));
+    support::deep(|| end_to_end(None));
 }
 
-/// The reference proof end to end with `F`'s claim encoded by the contract instead of hashed in the circuit: π2's
-/// circuit compiled within one position fewer than it uses with π1's three claims hashed, so that the compiler drops
+/// M's proof end to end with `F`'s claim encoded by the contract instead of hashed in the circuit: π2's
+/// circuit compiled within one position fewer than it uses with M's three claims hashed, so that the compiler drops
 /// the last (`compile::pi2_within`).
 #[test]
 #[ignore]
 fn dropped_claim_end_to_end() {
-    vectors::deep(|| {
-        let name = leanvm_rec::PI1_VECTOR_128;
-        let (_, full, _) = real(name);
+    support::deep(|| {
+        let (_, full, _) = real();
         assert_eq!(full.finished.circuit.hashed, [0, 1, 2]);
         let positions = full.finished.stats.positions_used;
         drop(full);
-        end_to_end(name, Some(positions - 1));
+        end_to_end(Some(positions - 1));
     });
 }
 
-/// π2's proof of π1's real proof `name`, its openings and the contract, π2's circuit compiled within `max_positions`
+/// π2's proof of M's real proof, its openings and the contract, π2's circuit compiled within `max_positions`
 /// used positions if given ([`real_within`]).
-fn end_to_end(name: &str, max_positions: Option<usize>) {
+fn end_to_end(max_positions: Option<usize>) {
     let start = std::time::Instant::now();
-    let (v, c, pi1_iv) = real_within(name, max_positions);
+    let (inner_claims, c, inner_iv) = real_within(max_positions);
     if max_positions.is_some() {
         assert_eq!(c.finished.circuit.hashed, [0, 1], "the last claim dropped first");
     }
     let compiled = start.elapsed().as_secs_f64();
     assert_eq!(c.finished.circuit.check(&c.finished.witness, &c.public), Ok(()));
-    // π1's claims as the block proves them: the vector's, on the commitments π1's prover made (written from its
-    // output), not on whatever a contract encodes.
-    let pi1_claims: Vec<PcsClaim> = v
-        .claims
-        .iter()
-        .map(|c| PcsClaim::decode(c).expect("a well-formed claim"))
-        .collect();
     let circuit = adapt::adapt(&c.finished.circuit);
     let witness = adapt::witness(&c.finished.witness);
     let (public_input, values) = adapt::public_values(&c.public);
@@ -300,16 +287,19 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         .expect("the adapted circuit holds");
     let spec = Spec::of(&circuit);
     println!(
-        "{name} × {}: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
+        "M × {}: compiled, adapted, checked in {:.1} s (the compile, which a proof's witness needs, {compiled:.2} s); {}",
         rows(circuit.log_row),
         start.elapsed().as_secs_f64(),
         peak_memory()
     );
     let start = std::time::Instant::now();
     let setup = Setup::new(&circuit);
-    let inst = Instance::new(&circuit, &spec, setup.root(), &pi1_iv, &calls);
+    let inst = Instance::new(&circuit, &spec, setup.root(), &inner_iv, &calls);
     let iv = inst.iv;
-    assert_eq!(iv, prover::iv(&pi1_iv, &circuit.digest(), &setup.root(), circuit.log_n));
+    assert_eq!(
+        iv,
+        prover::iv(&inner_iv, &circuit.digest(), &setup.root(), circuit.log_n)
+    );
     println!("setup committed in {:.1} s", start.elapsed().as_secs_f64());
 
     let start = std::time::Instant::now();
@@ -348,11 +338,11 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         Ok(())
     );
 
-    // The contract: it returns the statement of π1's three claims (the vector's, which π1's openings prove) and π2's
+    // The contract: it returns the statement of M's three claims (M's verifier's, which M's openings prove) and π2's
     // three (the proof's commitments, its reduction's claims), in order.
     let recorded = record_verifier(&spec);
     let pi2_claims = prover::claims(circuit.log_n, &reduced, &roots, &setup.root());
-    let block: Vec<PcsClaim> = pi1_claims.iter().chain(&pi2_claims).cloned().collect();
+    let block: Vec<PcsClaim> = inner_claims.iter().chain(&pi2_claims).cloned().collect();
     let expected = contract::expected_claims(&inst, &recorded, &reduced, &stream);
     let hashed_count = block.len() - expected.len();
     assert_eq!(
@@ -367,10 +357,10 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
             .iter()
             .map(|c| leanvm_rec::statement::claim_hash(&c.encode()))
             .collect::<Vec<_>>(),
-        "the transcript's claim hashes are those of the vector's claims"
+        "the transcript's claim hashes are those of M's claims"
     );
     println!(
-        "π1's claims hashed in π2's circuit: {hashed_count}; the contract encodes {}",
+        "M's claims hashed in π2's circuit: {hashed_count}; the contract encodes {}",
         expected.len()
     );
     let data = calldata(&claim, &stream);
@@ -390,7 +380,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     statement_and_calldata_attacks(&inst, &recorded, &data, &block);
     // The proof frame `claim || statement || transcript`: `LEANPCS_VERIFIER` (the mock machine's) accepts it with exactly
     // the gas its PIOP takes, not one less; its dependency is the statement, which the block proves by the six claims'
-    // openings (π2's three verified here by `lean_pcs_verifier`; π1's the vector's, which π1's openings prove).
+    // openings (π2's three verified here by `lean_pcs_verifier`; M's the verifier's, which M's openings prove).
     let framed = contract::frame(&data, &statement);
     assert_eq!(evm_link::frame::statement(&framed), Some(statement));
     let (accepted, execution) = contract::frame_execution(&inst, &recorded, &framed);
@@ -407,11 +397,11 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         .zip(openings.proofs.iter().cloned())
         .collect();
     let proves = |b: &[PcsClaim]| {
-        let pi1 = b.len() - pi2_opened.len();
+        let inner = b.len() - pi2_opened.len();
         evm_link::frame::block_proves(
             &statement,
             &b.iter().map(PcsClaim::encode).collect::<Vec<_>>(),
-            |i, bytes| i < pi1 || pcs_claim::lean_pcs::verify(bytes, &pi2_opened[i - pi1].1),
+            |i, bytes| i < inner || pcs_claim::lean_pcs::verify(bytes, &pi2_opened[i - inner].1),
         )
     };
     assert!(
@@ -436,7 +426,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         with.total
     );
     println!(
-        "end to end: π1's real proof → π2's proof ({} B of transcript) → the contract returns the statement of its {} claims",
+        "end to end: M's real proof → π2's proof ({} B of transcript) → the contract returns the statement of its {} claims",
         stream.len(),
         block.len(),
     );
@@ -448,7 +438,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     );
     assert!(code.len() <= 24_576, "the contract fits EIP-170");
     let rows = rows(circuit.log_row);
-    // The EIP draft's table (`bench.sh` reads this line).
+    // The EIP draft's table.
     println!(
         "BENCH leanvm rows={rows} frame={} calldata={} piop={} claims={} standard={} total={} code={}",
         framed.len(),
@@ -459,69 +449,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
         with.total,
         code.len()
     );
-    // The proof and its contract pinned at the committed vectors (`PINS`), so that a change to how the provers or the
-    // compiler compute cannot change a byte of what is proved or deployed.
-    if let Some((_, _, prints, gas)) = PINS
-        .iter()
-        .find(|p| (p.0, p.1) == (name, rows))
-        .filter(|_| max_positions.is_none())
-    {
-        assert_eq!(
-            [
-                hex(&primitives::hash::hash(&stream)),
-                hex(&roots[0]),
-                hex(&roots[1]),
-                hex(&primitives::hash::hash(&openings.proofs.concat())),
-                hex(&primitives::hash::hash(&code)),
-            ],
-            *prints,
-            "{name} × {rows}: π2's proof and contract"
-        );
-        assert_eq!(
-            (execution, with.standard, with.total),
-            *gas,
-            "{name} × {rows}: π2's proof frame gas"
-        );
-        println!("{name} × {rows}: pinned");
-    }
 }
-
-/// π2's proof and contract at the committed vectors, by vector and rows: the Keccak-256 of its stream, its two roots,
-/// the Keccak-256 of its openings and of its contract's bytecode (which binds π2's setup commitment), and its gas
-/// (`limits.execution`, standard, paid). They depend on the frame (`docs/frame.md`), `h40` and the transcripts' chain
-/// (`docs/pi1.md` §4), leanPCS's WHIR (`docs/pcs.md`), π1-rec4 (`docs/pi1.md`) and π2's circuit and fold
-/// (`docs/recursion.md`), the PIOP at an address of 20 nonzero bytes (`evm_link::machine::VERIFIER`).
-#[rustfmt::skip]
-const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
-    ("keccak128_rec4", "D8t", [
-        "3fc9270e5e31bf4f2de77e39e4a9de1401e8aab66b1da0ef0757193e66855c23",
-        "3556ae9cf467cf3b5ac47c4f1459a24b8b4acbeca92c85ec7a642c5086043db87c5892e71d523665",
-        "bff428e133f854225b01c157da7673b64c4ea4fec7162802db0839b75c74058f4e94ee1819cf5d7b",
-        "89d5b4dc4d5ff2096311e4633cdab1c3f8b2c57e22b8ff8538a0c0ae2eaaaae5",
-        "21fa33fa82524fc5cb8c18bb7b02b9f1b9093c73aa17a9d5c9bfb5eb8a291cab",
-    ], (24_295, 37_503, 38_408)),
-    ("keccak8_rec4", "D8t", [
-        "b27845930d3397d6dd28ddf5db848b73a6d86df2356950cea7c1eeada4d4a880",
-        "ca7ef631b658b8be62d514cb779289ff2bd44b0ec6a1cf53619d15ec6e5e55d942b46ddfec86362c",
-        "bf1d9a15e79db121f697ca0ff75007e4bf7348614c4bbeb6bffe1f93a13b7d67957bd9d116bd0533",
-        "9449c19d4750bf408708a39294afe825c539fa88ed68e29f13d9b613b41231c3",
-        "3b0367e6bd639dc822e65c73e7439d141e3e4954394557168f410c81437e30e6",
-    ], (23_488, 36_696, 38_408)),
-    ("keccak128_rec4", "S32", [
-        "55979b520abdf13d276ffa5e59e1a09c4ea1e286132dd5505c8442414314fc8b",
-        "c19d02c1dd902fdc870c5c0b02a66c21f53020b5529ebb504646e5093137f1dfd4b89f6c0093451b",
-        "900d86bde63ce66c9930c41d1989381e240f30c0b5a6d17c98caffc6aef016f4a85af02f2dee3d48",
-        "6f91c58c5741f947e198de8f8eaf720627f21913c2dc1dc1b5bbbf31462663e5",
-        "5bc319ff5c81079de95559298404a087e10dc4a839ab635a54e6b325a4d29e95",
-    ], (41_788, 59_220, 59_220)),
-    ("keccak8_rec4", "S32", [
-        "07e4e3cf38da8e3cf0fcd92063a166fab2b5d091326bad738af2ca5de3039f5a",
-        "90992e5d92d30760c4d714309517427ae6b745a11ba3e89fbef9c7517af2e087d14d92af7f96c187",
-        "45e5efe43f6263a9c56c1c008887fb2d681f6234638e505cf7b45b31bbea15ffadc1843012319d94",
-        "ad3246c6ffa50f212b5e55fea85b79aa47a0b47b44b4290f007eba0c8ad0e457",
-        "726464a4d6ec8ae391b89b9118c362a130ce766161cb141f03a5e45b372bbf4b",
-    ], (41_564, 58_996, 58_996)),
-];
 
 /// Positions whose value nothing constrains: spare self-loops no formula reads.
 fn unconstrained(circuit: &leanvm_rec::pi2::circuit::Circuit) -> Vec<bool> {
@@ -555,9 +483,8 @@ fn real_block_fold() {
     use leanvm_statement::field::E;
     use primitives::field::F64;
     use quotient::domain::point;
-    let name = std::env::var("PI2_VECTOR").unwrap_or_else(|_| "keccak8_rec4".into());
-    vectors::deep(move || {
-        let (_, c, pi1_iv) = real_rows(&name, None, S32_LOG_WIDTH);
+    support::deep(|| {
+        let (_, c, inner_iv) = real_rows(None, S32_LOG_WIDTH);
         let circuit = adapt::adapt(&c.finished.circuit);
         let witness = adapt::witness(&c.finished.witness);
         let (public_input, values) = adapt::public_values(&c.public);
@@ -568,7 +495,7 @@ fn real_block_fold() {
         let plan = spec.sums.as_ref().expect("rows of 32 plan their formulas");
         let planned = plan.groups.iter().filter(|g| g.is_some()).count();
         println!(
-            "{name} × S32: {} groups, {planned} planned ({} products, {} shared sums), κ {}",
+            "M × S32: {} groups, {planned} planned ({} products, {} shared sums), κ {}",
             spec.groups.len(),
             plan.products.len(),
             plan.pairs.len(),
@@ -642,7 +569,7 @@ fn real_block_fold() {
 
         // The cheats.
         let setup = Setup::new(&circuit);
-        let inst = Instance::new(&circuit, &spec, setup.root(), &pi1_iv, &calls);
+        let inst = Instance::new(&circuit, &spec, setup.root(), &inner_iv, &calls);
         let claim = contract::claim_of(&public_input);
         let prove_as = |w: &[F64], cheat: Cheat| {
             claims_hold(

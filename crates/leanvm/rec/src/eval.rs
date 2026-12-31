@@ -4,14 +4,13 @@
 //! The inner verifier's graph evaluated on a real proof: every node's value, as `π2`'s witness generator needs it
 //! (docs/recursion.md, R2). A challenge's hash node holds the chain's 40-byte state, every other node an element of `E`.
 
+use crate::inner::Recording;
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::evm::record::{Graph, Node};
 use leanvm_statement::field::E;
-use leanvm_statement::ring_tower;
 use leanvm_statement::scalar::Scalar;
 use leanvm_statement::transcript::{STATE_BYTES, chain_rate, challenge_at, challenge_of, state_of};
-use leanvm_univariate::contract::{Recorded, calls};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Value {
@@ -73,11 +72,6 @@ pub fn evaluate(graph: &Graph, seed: [u8; STATE_BYTES], public: &[u8; 32], strea
                 Value::E(challenge_at(&rate, k as usize))
             }
             Node::Bits(v, shift, width) => Value::E(<E as Scalar>::bits(e(v), shift as usize, width as usize)),
-            Node::RingWeight(k, n) => {
-                let ops: Vec<E> = graph.kernels[k as usize].iter().map(|&id| e(id)).collect();
-                let n = n as usize;
-                Value::E(ring_tower::weight_at(&ops[..n], &ops[n..2 * n], &ops[2 * n..]))
-            }
         };
         values.push(value);
     }
@@ -85,8 +79,9 @@ pub fn evaluate(graph: &Graph, seed: [u8; STATE_BYTES], public: &[u8; 32], strea
 }
 
 /// The claims, as the contract checks them declared (leanPCS claims, encoded), from the evaluated graph.
-pub fn call_inputs(recorded: &Recorded, values: &[Value], stream: &[u8]) -> Vec<Vec<u8>> {
-    calls(recorded)
+pub fn call_inputs(recorded: &Recording, values: &[Value], stream: &[u8]) -> Vec<Vec<u8>> {
+    recorded
+        .claims
         .iter()
         .map(|claim| {
             let words: Vec<[u8; 32]> = claim

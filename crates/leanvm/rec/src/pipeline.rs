@@ -1,39 +1,49 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The recursion end to end, from a Keccak VM trace (leanVM 9d50c92a3, `crates/leanvm/univariate/src/prover/
-//! dump_keccak`) to π2's proof and openings: π1-rec4's proof (with its three openings), π2's witness (replayed on π1's
-//! stream from the circuit's witness plan, `circuit::plan`), π2's proof and its three openings. `tests/pipeline.rs`
-//! times it (hosts, Android); `crates/membership/ios_bench` runs it on iOS.
+//! The pipeline proves a prepared guest execution with U, checks U inside M and proves M's recorded verifier inside
+//! π2. Each recursive proof supplies three openings.
 //!
-//! [`Pipeline::new`] makes what depends on the program and the shape only (the per-circuit setup): π1's setup
-//! commitment (its `F`), π1's recorded verifier, π2's circuit (adapted) and its witness plan, its spec, its setup
-//! commitment (`σ`, `κ`) and its IV. [`Pipeline::prove`] is one proof: π2 runs on its own thread from π1's stream on,
-//! its witness replayed while π1's openings run, then its proof waits for them (overlapping them was no faster, on x86
-//! and on phones: `docs/prover.md`). [`Pipeline::opened`] lists a proof's six
-//! claims with their openings, [`Pipeline::contract_statement`] runs π2's contract on it (`examples/recursion_statement.rs`).
+//! [`Pipeline::new`] prepares both setups and the witness plan for one program and each run up to a capacity.
+//! [`Pipeline::prove`] replays M's stream on a separate thread while M opens its commitments. [`Pipeline::new_proving`]
+//! proves U and M while π2's setup is made.
 
-use leanvm_statement::transcript::Iv;
 use std::path::Path;
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Instant;
+use std::{env, fs, io, thread};
 
+use dispatch::TieredProver;
+use isa::Program;
+use tracing::{Subscriber, span::Id};
+use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+use tracing_subscriber::registry::LookupSpan;
+
+use leanvm_middle::circuit::Cell;
+use leanvm_middle::prover::tables::Tables;
+use leanvm_middle::prover::{Memory, Phases};
+use leanvm_middle::setup::Setup as MiddleSetup;
+use leanvm_middle::verifier as middle;
 use leanvm_statement::field::E;
-use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_univariate::Shape;
-use leanvm_univariate::contract::{Recorded, record_verifier_with};
-use leanvm_univariate::prover::prove::{Config, Proof, Report, prove_streaming_with};
-use leanvm_univariate::prover::setup::SetupCommitment;
-use leanvm_univariate::prover::trace::Trace;
-use leanvm_verifier::VerifierError;
-use pcs_claim::lean_pcs::{PcsClaim, Root as Hash};
+use leanvm_statement::transcript::Iv;
+use leanvm_verifier::layout::table_log_heights;
+use leanvm_verifier::{Bytecode, E as StockElement, VerifierError};
+use leanvm_verifier_circuit::{Range, Shape, circuit, witness};
+use pcs_claim::lean_pcs::{PcsClaim, Proof, Root as Hash, verify_claim};
 use primitives::field::F64;
 
-use crate::circuit::compile::{Compiled, Inputs, pi2};
+use crate::circuit::compile::{Inputs, pi2};
+use crate::circuit::layout::Stats;
 use crate::circuit::plan::WitnessPlan;
 use crate::circuit::spec::{CallWord, PublicInputs};
+use crate::guest::{self, Witness};
+use crate::inner::Recording;
 use crate::pi2::adapt;
 use crate::pi2::circuit::Circuit;
 use crate::pi2::contract::{self, Instance};
-use crate::pi2::prover::{self, Openings, Setup, open, prove, verify_openings};
+use crate::pi2::prover::{self, Openings, Setup, open, prove};
 use crate::pi2::verifier::{Reduced, Spec};
+
+/// The capacity of the deployment is the largest stack log of a run that it proves.
+pub const CAPACITY: usize = 27;
 
 /// How the pipeline proves.
 #[derive(Clone, Copy, Debug)]
@@ -41,66 +51,216 @@ pub struct Options {
     /// π2's rows: `compile::LOG_WIDTH` (D8t's rows of 8) or `compile::S32_LOG_WIDTH` (S32's rows of 32, with the
     /// block fold).
     pub log_width: u8,
-    /// The fast provers (π1's `C1` codeword and π2's `Q` codeword kept for their openings, `Q`'s stack kept between
+    /// The fast provers (the first commitments' codewords kept for their openings, π2's `Q` stack kept between
     /// proofs) rather than the low-memory ones (`docs/prover.md`).
     pub fast: bool,
-    /// With the low-memory provers, π2's big tables in files in the system's temporary directory
-    /// (`prover::Setup::map_files`: file pages, which iOS does not count and Android can drop; for phones of 4 GB).
+    /// The low-memory provers can map their large tables into temporary files.
     pub files: bool,
 }
 
-/// The per-circuit setup's times, in seconds: the trace loaded and placed; π1's setup root and recorded verifier;
-/// π2's circuit, witness plan, spec, setup commitment and IV (`pi2`), of which the circuit and plan (`planned`).
+impl From<Options> for Memory {
+    fn from(options: Options) -> Self {
+        match (options.fast, options.files) {
+            (true, true) => panic!("fast and file-backed proving are mutually exclusive"),
+            (true, false) => Memory::Fast,
+            (false, false) => Memory::Low,
+            (false, true) => Memory::Files,
+        }
+    }
+}
+
+/// A prepared guest includes the program, execution witness and public input.
+pub struct Guest {
+    pub program: Program,
+    witness: Witness,
+    input: [StockElement; 2],
+    class: guest::Class,
+}
+
+impl Guest {
+    pub fn load(file: &Path) -> io::Result<Self> {
+        let (program, witness, input, class) = guest::read(&fs::read_to_string(file)?);
+        Ok(Self {
+            program: Program::from(program),
+            witness,
+            input,
+            class,
+        })
+    }
+
+    /// The class of the prepared run: its stock rate and the sizes of its execution.
+    pub fn class(&self) -> Shape {
+        let (log_inv_rate, log_memory, rows) = self.class;
+        Shape {
+            log_memory,
+            table_log_heights: table_log_heights(&rows),
+            log_inv_rate,
+        }
+    }
+
+    /// Each public input word supplies two little-endian limbs.
+    fn public(&self) -> [u8; 32] {
+        let limbs = self.input.map(|word| {
+            assert_eq!(word.c2, 0, "a public input word of two limbs");
+            [word.c0, word.c1]
+        });
+        let mut bytes = [0u8; 32];
+        for (chunk, limb) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(limbs.as_flattened()) {
+            *chunk = limb.to_le_bytes();
+        }
+        bytes
+    }
+}
+
+/// Records the start and elapsed time of the stock prover's execution span.
+#[derive(Clone, Default)]
+struct Execution(Arc<Mutex<(Option<Instant>, f64)>>);
+
+impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Execution {
+    fn on_enter(&self, id: &Id, context: Context<'_, S>) {
+        if context.span(id).is_some_and(|span| span.name() == "Execute program") {
+            self.0.lock().expect("the execution's time").0 = Some(Instant::now());
+        }
+    }
+
+    fn on_exit(&self, id: &Id, context: Context<'_, S>) {
+        if context.span(id).is_some_and(|span| span.name() == "Execute program") {
+            let mut time = self.0.lock().expect("the execution's time");
+            time.1 += time.0.take().expect("entered").elapsed().as_secs_f64();
+        }
+    }
+}
+
+/// The classes that the stock verifier admits for `program` with a stack log at most `capacity`.
+fn capacity_range(program: &Program, capacity: usize) -> io::Result<Range> {
+    Range::capacity(program.bytecode(), capacity)
+        .map_err(|e| io::Error::other(format!("the capacity {capacity}: {e:?}")))
+}
+
+/// The class of the prepared run of `bytecode`'s program, if the stock verifier admits it with a stack log at most
+/// `range`'s capacity.
+fn class_in(bytecode: &Bytecode, range: &Range, guest: &Guest) -> io::Result<Shape> {
+    assert_eq!(
+        bytecode.fiat_shamir_iv(),
+        guest.program.bytecode().fiat_shamir_iv(),
+        "the deployment's program"
+    );
+    let class = guest.class();
+    let layout = class
+        .layout(bytecode)
+        .map_err(|e| io::Error::other(format!("the run's class {class:?}: {e:?}")))?;
+    if layout.stack_log > range.capacity {
+        return Err(io::Error::other(format!(
+            "the run's class {class:?} has stack log {}, above the capacity {}",
+            layout.stack_log, range.capacity
+        )));
+    }
+    assert!(range.has(&class), "a class within the capacity is in the range");
+    Ok(class)
+}
+
+/// Proves the prepared run at the rate of its class and checks that the proof has that class.
+fn prove_stock(class: &Shape, memory: Memory, guest: &Guest) -> (Vec<u8>, f64) {
+    TieredProver::set_memory(if memory == Memory::Fast {
+        dispatch::Memory::Full
+    } else {
+        dispatch::Memory::Low
+    });
+    let execution = Execution::default();
+    let subscriber = tracing_subscriber::registry().with(execution.clone());
+    let (proof, stats) = tracing::subscriber::with_default(subscriber, || {
+        TieredProver::prove(&guest.program, &guest.witness, guest.input, class.log_inv_rate as usize)
+    })
+    .expect("the guest's execution");
+    let proved = Shape {
+        log_memory: u64::from(stats.memory_used.next_power_of_two().ilog2()),
+        table_log_heights: table_log_heights(&stats.table_heights.map(|n| n as u64)),
+        log_inv_rate: class.log_inv_rate,
+    };
+    assert_eq!(&proved, class, "the class of the prepared run");
+    let seconds = execution.0.lock().expect("the execution's time").1;
+    (proof, seconds)
+}
+
+/// U, then M's witness tables from the circuit's `cells`, with `release` returning the freed pages before M allocates.
+fn stock(
+    range: &Range,
+    class: &Shape,
+    cells: &[Cell],
+    middle: &MiddleSetup,
+    guest: &Guest,
+    release: bool,
+    mark: &(dyn Fn(&'static str) + Sync),
+) -> ([u8; 32], Tables, Laps) {
+    let started = Instant::now();
+    let (u, execution) = prove_stock(class, middle.memory, guest);
+    let stock = started.elapsed().as_secs_f64();
+    mark("U");
+    let clock = Instant::now();
+    let public = guest.public();
+    let witness = witness(guest.program.bytecode(), range, &public, &u, cells).expect("U of a class of the range");
+    drop(u);
+    let tables = Tables::new(middle, &witness);
+    drop(witness);
+    if release {
+        prover_alloc::release();
+    }
+    let circuit = clock.elapsed().as_secs_f64();
+    mark("M's circuit and witness");
+    let laps = Laps {
+        stock,
+        execution,
+        circuit,
+        ..Laps::default()
+    };
+    (public, tables, laps)
+}
+
+/// Times the setup phases in seconds. The π2 total includes the time to build its circuit and witness plan.
 #[derive(Clone, Copy, Debug)]
 pub struct SetupTimes {
-    pub loaded: f64,
-    pub pi1: f64,
+    pub middle: f64,
     pub pi2: f64,
     pub planned: f64,
 }
 
-/// The per-circuit setup, and the trace it proves.
+/// The deployment of one program: both setups for each run up to the capacity of `range`.
 pub struct Pipeline {
-    pub trace: Trace,
-    pub shape: Shape,
-    /// π1's public input.
-    pub public: [u8; 32],
-    pub options: Options,
-    pub recorded: Recorded,
-    pi1_f: SetupCommitment,
-    config: Config,
-    plan: WitnessPlan,
-    pub circuit: Circuit,
-    spec: Spec,
-    pub setup: Setup,
-    iv: Iv,
-    /// π1's contract IV and its calls, which π2's contract is built from (`contract::Instance`).
-    pi1_iv: Iv,
-    calls: Vec<Vec<CallWord>>,
-    /// The adapted circuit's digest.
-    pub digest: [u8; 32],
-    /// π2's circuit: its rows, positions, the positions used and π1's claims it hashes.
+    bytecode: Bytecode,
+    pub range: Range,
+    pub middle: MiddleSetup,
+    /// The recorded cell of each word of M's witness.
+    cells: Vec<Cell>,
+    recorded: Recording,
+    pub pi2: Pi2Setup,
+    /// Describes π2's row width, capacity, used positions and hashed claims.
     pub described: String,
     pub times: SetupTimes,
 }
 
-/// One proof's times, in seconds from its start (`streamed`, `pi1_done`, `total`) or of π2's steps.
-#[derive(Clone, Copy, Debug)]
+/// One proof's steps, in seconds.
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Laps {
-    /// π1-rec4's proof to its stream.
-    pub streamed: f64,
-    /// π1-rec4 done: its openings too (π2's witness replayed meanwhile).
-    pub pi1_done: f64,
+    /// U, the stock prover's proof, with its execution (`execution`).
+    pub stock: f64,
+    pub execution: f64,
+    /// M's circuit and its witness, from U.
+    pub circuit: f64,
+    /// M's proof to its stream.
+    pub middle: f64,
+    /// M's openings (π2's witness replayed meanwhile, `replayed`).
+    pub middle_openings: f64,
     pub replayed: f64,
     pub proving: f64,
     pub opening: f64,
     pub total: f64,
 }
 
-/// One proof: π1-rec4's, with its prover's report, and π2's stream, claims and openings.
+/// A proof pass contains both recursive proofs and their prover timings.
 pub struct Pass {
-    pub pi1: Proof,
-    pub report: Report,
+    pub public: [u8; 32],
+    pub middle: middle::Proof,
+    pub middle_phases: Phases,
     /// π2's witness, if [`Pipeline::prove`] was asked to keep it (otherwise freed after π2's proof).
     pub witness: Option<Vec<F64>>,
     pub public2: PublicInputs,
@@ -113,23 +273,29 @@ pub struct Pass {
     pub laps: Laps,
 }
 
-/// A proof's bytes, to compare passes: π1's stream and openings, π2's stream and openings (the openings as their
-/// `Debug` text).
+/// Stores the streams and openings for comparison between proof runs. The π2 openings use their debug encoding.
 #[derive(PartialEq, Eq)]
 pub struct Proofs {
-    pub pi1_stream: Vec<u8>,
-    pub pi1_openings: Vec<u8>,
+    pub middle_stream: Vec<u8>,
+    pub middle_openings: Vec<u8>,
     pub pi2_stream: Vec<u8>,
     pub pi2_openings: Vec<u8>,
+}
+
+/// The Keccak-256 of `bytes`, in hex.
+fn hex(bytes: &[u8]) -> String {
+    primitives::hash::hash(bytes)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect()
 }
 
 impl Proofs {
     /// The Keccak-256s of the four, in hex: the proofs' fingerprints (the provers are deterministic).
     pub fn prints(&self) -> [(&'static str, String); 4] {
-        let hex = |b: &[u8]| -> String { primitives::hash::hash(b).iter().map(|x| format!("{x:02x}")).collect() };
         [
-            ("pi1 stream", hex(&self.pi1_stream)),
-            ("pi1 openings", hex(&self.pi1_openings)),
+            ("M stream", hex(&self.middle_stream)),
+            ("M openings", hex(&self.middle_openings)),
             ("pi2 stream", hex(&self.pi2_stream)),
             ("pi2 openings", hex(&self.pi2_openings)),
         ]
@@ -139,335 +305,208 @@ impl Proofs {
 impl Pass {
     pub fn proofs(&self) -> Proofs {
         Proofs {
-            pi1_stream: self.pi1.stream.clone(),
-            pi1_openings: format!("{:?}", self.pi1.openings.iter().map(|o| &o.proof).collect::<Vec<_>>()).into_bytes(),
+            middle_stream: self.middle.stream.clone(),
+            middle_openings: self.middle.openings.concat(),
             pi2_stream: self.stream2.clone(),
             pi2_openings: format!("{:?}", self.openings.proofs).into_bytes(),
         }
     }
 }
 
-/// π1's side of the per-circuit setup: the trace placed, π1's setup commitment (its `F`) and its recorded verifier.
-struct Pi1Side {
-    trace: Trace,
-    shape: Shape,
-    public: [u8; 32],
-    pi1_f: SetupCommitment,
-    config: Config,
-    recorded: Recorded,
-    /// Seconds: the trace loaded and placed; the rest.
-    loaded: f64,
-    secs: f64,
-}
-
-impl Pi1Side {
-    fn new(dir: &Path, options: Options) -> std::io::Result<Self> {
-        let started = Instant::now();
-        let mut trace = Trace::load(dir)?;
-        trace.place();
-        let loaded = started.elapsed().as_secs_f64();
-        let started = Instant::now();
-        let shape = trace.shape();
-        // π1's setup commitment `F`, made once (its root the contract's), for every proof's opening of it.
-        let pi1_f = SetupCommitment::new(&shape, &leanvm_univariate::prover::columns::setup_polys(&trace));
-        let roots = pi1_f.roots();
-        let config = Config {
-            variant: crate::PI1,
-            low_memory: !options.fast,
-            check: false,
-            garbage: false,
-            roots,
-        };
-        let recorded = record_verifier_with(&shape, crate::PI1, &roots);
-        let secs = started.elapsed().as_secs_f64();
-        let public = trace.public_input();
-        Ok(Self {
-            trace,
-            shape,
-            public,
-            pi1_f,
-            config,
-            recorded,
-            loaded,
-            secs,
-        })
-    }
-
-    fn prove(&self, on_stream: impl FnOnce(&[u8])) -> (Proof, Report) {
-        prove1(&self.trace, self.config, &self.pi1_f, on_stream)
-    }
-}
-
-/// π1-rec4's proof with its openings; `on_stream` is called with its stream, before the openings.
-fn prove1(trace: &Trace, config: Config, pi1_f: &SetupCommitment, on_stream: impl FnOnce(&[u8])) -> (Proof, Report) {
-    tracing::info_span!("π1-rec4").in_scope(|| {
-        prove_streaming_with(trace, trace.keccak_flock(), &PROGRAM_IV, config, Some(pi1_f), on_stream)
-            .expect("π1's proof")
-    })
-}
-
-/// π2's side of the per-circuit setup: its circuit (adapted) and witness plan, its spec, its setup commitment and IV.
-struct Pi2Side {
-    plan: WitnessPlan,
-    circuit: Circuit,
-    spec: Spec,
-    setup: Setup,
+/// The reusable π2 setup for one recorded inner verifier and row width.
+pub struct Pi2Setup {
+    pub plan: WitnessPlan,
+    pub circuit: Circuit,
+    pub spec: Spec,
+    pub setup: Setup,
+    pub stats: Stats,
+    pub permutations: usize,
     iv: Iv,
-    pi1_iv: Iv,
+    inner_iv: Iv,
     calls: Vec<Vec<CallWord>>,
     digest: [u8; 32],
-    described: String,
-    /// Seconds: all of it; the circuit and plan.
-    secs: f64,
-    planned: f64,
 }
 
-/// What π2's setup makes of the compiled circuit, its witness plan apart: the adapted circuit, its spec, the setup
-/// commitment, the circuit's digest and the IV.
-type Made = (Circuit, Spec, Setup, [u8; 32], Iv);
+impl Pi2Setup {
+    pub fn instance(&self) -> Instance<'_> {
+        Instance::new(
+            &self.circuit,
+            &self.spec,
+            self.setup.root(),
+            &self.inner_iv,
+            &self.calls,
+        )
+    }
 
-impl Pi2Side {
-    /// `overlapped`: the witness plan made while the rest is made of the compiled circuit (its adapted form, spec,
-    /// setup commitment and IV), on two threads; the same setup.
-    fn new(recorded: &Recorded, public: [u8; 32], options: Options, overlapped: bool) -> std::io::Result<Self> {
-        // π2's circuit and its witness plan depend on π1's verifier only: compiled on a zero stream.
+    /// Compiles the verifier on a zero stream and commits its wiring.
+    fn compile(recorded: &Recording, log_width: u8, memory: Memory) -> io::Result<(Self, String, f64)> {
         let started = Instant::now();
-        let zeros = vec![0u8; recorded.stream_len];
+        let stream = vec![0; recorded.stream_len];
         let inputs = Inputs {
-            program_iv: PROGRAM_IV,
-            public,
-            stream: &zeros,
+            public: [0; 32],
+            stream: &stream,
         };
-        // What the setup makes of the compiled circuit, its witness plan apart.
-        let rest = |compiled: &Compiled| -> std::io::Result<Made> {
-            let circuit = adapt::adapt(&compiled.finished.circuit);
-            let spec = Spec::of(&circuit);
-            let memory = if options.fast {
-                prover::Memory::Fast
-            } else {
-                prover::Memory::Low
-            };
-            let mut setup = Setup::with_memory(&circuit, memory);
-            if options.files && !options.fast {
-                setup.map_files(&std::env::temp_dir())?;
-                // The openings' deeper commitments a coset at a time (process-wide).
-                pcs_claim::lean_pcs::hold_one_coset(true);
-            }
-            let digest = circuit.digest();
-            let iv = prover::iv(&compiled.pi1_iv, &digest, &setup.root(), circuit.log_n);
-            Ok((circuit, spec, setup, digest, iv))
+        let (compiled, plan) = WitnessPlan::compile(recorded, &inputs, log_width);
+        let planned = started.elapsed().as_secs_f64();
+        let circuit = adapt::adapt(&compiled.finished.circuit);
+        let spec = Spec::of(&circuit);
+        let profile = match memory {
+            Memory::Fast => prover::Memory::Fast,
+            Memory::Low | Memory::Files => prover::Memory::Low,
         };
-        let (compiled, plan, planned, rest) = if overlapped {
-            let (compiled, plan, rest) = WitnessPlan::compile_with(recorded, &inputs, options.log_width, rest);
-            (compiled, plan, started.elapsed().as_secs_f64(), rest)
-        } else {
-            let (compiled, plan) = WitnessPlan::compile(recorded, &inputs, options.log_width);
-            let planned = started.elapsed().as_secs_f64();
-            let rest = rest(&compiled);
-            (compiled, plan, planned, rest)
-        };
-        let (circuit, spec, setup, digest, iv) = rest?;
+        let mut setup = Setup::with_memory(&circuit, profile);
+        if memory == Memory::Files {
+            setup.map_files(&env::temp_dir())?;
+            pcs_claim::lean_pcs::hold_one_coset(true);
+        }
+        let digest = circuit.digest();
+        let iv = prover::iv(&compiled.inner_iv, &digest, &setup.root(), circuit.log_n);
         let described = format!(
-            "π2's circuit: rows of {}, 2^{} positions ({} used), π1's claims hashed {:?}",
-            1 << options.log_width,
+            "π2's circuit: rows of {}, 2^{} positions ({} used), inner claims hashed {:?}",
+            1 << log_width,
             compiled.finished.stats.log_n,
             compiled.finished.stats.positions_used,
             compiled.finished.circuit.hashed
         );
-        let secs = started.elapsed().as_secs_f64();
-        Ok(Self {
-            plan,
-            circuit,
-            spec,
-            setup,
-            iv,
-            pi1_iv: compiled.pi1_iv,
-            calls: compiled.finished.circuit.calls,
-            digest,
-            described,
-            secs,
-            planned,
-        })
-    }
-}
-
-/// π2's part of a proof ([`Pipeline::prove2`]); `laps`: its witness replayed, its proof, its openings, in seconds.
-struct Out2 {
-    witness: Option<Vec<F64>>,
-    public2: PublicInputs,
-    stream2: Vec<u8>,
-    reduced: Reduced<E>,
-    roots2: [Hash; 2],
-    openings: Openings,
-    timings: Vec<(&'static str, f64)>,
-    laps: [f64; 3],
-}
-
-impl Pass {
-    fn of(proof: Proof, report: Report, out2: Out2, streamed: f64, pi1_done: f64, total: f64) -> Self {
-        let [replayed, proving, opening] = out2.laps;
-        Self {
-            pi1: proof,
-            report,
-            witness: out2.witness,
-            public2: out2.public2,
-            stream2: out2.stream2,
-            reduced: out2.reduced,
-            roots2: out2.roots2,
-            openings: out2.openings,
-            pi2_timings: out2.timings,
-            laps: Laps {
-                streamed,
-                pi1_done,
-                replayed,
-                proving,
-                opening,
-                total,
+        Ok((
+            Self {
+                plan,
+                circuit,
+                spec,
+                setup,
+                iv,
+                inner_iv: compiled.inner_iv,
+                stats: compiled.finished.stats,
+                permutations: compiled.permutations,
+                calls: compiled.finished.circuit.calls,
+                digest,
             },
-        }
+            described,
+            planned,
+        ))
     }
 }
 
 impl Pipeline {
-    /// The per-circuit setup for the trace in `dir` (its rows placed). The recorder and the compiler recurse deeply:
-    /// run it on a thread with a deep stack.
-    pub fn new(dir: &Path, options: Options) -> std::io::Result<Self> {
-        let pi1 = Pi1Side::new(dir, options)?;
-        let pi2 = Pi2Side::new(&pi1.recorded, pi1.public, options, false)?;
-        Ok(Self::of(pi1, pi2, options))
+    /// Prepares both setups of `program` for each run with a stack log at most `capacity`. Run it on a thread with a
+    /// deep stack.
+    pub fn new(program: &Program, capacity: usize, options: Options) -> io::Result<Self> {
+        let range = capacity_range(program, capacity)?;
+        Self::new_with(program, range, options, |_, _, _| ()).map(|(pipeline, ())| pipeline)
     }
 
-    /// [`Pipeline::new`] and a first proof ([`Pipeline::prove`]'s, the same bytes), overlapped: π1's proof runs on
-    /// its own thread while π2's per-circuit setup is made (one thread's work for most of it: the compiler, then
-    /// the witness plan while the setup commitment is made on another thread), and π2's proof follows on the calling
-    /// thread. For a process that proves once: a warm proof
-    /// waits for nothing of the setup. The pass's lap times are from π1's start; `total` includes the wait for π2's
-    /// setup. The recorder and the compiler recurse deeply: run it on a thread with a deep stack.
-    pub fn new_proving(
-        dir: &Path,
-        options: Options,
-        keep_witness: bool,
-        mark: &(dyn Fn(&'static str) + Sync),
-    ) -> std::io::Result<(Self, Pass)> {
-        let pi1 = Pi1Side::new(dir, options)?;
+    /// [`Pipeline::new`] and a first proof with the bytes of [`Pipeline::prove`]. U and M's proof run while π2's setup
+    /// is made on another thread, for a process that proves once. Run it on a thread with a deep stack.
+    pub fn new_proving(guest: &Guest, capacity: usize, options: Options) -> io::Result<(Self, Pass)> {
         let started = Instant::now();
-        let (pi2, first) = std::thread::scope(|s| {
-            let prover1 = std::thread::Builder::new()
-                .stack_size(1 << 28)
-                .spawn_scoped(s, || {
-                    let mut streamed = (0.0, Vec::new());
-                    let (proof, report) = pi1.prove(|stream| {
-                        streamed = (started.elapsed().as_secs_f64(), stream.to_vec());
-                        mark("π1's proof to its stream");
-                    });
-                    let pi1_done = started.elapsed().as_secs_f64();
-                    mark("π1's openings");
-                    (proof, report, streamed, pi1_done)
-                })
-                .expect("a thread");
-            let pi2 = Pi2Side::new(&pi1.recorded, pi1.public, options, true);
-            (pi2, prover1.join().expect("π1's proof"))
-        });
-        let (proof, report, (streamed, stream), pi1_done) = first;
-        let pipeline = Self::of(pi1, pi2?, options);
-        let out2 = pipeline.prove2(&stream, || (), keep_witness, mark);
-        let total = started.elapsed().as_secs_f64();
-        Ok((pipeline, Pass::of(proof, report, out2, streamed, pi1_done, total)))
-    }
-
-    fn of(pi1: Pi1Side, pi2: Pi2Side, options: Options) -> Self {
-        Self {
-            trace: pi1.trace,
-            shape: pi1.shape,
-            public: pi1.public,
-            options,
-            recorded: pi1.recorded,
-            pi1_f: pi1.pi1_f,
-            config: pi1.config,
-            plan: pi2.plan,
-            circuit: pi2.circuit,
-            spec: pi2.spec,
-            setup: pi2.setup,
-            iv: pi2.iv,
-            pi1_iv: pi2.pi1_iv,
-            calls: pi2.calls,
-            digest: pi2.digest,
-            described: pi2.described,
-            times: SetupTimes {
-                loaded: pi1.loaded,
-                pi1: pi1.secs,
-                pi2: pi2.secs,
-                planned: pi2.planned,
-            },
-        }
-    }
-
-    /// One proof. `mark` is called at each step's end (on π1's thread or π2's): "π1's proof to its stream", "π2's
-    /// witness replayed", "π1's openings", "π2's proof", "π2's openings". π2's witness is kept if `keep_witness`.
-    pub fn prove(&self, keep_witness: bool, mark: &(dyn Fn(&'static str) + Sync)) -> Pass {
-        let started = Instant::now();
-        let (stream_tx, stream_rx) = std::sync::mpsc::channel::<Vec<u8>>();
-        let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
-        let (proof, report, streamed, pi1_done, out2) = std::thread::scope(|s| {
-            // The senders moved in here, so that a failure of π1's proof drops them as it unwinds: π2's thread then
-            // fails on its `recv` instead of waiting forever, and the scope's join reports both.
-            let (stream_tx, done_tx) = (stream_tx, done_tx);
-            let prover2 = s.spawn(move || {
-                let stream = stream_rx.recv().expect("π1's stream: π1's proof failed before it");
-                // π2's proof waits for π1's openings.
-                let wait = || {
-                    done_rx
-                        .recv()
-                        .expect("π1's openings: π1's proof failed after its stream")
-                };
-                self.prove2(&stream, wait, keep_witness, mark)
-            });
-            let mut streamed = 0.0;
-            let (proof, report) = prove1(&self.trace, self.config, &self.pi1_f, |stream| {
-                streamed = started.elapsed().as_secs_f64();
-                mark("π1's proof to its stream");
-                stream_tx.send(stream.to_vec()).expect("π2 waits")
-            });
-            let pi1_done = started.elapsed().as_secs_f64();
-            mark("π1's openings");
-            // π2 may have failed: its `join` says so.
-            let _ = done_tx.send(());
-            (proof, report, streamed, pi1_done, prover2.join().expect("no panic"))
-        });
-        let total = started.elapsed().as_secs_f64();
-        Pass::of(proof, report, out2, streamed, pi1_done, total)
-    }
-
-    /// π2's part of a proof, on π1's `stream`: its witness replayed, then, after `wait` (for π1's openings), its proof
-    /// and its openings.
-    fn prove2(
-        &self,
-        stream: &[u8],
-        wait: impl FnOnce(),
-        keep_witness: bool,
-        mark: &(dyn Fn(&'static str) + Sync),
-    ) -> Out2 {
+        let mark = &|_| {};
+        let range = capacity_range(&guest.program, capacity)?;
+        let class = class_in(guest.program.bytecode(), &range, guest)?;
+        let (pipeline, (public, (proof, phases), mut laps)) =
+            Self::new_with(&guest.program, range, options, |range, cells, setup| {
+                let files = setup.memory == Memory::Files;
+                let (public, tables, mut laps) = stock(range, &class, cells, setup, guest, files, mark);
+                let clock = Instant::now();
+                let middle =
+                    leanvm_middle::prover::prove(setup, tables, |_| laps.middle = clock.elapsed().as_secs_f64());
+                laps.middle_openings = clock.elapsed().as_secs_f64() - laps.middle;
+                (public, middle, laps)
+            })?;
         let clock = Instant::now();
-        let (witness, public2) = adapt::replay(
-            &self.plan,
-            &Inputs {
-                program_iv: PROGRAM_IV,
-                public: self.public,
-                stream,
+        let inputs = Inputs {
+            public,
+            stream: &proof.stream,
+        };
+        let (witness, public2) = adapt::replay(&pipeline.pi2.plan, &inputs);
+        laps.replayed = clock.elapsed().as_secs_f64();
+        let pass = pipeline.prove_pi2(started, public, (proof, phases, witness, public2), false, mark, laps);
+        Ok((pipeline, pass))
+    }
+
+    /// Both setups, with `meanwhile` run on the range, its cells and M's setup on another thread while π2's setup is
+    /// made.
+    fn new_with<T: Send>(
+        program: &Program,
+        range: Range,
+        options: Options,
+        meanwhile: impl FnOnce(&Range, &[Cell], &MiddleSetup) -> T + Send,
+    ) -> io::Result<(Self, T)> {
+        TieredProver::init();
+        let memory = Memory::from(options);
+        let started = Instant::now();
+        let bytecode = program.bytecode();
+        let (circuit, cells) = circuit(bytecode, &range).map_err(|e| io::Error::other(format!("the range: {e:?}")))?;
+        let middle = MiddleSetup::new(&circuit, program.stacked_bytecode(), &range.bytes(), memory);
+        let recorded = Recording::middle(&middle.layout, middle.iv);
+        let middle_secs = started.elapsed().as_secs_f64();
+        let (compiled, pi2_secs, other) = thread::scope(|scope| {
+            let other = thread::Builder::new()
+                .stack_size(1 << 28)
+                .spawn_scoped(scope, || meanwhile(&range, &cells, &middle))
+                .expect("a thread");
+            let started = Instant::now();
+            let compiled = Pi2Setup::compile(&recorded, options.log_width, memory);
+            let seconds = started.elapsed().as_secs_f64();
+            (compiled, seconds, other.join().expect("no panic"))
+        });
+        let (pi2, described, planned) = compiled?;
+        Ok((
+            Self {
+                bytecode: bytecode.clone(),
+                range,
+                middle,
+                cells,
+                recorded,
+                described,
+                times: SetupTimes {
+                    middle: middle_secs,
+                    pi2: pi2_secs,
+                    planned,
+                },
+                pi2,
             },
-        );
-        let (public_input, values) = adapt::public_values(&public2);
-        let replayed = clock.elapsed().as_secs_f64();
-        mark("π2's witness replayed");
-        wait();
-        // With files, π1's freed pages returned (and π2's before its openings, below).
-        if self.setup.has_files() {
+            other,
+        ))
+    }
+
+    /// Proves the prepared run, if its class is within the capacity.
+    pub fn prove_stock(&self, guest: &Guest) -> io::Result<(Vec<u8>, f64)> {
+        let class = class_in(&self.bytecode, &self.range, guest)?;
+        Ok(prove_stock(&class, self.middle.memory, guest))
+    }
+
+    /// Proves U, M and π2 if the run's class is within the capacity. Each worker calls `mark` after its steps.
+    pub fn prove(&self, guest: &Guest, keep_witness: bool, mark: &(dyn Fn(&'static str) + Sync)) -> io::Result<Pass> {
+        let started = Instant::now();
+        let class = class_in(&self.bytecode, &self.range, guest)?;
+        // When the stock trace reaches the size of π2, return its freed scratch before M and π2 allocate.
+        let large_stock_trace = class.log_memory >= self.pi2.circuit.log_n as u64;
+        let release = self.pi2.setup.has_files() || (self.middle.memory == Memory::Low && large_stock_trace);
+        let (public, tables, mut laps) = stock(&self.range, &class, &self.cells, &self.middle, guest, release, mark);
+        let middle = self.prove_middle(&public, tables, mark, &mut laps);
+        Ok(self.prove_pi2(started, public, middle, keep_witness, mark, laps))
+    }
+
+    /// π2's proof and openings, from M's proof with π2's witness and public inputs replayed on its stream.
+    fn prove_pi2(
+        &self,
+        started: Instant,
+        public: [u8; 32],
+        (middle, middle_phases, witness, public2): (middle::Proof, Phases, Vec<F64>, PublicInputs),
+        keep_witness: bool,
+        mark: &(dyn Fn(&'static str) + Sync),
+        mut laps: Laps,
+    ) -> Pass {
+        // With files, M's freed pages returned (and π2's before its openings, below).
+        if self.pi2.setup.has_files() {
             prover_alloc::release();
         }
         let clock = Instant::now();
-        let claim = crate::pi2::contract::claim_of(&public_input);
-        let (c, sp, st, iv) = (&self.circuit, &self.spec, &self.setup, &self.iv);
-        // Unless kept, the witness is the prover's, which frees it once read (134 MB at `2^24` positions).
+        let (public_input, values) = adapt::public_values(&public2);
+        let claim = contract::claim_of(&public_input);
+        let pi2 = &self.pi2;
+        let (c, sp, st, iv) = (&pi2.circuit, &pi2.spec, &pi2.setup, &pi2.iv);
+        // Unless kept, the witness is the prover's, which frees it once read.
         let (proved, witness) = tracing::info_span!("π2: proof").in_scope(|| {
             if keep_witness {
                 (prove(c, sp, st, iv, &claim, &values, &witness), Some(witness))
@@ -475,43 +514,82 @@ impl Pipeline {
                 (prover::prove_owned(c, sp, st, iv, &claim, &values, witness), None)
             }
         });
-        let proving = clock.elapsed().as_secs_f64();
+        laps.proving = clock.elapsed().as_secs_f64();
         mark("π2's proof");
-        let timings = proved.timings.clone();
+        let pi2_timings = proved.timings.clone();
         let clock = Instant::now();
-        if self.setup.has_files() {
+        if self.pi2.setup.has_files() {
             prover_alloc::release();
         }
         let stream2 = proved.stream.clone();
-        let (reduced, roots2, openings) = tracing::info_span!("π2: openings").in_scope(|| open(proved, &self.setup));
-        let opening = clock.elapsed().as_secs_f64();
+        let (reduced, roots2, openings) =
+            tracing::info_span!("π2: openings").in_scope(|| open(proved, &self.pi2.setup));
+        laps.opening = clock.elapsed().as_secs_f64();
         mark("π2's openings");
-        Out2 {
+        laps.total = started.elapsed().as_secs_f64();
+        Pass {
+            public,
+            middle,
+            middle_phases,
             witness,
             public2,
             stream2,
             reduced,
             roots2,
             openings,
-            timings,
-            laps: [replayed, proving, opening],
+            pi2_timings,
+            laps,
         }
     }
 
-    /// That `pass`'s π2 witness (kept) and public inputs are those of the circuit compiled on its π1 stream
+    /// Replays M's stream on π2's witness plan while M opens its commitments.
+    fn prove_middle(
+        &self,
+        public: &[u8; 32],
+        tables: Tables,
+        mark: &(dyn Fn(&'static str) + Sync),
+        laps: &mut Laps,
+    ) -> (middle::Proof, Phases, Vec<F64>, PublicInputs) {
+        let clock = Instant::now();
+        let (send, receive) = mpsc::channel::<Vec<u8>>();
+        thread::scope(|scope| {
+            // A prover panic drops the sender before the scope waits for the replay.
+            let send = send;
+            let replay = scope.spawn(move || {
+                let stream = receive.recv().expect("M produces its stream");
+                let started = Instant::now();
+                let inputs = Inputs {
+                    public: *public,
+                    stream: &stream,
+                };
+                let (witness, ports) = adapt::replay(&self.pi2.plan, &inputs);
+                let seconds = started.elapsed().as_secs_f64();
+                mark("π2's witness replayed");
+                (witness, ports, seconds)
+            });
+            let (proof, phases) = leanvm_middle::prover::prove(&self.middle, tables, |stream| {
+                laps.middle = clock.elapsed().as_secs_f64();
+                mark("M's proof to its stream");
+                send.send(stream.to_vec()).expect("π2 waits");
+            });
+            laps.middle_openings = clock.elapsed().as_secs_f64() - laps.middle;
+            mark("M's openings");
+            let (witness, ports, seconds) = replay.join().expect("π2 replays the stream");
+            laps.replayed = seconds;
+            (proof, phases, witness, ports)
+        })
+    }
+
+    /// That `pass`'s π2 witness (kept) and public inputs are those of the circuit compiled on its M stream
     /// (`circuit::compile::pi2`), and that circuit the cached one. Run it on a thread with a deep stack.
     pub fn check_replay(&self, pass: &Pass) {
-        let compiled = pi2(
-            &self.recorded,
-            &Inputs {
-                program_iv: PROGRAM_IV,
-                public: self.public,
-                stream: &pass.pi1.stream,
-            },
-            self.options.log_width,
-        );
+        let inputs = Inputs {
+            public: pass.public,
+            stream: &pass.middle.stream,
+        };
+        let compiled = pi2(&self.recorded, &inputs, self.pi2.stats.log_width);
         assert!(
-            adapt::adapt(&compiled.finished.circuit).digest() == self.digest,
+            adapt::adapt(&compiled.finished.circuit).digest() == self.pi2.digest,
             "the circuit is the cached one"
         );
         assert!(
@@ -521,33 +599,48 @@ impl Pipeline {
         );
     }
 
-    /// The PCS claims of `pass`, in the statement's order (π1's three, then π2's: three in D8t, four in S32),
-    /// each with its opening.
-    pub fn opened(&self, pass: &Pass) -> Vec<(PcsClaim, pcs_claim::lean_pcs::Proof)> {
-        let pi1 = pass.pi1.openings.iter().map(|o| (o.claim(), o.proof.clone()));
-        let pi2 = prover::claims(self.circuit.log_n, &pass.reduced, &pass.roots2, &self.setup.root());
-        pi1.chain(pi2.into_iter().zip(pass.openings.proofs.iter().cloned()))
+    /// The Keccak-256s of M's IV, which binds M's setup, and of π2's contract, in hex: the deployment's fingerprints.
+    pub fn prints(&self) -> [(&'static str, String); 2] {
+        let contract =
+            contract::compile_verifier(&self.pi2.instance(), &contract::record_verifier(&self.pi2.spec), false);
+        [("M setup", hex(&self.middle.iv)), ("pi2 contract", hex(&contract.code))]
+    }
+
+    /// The six claims of `pass` in statement order, each with its opening.
+    pub fn opened(&self, pass: &Pass) -> Vec<(PcsClaim, Proof)> {
+        let layout = &self.middle.layout;
+        let inner = middle::claims(layout, &self.middle.iv, &pass.public, &pass.middle.stream).expect("M's stream");
+        let pi2 = &self.pi2;
+        let claims = prover::claims(pi2.circuit.log_n, &pass.reduced, &pass.roots2, &pi2.setup.root());
+        (inner.into_iter().zip(pass.middle.openings.iter().cloned()))
+            .chain(claims.into_iter().zip(pass.openings.proofs.iter().cloned()))
             .collect()
     }
 
     /// The statement π2's contract returns on `pass`'s input (its resolved claim, then π2's transcript) in EIP-8141's
-    /// pure context, or `None` if it reverts. The contract is compiled on the first call. Run it on a thread with a
-    /// deep stack.
+    /// pure context, or `None` if it reverts. Run it on a thread with a deep stack.
     pub fn contract_statement(&self, pass: &Pass) -> Option<[u8; 40]> {
-        let inst = Instance::new(&self.circuit, &self.spec, self.setup.root(), &self.pi1_iv, &self.calls);
         let (public_input, _) = adapt::public_values(&pass.public2);
         let input = contract::calldata(&contract::claim_of(&public_input), &pass.stream2);
-        contract::run(&inst, &contract::record_verifier(&self.spec), &input)
+        contract::run(&self.pi2.instance(), &contract::record_verifier(&self.pi2.spec), &input)
     }
 
-    /// What the block's openings prove of `pass`'s π2 claims (`prover::verify_openings`).
+    /// The proof frame of `pass` with the statement of its six claims, whether `LEANPCS_VERIFIER` accepts it with the
+    /// execution gas it needs, and that gas. Run it on a thread with a deep stack.
+    pub fn frame(&self, pass: &Pass) -> (Vec<u8>, bool, u64) {
+        let (public_input, _) = adapt::public_values(&pass.public2);
+        let input = contract::calldata(&contract::claim_of(&public_input), &pass.stream2);
+        let claims: Vec<PcsClaim> = self.opened(pass).into_iter().map(|(claim, _)| claim).collect();
+        let data = contract::frame(&input, &pcs_claim::lean_pcs::pcs_statement(&claims));
+        let contract = contract::record_verifier(&self.pi2.spec);
+        let (accepted, execution) = contract::frame_execution(&self.pi2.instance(), &contract, &data);
+        (data, accepted, execution)
+    }
+
+    /// Whether each opening of `pass` proves its claim.
     pub fn verify_openings(&self, pass: &Pass) -> Result<(), VerifierError> {
-        verify_openings(
-            self.circuit.log_n,
-            &pass.reduced,
-            &pass.roots2,
-            &self.setup.root(),
-            &pass.openings,
-        )
+        self.opened(pass)
+            .iter()
+            .try_for_each(|(claim, opening)| verify_claim(claim, opening))
     }
 }

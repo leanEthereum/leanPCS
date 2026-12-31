@@ -1,0 +1,25 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "leanvm_middle"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The middle proof: a proof of a fixed circuit of Keccak-f calls and field gates, built for a fast prover"
+
+[lints]
+workspace = true
+
+[dependencies]
+leanvm_statement.workspace = true
+# leanVM's field, bytecode and Keccak-f.
+leanvm_verifier.workspace = true
+primitives.workspace = true
+parallel.workspace = true
+pcs_claim.workspace = true
+# The packed χ argument for Keccak-f.
+packed_chi.workspace = true
+# The Cantor basis and its additive transforms.
+quotient.workspace = true
+
+[dev-dependencies]
+rand.workspace = true

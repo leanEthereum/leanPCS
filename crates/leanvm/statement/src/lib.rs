@@ -1,49 +1,35 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/verifier/src/lib.rs: its
-// errors (those reported here) and the announced shape. MIT OR Apache-2.0; see AGENTS.md.
-//! The Keccak VM's statement (leanVM 9d50c92a3) and the verifier pieces built on it, generic over the scalar they
-//! compute on, shared by `leanvm_univariate` (π1) and `leanvm_rec` (π2). See `README.md`.
+// errors (those reported here). MIT OR Apache-2.0; see AGENTS.md.
+//! The verifier pieces generic over the scalar they compute on, shared by `leanvm_middle` (M) and `leanvm_rec` (π2).
+//! See `README.md`.
 //!
-//! - [`layout`]: the VM's six instruction tables (leanVM 42422001's five and the `SHA3` table), their bus flushes and
-//!   constraints.
-//! - [`flock`], [`flock_min`], [`ring_tower`]: Flock's verifier (zerocheck with a univariate skip, lincheck, ring
-//!   switch); [`keccak_flock`]: the Keccak-f block and its structured terminal.
+//! - [`field`], [`multilinear`], [`scalar`]: the field `E`, multilinear helpers and the scalar a verifier computes on.
 //! - [`transcript`]: the SHAKE256 Fiat–Shamir chain (a 40-byte state) ([`transcript::ChainChannel`],
 //!   [`transcript::ChainWriter`]).
 //! - [`evm`]: the recorder that runs a verifier on a symbolic scalar, the nodes' code for `evm_link`, and a revm
 //!   machine with `FIELD_MUL` and EIP-8141's pure context.
-//! - [`shapes`]: the measured workloads (the reference: 128 signatures) and the program's IV.
+//! - [`FastMap`], [`FastSet`]: the hash maps of the setups.
 
 #![forbid(unsafe_code)]
 
 pub mod evm;
 pub mod field;
-pub mod flock;
-pub mod flock_min;
-pub mod keccak_flock;
-pub mod layout;
 pub mod multilinear;
-pub mod ring_tower;
 pub mod scalar;
-pub mod shapes;
 pub mod transcript;
 
 pub use field::{E, K};
-pub use layout::{N_TABLES, TABLE_NAMES};
+
+use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
 
 /// Why a proof was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VerifierError {
     StreamExhausted,
     StreamNotConsumed,
-    /// New here: Flock's lincheck terminal does not close.
-    FlockMatrixTerminal,
     /// New here: the stack claims' batching sumcheck does not close.
     StackBatchTerminal,
-    /// New here (`crates/leanvm/univariate`): an announced table row count exceeds its height's `2^r`.
-    TableRows,
-    /// New here (`crates/leanvm/univariate`): a shape the verifier cannot be built for
-    /// (`leanvm_univariate::Shape::validate`).
-    InvalidShape,
     /// New here (`crates/leanvm/rec`, π2): a denominator of π2's verifier vanishes at its challenges.
     RecDegenerate,
     /// New here (`crates/leanvm/rec`, π2): the proof frame's resolved claim is not π2's (`k = 32`, `m = 32`, 66
@@ -63,11 +49,36 @@ fn require(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
     if condition { Ok(()) } else { Err(error) }
 }
 
-/// A run's sizes: the memory's log size and each table's rows; and the stacked bytecode's length, which the program
-/// fixes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Shape {
-    pub log_memory: u64,
-    pub table_rows: [u64; N_TABLES],
-    pub bytecode_len: usize,
+/// A map keyed by cells, words or positions of a setup, where SipHash's resistance to chosen keys buys nothing.
+pub type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<Fold>>;
+
+/// The set of [`FastMap`].
+pub type FastSet<K> = HashSet<K, BuildHasherDefault<Fold>>;
+
+/// One folded multiply per eight bytes of a key. Adapted from leanVM (commit 10a632c8, file
+/// `crates/prover/lean_vm_core/src/cpu/execute.rs`), whose `Fold` takes a slice one byte at a time.
+#[derive(Default)]
+pub struct Fold(u64);
+
+impl Hasher for Fold {
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.write_u64(u64::from_le_bytes(word));
+        }
+    }
+    #[inline(always)]
+    fn write_u32(&mut self, k: u32) {
+        self.write_u64(k.into());
+    }
+    #[inline(always)]
+    fn write_u64(&mut self, k: u64) {
+        let p = u128::from(self.0 ^ k) * 0x9e37_79b9_7f4a_7c15;
+        self.0 = p as u64 ^ (p >> 64) as u64;
+    }
+    #[inline(always)]
+    fn finish(&self) -> u64 {
+        self.0
+    }
 }

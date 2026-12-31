@@ -131,7 +131,7 @@ fn random_cases(seed: &mut u64, cases: &[(usize, usize)]) -> Vec<(Vec<u8>, usize
 /// Both sponges on random messages of every block case (shorter than a block, a block's last byte holding both padding
 /// bytes at 135 and 271 bytes, the padding alone in a new block at 136 and 272, several blocks, a tagged claim's 746),
 /// at 5 lanes (SHAKE256-320, the claims' `h40`; the chain's 40-byte state) and at 14 and 17 (the rate's lanes,
-/// π1-rec4's wide draws: a last round of 3 and 4 planes): the outputs are the native sponges' (the chain's
+/// wide draws: a last round of 3 and 4 planes): the outputs are the native sponges' (the chain's
 /// `evm_link::chain::chain_rate`, SHAKE256's `primitives::hash::shake256`), and changed words at wired positions are
 /// caught.
 fn sponges_random(log_width: u8) {
@@ -324,7 +324,7 @@ fn shake320_known_answers() {
 }
 
 /// SHAKE256-320 (`Sponge::shake256_lanes` at 5 lanes) on every message length `0 ..= 420` bytes, around the 4-, 5- and
-/// 6-block boundaries and at π1's tagged claims' lengths (`98 + 24n` bytes), the bits of several kinds (a copy in the
+/// 6-block boundaries and at the tagged claims' lengths (`98 + 24n` bytes), the bits of several kinds (a copy in the
 /// first block; after it, a fused bit, a plain bit through an XOR unit, or a constant): the outputs are
 /// `pcs_claim::lean_pcs::shake256_320`'s.
 #[test]

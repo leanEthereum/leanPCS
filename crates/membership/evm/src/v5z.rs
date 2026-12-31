@@ -141,7 +141,7 @@ pub(crate) struct Recorded {
     pub(crate) read: usize,
 }
 
-/// What [`contract`] is compiled from: the graph `lean5.rs` writes as Lean (`formal/Spec/Membership/Data/Graph.lean`,
+/// What [`contract`] is compiled from: the graph `lean5.rs` writes as Lean (`formal/LeanPCS/Spec/Membership/Data/Graph.lean`,
 /// which `Membership.Contract.contractIsVerifier` proves equal to the verifier).
 #[cfg(test)]
 pub(crate) fn deployed(log_rows: usize, index: &Commitment) -> Recorded {

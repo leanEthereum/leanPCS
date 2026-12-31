@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The Lean-facing vectors of ML-DSA-87's verification (`formal/Proofs/all/Test/Data/mldsa_fips204.txt`, checked by
-//! `lake exe mldsa-fips204-diff` against `formal/Spec/Mldsa/Fips204`): on OpenSSL's key and signatures
+//! `lake exe mldsa-fips204-diff` against `formal/LeanPCS/Spec/Mldsa/Fips204`): on OpenSSL's key and signatures
 //! (`tests/vectors/openssl_mldsa87.txt`), the expanded key `Â`, `t̂`, `tr`, `μ`, each signature decoded and its trace
 //! (`c`, `w'_approx`, `w'1`, `c̃'`); the verdicts of `verify` on tampered bytes and of `verify_mu` on tampered
 //! signatures; and the pieces on pseudo-random inputs: SHAKE128/256 across block boundaries, the NTT and its inverse,

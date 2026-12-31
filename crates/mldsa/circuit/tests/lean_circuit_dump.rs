@@ -1,17 +1,17 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The ML-DSA-87 circuit for OpenSSL's key, for its Lean transcription (`formal/Spec/Mldsa/Circuit`): this writes
-//! `formal/Spec/Mldsa/Circuit/Data.lean`, the public key, the expanded key and what the Rust's circuit is, which
+//! The ML-DSA-87 circuit for OpenSSL's key, for its Lean transcription (`formal/LeanPCS/Spec/Mldsa/Circuit`): this writes
+//! `formal/LeanPCS/Spec/Mldsa/Circuit/Data.lean`, the public key, the expanded key and what the Rust's circuit is, which
 //! `lake exe mldsa-circuit-check` checks the Lean's `build Data.key` against (and evaluates the pole condition on),
-//! and `formal/Spec/Mldsa/Circuit/Index.lean`, the circuit's index commitment ([`setup`]'s: the root, a constant of
+//! and `formal/LeanPCS/Spec/Mldsa/Circuit/Index.lean`, the circuit's index commitment ([`setup`]'s: the root, a constant of
 //! the PIOP contract's code), which `lake exe mldsa-soundness-check` checks the Lean's leanPCS commitment of the
-//! Lean's padded wiring against (`Security.Mldsa.deployedIndexCheck`).
+//! Lean's padded wiring against (`LeanPCS.Security.Mldsa.deployedIndexCheck`).
 //!
 //! **The data.** The expanded key (`ExpandedKey`: `t̂[i][s]` for `i < 8, s < 256`, then `Â[i][j][s]` for `i < 8,
 //! j < 7, s < 256`, in that order, each value in `[0, q)` as three big-endian bytes, in hexadecimal); OpenSSL's public
 //! key (the vector file's `pk`, in hexadecimal), which `mldsa-soundness-check` expands to the key; the rows count,
 //! the rows used, the inputs' count, the packing rows, the wires' count; `half::peel`'s counts on the padded wiring
 //! (`HalfCircuit::of`); and four digests: of the rows, the inputs, the wiring and the padded wiring, each as
-//! `Spec.Membership.sigmaDigest` (the Keccak-256 of the Keccak-256 digests of runs of `2^12` items, each item's words
+//! `LeanPCS.Spec.Membership.sigmaDigest` (the Keccak-256 of the Keccak-256 digests of runs of `2^12` items, each item's words
 //! four little-endian bytes): a row is three words, its sources `X, Y, C` coded as [`src_code`] (`0, 1, 2` the
 //! constants `0, 1, 3`, `3 + r` row `r`, `3 + rows + i` wire `i`, `2^32 − 1` a free cell), an input one word (its
 //! row), a cell one word (its successor).
@@ -28,13 +28,13 @@ use quotient::circuit::{Circuit, Src};
 use quotient::half::peel;
 use quotient::v5z::circuit::HalfCircuit;
 
-const OUT: &str = "../../../formal/Spec/Mldsa/Circuit/Data.lean";
-const INDEX_OUT: &str = "../../../formal/Spec/Mldsa/Circuit/Index.lean";
+const OUT: &str = "../../../formal/LeanPCS/Spec/Mldsa/Circuit/Data.lean";
+const INDEX_OUT: &str = "../../../formal/LeanPCS/Spec/Mldsa/Circuit/Index.lean";
 
 /// The generated module's head.
 const HEADER: &str = r#"module
 
-public import Spec.Mldsa.Circuit.Verify
+public import LeanPCS.Spec.Mldsa.Circuit.Verify
 
 /-!
 # ML-DSA-87's circuit: OpenSSL's key and the Rust's circuit (generated)
@@ -50,14 +50,14 @@ computed).
 
 @[expose] public section
 
-namespace Spec.Mldsa.Circuit.Data
+namespace LeanPCS.Spec.Mldsa.Circuit.Data
 
 "#;
 
 /// The index file's head.
 const INDEX_HEADER: &str = r#"module
 
-public import Spec.Membership.Index
+public import LeanPCS.Spec.Membership.Index
 
 /-!
 # ML-DSA-87's circuit: the deployed index commitment (generated)
@@ -71,7 +71,7 @@ Written by `crates/mldsa/circuit/tests/lean_circuit_dump.rs` (`LEAN_WRITE=1`; ch
 
 @[expose] public section
 
-namespace Spec.Mldsa.Circuit.Data
+namespace LeanPCS.Spec.Mldsa.Circuit.Data
 
 "#;
 
@@ -190,7 +190,7 @@ fn render() -> (String, String) {
         "The padded wiring's digest.",
         &hex(&digest(&half.sigma, 1)),
     );
-    out += "end Spec.Mldsa.Circuit.Data\n\nend\n";
+    out += "end LeanPCS.Spec.Mldsa.Circuit.Data\n\nend\n";
     let (_, _, commitment) = setup(&mut circuit);
     let mut index = String::from(INDEX_HEADER);
     writeln!(
@@ -201,7 +201,7 @@ fn render() -> (String, String) {
     .unwrap();
     index += "/-- **The deployed index commitment** (`circuit::setup`'s, of `build(&key, _)` for OpenSSL's key). -/\n\
               def indexCommitment : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes indexRoot⟩\n\n\
-              end Spec.Mldsa.Circuit.Data\n\nend\n";
+              end LeanPCS.Spec.Mldsa.Circuit.Data\n\nend\n";
     (out, index)
 }
 

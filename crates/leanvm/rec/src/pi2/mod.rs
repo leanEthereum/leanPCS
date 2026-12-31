@@ -8,7 +8,7 @@
 //! - [`synth`]: synthetic circuits and their witnesses, for the tests;
 //! - [`prover`]: the prover, its tables committed and opened with leanPCS (`pcs_claim::lean_pcs`);
 //! - [`verifier`]: the verifier, generic over the scalar;
-//! - [`contract`]: the verifier compiled to EVM, the claims it checks declared (π1's three, then π2's three), its gas;
+//! - [`contract`]: the verifier compiled to EVM, the claims it checks declared (M's three, then π2's three), its gas;
 
 pub mod adapt;
 pub mod circuit;

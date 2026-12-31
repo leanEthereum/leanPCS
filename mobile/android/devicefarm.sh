@@ -3,7 +3,7 @@
 # Run phone_job.sh (or JOB) on one AWS Device Farm Android phone and print its output.
 #   APP=any.apk sh mobile/android/devicefarm.sh DEVICE_ARN OUTDIR FILE... [BINS="..."]
 #   APP=any.apk JOB=mobile/android/leanvm_job.sh BIN=leanvm_base sh mobile/android/devicefarm.sh DEVICE_ARN OUTDIR \
-#     leanvm_base TRACE/bytecode.bin TRACE/columns.bin TRACE/meta.txt
+#     leanvm_base target/bench/guests/xmss8.guest
 # DEVICE_ARN: from `aws devicefarm list-devices --region us-west-2`. APP: any APK (Device Farm's custom-environment
 # Appium Node test needs an app under test; the benchmark itself is pushed and run with adb). PROJECT_ARN: an existing
 # project, else one named lpq-bench is created. Budget guard: it refuses unless at least MIN_TRIAL (100) free trial

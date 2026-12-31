@@ -1,6 +1,6 @@
 // Part of this repository (from the adversarial review of the leanPCS switch). MIT OR Apache-2.0; see AGENTS.md.
 //! An audit of π2's compiled circuit from its description alone (`spec::Circuit`: regions, blocks, σ, κ, ports),
-//! without the layout framework, on the real π1 proofs (`crates/leanvm/univariate/tests/vectors/`): it would catch
+//! without the layout framework, on M's real proof of a prepared guest (`LEANVM_GUEST`): it would catch
 //! an under-constrained value that the compiler's own checks (`Circuit::check` on the honest witness) cannot see.
 //!
 //! 1. Determinism: every cell a port reads is, through σ's chains, a function of (a) bit self-loops `b = b²`,
@@ -16,26 +16,21 @@
 //!    independent path encodes (`eval::call_inputs`: the recorded graph evaluated, `Claim::words`, the reference
 //!    encoder).
 //!
-//! 5. S32 (rows of 32, `audit_s32_*`, `docs/recursion.md`): 1–4 on π1-rec4's real proofs,
+//! 5. S32 (rows of 32, `audit_s32_*`, `docs/recursion.md`): 1–4 on M's real proof,
 //!    and from the description alone every S32 role's formula against an independent transcription, each round's θ
 //!    sums a cycle of 64 rows (one row a slice), ρπ's wiring (lane `l` of slice `z` to lane `π(l)` of slice
 //!    `z + ρ(l)` of the next round's rows), ι's ones exactly at `RC_j`'s bits; a wrong push at every role of the
 //!    `theta`, `slice` and `chi` rows, ι's one zeroed and a spare zero made one, each kept consistent downstream:
 //!    rejected at the slot; two ρπ wires swapped: the circuit, re-evaluated on the same bits, fails.
 //!
-//! Ignored (each compiles a `2^24` circuit, S32's `2^23`, and re-evaluates it several times):
-//! `cargo test --release -p leanvm_rec --test circuit_audit -- --ignored --nocapture`
-
-#[path = "../../univariate/tests/vectors/mod.rs"]
-mod vectors;
+//! Ignored (each compiles a `2^23` circuit, S32's `2^22`, and re-evaluates it several times):
+//! `LEANVM_GUEST=<prepared guest> cargo test --release -p leanvm_rec --test circuit_audit -- --ignored --nocapture`
 
 use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, S32_LOG_WIDTH, pi2};
 use leanvm_rec::circuit::spec::{Failure, Formula, Source};
 use leanvm_rec::eval::evaluate;
+use leanvm_rec::inner::Recording;
 use leanvm_statement::field::K;
-use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::chain_seed;
-use leanvm_univariate::contract::{NAME, Recorded, record_verifier_with};
 
 mod support;
 
@@ -43,24 +38,13 @@ use std::collections::HashMap;
 
 use support::{Audit, FREE, Force, HOLE, xorshift};
 
-fn compiled(recorded: &Recorded, public: [u8; 32], stream: &[u8], log_width: u8) -> Compiled {
-    pi2(
-        recorded,
-        &Inputs {
-            program_iv: PROGRAM_IV,
-            public,
-            stream,
-        },
-        log_width,
-    )
+fn compiled(recorded: &Recording, public: [u8; 32], stream: &[u8], log_width: u8) -> Compiled {
+    pi2(recorded, &Inputs { public, stream }, log_width)
 }
 
 fn audit(name: &str, flips: usize, log_width: u8) {
-    let v = vectors::committed(name);
-    let variant = vectors::variant_of(&v.config);
-    let recorded = record_verifier_with(&v.shape, variant, &vectors::setup_roots(&v));
-    let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
-    let c = compiled(&recorded, v.public, &stream, log_width);
+    let (recorded, public_input, stream) = support::middle_proof();
+    let c = compiled(&recorded, public_input, &stream, log_width);
     let circuit = &c.finished.circuit;
     let honest = &c.finished.witness;
     assert_eq!(circuit.check(honest, &c.public), Ok(()));
@@ -150,7 +134,7 @@ fn audit(name: &str, flips: usize, log_width: u8) {
         element_like.len() / 192
     );
     assert_eq!(other_self, 0, "{name}: a non-bit self-reference in the ports' cone");
-    // The free values the ports read are the compiler's (`Stats::free_values`), nine: the limbs of π1's three 24-byte
+    // The free values the ports read are the compiler's (`Stats::free_values`), nine: the limbs of M's three 24-byte
     // stream scalars never hashed. Another would be a value no formula constrains.
     assert_eq!(
         free_cycles.len(),
@@ -264,19 +248,18 @@ fn audit(name: &str, flips: usize, log_width: u8) {
     println!("{name}: non-bits at bit slots and wrong pushes at {pushes}: all rejected at the slot");
 
     // 4. The payloads against an independent encoding, on streams that are no proof too.
-    let iv = recorded.iv(&PROGRAM_IV);
     let mut flipped = stream.clone();
     flipped[stream.len() / 3] ^= 0x40;
-    let random = leanvm_univariate::contract::sample_stream(stream.len(), 0xfeed_beef);
+    let random = leanvm_rec::pi2::contract::sample_stream(stream.len(), 0xfeed_beef);
     let hashed: Vec<usize> = circuit.hashed.iter().map(|&i| i as usize).collect();
     for (label, st) in [("real", stream.clone()), ("flipped", flipped), ("random", random)] {
         let m = if label == "real" {
             None
         } else {
-            Some(compiled(&recorded, v.public, &st, log_width))
+            Some(compiled(&recorded, public_input, &st, log_width))
         };
         let public = m.as_ref().map_or(&c.public, |m| &m.public);
-        let values = evaluate(&recorded.graph, chain_seed(&[&NAME, &iv, &v.public]), &v.public, &st);
+        let values = evaluate(&recorded.graph, recorded.seed(&public_input), &public_input, &st);
         let claims = leanvm_rec::eval::call_inputs(&recorded, &values, &st);
         let lens: Vec<usize> = claims.iter().map(Vec::len).collect();
         let expected: Vec<[u8; 40]> = hashed
@@ -304,20 +287,8 @@ fn audit(name: &str, flips: usize, log_width: u8) {
 
 #[test]
 #[ignore]
-fn audit_rec4_128() {
-    vectors::deep(|| audit("keccak128_rec4", 24, LOG_WIDTH));
-}
-
-#[test]
-#[ignore]
-fn audit_rec4_8() {
-    vectors::deep(|| audit("keccak8_rec4", 8, LOG_WIDTH));
-}
-
-#[test]
-#[ignore]
-fn audit_rec4_400() {
-    vectors::deep(|| audit("keccak_rec4", 8, LOG_WIDTH));
+fn audit_middle() {
+    support::deep(|| audit("M", 24, LOG_WIDTH));
 }
 
 /// π2v8's constants on a real circuit (from the adversarial review of π2v8, `docs/recursion.md`), from its
@@ -326,11 +297,8 @@ fn audit_rec4_400() {
 /// of a `one` slot or of the row's own role 6 (formula 0), the ones 86 a permutation; a one feeding ι made zero and a
 /// spare zero feeding ι made one, kept consistent downstream, are rejected at the slot.
 fn audit_v8(name: &str) {
-    let v = vectors::committed(name);
-    let variant = vectors::variant_of(&v.config);
-    let recorded = record_verifier_with(&v.shape, variant, &vectors::setup_roots(&v));
-    let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
-    let c = compiled(&recorded, v.public, &stream, LOG_WIDTH);
+    let (recorded, public_input, stream) = support::middle_proof();
+    let c = compiled(&recorded, public_input, &stream, LOG_WIDTH);
     let circuit = &c.finished.circuit;
     let honest = &c.finished.witness;
     assert_eq!(circuit.check(honest, &c.public), Ok(()));
@@ -433,8 +401,7 @@ fn audit_v8(name: &str) {
 #[test]
 #[ignore]
 fn audit_v8_constants() {
-    audit_v8("keccak128_rec4");
-    audit_v8("keccak_rec4");
+    support::deep(|| audit_v8("M"));
 }
 
 /// A polynomial as a map from monomials to coefficients (`(a, NONE)` linear, `(a, b)` with `a ≤ b`), in
@@ -542,14 +509,11 @@ fn s32_expected(region: &str, role: usize) -> Monomials {
     m
 }
 
-/// The S32-specific audit (`5.` above) of π1's proof `name` in rows of 32.
+/// The S32-specific audit (`5.` above) of M's proof `name` in rows of 32.
 fn audit_s32(name: &str) {
     use primitives::hash::{PI, RC, RHO};
-    let v = vectors::committed(name);
-    let variant = vectors::variant_of(&v.config);
-    let recorded = record_verifier_with(&v.shape, variant, &vectors::setup_roots(&v));
-    let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
-    let c = compiled(&recorded, v.public, &stream, S32_LOG_WIDTH);
+    let (recorded, public_input, stream) = support::middle_proof();
+    let c = compiled(&recorded, public_input, &stream, S32_LOG_WIDTH);
     let circuit = &c.finished.circuit;
     let honest = &c.finished.witness;
     assert_eq!(circuit.check(honest, &c.public), Ok(()));
@@ -886,27 +850,9 @@ fn audit_s32(name: &str) {
 
 #[test]
 #[ignore]
-fn audit_s32_128() {
-    vectors::deep(|| {
-        audit("keccak128_rec4", 24, S32_LOG_WIDTH);
-        audit_s32("keccak128_rec4");
-    });
-}
-
-#[test]
-#[ignore]
-fn audit_s32_8() {
-    vectors::deep(|| {
-        audit("keccak8_rec4", 8, S32_LOG_WIDTH);
-        audit_s32("keccak8_rec4");
-    });
-}
-
-#[test]
-#[ignore]
-fn audit_s32_400() {
-    vectors::deep(|| {
-        audit("keccak_rec4", 8, S32_LOG_WIDTH);
-        audit_s32("keccak_rec4");
+fn audit_s32_middle() {
+    support::deep(|| {
+        audit("M", 24, S32_LOG_WIDTH);
+        audit_s32("M");
     });
 }

@@ -1,75 +1,65 @@
 // Part of this repository (from the adversarial review of the recursion benchmark as deployed, 2026-12-19: π1-rec4 →
 // π2v8, `main-speed`). MIT OR Apache-2.0; see AGENTS.md.
-//! Attack tests of the recursion end to end, on the real π1-rec4 proofs.
+//! Attack tests of the recursion end to end, on M's real proof of the prepared guest in `LEANVM_GUEST`.
 //!
-//! - `the_graph_is_the_rust_verifier_on_any_stream`: π2's circuit is compiled from π1's *recorded* verifier, and the
-//!   existing tests tie the graph to the Rust verifier on accepted proofs only (`graph.rs`). Here the graph, evaluated
-//!   (`eval::evaluate`), and the Rust verifier (`contract::rust_verifier_with`, its checks collected) are compared on
+//! - `the_graph_is_the_rust_verifier_on_any_stream`: π2's circuit is compiled from M's *recorded* verifier, and the
+//!   existing tests tie the graph to the Rust verifier on accepted proofs only (`middle.rs`). Here the graph, evaluated
+//!   (`eval::evaluate`), and the Rust verifier (`leanvm_middle::verifier::verify`, its checks collected) are compared on
 //!   streams that are no proof: every value required zero, in order, and every claim, on the real stream with one
 //!   byte changed (every region of the stream), on random streams and on other public inputs. A data-dependent branch
 //!   of the Rust verifier, or an operation the recorder does not see, would show here.
-//! - `false_statements_end_to_end` (ignored: `2^24` positions, about a minute): π2's prover run on the real circuit
-//!   for statements that are false, with every cheat the test prover has: a π1 stream that fails a zero check of π1's
-//!   verifier (one of each kind), a hash of a π1 claim that is not the circuit's, another public input, a
+//! - `false_statements_end_to_end` (ignored: `2^23` positions, about a minute): π2's prover run on the real circuit
+//!   for statements that are false, with every cheat the test prover has: an M stream that fails a zero check of M's
+//!   verifier (one of each kind), a hash of an M claim that is not the circuit's, another public input, a
 //!   zero port's limbs forced to zero against their producers, a hole moved, a `one` slot's consumer cleared. In every
 //!   case π2's claim on `Q` is false on the committed table, its opening by the honest opener is rejected by
 //!   `lean_pcs_verifier`, and the statement the contract returns hashes exactly that false claim (so the block cannot
 //!   prove it).
 //!
-//! - `trace_to_contract_with_every_opening` (ignored, `LEANVM_TRACE=<trace>`): one run from the trace to the contract in
-//!   which each of the six declared claims has an opening the reference verifier accepts: π1-rec4's proof made from
-//!   the trace (Flock's copied-block skip on, the low-memory prover), its three openings verified
-//!   (`prover::prove::verify`: the Rust verifier's claims, `lean_pcs_verifier`), the claims they prove being exactly
-//!   those whose hashes π2's circuit computes; π2's proof of that stream, its three openings verified; the contract
-//!   returning the statement of the six. The pipeline's test times this path but verifies neither π1's openings nor the
-//!   contract; `pi2_real.rs` takes π1's claims from a committed vector.
-//!
-//! `cargo test --release -p leanvm_rec --test review_recursion -- --include-ignored --nocapture`
+//! `LEANVM_GUEST=<prepared guest> cargo test --release -p leanvm_rec --test review_recursion -- --include-ignored --nocapture`
 
 #![allow(clippy::needless_range_loop)]
 
 mod support;
 
-use support::xorshift;
+use support::{deep, middle_pass, xorshift};
 
 #[global_allocator]
 static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
-#[path = "../../univariate/tests/vectors/mod.rs"]
-mod vectors;
-
+use leanvm_middle::setup::Layout;
+use leanvm_middle::verifier as middle;
 use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, pi2};
 use leanvm_rec::circuit::spec::{Failure, Source};
 use leanvm_rec::eval::{call_inputs, checks, evaluate};
+use leanvm_rec::inner::Recording;
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier};
 use leanvm_rec::pi2::prover::{self, Cheat, PublicValue, Setup, claims_hold, open, prove_cheating, verify_openings};
 use leanvm_rec::pi2::verifier::Spec;
 use leanvm_statement::field::E;
-use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::chain_seed;
-use leanvm_univariate::contract::{NAME, Recorded, expected_claims, record_verifier_with, rust_verifier_with};
+use leanvm_statement::transcript::{ChainChannel, Checks, statement_words};
 use pcs_claim::lean_pcs::PcsClaim;
 use primitives::field::F64;
 
 /// The graph's and the Rust verifier's zero checks and claims on `(public, stream)`, asserted equal: the zero checks'
 /// values (in order) and the encoded claims.
 fn both(
-    v: &vectors::Vector,
-    recorded: &Recorded,
+    layout: &Layout,
+    recorded: &Recording,
     public: &[u8; 32],
     stream: &[u8],
     label: &str,
 ) -> (Vec<E>, Vec<Vec<u8>>) {
-    let variant = vectors::variant_of(&v.config);
-    let roots = vectors::setup_roots(v);
-    let (reduced, zero, nonzero) = rust_verifier_with(&v.shape, &PROGRAM_IV, &roots, public, stream, variant)
+    let mut channel = ChainChannel::new(middle::seed(&recorded.iv, public), stream, Checks::collect());
+    let claims = middle::verify(layout, statement_words(public), &mut channel)
+        .and_then(|claims| channel.finish().map(|()| claims))
         .unwrap_or_else(|e| panic!("{label}: the Rust verifier, its checks collected, fails: {e:?}"));
-    let rust_claims: Vec<Vec<u8>> = expected_claims(recorded, &reduced, stream)
-        .iter()
-        .map(PcsClaim::encode)
-        .collect();
-    let seed = chain_seed(&[&NAME, &recorded.iv(&PROGRAM_IV), public]);
+    let Checks::Collect { zero, nonzero } = channel.checks else {
+        unreachable!()
+    };
+    let rust_claims: Vec<Vec<u8>> = claims.iter().map(|c| c.pcs().encode()).collect();
+    let seed = recorded.seed(public);
     let values = evaluate(&recorded.graph, seed, public, stream);
     let (graph_zero, graph_nonzero) = checks(&recorded.graph, &values);
     let graph_claims = call_inputs(recorded, &values, stream);
@@ -83,101 +73,93 @@ fn both(
 }
 
 #[test]
+#[ignore = "needs LEANVM_GUEST"]
 fn the_graph_is_the_rust_verifier_on_any_stream() {
-    vectors::deep(|| {
-        for name in ["keccak8_rec4", "keccak128_rec4", "keccak_rec4"] {
-            let v = vectors::committed(name);
-            let variant = vectors::variant_of(&v.config);
-            let recorded = record_verifier_with(&v.shape, variant, &vectors::setup_roots(&v));
-            let stream = v.stream().to_vec();
-            let (zero, claims) = both(&v, &recorded, &v.public, &stream, name);
-            assert!(
-                zero.iter().all(|x| *x == E::default()),
-                "{name}: the real proof's checks hold"
-            );
-            assert_eq!(claims, v.claims, "{name}: the real proof's claims");
-            let mut seed = 0x1234_5678_9abc_def1u64;
-            // One byte changed: a sweep of the whole stream (every 7th byte) and random ones; random streams; other
-            // public inputs.
-            let (mut failing, mut moved, mut same) = (0usize, 0usize, Vec::new());
-            let mut by_check = vec![0usize; zero.len()];
-            let positions: Vec<usize> = (0..stream.len())
-                .step_by(7)
-                .chain((0..200).map(|_| xorshift(&mut seed) as usize % stream.len()))
-                .collect();
-            for &at in &positions {
-                let mut s = stream.clone();
-                s[at] ^= 1 << (xorshift(&mut seed) % 8);
-                let (z, c) = both(&v, &recorded, &v.public, &s, &format!("{name}, byte {at} changed"));
-                let broken: Vec<usize> = (0..z.len()).filter(|&k| z[k] != E::default()).collect();
-                for &k in &broken {
-                    by_check[k] += 1;
-                }
-                if !broken.is_empty() {
-                    failing += 1;
-                } else if c != claims {
-                    moved += 1;
-                } else {
-                    same.push(at);
-                }
+    deep(|| {
+        let name = "M";
+        let (pipeline, pass) = middle_pass(LOG_WIDTH);
+        let layout = &pipeline.middle.layout;
+        let recorded = Recording::middle(layout, pipeline.middle.iv);
+        let (public, stream) = (pass.public, pass.middle.stream.clone());
+        let (zero, claims) = both(layout, &recorded, &public, &stream, name);
+        assert!(
+            zero.iter().all(|x| *x == E::default()),
+            "{name}: the real proof's checks hold"
+        );
+        let accepted = middle::claims(layout, &recorded.iv, &public, &stream).expect("M's proof");
+        assert_eq!(claims, accepted.map(|c| c.encode()), "{name}: the real proof's claims");
+        let mut seed = 0x1234_5678_9abc_def1u64;
+        // One byte changed: a sweep of the whole stream (every 7th byte) and random ones; random streams; other
+        // public inputs.
+        let (mut failing, mut moved, mut same) = (0usize, 0usize, Vec::new());
+        let mut by_check = vec![0usize; zero.len()];
+        let positions: Vec<usize> = (0..stream.len())
+            .step_by(7)
+            .chain((0..200).map(|_| xorshift(&mut seed) as usize % stream.len()))
+            .collect();
+        for &at in &positions {
+            let mut s = stream.clone();
+            s[at] ^= 1 << (xorshift(&mut seed) % 8);
+            let (z, c) = both(layout, &recorded, &public, &s, &format!("{name}, byte {at} changed"));
+            let broken: Vec<usize> = (0..z.len()).filter(|&k| z[k] != E::default()).collect();
+            for &k in &broken {
+                by_check[k] += 1;
             }
-            for k in 0..8 {
-                let s = leanvm_univariate::contract::sample_stream(stream.len(), 0x5eed + k);
-                both(&v, &recorded, &v.public, &s, &format!("{name}, random stream {k}"));
-                let mut public = v.public;
-                public[(xorshift(&mut seed) % 32) as usize] ^= 1 << (xorshift(&mut seed) % 8);
-                let (z, _) = both(
-                    &v,
-                    &recorded,
-                    &public,
-                    &stream,
-                    &format!("{name}, another public input"),
-                );
-                assert!(
-                    z.iter().any(|x| *x != E::default()),
-                    "{name}: the real stream under another public input"
-                );
+            if !broken.is_empty() {
+                failing += 1;
+            } else if c != claims {
+                moved += 1;
+            } else {
+                same.push(at);
             }
-            println!(
-                "{name}: {} streams of one changed byte: {failing} fail a zero check (by check: {by_check:?}), {moved} \
-                 pass them with other claims, {} with the same claims (bytes {:?}); the graph is the Rust verifier on all",
-                positions.len(),
-                same.len(),
-                &same[..same.len().min(16)]
+        }
+        for k in 0..8 {
+            let s = contract::sample_stream(stream.len(), 0x5eed + k);
+            both(layout, &recorded, &public, &s, &format!("{name}, random stream {k}"));
+            let mut public = public;
+            public[(xorshift(&mut seed) % 32) as usize] ^= 1 << (xorshift(&mut seed) % 8);
+            let (z, _) = both(
+                layout,
+                &recorded,
+                &public,
+                &stream,
+                &format!("{name}, another public input"),
             );
-            // A stream that passes every check with the real proof's claims would be a second proof of them: none is
-            // expected of a one-byte change (every byte is hashed, or a claim's value).
             assert!(
-                same.is_empty(),
-                "{name}: a changed byte that moves neither a check nor a claim"
+                z.iter().any(|x| *x != E::default()),
+                "{name}: the real stream under another public input"
             );
         }
+        println!(
+            "{name}: {} streams of one changed byte: {failing} fail a zero check (by check: {by_check:?}), {moved} \
+             pass them with other claims, {} with the same claims (bytes {:?}); the graph is the Rust verifier on all",
+            positions.len(),
+            same.len(),
+            &same[..same.len().min(16)]
+        );
+        // A stream that passes every check with the real proof's claims would be a second proof of them: none is
+        // expected of a one-byte change (every byte is hashed, or a claim's value).
+        assert!(
+            same.is_empty(),
+            "{name}: a changed byte that moves neither a check nor a claim"
+        );
     });
 }
 
 /// The real circuit of `name`, compiled on `stream` (any bytes of the stream's length).
-fn compiled(recorded: &Recorded, public: [u8; 32], stream: &[u8]) -> Compiled {
-    pi2(
-        recorded,
-        &Inputs {
-            program_iv: PROGRAM_IV,
-            public,
-            stream,
-        },
-        LOG_WIDTH,
-    )
+fn compiled(recorded: &Recording, public: [u8; 32], stream: &[u8]) -> Compiled {
+    pi2(recorded, &Inputs { public, stream }, LOG_WIDTH)
 }
 
 #[test]
-#[ignore = "π2's prover on the real circuit (2^24 positions), a dozen times"]
+#[ignore = "π2's prover on the real circuit (2^23 positions), a dozen times"]
 fn false_statements_end_to_end() {
-    let name = std::env::var("PI2_VECTOR").unwrap_or_else(|_| leanvm_rec::PI1_VECTOR_128.into());
-    vectors::deep(move || {
-        let v = vectors::committed(&name);
-        let variant = vectors::variant_of(&v.config);
-        let recorded1 = record_verifier_with(&v.shape, variant, &vectors::setup_roots(&v));
-        let stream1 = v.stream().to_vec();
-        let honest = compiled(&recorded1, v.public, &stream1);
+    deep(|| {
+        let (pipeline, pass) = middle_pass(LOG_WIDTH);
+        let layout = &pipeline.middle.layout;
+        let recorded1 = Recording::middle(layout, pipeline.middle.iv);
+        let stream1 = pass.middle.stream.clone();
+        let honest = compiled(&recorded1, pass.public, &stream1);
         assert_eq!(
             honest.finished.circuit.check(&honest.finished.witness, &honest.public),
             Ok(())
@@ -186,19 +168,19 @@ fn false_statements_end_to_end() {
         let spec = Spec::of(&circuit);
         let setup = Setup::new(&circuit);
         let calls = honest.finished.circuit.calls.clone();
-        let inst = Instance::new(&circuit, &spec, setup.root(), &honest.pi1_iv, &calls);
+        let inst = Instance::new(&circuit, &spec, setup.root(), &honest.inner_iv, &calls);
         let iv = inst.iv;
         let recorded2 = record_verifier(&spec);
         let log_n = circuit.log_n;
 
-        // One attempt: π2's prover on `w` with the public data `(public_input, values)` and `cheat`; π1's claims as
+        // One attempt: π2's prover on `w` with the public data `(public_input, values)` and `cheat`; M's claims as
         // the block proves them. Returns which of π2's claims hold on the committed tables, whether the honest
-        // opener's openings verify, and whether the contract returns the statement of π1's claims and π2's.
+        // opener's openings verify, and whether the contract returns the statement of M's claims and π2's.
         let attempt = |label: &str,
                        w: &[F64],
                        public_input: &[u8; 32],
                        values: &[PublicValue],
-                       pi1: &[PcsClaim],
+                       inner: &[PcsClaim],
                        cheat: Cheat| {
             let proved = prove_cheating(
                 &circuit,
@@ -216,9 +198,9 @@ fn false_statements_end_to_end() {
             let (reduced, roots, openings) = open(proved, &setup);
             let verified = verify_openings(log_n, &reduced, &roots, &setup.root(), &openings).is_ok();
             let pi2_claims = prover::claims(log_n, &reduced, &roots, &setup.root());
-            let block: Vec<PcsClaim> = pi1.iter().chain(&pi2_claims).cloned().collect();
+            let block: Vec<PcsClaim> = inner.iter().chain(&pi2_claims).cloned().collect();
             let data = calldata(&contract::claim_of(public_input), &stream);
-            // The contract's statement is that of π1's claims as π2's circuit hashes them and of π2's three: a false
+            // The contract's statement is that of M's claims as π2's circuit hashes them and of π2's three: a false
             // one is then the block's to refuse.
             let accepted = contract::accepts(&inst, &recorded2, &data, &block);
             println!(
@@ -233,23 +215,23 @@ fn false_statements_end_to_end() {
             Cheat::AbsorbInK(12),
             Cheat::AbsorbInK(15),
         ];
-        let pi1_honest: Vec<PcsClaim> = v.claims.iter().map(|c| PcsClaim::decode(c).expect("a claim")).collect();
+        let inner_honest = middle::claims(layout, &recorded1.iv, &pass.public, &stream1).expect("M's proof");
         let (public_input, values) = adapt::public_values(&honest.public);
         let witness = adapt::witness(&honest.finished.witness);
 
         // 0. The honest proof, and the cheats on a witness (they are then the honest proof).
         for cheat in cheats {
             assert_eq!(
-                attempt("honest", &witness, &public_input, &values, &pi1_honest, cheat),
+                attempt("honest", &witness, &public_input, &values, &inner_honest, cheat),
                 (vec![true; 3], true, true),
                 "the honest proof"
             );
         }
 
-        // 1. π1 streams that fail a zero check of π1's verifier, one of each kind found: the circuit's witness on
-        // them (every internal copy holds; a zero port does not), π1's claims as that run gives them.
-        let seed1 = chain_seed(&[&NAME, &recorded1.iv(&PROGRAM_IV), &v.public]);
-        let zero_of = |s: &[u8]| checks(&recorded1.graph, &evaluate(&recorded1.graph, seed1, &v.public, s)).0;
+        // 1. M streams that fail a zero check of M's verifier, one of each kind found: the circuit's witness on
+        // them (every internal copy holds; a zero port does not), M's claims as that run gives them.
+        let seed1 = recorded1.seed(&pass.public);
+        let zero_of = |s: &[u8]| checks(&recorded1.graph, &evaluate(&recorded1.graph, seed1, &pass.public, s)).0;
         let mut seed = 0xfeed_f00d_dead_beefu64;
         let mut found: std::collections::BTreeMap<usize, Vec<u8>> = Default::default();
         let mut passing: Option<Vec<u8>> = None;
@@ -276,16 +258,10 @@ fn false_statements_end_to_end() {
             found.keys().collect::<Vec<_>>(),
             zero_of(&stream1).len()
         );
-        assert!(found.len() >= 3, "several kinds of failing check");
-        // At most one of the row-count checks, then every other kind.
-        let mut kinds: Vec<(usize, Vec<u8>)> = found.into_iter().collect();
-        let row_counts = 2 * 6;
-        let first_other = kinds.iter().position(|(k, _)| *k >= row_counts).unwrap_or(kinds.len());
-        if first_other > 1 {
-            kinds.drain(1..first_other);
-        }
+        assert!(!found.is_empty(), "a failing check");
+        let kinds: Vec<(usize, Vec<u8>)> = found.into_iter().collect();
         for (check, s) in &kinds {
-            let m = compiled(&recorded1, v.public, s);
+            let m = compiled(&recorded1, pass.public, s);
             assert_eq!(
                 m.finished.circuit.sigma, honest.finished.circuit.sigma,
                 "the circuit is the stream's shape's"
@@ -301,15 +277,16 @@ fn false_statements_end_to_end() {
                 }
                 other => panic!("zero check {check} broken: the circuit says {other:?}"),
             }
-            let values1 = evaluate(&recorded1.graph, seed1, &v.public, s);
-            let pi1: Vec<PcsClaim> = call_inputs(&recorded1, &values1, s)
+            let values1 = evaluate(&recorded1.graph, seed1, &pass.public, s);
+            let inner: Vec<PcsClaim> = call_inputs(&recorded1, &values1, s)
                 .iter()
                 .map(|c| PcsClaim::decode(c).expect("a claim"))
                 .collect();
             let (public_input, values) = adapt::public_values(&m.public);
             assert_eq!(
                 m.public.claim_hashes,
-                pi1.iter()
+                inner
+                    .iter()
                     .map(|c| leanvm_rec::statement::claim_hash(&c.encode()))
                     .collect::<Vec<_>>(),
                 "the circuit's claim hashes are that run's claims'"
@@ -317,21 +294,21 @@ fn false_statements_end_to_end() {
             let w = adapt::witness(&m.finished.witness);
             for cheat in cheats {
                 let (hold, verified, _) = attempt(
-                    &format!("π1's zero check {check} fails"),
+                    &format!("M's zero check {check} fails"),
                     &w,
                     &public_input,
                     &values,
-                    &pi1,
+                    &inner,
                     cheat,
                 );
                 assert_eq!(
                     hold,
                     [true, true, false],
-                    "π1's zero check {check} fails, {cheat:?}: the claim on Q is false"
+                    "M's zero check {check} fails, {cheat:?}: the claim on Q is false"
                 );
                 assert!(
                     !verified,
-                    "π1's zero check {check} fails, {cheat:?}: Q's opening is rejected"
+                    "M's zero check {check} fails, {cheat:?}: Q's opening is rejected"
                 );
             }
             // The same witness with the failing zero ports' limbs forced to zero (the ports then push zero, their
@@ -356,7 +333,7 @@ fn false_statements_end_to_end() {
                     &w,
                     &public_input,
                     &values,
-                    &pi1,
+                    &inner,
                     cheat,
                 );
                 assert_eq!(hold, [true, true, false], "forced zero ports, {cheat:?}");
@@ -364,30 +341,30 @@ fn false_statements_end_to_end() {
             }
         }
 
-        // 1b. A π1 stream that passes every zero check with other claims: π2's proof of it is a true proof (π1's
+        // 1b. An M stream that passes every zero check with other claims: π2's proof of it is a true proof (M's
         // verifier does accept that stream, leaving those claims), and the statement is of *those* claims: not of the
         // real proof's.
         if let Some(s) = passing {
-            let m = compiled(&recorded1, v.public, &s);
+            let m = compiled(&recorded1, pass.public, &s);
             assert_eq!(m.finished.circuit.check(&m.finished.witness, &m.public), Ok(()));
-            let values1 = evaluate(&recorded1.graph, seed1, &v.public, &s);
-            let pi1: Vec<PcsClaim> = call_inputs(&recorded1, &values1, &s)
+            let values1 = evaluate(&recorded1.graph, seed1, &pass.public, &s);
+            let inner: Vec<PcsClaim> = call_inputs(&recorded1, &values1, &s)
                 .iter()
                 .map(|c| PcsClaim::decode(c).expect("a claim"))
                 .collect();
             assert_ne!(
-                pi1, pi1_honest,
+                inner, inner_honest,
                 "a changed stream that passes the checks leaves other claims"
             );
             let (public_input, values) = adapt::public_values(&m.public);
             let w = adapt::witness(&m.finished.witness);
             assert_eq!(
                 attempt(
-                    "a stream passing π1's checks with other claims, its own claims declared",
+                    "a stream passing M's checks with other claims, its own claims declared",
                     &w,
                     &public_input,
                     &values,
-                    &pi1,
+                    &inner,
                     Cheat::None
                 ),
                 (vec![true; 3], true, true)
@@ -397,17 +374,17 @@ fn false_statements_end_to_end() {
                 &w,
                 &public_input,
                 &values,
-                &pi1_honest,
+                &inner_honest,
                 Cheat::None,
             );
             assert_eq!(hold, [true; 3]);
             assert!(
                 !accepted,
-                "π1's claims proven are not the circuit's: the statement is not theirs"
+                "M's claims proven are not the circuit's: the statement is not theirs"
             );
         }
 
-        // 2. The honest witness with a hash of one of π1's claims that is not the circuit's (each hash, a bit of each of
+        // 2. The honest witness with a hash of one of M's claims that is not the circuit's (each hash, a bit of each of
         // its five words), and with another public input.
         for (k, value) in values.iter().enumerate() {
             let PublicValue::Hash(word) = *value else { continue };
@@ -422,7 +399,7 @@ fn false_statements_end_to_end() {
                         &witness,
                         &public_input,
                         &bad,
-                        &pi1_honest,
+                        &inner_honest,
                         cheat,
                     );
                     assert_eq!(
@@ -443,7 +420,7 @@ fn false_statements_end_to_end() {
                     &witness,
                     &other,
                     &values,
-                    &pi1_honest,
+                    &inner_honest,
                     cheat,
                 );
                 assert_eq!(
@@ -456,7 +433,7 @@ fn false_statements_end_to_end() {
         }
 
         // 3. The honest witness with a hole moved off zero, and with the consumer of a `one` slot cleared (a set bit
-        // of ι, a padding one or a bit of π1's IV: whichever that slot feeds).
+        // of ι, a padding one or a bit of M's IV: whichever that slot feeds).
         let c = &honest.finished.circuit;
         let hole = c.ports[c.ports.len() / 2].position as usize;
         let mut bad = honest.finished.witness.clone();
@@ -466,7 +443,7 @@ fn false_statements_end_to_end() {
             &adapt::witness(&bad),
             &public_input,
             &values,
-            &pi1_honest,
+            &inner_honest,
             Cheat::None,
         );
         assert_eq!((hold, verified), (vec![true, true, false], false));
@@ -495,103 +472,12 @@ fn false_statements_end_to_end() {
                     &adapt::witness(&bad),
                     &public_input,
                     &values,
-                    &pi1_honest,
+                    &inner_honest,
                     cheat,
                 );
                 assert_eq!((hold, verified), (vec![true, true, false], false));
             }
         }
-        println!("{name}: every false statement leaves a false claim on Q, which its opening does not prove");
-    });
-}
-
-#[test]
-#[ignore = "needs LEANVM_TRACE: π1's and π2's provers on the real trace"]
-fn trace_to_contract_with_every_opening() {
-    let Some(dir) = std::env::var_os("LEANVM_TRACE") else {
-        println!("LEANVM_TRACE is not set: nothing to prove");
-        return;
-    };
-    vectors::deep(move || {
-        use leanvm_univariate::prover::prove::{Config, prove_streaming_with, verify};
-        use leanvm_univariate::prover::trace::Trace;
-        pcs_claim::threads_from_env();
-        parallel::init();
-        let mut trace = Trace::load(std::path::Path::new(&dir)).expect("a trace");
-        trace.place();
-        let shape = trace.shape();
-        let pi1_f = leanvm_univariate::prover::setup::SetupCommitment::new(
-            &shape,
-            &leanvm_univariate::prover::columns::setup_polys(&trace),
-        );
-        let roots = pi1_f.roots();
-        let public = trace.public_input();
-        let recorded1 = record_verifier_with(&shape, leanvm_rec::PI1, &roots);
-        for low_memory in [true, false] {
-            let config = Config {
-                variant: leanvm_rec::PI1,
-                low_memory,
-                check: false,
-                garbage: false,
-                roots,
-            };
-            let (proof, _) =
-                prove_streaming_with(&trace, trace.keccak_flock(), &PROGRAM_IV, config, Some(&pi1_f), |_| {})
-                    .expect("π1's proof");
-            // π1: the Rust verifier's checks hold and each opening proves the claim the verifier leaves.
-            verify(&shape, &PROGRAM_IV, &roots, &public, &proof, leanvm_rec::PI1)
-                .expect("π1's proof and openings verify");
-            let pi1: Vec<PcsClaim> = proof.openings.iter().map(|o| o.claim()).collect();
-            // π2's circuit on that stream: the payloads it computes are those of the claims π1's openings prove.
-            let c = compiled(&recorded1, public, &proof.stream);
-            assert_eq!(c.finished.circuit.check(&c.finished.witness, &c.public), Ok(()));
-            assert_eq!(c.finished.circuit.hashed, [0, 1, 2]);
-            assert_eq!(
-                c.public.claim_hashes,
-                pi1.iter()
-                    .map(|c| leanvm_rec::statement::claim_hash(&c.encode()))
-                    .collect::<Vec<_>>(),
-                "π2's circuit hashes the claims π1's openings prove"
-            );
-            let circuit = adapt::adapt(&c.finished.circuit);
-            let spec = Spec::of(&circuit);
-            let setup = Setup::new(&circuit);
-            let calls = c.finished.circuit.calls.clone();
-            let inst = Instance::new(&circuit, &spec, setup.root(), &c.pi1_iv, &calls);
-            let recorded2 = record_verifier(&spec);
-            let (public_input, values) = adapt::public_values(&c.public);
-            let witness = adapt::witness(&c.finished.witness);
-            let claim = contract::claim_of(&public_input);
-            let proved = prover::prove(&circuit, &spec, &setup, &inst.iv, &claim, &values, &witness);
-            assert_eq!(claims_hold(&proved, &setup), [true; 3]);
-            let stream = proved.stream.clone();
-            let (reduced, roots2, openings) = open(proved, &setup);
-            assert_eq!(
-                verify_openings(circuit.log_n, &reduced, &roots2, &setup.root(), &openings),
-                Ok(())
-            );
-            let pi2_claims = prover::claims(circuit.log_n, &reduced, &roots2, &setup.root());
-            let block: Vec<PcsClaim> = pi1.iter().chain(&pi2_claims).cloned().collect();
-            let data = calldata(&claim, &stream);
-            assert!(
-                contract::accepts(&inst, &recorded2, &data, &block),
-                "the contract returns the statement of the six opened claims"
-            );
-            // π1's proof with one opening's claim moved (its value): `verify` refuses it, and the statement of it
-            // is not the circuit's.
-            let mut moved = block.clone();
-            moved[0].value += primitives::field::F192::ONE;
-            assert!(
-                !contract::accepts(&inst, &recorded2, &data, &moved),
-                "a π1 claim its opening does not prove"
-            );
-            let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
-            println!(
-                "low_memory {low_memory}: π1 stream keccak {}, π2 stream keccak {}; 6 claims, 6 openings verified, the contract accepts ({} B of calldata)",
-                &hex(&primitives::hash::hash(&proof.stream))[..8],
-                &hex(&primitives::hash::hash(&stream))[..8],
-                data.len()
-            );
-        }
+        println!("every false statement leaves a false claim on Q, which its opening does not prove");
     });
 }

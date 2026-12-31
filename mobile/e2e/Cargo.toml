@@ -5,7 +5,7 @@ version.workspace = true
 edition.workspace = true
 publish = false
 license = "MIT OR Apache-2.0"
-description = "The recursion end to end in one process: a trace to pi1, pi2 and the aggregation of their openings"
+description = "The recursion end to end in one process: a prepared guest to U, M, pi2 and the aggregation of their openings"
 
 [lints]
 workspace = true

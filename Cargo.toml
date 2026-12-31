@@ -90,13 +90,14 @@ zkdsl_compiler = { path = "crates/upstream/zkdsl_compiler" }
 aggregate = { path = "mobile/aggregate" }
 evm = { path = "crates/membership/evm" }
 evm_link = { path = "crates/evm_link" }
-flock = { path = "crates/leanvm/flock" }
 pcs_claim = { path = "crates/pcs_claim" }
 prover_alloc = { path = "crates/prover_alloc" }
 quotient = { path = "crates/membership/quotient" }
 leanvm_statement = { path = "crates/leanvm/statement" }
-leanvm_univariate = { path = "crates/leanvm/univariate" }
 leanvm_rec = { path = "crates/leanvm/rec" }
+leanvm_middle = { path = "crates/leanvm/middle" }
+packed_chi = { path = "crates/leanvm/packed_chi" }
+leanvm_verifier_circuit = { path = "crates/leanvm/verifier_circuit" }
 gf2_linear = { path = "crates/leanvm/gf2_linear" }
 libc = "0.2"
 rand = "0.9"

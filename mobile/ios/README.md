@@ -17,22 +17,20 @@ The membership prover's benchmark (`quotient`'s `examples/v5z_bench.rs`, as the 
   logs.
 - On the host, the same benchmark: `REPEAT=3 cargo run --release -p ios_bench --example run` (same digests as
   `v5z_bench`).
-- The recursion (`testRecursionS32`, `testRecursionD8t`; skipped without a trace): `leanvm_rec::pipeline`, π2 in
-  S32's rows of 32 or D8t's of 8, low memory, on an 8-signature Keccak VM trace
-  (`crates/leanvm/univariate/src/prover/dump_keccak`) copied to `traces/xmss8/` (git-ignored; the test bundle carries
-  it): one cold proof and three warm, each step's footprint. On the host: `PI2_ROWS=32 REPEAT=3 cargo run --release -p
-  ios_bench --example recursion -- <trace dir>` (the prints of `tests/pipeline.rs`).
+- The recursion (`testRecursionS32`, `testRecursionD8t`; skipped without a guest): `leanvm_rec::pipeline` (U, M and
+  π2, π2 in S32's rows of 32 or D8t's of 8, low memory) on a prepared guest of 8 signatures (`bench.sh`'s
+  `$BENCH_DIR/guests/xmss8.guest`, from `mobile/e2e/stock-guest`) copied to `guests/xmss8.guest` (git-ignored; the test
+  bundle carries it): one cold proof and three warm, each step's footprint. D8t keeps π2's big tables in files
+  (`Setup::map_files`, [`docs/prover.md`](../../docs/prover.md)). On the host: `PI2_ROWS=32 REPEAT=3 cargo
+  run --release -p ios_bench --example recursion -- <prepared guest>` (the prints of `tests/pipeline.rs`).
 - The aggregation of the openings (`testAggregation`, first in the run; skipped without statement files):
   `mobile/aggregate`'s `run` in leanVM's low-memory mode on `membership.pcs`, `a.pcs` and `b.pcs`
   ([`mobile/aggregate`](../aggregate/README.md)) copied to `pcs/` (git-ignored), one cold proof and one warm each, the
-  footprint after each. `project.yml` copies `traces/xmss8` and `pcs` into the test bundle: the build needs both
-  folders (remove an entry to build without it).
+  footprint after each. `project.yml` copies `guests/xmss8.guest` and `pcs` into the test bundle: the build needs
+  both (remove an entry to build without it).
 
-**iPhone 13 (iOS 17.6.1, Device Farm), 6 threads; 2026-12-22 and 23, before the SHAKE256 transcripts.** The recursion at
-8 signatures, S32: the same prints as x86; a warm proof about 6.2–6.7 s, the per-circuit setup 2.1–2.4 s apart; **peak
-footprint 1.53 GiB** of the 2.05 GiB limit, in π2's proof (`Q`'s table and commitment). D8t keeps π2's big tables in
-files (`Setup::map_files`, [`docs/prover.md`](../../docs/prover.md)): **peak footprint 1.13 GiB**, about 20.5 s a warm
-proof. Membership: three proofs with the same digests as Linux, prover 11.21 s (median of 3), **peak footprint 1.91
+**iPhone 13 (iOS 17.6.1, Device Farm), 6 threads; 2026-12-22 and 23, before the SHAKE256 transcripts.** Membership:
+three proofs with the same digests as Linux, prover 11.21 s (median of 3), **peak footprint 1.91
 GiB** of the 2.05 GiB limit, at the level-1 commitment of `T`'s opening. The current figures, all phones:
 [`docs/mobile/PHONES.md`](../../docs/mobile/PHONES.md).
 

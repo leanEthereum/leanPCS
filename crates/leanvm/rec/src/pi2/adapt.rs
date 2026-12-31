@@ -12,8 +12,8 @@
 //!   as a scalar plus `γ` times its bytes `0..16` (`spec::root_limbs`), a hash's five 8-byte words. Each binds the
 //!   limbs (the first is injective on `K³`, the others for all but one `γ`), as the interface's `Σ γ^l L_l` does: its
 //!   `Circuit::check` compares the limbs.
-//! - The public data: the hashes `h40("leanPCS-claim", claim)` of π1's claims hashed in the circuit (40 bytes each,
-//!   in the stream, `Read::Hash`; `docs/frame.md`), π1's roots (40 bytes each, as π1's stream
+//! - The public data: the hashes `h40("leanPCS-claim", claim)` of M's claims hashed in the circuit (40 bytes each,
+//!   in the stream, `Read::Hash`; `docs/frame.md`), M's roots (40 bytes each, as M's stream
 //!   carries them and a claim encodes them), then its claims' elements (24 bytes each); the statement is the public
 //!   input, the proof frame's message, which the seed hashes with the resolved claim.
 
@@ -179,7 +179,10 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
             }
         })
         .collect();
-    let mut kappa = vec![F64::ZERO; n];
+    let mut kappa = pcs_claim::FreshWords::new(n).into_vec();
+    // Reused arena pages can still be resident. The sparse column needs only its written pages.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    pcs_claim::zero_words(&mut kappa);
     for &(i, k) in &c.kappa {
         kappa[i as usize] = F64(k.0);
     }

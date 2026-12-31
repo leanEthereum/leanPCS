@@ -7,7 +7,7 @@ mod search;
 use lean_pcs_verifier::{LADDER, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
 use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
-const LEAN_VERIFIER: &str = "Spec/LeanPcs/Verifier.lean";
+const LEAN_VERIFIER: &str = "LeanPCS/Spec/LeanPcs/Verifier.lean";
 
 /// Every admitted `(rate, log_n)`, `rate` the rate exponent and `log_n` the `n` of the claim.
 fn shapes() -> impl Iterator<Item = (usize, usize)> {

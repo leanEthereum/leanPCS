@@ -1,27 +1,25 @@
 // Part of this repository. The node semantics are those of `leanvm_statement::evm::record` and of
 // `leanvm_statement::transcript::ChainChannel` (as in `crate::eval`). MIT OR Apache-2.0; see AGENTS.md.
-//! The compiler from `π1`'s recorded verifier ([`Recorded`]) to `π2`'s circuit, and its witness (docs/recursion.md R2,
+//! The compiler from M's recorded verifier ([`Recording`]) to `π2`'s circuit, and its witness (docs/recursion.md R2,
 //! steps 4–5):
 //!
-//! - the graph is first **expanded**: replayed on the recorder's symbol with the ring switch's kernel computed
-//!   (`ring_tower::weight_at`), so every node is a read, a hash, a challenge, a bit field, a constant, a sum or a
-//!   product;
+//! - the graph is first **expanded**: replayed on the recorder's symbol, so every node is a read, a hash, a
+//!   challenge, a bit field, a constant, a sum or a product;
 //! - `Seed` and `Hash` → the chain's hashes ([`super::keccak::Sponge::chain_lanes`]): the seed hashes the
-//!   name, the contract's IV (constants) and the public input's bits; a hash, the state's 320 bits and the stream's
-//!   bits `from..to`; a hash a `Wide` challenge reads (π1-rec4's wide draws) gives its rate's lanes up to that
+//!   name, M's IV (constants) and the public input's bits; a hash, the state's 320 bits and the stream's
+//!   bits `from..to`; a hash a `Wide` challenge reads (M's wide draws) gives its rate's lanes up to that
 //!   challenge's, another its state's five, its last round making those lanes' planes alone;
 //! - the stream's hashed bytes and the public input are **free bits**; a bit in a first block (it ends at the
 //!   permutation's input slot) has a copy;
 //! - `Input` (24-byte scalars, 4-byte integers), `Low`, `Wide`, `Statement`, `Bits` → **packings** of their bits into
 //!   `K` limbs; reads never hashed are free limbs;
-//! - rejected (a panic; π1's graphs have none): a graph not well typed (`assert_typed`: node 0 not the seed, a hash or
-//!   a challenge of an element, a sum, a product, a bit field or a ring weight of a state, a ring weight's map not of 6
-//!   stages), a read never hashed that is not a 24-byte scalar, a bit field of a read of more than 8 bytes, an empty
-//!   hashed read;
+//! - rejected (a panic; M's graphs have none): a graph not well typed (`assert_typed`: node 0 not the seed, a hash or
+//!   a challenge of an element, a sum, a product or a bit field of a state), a read never hashed that is not a 24-byte
+//!   scalar, a bit field of a read of more than 8 bytes, an empty hashed read;
 //! - `Add`, `Mul` → `E` units on limbs (a product, a square, a sum), constants → zero slots and the `one` region's
 //!   ones (`keccak::Constants`);
-//! - the calls' elements, `π1`'s roots, the statement, and the zero checks → **ports** (`spec::Source`);
-//! - π1's claims [`HASHED_CLAIMS`] (as many as fit, the last dropped first) → each claim's hash in the circuit, the EIP
+//! - the calls' elements, M's roots, the statement, and the zero checks → **ports** (`spec::Source`);
+//! - M's claims [`HASHED_CLAIMS`] (as many as fit, the last dropped first) → each claim's hash in the circuit, the EIP
 //!   draft's `h40("leanPCS-claim", claim)`, the first 40 bytes of `SHAKE256(tag32 ‖ claim)`
 //!   ([`Sponge::shake256_lanes`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
 //!   (`Source::ClaimHash(k)`): π2's transcript carries them, its verifier hashes them into the statement it returns,
@@ -32,28 +30,25 @@
 use leanvm_statement::transcript::Iv;
 use std::collections::BTreeMap;
 
+use crate::inner::Recording;
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::{Graph, Node, Sym, record};
 use leanvm_statement::field::{E, K};
-use leanvm_statement::ring_tower;
 use leanvm_statement::scalar::Scalar;
 use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES, STATE_BYTES};
-use leanvm_univariate::contract::{NAME, Recorded, calls};
 
 use super::keccak::{Bit, Constants, SHAKE320_LANES, STATE_LANES, Sponge};
 use super::layout::{Builder, Finished, Value};
 use super::spec::{CallWord, PublicInputs, Source};
 use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 
-/// π1's claims (their indices among `calls(recorded)`, increasing) that π2's circuit hashes, at most: each claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit with the EIP draft's
+/// M's claims (their indices among `recorded.claims`, increasing) that π2's circuit hashes, at most: each claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit with the EIP draft's
 /// tag, `h40("leanPCS-claim", claim)`, a public word ([`Source::ClaimHash`]) that π2's transcript carries and its
 /// verifier hashes into the statement, so that the claims' own words (their roots, values, the coordinates no other
 /// claim has) leave calldata (`docs/frame.md`; docs/recursion.md). The compiler hashes as many of them as fit
 /// `FIT_LOG_N`, the last dropped first ([`pi2`]): it compiles with this list and, while the circuit does not fit,
 /// drops the list's last claim and compiles again (a dropped claim the contract encodes and hashes, before π2's own).
-/// π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27 variables at 128 signatures, 28 at 400, `C2`'s at
-/// 26 and 28, `F`'s at 23: tagged, 746, 722 and 650 bytes at 128 signatures, SHAKE256-320's 6, 6 and 5 permutations;
-/// 92.5% of `2^24` at 128 signatures, 94.1% at 400), with its transcript and the trimmed last rounds
+/// M's three fit at 8, 128 and 400 signatures, with its transcript and the trimmed last rounds
 /// (`docs/recursion.md`).
 pub const HASHED_CLAIMS: [usize; 3] = [0, 1, 2];
 
@@ -66,7 +61,7 @@ const FIT_LOG_N: u8 = 24;
 pub const LOG_WIDTH: u8 = 3;
 
 /// S32's rows: 32 positions ([`super::keccak32::S32`]: one row a slice, 49,152 positions a permutation;
-/// `docs/recursion.md`). π2's circuit in them fits `2^23` positions where D8t's needs `2^24`, for 11 more values at
+/// `docs/recursion.md`). π2's circuit in them fits `2^22` positions where D8t's needs `2^23`, for 11 more values at
 /// `t` in the transcript (264 B of calldata: the block fold's 20, `pi2::verifier::Fold::Block`). Every product a
 /// formula reads lies in one half of the row (S32's cells placed so, `E` units aligned blocks of 8), which the block
 /// fold needs. The PIOP is generic in the width; the IV binds it and the layout (`Circuit::digest` hashes `log_row`
@@ -83,11 +78,10 @@ pub fn log_width_from_env() -> u8 {
     }
 }
 
-/// What the compiler checks before the expansion: node 0 is the seed (π1's recorder makes it first, `Recorder::new`,
+/// What the compiler checks before the expansion: node 0 is the seed (the recorder makes it first, `Recorder::new`,
 /// and the expansion replays the graph from it); every node reads earlier nodes; a hash and a challenge read a state
-/// (the seed, a hash), a sum, a product, a bit field and a ring weight read elements; a ring weight's kernel is its
-/// point's `n` coordinates, `1 + r`'s `n` and the map's `ring_tower::STAGES`; the checks name nodes; the transcript is
-/// one chain (`Graph::assert_chain`). π1's graphs are all such; a panic otherwise.
+/// (the seed, a hash), a sum, a product and a bit field read elements; the checks name nodes; the transcript is
+/// one chain (`Graph::assert_chain`). M's graphs are all such; a panic otherwise.
 fn assert_typed(graph: &Graph) {
     let is_state = |id: u32| matches!(graph.nodes[id as usize], Node::Seed | Node::Hash(..));
     assert_eq!(graph.nodes.first(), Some(&Node::Seed), "node 0 is the seed");
@@ -117,17 +111,6 @@ fn assert_typed(graph: &Graph) {
                     "a wide challenge's index"
                 );
             }
-            Node::RingWeight(k, n) => {
-                let ops = &graph.kernels[k as usize];
-                assert_eq!(
-                    ops.len(),
-                    2 * n as usize + ring_tower::STAGES,
-                    "a ring weight's map has 6 stages"
-                );
-                for &a in ops {
-                    assert!(!is_state(earlier(a)), "a ring weight reads elements");
-                }
-            }
             _ => {}
         }
     }
@@ -137,7 +120,7 @@ fn assert_typed(graph: &Graph) {
     graph.assert_chain();
 }
 
-/// The graph replayed with every ring-switch kernel expanded, and each original node's image.
+/// The graph replayed on the recorder's symbol, and each original node's image.
 pub fn expand(graph: &Graph) -> (Graph, Vec<u32>) {
     assert_typed(graph);
     let (map, expanded) = record(|| {
@@ -153,11 +136,6 @@ pub fn expand(graph: &Graph) -> (Graph, Vec<u32>) {
                 Node::Low(h) => Sym::new(Node::Low(m(h).0)),
                 Node::Wide(h, k) => Sym::new(Node::Wide(m(h).0, k)),
                 Node::Bits(v, shift, width) => m(v).bits(shift as usize, width as usize),
-                Node::RingWeight(k, n) => {
-                    let ops: Vec<Sym> = graph.kernels[k as usize].iter().map(|&id| m(id)).collect();
-                    let n = n as usize;
-                    ring_tower::weight_at(&ops[..n], &ops[n..2 * n], &ops[2 * n..])
-                }
             };
             map.push(s);
         }
@@ -166,11 +144,8 @@ pub fn expand(graph: &Graph) -> (Graph, Vec<u32>) {
     (expanded, map)
 }
 
-/// What the compiler needs besides the graph: the program's IV (leanVM's digest of the bytecode and the R1CS), from
-/// which the contract's transcript IV is derived with `recorded` (`Recorded::iv`: its shape, setup roots and
-/// variant), the public input and the stream.
+/// What the compiler needs besides the graph: the public input and the stream.
 pub struct Inputs<'a> {
-    pub program_iv: [u8; 32],
     pub public: [u8; 32],
     pub stream: &'a [u8],
 }
@@ -178,8 +153,8 @@ pub struct Inputs<'a> {
 /// The compiled circuit with its witness, and what the tests compare.
 pub struct Compiled {
     pub finished: Finished,
-    /// π1's contract IV, which the circuit's seed hashes (κ constants): `recorded.iv(program_iv)`.
-    pub pi1_iv: Iv,
+    /// M's IV, which the circuit's seed hashes (κ constants): `recorded.iv`.
+    pub inner_iv: Iv,
     pub public: PublicInputs,
     /// The expanded graph, the original nodes' images in it, and each live element node's limbs.
     pub expanded: Graph,
@@ -219,7 +194,7 @@ fn be_bits(bit: &dyn Fn(usize) -> Value, first: usize, nbytes: usize) -> Vec<(us
         .collect()
 }
 
-/// A call word's node as π1's paired batch makes it (`transcript::pair_point`): `y_1(z) = z·z + z` or
+/// A call word's node as a paired batch makes it (`transcript::pair_point`): `y_1(z) = z·z + z` or
 /// `y_0(z) = z + β_1 · y_1(z)` of a challenge `z`: `(z, the coordinate)`. Then `z` is the port, not the coordinate.
 fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
     let node = |id: u32| g.nodes[id as usize];
@@ -247,29 +222,29 @@ fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
 
 /// `π2`'s circuit for `recorded` in rows of `2^log_width` ([`LOG_WIDTH`], D8t's, deployed; or [`S32_LOG_WIDTH`]),
 /// with the witness of a real proof's inputs. The circuit (`σ`, `κ`, the regions and blocks, the ports and calls, the
-/// claims it hashes) depends on `recorded`, π1's program IV (constants of the seed's sponge) and the width only. π1's
+/// claims it hashes) depends on `recorded`, its IV (constants of the seed's sponge) and the width only. M's
 /// claims hashed in it are as many of [`HASHED_CLAIMS`] as fit `2^FIT_LOG_N` positions, the last dropped first
 /// (`Circuit::hashed`); the contract encodes the others. It panics if the circuit does not fit even with none hashed.
-pub fn pi2(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> Compiled {
+pub fn pi2(recorded: &Recording, inputs: &Inputs, log_width: u8) -> Compiled {
     compile(recorded, inputs, false, 1 << FIT_LOG_N, log_width).0
 }
 
-/// [`pi2`] within `max_positions` used positions (and `2^FIT_LOG_N`): π1's claims of [`HASHED_CLAIMS`] dropped,
+/// [`pi2`] within `max_positions` used positions (and `2^FIT_LOG_N`): M's claims of [`HASHED_CLAIMS`] dropped,
 /// the last first, until the circuit's used positions (`Stats::positions_used`) are at most `max_positions`. [`pi2`]
 /// is `pi2_within(…, 2^FIT_LOG_N, …)`; a smaller bound is for tests of the drop on the real shapes, which fit with all
 /// their claims hashed.
-pub fn pi2_within(recorded: &Recorded, inputs: &Inputs, max_positions: usize, log_width: u8) -> Compiled {
+pub fn pi2_within(recorded: &Recording, inputs: &Inputs, max_positions: usize, log_width: u8) -> Compiled {
     compile(recorded, inputs, false, max_positions, log_width).0
 }
 
 /// [`pi2`], and the [`Trace`] the witness plan reads (`super::plan`).
-pub fn pi2_traced(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> (Compiled, Trace) {
+pub fn pi2_traced(recorded: &Recording, inputs: &Inputs, log_width: u8) -> (Compiled, Trace) {
     let (compiled, trace) = compile(recorded, inputs, true, 1 << FIT_LOG_N, log_width);
     (compiled, trace.expect("kept"))
 }
 
-/// `recorded` compiled with π1's claims `hashed` hashed in it, whether it fits or not: for the layouts' counts.
-pub fn pi2_with(recorded: &Recorded, inputs: &Inputs, hashed: &[usize], log_width: u8) -> Compiled {
+/// `recorded` compiled with M's claims `hashed` hashed in it, whether it fits or not: for the layouts' counts.
+pub fn pi2_with(recorded: &Recording, inputs: &Inputs, hashed: &[usize], log_width: u8) -> Compiled {
     compile_hashing(recorded, inputs, false, hashed, log_width).0
 }
 
@@ -313,18 +288,18 @@ pub struct Trace {
     pub claim_hashes: Vec<[Value; PAYLOAD_WORDS]>,
 }
 
-/// Compile `recorded` on a real proof's inputs, as many of π1's claims [`HASHED_CLAIMS`] hashed in the circuit as fit
+/// Compile `recorded` on a real proof's inputs, as many of M's claims [`HASHED_CLAIMS`] hashed in the circuit as fit
 /// `2^FIT_LOG_N` positions and `max_positions` used ones, the last dropped first; with `keep`, its [`Trace`].
 /// Whether a circuit fits depends on `recorded` alone (the layout does not read the stream), so every proof of
-/// `recorded` and π1's program IV gets the same circuit.
+/// `recorded` gets the same circuit.
 fn compile(
-    recorded: &Recorded,
+    recorded: &Recording,
     inputs: &Inputs,
     keep: bool,
     max_positions: usize,
     log_width: u8,
 ) -> (Compiled, Option<Trace>) {
-    let claims = calls(recorded).len();
+    let claims = recorded.claims.len();
     let mut hashed: Vec<usize> = HASHED_CLAIMS.into_iter().filter(|&ci| ci < claims).collect();
     loop {
         let (compiled, trace) = compile_hashing(recorded, inputs, keep, &hashed, log_width);
@@ -335,7 +310,7 @@ fn compile(
         assert!(
             !hashed.is_empty(),
             "π2's circuit does not fit 2^{FIT_LOG_N} positions: 2^{} ({} positions used, at most {max_positions}), \
-             none of π1's claims hashed",
+             none of M's claims hashed",
             stats.log_n,
             stats.positions_used,
         );
@@ -343,10 +318,10 @@ fn compile(
     }
 }
 
-/// Compile `recorded` on a real proof's inputs, π1's claims `hashed_claims` hashed in the circuit; with `keep`, its
+/// Compile `recorded` on a real proof's inputs, M's claims `hashed_claims` hashed in the circuit; with `keep`, its
 /// [`Trace`]. The circuit may not fit (see [`compile`]).
 fn compile_hashing(
-    recorded: &Recorded,
+    recorded: &Recording,
     inputs: &Inputs,
     keep: bool,
     hashed_claims: &[usize],
@@ -354,11 +329,11 @@ fn compile_hashing(
 ) -> (Compiled, Option<Trace>) {
     let mut given: Vec<(Value, Given)> = Vec::new();
     let (g, map) = expand(&recorded.graph);
-    let pi1_iv = recorded.iv(&inputs.program_iv);
+    let inner_iv = recorded.iv;
     let stream = inputs.stream;
     assert_eq!(stream.len(), recorded.stream_len);
-    // Each π1 claim's words in the claim's order: its root (two words), its point, its value.
-    let call_words: Vec<Vec<Word>> = calls(recorded).iter().map(|claim| claim.words()).collect();
+    // Each claim's words in the claim's order: its root (two words), its point, its value.
+    let call_words: Vec<Vec<Word>> = recorded.claims.iter().map(|claim| claim.words()).collect();
     let mapped = |w: &Word| match *w {
         Word::Node(id) => Word::Node(map[id as usize]),
         other => other,
@@ -367,7 +342,7 @@ fn compile_hashing(
     let zero: Vec<u32> = recorded.graph.zero.iter().map(|&(id, _)| map[id as usize]).collect();
     assert!(
         recorded.graph.nonzero.is_empty(),
-        "π1's verifier checks nothing nonzero"
+        "M's recorded verifier checks nothing nonzero"
     );
     let outputs = call_words
         .iter()
@@ -460,8 +435,8 @@ fn compile_hashing(
     for (id, node) in g.nodes.iter().enumerate() {
         match *node {
             Node::Seed if live[id] => {
-                let mut message = constant_bits(&NAME);
-                message.extend(constant_bits(&pi1_iv));
+                let mut message = constant_bits(recorded.name);
+                message.extend(constant_bits(&inner_iv));
                 message.extend(public_copy.iter().map(|&c| Bit::V(c)));
                 digests.insert(id as u32, sponge.chain_lanes(&mut b, &message, STATE_LANES));
             }
@@ -647,13 +622,12 @@ fn compile_hashing(
                 (arith.op(&mut b, op, a, c, end), true)
             }
             Node::Seed | Node::Hash(..) => continue,
-            Node::RingWeight(..) => unreachable!("expanded"),
         };
         limbs.insert(id, l);
         endable.insert(id, can_end);
     }
 
-    // π1's claims hashed here (`hashed_claims`), each on its own (`docs/frame.md`): the EIP draft's
+    // M's claims hashed here (`hashed_claims`), each on its own (`docs/frame.md`): the EIP draft's
     // claim hash `h40("leanPCS-claim", claim)` (`crate::statement::claim_hash`), the tag's 32 bytes (`tag32`) then the claim's
     // encoding as message bits, in byte order, low bit first; its five big-endian words, a port (`ClaimHash(k)`, the
     // `k`-th hashed claim), which π2's transcript carries and its verifier hashes into the statement. A root's bytes and a hashed read's are the stream's bits
@@ -663,7 +637,7 @@ fn compile_hashing(
     let mut claim_hash_limbs: Vec<[Value; PAYLOAD_WORDS]> = Vec::new();
     let mut claim_hashes: Vec<[u8; PAYLOAD_BYTES]> = Vec::new();
     if !hashed_claims.is_empty() {
-        let seed = leanvm_statement::transcript::chain_seed(&[&NAME, &pi1_iv, &inputs.public]);
+        let seed = recorded.seed(&inputs.public);
         let values = crate::eval::evaluate(&g, seed, &inputs.public, stream);
         for (k, &ci) in hashed_claims.iter().enumerate() {
             // The claim's bytes and its hash's message bits: the tag, then the claim.
@@ -826,8 +800,8 @@ fn compile_hashing(
         })
         .collect();
     let mut roots_at: Vec<usize> = Vec::new();
-    // A root is public as a claim encodes it, the stream's 40 bytes as they are: π1's prover sends a root's bytes
-    // (`ChainWriter::send_root`), and π1's own contract passes them so. Its limbs `L_l` are the big-endian words of
+    // A root is public as a claim encodes it, the stream's 40 bytes as they are: M's prover sends a root's bytes
+    // (`ChainWriter::send_root`). Its limbs `L_l` are the big-endian words of
     // the stream's bytes `32 − 8l .. 40 − 8l` (`spec::root_limbs`).
     for &at in recorded.roots_at.iter().filter(|at| named.contains(at)) {
         roots_at.push(at);
@@ -861,7 +835,7 @@ fn compile_hashing(
                 },
                 Word::Node(id) => match (g.nodes[id as usize], pair_coordinate(&g, id)) {
                     (Node::Const([c0, c1, c2]), _) => CallWord::Const(super::spec::element_word(E::new(c0, c1, c2))),
-                    // π1's paired batch: a pair's coordinate, its challenge the port (univariate docs/pi1.md).
+                    // A paired batch: a pair's coordinate, its challenge the port.
                     (_, Some((z, coordinate))) => {
                         let next = element_nodes.len() as u32;
                         let element = *element_of.entry(z).or_insert_with(|| {
@@ -920,7 +894,7 @@ fn compile_hashing(
             claim_hashes,
         },
         finished,
-        pi1_iv,
+        inner_iv,
         expanded: g,
         map,
         limbs,
@@ -936,14 +910,12 @@ fn compile_hashing(
     (compiled, trace)
 }
 
-/// A node's operands: what it reads (a hash the state before it, a challenge its hash, the ring switch's kernel its
-/// operands).
-fn operands(graph: &Graph, node: Node) -> Vec<u32> {
+/// A node's operands: what it reads (a hash the state before it, a challenge its hash).
+fn operands(node: Node) -> Vec<u32> {
     match node {
         Node::Add(a, b) | Node::Mul(a, b) => vec![a, b],
         Node::Hash(s, _, _) => vec![s],
         Node::Low(h) | Node::Wide(h, _) | Node::Bits(h, _, _) => vec![h],
-        Node::RingWeight(k, _) => graph.kernels[k as usize].clone(),
         Node::Const(_) | Node::Statement(_) | Node::Input { .. } | Node::Seed => vec![],
     }
 }
@@ -956,7 +928,7 @@ pub fn live(graph: &Graph, outputs: impl IntoIterator<Item = u32>) -> Vec<bool> 
         if std::mem::replace(&mut live[id as usize], true) {
             continue;
         }
-        stack.extend(operands(graph, graph.nodes[id as usize]));
+        stack.extend(operands(graph.nodes[id as usize]));
     }
     live
 }

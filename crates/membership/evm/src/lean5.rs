@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The deployed membership contract's recorded graph as Lean data, `formal/Spec/Membership/Data/Graph.lean`
-//! (`Spec.Evm.Graph`, which `Spec.Evm.run` gives its meaning): the graph [`crate::v5z::contract`] compiles for the
+//! The deployed membership contract's recorded graph as Lean data, `formal/LeanPCS/Spec/Membership/Data/Graph.lean`
+//! (`LeanPCS.Spec.Evm.Graph`, which `LeanPCS.Spec.Evm.run` gives its meaning): the graph [`crate::v5z::contract`] compiles for the
 //! membership circuit's index commitment at `2^22` rows, its nodes and words in [`crate::lean_evm`]'s mapping (the one
 //! `lake exe evm-graph-diff` checks against the bytecode on revm), its claims, the seed's prefix (the transcript's name
 //! and the circuit's IV), the resolved claim's lengths and the input's.
@@ -19,7 +19,7 @@ use crate::codegen::{CLAIM_BYTES, Ending};
 use crate::lean_evm::{node, word};
 use crate::v5z::{INPUT_LEN, deployed};
 
-/// A node of [`crate::lean_evm`]'s text as a `Spec.Evm.Node` term.
+/// A node of [`crate::lean_evm`]'s text as a `LeanPCS.Spec.Evm.Node` term.
 fn lean_node(text: &str) -> String {
     let t: Vec<&str> = text.split(' ').collect();
     match t[0] {
@@ -36,7 +36,7 @@ fn lean_node(text: &str) -> String {
     }
 }
 
-/// A word of [`crate::lean_evm`]'s text as a `Spec.Evm.Word` term.
+/// A word of [`crate::lean_evm`]'s text as a `LeanPCS.Spec.Evm.Word` term.
 fn lean_word(text: &str) -> String {
     let (tag, rest) = text.split_at(1);
     match tag {
@@ -60,7 +60,7 @@ pub fn render() -> String {
         .chunks(256)
         .map(|c| c.iter().map(|n| lean_node(&node(n))).collect())
         .collect();
-    let mut out = String::from("module\n\npublic import Spec.Evm.Graph\n\n");
+    let mut out = String::from("module\n\npublic import LeanPCS.Spec.Evm.Graph\n\n");
     out.push_str(&format!(
         "/-!\n# Membership: the deployed contract's graph (generated)\n\nWritten by `crates/membership/evm/src/lean5.rs` \
          (`render`; checked by `graph_lean_is_current`, `UPDATE_LEAN=1`\nrewrites it): the graph \
@@ -71,7 +71,7 @@ pub fn render() -> String {
         recorded.graph.nonzero.len(),
         claims.len()
     ));
-    out.push_str("@[expose] public section\n\nnamespace Spec.Membership.Data\n\nopen Spec.Field Spec.Evm\n\n");
+    out.push_str("@[expose] public section\n\nnamespace LeanPCS.Spec.Membership.Data\n\nopen Spec.Field Spec.Evm\n\n");
     for (i, chunk) in chunks.iter().enumerate() {
         out.push_str(&format!(
             "/-- The graph's nodes `{}` to `{}`. -/\ndef graphNodes{i} : List Node := [\n  {}]\n\n",
@@ -106,7 +106,7 @@ pub fn render() -> String {
         "/-- **The deployed contract's graph**. -/\ndef graph : Graph where\n  nodes := ({}).toArray\n  kernels := #[]\n  \
          zero := []\n  nonzero := [{}]\n  given := (0, 0)\n  claims := [\n    {}]\n  seedPrefix := [{}]\n  seedLen := \
          {CLAIM_BYTES}\n  keyLen := {KEY_BYTES}\n  msgLen := {MSG_BYTES}\n  inputLen := {INPUT_LEN}\n\n\
-         end Spec.Membership.Data\n\nend\n",
+         end LeanPCS.Spec.Membership.Data\n\nend\n",
         all.join(" ++ "),
         nonzero.join(", "),
         claim_terms.join(",\n    "),
@@ -120,7 +120,7 @@ mod tests {
     use super::*;
 
     fn graph_path() -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../formal/Spec/Membership/Data/Graph.lean")
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../formal/LeanPCS/Spec/Membership/Data/Graph.lean")
     }
 
     /// The checked-in Lean graph is the deployed contract's (`UPDATE_LEAN=1` rewrites it).

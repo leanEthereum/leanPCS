@@ -60,8 +60,8 @@ use support::{Audit, Force, deep, xorshift};
 /// D8t's rows.
 const W: usize = 8;
 
-/// The π1 contract IV of these instances: any constant.
-const PI1_IV: Iv = [0x11; STATE_BYTES];
+/// The inner IV of these instances: any constant.
+const INNER_IV: Iv = [0x11; STATE_BYTES];
 
 const LEN_A: usize = 100;
 const LEN_B: usize = 200;
@@ -190,7 +190,7 @@ impl Piop {
         let spec = Spec::of(&circuit);
         assert_eq!(spec.values(), 8 + 1, "8 fold values and σ(t)");
         let setup = Setup::new(&circuit);
-        let iv = prover::iv(&PI1_IV, &circuit.digest(), &setup.root(), circuit.log_n);
+        let iv = prover::iv(&INNER_IV, &circuit.digest(), &setup.root(), circuit.log_n);
         Self {
             circuit,
             spec,
@@ -950,8 +950,8 @@ fn v8_constant_free() {
         "σ''s openings prove σ''s claims"
     );
     assert!(verify_openings(log_n, &reduced2, &roots2, &p.setup.root(), &openings2).is_err());
-    let pi1: Vec<Vec<CallWord>> = Vec::new();
-    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), &PI1_IV, &pi1);
+    let inner: Vec<Vec<CallWord>> = Vec::new();
+    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), &INNER_IV, &inner);
     assert_eq!(inst.iv, p.iv);
     let recorded = record_verifier(&p.spec);
     let data2 = calldata(&contract::claim_of(&statement2), &stream2);
@@ -1150,11 +1150,11 @@ fn v8_setup_constants() {
         "a verifier that drops κ's sum"
     );
     proved.reduced = honest_reduced;
-    let pi1: Vec<Vec<CallWord>> = Vec::new();
-    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), &PI1_IV, &pi1);
+    let inner: Vec<Vec<CallWord>> = Vec::new();
+    let inst = Instance::new(&p.circuit, &p.spec, p.setup.root(), &INNER_IV, &inner);
     // The contract is built for its circuit's verifier only: a spec without the circuit's κ is refused.
     let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        Instance::new(&p.circuit, &blind, p.setup.root(), &PI1_IV, &pi1).iv
+        Instance::new(&p.circuit, &blind, p.setup.root(), &INNER_IV, &inner).iv
     }));
     assert!(refused.is_err(), "an instance of a spec that drops κ");
     let recorded = record_verifier(&p.spec);

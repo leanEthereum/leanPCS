@@ -1,6 +1,5 @@
 // Part of this repository. The recording, compilation, measurement and parity follow
-// crates/leanvm/univariate/src/contract.rs (itself after crates/membership/evm/src/quotient.rs, now v5z.rs). MIT OR
-// Apache-2.0; see AGENTS.md.
+// crates/membership/evm/src/v5z.rs. MIT OR Apache-2.0; see AGENTS.md.
 //! π2's verifier as a contract: [`super::verifier::reduce`] recorded on `leanvm_statement`'s symbol, compiled to
 //! straight-line EVM code (`leanvm_statement::evm::codegen`, `crates/evm_link`): the PIOP contract of a leanPCS proof
 //! frame (`docs/frame.md`), run on revm with `FIELD_MUL` in EIP-8141's pure context, as the mock
@@ -8,11 +7,11 @@
 //!
 //! **Calldata** (no selector: the verifier is the only entry; `docs/frame.md`): what the EIP
 //! draft's `LEANPCS_VERIFIER` passes a PIOP contract, the proof frame's resolved claim `k ‖ m ‖ key ‖ msg` (66 bytes:
-//! `k = 32`, `m = 32`, the key this contract's address then 12 zero bytes, the message π1's public input), then the transcript, the
-//! stream: the hashes `h40("leanPCS-claim", c)` of π1's claims hashed in π2's circuit (40 bytes each), `W`'s commitment
+//! `k = 32`, `m = 32`, the key this contract's address then 12 zero bytes, the message M's public input), then the transcript, the
+//! stream: the hashes `h40("leanPCS-claim", c)` of M's claims hashed in π2's circuit (40 bytes each), `W`'s commitment
 //! (its root), `Q`'s, the values at `t` (the `2^r` fold values, `σ(t)`). The seed hashes the whole
 //! resolved claim before any challenge. The contract **returns the statement** (40 bytes): the EIP draft's
-//! `pcs_statement` of π1's three claims (their hashes as the stream carries them; a claim the circuit does not hash, the
+//! `pcs_statement` of M's three claims (their hashes as the stream carries them; a claim the circuit does not hash, the
 //! compiler's fallback, encoded and hashed by the contract) and π2's three (`verifier::statement`), each a leanPCS
 //! claim (`crates/pcs_claim`'s `lean_pcs`):
 //! `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …, w_{m-1})`, the setup (`σ`, its commitment a constant of the code) at
@@ -41,21 +40,21 @@ use super::circuit::{Circuit, Read};
 use super::verifier::{CLAIM_BYTES, KEY_BYTES, Pi2Stack, Reduced, Spec, reduce, verify};
 use crate::circuit::spec::CallWord;
 
-/// What the contract is built for: the circuit's verifier, its IV, the setup's commitment, and π1's calls. Built by
+/// What the contract is built for: the circuit's verifier, its IV, the setup's commitment, and M's calls. Built by
 /// [`Instance::new`] from the validated circuit, which derives the IV.
 pub struct Instance<'a> {
     pub spec: &'a Spec,
     pub iv: Iv,
     pub setup_root: Hash,
-    pub pi1: &'a [Vec<CallWord>],
+    pub inner: &'a [Vec<CallWord>],
 }
 
 impl<'a> Instance<'a> {
     /// The instance of `circuit`, its verifier `spec` (`Spec::of(circuit)`, which validated it), the setup's commitment
-    /// (of `circuit`'s `σ`, `κ`: `prover::Setup::new(circuit)`'s `root()`), π1's contract IV (the circuit
-    /// compiler's, `Compiled::pi1_iv`, derived from π1's recorded verifier) and π1's calls (the circuit's,
+    /// (of `circuit`'s `σ`, `κ`: `prover::Setup::new(circuit)`'s `root()`), M's IV (the circuit
+    /// compiler's, `Compiled::inner_iv`, M's recording's) and M's calls (the circuit's,
     /// `spec::Circuit::calls`). The IV is `prover::iv` of them.
-    pub fn new(circuit: &Circuit, spec: &'a Spec, setup_root: Hash, pi1_iv: &Iv, pi1: &'a [Vec<CallWord>]) -> Self {
+    pub fn new(circuit: &Circuit, spec: &'a Spec, setup_root: Hash, inner_iv: &Iv, inner: &'a [Vec<CallWord>]) -> Self {
         assert!(
             spec.log_n == circuit.log_n
                 && spec.log_row == circuit.log_row
@@ -67,9 +66,9 @@ impl<'a> Instance<'a> {
         );
         Self {
             spec,
-            iv: super::prover::iv(pi1_iv, &circuit.digest(), &setup_root, circuit.log_n),
+            iv: super::prover::iv(inner_iv, &circuit.digest(), &setup_root, circuit.log_n),
             setup_root,
-            pi1,
+            inner,
         }
     }
 }
@@ -79,7 +78,7 @@ pub struct Recorded {
     pub graph: Graph,
     pub reduced: Reduced<Sym>,
     pub stream_len: usize,
-    /// Where each root starts in the stream: π1's, then `W`'s and `Q`'s.
+    /// Where each root starts in the stream: M's, then `W`'s and `Q`'s.
     pub roots_at: Vec<usize>,
     pub reads: Vec<(&'static str, u32)>,
 }
@@ -119,7 +118,7 @@ fn read_indices(spec: &Spec) -> (Vec<usize>, Vec<usize>) {
     (roots, elements)
 }
 
-/// The claims' fields, in order (π1's the circuit does not hash, then π2's three), for any word type.
+/// The claims' fields, in order (M's the circuit does not hash, then π2's three), for any word type.
 fn claim_words<T: Copy, W: Clone>(
     inst: &Instance,
     reduced: &Reduced<T>,
@@ -140,7 +139,7 @@ fn claim_words<T: Copy, W: Clone>(
         }
     };
     let mut out: Vec<Fields<W>> = inst
-        .pi1
+        .inner
         .iter()
         .map(|c| Fields::from_words(&c.iter().map(word).collect::<Vec<_>>()))
         .collect();
@@ -210,7 +209,7 @@ fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
     }
 }
 
-/// How many of π1's claims hashes the transcript starts with (`Read::Hash`: those π2's circuit computes), which the
+/// How many of M's claims hashes the transcript starts with (`Read::Hash`: those π2's circuit computes), which the
 /// statement hashes first.
 fn given_hashes(spec: &Spec) -> usize {
     let hashes = spec.reads.iter().take_while(|r| **r == Read::Hash).count();
@@ -224,7 +223,7 @@ fn given_hashes(spec: &Spec) -> usize {
 
 /// The PIOP contract of π2's leanPCS proof frame: it reverts unless its input is π2's resolved claim and a transcript
 /// of the stream's length, and returns the statement (40 bytes): the EIP draft's `pcs_statement` of the claim hashes
-/// the transcript starts with (`given_hashes`) and of the claims it encodes ([`calls`]: π1's the circuit does not
+/// the transcript starts with (`given_hashes`) and of the claims it encodes ([`calls`]: M's the circuit does not
 /// hash, then π2's three), each packed from its fields' words and hashed (`evm_link::Item::Statement`).
 pub fn compile_verifier(inst: &Instance, recorded: &Recorded, measure: bool) -> Contract {
     let ending = Ending::Statement {
@@ -309,20 +308,20 @@ pub const AMPLE: u64 = 30_000_000;
 /// The tests' chain: the verifying contract installed at [`PIOP`]. The contract is compiled once per instance (the
 /// last one asked for).
 pub fn chain(inst: &Instance, recorded: &Recorded) -> Chain {
-    // The contract is a function of the instance: its IV (π1's IV, the circuit's digest, the setup), π1's calls and its
+    // The contract is a function of the instance: its IV (M's IV, the circuit's digest, the setup), M's calls and its
     // verifier's fold (its transcript's name).
     static CODE: OnceLock<Mutex<Option<CachedCode>>> = OnceLock::new();
     let code = {
         let mut cache = CODE.get_or_init(Default::default).lock().expect("the cached contract");
         match &*cache {
-            Some((name, iv, pi1, code))
-                if *name == inst.spec.name() && *iv == inst.iv && pi1.as_slice() == inst.pi1 =>
+            Some((name, iv, inner, code))
+                if *name == inst.spec.name() && *iv == inst.iv && inner.as_slice() == inst.inner =>
             {
                 code.clone()
             }
             _ => {
                 let code = Arc::new(compile_verifier(inst, recorded, false).code);
-                *cache = Some((inst.spec.name(), inst.iv, inst.pi1.to_vec(), code.clone()));
+                *cache = Some((inst.spec.name(), inst.iv, inst.inner.to_vec(), code.clone()));
                 code
             }
         }
@@ -354,7 +353,7 @@ pub fn verifies(inst: &Instance, recorded: &Recorded, data: &[u8]) -> bool {
 }
 
 /// Whether the proof frame of `input` whose statement is that of `block` (the claims the block's openings prove, in
-/// order: π1's three, then π2's three; `pcs_claim::lean_pcs::pcs_statement`) is accepted by `LEANPCS_VERIFIER`: the
+/// order: M's three, then π2's three; `pcs_claim::lean_pcs::pcs_statement`) is accepted by `LEANPCS_VERIFIER`: the
 /// block then proves its dependency, the statement, by `block`'s openings (`pcs_claim::lean_pcs::block_proves`, which
 /// the tests check of the openings).
 pub fn accepts(inst: &Instance, recorded: &Recorded, input: &[u8], block: &[PcsClaim]) -> bool {

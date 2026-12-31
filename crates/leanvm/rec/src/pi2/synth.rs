@@ -520,10 +520,10 @@ fn index(types: &[RowType], name: &str) -> usize {
         .unwrap_or_else(|| panic!("row type {name}"))
 }
 
-/// The sinks of π1's public data, the ports of the circuit compiler (`circuit::spec::Source`): the public input,
-/// π1's two roots, its claims' 51 distinct elements (46 coordinates, 5 values), its 13 zero checks: 67 public
-/// terms (docs/recursion.md counted the six row counts too; they are π1's proof, not public). Its regions, in order.
-fn pi1_sinks(types: &[RowType]) -> Vec<Region> {
+/// The sinks of synthetic public data, the ports of the circuit compiler (`circuit::spec::Source`): the public input,
+/// two roots, 51 distinct claim elements (46 coordinates, 5 values), 13 zero checks: 67 public
+/// terms. Its regions, in order.
+fn inner_sinks(types: &[RowType]) -> Vec<Region> {
     let region = |name: &str, blocks: Vec<usize>| Region {
         row_type: index(types, name),
         blocks,
@@ -537,9 +537,9 @@ fn pi1_sinks(types: &[RowType]) -> Vec<Region> {
     ]
 }
 
-/// Fewer elements and zero checks than π1's, and three 4-byte integers (the stream's other read).
+/// Fewer elements and zero checks than [`inner_sinks`], and three 4-byte integers (the stream's other read).
 fn small_sinks(types: &[RowType]) -> Vec<Region> {
-    let mut sinks = pi1_sinks(types);
+    let mut sinks = inner_sinks(types);
     sinks[2].blocks = vec![1, 0];
     sinks[3].blocks = vec![0];
     sinks.push(Region {

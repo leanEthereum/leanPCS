@@ -1,13 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! `LEANVM_TRACE=<dir of one trace> e2e [--repeat N] [--memory full|medium|low] [--low-memory] [--fast] [--once]
+//! `LEANVM_GUEST=<prepared guest> e2e [--repeat N] [--memory full|medium|low] [--low-memory] [--fast] [--once]
 //! [--sequential]`: the recursion
-//! end to end in one process, from a Keccak VM trace to the leanVM proof of its statement: π1-rec4 and π2
+//! end to end in one process, from a prepared guest to the leanVM proof of its statement: U, M and π2
 //! (`leanvm_rec::pipeline`), then the aggregation of the frame's openings (`mobile/aggregate`). `PI2_ROWS=32` for
 //! S32's rows (recursion Fast-Prover/High-Gas), `LEANVM_NUM_THREADS` for the pool.
 //!
 //! The first proof is timed from the process's start, its setups included: what a process that proves once pays.
 //! Both setups are mostly one thread's work (π2's circuit and witness plan; the aggregation guest's compilation), so
-//! they are overlapped: the guest compiles on its own thread from the start, and π1's proof runs while π2's
+//! they are overlapped: the guest compiles on its own thread from the start, and U's and M's proofs run while π2's
 //! per-circuit setup is made (`Pipeline::new_proving`). `--sequential` runs them one after the other, as the two
 //! processes of the benchmarks do (the pipeline, then `aggregate`): the baseline. Then `--repeat` warm proofs
 //! (default 3). The proofs are the same bytes either way (their Keccak-256s are printed); the openings are checked
@@ -22,7 +22,7 @@ use std::time::Instant;
 
 use aggregate::Memory;
 use leanvm_rec::circuit::compile::log_width_from_env;
-use leanvm_rec::pipeline::{Options, Pass, Pipeline};
+use leanvm_rec::pipeline::{CAPACITY, Guest, Options, Pass, Pipeline};
 
 #[global_allocator]
 static ALLOCATOR: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
@@ -66,7 +66,7 @@ fn main() {
             ),
         }
     }
-    let trace = std::env::var_os("LEANVM_TRACE").expect("LEANVM_TRACE: a trace's directory");
+    let file = std::env::var_os("LEANVM_GUEST").expect("LEANVM_GUEST: a prepared guest");
     // The recorder and the compilers recurse deeply.
     let job = move || {
         let threads = pcs_claim::threads_from_env();
@@ -76,14 +76,16 @@ fn main() {
             fast,
             files: false,
         };
-        let dir = std::path::Path::new(&trace);
+        let program = Guest::load(std::path::Path::new(&file)).expect("a prepared guest");
         let rate = aggregate::MIN_LOG_INV_RATE;
         let since = |from: Instant| from.elapsed().as_secs_f64();
 
         // The first proof, cold, with the setups.
         let (pipeline, pass, guest, proved_at) = if sequential {
-            let pipeline = Pipeline::new(dir, options).expect("a trace");
-            let pass = pipeline.prove(false, &|_| {});
+            let pipeline = Pipeline::new(&program.program, CAPACITY, options).expect("the deployment");
+            let pass = pipeline
+                .prove(&program, false, &|_| {})
+                .expect("a run within the capacity");
             let proved_at = since(start);
             let clock = Instant::now();
             aggregate::compile_guest();
@@ -98,7 +100,8 @@ fn main() {
                         since(clock)
                     })
                     .expect("a thread");
-                let (pipeline, pass) = Pipeline::new_proving(dir, options, false, &|_| {}).expect("a trace");
+                let (pipeline, pass) =
+                    Pipeline::new_proving(&program, CAPACITY, options).expect("a run within the capacity");
                 let proved_at = since(start);
                 (pipeline, pass, guest.join().expect("the guest compiles"), proved_at)
             })
@@ -116,6 +119,7 @@ fn main() {
         );
         assert_eq!(pipeline.verify_openings(&pass), Ok(()));
         let prints = pass.proofs().prints();
+        let deployment = pipeline.prints();
         let (t, described, pass_total) = (pipeline.times, pipeline.described.clone(), pass.laps.total);
 
         // The aggregation; with `--once`, the pipeline's tables and pages freed first.
@@ -134,10 +138,10 @@ fn main() {
         println!("{described}");
         println!(
             "COLD mode={} threads={threads} memory={memory:?} fast={fast} once={once} total={cold:.3} \
-             proved_at={proved_at:.3} aggregation_from={ready:.3} aggregation={aggregation:.3} pi1_setup={:.3} \
+             proved_at={proved_at:.3} aggregation_from={ready:.3} aggregation={aggregation:.3} middle_setup={:.3} \
              pi2_setup={:.3} guest={guest:.3} pipeline_pass={pass_total:.3}",
             if sequential { "sequential" } else { "overlapped" },
-            t.loaded + t.pi1,
+            t.middle,
             t.pi2,
         );
         // Outside the timing: the aggregate proof verifies and attests the statement.
@@ -151,7 +155,9 @@ fn main() {
         let (mut proving, mut aggregating, mut both) = (vec![], vec![], vec![]);
         for pipeline in pipeline.iter().flat_map(|p| std::iter::repeat_n(p, repeat)) {
             let clock = Instant::now();
-            let pass = pipeline.prove(false, &|_| {});
+            let pass = pipeline
+                .prove(&program, false, &|_| {})
+                .expect("a run within the capacity");
             let proved = since(clock);
             let proof = aggregate::prove(&[opened(pipeline, &pass)], memory, rate);
             let all = since(clock);
@@ -175,7 +181,7 @@ fn main() {
                 median(&both)
             );
         }
-        for (name, print) in &prints {
+        for (name, print) in deployment.iter().chain(&prints) {
             println!("{name} keccak {print}");
         }
         println!("aggregate proof keccak {aggregate_print} ({} B)", first.bytes().len());

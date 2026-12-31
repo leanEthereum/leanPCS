@@ -5,7 +5,7 @@ name = "leanvm_statement"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "The Keccak VM's statement, Flock's verifier, the transcript's chain and the EVM toolchain, generic over the scalar"
+description = "The field, the transcript's chain and the EVM toolchain of the middle and final verifiers, generic over the scalar"
 
 [lints]
 workspace = true

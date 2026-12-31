@@ -27,6 +27,7 @@
 
 use primitives::field::{F64, F192};
 use quotient::domain::{beta, point};
+use std::thread;
 
 /// Tags are points `ω_j` with `j < 2^TAG_BITS` (the basis `quotient::domain` computes).
 pub const TAG_BITS: usize = quotient::domain::BASIS;
@@ -249,7 +250,7 @@ pub enum Read {
     Root,
     /// A 24-byte element of `E`: one scalar.
     Scalar,
-    /// A 40-byte hash in the stream (one of π1's claims hashed in the circuit, `h40("leanPCS-claim", claim)`,
+    /// A 40-byte hash in the stream (one of M's claims hashed in the circuit, `h40("leanPCS-claim", claim)`,
     /// `spec::Source::ClaimHash`): its five big-endian 64-bit words (`Channel::next_integer(8)` each), five scalars.
     Hash,
 }
@@ -570,10 +571,13 @@ impl Circuit {
             put(&mut bytes, t.tag as u64);
             lin(&mut bytes, &t.value);
         }
-        let sigma: Vec<u8> = self.sigma.iter().flat_map(|s| s.to_le_bytes()).collect();
-        let kappa: Vec<u8> = self.kappa.iter().flat_map(|k| k.0.to_le_bytes()).collect();
-        bytes.extend_from_slice(&primitives::hash::hash(&sigma));
-        bytes.extend_from_slice(&primitives::hash::hash(&kappa));
+        let [sigma, kappa] = thread::scope(|scope| {
+            let sigma = scope.spawn(|| primitives::hash::hash(primitives::cast_slice(&self.sigma)));
+            let kappa = primitives::hash::hash(primitives::cast_slice(&self.kappa));
+            [sigma.join().expect("no panic"), kappa]
+        });
+        bytes.extend_from_slice(&sigma);
+        bytes.extend_from_slice(&kappa);
         primitives::hash::hash(&bytes)
     }
 }

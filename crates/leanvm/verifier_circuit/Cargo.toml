@@ -1,0 +1,27 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "leanvm_verifier_circuit"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The verifier of leanVM as a fixed circuit of the middle proof, and its witness from a leanVM proof"
+
+[lints]
+workspace = true
+
+[dependencies]
+leanvm_middle.workspace = true
+leanvm_statement.workspace = true
+keccak256.workspace = true
+leanvm_verifier.workspace = true
+
+[dev-dependencies]
+rand.workspace = true
+# The stock leanVM prover and the compiler of its guests, for the proofs of the tests.
+isa.workspace = true
+lean_vm_core.workspace = true
+primitives.workspace = true
+zkdsl_compiler.workspace = true
+# The stock prover's PCS, for openings alone.
+fiat_shamir_prover.workspace = true
+pcs.workspace = true

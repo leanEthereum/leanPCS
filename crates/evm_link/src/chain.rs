@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The Fiat–Shamir chain every PIOP of this repository runs (π1's, π2's, membership's): one implementation, on bytes.
+//! The Fiat–Shamir chain every PIOP of this repository runs (M's, π2's, membership's): one implementation, on bytes.
 //!
 //! **The chain's hash** ([`chain_rate`]) is SHAKE256's sponge (Keccak-f\[1600\], rate 136, capacity 512) with its own
 //! domain byte [`CHAIN_DOMAIN`] in place of SHAKE's `0x1F`: the byte XORed right after the message, `0x80` in the

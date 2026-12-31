@@ -4,18 +4,17 @@
 #
 # 1. Zero-knowledge SHAKE256-320 Merkle membership (v5g, docs/membership.md): the prover's time, then the
 #    contract's gas.
-# 2. leanVM by recursion, at XMSS leanXMSS signatures (default 8): the prover's time from leanVM's execution trace to
-#    the recursive proof and its openings, then the contract's gas, in two variants of π2's circuit: recursion
-#    Slow-Prover/Low-Gas in D8t's rows of 8 and recursion Fast-Prover/High-Gas in S32's rows of 32 with the block
-#    fold (docs/recursion.md).
-#    The trace is written once, by leanVM at commit 9d50c92a3 (the Keccak VM) patched by
-#    crates/leanvm/univariate/src/prover/dump_keccak/apply.sh, and kept in $BENCH_DIR. The gas is measured on the
-#    committed π1 proof at XMSS signatures (crates/leanvm/univariate/tests/vectors/keccak<XMSS>_rec4.txt).
+# 2. leanVM by recursion, at XMSS leanXMSS signatures (default 8): the prover's time from the guest's program and
+#    witness to the recursive proof and its openings (U by the stock prover, the middle proof M, π2), then the
+#    contract's gas, in two variants of π2's circuit: recursion Slow-Prover/Low-Gas in D8t's rows of 8 and recursion
+#    Fast-Prover/High-Gas in S32's rows of 32 with the block fold (docs/recursion.md).
+#    The guest is prepared once, from leanVM at commit 9d50c92a3 (its frontend and signatures,
+#    mobile/e2e/stock-guest), and kept in $BENCH_DIR.
 # 3. ML-DSA-87 signature verification (FIPS 204) as a circuit proven by v5p, membership's protocol without zero
 #    knowledge (docs/mldsa.md): the prover's time on OpenSSL's signature, then the contract's gas.
 #
 # Then each benchmark's leanPCS statement is exported with the openings of its claims (mobile/aggregate's
-# statement files: membership's and ML-DSA-87's from proofs of their own, the recursion's from the same trace) and
+# statement files: membership's and ML-DSA-87's from proofs of their own, the recursion's from the same guest) and
 # every opening of a statement is proven in one leanVM proof (`aggregate`, leanVM's aggregation, its default memory
 # mode).
 #
@@ -26,7 +25,7 @@
 #
 # It prints only the measured times and that table; every command's output goes to $BENCH_DIR/logs.
 #
-# BENCH_DIR (default target/bench) keeps leanVM's tree, the trace and the runs' logs; LEANVM_REPO is where leanVM is
+# BENCH_DIR (default target/bench) keeps leanVM's tree, the guest and the runs' logs; LEANVM_REPO is where leanVM is
 # fetched from; RUSTFLAGS defaults to -C target-cpu=native. REPEAT (default 1) runs the four provers that many times,
 # interleaved (membership, recursion Slow-Prover/Low-Gas, recursion Fast-Prover/High-Gas, ML-DSA-87, membership, ...),
 # then the four aggregations, interleaved the same way, and reports their medians; each recursion run is itself the
@@ -34,8 +33,9 @@
 # proofs after a cold one, on LEANVM_NUM_THREADS threads (default 8). BENCH_PIN prefixes the timed commands only (the
 # builds and the exports run unpinned).
 #
-# AGENTS.md's figures ("Numbers") and the EIP draft's prover table are the Apple M4 Max's, medians of three
-# interleaved runs on 8 threads, and the phones' (docs/mobile/PHONES.md):
+# AGENTS.md's figures ("Numbers") and the EIP draft's prover table are the Apple M4 Max's (membership, ML-DSA-87) and
+# the Intel Core i9-13900K's (the recursion), medians of three interleaved runs on 8 threads, and the phones'
+# (docs/mobile/PHONES.md). The guest's preparation uses flock(1) and GNU sed, so the script runs on Linux:
 #   LEANVM_NUM_THREADS=8 REPEAT=3 sh bench.sh
 set -eu
 
@@ -45,7 +45,6 @@ repo=${LEANVM_REPO:-https://github.com/leanEthereum/leanVM}
 commit=9d50c92a34aabb4df6b0c4502f056e1f07b26bab
 repeat=${REPEAT:-1}
 xmss=${XMSS:-8}
-vector=keccak${xmss}_rec4
 pin=${BENCH_PIN:-}
 threads=${LEANVM_NUM_THREADS:-8}
 export RUSTFLAGS="${RUSTFLAGS:--C target-cpu=native}"
@@ -57,24 +56,23 @@ mkdir -p "$logs" "$statements"
 # Runs a command with its output in a log file (`quiet <log> <command>`); on failure, says where to look.
 quiet() { log=$1; shift; "$@" > "$log" 2>&1 || { echo "bench.sh: failed; see $log" >&2; exit 1; }; }
 rm -f "$logs"/membership.* "$logs"/pipeline-* "$logs"/mldsa.* "$logs"/aggregate-*
-[ -f "$root/crates/leanvm/univariate/tests/vectors/$vector.txt" ] || {
-    echo "bench.sh: no committed π1 proof at $xmss signatures ($vector.txt) for the gas" >&2
-    exit 1
-}
 
-echo "== leanVM: execution trace of $xmss signatures"
-trace=$work/traces/xmss$xmss
-if [ ! -f "$trace/meta.txt" ]; then
-    tree=$work/leanvm-9d50c92a3
-    if [ ! -d "$tree" ]; then
+echo "== leanVM: the guest of $xmss signatures"
+guest=$work/guests/xmss$xmss.guest
+if [ ! -f "$guest" ]; then
+    if [ ! -d "$work/leanvm.git" ]; then
         git init -q "$work/leanvm.git"
         git -C "$work/leanvm.git" fetch -q --depth 1 "$repo" "$commit"
-        mkdir -p "$tree"
-        git -C "$work/leanvm.git" archive "$commit" | tar -x -C "$tree"
-        quiet "$logs/apply" sh "$root/crates/leanvm/univariate/src/prover/dump_keccak/apply.sh" "$tree"
     fi
-    (cd "$tree" && quiet "$logs/trace" env LEANVM_TRACE_DUMP="$trace" cargo leanvm aggregate --xmss "$xmss" \
-        --log-inv-rate 1)
+    quiet "$logs/prepare" sh "$root/mobile/e2e/stock-guest/prepare.sh" "$work/leanvm.git"
+    quiet "$logs/build-guest" cargo build --release --locked --manifest-path "$root/mobile/e2e/stock-guest/Cargo.toml" \
+        --target-dir "$target" --bin guest
+    mkdir -p "$work/guests"
+    prepared=$(mktemp "$guest.XXXXXX")
+    # The stock rate is 1/4 at 8 signatures, where it halves M's two large tables, and 1/2 otherwise.
+    if [ "$xmss" = 8 ]; then log_inv_rate=2; else log_inv_rate=1; fi
+    quiet "$logs/guest" "$target/release/guest" "$xmss" "$log_inv_rate" "$prepared"
+    mv "$prepared" "$guest"
 fi
 
 echo "== Building"
@@ -95,7 +93,7 @@ while [ "$run" -le "$repeat" ]; do
     quiet "$logs/membership.$run" $pin cargo bench --locked -p quotient --bench membership
     awk -F: '/^prover total/ { printf "membership %.3f s\n", $2 }' "$logs/membership.$run"
     for rows in 8 32; do
-        quiet "$logs/pipeline-$rows.$run" env LEANVM_TRACE="$trace" PI2_ROWS=$rows PIPELINE_REPEAT=5 $pin \
+        quiet "$logs/pipeline-$rows.$run" env LEANVM_GUEST="$guest" PI2_ROWS=$rows PIPELINE_REPEAT=5 $pin \
             cargo test --release --locked -p leanvm_rec --test pipeline -- --ignored --nocapture
         awk -v l="$(variant $rows)" '$2 == "s" && $3 == "total" { printf "recursion %s  %.3f s\n", l, $1 }' \
             "$logs/pipeline-$rows.$run"
@@ -108,7 +106,7 @@ done
 echo "== Statements and their openings"
 quiet "$logs/statement-membership" "$target/release/examples/membership_statement" "$statements/membership.pcs"
 for rows in 8 32; do
-    quiet "$logs/statement-$rows" env LEANVM_TRACE="$trace" PI2_ROWS=$rows \
+    quiet "$logs/statement-$rows" env LEANVM_GUEST="$guest" PI2_ROWS=$rows \
         "$target/release/examples/recursion_statement" "$statements/recursion-$rows.pcs"
 done
 quiet "$logs/statement-mldsa" "$target/release/examples/mldsa_statement" "$statements/mldsa.pcs"
@@ -136,8 +134,9 @@ echo "== Gas"
 quiet "$logs/membership-gas" cargo test --release --locked -p evm -- --ignored --nocapture --exact \
     v5z::tests::gas_report
 for rows in 8 32; do
-    quiet "$logs/leanvm-gas-$rows" env PI2_ROWS=$rows PI2_VECTOR=$vector cargo test --release --locked -p leanvm_rec \
-        --test pi2_real -- --ignored --nocapture --test-threads 1 --exact real_end_to_end
+    if [ "$rows" = 8 ]; then chain=chain_d8t; else chain=chain_s32; fi
+    quiet "$logs/leanvm-gas-$rows" env LEANVM_GUEST="$guest" cargo test --release --locked -p leanvm_rec --test middle \
+        -- --ignored --nocapture --test-threads 1 --exact "$chain"
 done
 quiet "$logs/mldsa-gas" cargo test --release --locked -p mldsa_circuit --test gas -- --ignored --nocapture
 

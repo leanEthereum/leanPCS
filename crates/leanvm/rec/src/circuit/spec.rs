@@ -37,8 +37,8 @@
 //! **The selectors.** A (block, role) pair whose formula is not `Forward` is one indicator `I_(b,k)` for the PIOP
 //! ([`Circuit::pairs`]): `P = w + Σ_(b,k) I_(b,k)·(F_(b,k) − w) + κ`.
 //!
-//! **The public side.** [`PublicInputs`] are `π1`'s statement (32 bytes), its commitments' roots and its claims'
-//! distinct elements. Each port's [`Source`] says which; [`Circuit::calls`] rebuilds `π1`'s claims from
+//! **The public side.** [`PublicInputs`] are M's statement (32 bytes), its commitments' roots and its claims'
+//! distinct elements. Each port's [`Source`] says which; [`Circuit::calls`] rebuilds M's claims from
 //! them, as `π2`'s contract does (32-byte words).
 
 use leanvm_statement::field::{E, K};
@@ -157,11 +157,11 @@ pub enum Source {
     Root(u32),
     /// Element `i`: its limbs `c0, c1, c2`.
     Element(u32),
-    /// The hash `h40("leanPCS-claim", claim)` of the `i`-th of `π1`'s claims [`Circuit::hashed`] (its leanPCS encoding,
+    /// The hash `h40("leanPCS-claim", claim)` of the `i`-th of M's claims [`Circuit::hashed`] (its leanPCS encoding,
     /// the EIP draft's claim hash; `docs/frame.md`): its five big-endian words, bytes `8l..8l+8`
     /// limb `l` ([`payload_limbs`]).
     ClaimHash(u32),
-    /// A check of `π1`'s verifier: three zero limbs.
+    /// A check of M's verifier: three zero limbs.
     Zero,
     /// Padding of the zero checks to a power of two: three zero limbs of constants, checking nothing. The zero ports and
     /// these are the first ports, so their outside tags `N … N + 2^k` are an aligned coset, whose public sum π2v1's
@@ -188,7 +188,7 @@ pub struct Port {
     pub source: Source,
 }
 
-/// A 32-byte word of one of `π1`'s claims.
+/// A 32-byte word of one of M's claims.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CallWord {
     Const([u8; 32]),
@@ -198,8 +198,8 @@ pub enum CallWord {
     RootTail(u32),
     /// An element, as `machine::element_word`: `c2, c1, c0` big-endian in bytes `8..32`.
     Element(u32),
-    /// Coordinate `coordinate` of `transcript::pair_point` of element `element` (π1's paired batch,
-    /// univariate `docs/pi1.md`: a pair's challenge `z` is the port, its two coordinates `y_0(z) = z + β_1 y_1(z)`,
+    /// Coordinate `coordinate` of `transcript::pair_point` of element `element` (a paired batch,
+    /// a pair's challenge `z` is the port, its two coordinates `y_0(z) = z + β_1 y_1(z)`,
     /// `y_1(z) = z² + z` words of the calls), as an element's word.
     Pair {
         element: u32,
@@ -215,13 +215,13 @@ fn pair_word(z: E, k: u8) -> [u8; 32] {
 /// `π2`'s public inputs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublicInputs {
-    /// `π1`'s public input.
+    /// M's public input.
     pub statement: [u8; 32],
-    /// `π1`'s commitments' roots, in stream order (`C1`, `C2`).
+    /// M's commitments' roots, in stream order (`C1`, `C2`).
     pub roots: Vec<[u8; ROOT_BYTES]>,
-    /// `π1`'s claims' distinct elements (coordinates, values), in first appearance in the calls.
+    /// M's claims' distinct elements (coordinates, values), in first appearance in the calls.
     pub elements: Vec<E>,
-    /// The hashes `h40("leanPCS-claim", claim)` (40 bytes each) of `π1`'s claims hashed in the circuit
+    /// The hashes `h40("leanPCS-claim", claim)` (40 bytes each) of M's claims hashed in the circuit
     /// ([`Circuit::hashed`], in order): what π2's transcript carries and its statement hashes.
     pub claim_hashes: Vec<[u8; PAYLOAD_BYTES]>,
 }
@@ -286,9 +286,9 @@ pub struct Circuit {
     pub kappa: Vec<(u32, K)>,
     /// Port `J`'s outside tag is `N + J`. In block order: block by block, row by row, role by role.
     pub ports: Vec<Port>,
-    /// `π1`'s claims the contract encodes, in call order (those not [`Circuit::hashed`]).
+    /// M's claims the contract encodes, in call order (those not [`Circuit::hashed`]).
     pub calls: Vec<Vec<CallWord>>,
-    /// `π1`'s claims (their indices among all of them, increasing) whose hashes `h40("leanPCS-claim", claim)` the
+    /// M's claims (their indices among all of them, increasing) whose hashes `h40("leanPCS-claim", claim)` the
     /// circuit computes, the public words of the [`Source::ClaimHash`] ports (five limbs each, in this order): π2's
     /// transcript carries them and its verifier hashes them into the statement, instead of encoding the claims
     /// (`docs/frame.md`; `docs/recursion.md`). As many of `compile::hashed_claims` as fit,
@@ -400,7 +400,7 @@ impl Circuit {
             .collect()
     }
 
-    /// `π1`'s claims from the public inputs.
+    /// M's claims from the public inputs.
     pub fn call_inputs(&self, public: &PublicInputs) -> Vec<Vec<u8>> {
         self.calls
             .iter()
