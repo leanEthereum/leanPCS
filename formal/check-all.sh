@@ -9,7 +9,8 @@
 #
 # `statement` runs `tools/lint.sh`, then builds `Spec` and `Security`, each in its own directory with its own manifest.
 # `proofs` builds every package from `Proofs/all`.
-# `vectors` writes the Rust's vectors with cargo, then runs the runners of README.md ("Run") that need no trace.
+# `vectors` writes the Rust's vectors with cargo, then runs the runners of README.md ("Differential runners") that
+# need no trace.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 tmp=$(mktemp -d)

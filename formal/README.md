@@ -263,6 +263,11 @@ module is rebuilt when the public part of one it imports changes: an edit to a c
 new statement in a low module (`Base.Facts`) rebuilds the 649 modules above it, about 2 min (110 s). Build from
 `Proofs/all` only: Lake reads `packagesDir` of the root package alone.
 
+**What CI runs.** `./check-all.sh` (from `formal/`) runs what `.github/workflows/lean.yml` runs on every pull request
+and push to main: `statement` (`tools/lint.sh`, then `Spec` and `Security` each built alone), `proofs` (the list
+above, from `Proofs/all`) and `vectors` (the Rust's vectors written by cargo, then the runners of "Differential
+runners" that need no trace); `./check-all.sh statement proofs vectors` is all three.
+
 **Working from a prepared tree.** A tree where the commands above ran once serves as a seed for others on the same
 machine: copy its `formal/.packages` by hard links (`cp -al`), and its packages' `.lake/build` directories
 (`Spec/.lake`, `Security/.lake`, `Proofs/*/.lake`) by a real copy (`cp -a`, not `-l`: Lake rewrites
