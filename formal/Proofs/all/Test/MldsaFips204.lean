@@ -1,8 +1,10 @@
 module
 
 public import Spec.Mldsa.Fips204
+public import Fast.Keccak
 public import Test.Hex
 public import Test.Common
+import Fast.Copy
 
 /-!
 # The differential test of ML-DSA-87's verification (FIPS 204) against the Rust
@@ -27,7 +29,16 @@ and checks `Spec.Mldsa.Fips204` against them:
   inverse, SampleInBall, Decompose and UseHint, w1Encode, on pseudo-random inputs.
 
 It prints the counts of each kind and fails if any disagrees or if a kind has no case.
+
+`Spec.Mldsa.Fips204`'s definitions that reach Keccak-f[1600] (its SHAKE128 and SHAKE256) are copied here, after
+`Fast/Keccak.lean`, so that the runner computes them with the proved fast permutation (`Fast/Copy.lean`).
 -/
+
+@[expose] public section
+
+fast_copy_modules_complete Spec.Mldsa.Fips204
+
+end
 
 open Spec Spec.Mldsa.Fips204
 

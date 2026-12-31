@@ -361,8 +361,9 @@ result is below the table.
 | `lake exe pi1-setup-check TRACE` | π1's setup commitments computed in Lean from the program of leanVM's trace (`Spec.Pi1.setupWords`, leanPCS's prover) = `setupReference` and `setupBench8`, the program in scope (`decide` of `Security.Contracts.Pi1SetupsHold`, the hypothesis `pi1Setups`) | leanVM's execution trace (`bytecode.bin`, `meta.txt`), written by `bench.sh` (`LEANVM_TRACE_DUMP`), at 8 or 128 signatures |
 
 **Compiled with the fast forms.** The statement is compiled as written: `K`'s product bit by bit, the Keccak round as
-loops, the prover's maps one entry at a time. Every runner imports a module of `Test/Fast/` that compiles the
-statement's definitions again (`fast_copy_modules`, `Proofs/fast/Fast/Copy.lean`): each copy has the definition's value,
+loops, the prover's maps one entry at a time. Every runner compiles the statement's definitions again
+(`fast_copy_modules`, `Proofs/fast/Fast/Copy.lean`), in a module of `Test/Fast/` it imports or, for
+`mldsa-fips204-diff` (FIPS 204's SHAKE on `Fast/Keccak.lean`), in its own: each copy has the definition's value,
 the kernel checks the equation, and a `@[csimp]` lemma compiles the definition as the copy. Under them, proved forms:
 `K`'s product by integer products of words with holes, three by Karatsuba on halves (`Test/Fast/KMul.lean`, against the
 statement's loop on naturals with `xor` for the sum: a product of words with holes holds, at its class's bits, the
@@ -380,15 +381,16 @@ rounds from blocks of 64 entries (`Test/Fast/Whir.lean`: an entry of the batched
 the kernel of the first `n − 6` coordinates continued by the last six, the products in the statement's order), so no
 table of `2^n` elements of `E` is made, and the first level's query table is computed entry by entry. Nothing is trusted
 beyond the compiler; no `@[extern]`, `implemented_by` or `native_decide`. `tools/fast_check.py` reads the build's C and
-checks that no runner reaches the statement's slow definitions. These proofs use no Mathlib, and the checks
-`pi2-witness-check` and `eip-check-wiring` evaluate are defined apart from their proofs (`Pi2.Eval`,
-`Membership.Completeness.Wiring`; `membership-differential`'s witness decoding, `Membership.F0.Circ.Defs`), so a runner
-compiles only `Spec`, `Proofs/fast`, `Test/`, those modules and, for `membership-data-check`, `pi1-setup-check` and
-`pi2-setup-check`, `Security.Contracts` with what it imports (`Security` imports no Mathlib; `Test/Fast/Contracts.lean`
-copies it with the fast forms): no other proof module and no Mathlib. The statement's costly constants (membership's
-deployed index, its words and its circuit's padded wiring, π2's four deployed circuits with their `σ`) are functions of
-`()`: a compiled constant is evaluated, by the statement's code, when a program that imports it starts. The runners
-compute them with the fast copies, once, when first used.
+checks that no runner's `main` reaches the statement's slow definitions (from `formal/`,
+`python3 -I tools/fast_check.py . Proofs/all/.lake/build/ir/Test/*.c`: `0 slow leaves reached` for each runner).
+These proofs use no Mathlib, and the checks `pi2-witness-check` and `eip-check-wiring` evaluate are defined apart from
+their proofs (`Pi2.Eval`, `Membership.Completeness.Wiring`; `membership-differential`'s witness decoding,
+`Membership.F0.Circ.Defs`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/`, those modules and, for
+`membership-data-check`, `pi1-setup-check` and `pi2-setup-check`, `Security.Contracts` with what it imports (`Security`
+imports no Mathlib; `Test/Fast/Contracts.lean` copies it with the fast forms): no other proof module and no Mathlib. The
+statement's costly constants (membership's deployed index, its words and its circuit's padded wiring, π2's four deployed
+circuits with their `σ`) are functions of `()`: a compiled constant is evaluated, by the statement's code, when a
+program that imports it starts. The runners compute them with the fast copies, once, when first used.
 
 **Results** (the commit's build; the Rust's vectors written by `--locked` builds; on an AMD EPYC 9355P, 32 cores, at
 most two runners at a time; the time to start (until `main`), the wall time and the peak memory):
