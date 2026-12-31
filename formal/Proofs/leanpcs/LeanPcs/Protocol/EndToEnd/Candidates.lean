@@ -15,13 +15,15 @@ public import Spec.Prover.Script
 /-!
 # The candidates of a commitment
 
-The deployed commitment (`verify_execution` step 2 and `verify_whir` level 0,
-`crates/verifier/src/lib.rs` and `whir.rs`) is a Merkle
-root of a word of `2^(μ − 6 + R)` columns, each a leaf of `64` words of `K`: lane `u` of column
-`v` is word `u` of leaf `v` (`laneOf`). Lane `u` of an honest word is the encoding (`enc`, the
-novel-basis Reed-Solomon code) of the stack's block `u`: the `2^(μ−6)` consecutive cells at offset
-`u · 2^(μ−6)`, so that the stack's coordinates are the message's `μ − 6` low bits and the lane's
-six high bits (`blockOf`, Annex B "Optimizations", `f(u, x) = q(x, u)`).
+leanPCS's commitment (the root `Spec.LeanPcs.verifyFoldsWith` reads, opened at `verify_whir`'s
+level 0, `crates/verifier/src/whir.rs`) is a Merkle root of a word of `2^(μ − 6 + R)` columns, each
+a leaf of `Shape.lanes = 64` words of `K`, every lane committed: lane `u` of column `v` is word `u`
+of leaf `v` (`laneOf`). (The stock verifier's root, `verify_execution` step 2, has leaves of the
+`lanes` words of the stack's committed lanes, `64` for a full stack.) Lane `u` of an honest word is
+the encoding (`enc`, the novel-basis Reed-Solomon code) of the stack's block `u`: the `2^(μ−6)`
+consecutive cells at offset `u · 2^(μ−6)`, so that the stack's coordinates are the message's
+`μ − 6` low bits and the lane's six high bits (`blockOf`, Annex B "Optimizations",
+`f(u, x) = q(x, u)`).
 
 `Agrees μ R W q S` says the encoding of the stack `q` agrees with the word `W` on every lane at
 every column of `S`. `Candidates μ R A W` are the stacks whose encoding agrees with `W` on at
