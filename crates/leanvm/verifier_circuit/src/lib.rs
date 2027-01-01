@@ -190,9 +190,13 @@ impl Range {
             .map(|value| (value.c1 == 0 && value.c2 == 0).then_some(value.c0))
             .collect();
         let words = words?;
+        let rows = &words[1..1 + N_TABLES];
+        if !rows.iter().all(|&rows| rows <= 1 << MAX_TABLE_LOG) {
+            return None;
+        }
         let class = Shape {
             log_memory: words[0],
-            table_log_heights: table_log_heights(&words[1..1 + N_TABLES]),
+            table_log_heights: table_log_heights(rows),
             log_inv_rate: words[1 + N_TABLES],
         };
         let admitted = class
@@ -458,13 +462,21 @@ mod guest;
 
 #[cfg(test)]
 mod tests {
-    use leanvm_verifier::layout::{N_TABLES, OP_KECCAK, TABLE_LOG_FLOORS, table_log_heights};
-    use leanvm_verifier::{E, MIN_STACKED_LOG};
+    use leanvm_verifier::layout::{MAX_TABLE_LOG, N_TABLES, OP_KECCAK, TABLE_LOG_FLOORS, table_log_heights};
+    use leanvm_verifier::{E, MIN_STACKED_LOG, VerifierError};
 
     use crate::builder::{Val, Word, record};
     use crate::class::OneHot;
     use crate::transcript::Transcript;
-    use crate::{Range, guest, read_announced, row_count};
+    use crate::{Range, build, circuit, guest, read_announced, row_count, witness};
+
+    /// The announced memory log, row counts and inverse rate as proof bytes.
+    fn announcement(log_memory: u64, rows: impl IntoIterator<Item = u64>, log_inv_rate: u64) -> Vec<u8> {
+        (([log_memory].into_iter()).chain(rows).chain([log_inv_rate]))
+            .flat_map(|word| [word, 0, 0])
+            .flat_map(u64::to_le_bytes)
+            .collect()
+    }
 
     /// The announced sizes of a class pass the front exactly when the stock verifier admits the class with a stack log
     /// within the capacity: at the floors (stack log 16), with one table at its largest height (the capacity), and with
@@ -487,21 +499,51 @@ mod tests {
             assert!(range.has(&class));
             assert_eq!(class.layout(bytecode).unwrap().stack_log, stack_log);
             let rows = class.table_log_heights.iter().map(|&height| 1 << height);
-            let words: Vec<u64> = [class.log_memory]
-                .into_iter()
-                .chain(rows)
-                .chain([class.log_inv_rate])
-                .collect();
-            let bytes: Vec<u8> = words
-                .iter()
-                .flat_map(|&word| [word, 0, 0])
-                .flat_map(u64::to_le_bytes)
-                .collect();
+            let bytes = announcement(class.log_memory, rows, class.log_inv_rate);
             let ((), circuit, witness) = record(|| {
                 let mut transcript = Transcript::new(&bytes, [0; 32], [Word::constant(0); 4]);
                 read_announced(&mut transcript, &layout, &range);
             });
             assert_eq!(circuit.check(&witness, &[]).is_ok(), stack_log <= capacity, "{class:?}");
+        }
+    }
+
+    /// The largest row count of a range passes, and each count above it, up to `u64::MAX`, is an error of `build` and
+    /// `witness`.
+    #[test]
+    fn row_counts_above_the_range_are_errors() {
+        let bytecode = guest::program().bytecode();
+        let range = Range::capacity(bytecode, 18).unwrap();
+        let layout = range.layout(bytecode).unwrap();
+        let (_, cells) = circuit(bytecode, &range).unwrap();
+        let largest = 1 << range.high.table_log_heights[0];
+        for count in [
+            largest,
+            largest + 1,
+            (1 << MAX_TABLE_LOG) + 1,
+            1 << 63,
+            (1 << 63) + 1,
+            u64::MAX,
+        ] {
+            let mut rows: Vec<u64> = range.low.table_log_heights.iter().map(|&height| 1 << height).collect();
+            rows[0] = count;
+            let bytes = announcement(range.low.log_memory, rows, range.low.log_inv_rate);
+            let (read, recorded, values) = record(|| {
+                let mut transcript = Transcript::new(&bytes, [0; 32], [Word::constant(0); 4]);
+                read_announced(&mut transcript, &layout, &range);
+                transcript.finish()
+            });
+            let passes = read.is_ok() && recorded.check(&values, &[]).is_ok();
+            assert_eq!(passes, count == largest, "{count}");
+            if count > largest {
+                let error = Some(VerifierError::AnnouncedTableSizes);
+                assert_eq!(build(bytecode, &range, &[0; 32], &bytes).err(), error, "{count}");
+                assert_eq!(
+                    witness(bytecode, &range, &[0; 32], &bytes, &cells).err(),
+                    error,
+                    "{count}"
+                );
+            }
         }
     }
 
