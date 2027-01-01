@@ -384,6 +384,12 @@ pub fn raw_terminal<S: Scalar>(packs: Packs, u: S, v: S, factors: &[S], r: &[S])
     let mut eq_lane = eq_kernel(lane);
     let outside = extend(S::one(), empty);
     eq_lane.iter_mut().for_each(|x| *x *= outside);
+    // `eq` of the lane coordinates from `m` on at the aligned run of `2^m` lanes from `a`.
+    let high = |a: usize, m: usize| {
+        (m..6).fold(outside, |e, i| {
+            e * if a >> i & 1 == 1 { lane[i] } else { S::one() + lane[i] }
+        })
+    };
 
     let mut raw = S::zero();
     let mut embedding = RMFE_EMBED.map(|e| K(e as u64));
@@ -393,12 +399,19 @@ pub fn raw_terminal<S: Scalar>(packs: Packs, u: S, v: S, factors: &[S], r: &[S])
         let lanes = &steps.lanes;
         let (moment_z, moment_shifted) = raw_moments(steps.bit());
         let calls = S::sum((0..PACK).map(|i| eq_call[i] * S::constant(E::from(embedding[i]))));
-        let (mut input, mut input_shifted, mut output) = (S::zero(), S::zero(), S::zero());
+        // `Σ_l eq(r, l) v^(l - base)` over aligned runs `[a, a + 2^m)`, each a moment of `v`.
+        let runs = |runs: &[(usize, usize)], base: usize| {
+            S::sum(
+                runs.iter()
+                    .map(|&(a, m)| high(a, m) * lanes[a - base] * moment(&lane[..m], v)),
+            )
+        };
+        let (mut input, mut input_shifted) = (runs(&[(0, 4), (16, 3), (24, 0)], 0), S::zero());
+        let output = runs(&[(25, 0), (26, 1), (28, 2), (32, 4), (48, 1)], LANES);
         for x in 0..5 {
             let row_sum = S::sum((0..5).map(|y| eq_lane[x + 5 * y]));
-            input += S::sum((0..5).map(|y| eq_lane[x + 5 * y] * lanes[x + 5 * y])) + row_sum * steps.column(x + 1);
+            input += row_sum * steps.column(x + 1);
             input_shifted += row_sum * steps.column(x + 4);
-            output += S::sum((0..5).map(|y| eq_lane[LANES + x + 5 * y] * lanes[x + 5 * y]));
         }
         raw += factor
             * moment(raw_pack, u)
