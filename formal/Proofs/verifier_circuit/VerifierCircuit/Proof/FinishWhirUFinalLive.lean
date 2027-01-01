@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishWhirUClassesReach
 public import VerifierCircuit.Proof.FinishDescriptorClasses
-import all VerifierCircuit.Proof.FinishLive
+import VerifierCircuit.Proof.FinishLive
 
 /-! # Words that reach a kept copy class
 

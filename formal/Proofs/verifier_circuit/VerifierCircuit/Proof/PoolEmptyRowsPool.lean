@@ -157,7 +157,7 @@ theorem entryHints_leaves {xs : List ℕ} {f : ℕ → Spec.Verifier.Compile.Ope
   have sub : (T.leaves .field).Subperm ((es.map (entryHint L.lane)).map hintClaim) := by
     refine List.Nodup.subperm ?_ fun c hc => ?_
     · refine List.Nodup.map_on (fun a ha b hb e => ?_) (distinctPositions_pairwise _).nodup
-      exact ofBits_inj (small a (positions ▸ mem_distinctPositions.mp ha))
+      exact LeafClaims.ofBits_inj (small a (positions ▸ mem_distinctPositions.mp ha))
         (small b (positions ▸ mem_distinctPositions.mp hb)) (congrArg HashPool.Claim.index e)
     · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hc
       obtain ⟨e, hes, live, rfl⟩ := first q (positions ▸ mem_distinctPositions.mp hq)

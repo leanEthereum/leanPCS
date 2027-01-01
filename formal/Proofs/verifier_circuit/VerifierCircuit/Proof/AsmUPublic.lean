@@ -5,7 +5,6 @@ public import VerifierCircuit.Proof.ComposePinsFrontRead
 public import VerifierCircuit.Proof.SizesUAnnouncedReplay
 public import VerifierCircuit.Proof.WalkStackBounds
 public import VerifierCircuit.Proof.RingSwitchU
-import all VerifierCircuit.Proof.RingSwitchU
 
 /-! # Public facts of the recording for the assembly
 
@@ -34,11 +33,6 @@ theorem seed_growth (u : Bytes) (iv : Digest256) (ws : Digest) : PortsKept (Tran
   unfold Transcript.new Sponge.new; repeat port_step
 
 end
-
-/-- The ring weight reads only the first `r.length` coordinates of the point. -/
-theorem ringWeight_take (r x cs : List E) :
-    Spec.Verifier.ringWeight r (x.take r.length) cs = Spec.Verifier.ringWeight r x cs :=
-  _root_.VerifierCircuit.Proof.ringWeight_take r x cs
 
 /-- The transcript seed backs its empty front. -/
 theorem seed_backed {u : Bytes} {iv : Digest256} {ws : Digest} {b a : Builder} {t : Transcript}

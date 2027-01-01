@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.WhirLevelULadderOf
 import VerifierCircuit.Proof.WhirLevelULadderActive
-import all VerifierCircuit.Proof.WhirLadderUPins
+import VerifierCircuit.Proof.WhirLadderUPins
 import Batteries.Control.Lemmas
 
 open LeanPCS
@@ -48,7 +48,7 @@ private theorem masks_nonzero {ladder : Ladder} {count : Config → Option Nat} 
   obtain ⟨row, mrow, mc⟩ := List.mem_flatten.mp mc
   rcases Ladder.pick_bits hrun usize cells (bound.grow ule)
       (fun row mrow c mc c' mc' => by rw [rows row mrow c mc c' mc'])
-      (fun _ _ _ _ => bit_cases _) ⟨row, mrow, c, mc, by simp [bit, hc, List.mem_range.mp mj]⟩ with h | h <;>
+      (fun _ _ _ _ => bit_constant_cases _) ⟨row, mrow, c, mc, by simp [bit, hc, List.mem_range.mp mj]⟩ with h | h <;>
     intro e <;> rw [e] at h
   · exact zero_ne_one (Val.mk.inj h).2
   · simp [Val.constant] at h
@@ -59,7 +59,7 @@ private theorem masks_length {ladder : Ladder} {count : Config → Option Nat} {
     xs.length = (ladder.configs.flatten.filterMap count).max?.getD 0 := by
   unfold Universal.Whir.Ladder.masks at run
   dsimp only at run
-  have h := mapM_forall₂ (s₀ := s) (R := fun _ _ => True) (fun _ => Pins.Whir.Ladder.pick_quiet _ _)
+  have h := mapM_forall₂_quiet (s₀ := s) (R := fun _ _ => True) (fun _ => Pins.Whir.Ladder.pick_quiet _ _)
     (fun _ _ {_ _ _} _ _ _ => trivial) run size (Nat.le_refl _)
   simpa using h.length_eq.symm
 
@@ -99,7 +99,7 @@ private theorem Ladder.level_residual {ladder : Ladder} {i : Nat} {heights : Lis
   · obtain ⟨row, mrow, mc⟩ := List.mem_flatten.mp mc
     rcases Ladder.pick_bits h4 size3 cells (bound.grow (le1.trans (le2.trans le3)))
         (fun row mrow c mc c' mc' => by rw [(rows row mrow c mc c' mc').2])
-        (fun _ _ _ _ => bit_cases _) ⟨row, mrow, c, mc, by simp [bit, hc]⟩ with h | h <;> rw [e] at h
+        (fun _ _ _ _ => bit_constant_cases _) ⟨row, mrow, c, mc, by simp [bit, hc]⟩ with h | h <;> rw [e] at h
     · exact zero_ne_one (Val.mk.inj h).2
     · simp [Val.constant] at h
 
@@ -173,7 +173,7 @@ private theorem Ladder.new_residual {stack rate lanes : OneHot} {configs : List 
         cases h5; rfl
     obtain ⟨row, hrow, hlast⟩ := Option.bind_eq_some_iff.mp e
     exact List.mem_flatten.mpr ⟨row, List.mem_of_getLast? hrow, List.mem_of_getLast? hlast⟩
-  have slots := mapM_forall₂ (s₀ := s) (fun _ => Pins.Whir.Ladder.level_quiet _ _ _)
+  have slots := mapM_forall₂_quiet (s₀ := s) (fun _ => Pins.Whir.Ladder.level_quiet _ _ _)
     (R := fun i (slot : Level) => (∀ x ∈ slot.blocks, x ≠ .constant 0) ∧
       ((∃ c ∈ configs.flatten, i + 1 = c.folds.length) → slot.last ≠ .constant 0))
     (fun _ _ {_ _ _} hrun usize ule => Ladder.level_residual hrun usize cells (bound.grow ule) rows) h6 size5 le5'

@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishWhirUFinalRound
 public import VerifierCircuit.Proof.FinishWhirUReadyLast
-import all VerifierCircuit.Proof.FinishWhirUClassesReach
+import VerifierCircuit.Proof.FinishWhirUClassesReach
 import Batteries.Control.Lemmas
 
 /-! # The weight of the terminal check is not the constant 0
@@ -95,7 +95,7 @@ private theorem addStep (a c : Val) (s : Builder) : StateStep (fun _ => True) s 
 
 private theorem guardStep (p : Prop) [Decidable p] (s : Builder) :
     StateStep (fun _ => True) s (guard p : Build Unit) fun _ _ => True :=
-  ⟨fun _ run => by obtain ⟨rfl, -⟩ := guard_run run; exact ⟨trivial, le_rfl, trivial⟩⟩
+  ⟨fun _ run => by obtain ⟨-, rfl⟩ := guard_run run; exact ⟨trivial, le_rfl, trivial⟩⟩
 
 private theorem addTo_fresh {n : Nat} {s : Builder} (distinct : List (Val × Val)) {entry value : Val}
     (hd : ∀ p ∈ distinct, Fresh n p.1) (hv : Fresh n value) :

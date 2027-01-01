@@ -33,22 +33,21 @@ open Spec.VerifierCircuit.Universal (Range)
 open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
 open LeanPCS.Security.Middle (Input)
 
-/-- The facts that the records of the universal circuit take from parts in work, one field for each gap of
-`jobs/ASM-0.result.md`. -/
+/-- The open facts that the records of the universal circuit take. -/
 structure PendingRecords : Prop where
-  /-- G-R9: the cells of the selectors of the units have compact addresses. -/
+  /-- The cells of the selectors of the units have compact addresses. -/
   unitAddresses : ∀ {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout},
     Range.ofCapacity code cap = some r → r.layout code = some l → ∀ {i : Input} {u : Bytes} {f : FrontTraceU}
     {o : OpeningTraceU}, recordedFrontU l r code i u f → recordedOpeningU f o →
     ∀ x ∈ o.transcript.units, ∀ c ∈ x.2.2.cells, ∀ j ∈ c.toList, j < o.builder.parent.size ∧ Addressable o.builder j
-  /-- G-R13: the height entries after entry 0 of each level of the ladder that are two-use product outputs have
+  /-- The height entries after entry 0 of each level of the ladder that are two-use product outputs have
   compact addresses. -/
   heightProducts : ∀ {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout},
     Range.ofCapacity code cap = some r → r.layout code = some l → ∀ {i : Input} {u : Bytes} {f : FrontTraceU}
     {o : OpeningTraceU}, recordedFrontU l r code i u f → recordedOpeningU f o →
     ∀ slot ∈ f.result.opening.ladder.levels, ∀ x ∈ slot.height.entries.drop 1, ∀ c ∈ x.cells, ∀ j ∈ c.toList,
       twoUseProduct o.builder j → Addressable o.builder j
-  /-- G-R13: the entries after entry 0 of the row one-hot of each opening of the closed pool have compact addresses. -/
+  /-- The entries after entry 0 of the row one-hot of each opening of the closed pool have compact addresses. -/
   rowAddresses : ∀ {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout},
     Range.ofCapacity code cap = some r → r.layout code = some l → ∀ {i : Input} {u : Bytes} {f : FrontTraceU}
     {o : OpeningTraceU}, recordedFrontU l r code i u f → recordedOpeningU f o →
@@ -300,7 +299,7 @@ theorem recordedFrontU_state {code : List K} {cap : Nat} {r : Range}
   exact ⟨hc',hv,empty,hc'' ▸ zero,recordable⟩
 
 /-- The basis of each run of the walk of the range of a capacity runs at each later bounded point of the length of the
-stack (gap G-C15). -/
+stack. -/
 theorem walkU_basis_replay {code : List K} {cap : Nat} {r : Range}
     {l : Spec.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l)
     {s b : Builder} {t u : Transcript} {input : Digest} {res : Universal.WalkResult} (hs : Allocated s)

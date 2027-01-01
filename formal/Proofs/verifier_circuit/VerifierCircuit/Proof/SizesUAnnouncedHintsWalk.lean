@@ -120,7 +120,7 @@ private theorem walkU_sizes {l : Layout} {r : Range} {input : Digest} {s b : Bui
                  | with_reducible apply mle_ports | with_reducible apply transcript_lift | transcript_step
 end
 
-/-- Gap G-C14: at the end of each run of the walk of a range, the hints read the one-hot of the level-0 lanes and the
+/-- At the end of each run of the walk of a range, the hints read the one-hot of the level-0 lanes and the
 tree height one-hot of each level at their own values. -/
 theorem walkU_hintValues {code : List K} {cap : Nat} {r : Universal.Range} {l : Layout}
     (_ : Universal.Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {s b : Builder}
@@ -134,7 +134,7 @@ theorem walkU_hintValues {code : List K} {cap : Nat} {r : Universal.Range} {l : 
   rw [ladder, ((readAnnouncedU_ladder l r).run sizes).lanes]
   exact ⟨lanes, heights⟩
 
-/-- Gap G-R23: at the end of each run of the walk of a range, the ladder reads as the class of the stack log and the
+/-- At the end of each run of the walk of a range, the ladder reads as the class of the stack log and the
 rate hints at the hints (`HintsRead`), the premise of `poolClose_empty`. -/
 theorem walkU_hintsRead {code : List K} {cap : Nat} {r : Universal.Range} {l : Layout}
     (_ : Universal.Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {s b : Builder}

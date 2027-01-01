@@ -110,6 +110,13 @@ def UnitsAt (W : Word → Prop) (m : Nat) (b : Builder) (t : Transcript) : Prop 
 def UnitsCalm (W : Word → Prop) (m : Nat) (b : Builder) (t : Transcript) : Prop :=
   UnitsAt W m b t ∧ t.sponge.ground = none
 
+/-- `UnitsCalm` holds for a transcript with the same sponge and units. -/
+theorem UnitsCalm.congr {W : Word → Prop} {m : Nat} {s : Builder} {t t' : Transcript} (h : UnitsCalm W m s t)
+    (sponge : t'.sponge = t.sponge) (units : t'.units = t.units) : UnitsCalm W m s t' := by
+  obtain ⟨⟨⟨forest, queue, pending, lanes, cells, words⟩, above⟩, ground⟩ := h
+  exact ⟨⟨⟨forest, sponge ▸ queue, sponge ▸ pending, sponge ▸ lanes, units ▸ sponge ▸ cells,
+    sponge ▸ words⟩, sponge ▸ above⟩, sponge ▸ ground⟩
+
 /-- `UnitsCalm` at a builder of at least the size `n`. -/
 def UnitsSized (W : Word → Prop) (n : Nat) (b : Builder) (t : Transcript) : Prop :=
   UnitsCalm W 0 b t ∧ n ≤ b.values.size

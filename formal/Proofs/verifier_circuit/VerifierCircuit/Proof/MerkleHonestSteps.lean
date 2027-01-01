@@ -374,32 +374,8 @@ theorem Honestly.loop {α β : Type} {s : Builder} {pre : (Word → UInt64) → 
       (fun w _ ⟨⟨hpre, _⟩, b'', e, hp⟩ => by cases e; exact ⟨hpre, hp⟩)
       (fun _ _ _ _ h => h) (fun _ _ _ _ h => h)
 
-private def scalar (n : Nat) := Val.constant (ofK (K.ofBits (2 ^ n)))
-private def triple (l : List Word) := Val.fromLimbs #v[l.getD 0 0, l.getD 1 0, l.getD 2 0]
 /-- The three limbs of a word as three adjacent bits of one lane. -/
 private def collapse (x : E) : K := x.c0 + x.c1 * K.ofBits (2 ^ 1) + x.c2 * K.ofBits (2 ^ 2)
-
-private def accumulate (start : Nat) (acc : Val) (group : List Val × Nat) : Build Val := do
-  let ws ← group.1.mapM low
-  acc.add (← (triple ws).mul (scalar (start + 3 * group.2)))
-
-private def unpack (acc : Val) : Build Val := do
-  let ws ← acc.limbs
-  let lo ← (Val.ofWord ws[0]).add (← (Val.ofWord ws[1]).mul (scalar 1))
-  lo.add (← (Val.ofWord ws[2]).mul (scalar 2))
-
-private theorem pack_form (vs : List Val) (n : Nat) (fits : n + vs.length ≤ 64) :
-    pack vs n = ((groupsOfThree vs).zipIdx.foldlM (accumulate n) (.constant 0) >>= unpack) := by
-  simp only [pack, guard, ite_eq_left fits, pure_bind]
-  congr 1
-  have loop := List.forIn_yield_eq_foldlM (m := Build) (l := (groupsOfThree vs).zipIdx)
-    (fun pair acc => accumulate n acc pair) (fun _ _ x => x) (Val.constant 0)
-  simp only [id_map'] at loop
-  rw [← loop]
-  congr 1
-  funext ⟨group, t⟩ acc
-  simp only [accumulate, triple, scalar, ← bind_pure_comp, bind_assoc]
-  rfl
 
 private theorem triple_bound {s : Builder} (hs : Allocated s) (l : List Word)
     (hl : ∀ i ∈ l, i < s.values.size) : ValBound (triple l) s := by
@@ -458,7 +434,7 @@ private theorem accumulate_value {s : Builder} (hs : Allocated s) {acc : Val} (h
     fun m u hu e' hm => ?_
   refine (add_value hu acc m ((ha.lift e).lift e') hm.1).imp fun v q _ e'' hv => ⟨hv.1, fun w hw => ?_⟩
   have hw' := e''.agrees hw
-  rw [hv.2 w hw, hm.2 w hw', triple_eq w (base_reads hu hw').1, h.2 w (e'.agrees hw'), scalar, eval_constant,
+  rw [hv.2 w hw, hm.2 w hw', triple_eq w (base_reads hu hw').1, h.2 w (e'.agrees hw'), scalar, weight, eval_constant,
     collapse_group w _ g _ short, shift w g 0 _ (by simpa using fits), Nat.zero_add]
 
 private theorem fold_value (n : Nat) : ∀ (vs : List Val) (t : Nat) {s : Builder} {acc : Val}, Allocated s →
@@ -491,8 +467,8 @@ private theorem unpack_value {s : Builder} (hs : Allocated s) {acc : Val} (ha : 
   have w0 := e1.agrees (e2.agrees (e3.agrees w3))
   have read (i : Word) : eval w (.ofWord i) = ofK (K.ofLane (w i)) := triple_eq w (base_reads ht w0).1 [i]
   rw [hv.2 w hw, hy.2 w w3, hlo.2 w (e3.agrees w3), hx.2 w (e2.agrees (e3.agrees w3)), ← hd.2 w w0, read, read,
-    read, scalar, scalar, eval_constant, eval_constant, ← LeanPcs.Field.ofK_mul, ← LeanPcs.Field.ofK_mul,
-    ← LeanPcs.Field.ofK_add, ← LeanPcs.Field.ofK_add]
+    read, scalar, scalar, weight, weight, eval_constant, eval_constant, ← LeanPcs.Field.ofK_mul,
+    ← LeanPcs.Field.ofK_mul, ← LeanPcs.Field.ofK_add, ← LeanPcs.Field.ofK_add]
   rfl
 
 /-- The packed value holds for each assignment that agrees with the end builder. -/

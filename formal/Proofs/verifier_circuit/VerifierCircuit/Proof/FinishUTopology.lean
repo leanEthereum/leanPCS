@@ -209,11 +209,6 @@ private theorem three_pair {f g : Walk Val} (hf : Three f) (hg : Three g) : Walk
   subst same
   exact ⟨top', rfl, ⟨st.1.1, by simp only [st.1.2]⟩, st.2⟩
 
-private theorem mapM_three {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (f : α → m β) (a b c : α) :
-    #v[a, b, c].mapM f = do return #v[← f a, ← f b, ← f c] := by
-  apply Vector.map_toArray_inj.mp
-  simp
-
 private theorem next_three : Three Transcript.next := by
   intro t
   let r₁ := t.cursor.read .front 8

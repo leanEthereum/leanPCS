@@ -43,20 +43,6 @@ private theorem scatter_read {α β : Type} [Inhabited β] (f : α → β) (xs :
         exact ((ih b hb).1 nd.1).trans (getB.trans (ite_eq_left rfl))
       · exact (ih b hb).2 nd.2 x ht
 
-theorem shuffleHints_length (rows : List (Val × Val)) (dest : List Nat) (read : Word → UInt64) :
-    (shuffleHints rows dest read).length = rows.length := by
-  let xs := rows.zip dest
-  let a := Array.replicate rows.length ((0:E),(0:E))
-  let result := scatter (valPair read) xs a
-  have eq : shuffleHints rows dest read = result.toList := by
-    unfold shuffleHints
-    change (Id.run (do
-      let b ← forIn xs a (fun r b => pure (.yield (b.set! r.2 (valPair read r.1))))
-      pure b.toList)) = _
-    rw [List.forIn_pure_yield_eq_foldl]
-    simp [result,scatter,Array.set!_eq_setIfInBounds]
-  simp [eq,result,scatter_size,a]
-
 /-- The recorder puts each source record at its advertised destination, even with repeated records. -/
 theorem shuffleHints_spec (rows : List (Val × Val)) (dest : List Nat) (read : Word → UInt64)
     (perm : dest.Perm (List.range rows.length)) :

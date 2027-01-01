@@ -33,55 +33,13 @@ def OneHot.SeparateCells (o : OneHot) : Prop :=
   o.entries.length = 1 ∨
     (∀ e ∈ o.entries, e.cells.isSome) ∧ (o.entries.length = 2 ∨ (o.entries.map Val.cells).Nodup)
 
-private theorem quiet_values {s t : Builder} (q : Pins.Quiet s t) (size : s.parent.size = s.values.size) :
+theorem quiet_values {s t : Builder} (q : Pins.Quiet s t) (size : s.parent.size = s.values.size) :
     t.parent.size = t.values.size ∧ s.values.size ≤ t.values.size :=
   ⟨q.values size, by rw [← size, ← q.values size]; exact q.size⟩
 
-private theorem guard_run {p : Prop} [Decidable p] {s t : Builder} {x : Unit}
-    (run : (guard p : Build Unit).run s = some (x,t)) : p ∧ t = s := by
-  by_cases h : p
-  · simp [h] at run; exact ⟨h,run.symm⟩
-  · simp [h] at run
-
-private theorem addTo_cases {entry value : Val} : ∀ {d d' : List (Val × Val)} {s t : Builder},
-    (OneHot.addTo d entry value).run s = some (d',t) →
-    (∀ p ∈ d, p.1 ≠ value) ∧ d' = d ++ [(value,entry)] ∧ t = s ∨
-      ∃ pre sum rest sum', d = pre ++ (value,sum) :: rest ∧ (sum.add entry).run s = some (sum',t) ∧
-        d' = pre ++ (value,sum') :: rest
-  | [], _, _, _, run => by cases run; exact .inl ⟨by simp,rfl,rfl⟩
-  | (v,sum) :: rest, d', s, t, run => by
-    by_cases hv : v = value
-    · subst hv
-      simp only [OneHot.addTo,↓reduceIte] at run
-      obtain ⟨x,u,h,ret⟩ := Pins.Front.build_bind run
-      cases ret
-      exact .inr ⟨[],sum,rest,x,rfl,h,rfl⟩
-    · simp only [OneHot.addTo,hv,↓reduceIte] at run
-      obtain ⟨x,u,h,ret⟩ := Pins.Front.build_bind run
-      cases ret
-      rcases addTo_cases h with ⟨none,rfl,rfl⟩ | ⟨pre,sum',rest',sum'',rfl,hs,rfl⟩
-      · exact .inl ⟨fun p m => by rcases List.mem_cons.mp m with rfl | m; exacts [hv,none p m],rfl,rfl⟩
-      · exact .inr ⟨(v,sum) :: pre,sum',rest',sum'',rfl,hs,rfl⟩
-
-private theorem zip_sep {entries values : List Val} (h : entries.length = 2 ∨ (entries.map Val.cells).Nodup)
-    (len : values.length = entries.length) (two : entries.length = 2 → values[0]? ≠ values[1]?) :
-    (entries.zip values).Pairwise fun x y => x.2 = y.2 → x.1.cells ≠ y.1.cells := by
-  rcases h with h | nd
-  · match entries, values, h, len with
-    | [e0,e1], [v0,v1], _, _ =>
-      simp only [List.zip_cons_cons,List.zip_nil_right,List.pairwise_cons,List.mem_singleton,forall_eq,
-        List.not_mem_nil,IsEmpty.forall_iff,implies_true,List.Pairwise.nil,and_true]
-      exact fun e => absurd (by simp [e]) (two rfl)
-  · have p : ((entries.zip values).map Prod.fst).Pairwise fun a b => a.cells ≠ b.cells := by
-      rw [List.map_fst_zip (Nat.le_of_eq len.symm)]
-      exact List.pairwise_map.mp nd
-    have p2 : (entries.zip values).Pairwise fun a b => a.1.cells ≠ b.1.cells :=
-      (List.pairwise_map (f := Prod.fst) (R := fun a b : Val => a.cells ≠ b.cells)).mp p
-    exact List.Pairwise.imp (S := fun x y : Val × Val => x.2 = y.2 → x.1.cells ≠ y.1.cells) (fun h _ => h) p2
-
 /-- A pair of `distinct` holds a value and the sum of the entries of that value. The sum is the one entry of the value,
 or a new gate output. Each value of the list has a pair. -/
-private theorem sums_cells {N : Nat} : ∀ {rest done d d' : List (Val × Val)} {s t : Builder},
+theorem sums_cells {N : Nat} : ∀ {rest done d d' : List (Val × Val)} {s t : Builder},
     (rest.foldlM (fun distinct (x : Val × Val) => OneHot.addTo distinct x.1 x.2) d).run s = some (d', t) →
     s.parent.size = s.values.size → N ≤ s.values.size →
     (∀ x ∈ done ++ rest, ∃ c, x.1.cells = some c ∧ c[0] < N) →
@@ -104,7 +62,7 @@ private theorem sums_cells {N : Nat} : ∀ {rest done d d' : List (Val × Val)} 
           p.1 ∈ (done ++ [x]).map Prod.snd ∧ ((∃ z ∈ done ++ [x], p = (z.2, z.1)) ∨ NewCells N p.2) :=
         fun p ⟨m, o⟩ => ⟨by simp only [List.map_append, List.mem_append]; exact .inl m,
           o.imp_left fun ⟨z, mz, e⟩ => ⟨z, List.mem_append_left _ mz, e⟩⟩
-      rcases addTo_cases h with ⟨none, rfl, rfl⟩ | ⟨pre, sum, rest', sum', rfl, hs, rfl⟩
+      rcases Pins.Front.addTo_cases h with ⟨none, rfl, rfl⟩ | ⟨pre, sum, rest', sum', rfl, hs, rfl⟩
       · refine ⟨?_, fun z mz => ?_, fun p m => ?_⟩
         · rw [List.map_append, List.nodup_append]
           exact ⟨nd, by simp, fun a ma b mb e => by
@@ -180,7 +138,7 @@ theorem OneHot.select_bits {o : OneHot} {values : List Val} {s t : Builder} {x :
     obtain ⟨v, mv, w, mw, ne⟩ := two
     simp only [List.mem_singleton] at mv mw
     exact ne (mv.trans mw.symm)
-  have sep := zip_sep ns len fun l2 => by
+  have sep := Pins.Front.zip_sep ns len fun l2 => by
     obtain ⟨second, rfl⟩ := List.length_eq_one_iff.mp (show rest.length = 1 by simp at len; omega)
     obtain ⟨v, mv, w, mw, ne⟩ := two
     simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, ne_eq, Option.some.injEq]
@@ -237,7 +195,7 @@ theorem OneHot.select_bits {o : OneHot} {values : List Val} {s t : Builder} {x :
   obtain ⟨rfl, -⟩ := Pins.add_none_left run3 rfl
   exact .inr (by simp)
 
-private theorem forall₂_right {α β : Type} {R : α → β → Prop} :
+theorem forall₂_right {α β : Type} {R : α → β → Prop} :
     ∀ {xs : List α} {ys : List β}, List.Forall₂ R xs ys → ∀ y ∈ ys, ∃ x ∈ xs, R x y
   | _, _, .nil, _, m => absurd m List.not_mem_nil
   | _, _, .cons r rest, y, m => by
@@ -246,7 +204,7 @@ private theorem forall₂_right {α β : Type} {R : α → β → Prop} :
     · obtain ⟨x, mx, rx⟩ := forall₂_right rest y m
       exact ⟨x, List.mem_cons_of_mem _ mx, rx⟩
 
-private theorem forall₂_left {α β : Type} {R : α → β → Prop} :
+theorem forall₂_left {α β : Type} {R : α → β → Prop} :
     ∀ {xs : List α} {ys : List β}, List.Forall₂ R xs ys → ∀ x ∈ xs, ∃ y ∈ ys, R x y
   | _, _, .nil, _, m => absurd m List.not_mem_nil
   | _, _, .cons r rest, x, m => by
@@ -313,7 +271,7 @@ theorem Ladder.pick_bits {ladder : Ladder} {value : Config → Val} {s t : Build
     rw [rows row mrow c' mc' c mc, hc] at my
     exact my
 
-private theorem bit_cases (b : Bool) : bit b = .constant 0 ∨ bit b = .constant 1 := by
+theorem bit_constant_cases (b : Bool) : bit b = .constant 0 ∨ bit b = .constant 1 := by
   unfold bit; split <;> simp
 
 /-- The activity bit of a level that some config has, where the configs of a row have one folds list, is the constant 1
@@ -333,7 +291,7 @@ theorem Ladder.level_active {ladder : Ladder} {i : Nat} {heights : List Val} {s 
   obtain ⟨size2, le2⟩ := quiet_values ((show Pins.Quietly _ by repeat quiet_step) h2 size1) size1
   have picked := Ladder.pick_bits h3 size2 cells (bound.grow (le1.trans le2))
     (fun row mrow c mc c' mc' => by rw [rows row mrow c mc c' mc'])
-    (fun _ _ c _ => bit_cases _)
+    (fun _ _ c _ => bit_constant_cases _)
     (by
       obtain ⟨c, mc, hc⟩ := has
       obtain ⟨row, mrow, mc⟩ := List.mem_flatten.mp mc
@@ -342,14 +300,14 @@ theorem Ladder.level_active {ladder : Ladder} {i : Nat} {heights : List Val} {s 
   cases run
   exact picked
 
-private theorem mem_zip_range' {α : Type} {l : List α} {c : α} (a : Nat) (h : c ∈ l) :
+theorem mem_zip_range' {α : Type} {l : List α} {c : α} (a : Nat) (h : c ∈ l) :
     ∃ k, (k, c) ∈ (List.range' a l.length).zip l := by
   have m : c ∈ ((List.range' a l.length).zip l).map Prod.snd := by
     rw [List.map_snd_zip (by simp)]; exact h
   obtain ⟨⟨k, c'⟩, mk, rfl⟩ := List.mem_map.mp m
   exact ⟨k, mk⟩
 
-private theorem mapM_each {α β : Type} {f : α → Build β} {P : β → Prop} {s₀ : Builder}
+theorem mapM_each {α β : Type} {f : α → Build β} {P : β → Prop} {s₀ : Builder}
     (quiet : ∀ x, Pins.Quietly (f x))
     : ∀ {xs : List α} {s t : Builder} {ys : List β}, (∀ x ∈ xs, ∀ {u y v}, (f x).run u = some (y, v) →
       u.parent.size = u.values.size → s₀.values.size ≤ u.values.size → P y) → (xs.mapM f).run s = some (ys, t) →

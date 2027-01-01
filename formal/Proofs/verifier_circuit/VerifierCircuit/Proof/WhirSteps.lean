@@ -56,34 +56,13 @@ private theorem observe_stage {s : Builder} {t : Transcript} (hs : Allocated s) 
     pure_bind,bind_assoc]
   exact (absorb_replay hs ht.1 hx 1 ht.2).bind fun _ _ hb _ hp => Replay.pure hb ⟨hp,trivial⟩
 
-theorem nextDigest_stage {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) :
-    Stage s t Transcript.nextDigest Bounded := by
-  refine (word_stage hs ht).bind fun i u b hb e hu hi => ?_
-  refine (word_stage hb hu).bind fun j u c hc f hu hj => ?_
-  refine (word_stage hc hu).bind fun k u d hd g hu hk => ?_
-  refine (word_stage hd hu).bind fun n u q hq l hu hn => ?_
-  have bound : Bounded #v[i,j,k,n] q := by
-    simp only [Bounded,Vector.toList_mk,List.mem_cons,List.not_mem_nil,or_false,forall_eq_or_imp,forall_eq]
-    exact ⟨Nat.lt_of_lt_of_le hi (f.size.trans (g.size.trans l.size)),
-      Nat.lt_of_lt_of_le hj (g.size.trans l.size),Nat.lt_of_lt_of_le hk l.size,hn⟩
-  have half (a b : Word) (ha : a < q.values.size) (hb : b < q.values.size) :
-      ValBound (Val.fromLimbs #v[a,b,0]) q := by
-    rintro _ ⟨⟩
-    simp only [Bounded,Vector.toList_mk,List.mem_cons,List.not_mem_nil,or_false,forall_eq_or_imp,forall_eq]
-    exact ⟨ha,hb,Nat.lt_trans Nat.zero_lt_one hq.base⟩
-  refine (observe_stage hq hu (half _ _ (bound _ (by simp)) (bound _ (by simp)))).bind
-    fun _ u r hr m hu _ => ?_
-  refine (observe_stage hr hu ((half _ _ (bound _ (by simp)) (bound _ (by simp))).lift m)).bind
-    fun _ u z hz o hu _ => ?_
-  exact Stage.pure hz hu ((bound.lift m).lift o)
-
 theorem nextDigest_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) :
     Checked s (Transcript.nextDigest.run t) (fun r b => Ready r.2 b ∧ Bounded r.1 b)
       (fun w r => r.2.front.toList = t.front.toList ++ r.1.toList ∧ ∀ h width row rest roots log, ∃ log',
         stockRun (VerifierProgram.readCommitment h width row)
           (stockState w t (frontBytes w r.1.toList ++ rest) roots log) =
           some ((), stockState w r.2 rest (roots ++ [(r.1.map w, h, width, row)]) log')) := by
-  refine Checked.ofReplay (nextDigest_stage hs ht) fun w base => ⟨fun he hw => ?_⟩
+  refine Checked.ofReplay (frontDigest_stage hs ht) fun w base => ⟨fun he hw => ?_⟩
   have stock h width row := (nextDigest_stock w base.zero base.oneExt t h width row).read he hw
   exact ⟨(stock 0 0 0).1,(stock 0 0 0).2.1,fun h width row rest roots log => ⟨_,(stock h width row).2.2 rest roots log⟩⟩
 

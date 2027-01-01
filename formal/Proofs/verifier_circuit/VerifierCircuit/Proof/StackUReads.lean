@@ -93,7 +93,7 @@ structure PlacementsReads (w : Word → UInt64) (value : Source → Nat) (P : Pl
     selectors[0].map (eval w) = (stockSide l 0).framework.map (·.eqAbove (point.map (eval w))) ∧
     selectors[1].map (eval w) = (stockSide l 0).tables.map (·.eqAbove (point.map (eval w)))
 
-/-- Open, for part S1-A (`Stacking.new`, `Order.layOut`): a satisfying assignment reads the stacking as the stock
+/-- An open fact of `Stacking.new` and `Order.layOut`. A satisfying assignment reads the stacking as the stock
 placements of the class `l`, whose kappa of each source is `value`. The kappas read as their values, the block of each
 column as the column's stock placement, and the blocks of the push and the count sides as the placements of the stock
 bus layouts. Each stock index lies below `2^32`. -/

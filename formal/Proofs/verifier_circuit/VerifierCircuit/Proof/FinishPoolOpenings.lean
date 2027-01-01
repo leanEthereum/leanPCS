@@ -3,7 +3,6 @@ module
 public import VerifierCircuit.Proof.FinishPoolTopology
 public import VerifierCircuit.Proof.FinishWhirUTopologyLevel
 public import VerifierCircuit.Proof.LeafClaimsUnits
-import all VerifierCircuit.Proof.FinishPoolTopology
 
 /-! # Topology of the Merkle openings of the pool
 
@@ -29,12 +28,6 @@ private theorem bind_run {α β : Type} {f : Build α} {g : α → Build β} {s 
   rw [StateT.run_bind] at h
   obtain ⟨⟨a, u⟩, first, rest⟩ := Option.bind_eq_some_iff.mp h
   exact ⟨a, u, first, rest⟩
-
-theorem guard_holds {p : Prop} [Decidable p] {s t : Builder} {x : Unit}
-    (run : (guard p : Build Unit).run s = some (x, t)) : p := by
-  by_cases h : p
-  · exact h
-  · simp [h, StateT.run_failure, Option.failure_eq_none] at run
 
 /-- Both branches of `readPaths` keep the builder and the transcript and give leaves of one length. -/
 theorem paths_same {sorted : List Nat} {height row leaf : Nat} {x y : Transcript} {s t : Builder}
@@ -91,7 +84,7 @@ private theorem opening_folds {p : Pool} {t : Tree} {qs : List Val} {es : List E
       ∃ ws s' v t', ws.length = e.path.leaf.length ∧ (fold ws).run s' = some (v, t') := by
   unfold opening at run
   obtain ⟨_, _, hg, run⟩ := bind_run run
-  obtain ⟨ne, len⟩ := guard_holds hg
+  obtain ⟨ne, len⟩ := (guard_run hg).1
   have nonempty : es ≠ [] := by rintro rfl; exact ne (List.length_eq_zero_iff.mp (by simpa using len.symm))
   obtain ⟨e, rest, rfl⟩ := List.exists_cons_of_ne_nil nonempty
   refine ⟨len, e, rest, rfl, ?_⟩

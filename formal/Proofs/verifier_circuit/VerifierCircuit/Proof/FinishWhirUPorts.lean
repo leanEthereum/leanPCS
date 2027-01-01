@@ -70,10 +70,10 @@ theorem grindCheckIf_queue (sel : Val) {n : Nat} (pos : 0 < n) :
     exact (lifted_queue _).bind fun _ => (keepPorts_for (m := Walk) _ _ fun _ _ =>
       (lifted_queue _).bind fun _ => SpongePost.pure _).bind fun _ => SpongePost.pure _
 
--- The lemmas hold for each instance of their classes, not only for the global instance.
-set_option linter.concreteInstances false
 variable [inv : BuilderInvariant] [act : PortActions Walk] [rules : TranscriptRulesU inv act]
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 include act rules in
 /-- The query slots keep the predicate of each instance of `TranscriptRulesU`. -/
 theorem queriesU_ports (first : Val) (level : Level) : PortsKept (queries first level) := by
@@ -86,6 +86,8 @@ theorem queriesU_ports (first : Val) (level : Level) : PortsKept (queries first 
     | exact rules.switched _ _ flushes_sample rules.sample fun a => Mux.val_ports a _ _
     | split | port_step
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 omit inv act rules in
 private theorem group_ports [BuilderInvariant] (g : List Word) : PortsKept (m := Build) (match g with
     | [a, b, c] => pure (Val.fromLimbs #v[a, b, c])
@@ -94,6 +96,8 @@ private theorem group_ports [BuilderInvariant] (g : List Word) : PortsKept (m :=
   | [a, b, c] => exact PortActions.pure _
   | [] | [_] | [_, _] | _ :: _ :: _ :: _ :: _ => exact keepPorts_buildFailure
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 omit inv rules in
 theorem ite_ports {α : Type} {c : Prop} [Decidable c] {f g : Walk α} (yes : PortsKept f)
     (no : PortsKept g) : PortsKept (if c then f else g) := by
@@ -101,6 +105,8 @@ theorem ite_ports {α : Type} {c : Prop} [Decidable c] {f g : Walk α} (yes : Po
   · exact yes
   · exact no
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 include act rules in
 /-- A level keeps the predicate of each instance of `TranscriptRulesU`, given the three steps that the rules do not
 cover: a residual block, the guarded grind and the rows of the level's tree. -/

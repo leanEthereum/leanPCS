@@ -36,7 +36,8 @@ private theorem zip_take {α β : Type} (r : List α) (xs : List β) : r.zip (xs
   | nil => rfl
   | cons a r ih => cases xs <;> simp [ih]
 
-private theorem ringWeight_take (r x cs : List E) :
+/-- The ring weight reads only the first `r.length` coordinates of the point. -/
+theorem ringWeight_take (r x cs : List E) :
     Spec.Verifier.ringWeight r (x.take r.length) cs = Spec.Verifier.ringWeight r x cs := by
   unfold Spec.Verifier.ringWeight
   suffices ∀ (acc : E × List E), acc.2.length = r.length → (cs.foldl (fun (acc : E × List E) c ↦

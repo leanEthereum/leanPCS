@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishClassActions
 import VerifierCircuit.Proof.FinishDescriptorClasses
-import all VerifierCircuit.Proof.FinishShuffleDestinations
+import VerifierCircuit.Proof.FinishShuffleDestinations
 
 open LeanPCS
 
@@ -53,7 +53,7 @@ theorem shuffled_values_covered {s t : Builder} {src : List (Val × Val)} {dest 
   simp only [recordShuffle,bind_assoc] at tail
   change ((src.mapM materialize).run u).bind _ = _ at tail
   obtain ⟨⟨input,v⟩,inputs,last⟩ := Option.bind_eq_some_iff.mp tail
-  change (((rs.map unpack).mapM materialize).run v).bind _ = _ at last
+  change (((rs.map recordValues).mapM materialize).run v).bind _ = _ at last
   rw [materialize_fresh] at last
   cases last
   have sz := materialize_size inputs

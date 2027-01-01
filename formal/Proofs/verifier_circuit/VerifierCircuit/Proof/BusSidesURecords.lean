@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.BusSidesURecordsFront
 public import VerifierCircuit.Proof.WhirRunsMerkle
-import all VerifierCircuit.Proof.BusGridSize
+import VerifierCircuit.Proof.BusGridSize
 import VerifierCircuit.Proof.BusBalanceBounds
 
 open LeanPCS
@@ -53,7 +53,7 @@ theorem accumulateWith_replay {s : Builder} (hs : Allocated s) (fs : FormGrid) (
   have sq := de.size.trans eq.size
   refine ((sideTerms_replay hq blocks ts ws pads shift side fs (hg.grow sq) ((hts.lift de).lift eq)
     (listBound_grow hw sq) (listBound_grow ha sq) (valBound_grow hb sq)).withResult
-      ⟨(terms_size blocks ts ws pads shift side fs).holds⟩).bind fun ⟨grid, pad⟩ j hj qj ⟨⟨hgrid, hpad⟩, size⟩ => ?_
+      ⟨(terms_size blocks ts ws pads shift side fs).run⟩).bind fun ⟨grid, pad⟩ j hj qj ⟨⟨hgrid, hpad⟩, size⟩ => ?_
   have sj := sq.trans qj.size
   have both : ListBound (sels ++ ts) j := fun x hx => (List.mem_append.mp hx).elim
     (fun h => valBound_grow (hsel _ h) sj) (fun h => valBound_grow (hts _ h) sj)

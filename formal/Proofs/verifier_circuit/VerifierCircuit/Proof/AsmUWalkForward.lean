@@ -9,7 +9,7 @@ public import VerifierCircuit.Proof.AsmUAfterOodForward
 
 An accepting stock front of a proof within the capacity has an honest recording of the walk of the range. The
 recording stays synchronized with the stock state and reads the active front words (`walkU_forwardOn`,
-`recordedFrontU_replay`). The facts that wait for jobs in work are the fields of `PendingRecords`.
+`recordedFrontU_replay`). The open facts are the fields of `PendingRecords`.
 -/
 
 open LeanPCS
@@ -44,7 +44,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
   obtain ⟨layout, rate, announced, stackFits⟩ := fitsU_announced fit
   constructor
   intro res u b whole q q' cut sync stock
-  -- W1 the sizes: the honest run at the class `c` of the proof, and the stock sizes of that class.
+  -- The sizes: the honest run at the class `c` of the proof, and the stock sizes of that class.
   obtain ⟨c, lc, ns, stop, counts, rows, u₁, b₁, has, fixed, -, -, -, len, classes, consumed, sized, -, -, -, -,
     -, -, countsBound, -, rowsBound, -, -, -, named₁⟩ :=
     fitsU_honest_sizes ladderOf_ladderReplay p hr hl sync.allocated sync.honest sync.ready announced stackFits
@@ -71,7 +71,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
   have stacking := (readAnnouncedU_stackingFacts hr hl).run sized
   obtain ⟨newFits, entries, pushFramework, countFramework⟩ :=
     readAnnouncedU_placeFacts hr hl sync.allocated sync.ready sized
-  -- W2 the placements: S2-B4's honest run and fits, and the reading of `placements_checked`.
+  -- The placements: the honest run and fits of the stacking, and the reading of `placements_checked`.
   obtain ⟨P, b₂, placed, alloc₂, honest₂, size₂, back₂, ⟨hP, shape⟩, readsP⟩ :=
     (placements_replay sync₁.allocated sync₁.honest counts.stacking l countsBound.2.2.2 newFits
       (readAnnouncedU_stackingHonest hl sync.allocated sync.ready sized)).reads
@@ -88,7 +88,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
     ⟨size₂, back₂, rfl, [], [], by simp, by simp, by simp, fun _ _ => by simp [activeWords_nil, frontBytes]⟩
   have sync₂ : Synchronized b₂ u₁ q₁ :=
     ⟨alloc₂, sync₁.ready.grow size₂, honest₂, sync₁.proof, sync₁.live, fun w hw => sync₁.sponge w (back₂ w hw)⟩
-  -- W3 the root: the stock commitment of the class is a read of the root at the head level of its ladder.
+  -- The root: the stock commitment of the class is a read of the root at the head level of its ladder.
   obtain ⟨-, a, as', ladder⟩ := recordedLayout fixed
   have commit : Spec.Verifier.commitStack (withRows lc ns).stackLog c.logInvRate (withRows lc ns).stackLanes =
       VerifierProgram.readCommitment (Spec.Verifier.levelHeight lc.stackLog a) (2 ^ a.fold) lc.stackLanes := by
@@ -103,7 +103,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
   obtain ⟨root, u₃, b₃, rootRun, whole⟩ := splitRecordedWalk _ _ whole
   obtain ⟨pre₃, sync₃, -, -⟩ := ((nextDigest_forward b₂ u₁ _ _ _).toU KeepsUnits.nextDigest).onRecording.replay
     rootRun sync₂ stockRoot
-  -- W4 the out-of-domain sample at the stack log of the class.
+  -- The out-of-domain sample at the stack log of the class.
   change stockRun (Spec.Verifier.readOod lc.stackLog >>= fun ood =>
     stockAfterOod (withRows lc ns) c.logInvRate digest ood) q₃ = _ at stock
   rw [stockRun_bind] at stock
@@ -114,7 +114,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
   obtain ⟨pre₄, sync₄, oodBound, oodReads⟩ := (readOodU_forward u₃ counts.stacking.stack lc.stackLog
     (countsBound.2.2.2.1.grow size₃) facts.stackLow
     (named₁ (hints b₃) (back₃ _ fun _ _ => rfl)).1.2.2.2.1).onRecording.replay oodRun sync₃ stockOod
-  -- W5 to W15 the rest of the walk: `afterOodU_forwardOn`.
+  -- The rest of the walk: `afterOodU_forwardOn`.
   have back₄ (w) (hw : Agrees w b₄) : Agrees w b₁ := back₃ w (pre₄.agrees w hw)
   have size₄ : b₁.values.size ≤ b₄.values.size := size₃.trans pre₄.size
   have start := pre₁.trans (pre₂.trans (pre₃.trans pre₄))

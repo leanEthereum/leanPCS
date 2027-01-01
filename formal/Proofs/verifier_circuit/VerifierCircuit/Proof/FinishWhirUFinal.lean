@@ -4,7 +4,7 @@ public import VerifierCircuit.Proof.FinishWhirUFinalReaders
 public import VerifierCircuit.Proof.FinishWhirUResidual
 public import VerifierCircuit.Proof.FinishWhirUFresh
 import VerifierCircuit.Proof.FinishWhirUFinalRound
-import all VerifierCircuit.Proof.FinishWhirUFinalEval
+import VerifierCircuit.Proof.FinishWhirUFinalEval
 import VerifierCircuit.Proof.FinishWhirUFinalTerminal
 import VerifierCircuit.Proof.FinishWhirUClassesReach
 import Batteries.Control.Lemmas
@@ -118,7 +118,7 @@ theorem multilinearEval_lastReaches {values point : List Val} {s t : Builder} {v
   rw [multilinearEval, StateT.run_bind] at run
   obtain ⟨⟨⟨⟩, s₁⟩, hg, body⟩ := Option.bind_eq_some_iff.mp run
   clear run
-  obtain ⟨rfl, -⟩ := guard_run hg
+  obtain ⟨-, rfl⟩ := guard_run hg
   rw [StateT.run_bind] at body
   obtain ⟨⟨xs, s₂⟩, fold, run⟩ := Option.bind_eq_some_iff.mp body
   rw [List.foldlM_append, StateT.run_bind] at fold

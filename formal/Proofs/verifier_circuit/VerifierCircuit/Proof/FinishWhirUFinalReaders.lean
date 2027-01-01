@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishWhirUFinalTerminal
-import all VerifierCircuit.Proof.FinishWhirUFinalRound
+import VerifierCircuit.Proof.FinishWhirUFinalRound
 import VerifierCircuit.Proof.FinishWhirUClassesReach
 import Batteries.Control.Lemmas
 
@@ -253,7 +253,7 @@ theorem finalRound_read {m : Nat} {sel claim : Val} {s b : Builder} {t u : Trans
   obtain ⟨y, v, c, sp, d, hr, hs, ho, rfl⟩ := switched_run one zero run
   obtain ⟨tr', v', r, sponge, units, -, units'⟩ := readIf_units hr
   obtain ⟨y1, y2⟩ := y
-  have calm := calm_of h sponge units
+  have calm := UnitsCalm.congr h sponge units
   obtain ⟨gc, -, cells, n, hn, lo, hi⟩ := roundStep_covers calm r
   have read := roundStep_read calm r
   have gd : UnitsGrowth c d := KeepsPorts.eq (inv := unitsInvariant) (Mux.sponge_ports _ _ _) hs

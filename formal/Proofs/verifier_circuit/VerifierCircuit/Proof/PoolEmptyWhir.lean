@@ -118,7 +118,7 @@ theorem seed_emptyCursor {iv : Digest256} {ws : Digest} {b a : Builder} {t : Tra
   exact ⟨rfl, rfl⟩
 
 /-- At the front recording of the empty proof the pool after the levels has its sizes and its close runs, where the
-ladder reads as a class of the range at the recorded hints (gap G-R2). -/
+ladder reads as a class of the range at the recorded hints. -/
 theorem poolClose_empty {code : List K} {r : Range} {l : Spec.Verifier.Layout} (hr : r.layout code = some l)
     {f : FrontTraceU} (front : recordedFrontU l r code (Vector.replicate 32 0) [] f)
     (shape : LadderShape f.result.opening.ladder)

@@ -58,18 +58,22 @@ theorem ringSwitchU_quietWeight (pt s : List Val) (height : OneHot) :
   (ringSwitchU_weight pt s height).imp fun _ ⟨cs, weight⟩ x => weight ▸
     Pins.Quietly.bind (window_quiet x height _) fun y => Pins.ringWeight_quiet pt y cs
 
--- The lemmas hold for each instance of their classes, not only for the global instance.
-set_option linter.concreteInstances false
 variable [inv : BuilderInvariant]
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 private theorem addTo_ports (d : List (Val × Val)) (entry value : Val) : PortsKept (OneHot.addTo d entry value) := by
   induction d with
   | nil => exact PortActions.pure _
   | cons p rest ih => rw [OneHot.addTo]; repeat first | exact ih | port_step
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 theorem window_ports (x : List Val) (height : OneHot) (slots : Nat) : PortsKept (window x height slots) := by
   unfold window OneHot.mask OneHot.select; repeat first | with_reducible apply addTo_ports | port_step
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 /-- Each run returns a weight that keeps the topology and the ports at each point. -/
 theorem ringSwitchU_good (pt s : List Val) (height : OneHot) :
     WalkReturns (Universal.ringSwitch pt s height) (fun a => ∀ x, FixedBuild (a.2 x) ∧ PortsKept (a.2 x)) :=
@@ -79,6 +83,8 @@ theorem ringSwitchU_good (pt s : List Val) (height : OneHot) :
 
 variable [act : PortActions Walk] [rules : TranscriptRules inv act]
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 include act rules in
 theorem ringSwitchU_ports (pt s : List Val) (height : OneHot) : PortsKept (Universal.ringSwitch pt s height) := by
   rw [ringSwitchU_eq]

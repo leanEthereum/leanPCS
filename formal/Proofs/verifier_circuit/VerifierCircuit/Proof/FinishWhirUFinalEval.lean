@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishWhirUFinalRound
-import all VerifierCircuit.Proof.FinishWhirUClassesReach
+import VerifierCircuit.Proof.FinishWhirUClassesReach
 import Batteries.Control.Lemmas
 
 /-! # The terminal evaluation has new cells
@@ -76,7 +76,7 @@ private theorem step_zero {a b v : Val} {s t : Builder}
   · rw [e, same, hm]
   · simp [hm] at hy
 
-private theorem foldPairs_cells (r : Val) : ∀ (xs : List Val) {s t : Builder} {ys : List Val},
+theorem foldPairs_cells (r : Val) : ∀ (xs : List Val) {s t : Builder} {ys : List Val},
     (foldPairs (fun a b => do a.add (← r.mul (← a.add b))) xs).run s = some (ys, t) → FirstCells xs s.values.size →
       FirstCells ys t.values.size ∧ UnitsGrowth s t ∧
         (r = .constant 0 → (ys.map fun x => x.cells.map (·[0])).Sublist (xs.map fun x => x.cells.map (·[0]))) ∧
@@ -130,7 +130,7 @@ private theorem foldPairs_cells (r : Val) : ∀ (xs : List Val) {s t : Builder} 
         · obtain ⟨Y, hY, lo', rest⟩ := yNew zero y hy
           exact ⟨Y, hY, z₁.1.size.trans lo', rest⟩
 
-private theorem foldPoint_cells : ∀ (pts xs : List Val) {s t : Builder} {ys : List Val},
+theorem foldPoint_cells : ∀ (pts xs : List Val) {s t : Builder} {ys : List Val},
     (pts.foldlM (fun xs r => foldPairs (fun a b => do a.add (← r.mul (← a.add b))) xs) xs).run s = some (ys, t) →
       FirstCells xs s.values.size → FirstCells ys t.values.size ∧ UnitsGrowth s t
   | [], xs, s, t, ys, run, h => by
@@ -152,7 +152,7 @@ theorem multilinearEval_new {values point : List Val} {s t : Builder} {v : Val}
   rw [multilinearEval, StateT.run_bind] at run
   obtain ⟨⟨⟨⟩, s₁⟩, hg, body⟩ := Option.bind_eq_some_iff.mp run
   clear run
-  obtain ⟨rfl, -⟩ := guard_run hg
+  obtain ⟨-, rfl⟩ := guard_run hg
   rw [StateT.run_bind] at body
   obtain ⟨⟨xs, s₂⟩, fold, run⟩ := Option.bind_eq_some_iff.mp body
   rw [List.foldlM_append, StateT.run_bind] at fold

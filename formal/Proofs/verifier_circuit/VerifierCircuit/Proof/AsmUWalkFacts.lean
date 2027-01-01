@@ -7,8 +7,7 @@ public import VerifierCircuit.Proof.AsmUOpeningForward
 
 WHIR on the pool records after the front recording of the empty proof (`recordedOpeningU_empty`). The three
 directions of the assembly give the fields of `ComposeU.WalkFacts` for the range of each admitted capacity, with the
-entry relation `OpeningInputU` (`walkFacts_of_pending`). The facts that wait for jobs in work are the fields of
-`PendingRecords`.
+entry relation `OpeningInputU` (`walkFacts_of_pending`). The open facts are the fields of `PendingRecords`.
 -/
 
 open LeanPCS

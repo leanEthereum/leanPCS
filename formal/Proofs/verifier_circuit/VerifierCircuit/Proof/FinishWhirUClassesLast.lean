@@ -4,7 +4,7 @@ public import VerifierCircuit.Proof.FinishWhirUClassesLastRound
 public import LeanPCS.Spec.VerifierCircuit.Universal.Whir
 import VerifierCircuit.Proof.FinishUPortsCounts
 import VerifierCircuit.Proof.ComposePinsUQuietPlace
-import all VerifierCircuit.Proof.FinishComputedPolynomial
+import VerifierCircuit.Proof.FinishComputedPolynomial
 
 /-! # Copy classes of the checks after the WHIR levels of a range
 
@@ -28,7 +28,7 @@ private theorem novelPairs {s : Builder} (w : Val) (xs : List Val) (hs : ForestR
     CellRun s (foldPairs (fun a b => do a.add (← w.mul b)) xs) (fun tail t => Coeffs t tail) := by
   match xs with
   | [] => exact .pure (by simp [Coeffs])
-  | [a] => exact ⟨fun raw => by change none = some _ at raw; contradiction⟩
+  | [a] => exact ⟨fun raw => by simp [foldPairs, Option.failure_eq_none] at raw⟩
   | a::b::rest =>
     have ha := cs a (by simp)
     have hb := cs b (by simp)

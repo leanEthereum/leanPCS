@@ -1,8 +1,8 @@
 module
 
 public import VerifierCircuit.Proof.FinishWhirUHeightsSelect
-import all VerifierCircuit.Proof.FinishWhirUHeightsSelect
 import VerifierCircuit.Proof.FinishWhirUHeightsOpening
+import VerifierCircuit.Proof.WalkGateWires
 
 /-! # The entries of a one-hot are read by a scale gate of its selection of constants
 
@@ -104,7 +104,7 @@ private theorem products_scaled {s₀ : Builder} : ∀ (F : List (Val × Val)) {
     have g₁ := (addProduct_ports _ _).eq step
     have g₂ := (show KeepsPorts _ from keepPorts_fold (f := addProduct) F acc₁ fun _ _ => addProduct_ports _ _).eq rest
     obtain ⟨notIn, nd'⟩ := List.nodup_cons.mp nd
-    obtain ⟨-, -, bound, fresh₁⟩ := product_step step l0 size hacc he fun a ha =>
+    obtain ⟨-, -, bound, fresh₁⟩ := constantProduct_step step l0 size hacc he fun a ha =>
       (fresh a ha).imp id fun h one => h _ List.mem_cons_self (by rw [one]; rfl)
     have fresh₂ : ∀ a, acc₁.cells = some a → s₀.values.size ≤ a[0] ∨ ∀ p ∈ F, p.1 ≠ .constant 1 := by
       intro a ha
@@ -137,7 +137,7 @@ theorem OneHot.select_scaledRead {o : OneHot} {values : List Val} {s t : Builder
   rw [Pins.Front.select_form] at run
   simp only [differ, Bool.false_eq_true, ↓reduceIte] at run
   obtain ⟨_, s₁, g, body⟩ := build_bind run
-  obtain ⟨len, rfl⟩ := Pins.Front.guard_run g
+  obtain ⟨len, rfl⟩ := guard_run g
   let pairs := o.entries.zip (first :: second :: rest)
   have fsts : pairs.map Prod.fst = o.entries := List.map_fst_zip (by omega)
   have snds : pairs.map Prod.snd = first :: second :: rest := List.map_snd_zip (by omega)

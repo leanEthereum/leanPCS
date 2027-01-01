@@ -34,16 +34,19 @@ theorem cursor_read_empty {c : Cursor} (proof : c.proof = []) (side : Side) (n :
       List.drop_nil, Nat.le_zero] at h <;> split at h <;> simp_all
   · exact proof
 
+/-- The ports family that keeps `EmptyCursor`. A module that uses it makes it a local instance. -/
+@[instance_reducible] def emptyCursorActions : PortActions Walk := preserving EmptyCursor
+
 section
 
-private local instance : PortActions Walk := preserving EmptyCursor
+attribute [local instance] emptyCursorActions
 
 private theorem word_clean : PortsKept Transcript.word := by
   constructor; rintro s b t u v h run
   cases run
   exact ⟨h.1, cursor_read_empty h.2 _ _⟩
 
-private theorem next_clean : PortsKept Transcript.next :=
+theorem next_cursor : PortsKept Transcript.next :=
   PortActions.bind word_clean fun _ => PortActions.bind word_clean fun _ => PortActions.bind word_clean fun _ =>
     PortActions.pure _
 
@@ -55,8 +58,8 @@ private theorem observe_clean (v : Val) : PortsKept (Transcript.observe v) := by
   cases e
   exact h
 
-private theorem scalar_clean : PortsKept Transcript.nextScalar :=
-  PortActions.bind next_clean fun v => PortActions.bind (observe_clean v) fun _ => PortActions.pure v
+theorem scalar_cursor : PortsKept Transcript.nextScalar :=
+  PortActions.bind next_cursor fun v => PortActions.bind (observe_clean v) fun _ => PortActions.pure v
 
 private theorem digest_clean : PortsKept Transcript.nextDigest :=
   PortActions.bind word_clean fun _ => PortActions.bind word_clean fun _ => PortActions.bind word_clean fun _ =>
@@ -71,11 +74,11 @@ private theorem sample_clean : PortsKept Transcript.sample := by
   cases e
   exact h
 
-private theorem grind_clean (n : ℕ) : PortsKept (Transcript.grindCheck n) := by
+theorem grind_cursor (n : ℕ) : PortsKept (Transcript.grindCheck n) := by
   unfold Transcript.grindCheck
   split
   · exact PortActions.pure _
-  · apply PortActions.bind next_clean; intro v
+  · apply PortActions.bind next_cursor; intro v
     constructor; intro s b t u x h run
     simp only [StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift, pure_bind,
       bind_assoc] at run
@@ -120,16 +123,16 @@ theorem switched_cursor {α : Type} [Mux α] (sel : Val) (keep : α) {step : Wal
 /-- Each transcript step of the walk keeps a transcript that reads and has no proof byte left. -/
 instance emptyCursorRules {inv : BuilderInvariant} : TranscriptRulesU inv (preserving EmptyCursor) where
   liftBuild _ := WalkPost.liftBuild fun h _ => h
-  scalar := scalar_clean
+  scalar := scalar_cursor
   digest := digest_clean
   sample := sample_clean
-  grind := grind_clean
+  grind := grind_cursor
   fail := ⟨fun _ run => by simp [Option.failure_eq_none] at run⟩
   guardWalk := post_guard EmptyCursor
   switched sel keep := fun _ h _ => switched_cursor sel keep h
   nextScalarOr padding := ⟨fun {s b t u x} ht run => by
     rw [nextScalarOr_of_reads padding ht.1] at run
-    exact scalar_clean.run ht run⟩
+    exact scalar_cursor.run ht run⟩
   reject := ⟨fun ht run => by cases run; exact ht⟩
 
 end

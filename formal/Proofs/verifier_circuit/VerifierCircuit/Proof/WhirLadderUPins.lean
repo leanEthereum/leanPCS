@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.WhirLevelULadderActiveStack
 public import VerifierCircuit.Proof.ComposePinsLadder
-import all VerifierCircuit.Proof.WhirLevelULadderActive
+import VerifierCircuit.Proof.WhirLevelULadderActive
 import Batteries.Control.Lemmas
 
 open LeanPCS
@@ -60,7 +60,7 @@ private theorem select_split {o : OneHot} {values : List Val} {s t : Builder} {x
     obtain ⟨v, mv, w, mw, ne⟩ := two
     simp only [List.mem_singleton] at mv mw
     exact ne (mv.trans mw.symm)
-  have sep := zip_sep ns len fun l2 => by
+  have sep := Pins.Front.zip_sep ns len fun l2 => by
     obtain ⟨second, rfl⟩ := List.length_eq_one_iff.mp (show rest.length = 1 by simp at len; omega)
     obtain ⟨v, mv, w, mw, ne⟩ := two
     simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, ne_eq, Option.some.injEq]
@@ -217,7 +217,7 @@ private theorem level_last {ladder : Ladder} {i : Nat} {heights : List Val} {s t
     rw [rows row mrow c mc c' mc']
   refine ⟨fun one c mc => ?_, fun ne => ?_⟩
   · rcases pick_split h4 size3 cells (bound.grow (le1.trans (le2.trans le3))) sameRow
-      (fun _ _ => bit_cases _) with all | hc
+      (fun _ _ => bit_constant_cases _) with all | hc
     · have e := (all c mc).trans one
       by_contra h
       simp [bit, h, Val.constant] at e
@@ -228,7 +228,7 @@ private theorem level_last {ladder : Ladder} {i : Nat} {heights : List Val} {s t
     exact ne (pick_same h4 size3 sameRow fun c mc => by simp [bit, none c mc])
 
 /-- A run of `mapM` relates each element to its result, where each run of `f x` from a grown state does. -/
-private theorem mapM_forall₂ {α β : Type} {f : α → Build β} {R : α → β → Prop} {s₀ : Builder}
+theorem mapM_forall₂_quiet {α β : Type} {f : α → Build β} {R : α → β → Prop} {s₀ : Builder}
     (quiet : ∀ x, Pins.Quietly (f x)) :
     ∀ {xs : List α} {s t : Builder} {ys : List β}, (∀ x ∈ xs, ∀ {u y v}, (f x).run u = some (y, v) →
       u.parent.size = u.values.size → s₀.values.size ≤ u.values.size → R x y) → (xs.mapM f).run s = some (ys, t) →
@@ -241,9 +241,9 @@ private theorem mapM_forall₂ {α β : Type} {f : α → Build β} {R : α → 
     cases run
     obtain ⟨usize, ule⟩ := quiet_values (quiet x first size) size
     exact .cons (each x List.mem_cons_self first size le)
-      (mapM_forall₂ quiet (fun x' m => each x' (List.mem_cons_of_mem _ m)) rest usize (le.trans ule))
+      (mapM_forall₂_quiet quiet (fun x' m => each x' (List.mem_cons_of_mem _ m)) rest usize (le.trans ule))
 
-private theorem forall₂_range {β : Type} {R : Nat → β → Prop} :
+theorem forall₂_range {β : Type} {R : Nat → β → Prop} :
     ∀ {start n : Nat} {ys : List β}, List.Forall₂ R (List.range' start n) ys →
       ∀ {i : Nat} {y : β}, ys[i]? = some y → R (start + i) y
   | _, 0, _, .nil, _, _, h => by simp at h
@@ -324,14 +324,14 @@ private theorem new_pins {stack rate lanes : OneHot} {configs : List (List Confi
         cases h5; rfl
     obtain ⟨row, hrow, hlast⟩ := Option.bind_eq_some_iff.mp e
     exact List.mem_flatten.mpr ⟨row, List.mem_of_getLast? hrow, List.mem_of_getLast? hlast⟩
-  have slots := mapM_forall₂ (s₀ := s) (fun _ => Pins.Whir.Ladder.level_quiet _ _ _)
+  have slots := mapM_forall₂_quiet (s₀ := s) (fun _ => Pins.Whir.Ladder.level_quiet _ _ _)
     (R := fun i (slot : Level) => (slot.last = .constant 1 → ∀ c ∈ configs.flatten, i + 1 = c.folds.length) ∧
       (slot.last ≠ .constant 0 → ∃ c ∈ configs.flatten, i + 1 = c.folds.length))
     (fun _ _ {_ _ _} hrun usize ule => level_last hrun usize cells (bound.grow ule)
       fun row mrow c mc c' mc' => (rows row mrow c mc c' mc').2) h6 size5 le5'
   unfold Universal.Whir.Ladder.masks at h7
   dsimp only at h7
-  have masks := mapM_forall₂ (s₀ := s) (fun _ => Pins.Whir.Ladder.pick_quiet _ _)
+  have masks := mapM_forall₂_quiet (s₀ := s) (fun _ => Pins.Whir.Ladder.pick_quiet _ _)
     (R := fun j (y : Val) => (∃ c ∈ configs.flatten, j < c.logN - c.folds.sum) → y ≠ .constant 0)
     (fun j _ {_ _ _} hrun usize ule one => by
       obtain ⟨c, mc, hc⟩ := one
@@ -340,7 +340,8 @@ private theorem new_pins {stack rate lanes : OneHot} {configs : List (List Confi
         (fun row mrow c mc c' mc' => by
           obtain ⟨e1, e2⟩ := rows row mrow c mc c' mc'
           simp only [e1, e2])
-        (fun _ _ _ _ => bit_cases _) ⟨row, mrow, c, mc, by simp [bit, hc]⟩ with h | h <;> intro e <;> rw [e] at h
+        (fun _ _ _ _ => bit_constant_cases _) ⟨row, mrow, c, mc, by simp [bit, hc]⟩ with h | h <;> intro e <;>
+          rw [e] at h
       · exact zero_ne_one (Val.mk.inj h).2
       · simp [Val.constant] at h)
     h7 size6 (le5'.trans le6)

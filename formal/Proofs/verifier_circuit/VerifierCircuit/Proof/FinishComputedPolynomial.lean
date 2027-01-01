@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishComputedCells
-import all VerifierCircuit.Proof.BusOffsetPolynomials
+import VerifierCircuit.Proof.BusOffsetPolynomials
 
 open LeanPCS
 
@@ -10,13 +10,13 @@ namespace VerifierCircuit.Proof
 open Spec.VerifierCircuit Spec.Field
 attribute [local instance] growthInvariant
 
-private structure CellRun {α : Type} (s : Builder) (f : Build α) (P : α → Builder → Prop) : Prop where
+structure CellRun {α : Type} (s : Builder) (f : Build α) (P : α → Builder → Prop) : Prop where
   run {x b} : f.run s = some (x,b) → RecordingGrowth s b ∧ P x b
 
-private theorem CellRun.pure {α : Type} {s : Builder} {x : α} {P : α → Builder → Prop} (h : P x s) :
+theorem CellRun.pure {α : Type} {s : Builder} {x : α} {P : α → Builder → Prop} (h : P x s) :
     CellRun s (pure x) P := ⟨fun r => by cases r; exact ⟨growthInvariant.refl _,h⟩⟩
 
-private theorem CellRun.bind {α β : Type} {s : Builder} {f : Build α} {k : α → Build β} {P : α → Builder → Prop}
+theorem CellRun.bind {α β : Type} {s : Builder} {f : Build α} {k : α → Build β} {P : α → Builder → Prop}
     {Q : β → Builder → Prop}
     (h : CellRun s f P) (next : ∀ x b, RecordingGrowth s b → P x b → CellRun b (k x) Q) : CellRun s (f >>= k) Q := by
   constructor; intro x t re; rw [StateT.run_bind] at re
@@ -25,18 +25,18 @@ private theorem CellRun.bind {α β : Type} {s : Builder} {f : Build α} {k : α
   obtain ⟨tail,last⟩ := (next y b g ok).run rest
   exact ⟨growthInvariant.trans g tail,last⟩
 
-private theorem CellRun.ofKeep {α : Type} {s : Builder} {f : Build α} {P : α → Builder → Prop}
+theorem CellRun.ofKeep {α : Type} {s : Builder} {f : Build α} {P : α → Builder → Prop}
     (keep : KeepsPorts f) (post : ∀ {x b}, f.run s = some (x,b) → P x b) : CellRun s f P :=
   ⟨fun r => ⟨keep.eq r,post r⟩⟩
 
-private abbrev Known (b : Builder) (v : Val) := ComputedVal (fun _ => False) b v
-private abbrev Coeffs (s : Builder) (xs : List Val) := ∀ v ∈ xs, Known s v ∧ v.offset = 0
+abbrev Known (b : Builder) (v : Val) := ComputedVal (fun _ => False) b v
+abbrev Coeffs (s : Builder) (xs : List Val) := ∀ v ∈ xs, Known s v ∧ v.offset = 0
 
 private theorem evalPairs {s : Builder} (r : Val) (xs : List Val) (hs : ForestReady s) (cs : Coeffs s xs) :
     CellRun s (foldPairs (fun a b => do a.add (← r.mul (← a.add b))) xs) (fun tail t => Coeffs t tail) := by
   match xs with
   | [] => exact .pure (by simp [Coeffs])
-  | [a] => exact ⟨fun raw => by change none = some _ at raw; contradiction⟩
+  | [a] => exact ⟨fun raw => by simp [foldPairs, Option.failure_eq_none] at raw⟩
   | a::b::rest =>
     have ha := cs a (by simp)
     have hb := cs b (by simp)

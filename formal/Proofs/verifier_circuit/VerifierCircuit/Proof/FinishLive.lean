@@ -17,15 +17,15 @@ open Spec.VerifierCircuit
 
 def gateSlots (g : Gate) := g.a.toList ++ g.b.toList ++ g.c.toList ++ g.d.toList
 
-private abbrev Counts := Array Nat
-private abbrev LiveState := Counts × List Gate
+abbrev UseCounts := Array Nat
+abbrev LiveState := UseCounts × List Gate
 
-private def pruneStep (pinned : Array Bool) (g : Gate) (s : LiveState) : LiveState :=
+def pruneStep (pinned : Array Bool) (g : Gate) (s : LiveState) : LiveState :=
   if ownsOutput g pinned s.1 0 then
     ((gateSlots g).foldl (fun u i => u.modify i (· - 1)) s.1, s.2)
   else (s.1, g :: s.2)
 
-private theorem live_fold (c : Circuit) (p : Array Bool) :
+theorem live_fold (c : Circuit) (p : Array Bool) :
     live c p = (c.gates.toList.reverse.foldl (fun s g => pruneStep p g s) (uses c p.size, [])).2.toArray := by
   unfold live
   simp only [List.forIn_pure_yield_eq_foldl, pure_bind, Id.run]
@@ -39,7 +39,7 @@ private theorem live_fold (c : Circuit) (p : Array Bool) :
   dsimp [pruneStep, gateSlots]
   split <;> rfl
 
-private theorem prune_sublist (p : Array Bool) (gs : List Gate) (u : Counts) (keep : List Gate) :
+private theorem prune_sublist (p : Array Bool) (gs : List Gate) (u : UseCounts) (keep : List Gate) :
     (gs.foldl (fun s g => pruneStep p g s) (u,keep)).2.Sublist (gs.reverse ++ keep) := by
   induction gs generalizing u keep with
   | nil => simp
@@ -174,16 +174,16 @@ theorem extend_dead_gate (g : Gate) (p : Array Bool) (u : Array Nat) (rest : Lis
   obtain ⟨v,h,keep,pins⟩ := extend_owned_gate g p u rest 0 (fun k => by rw [hu k]; simp) own w hz
   exact ⟨v,h,fun i hi => keep i (.inr hi),pins⟩
 
-private def references (gs : List Gate) (keep : List Gate) (external : List Word) :=
+def references (gs : List Gate) (keep : List Gate) (external : List Word) :=
   gs.flatMap gateSlots ++ keep.flatMap gateSlots ++ external
 
-private theorem modify_size (xs : List Word) (u : Counts) (f : Nat → Nat) :
+theorem modify_size (xs : List Word) (u : UseCounts) (f : Nat → Nat) :
     (xs.foldl (fun a j => a.modify j f) u).size = u.size := by
   induction xs generalizing u with
   | nil => rfl
   | cons j js ih => simp only [List.foldl_cons, ih, Array.size_modify]
 
-private theorem dec_count (xs : List Word) (u : Counts) (i : Word) (hi : i < u.size) :
+theorem dec_count (xs : List Word) (u : UseCounts) (i : Word) (hi : i < u.size) :
     (xs.foldl (fun a j => a.modify j (· - 1)) u)[i]! = u[i]! - xs.count i := by
   induction xs generalizing u with
   | nil => simp
@@ -202,7 +202,7 @@ private theorem gate_agree {g : Gate} {v w : Word → UInt64} (he : ∀ i ∈ ga
       read_eq g.c v w (fun i hi => he _ (by simp [gateSlots, hi])),
       read_eq g.d v w (fun i hi => he _ (by simp [gateSlots, hi]))]
 
-private theorem survivors_mem {p : Array Bool} {gs keep : List Gate} {u : Counts} {i : Word}
+theorem survivors_mem {p : Array Bool} {gs keep : List Gate} {u : UseCounts} {i : Word}
     (hi : i ∈ ((gs.foldl (fun s g => pruneStep p g s) (u,keep)).2).flatMap gateSlots) :
     i ∈ gs.flatMap gateSlots ∨ i ∈ keep.flatMap gateSlots := by
   obtain ⟨g,hg,hi⟩ := List.mem_flatMap.mp hi
@@ -211,7 +211,7 @@ private theorem survivors_mem {p : Array Bool} {gs keep : List Gate} {u : Counts
   · exact .inr (List.mem_flatMap.mpr ⟨g,h,hi⟩)
 
 private theorem prune_extend (p : Array Bool) (external : List Word) (pzero : p[0]! = true)
-    (gs keep : List Gate) (u : Counts) (sz : u.size = p.size)
+    (gs keep : List Gate) (u : UseCounts) (sz : u.size = p.size)
     (bounds : ∀ i ∈ references gs keep external, i < p.size)
     (counts : ∀ i < p.size, u[i]! = (references gs keep external).count i)
     (w : Word → UInt64) (hz : w 0 = 0) :
@@ -293,10 +293,10 @@ theorem live_extends (c : Circuit) (p : Array Bool) (w : Word → UInt64)
   apply hv i
   simpa [hs, live_fold, or_assoc] using hi
 
-private def Needed (p : Array Bool) (g : Gate) (slots : List Word) : Prop :=
+def Needed (p : Array Bool) (g : Gate) (slots : List Word) : Prop :=
   ∃ k : Fin 3, (k = 0 ∨ g.d[k] ≠ 0) ∧ (g.d[k] ∈ slots ∨ p[g.d[k]]! = true)
 
-private theorem prune_needed (p : Array Bool) (ext : List Word) (gs kept : List Gate) (u : Counts)
+private theorem prune_needed (p : Array Bool) (ext : List Word) (gs kept : List Gate) (u : UseCounts)
     (sz : u.size = p.size) (bounds : ∀ i ∈ references gs kept ext, i < p.size)
     (counts : ∀ i < p.size, u[i]! = (references gs kept ext).count i) :
     let out := (gs.foldl (fun s g => pruneStep p g s) (u,kept)).2

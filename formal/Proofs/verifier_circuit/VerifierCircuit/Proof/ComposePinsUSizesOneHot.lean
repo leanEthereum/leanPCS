@@ -275,13 +275,6 @@ private theorem eqKernel_shape {s t : Builder} {point es : List Val} (run : (eqK
 /-- The entries of a one-hot are the constant 1 alone, or each has cells. -/
 def Shaped (o : OneHot) : Prop := o.entries = [.constant 1] ∨ ∀ e ∈ o.entries, e.cells ≠ none
 
-/-- A run of a guard keeps the builder and holds its condition. -/
-theorem guard_run {p : Prop} [Decidable p] {s t : Builder} {x : Unit}
-    (run : (guard p : Build Unit).run s = some (x,t)) : p ∧ t = s := by
-  by_cases h : p
-  · simp [h] at run; exact ⟨h,run.symm⟩
-  · simp [h] at run
-
 /-- Hint bits keep each alone word alone. They are zeros below `start`, then new words up to `stop`. -/
 theorem hints_run {value start stop : Nat} {s t : Builder} {bits : List Val}
     (run : (Universal.hints value start stop).run s = some (bits,t)) (st : PinState s) :

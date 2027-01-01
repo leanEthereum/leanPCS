@@ -87,7 +87,7 @@ theorem Pool.give_reaches {s t : Builder} {p q : Pool} {c : Claim} (run : (p.giv
   obtain ⟨z, s₃, limbs, level⟩ := build_bind level
   obtain ⟨pad, s₄, zero, level⟩ := build_bind level
   obtain ⟨_, s₅, g, done⟩ := build_bind level
-  obtain ⟨⟨e1, e2⟩, rfl⟩ := Pins.Front.guard_run g
+  obtain ⟨⟨e1, e2⟩, rfl⟩ := guard_run g
   cases done
   refine (Val.limbs_feeds hy limbs i hi).move ((KeepsPorts.constant 0).eq zero).gates fun j hj => .here ?_
   rcases ext_mem hj with rfl | rfl | rfl
@@ -172,7 +172,7 @@ theorem opening_heights {s t : Builder} {pool : Pool} {tree : Tree} {queries : L
     growthInvariant.trans x y
   dsimp only [opening] at run
   obtain ⟨_, s₁, g₀, r₁⟩ := build_bind run
-  obtain ⟨⟨nonempty, len⟩, rfl⟩ := Pins.Front.guard_run g₀
+  obtain ⟨⟨nonempty, len⟩, rfl⟩ := guard_run g₀
   obtain ⟨levels, s₂, hl, r₂⟩ := build_bind r₁
   obtain ⟨hlev, rfl⟩ := option_run hl
   obtain ⟨S, s₃, sel, G₃, r₃⟩ := grow_bind (OneHot.select_ports _ _) r₂

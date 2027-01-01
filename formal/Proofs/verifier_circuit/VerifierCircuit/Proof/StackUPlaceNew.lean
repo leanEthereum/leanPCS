@@ -35,7 +35,7 @@ def SlotsFollow (l : Layout) : Prop :=
   ∀ (c slot : Nat) (pc pq : Placement), Spec.Verifier.keccakSlot c = some slot → l.placements[c]? = some (some pc) →
     l.placements[Spec.Verifier.qkeccak]? = some (some pq) → InSlot pq pc slot
 
-/-- Open, for part S1-A (`Stacking.new`): the block of each column outside the slots of q_keccak has the kappa source
+/-- An open fact of `Stacking.new`. The block of each column outside the slots of q_keccak has the kappa source
 of its column. -/
 def StackingSources (st : Stacking) (logBytecode : Nat) : Prop :=
   ∀ (c : Nat) (b : Block), st.columns[c]? = some (some b) → Spec.Verifier.keccakSlot c = none →

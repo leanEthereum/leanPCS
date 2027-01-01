@@ -3,7 +3,6 @@ module
 public import VerifierCircuit.Proof.PoolEmptyCursor
 public import VerifierCircuit.Proof.PoolEmptyQueriesValues
 public import VerifierCircuit.Proof.WhirLevelUForwardLevel
-import all VerifierCircuit.Proof.PoolEmptyCursor
 import VerifierCircuit.Proof.FinishFrontCoverage
 import VerifierCircuit.Proof.FinishWhirUPorts
 import Batteries.Control.Lemmas
@@ -51,10 +50,10 @@ theorem levelHead_front (state : FoldState) (slot : Level) (count : Nat) :
 
 section
 
--- The lemmas hold for each instance of their classes, not only for the global instance.
-set_option linter.concreteInstances false
 variable [inv : BuilderInvariant] [act : PortActions Walk] [rules : TranscriptRulesU inv act]
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 include act rules in
 /-- The front of a level keeps the predicate of each instance of `TranscriptRulesU`, given a residual block and the
 guarded grind. -/
@@ -82,6 +81,8 @@ theorem levelFront_ports
     fun a => Mux.prod_ports (Mux.prod_ports (fun a b => Mux.vector_ports a _ b) (Mux.list_ports (val _)))
       (Mux.prod_ports (val _) (val _)) a _) fun _ => PortActions.pure _
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 include act rules in
 /-- The equality table and the batching challenge of a level keep the predicate. -/
 theorem levelBack_ports {β : Type} (folds : List Val) (next : Val) (k : List Val → Val → β) :
@@ -93,6 +94,8 @@ theorem levelBack_ports {β : Type} (folds : List Val) (next : Val) (k : List Va
     PortActions.bind (rules.switched _ _ flushes_sample rules.sample fun a => Mux.val_ports a _ _) fun _ =>
       PortActions.pure _
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 include act rules in
 /-- The part of a level after its opening keeps the predicate. -/
 theorem levelEnd_ports (state : FoldState) (slot : Level) (logN : Nat) (claim : Val) (folds residual : List Val)
@@ -107,6 +110,8 @@ theorem levelEnd_ports (state : FoldState) (slot : Level) (logN : Nat) (claim : 
     | with_reducible apply keepPorts_for | with_reducible apply powers_ports | with_reducible apply dot_ports
     | exact transcript_lift (keepPorts_option _) | port_step
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 omit act rules in
 /-- The fold of a row keeps the ports. -/
 theorem rowFold_kept (k : Nat) (eq : List Val) (ws : List Word) : PortsKept (rowFold k eq ws) := by
@@ -119,19 +124,19 @@ end
 
 section
 
-private local instance : PortActions Walk := preserving EmptyCursor
+attribute [local instance] emptyCursorActions
 
 /-- The guarded grind keeps the empty cursor. -/
 private theorem grindCheckIf_cursor (sel : Val) (n : Nat) : PortsKept (Transcript.grindCheckIf sel n) := by
   by_cases whole : sel = .constant 1 ∨ n = 0
-  · simp only [Transcript.grindCheckIf, whole, ↓reduceIte]; exact grind_clean n
+  · simp only [Transcript.grindCheckIf, whole, ↓reduceIte]; exact grind_cursor n
   constructor; intro s b t u x h run
   by_cases hn : n ≤ 64
   swap
   · simp [Transcript.grindCheckIf, whole, guard, hn, StateT.run_failure, Option.failure_eq_none] at run
   simp only [Transcript.grindCheckIf, whole, guard, hn, ↓reduceIte, pure_bind] at run
   obtain ⟨y, p, c, read, rest⟩ := seqWalk (f := Transcript.next) run
-  have hp := next_clean.run h read
+  have hp := next_cursor.run h read
   simp only [StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift, pure_bind, bind_assoc] at rest
   obtain ⟨⟨⟨j, q⟩, a⟩, -, done⟩ := Option.bind_eq_some_iff.mp rest
   obtain ⟨⟨bs, a'⟩, -, done⟩ := Option.bind_eq_some_iff.mp done
@@ -143,7 +148,7 @@ private theorem grindCheckIf_cursor (sel : Val) (n : Nat) : PortsKept (Transcrip
 /-- A residual block keeps the empty cursor. -/
 private theorem block_cursor (sel : Val) :
     PortsKept (Transcript.switched sel (List.replicate 4 (Val.constant 0)) (Transcript.nextScalars 4)) :=
-  switched_cursor sel _ (keepPorts_list _ fun _ => scalar_clean)
+  switched_cursor sel _ (keepPorts_list _ fun _ => scalar_cursor)
 
 end
 

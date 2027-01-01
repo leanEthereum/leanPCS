@@ -78,7 +78,7 @@ theorem Sim.bind {α β : Type} {f : Build α} {g : α → Build β} (hf : Sim f
 
 attribute [local instance 2000] simActions stateSimActions
 
-private theorem sim_of_kept {α : Type} {f : Build α} (h : PortsKept f) : Sim f := h
+theorem sim_of_kept {α : Type} {f : Build α} (h : PortsKept f) : Sim f := h
 
 private theorem kept_of_sim {α : Type} {f : Build α} (h : Sim f) : PortsKept f := h
 
@@ -95,16 +95,16 @@ private theorem sim_modify (f : Builder → Builder)
     PortsKept (modify f : Build PUnit) := by
   intro s s' a t hv hc run; cases run; exact ⟨f s', rfl, same s s' hv hc⟩
 
-private theorem sim_free (v : UInt64) : PortsKept (Word.free v) := by
+theorem sim_free (v : UInt64) : PortsKept (Word.free v) := by
   intro s s' a t hv hc run; cases run; rw [hv]; exact ⟨_, rfl, rfl, hc⟩
 
-private theorem sim_option {α : Type} (x : Option α) : PortsKept (liftM x : Build α) := by
+theorem sim_option {α : Type} (x : Option α) : PortsKept (liftM x : Build α) := by
   intro s s' a t hv hc run; cases x <;> cases run; exact ⟨s', rfl, hv, hc⟩
 
-private theorem sim_failure {α : Type} : PortsKept (failure : Build α) := by
+theorem sim_failure {α : Type} : PortsKept (failure : Build α) := by
   intro s s' a t hv hc run; simp [Option.failure_eq_none] at run
 
-private theorem sim_guard (p : Prop) [Decidable p] : PortsKept (guard (f := Build) p) := by
+theorem sim_guard (p : Prop) [Decidable p] : PortsKept (guard (f := Build) p) := by
   unfold guard
   by_cases h : p
   · simp only [h, ↓reduceIte]; exact Sim.pure ()
@@ -125,33 +125,33 @@ private theorem sim_of_map {α β : Type} {g : α → β} (inj : Function.Inject
     obtain ⟨eq, rfl⟩ := run'
     exact ⟨u, by rw [inj eq] at *, rest⟩
 
-private theorem sim_state_run {σ α : Type} {f : StateT σ Build α} (h : PortsKept f) (p : σ) : PortsKept (f.run p) :=
+theorem sim_state_run {σ α : Type} {f : StateT σ Build α} (h : PortsKept f) (p : σ) : PortsKept (f.run p) :=
   h p
 
-private theorem state_get {σ : Type} : PortsKept (get : StateT σ Build σ) := fun p => Sim.pure (p, p)
+theorem state_get {σ : Type} : PortsKept (get : StateT σ Build σ) := fun p => Sim.pure (p, p)
 
-private theorem state_modify {σ : Type} (f : σ → σ) : PortsKept (modify f : StateT σ Build PUnit) :=
+theorem state_modify {σ : Type} (f : σ → σ) : PortsKept (modify f : StateT σ Build PUnit) :=
   fun p => Sim.pure ((), f p)
 
-private theorem state_lift {σ α : Type} {f : Build α} (h : PortsKept f) : PortsKept (liftM f : StateT σ Build α) :=
+theorem state_lift {σ α : Type} {f : Build α} (h : PortsKept f) : PortsKept (liftM f : StateT σ Build α) :=
   fun p => Sim.bind h fun x => Sim.pure (x, p)
 
-private theorem state_option {σ α : Type} (x : Option α) : PortsKept (liftM x : StateT σ Build α) :=
+theorem state_option {σ α : Type} (x : Option α) : PortsKept (liftM x : StateT σ Build α) :=
   fun p => Sim.bind (sim_option x) fun y => Sim.pure (y, p)
 
 attribute [local irreducible] simActions stateSimActions
 
-private theorem sim_constant (v : UInt64) : PortsKept (Word.constant v) := by
+theorem sim_constant (v : UInt64) : PortsKept (Word.constant v) := by
   unfold Word.constant
   refine sim_get_bind (fun _ _ _ hc => by simp only [hc]) fun _ => ?_
   repeat first | with_reducible apply PortActions.bind | intro _ | with_reducible apply PortActions.pure
                | with_reducible apply sim_free | split
                | exact sim_modify _ fun _ _ hv hc => by simp [hv, hc]
 
-private theorem sim_join (x y : Word) : PortsKept (join x y) :=
+theorem sim_join (x y : Word) : PortsKept (join x y) :=
   sim_modify _ fun _ _ hv hc => by simp [hv, hc]
 
-private theorem sim_vec {α β : Type} {n : Nat} (xs : Vector α n) {f : α → Build β} (each : ∀ x, PortsKept (f x)) :
+theorem sim_vec {α β : Type} {n : Nat} (xs : Vector α n) {f : α → Build β} (each : ∀ x, PortsKept (f x)) :
     PortsKept (xs.mapM f) := by
   apply sim_of_map (g := fun v : Vector β n => v.toArray.toList)
     (fun a b eq => Vector.toArray_inj.mp (Array.toList_inj.mp eq))
@@ -161,14 +161,14 @@ private theorem sim_vec {α β : Type} {n : Nat} (xs : Vector α n) {f : α → 
   rw [eq]
   exact keepPorts_list _ each
 
-private theorem sim_gate (a b c : Ext) : PortsKept (gate a b c) := by
+theorem sim_gate (a b c : Ext) : PortsKept (gate a b c) := by
   unfold gate
   refine sim_get_bind (fun _ _ hv _ => by simp only [hv]) fun _ => ?_
   repeat first | with_reducible apply PortActions.bind | intro _ | with_reducible apply PortActions.pure
                | with_reducible apply sim_free | with_reducible apply sim_vec | split
                | exact sim_modify _ fun _ _ hv hc => by simp [hv, hc]
 
-private theorem sim_valValue (v : Val) : PortsKept v.value := by
+theorem sim_valValue (v : Val) : PortsKept v.value := by
   unfold Val.value
   exact sim_get_bind (fun _ _ hv _ => by simp only [hv]) fun _ => PortActions.pure _
 
@@ -185,16 +185,16 @@ macro "sim_step" : tactic => `(tactic| first
   | with_reducible apply state_failure | with_reducible apply sim_state_run
   | split)
 
-private theorem sim_limbs (v : Val) : PortsKept v.limbs := by unfold Val.limbs; repeat sim_step
+theorem sim_limbs (v : Val) : PortsKept v.limbs := by unfold Val.limbs; repeat sim_step
 
-private theorem sim_add (a b : Val) : PortsKept (a.add b) := by unfold Val.add; repeat sim_step
+theorem sim_add (a b : Val) : PortsKept (a.add b) := by unfold Val.add; repeat sim_step
 
-private theorem sim_mul (a b : Val) : PortsKept (a.mul b) := by
+theorem sim_mul (a b : Val) : PortsKept (a.mul b) := by
   have scale (x : Ext) (k l : E) : PortsKept (Val.scale x k l) := by
     unfold Val.scale; repeat first | with_reducible apply sim_limbs | sim_step
   unfold Val.mul; repeat first | with_reducible apply scale | with_reducible apply sim_limbs | sim_step
 
-private theorem sim_assertEq (a b : Val) : PortsKept (a.assertEq b) := by
+theorem sim_assertEq (a b : Val) : PortsKept (a.assertEq b) := by
   unfold Val.assertEq; repeat first | with_reducible apply sim_limbs | sim_step
 
 /-- One step of a proof that a run of the arithmetic simulates. -/
@@ -215,7 +215,7 @@ private theorem sim_addTo (d : List (Val × Val)) (entry value : Val) : PortsKep
   | nil => exact PortActions.pure _
   | cons p rest ih => rw [OneHot.addTo]; repeat first | exact ih | sim_arith
 
-private theorem sim_select (o : OneHot) (values : List Val) : PortsKept (o.select values) := by
+theorem sim_select (o : OneHot) (values : List Val) : PortsKept (o.select values) := by
   unfold OneHot.select; repeat first | with_reducible apply sim_addTo | sim_arith
 
 private theorem sim_mask (o : OneHot) : PortsKept o.mask := by unfold OneHot.mask; repeat sim_arith

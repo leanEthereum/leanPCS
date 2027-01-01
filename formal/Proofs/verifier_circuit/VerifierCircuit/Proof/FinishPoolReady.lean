@@ -84,9 +84,6 @@ private theorem optionStep {α : Type} (x : Option α) (s : Builder) :
     StateStep I s (liftM x : Build α) (fun y _ => x = some y) :=
   ⟨fun hs run => by cases x <;> cases run; exact ⟨hs, le_rfl, rfl⟩⟩
 
-private theorem valueStep (v : Val) (s : Builder) : StateStep I s v.value (fun _ _ => True) :=
-  ⟨fun hs run => by cases run; exact ⟨hs, le_rfl, trivial⟩⟩
-
 variable [PoolSteps I]
 
 private theorem limbsBound {a b c : Word} {s : Builder} (ha : a < s.values.size) (hb : b < s.values.size)

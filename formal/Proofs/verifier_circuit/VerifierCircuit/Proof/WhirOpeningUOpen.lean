@@ -57,11 +57,6 @@ private theorem foldOrZero_honest {s : Builder} {leafWords : ℕ} {fold : List W
     refine Honestly.pure hq ⟨(fun _ h => nomatch h), zq⟩ fun w _ _ => ?_
     simp [valueOrZero, hlen, eval, Val.constant]
 
-theorem ofBits_inj {q n : ℕ} (hq : q < 2 ^ 64) (hn : n < 2 ^ 64) (h : K.ofBits q = K.ofBits n) : q = n := by
-  have := congrArg (fun a : K => a.lane.toNat) h
-  simp only [K.ofBits, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hq, Nat.mod_eq_of_lt hn] at this
-  exact this
-
 /-- The first entry of an index does not repeat. -/
 theorem first_entry {xs : List LeafClaims.EntryValue} (first : ∀ x ∈ xs.head?, x.repeat = false)
     (chain : xs.IsChain fun x y => y.repeat = true → y.index = x.index) {q : ℕ} {x : LeafClaims.EntryValue}
@@ -178,7 +173,7 @@ private theorem frees_dead {w : Word → UInt64} {pool after : Universal.Merkle.
       · have := congrArg HashPool.Claim.level e
         simp [LeafClaims.EntryValue.claim, h, live] at this
         exact absurd this.symm nonzero
-    refine ⟨hx', ofBits_inj (small x hx) (small y hy) ?_⟩
+    refine ⟨hx', LeafClaims.ofBits_inj (small x hx) (small y hy) ?_⟩
     simpa [LeafClaims.EntryValue.claim] using congrArg HashPool.Claim.index e
   have one : (ys.filter fun x => x.claim L == y.claim L).length ≤ 1 := by
     have pw := ordered.filter fun x => x.claim L == y.claim L

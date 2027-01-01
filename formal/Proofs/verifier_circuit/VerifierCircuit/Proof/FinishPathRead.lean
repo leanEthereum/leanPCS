@@ -12,7 +12,7 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
 
 /-- A hint-reading walk preserves the raw builder, sponge and recorded front cells. -/
-private structure HintRead {α : Type} (f : Walk α) (P : α → Prop) : Prop where
+structure HintRead {α : Type} (f : Walk α) (P : α → Prop) : Prop where
   run {x y s t v} : (f.run x).run s = some ((v,y),t) → s = t ∧ SameTranscript x y ∧ P v
 
 private theorem hint_pure {α : Type} {a : α} {P : α → Prop} (h : P a) : HintRead (pure a) P :=
@@ -74,7 +74,7 @@ private theorem read_back (n : Nat) : HintRead (Transcript.read .back n) (fun _ 
   constructor; intro x y s t v run
   cases run; exact ⟨rfl,⟨rfl,rfl⟩,trivial⟩
 
-private theorem read_shape (qs : List Nat) (height row leaf : Nat) : HintRead (Merkle.readPaths qs height row leaf)
+theorem readPaths_hint (qs : List Nat) (height row leaf : Nat) : HintRead (Merkle.readPaths qs height row leaf)
     (fun ps => qs.length = ps.length ∧ ∀ p ∈ ps, p.leaf.length = (leaf-row) + row) := by
   simp only [Merkle.readPaths,Std.Legacy.Range.forIn_eq_forIn_range']
   apply hint_bind (hint_for _ _ (P := fun _ => True) trivial (fun _ _ _ => hint_pure trivial)); rintro ⟨is,len⟩ _
@@ -110,11 +110,11 @@ private theorem read_shape (qs : List Nat) (height row leaf : Nat) : HintRead (M
 /-- Reading and expanding the stock path hints leaves the builder unchanged. -/
 theorem readPaths_builder {qs : List Nat} {height row leaf : Nat} {t u : Transcript} {s b : Builder} {ps}
     (run : ((Merkle.readPaths qs height row leaf).run t).run s = some ((ps,u),b)) : b = s := by
-  obtain ⟨rfl,_⟩ := (read_shape qs height row leaf).run run
+  obtain ⟨rfl,_⟩ := (readPaths_hint qs height row leaf).run run
   rfl
 
 theorem readPaths_transcript {qs : List Nat} {h r l : Nat} {a b x y ps}
     (run : ((Merkle.readPaths qs h r l).run x).run a = some ((ps,y),b)) : SameTranscript x y :=
-  ((read_shape qs h r l).run run).2.1
+  ((readPaths_hint qs h r l).run run).2.1
 
 end VerifierCircuit.Proof

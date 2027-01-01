@@ -297,8 +297,7 @@ theorem grindSample_clear (sel : Val) (n : Nat) :
     SpongeRuns (do Transcript.grindCheckIf sel n; Transcript.sample) (·.ground = none) Clear :=
   (grindCheckIf_flushes sel n).bind fun _ => sample_clear
 
--- Copied from `WhirRunsLevel` (`challenge_zero`, `sample_records`, `roundHead`, `polyEval_head`) and from
--- `BusGkrURecords` (`RecordingStage.bindSponge`, `switched_records`, renamed `switched_clearRecords`).
+-- Copied from `WhirRunsLevel` (`challenge_zero`, `sample_records`, `roundHead`, `polyEval_head`).
 
 theorem sample_records {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) :
     RecordingStage s t Transcript.sample (fun v b => ValBound v b ∧ v.offset = 0) := by
@@ -328,43 +327,6 @@ private theorem polyEval_head {x r : Val} (xs : List Val) (hx : x.offset = 0) (h
   simp only [List.foldlM_cons, List.foldlM_nil, bind_pure]
   exact (mul_offset_zero acc r (.inr hr)).bind fun v hv => (add_offset v x).imp fun _ h => by
     rw [h, hv, hx]; exact neg_add_cancel 0
-
-theorem switched_clearRecords {α : Type} [Mux α] {Bound : α → Builder → Prop} (replay : MuxReplay α Bound)
-    (grow : ∀ {x : α} {s t : Builder}, Bound x s → s.values.size ≤ t.values.size → Bound x t)
-    {s : Builder} {t : Transcript} {sel : Val} {keep : α} {step : Walk α}
-    (hs : Allocated s) (ht : Ready t s) (empty : t.sponge.pending = []) (hsel : ValBound sel s) (hkeep : Bound keep s)
-    (clear : SpongeRuns step Clear Clear) (on : RecordingStage s t step Bound)
-    (off : RecordingStage s { t with cursor := { proof := [] }, reads := false } step Bound) :
-    RecordingStage s t (Transcript.switched sel keep step) Bound := by
-  by_cases c1 : sel = .constant 1
-  · subst c1
-    rwa [switched_one]
-  by_cases c0 : sel = .constant 0
-  · subst c0
-    rw [switched_zero]
-    exact (Stage.pure hs ht hkeep).recording
-  have first : ∃ y v c, ((Transcript.readIf sel step).run t).run s = some ((y, v), c) ∧ Allocated c ∧
-      s.values.size ≤ c.values.size ∧ Ready v c ∧ Bound y c ∧ v.sponge.pending = [] := by
-    by_cases hint : sel.assigned (s.values[·]!) = 1
-    · obtain ⟨y, v, c, run, hc, sc, hv, hy⟩ := on
-      refine ⟨y, { v with units := v.units.push (t.front.size, v.front.size, sel) }, c, ?_, hc, sc, hv, hy,
-        (clear.run run ⟨empty, ht.2⟩).1⟩
-      rw [readIf_run, ite_eq_left hint, run]
-      rfl
-    · obtain ⟨y, v, c, run, hc, sc, hv, hy⟩ := off
-      let unit := (t.front.size, v.front.size, sel)
-      refine ⟨y, { v with cursor := t.cursor, reads := t.reads, units := v.units.push unit }, c, ?_, hc, sc, hv, hy,
-        (clear.run run ⟨empty, ht.2⟩).1⟩
-      rw [readIf_run, ite_eq_right hint, run]
-      rfl
-  obtain ⟨y, v, c, run, hc, sc, hv, hy, drained⟩ := first
-  obtain ⟨sp, d, spRun, hd, cd, hsp⟩ :=
-    sponge_replay hc (valBound_grow hsel sc) hv (Ready.grow ht sc) (by rw [drained, empty])
-  obtain ⟨x, e, xRun, he, de, hx⟩ :=
-    replay hd (valBound_grow hsel (sc.trans cd.size)) (grow hy cd.size) (grow hkeep (sc.trans cd.size))
-  refine ⟨x, { v with sponge := sp }, e, ?_, he, sc.trans (cd.size.trans de.size), ⟨hsp.1.lift de, hsp.2⟩, hx⟩
-  rw [switched_run_eq c1 c0]
-  simp [StateT.run_bind, run, spRun, xRun]
 
 section
 

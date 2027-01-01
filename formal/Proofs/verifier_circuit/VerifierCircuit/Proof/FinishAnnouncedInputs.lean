@@ -11,10 +11,10 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit
 
-private theorem valueStep (v : Val) (s : Builder) : ReadyStep s v.value (fun _ _ => True) := by
-  constructor; intro _ _ hs r; cases r; exact ⟨hs,le_rfl,trivial⟩
+theorem valueStep {I : Builder → Prop} (v : Val) (s : Builder) : StateStep I s v.value (fun _ _ => True) :=
+  ⟨fun hs run => by cases run; exact ⟨hs, le_rfl, trivial⟩⟩
 
-private theorem freeValStep (v : E) (s : Builder) : ReadyStep s (Val.free v) ValBound := by
+theorem freeValStep (v : E) (s : Builder) : ReadyStep s (Val.free v) ValBound := by
   unfold Val.free; rw [← bind_pure_comp]
   apply (StateStep.mapVector _ (P := fun i b => i < b.values.size) (fun h sz => h.trans_le sz)
     (fun x _ t _ => readyFree x t)).bind

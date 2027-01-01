@@ -23,7 +23,7 @@ open Spec.Field Spec.VerifierCircuit
 open LeanPCS.Spec.Verifier (Layout BusBlock busBits busBlocks tables)
 open LeanPCS.Spec.VerifierCircuit.Universal (Counts Placements Bus.masked)
 
-/-- The honest recording of the bus selectors, which part S2-B4 proves (`StackUBus`). It is `SelectorRecords` with
+/-- The honest recording of the bus selectors, which `StackUBus` proves. It is `SelectorRecords` with
 `Replay` in place of `Records`. From placements that satisfy `Inv` at a bounded point of `n` coordinates, the recording
 of the selectors of side `side < 3` succeeds, keeps the earlier cells and adds no copy constraint. The reason is the
 honest run, whose end builder must keep the hints of the start and satisfy each constraint. `Records` gives neither.

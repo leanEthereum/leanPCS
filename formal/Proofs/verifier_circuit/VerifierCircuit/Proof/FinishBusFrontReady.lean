@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.FinishMultilinearInputs
 public import VerifierCircuit.Proof.BusRecordFront
-import all VerifierCircuit.Proof.FinishAnnouncedInputs
+import VerifierCircuit.Proof.FinishAnnouncedInputs
 
 open LeanPCS
 

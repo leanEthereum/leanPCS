@@ -20,10 +20,10 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
 
--- The lemmas hold for each instance of their classes, not only for the global instance.
-set_option linter.concreteInstances false
 variable [inv : BuilderInvariant] [act : PortActions Walk] [rules : TranscriptRulesU inv act]
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 include act rules in
 /-- The checks after the levels keep the predicate of each instance of `TranscriptRulesU`, given a weight program that
 keeps the ports. -/
@@ -43,6 +43,8 @@ theorem lastU_effect (state : FoldState) (opening : Universal.Opening) (basis : 
     PortActions.bind (transcript_lift (mle_ports _ _)) fun _ => PortActions.bind (transcript_lift (keepPorts_mul _ _))
       fun _ => transcript_lift (keepPorts_assert _ _)
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 include act rules in
 /-- `verifyWhir` keeps the predicate of each instance of `TranscriptRulesU`, given the three steps of a level that the
 rules do not cover (`levelU_effect`), a closing of the pool and a weight program that keep the ports. -/
@@ -68,6 +70,8 @@ structure OpeningsPorts (inv : BuilderInvariant) (merkle : Openings) : Prop wher
     @PortsKept Walk _ (instPortActionsWalk (inv := inv)) _ (merkle.open pool tree positions rowWords leafWords fold)
   close (pool : merkle.Pool) (sizes : Merkle.Sizes) : @KeepsPorts inv _ (merkle.close pool sizes)
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 omit act rules in
 /-- `verifyWhir` keeps the ports of each builder invariant that permutations and shuffles keep, given Merkle openings
 and a weight program that keep them. At `inv := growthInvariant` this is the growth of the recording. -/

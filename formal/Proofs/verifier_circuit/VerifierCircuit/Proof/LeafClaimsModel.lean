@@ -27,7 +27,7 @@ open LeanPcs.Protocol.Compile (distinctPositions distinctPositions_pairwise mem_
 private theorem eOfNat_lane {n : ℕ} (hn : n < 2 ^ 64) : (eOfNat n).c0.lane.toNat = n := by
   simp only [eOfNat, ofK, K.ofBits, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hn]
 
-private theorem ofBits_inj {q n : ℕ} (hq : q < 2 ^ 64) (hn : n < 2 ^ 64) (h : K.ofBits q = K.ofBits n) : q = n := by
+theorem ofBits_inj {q n : ℕ} (hq : q < 2 ^ 64) (hn : n < 2 ^ 64) (h : K.ofBits q = K.ofBits n) : q = n := by
   have := congrArg (fun a : K => a.lane.toNat) h
   simp only [K.ofBits, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hq, Nat.mod_eq_of_lt hn] at this
   exact this

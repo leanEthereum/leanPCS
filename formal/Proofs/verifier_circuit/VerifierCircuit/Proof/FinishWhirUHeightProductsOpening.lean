@@ -68,7 +68,7 @@ theorem opening_heightProducts {s t : Builder} {pool : Pool} {tree : Tree} {quer
     growthInvariant.trans x y
   dsimp only [opening] at run
   obtain ⟨_, s₁, g₀, r₁⟩ := build_bind run
-  obtain ⟨⟨nonempty, len⟩, rfl⟩ := Pins.Front.guard_run g₀
+  obtain ⟨⟨nonempty, len⟩, rfl⟩ := guard_run g₀
   obtain ⟨levels, s₂, hl, r₂⟩ := build_bind r₁
   obtain ⟨hlev, rfl⟩ := option_run hl
   obtain ⟨S, s₃, sel, G₃, r₃⟩ := grow_bind (OneHot.select_ports _ _) r₂

@@ -237,7 +237,7 @@ private theorem forall₂_keys {α β : Type} {R : α → α × β → Prop} (ke
   | _, _, .cons r rest => by rw [List.map_cons, key _ _ r, forall₂_keys key rest]
 
 /-- The keys of `ofList` with distinct keys are looked up as in the list. -/
-private theorem ofList_getElem? {β : Type} {ys : List (Source × β)} (distinct : ys.Pairwise fun a b => a.1 ≠ b.1)
+theorem treeMap_ofList_getElem? {β : Type} {ys : List (Source × β)} (distinct : ys.Pairwise fun a b => a.1 ≠ b.1)
     {k : Source} {v : β} : (Std.TreeMap.ofList ys compare)[k]? = some v ↔ (k, v) ∈ ys := by
   have pairwise : ys.Pairwise fun a b => ¬ compare a.1 b.1 = .eq :=
     distinct.imp fun h e => h (Std.LawfulEqCmp.compare_eq_iff_eq.mp e)
@@ -331,13 +331,13 @@ theorem order_new_checked {s : Builder} (alloc : Allocated s) {memory : OneHot} 
       obtain ⟨x, _, e, shape, bound⟩ := forall₂_mem hys h
       exact ⟨e ▸ shape, bound⟩
     have found : ∀ {k v}, (Std.TreeMap.ofList ys compare)[k]? = some v → (k, v) ∈ ys :=
-      (ofList_getElem? distinct).mp
+      (treeMap_ofList_getElem? distinct).mp
     refine Checked.pure ht ⟨⟨fun k v e => (facts (found e)).2, fun p x e => ?_⟩, fun k hk => ?_,
       fun k v e => (facts (found e)).1⟩ fun w _ reads m hs hmr hhr => ⟨fun k v e => ?_, fun a b x e => ?_⟩
     · rw [Std.TreeMap.getElem?_emptyc] at e
       cases e
     · obtain ⟨⟨k', v⟩, hm, rfl⟩ := List.mem_map.mp (keys ▸ Std.TreeSet.mem_toList.mpr hk)
-      exact Std.TreeMap.mem_iff_isSome_getElem?.mpr (by rw [(ofList_getElem? distinct).mpr hm]; rfl)
+      exact Std.TreeMap.mem_iff_isSome_getElem?.mpr (by rw [(treeMap_ofList_getElem? distinct).mpr hm]; rfl)
     · obtain ⟨_, _, r⟩ := forall₂_mem reads (found e)
       exact r m hs hmr hhr
     · rw [Std.TreeMap.getElem?_emptyc] at e

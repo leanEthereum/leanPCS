@@ -120,7 +120,7 @@ theorem Reached.grow {s t : Builder} {j : Word} (h : Reached s j) (hs : ForestRe
   ⟨h.1.trans_le g.size,h.2.imp (·.grow hs g) (·.imp g.booleanWire fun ⟨d,c,src⟩ =>
     ⟨g.dependency d,k _ c,g.sourceWord src⟩)⟩
 
-private theorem covered_reached {b : Builder} (hb : ForestReady b) {j : Word} (h : j < b.values.size)
+theorem covered_reached {b : Builder} (hb : ForestReady b) {j : Word} (h : j < b.values.size)
     (c : CoveredWord b j) : Reached b j :=
   ⟨h,.inl ⟨hb.allocated.size ▸ h,j,hb.allocated.size ▸ h,c,rfl⟩⟩
 
@@ -134,12 +134,12 @@ def RepeatWire (b : Builder) (r : Val) : Prop :=
 theorem RepeatWire.grow {s t : Builder} {r : Val} (h : RepeatWire s r) (g : RecordingGrowth s t) : RepeatWire t r :=
   h.imp_right fun ⟨w,eq,lt,wire⟩ => ⟨w,eq,lt.trans_le g.size,g.booleanWire wire⟩
 
-private theorem RepeatWire.ne_one {b : Builder} {r : Val} (h : RepeatWire b r) : r ≠ Val.constant 1 := by
+theorem RepeatWire.ne_one {b : Builder} {r : Val} (h : RepeatWire b r) : r ≠ Val.constant 1 := by
   rcases h with rfl | ⟨w,rfl,_⟩
   · intro eq; exact zero_ne_one (congrArg Val.offset eq)
   · intro eq; cases eq
 
-private theorem RepeatWire.cells {b : Builder} {r : Val} (hb : ForestReady b) (h : RepeatWire b r) :
+theorem RepeatWire.cells {b : Builder} {r : Val} (hb : ForestReady b) (h : RepeatWire b r) :
     ∀ c ∈ r.cells, ∀ i ∈ c.toList, Reached b i := by
   rcases h with rfl | ⟨w,rfl,lt,wire⟩
   · intro c hc; simp [Val.constant] at hc
@@ -165,54 +165,39 @@ theorem UnitWords.grow {u : UnitCells} (h : UnitWords u (Reached s)) : UnitWords
 
 end
 
-/-- Each run of `f` returns a value with `P`. -/
-private structure Shape {α : Type} (f : Build α) (P : α → Prop) : Prop where
-  run {s x t} : f.run s = some (x,t) → P x
-
-private theorem Shape.bind {α β : Type} {f : Build α} {g : α → Build β} {P : α → Prop} {Q : β → Prop}
-    (first : Shape f P) (next : ∀ x, P x → Shape (g x) Q) : Shape (f >>= g) Q := by
-  constructor; intro s y t run
-  rw [StateT.run_bind] at run
-  obtain ⟨⟨x,b⟩,head,tail⟩ := Option.bind_eq_some_iff.mp run
-  exact (next x (first.run head)).run tail
-
-private theorem Shape.any {α : Type} (f : Build α) : Shape f fun _ => True := ⟨fun _ => trivial⟩
-
-private theorem Shape.pure {α : Type} {x : α} {P : α → Prop} (h : P x) : Shape (Pure.pure x) P :=
-  ⟨fun run => by cases run; exact h⟩
-
 /-- Each run of `f` keeps the units and the openings of `p` and each record that `p` gives. -/
-private abbrev Fields (p : Pool) (f : Build Pool) : Prop :=
-  Shape f fun q => q.units = p.units ∧ q.openings = p.openings ∧ ∀ r ∈ p.gives, r ∈ q.gives
+abbrev Fields (p : Pool) (f : Build Pool) : Prop :=
+  BuildReturns f fun q => q.units = p.units ∧ q.openings = p.openings ∧ ∀ r ∈ p.gives, r ∈ q.gives
 
-private theorem give_fields (p : Pool) (c : Claim) : Fields p (p.give c) := by
-  unfold Pool.give; exact (Shape.any _).bind fun _ _ => Shape.pure ⟨rfl,rfl,fun _ h => Array.mem_push.mpr (.inl h)⟩
+theorem give_fields (p : Pool) (c : Claim) : Fields p (p.give c) := by
+  unfold Pool.give
+  exact (BuildReturns.any _).bind fun _ _ => BuildReturns.pure ⟨rfl,rfl,fun _ h => Array.mem_push.mpr (.inl h)⟩
 
-private theorem take_fields (p : Pool) (c : Claim) :
-    Shape (p.take c) fun q => q.units = p.units ∧ q.openings = p.openings ∧ q.gives = p.gives := by
-  unfold Pool.take; exact (Shape.any _).bind fun _ _ => Shape.pure ⟨rfl,rfl,rfl⟩
+theorem take_fields (p : Pool) (c : Claim) :
+    BuildReturns (p.take c) fun q => q.units = p.units ∧ q.openings = p.openings ∧ q.gives = p.gives := by
+  unfold Pool.take; exact (BuildReturns.any _).bind fun _ _ => BuildReturns.pure ⟨rfl,rfl,rfl⟩
 
 private theorem ofWord_limbs (w : Word) : (Val.ofWord w).limbs = pure #v[w,0,0] := by
   simp [Val.limbs,Val.ofWord,Val.fromLimbs]
 
 /-- The second half of the record of a claim at two words is the last digest word, then the two words. -/
 private theorem give_place (p : Pool) (d : Digest) (index level : Word) :
-    Shape (p.give ⟨d,.ofWord index,.ofWord level⟩) fun q => q.units = p.units ∧ q.openings = p.openings ∧
+    BuildReturns (p.give ⟨d,.ofWord index,.ofWord level⟩) fun q => q.units = p.units ∧ q.openings = p.openings ∧
       (∀ r ∈ p.gives, r ∈ q.gives) ∧ Val.fromLimbs #v[d[3],index,level] ∈ q.gives.toList.map Prod.snd := by
-  have word (w : Word) : Shape (do
+  have word (w : Word) : BuildReturns (do
       let limbs ← (Val.ofWord w).limbs
       let pad ← Word.constant 0
       guard (limbs[1] = pad ∧ limbs[2] = pad)
       return limbs[0] : Build Word) (· = w) := by
     rw [ofWord_limbs]
-    exact (Shape.pure (P := (· = #v[w,0,0])) rfl).bind fun _ hl => (Shape.any _).bind fun _ _ =>
-      (Shape.any _).bind fun _ _ => Shape.pure (by subst hl; rfl)
+    exact (BuildReturns.pure (P := (· = #v[w,0,0])) rfl).bind fun _ hl => (BuildReturns.any _).bind fun _ _ =>
+      (BuildReturns.any _).bind fun _ _ => BuildReturns.pure (by subst hl; rfl)
   unfold Pool.give Claim.record
   exact ((word index).bind fun a ha => (word level).bind fun c hc =>
-    Shape.pure (P := fun r : Val × Val => r.2 = Val.fromLimbs #v[d[3],index,level]) (by subst ha hc; rfl)).bind
-    fun r hr => Shape.pure ⟨rfl,rfl,fun _ h => Array.mem_push.mpr (.inl h),List.mem_map.mpr ⟨r,by simp,hr⟩⟩
+    BuildReturns.pure (P := fun r : Val × Val => r.2 = Val.fromLimbs #v[d[3],index,level]) (by subst ha hc; rfl)).bind
+    fun r hr => BuildReturns.pure ⟨rfl,rfl,fun _ h => Array.mem_push.mpr (.inl h),List.mem_map.mpr ⟨r,by simp,hr⟩⟩
 
-private theorem free_bound {s : Builder} (hs : ForestReady s) (v : UInt64) :
+theorem free_bound {s : Builder} (hs : ForestReady s) (v : UInt64) :
     Classes s (Word.free v) (fun j b => j < b.values.size ∧ DescriptorClass b j ∧ SourceWord b j) :=
   Classes.action hs (ClassAction.quiet (KeepsPorts.free v) (Pins.Word.free_quiet v)) fun run =>
     ⟨(free_source_word hs run).bound,.inl (free_alone hs run),free_source_word hs run⟩
@@ -280,10 +265,10 @@ theorem Pool.unit_classes {p : Pool} {s : Builder} (hs : ForestReady s) (node : 
       | with_reducible apply Pool.give_ports | with_reducible apply Pool.take_ports | port_step)
       (by repeat quiet_step)) ?_).post ?_
   · intro q t run
-    refine (?_ : Shape _ fun q : Pool => q.units = p.units.push ⟨cs,index,level⟩ ∧ q.openings = p.openings ∧
+    refine (?_ : BuildReturns _ fun q : Pool => q.units = p.units.push ⟨cs,index,level⟩ ∧ q.openings = p.openings ∧
       (∀ r ∈ p.gives, r ∈ q.gives) ∧ Val.fromLimbs #v[digest[3],index,level] ∈ q.gives.toList.map Prod.snd).run run
-    refine (give_place _ _ _ _).bind fun _ h₁ => (take_fields _ _).bind fun _ h₂ => (Shape.any _).bind fun _ _ =>
-      (take_fields _ _).bind fun _ h₃ => Shape.pure ?_
+    refine (give_place _ _ _ _).bind fun _ h₁ => (take_fields _ _).bind fun _ h₂ => (BuildReturns.any _).bind fun _ _ =>
+      (take_fields _ _).bind fun _ h₃ => BuildReturns.pure ?_
     obtain ⟨u₁,o₁,g₁',m₁⟩ := h₁; obtain ⟨u₂,o₂,e₂⟩ := h₂; obtain ⟨u₃,o₃,e₃⟩ := h₃
     exact ⟨by rw [u₃,u₂,u₁],by rw [o₃,o₂,o₁],fun r hr => by rw [e₃,e₂]; exact g₁' r hr,by rw [e₃,e₂]; exact m₁⟩
   intro q t g k ⟨units,openings,gives,member⟩
@@ -357,7 +342,7 @@ private theorem mapM_sources {rows : List (Val × Val)} {s t : Builder} {srcs : 
       exact ⟨d,.tail _ hd,e⟩
 
 /-- Each cell of an unshifted source record of a shuffle is a covered word after the shuffle. -/
-private theorem shuffle_sources {s t : Builder} {rows : List (Val × Val)} {dest : List Nat} {out}
+theorem shuffle_sources {s t : Builder} {rows : List (Val × Val)} {dest : List Nat} {out}
     (run : (shuffle rows dest).run s = some (out,t)) {r : Val × Val} (hr : r ∈ rows) {x : Ext}
     (hx : r.1 = Val.fromLimbs x ∨ r.2 = Val.fromLimbs x) : ∀ j ∈ x.toList, CoveredWord t j := by
   let values := shuffleHints rows dest (s.values[·]!)
@@ -377,23 +362,23 @@ private theorem shuffle_sources {s t : Builder} {rows : List (Val × Val)} {dest
   refine .inl (.inr (.inr (.inl ⟨c,hc,?_⟩)))
   rcases e with rfl | rfl <;> simp [hj]
 
-private theorem assert_classes {s : Builder} (hs : ForestReady s) {x : Ext} (v : Val)
+theorem assert_classes {s : Builder} (hs : ForestReady s) {x : Ext} (v : Val)
     (hx : ∀ j ∈ x.toList, CoveredClass s j) : Classes s ((Val.fromLimbs x).assertEq v) (fun _ _ => True) :=
   ⟨fun run => ⟨(show KeepsPorts _ from KeepsPorts.assertEq _ _).eq run,covered_assertion_classes hs x v hx run,
     trivial⟩⟩
 
-private theorem shuffle_classes {s : Builder} (hs : ForestReady s) (rows : List (Val × Val)) (dest : List Nat) :
+theorem shuffle_classes {s : Builder} (hs : ForestReady s) (rows : List (Val × Val)) (dest : List Nat) :
     Classes s (shuffle rows dest) (fun out b => (∀ z ∈ out, ∃ a c : Ext, z = (Val.fromLimbs a,Val.fromLimbs c) ∧
       ∀ j ∈ a.toList ++ c.toList, CoveredClass b j) ∧ ∀ r ∈ rows, ∀ x : Ext,
       (r.1 = Val.fromLimbs x ∨ r.2 = Val.fromLimbs x) → ∀ j ∈ x.toList, CoveredWord b j) :=
   Classes.action hs (ClassAction.quiet (shuffle_ports _ _) (Pins.shuffle_quiet _ _))
     fun run => ⟨shuffled_values_covered hs run,fun _ hr _ hx => shuffle_sources run hr hx⟩
 
-private theorem hints_classes {s : Builder} (hs : ForestReady s) (xs : List (Val × Val)) :
+theorem hints_classes {s : Builder} (hs : ForestReady s) (xs : List (Val × Val)) :
     Classes s (xs.mapM Hint.of) (fun _ _ => True) :=
   Classes.quiet hs (keepPorts_list _ Hint.of_ports) (Pins.Quietly.list _ fun _ => by unfold Hint.of; repeat quiet_step)
 
-private theorem option_classes {α : Type} {s : Builder} (hs : ForestReady s) (x : Option α) :
+theorem option_classes {α : Type} {s : Builder} (hs : ForestReady s) (x : Option α) :
     Classes s (liftM x : Build α) (fun y _ => x = some y) :=
   Classes.action hs (ClassAction.quiet (keepPorts_option x) (Pins.Quietly.option x)) fun run => by
     cases x <;> simp_all [liftM,monadLift,MonadLift.monadLift]
@@ -401,7 +386,7 @@ private theorem option_classes {α : Type} {s : Builder} (hs : ForestReady s) (x
 private theorem ofWord_inj {w w' : Word} (h : Val.ofWord w = Val.ofWord w') : w = w' := by
   simpa [Val.ofWord,Val.fromLimbs] using h
 
-private theorem booleans_classes {s : Builder} (hs : ForestReady s) (bs : List Bool) :
+theorem booleans_classes {s : Builder} (hs : ForestReady s) (bs : List Bool) :
     Classes s (booleans bs) (fun vs b => ∀ v ∈ vs, RepeatWire b v) :=
   ⟨fun {_ t} run => by
     obtain ⟨ids,t',spec,bounds,-⟩ := booleans_spec (show Allocated s from {hs.allocated with}) bs
@@ -419,15 +404,15 @@ private theorem booleans_classes {s : Builder} (hs : ForestReady s) (bs : List B
     obtain ⟨w',hw',eq⟩ := List.mem_map.mp (same ▸ hv)
     exact ⟨w,rfl,bound w hw,ofWord_inj eq ▸ wires w' hw'⟩⟩
 
-private theorem quiet_action {α : Type} {f : Build α} (keep : PortsKept (m := Build) f) (q : Pins.Quietly f) :
+theorem quiet_action {α : Type} {f : Build α} (keep : PortsKept (m := Build) f) (q : Pins.Quietly f) :
     ClassAction f := ClassAction.quiet keep q
 
-private theorem level_bound {n d : Nat} {k : K} (h : level n d = some k) : n < 2 ^ 31 ∧ d < 64 := by
+theorem level_bound {n d : Nat} {k : K} (h : level n d = some k) : n < 2 ^ 31 ∧ d < 64 := by
   simp only [level,guard] at h; split at h
   · assumption
   · cases h
 
-private theorem levels_bound {n : Nat} {ds : List Nat} {xs : List Val}
+theorem levels_bound {n : Nat} {ds : List Nat} {xs : List Val}
     (h : (ds.mapM fun d => do return Val.constant (ofK (← level n d))) = some xs) : ∀ d ∈ ds, d < 64 := by
   induction ds generalizing xs with
   | nil => simp
@@ -440,10 +425,10 @@ private theorem levels_bound {n : Nat} {ds : List Nat} {xs : List Val}
 
 /-- The facts of one entry of an opening in the fold. Its index is allocated, its row words have address evidence and
 its selector is a `RepeatWire`. -/
-private def EntryFold (b : Builder) (e : Word × List Word × Val) : Prop :=
+def EntryFold (b : Builder) (e : Word × List Word × Val) : Prop :=
   e.1 < b.values.size ∧ (∀ j ∈ e.2.1, Reached b j) ∧ RepeatWire b e.2.2
 
-private theorem EntryFold.grow {s t : Builder} {e : Word × List Word × Val} (h : EntryFold s e) (hs : ForestReady s)
+theorem EntryFold.grow {s t : Builder} {e : Word × List Word × Val} (h : EntryFold s e) (hs : ForestReady s)
     (g : RecordingGrowth s t) (k : ClassesKept s t) : EntryFold t e :=
   ⟨h.1.trans_le g.size,fun j hj => (h.2.1 j hj).grow hs g k,h.2.2.grow g⟩
 

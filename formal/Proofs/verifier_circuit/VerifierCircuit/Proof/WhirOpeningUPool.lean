@@ -12,7 +12,7 @@ open LeanPCS
 
 The levels give their claims to one pool, and `verifyWhir` closes the pool once after them. Each assignment that
 satisfies the closed pool balances a pool of the value model that holds the trees of the levels of the class
-(`HashPool.pool_kept`, part PL-4). A balanced pool opens each tree (`Pool.Balanced.opens`) and has no free claim at an
+(`HashPool.pool_kept`). A balanced pool opens each tree (`Pool.Balanced.opens`) and has no free claim at an
 opened leaf (`Pool.Balanced.free_off_path`), which are the conditions of the stock run of the levels
 (`LevelsAndLastKept`). The serializer writes the same bytes from the units of the closed pool (`rawPoolTokens`).
 -/

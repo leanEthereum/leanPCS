@@ -4,7 +4,7 @@ public import VerifierCircuit.Proof.WalkOffsets
 public import VerifierCircuit.Proof.WalkRunU
 public import VerifierCircuit.Proof.Switch
 public import LeanPCS.Spec.VerifierCircuit.Universal.Transcript
-import all Init.Control.State
+import Batteries.Control.Lemmas
 
 open LeanPCS
 
@@ -77,7 +77,8 @@ private theorem absorb_ground (p : Sponge) (v : Val) (tag : UInt64) :
     · exact BuildReturns.pure none
   · constructor
     intro s b x run
-    simp only [_root_.guard,g,Bool.false_eq_true,↓reduceIte,failure_bind] at run
+    simp only [_root_.guard,g,Bool.false_eq_true,↓reduceIte,failure_bind,StateT.run_failure,
+      Option.failure_eq_none] at run
     cases run
 
 theorem observe_ground (v : Val) (P : Sponge → Prop) : SpongeRuns (Transcript.observe v) P (·.ground = none) := by
@@ -108,7 +109,7 @@ theorem SpongeRuns.guard (p : Prop) [Decidable p] (P : Sponge → Prop) : Sponge
   split at run
   · cases run
     exact h
-  · cases run
+  · simp [Option.failure_eq_none] at run
 
 theorem SpongeRuns.mapM {α β : Type} {f : α → Walk β} {P : Sponge → Prop} (h : ∀ a, SpongeRuns (f a) P P) :
     ∀ xs : List α, SpongeRuns (xs.mapM f) P P

@@ -2,8 +2,7 @@ module
 
 public import VerifierCircuit.Proof.WhirLevelULadderActiveStack
 public import VerifierCircuit.Proof.ComposePinsUSizesLayOutSelect
-import all VerifierCircuit.Proof.WhirLevelULadderActive
-import all VerifierCircuit.Proof.WhirLevelULadderActiveStack
+import VerifierCircuit.Proof.WhirLevelULadderActive
 import Batteries.Control.Lemmas
 
 open LeanPCS
@@ -207,7 +206,7 @@ private theorem sums_new {N : Nat} : ∀ {rest done d d' : List (Val × Val)} {s
           p.1 ∈ (done ++ [x]).map Prod.snd ∧ ((∃ z ∈ done ++ [x], p = (z.2, z.1)) ∨ NewCells N p.2) :=
         fun p ⟨m, o⟩ => ⟨by simp only [List.map_append, List.mem_append]; exact .inl m,
           o.imp_left fun ⟨z, mz, e⟩ => ⟨z, List.mem_append_left _ mz, e⟩⟩
-      rcases addTo_cases h with ⟨none, rfl, rfl⟩ | ⟨pre, sum, rest', sum', rfl, hs, rfl⟩
+      rcases Pins.Front.addTo_cases h with ⟨none, rfl, rfl⟩ | ⟨pre, sum, rest', sum', rfl, hs, rfl⟩
       · refine ⟨?_, fun z mz => ?_, fun p m => ?_⟩
         · rw [List.map_append, List.nodup_append]
           exact ⟨nd, by simp, fun a ma b mb e => by
@@ -336,7 +335,7 @@ theorem power_cells {kappa : OneHot} {count : Nat} {s t : Builder} {v : Val}
     rw [one] at len
     obtain rfl : rest = [] := List.length_eq_zero_iff.mp (by simpa using len)
     simp at all
-  have hzip := zip_sep ns len fun l2 => differ (by omega)
+  have hzip := Pins.Front.zip_sep ns len fun l2 => differ (by omega)
   obtain ⟨d, w, hd, run2⟩ := Pins.Front.build_bind run1
   have entry : ∀ z ∈ [] ++ kappa.entries.zip (first :: rest), ∃ c : Ext, z.1.cells = some c ∧ c[0] < s.values.size := by
     intro z m

@@ -13,7 +13,7 @@ public import VerifierCircuit.Proof.StackUPublic
 public import VerifierCircuit.Proof.StackUClaimsCount
 public import VerifierCircuit.Proof.ComposePinsFrontRead
 import VerifierCircuit.Proof.WhirFrontBasisDimensions
-import all VerifierCircuit.Proof.BusGridSize
+import VerifierCircuit.Proof.BusGridSize
 
 /-! # The extract direction of the bus, the table sumcheck and the public claims of the walk of a range
 
@@ -120,7 +120,7 @@ private theorem accumulateWith_size (fs : FormGrid) (side : Nat) (blocks : List 
       (fun r => r.1.toList.map Array.size = fs.toList.map Array.size) := by
   unfold accumulateWith
   refine BuildReturns.skip _ fun _ => BuildReturns.skip _ fun _ => ?_
-  refine (⟨(terms_size blocks ts ws pads shift side fs).holds⟩ : BuildReturns _ _).bind fun ⟨g, p⟩ size => ?_
+  refine (⟨(terms_size blocks ts ws pads shift side fs).run⟩ : BuildReturns _ _).bind fun ⟨g, p⟩ size => ?_
   repeat first | exact BuildReturns.pure size | refine BuildReturns.skip _ fun _ => ?_
 
 /-- The bus balance of a range returns a grid with a row for each table. -/

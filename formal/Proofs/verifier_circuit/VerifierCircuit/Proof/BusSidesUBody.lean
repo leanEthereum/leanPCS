@@ -23,7 +23,7 @@ open Spec.Field Spec.VerifierCircuit
 open LeanPCS.Spec.Verifier (Layout BusBlock busBlocks tables)
 open LeanPCS.Spec.VerifierCircuit.Universal (Counts Placements Bus.masked)
 
-/-- The reading of the bus selectors, which part S2-B4 proves (`StackUBus`). From placements that satisfy `Inv`, the
+/-- The reading of the bus selectors, which `StackUBus` proves. From placements that satisfy `Inv`, the
 recording of the bus selectors of side `side` at a bounded point keeps them bounded and the next placements satisfy
 `Inv`. Where the placements read as those of the class `lc` (`R`), the selectors read as the selectors of the stock side
 `side` of `lc` at the point, and the next placements read so too. `grow` holds because the steps between two sides add

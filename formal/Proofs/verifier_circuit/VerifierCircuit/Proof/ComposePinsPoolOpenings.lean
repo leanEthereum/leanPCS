@@ -46,7 +46,7 @@ theorem opening_length (pool : Pool) (tree : Tree) (queries : List Val) (entries
     BuildReturns (opening pool tree queries entries rowWords leafWords fold)
       (fun r => r.1.length = queries.length) := by
   unfold opening
-  refine (⟨fun run => guard_holds run⟩ : BuildReturns (guard _ : Build Unit) _).bind fun _ ⟨ne, same⟩ => ?_
+  refine (⟨fun run => (guard_run run).1⟩ : BuildReturns (guard _ : Build Unit) _).bind fun _ ⟨ne, same⟩ => ?_
   dsimp only
   iterate 3 refine BuildReturns.skip _ fun _ => ?_
   have nonempty : 0 < entries.length := same ▸ List.length_pos_iff.mpr ne

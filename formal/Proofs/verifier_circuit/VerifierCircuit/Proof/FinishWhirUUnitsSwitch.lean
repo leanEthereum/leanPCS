@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishWhirUUnitsMux
-import all VerifierCircuit.Proof.FinishWhirUClassesReach
+import VerifierCircuit.Proof.FinishWhirUClassesReach
 import Batteries.Control.Lemmas
 
 /-! # Switched steps keep the unit selectors reaching held words
@@ -59,8 +59,8 @@ theorem sponge_units {s t : Builder} {sel : Val} {on keep sp : Sponge} (one : se
   obtain ⟨⟨_, s₂⟩, g₂, r₂⟩ := Option.bind_eq_some_iff.mp r₁
   obtain ⟨⟨ps, s₃⟩, hp, r₃⟩ := Option.bind_eq_some_iff.mp r₂
   obtain ⟨⟨state, s₄⟩, hv, r₄⟩ := Option.bind_eq_some_iff.mp r₃
-  obtain ⟨e₁, tags⟩ := guard_run g₁
-  obtain ⟨e₂, -⟩ := guard_run g₂
+  obtain ⟨tags, e₁⟩ := guard_run g₁
+  obtain ⟨-, e₂⟩ := guard_run g₂
   subst s₁ s₂
   have len : on.pending.length = keep.pending.length := by simpa using congrArg List.length tags
   have z₃ : UnitsGrowth s s₃ := KeepsPorts.eq (inv := unitsInvariant)
@@ -96,12 +96,6 @@ theorem sponge_units {s t : Builder} {sel : Val} {on keep sp : Sponge} (one : se
   · rcases lanes.lane n hn with ⟨same, e⟩ | ⟨-, -, -, reach, -⟩
     · exact .here (.inr ⟨n, hn, by rw [e, same]⟩)
     · exact (reach _ (.inl rfl)).move (fun _ => id) fun _ e => .here (.inr ⟨n, hn, e⟩)
-
-private theorem calm_of {V : Word → Prop} {m : Nat} {s : Builder} {t t' : Transcript} (h : UnitsCalm V m s t)
-    (sponge : t'.sponge = t.sponge) (units : t'.units = t.units) : UnitsCalm V m s t' := by
-  obtain ⟨⟨⟨forest, queue, pending, lanes, cells, words⟩, above⟩, ground⟩ := h
-  exact ⟨⟨⟨forest, sponge ▸ queue, sponge ▸ pending, sponge ▸ lanes, units ▸ sponge ▸ cells,
-    sponge ▸ words⟩, sponge ▸ above⟩, sponge ▸ ground⟩
 
 /-- The end of a switched step at a selector that is not a constant: from the end of the step, the selection of the
 sponge and the selection of the output, with the new unit, whose selector cells are read twice. -/
@@ -160,7 +154,7 @@ theorem switched_units {α : Type} [Mux α] (m : Nat) (sel : Val) (keep : α) {s
   · subst zero; rw [switched_zero] at run; cases run; exact hq.weaken (none 0)
   obtain ⟨y, v, c, sp, d, hr, hs, ho, rfl⟩ := switched_run one zero run
   obtain ⟨tr', v', r, sponge, units, sponge', units'⟩ := readIf_units hr
-  have start := calm_of hq sponge units
+  have start := UnitsCalm.congr hq sponge units
   have hc := (h m).run start r
   have g : UnitsGrowth s c := KeepsPorts.eq (inv := unitsInvariant) (grows tr') r
   rw [sponge'] at hs
@@ -186,7 +180,7 @@ theorem switched_units {α : Type} [Mux α] (m : Nat) (sel : Val) (keep : α) {s
     exact ⟨r, gu.1.gates _ hr, r', hr', up.trans (hi.trans_le low'), read, read',
       out.move gu.1.gates fun _ e => .here (.inr ⟨18, by decide, e⟩),
       out'.move (fun _ => id) fun _ e => .here (.inr ⟨21, by decide, e⟩)⟩) v'.front.size
-  exact calm_of result rfl (by simp [units'])
+  exact UnitsCalm.congr result rfl (by simp [units'])
 
 /-- A switched step at a selector whose cells are words of `W` keeps `UnitsCalm` where its step does. -/
 theorem switched_units_held {α : Type} [Mux α] (m : Nat) (sel : Val) (keep : α) {step : Walk α}
@@ -201,12 +195,12 @@ theorem switched_units_held {α : Type} [Mux α] (m : Nat) (sel : Val) (keep : �
   · subst zero; rw [switched_zero] at run; cases run; exact hq
   obtain ⟨y, v, c, sp, d, hr, hs, ho, rfl⟩ := switched_run one zero run
   obtain ⟨tr', v', r, sponge, units, sponge', units'⟩ := readIf_units hr
-  have start := calm_of hq sponge units
+  have start := UnitsCalm.congr hq sponge units
   have hc := (h m).run start r
   have g : UnitsGrowth s c := KeepsPorts.eq (inv := unitsInvariant) (grows tr') r
   rw [sponge'] at hs
   have result := switched_end one zero hq hc g hs ho each
     (fun held _ j hj => held j (hc.1.1.words j (known j hj))) v'.front.size
-  exact calm_of (result.weaken fun j hj => .inl hj) rfl (by simp [units'])
+  exact UnitsCalm.congr (result.weaken fun j hj => .inl hj) rfl (by simp [units'])
 
 end VerifierCircuit.Proof

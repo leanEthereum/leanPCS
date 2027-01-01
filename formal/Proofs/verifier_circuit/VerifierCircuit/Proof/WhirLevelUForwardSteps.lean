@@ -253,7 +253,7 @@ theorem nextStep_empty {s : Builder} {t : Transcript} {sel : Val} {ood : List Va
       (fun r b => (Bounded r.1.1 b ∧ (r.1.2.length = ood.length ∧ ∀ x ∈ r.1.2, ValBound x b)) ∧
         (ValBound r.2.1 b ∧ ValBound r.2.2 b)) := by
   obtain ⟨⟨d, u₁⟩, b₁, run₁, hb₁, e₁, hu₁, hd⟩ :=
-    nextDigest_stage (t := { t with cursor := { proof := [] }, reads := false }) hs ht
+    frontDigest_stage (t := { t with cursor := { proof := [] }, reads := false }) hs ht
   obtain ⟨⟨oods, u₂⟩, b₂, run₂, hb₂, e₂, hu₂, ho₂, hl₂⟩ :=
     ood_stage hb₁ hu₁ (fun v hv => valBound_grow (hood v hv) e₁.size) head
   obtain ⟨⟨v, u₃⟩, b₃, run₃, hb₃, e₃, hu₃, hv₃⟩ := nextScalar_stage hb₂ hu₂

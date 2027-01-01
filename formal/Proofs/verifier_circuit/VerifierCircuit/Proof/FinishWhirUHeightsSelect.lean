@@ -3,7 +3,6 @@ module
 public import VerifierCircuit.Proof.FinishWhirUClassesReach
 public import VerifierCircuit.Proof.ComposePinsUSizesSelect
 public import VerifierCircuit.Proof.SizesUBase
-import all VerifierCircuit.Proof.FinishWhirUClassesReach
 
 /-! # The entries of a one-hot reach its selection of distinct constants through the gates
 
@@ -183,7 +182,7 @@ private theorem product_factor {s₀ s t : Builder} {e m : Val} {l : E} (l0 : l 
 
 /-- One product and sum of a selection. The new sum feeds on the sum before it and on the entry, it is bounded, and
 its cells are new, or are the cells of the sum before it, or the constant is one. -/
-private theorem product_step {s₀ s t : Builder} {acc e r : Val} {l : E}
+theorem constantProduct_step {s₀ s t : Builder} {acc e r : Val} {l : E}
     (run : (addProduct acc (.constant l, e)).run s = some (r, t)) (l0 : l ≠ 0)
     (size : s₀.values.size ≤ s.values.size) (hacc : ValBound acc s) (he : ValBound e s₀)
     (fresh : ∀ a, acc.cells = some a → s₀.values.size ≤ a[0] ∨ l ≠ 1) :
@@ -214,12 +213,12 @@ private theorem product_step {s₀ s t : Builder} {acc e r : Val} {l : E}
       · exact .inl (size.trans high)
     · rw [hd] at ha; cases ha; exact .inl (size.trans (g₁.size.trans fresh'))
 
-private theorem addProduct_ports (acc : Val) (x : Val × Val) : KeepsPorts (addProduct acc x) :=
+theorem addProduct_ports (acc : Val) (x : Val × Val) : KeepsPorts (addProduct acc x) :=
   KeepsPorts.bind (KeepsPorts.mul _ _) fun _ => KeepsPorts.add _ _
 
 /-- The sums of the products of a selection of nonzero constants, distinct and allocated entries at `s₀`, feed on the
 sum they start from and on each entry. -/
-private theorem products_feeds {s₀ : Builder} : ∀ (F : List (Val × Val)) {acc r : Val} {s t : Builder},
+theorem products_feeds {s₀ : Builder} : ∀ (F : List (Val × Val)) {acc r : Val} {s t : Builder},
     (F.foldlM addProduct acc).run s = some (r, t) → s₀.values.size ≤ s.values.size → ValBound acc s →
     (∀ p ∈ F, p.1.cells = none ∧ p.1.offset ≠ 0 ∧ ValBound p.2 s₀) → (F.map Prod.fst).Nodup →
     (∀ a, acc.cells = some a → s₀.values.size ≤ a[0] ∨ ∀ p ∈ F, p.1 ≠ .constant 1) →
@@ -234,7 +233,7 @@ private theorem products_feeds {s₀ : Builder} : ∀ (F : List (Val × Val)) {a
     have g₁ := (addProduct_ports _ _).eq step
     have g₂ := (show KeepsPorts _ from keepPorts_fold (f := addProduct) F acc₁ fun _ _ => addProduct_ports _ _).eq rest
     obtain ⟨notIn, nd'⟩ := List.nodup_cons.mp nd
-    obtain ⟨fa, fe, bound, fresh₁⟩ := product_step step l0 size hacc he fun a ha =>
+    obtain ⟨fa, fe, bound, fresh₁⟩ := constantProduct_step step l0 size hacc he fun a ha =>
       (fresh a ha).imp id fun h one => h _ List.mem_cons_self (by rw [one]; rfl)
     have fresh₂ : ∀ a, acc₁.cells = some a → s₀.values.size ≤ a[0] ∨ ∀ p ∈ F, p.1 ≠ .constant 1 := by
       intro a ha
@@ -249,7 +248,7 @@ private theorem products_feeds {s₀ : Builder} : ∀ (F : List (Val × Val)) {a
 
 /-- The sums of the entries of each value of a selection of distinct values are the entries themselves, with no gate.
 -/
-private theorem addPairs_fresh : ∀ (pairs d : List (Val × Val)), (d.map Prod.fst ++ pairs.map Prod.snd).Nodup →
+theorem addPairs_fresh : ∀ (pairs d : List (Val × Val)), (d.map Prod.fst ++ pairs.map Prod.snd).Nodup →
     pairs.foldlM addPair d = pure (d ++ pairs.map Prod.swap)
   | [], d, _ => by simp
   | (e, v) :: pairs, d, nd => by
@@ -274,7 +273,7 @@ theorem OneHot.select_feeds {o : OneHot} {values : List Val} {s t : Builder} {r 
   rw [Pins.Front.select_form] at run
   simp only [differ, Bool.false_eq_true, ↓reduceIte] at run
   obtain ⟨_, s₁, g, body⟩ := build_bind run
-  obtain ⟨len, rfl⟩ := Pins.Front.guard_run g
+  obtain ⟨len, rfl⟩ := guard_run g
   let pairs := o.entries.zip (first :: second :: rest)
   have fsts : pairs.map Prod.fst = o.entries := List.map_fst_zip (by omega)
   have snds : pairs.map Prod.snd = first :: second :: rest := List.map_snd_zip (by omega)

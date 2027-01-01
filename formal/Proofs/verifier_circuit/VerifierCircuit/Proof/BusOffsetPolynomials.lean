@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.WalkOffsetRounds
-import all Init.Control.State
+import Batteries.Control.Lemmas
 
 open LeanPCS
 
@@ -33,7 +33,7 @@ private theorem pairsOffsets (r : Val) (xs : List Val) (hs : ZeroOffsets xs) :
     BuildReturns (foldPairs (fun a b => do a.add (← r.mul (← a.add b))) xs) ZeroOffsets := by
   match xs with
   | [] => exact BuildReturns.pure (by simp [ZeroOffsets])
-  | [a] => exact ⟨fun raw => by change none=some _ at raw; contradiction⟩
+  | [a] => exact ⟨fun raw => by simp [foldPairs, Option.failure_eq_none] at raw⟩
   | a::b::xs =>
     have ha := hs a (by simp)
     have hb := hs b (by simp)

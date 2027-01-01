@@ -15,7 +15,7 @@ theorem ReadyWalk.of_ready {α : Type} {s t} {f : Walk α} {P : α → Builder �
     (step : FinishReady s → SpongeBound t.sponge s → ReadyWalk s t f P) : ReadyWalk s t f P :=
   ⟨fun hs ht r => (step hs ht).run hs ht r⟩
 
-private theorem triple (s : Builder) {a b c : Word} (ha : a < s.values.size) (hb : b < s.values.size)
+private theorem fromLimbs_bound (s : Builder) {a b c : Word} (ha : a < s.values.size) (hb : b < s.values.size)
     (hc : c < s.values.size) : ValBound (.fromLimbs #v[a,b,c]) s := by
   rintro _ ⟨⟩ j hj; simp at hj; rcases hj with rfl|rfl|rfl <;> assumption
 
@@ -54,8 +54,8 @@ theorem nextDigest_ready (s t) : ReadyWalk s t Transcript.nextDigest Bounded := 
   apply (digestWordsStep s t).bind; intro d u b _ hd
   apply ReadyWalk.of_ready; intro hb _
   have zero := Nat.zero_lt_of_lt hb.allocated.base
-  have low : ValBound (lo d) b := triple b (hd _ (by simp)) (hd _ (by simp)) zero
-  have high : ValBound (hi d) b := triple b (hd _ (by simp)) (hd _ (by simp)) zero
+  have low : ValBound (lo d) b := fromLimbs_bound b (hd _ (by simp)) (hd _ (by simp)) zero
+  have high : ValBound (hi d) b := fromLimbs_bound b (hd _ (by simp)) (hd _ (by simp)) zero
   apply (observe u _ low).bind; intro _ _ _ sz _
   apply (observe _ _ (valBound_grow high sz)).bind; intro _ _ _ more _
   exact .pure (hd.grow (sz.trans more))
@@ -63,8 +63,8 @@ theorem nextDigest_ready (s t) : ReadyWalk s t Transcript.nextDigest Bounded := 
 private theorem challengeStep {s : Builder} {p : Sponge} (hp : SpongeBound p s) :
     ReadyStep s p.challenge ValBound := by
   apply StateStep.of_ready; intro hs
-  exact readyAdd _ _ (triple _ (hp.state _ (by simp)) (hp.state _ (by simp)) (hp.state _ (by simp)))
-    (triple _ (hp.state _ (by simp)) (hp.state _ (by simp)) (Nat.zero_lt_of_lt hs.allocated.base))
+  exact readyAdd _ _ (fromLimbs_bound _ (hp.state _ (by simp)) (hp.state _ (by simp)) (hp.state _ (by simp)))
+    (fromLimbs_bound _ (hp.state _ (by simp)) (hp.state _ (by simp)) (Nat.zero_lt_of_lt hs.allocated.base))
 
 private theorem squeezeStep {s : Builder} {p : Sponge} (hp : SpongeBound p s) :
     ReadyStep s p.sample (fun x b => ValBound x.1 b ∧ SpongeBound x.2 b) := by

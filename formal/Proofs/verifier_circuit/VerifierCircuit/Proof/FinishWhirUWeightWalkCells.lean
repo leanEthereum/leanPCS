@@ -4,7 +4,7 @@ public import VerifierCircuit.Proof.FinishWhirUWeightWalkBasis
 public import VerifierCircuit.Proof.FinishWhirUUnitsWalk
 public import VerifierCircuit.Proof.AsmUWalkChecked
 import VerifierCircuit.Proof.AsmUCheckedTail
-import all VerifierCircuit.Proof.FinishWhirUUnitsSwitch
+import VerifierCircuit.Proof.FinishWhirUUnitsSwitch
 
 /-! # The samples of the walk have cells
 
@@ -79,7 +79,7 @@ theorem switchedSample_cells {m : Nat} {s b : Builder} {t u : Transcript} {sel v
     exact .inl ⟨rfl, rfl⟩
   obtain ⟨y, _, c, _, d, hr, _, ho, _⟩ := switched_run one zero run
   obtain ⟨tr', _, r, sponge, units, _, _⟩ := readIf_units hr
-  have hy := (sample_covers (calm_of h sponge units) r).2.2.2.1
+  have hy := (sample_covers (UnitsCalm.congr h sponge units) r).2.2.2.1
   change (Spec.VerifierCircuit.mux sel y (Val.constant 0)).run d = some (v, b) at ho
   simp only [Spec.VerifierCircuit.mux, one, zero, ↓reduceIte] at ho
   obtain ⟨p, d₁, r₁, ho⟩ := build_bind ho

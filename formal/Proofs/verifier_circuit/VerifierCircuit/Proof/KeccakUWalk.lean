@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.KeccakUSlot
 public import VerifierCircuit.Proof.KeccakWalk
-import all Init.Control.State
+import Batteries.Control.Lemmas
 
 open LeanPCS
 
@@ -30,7 +30,7 @@ theorem CheckedAt.guard {w : Word → UInt64} {s : Builder} {t : Transcript} (p 
   split at run
   · cases run
     exact ⟨hs,le_rfl,ht,by assumption,fun sat => ⟨sat,fun _ => ⟨trivial,FrontRun.pure w t ()⟩⟩⟩
-  · simp [StateT.run,StateT.failure,failure] at run
+  · simp [Option.failure_eq_none] at run
 
 theorem KeepsUnits.guard (p : Prop) [Decidable p] : KeepsUnits (guard p : Walk Unit) := by
   constructor
@@ -39,7 +39,7 @@ theorem KeepsUnits.guard (p : Prop) [Decidable p] : KeepsUnits (guard p : Walk U
   split at run
   · cases run
     exact ⟨rfl,rfl,List.prefix_refl _⟩
-  · simp [StateT.run,StateT.failure,failure] at run
+  · simp [Option.failure_eq_none] at run
 
 /-- The guard, the segment challenge, the committed value and the first claim. -/
 def startU (height : OneHot) (n : Nat) (inst out : List Val) (ov : Val) (ins : List Val) :

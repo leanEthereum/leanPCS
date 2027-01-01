@@ -19,7 +19,7 @@ The stock opening of `c` is `whirLevels`. Its last level reads the residual and 
 (`stockLastTail`), which the circuit runs once after the levels. `BackRunU` is the stock run over the active front
 words and the back bytes of the openings.
 
-The query slots follow from part S2-C2a (`queries_keptU`), and the Merkle opening of a level (part PL-5 of the pool)
+The query slots follow from `queries_keptU`, and the Merkle opening of a level
 enters as a hypothesis (`OpenKept`). The Merkle opening of a level adds claims to the pool (`AddsAll`), and the stock
 run of the level needs the bytes that open its tree (`OpensAt`) and no free claim at the place of an opened leaf
 (`FreeOff`). The balanced pool after the levels gives both.
@@ -197,7 +197,7 @@ structure AddsAll (w : Word → UInt64) (before after : Universal.Merkle.Pool) (
   takes : (after.takes.toList.map (valPair w)).Perm
     (before.takes.toList.map (valPair w) ++ (parts.flatMap (·.takes .field)).map LeafClaims.recordOf)
 
-/-- The Merkle opening of a level in the extract direction: the statement of `LeafClaims.open_kept` (part PL-5), and
+/-- The Merkle opening of a level in the extract direction: the statement of `LeafClaims.open_kept`, and
 the opening keeps the units of the transcript. -/
 structure OpenKept : Prop where
   kept : ∀ {s : Builder}, Allocated s → ∀ (t : Transcript) (pool : Universal.Merkle.Pool)

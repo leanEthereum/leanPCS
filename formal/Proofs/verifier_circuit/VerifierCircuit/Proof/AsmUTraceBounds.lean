@@ -107,7 +107,7 @@ theorem recordedU_ready {l : Spec.Verifier.Layout} {r : Range} {code : List K} {
     fun pt c size hpt => basis pt c size hpt).run readyF spongeF opening).1
 
 /-- The closed pool of a complete recording has the evidence `PoolReachedU` with the ladder words of the walk, and each
-front word is in a covered copy class, or it is a source word alone in its class (gap G-R25). -/
+front word is in a covered copy class, or it is a source word alone in its class. -/
 theorem recordedU_poolClasses {l : Spec.Verifier.Layout} {r : Range} {code : List K}
     {cap : Nat} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :
@@ -130,8 +130,7 @@ theorem recordedU_poolClasses {l : Spec.Verifier.Layout} {r : Range} {code : Lis
   exact ((verifyWhirU_poolClasses f.result.opening hs empty ready.2 classes
     (walkU_basis_keeps (inv := growthInvariant) walk) (walkU_basis_quiet walk) depth (.inr folds)).run opening).2.2
 
-/-- Each front word of a complete recording is in a covered copy class, or it is a source word alone in its class
-(gap G-R25). -/
+/-- Each front word of a complete recording is in a covered copy class, or it is a source word alone in its class. -/
 theorem recordedU_frontClasses {l : Spec.Verifier.Layout} {r : Range} {code : List K}
     {cap : Nat} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input} {u : Bytes}
     {f : FrontTraceU} {o : OpeningTraceU} (front : recordedFrontU l r code i u f) (opening : recordedOpeningU f o) :

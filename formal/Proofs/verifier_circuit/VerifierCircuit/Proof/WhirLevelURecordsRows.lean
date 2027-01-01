@@ -100,7 +100,7 @@ theorem next_clean (grind : GrindRecords) {s : Builder} {t : Transcript} (hs : A
       let value ← Transcript.nextScalar
       Transcript.grindCheckIf next n
       return ((root, ood), (value, ← Transcript.sample))) Bound := by
-    refine (nextDigest_stage hs hu).recording.bindSponge digest_ones ⟨by simp [hc.1], hc.2⟩
+    refine (frontDigest_stage hs hu).recording.bindSponge digest_ones ⟨by simp [hc.1], hc.2⟩
       fun d v₁ b₁ hb₁ sb₁ hv₁ two hd => ?_
     refine (oodsRun v₁ hb₁ sb₁ hv₁ two).bind fun xs v₂ b₂ hb₂ sb₂ hv₂ ⟨hl, hxs⟩ => ?_
     refine (nextScalar_stage hb₂ hv₂).recording.bind fun value v₃ b₃ hb₃ sb₃ hv₃ hvalue => ?_

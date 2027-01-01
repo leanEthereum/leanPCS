@@ -29,7 +29,7 @@ theorem grows {α : Type} {f : Build α} (h : @KeepsPorts growthInvariant α f) 
     (run : f.run s = some (a, t)) : s.values.size ≤ t.values.size :=
   (KeepsPorts.eq (inv := growthInvariant) h run).size
 
-private theorem ports_for {α β : Type} (xs : List α) (a : β) {f : α → β → Build (ForInStep β)}
+theorem ports_for {α β : Type} (xs : List α) (a : β) {f : α → β → Build (ForInStep β)}
     (h : ∀ x b, @KeepsPorts growthInvariant _ (f x b)) : @KeepsPorts growthInvariant _ (forIn xs a f) := by
   induction xs generalizing a with
   | nil => exact KeepsPorts.pure (inv := growthInvariant) _
@@ -48,12 +48,8 @@ theorem ports_mapM {α β : Type} {f : α → Build β} (h : ∀ x, @KeepsPorts 
     exact KeepsPorts.bind (inv := growthInvariant) (h x) fun _ =>
       KeepsPorts.bind (inv := growthInvariant) (ports_mapM h xs) fun _ => KeepsPorts.pure (inv := growthInvariant) _
 
-private theorem gate_new {p q r d : Ext} {s u t : Builder} (le : s.values.size ≤ u.values.size)
-    (run : (gate p q r).run u = some (d, t)) : s.values.size ≤ d[0] ∧ d[0] < t.values.size :=
-  ⟨(gate_first run).symm ▸ le, gate_bounded run d[0] (by simp)⟩
-
 /-- A product of two values with cells is a new gate output. -/
-private theorem mul_new {a b v : Val} {s t : Builder} (run : (a.mul b).run s = some (v, t))
+theorem mul_new {a b v : Val} {s t : Builder} (run : (a.mul b).run s = some (v, t))
     (ha : a.cells.isSome) (hb : b.cells.isSome) :
     ∃ d, v.cells = some d ∧ s.values.size ≤ d[0] ∧ d[0] < t.values.size := by
   obtain ⟨ac, k⟩ := a
@@ -81,7 +77,7 @@ private theorem mul_new {a b v : Val} {s t : Builder} (run : (a.mul b).run s = s
     exact ⟨d, rfl, gate_new (le.trans (grows (limbs_ports (inv := growthInvariant) _) hl')) g⟩
 
 /-- The bits of `booleans` are the next words, below the values after the run. -/
-private theorem booleans_new {vs : List Bool} {s t : Builder} {bs : List Val}
+theorem booleans_new {vs : List Bool} {s t : Builder} {bs : List Val}
     (run : (booleans vs).run s = some (bs, t)) :
     bs = (List.range' s.values.size vs.length).map Val.ofWord ∧ s.values.size + vs.length ≤ t.values.size := by
   unfold booleans at run
@@ -130,7 +126,7 @@ private theorem exponentBits_cases {power : Val} {e n : Nat} {s t : Builder} {bi
     omega
 
 /-- The first word of the cells of a value. -/
-private def stamp (v : Val) : Option Nat := v.cells.map fun c => c[0]
+def stamp (v : Val) : Option Nat := v.cells.map fun c => c[0]
 
 /-- The products of constant bits are constants. -/
 private theorem products_constant {bits : List Val} (hb : ∀ b ∈ bits, b.cells = none) :

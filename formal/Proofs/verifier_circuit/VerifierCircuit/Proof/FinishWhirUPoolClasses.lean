@@ -2,7 +2,6 @@ module
 
 public import VerifierCircuit.Proof.FinishPoolClasses
 public import VerifierCircuit.Proof.FinishComputedAssertions
-import all VerifierCircuit.Proof.FinishPoolClasses
 
 /-! # Address evidence of the Merkle pool with the ladder words of the walk
 
@@ -102,12 +101,12 @@ theorem Pool.close_classesU {W : Builder → Word → Prop}
   refine Classes.bind h₄ (Classes.fold J h₄ hq₁ fun n _ q b hb hq => fieldStep hb hq
     (ClassAction.quiet (Pool.free_ports _ _) (Pins.Pool.free_quiet _ _)) (by
       unfold Pool.free
-      exact (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ =>
-        give_fields _ _)) fun q₂ b₅ h₅ _ _ hq₂ => ?_
+      exact (BuildReturns.any _).bind fun _ _ => (BuildReturns.any _).bind fun _ _ =>
+        (BuildReturns.any _).bind fun _ _ => give_fields _ _)) fun q₂ b₅ h₅ _ _ hq₂ => ?_
   refine Classes.bind h₅ (Classes.fold J h₅ hq₂ fun n _ q b hb hq => fieldStep hb hq
     (ClassAction.quiet (Pool.sink_ports _ _) (Pins.Pool.sink_quiet _ _)) (by
       unfold Pool.sink
-      exact (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ =>
+      exact (BuildReturns.any _).bind fun _ _ => (BuildReturns.any _).bind fun _ _ =>
         ⟨fun run => let ⟨u,o,e⟩ := (take_fields _ _).run run; ⟨u,o,fun _ h => e ▸ h⟩⟩))
     fun q b₆ h₆ _ _ hq => ?_
   refine Classes.bind h₆ (same h₆ hq (hints_classes h₆ _)) fun _ b₇ h₇ _ _ hq₇ => ?_

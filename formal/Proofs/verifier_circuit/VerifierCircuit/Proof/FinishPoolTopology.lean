@@ -45,14 +45,14 @@ private theorem lift_run {α : Type} {o : Option α} {s u : Builder} {a : α}
     (run : (liftM o : Build α).run s = some (a, u)) : o = some a ∧ u = s := by
   cases o <;> cases run; exact ⟨rfl, rfl⟩
 
-private theorem option_runs {α β : Type} {o : Option α} {o' : Option β} {R : α → β → Prop}
+theorem option_runs {α β : Type} {o : Option α} {o' : Option β} {R : α → β → Prop}
     (h : ∀ a b, o = some a → o' = some b → R a b) : SameRuns (liftM o) (liftM o') R := by
   intro s t u v a b top left right
   obtain ⟨ha, rfl⟩ := lift_run left
   obtain ⟨hb, rfl⟩ := lift_run right
   exact ⟨top, h a b ha hb⟩
 
-private theorem WalkPair.liftRuns {α β : Type} {f : Build α} {g : Build β} {R : α → β → Prop}
+theorem WalkPair.liftRuns {α β : Type} {f : Build α} {g : Build β} {R : α → β → Prop}
     (h : SameRuns f g R) : WalkPair (liftM f) (liftM g) R := by
   constructor; intro x y st
   change SameRuns (f >>= fun a => Pure.pure (a, x)) (g >>= fun a => Pure.pure (a, y)) _
@@ -167,23 +167,23 @@ theorem Pool.close_topology {p q : Pool} (same : SamePool p q) (sizes : Sizes) :
   exact (Mirrors.pure same).sameRuns
 
 /-- Each successful run of `f` returns a result that satisfies `P`. -/
-private def Post {α : Type} (f : Walk α) (P : α → Prop) : Prop :=
+def Post {α : Type} (f : Walk α) (P : α → Prop) : Prop :=
   ∀ x y s t a, (f.run x).run s = some ((a, y), t) → P a
 
-private theorem Post.pure {α : Type} {a : α} {P : α → Prop} (h : P a) : Post (pure a) P :=
+theorem Post.pure {α : Type} {a : α} {P : α → Prop} (h : P a) : Post (pure a) P :=
   fun _ _ _ _ _ run => by cases run; exact h
 
 private theorem Post.fail {α : Type} {P : α → Prop} : Post failure P :=
   fun _ _ _ _ _ run => by simp [Option.failure_eq_none] at run
 
-private theorem Post.bind {α β : Type} {f : Walk α} {g : α → Walk β} {P : α → Prop} {Q : β → Prop}
+theorem Post.bind {α β : Type} {f : Walk α} {g : α → Walk β} {P : α → Prop} {Q : β → Prop}
     (first : Post f P) (next : ∀ a, P a → Post (g a) Q) : Post (f >>= g) Q := by
   intro x _ s _ _ run
   change ((f.run x).run s).bind _ = _ at run
   obtain ⟨⟨⟨a, _⟩, _⟩, left, right⟩ := Option.bind_eq_some_iff.mp run
   exact next a (first _ _ _ _ _ left) _ _ _ _ _ right
 
-private theorem Post.loop {α β : Type} {f : α → β → Walk (ForInStep β)} {I : β → Prop} (xs : List α) {b : β}
+theorem Post.loop {α β : Type} {f : α → β → Walk (ForInStep β)} {I : β → Prop} (xs : List α) {b : β}
     (init : I b) (step : ∀ x b, I b → Post (f x b) fun r => I r.value) : Post (forIn xs b f) I := by
   induction xs generalizing b with
   | nil => exact Post.pure init
@@ -199,7 +199,7 @@ private theorem Post.each {α β : Type} {f : α → Walk β} {P : β → Prop} 
     rw [List.mapM_cons]
     exact (step x).bind fun a ha => ih.bind fun _ has => Post.pure ⟨by simp [has.1], by simpa [ha] using has.2⟩
 
-private theorem read_shape (qs : List Nat) (height row leaf : Nat) :
+theorem read_shape (qs : List Nat) (height row leaf : Nat) :
     Post (Spec.VerifierCircuit.Merkle.readPaths qs height row leaf)
       fun ps => ps.length = qs.length ∧ ∀ p ∈ ps, p.leaf.length = leaf - row + row := by
   simp only [Spec.VerifierCircuit.Merkle.readPaths, Std.Legacy.Range.forIn_eq_forIn_range']
@@ -225,7 +225,7 @@ private theorem read_shape (qs : List Nat) (height row leaf : Nat) :
       · simp only [empty]; exact (Post.fail (P := fun _ => False)).bind fun _ h => h.elim
     · exact Post.fail
 
-private theorem values_pair (qs : List Val) :
+theorem values_pair (qs : List Val) :
     WalkPair (qs.mapM fun q => do return (← q.value).c0.lane.toNat)
       (qs.mapM fun q => do return (← q.value).c0.lane.toNat) fun a b => a.length = b.length := by
   induction qs with
@@ -238,7 +238,7 @@ private theorem values_pair (qs : List Val) :
     intro _ _ _
     exact ih.bind fun _ _ len => .pure (by simp [len])
 
-private theorem read_keeps {p a : Pool} {tree : Nat} {ps : List Spec.Verifier.Compile.Opening}
+theorem read_keeps {p a : Pool} {tree : Nat} {ps : List Spec.Verifier.Compile.Opening}
     (h : p.read tree ps = some a) : a = { p with nodes := a.nodes } := by
   unfold Pool.read at h
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h

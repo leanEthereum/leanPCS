@@ -5,7 +5,7 @@ public import VerifierCircuit.Proof.FinishWhirUHeights
 public import VerifierCircuit.Proof.FinishWhirUProduct
 import VerifierCircuit.Proof.FinishWhirUHeightsOpening
 import VerifierCircuit.Proof.FinishPoolReady
-import all VerifierCircuit.Proof.FinishPathRead
+import VerifierCircuit.Proof.FinishPathRead
 import VerifierCircuit.Proof.PoolEmptyLevelPorts
 import VerifierCircuit.Proof.FinishWhirUPortsLast
 import Batteries.Control.Lemmas
@@ -96,7 +96,7 @@ theorem opening_rows {s t : Builder} {pool : Pool} {tree : Tree} {queries : List
     RowsRead out.2 t := by
   dsimp only [opening] at run
   obtain ⟨_, s₁, g₀, r₁⟩ := build_bind run
-  obtain ⟨⟨nonempty, len⟩, e₁⟩ := Pins.Front.guard_run g₀
+  obtain ⟨⟨nonempty, len⟩, e₁⟩ := guard_run g₀
   subst s₁
   obtain ⟨levels, s₂, hl, r₂⟩ := build_bind r₁
   obtain ⟨-, e₂⟩ := option_run hl
@@ -175,7 +175,7 @@ private theorem entries_long (pool : Pool) (tree : Tree) (queries : List Val) (r
     split
     · exact Reading.pure fun p hp => by obtain ⟨_, -, rfl⟩ := List.mem_map.mp hp; simp
     · exact fun _ _ _ _ _ run => ⟨readPaths_builder run, (readPaths_transcript run).1.symm,
-        fun p hp => by rw [((read_shape _ _ _ _).run run).2.2.2 p hp]; omega⟩
+        fun p hp => by rw [((readPaths_hint _ _ _ _).run run).2.2.2 p hp]; omega⟩
   unfold entries
   refine Reading.bind (Reading.mapList queries fun q => Reading.bind (P := fun _ => True) (fun _ _ _ _ _ run => by
     cases run; exact ⟨rfl, rfl, trivial⟩) fun _ _ => Reading.pure trivial) fun _ _ => ?_

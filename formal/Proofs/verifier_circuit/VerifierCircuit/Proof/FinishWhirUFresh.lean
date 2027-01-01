@@ -3,7 +3,7 @@ module
 public import VerifierCircuit.Proof.FinishWhirUWeight
 public import VerifierCircuit.Proof.FinishWhirUUnitsLevel
 public import VerifierCircuit.Proof.WhirLevelUKeptSteps
-import all VerifierCircuit.Proof.FinishWhirUFinalRound
+import VerifierCircuit.Proof.FinishWhirUFinalRound
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WhirLevelURecords
 
@@ -71,7 +71,7 @@ theorem switchedRound_fresh {m : Nat} {sel claim : Val} {s b : Builder} {t u : T
   obtain ⟨y, v, c, sp, d, hr, hs, ho, rfl⟩ := switched_run one zero run
   obtain ⟨tr', v', r, sponge, units, -, -⟩ := readIf_units hr
   obtain ⟨y1, y2⟩ := y
-  have calm := calm_of h sponge units
+  have calm := UnitsCalm.congr h sponge units
   have gc := (roundStep_covers calm r).1
   have gd : UnitsGrowth c d := KeepsPorts.eq (inv := unitsInvariant) (Mux.sponge_ports _ _ _) hs
   change ((do return (← Mux.mux y1 sel (Val.constant 0), ← Mux.mux y2 sel claim)) : Build _).run d = _ at ho

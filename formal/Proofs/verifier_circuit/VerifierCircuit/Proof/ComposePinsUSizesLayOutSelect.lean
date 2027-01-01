@@ -33,27 +33,6 @@ private theorem add_gate_right {n : Nat} {s t : Builder} {a b v : Val} (run : (a
       rw [e] at h0; word_omega
     · exact (GateOut.gate (Quiet.refl s) st hd' h).mono (GateOut.le_size ⟨d,hd,al,lo,nw⟩)
 
-/-- `addTo` adds the entry to the sum of the first pair of its value, or appends a pair. -/
-theorem addTo_cases {entry value : Val} : ∀ {d d' : List (Val × Val)} {s t : Builder},
-    (OneHot.addTo d entry value).run s = some (d',t) →
-    (∀ p ∈ d, p.1 ≠ value) ∧ d' = d ++ [(value,entry)] ∧ t = s ∨
-      ∃ pre sum rest sum', d = pre ++ (value,sum) :: rest ∧ (sum.add entry).run s = some (sum',t) ∧
-        d' = pre ++ (value,sum') :: rest
-  | [], _, _, _, run => by cases run; exact .inl ⟨by simp,rfl,rfl⟩
-  | (v,sum) :: rest, d', s, t, run => by
-    by_cases hv : v = value
-    · subst hv
-      simp only [OneHot.addTo,↓reduceIte] at run
-      obtain ⟨x,u,h,ret⟩ := build_bind run
-      cases ret
-      exact .inr ⟨[],sum,rest,x,rfl,h,rfl⟩
-    · simp only [OneHot.addTo,hv,↓reduceIte] at run
-      obtain ⟨x,u,h,ret⟩ := build_bind run
-      cases ret
-      rcases addTo_cases h with ⟨none,rfl,rfl⟩ | ⟨pre,sum',rest',sum'',rfl,hs,rfl⟩
-      · exact .inl ⟨fun p m => by rcases List.mem_cons.mp m with rfl | m; exacts [hv,none p m],rfl,rfl⟩
-      · exact .inr ⟨(v,sum) :: pre,sum',rest',sum'',rfl,hs,rfl⟩
-
 /-- A pair of `distinct` holds a value of the selection and the sum of the entries of that value. The sum is an entry
 whose value it holds, or a new alone gate output. -/
 private def SumOk (n : Nat) (t : Builder) (pairs : List (Val × Val)) (p : Val × Val) : Prop :=
@@ -203,24 +182,6 @@ private theorem addTo_ne_nil : ∀ {rest d d' : List (Val × Val)} {s t : Builde
     obtain ⟨d1,u,h,run'⟩ := build_bind run
     refine addTo_ne_nil run' (.inr ?_)
     rcases addTo_cases h with ⟨_,rfl,_⟩ | ⟨pre,_,_,_,_,_,rfl⟩ <;> simp
-
-/-- Entries with different cells, or two entries with different values, give each value at most one entry of the same
-cells. -/
-theorem zip_sep {entries values : List Val} (h : entries.length = 2 ∨ (entries.map Val.cells).Nodup)
-    (len : values.length = entries.length) (two : entries.length = 2 → values[0]? ≠ values[1]?) :
-    (entries.zip values).Pairwise fun x y => x.2 = y.2 → x.1.cells ≠ y.1.cells := by
-  rcases h with h | nd
-  · match entries, values, h, len with
-    | [e0,e1], [v0,v1], _, _ =>
-      simp only [List.zip_cons_cons,List.zip_nil_right,List.pairwise_cons,List.mem_singleton,forall_eq,
-        List.not_mem_nil,IsEmpty.forall_iff,implies_true,List.Pairwise.nil,and_true]
-      exact fun e => absurd (by simp [e]) (two rfl)
-  · have p : ((entries.zip values).map Prod.fst).Pairwise fun a b => a.cells ≠ b.cells := by
-      rw [List.map_fst_zip (Nat.le_of_eq len.symm)]
-      exact List.pairwise_map.mp nd
-    have p2 : (entries.zip values).Pairwise fun a b => a.1.cells ≠ b.1.cells :=
-      (List.pairwise_map (f := Prod.fst) (R := fun a b : Val => a.cells ≠ b.cells)).mp p
-    exact List.Pairwise.imp (S := fun x y : Val × Val => x.2 = y.2 → x.1.cells ≠ y.1.cells) (fun h _ => h) p2
 
 /-- A selection of a one-hot whose entries have allocated cells, and whose entries with the same cells have different
 values, is one of its values where all are equal, else the constant 0 or a value with cells. A selection of values

@@ -3,7 +3,7 @@ module
 public import VerifierCircuit.Proof.FinishWhirUHeightsSelect
 public import VerifierCircuit.Proof.FinishPoolPorts
 public import VerifierCircuit.Proof.FinishDescriptorClasses
-import all VerifierCircuit.Proof.FinishWhirUClassesReach
+import VerifierCircuit.Proof.FinishWhirUClassesReach
 import VerifierCircuit.Proof.FinishPermutation
 import VerifierCircuit.Proof.FinishBooleanWires
 import Batteries.Control.Lemmas
@@ -164,7 +164,7 @@ private theorem assertEqIf_read {s t : Builder} (hs : ForestReady s) {sel : Val}
   obtain ⟨v, s₂, value, r₂⟩ := build_bind run
   have Gv : RecordingGrowth s s₂ := (show KeepsPorts _ from keepPorts_valValue _).eq value
   obtain ⟨_, s₃, g, r₃⟩ := build_bind r₂
-  obtain ⟨-, rfl⟩ := Pins.Front.guard_run g
+  obtain ⟨-, rfl⟩ := guard_run g
   obtain ⟨p, s₄, mul, assert⟩ := build_bind r₃
   obtain ⟨d, rfl, hd, reads⟩ := mul_read hx rfl mul
   have G : RecordingGrowth s s₄ := growth Gv ((KeepsPorts.mul _ _).eq mul)
@@ -281,7 +281,7 @@ theorem leaf_reads {path : Spec.Verifier.Compile.Opening} {rowWords : OneHot} {l
     ∀ x ∈ rowWords.entries.drop 1, ∀ c ∈ x.cells, ∀ i ∈ c.toList, ReadBetween s t (CoveredClass t) i := by
   dsimp only [leaf] at run
   obtain ⟨_, s₁, g, r₁⟩ := build_bind run
-  obtain ⟨fits, rfl⟩ := Pins.Front.guard_run g
+  obtain ⟨fits, rfl⟩ := guard_run g
   obtain ⟨kept, s₂, mask, r₂⟩ := build_bind r₁
   obtain ⟨A, rfl, len, G₂, reads⟩ := mask_reads mask
   obtain ⟨ws, s₃, hw, r₃⟩ := build_bind r₂

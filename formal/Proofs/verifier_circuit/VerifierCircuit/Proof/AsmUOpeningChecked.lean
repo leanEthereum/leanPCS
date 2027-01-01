@@ -41,35 +41,35 @@ theorem recordedOpeningU_extract {l r code i u f o} {cap : Nat}
   change ((publicWords i).run {}).bind _ = _ at front
   obtain ⟨⟨ws,b⟩,pubRun,run⟩ := Option.bind_eq_some_iff.mp front
   obtain ⟨⟨t,a⟩,seedRun,walkRun⟩ := Option.bind_eq_some_iff.mp run
-  -- W1 the start of the walk: `initial_prefix` (present) at the ports of the start builder.
+  -- The start of the walk: `initial_prefix` at the ports of the start builder.
   obtain ⟨alloc,ready,bounded,-,-⟩ := initial_prefix pubRun seedRun rfl
-  -- W2 the seed of the transcript has no unit, (c) by unfolding `Transcript.new`.
+  -- The seed of the transcript has no unit, by unfolding `Transcript.new`.
   have noUnits : t.units = #[] := by
     change ((Sponge.new _ ws).run b).bind _ = _ at seedRun
     obtain ⟨⟨sp,d⟩,-,finish⟩ := Option.bind_eq_some_iff.mp seedRun
     cases finish
     rfl
-  -- W3 the walk: `walkU_stock` (ASM-0) gives the bounds that WHIR takes and, under `Holds`, a class of the witness.
+  -- The walk: `walkU_stock` gives the bounds that WHIR takes and, under `Holds`, a class of the witness.
   obtain ⟨frontAlloc,-,frontReady,bound,read⟩ := walkU_stock alloc ready w base capacity layout ws bounded walkRun
-  -- W4 the level loop: `levelsAndLast_kept` (S2-C2b H1, H6) with the Merkle opening of a level.
-  have openKept : OpenKept := ⟨fun hs => LeafClaims.open_kept hs, open_keepsUnits⟩ -- W6, G-W1 closed by GAP-TWINS
-  -- W7 WHIR on the pool: `verifyWhir_keptU` (S2-C2b, PL-9) at the bounds of the front.
+  -- The level loop: `levelsAndLast_kept` with the Merkle opening of a level.
+  have openKept : OpenKept := ⟨fun hs => LeafClaims.open_kept hs, open_keepsUnits⟩
+  -- WHIR on the pool: `verifyWhir_keptU` at the bounds of the front.
   obtain ⟨-,-,-,whir⟩ := (verifyWhir_keptU (levelsAndLast_kept openKept) frontAlloc frontReady
     f.result.opening bound.target bound.root bound.cells bound.shape bound.lanes bound.basis).check opening
   obtain ⟨frontHolds,levels⟩ := whir w base holds
-  -- W8 the class of the witness and the units of the walk: the stock side of `walkU_stock`.
+  -- The class of the witness and the units of the walk: the stock side of `walkU_stock`.
   obtain ⟨-,full⟩ := read frontHolds
   obtain ⟨cut₀,c₀,lanes₀,-,walkUnits,-,logN₀,-,ladder₀,lanesRead₀,lanesFit₀,-,basis₀,-,-,walkUnitsEq,walkUnitsIn,-⟩ :=
     full
-  -- W9 the back tokens of the pool and the stock run of the class, at the basis of the front.
-  -- `verifyWhir_keptU` reads the basis at the length of the ladder (G-S3, applied by S2-C2b).
+  -- The back tokens of the pool and the stock run of the class, at the basis of the front.
+  -- `verifyWhir_keptU` reads the basis at the length of the ladder.
   obtain ⟨trees,raw,runs⟩ := levels c₀ lanes₀ ladder₀ lanesRead₀ lanesFit₀
   obtain ⟨-,cells,units,frontEq,unitsEq,unitsIn,-⟩ := runs cut₀.basis (logN₀ ▸ basis₀)
-  -- W10 the raw tokens: `rawTokensPool_bytes` (PL-8); the encoding has no front opening.
+  -- The raw tokens: `rawTokensPool_bytes`; the encoding has no front opening.
   obtain ⟨ts,tokens,bytes⟩ := rawTokensPool_bytes (e := encodedU f o) (back := []) rfl raw
   refine ⟨frontHolds,ts,frontBytes w (activeWords w units f.transcript.front.size cells) ++
     serializeTokens trees.flatten,tokens,?_,fun cut mid proof entry => ?_⟩
-  · -- W11 the split of the active front words: `activeWords_append` (present), the units of the walk inside its words.
+  · -- The split of the active front words: `activeWords_append`, the units of the walk inside its words.
     have walkWithin : ∀ x ∈ f.transcript.units.toList, x.2.1 ≤ 0 + f.transcript.front.toList.length := by
       rw [walkUnitsEq, noUnits]
       intro x hx
@@ -81,7 +81,7 @@ theorem recordedOpeningU_extract {l r code i u f o} {cap : Nat}
     change frontBytes w (activeWords w o.transcript.units.toList 0 o.transcript.front.toList) ++ _ = _
     rw [frontEq,unitsEq,activeWords_append w walkWithin whirAfter]
     simp [frontBytes]
-  · -- W12 the stock opening of the boundary: the class of `entry`, the same tokens and words, `verifyWhir` of the
+  · -- The stock opening of the boundary: the class of `entry`, the same tokens and words, `verifyWhir` of the
     -- ladder.
     obtain ⟨c,lanes,logN,ladder,ladderRead,lanesRead,lanesFit,roots⟩ := entry.config
     obtain ⟨trees',raw',runs'⟩ := levels c lanes ladderRead lanesRead lanesFit

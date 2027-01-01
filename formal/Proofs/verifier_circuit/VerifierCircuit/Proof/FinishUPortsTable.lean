@@ -17,21 +17,27 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
 
--- The lemmas hold for each instance of their classes, not only for the global instance.
-set_option linter.concreteInstances false
 variable [inv : BuilderInvariant] [act : PortActions Walk] [rules : TranscriptRulesU inv act]
 
 omit act rules
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 theorem constraints_ports (t : Spec.Verifier.Table) (xs : List Val) : PortsKept (constraints t xs) := by
   unfold constraints; repeat bind_port
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 theorem evaluate_ports (f : SymForm) (xs : List Val) : PortsKept (f.evaluate xs) := by
   unfold SymForm.evaluate; repeat bind_port
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 include act rules in
 private theorem scalarsU (n : Nat) : PortsKept (Transcript.nextScalars n) := keepPorts_list _ fun _ => rules.scalar
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 include act rules in
 /-- The table sumcheck at the heights of the class keeps the predicate. -/
 theorem tableSumcheckU_ports (tables : List Spec.Verifier.Table) (counts : Counts) (busForms : Array (Array SymForm))

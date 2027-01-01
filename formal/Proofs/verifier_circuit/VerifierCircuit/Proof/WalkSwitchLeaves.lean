@@ -49,11 +49,6 @@ private theorem nextScalarOr_run (padding : E) (t : Transcript) :
   rw [nextScalarOr_eq]
   rfl
 
-private theorem mapM_three {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (f : α → m β) (a b c : α) :
-    #v[a, b, c].mapM f = do return #v[← f a, ← f b, ← f c] := by
-  apply Vector.map_toArray_inj.mp
-  simp
-
 private theorem pad_run (padding : E) (t : Transcript) (s : Builder) :
     ((pad padding).run t).run s = (((words padding).mapM Word.free).run s).map fun (ws, b) =>
       ((Val.fromLimbs ws, { t with front := t.front ++ ws.toArray }), b) := by

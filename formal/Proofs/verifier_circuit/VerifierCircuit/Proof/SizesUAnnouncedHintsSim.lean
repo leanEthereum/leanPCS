@@ -2,7 +2,6 @@ module
 
 public import VerifierCircuit.Proof.SizesUAnnouncedPlaceSim
 public import VerifierCircuit.Proof.SizesUAnnounced
-import all VerifierCircuit.Proof.SizesUAnnouncedPlaceSim
 
 open LeanPCS
 

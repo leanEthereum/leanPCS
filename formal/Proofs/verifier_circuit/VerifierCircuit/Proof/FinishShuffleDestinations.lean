@@ -10,8 +10,6 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit
 
--- The lemmas hold for each instance of their classes, not only for the global instance.
-set_option linter.concreteInstances false
 
 @[instance_reducible] private def sizeInvariant : BuilderInvariant where
   rel s t := s.values.size ≤ t.values.size
@@ -25,19 +23,19 @@ set_option linter.concreteInstances false
   gate _ earlier _ _ := earlier
 
 
-private def unpack (r : Record) := (Val.fromLimbs r.1,Val.fromLimbs r.2)
-private def materialize (p : Val × Val) : Build Record := do return (← p.1.limbs, ← p.2.limbs)
+def recordValues (r : Record) := (Val.fromLimbs r.1,Val.fromLimbs r.2)
+def materialize (p : Val × Val) : Build Record := do return (← p.1.limbs, ← p.2.limbs)
 
-private theorem materialize_fresh (rs : List Record) :
-    (rs.map unpack).mapM materialize = (pure rs : Build _) := by
+theorem materialize_fresh (rs : List Record) :
+    (rs.map recordValues).mapM materialize = (pure rs : Build _) := by
   induction rs with
   | nil => rfl
   | cons r rs ih =>
-    simp only [List.map_cons,List.mapM_cons,ih]; simp [unpack,materialize,Val.fromLimbs,Val.limbs]
+    simp only [List.map_cons,List.mapM_cons,ih]; simp [recordValues,materialize,Val.fromLimbs,Val.limbs]
 
 attribute [local instance] sizeInvariant in
 private theorem fresh_pair {s t : Builder} {p : E × E} {q : Val × Val} (run : (freeRecord p).run s = some (q,t)) :
-    ∃ r, q = unpack r ∧ Bounded r.1 t ∧ Bounded r.2 t := by
+    ∃ r, q = recordValues r ∧ Bounded r.1 t ∧ Bounded r.2 t := by
   cases ha : ((words p.1).mapM Word.free).run s with
   | none => simp [freeRecord,Val.free,StateT.run_bind,StateT.run_map,ha] at run
   | some left =>
@@ -51,12 +49,16 @@ private theorem fresh_pair {s t : Builder} {p : E × E} {q : Val × Val} (run : 
       have size := (show KeepsPorts ((words p.2).mapM Word.free) from keepPorts_vec _ KeepsPorts.free).eq hb
       exact ⟨(a,b),rfl,fun j hj => (free_vector_bounds ha j hj).trans_le size,free_vector_bounds hb⟩
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 private theorem allocate_ports [inv : BuilderInvariant] (ps : List (E × E)) : @KeepsPorts inv _
     (ps.mapM freeRecord) := by
   change PortsKept (ps.mapM freeRecord)
   unfold freeRecord
   repeat port_step
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 private theorem materialize_ports [inv : BuilderInvariant] (src : List (Val × Val)) : @KeepsPorts inv _
     (src.mapM materialize) := by
   change PortsKept (src.mapM materialize)
@@ -64,9 +66,9 @@ private theorem materialize_ports [inv : BuilderInvariant] (src : List (Val × V
   repeat port_step
 
 attribute [local instance] sizeInvariant in
-private theorem fresh_records (vs : List (E × E)) {s t : Builder} {ys : List (Val × Val)}
+theorem fresh_records (vs : List (E × E)) {s t : Builder} {ys : List (Val × Val)}
     (run : (vs.mapM freeRecord).run s = some (ys,t)) :
-    ∃ rs : List Record, ys = rs.map unpack ∧ ∀ r ∈ rs, Bounded r.1 t ∧ Bounded r.2 t := by
+    ∃ rs : List Record, ys = rs.map recordValues ∧ ∀ r ∈ rs, Bounded r.1 t ∧ Bounded r.2 t := by
   induction vs generalizing s ys with
   | nil => cases run; exact ⟨[],rfl,by simp⟩
   | cons p ps ih =>
@@ -86,10 +88,12 @@ private theorem fresh_records (vs : List (E × E)) {s t : Builder} {ys : List (V
     · exact tail x hit
 
 attribute [local instance] sizeInvariant in
-private theorem materialize_size {xs : List (Val × Val)} {s t : Builder} {rs}
+theorem materialize_size {xs : List (Val × Val)} {s t : Builder} {rs}
     (run : (xs.mapM materialize).run s = some (rs,t)) : s.values.size ≤ t.values.size :=
   (materialize_ports xs).eq run
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
+set_option linter.concreteInstances false in
 /-- A recording of a shuffle allocates both limbs of every destination record before appending it. -/
 theorem assignShuffle_growth [inv : BuilderInvariant] [si : ShuffleInvariant inv] (src : List (Val × Val))
     (values : List (E × E)) :
@@ -102,7 +106,7 @@ theorem assignShuffle_growth [inv : BuilderInvariant] [si : ShuffleInvariant inv
   simp only [recordShuffle,bind_assoc] at run
   change ((src.mapM materialize).run u).bind _ = _ at run
   obtain ⟨⟨a,v⟩,inputs,run⟩ := Option.bind_eq_some_iff.mp run
-  change (((rs.map unpack).mapM materialize).run v).bind _ = _ at run
+  change (((rs.map recordValues).mapM materialize).run v).bind _ = _ at run
   rw [materialize_fresh] at run
   cases run
   have le := materialize_size inputs

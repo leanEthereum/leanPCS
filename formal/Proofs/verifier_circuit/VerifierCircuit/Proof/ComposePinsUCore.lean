@@ -245,11 +245,6 @@ theorem Calm.switched {α : Type} [Mux α] {sel : Val} {keep : α} {step : Walk 
   obtain ⟨y,v,c,sp,d,hr,hs,ho,rfl⟩ := switched_run one zero run
   exact (Mux.sponge_run hs).2.2 g
 
-private theorem mapM_three {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (f : α → m β) (a b c : α) :
-    #v[a, b, c].mapM f = do return #v[← f a, ← f b, ← f c] := by
-  apply Vector.map_toArray_inj.mp
-  simp
-
 /-- A scalar read with padding is the three new alone words from the old size on. -/
 theorem nextScalarOr_run {padding : E} {tr tr' : Transcript} {s t : Builder} {v : Val}
     (run : ((Transcript.nextScalarOr padding).run tr).run s = some ((v,tr'),t)) (st : PinState s) :
@@ -595,5 +590,44 @@ theorem readOodU_calm (stack : OneHot) : Calm (Universal.readOod stack) := by
   unfold Universal.readOod
   exact Calm.bind (Calm.lift (OneHot.mask_quiet _)) fun _ => Calm.bind (Calm.list fun _ =>
     Calm.switched Calm.sample fun _ => Mux.val_quiet _ _ _) fun _ => Calm.bind Calm.nextScalar fun _ => Calm.pure _
+
+/-- `addTo` adds the entry to the sum of the first pair of its value, or appends a pair. -/
+theorem addTo_cases {entry value : Val} : ∀ {d d' : List (Val × Val)} {s t : Builder},
+    (OneHot.addTo d entry value).run s = some (d',t) →
+    (∀ p ∈ d, p.1 ≠ value) ∧ d' = d ++ [(value,entry)] ∧ t = s ∨
+      ∃ pre sum rest sum', d = pre ++ (value,sum) :: rest ∧ (sum.add entry).run s = some (sum',t) ∧
+        d' = pre ++ (value,sum') :: rest
+  | [], _, _, _, hrun => by cases hrun; exact .inl ⟨by simp,rfl,rfl⟩
+  | (v,sum) :: rest, d', s, t, hrun => by
+    by_cases hv : v = value
+    · subst hv
+      simp only [OneHot.addTo,↓reduceIte] at hrun
+      obtain ⟨x,u,h,ret⟩ := build_bind hrun
+      cases ret
+      exact .inr ⟨[],sum,rest,x,rfl,h,rfl⟩
+    · simp only [OneHot.addTo,hv,↓reduceIte] at hrun
+      obtain ⟨x,u,h,ret⟩ := build_bind hrun
+      cases ret
+      rcases addTo_cases h with ⟨none,rfl,rfl⟩ | ⟨pre,sum',rest',sum'',rfl,hs,rfl⟩
+      · exact .inl ⟨fun p m => by rcases List.mem_cons.mp m with rfl | m; exacts [hv,none p m],rfl,rfl⟩
+      · exact .inr ⟨(v,sum) :: pre,sum',rest',sum'',rfl,hs,rfl⟩
+
+/-- Entries with different cells, or two entries with different values, give each value at most one entry of the same
+cells. -/
+theorem zip_sep {entries values : List Val} (h : entries.length = 2 ∨ (entries.map Val.cells).Nodup)
+    (len : values.length = entries.length) (two : entries.length = 2 → values[0]? ≠ values[1]?) :
+    (entries.zip values).Pairwise fun x y => x.2 = y.2 → x.1.cells ≠ y.1.cells := by
+  rcases h with h | nd
+  · match entries, values, h, len with
+    | [e0,e1], [v0,v1], _, _ =>
+      simp only [List.zip_cons_cons,List.zip_nil_right,List.pairwise_cons,List.mem_singleton,forall_eq,
+        List.not_mem_nil,IsEmpty.forall_iff,implies_true,List.Pairwise.nil,and_true]
+      exact fun e => absurd (by simp [e]) (two rfl)
+  · have p : ((entries.zip values).map Prod.fst).Pairwise fun a b => a.cells ≠ b.cells := by
+      rw [List.map_fst_zip (Nat.le_of_eq len.symm)]
+      exact List.pairwise_map.mp nd
+    have p2 : (entries.zip values).Pairwise fun a b => a.1.cells ≠ b.1.cells :=
+      (List.pairwise_map (f := Prod.fst) (R := fun a b : Val => a.cells ≠ b.cells)).mp p
+    exact List.Pairwise.imp (S := fun x y : Val × Val => x.2 = y.2 → x.1.cells ≠ y.1.cells) (fun h _ => h) p2
 
 end VerifierCircuit.Proof.Pins.Front

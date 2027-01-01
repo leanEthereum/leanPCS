@@ -21,20 +21,6 @@ open LeanPCS.Spec.Verifier (Placement Layout gpow)
 
 attribute [local instance] lexOrd
 
-/-- The keys of `ofList` with distinct keys are looked up as in the list. -/
-theorem treeMap_ofList_getElem? {β : Type} {ys : List (Source × β)} (distinct : ys.Pairwise fun a b => a.1 ≠ b.1)
-    {k : Source} {v : β} : (Std.TreeMap.ofList ys compare)[k]? = some v ↔ (k, v) ∈ ys := by
-  have pairwise : ys.Pairwise fun a b => ¬ compare a.1 b.1 = .eq :=
-    distinct.imp fun h e => h (Std.LawfulEqCmp.compare_eq_iff_eq.mp e)
-  refine ⟨fun h => ?_, Std.TreeMap.getElem?_ofList_of_mem Std.ReflCmp.compare_self pairwise⟩
-  by_cases mem : k ∈ ys.map Prod.fst
-  · obtain ⟨⟨k', v'⟩, hm, rfl⟩ := List.mem_map.mp mem
-    rw [Std.TreeMap.getElem?_ofList_of_mem Std.ReflCmp.compare_self pairwise hm] at h
-    cases h
-    exact hm
-  · rw [Std.TreeMap.getElem?_ofList_of_contains_eq_false (by simpa using mem)] at h
-    cases h
-
 /-- Each output of a map that reads as the image of its input. -/
 private theorem forall₂_map {α β : Type} {f : α → E} {g : β → E} {xs : List α} {ys : List β}
     (h : List.Forall₂ (fun x y => g y = f x) xs ys) : ys.map g = xs.map f := by

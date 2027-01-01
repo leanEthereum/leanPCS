@@ -64,8 +64,6 @@ theorem OneHot.mask_ready {s : Builder} {o : OneHot} (ho : OneHotBound o s) : Re
     intro a _ _ z' h
     exact .pure ⟨fun v hv => (List.mem_cons.mp hv).elim (· ▸ h) (fun m => valBound_grow (hm v m) z'), h⟩
 
-private def PairsBound (ds : List (Val × Val)) (b : Builder) : Prop := ∀ p ∈ ds, ValBound p.1 b ∧ ValBound p.2 b
-
 private theorem PairsBound.grow {ds : List (Val × Val)} {b c : Builder} (h : PairsBound ds b)
     (z : b.values.size ≤ c.values.size) : PairsBound ds c :=
   fun p m => ⟨valBound_grow (h p m).1 z, valBound_grow (h p m).2 z⟩

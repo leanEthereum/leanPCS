@@ -152,13 +152,6 @@ theorem map_of_forall₂ {α β γ : Type} {f : α → γ} {g : β → γ} {xs :
   | nil => rfl
   | cons e _ ih => rw [List.map_cons, List.map_cons, e, ih]
 
-theorem bitsNat_testBit (N a n : Nat) :
-    bitsNat ((List.range n).map fun j => N.testBit (a + j)) = (N >>> a) % 2 ^ n := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_eq_decide_div_mod_eq, bitsNat_bit, Nat.testBit_mod_two_pow, Nat.testBit_shiftRight]
-  by_cases h : i < n <;> simp [h, List.getD_eq_getElem?_getD]
-
 theorem addTo_replay {s : Builder} (hs : Allocated s) (d : List (Val × Val)) (entry value : Val)
     (hd : ∀ p ∈ d, ValBound p.1 s ∧ ValBound p.2 s) (he : ValBound entry s) (hv : ValBound value s) :
     Replay s (OneHot.addTo d entry value) (fun d t => ∀ p ∈ d, ValBound p.1 t ∧ ValBound p.2 t) := by

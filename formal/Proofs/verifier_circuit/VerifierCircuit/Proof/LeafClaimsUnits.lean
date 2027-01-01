@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.WalkRunU
 public import LeanPCS.Spec.VerifierCircuit.Universal.Merkle
-import all Init.Control.State
+import Batteries.Control.Lemmas
 
 open LeanPCS
 
@@ -18,7 +18,7 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.VerifierCircuit
 
 private theorem keepsUnits_failure {α : Type} : KeepsUnits (failure : Walk α) :=
-  ⟨fun run => by simp [StateT.run, StateT.failure, failure] at run⟩
+  ⟨fun run => by simp [Option.failure_eq_none] at run⟩
 
 private theorem keepsUnits_get {α : Type} {f : Transcript → Walk α} (h : ∀ t, KeepsUnits (f t)) :
     KeepsUnits (get >>= f) :=

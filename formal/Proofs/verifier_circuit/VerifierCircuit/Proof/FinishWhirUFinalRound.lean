@@ -120,7 +120,7 @@ private theorem challenge_new {p : Sponge} {s t : Builder} {v : Val} (run : p.ch
   cases done
   exact ⟨rfl, by simp [Val.fromLimbs], fun x hx => by cases hx; exact (gate_first g).ge⟩
 
-private theorem spongeSample_covers {p q : Sponge} {b c : Builder} {v : Val} (run : p.sample.run b = some ((v, q), c))
+theorem spongeSample_covers {p q : Sponge} {b c : Builder} {v : Val} (run : p.sample.run b = some ((v, q), c))
     (ground : p.ground = none) (forest : AllocationForest b) (rate : p.pending.length ≤ 4)
     (lanes : LanesAllocated b p) :
     UnitsGrowth b c ∧ (∀ j, Held b p j → CoveredWord c j) ∧ v.offset = 0 ∧ v.cells ≠ none ∧
@@ -259,7 +259,7 @@ theorem next_new {s b : Builder} {t u : Transcript} {v : Val}
   and_intros <;> simp
 
 /-- The polynomial of a round without an equality factor starts with a read scalar of new cells. -/
-private theorem roundPoly_head {claim : Val} {s b : Builder} {t u : Transcript} {cs : List Val}
+theorem roundPoly_head {claim : Val} {s b : Builder} {t u : Transcript} {cs : List Val}
     (run : ((Transcript.sumcheckRoundPoly 3 claim none).run t).run s = some ((cs, u), b)) :
     UnitsGrowth s b ∧ ∃ C rest, cs = Val.fromLimbs C :: rest ∧ s.values.size ≤ C[0] ∧ Bounded C b := by
   unfold Transcript.sumcheckRoundPoly at run
@@ -462,12 +462,6 @@ private theorem mux_cells {s t : Builder} {sel on v : Val} (one : sel ≠ .const
   · simp [hP, Val.constant] at same
   · simp [Val.constant] at hy
 
-private theorem calm_of {m : Nat} {s : Builder} {t t' : Transcript} (h : UnitsCalm W m s t)
-    (sponge : t'.sponge = t.sponge) (units : t'.units = t.units) : UnitsCalm W m s t' := by
-  obtain ⟨⟨⟨forest, queue, pending, lanes, cells, words⟩, above⟩, ground⟩ := h
-  exact ⟨⟨⟨forest, sponge ▸ queue, sponge ▸ pending, sponge ▸ lanes, units ▸ sponge ▸ cells,
-    sponge ▸ words⟩, sponge ▸ above⟩, sponge ▸ ground⟩
-
 /-- The word is the first limb of the cells of `v`, the first output limb of a gate of `b` past the size of `s`. -/
 def ClaimCell (s b : Builder) (v : Val) (i : Word) : Prop :=
   ∃ O, v.cells = some O ∧ i = O[0] ∧ s.values.size ≤ O[0] ∧ Bounded O b ∧ ∃ g ∈ b.circuit.gates, g.d = O
@@ -492,7 +486,7 @@ theorem finalRound_reach {m : Nat} {sel claim : Val} {s b : Builder} {t u : Tran
   obtain ⟨y, v, c, sp, d, hr, hs, ho, rfl⟩ := switched_run one zero run
   obtain ⟨tr', v', r, sponge, units, -, units'⟩ := readIf_units hr
   obtain ⟨y1, y2⟩ := y
-  obtain ⟨gc, reach, cells, n, hn, lo, hi⟩ := roundStep_covers (calm_of h sponge units) r
+  obtain ⟨gc, reach, cells, n, hn, lo, hi⟩ := roundStep_covers (UnitsCalm.congr h sponge units) r
   have gd : UnitsGrowth c d := KeepsPorts.eq (inv := unitsInvariant) (Mux.sponge_ports _ _ _) hs
   change ((do return (← Mux.mux y1 sel (Val.constant 0), ← Mux.mux y2 sel claim)) : Build _).run d = _ at ho
   obtain ⟨⟨a, d₁⟩, ha, ho⟩ := Option.bind_eq_some_iff.mp ho

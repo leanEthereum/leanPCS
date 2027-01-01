@@ -49,43 +49,17 @@ private theorem grows {α : Type} {f : Build α} (q : Quietly f) {s t : Builder}
   have := qt.values size
   exact ⟨by omega, qt.values size⟩
 
-/-- The first word of a gate output is new: it is the size of the values before the gate. -/
-private theorem gate_new {s t : Builder} {a b c d : Ext} (run : (gate a b c).run s = some (d, t)) :
-    s.values.size ≤ d[0] ∧ d[0] < t.values.size := by
+/-- The word of a gate is at least each bound of the size before the gate and below the size after it. -/
+theorem gate_new {s t : Builder} {a b c d : Ext} {n : Nat} (le : n ≤ s.values.size)
+    (run : (gate a b c).run s = some (d, t)) : n ≤ d[0] ∧ d[0] < t.values.size := by
   have first := gate_first run
-  refine ⟨by rw [first], ?_⟩
+  refine ⟨by rw [first]; exact le, ?_⟩
   simp only [gate, StateT.run_bind, StateT.run_get, pure_bind] at run
   split at run
   · cases run; simp at first ⊢
   · obtain ⟨⟨out, c⟩, read, rest⟩ := Option.bind_eq_some_iff.mp run
     cases rest
     exact (free_vector_range read _ (Vector.mem_toList_iff.mpr (Vector.getElem_mem _))).2
-
-private theorem guard_run {p : Prop} [Decidable p] {s t : Builder} {x : Unit}
-    (run : (guard p : Build Unit).run s = some (x, t)) : p ∧ t = s := by
-  by_cases h : p
-  · simp [h] at run; exact ⟨h, run.symm⟩
-  · simp [h] at run
-
-private theorem addTo_cases {entry value : Val} : ∀ {d d' : List (Val × Val)} {s t : Builder},
-    (OneHot.addTo d entry value).run s = some (d', t) →
-    (∀ p ∈ d, p.1 ≠ value) ∧ d' = d ++ [(value, entry)] ∧ t = s ∨
-      ∃ pre sum rest sum', d = pre ++ (value, sum) :: rest ∧ (sum.add entry).run s = some (sum', t) ∧
-        d' = pre ++ (value, sum') :: rest
-  | [], _, _, _, hrun => by cases hrun; exact .inl ⟨by simp, rfl, rfl⟩
-  | (v, sum) :: rest, d', s, t, hrun => by
-    by_cases hv : v = value
-    · subst hv
-      simp only [OneHot.addTo, ↓reduceIte] at hrun
-      obtain ⟨x, u, h, ret⟩ := build_bind hrun
-      cases ret
-      exact .inr ⟨[], sum, rest, x, rfl, h, rfl⟩
-    · simp only [OneHot.addTo, hv, ↓reduceIte] at hrun
-      obtain ⟨x, u, h, ret⟩ := build_bind hrun
-      cases ret
-      rcases addTo_cases h with ⟨none, rfl, rfl⟩ | ⟨pre, sum', rest', sum'', rfl, hs, rfl⟩
-      · exact .inl ⟨fun p m => by rcases List.mem_cons.mp m with rfl | m; exacts [hv, none p m], rfl, rfl⟩
-      · exact .inr ⟨(v, sum) :: pre, sum', rest', sum'', rfl, hs, rfl⟩
 
 private theorem addTo_ne_nil : ∀ {rest d d' : List (Val × Val)} {s t : Builder},
     (rest.foldlM (fun distinct (x : Val × Val) => OneHot.addTo distinct x.1 x.2) d).run s = some (d', t) →
@@ -95,23 +69,7 @@ private theorem addTo_ne_nil : ∀ {rest d d' : List (Val × Val)} {s t : Builde
     rw [List.foldlM_cons] at hrun
     obtain ⟨d1, u, h, run'⟩ := build_bind hrun
     refine addTo_ne_nil run' (.inr ?_)
-    rcases addTo_cases h with ⟨_, rfl, _⟩ | ⟨pre, _, _, _, _, _, rfl⟩ <;> simp
-
-private theorem zip_sep {entries values : List Val} (h : entries.length = 2 ∨ (entries.map Val.cells).Nodup)
-    (len : values.length = entries.length) (two : entries.length = 2 → values[0]? ≠ values[1]?) :
-    (entries.zip values).Pairwise fun x y => x.2 = y.2 → x.1.cells ≠ y.1.cells := by
-  rcases h with h | nd
-  · match entries, values, h, len with
-    | [e0, e1], [v0, v1], _, _ =>
-      simp only [List.zip_cons_cons, List.zip_nil_right, List.pairwise_cons, List.mem_singleton, forall_eq,
-        List.not_mem_nil, IsEmpty.forall_iff, implies_true, List.Pairwise.nil, and_true]
-      exact fun e => absurd (by simp [e]) (two rfl)
-  · have p : ((entries.zip values).map Prod.fst).Pairwise fun a b => a.cells ≠ b.cells := by
-      rw [List.map_fst_zip (Nat.le_of_eq len.symm)]
-      exact List.pairwise_map.mp nd
-    have p2 : (entries.zip values).Pairwise fun a b => a.1.cells ≠ b.1.cells :=
-      (List.pairwise_map (f := Prod.fst) (R := fun a b : Val => a.cells ≠ b.cells)).mp p
-    exact List.Pairwise.imp (S := fun x y : Val × Val => x.2 = y.2 → x.1.cells ≠ y.1.cells) (fun h _ => h) p2
+    rcases Pins.Front.addTo_cases h with ⟨_, rfl, _⟩ | ⟨pre, _, _, _, _, _, rfl⟩ <;> simp
 
 theorem select_form (o : OneHot) (first : Val) (rest : List Val) :
     o.select (first :: rest) = (do
@@ -146,7 +104,7 @@ private theorem sums_new {n : Nat} : ∀ {rest done d d' : List (Val × Val)} {s
       ⟨by simp only [List.map_append, List.mem_append]; exact .inl m, z, hz, Nat.lt_of_lt_of_le zb su,
         o.imp_left fun ⟨w, mw, e⟩ => ⟨w, List.mem_append_left _ mw, e⟩⟩
     have step : (d1.map Prod.fst).Nodup ∧ ∀ p ∈ d1, SumNew n u (done ++ [x]) p := by
-      rcases addTo_cases h with ⟨absent, rfl, rfl⟩ | ⟨pre, sum, rest', sum', rfl, hs, rfl⟩
+      rcases Pins.Front.addTo_cases h with ⟨absent, rfl, rfl⟩ | ⟨pre, sum, rest', sum', rfl, hs, rfl⟩
       · refine ⟨?_, fun p m => ?_⟩
         · rw [List.map_append, List.nodup_append]
           exact ⟨nd, by simp, fun a ma b mb e => by
@@ -164,7 +122,7 @@ private theorem sums_new {n : Nat} : ∀ {rest done d d' : List (Val × Val)} {s
             exact hdone w mw x List.mem_cons_self e1.symm (by rw [← e2, hz, hy, zy])
           · intro zy; rw [zy] at g; word_omega
         obtain ⟨d2, hd2, hc⟩ := ((add_run hs hz hy).resolve_left fun ⟨e, _⟩ => differ e).2
-        have g := gate_new hd2
+        have g := gate_new le_rfl hd2
         refine ⟨by simpa using nd, fun p mp => ?_⟩
         simp only [List.mem_append, List.mem_cons] at mp
         rcases mp with mp | rfl | mp
@@ -211,7 +169,7 @@ private theorem products_new {m : Nat} : ∀ {F : List (Val × Val)} {acc r : Va
       · exact absurd e c0
       · exact .inl ⟨e, rfl, rfl⟩
       · have := (grows (Val.limbs_quiet _) hl size).1
-        have g := gate_new hg
+        have g := gate_new le_rfl hg
         exact .inr ⟨d, rfl, by word_omega, g.2⟩
     have next : AccNew m u a rest ∧ a.cells ≠ none := by
       have ok : ∀ d, a.cells = some d → d[0] < u.values.size → m ≤ d[0] → AccNew m u a rest ∧ a.cells ≠ none :=
@@ -223,7 +181,7 @@ private theorem products_new {m : Nat} : ∀ {F : List (Val × Val)} {acc r : Va
           rw [← e]; exact List.mem_map_of_mem mp
         · obtain ⟨d2, hd2, hc2⟩ := ((add_run hadd hx hc).resolve_left fun ⟨e, _⟩ => by
             rw [e] at g; word_omega).2
-          have := gate_new hd2
+          have := gate_new le_rfl hd2
           exact ok d2 hc2 this.2 (by word_omega)
         · exact absurd rfl (none1 _ List.mem_cons_self)
       · rcases ha with rfl | ⟨x, hx, xb, _⟩
@@ -231,7 +189,7 @@ private theorem products_new {m : Nat} : ∀ {F : List (Val × Val)} {acc r : Va
           exact ok d hd dw (by word_omega)
         · obtain ⟨d2, hd2, hc2⟩ := ((add_run hadd hx hd).resolve_left fun ⟨e, _⟩ => by
             rw [e] at xb; word_omega).2
-          have := gate_new hd2
+          have := gate_new le_rfl hd2
           exact ok d2 hc2 this.2 (by word_omega)
     cases rest with
     | nil => cases run'; exact next.2
@@ -267,7 +225,7 @@ private theorem select_constant {o : OneHot} {values : List Val} {s t : Builder}
     obtain ⟨v, mv, w, mw, ne⟩ := two
     simp only [List.mem_singleton] at mv mw
     exact ne (mv.trans mw.symm)
-  have sep := zip_sep ns len fun l2 => by
+  have sep := Pins.Front.zip_sep ns len fun l2 => by
     obtain ⟨second, rfl⟩ := List.length_eq_one_iff.mp (show rest.length = 1 by simp at len; omega)
     obtain ⟨v, mv, w, mw, ne⟩ := two
     simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, ne_eq, Option.some.injEq]

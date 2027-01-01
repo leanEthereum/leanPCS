@@ -78,7 +78,7 @@ private theorem pathNodes_members {h : ℕ} {ps ps' : List ℕ} (hm : ∀ q, q �
   unfold HashPool.pathNodes
   rw [distinctPositions_eq hm]
 
-private theorem guard_run {p : Prop} [Decidable p] (hp : p) (t : Transcript) (s : Builder) :
+private theorem guard_walk_run {p : Prop} [Decidable p] (hp : p) (t : Transcript) (s : Builder) :
     ((guard p : Walk Unit).run t).run s = some (((), t), s) := by
   simp only [guard, hp, ↓reduceIte]
   rfl
@@ -205,7 +205,7 @@ theorem verifyWhir_forwardU (levels : LevelsAndLastForward) {s : Builder} {t : T
   · have ne : (!opening.ladder.levels.isEmpty) = true := by
       have : opening.ladder.levels ≠ [] := List.ne_nil_of_length_pos (lt_of_lt_of_le hpos hfolds)
       simpa [List.isEmpty_iff] using this
-    rw [verifyWhir_split, run_bind_eq (guard_run ne t s), run_bind_eq lrun,
+    rw [verifyWhir_split, run_bind_eq (guard_walk_run ne t s), run_bind_eq lrun,
       run_bind_eq (show ((liftM opening.ladder.pool : Walk _).run u).run b = some ((sizes, u), b) by
         rw [hsizes]; rfl),
       run_bind_eq (lift_run crun)]

@@ -3,6 +3,8 @@ module
 public import VerifierCircuit.Proof.Renumber
 public import LeanPCS.Spec.VerifierCircuit.Builder
 import Std.Data.TreeMap.Lemmas
+import Batteries.Control.Lemmas
+import Mathlib.Data.Option.Basic
 public import Mathlib.Data.List.Forall2
 
 open LeanPCS
@@ -159,5 +161,52 @@ theorem keccak_f_emits (input : Lanes) (w : Word → UInt64) :
       obtain ⟨rfl,rfl⟩ := hr
       rw [perm_push, frees_emits w out he, and_true]
       rfl
+
+/-- A run of a guard keeps the builder and holds its condition. -/
+theorem guard_run {p : Prop} [Decidable p] {s t : Builder} {x : Unit}
+    (run : (guard p : Build Unit).run s = some (x, t)) : p ∧ t = s := by
+  by_cases h : p
+  · simp [h] at run; exact ⟨h, run.symm⟩
+  · simp [h, StateT.run_failure, Option.failure_eq_none] at run
+
+/-- A fact about the result of a successful builder operation at any initial state. -/
+structure BuildReturns {α : Type} (f : Build α) (P : α → Prop) : Prop where
+  run : ∀ {s b : Builder} {x}, f.run s=some (x,b) → P x
+
+theorem BuildReturns.pure {α : Type} {x : α} {P : α → Prop} (h : P x) : BuildReturns (pure x) P :=
+  ⟨fun raw => by cases raw; exact h⟩
+
+theorem BuildReturns.bind {α β : Type} {f : Build α} {g : α → Build β} {P : α → Prop} {Q : β → Prop}
+    (h : BuildReturns f P) (k : ∀ x, P x → BuildReturns (g x) Q) : BuildReturns (f >>= g) Q := by
+  constructor
+  intro s d y raw
+  obtain ⟨⟨x,b⟩,left,right⟩ := Option.bind_eq_some_iff.mp raw
+  exact (k x (h.run left)).run right
+
+theorem BuildReturns.any {α : Type} (f : Build α) : BuildReturns f fun _ => True := ⟨fun _ => trivial⟩
+
+theorem BuildReturns.skip {α β : Type} (f : Build α) {g : α → Build β} {Q : β → Prop}
+    (k : ∀ x, BuildReturns (g x) Q) : BuildReturns (f >>= g) Q :=
+  (show BuildReturns f (fun _ => True) from ⟨fun _ => trivial⟩).bind (fun x _ => k x)
+
+/-- `mapM` of a vector of three runs `f` on each entry in turn. -/
+theorem mapM_three {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (f : α → m β) (a b c : α) :
+    #v[a, b, c].mapM f = do return #v[← f a, ← f b, ← f c] := by
+  apply Vector.map_toArray_inj.mp
+  simp
+
+/-- `shuffleHints` gives one hint for each row. -/
+theorem shuffleHints_length (rows : List (Val × Val)) (dest : List Nat) (read : Word → UInt64) :
+    (shuffleHints rows dest read).length = rows.length := by
+  have h : ∀ (l : List ((Val × Val) × Nat)) (a : Array (E × E)),
+      (l.foldl (fun b x => b.setIfInBounds x.2 (x.1.1.assigned read, x.1.2.assigned read)) a).size =
+        a.size := by
+    intro l
+    induction l with
+    | nil => intro a; rfl
+    | cons x l ih => intro a; simp only [List.foldl_cons, ih, Array.size_setIfInBounds]
+  unfold shuffleHints
+  simp only [Id.run, List.forIn_pure_yield_eq_foldl]
+  exact (Array.length_toList).trans ((h _ _).trans (Array.size_replicate ..))
 
 end VerifierCircuit.Proof

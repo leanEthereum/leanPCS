@@ -13,19 +13,6 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.Keccak Spec.VerifierCircuit
 
-private theorem shuffleHints_length (rows : List (Val × Val)) (dest : List Nat) (read : Word → UInt64) :
-    (shuffleHints rows dest read).length = rows.length := by
-  have h : ∀ (l : List ((Val × Val) × Nat)) (a : Array (E × E)),
-      (l.foldl (fun b x => b.setIfInBounds x.2 (x.1.1.assigned read, x.1.2.assigned read)) a).size =
-        a.size := by
-    intro l
-    induction l with
-    | nil => intro a; rfl
-    | cons x l ih => intro a; simp only [List.foldl_cons, ih, Array.size_setIfInBounds]
-  unfold shuffleHints
-  simp only [Id.run, List.forIn_pure_yield_eq_foldl]
-  exact (Array.length_toList).trans ((h _ _).trans (Array.size_replicate ..))
-
 theorem free_checked {s : Builder} (hs : Allocated s) (v : E) :
     Checked s (Val.free v) ValBound (fun _ _ => True) :=
   Checked.ofReplay ((val_free_replay hs v).imp fun _ _ _ _ h => h.1)

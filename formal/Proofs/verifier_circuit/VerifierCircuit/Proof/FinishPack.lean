@@ -12,25 +12,25 @@ namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit Spec.Field
 
-private def weight (n : Nat) : K := K.ofBits (2 ^ n)
-private def scalar (n : Nat) := Val.constant (ofK (weight n))
+def weight (n : Nat) : K := K.ofBits (2 ^ n)
+def scalar (n : Nat) := Val.constant (ofK (weight n))
 def low (v : Val) : Build Word := do pure (← v.limbs)[0]
 
-private def triple (l : List Word) := Val.fromLimbs #v[l.getD 0 0,l.getD 1 0,l.getD 2 0]
+def triple (l : List Word) := Val.fromLimbs #v[l.getD 0 0,l.getD 1 0,l.getD 2 0]
 def three (l : List K) := E.ofLimbs (l.getD 0 0) (l.getD 1 0) (l.getD 2 0)
 
-private def accumulate (start : Nat) (acc : Val) (group : List Val × Nat) : Build Val := do
+def accumulate (start : Nat) (acc : Val) (group : List Val × Nat) : Build Val := do
   let ws ← group.1.mapM low
   acc.add (← (triple ws).mul (scalar (start + 3*group.2)))
 
-private def unpack (acc : Val) : Build Val := do
+def unpack (acc : Val) : Build Val := do
   let ws ← acc.limbs
   let lo ← (Val.ofWord ws[0]).add (← (Val.ofWord ws[1]).mul (scalar 1))
   lo.add (← (Val.ofWord ws[2]).mul (scalar 2))
 
 private def collapse (x : E) : K := x.c0 + x.c1 * weight 1 + x.c2 * weight 2
 
-private theorem pack_form (vs : List Val) (n : Nat) (bound : n + vs.length ≤ 64) :
+theorem pack_form (vs : List Val) (n : Nat) (bound : n + vs.length ≤ 64) :
     pack vs n = ((groupsOfThree vs).zipIdx.foldlM (accumulate n) (.constant 0) >>= unpack) := by
   simp only [pack,guard,ite_eq_left bound,pure_bind]
   congr 1
@@ -185,7 +185,7 @@ theorem pack_reads (w : Word → UInt64) (base : Base w) (vs : List Val) (n : Na
   simpa [Function.comp_def,collapse_groups w vs n 0 (by simpa using bound)] using h
 
 
-private theorem wbound {s : Builder} (hs : Allocated s) (i : Word) (hi : i < s.values.size) :
+theorem wbound {s : Builder} (hs : Allocated s) (i : Word) (hi : i < s.values.size) :
     ValBound (.ofWord i) s := by
   rintro _ ⟨⟩ j hm
   have z := Nat.lt_trans Nat.zero_lt_one hs.base

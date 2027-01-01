@@ -23,11 +23,6 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.VerifierCircuit
 open LeanPCS.Spec.VerifierCircuit.Universal (GkrSlots)
 
-private theorem mapM_three {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (f : α → m β) (a b c : α) :
-    #v[a, b, c].mapM f = do return #v[← f a, ← f b, ← f c] := by
-  apply Vector.map_toArray_inj.mp
-  simp
-
 /-- A modification of the transcript that keeps its sponge keeps the builder. -/
 theorem ReadyWalk.modify {s : Builder} {t : Transcript} (f : Transcript → Transcript) (h : (f t).sponge = t.sponge) :
     ReadyWalk s t (modify f) (fun _ _ => True) := by

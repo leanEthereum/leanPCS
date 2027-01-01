@@ -10,7 +10,7 @@ the pool, for any hints. The front recording gives the allocated height one-hots
 constant zero at each level of the ladder, and the pin state of the recording keeps two cached words in one copy class
 only in the class of word 0 (`recordedU_pinState`). So each cell word of each height entry after entry 0 of each level
 keeps a compact address, also where it is a two-use product output. This is the field `heightProducts` of
-`PendingRecords` (gap G-R13).
+`PendingRecords`.
 -/
 
 open LeanPCS
@@ -43,7 +43,7 @@ theorem recordedU_pinState {l : Spec.Verifier.Layout} {r : Range} {code : List K
     (fun x m => below_of_bound (cells.2.2.2.2 x m) st.size) final slots).run opening
 
 /-- The height entries after entry 0 of each level of the ladder that are two-use product outputs have compact
-addresses (the field `heightProducts` of `PendingRecords`, gap G-R13). -/
+addresses (the field `heightProducts` of `PendingRecords`). -/
 theorem recordedU_heightProducts : ∀ {code : List K} {cap : Nat} {r : Range} {l : Spec.Verifier.Layout},
     Range.ofCapacity code cap = some r → r.layout code = some l → ∀ {i : Input} {u : Bytes} {f : FrontTraceU}
     {o : OpeningTraceU}, recordedFrontU l r code i u f → recordedOpeningU f o →

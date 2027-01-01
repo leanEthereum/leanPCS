@@ -3,7 +3,7 @@ module
 public import VerifierCircuit.Proof.FinishWhirUPoolClasses
 public import VerifierCircuit.Proof.FinishTerminalClasses
 import VerifierCircuit.Proof.FinishPoolReady
-import all VerifierCircuit.Proof.FinishPoolClasses
+import VerifierCircuit.Proof.FinishPoolClasses
 import VerifierCircuit.Proof.FinishDescriptorClasses
 
 /-! # Copy classes of one opening of the Merkle pool with the query slots of the walk
@@ -249,11 +249,11 @@ theorem opening_classesU {s : Builder} (hs : ForestReady s) {pool : Pool} (hp : 
         ClassAction.bind (quiet_action (KeepsPorts.mul _ _) (Pins.Val.mul_quiet _ _)) fun _ =>
         ClassAction.bind (quiet_action (Pool.give_ports _ _) (Pins.Pool.give_quiet _ _)) fun _ => ClassAction.pure _
     · intro y t run
-      refine (?_ : Shape _ fun (y : Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)) =>
+      refine (?_ : BuildReturns _ fun (y : Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)) =>
         (y.1.units = q.units ∧ y.1.openings = q.openings) ∧ y.2.2.1 = rows ++ [(.ofWord index,value)] ∧
           y.2.2.2 = cells ++ [(index,row,r)]).run run
-      exact (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ =>
-        (give_fields _ _).bind fun _ h => Shape.pure ⟨⟨h.1,h.2.1⟩,rfl,rfl⟩
+      exact (BuildReturns.any _).bind fun _ _ => (BuildReturns.any _).bind fun _ _ =>
+        (give_fields _ _).bind fun _ h => BuildReturns.pure ⟨⟨h.1,h.2.1⟩,rfl,rfl⟩
     · rintro ⟨q',_,rows',cells'⟩ t g k ⟨⟨units,openings⟩,rfl,rfl⟩
       have G₆ : RecordingGrowth b₂ t :=
         growthInvariant.trans g₃ (growthInvariant.trans g₄ (growthInvariant.trans g₅ (growthInvariant.trans g₆ g)))
@@ -274,10 +274,10 @@ theorem opening_classesU {s : Builder} (hs : ForestReady s) {pool : Pool} (hp : 
           K₆ _ d,G₆.sourceWord src⟩⟩
   · rintro ⟨q,before,rows,cells⟩ ⟨r,entry⟩ s y t run
     dsimp only at run
-    refine (?_ : Shape _ fun (y : Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)) =>
+    refine (?_ : BuildReturns _ fun (y : Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)) =>
       y.2.2.1.length = rows.length + 1).run run
-    repeat (refine (Shape.any _).bind fun _ _ => ?_)
-    exact Shape.pure (by simp)
+    repeat (refine (BuildReturns.any _).bind fun _ _ => ?_)
+    exact BuildReturns.pure (by simp)
   rintro ⟨q,_,rows,cells⟩ b₆ h₆ _ _ ⟨⟨hq,hcells,_,hw⟩,hrows⟩
   dsimp only at hrows ⊢
   refine (Classes.post (P := fun (r : List Val × Pool) b => (r.2.units = q.units ∧

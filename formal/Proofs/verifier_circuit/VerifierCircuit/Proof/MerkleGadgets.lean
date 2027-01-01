@@ -99,4 +99,11 @@ theorem Checked.guard {α : Type} {s : Builder} {p : Prop} [Decidable p] {f : Bu
     intro a t he
     simp [hp, Option.failure_eq_none] at he
 
+theorem bitsNat_testBit (N a n : Nat) :
+    bitsNat ((List.range n).map fun j => N.testBit (a + j)) = (N >>> a) % 2 ^ n := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_eq_decide_div_mod_eq, bitsNat_bit, Nat.testBit_mod_two_pow, Nat.testBit_shiftRight]
+  by_cases h : i < n <;> simp [h, List.getD_eq_getElem?_getD]
+
 end VerifierCircuit.Proof

@@ -9,24 +9,6 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit
 
-/-- A fact about the result of a successful builder operation at any initial state. -/
-structure BuildReturns {α : Type} (f : Build α) (P : α → Prop) : Prop where
-  run : ∀ {s b : Builder} {x}, f.run s=some (x,b) → P x
-
-theorem BuildReturns.pure {α : Type} {x : α} {P : α → Prop} (h : P x) : BuildReturns (pure x) P :=
-  ⟨fun raw => by cases raw; exact h⟩
-
-theorem BuildReturns.bind {α β : Type} {f : Build α} {g : α → Build β} {P : α → Prop} {Q : β → Prop}
-    (h : BuildReturns f P) (k : ∀ x, P x → BuildReturns (g x) Q) : BuildReturns (f >>= g) Q := by
-  constructor
-  intro s d y raw
-  obtain ⟨⟨x,b⟩,left,right⟩ := Option.bind_eq_some_iff.mp raw
-  exact (k x (h.run left)).run right
-
-theorem BuildReturns.skip {α β : Type} (f : Build α) {g : α → Build β} {Q : β → Prop}
-    (k : ∀ x, BuildReturns (g x) Q) : BuildReturns (f >>= g) Q :=
-  (show BuildReturns f (fun _ => True) from ⟨fun _ => trivial⟩).bind (fun x _ => k x)
-
 theorem BuildReturns.liftWalk {α : Type} {f : Build α} {P : α → Prop} (law : BuildReturns f P) :
     WalkReturns (liftM f : Walk α) P := by
   constructor

@@ -135,13 +135,6 @@ theorem limbBits_checked {s : Builder} (hs : Allocated s) {ws : Ext} (hws : Boun
     (fun _ _ _ _ ⟨ids, e, l, h⟩ => ⟨ids, e, l.trans (by rw [len]), h⟩) fun w _ _ ⟨ids, e, h⟩ => ⟨ids, e, ?_⟩
   rw [h, show ws.toList.take k = ws.toList.take (min k 3) by simp, limb_bits w ws (Nat.min_le_right _ _)]
 
-private theorem bitsNat_testBit (N a n : Nat) :
-    bitsNat ((List.range n).map fun j => N.testBit (a + j)) = (N >>> a) % 2 ^ n := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_eq_decide_div_mod_eq, bitsNat_bit, Nat.testBit_mod_two_pow, Nat.testBit_shiftRight]
-  by_cases h : i < n <;> simp [h, List.getD_eq_getElem?_getD]
-
 /-- A window packed from words that hold the bits of `N` is the integer of these bits. -/
 private theorem packed_window (w : Word → UInt64) (base : Base w) {N L a d : Nat} {ids : List Word}
     (hids : ids.map w = (List.range L).map fun p => bitWord (N.testBit p)) (hd : d ≤ 64) (fits : a + d ≤ L) :
@@ -271,7 +264,7 @@ private theorem windowAt_checked {s : Builder} (hs : Allocated s) (heights : Lis
     rw [mulRead, addRead, eval_constant, getElem!_eval read (by omega), getElem!_eval read (by omega),
       prefixPack_window N a hd]
 
-private theorem slots_fit {heights : List (Nat × Nat)} {i : Nat} {x : (Nat × Nat) × Nat × Nat}
+theorem slots_fit {heights : List (Nat × Nat)} {i : Nat} {x : (Nat × Nat) × Nat × Nat}
     (hx : x ∈ heights.zip (slotsAt heights i)) : (x.2.2 - x.2.1) * x.1.1 ≤ stopAt heights i := by
   obtain ⟨⟨depth, count⟩, start, stop⟩ := x
   exact List.le_max?_getD_of_mem (List.mem_map_of_mem hx)
@@ -334,7 +327,7 @@ private theorem slot_widths {heights : List (Nat × Nat)} {i : Nat} {x : (Nat ×
     · exact (Nat.mul_le_mul_right _ slot_width).trans (Nat.div_mul_le_self 192 _)
     · exact ih hx
 
-private theorem bits_eval {w : Word → UInt64} (hz : w 0 = 0) {ids : List Word} {N L : Nat}
+theorem bits_eval_testBit {w : Word → UInt64} (hz : w 0 = 0) {ids : List Word} {N L : Nat}
     (h : ids.map w = (List.range L).map fun q => bitWord (N.testBit q)) :
     (ids.map Val.ofWord).map (eval w) = (List.range L).map fun j => if N.testBit j then 1 else 0 := by
   rw [List.map_map, show eval w ∘ Val.ofWord = (fun x => ofK ⟨x⟩) ∘ w from funext fun i => ofWord_eval w hz i,
@@ -348,7 +341,7 @@ private theorem max?_getD_le {l : List Nat} {b : Nat} (h : ∀ a ∈ l, a ≤ b)
   | none => simp
   | some m => exact h m (List.max?_mem e)
 
-private theorem stopAt_le (heights : List (Nat × Nat)) (i : Nat) : stopAt heights i ≤ 192 := by
+theorem stopAt_le (heights : List (Nat × Nat)) (i : Nat) : stopAt heights i ≤ 192 := by
   refine max?_getD_le fun a ha => ?_
   obtain ⟨⟨⟨depth, count⟩, start, stop⟩, hx, rfl⟩ := List.mem_map.mp ha
   exact slot_widths hx
@@ -389,7 +382,7 @@ theorem addWindows_checked {s : Builder} (hs : Allocated s) (heights : List (Nat
     have taken : ((ids.map Val.ofWord).take (stopAt heights i)).map (eval w) =
         (List.range ((ids.map Val.ofWord).take (stopAt heights i)).length).map
           fun j => if (eToNat (eval w sample)).testBit j then 1 else 0 := by
-      rw [List.map_take, bits_eval base.zero bitsRead, ← List.map_take, List.take_range, List.length_take,
+      rw [List.map_take, bits_eval_testBit base.zero bitsRead, ← List.map_take, List.take_range, List.length_take,
         List.length_map]
     have packsRead := packs _ taken
     rw [List.length_take, List.length_map, Nat.min_eq_left stop] at packsRead

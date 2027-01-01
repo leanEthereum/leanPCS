@@ -347,7 +347,7 @@ private theorem mux_pending {s t : Builder} {sel : Val} {d e : Ext} {v : Val} (o
 
 /-- The selection of the pending values: each output entry is a value of bounded cells, and each word of a value of
 the first list reaches a word of an output value through the gates of the selections. -/
-private theorem pending_mux {sel : Val} (one : sel ≠ .constant 1) (zero : sel ≠ .constant 0) :
+theorem pending_mux {sel : Val} (one : sel ≠ .constant 1) (zero : sel ≠ .constant 0) :
     ∀ (xs ys : List (Val × UInt64)) {s t : Builder} {zs : List (Val × UInt64)},
       xs.length = ys.length → PendingCells s xs → PendingCells s ys →
       ((xs.zip ys).mapM (fun (x : (Val × UInt64) × (Val × UInt64)) => do
@@ -387,12 +387,6 @@ private theorem pending_mux {sel : Val} (one : sel ≠ .constant 1) (zero : sel 
           .here ⟨o', k', .tail _ m', hw⟩
 
 
-private theorem guard_run {p : Prop} [Decidable p] {s t : Builder} {x : Unit}
-    (run : (guard p : Build Unit).run s = some (x, t)) : t = s ∧ p := by
-  by_cases h : p
-  · simp [h] at run; exact ⟨run.symm, h⟩
-  · simp [h, StateT.run_failure, Option.failure_eq_none] at run
-
 /-- The selection of two sponges with pending values of cells extends the recording, gives pending values of cells,
 one for each pending value of the first, a retained challenge only where the first has one, and each word that the
 first backs reaches a word that the output backs. -/
@@ -407,8 +401,8 @@ private theorem sponge_moves {s t : Builder} {sel : Val} {on keep sp : Sponge} (
   obtain ⟨⟨_, s₂⟩, g₂, r₂⟩ := Option.bind_eq_some_iff.mp r₁
   obtain ⟨⟨ps, s₃⟩, hp, r₃⟩ := Option.bind_eq_some_iff.mp r₂
   obtain ⟨⟨_, s₄⟩, hv, r₄⟩ := Option.bind_eq_some_iff.mp r₃
-  obtain ⟨rfl, tags⟩ := guard_run g₁
-  obtain ⟨rfl, -⟩ := guard_run g₂
+  obtain ⟨tags, rfl⟩ := guard_run g₁
+  obtain ⟨-, rfl⟩ := guard_run g₂
   have len : on.pending.length = keep.pending.length := by simpa using congrArg List.length tags
   have last : sp.pending = ps ∧ (sp.ground ≠ none → on.ground ≠ none) ∧ RecordingGrowth s₃ t := by
     have gv := KeepsPorts.eq (inv := growthInvariant) (Mux.vector_ports _ _ _) hv

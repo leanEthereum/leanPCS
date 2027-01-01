@@ -41,13 +41,6 @@ private theorem Checked.stays {α : Type} {s : Builder} (hs : Allocated s) {f : 
     obtain ⟨rfl, q⟩ := same he
     exact ⟨hs, Nat.le_refl _, q, fun _ _ h => ⟨h, trivial⟩⟩⟩
 
-private theorem guard_run {p : Prop} [Decidable p] {s t : Builder} {a : Unit}
-    (he : (guard p : Build Unit).run s = some (a, t)) : t = s ∧ p := by
-  by_cases hp : p
-  · simp [guard, hp] at he
-    exact ⟨he.symm, hp⟩
-  · simp [guard, hp, StateT.run_failure, Option.failure_eq_none] at he
-
 private theorem map_eq_of_forall₂ {α γ δ : Type} {f : α → δ} {g : γ → δ} :
     ∀ {xs : List α} {zs : List γ}, List.Forall₂ (fun x z => f x = g z) xs zs → xs.map f = zs.map g
   | _, _, .nil => rfl
@@ -122,7 +115,7 @@ theorem assertEqIf_checked {s : Builder} (hs : Allocated s) {sel a b : Val} (hse
   · refine Checked.seq (Checked.stays ht fun he => ⟨?_, trivial⟩) fun _ t₀ ht₀ st₀ _ => ?_
     · simp [Val.value] at he
       exact he.2.symm
-    refine Checked.seq (Checked.stays ht₀ fun he => ⟨(guard_run he).1, trivial⟩) fun _ t₁ ht₁ st₁ _ => ?_
+    refine Checked.seq (Checked.stays ht₀ fun he => ⟨(guard_run he).2, trivial⟩) fun _ t₁ ht₁ st₁ _ => ?_
     refine Checked.seq (mul_checked ht₁ (valBound_grow hsel (st.trans (st₀.trans st₁)))
       (valBound_grow hd (st₀.trans st₁))) fun m u hu _ hm => ?_
     exact (Checked.assertEq hu hm (constant_bound 0 u)).imp (fun _ _ _ _ h => h)
@@ -154,7 +147,7 @@ theorem list {α β : Type} [Mux α] {Bound : α → Builder → Prop} {read : (
     MuxChecked (List α) (fun xs b => xs.length = n ∧ ∀ x ∈ xs, Bound x b) (fun w => List.map (read w)) := by
   refine ⟨fun hx size => ⟨hx.1, fun x m => h.grow (hx.2 x m) size⟩, fun {s sel on keep} hs hsel hon hkeep => ?_⟩
   have len : on.length = keep.length := hon.1.trans hkeep.1.symm
-  refine Checked.seq (Checked.stays hs fun he => ⟨(guard_run he).1, trivial⟩) fun _ t ht st _ => ?_
+  refine Checked.seq (Checked.stays hs fun he => ⟨(guard_run he).2, trivial⟩) fun _ t ht st _ => ?_
   refine (Checked.mapM _ Bound
     (fun w p r => (eval w sel = 1 → read w r = read w p.1) ∧ (eval w sel = 0 → read w r = read w p.2))
     (fun _ _ _ hb size => h.grow hb size) (on.zip keep) ht fun p mem u hu tu => ?_).imp ?_ ?_
@@ -281,8 +274,8 @@ theorem sponge : MuxChecked Sponge (fun p b => SpongeBound p b ∧ p.ground = no
   obtain ⟨keep₁, keep₂, keep₃⟩ := keep
   simp only at hg hg' state pending state' pending'
   subst hg hg'
-  refine Checked.seq (Checked.stays hs fun he => guard_run he) fun _ t ht st tags => ?_
-  refine Checked.seq (Checked.stays ht fun he => ⟨(guard_run he).1, trivial⟩) fun _ t₁ ht₁ st₁ _ => ?_
+  refine Checked.seq (Checked.stays hs fun he => (guard_run he).symm) fun _ t ht st tags => ?_
+  refine Checked.seq (Checked.stays ht fun he => ⟨(guard_run he).2, trivial⟩) fun _ t₁ ht₁ st₁ _ => ?_
   have len : on₂.length = keep₂.length := by simpa using congrArg List.length tags
   refine Checked.seq (Checked.mapM _ (fun q b => ValBound q.1 b)
     (fun w (p : (Val × UInt64) × (Val × UInt64)) (q : Val × UInt64) =>

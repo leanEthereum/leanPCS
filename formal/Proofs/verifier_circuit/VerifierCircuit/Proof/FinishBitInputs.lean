@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishValueInputs
-import all VerifierCircuit.Proof.FinishPack
+import VerifierCircuit.Proof.FinishPack
 import Batteries.Control.Lemmas
 
 open LeanPCS

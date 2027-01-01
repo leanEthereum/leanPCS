@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.PoolEmptyQueriesValues
-import all VerifierCircuit.Proof.WhirQueriesUWindows
+import VerifierCircuit.Proof.WhirQueriesUWindows
 
 /-! # The windows of the query samples at the recorded values
 

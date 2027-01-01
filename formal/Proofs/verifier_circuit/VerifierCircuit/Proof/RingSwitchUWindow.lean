@@ -2,8 +2,9 @@ module
 
 public import VerifierCircuit.Proof.KeccakUMask
 public import LeanPCS.Spec.VerifierCircuit.Universal.RingSwitch
-import all VerifierCircuit.Proof.SwitchOneHot
+import VerifierCircuit.Proof.SwitchOneHot
 import Mathlib.Tactic.Ring
+import Batteries.Control.Lemmas
 
 open LeanPCS
 
@@ -134,8 +135,8 @@ theorem window_reads (w : Word → UInt64) (base : BaseWords w) (x : List Val) (
     exact congrArg _ (window_slot x w k slots (by omega))
 
 private theorem addTo_replay {s : Builder} (hs : Allocated s) (d : List (Val × Val)) (entry value : Val)
-    (hd : PairBound d s) (he : ValBound entry s) (hv : ValBound value s) :
-    Replay s (OneHot.addTo d entry value) PairBound := by
+    (hd : PairsBound d s) (he : ValBound entry s) (hv : ValBound value s) :
+    Replay s (OneHot.addTo d entry value) PairsBound := by
   induction d with
   | nil =>
     refine Replay.pure hs fun p hp => ?_
@@ -164,7 +165,7 @@ theorem select_replay {s : Builder} (hs : Allocated s) (o : OneHot) (values : Li
   simp only [len, guard_true, pure_bind]
   split
   · exact Replay.pure hs (hv first List.mem_cons_self)
-  · refine (Replay.listFold _ [] (P := PairBound) hs (fun _ h => nomatch h) fun p hp b hb sb d hd => ?_).bind
+  · refine (Replay.listFold _ [] (P := PairsBound) hs (fun _ h => nomatch h) fun p hp b hb sb d hd => ?_).bind
       fun d t ht st hd => ?_
     · obtain ⟨he, hx⟩ := List.of_mem_zip hp
       exact addTo_replay hb d p.1 p.2 hd (valBound_grow (ho _ he) sb) (valBound_grow (hv _ hx) sb)

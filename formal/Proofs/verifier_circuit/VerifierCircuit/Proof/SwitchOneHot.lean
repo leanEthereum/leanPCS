@@ -204,7 +204,7 @@ theorem foldl_sums (es : List E) :
     rw [List.foldr_cons, ih]
     simp only [suffixSums, List.sum_cons, add_comm]
 
-private theorem sum_indicator (a m k : Nat) :
+theorem sum_indicator (a m k : Nat) :
     ((List.range' a m).map fun j => if j = k then (1 : E) else 0).sum = if a ≤ k ∧ k < a + m then 1 else 0 := by
   induction m generalizing a with
   | zero => simp
@@ -297,11 +297,11 @@ private theorem foldlM_checked {α β : Type} (f : β → α → Build β) (B : 
 /-- The sum of the products `weight * value` of a list of pairs `(value, weight)`. -/
 def pairSum (w : Word → UInt64) (d : List (Val × Val)) : E := (d.map fun p => eval w p.2 * eval w p.1).sum
 
-private def PairBound (d : List (Val × Val)) (t : Builder) : Prop := ∀ p ∈ d, ValBound p.1 t ∧ ValBound p.2 t
+def PairsBound (d : List (Val × Val)) (t : Builder) : Prop := ∀ p ∈ d, ValBound p.1 t ∧ ValBound p.2 t
 
 private theorem addTo_checked {s : Builder} (hs : Allocated s) (d : List (Val × Val)) (entry value : Val)
-    (hd : PairBound d s) (he : ValBound entry s) (hv : ValBound value s) :
-    Checked s (OneHot.addTo d entry value) PairBound
+    (hd : PairsBound d s) (he : ValBound entry s) (hv : ValBound value s) :
+    Checked s (OneHot.addTo d entry value) PairsBound
       (fun w d' => pairSum w d' = pairSum w d + eval w entry * eval w value) := by
   induction d generalizing s with
   | nil =>
@@ -350,7 +350,7 @@ theorem pairSum_filter (w : Word → UInt64) (d : List (Val × Val)) :
       have zero : p.1 = .constant 0 := by simpa using h
       rw [ih, List.map_cons, List.sum_cons, zero, eval_constant, mul_zero, zero_add]
 
-private theorem sum_mul_right {α : Type} (f : α → E) (c : E) (xs : List α) :
+theorem sum_mul_right {α : Type} (f : α → E) (c : E) (xs : List α) :
     (xs.map fun p => f p * c).sum = (xs.map f).sum * c := by
   induction xs with
   | nil => simp
@@ -381,7 +381,7 @@ theorem select_checked {s : Builder} (hs : Allocated s) (o : OneHot) (values : L
         rw [show (fun p : Val × Val => eval w p.1) = eval w ∘ Prod.fst from rfl, ← List.map_map,
           List.map_fst_zip (by simp [hlen])]
       rw [weighted, List.map_congr_left each, sum_mul_right, fst, one, one_mul]
-    · refine Checked.seq (foldlM_checked _ PairBound pairSum
+    · refine Checked.seq (foldlM_checked _ PairsBound pairSum
         (fun w c (p : Val × Val) => c + eval w p.1 * eval w p.2) _ [] hs (fun _ h => nomatch h)
         fun p hp d t ht st hd => ?_)
         fun d t ht st hd => ?_

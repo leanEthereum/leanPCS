@@ -1,7 +1,6 @@
 module
 
 public import VerifierCircuit.Proof.FinishLive
-import all VerifierCircuit.Proof.FinishLive
 
 /-! # Dead-gate elimination keeps each copy of a needed gate
 
@@ -17,7 +16,7 @@ namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit
 
-private theorem prune_needed_count (p : Array Bool) (ext : List Word) (gs kept : List Gate) (u : Counts)
+private theorem prune_needed_count (p : Array Bool) (ext : List Word) (gs kept : List Gate) (u : UseCounts)
     (sz : u.size = p.size) (bounds : ∀ i ∈ references gs kept ext, i < p.size)
     (counts : ∀ i < p.size, u[i]! = (references gs kept ext).count i) :
     let out := (gs.foldl (fun s g => pruneStep p g s) (u,kept)).2

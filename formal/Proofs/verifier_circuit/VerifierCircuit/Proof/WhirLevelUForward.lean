@@ -14,7 +14,7 @@ the proof, the stock bytes of the opened trees (`PrefixU`). The pool after the l
 for each opening: the tree of each level of `c` with its stock labelling and its stock bytes, dead claims, and the
 units of the stock paths (`LevelsAndLastForward`).
 
-The query slots (part S2-C2a) and the Merkle opening of a level (part PL-5) enter as hypotheses (`QueriesForward`,
+The query slots and the Merkle opening of a level enter as hypotheses (`QueriesForward`,
 `OpenForward`).
 -/
 
@@ -56,7 +56,7 @@ structure StockOpened (t : HashPool.Tree) (width row : Nat) (node : Nat → Nat 
   openings : openings = t.positions.map fun q => ⟨q, t.leafAt q, pathAt node t.height q⟩
   bytes : bytes = rest ++ prunedBytes node t.leafAt t.height row t.positions
 
-/-- The query slots of a level in the replay direction (part S2-C2a, `queriesU_forward` and `queriesU_forward_off` with
+/-- The query slots of a level in the replay direction (`queriesU_forward` and `queriesU_forward_off` with
 `sampleQueriesFrom`). Where the masks read `count` queries in a tree of height `height`, the slots replay the stock
 positions after the first sample `first` and read them, with slot 0 copied past `count`. Where each sample mask reads
 zero, the stock reads nothing, and where `first` also reads zero, each slot reads zero. -/
@@ -83,7 +83,7 @@ structure QueriesForward : Prop where
       (fun positions b => ListBound positions b ∧ positions.length = slot.queries.length)
       (fun w positions _ => eval w first = 0 → ∀ v ∈ positions, eval w v = 0)
 
-/-- The honest Merkle opening of a level (part PL-5, `opening_honest` with the reading of the entries). Where the
+/-- The honest Merkle opening of a level (`opening_honest` with the reading of the entries). Where the
 activity bit reads one and the back of the proof holds a stock opening of the tree `honest`, the recording reads it
 and returns the fold of the leaf at each slot. The pool gets the units of the stock paths and a part of the value model
 with the tree of the opening, which has the positions and the leaves of `honest`. The part gives the leaves of the tree

@@ -39,15 +39,15 @@ theorem recordedOpeningU_replay {code : List K} {cap : Nat} {r : Universal.Range
     ∃ o ts, recordedOpeningU f o ∧ Honest o.builder ∧ Agrees (hints o.builder) f.builder ∧
       rawTokensPool (encodedU f o) (hints o.builder) = some ts ∧ serializeTokens ts = u ∧
         o.transcript.cursor.finish = true := by
-  -- O0 the facts of the front recording (`recordedFrontU_facts`, rows F1 to F17).
+  -- The facts of the front recording (`recordedFrontU_facts`).
   have facts := recordedFrontU_facts hc hr front
-  -- O1 the entry is synchronized with the stock state.
+  -- The entry is synchronized with the stock state.
   obtain ⟨input, -, cursor, live⟩ := entry (hints f.builder) (fun _ _ => rfl)
   have sync : Synchronized f.builder f.transcript mid :=
     ⟨facts.allocated, facts.ready, honest, cursor.symm, live, fun w hw => (entry w hw).1.sponge⟩
-  -- O2 the class that the hints read: the config of `OpeningInputU`.
+  -- The class that the hints read: the config of `OpeningInputU`.
   obtain ⟨c, lanes, logN, ladder, ladderReads, lanesReads, lanesFit, roots⟩ := input.config
-  -- O3 the stock opening is the WHIR levels of the class.
+  -- The stock opening is the WHIR levels of the class.
   have levelsRun : stockRun (Spec.Verifier.whirLevels c.logN c.folds[0]! cut.basis 0 c.levels
       ⟨eval (hints f.builder) f.result.opening.target, [], []⟩) mid = some ((), last) := by
     have stockOpening : cut.opening = Spec.Verifier.whirLevels c.logN c.folds[0]! cut.basis 0 c.levels
@@ -55,7 +55,7 @@ theorem recordedOpeningU_replay {code : List K} {cap : Nat} {r : Universal.Range
       rw [StockBoundary.opening, Spec.Verifier.verifyWhir, ladder, input.target, ← logN, ← headFold_eq]
       rfl
     exact stockOpening ▸ opening
-  -- O4 the readings at each assignment that agrees with the front: its config is `c` with `lanes`, since the ladder
+  -- The readings at each assignment that agrees with the front: its config is `c` with `lanes`, since the ladder
   -- of the stock boundary fixes the levels and the roots of the stock state fix the lanes.
   have readings : ∀ w, Agrees w f.builder → LadderReads w f.result.opening.ladder c ∧
       OneHotReads w f.result.opening.ladder.lanes lanes ∧
@@ -72,8 +72,8 @@ theorem recordedOpeningU_replay {code : List K} {cap : Nat} {r : Universal.Range
     obtain rfl : lanes' = lanes :=
       (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (List.cons.inj (roots'.symm.trans roots)).1).2).2).2
     exact ⟨ladderReads', lanesReads', logN ▸ (entry w hw).1.basis, roots'⟩
-  -- O5 the honest levels: S2-C2b's `levelsAndLast_forward` with `queriesForward` (G-C11) and the Merkle opening.
-  -- O6 the honest close of the pool and the bytes of the opened trees: S2-C2b H5's `verifyWhir_forwardU`.
+  -- The honest levels: `levelsAndLast_forward` with `queriesForward` and the Merkle opening.
+  -- The honest close of the pool and the bytes of the opened trees: `verifyWhir_forwardU`.
   obtain ⟨res, tr, b, back, run, synced, prefixU, poolBytes⟩ := verifyWhir_forwardU
     (levelsAndLast_forward queriesForward openForward ⟨fun hs => LeafClaims.open_kept hs, open_keepsUnits⟩)
     (s := f.builder) (t := f.transcript) (q := mid) (q' := last) f.result.opening c lanes cut.basis sync facts.empty
@@ -82,7 +82,7 @@ theorem recordedOpeningU_replay {code : List K} {cap : Nat} {r : Universal.Range
     (facts.heightValues c ladderReads) lanesFit levelsRun
   have agrees : Agrees (hints b) f.builder := prefixU.agrees _ (fun _ _ => rfl)
   obtain ⟨trees, poolTokens, backEq⟩ := poolBytes (hints b) (fun _ _ => rfl)
-  -- O7 the tokens: `rawTokensPool_bytes` with no back token of the front, then the bytes of the walk, of WHIR and of
+  -- The tokens: `rawTokensPool_bytes` with no back token of the front, then the bytes of the walk, of WHIR and of
   -- the opened trees in the order of the proof.
   obtain ⟨ts, tokens, bytes⟩ := rawTokensPool_bytes (e := encodedU f ⟨res.1, res.2, tr, b⟩) (back := []) rfl poolTokens
   have empty : tr.cursor.proof = [] := by rw [← synced.proof, done]

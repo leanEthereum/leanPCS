@@ -5,7 +5,7 @@ public import VerifierCircuit.Proof.BusGkrUReadOffsets
 public import VerifierCircuit.Proof.WalkSwitchSumcheck
 public import VerifierCircuit.Proof.KeccakUSponge
 public import VerifierCircuit.Proof.WalkHornerWires
-import all Init.Control.State
+import Batteries.Control.Lemmas
 
 open LeanPCS
 
@@ -13,7 +13,8 @@ open LeanPCS
 
 The children of a step record for any bounded claim, since the combined products of the new reads have wires
 (`children_records`). A switched unit records where its step records from both cursors and ends with a clear sponge
-(`switched_records`, `*_clear`), so the root, the slots and the whole GKR record (`verifyGkrGrandProductsU_records`). -/
+(`switched_clearRecords`, `*_clear`), so the root, the slots and the whole GKR record
+(`verifyGkrGrandProductsU_records`). -/
 
 @[expose] public section
 
@@ -169,7 +170,7 @@ theorem layer_clear (even : Val) (values point : List Val) :
   split
   · exact (switchedSumcheck_clear _ _ _).bind fun _ => ((children_clear _ _ _ (by decide)).imp (fun _ h => h.2)
       fun _ h => h).bind fun _ => SpongeRuns.pure _ _
-  · exact ⟨fun run => by cases run⟩
+  · exact ⟨fun run => by simp [Option.failure_eq_none] at run⟩
 
 /-- The root layer ends with a clear sponge. -/
 theorem rootWalk_clear (even : Val) (values : List Val) :
@@ -191,7 +192,7 @@ theorem RecordingStage.bindSponge {α β : Type} {s : Builder} {t : Transcript} 
 
 /-- A switched step from a clear sponge records where its step records from the transcript and from the transcript
 with the empty proof, and its step ends with a clear sponge. -/
-private theorem switched_records {α : Type} [Mux α] {Bound : α → Builder → Prop} (replay : MuxReplay α Bound)
+theorem switched_clearRecords {α : Type} [Mux α] {Bound : α → Builder → Prop} (replay : MuxReplay α Bound)
     (grow : ∀ {x : α} {s t : Builder}, Bound x s → s.values.size ≤ t.values.size → Bound x t)
     {s : Builder} {t : Transcript} {sel : Val} {keep : α} {step : Walk α}
     (hs : Allocated s) (ht : Ready t s) (empty : t.sponge.pending = []) (hsel : ValBound sel s) (hkeep : Bound keep s)
@@ -346,12 +347,12 @@ theorem rootWalk_records {s : Builder} {t : Transcript} (hs : Allocated s) (ht :
   have clears (step : Nat) (one : 1 ≤ step) :
       SpongeRuns (Universal.children values claim combiner step) Clear Clear :=
     (children_clear _ _ _ one).imp (fun _ h => h.2) fun _ h => h
-  refine (switched_records (cells_replay 3 2) cells_grow hb₃ hu₃ clear.1 hodd keep (clears 1 le_rfl)
+  refine (switched_clearRecords (cells_replay 3 2) cells_grow hb₃ hu₃ clear.1 hodd keep (clears 1 le_rfl)
     (unit 1 le_rfl (by decide) hb₃ hu₃ s₃) (unit 1 le_rfl (by decide) hb₃ (u := { u₃ with
       cursor := { proof := [] }, reads := false }) hu₃ s₃)).bindSponge (switched_clear _ _ (clears 1 le_rfl))
     clear fun root u₄ b₄ hb₄ s₄ hu₄ clear' hroot => ?_
   have s₂₄ := s₃.trans s₄
-  exact switched_records (cells_replay 3 2) cells_grow hb₄ hu₄ clear'.1
+  exact switched_clearRecords (cells_replay 3 2) cells_grow hb₄ hu₄ clear'.1
     (valBound_grow he (s₁.trans (s₂.trans s₂₄))) hroot (clears 2 (by decide))
     (unit 2 (by decide) le_rfl hb₄ hu₄ s₂₄) (unit 2 (by decide) le_rfl hb₄ (u := { u₄ with
       cursor := { proof := [] }, reads := false }) hu₄ s₂₄)
@@ -373,7 +374,7 @@ theorem slotsWalk_records {s : Builder} {t : Transcript} (hs : Allocated s) (ht 
         rcases mem with rfl | rfl <;> exact constant_bound 0 s⟩
     have clears : SpongeRuns (Universal.layer even p.1 p.2) Clear Clear :=
       (layer_clear _ _ _).imp (fun _ h => h.2) fun _ h => h
-    refine (switched_records (cells_replay 3 (p.2.length + 2)) cells_grow hs ht empty (ha a (by simp)) keep clears
+    refine (switched_clearRecords (cells_replay 3 (p.2.length + 2)) cells_grow hs ht empty (ha a (by simp)) keep clears
       (layer_records hs ht he hp nonempty) (layer_records (t := { t with cursor := { proof := [] }, reads := false })
         hs ht he hp nonempty)).bindSponge (switched_clear _ _ clears) ⟨empty, ht.2⟩
       fun q u b hb sb hu clear hq => ?_

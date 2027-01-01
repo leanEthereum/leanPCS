@@ -6,7 +6,7 @@ public import VerifierCircuit.Proof.WhirLevelUForwardLevel
 import VerifierCircuit.Proof.PoolEmptyLevelPorts
 import VerifierCircuit.Proof.FinishWhirUPortsLast
 import VerifierCircuit.Proof.FinishPoolReady
-import all VerifierCircuit.Proof.FinishPoolClasses
+import VerifierCircuit.Proof.FinishPoolClasses
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WhirLevelURecords
 public import VerifierCircuit.Proof.FinishWhirUHeightsLeaf
@@ -135,10 +135,10 @@ theorem levelU_heights {s b : Builder} {t u : Transcript} {state : FoldState} {p
 
 /-- Each fold of steps that keep the openings and each give record keeps them. -/
 private theorem fold_fields {β : Type} {f : Pool → β → Build Pool}
-    (each : ∀ q x, Shape (f q x) fun q' => q'.openings = q.openings ∧ ∀ r ∈ q.gives, r ∈ q'.gives) :
+    (each : ∀ q x, BuildReturns (f q x) fun q' => q'.openings = q.openings ∧ ∀ r ∈ q.gives, r ∈ q'.gives) :
     ∀ (xs : List β) (q : Pool),
-      Shape (xs.foldlM f q) fun q' => q'.openings = q.openings ∧ ∀ r ∈ q.gives, r ∈ q'.gives
-  | [], _ => Shape.pure ⟨rfl, fun _ => id⟩
+      BuildReturns (xs.foldlM f q) fun q' => q'.openings = q.openings ∧ ∀ r ∈ q.gives, r ∈ q'.gives
+  | [], _ => BuildReturns.pure ⟨rfl, fun _ => id⟩
   | x :: xs, q => by
     rw [List.foldlM_cons]
     exact (each q x).bind fun q₁ ⟨o₁, g₁⟩ => ⟨fun run =>
@@ -146,24 +146,24 @@ private theorem fold_fields {β : Type} {f : Pool → β → Build Pool}
       ⟨o₂.trans o₁, fun r hr => g₂ r (g₁ r hr)⟩⟩
 
 private theorem unit_fields (q : Pool) (node : Node) :
-    Shape (q.unit node) fun q' => q'.openings = q.openings ∧ ∀ r ∈ q.gives, r ∈ q'.gives := by
+    BuildReturns (q.unit node) fun q' => q'.openings = q.openings ∧ ∀ r ∈ q.gives, r ∈ q'.gives := by
   unfold Pool.unit
-  exact (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ =>
-    (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ =>
-    (give_fields _ _).bind fun _ h₁ => (take_fields _ _).bind fun _ h₂ => (Shape.any _).bind fun _ _ =>
-    (take_fields _ _).bind fun _ h₃ => Shape.pure ⟨by simp only [h₃.2.1, h₂.2.1, h₁.2.1],
+  exact (BuildReturns.any _).bind fun _ _ => (BuildReturns.any _).bind fun _ _ => (BuildReturns.any _).bind fun _ _ =>
+    (BuildReturns.any _).bind fun _ _ => (BuildReturns.any _).bind fun _ _ => (BuildReturns.any _).bind fun _ _ =>
+    (give_fields _ _).bind fun _ h₁ => (take_fields _ _).bind fun _ h₂ => (BuildReturns.any _).bind fun _ _ =>
+    (take_fields _ _).bind fun _ h₃ => BuildReturns.pure ⟨by simp only [h₃.2.1, h₂.2.1, h₁.2.1],
       fun r hr => by rw [h₃.2.2, h₂.2.2]; exact h₁.2.2 r hr⟩
 
 private theorem free_fields (q : Pool) (hint : Hint) :
-    Shape (q.free hint) fun q' => q'.openings = q.openings ∧ ∀ r ∈ q.gives, r ∈ q'.gives := by
+    BuildReturns (q.free hint) fun q' => q'.openings = q.openings ∧ ∀ r ∈ q.gives, r ∈ q'.gives := by
   unfold Pool.free
-  exact (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ =>
+  exact (BuildReturns.any _).bind fun _ _ => (BuildReturns.any _).bind fun _ _ => (BuildReturns.any _).bind fun _ _ =>
     ⟨fun run => let ⟨_, o, g⟩ := (give_fields _ _).run run; ⟨o, g⟩⟩
 
 private theorem sink_fields (q : Pool) (hint : Hint) :
-    Shape (q.sink hint) fun q' => q'.openings = q.openings ∧ ∀ r ∈ q.gives, r ∈ q'.gives := by
+    BuildReturns (q.sink hint) fun q' => q'.openings = q.openings ∧ ∀ r ∈ q.gives, r ∈ q'.gives := by
   unfold Pool.sink
-  exact (Shape.any _).bind fun _ _ => (Shape.any _).bind fun _ _ =>
+  exact (BuildReturns.any _).bind fun _ _ => (BuildReturns.any _).bind fun _ _ =>
     ⟨fun run => let ⟨_, o, g⟩ := (take_fields _ _).run run; ⟨o, fun r hr => g ▸ hr⟩⟩
 
 /-- `Pool.close` keeps the openings, and each word of each record that the pool gives before it is a covered word
