@@ -84,7 +84,7 @@ impl Guest {
             return Err(io::Error::other("a public input word of two limbs"));
         }
         Ok(Self {
-            program: Program::from(program),
+            program: Program::new(program).map_err(|e| io::Error::other(format!("the guest's program: {e:?}")))?,
             witness,
             input,
             class,

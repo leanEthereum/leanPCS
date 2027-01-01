@@ -5,7 +5,8 @@
 
 mod support;
 
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use leanvm_rec_1::circuit::{Circuit, Gate};
 use leanvm_rec_1::prover::{self as pi1, Memory, tables::Tables};
@@ -18,6 +19,7 @@ use leanvm_rec_2::pipeline::{CAPACITY, Guest, Options, Pipeline};
 use leanvm_rec_2::statement::{CLAIM_TAG, tag32};
 use leanvm_statement::evm::record::Node;
 use leanvm_statement::transcript::{Checks, STATE_BYTES};
+use leanvm_verifier::{MAX_TABLE_LOG, MIN_LOG_INV_RATE};
 use leanvm_verifier_circuit::build;
 use pcs_claim::lean_pcs::{block_proves, pcs_statement};
 use primitives::field::F192;
@@ -139,6 +141,56 @@ fn a_run_above_the_capacity_fails() {
                 .expect("a rejected run");
             let above = format!("has stack log {stack_log}, above the capacity {}", stack_log - 1);
             assert!(error.to_string().contains(&above), "{}: {error}", file.display());
+        }
+    });
+}
+
+/// A guest file whose program the stock verifier refuses is an error of `Guest::load`, and one whose class it refuses is
+/// an error of the pipeline before any proof work.
+#[test]
+fn malformed_guests_are_errors() {
+    support::deep(|| {
+        let load = |class: &str, ops: &[&str]| {
+            let text = format!(
+                "leanvm-guest 2\nclass {class}\ninput 0 0 0 0 0 0\nops {}\n{}\nleanvm-advice 1\nmain_frame 0\nhints 0\nstreams 0\n",
+                ops.len(),
+                ops.join("\n")
+            );
+            let file = Path::new(env!("CARGO_TARGET_TMPDIR")).join("malformed.guest");
+            fs::write(&file, text).expect("a written guest");
+            Guest::load(&file)
+        };
+        let rate = MIN_LOG_INV_RATE;
+        let class = format!("{rate} 1 0 0 0 0 0 0");
+        let set = "s 0 0 0 0";
+        let guest = load(&class, &[set]).expect("a guest of one SET");
+        assert!(guest.class().layout(guest.program.bytecode()).is_ok());
+        // No instruction, three instructions, and a KECCAK placed at an odd offset or with no write mode.
+        let keccak = |flags: &str| format!("k 0 0 0 0 0 0 0 0 0 0 {flags}");
+        for ops in [
+            vec![],
+            vec![set; 3],
+            vec![&*keccak("0 0 0 0 0 3")],
+            vec![&*keccak("0 0 0 0 0 -")],
+        ] {
+            assert!(load(&class, &ops).is_err(), "{ops:?}");
+        }
+        let options = Options {
+            log_width: S32_LOG_WIDTH,
+            fast: false,
+            files: false,
+        };
+        let (most, above) = (u32::MAX, (1u32 << MAX_TABLE_LOG) + 1);
+        for class in [
+            "64 1 0 0 0 0 0 0".into(),
+            format!("{most} 1 0 0 0 0 0 0"),
+            format!("{rate} 64 0 0 0 0 0 0"),
+            format!("{rate} {most} 0 0 0 0 0 0"),
+            format!("{rate} 1 {above} 0 0 0 0 0"),
+            format!("{rate} 1 0 0 0 0 0 {most}"),
+        ] {
+            let guest = load(&class, &[set]).expect("a guest file");
+            assert!(Pipeline::new_proving(&guest, CAPACITY, options).is_err(), "{class}");
         }
     });
 }
