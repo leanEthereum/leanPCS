@@ -1,4 +1,4 @@
-// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 6a633f64, crates/verifier/src/ring_switch.rs.
+// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 179bd99f, crates/verifier/src/ring_switch.rs.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! Ring switching combines the 64 slice claims into one claim on the committed column.
 

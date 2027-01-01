@@ -1,4 +1,4 @@
-// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 6a633f64, crates/verifier/src/transcript.rs.
+// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 179bd99f, crates/verifier/src/transcript.rs.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! The circuit implements the duplex transcript with Keccak-f calls and represents the proof words as free cells.
 

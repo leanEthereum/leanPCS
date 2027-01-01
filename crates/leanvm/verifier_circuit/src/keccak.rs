@@ -1,4 +1,4 @@
-// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 6a633f64, crates/verifier/src/keccak.rs.
+// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 179bd99f, crates/verifier/src/keccak.rs.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! A GKR reduction over `depth` Keccak rounds reduces the output claim to one opening of the committed states.
 

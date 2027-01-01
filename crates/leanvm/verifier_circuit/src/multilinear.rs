@@ -1,4 +1,4 @@
-// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 6a633f64, crates/verifier/src/multilinear.rs.
+// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 179bd99f, crates/verifier/src/multilinear.rs.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! Multilinear and stacking helpers in the circuit.
 

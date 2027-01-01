@@ -1,4 +1,4 @@
-// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 457c5d18, crates/verifier/src/bus.rs.
+// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 179bd99f, crates/verifier/src/bus.rs.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! Bus balance and decomposition, then the table sumcheck.
 

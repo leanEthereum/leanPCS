@@ -1,4 +1,4 @@
-// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 6a633f64, crates/verifier/src/whir.rs.
+// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 179bd99f, crates/verifier/src/whir.rs.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! WHIR verification on the circuit's scalar and Keccak tree. The circuit runs the ladder of the largest stack log of
 //! the range, and the bits of the class switch its levels, rounds, samples and query slots.
