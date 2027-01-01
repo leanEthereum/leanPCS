@@ -40,31 +40,6 @@ theorem sum_range_two_mul (g : ℕ → K) : ∀ m : ℕ,
 def foldK (cur : Array K) (p : K) : Array K := Array.ofFn (n := cur.size / 2) fun i ↦
   cur.getD (2 * i.val) 0 + p * (cur.getD (2 * i.val) 0 + cur.getD (2 * i.val + 1) 0)
 
-theorem mleK_cons (c : Array K) (p : K) (ps : List K) : mleK c (p :: ps) = mleK (foldK c p) ps := rfl
-
-/-- **`mleK` is the multilinear extension**: `Σ_k c_k Π_l (k_l ? p_l : 1 + p_l)`. -/
-theorem mleK_eq : ∀ (pts : List K) (c : Array K), c.size = 2 ^ pts.length →
-    mleK c pts = ∑ k ∈ range (2 ^ pts.length), c.getD k 0 *
-      ∏ l ∈ range pts.length, (if k.testBit l then pts.getD l 0 else 1 + pts.getD l 0)
-  | [], c, _ => by simp [mleK]
-  | p :: ps, c, hc => by
-    have hs : (foldK c p).size = 2 ^ ps.length := by
-      rw [foldK, Array.size_ofFn, hc, List.length_cons, pow_succ, Nat.mul_div_cancel _ (by norm_num)]
-    rw [mleK_cons, mleK_eq ps _ hs, List.length_cons, pow_succ, mul_comm (2 ^ ps.length) 2,
-      sum_range_two_mul]
-    refine Finset.sum_congr rfl fun i hi ↦ ?_
-    have hi' : i < 2 ^ ps.length := Finset.mem_range.mp hi
-    rw [Finset.prod_range_succ', Finset.prod_range_succ']
-    have hg : (foldK c p).getD i 0 =
-        c.getD (2 * i) 0 + p * (c.getD (2 * i) 0 + c.getD (2 * i + 1) 0) := by
-      simp [foldK, Array.getD_eq_getD_getElem?, hc, pow_succ, hi']
-    have h0 : (2 * i).testBit 0 = false := by simp [Nat.testBit_zero]
-    have h1 : (2 * i + 1).testBit 0 = true := by simp [Nat.testBit_zero]
-    simp only [LeanVM.Prover.Enc.testBit_two_mul_succ, LeanVM.Prover.Enc.testBit_two_mul_add_one_succ, h0, h1,
-      List.getD_cons_succ, List.getD_cons_zero, hg]
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    ring
-
 /-! ## The subset sums turn the factors -/
 
 /-- Stage `l` of `subsetSums`. -/

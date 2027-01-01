@@ -18,6 +18,23 @@ def ListBound (xs : List Val) (s : Builder) := ∀ v ∈ xs, ValBound v s
 theorem ListBound.lift {xs : List Val} {s t : Builder} (h : ListBound xs s) (e : Extends s t) :
     ListBound xs t := fun x hx => (h x hx).lift e
 
+/-- The entry of a bounded list at an index is bounded. -/
+theorem ListBound.get {xs : List Val} {s : Builder} (h : ListBound xs s) (k : Nat) :
+    ValBound xs[k]! s := by
+  by_cases hk : k < xs.length
+  · rw [getElem!_pos xs k hk]
+    exact h _ (List.getElem_mem hk)
+  · rw [getElem!_neg xs k hk]
+    exact fun _ e => nomatch e
+
+/-- The entry of a bounded list at an index, with a bounded default, is bounded. -/
+theorem ListBound.getD {xs : List Val} {s : Builder} (h : ListBound xs s) (k : Nat) {d : Val} (hd : ValBound d s) :
+    ValBound (xs.getD k d) s := by
+  rw [List.getD_eq_getElem?_getD]
+  cases e : xs[k]? with
+  | none => exact hd
+  | some v => exact h v (List.mem_of_getElem? e)
+
 structure SpongeBound (p : Sponge) (s : Builder) : Prop where
   state : Bounded p.state s
   pending : ∀ q ∈ p.pending, ValBound q.1 s

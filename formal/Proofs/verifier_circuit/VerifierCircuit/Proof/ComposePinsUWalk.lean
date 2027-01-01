@@ -172,8 +172,7 @@ theorem walkU_pins {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {ws : Diges
       have := (cells w m).1; omega),basis⟩
 
 /-- The recording of the public words, the transcript seed and the walk of a range with its layout keeps the pins
-separate and the root words alone, and the basis of the opening performs no join, as `recordedFront_fixed_pins` does for
-the fixed front. -/
+separate and the root words alone, and the basis of the opening performs no join. -/
 theorem recordedFrontU_pins {l : LeanVM.Protocol.Verifier.Layout} {r : Range} {code : List K} {i : Vector UInt8 32}
     {u : LeanVM.Protocol.Compile.Bytes} {res : Universal.WalkResult} {tr : Transcript} {b : Builder}
     (layout : r.layout code = some l)

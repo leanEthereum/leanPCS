@@ -17,7 +17,8 @@ class of the range, it runs as the stock Keccak phase and ring switch of the sto
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -52,7 +53,7 @@ private theorem keccakU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht
   subst sum
   have keeps : KeepsUnits (keccakClaims outWords inWords) := by
     unfold keccakClaims
-    exact (KeepsUnits.samples _).bind fun _ => (KeepsUnits.lift _).bind fun _ => (KeepsUnits.lift _).bind fun _ =>
+    exact KeepsUnits.sample.bind fun _ => (KeepsUnits.lift _).bind fun _ => (KeepsUnits.lift _).bind fun _ =>
       (KeepsUnits.lift _).bind fun _ => (KeepsUnits.lift _).bind fun _ => KeepsUnits.pure _
   refine ((keccakWords_checked hs ht outWords inWords ho hi no ni).atU keeps w base _).plainBind ?_
   rintro ⟨⟨out, ov⟩, ins, iv⟩ u b hb sb hu ⟨bout, bov, bins, biv, -, nins⟩
@@ -187,7 +188,7 @@ theorem keccakRingU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) 
     rfl
   have phase : LeanVM.Protocol.Verifier.keccakPhase (withRows lc ns) (rowsAt w c.tableLogHeights ev) =
       LeanVM.Protocol.Verifier.keccakClaims (outWords.map (eval w)) (inWords.map (eval w)) >>= fun q =>
-                                                                                                    LeanVM.Protocol.Verifier.verifyKeccak k ((pt.map (eval w)).take k) q.1 q.2 := by
+        LeanVM.Protocol.Verifier.verifyKeccak k ((pt.map (eval w)).take k) q.1 q.2 := by
     have pick : (rowsAt w c.tableLogHeights ev).getD opKeccak ([], []) =
         ((pt.map (eval w)).take k, vs.map (eval w)) := by
       simp [rowsAt, List.getD_eq_getElem?_getD, List.getElem?_zipWith, hget, hk]
@@ -196,11 +197,11 @@ theorem keccakRingU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) 
       simp [(fixed_facts fixed).2.1, List.getD_eq_getElem?_getD, hk]
     have winO : outWords.map (eval w) = (List.range LeanVM.Protocol.Verifier.keccakOutputWords).map fun j => (vs.map
                                                                                                                (eval
-                                                                                                                   w)).getD (LeanVM.Protocol.Verifier.keccakOut + j) 0 := by
+        w)).getD (LeanVM.Protocol.Verifier.keccakOut + j) 0 := by
       rw [← columnWindow _ _ _ (by simpa using wo)]; simp [outWords]
     have winI : inWords.map (eval w) = (List.range LeanVM.Protocol.Verifier.keccakInputWords).map fun j => (vs.map
                                                                                                              (eval
-                                                                                                                 w)).getD (LeanVM.Protocol.Verifier.keccakInw + j) 0 := by
+        w)).getD (LeanVM.Protocol.Verifier.keccakInw + j) 0 := by
       rw [← columnWindow _ _ _ (by simpa using wi)]; simp [inWords]
     simp only [LeanVM.Protocol.Verifier.keccakPhase, pick, height, ← winO, ← winI]
   refine ⟨stockRing, kr.1.length, ringReads, ?_, fun x => ?_, ?_⟩

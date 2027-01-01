@@ -86,8 +86,7 @@ private theorem counts_succ (p : LeanIsaProgram) (e : Pi1.Execution) (op : Opcod
         (if LeanVM.Semantics.LeanIsaInstruction.opcode ins = op then 1 else 0) +
           opcodeCountInRun p e.memory op n next
       | _, _ => 0 := by
-  unfold opcodeCountInRun
-  simp only [LeanVM.Semantics.opcodeCountInRun._f]
+  rw [opcodeCountInRun]
   cases p.fetch r.pc <;> cases step p e.memory r <;> rfl
 
 private theorem counts (p : LeanIsaProgram) (e : Pi1.Execution) (n : Nat) (r : Registers LeanVM.Parameters.K) :
@@ -126,7 +125,7 @@ private def choice (d : Deployment) (c : Input × Pi1.Execution) :=
 
 private theorem completeOf (d : Deployment) (h : LeanVM.Completeness) (sizeOfLayout : ∀ (p : LeanIsaProgram) (e : Trace
                                                                                                                p) (l :
-                                                                                                                    LeanVM.Protocol.Verifier.Layout),
+      LeanVM.Protocol.Verifier.Layout),
       0 < e.logMemorySize →
       LeanVM.Protocol.Verifier.buildLayout (bytecodeWords p) e.logMemorySize
         (List.ofFn fun j ↦ LeanVM.Semantics.Execution.opcodeCount e (tableOpcode j)) = some l →

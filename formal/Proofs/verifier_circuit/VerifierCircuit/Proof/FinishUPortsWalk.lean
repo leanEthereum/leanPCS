@@ -58,7 +58,7 @@ include act rules in
 `Word.expose`. -/
 theorem walkU_expose_effect (expose : ∀ w, @KeepsPorts inv _ (Word.expose w)) (l : LeanVM.Protocol.Verifier.Layout) (r
                                                                                                                       :
-                                                                                                                          Range)
+    Range)
     (input : Digest) : PortsKept (Universal.walk l r input) := by
   unfold Universal.walk
   repeat first | with_reducible apply exposeWalk expose | monad_port | with_reducible apply readAnnouncedU_ports
@@ -68,8 +68,7 @@ theorem walkU_expose_effect (expose : ∀ w, @KeepsPorts inv _ (Word.expose w)) 
                | with_reducible apply tableSumcheckU_ports | with_reducible apply keccakClaims_ports
                | with_reducible apply keccakReductionU_ports | with_reducible apply ringSwitchU_ports
                | with_reducible apply walkLift
-               | with_reducible apply powers_ports | with_reducible apply dot_ports
-               | with_reducible apply mle_ports | bind_transcript
+               | with_reducible apply powers_ports | with_reducible apply dot_ports | bind_transcript
 
 set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 /-- The weight of the out-of-domain claim keeps the ports at each point. -/

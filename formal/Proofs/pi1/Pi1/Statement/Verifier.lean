@@ -21,7 +21,7 @@ namespace Pi1.Statement
 open Spec LeanVM.Parameters Spec.Pi1 Security Security.Pi1
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec.Pi1 (ChannelM KeccakChannel rootBytes)
+open Spec.Transcript (ChannelM KeccakChannel rootBytes)
 open Spec.VerifierCircuit (Circuit)
 
 /-- A claim's bytes (`Claim::pcs`), leanPCS's encoding of its root, point and value. -/

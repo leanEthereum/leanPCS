@@ -192,7 +192,7 @@ theorem recorded_eq (h : Pi1Is m k c serialize) (hs : Pi1Sized m k.capacity k.da
     {n : Type → Type} [Monad n] [LawfulMonad n]
     (π : LeanVM.Semantics.KeccakState → n LeanVM.Semantics.KeccakState) (iv : Bytes) (root : Root) (i : Input) (stream
                                                                                                                  :
-                                                                                                                     Bytes) :
+    Bytes) :
     (·.map Vector.toList) <$> m.reduce .recorded π iv root i stream =
       (k.data.graph root).runWith π iv i.toList stream := by
   obtain ⟨st, hnew, hlay⟩ := h.setup root

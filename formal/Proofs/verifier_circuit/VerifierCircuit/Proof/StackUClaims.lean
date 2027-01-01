@@ -172,7 +172,7 @@ private theorem groupedClaim_value {w : Word → UInt64} {claim : ColumnClaim} {
     (fits : v ≤ above.length) :
     LeanVM.Protocol.Verifier.eqEval (claim.point.map (eval w)) (List.zipWith (fun a y => (1 + a) * y) (above.map (eval
                                                                                                                    w))
-                                                                                                                       xs) *
+      xs) *
       p.eqAbove xs = LeanVM.Protocol.Verifier.eqEval (p.stackPoint d.point xs.length) xs := by
   rw [pointReads.2, claimWindow v _ d.point _ xs (by rw [aboveRead]; simp) (by simpa using fits) (by omega),
     stackPoint_split p d.point xs length, size]
@@ -280,7 +280,7 @@ theorem onStack_value (w : Word → UInt64) (base : BaseWords w) {value : Source
             (Q := fun above b' => ∃ fresh pr, b' = (weights ++ [pr], windows ++ [(claim.point, kappa, fresh)]) ∧
               eval w fresh = LeanVM.Protocol.Verifier.eqEval (claim.point.map (eval w)) (List.zipWith (fun a y => (1 +
                                                                                                                     a)
-                                                                                                                        * y)
+                * y)
                 (above.map (eval w)) (shared.point.map (eval w))) ∧
               (AtReads w value P.groups[0] (cubePlaces P 0) shared xs →
                 ∀ p, PlaceReads w value P.groups[0] (.grouped g kappa window carry) p →

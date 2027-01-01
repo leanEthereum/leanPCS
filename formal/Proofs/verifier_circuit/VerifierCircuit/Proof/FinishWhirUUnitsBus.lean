@@ -41,7 +41,7 @@ theorem busBalanceU_units (m : Nat) (l : LeanVM.Protocol.Verifier.Layout) (count
   repeat first
     | with_reducible apply WalkPost.seq | intro _ | with_reducible apply WalkPost.pureStep
     | with_reducible apply WalkPost.forList | with_reducible apply lift_ports
-    | with_reducible exact verifyGkrGrandProductsU_units m _ | with_reducible exact sumcheck_calm m _ _ _
+    | with_reducible exact verifyGkrGrandProductsU_units m _
     | with_reducible exact samples_calm m _ | with_reducible exact scalars_units m _
     | with_reducible exact sample_calm m | with_reducible exact scalar_calm m
     | bind_port

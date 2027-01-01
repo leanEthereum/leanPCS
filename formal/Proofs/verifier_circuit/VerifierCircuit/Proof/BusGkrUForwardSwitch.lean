@@ -15,7 +15,8 @@ new copy.
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 

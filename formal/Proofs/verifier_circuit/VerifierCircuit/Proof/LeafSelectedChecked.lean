@@ -13,6 +13,16 @@ import Mathlib.Data.List.Chain
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
 
+/-! # Readings of the selected leaf hash
+
+`hashSelected` hashes the first `n` words of a row, where the one-hot of the row length reads `n`. It absorbs each
+block of the row and selects the state of block `n / 17` (`stop`, `pick`). This selection is the Keccak hash of the
+first `n` words (`selected_eq`). At each assignment that satisfies the constraints, the plan reads the mask and the
+block ends of `n` (`PlanReads`, `plan_checked`), and the rounds read the blocks of the row (`round_reads`,
+`rounds_read`). So the digest reads as the selection (`selected_reads`), and `selected_checked_of` joins this reading
+with a replay of the hash.
+-/
+
 @[expose] public section
 
 namespace VerifierCircuit.Proof.LeafSelected
@@ -131,7 +141,15 @@ theorem pick_eq (n : Nat) (f : Nat → E) (k : Nat) :
     unfold pick at *
     rw [List.range'_1_concat, List.foldl_append, ih]
     simp only [List.foldl_cons, List.foldl_nil, Nat.zero_add, stop_eq, bit]
-    split_ifs <;> first | omega | simp_all
+    rcases Nat.lt_trichotomy (n / 17) k with h | h | h
+    · rw [ite_eq_left_of_eq_true _ _ (eq_true h), ite_eq_right_of_eq_false _ _ (eq_false (show ¬k = n / 17 by omega)),
+        ite_eq_left_of_eq_true _ _ (eq_true (show n / 17 < k + 1 by omega)), zero_mul, add_zero]
+    · subst h
+      rw [ite_eq_right_of_eq_false _ _ (eq_false (Nat.lt_irrefl _)), ite_eq_left_of_eq_true _ _ (eq_true rfl),
+        ite_eq_left_of_eq_true _ _ (eq_true (Nat.lt_add_one _)), one_mul, zero_add]
+    · rw [ite_eq_right_of_eq_false _ _ (eq_false (show ¬n / 17 < k by omega)),
+        ite_eq_right_of_eq_false _ _ (eq_false (show ¬k = n / 17 by omega)),
+        ite_eq_right_of_eq_false _ _ (eq_false (show ¬n / 17 < k + 1 by omega)), zero_mul, add_zero]
 
 def lo (s : KeccakState) : E :=
   ⟨⟨LeanVM.Semantics.Keccak.lane s 0⟩, ⟨LeanVM.Semantics.Keccak.lane s 1⟩, ⟨LeanVM.Semantics.Keccak.lane s 2⟩⟩
@@ -150,26 +168,19 @@ theorem selected_eq (xs : List UInt64) {n : Nat} (fits : n ≤ xs.length) :
   simp only [selected, pick_eq, ok, ↓reduceIte, snap, prefix_eq xs fits _ (Nat.le_refl _)]
   rfl
 
-theorem getD_bound {xs : List Val} {b : Builder} (hx : ListBound xs b) (k : Nat) {d : Val}
-    (hd : ValBound d b) : ValBound (xs.getD k d) b := by
-  rw [List.getD_eq_getElem?_getD]
-  cases e : xs[k]? with
-  | none => exact hd
-  | some v => exact hx v (List.mem_of_getElem? e)
-
 theorem threshold_bound {m : List Val} {s : Builder} (hm : ListBound m s) (k : Nat) :
     ValBound (threshold m k) s := by
   unfold threshold
   split
   · exact constant_bound _ _
-  · exact getD_bound hm _ (constant_bound _ _)
+  · exact ListBound.getD hm _ (constant_bound _ _)
 
 theorem flag_bound {o : OneHot} {s : Builder} (ho : OneHotBound o s) (k : Nat) :
     ValBound (flag o k) s := by
   unfold flag
   split
   · exact constant_bound _ _
-  · exact getD_bound (xs:=o.entries) ho _ (constant_bound _ _)
+  · exact ListBound.getD (xs:=o.entries) ho _ (constant_bound _ _)
 
 def BlockBound (b : Block) (s : Builder) : Prop :=
   ValBound b.stop s ∧ ValBound b.top s ∧ ValBound b.corner s
@@ -412,12 +423,12 @@ private theorem hi_eval {w : Word → UInt64} (base : BaseWords w) (s : Lanes) :
 
 theorem round_reads {w : Word → UInt64} (base : BaseWords w) (p : Plan) (row : List Word)
     (a : Acc) (b : Block) (i : Nat) :
-    Reads w (round p row a (b,i)) (fun y => ∀ n, PlanReads w n p → BlockReads w n i b →
+    Reads w (Universal.Merkle.round p row a (b,i)) (fun y => ∀ n, PlanReads w n p → BlockReads w n i b →
       AccReads w (row.map w) n i a → AccReads w (row.map w) n (i+1) y) := by
-  unfold round
+  unfold Universal.Merkle.round
   rw [← bind_assoc]
   refine readSeq (assemble_reads base p row b i) fun v => ?_
-  refine readSeq (absorb_reads base a.1 v) fun s => ?_
+  refine readSeq (HashBlocks.absorb_reads base a.1 v) fun s => ?_
   refine readSeq (mul_reads w base.oneExt base.zeroExt _ _) fun l => ?_
   refine readSeq (Emits.reads (add_emits w base.oneExt _ _)) fun low => ?_
   refine readSeq (mul_reads w base.oneExt base.zeroExt _ _) fun h => ?_

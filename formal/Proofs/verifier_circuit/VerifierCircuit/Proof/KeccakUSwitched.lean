@@ -19,7 +19,8 @@ The proofs of the reduction use the facts of the switched sumcheck through the s
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal (switchedSumcheck)

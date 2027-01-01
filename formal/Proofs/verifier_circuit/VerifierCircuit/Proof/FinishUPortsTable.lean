@@ -36,7 +36,7 @@ set_option linter.concreteInstances false in
 include act rules in
 /-- The table sumcheck at the heights of the class keeps the predicate. -/
 theorem tableSumcheckU_ports (tables : List LeanVM.Protocol.Verifier.Table) (counts : Counts) (busForms : Array (Array
-                                                                                                                  SymForm))
+    SymForm))
     (formPowers equalityPoint : List Val) (target : Val) :
     PortsKept (Universal.tableSumcheck tables counts busForms formPowers equalityPoint target) := by
   dsimp only [Universal.tableSumcheck]

@@ -8,7 +8,7 @@ public import VerifierCircuit.Proof.MerklePruned
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -101,7 +101,7 @@ theorem pairUp_reads : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
     obtain ⟨⟨s, b0⟩, hs, h⟩ := Option.map_eq_some_iff.mp h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
     obtain ⟨pre, rfl, hl, hr⟩ := takeDigestBack_reads hs
-    exact ⟨by simp [beside_eq, Merkle.beside_fst, parentsOf, List.eraseDups_cons], pre, rfl,
+    exact ⟨by simp [beside_fst, parentsOf, List.eraseDups_cons], pre, rfl,
       by simp [hl], fun r => by rw [pairUp, hr]; rfl⟩
   | (i, node) :: (j, next) :: tl, bytes, pairs, rest, hasc, h => by
     have hasc' := hasc
@@ -132,7 +132,7 @@ theorem pairUp_reads : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
         pairUp_reads ((j, next) :: tl) _ (List.pairwise_cons.mp hasc).2 hps
       refine ⟨?_, p1 ++ p0, by simp,
         by simp only [List.length_cons, List.length_append] at hl1 ⊢; omega, fun r => ?_⟩
-      · simp only [List.map_cons, beside_eq, Merkle.beside_fst] at hidx ⊢
+      · simp only [List.map_cons, beside_fst] at hidx ⊢
         rw [hidx, parentsOf_cons_of_lt (i := i)]
         intro k hk
         have hjk : j ≤ k := by
@@ -170,7 +170,7 @@ theorem climbLevels_reads : ∀ (height : ℕ) (nodes : List (ℕ × Digest256))
     cases h
     rw [List.mapM_pure] at hcl
     obtain ⟨hidx, p0, rfl, hl0, hr0⟩ := pairUp_reads nodes bytes hasc hpu
-    have hasc' := (pairUp_paired nodes _ hasc hpu).ascending
+    have hasc' := (Merkle.pairUp_paired nodes _ hasc (pairUp_eq_merkle _ _ ▸ hpu)).ascending
     obtain ⟨p1, rfl, hl1, hr1⟩ := climbLevels_reads height _ _
       (by
         change (List.map (fun x : ℕ × Digest256 => x.1) (List.map _ pairs)).Pairwise (· < ·)

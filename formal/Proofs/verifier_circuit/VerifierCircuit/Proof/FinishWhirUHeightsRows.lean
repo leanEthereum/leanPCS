@@ -63,7 +63,8 @@ private theorem ReadBetween.two {s₀ s u t : Builder} {j : Word} (hs : ForestRe
   subst e
   exact Nat.lt_irrefl _ (Nat.lt_of_lt_of_le high (le.trans low'))
 
-/-- A fold whose steps over elements of `R` raise the count of `I` ends at the count plus the length of the list. -/
+/-- A fold whose every successful step raises the count of `I` by one ends at the count plus the length of the
+list. -/
 private theorem foldlM_count {α β : Type} {f : α → β → Build α} (I : Nat → α → Builder → Prop)
     (step : ∀ n a x {s t b}, I n a s → (f a x).run s = some (b, t) → I (n + 1) b t) :
     ∀ (xs : List β) {n a s t b}, I n a s → (xs.foldlM f a).run s = some (b, t) →
@@ -78,14 +79,6 @@ private theorem foldlM_count {α β : Type} {f : α → β → Build α} (I : Na
     have counted := foldlM_count I step xs (step n a x h first) rest
     rw [List.length_cons, Nat.add_comm xs.length 1, ← Nat.add_assoc]
     exact counted
-
-private theorem booleans_length {s t : Builder} {bs : List Bool} {vs : List Val}
-    (run : (booleans bs).run s = some (vs, t)) : vs.length = bs.length := by
-  unfold booleans at run
-  obtain ⟨bits, s₁, hb, run⟩ := build_bind run
-  obtain ⟨_, s₂, -, done⟩ := build_bind run
-  cases done
-  simpa using mapM_run_length _ _ hb
 
 /-- One opening keeps `RowsRead` and adds its row one-hot, where its entries are allocated, a row one-hot of two
 entries or more comes with two query slots or more. -/

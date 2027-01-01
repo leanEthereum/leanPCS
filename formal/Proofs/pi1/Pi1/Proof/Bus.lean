@@ -22,7 +22,7 @@ namespace Pi1.Proof
 open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec.Pi1 (ChannelM)
+open Spec.Transcript (ChannelM)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
@@ -106,7 +106,7 @@ theorem mem_of_lookup {key : ℕ × ℕ} {p : E} : ∀ {l : List ((ℕ × ℕ) �
 theorem selector_eq (r : List E) (offset from_ : ℕ) (places : List ((ℕ × ℕ) × E)) (h : Cached r places) :
     ∃ places', Cached r places' ∧
       (selector places offset from_ r : ChannelM m _) = pure (placeAt r from_ (offset >>> from_), places') := by
-  rw [selector]
+  rw [Spec.Pi1.selector]
   by_cases hr : r.length ≤ from_
   · exact ⟨places, h, by simp [hr, placeAt]⟩
   simp only [hr, ↓reduceIte]

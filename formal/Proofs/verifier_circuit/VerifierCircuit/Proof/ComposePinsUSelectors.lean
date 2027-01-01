@@ -36,10 +36,12 @@ theorem Sub.pure {σ α : Type} {J : σ → Builder → Prop} {s : Builder} {x :
   SSteps.pure (p := x) (R := fun t a y => J y t ∧ B a t) (x := a) ⟨hx, ha⟩
 
 theorem Sub.bind {σ α β : Type} {J : σ → Builder → Prop} {s : Builder} {x : σ} {f : StateT σ Build α}
-    {g : α → StateT σ Build β} {B : α → Builder → Prop} {C : β → Builder → Prop} (first : Sub (old := old) (s₀ := s₀) J s x f B)
+    {g : α → StateT σ Build β} {B : α → Builder → Prop} {C : β → Builder → Prop}
+    (first : Sub (old := old) (s₀ := s₀) J s x f B)
     (next : ∀ a y t, s.parent.size ≤ t.parent.size → J y t → B a t → Sub (old := old) (s₀ := s₀) J t y (g a) C) :
     Sub (old := old) (s₀ := s₀) J s x (f >>= g) C := by
-  exact SSteps.bind (f := f) (g := g) (p := x) (R := fun t a y => J y t ∧ B a t) (Q := fun t a y => J y t ∧ C a t) first fun t a y z h => next a y t z h.1 h.2
+  exact SSteps.bind (f := f) (g := g) (p := x) (R := fun t a y => J y t ∧ B a t)
+    (Q := fun t a y => J y t ∧ C a t) first fun t a y z h => next a y t z h.1 h.2
 
 theorem Sub.lift {σ α : Type} {J : σ → Builder → Prop} {s : Builder} {x : σ} {f : Build α}
     {B : α → Builder → Prop} (grow : ∀ {b c}, J x b → b.parent.size ≤ c.parent.size → J x c) (hx : J x s)
@@ -48,7 +50,8 @@ theorem Sub.lift {σ α : Type} {J : σ → Builder → Prop} {s : Builder} {x :
     obtain ⟨r₁,le,h₁⟩ := h _ _ run r; exact ⟨r₁,le,grow hx le,h₁⟩)
 
 theorem Sub.get {σ α : Type} {J : σ → Builder → Prop} {s : Builder} {x : σ} {g : σ → StateT σ Build α}
-    {B : α → Builder → Prop} (h : Sub (old := old) (s₀ := s₀) J s x (g x) B) : Sub (old := old) (s₀ := s₀) J s x (MonadState.get >>= g) B := h
+    {B : α → Builder → Prop} (h : Sub (old := old) (s₀ := s₀) J s x (g x) B) :
+    Sub (old := old) (s₀ := s₀) J s x (MonadState.get >>= g) B := h
 
 theorem Sub.mapList {σ α β : Type} {J : σ → Builder → Prop} (xs : List α) {s : Builder} {x : σ}
     {f : α → StateT σ Build β} {B : β → Builder → Prop} (hx : J x s)

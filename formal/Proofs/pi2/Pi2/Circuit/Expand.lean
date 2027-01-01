@@ -8,26 +8,22 @@ public import Pi2.Eval.Circuit.Expand
 /-!
 # π2's compiler: the expansion keeps the graph's values
 
-`Spec.Pi2.Compile.expand` (`compile::expand`) replays the recorded graph on the recorder (`record::Sym`: hash-consing,
-constant folding, `x + 0`, `x · 1`, `x · 0`, `x + x`), each ring weight expanded into sums and products
-(`ring_tower::weight_at` on symbols, `symWeightAt`). On every public input and stream, each original node's value is
-its image's in the expanded graph (`expand_sound`), the recorder's nodes read only earlier ones.
+The expansion (`Spec.Pi2.Compile.expand`) replays the graph on the recorder. Each original node and its image
+have the same value on every public input and stream (`expand_sound`). Each node reads only earlier nodes.
 
-The recorder's state is read through its nodes' values (`Val`): every operation returns a node whose value is the
-operation's on its operands' (`symAdd_res`, `symMul_res`, …, `symWeightAt_res`, against `Spec.Tower.ringWeightE`),
-and only appends nodes (`Ext`), so values already made stay.
-
-`ring_tower::weight_at` is the Rust function of commit `9c933c59a`. The present recorder makes no ring-weight node.
+The recorder shares nodes, folds constants and simplifies sums and products (`symAdd_res`, `symMul_res`).
+Each operation appends nodes and preserves existing values (`Ext`). The Lean model also admits ring weights.
+The Rust recorder emits none. For these nodes `symWeightAt_res` shows that the expansion into sums and
+products computes `Spec.Tower.ringWeightE`.
 -/
 
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi1 Spec.Record Spec.Pi2.Compile LeanPcs.Field
+open LeanVM.Parameters Spec Spec.Scalar Spec.Record Spec.Pi2.Compile LeanPcs.Field
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen kBits)
-open LeanVM.Parameters Spec.Pi1 Spec.Pi2.Compile LeanPcs.Field
 
 variable (iv P S : Spec.Bytes)
 
@@ -503,7 +499,7 @@ theorem zipLoop_spec {r : Rec} (hg : Good r) {ch io : List Nat} {cE xo : List E}
   rw [List.take_add_one, List.foldl_append, List.getElem?_eq_getElem (by rw [← hlen]; exact hj)]
   exact hy
 
-/-- **`ring_tower::weight_at`'s first phase on symbols**: its loop over `k < 64` (the chain squared from `k = 1` on,
+/-- **`symWeightAt`'s first phase on symbols**: its loop over `k < 64` (the chain squared from `k = 1` on,
 then the product of `1 + r` plus the chain) holds `phase1`'s 64 products, from symbols of the point `xp`, of `1 + r`
 `xo` and of `1`. -/
 theorem phase1_spec {r : Rec} (hg : Good r) {ip io : List Nat} {xp xo : List E} {one : Nat}
@@ -554,7 +550,7 @@ theorem phase1_spec {r : Rec} (hg : Good r) {ip io : List Nat} {xp xo : List E} 
     · simp only [Array.toList_push]
       exact ListE.append1 iv P S (hgl.ext iv P S he3) hacc
 
-/-- **A stage of `ring_tower::weight_at`'s second phase on symbols**: its loop over `i < 64 / 2^(j+1)` (the power
+/-- **A stage of `symWeightAt`'s second phase on symbols**: its loop over `i < 64 / 2^(j+1)` (the power
 raised by Frobenius from `i = 1` on, then `g[k] + power · g[k + 2^j]` written at `k = 2^(j+1) i`) holds the stage
 `inner2 (2^j)` of the 64 elements `G` from the power `p`, from symbols `g` of `G` and `f` of `p`. -/
 theorem stage_spec {r : Rec} (hg : Good r) (j : Nat) {g : Array Nat} {G : Array E} {f : Nat} {p : E}
@@ -618,7 +614,7 @@ theorem stage_spec {r : Rec} (hg : Good r) (j : Nat) {g : Array Nat} {G : Array 
     simp only [Array.set!, Array.toList_setIfInBounds]
     exact ListE.set iv P S ((hl3.ext iv P S he5).ext iv P S he6) hd
 
-/-- **`ring_tower::weight_at` on symbols** holds the ring weight of its operands' elements: the first phase
+/-- **`symWeightAt`** holds the ring weight of its operands' elements: the first phase
 (`phase1_spec`), then the stages of the second (`stage_spec`), one a symbol of the map `xm`. -/
 theorem symWeightAt_res {r : Rec} (hg : Good r) {ip io im : List Nat} {xp xo xm : List E}
     (hp : ListE iv P S r ip xp) (ho : ListE iv P S r io xo) (hm : ListE iv P S r im xm) (h6 : im.length = 6) :
@@ -722,7 +718,7 @@ theorem ListE.drop {r : Rec} {ix : List Nat} {xs : List E} (h : ListE iv P S r i
     ← List.getD_eq_getElem?_getD, ← List.getD_eq_getElem?_getD]
   exact h.2 (n + k) (by omega)
 
-/-- One node of the expansion (`compile::expand`'s loop body, as `expand` writes it). -/
+/-- One iteration of the loop in `Spec.Pi2.Compile.expand`. -/
 def expandBody (g : Recording) (map : Array Nat) (node : Spec.Record.Node) : RM (Array Nat) := do
     let m := fun (id : Nat) ↦ map.getD id 0
     let s ← match node with
@@ -881,7 +877,7 @@ theorem expand_step (graph : Graph) (recording : Recording) (hker : recording.ke
     rw [hVi]
     rfl
 
-/-- **The expansion keeps every node's value** (`compile::expand`): node `i` of the typed graph and its image hold the
+/-- **The expansion keeps every node's value**: node `i` of the typed graph and its image hold the
 same value, on every IV, public input and stream. -/
 theorem expand_sound (graph : Graph) (recording : Recording) (hnodes : recording.nodes = graph.nodes)
     (hker : recording.kernels = graph.kernels) (ht : typedOk graph = true) :

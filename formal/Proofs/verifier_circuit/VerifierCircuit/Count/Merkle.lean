@@ -47,6 +47,7 @@ private theorem block_costs (st : Option Lanes) (input : Vector Word 17) :
     refine costs_le (costs_bind (costs_foldlM_le (k := 6) (n := ⟨2, 0, 0⟩) _ prev (by simp)
       fun lanes i _ ↦ ?_) fun _ ↦ keccak_costs _) (by sizes_le)
     unfold Merkle.mix
+    dsimp only
     split
     · exact costs_le (costs_pure _) (by sizes_le)
     · exact costs_le (costs_bind (add_costs _ _) fun _ ↦ costs_bind (limbs_costs _) fun _ ↦ costs_pure _)
@@ -89,9 +90,6 @@ theorem unit_costs (p : Pool) (node : Universal.Merkle.Node) :
     Counted.bind (take_costs _ _) fun p₃ h₃ ↦ Counted.pure ?_) (by sizes_le)
   simp only [h₃, h₂, h₁]
 
-theorem hashCost_mono {a b : Nat} (h : a ≤ b) : hashCost a ≤ hashCost b :=
-  Sizes.smul_le_smul_right _ (Nat.succ_le_succ (Nat.div_le_div_right h))
-
 open Spec.VerifierCircuit.Universal.Merkle (Block Plan planBlock buildPlan prepare hashSelected hashPrefix
   inputAt fixEnd Acc round)
 
@@ -128,6 +126,7 @@ private theorem round_costs (p : Plan) (ws : List Word) (a : Acc) (x : Block × 
     apply vector_mapM
     intro j
     unfold inputAt
+    dsimp only
     split
     · exact costs_le (costs_pure _) (by sizes_le)
     split
@@ -167,7 +166,6 @@ theorem readPaths_costs (sorted : List Nat) (height row : Nat) :
     simp
   · intro p hp
     rw [(Proof.read_shape sorted height row _ _ _ _ _ run).2 p hp]
-    omega
 
 theorem entries_costs (pool : Pool) (tree : Universal.Merkle.Tree) (queries : List Val) (row : Nat) :
     costs (Universal.Merkle.entries pool tree queries row) 0
@@ -196,7 +194,8 @@ theorem opening_costs (pool : Pool) (tree : Universal.Merkle.Tree) (queries : Li
       fun r ↦ r.1.length = queries.length ∧ r.2.gives.size ≤ pool.gives.size + queries.length := by
   unfold Universal.Merkle.opening
   refine costs_le (n := 0 + (0 + (tree.height.entries.length • ⟨5, 0, 0⟩ + (⟨3, 0, 0⟩ +
-    (((queries.length + 2) / 3) • ⟨5, 0, 0⟩ + (planCost rowWords.entries.length rowWords.high + (queries.length • entryCost rowWords.high foldCost +
+    (((queries.length + 2) / 3) • ⟨5, 0, 0⟩ + (planCost rowWords.entries.length rowWords.high +
+    (queries.length • entryCost rowWords.high foldCost +
     ⟨5 * queries.length + 5, 0, queries.length⟩))))))) ?_ (by simp only [openingCost, entryCost]; sizes_le)
   refine Counted.bind (guard_costs _) fun _ ⟨nonempty, length⟩ ↦ costs_bind (option_costs _) fun _ ↦
     costs_bind (oneHot_select_costs _ _) fun _ ↦ costs_bind (mul_costs _ _) fun _ ↦
@@ -232,7 +231,8 @@ theorem open_costs (pool : Pool) (tree : Universal.Merkle.Tree) (queries : List 
       fun r ↦ r.1.length = queries.length ∧ r.2.gives.size ≤ pool.gives.size + queries.length := by
   unfold Universal.Merkle.open
   exact costs_le (Counted.bind (entries_costs pool tree queries rowWords.value) fun ⟨entries, read⟩
-    ⟨short, same⟩ ↦ Counted.mono (lift_costs (opening_costs read tree queries entries rowWords fold hfold)) (Sizes.le_refl _) fun r hr ↦ ⟨hr.1, same ▸ hr.2⟩) (by sizes_le)
+    ⟨short, same⟩ ↦ Counted.mono (lift_costs (opening_costs read tree queries entries rowWords fold hfold))
+      (Sizes.le_refl _) fun r hr ↦ ⟨hr.1, same ▸ hr.2⟩) (by sizes_le)
 
 /-- The selection of a pool keeps the pool of the step. -/
 theorem muxPool_costs {merkle : Universal.Whir.Openings} (sel : Val) (on keep : merkle.Pool) :

@@ -24,8 +24,6 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain PcsUse.Rate
 open Security.Recursion (Setup Adversary)
 open Spec LeanVM.Parameters Spec.Pi2 LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
-open Pi1.Sound.Chain PcsUse.Rate
-open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)
 open PcsUse (Always RunIn FwdIn)
 

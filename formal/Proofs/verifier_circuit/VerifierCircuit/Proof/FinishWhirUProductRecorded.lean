@@ -13,19 +13,22 @@ public import VerifierCircuit.Proof.WhirLevelULadderOf
 public import VerifierCircuit.Proof.WhirRuns
 import Batteries.Control.Lemmas
 
-/-! # Compact addresses of the cells of the unit selectors of a recording
+/-! # The walk of a recording with no pending value
 
 The walk of a range keeps `UnitsCalm`, and its last transcript step is a sample, so it ends with no pending value
-(`walkU_flushed`). WHIR on the pool keeps both. So at the end of each complete recording, each cell of a unit selector
-is in range, and it keeps a compact address or reaches lane 18 or 21 of the last sponge. A premise gives the address
-of a cell that reaches these lanes (`recordedU_unitAddresses`).
+(`walkU_flushed`). The Merkle openings of the pool keep the recording, the sponge and the units (`poolOpeningsUnits`).
+A front recording is the public words, the seed and a run of the walk (`frontU_parts`). The ladder of this run is the
+ladder of its size gadget (`walk_ladder`), so each fold of its largest config is positive (`front_folds`).
+`FinishWhirUFinalRecorded.recordedU_unitCells` gives from these facts a compact address to each cell of a unit
+selector of a complete recording.
 -/
 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -61,7 +64,7 @@ theorem walkU_flushed (m : Nat) (l : LeanVM.Protocol.Verifier.Layout) (r : Range
   unfold Universal.walk
   repeat first
     | with_reducible apply WalkPost.bind | intro _ | with_reducible apply WalkPost.pureStep
-    | with_reducible apply WalkPost.forList | with_reducible apply WalkPost.forVector
+    | with_reducible apply WalkPost.forVector
     | with_reducible apply WalkPost.mapList
     | with_reducible exact sample_flushed m
     | with_reducible apply lift_ports | with_reducible apply lift_flushed | with_reducible apply walkLift_calm
@@ -73,7 +76,7 @@ theorem walkU_flushed (m : Nat) (l : LeanVM.Protocol.Verifier.Layout) (r : Range
     | with_reducible exact ringSwitchU_units m _ _ _
     | bind_port
     | with_reducible apply Placements.new_ports | with_reducible apply expose_units
-    | with_reducible apply powers_ports | with_reducible apply dot_ports | with_reducible apply mle_ports
+    | with_reducible apply powers_ports | with_reducible apply dot_ports
     | exact ⟨fun _ run => by simp [Option.failure_eq_none] at run⟩
     | with_reducible apply forget_flushed
 

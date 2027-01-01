@@ -19,7 +19,8 @@ because each sample, its bits, its windows at each depth, each `select` of the w
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM.Protocol.Verifier (eToNat)

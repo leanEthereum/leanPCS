@@ -8,8 +8,9 @@ public import Spec.VerifierCircuit.Universal.SerializePool
 /-! # The serializer of a circuit with a pool of Merkle openings
 
 `rawTokensPool` gives the tokens of `PoolEncoding.tokens` at raw words. They are the tokens of the front words
-(`rawTokensU`), then the back tokens of each opening of the pool (`rawTreeTokens`). `serializePool_raw` and
-`serializePool_honest` are `serializeU_raw` and `serializeU_honest` with the pool.
+(`rawTokensU`), then the back tokens of each opening of the pool (`rawTreeTokens`). Cells that read as `w` serialize
+the tokens of `rawTokensPool` at `w` (`serializePool_raw`), and the honest witness serializes them at the hints
+(`serializePool_honest`).
 
 An opening of a tree that the class does not have gives no token (`rawTreeTokens_inactive`). The back tokens of an
 opening of the class are the pruned opening of a tree of the value model (`rawTreeTokens_pruned`). The tree reads each
@@ -71,7 +72,8 @@ def firstLeaf (w : Spec.VerifierCircuit.Word → UInt64) (o : Universal.Merkle.O
   | none => []
 
 /-- The tree of the value model that an opening serves at raw words, with the height `height`. -/
-def openingTree (w : Spec.VerifierCircuit.Word → UInt64) (o : Universal.Merkle.OpeningCells) (height : ℕ) : HashPool.Tree :=
+def openingTree (w : Spec.VerifierCircuit.Word → UInt64) (o : Universal.Merkle.OpeningCells)
+    (height : ℕ) : HashPool.Tree :=
   ⟨o.tree.number, o.tree.root.map w, height, positionsAt w o,
     fun q => (firstLeaf w o q).take ((oneHotAt w o.rowWords).getD 0)⟩
 
@@ -84,7 +86,8 @@ def poolNodes (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word → 
   pool.units.toList.map (unitNode w)
 
 /-- The back tokens of one opening at raw words, as `PoolEncoding.treeTokens` reads them. -/
-def rawTreeTokens (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word → UInt64) (o : Universal.Merkle.OpeningCells) :
+def rawTreeTokens (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word → UInt64)
+    (o : Universal.Merkle.OpeningCells) :
     Option (List Token) := do
   if eval w o.tree.active ≠ 1 then return []
   let height ← oneHotAt w o.tree.height
@@ -105,7 +108,8 @@ def rawTreeTokens (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word 
 /-- The facts of a witness that the serializer of an active opening needs. The one-hots read `height` and `row`, the
 tree number and the height fit the level words, each position has a first entry, and the pool has a unit at each node
 of the path of each position. -/
-structure TreeReads (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word → UInt64) (o : Universal.Merkle.OpeningCells)
+structure TreeReads (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word → UInt64)
+    (o : Universal.Merkle.OpeningCells)
     (height row : ℕ) : Prop where
   active : eval w o.tree.active = 1
   heightAt : oneHotAt w o.tree.height = some height
@@ -157,13 +161,15 @@ private theorem ofLane_eq {a : UInt64} {b : K} : K.ofLane a = b ↔ a = b.lane :
   cases b; simp
 
 /-- An opening of a tree that the class does not have gives no token. -/
-theorem rawTreeTokens_inactive (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word → UInt64) (o : Universal.Merkle.OpeningCells)
+theorem rawTreeTokens_inactive (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word → UInt64)
+    (o : Universal.Merkle.OpeningCells)
     (inactive : eval w o.tree.active ≠ 1) : rawTreeTokens pool w o = some [] := by
   simp [rawTreeTokens, inactive]
 
 /-- The back tokens of an active opening are the pruned opening of its tree, with the nodes that the units of the
 pool give and the leaves of the first entries. -/
-theorem rawTreeTokens_pruned {pool : Universal.Merkle.Pool} {w : Spec.VerifierCircuit.Word → UInt64} {o : Universal.Merkle.OpeningCells}
+theorem rawTreeTokens_pruned {pool : Universal.Merkle.Pool} {w : Spec.VerifierCircuit.Word → UInt64}
+    {o : Universal.Merkle.OpeningCells}
     {height row : ℕ} (reads : TreeReads pool w o height row) :
     rawTreeTokens pool w o = some ((prunedTokens (HashPool.labels .field (poolNodes pool w) (openingTree w o height))
       (openingTree w o height).leafAt height (positionsAt w o)).map (Token.mk .back)) := by
@@ -253,7 +259,8 @@ theorem treeTokens_raw (e : PoolEncoding) (cells : Array UInt64) (w : Spec.Verif
   · simp [value q (by simp [hq])]
 
 /-- The back tokens of the pool at raw words, one list for each opening. -/
-def rawPoolTokens (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word → UInt64) : Option (List (List Token)) :=
+def rawPoolTokens (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word → UInt64) :
+    Option (List (List Token)) :=
   pool.openings.toList.mapM (rawTreeTokens pool w)
 
 /-- The tokens of a pool encoding at raw words. The tokens of `rawTokensU` come first, then the back tokens of the

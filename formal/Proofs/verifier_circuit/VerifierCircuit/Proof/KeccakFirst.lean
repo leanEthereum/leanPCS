@@ -44,7 +44,7 @@ theorem firstCells_stock (w : Word → UInt64) (h : BaseWords w) (inst out segme
   let R := fun (v : E) =>
     (⟨v,LeanVM.Protocol.Verifier.eqKernel ((inst.map (eval w)).take 4),(inst.map (eval w)).drop 4 ++ segment.map (eval
                                                                                                                    w),
-                                                                                                                       out.map (eval w)⟩ : LeanVM.Protocol.Verifier.KeccakClaim)
+      out.map (eval w)⟩ : LeanVM.Protocol.Verifier.KeccakClaim)
   apply Reads.calc (out := claimValue w) (fun vs => R (eval w cv + vs.getD (keccakSegments-1) 0 *
       eval w ov)) (eqKernel_reads w h segment)
   intro seg

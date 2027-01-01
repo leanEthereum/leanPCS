@@ -310,8 +310,7 @@ theorem Pool.close_ready {s : Builder} (p : Pool) (sizes : Sizes) (hp : PoolBoun
     exact .pure trivial
 
 /-- The leaf of a path keeps `I` and bounds its words. -/
-theorem leaf_ready {s : Builder} (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot)
-    (hr : ListBound rowWords.entries s) :
+theorem leaf_ready {s : Builder} (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) :
     StateStep I s (leaf path rowWords) (fun ws b => ∀ w ∈ ws, w < b.values.size) := by
   unfold leaf
   exact StateStep.mapList _ (P := fun w b => w < b.values.size) (fun h z => h.trans_le z)
@@ -331,8 +330,8 @@ private theorem blockStep {s : Builder} {o : OneHot} {m : List Val} (ho : OneHot
   exact .pure ⟨valBound_grow hstop (tu.trans uv), valBound_grow htop uv, hc⟩
 
 private theorem prepareStep {s : Builder} {o : OneHot} (ho : OneHotBound o s) :
-    StateStep I s (prepare o) (ScheduleBound o) := by
-  unfold prepare
+    StateStep I s (Spec.VerifierCircuit.Universal.Merkle.prepare o) (ScheduleBound o) := by
+  unfold Spec.VerifierCircuit.Universal.Merkle.prepare
   split
   · exact .pure ‹o.low = o.high›
   simp only [buildPlan, bind_assoc, pure_bind]
@@ -374,7 +373,7 @@ private theorem inputStep {s : Builder} {o : OneHot} {p : Plan} (hp : PlanBound 
   apply StateStep.of_ready
   intro hs
   have ho : OneHotBound p.o s := hp.1.symm ▸ hp.2.2.1
-  have hx := LeafSelected.word_bound (HashInputSteps.allocated hs) hr (17*i+j.val)
+  have hx := word_bound (HashInputSteps.allocated hs) hr (17*i+j.val)
   simp only [inputAt]
   split
   · exact .pure hx
@@ -386,7 +385,7 @@ private theorem inputStep {s : Builder} {o : OneHot} {p : Plan} (hp : PlanBound 
   · refine laneStep ?_ hx ?_
     · split
       · exact flag_bound ho _
-      · exact LeafSelected.getD_bound hp.2.2.2.1 _ (constant_bound _ _)
+      · exact ListBound.getD hp.2.2.2.1 _ (constant_bound _ _)
     · split
       · exact hb.2.2
       · exact flag_bound ho _
@@ -527,7 +526,7 @@ theorem opening_ready {s : Builder} (pool : Pool) (tree : Tree) (queries : List 
     have zs := z₁₅.trans zb
     dsimp only
     apply (PoolSteps.free _ _).bind; intro index c₁ _ y₁ hi
-    apply (leaf_ready _ _ (listBound_grow row (zs.trans y₁))).bind; intro ws c₂ hc₂ y₂ hws
+    apply (leaf_ready _ _).bind; intro ws c₂ hc₂ y₂ hws
     have b₂ := y₁.trans y₂
     apply (assertEqIfStep _ _ _ (valBound_grow hrep' b₂) (ofWord_bound (HashInputSteps.allocated hc₂) (hi.trans_le y₂))
       (valBound_grow hbefore.1 b₂)).bind
@@ -537,7 +536,8 @@ theorem opening_ready {s : Builder} (pool : Pool) (tree : Tree) (queries : List 
     apply (muxStep _ _ _ (valBound_grow hrep' b₄) (valBound_grow hbefore.2 b₄) hfo).bind
     intro value c₅ _ y₅ hval
     have w₅ := y₃.trans (y₄.trans y₅)
-    apply (hashPrefixStep (planned.grow (zb.trans (b₄.trans y₅))) (ws := ws) fun w n => (hws w n).trans_le w₅).bind; intro d c₆ _ y₆ hd
+    apply (hashPrefixStep (planned.grow (zb.trans (b₄.trans y₅))) (ws := ws)
+      fun w n => (hws w n).trans_le w₅).bind; intro d c₆ _ y₆ hd
     have b₆ := b₄.trans (y₅.trans y₆)
     apply (PoolSteps.add _ _ (constant_bound 1 _) (valBound_grow hrep' b₆)).bind
     intro selector c₇ _ y₇ hsel

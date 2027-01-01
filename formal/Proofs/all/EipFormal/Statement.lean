@@ -151,7 +151,7 @@ def deploymentOf (k : Parameters) (p : LeanVM.Semantics.LeanIsaProgram) (c : Spe
                                                                                                              Array
                                                                                                                  UInt64
                                                                                                                      →
-                                                                                                                         Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)) (rate : Nat) (address : Vector UInt8 20)
+    Option (Bytes × LeanVM.Protocol.Verifier.BytecodeClaim)) (rate : Nat) (address : Vector UInt8 20)
     (nonzero : address.toList.any (· != 0) = true) : Deployment where
   toProtocol := Pi1.Statement.protocolOf p k.capacity c serialize (bytecodeOf p) k.data.shape
     (Pi1.Statement.honestProve p k.capacity c (bytecodeOf p) k.data.shape)

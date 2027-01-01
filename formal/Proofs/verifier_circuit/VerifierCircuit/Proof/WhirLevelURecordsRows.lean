@@ -197,7 +197,6 @@ theorem rows_clean (merkle : OpenRecords) {s : Builder} {t : Transcript} (hs : A
     (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s) (kactive : LeafClaims.InK tree.active)
     (kheight : ∀ x ∈ tree.height.entries, LeafClaims.InK x) (hnumber : tree.number < 2 ^ 31)
     (hentries : tree.height.entries ≠ []) (hhigh : tree.height.high < 64) (hvalue64 : tree.height.value ≤ 64)
-    (hwords : 0 < rowWords.high)
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → q.constants[(0 : UInt64)]? = some 0 →
       (∀ i ∈ ws, i < q.values.size) → ws.length = rowWords.high →
       Records q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0))
@@ -212,7 +211,7 @@ theorem rows_clean (merkle : OpenRecords) {s : Builder} {t : Transcript} (hs : A
       LeafClaims.Appended { pool with nodes := r.2.nodes } r.2 tree rowWords positions positions.length b ∧
       ListBound r.1 b ∧ ZeroOffsets r.1 ∧ r.1.length = positions.length :=
     merkle.records (t := u) hs zero pool tree positions rowWords fold hq hne hroot hactive hheight hrow
-      kactive kheight hnumber hentries hhigh hvalue64 hwords hfold
+      kactive kheight hnumber hentries hhigh hvalue64 hfold
   unfold Universal.Whir.rows
   by_cases one : tree.active = .constant 1
   · rw [one, switched_one]

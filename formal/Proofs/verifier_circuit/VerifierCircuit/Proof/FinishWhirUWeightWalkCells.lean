@@ -153,10 +153,10 @@ theorem frontClaimsU_units (m : Nat) (l : Layout) (counts : Counts) (placements 
   unfold frontClaimsU
   repeat first
     | with_reducible apply WalkPost.seq | intro _ | with_reducible apply WalkPost.pureStep
-    | with_reducible apply WalkPost.forList | with_reducible apply lift_ports
+    | with_reducible apply lift_ports
     | with_reducible exact busBalanceU_units m _ _ _ _ _
     | with_reducible exact sample_calm m | with_reducible exact tableSumcheckU_units m _ _ _ _ _ _
-    | with_reducible apply powers_ports | with_reducible apply dot_ports | with_reducible apply mle_ports
+    | with_reducible apply powers_ports | with_reducible apply dot_ports
 
 /-- The Keccak phase and the ring switch keep `UnitsCalm`. -/
 theorem keccakRingU_units (m : Nat) (l : Layout) (counts : Counts) (ev : List TableEvaluations) :

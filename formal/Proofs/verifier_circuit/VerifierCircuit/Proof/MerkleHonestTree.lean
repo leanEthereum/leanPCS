@@ -7,7 +7,7 @@ import LeanPcs.Protocol.Rpm.Lanes
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -186,7 +186,7 @@ private theorem pairUp_bytes (lookup : ℕ → Digest256) : ∀ (nodes : List (�
     obtain ⟨⟨s, X0⟩, hs, h⟩ := Option.map_eq_some_iff.mp h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
     have h1 : levelSiblings lookup [i] = [digestBytes (lookup (sibling i))] := by
-      simp [levelSiblings, sibling_ne]
+      simp [levelSiblings, sibling_ne, digestBytes_eq_merkle]
     rw [List.map_singleton, h1, hl i (List.mem_map_of_mem (List.mem_singleton_self (i, d))),
       siblingIn_beside, List.reverse_singleton, List.flatten_singleton]
     exact takeDigestBack_bytes hs
@@ -219,7 +219,7 @@ private theorem pairUp_bytes (lookup : ℕ → Digest256) : ∀ (nodes : List (�
         · exact ⟨hij, le_rfl⟩
         · exact ⟨hitl k hk, (hjtl k hk).le⟩
       rw [hl k (List.mem_cons_of_mem _ hk), siblingIn_cons _ (by
-        rw [beside_eq, Merkle.beside_fst]
+        rw [beside_fst]
         intro h
         by_cases hi : i % 2 = 0
         · exact hc ⟨hi, by omega⟩
@@ -281,7 +281,7 @@ private theorem climbLevels_labelled (t : Digest256) : ∀ (height : ℕ)
     cases h
     generalize hu : pairs.map (fun p ↦ (p.1, keccak256 (digestBytes p.2.1 ++ digestBytes p.2.2)))
       = up at hcl
-    have hp := pairUp_paired nodes X hasc hpu
+    have hp := Merkle.pairUp_paired nodes X hasc (pairUp_eq_merkle _ _ ▸ hpu)
     have hup : up.map (·.1) = parentsOf (nodes.map (·.1)) := by
       rw [← hu, List.map_map]
       exact parentsOf_paired hasc hp

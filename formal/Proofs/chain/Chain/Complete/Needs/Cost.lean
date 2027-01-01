@@ -331,7 +331,7 @@ theorem checkedWith_cost (d : Deployment) (r : Reading) (root : Root) (a : Attem
   · exact trivial
   · split
     · exact trivial
-    · refine cost_bind (cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _ _)
+    · refine cost_bind (cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _)
         (by simp)) fun _ ↦ cost_pure _ _
 
 /-- Before π2's prover, at most `2^31 + Q + 2^34` calls. -/

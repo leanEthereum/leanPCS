@@ -35,7 +35,7 @@ theorem honestProve_eq {M : Type → Type} [Monad M] [LawfulMonad M] {p : LeanVM
     {cap : Capacity} {c : Circuit} {bytecode : List UInt64} {shape : Bytes}
     (hfits : ∀ (root : Root) s, Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) = some s → SetupFits s)
     (fs π : LeanVM.Semantics.KeccakState → M LeanVM.Semantics.KeccakState) (iv : Bytes) (root : Root) (i : Input) (u :
-                                                                                                                    Bytes) :
+    Bytes) :
     honestProve p cap c bytecode shape fs π iv root i u =
       proveWith c bytecode shape (generated p cap) fs π iv root i u := by
   rw [honestProve, proveWith]

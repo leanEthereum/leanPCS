@@ -178,7 +178,7 @@ private theorem groupsOfThree_zip {α : Type} : ∀ (xs ys : List α), xs.length
 private theorem pad_take (pad : Word) : ∀ a : List Word, a.length ≤ 3 →
     (#v[a.getD 0 pad, a.getD 1 pad, a.getD 2 pad] : Ext).toList.take a.length = a
   | [], _ | [_], _ | [_, _], _ | [_, _, _], _ => rfl
-  | _ :: _ :: _ :: _ :: _, h => by simp at h
+  | _ :: _ :: _ :: _ :: _, h => by simp only [List.length_cons] at h; omega
 
 private theorem readExt_words {w : Word → UInt64} {x y : Ext} (h : readExt w x = readExt w y) (k : Nat) :
     (x.toList.take k).map w = (y.toList.take k).map w := by

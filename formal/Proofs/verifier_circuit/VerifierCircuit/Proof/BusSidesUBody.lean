@@ -148,7 +148,7 @@ theorem sidesU_checked {s : Builder} (hs : Allocated s) {Inv : Placements → Bu
   have init : GridMatches w grid0 stockGrid0 := by
     simpa only [grid0, stockGrid0, List.map_const', show List.replicate 3 ({} : LeanVM.Protocol.Verifier.Form) = [{},
                                                                                                                    {},
-                                                                                                                       {}]
+      {}]
       from rfl] using emptyGrid_stock w tables.length 3
   obtain ⟨⟨m₁, v₁⟩, r₁⟩ := read₁ _ init rp fun b hb => pads b (by simp [hb])
   obtain ⟨⟨m₂, v₂⟩, r₂⟩ := read₂ _ m₁ r₁ fun b hb => pads b (by simp [hb])

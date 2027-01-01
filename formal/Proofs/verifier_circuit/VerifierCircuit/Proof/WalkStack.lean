@@ -16,7 +16,7 @@ def stockBatch (bs : List LeanVM.Protocol.Verifier.StackClaim) : VerifierProgram
   let scales := LeanVM.Protocol.Verifier.powers (← VerifierProgram.sampleChallenge) bs.length
   return (LeanVM.Protocol.Verifier.dot scales (bs.map Prod.snd), fun x => LeanVM.Protocol.Verifier.dot scales (bs.map
                                                                                                                 (fun b
-                                                                                                                      => b.1 x)))
+    => b.1 x)))
 
 def bytecodeExpose (v : Val) : Build Ext := do
   let limbs ← v.limbs
@@ -43,9 +43,11 @@ theorem bytecodeExpose_reads (w : Word → UInt64) (h : BaseWords w) (v : Val) :
     exact go _
   · rintro e _ he rfl; exact he
 
-theorem stockBatch_whir (n rate : Nat) (cs : List LeanVM.Protocol.Verifier.StackClaim) : (do let (target,basis) ←
-                                                                                              stockBatch cs;
-                                                                                                  LeanVM.Protocol.Verifier.verifyWhir n rate target basis) = LeanVM.Protocol.Verifier.verifyStackedOpening n rate cs := by
+theorem stockBatch_whir (n rate : Nat) (cs : List LeanVM.Protocol.Verifier.StackClaim) :
+    (do let (target,basis) ←
+          stockBatch cs;
+        LeanVM.Protocol.Verifier.verifyWhir n rate target basis) =
+      LeanVM.Protocol.Verifier.verifyStackedOpening n rate cs := by
   unfold stockBatch LeanVM.Protocol.Verifier.verifyStackedOpening VerifierProgram.require
   split <;> rfl
 

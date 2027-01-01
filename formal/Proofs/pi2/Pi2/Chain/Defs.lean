@@ -33,7 +33,7 @@ namespace Pi2.Chain
 open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi2.Rounds
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds LeanVM.Protocol
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi2.Rounds LeanVM.Protocol
 
 /-- **A commitment's words**: their number of variables and the words. -/
 abbrev Words : Type := (n : ℕ) × Vector K (2 ^ n)

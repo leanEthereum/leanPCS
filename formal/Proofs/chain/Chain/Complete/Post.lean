@@ -23,7 +23,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
 open LeanVM.Protocol (Digest256)
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
-  Recursion.Natural
+  Chain.Natural
 
 /-- **Every successful run of `x` ends in `P`.** -/
 def Post {α : Type} (x : ChanM Id α) (P : α → Prop) : Prop :=

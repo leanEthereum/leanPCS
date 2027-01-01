@@ -14,7 +14,8 @@ import Mathlib.Tactic.Ring
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)

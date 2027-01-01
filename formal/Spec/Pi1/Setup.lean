@@ -33,7 +33,7 @@ The Rust stops at these places.
 
 namespace Spec.Pi1
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- **Values to novel coefficients** (`Column::from_values`: `quotient::ntt::coefficients_from(values, novel, 0)`, the
 additive transform `domain::coefficients` at offset `0`, `Spec.Membership.coefficients`) of a column of `2^m` values at

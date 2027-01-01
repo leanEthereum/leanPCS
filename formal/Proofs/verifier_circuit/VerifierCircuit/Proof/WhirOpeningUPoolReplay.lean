@@ -20,7 +20,8 @@ serializer writes the stock bytes of each tree (`HashPool.prunedBytes_read`), wh
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -230,7 +231,8 @@ theorem verifyWhir_forwardU (levels : LevelsAndLastForward) {s : Builder} {t : T
     by_cases act : i < c.folds.length
     · obtain ⟨number, ptrees, fits⟩ := lo.active act
       simp only [act, ↓reduceIte]
-      refine rawTreeTokens_pruned ⟨fits.active, fits.heightAt, fits.rowAt, fits.number, fits.deep, fits.firsts, fits.committed,
+      refine rawTreeTokens_pruned ⟨fits.active, fits.heightAt, fits.rowAt, fits.number, fits.deep, fits.firsts,
+        fits.committed,
         fun q hq d hd => ⟨HashPool.honestNode .field i (classHeight c i) (node i) (classHeight c i - 1 - d)
           (q / 2 ^ (classHeight c i - d)), ?_, ?_⟩⟩
       · rw [nodes]

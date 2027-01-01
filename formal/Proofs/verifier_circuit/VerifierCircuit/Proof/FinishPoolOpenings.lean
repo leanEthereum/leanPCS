@@ -36,7 +36,7 @@ theorem paths_same {sorted : List Nat} {height row : Nat} {x y : Transcript} {s 
     t = s ∧ SameTranscript x y ∧ SameLeaves ps := by
   simp only [readPaths, StateT.run_bind, StateT.run_get, pure_bind] at run
   split at run
-  · cases run; exact ⟨rfl, ⟨rfl, rfl⟩, leaf, by simp⟩
+  · cases run; exact ⟨rfl, ⟨rfl, rfl⟩, row, by simp⟩
   · obtain ⟨-, leaves⟩ := read_shape sorted height row _ _ _ _ _ run
     exact ⟨readPaths_builder run, readPaths_transcript run, _, leaves⟩
 
@@ -69,7 +69,7 @@ width. -/
 theorem open_topology {p q : Pool} (same : SamePool p q) {a b : Tree}
     (tree : { a with height := Erase.oneHot a.height } = { b with height := Erase.oneHot b.height })
     (positions : List Val) {r r' : OneHot} (rowWords : Erase.oneHot r = Erase.oneHot r')
-    {fold : List Word → Build Val} (fixed : ∀ ws, FixedBuild (fold ws)) (width : OneWidth fold) :
+    {fold : List Word → Build Val} (fixed : ∀ ws, FixedBuild (fold ws)) (_width : OneWidth fold) :
     WalkPair («open» p a positions r fold) («open» q b positions r' fold)
       fun x y => x.1 = y.1 ∧ SamePool x.2 y.2 := by
   have sameRow : SameOneHot r r' := by

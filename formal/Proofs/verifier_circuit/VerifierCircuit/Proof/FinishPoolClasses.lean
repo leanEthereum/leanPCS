@@ -211,20 +211,6 @@ private theorem digest_bound {s : Builder} (hs : ForestReady s) (d : Digest256) 
   Classes.action hs (ClassAction.quiet (keepPorts_vec _ KeepsPorts.free) (Pins.Quietly.vector _
     Pins.Word.free_quiet)) fun run => fun j hj => (free_vector_sources hs run j hj).bound
 
-private theorem constant_cached {s t : Builder} {k : UInt64} {j : Word} (run : (Word.constant k).run s = some (j,t)) :
-    t.constants[k]? = some j := by
-  cases h : s.constants[k]? with
-  | some i => simp [Word.constant,h] at run; obtain ⟨rfl,rfl⟩ := run; exact h
-  | none => simp [Word.constant,h,Word.free] at run; obtain ⟨rfl,rfl⟩ := run; simp
-
-private theorem constant_classes {s : Builder} (hs : ForestReady s) (k : UInt64) :
-    Classes s (Word.constant k) (fun j b => j < b.values.size ∧ CoveredClass b j) :=
-  Classes.action hs (ClassAction.quiet (KeepsPorts.constant k) (Pins.Word.constant_quiet k)) fun run => by
-    have hb := (((show KeepsPorts _ from KeepsPorts.constant k).eq run).forest hs).allocated
-    have cache := constant_cached run
-    have bound := hb.size ▸ (hb.pin _ _ cache).1
-    exact ⟨(hb.pin _ _ cache).1,bound,_,bound,.inr ⟨k,cache⟩,rfl⟩
-
 private theorem children_words (cs : Vector (Vector Word 4) 2) :
     ∀ d ∈ cs.toList, ∀ i ∈ d.toList, i ∈ cs[0].toList ++ cs[1].toList := by
   intro d hd i hi
@@ -298,12 +284,6 @@ theorem rawLeaf_classes {s : Builder} (hs : ForestReady s) (path : LeanVM.Protoc
   intro row t run
   obtain ⟨g,k,hr⟩ := alloc.run run
   exact ⟨g, k, (LeafSelected.rawLeaf_length path o).run run, hr⟩
-
-theorem leaf_classes {s : Builder} (hs : ForestReady s) (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot)
-    : Classes s (leaf path rowWords) (fun row b => ∀ j ∈ row,
-      j < b.values.size ∧ (CoveredClass b j ∨ DescriptorClass b j ∧ SourceWord b j)) :=
-  (rawLeaf_classes hs path rowWords).post fun _ _ _ _ hr j hj =>
-    ⟨(hr.2 j hj).1, .inr (hr.2 j hj).2⟩
 
 private theorem fromLimbs_limbs (x : Ext) : (Val.fromLimbs x).limbs = pure x := by simp [Val.limbs,Val.fromLimbs]
 

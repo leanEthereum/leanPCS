@@ -16,7 +16,8 @@ is zero, its stock program does nothing, its step records from the empty proof, 
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 

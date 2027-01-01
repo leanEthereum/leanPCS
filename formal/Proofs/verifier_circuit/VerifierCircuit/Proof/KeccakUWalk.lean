@@ -15,7 +15,8 @@ point without them. The switched sumcheck enters through `SwitchedExtract`. -/
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal (switchedSumcheck)

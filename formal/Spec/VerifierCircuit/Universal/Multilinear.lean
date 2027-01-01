@@ -176,9 +176,9 @@ def greater (a b : Source) : StateT Order Build Val := do
   modify fun order => { order with compared := order.compared.insert (a, b) greater }
   return greater
 
-/-- Lays blocks of `2^kappa` words end to end, largest first, ties by index, as `LeanVM.Protocol.Verifier.stackOffsets`. A run of one
-kappa is a group. Group `h` lies before group `g` when its kappa is larger, or equal and `h < g`, so `x^offset(g)` is
-the product of `x^(n_h 2^kappa_h)` over those groups. -/
+/-- Lays blocks of `2^kappa` words end to end, largest first, ties by index, as `LeanVM.Protocol.Verifier.stackOffsets`.
+A run of one kappa is a group. Group `h` lies before group `g` when its kappa is larger, or equal and `h < g`, so
+`x^offset(g)` is the product of `x^(n_h 2^kappa_h)` over those groups. -/
 def layOut (kappas : List Source) : StateT Order Build (List Block × Total) := do
   let table := (← get).kappas
   let sizes ← liftM (kappas.mapM fun kappa => (·.oneHot) <$> table[kappa]?)

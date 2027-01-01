@@ -24,7 +24,8 @@ namespace Spec.Pi1
 open LeanVM.Parameters Spec.Scalar.Channel
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec.Pi1 (Channel cantorBasis successorsTake one square sumMap)
+open Spec.Scalar (Channel one square sumMap)
+open Spec.Cantor (cantorBasis successorsTake)
 
 /-- The Cantor basis `β_0 … β_35` that `tag` sums (`quotient::domain::beta_ext`). -/
 def tagBasis : Array K := cantorBasis 36

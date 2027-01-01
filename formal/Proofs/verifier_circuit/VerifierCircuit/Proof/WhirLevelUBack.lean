@@ -13,7 +13,8 @@ reads nothing where it reads zero (`switched_back`), and a present walk lemma of
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -79,7 +80,8 @@ as the start's, and units over no front word. -/
 theorem BackRunU.query {w : Word → UInt64} {t u : Transcript} {roots : Roots} {i : Nat} {xs : List Nat}
     {root : Digest256} {h width : Nat} (hr : roots[i]? = some (root, h, width)) {back : Bytes}
     {leaves : List (List K)}
-    (ho : ∀ rest, ∃ openings : List Compile.Opening, Id.run (openWith (m := Id) keccakF1600 root h width xs
+    (ho : ∀ rest, ∃ openings : List LeanVM.Protocol.Compile.Opening,
+      Id.run (openWith (m := Id) keccakF1600 root h width xs
       (rest ++ back)) = some (openings, rest) ∧ openings.map (·.leaf) = leaves)
     (front : u.front = t.front)
     (units : ∃ us, u.units.toList = t.units.toList ++ us ∧ ∀ x ∈ us, t.front.size ≤ x.1 ∧ x.2.1 ≤ t.front.size)

@@ -58,7 +58,7 @@ theorem columnKappaSources_length (L : Nat) : (columnKappaSources L).length < 2 
 /-- The bus blocks are fewer than the order of `x`. A table has at most one count block for each column. -/
 theorem blockKappaSources_length (L : Nat) : (blockKappaSources L).length < 2 ^ 64 - 1 := by
   have le : ∀ ts : List LeanVM.Protocol.Verifier.Table, (ts.map fun t => t.countColumns.length).sum ≤ (ts.map
-                                                                                                        LeanVM.Protocol.Verifier.Table.width).sum := by
+      LeanVM.Protocol.Verifier.Table.width).sum := by
     intro ts
     induction ts with
     | nil => simp
@@ -69,7 +69,8 @@ theorem blockKappaSources_length (L : Nat) : (blockKappaSources L).length < 2 ^ 
       exact Nat.le_trans (List.length_filter_le _ _) (by simp)
   have sums : (LeanVM.Protocol.Verifier.tables.map fun t => t.flushes.push.length).sum +
                                                              (LeanVM.Protocol.Verifier.tables.map fun t =>
-                                                                                                       t.flushes.pull.length).sum + (LeanVM.Protocol.Verifier.tables.map LeanVM.Protocol.Verifier.Table.width).sum < 2 ^ 63 := by decide +kernel
+      t.flushes.pull.length).sum +
+      (LeanVM.Protocol.Verifier.tables.map LeanVM.Protocol.Verifier.Table.width).sum < 2 ^ 63 := by decide +kernel
   have := le LeanVM.Protocol.Verifier.tables
   simp only [blockKappaSources,List.length_append,List.length_cons,List.length_nil,List.length_flatMap,
     List.length_replicate]

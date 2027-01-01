@@ -60,7 +60,7 @@ private theorem pad_at {ws xs : List Word} {s t : Builder}
 
 private theorem input_at (xs : List Word) (n : Nat) (p : Fin 17) {i : Word}
     (h : xs[17*n+p.val]? = some i) : (input xs n)[p] = i := by
-  simp [input, List.getD_eq_getElem?_getD, List.getElem?_take, p.isLt, List.getElem?_drop, h]
+  simp [input, List.getD_eq_getElem?_getD, List.getElem?_drop, h]
 
 private def rowLanes (input : Vector Word 17) : Lanes := Vector.ofFn fun j => if h : j.val < 17 then input[j.val] else 0
 
@@ -85,7 +85,7 @@ theorem absorb_dep {prev : Option Lanes} {v : Vector Word 17} {s t : Builder} {o
     rw [Merkle.absorbBlock, StateT.run_bind] at run
     obtain ⟨⟨a,b⟩,mix,perm⟩ := Option.bind_eq_some_iff.mp run
     have growth := (show KeepsPorts _ from keepPorts_keccak a).eq perm
-    have reached := Merkle.mix_block_reaches (lanes:=xs) (input:=v) mix growth (total.forest hs)
+    have reached := MerkleBlock.mix_block_reaches (lanes:=xs) (input:=v) mix growth (total.forest hs)
       (fun j hj => .covered (total.covered (old xs rfl j hj)))
       (fun j hj => .covered (keccak_covered perm j (List.mem_append_left _ hj)))
     exact ⟨fun j => reached _ (by simp),fun j hj => keccak_covered perm j (List.mem_append_right _ hj)⟩
@@ -125,8 +125,8 @@ theorem merkle_hash_prefix_covered (ws : List Word) {s t : Builder} {d : Digest}
 /-- Every word of a short Merkle row or digest pair survives the permutation call, including folded calls. -/
 theorem merkle_short_hash_covered {ws : List Word} (small : ws.length < 17) {s t : Builder} {d : Digest}
     (run : (Merkle.hash ws).run s = some (d,t)) : ∀ i ∈ ws ++ d.toList, CoveredWord t i := by
-  have prefix := merkle_hash_prefix_covered ws run
-  rw [List.take_of_length_le small.le] at prefix
+  have first := merkle_hash_prefix_covered ws run
+  rw [List.take_of_length_le small.le] at first
   rw [by_round, StateT.run_bind] at run
   obtain ⟨⟨xs,b⟩,_,tail⟩ := Option.bind_eq_some_iff.mp run
   simp only [Nat.div_eq_of_lt small, List.range'_succ, List.forIn_cons, hashRound, Merkle.absorbBlock,
@@ -136,7 +136,7 @@ theorem merkle_short_hash_covered {ws : List Word} (small : ws.length < 17) {s t
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj done)
   intro i hi
   rcases List.mem_append.mp hi with word | out
-  · exact prefix i word
+  · exact first i word
   · apply keccak_covered perm
     apply List.mem_append_right
     change i ∈ [full[0],full[1],full[2],full[3]] at out
@@ -290,6 +290,7 @@ theorem absorbBlock_ready {s : Builder} {v : Vector Word 17} {prev : Option Lane
   unfold Merkle.absorbBlock
   cases prev with
   | none =>
+    dsimp only
     rw [pure_bind]
     exact steps.permutation (rowLanes_ready hs hv)
   | some l =>
@@ -331,7 +332,7 @@ theorem merkle_hash_inputs (ws : List Word) {s : Builder} (words : ∀ j ∈ ws,
   apply (loop _ none bounds (by simp)).bind
   intro opt b _ _ atEnd
   cases opt with
-  | none => constructor; intro _ _ _ r; simp [hashResult,Option.failure_eq_none] at r
+  | none => constructor; intro _ _ _ r; simp [hashResult] at r
   | some lanes =>
     apply StateStep.pure
     intro i hi

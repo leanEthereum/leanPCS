@@ -14,8 +14,8 @@ import Batteries.Control.Lemmas
 # The circuit of one opening of the hash pool, read entry by entry
 
 A run of `Universal.Merkle.opening` that holds reads as `EntryReads` (`opening_reads`). The loop over the entries keeps
-the bounds `EntriesBound` and the reading `EntriesRead`. One entry (`entry_checked`) allocates the raw leaf in lane order
-(`leaf_checked`) and its record as `recordOf` of its claim (`record_checked`). Its repeat bit
+the bounds `EntriesBound` and the reading `EntriesRead`. One entry (`entry_checked`) allocates the raw leaf in lane
+order (`leaf_checked`) and its record as `recordOf` of its claim (`record_checked`). Its repeat bit
 selects the index and the value of the entry before it.
 -/
 
@@ -316,7 +316,8 @@ private theorem entry_checked {s : Builder} (hs : Allocated s) {pool p : Univers
       rw [ofWord_eval w base.zero]
       simp only [EntryValue.ofCells, K.ofBits, UInt64.ofNat_toNat]
       rfl
-    have hdigest : d.map w = keccak256 (((EntryValue.ofCells w (index, row, rep)).leaf.take rowN).flatMap K.toBytes) := by
+    have hdigest : d.map w =
+        keccak256 (((EntryValue.ofCells w (index, row, rep)).leaf.take rowN).flatMap K.toBytes) := by
       rw [ed rowN erow, EntryValue.ofCells, ← List.map_take, ← List.map_take, List.flatMap_map, List.flatMap_map]
       rfl
     rw [eg]
@@ -463,7 +464,8 @@ theorem opening_reads {s : Builder} (hs : Allocated s) (pool : Universal.Merkle.
   refine Checked.pure hs₁₀ ⟨⟨⟨gs, hgs, by rw [hgl, hzip], fun g hg => (hgb g hg).grow t₅₁₀⟩,
       ⟨rec, by rw [← htakes], hrec.grow (ss₉.trans ss₁₀)⟩, hnodes, hunits,
       ⟨cells, by rw [← hopen], hcl, fun c hc => ?_⟩⟩, hvb, hvq⟩
-    fun w base hmap hperm hrecP hlvP _ hread hplan ⟨ids', hids', hbits⟩ hleafP hselP _ active height row hact hh hr => ?_
+    fun w base hmap hperm hrecP hlvP _ hread hplan ⟨ids', hids', hbits⟩
+      hleafP hselP _ active height row hact hh hr => ?_
   · obtain ⟨h₁, h₂, h₃⟩ := hB.cells.2 c hc
     exact ⟨Nat.lt_of_lt_of_le h₁ t₅₁₀, fun i hi => Nat.lt_of_lt_of_le (h₂ i hi) t₅₁₀, valBound_grow h₃ t₅₁₀⟩
   have hbits' : ∀ r ∈ Val.constant 0 :: ids.map Val.ofWord, eval w r = 0 ∨ eval w r = 1 :=
@@ -478,7 +480,8 @@ theorem opening_reads {s : Builder} (hs : Allocated s) (pool : Universal.Merkle.
     rfl
   have hread' := hread _ row hlevel (hplan row hr) hbits'
   refine ⟨_, ⟨cells, by rw [← hopen], rfl⟩, hread'.first, hread'.repeats,
-    hread'.gives, ?_, hr.1, ⟨hr.high, le_rfl⟩, hread'.shape, ?_, ⟨hvq, by rw [List.length_map, hcl, hlen]⟩, hn, hdeep height hin⟩
+    hread'.gives, ?_, hr.1, ⟨hr.high, le_rfl⟩, hread'.shape, ?_, ⟨hvq, by rw [List.length_map, hcl, hlen]⟩,
+    hn, hdeep height hin⟩
   · show (p.takes.push rec).toList.map (valPair w) = _
     rw [htakes, Array.toList_push, List.map_append, List.map_singleton, hrecP]
     have hlvc : (eval w lv).c0 = if active then HashPool.Encoding.field.level tree.number 0 else 0 := by

@@ -16,7 +16,8 @@ against a claim that combines the values holds (`children_padding`).
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 
@@ -186,7 +187,7 @@ theorem children_padding {s : Builder} {t : Transcript} (hs : Allocated s) (ht :
   have check : eval (hints b₄) claim = eval (hints b₄) p := by
     have hw : Agrees (hints b₄) b₄ := fun _ _ => rfl
     have rowsMap : [x₀, x₁, x₂].map (fun row => LeanVM.Protocol.Verifier.prodE (row.map (eval (hints b₄)))) = ([x₀, x₁,
-                                                                                                                 x₂].map (List.map (eval (hints b₄)))).map LeanVM.Protocol.Verifier.prodE := by simp
+        x₂].map (List.map (eval (hints b₄)))).map LeanVM.Protocol.Verifier.prodE := by simp
     rw [ep _ hw, eps _ (a₄ _ hw), rowsMap, padded _ (a₃ _ (a₄ _ hw)), eval_agrees hr (back _ hw),
       eval_agrees hc (back _ hw), named]
     simp [prodE_padded _ _ Nat.one_le_two_pow]

@@ -143,13 +143,13 @@ theorem levelU_ready {merkle : Openings} {bound : merkle.Pool → Builder → Pr
     have hlam := valBound_grow hlam zw
     have z₁₀ := z₁₀.trans zw
     have zs := zs.trans z₁₀
-    extract_lets fold tree
+    extract_lets combine fold tree
     refine ReadyWalk.bind (rowsU_ready h _ pool tree positions rowWords fold (h.grow hp zs) (hs.root.grow zs)
       (hh.grow zs) (valBound_grow ha zs) (listBound_grow hpos (z₈.trans (z₉.trans z₁₀))) (hrw.grow (z₉.trans z₁₀))
       ?fold) ?opened
     case fold =>
       intro ws c zc hws
-      unfold fold
+      unfold fold combine
       have heq := listBound_grow hw zc
       split
       · exact (StateStep.pure (P := ListBound) fun v m => by
@@ -177,7 +177,8 @@ theorem levelU_ready {merkle : Openings} {bound : merkle.Pool → Builder → Pr
     apply (ReadyWalk.liftBuild (coordinates_ready _ (listBound_grow hpos (z₈.trans (z₉.trans (z₁₀.trans z₁₁)))))).bind
     intro normalized u b₁₂ z₁₂ hnorm
     extract_lets jp
-    have hjp (c : Val) (gs : List Spec.VerifierCircuit.Whir.Glued) (v : Transcript) (d : Builder) (zd : b₁₂.values.size ≤ d.values.size)
+    have hjp (c : Val) (gs : List Spec.VerifierCircuit.Whir.Glued) (v : Transcript) (d : Builder)
+        (zd : b₁₂.values.size ≤ d.values.size)
         (hc' : ValBound c d) (hg' : ∀ g ∈ gs, ValBound g.lam d ∧ ListBound g.ood d ∧ (∀ x ∈ g.what, ListBound x d) ∧
           ListBound g.weights d) :
         ReadyWalk d v (jp () c gs) (fun r b => FoldBoundU r.1 b ∧ bound r.2 b) := by

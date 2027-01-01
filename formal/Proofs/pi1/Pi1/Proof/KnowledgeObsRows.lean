@@ -20,7 +20,7 @@ namespace Pi1.Proof.Knowledge
 open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Pi1.Proof.FiatShamir
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec.Pi1 (ChannelM)
+open Spec.Transcript (ChannelM)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

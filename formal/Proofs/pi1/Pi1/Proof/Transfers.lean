@@ -5,9 +5,9 @@ public import Pi1.Proof.HonestSpecWeights
 public import Pi1.Proof.KnowledgePure
 
 /-!
-# Compatibility within the original table capacity
+# Compatibility with the layout without nested packs
 
-The cutoff is local to the selected log. Below it each table has one view.
+At the selected log, each table has one view outside the range that uses nested packs.
 The comparison uses the equations on ordinary packs and the same physical columns.
 -/
 
@@ -29,7 +29,7 @@ def oldPacks (n : ℕ) : Packs :=
 def oldRoom (n : ℕ) : ℕ := 5 <<< ((oldPacks n).log - 3)
 def extraRoom (n : ℕ) : ℕ := 1 <<< ((oldPacks n).log - 7)
 
-/-- A count outside the four changed bands (or a log below the vector cutoff). -/
+/-- A call count for which the layout rule selects no nested packs. -/
 def Unchanged (n : ℕ) : Prop :=
   (oldPacks n).log < 7 ∨ required n ≤ oldRoom n ∨ oldRoom n + extraRoom n < required n
 
@@ -50,7 +50,7 @@ private theorem forCalls_form (n : ℕ) :
       ⟨l + 1, true, decide (m - 2 ^ l > 2 ^ l / 4)⟩ else ⟨l + 1, false, false⟩
   change s = selected m s.log
   unfold s
-  split_ifs with hzero hfit
+  split
   · by_cases hl : 7 ≤ l
     · have hmain : 2 ^ l ≤ max m 16 := (Nat.le_log2 (show max m 16 ≠ 0 by omega)).mp le_rfl
       have hpow : 2 ^ l = 2 ^ (l - 7) * 128 := by
@@ -62,22 +62,16 @@ private theorem forCalls_form (n : ℕ) :
         omega
       simp [selected, Nat.shiftLeft_eq, hsmall]
     · simp [selected, hl]
-  · have hl := hfit.1
-    have hp : 2 ^ l = 2 ^ (l + 1 - 7) * 64 := by
-      rw [show (64 : ℕ) = 2 ^ 6 by decide, ← pow_add, show l + 1 - 7 + 6 = l by omega]
-    have hq : 2 ^ (l + 1 - 3) = 2 ^ (l + 1 - 7) * 16 := by
-      rw [show (16 : ℕ) = 2 ^ 4 by decide, ← pow_add, show l + 1 - 7 + 4 = l + 1 - 3 by omega]
-    have hroom : m ≤ 5 * 2 ^ (l + 1 - 3) + 2 ^ (l + 1 - 7) := by omega
-    have he : (m - 2 ^ l > 2 ^ l / 4) ↔ m > 5 * 2 ^ (l + 1 - 3) := by omega
-    simp [selected, Nat.shiftLeft_eq, show 7 ≤ l + 1 by omega, hroom, he]
   · by_cases hl : 6 ≤ l
-    · have hp : 2 ^ l = 2 ^ (l + 1 - 7) * 64 := by
-        rw [show (64 : ℕ) = 2 ^ 6 by decide, ← pow_add, show l + 1 - 7 + 6 = l by omega]
-      have hq : 2 ^ (l + 1 - 3) = 2 ^ (l + 1 - 7) * 16 := by
-        rw [show (16 : ℕ) = 2 ^ 4 by decide, ← pow_add, show l + 1 - 7 + 4 = l + 1 - 3 by omega]
-      have hroom : ¬m ≤ 5 * 2 ^ (l + 1 - 3) + 2 ^ (l + 1 - 7) := by omega
-      simp [selected, Nat.shiftLeft_eq, hroom]
-    · simp [selected, show ¬7 ≤ l + 1 by omega]
+    case neg => simp [selected, hl, show ¬7 ≤ l + 1 by omega]
+    have hp : 2 ^ l = 2 ^ (l - 6) * 64 := by
+      rw [show (64 : ℕ) = 2 ^ 6 by decide, ← pow_add, show l - 6 + 6 = l by omega]
+    have hq : 2 ^ (l - 2) = 2 ^ (l - 6) * 16 := by
+      rw [show (16 : ℕ) = 2 ^ 4 by decide, ← pow_add, show l - 6 + 4 = l - 2 by omega]
+    have hroom : (m - 2 ^ l ≤ 2 ^ l / 4 + 2 ^ l / 64) ↔ m ≤ 5 * 2 ^ (l - 2) + 2 ^ (l - 6) := by omega
+    have he : (m - 2 ^ l > 2 ^ l / 4) ↔ m > 5 * 2 ^ (l - 2) := by omega
+    simp only [show l ≥ 6 from hl, true_and, hroom, he]
+    split <;> rename_i hfit <;> simp [selected, Nat.shiftLeft_eq, show 7 ≤ l + 1 by omega, hfit]
 
 theorem forCalls_unchanged {n : ℕ} (h : Unchanged n) :
     Packs.forCalls n = oldPacks n := by

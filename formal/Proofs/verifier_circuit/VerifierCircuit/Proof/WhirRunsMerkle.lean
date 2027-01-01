@@ -11,7 +11,8 @@ import LeanPcs.Protocol.OpenWithHash
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanPcs.Protocol.Compile
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -186,7 +187,7 @@ theorem readLeaves_some (width : ℕ) : ∀ (qs : List ℕ) (acc : List (ℕ × 
     8 * width * qs.length ≤ bytes.length → (readLeaves width qs acc bytes).isSome
   | [], _, _, _ => rfl
   | q :: qs, acc, bytes, h => by
-    obtain ⟨⟨ws, rest⟩, hw⟩ := Option.isSome_iff_exists.mp (takeRowBack_some (n := row) (bytes := bytes)
+    obtain ⟨⟨ws, rest⟩, hw⟩ := Option.isSome_iff_exists.mp (takeRowBack_some (n := width) (bytes := bytes)
       (by simp [Nat.mul_succ] at h; omega))
     obtain ⟨-, pre, hl, rfl, -⟩ := takeRowBack_eq_some hw
     unfold readLeaves
@@ -241,7 +242,7 @@ theorem climbLevels_some : ∀ (height : ℕ) (nodes : List (ℕ × Digest256)) 
     rw [siblingBytes, List.length_map] at h
     obtain ⟨⟨pairs, rest⟩, hp, hr⟩ := Option.map_eq_some_iff.mp (pairUp_some nodes bytes (by omega))
     obtain ⟨hidx, -⟩ := pairUp_reads nodes bytes hasc hp
-    have hasc' := (pairUp_paired nodes bytes hasc hp).ascending
+    have hasc' := (Merkle.pairUp_paired nodes bytes hasc (pairUp_eq_merkle _ _ ▸ hp)).ascending
     dsimp only at hr
     rw [climbLevels, hp]
     dsimp only [bind]
@@ -265,10 +266,10 @@ theorem readPaths_runs (sorted : List Nat) (height leaf : Nat) (hsorted : sorted
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
     Nat.add_sub_cancel, Nat.div_one, List.forIn_pure_yield_eq_foldl, pure_bind]
   rw [foldl_siblingBytes, List.length_range']
-  generalize hread : t.cursor.read .back (8 * row * sorted.eraseDups.length +
+  generalize hread : t.cursor.read .back (8 * leaf * sorted.eraseDups.length +
     siblingBytes height sorted.eraseDups) = r
   obtain ⟨bytes, c⟩ := r
-  have hlen : bytes.length = 8 * row * sorted.eraseDups.length + siblingBytes height sorted.eraseDups := by
+  have hlen : bytes.length = 8 * leaf * sorted.eraseDups.length + siblingBytes height sorted.eraseDups := by
     unfold Cursor.read at hread
     split at hread
     · next tok rest h =>
@@ -276,7 +277,7 @@ theorem readPaths_runs (sorted : List Nat) (height leaf : Nat) (hsorted : sorted
       exact (takeBytesBack_eq_some h).1
     · cases hread
       simp
-  have hrd : (Transcript.read .back (8 * row * sorted.eraseDups.length +
+  have hrd : (Transcript.read .back (8 * leaf * sorted.eraseDups.length +
       siblingBytes height sorted.eraseDups)).run t = pure (bytes, { t with cursor := c }) := by
     simp [Transcript.read, hread]
   obtain ⟨⟨leaves, mid⟩, hl⟩ := Option.isSome_iff_exists.mp

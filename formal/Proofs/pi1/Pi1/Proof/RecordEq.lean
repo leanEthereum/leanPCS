@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from `Pi1/Graph/Main.lean` and
--- `Pi1/Hazard/Main.lean` of `formal/Proofs/pi1` at `9c933c59a`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Proof.RecordVerify
@@ -26,7 +25,7 @@ the layout's root has 40 bytes, which a setup of a commitment's root has (`fixed
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1
+open Spec Spec.Scalar Spec.Transcript LeanVM.Parameters Spec.Record Spec.Pi1
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 
@@ -148,9 +147,10 @@ theorem claimBytes_eq (c : Claim E) : Pi1.Statement.claimBytes c =
     [1, c.point.length.toUInt8] ++ rootBytes c.root.1 c.root.2 ++ c.point.flatMap scalarBytes ++
       scalarBytes c.value := by
   have hf : Spec.LeanPcs.elementBytes = scalarBytes := funext PcsUse.ChainBytes.elementBytes_eq_scalarBytes
-  unfold Pi1.Statement.claimBytes Spec.LeanPcs.claimBytes Spec.LeanPcs.Commitment.bytes
+  unfold Pi1.Statement.claimBytes Spec.LeanPcs.claimBytes LeanPcs.Claim.encode
   rw [Base.Evm.digestBytes_digestOfBytes (length_rootBytes _ _), hf]
-  simp only [List.append_assoc]
+  simp only [Vector.toList_mk, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
+    List.append_nil, List.append_assoc]
   rfl
 
 theorem claimOfWords_eq (r0 r1 : Bytes) (pts : List Bytes) (v : Bytes) :

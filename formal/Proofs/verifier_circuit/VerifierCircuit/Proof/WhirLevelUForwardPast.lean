@@ -16,7 +16,8 @@ namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit.Universal.Whir (levelWeights)
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -222,7 +223,7 @@ theorem levelTail_past (merkle : OpenForward) {s : Builder} {t : Transcript} {q 
     (fun w ws => LeanVM.Protocol.Verifier.dot (h.eq.map (eval w)) (rowLanes k ws)) sync.allocated zero rfl
     head.positions.1 ne hb.root cells.1 cells.2.2.2.1 (fun x hx => by
       obtain rfl := List.mem_singleton.mp hx
-      exact constant_bound _ _) kact kh fits entries (by simp [OneHot.high]) (by simp [OneHot.high]) number
+      exact constant_bound _ _) kact kh fits entries (by simp [OneHot.high]) number
     heightValue le_rfl height ⟨_, single_reads _ _⟩ act positions (by simpa [OneHot.high] using fold)
   have agrees (w : Word → UInt64) (hw : Agrees w b) : Agrees w s := fun j hj => (hw j (by omega)).trans (kept j hj)
   have off : ¬ eval (hints s) slot.active = 1 := by rw [act]; exact zero_ne_one

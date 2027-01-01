@@ -26,14 +26,14 @@ open Spec.VerifierCircuit.Universal (Counts Placements Bus.masked)
 placements at a builder. The selectors of a side are the eq weights of its places at the point. They record for any
 hints where the places and the windows fit the point, and `Inv` states this fit. The places have the coordinates of the
 bus depth, so the point has `n` coordinates. `busSelectors` takes the cube of a side from a list of three, so
-`side < 3`. The push and the pull side have three framework selectors and the count side has none, because a dot
+`side < 3`. The push and the pull side have four framework selectors and the count side has none, because a dot
 product takes them with the known forms of the side. The sides run in turn and add cells between them, so `Inv` holds
 for the next placements and at a larger builder. -/
 structure SelectorRecords (Inv : Placements → Builder → Prop) (n : Nat) : Prop where
   run : ∀ {s : Builder} {placements : Placements} (side : Nat) (point : List Val), side < 3 → Allocated s →
     Inv placements s → ListBound point s → point.length = n →
     Records s ((Placements.busSelectors side point).run placements) (fun r b =>
-      ListBound r.1[0] b ∧ ListBound r.1[1] b ∧ r.1[0].length = (if side = 2 then 0 else 3) ∧ Inv r.2 b)
+      ListBound r.1[0] b ∧ ListBound r.1[1] b ∧ r.1[0].length = (if side = 2 then 0 else 4) ∧ Inv r.2 b)
   grow : ∀ {placements : Placements} {s b : Builder}, Inv placements s → s.values.size ≤ b.values.size →
     Inv placements b
 
@@ -72,7 +72,7 @@ framework selectors with the known forms. -/
 theorem sideU_records {Inv : Placements → Builder → Prop} {n : Nat} (selectors : SelectorRecords Inv n) {s : Builder}
     (hs : Allocated s) (fs : FormGrid) (side : Nat) (blocks : List BusBlock) (knownForms ws : List Val) (shift : Val)
     (point pads : List Val) (tree : Val) (placements : Placements) (hside : side < 3) (hinv : Inv placements s)
-    (hg : GridBound fs s) (hk : ListBound knownForms s) (count : knownForms.length = if side = 2 then 0 else 3)
+    (hg : GridBound fs s) (hk : ListBound knownForms s) (count : knownForms.length = if side = 2 then 0 else 4)
     (hw : ListBound ws s) (hb : ValBound shift s) (hp : ListBound point s) (len : point.length = n)
     (ha : ListBound pads s) (hv : ValBound tree s) :
     Records s (sideU fs side blocks knownForms ws shift point pads tree placements) (fun r b =>
@@ -89,7 +89,7 @@ theorem sidesU_records {Inv : Placements → Builder → Prop} {n : Nat} (select
     {s : Builder} (hs : Allocated s) (l : Layout) (placements : Placements) (point pads ws : List Val) (beta : Val)
     (trees push pull : List Val) (hinv : Inv placements s) (hp : ListBound point s) (len : point.length = n)
     (ha : ListBound pads s) (hw : ListBound ws s) (hb : ValBound beta s) (ht : ListBound trees s)
-    (hpush : ListBound push s) (hpull : ListBound pull s) (np : push.length = 3) (nq : pull.length = 3) :
+    (hpush : ListBound push s) (hpull : ListBound pull s) (np : push.length = 4) (nq : pull.length = 4) :
     Records s (sidesU l placements point pads ws beta trees push pull) (fun r b => GridBound r.1 b ∧
       ListBound r.2 b ∧ r.1.toList.map Array.size = List.replicate tables.length 3 ∧ r.2.length = 3) := by
   have init : GridBound grid0 s := by simp [GridBound, FormRowBound, FormBound, grid0]

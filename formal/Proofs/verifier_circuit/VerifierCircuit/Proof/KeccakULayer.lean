@@ -15,7 +15,8 @@ segment coordinates at the largest height, and the present rest (`layerTailU`). 
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal (switchedSumcheck)
@@ -153,9 +154,8 @@ theorem layerHeadU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
   intro _ x f hf ef hx _
   apply (challenge_at hf hx w base _).plainBind
   intro ch z g hg fg hz hch
-  apply CheckedAt.letValue (fun r => (let mu := LeanVM.Protocol.Verifier.keccakInstanceWeights r pure
-                                                 (mu,LeanVM.Protocol.Verifier.sumE mu,LeanVM.Protocol.Verifier.polyEval
-                                                     vp r) : VerifierProgram _))
+  apply CheckedAt.letValue (fun r => (let mu := LeanVM.Protocol.Verifier.keccakInstanceWeights r
+      pure (mu,LeanVM.Protocol.Verifier.sumE mu,LeanVM.Protocol.Verifier.polyEval vp r) : VerifierProgram _))
     (CheckedAt.value hz (layerPoint_replay hg ch hch).partial (layerPoint_stock w base ch).raw
       (fun _ => layerPoint_stock w base ch))
   intro r u₁ b₁ hb₁ gb hu₁ hr

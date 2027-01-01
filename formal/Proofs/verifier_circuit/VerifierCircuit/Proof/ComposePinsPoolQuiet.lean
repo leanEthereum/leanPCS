@@ -7,6 +7,7 @@ public import Spec.VerifierCircuit.Universal.Merkle
 
 The record of a claim, the give and the take of a claim, a hash unit, a free claim, a sink and the entries of an
 opening perform no join. Each lemma extends `quiet_step`, so that the loops of `Pool.close` go through `Quietly.fold`.
+The preparation of a hash plan and the hash of a row prefix also perform no join.
 -/
 
 @[expose] public section
@@ -53,5 +54,17 @@ theorem entries_quiet (pool : Pool) (tree : Tree) (queries : List Val) (rowWords
 
 macro_rules | `(tactic| quiet_step) => `(tactic| with_reducible first
   | apply Pool.unit_quiet | apply Pool.free_quiet | apply Pool.sink_quiet | apply entries_quiet)
+
+theorem prepare_quiet (o : OneHot) : Quietly (prepare o) := by
+  unfold prepare buildPlan planBlock OneHot.mask
+  repeat quiet_step
+
+theorem hashPrefix_quiet (q : Option Plan) (ws : List Word) : Quietly (hashPrefix q ws) := by
+  cases q with
+  | none => exact Merkle.hash_quiet ws
+  | some p =>
+    unfold hashPrefix hashSelected round inputAt fixEnd laneGate Spec.VerifierCircuit.Merkle.digest
+      Spec.VerifierCircuit.Merkle.absorbBlock Spec.VerifierCircuit.Merkle.mix
+    repeat quiet_step
 
 end VerifierCircuit.Proof.Pins

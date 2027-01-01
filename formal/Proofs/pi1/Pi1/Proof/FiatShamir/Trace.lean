@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from `Pi1/Sound/Link/Trace.lean`,
--- `Pi1/Sound/Link/Facts.lean` and `Pi1/Sound/Link/Chunks.lean` of `formal/Proofs/pi1` at `9c933c59a`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Proof.FiatShamir.Read
@@ -24,7 +23,7 @@ open Security
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi2.Rounds PcsUse.Rate Pi2.Chain
+open Spec Spec.Transcript LeanVM.Parameters Pi2.Rounds PcsUse.Rate Pi2.Chain
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open PcsUse (Always RunIn FwdIn SpSt always_bind always_pure always_map always_recorded_bind)
@@ -161,7 +160,7 @@ theorem zeros_foldl_pushZero (zs : List E) (c : KeccakChannel) :
 theorem length_rateOf_take (a : RateAns) : ((rateOf a).take stateBytes).length = stateBytes := by
   simp [length_rateOf, stateBytes]
 
-variable (Lg : Security.Rpm.Log)
+variable (Lg : Rpm.Log)
 
 /-- The messages of a trace with their positions: round `done.length + k`'s message bytes after the state. -/
 def doneOf (done : Done) (rs : List RoundSpec) (xs : List (Bytes × SpSt)) : Done :=

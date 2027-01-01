@@ -18,7 +18,8 @@ continued by zeros to the largest depth of the range (`verifyGkrGrandProductsU_a
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal (GkrSlots switchedSumcheck)
@@ -298,7 +299,7 @@ theorem root_at {w : Word → UInt64} (base : BaseWords w) {s : Builder} {t : Tr
   have same : eval w even = 0 ∨ eval w even = 1 →
       StockEq (VerifierProgram.sampleChallenge >>= fun c => units (LeanVM.Protocol.Verifier.polyEval vals c) c (1 +
                                                                                                                  eval w
-                                                                                                                     even))
+        even))
         (rootStock (decide (eval w even = 1)) vals) := by
     intro bool
     refine StockEq.bind (StockEq.of_eq rfl) fun _ c _ _ => StockEq.of_eq ?_

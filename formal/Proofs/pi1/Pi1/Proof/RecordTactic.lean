@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from `Pi1/Graph/Tactic.lean` and
--- `Pi1/Graph/GTables.lean` of `formal/Proofs/pi1` at `9c933c59a`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Proof.RecordReads
@@ -13,18 +12,18 @@ composes:
 * the loops and maps: `List.foldlM`, `List.mapM`, `forIn` over a list, on related lists;
 * `rel_up hw`: moves every relation hypothesis at `w` to `w'` (`hw : w.Le w'`), so that the hypotheses in scope are
   at the current valuation;
-* `sim`: steps through the code, `bind` by `bind`, each step by a simulation lemma of `sim_lemmas` (the operations,
-  then the generic functions), the related values by `rel`.
+* `sauto` repeats `sop` to step through the code one bind at a time. For operations and generic functions,
+  `stepLemma` selects the simulation lemma and `srel` proves the relations between values.
 -/
 
 @[expose] public section
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1
+open Spec Spec.Transcript LeanVM.Parameters Spec.Record Spec.Pi1
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 
 variable {env : Env}
 
@@ -524,7 +523,7 @@ theorem SimAt.mapM_arr {w : Val} {ι ι' α β : Type} [Rel ι ι'] [Rel α β] 
 
 /-! ## Tactics -/
 
-/-- **`rel`**: a related pair of values from the hypotheses, structurally; fails unless it closes the goal. -/
+/-- First components of related pairs are related. -/
 theorem rel_fst {w : Val} {α β γ δ : Type} [Rel α β] [Rel γ δ] {p : α × γ} {q : β × δ} (h : Rel.R w p q) :
     Rel.R w p.1 q.1 := h.1
 
@@ -569,7 +568,7 @@ meta partial def reduceProj (delta : Bool) (e : Expr) : MetaM Expr := do
   | none => return e
 
 open Lean Elab Tactic Meta in
-/-- **`rel`**: a related pair of values `Rel.R w a b`, by the shape of `a`: the structural lemma of its head
+/-- **`srel`**: a related pair of values `Rel.R w a b`, by the shape of `a`: the structural lemma of its head
 (appends, conses, pushes, sets, `getElem!`, takes, drops, maps, replicas, pairs, options, loop steps), else a
 hypothesis. Fails unless it closes the goal. -/
 meta partial def relGoal (g : MVarId) : TacticM Unit := g.withContext do
@@ -840,7 +839,7 @@ meta def stepLemma : Name → Option (TacticM Term)
 
 open Lean Elab Tactic Meta in
 /-- **`sop`**: the recorder's next step is an operation of the machine or a generic function with a simulation
-lemma (`stepLemma`, chosen by the step's head constant), applied, its relations by `rel`, the continuation's
+lemma (`stepLemma`, chosen by the step's head constant), applied, its relations by `srel`, the continuation's
 hypotheses moved to the new valuation; or a map or a sum over data, each element by `sauto`. A last step is first
 followed by `pure`. -/
 elab "sop" : tactic => withMainContext do

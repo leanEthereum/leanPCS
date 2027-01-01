@@ -31,7 +31,7 @@ open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Security.Recursion (Setup Adversary)
 open Spec LeanVM.Parameters Spec.Pi2
-open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
+open Security.Recursion (Setup Adversary)
 open Security.Frame (recorded)
 open PcsUse (Always CommitKnown)
 

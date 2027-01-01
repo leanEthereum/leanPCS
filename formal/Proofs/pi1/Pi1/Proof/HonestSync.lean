@@ -22,7 +22,7 @@ require no value zero.
 
 namespace Pi1.Proof.Honest
 
-open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1 Pi1.Proof.FiatShamir Pi2.Rounds
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Scalar Spec.Transcript Pi1.Proof.FiatShamir Pi2.Rounds
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)

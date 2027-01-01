@@ -128,7 +128,8 @@ theorem oneHot_checked {s : Builder} (hs : Allocated s) (low high value : Nat) :
 theorem eqKernel_length (pt : List Val) {s t : Builder} {out : List Val}
     (run : (eqKernel pt).run s = some (out, t)) : out.length = 2 ^ pt.length := eqKernel_size pt run
 
-private theorem booleans_length {bs : List Bool} {s t : Builder} {l : List Val}
+/-- `booleans` returns one value for each Boolean. -/
+theorem booleans_length {bs : List Bool} {s t : Builder} {l : List Val}
     (run : (booleans bs).run s = some (l, t)) : l.length = bs.length := by
   unfold booleans at run
   rw [StateT.run_bind] at run

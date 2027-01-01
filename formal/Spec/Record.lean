@@ -19,7 +19,7 @@ records π1's verifier.
 
 namespace Spec.Record
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec.Pi1
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec.Scalar Spec.Transcript
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
 open LeanVM.Protocol (Digest256)

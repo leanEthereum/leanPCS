@@ -122,7 +122,7 @@ theorem addForm_values (w : Word → UInt64) (h : BaseWords w) (f g : SymForm) (
 
 /-- Independent of term order, including repeated monomials in the input form. -/
 theorem addTerms_stock (w : Word → UInt64) (h : BaseWords w) (f : SymForm) (stock : LeanVM.Protocol.Verifier.Form) (g :
-                                                                                                                     LeanVM.Protocol.Verifier.Form) (k : Val) (col : Nat → E) (hf : formValue w f col = stock.evaluate col) :
+    LeanVM.Protocol.Verifier.Form) (k : Val) (col : Nat → E) (hf : formValue w f col = stock.evaluate col) :
     Reads w (f.addTerms ((g.terms.mergeSort (fun a b => compare a.1 b.1 != .gt)).map fun (m,c) => (m,Val.constant c)) k)
       (fun out => formValue w out col = (stock.addScaled g (eval w k)).evaluate col) := by
   apply (add_terms w h _ _ k col).imp

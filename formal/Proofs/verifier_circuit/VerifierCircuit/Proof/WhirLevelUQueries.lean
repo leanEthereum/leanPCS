@@ -15,7 +15,8 @@ read no proof word for a class that does not have the level (`queries_keptU`).
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
 

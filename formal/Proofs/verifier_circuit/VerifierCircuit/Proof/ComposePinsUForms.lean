@@ -225,7 +225,8 @@ theorem Bus.masked_fenced {s : Builder} {p m : List Val} (hp : FL p s) (hm : FL 
     FB (old := old) (s₀ := s₀) s (Bus.masked p m) FL :=
   fstep (Bus.masked_quiet _ _) (Bus.masked_marked (fenced_mark _ _) hp hm)
 
-theorem dot_fenced {s : Builder} {xs ys : List Val} (hx : FL xs s) (hy : FL ys s) : FB (old := old) (s₀ := s₀) s (dot xs ys) FV :=
+theorem dot_fenced {s : Builder} {xs ys : List Val} (hx : FL xs s) (hy : FL ys s) :
+    FB (old := old) (s₀ := s₀) s (dot xs ys) FV :=
   fstep (dot_quiet _ _) (dot_marked (fenced_mark _ _) hx hy)
 
 theorem sum_fenced {s : Builder} (xs : List Val) (hx : FL xs s) : FB (old := old) (s₀ := s₀) s (sum xs) FV :=

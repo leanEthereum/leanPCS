@@ -23,7 +23,7 @@ open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
 open Pi1.Proof.FiatShamir
-open Spec.Pi1 (KeccakChannel)
+open Spec.Transcript (KeccakChannel)
 open Pi1.Proof.Knowledge (chainLayout tailChalsOf)
 
 section Facts

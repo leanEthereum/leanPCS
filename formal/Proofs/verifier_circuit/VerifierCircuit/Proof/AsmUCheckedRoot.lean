@@ -13,7 +13,8 @@ runs over the active front words of the sizes, the root and the rest of the walk
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -34,7 +35,7 @@ theorem KeepsUnits.readAnnounced (l : Layout) (r : Universal.Range) : KeepsUnits
 
 /-- The first level of a stock ladder folds `initialFold` variables. -/
 theorem ladder_head_fold {k r : Nat} {a : LeanVM.Parameters.Whir.Level} {as : List LeanVM.Parameters.Whir.Level} (h :
-                                                                                                                   LeanVM.Parameters.Whir.ladder k r = some (a :: as)) : a.fold = LeanVM.Parameters.Whir.initialFold := by
+    LeanVM.Parameters.Whir.ladder k r = some (a :: as)) : a.fold = LeanVM.Parameters.Whir.initialFold := by
   unfold LeanVM.Parameters.Whir.ladder at h
   split_ifs at h
   dsimp only at h
@@ -53,7 +54,7 @@ theorem ladder_head_fold {k r : Nat} {a : LeanVM.Parameters.Whir.Level} {as : Li
 /-- The stock front runs over the active front words from the sizes, the read of the root with no unit and the rest
 from the out-of-domain sample on. The root joins the roots. -/
 theorem stockFront_root {β : Type} {w : Word → UInt64} {t u v x : Transcript} {code : List K} {lc : Layout}
-    {rate : Nat} {ds : List Word} {e : Digest256 × Nat × Nat × Nat} {hs : List E}
+    {rate : Nat} {ds : List Word} {e : Digest256 × Nat × Nat} {hs : List E}
     {tail : Layout → Nat → LeanVM.Protocol.Verifier.StackClaim → VerifierProgram β} {b : β}
     (sizes : FrontRun w t u (LeanVM.Protocol.Verifier.readAnnouncedSizes code) (lc, rate)) (units : v.units = t.units)
     (front : v.front.toList = u.front.toList ++ ds)

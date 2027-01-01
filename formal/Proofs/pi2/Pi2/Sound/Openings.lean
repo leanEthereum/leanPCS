@@ -29,7 +29,6 @@ open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Security.Recursion (Setup Adversary)
 open Spec LeanVM.Parameters Spec.Pi2
-open Security.Recursion (Setup Adversary StreamCells deployments instanceAt)
 open Security.Frame (recorded)
 open PcsUse (Always)
 
@@ -61,7 +60,7 @@ export PcsUse.Chain (cost_mono cost_bind cost_pure cost_map cost_bind_always)
 
 section Sponges
 
-open Spec.Pi1 LeanVM.Protocol.KeccakHash
+open Spec.Transcript LeanVM.Protocol.KeccakHash
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Parameters (keccakRC keccakRho keccakPi)
 open LeanVM.Semantics (KeccakState keccakF1600)

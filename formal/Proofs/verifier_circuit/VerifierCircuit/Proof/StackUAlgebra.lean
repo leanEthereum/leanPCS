@@ -138,7 +138,7 @@ theorem eqEval_aligned (N s : Nat) (xs : List E) (aligned : 2 ^ s ∣ N) :
     LeanVM.Protocol.Verifier.eqEval (LeanVM.Protocol.Verifier.selectorPoint N xs.length) (List.replicate (min s
                                                                                                            xs.length) 0
                                                                                                                ++
-                                                                                                                   xs.drop s) =
+      xs.drop s) =
       LeanVM.Protocol.Verifier.eqEval (LeanVM.Protocol.Verifier.selectorPoint (N >>> s) (xs.length - s)) (xs.drop s) :=
           by
   rcases le_total s xs.length with le | le
@@ -247,7 +247,7 @@ private theorem stacked_fold (w : Word → UInt64) (bits point x : List Val) (c 
     ((bits.zip point).zip x).foldl (fun a t => a * (1 + eval w t.1.2 + eval w t.1.1 + eval w t.2)) c =
       c * LeanVM.Protocol.Verifier.eqEval (List.zipWith (· + ·) (point.map (eval w)) (bits.map (eval w))) (x.map (eval
                                                                                                                    w))
-                                                                                                                       := by
+    := by
   induction bits generalizing point x c with
   | nil => simp [LeanVM.Protocol.Verifier.eqEval]
   | cons b bits ih =>

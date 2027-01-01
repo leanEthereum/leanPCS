@@ -11,8 +11,7 @@ public import VerifierCircuit.Proof.WhirOpeningUOpen
 /-! # The honest WHIR on the pool of a range
 
 From the honest front of a range, an accepting stock opening has an honest recording of WHIR on the pool of hash
-units. Its raw tokens serialize to the proof, and it consumes the proof (`recordedOpeningU_replay`, the twin of
-`opening_replay_finished`).
+units. Its raw tokens serialize to the proof, and it consumes the proof (`recordedOpeningU_replay`).
 -/
 
 @[expose] public section
@@ -27,9 +26,9 @@ open LeanVM.Protocol (Digest256)
 open LeanVM.Protocol.Verifier (Layout)
 open Security.Pi1 (Input)
 
-/-- The honest WHIR on the pool after an honest front, the twin of `opening_replay`. An accepting stock opening from
-the stock state at the entry gives a recording of WHIR that is honest, whose hints agree with the front, and whose raw
-tokens serialize to the proof. -/
+/-- The honest WHIR on the pool after an honest front. An accepting stock opening from the stock state at the entry
+gives a recording of WHIR that is honest, whose hints agree with the front, and whose raw tokens serialize to the
+proof. -/
 theorem recordedOpeningU_replay {code : List K} {cap : Nat} {r : Universal.Range}
     {l : Layout} (hc : Universal.Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i : Input}
     {u : Bytes} {f : FrontTraceU} {cut : StockBoundary} {mid last : VerifierProgramState}
@@ -62,7 +61,7 @@ theorem recordedOpeningU_replay {code : List K} {cap : Nat} {r : Universal.Range
   have readings : ∀ w, Agrees w f.builder → LadderReads w f.result.opening.ladder c ∧
       OneHotReads w f.result.opening.ladder.lanes lanes ∧
       WeightReadsAtU w f.result.opening.ladder.stack.high c.logN f.result.opening.basis cut.basis ∧
-      mid.roots = [(f.result.opening.root.map w, classHeight c 0, classLeaf c 0, lanes)] := by
+      mid.roots = [(f.result.opening.root.map w, classHeight c 0, lanes)] := by
     intro w hw
     obtain ⟨c', lanes', logN', ladder', ladderReads', lanesReads', -, roots'⟩ := (entry w hw).1.config
     obtain rfl : c' = c := by
@@ -72,7 +71,7 @@ theorem recordedOpeningU_replay {code : List K} {cap : Nat} {r : Universal.Range
       obtain rfl : n' = n := logN'.trans logN.symm
       rfl
     obtain rfl : lanes' = lanes :=
-      (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (List.cons.inj (roots'.symm.trans roots)).1).2).2).2
+      (Prod.mk.inj (Prod.mk.inj (List.cons.inj (roots'.symm.trans roots)).1).2).2
     exact ⟨ladderReads', lanesReads', logN ▸ (entry w hw).1.basis, roots'⟩
   -- The honest levels: `levelsAndLast_forward` with `queriesForward` and the Merkle opening.
   -- The honest close of the pool and the bytes of the opened trees: `verifyWhir_forwardU`.

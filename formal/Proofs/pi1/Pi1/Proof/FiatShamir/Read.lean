@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from `Pi1/Sound/Link/Spec.lean` and
--- `Pi1/Sound/Link/Ok.lean` of `formal/Proofs/pi1` at `9c933c59a`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Proof.FiatShamir.Prog
@@ -25,10 +24,9 @@ open Security
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi2.Rounds PcsUse.Rate Pi2.Chain
+open Spec Spec.Scalar Spec.Transcript LeanVM.Parameters Pi2.Rounds PcsUse.Rate Pi2.Chain
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code
 open PcsUse (Always RunIn FwdIn SpSt always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
 
@@ -86,8 +84,8 @@ def openedOf (ws : List (Option Words)) (done : Done) : Op Words :=
 
 /-! ## Sponge runs in the calls -/
 
-/-- **The chain's hash of `x` was computed with these calls**: a sponge run of `x ++ [0x02]`'s padding in the log's
-transcript, ending at `t`. -/
+/-- The calls in the log compute the chain hash of `x`. The sponge runs on the padded input
+`x ++ [0x02]` and ends at `t`. -/
 def Drawn (log : Rpm.Log) (x : Bytes) (t : SpSt) : Prop :=
   RunIn (FwdIn (LeanPcs.commitQueries log)) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.chainTag])) t
 

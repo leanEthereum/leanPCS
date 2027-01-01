@@ -11,8 +11,8 @@ public import VerifierCircuit.Proof.WhirLevel
 
 /-! # The part of a level after its query slots
 
-`levelTail` is the text of `FoldState.level` after the query slots: the equality table of the folds, `λ`, the masked weights, the rows of
-the level's tree and `levelEnd`.
+`levelTail` is the text of `FoldState.level` after the query slots: the equality table of the folds, `λ`, the masked
+weights, the rows of the level's tree and `levelEnd`.
 -/
 
 @[expose] public section
@@ -28,7 +28,7 @@ open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- `FoldState.level` after the query slots, with `rowWords` the one-hot of the row length. -/
-def levelTail (state : FoldState) (pool : Universal.Merkle.Pool) (k count logN : Nat) (slot : Level) (claim : Val)
+def levelTail (state : FoldState) (pool : Universal.Merkle.Pool) (k _count logN : Nat) (slot : Level) (claim : Val)
     (folds residual : List Val) (root : Digest) (ood : List Val) (value : Val) (positions : List Val)
     (rowWords : OneHot) : Walk (FoldState × Universal.Merkle.Pool) := do
   let eq ← Spec.VerifierCircuit.eqKernel (folds.drop state.folds.length)
@@ -71,7 +71,8 @@ theorem levelTail_kept (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : 
                 (LeanVM.Protocol.Verifier.eqKernel ((folds.drop state.folds.length).map (eval w))))
                 (rowLanes k (l.map K.lane))))) ∧
         eval w r.1.1.claim = eval w claim + eval w lambda * (eval w value + eval w lambda *
-          LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
+          LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·)
+            (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
             (slot.queries.map (eval w))) (values.map (eval w))) ∧
         (lambda = .constant 0 → r.1.1.glued = state.glued) ∧
         (lambda ≠ .constant 0 → ∃ normalized weights,
@@ -123,7 +124,8 @@ theorem levelTail_kept (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : 
   subst uw
   have sw₀ := sb₀.trans (sb₁.trans sw)
   rw [StateT.run_bind]
-  refine Checked.seq (Checked.withFact (rows_kept merkle hbw (hu₁.grow sw) pool ⟨k, state.root, slot.height, slot.active⟩ positions rowWords
+  refine Checked.seq (Checked.withFact (rows_kept merkle hbw (hu₁.grow sw) pool
+    ⟨k, state.root, slot.height, slot.active⟩ positions rowWords
     _
     (fun w ws => LeanVM.Protocol.Verifier.dot (factors.map (eval w)) (rowLanes k ws))
     (listBound_grow hpos sw₀) (fun i hi => Nat.lt_of_lt_of_le (hb.root i hi) sw₀)

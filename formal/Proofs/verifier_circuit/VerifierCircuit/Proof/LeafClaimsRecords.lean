@@ -423,7 +423,8 @@ private structure Looped (pool : Universal.Merkle.Pool) (k : ℕ)
 private theorem entry_records {q : Builder} (hq : Allocated q) {pool : Universal.Merkle.Pool} {k : ℕ}
     {st : Universal.Merkle.Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)}
     (hst : Looped pool k st q) (x : Val × Universal.Merkle.Entry) (hrx : ValBound x.1 q) (krx : InK x.1)
-    {rowWords : OneHot} {pl : Option Plan} (hp : ScheduleBound rowWords pl q) {leafLevel : Val} (hll : ValBound leafLevel q)
+    {rowWords : OneHot} {pl : Option Plan} (hp : ScheduleBound rowWords pl q) {leafLevel : Val}
+    (hll : ValBound leafLevel q)
     (kll : InK leafLevel) {fold : List Word → Build Val}
     (hfold : ∀ ws b, Allocated b → q.values.size ≤ b.values.size → b.constants[(0 : UInt64)]? = some 0 →
       (∀ i ∈ ws, i < b.values.size) →
@@ -449,7 +450,8 @@ private theorem entry_records {q : Builder} (hq : Allocated q) {pool : Universal
     fun fv q₄ h₄ s₄ ⟨hfv, z₄⟩ => ?_
   refine (kept (mux_replay h₄ (valBound_grow hrx (by omega)) (valBound_grow hst.before.2.2 (by omega))
     hfv).records (mux_ports _ _ _) z₄).bind fun value q₅ h₅ s₅ ⟨hvalue, z₅⟩ => ?_
-  refine (kept (hashPrefix_replay h₅ (hp.grow (by omega)) hlen fun i hi => (hrow₂ i hi).trans_le (s₃.trans (s₄.trans s₅))).records
+  refine (kept (hashPrefix_replay h₅ (hp.grow (by omega)) hlen
+    fun i hi => (hrow₂ i hi).trans_le (s₃.trans (s₄.trans s₅))).records
     (hashPrefix_ports _ _) z₅).bind fun digest q₆ h₆ s₆ ⟨hdig, z₆⟩ => ?_
   refine ((InK.add (InK.constant (v := 1) ⟨rfl, rfl⟩) krx).records (add_replay h₆ _ _ (constant_bound 1 _)
     (valBound_grow hrx (by omega))).records z₆).bind fun one q₇ h₇ s₇ ⟨hone, z₇, kone⟩ => ?_
@@ -535,7 +537,6 @@ theorem opening_records {s : Builder} (hs : Allocated s) (zero : s.constants[(0 
     (kactive : InK tree.active) (kheight : ∀ x ∈ tree.height.entries, InK x)
     (hlen : entries.length = queries.length) (hne : queries ≠ [])
     (hnumber : tree.number < 2 ^ 31) (hdepth : 0 < tree.height.entries.length ∧ tree.height.high < 64)
-    (hwords : 0 < rowWords.high)
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → q.constants[(0 : UInt64)]? = some 0 →
       (∀ i ∈ ws, i < q.values.size) →
       Records q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) :
@@ -586,7 +587,8 @@ theorem opening_records {s : Builder} (hs : Allocated s) (zero : s.constants[(0 
       ⟨rfl, by simp⟩⟩
   case step =>
     obtain ⟨hrx, krx⟩ := hrep x (by rw [hxs]; simp)
-    simpa only [List.length_append, List.length_singleton] using entry_records hq hst x (valBound_grow hrx (sp.trans sq)) krx
+    simpa only [List.length_append, List.length_singleton] using entry_records hq hst x
+      (valBound_grow hrx (sp.trans sq)) krx
       (hp.grow sq) (valBound_grow hll (by omega)) kll fun ws b hb sb => hfold ws b hb (by omega)
   have hn : ((Val.constant 0 :: ids.map Val.ofWord).zip entries).length = entries.length := by
     simp only [List.length_zip, List.length_cons, List.length_map, lids, List.length_drop]
@@ -736,7 +738,12 @@ private theorem read_isSome (p : Universal.Merkle.Pool) {tree : ℕ} (ht : tree 
   have hj := List.snd_lt_of_mem_zipIdx hx
   have hl := hp path hpath
   dsimp only at hj ⊢
-  rw [level_some ht (by omega)]
+  have level : Universal.Merkle.level tree (path.path.length - 1 - j) =
+      some (g ^ (2 ^ 32 * tree + (path.path.length - 1 - j))) := by
+    simp only [Universal.Merkle.level, guard, ht, show path.path.length - 1 - j < 64 by omega,
+      and_self, ↓reduceIte]
+    rfl
+  rw [level]
   exact bind_isSome rfl fun _ => by split <;> rfl
 
 private theorem runs_bind {α β : Type} {f : Walk α} {g : α → Walk β} {t : Transcript} {s : Builder}

@@ -54,6 +54,7 @@ theorem opening_length (pool : Pool) (tree : Tree) (queries : List Val) (entries
   refine BuildReturns.bind (P := fun repeats => repeats.length = entries.length - 1)
     ((mapM_returns _ _).bind fun bits h => BuildReturns.skip _ fun _ => BuildReturns.pure (by simp [h])) ?_
   intro repeats hrep
+  refine BuildReturns.skip _ fun _ => ?_
   refine (foldlM_count (·.2.2.1.length) (fun ⟨_, _, _, _⟩ _ => ?step) _ _).bind fun st hst => ?_
   case step =>
     repeat refine BuildReturns.skip _ fun _ => ?_

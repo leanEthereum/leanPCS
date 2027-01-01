@@ -27,11 +27,9 @@ open Pins.Front (lift_run)
 
 private theorem levelWeights_quiet (k : Nat) (o : OneHot) (eq : List Val) :
     Pins.Quietly (Universal.Whir.levelWeights k o eq) := by
-  unfold Universal.Whir.levelWeights
-  split
-  · exact Pins.Quietly.bind (Pins.OneHot.mask_quiet _) fun _ =>
-      Pins.Quietly.list _ fun _ => Pins.Val.mul_quiet _ _
-  · exact Pins.Quietly.pure _
+  unfold Universal.Whir.levelWeights OneHot.mask
+  repeat quiet_step
+
 attribute [local instance] growthInvariant
 
 private theorem roundFront (sel claim : Val) {s : Builder} {tr : Transcript} (hs : ForestReady s)

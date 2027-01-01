@@ -30,7 +30,7 @@ theorem verifyBusBalanceU_count (l : LeanVM.Protocol.Verifier.Layout) (counts : 
     (placements : Universal.Placements) (rows : List (List Val)) (input : Digest) :
     WalkReturns (Universal.verifyBusBalance l counts placements rows input) (fun bus => bus.claims.length = 5) := by
   unfold Universal.verifyBusBalance
-  iterate 7 refine WalkReturns.skip _ fun _ => ?_
+  iterate 8 refine WalkReturns.skip _ fun _ => ?_
   refine (nextScalars_length 3).bind fun memory three => ?_
   repeat first
     | exact WalkReturns.pure (by simp [three])

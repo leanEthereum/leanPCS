@@ -122,7 +122,8 @@ private theorem open_live {s : Builder} {t : Transcript} (hs : Allocated s) (cur
     xs cursor.1 cursor.2 few (by omega) rfl (hvalue ▸ inside)
   obtain ⟨rfl, opening⟩ := open_entries entries run
   obtain ⟨-, nodesEq, -, bound, gives, takes⟩ :=
-    KeptRun.run (opening_values (pool := { pool with nodes := pool.nodes ++ nodes.toArray }) hs hpool.bound hfold hroot hactive
+    KeptRun.run (opening_values (pool := { pool with nodes := pool.nodes ++ nodes.toArray })
+      hs hpool.bound hfold hroot hactive
       hheight reads (.inr active) he.first hrow rowAt
       (HonestEntries.leaf_length he fun _ => by simp [emptyLeaf]) (emptyLevel_some few deep)
       (emptyLevel_some few (by omega))) opening
@@ -131,7 +132,8 @@ private theorem open_live {s : Builder} {t : Transcript} (hs : Allocated s) (cur
   have small : ∀ q ∈ xs, q < 2 ^ 64 := fun q hq => (inside q hq).trans_le (Nat.pow_le_pow_right (by decide) deep.le)
   obtain ⟨frees, leaves⟩ := entryHints_leaves (T := T) he small rfl fun _ _ => rfl
   have fitsT : TreeFits c T (emptyNode rowWords.value xs) := ⟨hclass, deep.le, (by simpa [xs] using nonempty : xs ≠ []),
-    inside, count, fun _ hq => emptyNode_leaves rowWords.value hq, fun l _ _ hq => emptyNode_parents rowWords.value l hq⟩
+    inside, count, fun _ hq => emptyNode_leaves rowWords.value hq,
+    fun l _ _ hq => emptyNode_parents rowWords.value l hq⟩
   rw [hvalue] at perm
   exact ⟨⟨cursor.1, proof⟩, hpool.live hslot hk bound rfl fitsT nodesEq perm gives
     (by rw [List.length_map, HonestEntries.length he, List.length_map, length]) leaves takes rfl⟩
@@ -152,9 +154,11 @@ private theorem open_dead {s : Builder} {t : Transcript} (hs : Allocated s) (off
     u = t ∧ EmptyPool c levels (k + 1) r.2 b := by
   obtain ⟨es, entries, he⟩ := entries_inactive (s := s) pool tree positions rowWords.value off
   obtain ⟨rfl, opening⟩ := open_entries entries run
-  obtain ⟨-, nodesEq, -, bound, gives, takes⟩ := KeptRun.run (opening_values hs hpool.bound hfold hroot hactive hheight reads
+  obtain ⟨-, nodesEq, -, bound, gives, takes⟩ := KeptRun.run
+    (opening_values hs hpool.bound hfold hroot hactive hheight reads
     (.inl active) he.first hrow rowAt
-      (HonestEntries.leaf_length he fun _ => by simp) (emptyLevel_some few deep) (emptyLevel_some few (by omega))) opening
+      (HonestEntries.leaf_length he fun _ => by simp) (emptyLevel_some few deep)
+      (emptyLevel_some few (by omega))) opening
   have ne : ¬(0 : E) = 1 := by simp
   simp only [active, ne, ↓reduceIte] at gives takes
   exact ⟨rfl, hpool.dead hslot hk bound nodesEq gives

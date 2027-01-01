@@ -18,10 +18,10 @@ bits, stream bits, an element's bits (constant, a hashed read's stream bits, a c
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi1 Spec.Record Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open LeanVM.Parameters Spec.Transcript Spec.Record Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open LeanVM.Parameters Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open LeanVM.Parameters Spec.Transcript Spec.Record Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
 /-- A chunk's bytes: constant bytes, stream bytes, an element's 24 bytes. -/
 def chunkBytes (S : Spec.Bytes) (X : Array Value) : Chunk → Spec.Bytes
@@ -303,15 +303,6 @@ theorem streamMBits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChec
   unfold bitOf
   rw [getD_take_drop' _ (by omega), show (8 * a + j) / 8 = a + j / 8 by omega, show (8 * a + j) % 8 = j % 8 by omega]
 
-/-- The bit that a limb packs is at the same index of the state or the rate as the forwarded bit. -/
-theorem beBits_index (k : Nat) {q : Nat} (hq : q < 192) :
-    let i := 2 - q / 64
-    let e := freeExp q
-    8 * (24 * k + 32 - 8 * i + 8 - 1 - e / 8) + e % 8 = 8 * (16 + 24 * k) + q := by
-  unfold freeExp
-  dsimp only
-  omega
-
 theorem challengeSlice_size {src : Array Nat} {k : Nat} (h : 8 * (40 + 24 * k) ≤ src.size) :
     (challengeSlice src k).size = 192 := by
   rw [challengeSlice, Array.size_extract]
@@ -324,15 +315,6 @@ theorem challengeSlice_get {src : Array Nat} {k q : Nat} (h : 8 * (40 + 24 * k) 
   simp only [Array.getD, hl, hi, ↓reduceDIte]
   change (challengeSlice src k)[q] = src[8 * (16 + 24 * k) + q]
   simp only [challengeSlice, Array.getElem_extract]
-
-/-- The forwarded bits of a challenge are the bits that its limbs pack. -/
-theorem beBits_forward (src : Array Nat) {k q : Nat} (h : 8 * (40 + 24 * k) ≤ src.size) (hq : q < 192) :
-    (beBits (src.getD · 0) (24 * k + 32 - 8 * (2 - q / 64)) 8).getD (freeExp q) (0, 0) =
-      (freeExp q, (challengeSlice src k).getD q 0) := by
-  have he : freeExp q < 8 * 8 := freeExp_lt q
-  rw [challengeSlice_get h hq]
-  simp only [beBits, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range he, Option.map_some,
-    Option.getD_some, beBits_index k hq]
 
 /-- The bits of a state or a rate that hold its bytes spell the 24 bytes of its challenge `k`. -/
 theorem forwardedBits_ok {cr : ClaimRec} {src : Array Nat} {k : Nat} {bytes : Spec.Bytes}

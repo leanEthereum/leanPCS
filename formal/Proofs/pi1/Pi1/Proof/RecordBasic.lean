@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from `Pi1/Graph/Basic.lean` and
--- `Pi1/Graph/Sim.lean` of `formal/Proofs/pi1` at `9c933c59a`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Spec.Inner
@@ -38,7 +37,7 @@ The recorder runs the verifier's code on nodes (`RecordM`, scalars `Nat`); the v
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Record
+open Spec Spec.Scalar Spec.Transcript LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Record
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)

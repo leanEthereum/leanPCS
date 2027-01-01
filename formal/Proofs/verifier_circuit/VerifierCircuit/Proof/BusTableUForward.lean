@@ -17,7 +17,8 @@ the rest of the stock table sumcheck (`tableTailU_forward`).
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM.Protocol.Verifier (Table tables)
@@ -205,7 +206,7 @@ theorem tableSumcheckU_forward {s : Builder} (t : Transcript) (empty : t.sponge.
   have forms : busForms.size = tables.length := by simpa using congrArg List.length widths
   have ng : gs.length = tables.length := by
     simpa only [← (matchGrid (hints s) fun _ _ => rfl).length_eq, Array.length_toList] using forms
-  rw [tableSumcheckU_grouped, stock_table_tail _ _ _ _ _ _ nh ng]
+  rw [tableSumcheckU_grouped, stock_table_tail _ _ _ _ _ nh ng]
   unfold groupedTableU
   let N := (counts.heights.map OneHot.high).foldl max 0
   let H := heights.foldl max 0
@@ -278,7 +279,7 @@ theorem tableSumcheckU_forward {s : Builder} (t : Transcript) (empty : t.sponge.
     (fun o ho => lr ▸ tops o ho) (fun h hm => lcs ▸ le_foldl_max hm) (fun m hm => listBound_grow (hbm m hm) pre.size)
     (gridBound.grow sd) (listBound_grow he sd) (listBound_grow hf sd)
     (listBound_grow ha pre.size) hch hclaim (fun w hw => vf w (back w hw))
-    (fun w hw => vp w (back w hw)) fun w hw => ?_).toU (tableTailU_keeps _ _ _ _ _ _ _ _)
+    (fun w hw => vp w (back w hw)) fun w hw => ?_).toU (tableTailU_keeps _ _ _ _ _ _ _)
   exact ⟨classHeights w (back w hw), (masks w (pre.agrees w hw)).1, lcs ▸ (masks w (pre.agrees w hw)).2,
     (point w hw).1, (point w hw).2⟩
 

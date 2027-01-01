@@ -14,7 +14,8 @@ entry whose value is the value before it. Where the path of a value depends on t
 stock reader, the entries have the hypotheses of the honest direction (`honestEntries` of `WhirOpeningUOpenEntries`).
 For any hints, the run keeps the sponge and the front words, gives an entry for each
 slot with a leaf of `rowWords` words, and changes only the nodes of the pool (`entries_kept`). From a ready start it
-runs and keeps the builder (`entries_records`, with `entries_runs` of `LeafClaimsRecords`).
+runs and keeps the builder (`entries_runs` of `LeafClaimsRecords`, used with `entries_kept` in
+`LeafClaimsOpenRecords.open_records`).
 
 A recorded opening that holds adds its part of the value model to the pool (`opening_kept`, from `opening_reads` of
 `LeafClaimsKept` and `EntryReads.opens` of `LeafClaimsModel`), and so does the universal opening, the entries and then

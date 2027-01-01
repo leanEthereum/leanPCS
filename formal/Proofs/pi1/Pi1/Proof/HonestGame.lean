@@ -29,7 +29,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-open Spec.Pi1 (KeccakChannel)
+open Spec.Transcript (KeccakChannel)
 open Spec.VerifierCircuit (Circuit)
 open PcsUse.Honest (AlwaysE someOr mergeE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw alwaysE_someOr
   run_someOr_bind bind_congr_always)

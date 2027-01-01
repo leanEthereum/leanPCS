@@ -17,7 +17,8 @@ the class (`busFrontTail_forward`). A lifted step that only an extract lemma rea
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM.Protocol.Verifier (Layout busBits)
@@ -121,8 +122,8 @@ theorem busFrontTail_forward {s : Builder} (t : Transcript) (l lc : Layout) (cou
   refine (ForwardU.lift _ (([0, 1, 2] : List (Fin 3)).map fun limb =>
       (1 + pt'.headD 0) * ofK ((digestHalves digest).1.limb limb) +
         pt'.headD 0 * ofK ((digestHalves digest).2.limb limb)) (R := fun w ys y => ys.map (eval w) ++ [0] = y)
-    (fun h => inputTerms_replay h (ListBound.first (listBound_grow hp (by omega))) (hi.grow (by omega))
-      (by intros; rfl))
+    (fun h => inputTerms_replay h (ListBound.get (listBound_grow hp (by omega)) 0)
+      (fun k h => Nat.lt_of_lt_of_le (hi k h) (by omega)) (by intros; rfl))
     fun w base hw => (inputTerms_reads base point[0]! input (by intros; rfl)).imp fun ys h => by
       show ys.map (eval w) ++ [0] = _
       rw [h, eval_head one long, (values w (back₉ w hw)).2.2.2.2.1, inputTerms_values base input,
@@ -199,7 +200,7 @@ theorem busFrontU_forward {s : Builder} (t : Transcript) (reads : t.reads = true
     (listBound_grow hsp (p₂.trans p₂₅).size) (listBound_grow hw p₂₅.size) (valBound_grow hb p₃₅.size) hc hp htr
     (fun x hx => valBound_grow (memoryBound x hx) p₁₅.size) bytecode pos memoryLe bytecodeLe
     (plen ▸ depth ▸ oneHot.high) (fun w hw => (classes w (p₁₅.agrees w hw)).2) (fun w hw => ?_)
-    (fun w hw => by rw [plen]; exact (gkrValues w hw).2) input digest (hi.grow p₁₅.size)
+    (fun w hw => by rw [plen]; exact (gkrValues w hw).2) input digest (fun k h => Nat.lt_of_lt_of_le (hi k h) p₁₅.size)
     fun w hw => named w (p₁₅.agrees w hw)).imp (fun r b v ⟨_, _, _, hpt⟩ hr w hw => ?_) |>.mono
       fun r b ⟨bound, hm, hws, hpt⟩ => ⟨bound, hm, hws ▸ wsLength, hpt ▸ plen.trans depth⟩
   · obtain ⟨gkrEq, -⟩ := gkrValues w hw

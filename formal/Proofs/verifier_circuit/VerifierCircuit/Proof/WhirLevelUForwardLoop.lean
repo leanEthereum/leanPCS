@@ -16,7 +16,8 @@ the extract direction over the bytes that the level reads is the given stock run
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -83,9 +84,9 @@ theorem level_runs (kept : OpenKept) {s : Builder} {t : Transcript} (hs : Alloca
     (hk : k < opening.ladder.levels.length) (st : FoldState) (pool : Universal.Merkle.Pool)
     (hb : FoldShapeBound top.logN opening.ladder.rounds.length (ladderSlots opening.ladder) st s)
     (hfolds : st.folds.length = (top.folds.take k).sum) (hpool : PoolBoundU pool s)
-    (_hlanes : opening.ladder.lanes.value ≤ 2 ^ top.folds[0]!) {c : Config} {lanes : Nat}
+    {c : Config} {lanes : Nat}
     (hL : ∀ w, Agrees w s → LadderReads w opening.ladder c ∧ OneHotReads w opening.ladder.lanes lanes)
-    (_hle : lanes ≤ 2 ^ c.folds[0]!) (size : pool.openings.size = k)
+    (size : pool.openings.size = k)
     {r : FoldState × Universal.Merkle.Pool} {u : Transcript} {b : Builder} {back : Bytes}
     (run : ((FoldState.level st Universal.Merkle.openings pool opening.ladder k).run t).run s = some ((r, u), b))
     (honest : Honest b) (agrees : ∀ w, Agrees w b → Agrees w s)
@@ -137,7 +138,8 @@ def StockAt (c : Config) (lanes : Nat) (G : List E → E) (k : Nat) (st : FoldSt
     stockRun (whirLevels c.logN c.folds[0]! G k (c.levels.drop k) ss) q = some ((), q')) ∧
   (c.folds.length ≤ k → ∃ last : LastRead, 0 < last.queries.length ∧
     (∀ w, Agrees w s → LastMatchU w c st last ∧ SlotCopies w st last.queries.length) ∧
-    stockRun (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) q = some ((), q'))
+    stockRun (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) q =
+      some ((), q'))
 
 /-- What level `k` of the class `c` adds at `w` from the pool `pool` to `after`, with the units `nodes`, the labelling
 `node` and the bytes `back` of its tree: a part of the value model with dead free claims, the opening of the level, the
@@ -216,8 +218,7 @@ theorem active_done (kept : OpenKept) {s : Builder} {t : Transcript} {q : Verifi
     {top : Config} (htop : opening.ladder.top = some top) (shape : LadderShape opening.ladder)
     (cells : LadderCells opening.ladder s) {c : Config} {lanes : Nat}
     (hL : ∀ w, Agrees w s → LadderReads w opening.ladder c ∧ OneHotReads w opening.ladder.lanes lanes)
-    (lanesTop : opening.ladder.lanes.value ≤ 2 ^ top.folds[0]!) (hle : lanes ≤ 2 ^ c.folds[0]!) {k : Nat}
-    (hk : k < opening.ladder.levels.length) (hkc : k < c.folds.length) {slot : Level}
+    {k : Nat} (hk : k < opening.ladder.levels.length) (hkc : k < c.folds.length) {slot : Level}
     (hslot : opening.ladder.levels[k]? = some slot) (st : FoldState) (pool : Universal.Merkle.Pool)
     (hb : FoldShapeBound top.logN opening.ladder.rounds.length (ladderSlots opening.ladder) st s)
     (hfolds : st.folds.length = (top.folds.take k).sum) (hpool : PoolBoundU pool s) (size : pool.openings.size = k)
@@ -249,7 +250,7 @@ theorem active_done (kept : OpenKept) {s : Builder} {t : Transcript} {q : Verifi
       OpeningFits w o (classHeight c k) (classLeaf c k) (classRow c lanes k) ∧
       (∀ x, x ∈ positionsAt w o ↔ x ∈ xs) ∧ Labelled (openingTree w o (classHeight c k)) node ∧
       prunedBytes node leafAt (classHeight c k) xs =
-        prunedBytes node (openingTree w o (classHeight c k)).leafAt (classHeight c k) (classRow c lanes k)
+        prunedBytes node (openingTree w o (classHeight c k)).leafAt (classHeight c k)
           (openingTree w o (classHeight c k)).positions ∧
       OpensAt (openingTree w o (classHeight c k)) (classRow c lanes k)
         (prunedBytes node leafAt (classHeight c k) xs) := by
@@ -265,7 +266,7 @@ theorem active_done (kept : OpenKept) {s : Builder} {t : Transcript} {q : Verifi
     exact ⟨o, part, by rw [hopen, ← eo]; simp, by rw [← eo], hadds, hdead, htrees, rowEq ▸ hfits, members, lab, same,
       opens⟩
   obtain ⟨fsb, flen, pbu, runs⟩ := level_runs kept sync.allocated sync.ready opening htop shape cells hk st pool hb
-    hfolds hpool lanesTop hL hle size run honest bytes.agrees fun w hw _ => by
+    hfolds hpool hL size run honest bytes.agrees fun w hw _ => by
       obtain ⟨o, part, ho, -, hadds, hdead, htrees, -, -, -, -, opens⟩ := perW w hw
       exact ⟨o, part, ho, hadds, hdead, htrees, opens⟩
   obtain ⟨nodes, hnodes, hperm⟩ := opened.nodes
@@ -298,7 +299,6 @@ theorem level_forwardU (queries : QueriesForward) (merkle : OpenForward) (kept :
     (hL : ∀ w, Agrees w s → LadderReads w opening.ladder c ∧ OneHotReads w opening.ladder.lanes lanes)
     (lanesValue : opening.ladder.lanes.value = lanes)
     (lanesHigh : 0 < opening.ladder.lanes.high ∧ opening.ladder.lanes.high ≤ 2 ^ top.folds[0]!)
-    (lanesTop : opening.ladder.lanes.value ≤ 2 ^ top.folds[0]!) (hle : lanes ≤ 2 ^ c.folds[0]!)
     (heights : ∀ i slot, opening.ladder.levels[i]? = some slot → i < c.folds.length →
       slot.height.value = classHeight c i)
     (deepAll : ∀ slot ∈ opening.ladder.levels, slot.height.value ≤ 64)
@@ -308,7 +308,8 @@ theorem level_forwardU (queries : QueriesForward) (merkle : OpenForward) (kept :
     (hb : FoldShapeBound top.logN opening.ladder.rounds.length (ladderSlots opening.ladder) st s)
     (hfolds : st.folds.length = (top.folds.take k).sum) (hpool : PoolBoundU pool s) (size : pool.openings.size = k)
     (stock : StockAt c lanes G k st s q q') :
-    ∃ r u b back, ((FoldState.level st Universal.Merkle.openings pool opening.ladder k).run t).run s = some ((r, u), b) ∧
+    ∃ r u b back, ((FoldState.level st Universal.Merkle.openings pool opening.ladder k).run t).run s =
+      some ((r, u), b) ∧
       LevelDone opening top c lanes k pool s t r u b back ∧
       ∃ q₁, Synchronized b u q₁ ∧ StockAt c lanes G (k + 1) r.1 b q₁ q' := by
   obtain ⟨slot, hslot⟩ : ∃ slot, opening.ladder.levels[k]? = some slot := ⟨_, List.getElem?_eq_getElem hk⟩
@@ -326,7 +327,7 @@ theorem level_forwardU (queries : QueriesForward) (merkle : OpenForward) (kept :
         posLen, opened⟩ := levelStep_forward queries merkle sync clear reads zero htop shape cells hslot hc
           (fun w hw => (hL w hw).1) (fun w hw => (hL w hw).2) lanesValue lanesHigh (heights k slot hslot hkc)
           (inK slot mem) (hnot slot mem) hb hfolds pool hm hk1 hl h₁
-      obtain ⟨done, runs⟩ := active_done kept sync zero opening htop shape cells hL lanesTop hle hk hkc hslot st pool
+      obtain ⟨done, runs⟩ := active_done kept sync zero opening htop shape cells hL hk hkc hslot st pool
         hb hfolds hpool size run sync'.honest clear' reads' bytes xsLen (queriesEq ▸ positive) below rowEq posLen
         opened
       refine ⟨r, u, b, _, run, done, q₁, sync', fun _ => ⟨ss₁, fun w hw => ?_,
@@ -344,7 +345,7 @@ theorem level_forwardU (queries : QueriesForward) (merkle : OpenForward) (kept :
         ⟨rowWords, positions, rowEq, posLen, opened⟩, copies⟩ := levelLast_forward queries merkle sync clear reads
           zero htop shape cells hslot hc (fun w hw => (hL w hw).1) (fun w hw => (hL w hw).2) lanesValue lanesHigh
           (heights k slot hslot hkc) (inK slot mem) (hnot slot mem) hb hfolds pool hm hk1' hl h₁
-      obtain ⟨done, runs⟩ := active_done kept sync zero opening htop shape cells hL lanesTop hle hk hkc hslot st pool
+      obtain ⟨done, runs⟩ := active_done kept sync zero opening htop shape cells hL hk hkc hslot st pool
         hb hfolds hpool size run sync'.honest clear' reads' bytes xsLen (queriesEq ▸ positive) below rowEq posLen
         opened
       refine ⟨r, u, b, _, run, done, q₁, sync', fun h => absurd h (by omega), fun _ => ⟨last, ?_,
@@ -365,7 +366,7 @@ theorem level_forwardU (queries : QueriesForward) (merkle : OpenForward) (kept :
       levelPast_forward queries merkle sync clear reads zero htop shape cells hslot (fun w hw => (hL w hw).1) hcpos
         (by omega) (deepAll slot mem) (inK slot mem) (hnot slot mem) hb hfolds pool
     obtain ⟨fsb, flen, pbu, runs⟩ := level_runs kept sync.allocated sync.ready opening htop shape cells hk st pool hb
-      hfolds hpool lanesTop hL hle size run sync'.honest bytes.agrees (back := []) fun _ _ h => absurd h hkc
+      hfolds hpool hL size run sync'.honest bytes.agrees (back := []) fun _ _ h => absurd h hkc
     obtain ⟨cells', hopen, -, -⟩ := app.openings
     obtain ⟨gs, hgives, hgl, -⟩ := app.gives
     obtain ⟨tk, htakes, -⟩ := app.takes

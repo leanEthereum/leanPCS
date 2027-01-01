@@ -5,7 +5,8 @@ public import VerifierCircuit.Proof.WalkForwardReads
 @[expose] public section
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 
@@ -134,7 +135,7 @@ theorem sumcheck_forward {s : Builder} (t : Transcript) (count : Nat) {c : Val} 
     intro r v d r' bd br vr
     have value : Forward d v (liftM (polyEval cs r)) (pure (LeanVM.Protocol.Verifier.polyEval ys r')) ValBound (fun w a
                                                                                                                      z
-                                                                                                                         =>
+        =>
         eval w a=z) :=
       liftedVal (fun hs => polyEval_replay hs cs (listBound_grow bc bd.size) r br)
         (fun w base hw => (polyEval_reads w base cs r).imp fun _ h =>

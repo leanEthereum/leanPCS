@@ -208,7 +208,7 @@ theorem walkU_recordingStage {code : List K} {cap : Nat} {r : Range}
   intro q x hq zq hx len
   exact stackBasis_replay (s := b₁₇) (n := counts.ladder.stack.high) (hP.grow (by omega))
     (by rw [stackHigh]; exact basisFits) (fun q x hq zq hx len => ring q x hq (by omega) hx len)
-    (listBound_grow hscales z₁₇) (by simp [scalesLength, kept])
+    (listBound_grow hscales z₁₇) (by simp [scalesLength, kept, claims, tableColumns]; omega)
     (fun x m => listBound_grow (keptBound x m).1 (by omega))
     (fun x m => (List.mem_filter.mp m).2) short (listBound_grow hz (by omega)) (zLength.trans stackHigh.symm)
     q x hq zq hx len
@@ -224,7 +224,7 @@ private theorem seed_pinState {i : Input} {u : Bytes} {iv : Digest256} {ws : Dig
 /-- The walk of the range of a capacity records for any input and proof hints. -/
 theorem walkU_records {code : List K} {cap : Nat} {r : Range}
     {l : LeanVM.Protocol.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) (i :
-                                                                                                                    Input)
+    Input)
     (u : Bytes) : ∃ f, recordedFrontU l r code i u f := by
   obtain ⟨ws,b,t,a,pub,seed,sync,inputs,-⟩ := honest_front_start code i u
   obtain ⟨res,v,c,run,-⟩ :=
@@ -237,7 +237,7 @@ theorem walkU_records {code : List K} {cap : Nat} {r : Range}
 constant zero and an opening that WHIR on the pool can record. -/
 theorem recordedFrontU_state {code : List K} {cap : Nat} {r : Range}
     {l : LeanVM.Protocol.Verifier.Layout} (hc : Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {i :
-                                                                                                                    Input}
+    Input}
     {u : Bytes} {f : FrontTraceU} (front : recordedFrontU l r code i u f) :
     Allocated f.builder ∧ Ready f.transcript f.builder ∧ f.transcript.sponge.pending = [] ∧
       f.builder.constants[(0 : UInt64)]? = some 0 ∧ OpeningRecordable f.result.opening f.builder := by

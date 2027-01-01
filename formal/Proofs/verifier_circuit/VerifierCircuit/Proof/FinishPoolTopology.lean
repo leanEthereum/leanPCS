@@ -133,7 +133,7 @@ theorem plan_lengths {sizes : Sizes} {nodes : List Node} {gives takes : List Hin
   simp only [Array.size_empty, List.length_range]
   omega
 
-private theorem hints_topology (xs : List (Val × Val)) :
+private theorem hints_topology_pairs (xs : List (Val × Val)) :
     Mirrors (xs.mapM Hint.of) (xs.mapM Hint.of) (List.Forall₂ fun _ _ => True) :=
   Mirrors.list (R := Eq) (fun _ _ _ => ⟨fun h run => by cases run; exact ⟨_, _, rfl, h, trivial⟩⟩)
     (by rw [List.forall₂_eq_eq_eq])
@@ -143,8 +143,8 @@ theorem Pool.close_topology {p q : Pool} (same : SamePool p q) (sizes : Sizes) :
     SameRuns (p.close sizes) (q.close sizes) SamePool := by
   unfold Pool.close
   rw [same.gives, same.takes]
-  apply SameRuns.bind (hints_topology _).sameRuns; intro _ _ _
-  apply SameRuns.bind (hints_topology _).sameRuns; intro _ _ _
+  apply SameRuns.bind (hints_topology_pairs _).sameRuns; intro _ _ _
+  apply SameRuns.bind (hints_topology_pairs _).sameRuns; intro _ _ _
   apply SameRuns.bind (option_runs (R := fun (a b : List Node × List Hint × List Hint) =>
     a.1.length = b.1.length ∧ a.2.1.length = b.2.1.length ∧ a.2.2.length = b.2.2.length) fun _ _ left right => by
       obtain ⟨u, f, k⟩ := plan_lengths left
@@ -158,8 +158,8 @@ theorem Pool.close_topology {p q : Pool} (same : SamePool p q) (sizes : Sizes) :
   apply SameRuns.bind (Mirrors.foldRelated (lengths hk) same fun _ _ _ _ _ s => Pool.sink_topology s _ _).sameRuns
   intro p q same
   rw [same.gives, same.takes]
-  apply SameRuns.bind (hints_topology _).sameRuns; intro _ _ _
-  apply SameRuns.bind (hints_topology _).sameRuns; intro _ _ _
+  apply SameRuns.bind (hints_topology_pairs _).sameRuns; intro _ _ _
+  apply SameRuns.bind (hints_topology_pairs _).sameRuns; intro _ _ _
   apply SameRuns.bind (option_runs (R := fun _ _ => True) fun _ _ _ _ => trivial); intro _ _ _
   apply SameRuns.bind (shuffle_topology _ _ _).sameRuns; rintro moved _ rfl
   apply SameRuns.bind (Mirrors.forInEq _ _ fun _ _ =>
@@ -206,7 +206,7 @@ theorem read_shape (qs : List Nat) (height row : Nat) :
   simp only [Spec.VerifierCircuit.Merkle.readPaths, Std.Legacy.Range.forIn_eq_forIn_range']
   refine (Post.loop _ (I := fun _ => True) trivial fun _ _ _ => Post.pure trivial).bind fun _ _ => ?_
   refine (show Post (Transcript.read _ _) fun _ => True from fun _ _ _ _ _ _ => trivial).bind fun _ _ => ?_
-  refine (Post.loop _ (I := fun a : Bytes × Array (Nat × List K) => ∀ c ∈ a.2, c.2.length = leaf - row + row)
+  refine (Post.loop _ (I := fun a : Bytes × Array (Nat × List K) => ∀ c ∈ a.2, c.2.length = row)
     (by simp) fun q a prev => ?_).bind fun a rows => ?_
   · split
     · next ws _ read =>
@@ -253,9 +253,10 @@ private theorem block_topology (o : OneHot) (m : List Val) (i : Nat) : FixedBuil
 def SameSchedule (q q' : Option Plan) : Prop := ∀ row, hashPrefix q row = hashPrefix q' row
 
 theorem prepare_topology {o o' : OneHot} (same : SameOneHot o o') :
-    Mirrors (prepare o) (prepare o') SameSchedule := by
+    Mirrors (Spec.VerifierCircuit.Universal.Merkle.prepare o)
+      (Spec.VerifierCircuit.Universal.Merkle.prepare o') SameSchedule := by
   have high : o.high = o'.high := by simp only [OneHot.high, same.1, same.2]
-  unfold prepare
+  unfold Spec.VerifierCircuit.Universal.Merkle.prepare
   rw [same.1, high]
   split
   · exact Mirrors.pure fun _ => rfl

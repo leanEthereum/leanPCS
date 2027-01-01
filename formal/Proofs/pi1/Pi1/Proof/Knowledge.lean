@@ -131,7 +131,8 @@ theorem knowledgeSoundness (h : IsPi1 m c bytecode shape)
   have hsz₀ := hsz refRoot _ hnew₀
   have hivLen (root : Root) : (ivInput c shape root).length + 1 ≤ 136 * 2 ^ 10 := by
     have := hsz₀.shape
-    simp only [ivInput, List.length_append, LeanPcs.length_digestBytes, PcsUse.length_keccak256]
+    simp only [ivInput, List.length_append, LeanPcs.length_digestBytes, Spec.keccak256,
+      Spec.keccak256With, Id.run_map, LeanVM.Protocol.KeccakHash.digestBytes_length]
     simp [ascii]
     omega
   have hv := verifierCost_of (reduce_eq h) (parts h hcc hsz hF) (ivInput := ivInput c shape) h.iv hivLen
@@ -143,7 +144,7 @@ theorem knowledgeSoundness (h : IsPi1 m c bytecode shape)
     (fun j hj st p mm hp ↦ counts_le hF hj st p mm hp) hs hcommit hopen fun Q _ ↦ ?_
   rw [show (parts h hcc hsz hF).rounds = roundsOf (setupAt c bytecode shape refRoot).layout from rfl,
     show (parts h hcc hsz hF).layout = chainLayout from rfl]
-  have h1 := arith_le hQv le_rfl le_rfl hs.2.1 Q
+  have h1 := arith_le hQv le_rfl le_rfl hs.2 Q
   have h2 := chainBound_le (L := listsOf) (B := fun j ↦ roundError (setupAt c bytecode shape refRoot) j * 2 ^ 896)
     (n := (roundsOf (setupAt c bytecode shape refRoot).layout).length)
     (by rw [length_roundsOf]; exact chainSum_roundError _ hsz₀.numerator)

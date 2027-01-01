@@ -30,9 +30,6 @@ open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain
 open Security.Recursion (Setup)
-open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
-open Pi1.Sound.Chain
-open Security.Recursion (Setup instanceAt)
 
 /-! ## The challenges off the rates -/
 

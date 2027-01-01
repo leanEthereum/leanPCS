@@ -18,24 +18,12 @@ the largest height of the table.
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM.Protocol.Verifier (Table tables)
 open Spec.VerifierCircuit.Universal (Counts switchedSumcheck Bus.masked)
-
-/-- `foldlM` over a pair, as the `for` loop over the swapped pair. -/
-theorem foldlM_swap {α β γ : Type} (f : (β × γ) → α → Build (β × γ)) (xs : List α) (p : β × γ) :
-    xs.foldlM f p = (do
-      let out ← forIn xs p.swap fun x q => do let v ← f q.swap x; pure (.yield v.swap)
-      pure out.swap) := by
-  induction xs generalizing p with
-  | nil => simp
-  | cons x xs ih =>
-    simp only [List.foldlM_cons, List.forIn_cons, Prod.swap_swap, bind_assoc, pure_bind]
-    congr 1
-    funext a
-    exact ih a
 
 /-- Reads each table's row evaluations, at the point masked by the table's height. -/
 def readRowsU (point : List Val) (ts : List (Table × List Val)) : Walk (List TableEvaluations) :=
@@ -61,14 +49,48 @@ def groupedTableU (counts : Counts) (busForms : FormGrid) (fp equalityPoint : Li
   let (challenges, claim) ← switchedSumcheck target 4 (active.reverse.map (·, none))
   tableTailU below busForms fp equalityPoint active challenges claim
 
+/-- A continuation of `mapM` that agrees on results of the length of the input gives the same program. -/
+private theorem mapM_bind_congr {m : Type → Type} [Monad m] [LawfulMonad m] {α β γ : Type} (f : α → m β)
+    (xs : List α) {k k' : List β → m γ} (h : ∀ ys, ys.length = xs.length → k ys = k' ys) :
+    xs.mapM f >>= k = xs.mapM f >>= k' := by
+  induction xs generalizing k k' with
+  | nil => simp only [List.mapM_nil, pure_bind]; exact h [] rfl
+  | cons x xs ih =>
+    simp only [List.mapM_cons, bind_assoc, pure_bind]
+    exact bind_congr fun y => ih fun ys len => h (y :: ys) (by simp [len])
+
+/-- A lifted `foldlM` is the `for` loop that lifts each step. -/
+private theorem lift_foldlM {α β : Type} (f : β → α → Build β) (xs : List α) (c : β) :
+    (liftM (xs.foldlM f c) : Walk β) = forIn xs c (fun x a => do let v ← liftM (f a x); pure (.yield v)) := by
+  induction xs generalizing c with
+  | nil => simp
+  | cons x xs ih => simp only [List.foldlM_cons, List.forIn_cons, liftM_bind, bind_assoc, pure_bind, ih]
+
+/-- The terminal over the rows of at most one row per table is the loop over the indexed rows. -/
+private theorem tableTerminalCells_forIn (busForms : FormGrid) (weights : Array Val) (fp : List Val)
+    (rows : List TableEvaluations) (len : rows.length ≤ tables.length) :
+    (liftM (tableTerminalCells busForms weights fp rows) : Walk Val) =
+      forIn rows.zipIdx (Val.constant 0) (fun x a => do
+        let v ← liftM (tableTermCells fp busForms[x.2]! weights[x.2]! x.1.2 a)
+        pure (.yield v)) := by
+  have indexed : (tables.zip rows).zipIdx.map (fun x => (x.1.2, x.2)) = rows.zipIdx := by
+    apply List.ext_getElem (by simp [Nat.min_eq_right len])
+    intro i _ _
+    simp
+  unfold tableTerminalCells
+  rw [← lift_foldlM, ← indexed, List.foldlM_map]
+
 theorem tableSumcheckU_grouped (counts : Counts) (busForms : FormGrid) (fp equalityPoint : List Val)
     (target : Val) :
     Universal.tableSumcheck tables counts busForms fp equalityPoint target =
       groupedTableU counts busForms fp equalityPoint target := by
   unfold Universal.tableSumcheck groupedTableU tableTailU tableSelectors activeCell tableWeightCellsU weightRowU
-    readRowsU tableTerminalCells
-  simp only [liftM_bind, liftM_pure, bind_assoc, pure_bind, lift_forIn, foldlM_swap, tableTermCells, bind_pure,
-    Prod.swap]
+    readRowsU
+  simp only [liftM_bind, liftM_pure, bind_assoc, pure_bind, lift_forIn, bind_pure]
+  refine bind_congr fun below => bind_congr fun active => bind_congr fun sums => bind_congr fun weights => ?_
+  refine mapM_bind_congr _ _ fun rows len => ?_
+  rw [tableTerminalCells_forIn busForms weights fp rows (by simp at len; omega)]
+  simp only [tableTermCells, liftM_bind, bind_assoc]
 
 /-- The stock rows of the circuit's rows at the heights `hs`, with each point cut at its table's height. -/
 def rowsAt (w : Word → UInt64) (hs : List Nat) (rs : List TableEvaluations) : StockRows :=
@@ -120,7 +142,7 @@ theorem stock_table_tail (hs : List Nat) (gs : StockGrid) (fp bp : List E) (targ
     LeanVM.Protocol.Verifier.tableSumcheck hs gs fp bp target =
       LeanVM.Protocol.Verifier.sumcheck target 4 (List.replicate (hs.foldl max 0) none) >>=
         fun r => stockTableTail hs gs fp bp r.1 r.2 := by
-  rw [stock_table_rows _ _ _ _ _ _ hh hg]
+  rw [stock_table_rows _ _ _ _ _ hh hg]
   congr 1
 
 /-- The terminal of the stock table sumcheck reads only the evaluations of each row. -/
@@ -364,7 +386,7 @@ theorem tableTailU_at {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
       (listBound_grow hf se) fun r h => (hr r h).2) cells.raw
       fun _ => cells.imp fun _ e => ⟨trivial, e.trans (stockTerminal_values _ _ _ _ _ (rowsAt_values w heights rows
         (nr.trans nh.symm)).symm)⟩) fun term z g hg bg hz hterm => ?_
-  refine CheckedAtU.bind ((assertEq_stock hg hz term.2 claim hterm (valBound_grow hclaim (se.trans bg))).atU
+  refine CheckedAtU.bind ((assertEq_stock hg hz term claim hterm (valBound_grow hclaim (se.trans bg))).atU
     (KeepsUnits.lift _) w base _) fun _ v d hd gd hv _ => ?_
   exact CheckedAtU.pure hd hv (fun r hit => ⟨listBound_grow (hr r hit).1 (bg.trans gd),
     listBound_grow (hr r hit).2 (bg.trans gd)⟩) fun ⟨⟨_, padded⟩, _⟩ => ⟨padded, rfl⟩
@@ -384,7 +406,7 @@ private theorem tableSumcheckU_sized {s : Builder} {t : Transcript} (hs : Alloca
       (PaddedRows w counts.heights heights) := by
   have ng : gs.length = tables.length := by
     simpa only [← matchGrid.length_eq, Array.length_toList] using forms
-  rw [tableSumcheckU_grouped, stock_table_tail _ _ _ _ _ _ nh ng]
+  rw [tableSumcheckU_grouped, stock_table_tail _ _ _ _ _ nh ng]
   unfold groupedTableU
   let N := (counts.heights.map OneHot.high).foldl max 0
   let H := heights.foldl max 0

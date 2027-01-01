@@ -109,7 +109,7 @@ theorem ncard_allBad2_le (H : RateEvals) (m : Bytes) :
   omega
 
 theorem experimentV_cost {a : FrameAdversary} {Q : ℕ} (hb : Budget a Q) :
-    (T.experimentV a).QueryCostAtMost Security.Rpm.permutationCallCost (2 ^ 41 + Q + 2 ^ 6) := by
+    (T.experimentV a).QueryCostAtMost Rpm.permutationCallCost (2 ^ 41 + Q + 2 ^ 6) := by
   unfold experimentV
   refine cost_bind (PcsUse.queryCostAtMost_recorded (setupAdv_cost hb)) fun z ↦ ?_
   obtain ⟨⟨s, attempt⟩, log⟩ := z

@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from `Pi1/Graph/GScalar.lean` of
--- `formal/Proofs/pi1` at `9c933c59a`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Proof.RecordTactic
@@ -16,10 +15,10 @@ each simulates the verifier's on `E`.
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1
+open Spec Spec.Cantor Spec.Scalar Spec.Transcript LeanVM.Parameters Spec.Record Spec.Pi1
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 
 variable {env : Env}
 

@@ -27,9 +27,6 @@ open Spec LeanVM.Parameters Spec.Pi2
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Pi2.Chain PcsUse.Rate
-open Spec LeanVM.Parameters Spec.Pi2
-open Pi1.Sound.Chain PcsUse.Rate
-open Security.Recursion (Setup instanceAt)
 
 /-! ## The chain's rounds -/
 

@@ -33,7 +33,7 @@ structure SelectorReplay (Inv : Placements → Builder → Prop) (n : Nat) : Pro
   run : ∀ {s : Builder} {placements : Placements} (side : Nat) (point : List Val), side < 3 → Allocated s →
     Inv placements s → ListBound point s → point.length = n →
     Replay s ((Placements.busSelectors side point).run placements) (fun r b =>
-      ListBound r.1[0] b ∧ ListBound r.1[1] b ∧ r.1[0].length = (if side = 2 then 0 else 3) ∧ Inv r.2 b)
+      ListBound r.1[0] b ∧ ListBound r.1[1] b ∧ r.1[0].length = (if side = 2 then 0 else 4) ∧ Inv r.2 b)
   grow : ∀ {placements : Placements} {s b : Builder}, Inv placements s → s.values.size ≤ b.values.size →
     Inv placements b
 
@@ -47,7 +47,7 @@ framework selectors with the known forms. -/
 theorem sideU_replay {Inv : Placements → Builder → Prop} {n : Nat} (selectors : SelectorReplay Inv n) {s : Builder}
     (hs : Allocated s) (fs : FormGrid) (side : Nat) (blocks : List BusBlock) (knownForms ws : List Val) (shift : Val)
     (point pads : List Val) (tree : Val) (placements : Placements) (hside : side < 3) (hinv : Inv placements s)
-    (hg : GridBound fs s) (hk : ListBound knownForms s) (count : knownForms.length = if side = 2 then 0 else 3)
+    (hg : GridBound fs s) (hk : ListBound knownForms s) (count : knownForms.length = if side = 2 then 0 else 4)
     (hw : ListBound ws s) (hb : ValBound shift s) (hp : ListBound point s) (len : point.length = n)
     (ha : ListBound pads s) (hv : ValBound tree s) :
     Replay s (sideU fs side blocks knownForms ws shift point pads tree placements) (fun r b =>
@@ -65,7 +65,7 @@ theorem sidesU_replay {Inv : Placements → Builder → Prop} {n : Nat} (selecto
     {s : Builder} (hs : Allocated s) (l : Layout) (placements : Placements) (point pads ws : List Val) (beta : Val)
     (trees push pull : List Val) (hinv : Inv placements s) (hp : ListBound point s) (len : point.length = n)
     (ha : ListBound pads s) (hw : ListBound ws s) (hb : ValBound beta s) (ht : ListBound trees s)
-    (hpush : ListBound push s) (hpull : ListBound pull s) (np : push.length = 3) (nq : pull.length = 3) :
+    (hpush : ListBound push s) (hpull : ListBound pull s) (np : push.length = 4) (nq : pull.length = 4) :
     Replay s (sidesU l placements point pads ws beta trees push pull) (fun r b => GridBound r.1 b ∧
       ListBound r.2 b ∧ r.1.toList.map Array.size = List.replicate tables.length 3 ∧ r.2.length = 3) := by
   have init : GridBound grid0 s := by simp [GridBound, FormRowBound, FormBound, grid0]
@@ -208,7 +208,8 @@ theorem verifyBusBalanceU_forward {s : Builder} (t : Transcript) (reads : t.read
   obtain ⟨-, -, -, known, bits⟩ := classes _ fun _ _ => rfl
   rw [busU_split, stockBus_split]
   refine (busFrontU_forward t reads l lc counts depthBound memoryBound bytecode (fun w hw =>
-    ⟨(classes w hw).1, (classes w hw).2.1⟩) input digest hi named).bind fun ⟨v, m⟩ u b z pre ⟨bound, hm, nw, np⟩ named => ?_
+    ⟨(classes w hw).1, (classes w hw).2.1⟩) input digest hi named).bind
+    fun ⟨v, m⟩ u b z pre ⟨bound, hm, nw, np⟩ named => ?_
   have sb := pre.size
   have grownRows : ∀ r ∈ rows, ListBound r b := fun r hit => listBound_grow (hr r hit) sb
   have grownEntries : ∀ o ∈ counts.heights, ∀ x ∈ o.entries, ValBound x b := fun o ho x hx =>

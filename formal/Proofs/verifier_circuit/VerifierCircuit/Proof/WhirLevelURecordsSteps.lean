@@ -60,7 +60,7 @@ structure OpenRecords : Prop where
       ListBound queries s → queries ≠ [] → Bounded tree.root s → ValBound tree.active s →
       OneHotBound tree.height s → OneHotBound rowWords s → LeafClaims.InK tree.active →
       (∀ x ∈ tree.height.entries, LeafClaims.InK x) → tree.number < 2 ^ 31 → tree.height.entries ≠ [] →
-      tree.height.high < 64 → tree.height.value ≤ 64 → 0 < rowWords.high →
+      tree.height.high < 64 → tree.height.value ≤ 64 →
       (∀ ws q, Allocated q → s.values.size ≤ q.values.size → q.constants[(0 : UInt64)]? = some 0 →
         (∀ i ∈ ws, i < q.values.size) → ws.length = rowWords.high →
         Records q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) →

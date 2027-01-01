@@ -57,7 +57,8 @@ theorem stockLayer_grouped (n step : Nat) (c : LeanVM.Protocol.Verifier.KeccakCl
   simp only
       [LeanVM.Protocol.Verifier.verifyKeccakLayer,stockCheckLayer,headValue,projectionValue,projectedCoeffs,iotaValue,
       stockLaneBits,
-    iotaMask,rc,stockRound,stockPack,stockLocal,chiValue,stockLayerEnd,stockLayerWeights,LeanVM.Protocol.Verifier.keccakBits]
+    iotaMask,rc,stockRound,stockPack,stockLocal,chiValue,stockLayerEnd,stockLayerWeights,
+    LeanVM.Protocol.Verifier.keccakBits]
   rfl
 
 end VerifierCircuit.Proof

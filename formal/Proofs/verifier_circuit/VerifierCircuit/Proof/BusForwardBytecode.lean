@@ -13,7 +13,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 private theorem kernel {s : Builder} (t : Transcript) {pt : List Val} {xs : List E} (hp : ListBound pt s)
     (vp : NamedValue s (fun w => List.map (eval w)) pt xs) :
     Forward s t (liftM (eqKernel pt)) (pure (LeanVM.Protocol.Verifier.eqKernel xs)) ListBound (fun w a y => a.map (eval
-                                                                                                                    w)=y) :=
+      w)=y) :=
   Forward.lift _ _ (fun hs => eqKernel_replay hs _ hp) (fun w base hw => (eqKernel_reads w base pt).imp
     fun _ h => h.trans (congrArg _ (vp w hw)))
 

@@ -168,8 +168,6 @@ def streamOf (inst : Instance) (claim reads : Bytes) (w : Array K) :
     let r1 := rg g (seed ++ (reads ++ comBytes wCom.commitment))
     match Id.run (Spec.LeanPcs.Prover.commit (pg g) ⟨(stackVars c.logN).2.1⟩
         (stackOf _ (qWordsOf c w (Spec.Chain.challengeOf st1) (Spec.Chain.challengeAt r1 1)))) with
-    match Id.run (Spec.LeanPcs.Prover.commit (pg g) ⟨(stackVars c.logN).2.1⟩
-        (stackOf _ (qWordsOf c w (Pi1.challengeOf st1) (Pi1.challengeAt r1 1)))) with
     | none => none
     | some qCom =>
       let st3 := kg g (st1 ++ comBytes qCom.commitment)

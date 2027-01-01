@@ -19,7 +19,8 @@ and not the weights of the basis.
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -46,7 +47,7 @@ theorem batchTailU_forward {s : Builder} (t : Transcript) (lc : Layout) (rate : 
     (placements : Universal.Placements) (root : Digest) (bus : BusResult) (claims : List ColumnClaim)
     (ring : Val × Weight) (ood : StackClaim) (stockBus : LeanVM.Protocol.Verifier.BusResult)
     (ds : List LeanVM.Protocol.Verifier.ColumnClaim) (stockRing : E × (List E → E)) (oodStock :
-                                                                                      LeanVM.Protocol.Verifier.StackClaim)
+    LeanVM.Protocol.Verifier.StackClaim)
     (hb : BusBound bus s) (hcl : ColumnsBound claims s) (hring : ValBound ring.1 s) (hood : ValBound ood.2 s)
     (named : ∀ w, Agrees w s → (∃ value, PlacementsReads w value placements lc) ∧ BusMatchesU w bus stockBus ∧
       List.Forall₂ (ClaimReads w) claims ds ∧ eval w ring.1 = stockRing.1 ∧ eval w ood.2 = oodStock.2) :
@@ -105,7 +106,7 @@ theorem batchTailU_forward {s : Builder} (t : Transcript) (lc : Layout) (rate : 
 placements, the bits of its row counts and its out-of-domain value, the walk replays the stock program of the class
 after its out-of-domain sample to a boundary with the bytecode claim of the walk. -/
 theorem afterOodU_forwardOn {s : Builder} (t : Transcript) {code : List K} {r : Universal.Range} {l : Layout}
-    (hl : r.layout code = some l) {c : Shape} {lc : Layout} {ns : List Nat} (has : r.has c = true)
+    (hl : r.layout code = some l) {c : Shape} {lc : Layout} {ns : List Nat}
     (fixed : c.layout code = some lc) (len : ns.length = tables.length) (classes : rowHeights ns = c.tableLogHeights)
     {counts : Universal.Counts} {placements : Universal.Placements} {rows : List (List Val)} {input : Digest}
     {digest : Digest256} (root : Digest) {ood : StackClaim} {oodStock : LeanVM.Protocol.Verifier.StackClaim}
@@ -125,7 +126,7 @@ theorem afterOodU_forwardOn {s : Builder} (t : Transcript) {code : List K} {r : 
       (fun w res cut => cut.claim = ⟨res.bytecodePoint.map (readExt w), readExt w res.bytecodeValue⟩) := by
   obtain ⟨-, heights, -, -⟩ := fixed_facts fixed
   rw [afterOodU_split, stockAfterOod_split]
-  refine (frontClaimsU_forward t reads hl has fixed len classes tops hi hcounts hp selectorsFit hrows
+  refine (frontClaimsU_forward t reads hl fixed len classes tops hi hcounts hp selectorsFit hrows
     fun w hw => ⟨(named w hw).1, (named w hw).2.1, (named w hw).2.2.1, (named w hw).2.2.2.1⟩).onRecording.bindRun ?_
   rintro ⟨bus, ev, claims⟩ u b ⟨a, z, ds⟩ - pre ⟨hb, hev, widths, hcl⟩ front
   obtain ⟨o, ho, top, entries⟩ := keccak

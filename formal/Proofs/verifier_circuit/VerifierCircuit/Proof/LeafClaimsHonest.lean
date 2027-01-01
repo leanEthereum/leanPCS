@@ -313,7 +313,8 @@ private theorem take_runs {s : Builder} (hs : Allocated s) (p : Universal.Merkle
     simp only [Array.toList_push, List.map_append, List.map_cons, List.map_nil, h.2]
 
 /-- The record of an entry is the record of the claim of its leaf. -/
-private theorem entry_record (row : ℕ) (w : Word → UInt64) (d : Digest) (leaf : List K) (index : ℕ) (rep : Bool) (level : K)
+private theorem entry_record (row : ℕ) (w : Word → UInt64) (d : Digest) (leaf : List K) (index : ℕ) (rep : Bool)
+    (level : K)
     {i l : E} (hd : d.map w = keccak256 ((leaf.take row).flatMap K.toBytes)) (hi : i = eOfNat index)
     (hl : l = (1 + bitE rep) * ofK level) :
     (E.ofLimbs ⟨w d[0]⟩ ⟨w d[1]⟩ ⟨w d[2]⟩, E.ofLimbs ⟨w d[3]⟩ i.c0 l.c0) =
@@ -339,7 +340,8 @@ and its cells as its values. -/
 private theorem entry_runs {s : Builder} (hs : Allocated s) (zero : s.constants[(0 : UInt64)]? = some 0)
     (p : Universal.Merkle.Pool) (before : Val × Val) (rows : List (Val × Val))
     (cells : List (Word × List Word × Val)) (r : Val) (e : Universal.Merkle.Entry) (rowWords : OneHot)
-    (pl : Option Plan) (row : ℕ) (fold : List Word → Build Val) (F : (Word → UInt64) → List UInt64 → E) (leafLevel : Val)
+    (pl : Option Plan) (row : ℕ) (fold : List Word → Build Val) (F : (Word → UInt64) → List UInt64 → E)
+    (leafLevel : Val)
     (level : K) {pre₀ pre : (Word → UInt64) → Prop}
     (hr : ValBound r s) (hb : PackedBound before s) (hl : ValBound leafLevel s) (hp : ScheduleBound rowWords pl s)
     (hindex : e.path.leafIndex < 2 ^ 64)
@@ -349,7 +351,8 @@ private theorem entry_runs {s : Builder} (hs : Allocated s) (zero : s.constants[
         (fun w v => eval w v = F w (ws.map w)) pre₀)
     (hpre : ∀ w, Agrees w s → pre w → pre₀ w ∧ ScheduleReads w rowWords row pl ∧ eval w r = bitE e.repeat ∧
       eval w leafLevel = ofK level ∧
-      (e.repeat = true → valPair w before = (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane)))) :
+      (e.repeat = true → valPair w before =
+        (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane)))) :
     HonestRuns s (do
         let index ← Word.free e.path.leafIndex.toUInt64
         let row ← leaf e.path rowWords
@@ -469,7 +472,8 @@ open HonestRuns in
 fold of the leaf for each entry, and the cells of each entry. -/
 private theorem loop_runs {s : Builder} (hs : Allocated s) (zero : s.constants[(0 : UInt64)]? = some 0)
     (pool : Universal.Merkle.Pool) (entries : List Universal.Merkle.Entry) (ids : List Word) (rowWords : OneHot)
-    (pl : Option Plan) (row : ℕ) (fold : List Word → Build Val) (F : (Word → UInt64) → List UInt64 → E) (leafLevel : Val)
+    (pl : Option Plan) (row : ℕ) (fold : List Word → Build Val) (F : (Word → UInt64) → List UInt64 → E)
+    (leafLevel : Val)
     (level : K) {pre₀ pre : (Word → UInt64) → Prop} (body : LoopState → Val × Universal.Merkle.Entry → Build LoopState)
     (hbody : ∀ p before rows cells r e, body (p, before, rows, cells) (r, e) = do
       let index ← Word.free e.path.leafIndex.toUInt64
@@ -495,9 +499,12 @@ private theorem loop_runs {s : Builder} (hs : Allocated s) (zero : s.constants[(
       (fun st t => st.1.takes = pool.takes ∧ st.1.openings = pool.openings ∧ st.2.2.1.length = entries.length ∧
         ∀ x ∈ st.2.2.1, PackedBound x t)
       (fun w st => st.1.gives.toList.map (valPair w) = pool.gives.toList.map (valPair w) ++
-          entries.map (fun e => recordOf ((EntryValue.mk e.path.leafIndex (raw rowWords.high e.path.leaf) e.repeat).claim row level)) ∧
-        st.2.2.1.map (valPair w) = entries.map (fun e => (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane))) ∧
-        st.2.2.2.map (EntryValue.ofCells w) = entries.map fun e => ⟨e.path.leafIndex, raw rowWords.high e.path.leaf, e.repeat⟩) pre := by
+          entries.map (fun e => recordOf
+            ((EntryValue.mk e.path.leafIndex (raw rowWords.high e.path.leaf) e.repeat).claim row level)) ∧
+        st.2.2.1.map (valPair w) =
+          entries.map (fun e => (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane))) ∧
+        st.2.2.2.map (EntryValue.ofCells w) =
+          entries.map fun e => ⟨e.path.leafIndex, raw rowWords.high e.path.leaf, e.repeat⟩) pre := by
   set L := (Val.constant 0 :: ids.map Val.ofWord).zip entries with hL
   have snd : L.map Prod.snd = entries := List.map_snd_zip (by simp only [List.length_cons, List.length_map]; omega)
   have bits := repeats_read hs entries ids hfirst hids hbits
@@ -506,12 +513,14 @@ private theorem loop_runs {s : Builder} (hs : Allocated s) (zero : s.constants[(
       t.constants[(0 : UInt64)]? = some 0)
     (fun w done st => st.1.gives.toList.map (valPair w) = pool.gives.toList.map (valPair w) ++
         (done.map Prod.snd).map
-          (fun e => recordOf ((EntryValue.mk e.path.leafIndex (raw rowWords.high e.path.leaf) e.repeat).claim row level)) ∧
+          (fun e => recordOf
+            ((EntryValue.mk e.path.leafIndex (raw rowWords.high e.path.leaf) e.repeat).claim row level)) ∧
       st.2.2.1.map (valPair w) =
         (done.map Prod.snd).map (fun e => (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane))) ∧
       st.2.2.2.map (EntryValue.ofCells w) =
         (done.map Prod.snd).map (fun e => ⟨e.path.leafIndex, raw rowWords.high e.path.leaf, e.repeat⟩) ∧
-      ∀ e ∈ (done.map Prod.snd).getLast?, valPair w st.2.1 = (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane)))
+      ∀ e ∈ (done.map Prod.snd).getLast?, valPair w st.2.1 =
+        (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane)))
     hs ⟨rfl, rfl, rfl, by simp, ⟨constant_bound 0 s, constant_bound 0 s⟩, zero⟩
     (fun _ _ _ => ⟨by simp, by simp, by simp, by simp⟩) ?_).imp (fun _ _ h => h)
     (fun st t _ _ h => ⟨h.1, h.2.1, by rw [h.2.2.1, ← snd, List.length_map], h.2.2.2.1⟩)
@@ -733,7 +742,8 @@ private theorem opening_runs {s : Builder} (hs : Allocated s) (zero : s.constant
     fun moved t₉ ht₉ kt₉ ⟨⟨hml, hmb⟩, _, hmv⟩ => ?_
   have hat (w : Word → UInt64) (hw : Agrees w t₉) (hrowsv : rows.map (valPair w) =
       entries.map fun e => (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane))) :
-      ∀ e ∈ entries, (moved.map (valPair w))[e.slot]? = some (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane)) :=
+      ∀ e ∈ entries, (moved.map (valPair w))[e.slot]? =
+        some (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane)) :=
     moved_at _ hslots (by simp [hml, hrl, hlen]) ((hmv w hw).trans hrowsv)
   have hidx (w : Word → UInt64) (hw : Agrees w t₉) (hrowsv : rows.map (valPair w) =
       entries.map fun e => (eOfNat e.path.leafIndex, F w ((raw rowWords.high e.path.leaf).map K.lane)))
@@ -783,7 +793,8 @@ private theorem opening_runs {s : Builder} (hs : Allocated s) (zero : s.constant
   · intro x hx
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hx
     exact raw_length _ _
-  · rw [carried_honest _ 0 _ (fun x hx hr => ?_) ((List.isChain_map _).mpr (hrepeats.imp fun x y h hr => congrArg (raw rowWords.high) (h hr).2))]
+  · rw [carried_honest _ 0 _ (fun x hx hr => ?_)
+      ((List.isChain_map _).mpr (hrepeats.imp fun x y h hr => congrArg (raw rowWords.high) (h hr).2))]
     · rw [List.map_map, List.map_map]
       refine (hrowsv ▸ hpermv).trans (List.Perm.of_eq ?_)
       refine List.ext_getElem (by simp [hvm, hmq]) fun k h₁ h₂ => ?_
@@ -814,7 +825,6 @@ theorem opening_honest {s : Builder} (hs : Allocated s) (zero : s.constants[(0 :
     (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s)
     (kactive : InK tree.active) (kheight : ∀ x ∈ tree.height.entries, InK x) (hne : queries ≠ [])
     (hnumber : tree.number < 2 ^ 31) (hdepth : 0 < tree.height.entries.length ∧ tree.height.high < 64)
-    (hwords : 0 < rowWords.high)
     (hslots : (entries.map (·.slot)).Perm (List.range queries.length))
     (hfirst : ∀ e ∈ entries.head?, e.repeat = false)
     (hrepeats : entries.IsChain fun x y => y.repeat = true →
@@ -834,7 +844,7 @@ theorem opening_honest {s : Builder} (hs : Allocated s) (zero : s.constants[(0 :
         OneHotReads w rowWords row ∧ ∀ e ∈ entries, ∀ q ∈ queries[e.slot]?, eval w q = eOfNat e.path.leafIndex) := by
   have hlen : entries.length = queries.length := by simpa using hslots.length_eq
   have run := opening_records hs zero pool tree queries entries rowWords fold hq hroot hactive hheight hrow
-    kactive kheight hlen hne hnumber hdepth hwords fun ws q hq' sq zq hws =>
+    kactive kheight hlen hne hnumber hdepth fun ws q hq' sq zq hws =>
       let ⟨a, b, re, hb, kb, hB, _⟩ := hfold ws q hq' sq zq hws
       ⟨a, b, re, hb, kb.size, hB⟩
   exact ((opening_runs hs zero pool tree queries entries rowWords fold F active height row pre hq hactive

@@ -22,31 +22,10 @@ open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
 open LeanVM.Protocol.Verifier (Layout Placement buildLayout columnKappas placementsOf tables)
 
-/-- The bus blocks of the tables for the count `f` of each table, as kappa sources. -/
-def tableSources (f : LeanVM.Protocol.Verifier.Table → Nat) : List Universal.Source :=
-  tables.flatMap fun t => List.replicate (f t) (2 + t.opcode, 0)
-
-theorem tableSources_length (f : LeanVM.Protocol.Verifier.Table → Nat) :
-    (tableSources f).length = (tables.map f).sum := by
-  simp [tableSources, List.length_flatMap]
-
-private theorem sources_shape (b : Nat) :
-    Universal.blockKappaSources b = ([(0, 0), (0, 1), (1, 0), (0, b)] ++ tableSources (·.flushes.push.length)) ++
-      (([(0, 0), (0, 1), (1, 0), (0, b)] ++ tableSources (·.flushes.pull.length)) ++
-        tableSources (·.countColumns.length)) := by
-  unfold Universal.blockKappaSources tableSources
-  simp only [List.append_assoc]
-
-theorem pushSources (b : Nat) :
-    (Universal.blockKappaSources b).take (4 + (tables.map (·.flushes.push.length)).sum) =
-      [(0, 0), (0, 1), (1, 0), (0, b)] ++ tableSources (·.flushes.push.length) := by
-  rw [sources_shape, List.take_left' (by rw [List.length_append, tableSources_length]; rfl)]
-
 theorem countSources (b : Nat) :
     ((Universal.blockKappaSources b).drop (4 + (tables.map (·.flushes.push.length)).sum)).drop
       (4 + (tables.map (·.flushes.push.length)).sum) = tableSources (·.countColumns.length) := by
-  have pairs : (tables.map (·.flushes.pull.length)).sum = (tables.map (·.flushes.push.length)).sum := by
-    decide +kernel
+  have pairs := busBlock_totals.2.1.trans busBlock_totals.1.symm
   rw [sources_shape, List.drop_left' (by rw [List.length_append, tableSources_length]; rfl),
     List.drop_left' (by rw [List.length_append, tableSources_length, pairs]; rfl)]
 

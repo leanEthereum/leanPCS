@@ -21,7 +21,8 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-open Spec.Pi1 (KeccakChannel ChannelM nextScalars)
+open Spec.Transcript (KeccakChannel ChannelM)
+open Spec.Scalar (nextScalars)
 
 variable (π : KeccakState → Id KeccakState)
 

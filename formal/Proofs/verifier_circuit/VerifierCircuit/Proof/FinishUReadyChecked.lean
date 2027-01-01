@@ -13,7 +13,7 @@ import Batteries.Control.Lemmas
 
 The arithmetic replays of the ring switch and of the Keccak output weights keep the builder ready for the finisher.
 The ring switch then bounds its target and gives the ring weight of bounded coefficients, and the Keccak claims bound
-their weights and values. A run of the Keccak claims ends with a sample, so it retains no challenge.
+their weights and values. A run of the Keccak claims samples once and then only builds, so it retains no challenge.
 -/
 
 @[expose] public section
@@ -64,25 +64,35 @@ theorem ringSwitchU_ready (s t) (point : List Val) {slices : List Val} (height :
     (listBound_grow hg bd))).bind fun x w e de hx => ?_
   exact .pure ⟨hx, co, listBound_grow hco de, rfl⟩
 
+private theorem powers_sized_ready {s : Builder} {v : Val} (n : Nat) (hv : ValBound v s) :
+    ReadyStep s (powers v n) (fun xs b => ListBound xs b ∧ xs.length = n) :=
+  ⟨fun hs run => by
+    obtain ⟨ht, sz, hx⟩ := (powers_ready n hv).run hs run
+    obtain ⟨_, _, run', -, -, -, len⟩ := powers_sized_replay hs.allocated v hv n
+    rw [run] at run'
+    cases run'
+    exact ⟨ht, sz, hx, len⟩⟩
+
 /-- The Keccak claims of bounded words bound their weights and values, with one weight for each Keccak bit and at most
 `keccakInputWords` input weights. -/
 theorem keccakClaims_ready (s t) {out ins : List Val} (ho : ListBound out s) (hi : ListBound ins s) :
     ReadyWalk s t (keccakClaims out ins) (fun r b => ListBound r.1.1 b ∧ ValBound r.1.2 b ∧ ListBound r.2.1 b ∧
       ValBound r.2.2 b ∧ r.1.1.length = keccakBits ∧ r.2.1.length ≤ keccakInputWords) := by
   unfold keccakClaims KeccakGkr.outputWeights
-  refine (samples_ready s t _).bind fun rs u b sb hr => ?_
-  refine (ReadyWalk.liftBuild (eqKernel_ready hr)).bind fun ws v d bd hw => ?_
-  have ha : ListBound (ws.take LeanVM.Protocol.Verifier.keccakOutputWords) d := fun x hx => hw x (List.mem_of_mem_take
-                                                                                                   hx)
-  have hb : ListBound ((ws.drop LeanVM.Protocol.Verifier.keccakInputBase).take keccakInputWords) d :=
-    fun x hx => hw x (List.mem_of_mem_drop (List.mem_of_mem_take hx))
+  refine (sample_ready s t).bind fun r u b sb hr => ?_
+  refine (ReadyWalk.liftBuild (powers_sized_ready _ hr)).bind fun ws v d bd ⟨hw, nw⟩ => ?_
+  simp only [List.splitAt_eq]
+  have ha : ListBound (ws.take LeanVM.Protocol.Verifier.keccakOutputWords) d :=
+    fun x hx => hw x (List.mem_of_mem_take hx)
+  have hb : ListBound (ws.drop LeanVM.Protocol.Verifier.keccakOutputWords) d :=
+    fun x hx => hw x (List.mem_of_mem_drop hx)
   refine (ReadyWalk.liftBuild (weightsOf_ready _ ha _)).bind fun os w e de hos => ?_
   refine (ReadyWalk.liftBuild (dot_ready (listBound_grow ha de) (listBound_grow ho (by omega)))).bind
     fun ov x f ef hov => ?_
   refine (ReadyWalk.liftBuild (dot_ready (listBound_grow hb (de.trans ef)) (listBound_grow hi (by omega)))).bind
     fun iv y g fg hiv => ?_
   exact .pure ⟨listBound_grow hos.1 (ef.trans fg), valBound_grow hov fg, listBound_grow hb ((de.trans ef).trans fg),
-    hiv, hos.2, List.length_take_le _ _⟩
+    hiv, hos.2, by simp only [List.length_drop, nw]; omega⟩
 
 theorem sample_grounds : SpongeRuns Transcript.sample (fun _ => True) (·.ground = none) := by
   constructor
@@ -106,16 +116,11 @@ theorem sample_grounds : SpongeRuns Transcript.sample (fun _ => True) (·.ground
     | none => rfl
     | some c => exact absurd h (none c)
 
-/-- A run of the Keccak claims ends with a sample, so its sponge retains no challenge. -/
+/-- A run of the Keccak claims samples once and then only builds, so its sponge retains no challenge. -/
 theorem keccakClaims_ground (out ins : List Val) :
     SpongeRuns (keccakClaims out ins) (fun _ => True) (·.ground = none) := by
-  unfold keccakClaims Transcript.samples
-  rw [show LeanVM.Protocol.Verifier.keccakWordBits = (LeanVM.Protocol.Verifier.keccakWordBits - 1) + 1 by decide,
-                                                                                                           List.range_succ_eq_map,
-    List.mapM_cons]
-  refine (sample_grounds.bind fun _ => (SpongeRuns.mapM (fun _ => sample_grounds.imp (fun _ _ => trivial)
-    fun _ h => h) _).bind fun _ => SpongeRuns.pure _ _).bind fun _ => ?_
-  exact (SpongeRuns.lift _ _).bind fun _ => (SpongeRuns.lift _ _).bind fun _ => (SpongeRuns.lift _ _).bind fun _ =>
-    (SpongeRuns.lift _ _).bind fun _ => SpongeRuns.pure _ _
+  unfold keccakClaims
+  exact sample_grounds.bind fun _ => (SpongeRuns.lift _ _).bind fun _ => (SpongeRuns.lift _ _).bind fun _ =>
+    (SpongeRuns.lift _ _).bind fun _ => (SpongeRuns.lift _ _).bind fun _ => SpongeRuns.pure _ _
 
 end VerifierCircuit.Proof

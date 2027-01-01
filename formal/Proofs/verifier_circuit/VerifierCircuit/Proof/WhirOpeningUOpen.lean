@@ -16,7 +16,8 @@ than each entry before it, so the free claims of the opening are the dead claims
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -25,10 +26,6 @@ open LeanVM.Protocol.Compile (mem_distinctPositions)
 open LeafSelected
 open Spec.VerifierCircuit.Universal.Merkle (Plan prepare hashSelected hashPrefix leaf opening entries readPaths «open»)
 open LeafClaims
-/-- A one-hot that reads `v` at the hints of `s` reads `v` at each assignment that agrees with `s`. -/
-private theorem oneHotReads_agrees {s : Builder} {w : Word → UInt64} {o : OneHot} {v : ℕ} (hb : OneHotBound o s)
-    (hw : Agrees w s) (h : OneHotReads (hints s) o v) : OneHotReads w o v :=
-  ⟨h.1, h.2.1, by rw [← h.2.2]; exact List.map_congr_left fun x hx => eval_agrees (hb x hx) hw⟩
 
 /-- The fold for each word list. A list of another length than `rawWidth` folds to zero. -/
 private def foldOrZero (rawWidth : ℕ) (fold : List Word → Build Val) (ws : List Word) : Build Val :=
@@ -174,7 +171,7 @@ private theorem frees_dead {row : ℕ} {w : Word → UInt64} {pool after : Unive
 theorem openForward : OpenForward where
   active := by
     intro s t pool tree queries rowWords leafWords fold F honest row node rest openings hs zero reads hq hroot hactive
-      hheight hrow kactive kheight deep positive fits number few _ heightv rowv on heightAt rowAt nonempty below
+      hheight hrow kactive kheight deep fits number few _ heightv rowv on heightAt rowAt nonempty below
       values stock hfold
     have hdeep : honest.height ≤ 64 := by have := heightAt.2.1; omega
     have head : honest.positions[0]! ∈ honest.positions := by
@@ -212,20 +209,22 @@ theorem openForward : OpenForward where
         OneHotReads w tree.height honest.height ∧ OneHotReads w rowWords row ∧
         ∀ e ∈ es, ∀ q ∈ queries[e.slot]?, eval w q = eOfNat e.path.leafIndex := by
       intro w hw
-      refine ⟨trivial, by rw [eval_agrees hactive hw, on]; rfl, oneHotReads_agrees hheight hw heightAt,
-        oneHotReads_agrees hrow hw rowAt, fun e hes q hq' => ?_⟩
+      refine ⟨trivial, by rw [eval_agrees hactive hw, on]; rfl, OneHotReads.agrees hheight heightAt hw,
+        OneHotReads.agrees hrow rowAt hw, fun e hes q hq' => ?_⟩
       rw [eval_agrees (hq q (List.mem_of_getElem? hq')) hw]
       have h := congrArg (·[e.slot]?) values
       simp only [List.getElem?_map, Option.mem_def.mp hq', he.index e hes, Option.map_some, Option.some.injEq] at h
       exact h
     obtain ⟨a, b, run, hb, kb, ⟨app, lb, len, zb⟩, hh⟩ :=
-      (opening_honest hs zero { pool with nodes := pool.nodes ++ nodes.toArray } tree queries es rowWords (foldOrZero rowWords.high fold) (valueOrZero rowWords.high F) true honest.height row (fun _ => True) hq hroot
+      (opening_honest hs zero { pool with nodes := pool.nodes ++ nodes.toArray } tree queries es rowWords
+        (foldOrZero rowWords.high fold) (valueOrZero rowWords.high F) true honest.height row (fun _ => True) hq hroot
         hactive hheight hrow kactive kheight hne few
-        ⟨by have := heightAt.1; have := heightAt.2.1; omega, by unfold OneHot.high; omega⟩ positive
+        ⟨by have := heightAt.1; have := heightAt.2.1; omega, by unfold OneHot.high; omega⟩
         (by rw [qlen]; exact he.slots) he.first (he.repeats.imp fun _ _ h hr => by rw [h hr]; exact ⟨rfl, rfl⟩)
         (fun e hes => small _ (he.mem hes)) (foldOrZero_honest hfold)).imp (pre' := fun _ => True)
         (fun w hw _ => pre_of w hw) (fun _ _ _ _ h => h) fun _ _ _ _ h => h
-    have run' : (opening { pool with nodes := pool.nodes ++ nodes.toArray } tree queries es rowWords fold).run s = some (a, b) := by
+    have run' : (opening { pool with nodes := pool.nodes ++ nodes.toArray } tree queries es rowWords fold).run s =
+        some (a, b) := by
       rw [opening_fold_congr (fold' := foldOrZero rowWords.high fold) fun ws h => by
         simp only [foldOrZero, h, ↓reduceIte]]
       exact run
@@ -241,8 +240,8 @@ theorem openForward : OpenForward where
     obtain ⟨-, reads', slotv⟩ := hh w hw hsw trivial
     have hws := kb.agrees hw
     obtain ⟨cells, hpush, hcells⟩ := reads'.cells
-    obtain ⟨o, ho, part, adds, -, opens⟩ := reads'.opens (oneHotReads_agrees hheight hws heightAt)
-      (oneHotReads_agrees hrow hws rowAt)
+    obtain ⟨o, ho, part, adds, -, opens⟩ := reads'.opens (OneHotReads.agrees hheight heightAt hws)
+      (OneHotReads.agrees hrow rowAt hws)
     obtain ⟨trees, heightAt', rowAt', number', deep', -, firsts, cap, shape, -⟩ := opens rfl
     have ho' : o = ⟨tree, rowWords, queries, cells⟩ := by
       rw [hpush] at ho
@@ -251,9 +250,11 @@ theorem openForward : OpenForward where
     have positions : positionsAt w ⟨tree, rowWords, queries, cells⟩ = xs := by
       rw [positionsAt, ← lanes]
       exact List.map_congr_left fun v hv => by rw [eval_agrees (hq v hv) hws]
-    have leafAt : ∀ q ∈ honest.positions, firstLeaf w ⟨tree, rowWords, queries, cells⟩ q = raw rowWords.high (honest.leafAt q) :=
+    have leafAt : ∀ q ∈ honest.positions, firstLeaf w ⟨tree, rowWords, queries, cells⟩ q =
+        raw rowWords.high (honest.leafAt q) :=
       fun q hq' => firstLeaf_honest (H := rowWords.high) he hcells reads'.first reads'.repeats ((members q).mpr hq')
-    have vals := values_honest (w := w) he (len.trans qlen) (fun l => valueOrZero rowWords.high F w ((raw rowWords.high l).map K.lane))
+    have vals := values_honest (w := w) he (len.trans qlen)
+      (fun l => valueOrZero rowWords.high F w ((raw rowWords.high l).map K.lane))
       fun e hes => slotv e hes
     refine ⟨_, part, ho, ⟨adds.nodes, adds.gives, adds.takes⟩, trees,
       frees_dead adds trees reads'.gives (List.pairwise_map.mpr he.ordered)
@@ -279,15 +280,15 @@ theorem openForward : OpenForward where
       simp only [valueOrZero, List.length_map, raw_length, ↓reduceIte]
   inactive := by
     rintro s t pool tree queries rowWords leafWords fold F hs zero reads hq hne hroot hactive hheight hrow kactive
-      kheight deep lenpos positive fits few - - ⟨height, heightAt⟩ ⟨row, rowAt⟩ off zeros hfold
+      kheight deep lenpos fits few - - ⟨height, heightAt⟩ ⟨row, rowAt⟩ off zeros hfold
     obtain ⟨es, entriesRun, he⟩ := entries_inactive (s := s) pool tree queries rowWords.value reads
     have esLen : es.length = queries.length := by simpa using he.slots.length_eq
     have pre_of : ∀ w, Agrees w s → True ∧ eval w tree.active = (if false then 1 else 0) ∧
         OneHotReads w tree.height height ∧ OneHotReads w rowWords row ∧
         ∀ e ∈ es, ∀ q ∈ queries[e.slot]?, eval w q = eOfNat e.path.leafIndex := by
       intro w hw
-      refine ⟨trivial, by rw [eval_agrees hactive hw, off]; rfl, oneHotReads_agrees hheight hw heightAt,
-        oneHotReads_agrees hrow hw rowAt, fun e hes q hq' => ?_⟩
+      refine ⟨trivial, by rw [eval_agrees hactive hw, off]; rfl, OneHotReads.agrees hheight heightAt hw,
+        OneHotReads.agrees hrow rowAt hw, fun e hes q hq' => ?_⟩
       have hmem := List.mem_of_getElem? hq'
       rw [eval_agrees (hq q hmem) hw, zeros q hmem]
       have h := he.index e hes
@@ -297,7 +298,7 @@ theorem openForward : OpenForward where
     obtain ⟨a, b, run, hb, kb, ⟨app, lb, len, zb⟩, hh⟩ :=
       (opening_honest hs zero pool tree queries es rowWords (foldOrZero rowWords.high fold)
         (valueOrZero rowWords.high F) false height row (fun _ => True) hq hroot hactive hheight hrow kactive kheight hne
-        few ⟨lenpos, by unfold OneHot.high; omega⟩ positive (by simpa using he.slots) he.first
+        few ⟨lenpos, by unfold OneHot.high; omega⟩ (by simpa using he.slots) he.first
         (he.repeats.imp fun _ _ h hr => by rw [h hr]; exact ⟨rfl, rfl⟩)
         (fun e hes => by
           obtain ⟨v, -, h⟩ := List.mem_map.mp (he.mem hes)
@@ -313,7 +314,8 @@ theorem openForward : OpenForward where
     refine ⟨a, b, orun, hb, kb.size, kb.values, fun w hw hsw => (hh w hw hsw trivial).1, zb, esLen ▸ app, lb, len,
       app.nodes, fun w hw hsw => ?_⟩
     obtain ⟨-, reads', -⟩ := hh w hw hsw trivial
-    refine ⟨⟨[], (entryValues rowWords.high es).map (EntryValue.claim row 0), [(0, tree.root.map w)], []⟩, ⟨rfl, ?_, ?_⟩,
+    refine ⟨⟨[], (entryValues rowWords.high es).map (EntryValue.claim row 0), [(0, tree.root.map w)], []⟩,
+      ⟨rfl, ?_, ?_⟩,
       rfl, ?_⟩
     · rw [reads'.gives]
       simp [HashPool.Pool.gives, Function.comp_def, entryValues]

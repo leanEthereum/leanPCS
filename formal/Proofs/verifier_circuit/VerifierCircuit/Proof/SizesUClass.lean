@@ -93,26 +93,57 @@ theorem stackTotal_groups (b m : Nat) (hs : List Nat) :
   simp only [Nat.reduceEqDiff, ↓reduceIte, Nat.reduceSub, Nat.reduceAdd, Nat.add_zero, Nat.zero_add, Nat.one_mul]
   omega
 
-private theorem pushSources (b : Nat) :
+/-- The push, pull and count bus blocks of the tables have one block for each push flush, pull flush and count column
+of each table. -/
+theorem busBlocks_length_sums (heights rows : List Nat) (hh : heights.length = tables.length)
+    (hr : rows.length = tables.length) :
+    (LeanVM.Protocol.Verifier.busBlocks heights rows).1.length = (tables.map (·.flushes.push.length)).sum ∧
+      (LeanVM.Protocol.Verifier.busBlocks heights rows).2.1.length = (tables.map (·.flushes.pull.length)).sum ∧
+      (LeanVM.Protocol.Verifier.busBlocks heights rows).2.2.length = (tables.map (·.countColumns.length)).sum := by
+  have z : (tables.zip (heights.zip rows)).map Prod.fst = tables := List.map_fst_zip (by simp; omega)
+  simp only [LeanVM.Protocol.Verifier.busBlocks, List.length_flatMap, List.length_map]
+  refine ⟨?_, ?_, ?_⟩ <;> (conv_rhs => rw [← z]) <;> simp [List.map_map, Function.comp_def]
+
+/-- The tables have 56 push flushes, 56 pull flushes and 49 count columns. -/
+theorem busBlock_totals : (tables.map (·.flushes.push.length)).sum = 56 ∧
+    (tables.map (·.flushes.pull.length)).sum = 56 ∧ (tables.map (·.countColumns.length)).sum = 49 := by
+  have keccak : LeanVM.Protocol.Verifier.keccakOutputWords = 36 ∧ LeanVM.Protocol.Verifier.keccakInputWords = 27 ∧
+      LeanVM.Protocol.Verifier.keccakCounts = 30 := by decide +kernel
+  have counts : tables.map (·.countColumns.length) = [4, 4, 2, 4, 4, 31] := by
+    simp [tables, LeanVM.Protocol.Verifier.Table.countColumns, LeanVM.Protocol.Verifier.arithColumns,
+      LeanVM.Protocol.Verifier.setColumns, LeanVM.Protocol.Verifier.derefColumns, LeanVM.Protocol.Verifier.jumpColumns,
+      LeanVM.Protocol.Verifier.keccakColumns, LeanVM.Protocol.Verifier.keccakHead, LeanVM.Protocol.Verifier.laneNames,
+      LeanVM.Protocol.Verifier.decimalNumeral, keccak, List.range_succ]
+  exact ⟨by decide +kernel, by decide +kernel, by rw [counts]; rfl⟩
+
+/-- The bus blocks of the tables for the count `f` of each table, as kappa sources. -/
+def tableSources (f : LeanVM.Protocol.Verifier.Table → Nat) : List Universal.Source :=
+  tables.flatMap fun t => List.replicate (f t) (2 + t.opcode, 0)
+
+theorem tableSources_length (f : LeanVM.Protocol.Verifier.Table → Nat) :
+    (tableSources f).length = (tables.map f).sum := by
+  simp [tableSources, List.length_flatMap]
+
+theorem sources_shape (b : Nat) :
+    Universal.blockKappaSources b = ([(0, 0), (0, 1), (1, 0), (0, b)] ++ tableSources (·.flushes.push.length)) ++
+      (([(0, 0), (0, 1), (1, 0), (0, b)] ++ tableSources (·.flushes.pull.length)) ++
+        tableSources (·.countColumns.length)) := by
+  unfold Universal.blockKappaSources tableSources
+  simp only [List.append_assoc]
+
+theorem pushSources (b : Nat) :
     (Universal.blockKappaSources b).take (4 + (tables.map (·.flushes.push.length)).sum) =
-      [(0, 0), (0, 1), (1, 0), (0, b)] ++ List.replicate 5 (2, 0) ++ List.replicate 5 (3, 0) ++
-        List.replicate 3 (4, 0) ++ List.replicate 5 (5, 0) ++ List.replicate 6 (6, 0) ++ List.replicate 32 (7, 0) := by
-  have blocks : (tables.flatMap fun table =>
-      List.replicate table.flushes.push.length ((2 + table.opcode, 0) : Universal.Source)) =
-      List.replicate 5 (2, 0) ++ List.replicate 5 (3, 0) ++ List.replicate 3 (4, 0) ++
-        List.replicate 5 (5, 0) ++ List.replicate 6 (6, 0) ++ List.replicate 32 (7, 0) := by
-    decide +kernel
-  have count : (tables.map (·.flushes.push.length)).sum = 56 := by decide +kernel
-  unfold Universal.blockKappaSources
-  dsimp only
-  rw [count, blocks]
-  simp
+      [(0, 0), (0, 1), (1, 0), (0, b)] ++ tableSources (·.flushes.push.length) := by
+  rw [sources_shape, List.take_left' (by rw [List.length_append, tableSources_length]; rfl)]
 
 /-- The push side of a class is the four framework blocks and the push blocks of each table. -/
 theorem pushTotal_value (b m : Nat) (hs : List Nat) :
     pushTotal b m hs = 1 + 2 + 2 ^ m + 2 ^ b + 5 * 2 ^ hs.getD 0 0 + 5 * 2 ^ hs.getD 1 0 + 3 * 2 ^ hs.getD 2 0 +
       5 * 2 ^ hs.getD 3 0 + 6 * 2 ^ hs.getD 4 0 + 32 * 2 ^ hs.getD 5 0 := by
-  rw [pushTotal, pushSources]
+  have blocks : tableSources (·.flushes.push.length) = List.replicate 5 (2, 0) ++ List.replicate 5 (3, 0) ++
+      List.replicate 3 (4, 0) ++ List.replicate 5 (5, 0) ++ List.replicate 6 (6, 0) ++ List.replicate 32 (7, 0) := by
+    decide +kernel
+  rw [pushTotal, pushSources, blocks]
   simp only [List.map_append, List.map_replicate, List.map_cons, List.map_nil, List.sum_append, List.sum_replicate,
     List.sum_cons, List.sum_nil, kappaValue, smul_eq_mul]
   simp only [Nat.reduceEqDiff, ↓reduceIte, Nat.reduceSub, Nat.add_zero, Nat.zero_add, Nat.pow_zero]

@@ -152,13 +152,14 @@ theorem levelU_units {merkle : Openings} (hm : OpeningsUnits merkle) (state : Fo
     | with_reducible apply WalkPost.pureStep | with_reducible apply WalkPost.mapList
     | with_reducible apply WalkPost.forList | with_reducible apply WalkPost.ite
     | with_reducible exact sampleSwitch_units m _ | exact lift_calm (keepPorts_option _)
-    | (refine rowsU_units hm m _ _ _ _ _ _ ?_ fun _ hj => .inr hj); intro _
+    | (refine rowsU_units hm m _ _ _ _ _ ?_ fun _ hj => .inr hj); intro _
       split <;> first
         | exact KeepsPorts.bind (KeepsPorts.pure _) fun _ => dot_ports _ _
         | refine KeepsPorts.bind (keepPorts_list (m := Build) _ fun g => ?_) fun _ => dot_ports _ _
           rcases g with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, _⟩⟩⟩⟩ <;>
             first | exact KeepsPorts.pure _ | exact keepPorts_buildFailure
-    | exact coordinates_ports _ _ | exact levelWeights_ports .. | exact eqKernel_ports _ | exact OneHot.new_ports _ _ _ | exact powers_ports _ _
+    | exact coordinates_ports _ _ | exact levelWeights_ports .. | exact eqKernel_ports _
+    | exact OneHot.new_ports _ _ _ | exact powers_ports _ _
     | exact dot_ports _ _ | exact KeepsPorts.add _ _ | exact KeepsPorts.mul _ _
 
 end VerifierCircuit.Proof

@@ -2,6 +2,7 @@ module
 
 public import VerifierCircuit.Proof.WhirFrontBasisDimensions
 import Batteries.Control.Lemmas
+import VerifierCircuit.Proof.MerkleGadgets
 
 @[expose] public section
 

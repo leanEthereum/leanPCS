@@ -13,10 +13,10 @@ The definitions of `Pi2.Circuit.Expand` that `pi1-witness-check` evaluates, with
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi1 Spec.Record
+open LeanVM.Parameters Spec.Record
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open LeanVM.Parameters Spec.Pi1
+open LeanVM.Parameters Spec.Record
 
 variable (iv P S : Spec.Bytes)
 

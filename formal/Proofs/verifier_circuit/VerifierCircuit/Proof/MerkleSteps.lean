@@ -14,7 +14,8 @@ import Mathlib.Data.Option.Basic
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -88,14 +89,6 @@ theorem readPaths_kept {s : Builder} (hs : Allocated s) (t : Transcript) (sorted
       exact Kept.pure hq' _ (hr _ (by simpa using List.mem_of_find?_eq_some h)) fun _ _ => trivial
     · exact Kept.failure
   · exact Kept.failure
-
-theorem ListBound.get {xs : List Val} {s : Builder} (h : ListBound xs s) (k : Nat) :
-    ValBound xs[k]! s := by
-  by_cases hk : k < xs.length
-  · rw [getElem!_pos xs k hk]
-    exact h _ (List.getElem_mem hk)
-  · rw [getElem!_neg xs k hk]
-    exact fun _ e => nomatch e
 
 theorem Bounded.grow {n : Nat} {x : Vector Spec.VerifierCircuit.Word n} {s t : Builder} (h : Bounded x s)
     (size : s.values.size ≤ t.values.size) : Bounded x t := fun i hi => Nat.lt_of_lt_of_le (h i hi) size

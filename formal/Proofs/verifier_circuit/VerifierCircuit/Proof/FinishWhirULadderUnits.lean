@@ -116,7 +116,8 @@ theorem levelU_activeUnit (state : FoldState) (pool : Universal.Merkle.Pool) (la
     (rows h _ _ _ _).bind fun _ => (KeepsUnits.levelEnd ..).appends,
     fun slot' e => ?_⟩
   cases e
-  exact EndsWithUnit.after fun _ => EndsWithUnit.after fun _ => EndsWithUnit.before (EndsWithUnit.switched _ _ _) fun _ =>
+  exact EndsWithUnit.after fun _ => EndsWithUnit.after fun _ => EndsWithUnit.before
+    (EndsWithUnit.switched _ _ _) fun _ =>
     (KeepsUnits.levelEnd ..).appends
 
 /-- The checks after the levels append units only. -/

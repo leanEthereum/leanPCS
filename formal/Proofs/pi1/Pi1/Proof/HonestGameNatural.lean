@@ -29,8 +29,9 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-  Security.Pi1
-open Spec.Pi1 (KeccakChannel ChannelM Error)
+open Security.Pi1
+open Spec.Transcript (KeccakChannel ChannelM)
+open Spec.Scalar (Error)
 open Spec.VerifierCircuit (Circuit)
 open Pi2.Rounds (RoundSpec)
 open PcsUse.Honest (someOr mergeE)

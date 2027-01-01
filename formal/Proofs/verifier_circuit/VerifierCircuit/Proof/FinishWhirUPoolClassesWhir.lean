@@ -34,7 +34,7 @@ theorem verifyWhirU_poolClasses (opening : Universal.Opening) {s : Builder} {tr 
     InputWalk s tr (Universal.Whir.verifyWhir Universal.Merkle.openings opening)
       (fun r u b => PoolReachedU (fun _ => LadderWord opening.ladder) r.2 b ∧ FrontClasses b u) :=
   verifyWhirU_frontClasses (poolOpeningsClasses (W := fun _ => LadderWord opening.ladder) fun w _ _ _ => w)
-    (fun _ _ _ _ _ _ => poolOpenings_empty _ _ _ _ _ _) opening hs empty clear front basis quiet
+    poolOpenings_empty opening hs empty clear front basis quiet
     (fun v hv c hc _ hi => ⟨v, hv, c, hc, hi⟩) depth target
 
 end VerifierCircuit.Proof

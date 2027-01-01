@@ -32,7 +32,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-open LeanPcs.Protocol.Compile (readLeaves distinctPositions distinctPositions_pairwise mem_distinctPositions
+open LeanVM.Protocol.Compile (readLeaves distinctPositions distinctPositions_pairwise mem_distinctPositions
   siblingsOf)
 
 /-! ## Positions with the same members -/

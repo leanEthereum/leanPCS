@@ -20,7 +20,7 @@ The repository's Rust files that this text names are those of commit `9c933c59a`
 
 namespace Spec.Tower
 
-open LeanVM.Parameters
+open LeanVM.Parameters Spec.Scalar
 open LeanVM.Protocol.Verifier (gen kBits)
 
 /-- `STAGES`: stage `j` has shift `2^j`. -/

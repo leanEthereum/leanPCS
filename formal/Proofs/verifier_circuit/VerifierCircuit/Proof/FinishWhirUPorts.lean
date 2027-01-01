@@ -114,6 +114,7 @@ theorem levelWeights_ports (k : Nat) (o : OneHot) (eq : List Val) : PortsKept (l
   unfold levelWeights
   split <;> repeat first | with_reducible apply OneHot.mask_ports | port_step
 
+-- The declaration holds for each instance of its classes, not only for the global instance.
 set_option linter.concreteInstances false in
 include act rules in
 /-- A level keeps the predicate of each instance of `TranscriptRulesU`, given the three steps that the rules do not

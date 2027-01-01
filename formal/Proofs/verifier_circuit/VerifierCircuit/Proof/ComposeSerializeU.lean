@@ -21,7 +21,8 @@ open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The back tokens of `e` as `Universal.Encoding.tokens` reads them with `read`. -/
-def backTokens (e : Universal.Encoding) (read : Spec.VerifierCircuit.Word → Option UInt64) : Option (List (List Token)) :=
+def backTokens (e : Universal.Encoding) (read : Spec.VerifierCircuit.Word → Option UInt64) :
+    Option (List (List Token)) :=
   e.openings.toList.mapM fun o => do openingTokens (← o.pathsAt read)
 
 /-- The back tokens read only the words of the openings. A new form of the back part proves this structure again. -/
@@ -58,7 +59,8 @@ theorem mapM_reads {α β : Type} {f : α → Option β} {g : α → β} (xs : L
     (h : ∀ x ∈ xs, f x = some (g x)) : xs.mapM f = some (xs.map g) :=
   (mapM_congr xs h).trans List.mapM_pure
 
-private theorem ext_reads {read : Spec.VerifierCircuit.Word → Option UInt64} {w : Spec.VerifierCircuit.Word → UInt64} (c : Ext)
+private theorem ext_reads {read : Spec.VerifierCircuit.Word → Option UInt64} {w : Spec.VerifierCircuit.Word → UInt64}
+    (c : Ext)
     (h : ∀ i ∈ c.toList, read i = some (w i)) : c.mapM read = some (c.map w) := by
   have lift : Array.toList <$> (Vector.toArray <$> c.mapM read) = c.toList.mapM read := by
     rw [Vector.toArray_mapM, Array.toList_mapM]; rfl
@@ -70,7 +72,8 @@ private theorem ext_reads {read : Spec.VerifierCircuit.Word → Option UInt64} {
     exact congrArg some (Vector.toList_inj.mp (by rw [Vector.toList_map]; exact Option.some.inj lift))
 
 /-- A value reads as `eval` where its cells read as `w`. -/
-theorem encodingValue_reads (e : Universal.Encoding) (cells : Array UInt64) (w : Spec.VerifierCircuit.Word → UInt64) (v : Val)
+theorem encodingValue_reads (e : Universal.Encoding) (cells : Array UInt64) (w : Spec.VerifierCircuit.Word → UInt64)
+    (v : Val)
     (h : ∀ c ∈ v.cells, ∀ i ∈ c.toList, e.read cells i = some (w i)) : e.value cells v = some (eval w v) := by
   obtain ⟨_ | c, offset⟩ := v
   · simp [Universal.Encoding.value, eval]

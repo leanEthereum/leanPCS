@@ -527,7 +527,8 @@ one page, so `r` has the row variables of the table. -/
 theorem terminal_eq (t : Keccak.Table) (u v : E) (f r : List E) (hp : t.pageLog ≤ t.log)
     (hr : r.length = t.rowVars) (hf : f ≠ []) :
     (Generic.terminal t u v f r : ChannelM m (Generic.Terminal E)) =
-      pure ⟨(List.range 5).map (Keccak.terminal t u v f r).linear, (List.range 5).map (Keccak.terminal t u v f r).product⟩ := by
+      pure ⟨(List.range 5).map (Keccak.terminal t u v f r).linear,
+        (List.range 5).map (Keccak.terminal t u v f r).product⟩ := by
   have hb : t.pageLog + 13 ≤ r.length := by rw [hr]; exact Nat.add_le_add_right hp _
   rw [Generic.terminal, ownTerminal_eq t u v f r hb hf, pure_bind]
   by_cases hs : 0 < t.nestedPacks

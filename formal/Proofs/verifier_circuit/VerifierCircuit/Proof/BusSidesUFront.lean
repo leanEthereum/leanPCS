@@ -18,7 +18,8 @@ the front after the GKR as the stock front at the point of the class (`busFrontT
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM.Protocol.Verifier (Layout busLayout)
@@ -100,14 +101,6 @@ theorem Checked.atU {α : Type} {w : Word → UInt64} {s : Builder} {t : Transcr
   obtain ⟨hd, sd, ha, law⟩ := h.check he
   exact ⟨hd, sd, ht.grow sd, ha, fun sat => ⟨(law w base sat).1, fun _ => ⟨(law w base sat).2, FrontRunU.pure w t ()⟩⟩⟩
 
-/-- The first coordinate of a bounded point is bounded. -/
-theorem ListBound.first {xs : List Val} {s : Builder} (h : ListBound xs s) : ValBound xs[0]! s := by
-  cases xs with
-  | nil =>
-    rw [getElem!_neg ([] : List Val) 0 (by simp)]
-    exact fun _ e => nomatch e
-  | cons x _ => simpa using h x (by simp)
-
 /-- A word of a bounded digest is a bounded value. -/
 theorem digestWord_bound {s : Builder} (hs : Allocated s) {input : Digest} (hi : Bounded input s) (i : Nat)
     (lt : i < 4) : ValBound (input.map Val.ofWord)[i] s := by
@@ -125,10 +118,12 @@ theorem inputTerms_replay {s : Builder} (hs : Allocated s) {z : Val} (hz : ValBo
       (hj : j < 4) : Replay t (f ((input.map Val.ofWord)[i], (input.map Val.ofWord)[j])) ValBound := by
     rw [hf]
     refine (add_replay ht _ _ (constant_bound _ _) (valBound_grow hz e)).bind fun x t₁ h₁ e₁ hx => ?_
-    refine (mul_replay h₁ _ _ hx (digestWord_bound h₁ (hi.grow (e.trans e₁.size)) i hi')).bind
+    refine (mul_replay h₁ _ _ hx
+      (digestWord_bound h₁ (fun k h => Nat.lt_of_lt_of_le (hi k h) (e.trans e₁.size)) i hi')).bind
       fun y t₂ h₂ e₂ hy => ?_
     have to₂ : s.values.size ≤ t₂.values.size := e.trans (e₁.trans e₂).size
-    refine (mul_replay h₂ _ _ (valBound_grow hz to₂) (digestWord_bound h₂ (hi.grow to₂) j hj)).bind
+    refine (mul_replay h₂ _ _ (valBound_grow hz to₂)
+      (digestWord_bound h₂ (fun k h => Nat.lt_of_lt_of_le (hi k h) to₂) j hj)).bind
       fun u t₃ h₃ e₃ hu => ?_
     exact add_replay h₃ _ _ (valBound_grow hy e₃.size) hu
   simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind]
@@ -148,18 +143,18 @@ theorem inputTerms_reads {w : Word → UInt64} (base : BaseWords w) (z : Val) (i
       ((input.map Val.ofWord)[1], (input.map Val.ofWord)[3])].mapM f) (fun ys => ys.map (eval w) =
       [(1 + eval w z) * eval w (input.map Val.ofWord)[0] + eval w z * eval w (input.map Val.ofWord)[2],
         (1 + eval w z) * eval w (input.map Val.ofWord)[1] + eval w z * eval w (input.map Val.ofWord)[3]]) := by
-  refine (Reads.mapList (fun p => (1 + eval w z) * eval w p.1 + eval w z * eval w p.2) (eval w) (fun p => ?_)
-    _).imp fun ys h => h.trans rfl
-  obtain ⟨low, high⟩ := p
-  show Reads w (f (low, high)) fun y => eval w y = (1 + eval w z) * eval w low + eval w z * eval w high
-  rw [hf]
-  refine (Emits.reads (add_emits w base.oneExt (Val.constant 1) z)).bind (fun x => ?_)
-    (Q := fun x y => eval w y = eval w x * eval w low + eval w z * eval w high) fun x y hx hy => by
-      rw [hy, hx, eval_constant]
-  refine (mul_reads w base.oneExt base.zeroExt x low).bind (fun m => ?_)
-    (Q := fun m y => eval w y = eval w m + eval w z * eval w high) fun m y hm hy => by rw [hy, hm]
-  exact (mul_reads w base.oneExt base.zeroExt z high).bind (fun n => Emits.reads (add_emits w base.oneExt m n))
-    fun n y hn hy => by rw [hy, hn]
+  let term := fun p : Val × Val => (1 + eval w z) * eval w p.1 + eval w z * eval w p.2
+  have step (p : Val × Val) : Reads w (f p) fun y => eval w y = term p := by
+    obtain ⟨low, high⟩ := p
+    rw [hf]
+    refine (Emits.reads (add_emits w base.oneExt (Val.constant 1) z)).bind (fun x => ?_)
+      (Q := fun x y => eval w y = eval w x * eval w low + eval w z * eval w high) fun x y hx hy => by
+        rw [hy, hx, eval_constant]
+    refine (mul_reads w base.oneExt base.zeroExt x low).bind (fun m => ?_)
+      (Q := fun m y => eval w y = eval w m + eval w z * eval w high) fun m y hm hy => by rw [hy, hm]
+    exact (mul_reads w base.oneExt base.zeroExt z high).bind (fun n => Emits.reads (add_emits w base.oneExt m n))
+      fun n y hn hy => by rw [hy, hn]
+  exact Reads.mapList term (eval w) step _
 
 /-- The two input terms at `z`, then a zero, are the three input limbs of the stock verifier. -/
 theorem inputTerms_values {w : Word → UInt64} (base : BaseWords w) (input : Digest) (z : E) :
@@ -258,7 +253,7 @@ theorem busFrontTail_at {w : Word → UInt64} (base : BaseWords w) {s : Builder}
   refine (scalar h₈ r₈ _).plainBind fun value t₉ s₉ h₉ e₉ r₉ hvalue => ?_
   have from₉ : s.values.size ≤ s₉.values.size := by omega
   refine CheckedAtU.andThen (Checked.atU (Checked.ofReplay (inputTerms_replay h₉
-    (ListBound.first (listBound_grow hp from₉)) (hi.grow from₉) (by intros; rfl))
+    (ListBound.get (listBound_grow hp from₉) 0) (fun k h => Nat.lt_of_lt_of_le (hi k h) from₉) (by intros; rfl))
       fun w base => inputTerms_reads base point[0]! input (by intros; rfl)) r₉ base _)
     fun inputs t₁₀ s₁₀ h₁₀ e₁₀ r₁₀ hinputs => ?_
   have pointOne : ListBound (point.take 1) s₁₀ := fun x hx =>
@@ -322,7 +317,7 @@ theorem busFrontU_at {w : Word → UInt64} (base : BaseWords w) {s : Builder} {t
     (listBound_grow hsp (e₂.trans (e₃.trans to₅))) (listBound_grow hw (e₃.trans to₅)) (valBound_grow hb to₅) hc hp htr
     (fun x hx => valBound_grow (memoryBound x hx) from₅) bytecode pos memoryLe bytecodeLe
     (pre := _ ∧ _) (fun ok => ⟨ok.1.1.1.2, by rw [plen, depth]; exact ok.1.1.1.1.high⟩) (fun ok => ok.1.1.2) input
-    (hi.grow from₅) digest named).boundPost.imp
+    (fun k h => Nat.lt_of_lt_of_le (hi k h) from₅) digest named).boundPost.imp
     (fun _ _ h => ⟨h.1, h.2.1, by rw [h.2.2, plen, depth]⟩) id fun _ ok ⟨hm, _, _, _, hpt⟩ =>
       ⟨by rw [hpt, ← depth]; exact ok.2, by rw [hpt]; exact hm⟩)
 

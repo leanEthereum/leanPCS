@@ -15,7 +15,8 @@ of the level (`levelTail_forward`) replay the openings (`levelStep_forward`).
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -178,42 +179,33 @@ theorem levelOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
   have leafEq : classLeaf c k = if k = 0 then 2 ^ count else 3 * 2 ^ count := by
     rw [classLeaf, countEq]
     by_cases k0 : k = 0 <;> simp [k0]
-  have rowEq : classRow c lanes k = (if k = 0 then ladder.lanes else
-      (⟨3 * 2 ^ count, 3 * 2 ^ count,
-        [.constant 1]⟩ : OneHot)).value := by
+  have rowEq : classRow c lanes k = (levelRowWords k count ladder.lanes).value := by
     by_cases k0 : k = 0
-    · simp [classRow, k0, lanesValue]
-    · simp only [classRow, k0, ↓reduceIte, leafEq]
-  have hroot : q₁.roots[k]? = some (((state.root.map (hints b₁)), slot.height.value, (if k = 0 then ladder.lanes else
-      (⟨3 * 2 ^ count, 3 * 2 ^ count,
-        [.constant 1]⟩ : OneHot))).value) := by
+    · simp [classRow, levelRowWords, k0, lanesValue]
+    · simp only [classRow, levelRowWords, k0, ↓reduceIte, leafEq]
+  have hroot : q₁.roots[k]? =
+      some (state.root.map (hints b₁), slot.height.value, (levelRowWords k count ladder.lanes).value) := by
     have e := (hm (hints b₁) agrees₁).root
     obtain ⟨tail, htail⟩ := roots
     rw [← htail, List.getElem?_append_left (List.getElem?_eq_some_iff.mp e).1, e, heightValue, rowEq]
-  have hrw : OneHotBound (if k = 0 then ladder.lanes else
-      (⟨3 * 2 ^ count, 3 * 2 ^ count,
-        [.constant 1]⟩ : OneHot)) b₁ := by
+  have hrw : OneHotBound (levelRowWords k count ladder.lanes) b₁ := by
+    unfold levelRowWords
     split
     · exact cells.2.2.1.grow s₁
     · intro x hx
       obtain rfl := List.mem_singleton.mp hx
       exact constant_bound _ _
-  have rows : 0 < (if k = 0 then ladder.lanes else
-      (⟨3 * 2 ^ count, 3 * 2 ^ count,
-        [.constant 1]⟩ : OneHot)).high ∧ (if k = 0 then ladder.lanes else
-      (⟨3 * 2 ^ count, 3 * 2 ^ count,
-        [.constant 1]⟩ : OneHot)).high ≤ if k = 0 then 2 ^ count else 3 * 2 ^ count := by
+  have rows : (levelRowWords k count ladder.lanes).high ≤ if k = 0 then 2 ^ count else 3 * 2 ^ count := by
+    unfold levelRowWords
     split
     · rename_i k0
       subst k0
       have e : top.folds[0]! = count := by simp [hcount]
-      simpa [e] using lanesHigh
+      simpa [e] using lanesHigh.2
     · simp [OneHot.high]
-  have row : OneHotReads (hints b₁) (if k = 0 then ladder.lanes else
-      (⟨3 * 2 ^ count, 3 * 2 ^ count,
-        [.constant 1]⟩ : OneHot)) (if k = 0 then ladder.lanes else
-      (⟨3 * 2 ^ count, 3 * 2 ^ count,
-        [.constant 1]⟩ : OneHot)).value := by
+  have row : OneHotReads (hints b₁) (levelRowWords k count ladder.lanes)
+      (levelRowWords k count ladder.lanes).value := by
+    unfold levelRowWords
     split
     · rw [lanesValue]
       exact hlanes _ agrees₁
@@ -231,7 +223,7 @@ theorem levelOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     (heightValue ▸ (names₁ (hints b₁) fun _ _ => rfl).2)
     (by rw [head₁.positions.2]; exact (names₁ (hints b₁) fun _ _ => rfl).1)
   have prefix₂ := pre₁.toPrefixU.trans pre₂
-  rw [List.append_nil, ← rowEq, heightValue] at prefix₂
+  rw [List.append_nil, heightValue] at prefix₂
   have sameRoot : state.root.map (hints b₁) = state.root.map (hints s) := by
     have e := (hm (hints b₁) agrees₁).root.symm.trans (hm (hints s) fun _ _ => rfl).root
     simp only [Option.some.injEq, Prod.mk.injEq] at e
@@ -263,7 +255,8 @@ theorem levelStep_forward (queries : QueriesForward) (merkle : OpenForward) {s :
     {l next : LeanVM.Parameters.Whir.Level} (hl : c.levels[k]? = some l)
     (stock : stockRun (stockStep c.logN k l next ss) q = some (ss', q')) :
     ∃ (r : FoldState × Universal.Merkle.Pool) (u : Transcript) (b : Builder) (node : Nat → Nat → Digest256)
-      (leafAt : Nat → List K) (xs : List Nat), ((FoldState.level state Universal.Merkle.openings pool ladder k).run t).run s =
+      (leafAt : Nat → List K) (xs : List Nat),
+      ((FoldState.level state Universal.Merkle.openings pool ladder k).run t).run s =
         some ((r, u), b) ∧ Synchronized b u q' ∧ Clear u.sponge ∧ u.reads = true ∧
       PrefixU s t b u (prunedBytes node leafAt (classHeight c k) xs) ∧
       xs.length = c.queries[k]! ∧ (∀ x ∈ xs, x < 2 ^ classHeight c k) ∧

@@ -20,7 +20,8 @@ namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit.Universal.Whir (levelWeights)
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -160,7 +161,7 @@ theorem rowsOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} {
     (hpos : ListBound positions s) (hr : Bounded tree.root s) (hact : ValBound tree.active s)
     (hh : OneHotBound tree.height s) (hrw : OneHotBound rowWords s) (kact : LeafClaims.InK tree.active)
     (kh : ∀ x ∈ tree.height.entries, LeafClaims.InK x) (fits : tree.height.low + tree.height.entries.length ≤ 64)
-    (rows : 0 < rowWords.high ∧ rowWords.high ≤ leafWords) (number : tree.number < 2 ^ 31)
+    (rows : rowWords.high ≤ leafWords) (number : tree.number < 2 ^ 31)
     (hnot : tree.active ≠ .constant 0) (act : eval (hints s) tree.active = 1)
     (height : OneHotReads (hints s) tree.height tree.height.value)
     (row : OneHotReads (hints s) rowWords rowWords.value) (nonempty : xs ≠ [])
@@ -195,7 +196,7 @@ theorem rowsOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} {
     | cons a l => rfl
   obtain ⟨r, b, run, hb, sb, kept, holds, -, app, hrb, hrl, nodes, adds⟩ := merkle.active pool tree positions
     rowWords leafWords fold F ⟨tree.number, tree.root.map (hints s), tree.height.value, xs, leafAt⟩
-    rowWords.value node sync.allocated zero reads hpos hr hact hh hrw kact kh fits rows.1 rows.2 rfl number rfl rfl
+    rowWords.value node sync.allocated zero reads hpos hr hact hh hrw kact kh fits rows rfl number rfl rfl
     rfl act height row nonempty below first ⟨ho, shape, ⟨leaves, parents, roots⟩, hopen, bytes⟩ hfold
   have agrees (w : Word → UInt64) (hw : Agrees w b) : Agrees w s := fun j hj => (hw j (by omega)).trans (kept j hj)
   obtain ⟨z, v, e, zrun, hz, he, be, agrees', honest, hv, hzb, hzl, vcursor, vfront, vreads, ⟨us, hus, rus⟩,
@@ -208,7 +209,8 @@ theorem rowsOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} {
   have parts (w : Word → UInt64) (hw : Agrees w e) : ∃ o part, z.2.openings.back? = some o ∧
       LeafClaims.Adds w pool z.2 part ∧ part.trees = [openingTree w o tree.height.value] ∧
       (∀ x ∈ part.frees, x.level = HashPool.Encoding.field.dead) ∧
-      OpeningFits w o tree.height.value leafWords rowWords.value ∧ (∀ x ∈ xs, (firstLeaf w o x).take rowWords.value = leafAt x) ∧
+      OpeningFits w o tree.height.value leafWords rowWords.value ∧
+      (∀ x ∈ xs, (firstLeaf w o x).take rowWords.value = leafAt x) ∧
       positionsAt w o = xs ++ List.replicate (positions.length - xs.length) (xs.headD 0) ∧
       z.1.map (eval w) = (positionsAt w o).map fun x => F w ((firstLeaf w o x).map K.lane) := by
     obtain ⟨o, part, ho', hadds, htrees, hdead, hfits, hleaf, hvals⟩ := adds w (agrees' w hw)
@@ -299,7 +301,9 @@ theorem levelTail_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     (hoodLength : h.lambda ≠ .constant 0 → h.rounds.2.length + h.next.1.2.length = logN)
     (cells : SlotBound slot s) (kact : LeafClaims.InK slot.active)
     (kh : ∀ x ∈ slot.height.entries, LeafClaims.InK x) (fits : slot.height.low + slot.height.entries.length ≤ 64)
-    (hrw : OneHotBound (levelRowWords k count lanes) s) (rows : 0 < (levelRowWords k count lanes).high ∧ (levelRowWords k count lanes).high ≤ leafWords) (number : k < 2 ^ 31)
+    (hrw : OneHotBound (levelRowWords k count lanes) s)
+    (rows : (levelRowWords k count lanes).high ≤ leafWords)
+    (number : k < 2 ^ 31)
     (hnot : slot.active ≠ .constant 0) (act : eval (hints s) slot.active = 1)
     (height : OneHotReads (hints s) slot.height slot.height.value)
     (row : OneHotReads (hints s) (levelRowWords k count lanes) (levelRowWords k count lanes).value) (nonempty : xs ≠ [])
@@ -310,7 +314,8 @@ theorem levelTail_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
       (leafAt : Nat → List K),
       (((liftM (levelWeights k (levelRowWords k count lanes) h.eq) : Walk (List Val)) >>= fun factors =>
         Universal.Whir.rows Universal.Merkle.openings pool ⟨k, state.root, slot.height, slot.active⟩ h.positions
-        (levelRowWords k count lanes) (rowFold k factors) >>= fun opened => levelEnd state slot logN h.rounds.1 h.rounds.2 h.last.1
+        (levelRowWords k count lanes) (rowFold k factors) >>= fun opened =>
+        levelEnd state slot logN h.rounds.1 h.rounds.2 h.last.1
         h.next.1.1 h.next.1.2 h.next.2.1 h.lambda h.positions opened.1 opened.2).run t).run s = some ((r, u), b) ∧
       Synchronized b u q' ∧ Clear u.sponge ∧ u.reads = t.reads ∧
       PrefixU s t b u (prunedBytes node leafAt slot.height.value xs) ∧
@@ -322,9 +327,10 @@ theorem levelTail_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
   have later (hk : k ≠ 0) : rowWords.high = leafWords := by
     simp [rowWords, levelRowWords, hk, OneHot.high, hleaf]
   have first (h0 : k = 0) : rowWords.entries ≠ [] ∧ rowWords.high ≤ h.eq.length := by
+    simp only [rowWords]
     refine ⟨List.ne_nil_of_length_pos (by have := row.1; have := row.2.1; omega), ?_⟩
     rw [head.eq.2]
-    simpa only [hleaf, ite_eq_left h0] using rows.2
+    simpa only [hleaf, ite_eq_left h0] using rows
   obtain ⟨factors, bw, runw, hbw, sw, hf, flen, _⟩ :=
     levelWeights_replay sync.allocated k hrw head.eq.1 first fun hk => by
       rw [later hk, hleaf, ite_eq_right hk, head.eq.2]
@@ -339,7 +345,8 @@ theorem levelTail_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     (List.map_congr_left fun x hx => eval_agrees (head.positions.1 x hx) hw).trans values
   obtain ⟨z, v, e, node, leafAt, zrun, sync', clear', vreads, pre, hz1, hzl, opened, copies⟩ :=
     rowsOpen_forward merkle syncw clear.1 reads zw pool ⟨k, state.root, slot.height, slot.active⟩
-    (fold := rowFold k factors) (F := fun w ws => LeanVM.Protocol.Verifier.dot (factors.map (eval w)) (rowLanes k ws)) stock hroot
+    (fold := rowFold k factors) (F := fun w ws => LeanVM.Protocol.Verifier.dot (factors.map (eval w)) (rowLanes k ws))
+    stock hroot
     (listBound_grow head.positions.1 sw.size) (hb.root.grow sw.size) (valBound_grow cells.1 sw.size)
     (cells.2.2.2.1.grow sw.size) (hrw.grow sw.size) kact kh fits rows number hnot
     ((eval_agrees cells.1 hw).trans act) (OneHotReads.agrees cells.2.2.2.1 height hw)
@@ -368,9 +375,11 @@ theorem levelTail_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     (valBound_grow head.value se) (valBound_grow head.lambda.1 se) (listBound_grow head.positions.1 se) hz1
     (valBound_grow cells.2.1 se) (listBound_grow cells.2.2.2.2.2.1 se)).check run).2.2
   obtain ⟨cells', units, hfront, hunits, hrange, bytes⟩ := pre.bytes
-  refine ⟨r, u, b, node, leafAt, (walk_bind_run (walk_lift_run runw)).trans ((walk_bind_run zrun).trans run), ⟨alloc, sync'.ready.lift ext,
+  refine ⟨r, u, b, node, leafAt, (walk_bind_run (walk_lift_run runw)).trans ((walk_bind_run zrun).trans run),
+    ⟨alloc, sync'.ready.lift ext,
     ext.honest sync'.honest, sync'.proof, sync'.live, fun w hw => sync'.sponge w (ext.agrees hw)⟩, clear', vreads,
-    ⟨se.trans ext.size, fun w hw => sw.agrees (pre.agrees w (ext.agrees hw)), pre.reads, cells', units, hfront, hunits, hrange,
+    ⟨se.trans ext.size, fun w hw => sw.agrees (pre.agrees w (ext.agrees hw)),
+      pre.reads, cells', units, hfront, hunits, hrange,
       fun w hw => bytes w (ext.agrees hw)⟩, by rw [hr, same]; exact opened.grow ext.size fun w hw => ext.agrees hw,
     fun w hw one zv zn => ?_⟩
   obtain ⟨-, -, -, -, normalized, coords, hnl, sums⟩ :=

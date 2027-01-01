@@ -7,9 +7,9 @@ import Batteries.Control.Lemmas
 /-! # The walk of a range keeps the unit selectors reaching
 
 The seed of the transcript records its permutation, so it starts `UnitsCalm` with no unit (`seed_units`). The walk of
-a range keeps `UnitsCalm` (`walkU_units`). Its switched steps are in the OOD samples, the bus balance, the table
-sumcheck and the Keccak reduction. The announced sizes (`readAnnouncedU_units`), the Keccak claims
-(`keccakClaimsU_units`) and the ring switch (`ringSwitchU_units`) have none.
+a range keeps `UnitsCalm` (`walkU_flushed` of `FinishWhirUProductRecorded`). Its switched steps are in the OOD
+samples, the bus balance, the table sumcheck and the Keccak reduction. The announced sizes (`readAnnouncedU_units`),
+the Keccak claims (`keccakClaimsU_units`) and the ring switch (`ringSwitchU_units`) have none.
 -/
 
 @[expose] public section
@@ -50,11 +50,9 @@ theorem readAnnouncedU_units (m : Nat) (l : LeanVM.Protocol.Verifier.Layout) (r 
 theorem keccakClaimsU_units (m : Nat) (out ins : List Val) :
     WalkPost (UnitsCalm W m) (UnitsCalm W m) (keccakClaims out ins) := by
   unfold keccakClaims KeccakGkr.outputWeights
-  repeat first
-    | with_reducible apply WalkPost.seq | intro _ | with_reducible apply WalkPost.pureStep
-    | with_reducible apply lift_ports | with_reducible exact samples_calm m _
-    | with_reducible apply windowsP | with_reducible apply eqKernel_ports
-    | with_reducible apply dot_ports
+  exact WalkPost.seq (sample_calm m) fun _ => WalkPost.seq (lift_ports m (powers_ports _ _)) fun _ =>
+    WalkPost.seq (lift_ports m (windowsP _ _ _)) fun _ => WalkPost.seq (lift_ports m (dot_ports _ _)) fun _ =>
+    WalkPost.seq (lift_ports m (dot_ports _ _)) fun _ => WalkPost.pureStep _
 
 /-- The ring switch keeps `UnitsCalm`. -/
 theorem ringSwitchU_units (m : Nat) (pt s : List Val) (height : OneHot) :

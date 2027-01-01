@@ -32,7 +32,7 @@ private theorem blockSources_length (b : Nat) :
         (LeanVM.Protocol.Verifier.tables.map (·.countColumns.length)).sum := by
   have pull : (LeanVM.Protocol.Verifier.tables.map (·.flushes.pull.length)).sum = (LeanVM.Protocol.Verifier.tables.map
                                                                                     (·.flushes.push.length)).sum := by
-                                                                                                                     decide +kernel
+    decide +kernel
   simp only [Universal.blockKappaSources, List.length_append, List.length_cons, List.length_nil, List.length_flatMap,
     List.length_replicate, pull]
   omega
@@ -62,9 +62,9 @@ theorem stacking_blocks_checked {s : Builder} (hs : Allocated s) {memory : OneHo
   refine Checked.guard fun pushPull => ?_
   refine Checked.seq (order_new_checked hs hm hh _) fun order t ht st ⟨hob, _⟩ => ?_
   let stacked := (Universal.columnKappaSources l.logBytecode).reduceOption
-  let pushed := (List.splitAt (3 + l.push.length) (Universal.blockKappaSources l.logBytecode)).1
-  let counted := (List.splitAt (3 + l.pull.length)
-    (List.splitAt (3 + l.push.length) (Universal.blockKappaSources l.logBytecode)).2).2
+  let pushed := (List.splitAt (4 + l.push.length) (Universal.blockKappaSources l.logBytecode)).1
+  let counted := (List.splitAt (4 + l.pull.length)
+    (List.splitAt (4 + l.push.length) (Universal.blockKappaSources l.logBytecode)).2).2
   let total := fun (kappas : List Universal.Source) (value : Universal.Source → Nat) =>
     (kappas.map fun k => 2 ^ value k).sum
   let layOutBound := fun (r : List Universal.Block × Universal.Total × List Universal.Block × Universal.Total ×

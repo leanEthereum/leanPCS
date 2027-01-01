@@ -55,7 +55,7 @@ theorem tableSumcheckU_topology (tables : List Table) {a b : Counts} (counts : E
     (scalars _).bindEq fun _ => StatePair.pure rfl).bindEq fun _ => ?_
   refine (WalkPairU.forInEq _ _ fun _ _ =>
       (lift (Mirrors.mapListEq _ fun _ => evaluate_fixed ..)).bindEq fun _ =>
-        (lift (dot_topology ..)).bindEq fun _ => (lift (add_topology ..)).bindEq fun _ =>
+        (lift (dot_topology ..)).bindEq fun _ =>
           (lift (mul_topology ..)).bindEq fun _ => (lift (add_topology ..)).bindEq fun _ =>
             StatePair.pure rfl).bindEq fun _ => ?_
   exact (lift (assertEq_topology ..)).bindEq fun _ => StatePair.pure rfl

@@ -73,9 +73,9 @@ def carried (fold : List K → E) : E → List EntryValue → List (ℕ × E)
 the opening pushes, in their order. The first entry does not repeat, and an entry that repeats has the index of the
 entry before it. The opening appends the claim of each entry at the leaf level word to the given claims of the pool,
 and the claim of the root to the taken claims, both at the level word zero where the opening is not active. Each leaf
-has `rowWords.high` raw words and authenticates the first `row`. The indices with the carried values are the values of the query
-slots with the values that the opening returns, up to the order of the slots. The tree number and the height are
-inside the bounds of the level words. -/
+has `rowWords.high` raw words and authenticates the first `row`. The indices with the carried values are the values of
+the query slots with the values that the opening returns, up to the order of the slots. The tree number and the height
+are inside the bounds of the level words. -/
 structure EntryReads (w : Word → UInt64) (before after : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
     (rowWords : OneHot) (active : Bool) (height row leafWords : ℕ) (fold : List K → E) (queries values : List Val)
     (xs : List EntryValue) : Prop where

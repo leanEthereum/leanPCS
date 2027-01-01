@@ -18,24 +18,18 @@ theorem keccakClaims_stage {s : Builder} {t : Transcript} (hs : Allocated s) (ht
     (ho : ListBound out s) (hi : ListBound ins s) (no : out.length=keccakOutputWords)
     (ni : ins.length=keccakInputWords) :
     Stage s t (keccakClaims out ins) WordClaimsBound := by
-  have sampled : Stage s t (Transcript.samples keccakWordBits) (fun xs b => ListBound xs b ∧
-      xs.length=keccakWordBits) :=
-    (Stage.mapList_length (List.range keccakWordBits) hs ht (fun _ _ _ _ hb _ hu => sample_stage hb hu.1)).imp
-      (fun _ _ _ _ h => ⟨h.1,h.2.1,by simpa using h.2.2⟩)
-  apply sampled.bind
-  intro rs u b hb sb hu ⟨hr,nr⟩
-  obtain ⟨ws,d,run,hd,bd,hw⟩ := eqKernel_replay hb rs hr
-  have nw := eqKernel_size rs run
-  have kernel : Replay b (eqKernel rs) (fun ws b => ListBound ws b ∧ ws.length=2^keccakWordBits) :=
-    ⟨ws,d,run,hd,bd,hw,nr ▸ nw⟩
-  apply (Stage.liftBuild hu kernel).bind
+  unfold keccakClaims
+  apply (sample_stage hs ht.1).bind
+  intro r u b hb sb hu hr
+  apply (Stage.liftBuild hu (powers_sized_replay hb r hr (keccakOutputWords + keccakInputWords))).bind
   intro ws v d hd bd hv ⟨hw,nw⟩
+  rw [List.splitAt_eq]
   let a := ws.take keccakOutputWords
-  let b' := (ws.drop keccakInputBase).take keccakInputWords
+  let b' := ws.drop keccakOutputWords
   have ha : ListBound a d := fun x hx => hw x (List.mem_of_mem_take hx)
-  have hb' : ListBound b' d := fun x hx => hw x (List.mem_of_mem_drop (List.mem_of_mem_take hx))
-  have na : a.length=keccakOutputWords := by simp only [a,List.length_take,nw]; decide
-  have nb : b'.length=keccakInputWords := by simp only [b',List.length_take,List.length_drop,nw]; decide
+  have hb' : ListBound b' d := fun x hx => hw x (List.mem_of_mem_drop hx)
+  have na : a.length=keccakOutputWords := by simp only [a,List.length_take,nw]; omega
+  have nb : b'.length=keccakInputWords := by simp only [b',List.length_drop,nw]; omega
   apply (Stage.liftBuild hv (weightsOf_replay hd LeanVM.Protocol.Verifier.outputWordWindows a ha
                               LeanVM.Protocol.Verifier.keccakBits)).bind
   intro buffer z e he de hz ⟨hbuf,nbuf⟩

@@ -218,13 +218,6 @@ theorem tableSelectors_reads (w : Word → UInt64) (base : BaseWords w) {os : Li
   rw [ha, maskValues]
   exact List.map_congr_left fun k _ => activeValue_eq w heights hb k
 
-private theorem getD_bound {s : Builder} {xs : List Val} (h : ListBound xs s) (k : Nat) :
-    ValBound (xs.getD k (.constant 0)) s := by
-  rw [List.getD_eq_getElem?_getD]
-  cases e : xs[k]? with
-  | none => exact constant_bound 0 s
-  | some v => exact h v (List.mem_of_getElem? e)
-
 private theorem row_bound {s : Builder} {below : List (List Val)} (h : ∀ m ∈ below, ListBound m s) (t : Nat) :
     ListBound below[t]! s := by
   by_cases ht : t < below.length
@@ -245,7 +238,7 @@ private theorem activeCell_replay {s : Builder} (hs : Allocated s) (below : List
       fun ys t ht _ ⟨_, hys⟩ => (product_replay ht ys hys).bind fun p u hu _ hp =>
         add_replay hu _ p (constant_bound 1 u) hp
     obtain ⟨j, _, rfl⟩ := List.mem_map.mp hx
-    exact valBound_grow (getD_bound (row_bound hb j) k) st
+    exact valBound_grow (ListBound.getD (row_bound hb j) k (constant_bound 0 _)) st
 
 theorem tableSelectors_replay {s : Builder} (hs : Allocated s) (os : List OneHot)
     (bound : ∀ o ∈ os, ∀ x ∈ o.entries, ValBound x s) (count n : Nat) :
@@ -452,8 +445,8 @@ private theorem weightRowU_replay {s : Builder} (hs : Allocated s) (below : List
   simp only [step, bind_assoc, pure_bind] at loop
   simp only [weightRowU, loop, bind_pure]
   refine Replay.listFold _ ws hs hw fun t _ b hb' sb a ha => ?_
-  refine (mux_replay hb' (valBound_grow (getD_bound (row_bound hb t) k) sb) (valBound_grow he sb)
-    (valBound_grow ho sb)).bind fun m c hc bc hm => ?_
+  refine (mux_replay hb' (valBound_grow (ListBound.getD (row_bound hb t) k (constant_bound 0 _)) sb)
+    (valBound_grow he sb) (valBound_grow ho sb)).bind fun m c hc bc hm => ?_
   have prev := listBound_index (ha.1.lift bc) t
   rw [Array.getElem!_toList] at prev
   refine (mul_replay hc a[t]! m prev hm).bind fun v d hd cd hv => Replay.pure hd ⟨fun z hz => ?_, by simpa using ha.2⟩

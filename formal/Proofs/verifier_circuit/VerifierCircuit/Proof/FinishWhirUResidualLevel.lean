@@ -271,7 +271,7 @@ openings keep the growth of the recording and some level has a last selector and
 constant 0 and a block for each four entries. -/
 theorem residualCells_of {merkle : Whir.Openings} (openings : OpeningsPorts growthInvariant merkle)
     {opening : Universal.Opening}
-    (wide : ∃ (k : Nat) (slot : Whir.Level), opening.ladder.levels[k]? = some slot ∧ slot.last ≠ .constant 0 ∧
+    (wide : ∃ (k : Nat) (slot : Universal.Whir.Level), opening.ladder.levels[k]? = some slot ∧ slot.last ≠ .constant 0 ∧
       (∀ x ∈ slot.blocks, x ≠ .constant 0) ∧ 2 ^ opening.ladder.rounds.length ≤ 4 * slot.blocks.length) :
     ResidualCells merkle opening := by
   intro s b t u state pool run

@@ -1069,7 +1069,7 @@ def LadderOK (codes : ℕ → LevelCode) (εmax : ENNReal) : ℕ → List LeanVM
 
 theorem LadderOK.head {codes : ℕ → LevelCode} {εmax : ENNReal} {i : ℕ} {level : LeanVM.Parameters.Whir.Level} {rest :
                                                                                                                 List
-                                                                                                                    LeanVM.Parameters.Whir.Level} (h : LadderOK codes εmax i (level :: rest)) :
+    LeanVM.Parameters.Whir.Level} (h : LadderOK codes εmax i (level :: rest)) :
     level.fold = (codes i).ℓ ∧ level.logInvRate = (codes i).R := by
   cases rest with
   | nil => exact ⟨h.1, h.2.1⟩

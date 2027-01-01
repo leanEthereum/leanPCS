@@ -18,7 +18,7 @@ namespace Pi1.Proof
 open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Keccak Pi1.Statement Finset Pi1.Flock
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec.Pi1 (ChannelM)
+open Spec.Transcript (ChannelM)
 
 /-- A read's value is its column's words against the read's weight on its stack. -/
 theorem readValue_eq (bus : Bus E) (S : ℕ → ℕ → E) (j n : ℕ)

@@ -19,10 +19,10 @@ the ports are.
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi1 Spec.Record Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open LeanVM.Parameters Spec.Scalar Spec.Transcript Spec.Record Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open LeanVM.Parameters Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open LeanVM.Parameters Spec.Scalar Spec.Transcript Spec.Record Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
 /-- **An element held by three limbs.** -/
 def ElemOk (bv : Nat → K) (L : Array Nat) (x : E) : Prop :=

@@ -24,7 +24,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
 open LeanVM.Protocol (Digest256)
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
-  Recursion.Natural LeanPcs.Field
+  Chain.Natural LeanPcs.Field
 
 section Morphism
 

@@ -107,10 +107,12 @@ theorem linearTables_eq {x row : ℕ} (hx : x < 5) (hrow : row < 2 ^ t.rowVars) 
     (sum_congr rfl fun l hl ↦ sum_congr rfl fun z hz ↦ ?_) (sum_congr rfl fun y hy ↦ sum_congr rfl fun z hz ↦ ?_)
   · simp only [mem_range] at hp hj hl hz
     rw [single, powersOf_getD u (first_add_lt ht hv hp), wt_new v (by omega), ← wt_one]
+    rfl
   · simp only [mem_range] at hp hj hy hz
     rw [sum_single hx, powersOf_getD u (first_add_lt ht hv hp), chiAt_new v hj (by omega) hz,
       chiAt_new v hj (by omega) hz, mul_add,
       ← chiWeight_one, ← chiWeight_one]
+    rfl
 
 theorem productTables_eq (f : List E) {x row : ℕ} (hx : x < 5) (hrow : row < 2 ^ t.rowVars) :
     ((Prover.productTables packs u (Prover.Weights.new v) t f).getD x #[]).getD row 0 =
@@ -144,17 +146,15 @@ theorem productTables_eq (f : List E) {x row : ℕ} (hx : x < 5) (hrow : row < 2
   simp only [mem_range] at hj hy hz hp
   rw [show (x + 5 * y) % 5 = x by omega, show (x + 5 * y) / 5 = y by omega, single]
   have hP := first_add_lt ht hv hp
-  simp only [Table.placed]
+  simp only [Table.placed, true_and]
   by_cases hR : t.address p (z + 64 * plane j y) = row
-  · rw [ite_eq_left ⟨rfl, hR⟩]
-    simp only [hR, ↓reduceIte]
+  · simp only [hR, ↓reduceIte]
     refine sum_congr rfl fun k hk ↦ ?_
     rw [mem_range] at hk
     simp only [Array.getD_ofFn _ hP _, Array.getD_ofFn _ hk _]
     rw [conjugates_getD _ hk, conjugates_getD _ hk, powersOf_getD u hP, chiAt_new v hj (by omega) hz,
       mul_assoc (f.getD k 0 * ofK (dualDecode k)), ← phi_mul, ← chiWeight_one]
-  · rw [ite_eq_right fun h ↦ hR h.2]
-    simp only [hR, ↓reduceIte, mul_zero, sum_const_zero]
+  · simp only [hR, ↓reduceIte, mul_zero, sum_const_zero]
 
 omit ht hv in
 /-- The raw weights for at most `64` factors. The Spec prover's tables of the units and of the lanes' forms hold `64`
@@ -202,7 +202,6 @@ theorem terms_eq (W1 : Array K) {k : ℕ} (hk : k < 64) :
         rw [pair]
         refine sum_congr rfl fun row hrow ↦ ?_
         rw [scale_eq, linearTables_eq packs u v ht hv (mem_range.mp hx) (mem_range.mp hrow), slotWord]
-        rfl
       · simp only [hk0, Ne.symm hk0, ↓reduceIte, zero_mul]
     · rw [replicate_eq, foldl_scatter (arrayOf 64)]
       case h =>

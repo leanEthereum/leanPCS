@@ -21,7 +21,7 @@ open Security LeanPcs
 
 namespace Pi1.Proof.Knowledge
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Security.Pi1 Pi1.Proof.FiatShamir
+open Spec Spec.Scalar Spec.Transcript LeanVM.Parameters LeanVM.Protocol.KeccakHash Security.Pi1 Pi1.Proof.FiatShamir
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -127,7 +127,7 @@ end Channel
 theorem atPerm_claimsWith (σ : Equiv.Perm LeanVM.Semantics.KeccakState) {layout : Spec.Pi1.Layout} {publicInput :
                                                                                                         Spec.Bytes} {P
                                                                                                                       :
-                                                                                                                          Pi1.Proof.FiatShamir.ChainProg (List (Spec.Pi1.Claim LeanVM.Parameters.E))}
+    Pi1.Proof.FiatShamir.ChainProg (List (Spec.Pi1.Claim LeanVM.Parameters.E))}
     {Lay : Pi1.Proof.FiatShamir.ChainLayout}
     (hobs : ∀ (n : Type → Type) [Monad n] [LawfulMonad n], Pi1.Proof.FiatShamir.ObsEq (m := n)
       (Spec.Pi1.verify layout (Spec.Record.publicWords publicInput)) (Pi1.Proof.FiatShamir.runW P Lay))

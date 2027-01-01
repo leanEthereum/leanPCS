@@ -130,7 +130,7 @@ theorem address_lt (ht : t ∈ s.tables) {p q : ℕ} (hp : p < t.capacity) (hq :
   have h := placed_lt ht hp hj hy (Nat.mod_lt q (by decide))
   rwa [Table.placed, hq'] at h
 
-theorem decode_address (ht : t ∈ s.tables) {p q : ℕ} (hp : p < t.capacity) (hq : q < 7680) :
+theorem decode_address (_ht : t ∈ s.tables) {p q : ℕ} (hp : p < t.capacity) (hq : q < 7680) :
     decodeWord t (t.address p q) = (t.first + p, q) := by
   rw [Table.address]
   split
@@ -215,7 +215,7 @@ theorem packWord_honest {a : Table} {b : Trace} (ht : (a, b) ∈ packs.views (ho
       simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
       exact hmem.imp_right (fun h ↦ ⟨hs, h⟩)
     · exact Or.inl (Prod.mk.inj (List.mem_singleton.mp hmem))
-  rcases hcases with ⟨rfl, rfl⟩ | ⟨hs, rfl, rfl⟩
+  rcases hcases with ⟨ha, rfl⟩ | ⟨hs, ha, rfl⟩ <;> subst a
   · change honestTrace packs inputs (t.column (l % 5) + t.word p (z + 64 * plane j (l / 5))) = _
     change t.word p (z + 64 * plane j (l / 5)) < 2 ^ t.rowVars at hrow
     rw [read_honest inputs htm (Nat.mod_lt l (by decide)) hrow]

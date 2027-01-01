@@ -93,7 +93,10 @@ theorem verifyBusBalanceU_ready (s : Builder) (t : Transcript) (l : Layout) {cou
     subst hx
     intro j hj
     simp only [Vector.toList_mk, List.mem_cons, List.not_mem_nil, or_false] at hj
-    rcases hj with rfl | rfl | rfl <;> omega
+    have hword := bound.trans_le (show s.values.size ≤ b₁₄.values.size by omega)
+    rcases hj with rfl | rfl | rfl
+    · exact hword
+    all_goals exact Nat.zero_lt_of_lt hword
   apply (ReadyWalk.liftBuild (StateStep.mapList _ (P := ValBound) (fun h z => valBound_grow h z)
     fun x mx d zd => ?_)).bind
   rotate_left

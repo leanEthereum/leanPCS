@@ -26,7 +26,6 @@ open Spec LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Semantics LeanVM.Ari
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM (bytecodeWords)
 open Spec LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec.Pi2 Pi2.Piop
-open Security.Recursion (StreamCells deployments instanceAt programIv)
 
 /-! ## The words and the claims -/
 

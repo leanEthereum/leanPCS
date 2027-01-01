@@ -13,7 +13,7 @@ verifier's on `E`. The weights at the row point are related field by field.
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1.Generic
+open Spec Spec.Transcript LeanVM.Parameters Spec.Record Spec.Pi1 Spec.Pi1.Generic
 open Spec.Transcript (ChannelM)
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
@@ -87,9 +87,12 @@ theorem sim_ownTerminal {w : Val} (table : Keccak.Table) {u v : Nat} {u' v' : E}
 theorem sim_terminal {w : Val} (table : Keccak.Table) {u v : Nat} {u' v' : E} (hu : Rel.R w u u')
     (hv : Rel.R w v v') {fs r : List Nat} {fs' r' : List E} (hf : Rel.R w fs fs') (hr : Rel.R w r r') :
     SimAt env w (terminal (M := RecordM) table u v fs r) (terminal (M := ChannelM Id) table u' v' fs' r') := by
-  unfold terminal ownTerminal Keccak.Table.point Steps.bit
-  dsimp only
-  sauto
+  unfold terminal Keccak.Table.point
+  sstep (sim_ownTerminal _ hu hv hf hr)
+  refine SimAt.ite _ (fun _ ↦ ?_) (fun _ ↦ ?_)
+  · sstep (sim_ownTerminal _ ?_ ?_ ?_ ?_)
+    sauto
+  · sdone
 
 theorem sim_rawTerminal {w : Val} (packs : Keccak.Packs) {u v : Nat} {u' v' : E} (hu : Rel.R w u u')
     (hv : Rel.R w v v') {fs r : List Nat} {fs' r' : List E} (hf : Rel.R w fs fs') (hr : Rel.R w r r') :

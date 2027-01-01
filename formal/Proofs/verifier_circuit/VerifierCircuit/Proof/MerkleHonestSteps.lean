@@ -15,7 +15,8 @@ import Mathlib.Data.Nat.Find
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -31,7 +32,8 @@ theorem Keeps.refl (s : Builder) : Keeps s s := ⟨le_rfl, fun _ _ => rfl⟩
 theorem Keeps.trans {r s t : Builder} (f : Keeps r s) (g : Keeps s t) : Keeps r t :=
   ⟨f.size.trans g.size, fun i hi => (g.values i (Nat.lt_of_lt_of_le hi f.size)).trans (f.values i hi)⟩
 
-theorem Keeps.agrees {s t : Builder} (h : Keeps s t) {w : Spec.VerifierCircuit.Word → UInt64} (hw : Agrees w t) : Agrees w s :=
+theorem Keeps.agrees {s t : Builder} (h : Keeps s t) {w : Spec.VerifierCircuit.Word → UInt64}
+    (hw : Agrees w t) : Agrees w s :=
   fun i hi => (hw i (Nat.lt_of_lt_of_le hi h.size)).trans (h.values i hi)
 
 theorem Extends.keeps {s t : Builder} (h : Extends s t) : Keeps s t := ⟨h.size, h.values⟩
@@ -56,7 +58,8 @@ theorem pure (hs : Allocated s) {a : α} (hb : B a s) (hp : ∀ w, Agrees w s �
     Honestly s (Pure.pure a) B P pre :=
   ⟨a, s, rfl, hs, .refl s, hb, fun w hw h hpre => ⟨h, hp w hw hpre⟩⟩
 
-theorem seq {f : Build α} {g : α → Build β} {C : β → Builder → Prop} {R : (Spec.VerifierCircuit.Word → UInt64) → β → Prop}
+theorem seq {f : Build α} {g : α → Build β} {C : β → Builder → Prop}
+    {R : (Spec.VerifierCircuit.Word → UInt64) → β → Prop}
     (hf : Honestly s f B P pre)
     (hg : ∀ a t, Allocated t → Keeps s t → B a t → Honestly t (g a) C R (fun w => pre w ∧ P w a)) :
     Honestly s (f >>= g) C R pre := by
@@ -316,7 +319,8 @@ theorem forall₂_map {α β γ : Type} {f : α → γ} {g : β → γ} :
   | _, _, .nil => rfl
   | _, _, .cons h t => by rw [List.map_cons, List.map_cons, h, forall₂_map t]
 
-theorem booleans_honest {s : Builder} (hs : Allocated s) (bs : List Bool) {pre : (Spec.VerifierCircuit.Word → UInt64) → Prop} :
+theorem booleans_honest {s : Builder} (hs : Allocated s) (bs : List Bool)
+    {pre : (Spec.VerifierCircuit.Word → UInt64) → Prop} :
     Honestly s (booleans bs)
       (fun r t => ∃ ids : List Spec.VerifierCircuit.Word, r = ids.map Val.ofWord ∧ ids.length = bs.length ∧
         (∀ i ∈ ids, i < t.values.size) ∧ ∀ w, Agrees w t → ids.map w = bs.map fun b => if b then 1 else 0)
@@ -346,7 +350,8 @@ theorem Bounded.map_hints {n : Nat} {d : Vector Spec.VerifierCircuit.Word n} {s 
   simp only [Vector.getElem_map]
   exact (hw _ (h _ (by simp))).symm
 
-theorem Honestly.loop {α β : Type} {s : Builder} {pre : (Spec.VerifierCircuit.Word → UInt64) → Prop} (xs : List α) (init : β)
+theorem Honestly.loop {α β : Type} {s : Builder} {pre : (Spec.VerifierCircuit.Word → UInt64) → Prop}
+    (xs : List α) (init : β)
     (body : α → β → Build (ForInStep β)) (B : List α → β → Builder → Prop)
     (P : (Spec.VerifierCircuit.Word → UInt64) → List α → β → Prop) (hs : Allocated s) (h0 : B [] init s)
     (p0 : ∀ w, Agrees w s → pre w → P w [] init)
@@ -390,18 +395,22 @@ private theorem triple_bound {s : Builder} (hs : Allocated s) (l : List Spec.Ver
   simp at hi
   rcases hi with rfl | rfl | rfl <;> apply k
 
-private theorem triple_eq (w : Spec.VerifierCircuit.Word → UInt64) (zero : w 0 = 0) (l : List Spec.VerifierCircuit.Word) :
+private theorem triple_eq (w : Spec.VerifierCircuit.Word → UInt64) (zero : w 0 = 0)
+    (l : List Spec.VerifierCircuit.Word) :
     eval w (triple l) = three (l.map fun i => K.ofLane (w i)) := by
   have z : (⟨w 0⟩ : K) = 0 := by rw [zero]; rfl
   simp [eval, triple, Val.fromLimbs, readExt, three, ← z, List.getD_eq_getElem?_getD]
 
-private theorem collapse_group (w : Spec.VerifierCircuit.Word → UInt64) (x : E) (g : List Val) (k : K) (short : g.length ≤ 3) :
+private theorem collapse_group (w : Spec.VerifierCircuit.Word → UInt64) (x : E) (g : List Val) (k : K)
+    (short : g.length ≤ 3) :
     collapse (x + three (g.map fun a => (eval w a).c0) * ofK k) = collapse x + packedLimbs w g 0 * k := by
   have one : K.ofBits 1 = 1 := rfl
   rcases g with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, g⟩⟩⟩⟩ <;>
-    simp [collapse, three, packedLimbs, one, E.mul_def, LeanVM.Parameters.ofK_def] at short ⊢ <;> ring
+    simp [collapse, three, packedLimbs, one, E.mul_def, LeanVM.Parameters.ofK_def] at short ⊢ <;>
+    first | omega | ring
 
-private theorem shift (w : Spec.VerifierCircuit.Word → UInt64) (g : List Val) (j m : Nat) (fits : j + m + g.length ≤ 64) :
+private theorem shift (w : Spec.VerifierCircuit.Word → UInt64) (g : List Val) (j m : Nat)
+    (fits : j + m + g.length ≤ 64) :
     packedLimbs w g j * K.ofBits (2 ^ m) = packedLimbs w g (j + m) := by
   induction g generalizing j with
   | nil => simp [packedLimbs]
@@ -467,7 +476,8 @@ private theorem unpack_value {s : Builder} (hs : Allocated s) {acc : Val} (ha : 
   refine (add_value hq lo y (hlo.1.lift e3) hy.1).imp fun v p _ e4 hv => ⟨hv.1, fun w hw => ?_⟩
   have w3 := e4.agrees hw
   have w0 := e1.agrees (e2.agrees (e3.agrees w3))
-  have read (i : Spec.VerifierCircuit.Word) : eval w (.ofWord i) = ofK (K.ofLane (w i)) := triple_eq w (base_reads ht w0).1 [i]
+  have read (i : Spec.VerifierCircuit.Word) : eval w (.ofWord i) = ofK (K.ofLane (w i)) :=
+    triple_eq w (base_reads ht w0).1 [i]
   rw [hv.2 w hw, hy.2 w w3, hlo.2 w (e3.agrees w3), hx.2 w (e2.agrees (e3.agrees w3)), ← hd.2 w w0, read, read,
     read, scalar, scalar, weight, weight, eval_constant, eval_constant, ← LeanVM.Parameters.ofK_mul,
     ← LeanVM.Parameters.ofK_mul, ← LeanVM.Parameters.ofK_add, ← LeanVM.Parameters.ofK_add]

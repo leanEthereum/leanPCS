@@ -10,6 +10,20 @@ import Mathlib.Data.List.Chain
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
 
+/-! # Replay of the selected leaf hash
+
+The preparation of a plan and the hash of a selected row prefix succeed for any hints at bounded inputs
+(`prepare_replay`, `selected_replay`, `hashPrefix_replay`). With the constraint readings of `LeafSelectedChecked`,
+this gives the checked runs (`prepare_checked`, `selected_checked`, `hashPrefix_checked`). At each assignment that
+satisfies the constraints, the digest is the Keccak hash of the first `n` words of the row. `leaf_replay` reads the
+words of a leaf as its path padded with zeros (`raw`).
+
+A switched-off recording can have unsatisfied joins before the hash, so the checked run does not apply in its
+builder. `HintFrame.transfer` replays a hint-stable action in a copy of the builder that has the same values and pins
+but no constraints and no joins. The checked run holds in this copy, and its reading carries back to each assignment
+that agrees with the end of the run (`selected_hints`).
+-/
+
 @[expose] public section
 
 namespace VerifierCircuit.Proof.LeafSelected
@@ -21,12 +35,6 @@ open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal.Merkle (Block Plan flag threshold planBlock buildPlan inputAt fixEnd Acc round
   hashSelected prepare hashPrefix leaf)
-theorem word_bound {l : List Word} {u : Builder} (hu : Allocated u) (h : ∀ x ∈ l, x < u.values.size)
-    (i : Nat) : l.getD i 0 < u.values.size := by
-  rw [List.getD_eq_getElem?_getD]
-  cases e : l[i]? with
-  | none => exact Nat.zero_lt_of_lt hu.base
-  | some x => exact h x (List.mem_of_getElem? e)
 
 /-! ## Total replay for arbitrary hint recordings -/
 
@@ -48,12 +56,6 @@ theorem laneGate_replay {s : Builder} (hs : Allocated s) {m c : Val} {x : Word}
   refine (gate_replay hu a _ b (ha.lift tu) word hb).bind fun d v hv _ hd => ?_
   exact Replay.pure hv (hd.1 _ (by simp))
 
-theorem laneGate_checked {s : Builder} (hs : Allocated s) {m p : Val} {x : Word}
-    (hm : ValBound m s) (hx : x < s.values.size) (hp : ValBound p s) :
-    Checked s (laneGate m x p) (fun y t => y < t.values.size)
-      (fun w y => w y = (eval w m * ofK ⟨w x⟩ + eval w p).c0.lane) :=
-  Checked.ofReplay (laneGate_replay hs hm hx hp) (fun _ base => laneGate_reads base m x p)
-
 theorem inputAt_replay {s : Builder} (hs : Allocated s) {o : OneHot} {p : Plan} (hp : PlanBound o p s)
     {row : List Word} (hr : ∀ x ∈ row, x < s.values.size) {b : Block} (hb : BlockBound b s)
     (i : Nat) (j : Fin 17) : Replay s (inputAt p row b i j) (fun y t => y < t.values.size) := by
@@ -70,7 +72,7 @@ theorem inputAt_replay {s : Builder} (hs : Allocated s) {o : OneHot} {p : Plan} 
   · refine laneGate_replay hs ?_ hx ?_
     · split
       · exact flag_bound ho _
-      · exact getD_bound hp.2.2.2.1 _ (constant_bound _ _)
+      · exact ListBound.getD hp.2.2.2.1 _ (constant_bound _ _)
     · split
       · exact hb.2.2
       · exact flag_bound ho _
@@ -108,7 +110,7 @@ def AccBound (a : Acc) (s : Builder) :=
 theorem lo_bound {l : Lanes} {s : Builder} (h : Bounded l s) :
     ValBound (.fromLimbs #v[l[0],l[1],l[2]]) s := by
   rintro _ ⟨⟩ i hi
-  simp at hi
+  simp only [Vector.toList_mk, List.mem_cons, List.not_mem_nil, or_false] at hi
   rcases hi with rfl | rfl | rfl <;> exact h _ (by simp)
 
 theorem round_replay {s : Builder} (hs : Allocated s) {o : OneHot} {p : Plan} (hp : PlanBound o p s)
@@ -139,7 +141,7 @@ theorem digest_replay {s : Builder} (hs : Allocated s) {a b : Val}
   refine (limbs_replay hs a ha).bind fun x t ht st hx => ?_
   refine (limbs_replay ht b (hb.lift st)).bind fun y u hu tu hy => ?_
   refine Replay.pure hu fun i hi => ?_
-  simp at hi
+  simp only [Vector.toList_mk, List.mem_cons, List.not_mem_nil, or_false] at hi
   rcases hi with rfl | rfl | rfl | rfl
   · exact hx.lift tu _ (by simp)
   · exact hx.lift tu _ (by simp)
@@ -178,7 +180,8 @@ def raw (H : ℕ) (xs : List K) : List K := (List.range H).map fun j => xs.getD 
 theorem raw_take {xs : List K} {n H : ℕ} (len : xs.length = n) (fits : n ≤ H) :
     (raw H xs).take n = xs := by
   refine List.ext_getElem (by simp [len, Nat.min_eq_left fits]) fun j h₁ h₂ => ?_
-  simp only [raw, List.getElem_take, List.getElem_map, List.getElem_range, List.getD_eq_getElem _ _ h₂]
+  simp only [raw, List.getElem_take, List.getElem_map, List.getElem_range,
+    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h₂, Option.getD_some]
 
 theorem leaf_raw (path : LeanVM.Protocol.Compile.Opening) (o : OneHot) :
     leaf path o = (raw o.high path.leaf).mapM fun k => Word.free k.lane := by
@@ -214,9 +217,9 @@ theorem ScheduleBound.high {o : OneHot} {q : Option Plan} {s : Builder} (h : Sch
     exact h.1 ▸ reads.1.high
 
 theorem prepare_checked {s : Builder} (hs : Allocated s) {o : OneHot} (ho : OneHotBound o s) :
-    Checked s (prepare o) (ScheduleBound o)
+    Checked s (Spec.VerifierCircuit.Universal.Merkle.prepare o) (ScheduleBound o)
       (fun w q => ∀ n, OneHotReads w o n → ScheduleReads w o n q) := by
-  unfold prepare
+  unfold Spec.VerifierCircuit.Universal.Merkle.prepare
   split
   · exact Checked.pure hs ‹o.low = o.high› (fun _ _ _ h => h)
   · refine Checked.seq (plan_checked hs ho) fun p t ht _ hp => ?_
@@ -351,9 +354,9 @@ theorem plan_replay {s : Builder} (hs : Allocated s) {o : OneHot} (ho : OneHotBo
     exact (hb.get (by rwa [hb.length_eq]) hj).1
 
 theorem prepare_replay {s : Builder} (hs : Allocated s) {o : OneHot} (ho : OneHotBound o s) :
-    Replay s (prepare o) (fun q t => ScheduleBound o q t ∧
+    Replay s (Spec.VerifierCircuit.Universal.Merkle.prepare o) (fun q t => ScheduleBound o q t ∧
       ∀ w, Agrees w t → ∀ n, OneHotReads w o n → ScheduleReads w o n q) := by
-  unfold prepare
+  unfold Spec.VerifierCircuit.Universal.Merkle.prepare
   split
   · exact Replay.pure hs ⟨‹o.low = o.high›, fun _ _ _ h => h⟩
   · refine (plan_replay hs ho).bind fun p t ht _ hp => ?_
@@ -577,7 +580,10 @@ theorem transfer {s t : Builder} {f : Build α} {a : α} {B : α → Builder →
   cases action
   intro w hw
   have wv : Agrees w v := by unfold Agrees; rw [← same.1]; exact hw
-  exact ((checked q hq rfl).check eq).2.2.2 w (baseWords_of_agrees hu wv) (ext.honest honest w wv) |>.2
+  have holds : Holds w v := by
+    have prior := honest w (ext.agrees wv)
+    exact ⟨ext.raw w wv prior.1, (ext.copies w).mpr prior.2⟩
+  exact ((checked q hq rfl).check eq).2.2.2 w (baseWords_of_agrees hu wv) holds |>.2
 
 end HintFrame
 
@@ -585,7 +591,8 @@ end HintFrame
 theorem selected_hints : SelectedLeafValue := by
   intro s t o p row d hs hp len bound run
   refine HintFrame.transfer (B := Bounded)
-    (P := fun w d => ∀ n, PlanReads w n p → d.map w = keccak256 (((row.map w).take n).flatMap wordBytes)) (HintFrame.selected_stable p row) hs run ?_ ?_
+    (P := fun w d => ∀ n, PlanReads w n p → d.map w = keccak256 (((row.map w).take n).flatMap wordBytes))
+    (HintFrame.selected_stable p row) hs run ?_ ?_
   · intro q hq eq
     have size := (congrArg Array.size eq).le
     exact selected_replay hq (hp.grow size) len fun i hi => (bound i hi).trans_le size

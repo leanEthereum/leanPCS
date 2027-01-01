@@ -13,8 +13,8 @@ A level keeps the values, ends allocated and keeps the transcript of the empty p
 trees of the levels of the class below `k + 1` (`level_empty`). Its query slots read below `2 ^ height` at the height
 that the one-hot of the level reads, and the slots past the query count of the class read as slot 0
 (`queries_values`). The rows of its tree add the level to the pool (`rows_emptyPool`), and its end returns the pool.
-A level whose activity is the constant zero keeps the pool (`level_zeroActive`), so each level has an activity that is
-not the constant zero.
+The premise `nonzero` says that no level has the constant zero as its activity, and `rows_emptyPool` takes it for the
+activity of the level.
 -/
 
 @[expose] public section

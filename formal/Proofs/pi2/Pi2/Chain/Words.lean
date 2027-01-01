@@ -8,7 +8,7 @@ public import Pi2.Chain.Core
 
 On a transcript with no bad rate answer (`allBad`) and no unstable root (`PcsUse.stableBad`): the words under a root a
 chain message names, from the step that message is born on, are the words under it at the end (`known_of_named`: else
-the root was named before its tree or by that message itself, `rootBad`). So the words leanPCS's extractor reads under
+a message names the root before its tree or at the same step, `rootBad`). So the words leanPCS's extractor reads under
 the commitment from any prefix of the transcript are the chain's choices there (**`mem_survOf`**,
 `PcsUse.Words.mem_survOf`: the sole candidate of the word under the root, leanPCS's level `0` being in the
 unique-decoding regime, in one of its two readings). From the births of the label and the messages before it on, the
@@ -22,7 +22,7 @@ namespace Pi2.Chain
 open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi2.Rounds
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds LeanVM.Protocol
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi2.Rounds LeanVM.Protocol
 open PcsUse (FreshBad)
 
 /-- A rate birth is a birth of its digest. -/
@@ -73,8 +73,6 @@ message's birth on. -/
 theorem mem_survOf (hs : ¬ FreshBad PcsUse.stableBad T) {x : Spec.Bytes} {a : RateAns}
     {k : ℕ} (hb : Born T (x ++ [chainTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape}
     {cm : Spec.LeanPcs.Commitment} (hc : S.commit i (x.drop Spec.Chain.stateBytes) = some (sh, cm)) {Kt : ℕ}
-    (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) {log : Security.Rpm.Log}
-    {cm : Spec.LeanPcs.Commitment} (hc : S.commit i (x.drop Spec.Pi1.stateBytes) = some (sh, cm)) {Kt : ℕ}
     (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) {log : Rpm.Log}
     {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) {W : Vector K (2 ^ sh.n)}
     (hW : LeanPcs.pcsExtractor sh cm log = some W) :

@@ -15,7 +15,8 @@ the levels (`last_keptU`) closes the stock run.
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -75,15 +76,19 @@ private theorem levels_keptU (merkle : OpenKept) (opening : Universal.Opening)
             (∀ i o part, r.1.2.openings[pool.openings.size + i]? = some o → parts[i]? = some part →
               LevelOpening w c lanes (pool.openings.size + i) o part) ∧
             ∀ backs : List Bytes, backs.length ≤ c.folds.length → (∀ i part tree, parts[i]? = some part →
-                part.trees = [tree] → OpensAt tree (classRow c lanes (pool.openings.size + i)) (backs.getD (pool.openings.size + i) []) ∧
+                part.trees = [tree] → OpensAt tree (classRow c lanes (pool.openings.size + i))
+                  (backs.getD (pool.openings.size + i) []) ∧
                 FreeOff part tree) →
               ∀ G v, (∀ last, LastMatchU w c r.1.1 last → ∀ roots,
-                  BackRunU w r.2 v roots [] [] (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) ()) →
+                  BackRunU w r.2 v roots [] []
+                    (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) ()) →
                 (k < c.folds.length → ∀ ss roots, LevelMatchU w c lanes k st ss roots → ∃ added,
                   BackRunU w t v roots added ((backs.drop k).reverse.flatten)
                     (whirLevels c.logN c.folds[0]! G k (c.levels.drop k) ss) ()) ∧
                 (c.folds.length ≤ k → ∀ last, LastMatchU w c st last → ∀ roots,
-                  BackRunU w t v roots [] [] (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) ())) := by
+                  BackRunU w t v roots [] []
+                    (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last)
+                    ())) := by
   intro n
   induction n with
   | zero =>
@@ -171,6 +176,8 @@ private theorem levels_keptU (merkle : OpenKept) (opening : Universal.Opening)
           (List.getElem?_eq_getElem (i := k) (l := c.levels) (by omega)) hm
         have hrun' := after (by omega) last hlm (roots ++ [])
         rw [show c.folds.length - 1 = k by omega] at hrun'
+        have hk : k < c.levels.length := by omega
+        rw [show c.folds[k]! = c.levels[k].fold by simp [Config.folds, hk]] at hrun'
         rw [List.drop_eq_nil_of_le (by omega : c.levels.length ≤ k + 1), List.drop_eq_nil_of_le (by omega),
           whirLevels_last]
         refine ⟨[], ?_⟩

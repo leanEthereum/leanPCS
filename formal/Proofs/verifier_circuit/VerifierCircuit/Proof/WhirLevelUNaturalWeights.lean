@@ -10,6 +10,15 @@ import Mathlib.Data.List.Chain
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
 
+/-! # The weights of a level at a natural row length
+
+`weights` multiplies the equality weights by the mask of the row one-hot. At each assignment that satisfies the
+constraints, where the one-hot reads `n`, they read as the equality weights times `[j < n]` (`weights_checked`). A dot
+product with these weights is the dot product with the first `n` words of the row padded with zeros (`mask_fold`,
+`folded`). `levelWeights_checked` and `levelWeights_replay` give the weights of level `k` (`coeffs`), which are
+masked at level 0 and equal to the equality weights at later levels.
+-/
+
 @[expose] public section
 
 namespace VerifierCircuit.Proof
@@ -127,7 +136,9 @@ theorem levelWeights_checked {s : Builder} (hs : Allocated s) (k : Nat) {o : One
     Checked s (levelWeights k o eq) ListBound
       (fun w ys => ∀ n, OneHotReads w o n → ys.map (eval w) = coeffs k o.high n (eq.map (eval w))) := by
   by_cases h : k = 0
-  · simpa only [levelWeights, coeffs, h, ↓reduceIte] using weights_checked hs ho he
+  · subst k
+    simp only [levelWeights, coeffs, ↓reduceIte]
+    exact weights_checked hs ho he
   · simp only [levelWeights, coeffs, h, ↓reduceIte]
     exact Checked.pure hs he fun _ _ _ _ => rfl
 
@@ -174,20 +185,5 @@ theorem levelWeights_replay {s : Builder} (hs : Allocated s) (k : Nat) {o : OneH
     exact weights_replay hs ho (first rfl).1 he (first rfl).2
   · simp only [levelWeights, coeffs, h, ↓reduceIte]
     exact Replay.pure hs ⟨he, (later h).symm, fun _ _ _ _ => rfl⟩
-
-theorem sliced_dot (eq xs : List E) {n : Nat}
-    (fits : n ≤ xs.length) (zeros : xs.drop n = List.replicate (xs.length - n) 0) :
-    LeanVM.Protocol.Verifier.dot (coeffs 0 xs.length n eq) xs = LeanVM.Protocol.Verifier.dot (eq.take xs.length) xs := by
-  simp only [coeffs, ↓reduceIte]
-  rw [mask_fold _ _ fits, ← zeros, List.take_append_drop]
-  unfold LeanVM.Protocol.Verifier.dot
-  suffices h : List.zipWith (· * ·) eq xs = List.zipWith (· * ·) (eq.take xs.length) xs by rw [h]
-  clear zeros fits
-  induction xs generalizing eq with
-  | nil => simp
-  | cons x xs ih =>
-    cases eq with
-    | nil => simp
-    | cons y ys => simp only [List.length_cons, List.take_succ_cons, List.zipWith_cons_cons]; rw [ih ys]
 
 end VerifierCircuit.Proof

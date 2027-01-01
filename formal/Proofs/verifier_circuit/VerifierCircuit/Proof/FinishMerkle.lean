@@ -34,7 +34,8 @@ private theorem mix_topology (input : Vector Word 17) (lanes : Lanes) (g : Nat) 
   · exact .pure rfl
   · exact (add_topology _ _).bindEq fun _ => (limbs_topology _).bindEq fun _ => .pure rfl
 
-theorem absorb_topology (prev : Option Lanes) (input : Vector Word 17) : FixedBuild (Merkle.absorbBlock prev input) := by
+theorem absorb_topology (prev : Option Lanes) (input : Vector Word 17) :
+    FixedBuild (Merkle.absorbBlock prev input) := by
   cases prev with
   | none => exact (Mirrors.pure rfl).bindEq fun _ => keccak_topology _
   | some s =>

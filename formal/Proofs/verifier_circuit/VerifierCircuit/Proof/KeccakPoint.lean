@@ -113,8 +113,8 @@ private theorem memo_fold (w : Word → UInt64) (h : BaseWords w) (fs : List (Ar
     obtain ⟨hcache,x⟩ := hb f model ha
     obtain ⟨last,y⟩ := hc f model hcache
     refine ⟨last,?_⟩
-    simp only [memoValue,LeanVM.Protocol.Verifier.sumE,← List.sum_eq_foldl,List.map_cons,List.sum_cons,shiftValue] at y
-        ⊢
+    simp only [memoValue,LeanVM.Protocol.Verifier.sumE,← List.sum_eq_foldl,List.map_cons,List.sum_cons,shiftValue]
+      at y ⊢
     rw [y,x,add_assoc]
 
 def shiftedRowAt (terms : List (E × Nat)) (a b : List E) : E :=

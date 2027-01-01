@@ -243,7 +243,7 @@ theorem levelU_topology {merkle : Openings} {Same : merkle.Pool → merkle.Pool 
     apply StatePair.bindEq (switched_pairU _ _ sampleU_topology fun _ => Mux.val_topology ..); intro lambda
     apply StatePair.bindEq (StatePair.lift (levelWeights_topology level rowWords eq).sameRuns); intro factors
     refine StatePair.bind (rowsU_topology geometry same
-      (congrArg (Merkle.Tree.mk level state.root · s.active) (congrArg Level.height slot)) positions rowWords _
+      (congrArg (Merkle.Tree.mk level state.root · s.active) (congrArg Level.height slot)) positions rowWords
       (fun ws => ?_) ?_) ?_
     rotate_left
     · intro ws ws' u u' v v' x x' left right

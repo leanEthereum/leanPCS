@@ -22,7 +22,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-open Spec.Pi1 (KeccakChannel)
+open Spec.Transcript (KeccakChannel)
 open Spec.VerifierCircuit (Circuit)
 
 /-- **The Spec prover writes the honest stream** of every witness, with the same commitments of `C1` and `C2`. -/

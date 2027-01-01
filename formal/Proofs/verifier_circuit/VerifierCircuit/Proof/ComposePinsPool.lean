@@ -6,9 +6,9 @@ public import VerifierCircuit.Proof.ComposePinsWhirBase
 
 /-! # Pins of the Merkle pool
 
-The lane guard of a leaf joins a new word with word 0, so `leaf` keeps each alone word alone. An opening joins only
-the query words, the bits of its repeats and new words. It returns the value halves of the fresh records of its row
-shuffle, and these stay alone. `Pool.close` joins each fresh record of its shuffle with one take record. A take record
+A leaf allocates only free words, so `leaf` keeps each alone word alone. An opening joins only the query words, the
+bits of its repeats and new words. It returns the value halves of the fresh records of its row shuffle, and these stay
+alone. `Pool.close` joins each fresh record of its shuffle with one take record. A take record
 that `close` makes holds new, cached or zero words, so only the words of the take records before `close` can lose
 their aloneness. A take record can hold the words of a later fresh record, but each fresh record keeps a plain class
 apart from the other fresh records until its own join (`Apart`).
@@ -74,83 +74,11 @@ private theorem vector_run {n : Nat} {xs : Vector α n} {f : α → Build β} {d
 
 end
 
-section
-variable {old : List Word} {s₀ s t : Builder}
-
-/-- Each word of a row of a leaf is word 0 or new. -/
-private theorem row_words (xs : List (K × Nat)) (k : Nat) {ws : List Word} (st : PinState s)
-    (run : (xs.mapM fun x => if x.2 < k then Word.constant 0 else Word.free x.1.lane).run s = some (ws,t)) :
-    Quiet s t ∧ ∀ w ∈ ws, w = 0 ∨ s.parent.size ≤ w := by
-  induction xs generalizing s ws with
-  | nil => cases run; exact ⟨Quiet.refl _,by simp⟩
-  | cons x xs ih =>
-    rw [List.mapM_cons] at run
-    obtain ⟨⟨w,u⟩,hw,run⟩ := Option.bind_eq_some_iff.mp run
-    obtain ⟨⟨ws',u'⟩,hws,run⟩ := Option.bind_eq_some_iff.mp run
-    cases run
-    have q : Quiet s u ∧ (w = 0 ∨ s.parent.size ≤ w) := by
-      split at hw
-      · change (Word.constant 0).run s = _ at hw
-        simp only [Word.constant,StateT.run_bind,StateT.run_get,pure_bind,st.zero,StateT.run_pure] at hw
-        obtain ⟨rfl,rfl⟩ := hw
-        exact ⟨Quiet.refl _,.inl rfl⟩
-      · change (Word.free _).run s = _ at hw
-        refine ⟨Word.free_quiet _ hw st.size,.inr ?_⟩
-        simp [Word.free] at hw; obtain ⟨rfl,rfl⟩ := hw; rw [st.size]
-    obtain ⟨q2,h2⟩ := ih (q.1.state st) hws
-    refine ⟨q.1.trans q2,fun y m => ?_⟩
-    rcases List.mem_cons.mp m with rfl | m
-    · exact q.2
-    · exact (h2 y m).imp_right (Nat.le_trans q.1.size)
-
-/-- A guarded equality of an old word with zero keeps each alone word outside `old` alone. -/
-private theorem assertEqIf_word {w : Word} (sel : Val) (hw : w ∈ old) :
-    Guarded old (assertEqIf sel (.ofWord w) (.constant 0)) := by
-  by_cases one : sel = .constant 1
-  · subst one; rw [assertEqIf_one]
-    refine fun run st => assertEq_reach run (Reach.refl st) (.inr (.inr (.inr ⟨.inr rfl,?_⟩))) (fun x hx u m => ?_)
-      (touched_none rfl)
-    · simp [Val.ofWord,Val.fromLimbs,Val.constant]
-    · simp only [Val.ofWord,Val.fromLimbs,Option.some.injEq] at hx
-      subst hx
-      simp only [Vector.toList_mk,List.mem_cons,List.not_mem_nil,or_false] at m
-      rcases m with rfl | rfl | rfl
-      exacts [.inr (.inl hw),.inl rfl,.inl rfl]
-  · exact assertEqIf_guarded one _ _
-
-end
-
-/-- The lane guard of a leaf joins a new word with word 0, or a product with cell 0. -/
+/-- A leaf allocates a free word for each lane and joins no words. The prefix of the row is selected later in
+`hashPrefix`. -/
 theorem leaf_guarded {old : List Word} (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) :
-    Guarded old (leaf path rowWords) := by
-  intro s row t run st
-  unfold leaf at run
-  obtain ⟨⟨_,s1⟩,h1,run⟩ := Option.bind_eq_some_iff.mp run
-  obtain ⟨⟨kept,s2⟩,h2,run⟩ := Option.bind_eq_some_iff.mp run
-  obtain ⟨⟨ws,s3⟩,h3,run⟩ := Option.bind_eq_some_iff.mp run
-  obtain ⟨⟨_,s4⟩,h4,run⟩ := Option.bind_eq_some_iff.mp run
-  change some _ = some _ at run
-  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj run)
-  have q1 := Quietly.guard _ h1 st.size
-  have q2 := q1.trans (OneHot.mask_quiet _ h2 (q1.values st.size))
-  obtain ⟨q3,hws⟩ := row_words _ _ (q2.state st) h3
-  refine reach_chain (Reach.of_quiet (q2.trans q3) st)
-    (Guarded.loop (old := old ++ ws) _ _ (fun x m _ => ?_) h4 ((q2.trans q3).state st)) fun w m a => ?_
-  · obtain ⟨word,j⟩ := x
-    have hw : word ∈ old ++ ws := List.mem_append_right _ (List.fst_mem_of_mem_zipIdx (List.mem_of_mem_drop m))
-    dsimp only
-    split
-    · apply Guarded.bind (Quietly.guarded (Val.add_quiet _ _))
-      intro sel
-      apply Guarded.bind (assertEqIf_word sel hw)
-      intro _
-      apply Guarded.pure
-    · apply Quietly.guarded; apply Quietly.bind Quietly.fail; intro; apply Quietly.pure
-  · rcases List.mem_append.mp m with m | m
-    · exact m
-    · rcases hws w m with rfl | big
-      · exact absurd rfl a.ne_zero
-      · exact absurd (Nat.lt_of_lt_of_le a.bound q2.size) (Nat.not_lt_of_le big)
+    Guarded old (leaf path rowWords) :=
+  Quietly.guarded (Quietly.list _ fun _ => Word.free_quiet _)
 
 /-- The values of an opening are the value halves of the first `m` fresh records from word `lo` on, and each of
 their words is alone. -/
@@ -288,6 +216,7 @@ theorem opening_frame {pool : Pool} {tree : Tree} {queries : List Val} {entries 
     refine ⟨r4.trans rb,fun v m e => ?_⟩
     obtain ⟨w,rfl,-⟩ := hb v m
     simp [Val.ofWord,Val.fromLimbs,Val.constant] at e
+  refine reachBind (prepare_quiet _) r5 fun hashPlan _ r5 => ?_
   refine Ends.bind (P := fun _ q6 => Reach [] s q6) ⟨fun h => r5.trans (Guarded.fold _ _ (fun v x m => ?_) h r5.state)⟩
     fun x q6 r6 => ?_
   · obtain ⟨pool,before,rows,cells⟩ := v
@@ -301,7 +230,7 @@ theorem opening_frame {pool : Pool} {tree : Tree} {queries : List Val} {entries 
     apply Guarded.bind (leaf_guarded _ _); intro row
     apply Guarded.bind (assertEqIf_guarded one _ _); intro _
     exact Quietly.guarded (Quietly.bind (hfold _) fun _ => Quietly.bind (mux_quiet _ _ _) fun _ =>
-      Quietly.bind (Merkle.hash_quiet _) fun _ => Quietly.bind (Val.add_quiet _ _) fun _ =>
+      Quietly.bind (hashPrefix_quiet _ _) fun _ => Quietly.bind (Val.add_quiet _ _) fun _ =>
         Quietly.bind (Val.mul_quiet _ _) fun _ => Quietly.bind (Pool.give_quiet _ _) fun _ => Quietly.pure _)
   obtain ⟨pool,-,rows,cells⟩ := x
   dsimp only
@@ -509,7 +438,7 @@ theorem open_frame {pool : Pool} {tree : Tree} {queries : List Val} {rowWords : 
     WEnds s tr («open» pool tree queries rowWords fold) (fun r _ t =>
       Reach (queries.flatMap cellWords) s t ∧ OpenedValues s t r.1) := by
   unfold «open»
-  refine WEnds.bind (WEnds.quiet (entries_quiet _ _ _ _ _) st.size fun _ _ _ h => h) fun x u q qq => ?_
+  refine WEnds.bind (WEnds.quiet (entries_quiet _ _ _ _) st.size fun _ _ _ h => h) fun x u q qq => ?_
   obtain ⟨entries,pool⟩ := x
   dsimp only
   exact WEnds.lift ((opening_frame (qq.state st) hfold fun v m w mw => Nat.lt_of_lt_of_le (hq v m w mw) qq.size).imp

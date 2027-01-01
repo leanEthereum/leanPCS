@@ -34,7 +34,7 @@ attribute [local instance] growthInvariant
 
 /-- The first level of a stock ladder opens at least 56 query slots. -/
 private theorem ladder_head_queries {n r : Nat} {levels : List LeanVM.Parameters.Whir.Level} (h :
-                                                                                               LeanVM.Parameters.Whir.ladder n r = some levels) : ∀ l ∈ levels.head?, 56 ≤ l.queries := by
+    LeanVM.Parameters.Whir.ladder n r = some levels) : ∀ l ∈ levels.head?, 56 ≤ l.queries := by
   have table : ∀ q ∈ ((LeanVM.Parameters.Whir.queryTable.getD (r - 1) []).getD (n - LeanVM.Parameters.Whir.minLogStack)
                        []).head?, 56 ≤ q := by
     intro q hq

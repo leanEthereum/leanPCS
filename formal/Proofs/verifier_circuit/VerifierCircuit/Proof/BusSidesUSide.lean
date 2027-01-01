@@ -92,7 +92,7 @@ theorem accumulateWith_stock (w : Word → UInt64) (h : BaseWords w) (fs : FormG
     Reads w (accumulateWith fs side blocks sels ts knownForms ws shift pads tree) (fun p => SideMatches w p
       (LeanVM.Protocol.Verifier.accumulateSide gs side blocks layout (knownForms.map (eval w)) (ws.map (eval w)) (eval
                                                                                                                    w
-                                                                                                                       shift) pt
+        shift) pt
         (eval w tree))) := by
   let vals := List.map (eval w)
   let fp := (vals knownForms).map (eval w shift + ·)

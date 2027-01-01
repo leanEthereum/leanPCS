@@ -17,7 +17,8 @@ walk reads runs over the rest to the end of the proof (the twin of `OpeningPhase
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -97,7 +98,7 @@ theorem recordedOpeningU_extract {l r code i u f o} {cap : Nat}
       rw [StockBoundary.opening,LeanVM.Protocol.Verifier.verifyWhir,ladder,entry.target,← logN,← headFold_eq]
       rfl
     have start : mid = stockState w f.transcript (frontBytes w (activeWords w units f.transcript.front.size cells) ++
-        [] ++ serializeTokens trees.flatten) [(f.result.opening.root.map w,classHeight c 0,classLeaf c 0,lanes)]
+        [] ++ serializeTokens trees.flatten) [(f.result.opening.root.map w,classHeight c 0,lanes)]
         mid.read := by
       rw [List.append_nil,← proof,← roots,stockState,← entry.sponge]
     rw [stockOpening,start]

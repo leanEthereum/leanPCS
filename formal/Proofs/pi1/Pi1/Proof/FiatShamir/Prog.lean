@@ -31,7 +31,7 @@ scalar).
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open Spec Spec.Scalar Spec.Transcript LeanVM.Parameters LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -181,7 +181,7 @@ end Lemmas
 
 /-! ## Tools on chain programs
 
-Ported from `Pi1/Sound/Code/Chain.lean` at `9c933c59a`. A program of reads, draws and pure steps is blind to the values
+A program of reads, draws and pure steps is blind to the values
 required zero (`zeroBlind_pure`, `zeroBlind_bind`, `zeroBlind_mapM`), so those values move past it, observationally
 (`obsEq_requireZeros_read`). `runRoundsW` runs a concatenation of rounds one part after the other (`runRoundsW_append`).
 -/

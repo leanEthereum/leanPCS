@@ -29,6 +29,11 @@ def OneHotReads (w : Word → UInt64) (o : OneHot) (v : Nat) : Prop :=
 /-- Each entry of `o` is bounded by `s`. -/
 def OneHotBound (o : OneHot) (s : Builder) : Prop := ∀ x ∈ o.entries, ValBound x s
 
+/-- A one-hot that its entries read at the values of `s` reads so at each assignment that agrees with `s`. -/
+theorem OneHotReads.agrees {o : OneHot} {s : Builder} {v : ℕ} (ho : OneHotBound o s) (h : OneHotReads (hints s) o v)
+    {w : Word → UInt64} (hw : Agrees w s) : OneHotReads w o v :=
+  ⟨h.1, h.2.1, by rw [← h.2.2]; exact List.map_congr_left fun x hx => eval_agrees (ho x hx) hw⟩
+
 /-- The first `n` bits of `N` as field elements. -/
 def natBits (N n : Nat) : List E := (List.range n).map fun k => if N.testBit k then 1 else 0
 

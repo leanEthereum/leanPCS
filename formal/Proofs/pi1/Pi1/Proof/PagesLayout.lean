@@ -6,11 +6,13 @@ public import Pi1.Proof.Parts.Phases
 /-!
 # The places of the tables
 
-A word of a table decodes to its pack and its pack row (`word_mod`, `word_div`). The columns of the tables are apart
-and end at `bWords` (`find?_column`, `start_add_le_bWords`), and a pack that no table holds is past them
-(`tablePacks_le_of_find?_none`). `Packs.forCalls n` has at least sixteen packs (`forCalls_log`), so an
-overflow table has a page of at least eight packs (`three_le_log_forCalls`), and its tables hold the `n` calls
-(**`le_tableCalls_forCalls`**). The tables hold at most the raw lanes' calls (`tableCalls_le_calls`).
+A word of a table decodes to its pack and row (`word_mod`, `word_div`). The tables have disjoint columns
+below `bWords` (`find?_column`, `start_add_le_bWords`). Their ordinary and nested views partition the packs
+in `[0, tablePacks s)` (`views_consecutive`).
+
+The tables of `Packs.forCalls n` hold all `n` calls (`le_tableCalls_forCalls`). The bound `three_le_log_forCalls`
+prevents underflow in the overflow page exponent `log - 3`, so the tables fit within the raw lanes
+(`tableCalls_le_calls`).
 -/
 
 @[expose] public section
@@ -57,18 +59,11 @@ theorem first_add_count_le {t : Table} (ht : t ∈ packs.tables) : t.first + t.c
   simp only [Table.capacity] at this
   omega
 
-/-- A table's pack is a pack of the raw lanes when an overflow table has a page of at least eight packs. -/
+/-- A table's pack is a pack of the raw lanes when the overflow page exponent does not underflow. -/
 theorem first_add_lt_count {t : Table} (ht : t ∈ packs.tables) (hv : packs.overflow → 3 ≤ packs.log) {p : ℕ}
     (hp : p < t.count) : t.first + p < packs.count :=
   (show t.first + p < tablePacks packs by have := first_add_count_le packs ht; omega).trans_le
     (tablePacks_le_count packs hv)
-
-/-- **A pack that no table holds** is past the tables' packs. -/
-theorem tablePacks_le_of_find?_none {p : ℕ}
-    (h : packs.tables.find? (fun t ↦ t.first ≤ p ∧ p < t.first + t.capacity) = none) : tablePacks packs ≤ p := by
-  by_contra hp
-  obtain ⟨t, ht, h1, h2⟩ := exists_table packs (not_le.mp hp)
-  exact absurd (List.find?_eq_none.mp h t ht) (by simp [h1, h2])
 
 /-- The columns of the tables end at `bWords`. -/
 theorem start_add_le_bWords {t : Table} (ht : t ∈ packs.tables) : t.start + 5 * 2 ^ t.rowVars ≤ packs.bWords := by
@@ -166,7 +161,7 @@ theorem le_tableCalls_forCalls (n : ℕ) : n ≤ (Packs.forCalls n).tableCalls :
       Bool.false_eq_true, ↓reduceIte] <;> omega
   · simpa [tablePacks, Packs.tables, Table.capacity, Table.nestedPacks, Table.count] using hmax.le
 
-/-- **The tables hold at most the raw lanes' calls** when an overflow table has a page of at least eight packs. -/
+/-- **The tables hold at most the raw lanes' calls** when the overflow page exponent does not underflow. -/
 theorem tableCalls_le_calls (packs : Packs) (hv : packs.overflow → 3 ≤ packs.log) : packs.tableCalls ≤ packs.calls :=
   Nat.mul_le_mul_left _ (tablePacks_le_count packs hv)
 

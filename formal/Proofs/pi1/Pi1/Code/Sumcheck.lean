@@ -9,7 +9,7 @@ public import Pi1.Code.PureHelpers
 `Spec.Transcript.sumcheck claim count equalities` (`transcript.rs`, `sumcheck`) on `E` over `ChannelM m`: one round an
 entry of `equalities`, each reading `count − 1` coefficients (with an eq factor, `c1, c2, …`; without,
 `c0, c2, …`) and drawing one challenge. It is the chain of those rounds and a pure fold of them (`sumcheck_eq`): its
-point and last claim are `sumcheckOut` of the rounds' coefficients and challenges.
+point and last claim are `sumcheckFold` of the rounds' coefficients and challenges.
 
 * `nextScalars_succ`: a read of `n + 1` scalars is one scalar, then `n`;
 * `polyEval_eq`: Horner's rule on `E` is `pure` (`polyEvalE`);
@@ -20,7 +20,7 @@ point and last claim are `sumcheckOut` of the rounds' coefficients and challenge
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Pi1.Rounds
+open Spec Spec.Scalar Spec.Transcript LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Pi1.Rounds
 
 /-! ## The pure parts -/
 

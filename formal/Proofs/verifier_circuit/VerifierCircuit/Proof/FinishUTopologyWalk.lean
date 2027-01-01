@@ -66,8 +66,7 @@ theorem ringSwitchU_pair (pt s : List Val) {a b : OneHot} (h : Erase.oneHot a = 
 private theorem claimsU_topology (out input : List Val) :
     WalkPairU (keccakClaims out input) (keccakClaims out input) Eq := by
   unfold keccakClaims
-  exact ((samples_topology _).toU (KeepsUnits.samples _)).bindEq fun _ =>
-    (WalkPairU.liftEq (kernel_topology _)).bindEq fun _ =>
+  exact sampleU_topology.bindEq fun _ => (WalkPairU.liftEq (powers_topology ..)).bindEq fun _ =>
     (WalkPairU.liftEq (keccakWindows_topology ..)).bindEq fun _ => (WalkPairU.liftEq (dot_topology ..)).bindEq
     fun _ => (WalkPairU.liftEq (dot_topology ..)).bindEq fun _ => StatePair.pure rfl
 

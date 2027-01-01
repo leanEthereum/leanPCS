@@ -22,7 +22,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-open Spec.Pi1 (KeccakChannel)
+open Spec.Transcript (KeccakChannel)
 open Pi1.Proof.Knowledge (chainLayout)
 
 /-- Challenge `j` of each round of the transcript `D`. -/

@@ -19,7 +19,6 @@ namespace Chain.Complete
 open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Piop Pi2.Circuit Pi2.Sound Pi2.Complete
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-  Common
 
 /-- The witness's facts at a first-setup root where the check holds (`Pi2.Complete.witnessFacts_at`). -/
 theorem witnessFacts_at {T : Target} {s : Spec.LeanPcs.Commitment} (hc : witnessCheck T s = true)

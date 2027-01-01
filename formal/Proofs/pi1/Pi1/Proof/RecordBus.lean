@@ -13,7 +13,7 @@ a bus and a builder are related field by field. The data fields of a bus and a b
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1
+open Spec Spec.Scalar Spec.Transcript LeanVM.Parameters Spec.Record Spec.Pi1
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 

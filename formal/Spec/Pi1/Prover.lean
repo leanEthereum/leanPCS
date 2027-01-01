@@ -39,7 +39,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-open Spec.Pi1 (KeccakChannel ChannelM)
+open Spec.Transcript (KeccakChannel ChannelM)
 open Spec.VerifierCircuit (Circuit)
 
 /-! ## The writer -/

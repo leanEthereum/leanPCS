@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Ported from `Pi1/Sound/Link/LeanVM.Protocol.Verifier.lean` and
--- `Pi1/Sound/Link/Rounds.lean` of `formal/Proofs/pi1` at `9c933c59a`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Proof.FiatShamir.Trace
@@ -26,7 +25,8 @@ open Security
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Pi2.Rounds PcsUse.Rate Pi2.Chain Security.Pi1
+open Spec Spec.Scalar Spec.Transcript LeanVM.Parameters LeanVM.Protocol.KeccakHash Pi2.Rounds PcsUse.Rate Pi2.Chain
+  Security.Pi1
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)

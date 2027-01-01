@@ -77,7 +77,7 @@ theorem buildPlan_ports (o : OneHot) : PortsKept (buildPlan o) := by
 set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem laneGate_ports (m : Val) (x : Word) (p : Val) : PortsKept (laneGate m x p) := by
   unfold laneGate
-  repeat first | with_reducible apply KeepsPorts.gate | port_step
+  repeat first | port_step | exact KeepsPorts.gate _ _ _
 
 set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem inputAt_ports (p : Plan) (row : List Word) (b : Block) (i : Nat) (j : Fin 17) :
@@ -92,16 +92,35 @@ theorem fixEnd_ports (p : Plan) (b : Block) (i : Nat) (v : Vector Word 17) : Por
   repeat first | with_reducible apply laneGate_ports | port_step
 
 set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
-theorem hashSelected_ports [PermutationInvariant inv] (p : Plan) (row : List Word) :
-    PortsKept (hashSelected p row) := by
-  unfold hashSelected round Spec.VerifierCircuit.Merkle.digest
-  repeat first
-    | with_reducible apply inputAt_ports | with_reducible apply fixEnd_ports
-    | with_reducible apply absorbBlock_ports | port_step
+theorem selectedInputs_ports (p : Plan) (row : List Word) (b : Block) (i : Nat) :
+    KeepsPorts ((Vector.finRange 17).mapM (inputAt p row b i)) :=
+  keepPorts_vec _ (inputAt_ports p row b i)
 
 set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
-theorem prepare_ports (o : OneHot) : PortsKept (prepare o) := by
-  unfold prepare
+theorem merkleDigest_ports (a : Val × Val) : KeepsPorts (Spec.VerifierCircuit.Merkle.digest a) :=
+  (limbs_ports _).bind fun _ => (limbs_ports _).bind fun _ => KeepsPorts.pure _
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem selectedRound_ports [PermutationInvariant inv] (p : Plan) (row : List Word) (a : Acc) (x : Block × Nat) :
+    KeepsPorts (round p row a x) :=
+  (selectedInputs_ports _ _ _ _).bind fun v => (fixEnd_ports _ _ _ v).bind fun input =>
+  (absorbBlock_ports _ input).bind fun _ => (KeepsPorts.mul _ _).bind fun _ =>
+  (KeepsPorts.add _ _).bind fun _ => (KeepsPorts.mul _ _).bind fun _ =>
+  (KeepsPorts.add _ _).bind fun _ => KeepsPorts.pure _
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem selectedRounds_ports [PermutationInvariant inv] (p : Plan) (row : List Word) (a : Acc)
+    (bs : List (Block × Nat)) : KeepsPorts (bs.foldlM (round p row) a) :=
+  keepPorts_fold (m := Build) bs a (f := round p row) (selectedRound_ports p row)
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem hashSelected_ports [PermutationInvariant inv] (p : Plan) (row : List Word) :
+    PortsKept (hashSelected p row) :=
+  (selectedRounds_ports p row _ _).bind fun a => merkleDigest_ports a.2
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem prepare_ports (o : OneHot) : PortsKept (Universal.Merkle.prepare o) := by
+  unfold Universal.Merkle.prepare
   split
   · port_step
   · repeat first | with_reducible apply buildPlan_ports | port_step

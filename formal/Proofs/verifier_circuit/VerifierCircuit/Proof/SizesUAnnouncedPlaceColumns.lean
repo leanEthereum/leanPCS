@@ -188,19 +188,6 @@ theorem kappas_between {memory : OneHot} {heights : List OneHot} {l : Layout} {s
     simp only [OneHot.high] at between mask len ⊢
     omega
 
-/-- The slot of a column of `q_keccak` is below `2^qkeccakSlotBits`. -/
-theorem keccakSlot_lt {c slot : Nat} (h : keccakSlot c = some slot) : slot < 2 ^ qkeccakSlotBits := by
-  have : LeanVM.Protocol.Verifier.qkeccakSlots + LeanVM.Protocol.Verifier.qkeccakSpare = 2 ^ qkeccakSlotBits ∧
-      25 ≤ 2 ^ qkeccakSlotBits := by decide
-  unfold keccakSlot LeanVM.Protocol.Verifier.keccakSlotOf at h
-  split_ifs at h <;> cases h <;> omega
-
-private theorem columnSource_qkeccak (b : Nat) :
-    (columnKappaSources b)[qkeccak]? = some (some (2 + opKeccak, qkeccakSlotBits)) := by
-  unfold columnKappaSources
-  rw [List.getElem?_map, List.getElem?_zipIdx, List.getElem?_append_left (by simp [qkeccak])]
-  rfl
-
 /-- The `KECCAK` kappa at an offset has the `KECCAK` height raised by the offset. -/
 theorem keccak_shape {memory : OneHot} {heights : List OneHot} {height : OneHot}
     (hheight : heights[opKeccak]? = some height) {k : Nat} {o : OneHot}
@@ -247,7 +234,7 @@ theorem columns_blocks {l : Layout} {st : Stacking} {blocks : List Block} {total
     (show byColumn.zipIdx[qkeccak]? = some (some qk, qkeccak) by simp [List.getElem?_zipIdx, byQk])
   obtain rfl : column = some qk := shape.1 qk rfl
   obtain ⟨source, hsource, e⟩ := forall₂_at kappas byQk
-  rw [columnSource_qkeccak, Option.some_inj] at hsource
+  rw [columnKappaSources_at_qkeccak, Option.some_inj] at hsource
   subst hsource
   have qkMem : qk ∈ stackedBlocks st := List.mem_map.mpr ⟨(qkeccak, qk), List.mem_filter.mpr
     ⟨List.mem_filterMap.mpr ⟨(some qk, qkeccak), List.mem_zipIdx_iff_getElem?.mpr hcolumn, rfl⟩,

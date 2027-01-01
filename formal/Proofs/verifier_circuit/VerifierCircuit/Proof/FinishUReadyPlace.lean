@@ -38,13 +38,6 @@ private theorem StateReady.guard {σ : Type} {J : σ → Builder → Prop} {s : 
   · simpa [h] using StateReady.pure (B := fun _ _ => True) (a := ()) hx trivial
   · simpa [h] using StateReady.failure (J := J) (s := s) (x := x) (B := fun (_ : Unit) _ => True)
 
-private theorem getD_bound {xs : List Val} {b : Builder} (hx : ListBound xs b) (k : Nat) {d : Val}
-    (hd : ValBound d b) : ValBound (xs.getD k d) b := by
-  rw [List.getD_eq_getElem?_getD]
-  cases e : xs[k]? with
-  | none => exact hd
-  | some v => exact hx v (List.mem_of_getElem? e)
-
 private theorem candidate_ready (value low length width : Nat) (ks : List Nat) {above : List Val} {s : Builder}
     {P : Placements} (hP : PlacementsBound P s) (ha : ListBound above s) :
     StateReady PlacementsBound s P (do
@@ -146,7 +139,7 @@ theorem Placements.group_ready (cube : Nat) (run : List Block) (top : Nat) {s : 
         intro a'' y₃ u₃ w₃ hy₃ h₃
         exact StateReady.lift placementsGrow hy₃ (readyMul _ _ (valBound_grow hw (by omega)) h₃)
       intro within y'' u'' zu'' hy'' hw
-      have hcarry := getD_bound (listBound_grow hbits zu'') (LeanVM.log2Ceil (first :: tail).length)
+      have hcarry := ListBound.getD (listBound_grow hbits zu'') (LeanVM.log2Ceil (first :: tail).length)
         (constant_bound 0 _)
       apply (StateReady.lift placementsGrow hy'' (readyMux _ _ _ hcarry (valBound_grow hhp (by omega))
         (valBound_grow hlp (by omega)))).bind

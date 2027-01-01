@@ -292,7 +292,7 @@ theorem levelU_records (queries : QueriesRecords) (merkle : OpenRecords) (grind 
     ⟨rowFacts.2.2.2, by rw [heql]; simpa only [leafWords, h, ↓reduceIte] using rowFacts.2.2.1⟩
   have later (h : k ≠ 0) : rowWords.high = 3 * eq.length := by
     rw [← choice, heql]
-    simp [leafWords, h, OneHot.high]
+    simp [h, OneHot.high]
   refine (CleanStage.lift (levelWeights_replay hb₆ k (rowFacts.1.grow (sb₅.trans sb₆))
       (listBound_grow heq sb₆) first later).records (levelWeights_ports ..) hu₆ eu₆ zb₆).bind
     fun factors uw bw hbw sw huw euw zbw ⟨hfac, hlenFac, _⟩ => ?_
@@ -307,7 +307,7 @@ theorem levelU_records (queries : QueriesRecords) (merkle : OpenRecords) (grind 
   refine (rows_clean (tree := ⟨k, state.root, slot.height, slot.active⟩) merkle hbw huw euw zbw facts.active
     (listBound_grow hpos s₄w) hne (hstate.root.grow (s₆.trans sw)) (valBound_grow cells.1 (s₆.trans sw))
     (fun x hx => valBound_grow (cells.2.2.2.1 x hx) (s₆.trans sw)) (rowFacts.1.grow s₄w)
-    facts.inK.1 facts.inK.2 facts.number facts.entries hhigh facts.hint rowFacts.2.1
+    facts.inK.1 facts.inK.2 facts.number facts.entries hhigh facts.hint
     (fun ws q hq sq zq hws hlen => (rowFold_replay hq zq k rowWords.high (listBound_grow hfac sq)
       hlenFac ws hws hlen).records.imp fun _ _ _ _ h => ⟨h.1, h.2.1⟩)
     (rowFold_zero k factors)).bind

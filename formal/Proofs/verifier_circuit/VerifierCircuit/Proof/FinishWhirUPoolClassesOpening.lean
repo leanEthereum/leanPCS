@@ -59,14 +59,6 @@ private theorem shuffle_length {rows : List (Val × Val)} {dest : List Nat} {s t
   cases last
   rw [mapM_length _ _ fresh,shuffleHints_length]
 
-private theorem booleans_length {s t : Builder} (hs : ForestReady s) {bs : List Bool} {vs : List Val}
-    (run : (booleans bs).run s = some (vs,t)) : vs.length = bs.length := by
-  obtain ⟨ids,_,spec,bounds,-⟩ := booleans_spec (show Allocated s from {hs.allocated with}) bs
-  rw [run] at spec
-  injection spec with spec; injection spec with hvs
-  rw [hvs,List.length_map]
-  exact bounds.length_eq.symm
-
 private theorem fold_length {α β : Type} (len : α → Nat) {f : α → β → Build α}
     (step : ∀ v x {s y t}, (f v x).run s = some (y,t) → len y = len v + 1) :
     ∀ (xs : List β) (a : α) {s y t}, (xs.foldlM f a).run s = some (y,t) → len y = len a + xs.length
@@ -218,7 +210,7 @@ theorem opening_classesU {s : Builder} (hs : ForestReady s) {pool : Pool} (hp : 
     fun _ b₃ h₃ g₃ k₃ _ => ?_
   refine Classes.bind h₃ (Classes.quiet h₃ (KeepsPorts.mul _ _) (Pins.Val.mul_quiet _ _))
     fun leafLevel b₄ h₄ g₄ k₄ _ => ?_
-  refine Classes.bind h₄ ((booleans_classes h₄ _).withRun fun run => booleans_length h₄ run)
+  refine Classes.bind h₄ ((booleans_classes h₄ _).withRun fun run => booleans_length run)
     fun repeats b₅ h₅ g₅ k₅ ⟨hr,hlen⟩ => ?_
   have hp₅ := ((((hp.grow @hW hs g₁ (input k₁)).grow @hW h₁ g₂ (input k₂)).grow @hW h₂ g₃ (input k₃)).grow @hW h₃ g₄
     (input k₄)).grow @hW h₄ g₅ (input k₅)
@@ -230,7 +222,7 @@ theorem opening_classesU {s : Builder} (hs : ForestReady s) {pool : Pool} (hp : 
     · exact .inl rfl
     · exact hr r hr'
   refine Classes.bind h₅ (Classes.action h₅
-    (ClassAction.quiet (prepare_ports _) (LeafSelected.prepare_quiet _))
+    (ClassAction.quiet (prepare_ports _) (Pins.prepare_quiet _))
     (P := fun q _ => LeafSelected.Schedule rowWords q) (LeafSelected.prepare_shape _).run)
     fun sched bp hp' gp kp shape => ?_
   have hp₅ := hp₅.grow @hW h₅ gp (input kp)
@@ -250,7 +242,7 @@ theorem opening_classesU {s : Builder} (hs : ForestReady s) {pool : Pool} (hp : 
       fun _ b₃ h₃ g₃ k₃ _ => ?_
     refine Classes.bind h₃ (Classes.action h₃ (hf row) fun _ => trivial) fun _ b₄ h₄ g₄ k₄ _ => ?_
     refine Classes.bind h₄ (Classes.action h₄ (mux_classes _ _ _) fun _ => trivial) fun value b₅ h₅ g₅ k₅ _ => ?_
-    refine Classes.bind h₅ (Classes.action h₅ (quiet_action (hashPrefix_ports _ _) (LeafSelected.hashPrefix_quiet _ _))
+    refine Classes.bind h₅ (Classes.action h₅ (quiet_action (hashPrefix_ports _ _) (Pins.hashPrefix_quiet _ _))
       fun run => LeafSelected.hashPrefix_dependencies row h₅ shape len run) fun _ b₆ h₆ g₆ k₆ deps => ?_
     refine (Classes.action (P := fun (y : Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)) _ =>
         (y.1.units = q.units ∧ y.1.openings = q.openings) ∧ y.2.2.1 = rows ++ [(.ofWord index,value)] ∧

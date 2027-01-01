@@ -27,7 +27,8 @@ layout of the class.
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -59,7 +60,7 @@ private def StockFit (l : Layout) (ds : List LeanVM.Protocol.Verifier.ColumnClai
 /-- Claims at the columns `cols` share the point `pt`. -/
 private theorem mem_columnClaims {cols : List Nat} {pt vals : List E} {d : LeanVM.Protocol.Verifier.ColumnClaim} (hd :
                                                                                                                    d ∈
-                                                                                                                       List.zipWith (fun c v => (⟨c, pt, v⟩ : LeanVM.Protocol.Verifier.ColumnClaim)) cols vals) :
+    List.zipWith (fun c v => (⟨c, pt, v⟩ : LeanVM.Protocol.Verifier.ColumnClaim)) cols vals) :
     d.column ∈ cols ∧ d.point = pt := by
   induction cols generalizing vals with
   | nil => simp at hd
@@ -296,7 +297,7 @@ theorem frontClaimsU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s)
   obtain ⟨a5, g5, r5, hev, -⟩ := table w₀ base₀ [] _ (grid_model w₀ bus.forms).choose_spec
   have widths := (tableSumcheckU_widths counts bus.forms _ bus.point target count).run tableRun
   have g15 := g14.trans g5
-  have claimsBound : ColumnsBound (bus.claims ++ tableColumns ev) s5 := fun d hd => (List.mem_append.mp hd).elim
+  have claimsBound : ColumnsBound (bus.claims ++ tableColumns ev) b := fun d hd => (List.mem_append.mp hd).elim
     (fun h => ⟨listBound_grow (busBound.claims d h).1 g15, valBound_grow (busBound.claims d h).2 g15⟩)
     (tableColumns_bound ev hev d)
   refine ⟨a5, g1.trans g15, r5, busBound.grow g15, hev, claimsBound,
@@ -317,7 +318,7 @@ theorem frontClaimsU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s)
   -- The stock table phase reads the class point, which the bus point continues by zeros.
   rw [← FrontRun.pure_eq dotFront, ← FrontRun.pure_eq powersFront, matchBus.totals, matchBus.point.2,
     tableSumcheck_padded] at tableFront
-  have tablePhase : FrontRunU w t1 t5 (LeanVM.Protocol.Verifier.tablePhase (withRows lc ns) stockBus)
+  have tablePhase : FrontRunU w t1 u (LeanVM.Protocol.Verifier.tablePhase (withRows lc ns) stockBus)
       (rowsAt w c.tableLogHeights ev) := by
     simp only [LeanVM.Protocol.Verifier.tablePhase]
     refine (sampleFront.toU (KeepsUnits.sample.run sampleRun).1).bind ?_

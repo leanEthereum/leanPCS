@@ -20,7 +20,8 @@ The query slots and the Merkle opening of a level enter as hypotheses (`QueriesF
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -110,7 +111,7 @@ structure OpenForward : Prop where
     Allocated s → s.constants[(0 : UInt64)]? = some 0 → t.reads = true → ListBound queries s →
     Bounded tree.root s → ValBound tree.active s → OneHotBound tree.height s → OneHotBound rowWords s →
     LeafClaims.InK tree.active → (∀ x ∈ tree.height.entries, LeafClaims.InK x) →
-    tree.height.low + tree.height.entries.length ≤ 64 → 0 < rowWords.high → rowWords.high ≤ leafWords →
+    tree.height.low + tree.height.entries.length ≤ 64 → rowWords.high ≤ leafWords →
     tree.number = honest.number → tree.number < 2 ^ 31 → tree.root.map (hints s) = honest.root →
     tree.height.value = honest.height → rowWords.value = row →
     eval (hints s) tree.active = 1 → OneHotReads (hints s) tree.height honest.height →
@@ -133,7 +134,8 @@ structure OpenForward : Prop where
         (nodes.map HashPool.nodeModel).Perm (HashPool.treeNodes honest node)) ∧
       ∀ w, Agrees w b → Holds w s → ∃ o part, r.2.openings.back? = some o ∧ LeafClaims.Adds w pool r.2 part ∧
         part.trees = [openingTree w o honest.height] ∧ (∀ x ∈ part.frees, x.level = HashPool.Encoding.field.dead) ∧
-        OpeningFits w o honest.height leafWords row ∧ (∀ q ∈ honest.positions, (firstLeaf w o q).take row = honest.leafAt q) ∧
+        OpeningFits w o honest.height leafWords row ∧
+        (∀ q ∈ honest.positions, (firstLeaf w o q).take row = honest.leafAt q) ∧
         r.1.map (eval w) = (positionsAt w o).map fun q => F w ((firstLeaf w o q).map K.lane)
   inactive : ∀ {s : Builder} {t : Transcript} (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
     (queries : List Val) (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val)
@@ -142,7 +144,7 @@ structure OpenForward : Prop where
     Bounded tree.root s → ValBound tree.active s → OneHotBound tree.height s → OneHotBound rowWords s →
     LeafClaims.InK tree.active → (∀ x ∈ tree.height.entries, LeafClaims.InK x) →
     tree.height.low + tree.height.entries.length ≤ 64 → 0 < tree.height.entries.length →
-    0 < rowWords.high → rowWords.high ≤ leafWords → tree.number < 2 ^ 31 → tree.height.value ≤ 64 →
+    rowWords.high ≤ leafWords → tree.number < 2 ^ 31 → tree.height.value ≤ 64 →
     rowWords.value ≤ leafWords → (∃ height, OneHotReads (hints s) tree.height height) →
     (∃ row, OneHotReads (hints s) rowWords row) →
     eval (hints s) tree.active = 0 → (∀ v ∈ queries, eval (hints s) v = 0) →

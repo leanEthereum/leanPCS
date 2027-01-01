@@ -12,7 +12,7 @@ public import Pi1.Proof.KnowledgeCount
 
 The round-by-round argument is set at the reference root of `F` (`refRoot`). An accepted run at a root whose three
 claims and `F` are extracted and whose extracted proof fails has, under the commitments of rounds `0` and `1`, the words
-that the claims hold of (`words_of_claims`). With them the opened transcript is lost at the start, since a start that is
+that the claims hold of (`extracted_at`). With them the opened transcript is lost at the start, since a start that is
 not lost is extracted (`extracts_of_not_lost`), and won at the end, since the last check holds of the true values of
 the stacks (`won_of_check`). This is the link of π1's instance of the chain (**`link_of`**).
 -/
@@ -24,7 +24,7 @@ namespace Pi1.Proof.Knowledge
 open Spec LeanVM.Parameters Spec.Pi1 Pi1.Statement Finset Security Security.Pi1 Pi1.Proof.FiatShamir
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec.Pi1 (rootBytes rootHeadOfBytes)
+open Spec.Transcript (rootBytes rootHeadOfBytes)
 open Pi2.Rounds (RoundSpec Op RbrPiop)
 open Pi2.Chain (Words)
 open Spec.VerifierCircuit (Circuit)

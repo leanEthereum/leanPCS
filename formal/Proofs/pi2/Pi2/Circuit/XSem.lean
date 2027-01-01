@@ -17,10 +17,10 @@ values are the same function of its nodes (with no ring-weight node, it reads no
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi1 Spec.Record
+open LeanVM.Parameters Spec.Record
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open LeanVM.Parameters Spec.Pi1
+open LeanVM.Parameters Spec.Record
 
 /-- **A node reads only its operands.** -/
 theorem evalWith_congr (g : Graph) (iv pub stream : Spec.Bytes) (n : Node) {V V' : Array Value}

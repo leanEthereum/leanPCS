@@ -1,5 +1,4 @@
--- Adapted from the completeness proof of `formal/Proofs/pi1` at `9c933c59a` (`Pi1/Complete/Bad/Engine.lean`,
--- `Hits/Engine.lean`, `Hits/Window.lean`, `Bind/Chain.lean`, `Y/Walk.lean`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import PcsUse.Honest
@@ -148,7 +147,7 @@ theorem step_cases {B : EdgeBad} {b : ℕ → ℕ} (hB : SparseLen B b) (hb : Mo
       refine (prEvent_mono _ _ (fun y ↦ E.length < M ∧ B E x y) fun z hz ↦ hz.resolve_right h0).trans ?_
       split_ifs with hE
       · refine (prEvent_mono _ _ _ fun y hy ↦ hy.2).trans ((prEvent_uniformAvoiding_le
-          Protocol.Compile.Rom.card_kstate _ (by rw [List.length_map]; omega) _ (hB.1 E x)).trans ?_)
+          LeanVM.Protocol.Compile.Rom.card_kstate _ (by rw [List.length_map]; omega) _ (hB.1 E x)).trans ?_)
         exact ENNReal.div_le_div_right (by exact_mod_cast hb hE.le) _
       · exact le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun y _ hy ↦ hE hy.1)
   · left
@@ -163,7 +162,7 @@ theorem step_cases {B : EdgeBad} {b : ℕ → ℕ} (hB : SparseLen B b) (hb : Mo
       refine (prEvent_mono _ _ (fun x ↦ E.length < M ∧ B E x y) fun z hz ↦ hz.resolve_right h0).trans ?_
       split_ifs with hE
       · refine (prEvent_mono _ _ _ fun x hx ↦ hx.2).trans ((prEvent_uniformAvoiding_le
-          Protocol.Compile.Rom.card_kstate _ (by rw [List.length_map]; omega) _ (hB.2 E y)).trans ?_)
+          LeanVM.Protocol.Compile.Rom.card_kstate _ (by rw [List.length_map]; omega) _ (hB.2 E y)).trans ?_)
         exact ENNReal.div_le_div_right (by exact_mod_cast hb hE.le) _
       · exact le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun x _ hx ↦ hE hx.1)
 

@@ -251,7 +251,8 @@ local notation "FG" => (fun fs s => GridMarked (Fenced old s₀.parent.size) s f
 variable {s : Builder} {tr : Transcript}
 
 /-- The bus balance of a range keeps the reach from `s₀` and gives a fenced point, fenced forms and fenced totals. -/
-theorem busU_steps (l : Layout) (counts : Counts) (placements : Placements) (rows : List (List Val)) (input : Digest)
+theorem busU_steps (l : LeanVM.Protocol.Verifier.Layout) (counts : Counts) (placements : Placements)
+    (rows : List (List Val)) (input : Digest)
     (hwIn : ∀ i : Fin 4, FV (Val.ofWord input[i]) s)
     (hd : FL counts.stacking.depth.entries s) (hmem : FL counts.memory.entries s)
     (hheights : ∀ o ∈ counts.heights, FL o.entries s)
@@ -267,7 +268,7 @@ theorem busU_steps (l : Layout) (counts : Counts) (placements : Placements) (row
   have hbeta := hb2.2
   refine Steps.bind (Steps.lift (BSteps.fence (GkrSlots.new_quiet _)
     (GkrSlots.new_marked M (hd.fenced_grow (by omega))))) fun u3 tr3 slots le3 hs => ?_
-  refine Steps.bind (gkrU_with_trees hs.1 hs.2) fun u4 tr4 ⟨count,point,trees⟩ le4 ⟨hpoint,htrees⟩ => ?_
+  refine Steps.bind (gkrU_steps hs.1 hs.2) fun u4 tr4 ⟨count,point,trees⟩ le4 ⟨hpoint,htrees⟩ => ?_
   dsimp only at hpoint htrees ⊢
   refine Steps.bind (Steps.lift (BSteps.guarded (assertNonzero_guarded count))) fun u5 tr5 _ le5 _ => ?_
   refine Steps.bind (Steps.lift (BSteps.fence (OneHot.mask_quiet _)

@@ -69,13 +69,6 @@ theorem Mux.list_ready {α : Type} [Mux α] {B : α → Builder → Prop} {s : B
   (readyGuard _ s).bind fun _ _ _ z _ => StateStep.mapList _ grow fun p m u z' =>
     each p.1 (List.of_mem_zip m).1 p.2 (List.of_mem_zip m).2 u (z.trans z')
 
-private theorem getD_bound {ws : List Word} {pad : Word} {c : Builder} (hw : ∀ w ∈ ws, w < c.values.size)
-    (hp : pad < c.values.size) (i : Nat) : ws.getD i pad < c.values.size := by
-  rw [List.getD_eq_getElem?_getD]
-  cases h : ws[i]? with
-  | none => exact hp
-  | some w => exact hw w (List.mem_of_getElem? h)
-
 /-- The value of a group of three words of `xs`, padded by `pad`, is bounded where `xs` and `pad` are. -/
 theorem group_bound {xs g : List Word} {pad : Word} {c : Builder} (hx : ∀ w ∈ xs, w < c.values.size)
     (hg : g ∈ groupsOfThree xs) (hp : pad < c.values.size) :
@@ -84,7 +77,7 @@ theorem group_bound {xs g : List Word} {pad : Word} {c : Builder} (hx : ∀ w �
     rw [← (groupsOfThree_spec xs).1] at hx; exact hx w (List.mem_flatten.mpr ⟨g, hg, hw⟩)
   rintro _ ⟨⟩ j hj
   simp only [Vector.toList_mk, List.mem_cons, List.not_mem_nil, or_false] at hj
-  rcases hj with rfl | rfl | rfl <;> exact getD_bound hw hp _
+  rcases hj with rfl | rfl | rfl <;> exact word_getD_bound hw hp _
 
 /-- The selection of words keeps the builder ready and bounds its words. -/
 theorem Mux.vector_ready {n : Nat} {s : Builder} {sel : Val} {on keep : Vector Word n} (hs : ValBound sel s)

@@ -154,7 +154,7 @@ private theorem rows_full {s₁ : Builder} {pool : Universal.Merkle.openings.Poo
     (switched_value (fun (p : List Val × Universal.Merkle.openings.Pool) t =>
       ∀ v ∈ p.1, FullFrom s.parent.size t v) ?_ ?_))).imp ?_
   · intro u _
-    exact (poolOpeningsPins.open _ _ _ _ _ _ r.state hfold (fun v m => QueryVal.below (hq v m) r.state)).imp
+    exact (poolOpeningsPins.open _ _ _ _ _ r.state hfold (fun v m => QueryVal.below (hq v m) r.state)).imp
       fun _ _ _ ⟨rt,_,h,_⟩ => ⟨rt.state,opened_full h⟩
   · intro one zero y c d sc hy qd
     refine ⟨fun {p t} run => ?_⟩
@@ -340,19 +340,27 @@ private theorem level_rows {state : Universal.Whir.FoldState} {pool : Universal.
   refine WEnds.bind (WEnds.and (switchedSample_calm slot.next (reach_quiet r₅ q₆) (f₄.calm (f₃.calm g₂)))
     (WEnds.quiet (switched_quiet _ _ Transcript.sample_quiet fun _ => Mux.val_quiet _ _ _)
       (q₆.values r₅.state.size) fun _ _ _ h => h)) fun lam u₇ t₇ ⟨⟨f₇,_⟩,q₇⟩ => ?_
-  have l₇ := Nat.le_trans l₅ (q₆.trans q₇).size
-  refine WEnds.bind (rows_full f₇.reach f₇.held (fun ws => ?_) (fun v m => (hq v m).grow l₇)
-    (z₅.quiet r₅.state (q₆.trans q₇))) fun p₈ u₈ t₈ ⟨z₈,r₈,l₈,fresh⟩ => ?_
+  have weights : Quietly (Universal.Whir.levelWeights level rowWords eq) := by
+    unfold Universal.Whir.levelWeights OneHot.mask
+    repeat quiet_step
+  refine WEnds.bind (WEnds.liftE (Ends.quiet weights f₇.reach.state.size fun _ _ h => h))
+    fun factors _ tw ⟨e,qw⟩ => ?_
+  subst e
+  have fw := f₇.quiet qw
+  have q₅w := q₆.trans (q₇.trans qw)
+  have lw := Nat.le_trans l₅ q₅w.size
+  refine WEnds.bind (rows_full fw.reach fw.held (fun ws => ?_) (fun v m => (hq v m).grow lw)
+    (z₅.quiet r₅.state q₅w)) fun p₈ u₈ t₈ ⟨z₈,r₈,l₈,fresh⟩ => ?_
   · dsimp only
     split
     · exact Quietly.bind (Quietly.pure _) fun _ => dot_quiet _ _
     · exact Quietly.bind (Quietly.list _ fun g => by split <;> repeat quiet_step) fun _ => dot_quiet _ _
   have r := (Reach.of_quiet q₁ inv.state).trans rb
-  have old : ∀ v ∈ state.values, Below t₇.parent.size v := fun v m =>
-    (Lone.below (inv.values v m).2 inv.state).grow (Nat.le_trans r.size f₇.reach.size)
+  have old : ∀ v ∈ state.values, Below tw.parent.size v := fun v m =>
+    (Lone.below (inv.values v m).2 inv.state).grow (Nat.le_trans r.size fw.reach.size)
   have hr' : ResidualAlone t₈ state := fun v m => lone_reach (residual v m) (r.trans r₈)
   have hn : ∀ v ∈ p₂.1, Lone t₈ v := fun v m => lone_reach (hr v m).2 r₈
-  have pos := Nat.lt_trans Nat.zero_lt_one f₇.reach.state.base
+  have pos := Nat.lt_trans Nat.zero_lt_one fw.reach.state.base
   have st := r₈.state
   refine quiet_bind st (.refl _) (by repeat quiet_step) fun normalized _ _ q₉ => ?_
   split

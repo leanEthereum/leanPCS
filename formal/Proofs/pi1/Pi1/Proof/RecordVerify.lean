@@ -14,7 +14,7 @@ root of `F` is two nodes of the values of the halves of the layout's root, and i
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1
+open Spec Spec.Transcript LeanVM.Parameters Spec.Record Spec.Pi1
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 

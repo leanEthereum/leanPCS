@@ -1,6 +1,6 @@
 module
 
-public import Security.Middle.Honest
+public import Security.Pi1.Honest
 public import Stock.Reference
 
 /-! # The stock extractor and prover for a fixed chain program

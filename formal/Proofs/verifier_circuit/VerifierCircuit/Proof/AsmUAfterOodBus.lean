@@ -24,7 +24,8 @@ one bytecode, so their bus blocks have one shape (`buildLayout_shape`).
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -64,7 +65,8 @@ theorem rowHeights_fit (ns : List Nat) (len : ns.length = tables.length) :
 
 /-- The bus depth of a layout with other row counts is the bus depth of the layout. -/
 theorem busDepth_withRows (l : Layout) (ns : List Nat) :
-    busDepth (withRows l ns) = (LeanVM.Protocol.Verifier.busLayout [0, 1, l.logMemory, l.logBytecode] l.push).depth := by
+    busDepth (withRows l ns) =
+      (LeanVM.Protocol.Verifier.busLayout [0, 1, l.logMemory, l.logBytecode] l.push).depth := by
   simp only [busDepth, withRows, busLayout_rows]
 
 private theorem ForwardU.ofReady {α β : Type} {s : Builder} {t : Transcript} {f : Walk α} {p : VerifierProgram β}
@@ -76,7 +78,7 @@ private theorem ForwardU.ofReady {α β : Type} {s : Builder} {t : Transcript} {
 sumcheck and their claims of the walk of a range replay the stock ones of the class. -/
 theorem frontClaimsU_forward {s : Builder} (t : Transcript) (reads : t.reads = true) {code : List K}
     {r : Universal.Range} {l : Layout} (hl : r.layout code = some l) {c : Shape} {lc : Layout} {ns : List Nat}
-    (has : r.has c = true) (fixed : c.layout code = some lc) (len : ns.length = tables.length)
+    (fixed : c.layout code = some lc) (len : ns.length = tables.length)
     (classes : rowHeights ns = c.tableLogHeights) {counts : Universal.Counts} {placements : Universal.Placements}
     {rows : List (List Val)} {input : Digest} {digest : Digest256}
     (tops : ∀ o ∈ counts.heights, o.high ≤ counts.stacking.depth.high) (hi : Bounded input s)

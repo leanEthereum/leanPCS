@@ -87,7 +87,12 @@ theorem levelU_frame {merkle : Universal.Whir.Openings} (hm : OpeningsPins merkl
   refine WEnds.bind (WEnds.below (eqKernel_quiet _) r5.state fun _ _ _ _ => True.intro) fun eq u6 t6 ⟨e6,q6,_⟩ => ?_
   subst u6
   have g4 : u4.sponge.ground = none := f4.calm (f3.calm (f2.calm g1))
-  refine WEnds.bind (switchedSample_calm slot.next (reach_quiet r5 q6) g4) fun lam u7 t7 ⟨f7,_,_,ll⟩ => ?_
+  refine WEnds.bind (switchedSample_calm slot.next (reach_quiet r5 q6) g4) fun lam u7 t70 ⟨f7,_,_,ll⟩ => ?_
+  refine WEnds.bind (WEnds.below (by unfold Universal.Whir.levelWeights OneHot.mask; repeat quiet_step)
+    f7.reach.state fun _ _ _ _ => True.intro) fun weights u7' t7 ⟨e7,q7,_⟩ => ?_
+  subst u7'
+  replace f7 := f7.quiet q7
+  replace ll := ll.quiet q7
   have l47 : t4.parent.size ≤ t7.parent.size := Nat.le_trans l5 (Nat.le_trans q6.size f7.size)
   refine WEnds.bind (rows_frame hm f7.reach f7.held (fun ws => ?_) fun v m => (hq4 v m).grow l47)
     fun p8 u8 t8 ⟨f8,rv,rp,rl⟩ => ?_

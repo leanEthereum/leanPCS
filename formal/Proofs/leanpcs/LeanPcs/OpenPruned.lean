@@ -540,7 +540,7 @@ theorem openWith_openingBytes {height width : ℕ} {word : Word} (hw : WellShape
                                                                                                                 height)
     (rest : Bytes) :
     (Spec.LeanPcs.openWith π (Spec.LeanPcs.Prover.buildTreeM π height word).root height width ps (rest ++
-                                                                                                   (Spec.LeanPcs.Prover.buildTreeM π height word).openingBytes ps)).map (fun r ↦ (r.1.map (·.leaf), r.2)) =
+      (Spec.LeanPcs.Prover.buildTreeM π height word).openingBytes ps)).map (fun r ↦ (r.1.map (·.leaf), r.2)) =
       some (ps.map fun q ↦ word (q % 2 ^ height), rest) := by
   rw [buildTreeM_id, Spec.LeanPcs.Prover.Tree.openingBytes_eq]
   obtain ⟨L, hL⟩ : ∃ L : List (Array Spec.LeanPcs.Digest320), Spec.LeanPcs.Prover.levelsM π height

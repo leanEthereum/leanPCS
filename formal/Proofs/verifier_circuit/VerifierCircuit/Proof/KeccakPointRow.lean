@@ -12,7 +12,7 @@ namespace VerifierCircuit.Proof
 open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Finset LeanPcs.Protocol.Whir.Complete
+open Finset LeanVM.Protocol.Whir.Complete
 
 private theorem range_value {α : Type} (n i : Nat) (hi : i < n) (f : Nat → α) (d : α) :
     ((List.range n).map f).getD i d = f i := by

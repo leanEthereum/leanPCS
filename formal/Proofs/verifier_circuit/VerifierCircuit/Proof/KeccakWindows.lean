@@ -23,7 +23,7 @@ theorem zipIdx_range {α : Type} [Inhabited α] (xs : List α) :
 theorem layerPoint_stock (w : Word → UInt64) (h : BaseWords w) (t : Val) :
     Reads w (layerPoint t) (fun v => eval w v = LeanVM.Protocol.Verifier.keccakLayerPoint (eval w t)) := by
   apply Reads.calc (v := eval w) (fun a => (a+eval w
-                                             t+LeanVM.Protocol.Verifier.keccakPointOffset)*LeanVM.Protocol.Verifier.yInv)
+      t+LeanVM.Protocol.Verifier.keccakPointOffset)*LeanVM.Protocol.Verifier.yInv)
     (mul_reads w h.oneExt h.zeroExt t t)
   intro a
   apply Reads.calc (v := eval w) (fun b => (b+LeanVM.Protocol.Verifier.keccakPointOffset)*LeanVM.Protocol.Verifier.yInv)

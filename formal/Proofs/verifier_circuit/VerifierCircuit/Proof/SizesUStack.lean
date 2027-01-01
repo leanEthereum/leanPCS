@@ -107,7 +107,7 @@ theorem stacking_checked {s : Builder} (hs : Allocated s) {memory : OneHot} {hei
   refine Checked.seq (order_new_checked hs hm hh _) fun order t ht st ⟨hob, _⟩ => ?_
   -- The three layouts run in one state of the order. They are the stacked columns, the push side and the count side.
   let stacked := (Universal.columnKappaSources l.logBytecode).reduceOption
-  let pushed := (List.splitAt (3 + l.push.length) (Universal.blockKappaSources l.logBytecode)).1
+  let pushed := (List.splitAt (4 + l.push.length) (Universal.blockKappaSources l.logBytecode)).1
   let total := fun (kappas : List Universal.Source) (value : Universal.Source → Nat) =>
     (kappas.map fun k => 2 ^ value k).sum
   let layOutBound := fun (r : List Universal.Block × Universal.Total × List Universal.Block × Universal.Total ×

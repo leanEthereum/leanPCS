@@ -18,7 +18,8 @@ records with its point (`readOodU_point`), and the exposures of the limbs of the
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -136,7 +137,10 @@ theorem RecordingRun.guard {β : Type} {s : Builder} {t : Transcript} {p : Prop}
 
 /-- The words that the walk reads from the Keccak columns are the output and the input words. -/
 theorem keccakWords {vs : List Val} (h : vs.length = LeanVM.Protocol.Verifier.keccakColumns.length) : ((vs.drop
-                                                                                                         LeanVM.Protocol.Verifier.keccakOut).take LeanVM.Protocol.Verifier.keccakOutputWords).length = LeanVM.Protocol.Verifier.keccakOutputWords ∧ ((vs.drop LeanVM.Protocol.Verifier.keccakInw).take LeanVM.Protocol.Verifier.keccakInputWords).length = LeanVM.Protocol.Verifier.keccakInputWords := by
+    LeanVM.Protocol.Verifier.keccakOut).take LeanVM.Protocol.Verifier.keccakOutputWords).length =
+      LeanVM.Protocol.Verifier.keccakOutputWords ∧
+    ((vs.drop LeanVM.Protocol.Verifier.keccakInw).take LeanVM.Protocol.Verifier.keccakInputWords).length =
+      LeanVM.Protocol.Verifier.keccakInputWords := by
   simp only [LeanVM.Protocol.Verifier.keccakColumns, LeanVM.Protocol.Verifier.laneNames, List.length_append,
               List.length_map,
     List.length_range] at h

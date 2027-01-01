@@ -7,11 +7,9 @@ public import Mathlib.Algebra.Order.BigOperators.Group.List
 /-!
 # The tables of `B`
 
-The tables of a size (`Packs.tables`): one table of all packs, or a main table of half the packs and an overflow table
-of one eighth more after it, which can hold its nested packs after its own. The tables hold consecutive packs from
-pack `0` (`exists_table`), within the raw lanes'
-packs when an overflow table has at least eight packs (`tablePacks_le_count`), and one table holds all calls
-(`tableCalls_eq_calls`).
+Without overflow, one table holds all calls (`tableCalls_eq_calls`). With overflow, the main table holds four
+pages and the overflow table holds one page plus any nested packs (`tablePacks_overflow`). These packs fit
+within the raw lanes when `3 ≤ packs.log` (`tablePacks_le_count`).
 -/
 
 @[expose] public section
@@ -44,22 +42,6 @@ theorem tables_length_le : packs.tables.length ≤ 2 := by
   unfold Packs.tables
   split <;> simp
 
-/-- **The tables hold the packs below `tablePacks`**, each pack in a table. -/
-theorem exists_table {p : ℕ} (hp : p < tablePacks packs) :
-    ∃ t ∈ packs.tables, t.first ≤ p ∧ p < t.first + t.capacity := by
-  cases h : packs.overflow
-  · rw [tables_one packs h]
-    simp only [tablePacks, tables_one packs h] at hp
-    simpa [Table.capacity, Table.nestedPacks, Table.count] using hp
-  · rw [tables_two packs h]
-    simp only [tablePacks, tables_two packs h] at hp
-    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Table.capacity, add_zero] at hp
-    by_cases hm : p < 2 ^ (packs.log - 1)
-    · exact ⟨_, List.mem_cons_self, by simp [Table.capacity, Table.nestedPacks, Table.count, hm]⟩
-    · refine ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, ?_⟩
-      simp only [Table.capacity, Table.nestedPacks, Table.count, Bool.false_eq_true, ↓reduceIte, add_zero] at hp ⊢
-      omega
-
 /-- The packs of the two tables, five pages and the nested packs of the overflow table. -/
 theorem tablePacks_overflow (h : packs.overflow = true) (hl : 3 ≤ packs.log) :
     tablePacks packs = 5 * 2 ^ (packs.log - 3) + if packs.nested then 2 ^ (packs.log - 3) / 16 else 0 := by
@@ -68,7 +50,8 @@ theorem tablePacks_overflow (h : packs.overflow = true) (hl : 3 ≤ packs.log) :
   simp [tablePacks, Packs.tables, h, Table.capacity, Table.nestedPacks, Table.count, he]
   omega
 
-/-- **The tables hold at most the raw lanes' packs** when an overflow table has at least one page of eight packs. -/
+/-- The tables fit within the raw lanes. In the overflow case, `3 ≤ packs.log` prevents underflow in
+`packs.log - 3`, so the raw lanes hold eight pages of `2 ^ (packs.log - 3)` packs each. -/
 theorem tablePacks_le_count (hv : packs.overflow → 3 ≤ packs.log) : tablePacks packs ≤ packs.count := by
   cases h : packs.overflow
   · simp [tablePacks, Packs.tables, h, Table.capacity, Table.nestedPacks, Table.count, Packs.count]
@@ -83,7 +66,7 @@ theorem tablePacks_le_count (hv : packs.overflow → 3 ≤ packs.log) : tablePac
 /-- The row variables of the first cover, the fewest of a table (`cut` of `verify`). -/
 def cut : ℕ := (packs.tables.map (·.rowVars)).foldl min packs.rowVars
 
-/-- **The layout rule gives at least sixteen packs**, so an overflow table has a page of at least eight packs. -/
+/-- The layout rule gives at least sixteen packs. -/
 theorem forCalls_log (calls : ℕ) : 4 ≤ (Packs.forCalls calls).log := by
   have h : 4 ≤ Nat.log2 (max ((calls + pack - 1) / pack) 16) := (Nat.le_log2 (by omega)).mpr (by simp)
   simp only [Packs.forCalls]

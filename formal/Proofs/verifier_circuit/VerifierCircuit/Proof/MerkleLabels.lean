@@ -14,7 +14,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-open LeanPcs.Protocol.Compile (parentsOf leafRows distinctPositions distinctPositions_pairwise
+open LeanVM.Protocol.Compile (parentsOf leafRows distinctPositions distinctPositions_pairwise
   mem_distinctPositions)
 open LeanVM.Prover (sibling)
 
@@ -115,7 +115,7 @@ theorem openingTokens_pruned (node : ℕ → ℕ → Digest256) (leafAt : ℕ �
           show height - j = height - (j + 1) + 1 by omega, prunedSiblings,
           flatMap_filter (fun n : Path => n.index) (fun i => sibling i ∉ nodes.map (·.index))
             (fun i => (⟨.back, digestBytes (node j (sibling i))⟩ : Token))]
-        simp [levelSiblings, parentsOf, Function.comp_def]
+        simp [levelSiblings, parentsOf, Function.comp_def, digestBytes_eq_merkle]
     · intro n hn r
       obtain ⟨p, hp, hi, hs⟩ := hnodes n hn
       have h : n.siblings[j]? = some (node j (sibling n.index)) := by

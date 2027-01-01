@@ -57,7 +57,7 @@ private theorem logBytecode {r : Universal.Range} {l : LeanVM.Protocol.Verifier.
   · contradiction
 
 private theorem stacking_depth (l : LeanVM.Protocol.Verifier.Layout) (memory : OneHot) (heights : List OneHot) (push :
-                                                                                                                 l.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum) :
+    l.push.length = (LeanVM.Protocol.Verifier.tables.map (·.flushes.push.length)).sum) :
     BuildReturns (Universal.Stacking.new memory heights l) fun st => l.logBytecode ≤ st.depth.high := by
   constructor
   intro s t st run

@@ -300,12 +300,13 @@ private theorem padded_input {xs : List Word} {w : Word → UInt64} {vs : List U
     List.getElem?_eq_getElem (by simp; omega :
       17*i+j < ((List.range (17*(vs.length/17+1))).map (paddedValue vs)).length),
     List.getElem_map, List.getElem_range, Option.some.injEq] at hit
-  simp only [input, Vector.getElem_map, Vector.getElem_ofFn, Vector.getElem_finRange,
-    List.getD_eq_getElem _ _ (by simp; omega), List.getElem_take, List.getElem_drop, hit,
-    paddedValue, blockLane]
+  have inBlock : j < ((xs.drop (17*i)).take 17).length := by simp; omega
+  simp only [input, Vector.getElem_map, Vector.getElem_ofFn, Vector.getElem_finRange]
+  rw [List.getD_eq_getElem _ _ inBlock, List.getElem_take, List.getElem_drop, hit]
+  simp only [paddedValue, blockLane]
   by_cases real : 17*i+j < vs.length
   · rw [List.getElem?_eq_getElem real, List.getElem?_eq_getElem (by simp; omega),
-      List.getElem_take, List.getElem_drop]
+      List.getElem_take, List.getElem_drop, Option.getD_some, Option.getD_some]
   · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by simp; omega)]
     simp only [Option.getD_none, Merkle.pad, padLane, List.length_take, List.length_drop]
     split_ifs <;> first | rfl | omega
@@ -355,7 +356,9 @@ private theorem result_map (w : Word → UInt64) (v : Lanes) (vs : List UInt64)
   rw [final_state] at h
   have eq := Option.some.inj (show some (v.map w) = _ from h)
   rw [keccak256_fold, ← eq]
-  rfl
+  ext i hi
+  match i, hi with
+  | 0, _ | 1, _ | 2, _ | 3, _ => simp [headDigest, LeanVM.Semantics.Keccak.lane, Array.getD]
 
 private theorem pads_read (w : Word → UInt64) (ws : List Word) :
     Reads w (pads ws) (fun xs => xs.map w = padded (ws.map w)) := by
@@ -429,18 +432,23 @@ private theorem xor_replay {s : Builder} (hs : Allocated s) {x y : Ext} (hx : Bo
       (BaseWords.mk ((hw 1 (Nat.lt_of_lt_of_le hs.base st.size)).trans ht.one)
         ((hw 0 (Nat.lt_trans Nat.zero_lt_one (Nat.lt_of_lt_of_le hs.base st.size))).trans ht.zero)).oneExt, mul_one]
 
-private theorem getD_bound {l : List Word} {u : Builder} (hu : Allocated u) (h : ∀ x ∈ l, x < u.values.size)
-    (i : Nat) : l.getD i 0 < u.values.size := by
+/-- The word of a list of allocated words at an index, with an allocated default, is allocated. -/
+theorem word_getD_bound {ws : List Word} {pad : Word} {c : Builder} (hw : ∀ w ∈ ws, w < c.values.size)
+    (hp : pad < c.values.size) (i : Nat) : ws.getD i pad < c.values.size := by
   rw [List.getD_eq_getElem?_getD]
-  cases e : l[i]? with
-  | none => exact Nat.zero_lt_of_lt hu.base
-  | some x => exact h x (List.mem_of_getElem? e)
+  cases h : ws[i]? with
+  | none => exact hp
+  | some w => exact hw w (List.mem_of_getElem? h)
+
+theorem word_bound {l : List Word} {u : Builder} (hu : Allocated u) (h : ∀ x ∈ l, x < u.values.size)
+    (i : Nat) : l.getD i 0 < u.values.size :=
+  word_getD_bound h (Nat.zero_lt_of_lt hu.base) i
 
 theorem grab_bound {l : List Word} {u : Builder} (hu : Allocated u) (h : ∀ x ∈ l, x < u.values.size)
     (start : Nat) : Bounded (Vector.ofFn fun j : Fin 3 => l.getD (start + j) 0) u := by
   intro x hx
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hx
-  simpa using getD_bound hu h _
+  simpa using word_bound hu h _
 
 theorem set_bound {lanes : Lanes} {sum : Ext} {u : Builder} (hl : Bounded lanes u) (hs : Bounded sum u)
     (start m : Nat) (hm : m ≤ 3) :
@@ -466,7 +474,7 @@ private theorem groups_replay {s : Builder} (hs : Allocated s) {v : Vector Word 
   induction gs generalizing s l with
   | nil => exact Replay.pure hs ⟨hl, fun _ _ => rfl⟩
   | cons g gs ih =>
-    rw [List.foldlM_cons, List.foldl_cons]
+    simp only [List.foldlM_cons, List.foldl_cons]
     have one : Replay s (Merkle.mix v l g) (fun out t => Bounded out t ∧ ∀ w, Agrees w t →
         out.map w = xorGroup (fun j => (v.map w).toList.getD j 0) (l.map w) g) := by
       simp only [Merkle.mix]
@@ -529,7 +537,7 @@ private theorem blocks_replay {s : Builder} (hs : Allocated s) {xs : List Word}
       intro x h
       obtain ⟨j,hj,rfl⟩ := List.mem_iff_getElem.mp h
       simp only [input,Vector.getElem_toList,Vector.getElem_ofFn]
-      exact getD_bound hs (fun x h => hx x (List.mem_of_mem_drop (List.mem_of_mem_take h))) _
+      exact word_bound hs (fun x h => hx x (List.mem_of_mem_drop (List.mem_of_mem_take h))) _
     simp only [List.forIn_cons, hashRound, bind_assoc, pure_bind]
     refine (absorb_values hs ha hb).bind fun v t ht st hv => ?_
     refine (ih ht (fun x h => (hx x h).trans_le st.size) (some v) (by rintro _ ⟨⟩; exact hv.1)).imp

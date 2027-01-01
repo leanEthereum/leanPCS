@@ -7,10 +7,11 @@ public import Pi1.Proof.Pages
 /-!
 # The Frobenius form
 
-The weighted sum of the residuals moves each equation's weight onto the words it reads, θ through `θᵀ`
-(`sum_thetaWord`), `B_j[x + 2]` of χ onto `B_j[x]` (`sum_along`). The linear words then carry `linearWeight`, the
-raw lanes carry `rawWeight` and the products carry `productWeight`. `Dec` and the bits of a raw lane come back from
-the twists through the dual basis (`sum_psi_dualDecode`, `sum_psi_mu`), so **`frobeniusForm`** holds.
+The weighted sum of the residuals moves each equation's weight onto the words it reads. For θ, `sum_thetaWord`
+applies `θᵀ`. For χ, `chiPart_eq` uses `along_eq` and `sum_rot5` to reindex `B_j[x + 2]` by `x`. The linear words
+carry `linearWeight`, the raw lanes carry `rawWeight` and the products carry `productWeight`. The decoded words
+and the bits of a raw lane come back from the twists through the dual basis (`sum_psi_dualDecode`, `sum_psi_mu`).
+This gives **`frobeniusForm`**.
 -/
 
 @[expose] public section

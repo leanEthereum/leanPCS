@@ -105,8 +105,8 @@ namespace Spec.Pi1
 open LeanVM.Parameters Spec.Scalar.Channel
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec.Pi1 (Channel zero one square sumList sumMap eqKernel dot polyEval nextScalars rootHeadOfBytes
-  scalarOfBytes)
+open Spec.Scalar (Channel zero one square sumList sumMap eqKernel dot polyEval nextScalars)
+open Spec.Transcript (rootHeadOfBytes scalarOfBytes)
 
 /-- What the verifier leaves, the claim that the commitment `root` has the value `value` at `point` (`Claim`). -/
 structure Claim (S : Type) where

@@ -472,7 +472,8 @@ def foldLevelCost (s : WhirSizes) (l : LevelSizes) (opening : Sizes) : Sizes :=
   l.count • (roundCost 3 + ⟨89, 0, 0⟩) +
     (l.blocks • ⟨4 * 4 + 79 + 4 * 5, 4, 0⟩ + ⟨603 + 5 + 79 + 4 * l.blocks * 5 + 5, 3, 0⟩ +
     (⟨8, 2, 0⟩ + l.ood • ⟨89, 1, 0⟩ + ⟨4 + 603 + 5 + 79 + 12 + l.ood * 5 + 10, 4, 0⟩ +
-    (queriesCost l + (⟨10, 0, 0⟩ + (2 ^ l.count • ⟨4, 0, 0⟩ + (⟨89, 1, 0⟩ + (levelWeightsCost (max s.lanes 1) (2 ^ l.count) + (opening + ⟨79 + l.queries * 5, 0, 0⟩ +
+    (queriesCost l + (⟨10, 0, 0⟩ + (2 ^ l.count • ⟨4, 0, 0⟩ + (⟨89, 1, 0⟩ +
+    (levelWeightsCost (max s.lanes 1) (2 ^ l.count) + (opening + ⟨79 + l.queries * 5, 0, 0⟩ +
     (l.queries • (s.logN • ⟨7, 0, 0⟩) + (⟨l.queries * 10 + 8, 0, 0⟩ +
     foldTailCost s))))))))))
 

@@ -17,7 +17,8 @@ ones, so the check of the layer holds (`layer_padding`).
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 
@@ -157,7 +158,7 @@ theorem layer_padding {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
   have named : eval (hints b₃) claim' = LeanVM.Protocol.Verifier.polyEval (values.map (eval (hints b₃))) (eval (hints
                                                                                                                  b₃) c)
                                                                                                                      :=
-                                                                                                                         by
+      by
     rw [kept _ fun _ _ => rfl, eval_agrees hcl agrees₃, ecl _ fun _ _ => rfl, eval_agrees (valBound_grow hc s₂) agrees₃]
     congr 1
     exact List.map_congr_left fun x mem => (eval_agrees (valBound_grow (hv x mem) size₂) agrees₃).symm

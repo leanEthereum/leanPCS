@@ -18,7 +18,8 @@ namespace VerifierCircuit.Proof
 
 open Spec.VerifierCircuit.Universal.Whir (levelWeights)
 
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
@@ -225,7 +226,8 @@ theorem levelHead_step (queries : QueriesForward) {s : Builder} {t : Transcript}
   have act1 : eval (hints s) slot.active = 1 := by rw [at_s.active, ite_eq_left (by omega)]
   unfold levelHead
   have rounds := levelRounds_forward t clear count hclaim named hfolds hact act1
-  refine ForwardU.ofStockEq (p := (LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate count none) >>= fun y => Pure.pure y)
+  refine ForwardU.ofStockEq (p := (LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate count none)
+        >>= fun y => Pure.pure y)
       >>= fun r => Pure.pure (List.replicate (4 * slot.blocks.length) (0 : E), (0 : E)) >>= fun _ =>
       stockNext height row (classMu c k) >>= fun n =>
       sampleQueriesFrom (classHeight c k) c.queries[k]! n.2.2 >>= fun xs => Pure.pure () >>= fun _ =>
@@ -323,10 +325,10 @@ attribute [local instance] zeroCached
 theorem level_zero (state : FoldState) (pool : Universal.Merkle.Pool) (ladder : Ladder) (k : Nat) :
     ZeroWalk (state.level Universal.Merkle.openings pool ladder k) := by
   refine levelU_effect (merkle := Universal.Merkle.openings) (fun sel => ?_) (fun sel => grindCheckIf_ports sel _)
-    (fun pool tree _ _ _ _ hf => ?_) state pool ladder k
+    (fun pool tree _ _ _ hf => ?_) state pool ladder k
   · exact switched_ports sel _ (keepPorts_list _ fun _ => scalar_ports) fun a =>
       Mux.list_ports (fun x y => Mux.val_ports x sel y) a _
-  · exact switched_ports tree.active _ (open_ports _ _ _ _ _ _ hf) fun a =>
+  · exact switched_ports tree.active _ (open_ports _ _ _ _ _ hf) fun a =>
       Mux.prod_ports (Mux.list_ports fun x y => Mux.val_ports x _ y) (fun x _ => PortActions.pure x) a _
 
 /-- A level keeps the constant zero before its opening. -/

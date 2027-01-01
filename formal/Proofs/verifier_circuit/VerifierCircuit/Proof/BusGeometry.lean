@@ -52,11 +52,11 @@ theorem stackOffsets_dimensions (sizes : List Nat) :
 
 /-- Each instruction table has a push at its own height, so the GKR bus point covers every table. -/
 theorem busBlocks_depth (m n : Nat) (hs ns : List Nat) (hh : hs.length=tables.length) (hn : ns.length=tables.length) :
-    ∀ k ∈ hs, k≤(busLayout [0,m,n] (busBlocks hs ns).1).depth := by
+    ∀ k ∈ hs, k≤(busLayout [0,1,m,n] (busBlocks hs ns).1).depth := by
   intro k h
   obtain ⟨i,hi,rfl⟩ := List.mem_iff_getElem.mp h
   let bs := (busBlocks hs ns).1
-  apply (stackOffsets_dimensions ([0,m,n]++bs.map BusBlock.logRows)).2
+  apply (stackOffsets_dimensions ([0,1,m,n]++bs.map BusBlock.logRows)).2
   apply List.mem_append_right
   have it : i<tables.length := hh ▸ hi
   have ir : i<ns.length := hn ▸ it

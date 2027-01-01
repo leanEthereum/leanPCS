@@ -70,7 +70,7 @@ def stockSliceTerminal (n : Nat) (c first : LeanVM.Protocol.Verifier.KeccakClaim
   let slots := LeanVM.Protocol.Verifier.eqKernel (pt.drop n)
   let u := LeanVM.Protocol.Verifier.multilinearEval c.mu (step.take 4) * LeanVM.Protocol.Verifier.eqEval (c.point.take
                                                                                                            (n-4))
-                                                                                                               (step.drop 4)
+      (step.drop 4)
   let v := LeanVM.Protocol.Verifier.eqEval inst step
   sliceProductsValue u v g (LeanVM.Protocol.Verifier.keccakSlotRow n c 0 LeanVM.Protocol.Verifier.keccakSegments slots)
     (LeanVM.Protocol.Verifier.keccakSlotRow n first 1 (LeanVM.Protocol.Verifier.keccakSegments-1) slots)
@@ -78,23 +78,21 @@ def stockSliceTerminal (n : Nat) (c first : LeanVM.Protocol.Verifier.KeccakClaim
 
 private theorem withSlots (w : Word → UInt64) (h : BaseWords w) (n : Nat) (c first : Claim) (ins : List Val)
     (gamma u v : Val) (slots slices : List Val) (hc : weightShape w c.weights) (hf : weightShape w first.weights)
-    (ni : ins.length = LeanVM.Protocol.Verifier.keccakInputWords) (ns : 2^LeanVM.Protocol.Verifier.qkeccakSlotBits ≤
-                                                                    slots.length) :
-    Reads w (do let a ← slotRow n c 0 LeanVM.Protocol.Verifier.keccakSegments slots let b ← slotRow n first 1
-                 (LeanVM.Protocol.Verifier.keccakSegments-1) slots let ws ← weightsOf
-                     LeanVM.Protocol.Verifier.inputWordWindows ins (64*2^LeanVM.Protocol.Verifier.qkeccakSlotBits)
+    (ni : ins.length = LeanVM.Protocol.Verifier.keccakInputWords)
+    (ns : 2^LeanVM.Protocol.Verifier.qkeccakSlotBits ≤ slots.length) :
+    Reads w (do let a ← slotRow n c 0 LeanVM.Protocol.Verifier.keccakSegments slots
+                let b ← slotRow n first 1 (LeanVM.Protocol.Verifier.keccakSegments-1) slots
+                let ws ← weightsOf LeanVM.Protocol.Verifier.inputWordWindows ins
+                  (64*2^LeanVM.Protocol.Verifier.qkeccakSlotBits)
                 let words ← (Weights.dense ws).row slots
                 sliceProducts u v gamma a b words slices)
       (fun y => eval w y = sliceProductsValue (eval w u) (eval w v) (eval w gamma)
-        (LeanVM.Protocol.Verifier.keccakSlotRow n (claimValue w c) 0 LeanVM.Protocol.Verifier.keccakSegments (slots.map
-                                                                                                               (eval
-                                                                                                                   w)))
+        (LeanVM.Protocol.Verifier.keccakSlotRow n (claimValue w c) 0 LeanVM.Protocol.Verifier.keccakSegments
+          (slots.map (eval w)))
         (LeanVM.Protocol.Verifier.keccakSlotRow n (claimValue w first) 1 (LeanVM.Protocol.Verifier.keccakSegments-1)
-            (slots.map (eval w)))
-        (LeanVM.Protocol.Verifier.keccakInputSliceWeights (ins.map (eval w)) (slots.map (eval w))) (slices.map (eval
-                                                                                                                 w)))
-                                                                                                                     :=
-                                                                                                                         by
+          (slots.map (eval w)))
+        (LeanVM.Protocol.Verifier.keccakInputSliceWeights (ins.map (eval w)) (slots.map (eval w)))
+        (slices.map (eval w))) := by
   let out := fun a b ws => sliceProductsValue (eval w u) (eval w v) (eval w gamma) a b ws (slices.map (eval w))
   let B := LeanVM.Protocol.Verifier.keccakSlotRow n (claimValue w first) 1 (LeanVM.Protocol.Verifier.keccakSegments-1)
             (slots.map (eval w))

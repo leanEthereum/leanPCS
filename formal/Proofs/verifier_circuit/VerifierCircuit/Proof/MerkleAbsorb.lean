@@ -58,21 +58,20 @@ theorem absorb_blocks (xs : List Word) (n : Nat) (len : xs.length = 17*n) :
   congr 1
   funext i a
   rcases a with ⟨_ | prev, ds⟩
-  · simp only [collect, Merkle.absorbBlock, Option.isNone_none, ite_true, bind_assoc, pure_bind]
-    rfl
+  · simp only [collect, Merkle.absorbBlock, Option.isNone_none, ite_true, pure_bind]
+    simp only [input, headDigest]
   · simp only [collect, Merkle.absorbBlock, Option.isNone_some, Bool.false_eq_true, ite_false,
       Option.getD_some, bind_assoc]
-    rw [← forIn_fold]
-    congr 1
-    congr 1
-    funext g a
-    let v := input xs i
-    by_cases active : ((v.toList.drop (3*g)).take 3).any (· != 0) = true
-    · unfold v input at active
-      simp [Merkle.mix, Merkle.grab, Merkle.write, input, active, List.range_eq_range',
-        List.forIn_pure_yield_eq_foldl]
-    · unfold v input at active
-      simp [Merkle.mix, input, active]
+    rw [← forIn_fold, List.range_eq_range']
+    simp only [headDigest]
+    refine congrArg (· >>= _) (congrArg (forIn _ _) (funext fun g ↦ funext fun a ↦ ?_))
+    simp [Merkle.mix, Merkle.grab, Merkle.write, input, List.range_eq_range',
+      List.forIn_pure_yield_eq_foldl]
+    split_ifs with active zero
+    · exact absurd zero (by simpa using active)
+    · simp only [map_bind, Functor.map_map]
+    · simp
+    · simp_all
 
 theorem by_round (ws : List Word) : Merkle.hash ws =
     (do let xs ← pads ws
@@ -81,7 +80,7 @@ theorem by_round (ws : List Word) : Merkle.hash ws =
   refine StateT.ext fun s => ?_
   simp only [StateT.run_bind]
   cases h : (pads ws).run s with
-  | none => rfl
+  | none => simp
   | some pair =>
     obtain ⟨xs,t⟩ := pair
     have len : xs.length = 17*(ws.length/17+1) := by
@@ -91,6 +90,8 @@ theorem by_round (ws : List Word) : Merkle.hash ws =
       rw [absorb_blocks xs _ len, bind_assoc]
       simp only [pure_bind]
       exact last_block xs _ none #[] rfl
-    exact congrArg (fun f : Build Digest => f.run t) eq
+    have run := congrArg (fun f : Build Digest => f.run t) eq
+    simp only [StateT.run_bind, Option.bind_eq_bind] at run
+    simpa only [Option.bind_eq_bind, Option.bind_some] using run
 
 end VerifierCircuit.Proof.HashBlocks

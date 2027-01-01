@@ -24,8 +24,9 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-  Security.Pi1
-open Spec.Pi1 (KeccakChannel ChannelM Error)
+open Security.Pi1
+open Spec.Transcript (KeccakChannel ChannelM)
+open Spec.Scalar (Error)
 open Spec.VerifierCircuit (Circuit)
 open PcsUse.Honest (someOr mergeE run_someOr_bind)
 
@@ -66,13 +67,13 @@ theorem streamWith_commits (g : KeccakState → KeccakState) (s : Setup) (c : Ci
 /-! ## The claims and the openings -/
 
 /-- **A claim's bytes are its opening's first bytes**, at a point of the stack's variables. -/
-theorem claimBytes_claimOn {sh : Spec.LeanPcs.Shape} (hr : sh.logInvRate = LeanPcs.logInvRate)
+theorem claimBytes_claimOn {sh : Spec.LeanPcs.Shape} (_hr : sh.logInvRate = LeanPcs.logInvRate)
     (com : Spec.LeanPcs.Prover.Committed sh) (pt : List E) (hn : pt.length = sh.n) :
     claimBytes (claimOn com pt) =
       Spec.LeanPcs.claimBytes sh com.commitment (com.claimAt (Vector.ofFn fun i ↦ pt.getD i 0)) := by
-  obtain ⟨n, rate⟩ := sh
-  dsimp only at hr hn
-  subst hr hn
+  obtain ⟨n⟩ := sh
+  dsimp only at hn
+  subst hn
   have hp : (Vector.ofFn fun i : Fin pt.length ↦ pt.getD i 0) = ⟨pt.toArray, rfl⟩ :=
     Vector.ext fun i hi ↦ by simp
   unfold claimBytes claimOn
@@ -91,12 +92,12 @@ theorem openingWith_id (g : KeccakState → KeccakState) {sh : Spec.LeanPcs.Shap
 
 /-- **An honest opening at a function is accepted** there. -/
 theorem verifyBytes_honest (g : KeccakState → KeccakState) {sh : Spec.LeanPcs.Shape} (hv : sh.Valid)
-    (hr : sh.logInvRate = LeanPcs.logInvRate) {W : Vector K (2 ^ sh.n)} {com : Spec.LeanPcs.Prover.Committed sh}
+    (_hr : sh.logInvRate = LeanPcs.logInvRate) {W : Vector K (2 ^ sh.n)} {com : Spec.LeanPcs.Prover.Committed sh}
     (hc : Spec.LeanPcs.Prover.commit (M := Id) g sh W = some com) (p : Vector E sh.n) {pf : Bytes}
     (hp : Id.run (Spec.LeanPcs.Prover.prove (permOf g) com p) = some pf) :
     Id.run (Spec.LeanPcs.verifyBytesWith (permOf g)
       (Spec.LeanPcs.claimBytes sh com.commitment (com.claimAt p)) pf) = true := by
-  rw [← hr, PcsUse.verifyBytesWith_claimBytes _ hv]
+  rw [PcsUse.verifyBytesWith_claimBytes _ hv]
   obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove g hv W hc p hp
   have hf' : Spec.LeanPcs.verifyFoldsWith (permOf g) sh com.commitment (com.claimAt p) pf = pure (some folds) := hf
   simp only [Spec.LeanPcs.verifyWith, hf', Id.run_bind, Id.run_pure, Option.isSome_some]

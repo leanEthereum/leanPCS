@@ -126,7 +126,7 @@ theorem viewed_of_accepted {o : OutcomeF} (hacc : T.accepted o.coarse = true) (h
 variable (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
 /-- π2's claims hold of the words `pcsExt` extracts at `W` and `Q` from `log`, and of the setup's words. -/
-def ClaimsHold (log : Security.Rpm.Log) (v : ViewF) : Prop :=
+def ClaimsHold (log : Rpm.Log) (v : ViewF) : Prop :=
   ∃ W Q, pcsExt (T.instanceAt v.st).circuit.witnessShape (wCommit v.reduced) log = some W ∧
     pcsExt (quotientShape (T.instanceAt v.st).circuit) (qCommit v.reduced) log = some Q ∧
     Holds W v.reduced.witness ∧ Holds (setupWords (T.instanceAt v.st).circuit) v.reduced.setup ∧

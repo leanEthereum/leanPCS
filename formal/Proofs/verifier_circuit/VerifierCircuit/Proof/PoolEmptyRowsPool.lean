@@ -141,9 +141,9 @@ theorem entryHints_leaves {xs : List ℕ} {f : ℕ → LeanVM.Protocol.Compile.O
     rw [← leaf _ (he.mem hes), ← congrArg (·.leaf) (he.paths e hes)]
     simp only [hintClaim, entryHint, live, Bool.false_eq_true, ↓reduceIte]
     rfl
-  have chain : (entryValues es).IsChain fun x y => y.repeat = true → y.index = x.index :=
+  have chain : (entryValues 0 es).IsChain fun x y => y.repeat = true → y.index = x.index :=
     (List.isChain_map _).mpr (he.repeats.imp fun x y h r => congrArg (·.leafIndex) (h r))
-  have head : ∀ x ∈ (entryValues es).head?, x.repeat = false := by
+  have head : ∀ x ∈ (entryValues 0 es).head?, x.repeat = false := by
     intro x hx
     rw [entryValues, List.head?_map] at hx
     obtain ⟨e, he', rfl⟩ := Option.mem_map.mp hx
@@ -152,8 +152,8 @@ theorem entryHints_leaves {xs : List ℕ} {f : ℕ → LeanVM.Protocol.Compile.O
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hq
     obtain ⟨e, hes, -, index⟩ := he.slot hj
     obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp
-      ((List.find?_isSome (xs := entryValues es) (p := fun x => decide (x.index = xs[j]))).mpr
-        ⟨⟨e.path.leafIndex, e.path.leaf, e.repeat⟩, List.mem_map_of_mem hes, by simp [index]⟩)
+      ((List.find?_isSome (xs := entryValues 0 es) (p := fun x => decide (x.index = xs[j]))).mpr
+        ⟨⟨e.path.leafIndex, LeafSelected.raw 0 e.path.leaf, e.repeat⟩, List.mem_map_of_mem hes, by simp [index]⟩)
     obtain ⟨e', he', rfl⟩ := List.mem_map.mp (List.mem_of_find?_eq_some hx)
     exact ⟨e', he', LeafClaims.first_entry head chain hx, by simpa using List.find?_some hx⟩
   have sub : (T.leaves .field).Subperm ((es.map (entryHint L.lane)).map hintClaim) := by

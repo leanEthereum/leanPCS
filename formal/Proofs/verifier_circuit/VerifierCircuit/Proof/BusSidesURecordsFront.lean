@@ -49,8 +49,9 @@ theorem busFrontTail_records {s : Builder} {t : Transcript} (hs : Allocated s) (
   refine (Stage.liftBuild r₇ (indexMle_replay h₇ _ (listBound_grow code e₇))).recording.bind
     fun bi t₈ s₈ h₈ e₈ r₈ hbi => ?_
   refine (nextScalar_stage h₈ r₈).recording.bind fun value t₉ s₉ h₉ e₉ r₉ hvalue => ?_
-  refine (Stage.liftBuild r₉ (inputTerms_replay h₉ (ListBound.first (listBound_grow hp (by omega)))
-    (hi.grow (by omega)) (by intros; rfl))).recording.bind fun inputs t₁₀ s₁₀ h₁₀ e₁₀ r₁₀ ⟨hin, two⟩ => ?_
+  refine (Stage.liftBuild r₉ (inputTerms_replay h₉ (ListBound.get (listBound_grow hp (by omega)) 0)
+    (fun k h => Nat.lt_of_lt_of_le (hi k h) (by omega)) (by intros; rfl))).recording.bind
+      fun inputs t₁₀ s₁₀ h₁₀ e₁₀ r₁₀ ⟨hin, two⟩ => ?_
   refine (Stage.liftBuild r₁₀ (indexMle_replay h₁₀ (point.take 1) fun x hx =>
     valBound_grow (hp x (List.mem_of_mem_take hx)) (by omega))).recording.bind fun ii t₁₁ s₁₁ h₁₁ e₁₁ r₁₁ hii => ?_
   exact (Stage.pure h₁₁ r₁₁ ⟨⟨listBound_grow hsp (by omega), listBound_grow hw (by omega),
@@ -79,7 +80,8 @@ theorem busFrontU_records {s : Builder} {t : Transcript} (hs : Allocated s) (ht 
     fun ⟨count, point, trees⟩ t₅ s₅ h₅ e₅ r₅ ⟨hc, wire, hp, htr, len, _⟩ => ?_
   exact (busFrontTail_records h₅ r₅ l counts slotPoint ws beta count point trees (listBound_grow hsp (by omega))
     (listBound_grow hw (by omega)) (valBound_grow hb (by omega)) hc wire hp htr
-    (fun x hx => valBound_grow (memory x hx) (by omega)) input (hi.grow (by omega))).strengthen
+    (fun x hx => valBound_grow (memory x hx) (by omega)) input
+    (fun k h => Nat.lt_of_lt_of_le (hi k h) (by omega))).strengthen
       fun _ _ _ _ ⟨hv, hm, hws, hpt⟩ => ⟨hv, hm, by rw [hws, nw, nsp], hpt ▸ len.trans high⟩
 
 end VerifierCircuit.Proof

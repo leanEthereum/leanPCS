@@ -58,7 +58,7 @@ theorem admittedMax (p : LeanIsaProgram) (size : p.logSize ≤ 27) :
     unfold buildLayout
     rw [len, log]
     simp only [busBits, Nat.add_sub_cancel]
-    rw [ite_eq_left ⟨by omega, le_rfl, by decide, by decide, by omega, by decide⟩]
+    rw [ite_eq_left ⟨by omega, le_rfl, by decide, by decide, p.logSize_le, by decide⟩]
     exact ⟨_, rfl⟩
   obtain ⟨l, hl⟩ := built
   obtain ⟨n, hlog, -, -, -, -, -, -, heights, stack, -⟩ := buildLayout_parts hl
@@ -174,8 +174,9 @@ private theorem published_sizes :
     exact hbytecode
   have hpow {n v : ℕ} (h : bits n ≤ v) : n ≤ 2 ^ v :=
     (le_two_pow_bits n).trans (Nat.pow_le_pow_right (by norm_num) h)
-  have hcalls : (c.permutations.size + Keccak.pack - 1) / Keccak.pack ≤ 2 ^ 12 :=
-    hpow ((le_max_left _ _).trans hlog)
+  have hcalls : (c.permutations.size + Keccak.pack - 1) / Keccak.pack ≤ 2 ^ 12 := by
+    rw [packsOf, forCalls_log_eq] at hlog
+    exact hpow ((le_max_left _ _).trans hlog)
   simp only [Keccak.pack] at hcalls
   have gates := hpow ((le_max_left _ _).trans ((gateFloor_le_gateVars c).trans hG))
   have packed := hpow ((le_max_left _ _).trans ((packVars_le_gateVars c).trans hG))

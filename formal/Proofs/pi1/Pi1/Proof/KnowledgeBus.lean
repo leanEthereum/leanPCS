@@ -19,7 +19,7 @@ namespace Pi1.Proof.Knowledge
 open LeanVM.Parameters Spec.Pi1 Pi1.Flock Pi1.Proof
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open Spec.Pi1 (ChannelM)
+open Spec.Transcript (ChannelM)
 
 section Sim
 

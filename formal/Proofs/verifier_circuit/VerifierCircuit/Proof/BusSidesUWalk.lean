@@ -9,9 +9,9 @@ public import VerifierCircuit.Proof.BusTableWalk
 /-! # The bus balance of a range as a front and a body
 
 The universal bus balance reads its front (the fingerprint, the GKR at the slots of the bus depth, the masked memory
-point, the framework columns, the bytecode value and the input terms, `busFrontU`) and then records its body (the padding weights, the
-fingerprints and the three sides, `busBodyU`) with no read (`busU_split`). Each side takes its selectors from the
-placements (`sideU`), and the rest of a side is the present `sideTerms`. -/
+point, the framework columns, the bytecode value and the input terms, `busFrontU`) and then records its body (the
+padding weights, the fingerprints and the three sides, `busBodyU`) with no read (`busU_split`). Each side takes its
+selectors from the placements (`sideU`), and the rest of a side is the present `sideTerms`. -/
 
 @[expose] public section
 

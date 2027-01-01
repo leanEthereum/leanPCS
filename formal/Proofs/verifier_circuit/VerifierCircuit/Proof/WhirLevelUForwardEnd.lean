@@ -20,7 +20,8 @@ replays the stock sumcheck of the final variables of `c`, and its point reads as
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanPcs.Field
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -140,7 +141,8 @@ theorem last_forwardU {s : Builder} {t : Transcript} (clear : Clear t.sponge)
     (reads : ∀ w, Agrees w s → LadderReads w opening.ladder c ∧
       WeightReadsAtU w opening.ladder.stack.high c.logN opening.basis G ∧ LastMatchU w c st last ∧
       SlotCopies w st last.queries.length) :
-    ForwardU s t (st.last opening) (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last)
+    ForwardU s t (st.last opening)
+      (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last)
       (fun _ b => b.constants[(0 : UInt64)]? = some 0) (fun _ _ _ => True) := by
   obtain ⟨hstack, hrate, -, -, hrounds⟩ := cells
   have hhigh : top.logN = opening.ladder.stack.high := by

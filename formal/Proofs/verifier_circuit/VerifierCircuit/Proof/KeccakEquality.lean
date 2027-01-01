@@ -6,6 +6,7 @@ public import Mathlib.Data.Finset.Range
 import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.ToMathlib.Finset
+import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
 
 @[expose] public section
@@ -15,7 +16,7 @@ namespace VerifierCircuit.Proof
 open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Whir.Complete
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Complete
 open Finset
 
 def bitFactors (a b : E) : List E := [(1+a)*(1+b),(1+a)*b,a*(1+b),a*b]

@@ -83,11 +83,6 @@ theorem foldlM {γ σ : Type} (xs : List γ) (init : σ) (body : σ → γ → B
 
 end KeptRun
 
-/-- A one-hot that its entries read at the values of `s` reads so at each assignment that agrees with `s`. -/
-theorem OneHotReads.agrees {o : OneHot} {s : Builder} {v : ℕ} (ho : OneHotBound o s) (h : OneHotReads (hints s) o v)
-    {w : Word → UInt64} (hw : Agrees w s) : OneHotReads w o v :=
-  ⟨h.1, h.2.1, by rw [← h.2.2]; exact List.map_congr_left fun x hx => eval_agrees (ho x hx) hw⟩
-
 /-- A record reads a value as its limb 0. -/
 private theorem word_kept {s : Builder} (hs : Allocated s) {v : Val} (hv : ValBound v s) :
     KeptRun s (do
@@ -148,8 +143,11 @@ theorem selected_kept
     KeptRun s (hashSelected p ws) fun d t => Allocated t ∧ Bounded d t ∧
       ∀ w, Agrees w t → ∀ n, PlanReads w n p →
         d.map w = keccak256 (((ws.map w).take n).flatMap wordBytes) := by
+  unfold KeptRun
   intro d t run
-  obtain ⟨k, ht, hd⟩ := KeptRun.ofReplayAllocated (selected_replay hs hp len bound) run
+  have replay := KeptRun.ofReplayAllocated (selected_replay hs hp len bound)
+  unfold KeptRun at replay
+  obtain ⟨k, ht, hd⟩ := replay run
   exact ⟨k, ht, hd, selected_hints hs hp len bound run⟩
 
 theorem hashPrefix_kept
@@ -161,13 +159,15 @@ theorem hashPrefix_kept
   cases p with
   | some p => exact selected_kept hs hp len bound
   | none =>
+    unfold KeptRun
     intro d t run
-    obtain ⟨k, ht, hd, hv⟩ := KeptRun.ofReplayAllocated (hash_replay hs ws bound) run
+    have replay := KeptRun.ofReplayAllocated (hash_replay hs ws bound)
+    unfold KeptRun at replay
+    obtain ⟨k, ht, hd, hv⟩ := replay run
     refine ⟨k, ht, hd, fun w hw n hn => ?_⟩
     have eq : ws.map w = ws.map (hints s) := List.map_congr_left fun i hi => k.agrees hw i (bound i hi)
     rw [singleton_take hp hn len, eq, hv w hw]
 
-attribute [local irreducible] KeptRun
 
 /-- One entry gives the record of the claim of its leaf, at the level word zero where it repeats the entry before it. -/
 private theorem entry_values {s : Builder} (hs : Allocated s) (p : Universal.Merkle.Pool) (before : Val × Val)

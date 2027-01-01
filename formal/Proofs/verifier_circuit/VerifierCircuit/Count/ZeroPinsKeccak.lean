@@ -145,7 +145,7 @@ private theorem localTarget {v : Val} (hv : Marked Bound s v) :
       AloneVal t p.2 ∧ NonzeroLimbs p.2 := by
   rw [← switchedSumcheck_ones,List.map_replicate]
   have h := targetWords (tr := tr) (count := 4) hv (Marks.constants LeanVM.Protocol.Verifier.keccakLocalBits 1) (by
-                                                                                                                  decide)
+      decide)
   rw [List.map_replicate] at h
   exact h
 

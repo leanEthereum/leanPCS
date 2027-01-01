@@ -31,8 +31,8 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-  Security.Pi1
-open Spec.Pi1 (KeccakChannel)
+open Security.Pi1
+open Spec.Transcript (KeccakChannel)
 open Spec.VerifierCircuit (Circuit)
 open PcsUse.Honest (FComp embed fwdF evalAt evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId liftId_pure
   liftId_bind embed_pure embed_bind embed_fwdF bridge)

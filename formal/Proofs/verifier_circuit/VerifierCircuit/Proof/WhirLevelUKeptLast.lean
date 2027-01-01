@@ -16,7 +16,8 @@ import Batteries.Control.Lemmas
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanPcs.Field
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -245,7 +246,8 @@ theorem last_keptU {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready
     Checked s ((st.last opening).run t) (fun r b => Ready r.2 b)
       (fun w r => ∀ c last, LadderReads w opening.ladder c → LastMatchU w c st last →
         ∀ G, WeightReadsAtU w opening.ladder.stack.high c.logN opening.basis G → ∀ roots,
-          BackRunU w t r.2 roots [] [] (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) ()) := by
+          BackRunU w t r.2 roots [] []
+            (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) ()) := by
   obtain ⟨hstack, hrate, -, -, hrounds⟩ := cells
   have hhigh : top.logN = opening.ladder.stack.high := by
     obtain ⟨top', htop', -, hhigh, -⟩ := shape.top

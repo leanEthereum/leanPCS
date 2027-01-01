@@ -59,7 +59,8 @@ theorem select_marked (counts : Counts) (count : Nat)
       (Ends.list F (fun q h => h.quiet F q) (fun _ => OneHot.mask_quiet _) fun u h m q =>
         OneHot.mask_marked F ((hh h m).quiet F q))) fun u1 below le1 ⟨q1,hb⟩ => ?_
   have hb1 : ∀ m ∈ below, Marks (Fenced old s₀.parent.size) u1 m := hb
-  refine BSteps.bind (BSteps.markQ (Quietly.list _ fun _ => by unfold activeCell; dsimp only; split <;> repeat quiet_step)
+  refine BSteps.bind (BSteps.markQ
+    (Quietly.list _ fun _ => by unfold activeCell; dsimp only; split <;> repeat quiet_step)
     (fencedOk old) (Ends.list F (R := fun t v => Marked (Fenced old s₀.parent.size) t v) (fun q h => h.quiet F q)
       (fun _ => by unfold activeCell; dsimp only; split <;> repeat quiet_step) fun u k _ q => ?_))
     fun u2 active le2 ⟨q2,ha⟩ => BSteps.pure ⟨q1.trans q2, fun m mm => (hb1 m mm).quiet F q2, ha⟩
@@ -214,7 +215,8 @@ theorem busTablesU_steps (counts : Counts) (balance : Walk BusResult)
     Steps old s₀ s tr (do
       let bus ← balance
       let fp ← powers (← Transcript.sample) LeanVM.Protocol.Verifier.nTrees
-      let ev ← Universal.tableSumcheck LeanVM.Protocol.Verifier.tables counts bus.forms fp bus.point (← dot fp bus.totals)
+      let ev ← Universal.tableSumcheck LeanVM.Protocol.Verifier.tables counts bus.forms fp bus.point
+        (← dot fp bus.totals)
       k bus ev) R := by
   have F := fenced_mark old s₀.parent.size
   refine Steps.bind hbus fun u1 tr1 bus le1 ⟨hpt,hgrid,htot⟩ => ?_

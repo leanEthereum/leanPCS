@@ -13,6 +13,15 @@ import Mathlib.Data.List.Chain
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
 
+/-! # Dependencies of the selected leaf hash
+
+In the selected hash, a lane gate reads each word of the row, and the blocks go into the permutation
+(`laneGate_read`, `block_dependencies`, `hash_blocks`). So each word of the row is a raw dependency of the end builder,
+and a gate between the start and the end reads each cell of the later entries of the row one-hot
+(`selected_dependencies_of_shape`). `hashPrefix_dependencies` and `leaf_reads` give these facts for the hash of an
+opening, which is the ordinary hash where the one-hot has one width.
+-/
+
 @[expose] public section
 
 namespace VerifierCircuit.Proof.LeafSelected
@@ -24,36 +33,6 @@ open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
 open Spec.VerifierCircuit.Universal.Merkle (Block Plan flag threshold planBlock buildPlan inputAt fixEnd Acc round
   hashSelected prepare hashPrefix leaf)
-def SelectedDependencies : Prop :=
-  ∀ {s t : Builder} {p : Plan} {o : OneHot} {row : List Word} {d : Digest},
-    ForestReady s → PlanBound o p s → row.length = o.high →
-    (∀ j ∈ row, j < s.values.size) → (hashSelected p row).run s = some (d,t) →
-    (∀ j ∈ row, RawDependency t j) ∧
-    ∀ x ∈ o.entries.drop 1, ∀ c ∈ x.cells, ∀ i ∈ c.toList, ReadBetween s t (CoveredClass t) i
-
-section
-variable [inv : BuilderInvariant]
-
-theorem inputs_ports (p : Plan) (row : List Word) (b : Block) (i : Nat) :
-    KeepsPorts ((Vector.finRange 17).mapM (inputAt p row b i)) :=
-  keepPorts_vec _ (inputAt_ports p row b i)
-
-theorem digest_ports (a : Val × Val) : KeepsPorts (Spec.VerifierCircuit.Merkle.digest a) :=
-  (limbs_ports _).bind fun _ => (limbs_ports _).bind fun _ => KeepsPorts.pure _
-
-variable [PermutationInvariant inv]
-
-theorem round_ports (p : Plan) (row : List Word) (a : Acc) (x : Block × Nat) :
-    KeepsPorts (round p row a x) :=
-  (inputs_ports _ _ _ _).bind fun v => (fixEnd_ports _ _ _ v).bind fun input =>
-  (absorbBlock_ports _ input).bind fun _ => (KeepsPorts.mul _ _).bind fun _ =>
-  (KeepsPorts.add _ _).bind fun _ => (KeepsPorts.mul _ _).bind fun _ =>
-  (KeepsPorts.add _ _).bind fun _ => KeepsPorts.pure _
-
-theorem rounds_ports (p : Plan) (row : List Word) (a : Acc) (bs : List (Block × Nat)) :
-    KeepsPorts (bs.foldlM (round p row) a) := keepPorts_fold (m := Build) bs a (f := round p row) (round_ports p row)
-
-end
 
 attribute [local instance] growthInvariant
 
@@ -239,7 +218,7 @@ theorem block_dependencies {p : Plan} {row : List Word} {b : Block} {i : Nat} {s
     (inputs : ((Vector.finRange 17).mapM (inputAt p row b i)).run s = some (a,t))
     (fix : (fixEnd p b i a).run t = some (v,u)) (perm : (Merkle.absorbBlock prev v).run u = some (out,z)) :
     BlockDeps s z p.o row i ∧ ∀ j ∈ out.toList, CoveredWord z j := by
-  have st : RecordingGrowth s t := (show KeepsPorts _ from inputs_ports _ _ _ _).eq inputs
+  have st : RecordingGrowth s t := (show KeepsPorts _ from selectedInputs_ports _ _ _ _).eq inputs
   have tu : RecordingGrowth t u := (show KeepsPorts _ from fixEnd_ports _ _ _ _).eq fix
   have uz : RecordingGrowth u z := (show KeepsPorts _ from absorbBlock_ports _ _).eq perm
   have su := growth st tu
@@ -264,7 +243,7 @@ theorem round_dependencies {p : Plan} {row : List Word} {x : Block × Nat} {a y 
     (hs : ForestReady s) (old : StateCovered s a) (run : (round p row a x).run s = some (y,t)) :
     BlockDeps s t p.o row x.2 ∧ StateCovered t y := by
   unfold round at run
-  obtain ⟨v,b,inputs,g₁,r₁⟩ := grow_bind (inputs_ports _ _ _ _) run
+  obtain ⟨v,b,inputs,g₁,r₁⟩ := grow_bind (selectedInputs_ports _ _ _ _) run
   obtain ⟨v',c,fix,g₂,r₂⟩ := grow_bind (fixEnd_ports _ _ _ _) r₁
   obtain ⟨l,d,perm,g₃,r₃⟩ := grow_bind (absorbBlock_ports _ _) r₂
   obtain ⟨deps,cov⟩ := block_dependencies hs old inputs fix perm
@@ -289,8 +268,8 @@ theorem rounds_dependencies {p : Plan} {row : List Word} {a y : Acc} {s t : Buil
   | nil => simp
   | cons x xs ih =>
     rw [List.foldlM_cons] at run
-    obtain ⟨mid,q,step,g,tail⟩ := grow_bind (round_ports _ _ _ _) run
-    have rest : RecordingGrowth q t := (show KeepsPorts _ from rounds_ports _ _ _ _).eq tail
+    obtain ⟨mid,q,step,g,tail⟩ := grow_bind (selectedRound_ports _ _ _ _) run
+    have rest : RecordingGrowth q t := (show KeepsPorts _ from selectedRounds_ports _ _ _ _).eq tail
     obtain ⟨head,prev⟩ := round_dependencies hs old step
     have hq := g.forest hs
     intro z hz
@@ -302,24 +281,25 @@ theorem hash_blocks {s t : Builder} {p : Plan} {row : List Word} {d : Digest} (h
     (run : (hashSelected p row).run s = some (d,t)) (i : Nat) (hi : i < p.blocks.length) :
     BlockDeps s t p.o row i := by
   unfold hashSelected at run
-  obtain ⟨a,u,loop,g,finish⟩ := grow_bind (rounds_ports _ _ _ _) run
+  obtain ⟨a,u,loop,g,finish⟩ := grow_bind (selectedRounds_ports _ _ _ _) run
   have initial : StateCovered s start := fun _ h => nomatch h
   have mem : (p.blocks[i],i) ∈ p.blocks.zipIdx :=
     List.mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem hi)
   have dep := rounds_dependencies _ hs initial loop _ mem
-  exact dep.move (g.forest hs) le_rfl ((show KeepsPorts _ from digest_ports _).eq finish)
+  exact dep.move (g.forest hs) le_rfl ((show KeepsPorts _ from merkleDigest_ports _).eq finish)
 
 private theorem flag_of_mem {o : OneHot} {x : Val} (hx : x ∈ o.entries.drop 1) :
     ∃ l, o.low < l ∧ l ≤ o.high ∧ flag o l = x := by
   obtain ⟨k,hk,rfl⟩ := List.mem_iff_getElem.mp hx
   rw [List.length_drop] at hk
   refine ⟨o.low + (1+k), by omega, by unfold OneHot.high; omega, ?_⟩
-  rw [flag, ite_eq_right (by omega), Nat.add_sub_cancel_left, List.getD_eq_getElem _ _ (by omega),
-    List.getElem_drop]
+  rw [flag, ite_eq_right (by omega), Nat.add_sub_cancel_left, List.getD_eq_getElem?_getD,
+    List.getElem?_eq_getElem (by omega), Option.getD_some, List.getElem_drop]
 
 private theorem lane_position (k : Nat) : 17*(k/17) + k%17 = k := by omega
 
-/-- No hint validity, buildPlan allocation or bound on a raw word is needed for the gate paths. -/
+/-- The selected hash makes each word of the row a raw dependency and reads each cell of the later entries of the
+one-hot between `s` and `t`. `hashPrefix_dependencies` and `leaf_reads` use it. -/
 theorem selected_dependencies_of_shape {s t : Builder} {p : Plan} {o : OneHot}
     {row : List Word} {d : Digest} (hs : ForestReady s) (hp : PlanShape o p)
     (len : row.length = o.high) (run : (hashSelected p row).run s = some (d,t)) :
@@ -332,22 +312,19 @@ theorem selected_dependencies_of_shape {s t : Builder} {p : Plan} {o : OneHot}
   · intro x hx
     obtain ⟨k,hk,rfl⟩ := List.mem_iff_getElem.mp hx
     have h := (atWord k (by omega)).raw ⟨k%17, by omega⟩ (by dsimp; omega)
-    simpa only [lane_position, List.getD_eq_getElem _ _ hk] using h
+    simpa only [lane_position, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk,
+      Option.getD_some] using h
   · intro x hx
     obtain ⟨l,lo,hi,rfl⟩ := flag_of_mem hx
     have pos : atPos p.o l < p.o.high := by unfold atPos; split <;> omega
     exact (atWord _ pos).reads l lo hi ⟨atPos p.o l % 17, by omega⟩ (lane_position _)
 
-theorem selected_dependencies : SelectedDependencies := by
-  intro s t p o row d hs hp len _ run
-  exact selected_dependencies_of_shape hs ⟨hp.1,hp.2.1⟩ len run
-
 def Schedule (o : OneHot) : Option Plan → Prop
   | none => o.low = o.high
   | some p => PlanShape o p
 
-theorem prepare_shape (o : OneHot) : BuildReturns (prepare o) (Schedule o) := by
-  unfold prepare
+theorem prepare_shape (o : OneHot) : BuildReturns (Spec.VerifierCircuit.Universal.Merkle.prepare o) (Schedule o) := by
+  unfold Spec.VerifierCircuit.Universal.Merkle.prepare
   split
   · exact BuildReturns.pure ‹o.low = o.high›
   · exact (plan_shape o).bind fun p hp => BuildReturns.pure hp
@@ -370,60 +347,5 @@ theorem hashPrefix_dependencies {s t : Builder} {o : OneHot} {q : Option Plan}
   cases q with
   | none => exact VerifierCircuit.Proof.merkle_hash_dependencies row hs run
   | some p => exact (selected_dependencies_of_shape hs shape len run).1
-
-/-- A one-row call, including preparation. Within an opening the same preparation is shared. -/
-def prefixHash (o : OneHot) (row : List Word) : Build Digest := do
-  let q ← prepare o
-  hashPrefix q row
-
-/-- For one row the dependency interface needs only the length and a successful run. -/
-theorem prefixHash_dependencies {s t : Builder} {o : OneHot} {row : List Word} {d : Digest}
-    (hs : ForestReady s) (len : row.length = o.high) (run : (prefixHash o row).run s = some (d,t)) :
-    (∀ j ∈ row, RawDependency t j) ∧
-    ∀ x ∈ o.entries.drop 1, ∀ c ∈ x.cells, ∀ i ∈ c.toList, ReadBetween s t (CoveredClass t) i := by
-  obtain ⟨q,b,prep,g,hash⟩ := grow_bind (prepare_ports _) run
-  have shape := (prepare_shape _).run prep
-  have hb := g.forest hs
-  exact ⟨hashPrefix_dependencies row hb shape len hash,
-    fun x hx c hc i hi => (leaf_reads hb shape len hash x hx c hc i hi).before g.size⟩
-
-theorem plan_quiet (o : OneHot) : Quietly (buildPlan o) := by
-  unfold buildPlan planBlock
-  repeat quiet_step
-
-theorem inputAt_quiet (p : Plan) (row : List Word) (b : Block) (i : Nat) (j : Fin 17) :
-    Quietly (inputAt p row b i j) := by
-  unfold inputAt laneGate
-  repeat quiet_step
-
-theorem fixEnd_quiet (p : Plan) (b : Block) (i : Nat) (v : Vector Word 17) :
-    Quietly (fixEnd p b i v) := by
-  unfold fixEnd laneGate
-  repeat quiet_step
-
-theorem absorb_quiet (s : Option Lanes) (v : Vector Word 17) : Quietly (Merkle.absorbBlock s v) := by
-  cases s <;> unfold Merkle.absorbBlock Merkle.mix <;> repeat quiet_step
-
-theorem round_quiet (p : Plan) (row : List Word) (a : Acc) (x : Block × Nat) :
-    Quietly (round p row a x) := by
-  unfold round
-  refine Quietly.bind (Quietly.vector _ fun _ => inputAt_quiet _ _ _ _ _) fun _ =>
-    Quietly.bind (fixEnd_quiet _ _ _ _) fun _ => Quietly.bind (absorb_quiet _ _) fun _ => ?_
-  repeat quiet_step
-
-theorem selected_quiet (p : Plan) (row : List Word) : Quietly (hashSelected p row) :=
-  Quietly.bind (Quietly.fold _ _ (fun _ _ => round_quiet _ _ _ _))
-    fun _ => by unfold Spec.VerifierCircuit.Merkle.digest; repeat quiet_step
-
-theorem prepare_quiet (o : OneHot) : Quietly (prepare o) := by
-  unfold prepare
-  split
-  · exact Quietly.pure _
-  · exact Quietly.bind (plan_quiet _) fun _ => Quietly.pure _
-
-theorem hashPrefix_quiet (q : Option Plan) (row : List Word) : Quietly (hashPrefix q row) := by
-  cases q with
-  | none => exact Pins.Merkle.hash_quiet _
-  | some p => exact selected_quiet p row
 
 end VerifierCircuit.Proof.LeafSelected

@@ -571,7 +571,8 @@ theorem tableSumcheck_costs (tables : List Table) (counts : Universal.Counts) (b
       intro _
     case table =>
       refine costs_le (costs_bind (lift_costs (costs_mapM_sum (n := fun f ↦ 0 + f.size • ⟨3 * degree + 1, 0, 0⟩)
-          (Q := fun _ ↦ True) _ fun f hf ↦ costs_le (evaluate_costs f _ (formsWithin_row hforms z.2 f (by simpa using hf)))
+          (Q := fun _ ↦ True) _ fun f hf ↦ costs_le
+            (evaluate_costs f _ (formsWithin_row hforms z.2 f (by simpa using hf)))
             (by sizes_le))) fun _ ↦
         costs_bind (lift_costs (dot_costs formPowers _ (Nat.le_refl _))) fun _ ↦
         costs_bind (lift_costs (mul_costs _ _)) fun _ ↦
@@ -597,7 +598,8 @@ theorem keccakClaims_costs (out input : List Val) {weights : Sizes} {P : List Va
     (hweights : ∀ ws : List Val, ws.length ≤ LeanVM.Protocol.Verifier.keccakOutputWords →
       costs (KeccakGkr.outputWeights ws) weights P) :
     costs (keccakClaims out input)
-      (⟨5, 1, 0⟩ + (LeanVM.Protocol.Verifier.keccakOutputWords + LeanVM.Protocol.Verifier.keccakInputWords) • ⟨3, 0, 0⟩ +
+      (⟨5, 1, 0⟩ + (LeanVM.Protocol.Verifier.keccakOutputWords +
+          LeanVM.Protocol.Verifier.keccakInputWords) • ⟨3, 0, 0⟩ +
           weights +
         (LeanVM.Protocol.Verifier.keccakOutputWords + LeanVM.Protocol.Verifier.keccakInputWords) • ⟨4, 0, 0⟩)
       fun r ↦ P r.1.1 ∧ r.2.1.length ≤ LeanVM.Protocol.Verifier.keccakInputWords := by

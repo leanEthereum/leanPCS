@@ -22,7 +22,7 @@ theorem keccakClaims_forward {s : Builder} (t : Transcript) (out ins : List Val)
     have law := keccakClaims_stock w base out ins tr
     simp only [vo w hw,vi w hw] at law
     exact law.imp (fun (a,_) h => ⟨claimValues w a,h,rfl⟩)
-  · apply KeepsCursor.bind (samples_keepsCursor _)
+  · apply KeepsCursor.bind sample_keepsCursor
     intro _; apply KeepsCursor.bind (KeepsCursor.lift _)
     intro _; apply KeepsCursor.bind (KeepsCursor.lift _)
     intro _; apply KeepsCursor.bind (KeepsCursor.lift _)

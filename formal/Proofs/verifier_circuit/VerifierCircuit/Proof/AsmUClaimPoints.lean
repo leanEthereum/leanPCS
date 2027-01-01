@@ -39,7 +39,8 @@ theorem verifyBusBalanceU_claimPoints (l : LeanVM.Protocol.Verifier.Layout) (cou
     WalkReturns (Universal.verifyBusBalance l counts placements rows input)
       (fun bus => ∀ c ∈ bus.claims, c.point.length ≤ counts.memory.high ∨ c.point.length ≤ l.logBytecode) := by
   unfold Universal.verifyBusBalance
-  iterate 5 refine WalkReturns.skip _ fun _ => ?_
+  iterate 4 refine WalkReturns.skip _ fun _ => ?_
+  refine WalkReturns.skip _ fun ⟨_, _, _⟩ => WalkReturns.skip _ fun _ => ?_
   refine (mask_length _).liftWalk.bind fun mask hmask => ?_
   refine (BuildReturns.liftWalk (show BuildReturns (Universal.Bus.masked _ _) _ from
     ⟨fun run => mapM_run_length _ _ run⟩)).bind fun m hm => ?_

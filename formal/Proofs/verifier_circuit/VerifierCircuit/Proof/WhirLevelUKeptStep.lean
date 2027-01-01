@@ -12,7 +12,8 @@ import Mathlib.Tactic.Ring
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -100,7 +101,8 @@ theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {
     (hvals : values.map (eval w) = (xs ++ extra).map fun q =>
       foldRow (lanesOf k l.fold (leaf q)) (pt.map (eval w)))
     (claim : eval w st'.claim = eval w claim₁ + eval w lambda * (eval w value₁ + eval w lambda *
-      LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
+      LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·)
+        (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
         (slot.queries.map (eval w))) (values.map (eval w))))
     (glued₀ : lambda = .constant 0 → st'.glued = st.glued)
     (glued : lambda ≠ .constant 0 → ∃ normalized weights,
@@ -152,7 +154,8 @@ theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {
         (slot.queries.map (eval w)) =
         LeanVM.Protocol.Verifier.powers (eval w lambda) xs.length ++ List.replicate extra.length 0 := by
       rw [hmask, ← hslots, hextra, powers_ones]
-    have hbatch : LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
+    have hbatch : LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·)
+        (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
         (slot.queries.map (eval w))) (values.map (eval w)) =
         sumE (List.zipWith (fun row queryWeight => queryWeight *
           foldRow (lanesOf k l.fold row) (pt.map (eval w)))

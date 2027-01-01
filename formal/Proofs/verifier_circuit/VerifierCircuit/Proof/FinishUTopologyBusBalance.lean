@@ -45,7 +45,8 @@ theorem verifyBusBalanceU_topology (l : Layout) {a b : Counts} (counts : Erase.c
   have lift {α : Type} {f : Build α} (h : FixedBuild f) := WalkPairU.liftEq h
   unfold Universal.verifyBusBalance
   rw [memory]
-  refine ((samples_topology _).toU (KeepsUnits.samples _)).bindEq fun _ => sampleU_topology.bindEq fun _ =>
+  refine ((samples_topology _).toU (KeepsUnits.samples _)).bindEq fun _ =>
+    (lift (kernel_topology _)).bindEq fun _ => sampleU_topology.bindEq fun _ =>
     (StatePair.lift (gkrSlotsU_topology depth)).bind fun _ _ e => e ▸ (grandProductsU_topology _).bindEq
       fun ⟨_, point, _⟩ => ?_
   dsimp only
@@ -54,18 +55,17 @@ theorem verifyBusBalanceU_topology (l : Layout) {a b : Counts} (counts : Erase.c
     fun _ => (lift (busMasked_topology ..)).bindEq fun _ =>
       ((scalars_topology 3).toU (KeepsUnits.nextScalars 3)).bindEq fun _ => scalar.bindEq fun _ =>
         scalar.bindEq fun _ => (lift (index_topology _)).bindEq fun _ =>
-          (lift (index_topology _)).bindEq fun _ => scalar.bindEq fun _ =>
-            ((sumcheck_topology ..).toU (KeepsUnits.sumcheck ..)).bindEq fun _ => ?_
-  refine scalar.bindEq fun _ => (lift (kernel_topology _)).bindEq fun _ =>
-    (lift (dot_topology ..)).bindEq fun _ => (lift (mul_topology ..)).bindEq fun _ =>
-      (lift (assertEq_topology ..)).bindEq fun _ => ?_
+          (lift (index_topology _)).bindEq fun _ => scalar.bindEq fun _ => ?_
+  refine (lift (Mirrors.mapListEq _ fun ⟨_, _⟩ => (add_topology ..).bindEq fun _ =>
+    (mul_topology ..).bindEq fun _ => (mul_topology ..).bindEq fun _ => add_topology ..)).bindEq fun _ =>
+      (lift (index_topology _)).bindEq fun _ => ?_
   refine (lift (Mirrors.mapListEq _ fun ⟨_, _⟩ => (mask_topology _).bindEq fun _ =>
     (busMasked_topology ..).bindEq fun _ => padding_topology ..)).bindEq fun _ => ?_
   refine StatePair.bindEq ?_ fun _ => StatePair.bindEq ?_ fun _ => ?_
   iterate 2
     exact (lift (dot_topology ..)).bindEq fun _ => (lift (dot_topology ..)).bindEq fun _ =>
-      (lift (dot_topology ..)).bindEq fun _ => (lift (add_topology ..)).bindEq fun _ =>
-        StatePair.pure rfl
+      (lift (dot_topology ..)).bindEq fun _ => (lift (dot_topology ..)).bindEq fun _ =>
+        (lift (add_topology ..)).bindEq fun _ => StatePair.pure rfl
   refine (StatePair.loop (X := Eq) (P := fun c d => c.1 = d.1 ∧ c.2.1 = d.2.1 ∧ PlacementsLike c.2.2 d.2.2)
     (List.forall₂_same.mpr fun _ _ => rfl) ⟨rfl, rfl, placements⟩ ?_).bind ?_
   · rintro x _ rfl ⟨t, f, pl⟩ ⟨_, _, pl'⟩ ⟨rfl, rfl, like⟩

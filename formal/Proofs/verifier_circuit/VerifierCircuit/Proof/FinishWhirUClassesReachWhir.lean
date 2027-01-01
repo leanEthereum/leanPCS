@@ -35,9 +35,9 @@ theorem verifyWhirU_reaches {merkle : Openings} (h : OpeningsReach merkle) (open
   let _ : PortActions Walk := preserving FrontReaches
   have reads : PortsKept (Transcript.nextScalars 4) := keepPorts_list _ fun _ => reachesRulesU.scalar
   refine verifyWhirU_effect (rules := reachesRulesU) (fun sel => ?_) (fun sel => grindCheckIf_reaches sel _)
-    (fun pool tree _ _ _ _ hf => ?_) h.ports.close opening basis
+    (fun pool tree _ _ _ hf => ?_) h.ports.close opening basis
   · exact switched_reaches sel _ grows reads fun a => Mux.list_ports (fun x y => Mux.val_ports x sel y) a _
-  · exact switched_reaches tree.active _ (h.ports.open _ _ _ _ _ _ hf) (h.open _ _ _ _ _ _ hf) fun a =>
+  · exact switched_reaches tree.active _ (h.ports.open _ _ _ _ _ hf) (h.open _ _ _ _ _ hf) fun a =>
       Mux.prod_ports (Mux.list_ports fun x y => Mux.val_ports x _ y) (fun x _ => PortActions.pure x) a _
 
 end VerifierCircuit.Proof

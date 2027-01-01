@@ -26,7 +26,7 @@ open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs PcsUse.Rate Pi2.Rounds Lean
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (PermutationTranscript)
-open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs PcsUse.Rate Pi1.Rounds LeanPcs.Field LeanVM.Protocol
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanPcs PcsUse.Rate Pi2.Rounds LeanPcs.Field LeanVM.Protocol
 open LeanVM (PermutationTranscript)
 open PcsUse (FreshBad answersOf)
 
@@ -64,7 +64,7 @@ structure Born (T : LeanVM.PermutationTranscript) (m : Bytes) (a : RateAns) (k :
   before : rateAnswersOf (T.take k) m = none
   after : rateAnswersOf (T.take (k + 1)) m = some a
 
-/-- A message with a rate answer was born at some step `k`. -/
+/-- A message with a rate answer first receives it at some step `k`. -/
 theorem born_of_answer {T : LeanVM.PermutationTranscript} {m : Bytes} {a : RateAns} (h : rateAnswersOf T m = some a) :
     ∃ k, Born T m a k := by
   obtain ⟨k, hk, h0, h1⟩ := PcsUse.exists_birth_nil (T := T) (m := m) (by

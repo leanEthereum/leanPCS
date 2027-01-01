@@ -29,8 +29,8 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-  Security.Pi1
-open Spec.Pi1 (KeccakChannel)
+open Security.Pi1
+open Spec.Transcript (KeccakChannel)
 open Spec.VerifierCircuit (Circuit)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 open LeanPcs.Sound.Calls (blocks blocks_mono)
@@ -44,7 +44,7 @@ open PcsUse.Honest (CostE costE_bind costE_bind_always costE_lift costE_mono cos
 
 /-- The calls of a commitment and an opening at the shapes of `16` to `32` variables. -/
 theorem costs_le {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) :
-    openCost LeanVM.Prover.grindTries ⟨n, 1⟩ ≤ 19 * 2 ^ 27 ∧ commitCost ⟨n, 1⟩ ≤ 5 * 2 ^ 27 := by
+    openCost LeanVM.Prover.grindTries ⟨n⟩ ≤ 19 * 2 ^ 27 ∧ commitCost ⟨n⟩ ≤ 5 * 2 ^ 27 := by
   interval_cases n <;> exact ⟨by decide +kernel, by decide +kernel⟩
 
 /-- **A commitment of a stack of at most `32` variables makes at most `5 · 2^27` calls.** -/
@@ -135,7 +135,8 @@ theorem always_seed (iv publicInput : Bytes) :
 theorem iv_cost (c : Circuit) {shape : Bytes} (hshape : shape.length ≤ 2 ^ 16) (root : Root) :
     Calls (Spec.Chain.chainStateWith Rpm.queryPermutation (ivInput c shape root)) (2 ^ 10) := by
   refine cost_mono (Pi2.Sound.chainStateWith_calls _) ?_
-  simp only [ivInput, blocks, List.length_append, LeanPcs.length_digestBytes, PcsUse.length_keccak256]
+  simp only [ivInput, blocks, List.length_append, LeanPcs.length_digestBytes, Spec.keccak256,
+    Spec.keccak256With, Id.run_map, LeanVM.Protocol.KeccakHash.digestBytes_length]
   simp [ascii]
   omega
 

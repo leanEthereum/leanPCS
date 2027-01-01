@@ -23,7 +23,7 @@ attribute [local irreducible] instFintypeVector
 namespace Pi2.Chain
 
 open Spec LeanPcs.Protocol LeanPcs PcsUse.Rate Pi2.Rounds
-open Spec LeanPcs.Protocol LeanPcs PcsUse.Rate Pi1.Rounds LeanVM.Protocol
+open Spec LeanPcs.Protocol LeanPcs PcsUse.Rate Pi2.Rounds LeanVM.Protocol
 
 variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
 

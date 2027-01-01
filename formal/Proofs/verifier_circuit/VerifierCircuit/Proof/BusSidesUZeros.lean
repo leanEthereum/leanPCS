@@ -106,7 +106,7 @@ theorem stockSide_fits (lc : Layout) (ns : List Nat) (blocks : (lc.push, lc.pull
       rw [all] at hp
       obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hp
       exact ⟨blockOffset_aligned _ _, by simpa using blockOffset_fits _ i (List.mem_range.mp hi)⟩
-    have pushTotal := (stackOffsets_log ([0, lc.logMemory, lc.logBytecode] ++ lc.push.map (·.logRows))).2
+    have pushTotal := (stackOffsets_log ([0, 1, lc.logMemory, lc.logBytecode] ++ lc.push.map (·.logRows))).2
     have below : ((lc.count.map (·.logRows)).map (2 ^ ·)).sum ≤ ((lc.push.map (·.logRows)).map (2 ^ ·)).sum := by
       rw [push, count]
       simp only [busBlocks, List.map_flatMap, List.map_map, Function.comp_def, List.map_const', List.map_replicate]

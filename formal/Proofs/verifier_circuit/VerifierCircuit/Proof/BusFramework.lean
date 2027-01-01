@@ -67,7 +67,9 @@ def fingerprintsValue (ws memory inputs : List E) (mi bi ii value pc ic mc bc : 
 theorem dot_zero_limb (ws : List E) (x y z a b : E) :
     LeanVM.Protocol.Verifier.dot (ws.take 6) [x,y,z,a,b,0] = LeanVM.Protocol.Verifier.dot (ws.take 5) [x,y,z,a,b] := by
   rcases ws with _ | ⟨w0,_ | ⟨w1,_ | ⟨w2,_ | ⟨w3,_ | ⟨w4,_ | ⟨w5,ws⟩⟩⟩⟩⟩⟩ <;>
-    simp [LeanVM.Protocol.Verifier.dot]
+    simp only [List.take_succ_cons, List.take_zero, List.take_nil, List.zipWith_cons_cons, List.zipWith_nil_left,
+      List.zipWith_nil_right, LeanVM.Protocol.Verifier.dot, List.foldl_cons, List.foldl_nil]
+  rw [mul_zero, add_zero]
 
 theorem fingerprints_values (w : Word → UInt64) (h : BaseWords w) (ws memory inputs : List Val)
     (mi bi ii value pc ic mc bc : Val) (two : inputs.length = 2) :

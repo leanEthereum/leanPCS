@@ -97,7 +97,7 @@ theorem length_drop_portsOf {c : Circuit} {bytecode : List UInt64} {shape root :
 the value is the bytecode term of `F` at the point. -/
 theorem ports_honest {p : LeanVM.Semantics.LeanIsaProgram} {c : Circuit} {bytecode : List UInt64} {shape root :
                                                                                                     Spec.Bytes} {s :
-                                                                                                                  Setup} (hprog : bytecode.map K.ofLane = LeanVM.bytecodeWords p)
+    Setup} (hprog : bytecode.map K.ofLane = LeanVM.bytecodeWords p)
     (hs : Setup.new c bytecode shape root = some s) {i : Input} {w : Array UInt64}
     (hsat : VerifierCircuit.Statement.satisfied p c i w) :
     (portsOf c w).take inputPorts = Spec.Record.publicWords i.toList ∧

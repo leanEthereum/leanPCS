@@ -81,7 +81,8 @@ theorem KeepsUnits.nextScalarOr (padding : E) : KeepsUnits (Transcript.nextScala
   · exact keepsPad
 
 /-- Three new front words that read as a scalar, then its observation, read as `readScalar`. -/
-private theorem observed_stock (w : Spec.VerifierCircuit.Word → UInt64) (base : BaseWords w) {first : Walk Val} {t : Transcript}
+private theorem observed_stock (w : Spec.VerifierCircuit.Word → UInt64) (base : BaseWords w) {first : Walk Val}
+    {t : Transcript}
     (h : Reads w (first.run t) (fun (v, u) => ∃ xs, u.front.toList = t.front.toList ++ xs ∧ u.sponge = t.sponge ∧
       frontBytes w xs = (eval w v).toBytes)) :
     Reads w ((do let v ← first; Transcript.observe v; return v).run t)

@@ -27,7 +27,7 @@ theorem open_records {s : Builder} {t : Transcript} (hs : Allocated s) (zero : s
     (hq : ListBound queries s) (hne : queries ≠ []) (hroot : Bounded tree.root s) (hactive : ValBound tree.active s)
     (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s) (kactive : InK tree.active)
     (kheight : ∀ x ∈ tree.height.entries, InK x) (hnumber : tree.number < 2 ^ 31) (hdepth : tree.height.entries ≠ [])
-    (hhigh : tree.height.high < 64) (hvalue : tree.height.value ≤ 64) (hwords : 0 < rowWords.high)
+    (hhigh : tree.height.high < 64) (hvalue : tree.height.value ≤ 64)
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → q.constants[(0 : UInt64)]? = some 0 →
       (∀ i ∈ ws, i < q.values.size) → ws.length = rowWords.high →
       Records q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) :
@@ -45,7 +45,7 @@ theorem open_records {s : Builder} {t : Transcript} (hs : Allocated s) (zero : s
       opening read tree queries es rowWords fold :=
     opening_fold_congr fun ws h => by simp [fold', h]
   have records := opening_records hs zero read tree queries es rowWords fold' hq hroot hactive hheight hrow
-    kactive kheight len hne hnumber ⟨List.length_pos_iff.mpr hdepth, hhigh⟩ hwords
+    kactive kheight len hne hnumber ⟨List.length_pos_iff.mpr hdepth, hhigh⟩
     fun ws q hq' sq zq hws => by
       simp only [fold']
       split

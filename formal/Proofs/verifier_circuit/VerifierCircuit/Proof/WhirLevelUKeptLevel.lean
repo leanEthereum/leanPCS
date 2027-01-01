@@ -13,7 +13,8 @@ import VerifierCircuit.Proof.WhirLevelUQueries
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -104,7 +105,8 @@ theorem sums_keep {w : Word → UInt64} {st st' : FoldState} {values : List Val}
 private theorem foldRow_rowLanes (k : Nat) (alphas : List E) (leaf : List K) {H n : Nat}
     (len : leaf.length = H) (fits : n ≤ H)
     (first : k = 0 → H ≤ 2 ^ alphas.length) (later : k ≠ 0 → H = n ∧ n = 3 * 2 ^ alphas.length) :
-    LeanVM.Protocol.Verifier.dot (coeffs k H n (LeanVM.Protocol.Verifier.eqKernel alphas)) (rowLanes k (leaf.map K.lane)) =
+    LeanVM.Protocol.Verifier.dot (coeffs k H n (LeanVM.Protocol.Verifier.eqKernel alphas))
+      (rowLanes k (leaf.map K.lane)) =
       foldRow (lanesOf k alphas.length (leaf.take n)) alphas := by
   rw [rowLanes_lanes, foldRow]
   by_cases h : k = 0
@@ -118,10 +120,6 @@ private theorem foldRow_rowLanes (k : Nat) (alphas : List E) (leaf : List K) {H 
         simp only [List.foldl_append, List.foldl_cons, List.foldl_nil, List.length_append, List.length_map,
           List.length_singleton, ih, pow_succ, Nat.mul_two]
     simp only [h, ↓reduceIte, lanesOf, List.length_take, len, Nat.min_eq_left fits]
-    have selected : ((leaf.take n).map ofK).length ≤ 2 ^ alphas.length := by
-      rw [List.length_map, List.length_take, len, Nat.min_eq_left fits]
-      exact fits.trans (first h)
-    rw [List.take_of_length_le selected]
     rw [folded (LeanVM.Protocol.Verifier.eqKernel alphas) _ (n := n) (by simp [coeffs, len]) (by simpa [len] using fits)
       (by rw [List.length_map, len, width]; exact first h), width, List.map_take]
     apply dot_eqKernel
@@ -237,7 +235,8 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
       positions (if k = 0 then opening.ladder.lanes
         else ⟨3 * 2 ^ top.folds[k], 3 * 2 ^ top.folds[k], [.constant 1]⟩))
     (by split <;> rename_i hk0 <;>
-      simp only [levelTail, levelEnd, OneHot.new_point, liftM_pure, pure_bind, hk0, ↓reduceIte] <;> rfl)
+      simp only [levelTail, levelEnd, OneHot.new_point, liftM_pure, pure_bind, hk0] <;> unfold rowFold <;>
+      simp only [hk0, ↓reduceIte, pure_bind] <;> rfl)
     ((Checked.impBound (tail _ hrowB) fun w r b hB base hP => ?_).imp
       (fun r b _ _ h => ⟨h.1, h.2.1, by rw [h.2.2.1, hfolds₁], h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1⟩)
       fun _ _ _ h => h)
@@ -376,9 +375,9 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
       ⟨3 * 2 ^ top.folds[k], 3 * 2 ^ top.folds[k], [.constant 1]⟩ : OneHot).high ≤
       (if k = 0 then 2 ^ top.folds[k] else 3 * 2 ^ top.folds[k]) := by
     by_cases h : k = 0
-    · rw [if_pos h, if_pos h]
+    · rw [ite_eq_left h, ite_eq_left h]
       have cap := bound h
-      rw [if_pos h, hptl] at cap
+      rw [ite_eq_left h, hptl] at cap
       exact cap
     · simp [h, OneHot.high]
   rw [hcells, Array.back?_push, Option.mem_def, Option.some.injEq] at ho
@@ -431,7 +430,8 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
       positions.map (eval w) = (xs ++ List.replicate (slot.queries.length - l.queries) xs[0]!).map eOfNat ∧
       slot.queries.map (eval w) = ones slot.queries.length xs.length ∧
       (∀ roots', roots'[k]? = some (((st.root.map w), (classHeight c k), (classRow c lanes k))) →
-        BackRunU w r.2 r.2 roots' [] back (VerifierProgram.queryOpenings k xs) (xs.map (openingTree w o (classHeight c k)).leafAt)) ∧
+        BackRunU w r.2 r.2 roots' [] back (VerifierProgram.queryOpenings k xs)
+          (xs.map (openingTree w o (classHeight c k)).leafAt)) ∧
       values.map (eval w) = (xs ++ List.replicate (slot.queries.length - l.queries) xs[0]!).map (fun q =>
         foldRow (lanesOf k l.fold ((openingTree w o (classHeight c k)).leafAt q)) (pt.map (eval w))) ∧
       ∀ roots, BackRunU w t u₁ roots [] [] (sumcheck (eval w st.claim) 3 (List.replicate l.fold none))

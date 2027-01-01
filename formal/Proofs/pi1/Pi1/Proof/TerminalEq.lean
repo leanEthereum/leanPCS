@@ -336,32 +336,6 @@ theorem rowValue_dense (hp : t.pageLog = t.log) (hs : 0 < t.nestedPacks) {r : Li
   rw [← rowValue_scatter hp hs hr]
   simp only [dense, hs, ↓reduceIte, rowValue_eq_pair, pair_add]
 
-def atPages (t : Table) (r : List E) (F : Table → List E → E) : E :=
-  F t r + if 0 < t.nestedPacks then selector t r * F t.nestedTable (t.point r) else 0
-
-theorem rowValue_pages (ht : t ∈ s.tables) {r : List E} (hr : r.length = t.rowVars)
-    (w : Table → ℕ → E) (F : Table → List E → E)
-    (h : ∀ a : Table, ∀ b, a.pageLog ≤ a.log → b.length = a.rowVars → rowValue (w a) b = F a b) :
-    rowValue (dense t w) r = atPages t r F := by
-  have hb := h t r (pageLog_le s _ ht) hr
-  by_cases hs : 0 < t.nestedPacks
-  · rw [rowValue_dense (nested_page ht hs) hs hr, hb, h t.nestedTable _ le_rfl (length_point hs hr),
-      atPages, ite_eq_left hs]
-  · simp only [dense, atPages, hs, ↓reduceIte, add_zero, hb]
-
-theorem rowValue_linearWeight (ht : t ∈ s.tables) {r : List E} (hr : r.length = t.rowVars) (u v : E) (x : ℕ) :
-    rowValue (linearWeight t u v x) r = atPages t r fun a b ↦
-      hSum a b u v x + hSum a b u v ((x + 3) % 5) + ownSum a b u v x :=
-  rowValue_pages ht hr (fun a ↦ ownLinearWeight a u v x) _
-    (fun a b ha hb ↦ rowValue_ownLinearWeight a b ha hb u v x)
-
-theorem rowValue_productWeight (ht : t ∈ s.tables) {r : List E} (hr : r.length = t.rowVars)
-    (u v : E) (f : List E) (x : ℕ) :
-    rowValue (productWeight t u v f x) r = atPages t r fun a b ↦
-      ∑ k ∈ range f.length, f.getD k 0 * ofK (dualDecode k) * hSum a b (phi u k) (phi v k) x :=
-  rowValue_pages ht hr (fun a ↦ ownProductWeight a u v f x) _
-    (fun a b ha hb ↦ rowValue_ownProductWeight a b ha hb u v f x)
-
 theorem terminal_base (a : Table) (ha : a.pageLog ≤ a.log) {r : List E} (hr : r.length = a.rowVars)
     (u v : E) (f : List E) {x : ℕ} (hx : x < 5) :
     (ownTerminal a u v f r).linear x = rowValue (ownLinearWeight a u v x) r ∧

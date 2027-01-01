@@ -13,10 +13,10 @@ The definitions of `Pi2.Circuit.XSem` that `pi1-witness-check` evaluates, withou
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi1 Spec.Record
+open LeanVM.Parameters Spec.Record
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open LeanVM.Parameters Spec.Pi1
+open LeanVM.Parameters Spec.Record
 
 /-- The indices a node's value reads: its operands, a ring weight's kernel. -/
 def nodeReads (g : Graph) : Node → List Nat

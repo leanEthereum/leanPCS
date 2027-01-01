@@ -23,7 +23,7 @@ The verifier on `E` runs in `Spec.Transcript.ChannelM m` (`Spec/Transcript.lean`
 
 namespace Pi1.Proof.FiatShamir
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open Spec Spec.Scalar Spec.Transcript LeanVM.Parameters LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -95,7 +95,7 @@ theorem runC_modify (f : KeccakChannel → KeccakChannel) (π : KeccakState → 
     show (StateT.modifyGet fun s ↦ (PUnit.unit, f s) : StateT KeccakChannel m PUnit).run c = pure (⟨⟩, f c) from rfl,
     map_pure]
 
-/-- **A read** (`ChannelM.read`): the channel's next item, or `StreamExhausted` past its end. -/
+/-- **A read** (`ChannelM.read`): the channel's next item, or `streamExhausted` past its end. -/
 theorem runC_read {α : Type} (f : KeccakChannel → Option (α × KeccakChannel)) (π : KeccakState → m KeccakState)
     (c : KeccakChannel) :
     runC (ChannelM.read f) π c = pure (match f c with

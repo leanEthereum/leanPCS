@@ -81,7 +81,7 @@ theorem ofBits_mul_g_add {n c : Nat} (low : n < 2 ^ 63) (bit : c ≤ 1) :
   · apply Nat.eq_of_testBit_eq
     intro k
     rcases k with _ | k
-    · simp [Nat.testBit_zero, Nat.mul_mod_right]
+    · simp [Nat.testBit_zero]
     · rw [Nat.testBit_xor, Nat.testBit_succ, Nat.testBit_succ, Nat.testBit_succ, show 2 * n / 2 = n by omega,
         show (2 * n + 1) / 2 = n by omega, show 1 / 2 = 0 by rfl, Nat.zero_testBit, Bool.xor_false]
 

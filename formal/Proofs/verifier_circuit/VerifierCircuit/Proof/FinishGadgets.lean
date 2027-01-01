@@ -61,7 +61,8 @@ private theorem allocate_gate (a b c : Ext) {s : Builder} (hs : Allocated s) :
   split
   next h =>
     obtain ⟨⟨ha,hb⟩,hc⟩ := (by simpa only [Bool.and_eq_true] using h : (inK a = true ∧ inK b = true) ∧ inK c = true)
-    rw [read_base _ _ hs ha, read_base _ _ hs hb, read_base _ _ hs hc, ← LeanVM.Parameters.ofK_mul, ← LeanVM.Parameters.ofK_add]
+    rw [read_base _ _ hs ha, read_base _ _ hs hb, read_base _ _ hs hc,
+      ← LeanVM.Parameters.ofK_mul, ← LeanVM.Parameters.ofK_add]
     apply (free_replay hs _).bind
     intro i t ht _ hi
     apply Replay.pure ht

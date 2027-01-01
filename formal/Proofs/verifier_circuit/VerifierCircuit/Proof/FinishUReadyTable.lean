@@ -106,28 +106,22 @@ theorem tableSumcheckU_ready (s : Builder) (t : Transcript) (tables : List Table
     apply (nextScalars_ready _ _ _).bind; intro xs _ _ z'' hxs
     exact .pure ⟨listBound_grow hpt' z'', hxs⟩
   intro rows u₅ b₅ z₅ hrows
-  apply (ReadyWalk.forList _ _ _ (fun (st : Val × Nat) d => ValBound st.1 d) (constant_bound _ _) ?_).bind
+  apply (ReadyWalk.forList _ _ _ ValBound (constant_bound _ _) ?_).bind
   rotate_left
-  · rintro ⟨⟨table, row⟩, i⟩ mi ⟨terminal, cursor⟩ c u z hterm
-    have hrow := hrows row (List.of_mem_zip (List.fst_mem_of_mem_zipIdx mi)).2
-    apply (ReadyWalk.liftBuild (constraints_ready table (listBound_grow hrow.2 z))).bind
-    intro cs u₁ c₁ w₁ hcs
-    apply (ReadyWalk.liftBuild (dot_ready (fun v mv => valBound_grow (hc v (List.mem_of_mem_drop
-      (List.mem_of_mem_take mv))) (by omega)) hcs)).bind
-    intro summand u₂ c₂ w₂ hsummand
+  · rintro ⟨row, i⟩ mi terminal c u z hterm
+    have hrow := hrows row (List.fst_mem_of_mem_zipIdx mi)
     apply (ReadyWalk.liftBuild (StateStep.mapList _ (P := ValBound) (fun h z => valBound_grow h z) fun f mf d zd =>
       SymForm.evaluate_ready (((gridBound_row hg i) f mf).grow (by omega))
-        (listBound_grow hrow.2 (by omega)))).bind
-    intro vs u₃ c₃ w₃ hvs
-    apply (ReadyWalk.liftBuild (dot_ready (listBound_grow hf (by omega)) hvs)).bind; intro d₁ u₄ c₄ w₄ hd₁
-    apply (ReadyWalk.liftBuild (readyAdd _ _ (valBound_grow hsummand (by omega)) hd₁)).bind
-    intro d₂ u₅ c₅ w₅ hd₂
-    apply (ReadyWalk.liftBuild (readyMul _ _ (valBound_grow (arrayGet hweights i) (by omega)) hd₂)).bind
-    intro d₃ u₆ c₆ w₆ hd₃
-    apply (ReadyWalk.liftBuild (readyAdd _ _ (valBound_grow hterm (by omega)) hd₃)).bind
-    intro d₄ _ _ _ hd₄
-    exact .pure hd₄
-  rintro ⟨terminal, _⟩ u₆ b₆ z₆ hterm
+        (listBound_grow hrow.2 (z.trans zd)))).bind
+    intro vs u₁ c₁ w₁ hvs
+    apply (ReadyWalk.liftBuild (dot_ready (listBound_grow hf (by omega)) hvs)).bind
+    intro value u₂ c₂ w₂ hv
+    apply (ReadyWalk.liftBuild (readyMul _ _ (valBound_grow (arrayGet hweights i) (by omega)) hv)).bind
+    intro weighted u₃ c₃ w₃ hw
+    apply (ReadyWalk.liftBuild (readyAdd _ _ (valBound_grow hterm (by omega)) hw)).bind
+    intro total _ _ _ htotal
+    exact .pure htotal
+  intro terminal u₆ b₆ z₆ hterm
   apply (ReadyWalk.liftBuild (readyAssertEq _ _ hterm (valBound_grow hclaim (by omega)))).bind
   intro _ _ _ z₇ _
   exact .pure fun r mr => ⟨listBound_grow (hrows r mr).1 (by omega), listBound_grow (hrows r mr).2 (by omega)⟩

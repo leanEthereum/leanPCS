@@ -172,9 +172,7 @@ theorem toE_lazyCommit {k : Nat} (pick : Pick k)
     (masks : Vector K (2 ^ (k + 2))) :
     toE (lazyCommit lazyOps pick masks) = lazyCommit envOps pick masks :=
   lazyCommit_natural (fun x ↦ toE x) toE_pure toE_bind lazyOps envOps
-    (funext toE_lazyOps_hash) toE_lazyOps_lift toE_lazyOps_note pick logInvRate masks
-    (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_lift toE_lazyOps_program
-    toE_lazyOps_note pick masks
+    (funext toE_lazyOps_hash) toE_lazyOps_lift toE_lazyOps_note pick masks
 
 /-- **A Merkle-lazy opening run with the game's calls in an environment** is the game's, read as
 an environment's. -/
@@ -183,9 +181,7 @@ theorem toE_lazyProve {k : Nat} (pick : Pick k) (committed : LazyCommitted k)
     toE (lazyProve L lazyOps pick committed p value) =
       lazyProve L envOps pick committed p value :=
   lazyProve_natural (fun x ↦ toE x) toE_pure toE_bind lazyOps envOps
-    (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_program pick logInvRate committed p value
-    (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_lift toE_lazyOps_program
-    toE_lazyOps_note pick committed p value
+    (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_program pick committed p value
 
 end LeanPcs.Zk.Masked
 

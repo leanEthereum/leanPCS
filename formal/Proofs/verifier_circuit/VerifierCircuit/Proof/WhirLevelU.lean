@@ -27,7 +27,8 @@ run of the level needs the bytes that open its tree (`OpensAt`) and no free clai
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
@@ -175,7 +176,8 @@ def BackRunU {β : Type} (w : Word → UInt64) (t u : Transcript) (roots added :
       stockRun p (stockState w t (frontBytes w (activeWords w units t.front.size cells) ++ rest ++ back) roots log) =
         some (b, stockState w u rest (roots ++ added) log')
 
-/-- The stock reader accepts `back` as the opening of the tree `t` with leaves of `row` words, and returns the leaves of `t`. -/
+/-- The stock reader accepts `back` as the opening of the tree `t` with leaves of `row` words, and returns the leaves of
+`t`. -/
 def OpensAt (t : HashPool.Tree) (row : Nat) (back : Bytes) : Prop :=
   ∀ rest, ∃ openings : List LeanVM.Protocol.Compile.Opening,
     Id.run (openWith (m := Id) keccakF1600 t.root t.height row t.positions (rest ++ back)) =
