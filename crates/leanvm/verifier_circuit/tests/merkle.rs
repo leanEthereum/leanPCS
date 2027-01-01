@@ -6,7 +6,7 @@
 use Queries::{Distinct, Equal, Repeats, Spread};
 use fiat_shamir_prover::merkle::{hash_pair, hash_words, open};
 use leanvm_rec_1::circuit::Circuit;
-use leanvm_verifier::{Digest, E};
+use leanvm_verifier::{Digest, E, K};
 use leanvm_verifier_circuit::builder::{Val, Word, booleans, record};
 use leanvm_verifier_circuit::class::OneHot;
 use leanvm_verifier_circuit::merkle::{self, Entry, Node, Pool, Sizes, level};
@@ -202,11 +202,12 @@ struct Outcome {
 /// The circuit of a run through one pool. The bit of tree 2, the one-hots, the roots, the queries and the values are
 /// public.
 fn outcome(run: &Run, edit: &Edit) -> Outcome {
-    let ((values, nodes), circuit, witness) = record(|| {
+    let ((values, nodes, finished), circuit, witness) = record(|| {
         let active = booleans(&[run.active])[0];
         active.limbs()[0].public();
         let mut pool = Pool::default();
         let mut values = Vec::new();
+        let mut finished = true;
         for (number, (shape, opening)) in SHAPES.iter().zip(&run.openings).enumerate() {
             let mut t = Transcript::new(&opening.proof, [0; 32], [Word::constant(0); 4]);
             let mut height = OneHot::new(*shape.heights.start(), *shape.heights.end(), opening.height);
@@ -223,12 +224,14 @@ fn outcome(run: &Run, edit: &Edit) -> Outcome {
             let opened = t.switched(tree.active, vec![Val::ZERO; queries.len()], |t| {
                 let mut entries = merkle::entries(t, &mut pool, &tree, &queries, rows.value);
                 edit(number, &mut entries, &mut pool.nodes);
+                let mask = rows.mask();
                 let fold = |row: &[Word]| {
-                    Val::from_limbs([row[0], row[1], row[2]]) + row[3..].iter().map(|&w| Val::from(w)).sum::<Val>()
+                    let rest = row[3..].iter().zip(&mask[3..]).map(|(&w, &m)| Val::from(w) * m);
+                    Val::from_limbs([row[0], row[1], row[2]]) + rest.sum::<Val>()
                 };
                 merkle::opening(&mut pool, &tree, &queries, &entries, &rows, fold)
             });
-            assert_eq!(t.finish(), Ok(()));
+            finished &= t.finish().is_ok();
             let one_hots = height.entries.iter().chain(&rows.entries);
             let public = (one_hots.chain(&queries).chain(&opened).flat_map(|v| v.limbs())).chain(tree.root);
             public.for_each(Word::public);
@@ -236,11 +239,11 @@ fn outcome(run: &Run, edit: &Edit) -> Outcome {
         }
         let nodes = pool.nodes.clone();
         pool.close(sizes());
-        (values, nodes)
+        (values, nodes, finished)
     });
     let public: Vec<u64> = circuit.public.iter().map(|&cell| witness[cell as usize]).collect();
     Outcome {
-        satisfied: circuit.check(&witness, &public).is_ok(),
+        satisfied: finished && circuit.check(&witness, &public).is_ok(),
         circuit,
         values,
         nodes,
@@ -411,8 +414,27 @@ fn cheats<'a>(runs: &[Run<'a>]) -> Vec<(&'static str, Run<'a>, Edit)> {
             on(0, |entries, _| first_repeat(entries).repeat = false),
         ),
         (
-            "(m) nonzero word past the class's row",
+            "(m) class one word shorter than the row",
             changed(repeats, &|run| run.openings[0].row_words -= 1),
+            none(),
+        ),
+        (
+            "(m) class one word longer than the row",
+            changed(repeats, &|run| run.openings[0].row_words += 1),
+            none(),
+        ),
+        (
+            "(q) back truncated at its front",
+            changed(repeats, &|run| {
+                run.openings[0].proof.remove(0);
+            }),
+            none(),
+        ),
+        (
+            "(q) back truncated at its end",
+            changed(repeats, &|run| {
+                run.openings[0].proof.pop();
+            }),
             none(),
         ),
         (
@@ -514,6 +536,20 @@ fn trees_of_each_class_open_through_one_pool() {
     );
     for (case, cheat, edit) in cheats(&runs) {
         assert!(!check(&cheat, &edit).satisfied, "{case}");
+    }
+    // Words past the class's row change neither a digest, a value nor a unit of the pool.
+    for (run, number) in runs.iter().flat_map(|run| (0..3).map(move |number| (run, number))) {
+        let high = *SHAPES[number].rows.end();
+        if run.openings[number].row_words == high {
+            continue;
+        }
+        let suffix = on(number, move |entries, _| {
+            for entry in entries.iter_mut() {
+                entry.path.leaf.resize_with(high, || K(0xdead_beef));
+            }
+        });
+        let (honest, changed) = (check(run, &none()), check(run, &suffix));
+        assert!(changed.satisfied && (changed.values, changed.nodes) == (honest.values, honest.nodes));
     }
     // A repeated entry with another row keeps the value of the first entry of its index.
     let other_row = on(0, |entries, _| last_word(first_repeat(entries)));

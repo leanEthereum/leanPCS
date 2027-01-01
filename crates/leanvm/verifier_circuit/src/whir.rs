@@ -230,6 +230,15 @@ fn rows(
     })
 }
 
+/// The equality table of level `level`, masked at level 0 to the lanes of the class.
+fn level_weights(level: usize, row_words: &OneHot, eq: Vec<Val>) -> Vec<Val> {
+    if level == 0 {
+        (eq.into_iter().zip(row_words.mask())).map(|(e, m)| e * m).collect()
+    } else {
+        eq
+    }
+}
+
 /// The normalized subspace polynomials at each query.
 fn coordinates(mu: usize, queries: &[Val]) -> Vec<Vec<Val>> {
     let roots: Vec<_> = subspace_roots(mu)
@@ -371,15 +380,17 @@ impl FoldState {
         };
         // The dot product with the equality table evaluates the row at the fold challenges.
         let eq = eq_kernel(&self.folds[start..]);
+        let lambda = t.switched(slot.next, Val::ZERO, |t| t.sample());
+        // Level 0 masks the table to the class's lanes, so that the words past them do not count.
+        let weights = level_weights(level, &row_words, eq);
         let fold = |row: &[Word]| {
             let lanes: Vec<Val> = if level == 0 {
                 row.iter().copied().map(Val::from).collect()
             } else {
                 row.as_chunks::<3>().0.iter().copied().map(Val::from_limbs).collect()
             };
-            dot(&eq[..lanes.len()], &lanes)
+            dot(&weights, &lanes)
         };
-        let lambda = t.switched(slot.next, Val::ZERO, |t| t.sample());
         let tree = Tree {
             number: level,
             root: self.root,

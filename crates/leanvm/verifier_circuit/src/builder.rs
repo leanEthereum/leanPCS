@@ -443,6 +443,11 @@ fn gate(a: Ext, b: Ext, c: Ext) -> Ext {
     })
 }
 
+/// One gate `m x + p` on the word `x`, with a fresh output even where the operators would fold it.
+pub fn lane_gate(m: Val, x: Word, p: Val) -> Word {
+    Word(gate(m.ext(), [x.0, ZERO, ZERO], p.ext())[0])
+}
+
 impl leanvm_statement::scalar::Scalar for Val {
     fn constant(value: leanvm_statement::field::E) -> Self {
         Self::constant(E::new(value.c0, value.c1, value.c2))

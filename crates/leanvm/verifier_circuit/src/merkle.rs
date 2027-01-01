@@ -3,7 +3,7 @@
 //! and gives the claim of their parent, a leaf entry gives a claim, and a root takes one. One shuffle states that the
 //! given claims are the taken claims.
 
-use crate::builder::{Val, Word, booleans, keccak_f, shuffle};
+use crate::builder::{Val, Word, booleans, keccak_f, lane_gate, shuffle};
 use crate::class::{OneHot, assert_eq_if, mux};
 use crate::transcript::{Digest, Transcript};
 use keccak256::{RATE, STATE_LANES};
@@ -15,38 +15,41 @@ use std::iter::repeat_n;
 /// The lanes of the rate.
 const LANES: usize = RATE / 8;
 
-/// The first four lanes of the state after each block of `input`, whose length is a multiple of the rate. One gate
-/// XORs up to three lanes into the rate.
-fn absorb(input: &[Word]) -> Vec<Digest> {
-    let (blocks, rest) = input.as_chunks::<LANES>();
-    assert!(rest.is_empty(), "whole blocks");
+/// The state after one block of `input`. The first block fills the rate, a later block is added to the state. One
+/// gate XORs up to three lanes into the rate.
+fn absorb_block(state: Option<[Word; STATE_LANES]>, input: &[Word; LANES]) -> [Word; STATE_LANES] {
     let zero = Word::constant(0);
-    let mut state: Option<[Word; STATE_LANES]> = None;
-    let mut digests = Vec::with_capacity(blocks.len());
-    for input in blocks {
-        let mut lanes = state.unwrap_or([zero; STATE_LANES]);
-        match state {
-            None => lanes[..LANES].copy_from_slice(input),
-            Some(state) => {
-                for start in (0..LANES)
-                    .step_by(3)
-                    .filter(|&start| input[start..].iter().take(3).any(|&w| w != zero))
-                {
-                    let three = |words: &[Word]| {
-                        Val::from_limbs([0, 1, 2].map(|i| words.get(start + i).copied().unwrap_or(zero)))
-                    };
-                    let sum = (three(&state[..LANES]) + three(input)).limbs();
-                    for (lane, word) in (start..LANES).zip(sum) {
-                        lanes[lane] = word;
-                    }
+    let mut lanes = state.unwrap_or([zero; STATE_LANES]);
+    match state {
+        None => lanes[..LANES].copy_from_slice(input),
+        Some(state) => {
+            for start in (0..LANES)
+                .step_by(3)
+                .filter(|&start| input[start..].iter().take(3).any(|&w| w != zero))
+            {
+                let three =
+                    |words: &[Word]| Val::from_limbs([0, 1, 2].map(|i| words.get(start + i).copied().unwrap_or(zero)));
+                let sum = (three(&state[..LANES]) + three(input)).limbs();
+                for (lane, word) in (start..LANES).zip(sum) {
+                    lanes[lane] = word;
                 }
             }
         }
-        let next = keccak_f(lanes);
-        digests.push(next[..4].try_into().expect("four digest lanes"));
-        state = Some(next);
     }
-    digests
+    keccak_f(lanes)
+}
+
+/// The first four lanes of the state after each block of `input`, whose length is a multiple of the rate.
+fn absorb(input: &[Word]) -> Vec<Digest> {
+    let (blocks, rest) = input.as_chunks::<LANES>();
+    assert!(rest.is_empty(), "whole blocks");
+    (blocks.iter())
+        .scan(None, |state, input| {
+            let next = absorb_block(*state, input);
+            *state = Some(next);
+            Some(next[..4].try_into().expect("four digest lanes"))
+        })
+        .collect()
 }
 
 /// The padding word at lane `j` of a message of `n` words: `0x01` right after the message and `0x80` in the last byte
@@ -64,25 +67,108 @@ fn hash(words: &[Word]) -> Digest {
     *absorb(&padded).last().expect("a block")
 }
 
-/// Computes Keccak-256 of the first `count` words, the words past `count` being zero. It absorbs the blocks of the
-/// longest message and selects the digest after the last block of the class's.
-fn hash_prefix(words: &[Word], count: &OneHot) -> Digest {
-    if count.low == count.high() {
-        return hash(&words[..count.low]);
+/// The structural values of one block of a selected hash: whether the message ends in it, the top pad bit of its last
+/// lane at that end, and that lane's pad when its first pad bit is in the same lane.
+struct Block {
+    stop: Val,
+    top: Val,
+    corner: Val,
+}
+
+/// The values that the hashes of one opening share: the one-hot of the row words, its mask and one block each.
+struct Plan<'a> {
+    o: &'a OneHot,
+    keep: Vec<Val>,
+    blocks: Vec<Block>,
+}
+
+/// The state and the two digest sums after the blocks before.
+type Acc = (Option<[Word; STATE_LANES]>, Val, Val);
+
+/// The entry of width `j`, zero outside the interval of the one-hot.
+fn flag(o: &OneHot, j: usize) -> Val {
+    (j.checked_sub(o.low).and_then(|i| o.entries.get(i))).map_or(Val::ZERO, |&entry| entry)
+}
+
+/// `[k <= n]` from the mask, one at `k = 0`.
+fn threshold(m: &[Val], k: usize) -> Val {
+    k.checked_sub(1)
+        .map_or(Val::ONE, |k| m.get(k).copied().unwrap_or(Val::ZERO))
+}
+
+fn plan_block(o: &OneHot, m: &[Val], i: usize) -> Block {
+    let stop = threshold(m, LANES * i) + threshold(m, LANES * (i + 1));
+    let top = stop * Val::from(E::new(1 << 63, 0, 0));
+    let corner = flag(o, LANES * i + LANES - 1) + top;
+    Block { stop, top, corner }
+}
+
+fn build_plan(o: &OneHot) -> Plan<'_> {
+    let keep = o.mask();
+    let blocks = (0..=o.high() / LANES).map(|i| plan_block(o, &keep, i)).collect();
+    Plan { o, keep, blocks }
+}
+
+impl Plan<'_> {
+    /// Lane `j` of block `i`: a raw word below `low`, the pad past `high`, else the masked word plus its pad.
+    fn input_at(&self, row: &[Word], b: &Block, i: usize, j: usize) -> Word {
+        let (o, k) = (self.o, LANES * i + j);
+        if k < o.low {
+            return row[k];
+        }
+        if o.high() <= k {
+            let q = if j == LANES - 1 { b.corner } else { flag(o, k) };
+            return q.limbs()[0];
+        }
+        let m = if k + 1 == o.high() {
+            flag(o, o.high())
+        } else {
+            self.keep[k]
+        };
+        let c = if j == LANES - 1 && k == o.low {
+            b.corner
+        } else {
+            flag(o, k)
+        };
+        lane_gate(m, row[k], c)
     }
-    let lengths = count.low..=count.high();
-    let padded: Vec<Word> = (0..LANES * (count.high() / LANES + 1))
-        .map(|j| {
-            let word = words.get(j).map_or(Val::ZERO, |&word| Val::from(word));
-            let pads: Vec<Val> = lengths.clone().map(|n| Val::from(E::new(pad(n, j), 0, 0))).collect();
-            (word + count.select(&pads)).limbs()[0]
-        })
-        .collect();
-    let digests = absorb(&padded);
-    from_fn(|lane| {
-        let candidates: Vec<Val> = lengths.clone().map(|n| Val::from(digests[n / LANES][lane])).collect();
-        count.select(&candidates).limbs()[0]
-    })
+
+    /// Adds the top pad bit to lane 16 of a block that the interval crosses there.
+    fn fix_end(&self, b: &Block, i: usize, mut v: [Word; LANES]) -> [Word; LANES] {
+        let end = LANES * i + LANES - 1;
+        if self.o.low < end && end < self.o.high() {
+            v[LANES - 1] = lane_gate(Val::ONE, v[LANES - 1], b.top);
+        }
+        v
+    }
+
+    fn round(&self, row: &[Word], (state, lo, hi): Acc, (i, b): (usize, &Block)) -> Acc {
+        let input = from_fn(|j| self.input_at(row, b, i, j));
+        let s = absorb_block(state, &self.fix_end(b, i, input));
+        let lo = lo + b.stop * Val::from_limbs([s[0], s[1], s[2]]);
+        let hi = hi + b.stop * Val::from(s[3]);
+        (Some(s), lo, hi)
+    }
+
+    /// Computes Keccak-256 of the first `n` words of `row`, `n` the value of the plan's one-hot. It absorbs the blocks
+    /// of the longest message and adds the state after the last block of the class's to the digest sums.
+    fn hash_selected(&self, row: &[Word]) -> Digest {
+        let start = (None, Val::ZERO, Val::ZERO);
+        let (_, lo, hi) = (self.blocks.iter().enumerate()).fold(start, |acc, x| self.round(row, acc, x));
+        let [d0, d1, d2] = lo.limbs();
+        [d0, d1, d2, hi.limbs()[0]]
+    }
+}
+
+/// The plan of an opening. A one-hot of one width takes the ordinary hash and no plan. The recorded hint does not
+/// choose the branch.
+fn prepare(o: &OneHot) -> Option<Plan<'_>> {
+    (o.low != o.high()).then(|| build_plan(o))
+}
+
+/// Computes Keccak-256 of the first words of `row`, as many as the one-hot of the plan gives.
+fn hash_prefix(plan: Option<&Plan>, row: &[Word]) -> Digest {
+    plan.map_or_else(|| hash(row), |plan| plan.hash_selected(row))
 }
 
 /// Each level consumes one sibling for a parent with only one queried child. Where the transcript does not read, each
@@ -410,15 +496,11 @@ pub struct Entry {
     pub path: MerklePath,
 }
 
-/// The lanes of the leaf of `path`, as many as the longest row. A lane past the class's row is zero.
+/// The lanes of the leaf of `path`, as many as the longest row. Each is a free word, and a lane past the path is zero in
+/// the hints.
 fn leaf(path: &MerklePath, row_words: &OneHot) -> Vec<Word> {
-    let kept = row_words.mask();
     (0..row_words.high())
-        .map(|j| {
-            let word = Word::free(path.leaf.get(j).map_or(0, |word| word.0));
-            assert_eq_if(Val::ONE + kept[j], Val::from(word), Val::ZERO);
-            word
-        })
+        .map(|j| Word::free(path.leaf.get(j).map_or(0, |word| word.0)))
         .collect()
 }
 
@@ -461,6 +543,7 @@ pub fn opening(
         .collect();
     let leaf_level = tree.active * height.select(&levels);
     let repeats = booleans(&entries.iter().skip(1).map(|entry| entry.repeat).collect::<Vec<_>>());
+    let hash_plan = prepare(row_words);
     let mut before = (Val::ZERO, Val::ZERO);
     let mut rows = Vec::with_capacity(entries.len());
     for (k, entry) in entries.iter().enumerate() {
@@ -470,7 +553,7 @@ pub fn opening(
         assert_eq_if(repeat, index, before.0);
         let value = mux(repeat, before.1, fold(&row));
         pool.give(Claim {
-            digest: hash_prefix(&row, row_words),
+            digest: hash_prefix(hash_plan.as_ref(), &row),
             index,
             level: (Val::ONE + repeat) * leaf_level,
         });
