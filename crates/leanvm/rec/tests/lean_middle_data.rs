@@ -3,7 +3,7 @@
 //!
 //! `class` writes the guest's class for the Lean runners of the verifier circuit and of M's setup: the stacked bytecode (`code`) and the class (`shape`).
 //!
-//! `middle_data` proves the guest once in D8t's rows (`support::middle_pass`). It writes M's recording as text (`middle.graph`), π2's circuit of it in D8t's rows of 8 and S32's rows of 32 (`middle_d8t.circuit`, `middle_s32.circuit`, as `support::circuit_text` prints them), one honest run (`middle.run`, with the public input, M's stream and the encodings of M's three claims) and M's layout, shape, circuit digest and IV as the Lean module `LeanPCS.Spec.Inner.Data.<Guest>` (`<Guest>.lean`, for example `Xmss8.lean`).
+//! `middle_data` proves the guest once in D8t's rows (`support::middle_pass`). It writes M's recording as text (`middle.graph`), π2's circuit of it in D8t's rows of 8 and S32's rows of 32 (`middle_d8t.circuit`, `middle_s32.circuit`, as `support::circuit_text` prints them), one honest run (`middle.run`, with the public input, M's stream and the encodings of M's three claims) and M's layout, shape, circuit digest and IV as the Lean module `LeanPCS.Spec.Inner.Data.<Program>` (`<Program>.lean`, `support::module_name`, for example `Xmss.lean`), which is the same for each guest of the program.
 //!
 //! `LEAN_MIDDLE_OUT=dir LEANVM_GUEST=<prepared guest> cargo test --release -p leanvm_rec --test lean_middle_data -- --ignored --nocapture`
 
@@ -24,7 +24,7 @@ use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::Node;
 use leanvm_statement::transcript::chain_seed;
 use leanvm_verifier::keccak_hash;
-use support::{circuit_text, deep, hex, middle_pass, word_hex};
+use support::{circuit_text, deep, hex, middle_pass, module_name, word_hex};
 
 #[global_allocator]
 static ALLOCATOR: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
@@ -215,7 +215,7 @@ fn records(r: &Records) -> Term {
 
 fn layout(l: &Layout) -> Term {
     Term::Struct(vec![
-        ("packs", Term::Atom(format!("⟨{}⟩", l.packs.log))),
+        ("packs", Term::Atom(format!("⟨{}, {}⟩", l.packs.log, l.packs.overflow))),
         ("gateVars", nat(l.gate_vars)),
         ("operands", Term::List(l.operands.iter().map(|o| columns(o)).collect())),
         ("pack", columns(&l.pack)),
@@ -237,9 +237,9 @@ fn layout(l: &Layout) -> Term {
 }
 
 /// M's layout, shape, circuit digest and IV as the Lean module `LeanPCS.Spec.Inner.Data`.
-fn data_lean(guest: &str, name: &str, l: &Layout, shape: &[u8], digest: &[u8], iv: &[u8]) -> String {
+fn data_lean(name: &str, l: &Layout, shape: &[u8], digest: &[u8], iv: &[u8]) -> String {
     format!(
-        "-- Written by `crates/leanvm/rec/tests/lean_middle_data.rs` (`LEAN_MIDDLE_OUT`) on the guest `{guest}`.
+        "-- Written by `crates/leanvm/rec/tests/lean_middle_data.rs` (`LEAN_MIDDLE_OUT`) on any guest of the program.
 module
 
 public import LeanPCS.Spec.Middle.Layout
@@ -250,7 +250,7 @@ namespace LeanPCS.Spec.Inner.Data.{name}
 
 open Spec.Field Spec.Middle
 
-/-- M's layout at the guest's shape class (`MiddleSetup::layout`). -/
+/-- M's layout at the range of the capacity (`MiddleSetup::layout`). -/
 def layout : Layout := {}
 
 /-- The bytes of the range of height classes (`Range::bytes`). -/
@@ -309,11 +309,10 @@ fn emit() {
     let iv = chain_seed(&[b"leanVM-middle-iv", &middle.layout.fixed, &range, &digest]);
     assert_eq!(iv, middle.iv, "M's IV of F's root, the range and the circuit's digest");
     let file = std::env::var_os("LEANVM_GUEST").expect("LEANVM_GUEST: a prepared guest");
-    let guest = Path::new(&file).file_stem().expect("a file").to_string_lossy();
-    let name = guest[..1].to_uppercase() + &guest[1..];
+    let name = module_name(Path::new(&file));
     write(
         &format!("{name}.lean"),
-        data_lean(&guest, &name, &middle.layout, &range, &digest, &middle.iv),
+        data_lean(&name, &middle.layout, &range, &digest, &middle.iv),
     );
     println!(
         "{} nodes, {} calls, stream_len {}",

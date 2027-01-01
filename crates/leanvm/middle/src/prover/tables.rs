@@ -3,7 +3,7 @@
 //! the public ports.
 
 use crate::circuit::Cell;
-use crate::setup::{C1, Column, INPUT_PORTS, RAW_SLOT, Setup, stack_words, to_basis, words_mut};
+use crate::setup::{C1, Column, INPUT_PORTS, Setup, stack_words, to_basis, words_mut};
 use leanvm_statement::field::E;
 use packed_chi::LANES;
 use packed_chi::prover::witness;
@@ -14,7 +14,8 @@ use std::array::from_fn;
 use std::collections::HashMap;
 
 pub struct Tables {
-    /// The packed state and raw lanes occupy the first slots of `C1`. The other columns start at zero.
+    /// The packed state of each table and the raw lanes occupy the first words of `C1`. The other columns start at
+    /// zero.
     pub words: Words,
     /// The lane values in the copy argument.
     pub lanes: Vec<Vec<F64>>,
@@ -45,7 +46,7 @@ impl Tables {
             .map(|call| call.input.map(|c| witness[c as usize]))
             .collect();
         let mut words = stack_words(setup.ends[C1], setup.memory);
-        let (columns, raw) = words_mut(&mut words).split_at_mut(RAW_SLOT << layout.packs.row_vars());
+        let (columns, raw) = words_mut(&mut words).split_at_mut(layout.packs.b_words());
         witness::write(layout.packs, &inputs, columns, raw);
         let lanes = layout
             .raw

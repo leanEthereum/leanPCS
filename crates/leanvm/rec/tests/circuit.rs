@@ -322,7 +322,7 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     s.positions_used
 }
 
-/// M of the prepared guest, D8t: `2^23` positions at 89.3% with M's three claims hashed (each
+/// M of the prepared guest, D8t: `2^23` positions at 91.0% with M's three claims hashed (each
 /// `h40("leanPCS-claim", c)`).
 #[test]
 #[ignore = "needs LEANVM_GUEST"]

@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The release of π2 on M for the Lean runner `pi2-release-check` (`formal/tools`), for the prepared guest at `LEANVM_GUEST`. In D8t's rows of 8 and S32's rows of 32 it sets the pipeline up and writes π2's setup commitment (the root of `σ`) and its contract's graph (`contract::record_verifier`, its claims `contract::calls`) as the Lean module `LeanPCS.Spec.Inner.Release.<Guest>` (`<Guest>.lean`, the guest's file name with a capital first letter), the nodes as `LeanPCS.Spec.Evm.Node`s with absolute calldata offsets.
+//! The release of π2 on M for the Lean runner `pi2-release-check` (`formal/tools`), for the prepared guest at `LEANVM_GUEST`. In D8t's rows of 8 and S32's rows of 32 it sets the pipeline up and writes π2's setup commitment (the root of `σ`) and its contract's graph (`contract::record_verifier`, its claims `contract::calls`) as the Lean module `LeanPCS.Spec.Inner.Release.<Program>` (`<Program>.lean`, `support::module_name`), which is the same for each guest of the program, the nodes as `LeanPCS.Spec.Evm.Node`s with absolute calldata offsets.
 //!
 //! For the runners `evm-graph-diff` and `pi2-differential` (`formal/Proofs/all`) it also proves the guest in each fold and writes `d8t.evm` and `s32.evm`: the contract graph and the contract's return on revm for the input of the real proof and for changed inputs.
 //!
@@ -21,7 +21,7 @@ use leanvm_rec::pipeline::{CAPACITY, Guest, Options, Pipeline};
 use leanvm_statement::evm::codegen::{Claim, Word};
 use leanvm_statement::evm::machine::VERIFIER;
 use leanvm_statement::evm::record::Node;
-use support::{deep, hex, word_hex};
+use support::{deep, hex, module_name, word_hex};
 
 #[global_allocator]
 static ALLOCATOR: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
@@ -232,13 +232,7 @@ fn release_data() {
         parallel::init();
         let file = std::env::var_os("LEANVM_GUEST").expect("LEANVM_GUEST: a prepared guest");
         let guest = Guest::load(Path::new(&file)).expect("a prepared guest");
-        let stem = Path::new(&file)
-            .file_stem()
-            .expect("a file")
-            .to_string_lossy()
-            .into_owned();
-        let mut module = stem.clone();
-        module[..1].make_ascii_uppercase();
+        let module = module_name(Path::new(&file));
         let dir = std::env::var_os("LEAN_RELEASE_OUT").expect("LEAN_RELEASE_OUT: the output directory");
         let dir = Path::new(&dir);
         std::fs::create_dir_all(dir).expect("the output directory");
@@ -253,7 +247,7 @@ fn release_data() {
             .collect::<Vec<_>>()
             .join(", ");
         let lean = format!(
-            "-- Written by `crates/leanvm/rec/tests/lean_release_data.rs` (`LEAN_RELEASE_OUT`) on the guest `{stem}`.
+            "-- Written by `crates/leanvm/rec/tests/lean_release_data.rs` (`LEAN_RELEASE_OUT`) on any guest of the program.
 module
 
 public import LeanPCS.Spec.Evm.Graph

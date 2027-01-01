@@ -181,9 +181,9 @@ impl<'a> ReadSum<'a> {
         Quadratic::new(weights, values)
     }
 
-    /// The slots of each stack after the row rounds.
-    pub fn slots(self) -> Quadratic {
+    /// Each stack's words at the row point so far, on the variables left.
+    pub fn slots(&mut self) -> &mut Quadratic {
         assert!(self.raw.is_none(), "the tiles folded");
-        self.product
+        &mut self.product
     }
 }

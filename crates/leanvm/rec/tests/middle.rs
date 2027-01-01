@@ -180,8 +180,8 @@ fn run(pipeline: &Pipeline, guest: &Guest, fold: verifier::Fold, threads: usize,
     let gas = contract::transaction_of(&frame, execution);
 
     // M's stream, π2's Keccak-f and the frame are the deployment's. The gas also counts the public input bytes.
-    assert_eq!(pass.middle.stream.len(), 2984);
-    assert_eq!(outer.permutations, 56);
+    assert_eq!(pass.middle.stream.len(), 3056);
+    assert_eq!(outer.permutations, 57);
     let frame_and_gas = match fold {
         verifier::Fold::Values => (522, 38_408),
         verifier::Fold::Block => (786, 58_892),

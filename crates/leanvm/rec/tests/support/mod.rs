@@ -31,6 +31,14 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// The Lean module of the deployment of the guest's program: the guest's file name without its trailing digits (the
+/// count of signatures) and with a capital first letter, for example `Xmss` for `xmss8.guest`.
+pub fn module_name(guest: &Path) -> String {
+    let stem = guest.file_stem().expect("a file").to_string_lossy();
+    let program = stem.trim_end_matches(|c: char| c.is_ascii_digit());
+    program[..1].to_uppercase() + &program[1..]
+}
+
 /// A 32-byte word in hex without its leading zeros (`0` for zero).
 pub fn word_hex(bytes: &[u8; 32]) -> String {
     let h = hex(bytes);

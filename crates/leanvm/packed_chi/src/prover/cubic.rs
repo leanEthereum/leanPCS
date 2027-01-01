@@ -9,13 +9,14 @@
 
 use crate::prover::load;
 use crate::prover::weights::Weights;
-use crate::{PACK_ROWS, Packs, USED_ROWS, dual};
+use crate::{PACK_ROWS, Table, USED_ROWS, dual};
 use gf2_linear::Linear;
 use leanvm_statement::field::{E, ONE, ZERO};
 use leanvm_statement::multilinear::eq_kernel;
 use leanvm_statement::scalar::powers;
 use primitives::field::{F64, F64x8, F192, F192x8, Prod8};
 use std::array::from_fn;
+use std::iter::successors;
 
 /// Maximum number of rounds that read the committed words. Four such rounds leave `2^(row_vars - 4)` rows.
 const STREAMED: usize = 4;
@@ -29,7 +30,7 @@ struct Row {
 }
 
 pub struct Cubic<'a> {
-    packs: Packs,
+    table: Table,
     words: &'a [F64],
     weights: &'a Weights,
     /// The coefficients of `M`, times `Π_i (1 + r_i (1 + φ^k(u)^(2^i)))` for the rounds so far.
@@ -42,35 +43,38 @@ pub struct Cubic<'a> {
     /// Each used row `q` has a tile for the remaining packs. Its first `live` rows hold the fold.
     tiles: Vec<[Row; 8]>,
     live: usize,
-    /// One row remains for each pack row `q` after the pack folds.
-    table: Vec<Row>,
+    /// One row remains for each pack row `q` of each page after the pack folds.
+    rows: Vec<Row>,
     /// The next round's message, made with the fold.
     next: Option<[E; 3]>,
 }
 
 impl<'a> Cubic<'a> {
-    pub fn new(packs: Packs, words: &'a [F64], weights: &'a Weights, u: E, factors: &[E]) -> Self {
+    /// The rounds of `table`, its pack `p` weighed by `u^(first + p)`.
+    pub fn new(table: Table, words: &'a [F64], weights: &'a Weights, u: E, factors: &[E]) -> Self {
+        let offset = u.pow(table.first as u64);
         Self {
-            packs,
+            table,
             words,
             weights,
             map: factors
                 .iter()
                 .zip(dual().decode)
-                .map(|(&f, m)| F192::from(f * m))
+                .zip(successors(Some(offset), |c| Some(c.square())))
+                .map(|((&f, m), c)| F192::from(f * m * c))
                 .collect(),
             u,
-            linear: powers(u, packs.count()),
+            linear: powers(u, table.count()).into_iter().map(|x| offset * x).collect(),
             point: Vec::new(),
             tiles: Vec::new(),
             live: 0,
-            table: Vec::new(),
+            rows: Vec::new(),
             next: None,
         }
     }
 
     fn streamed(&self) -> usize {
-        STREAMED.min(self.packs.log - 3)
+        STREAMED.min(self.table.page_log - 3)
     }
 
     /// The round's `c_0, c_2, c_3`.
@@ -82,7 +86,7 @@ impl<'a> Cubic<'a> {
             return self.read_message();
         }
         self.tiles = self.read_tiles();
-        self.live = self.packs.count() >> self.point.len();
+        self.live = self.table.count() >> self.point.len();
         let rows = self.tiles.as_flattened();
         parallel::map_reduce(
             USED_ROWS,
@@ -95,11 +99,11 @@ impl<'a> Cubic<'a> {
     /// Binding the variable to `r` folds the tiles or table and computes the next message from the resulting rows.
     pub fn bind(&mut self, r: E) {
         self.point.push(r);
-        if !self.table.is_empty() {
-            self.next = Some(fold_rows(&mut self.table, r));
-            self.table.truncate(self.table.len() / 2);
+        if !self.rows.is_empty() {
+            self.next = Some(fold_rows(&mut self.rows, r));
+            self.rows.truncate(self.rows.len() / 2);
         } else if !self.tiles.is_empty() {
-            let (stride, live) = (self.packs.count() >> self.streamed(), self.live);
+            let (stride, live) = (self.table.count() >> self.streamed(), self.live);
             let rows = self.tiles.as_flattened_mut();
             let fold = |_: &mut (), sum: &mut [E; 3], _, [tile]: [&mut [Row]; 1]| {
                 *sum = add(*sum, fold_rows(&mut tile[..live], r))
@@ -113,18 +117,22 @@ impl<'a> Cubic<'a> {
                 add,
             ));
             self.live /= 2;
-            if self.live == 1 {
+            let pages = self.table.count() >> self.table.page_log;
+            if self.live == pages {
                 let zero = Row {
                     b: [ZERO; 5],
                     h: [ZERO; 5],
                     l: [ZERO; 5],
                 };
-                let rows = self.tiles.as_flattened();
-                self.table = (0..PACK_ROWS)
-                    .map(|q| if q < USED_ROWS { rows[q * stride] } else { zero })
+                let tiles = self.tiles.as_flattened();
+                self.rows = (0..pages * PACK_ROWS)
+                    .map(|i| {
+                        let (page, q) = (i / PACK_ROWS, i % PACK_ROWS);
+                        if q < USED_ROWS { tiles[q * stride + page] } else { zero }
+                    })
                     .collect();
                 self.tiles = Vec::new();
-                self.next = Some(pairs(&self.table));
+                self.next = Some(pairs(&self.rows));
             }
         } else {
             let mut conjugate = self.u;
@@ -139,14 +147,14 @@ impl<'a> Cubic<'a> {
 
     /// `B(x)` at the point, after every round.
     pub fn values(&self) -> [E; 5] {
-        assert_eq!(self.table.len(), 1, "every round bound");
-        self.table[0].b
+        assert_eq!(self.rows.len(), 1, "every round bound");
+        self.rows[0].b
     }
 
     /// A pack round that reads the words uses the left packs' powers of `u`, the fold of `L`, the map `M` and the
     /// point's projection weights.
     fn state(&self) -> (Vec<F192>, Vec<F192>, Linear<1>, Vec<F192>) {
-        let left = self.packs.count() >> self.point.len();
+        let left = self.table.count() >> self.point.len();
         let wide = |v: Vec<E>| v.into_iter().map(F192::from).collect::<Vec<_>>();
         (
             wide(powers(self.u, left)),
@@ -164,7 +172,6 @@ impl<'a> Cubic<'a> {
             USED_ROWS,
             || ([Prod8::ZERO; 3], [ZERO; 2]),
             |(cubic, square), q| {
-                let run = |x: usize| self.run(x, q);
                 let mut sums = Sums::default();
                 for at in (0..left).step_by(16) {
                     let h = from_fn(|x| {
@@ -175,7 +182,7 @@ impl<'a> Cubic<'a> {
                     });
                     let l = F192x8::even_odd(load(&linear[at..]), load(&linear[at + 8..]));
                     let pairs: [_; 5] =
-                        from_fn(|x| F192x8::even_odd(project(run(x), &eq, at), project(run(x), &eq, at + 8)));
+                        from_fn(|x| F192x8::even_odd(self.project(x, q, &eq, at), self.project(x, q, &eq, at + 8)));
                     sums.add(pairs.map(|p| p.0), pairs.map(|p| p.1), &h, l);
                 }
                 for i in 0..3 {
@@ -204,7 +211,7 @@ impl<'a> Cubic<'a> {
         let eights = up.len() / 8;
         parallel::map_collect(USED_ROWS * eights, |task| {
             let (q, at) = (task / eights, 8 * (task % eights));
-            let b: [[F192; 8]; 5] = from_fn(|x| project(self.run(x, q), &eq, at).to_array());
+            let b: [[F192; 8]; 5] = from_fn(|x| self.project(x, q, &eq, at).to_array());
             let h: [[F192; 8]; 5] = from_fn(|x| map_at(&map, &up[at..], self.weights.product[q][x]).to_array());
             from_fn(|i| Row {
                 b: from_fn(|x| E::from(b[x][i])),
@@ -214,10 +221,17 @@ impl<'a> Cubic<'a> {
         })
     }
 
-    /// Column `x`'s words on row `q` of every pack.
-    fn run(&self, x: usize, q: usize) -> &[F64] {
-        let start = (x << self.packs.row_vars()) + (q << self.packs.log);
-        &self.words[start..start + self.packs.count()]
+    /// The projection of column `x` on row `q` at the eight left packs from `at`, which one page holds.
+    fn project(&self, x: usize, q: usize, eq: &[F192], at: usize) -> F192x8 {
+        let table = self.table;
+        let page_left = table.page_log - eq.len().trailing_zeros() as usize;
+        let page = at >> page_left;
+        let start = table.column(x) + table.word(page << table.page_log, q);
+        project(
+            &self.words[start..][..1 << table.page_log],
+            eq,
+            at - (page << page_left),
+        )
     }
 }
 

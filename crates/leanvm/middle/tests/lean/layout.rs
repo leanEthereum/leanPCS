@@ -30,7 +30,7 @@ pub fn layout_words(l: &Layout) -> Vec<u64> {
     };
     let r = &l.records;
     [
-        vec![l.packs.log as u64, l.gate_vars as u64],
+        vec![l.packs.log as u64, l.packs.overflow as u64, l.gate_vars as u64],
         list(&l.operands, |o| columns(o)),
         columns(&l.pack),
         columns(&l.masks),

@@ -9,12 +9,12 @@ use layout::layout_words;
 use leanvm_middle::circuit::{Cell, Circuit, Ext, Gate, Permutation, Shuffle};
 use leanvm_middle::prover::tables::Tables;
 use leanvm_middle::prover::{Memory, prove as prove_tables};
-use leanvm_middle::setup::{INPUT_PORTS, RAW_SLOT, Setup, serialized, words_mut};
+use leanvm_middle::setup::{INPUT_PORTS, Setup, serialized, words_mut};
 use leanvm_middle::verifier::{Proof, accepts, claims};
 use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
 use leanvm_statement::multilinear::{dot, eq_kernel};
-use packed_chi::LANES;
+use packed_chi::{LANES, PACK};
 use primitives::field::F64;
 use primitives::hash::keccak_f;
 use rand::{RngCore, SeedableRng, rngs::StdRng};
@@ -225,8 +225,9 @@ fn honest_proofs_verify_and_false_tables_are_rejected() {
 
     let half = setup.records.len() / 2;
     let packs = setup.layout.packs;
-    let packed_word = (1 << packs.row_vars()) + packs.row(9, 4, 3, 21);
-    let output_lane = (RAW_SLOT << packs.row_vars()) + (LANES + 3) * packs.calls() + 1;
+    let table = packs.tables()[0];
+    let packed_word = table.column(1) + table.row(9, 4, 3, 21);
+    let output_lane = packs.b_words() + (LANES + 3) * packs.calls() + 1;
     let pack_row = setup.packed.iter().position(|&t| t == sample.d3).expect("d3 is packed");
     let cases: Vec<(&str, Change)> = vec![
         (
@@ -380,11 +381,21 @@ fn setup_rejects_a_constant_block_taller_than_the_digits() {
 #[test]
 #[ignore = "needs LEAN_SETUP_OUT"]
 fn lean_setup_vector() {
-    let sample = sample();
+    write_setup_vector(&sample(), "LEAN_SETUP_OUT");
+}
+
+/// The same files for the two-table sample.
+#[test]
+#[ignore = "needs LEAN_SETUP_TWO_TABLES_OUT"]
+fn lean_setup_vector_of_two_tables() {
+    write_setup_vector(&two_tables(), "LEAN_SETUP_TWO_TABLES_OUT");
+}
+
+fn write_setup_vector(sample: &Sample, variable: &str) {
     let shape = b"a shape";
     let setup = Setup::new(&sample.circuit, &sample.bytecode, shape, Memory::Low);
     let words = |ws: &[u64]| ws.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<_>>();
-    let dir = env::var_os("LEAN_SETUP_OUT").expect("LEAN_SETUP_OUT: the output directory");
+    let dir = env::var_os(variable).unwrap_or_else(|| panic!("{variable}: the output directory"));
     fs::create_dir_all(&dir).expect("the output directory");
     for (file, bytes) in [
         ("circuit", serialized(&sample.circuit)),
@@ -402,12 +413,22 @@ fn lean_setup_vector() {
 #[test]
 #[ignore = "needs LEAN_PROVER_OUT"]
 fn lean_prover_vector() {
-    let sample = sample();
+    write_prover_vector(&sample(), "LEAN_PROVER_OUT");
+}
+
+/// The same files for the two-table sample.
+#[test]
+#[ignore = "needs LEAN_PROVER_TWO_TABLES_OUT"]
+fn lean_prover_vector_of_two_tables() {
+    write_prover_vector(&two_tables(), "LEAN_PROVER_TWO_TABLES_OUT");
+}
+
+fn write_prover_vector(sample: &Sample, variable: &str) {
     let shape = b"a shape";
     let setup = Setup::new(&sample.circuit, &sample.bytecode, shape, Memory::Low);
     let (proof, _) = prove(&setup, Tables::new(&setup, &sample.witness));
     let words = |ws: &[u64]| ws.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<_>>();
-    let dir = env::var_os("LEAN_PROVER_OUT").expect("LEAN_PROVER_OUT: the output directory");
+    let dir = env::var_os(variable).unwrap_or_else(|| panic!("{variable}: the output directory"));
     fs::create_dir_all(&dir).expect("the output directory");
     let [first, second, fixed] = proof.openings;
     for (file, bytes) in [
@@ -421,5 +442,69 @@ fn lean_prover_vector() {
         ("opening2", fixed),
     ] {
         fs::write(Path::new(&dir).join(file), bytes).expect("the vector");
+    }
+}
+
+/// The sample with a chain of Keccak-f calls up to `2^10 + 1` calls, the smallest circuit with an overflow table.
+fn two_tables() -> Sample {
+    let sample = sample();
+    let mut b = Build {
+        circuit: sample.circuit,
+        witness: sample.witness,
+        zero: 0,
+        rng: StdRng::seed_from_u64(8),
+    };
+    let mut state = b.circuit.permutations[2].output;
+    while b.circuit.permutations.len() <= 1 << 10 {
+        state = b.keccak(state);
+    }
+    Sample {
+        circuit: b.circuit,
+        witness: b.witness,
+        ..sample
+    }
+}
+
+#[test]
+fn two_tables_prove_in_each_profile_and_reject_a_wrong_row_of_each_table() {
+    let sample = two_tables();
+    let setup = Setup::new(&sample.circuit, &sample.bytecode, b"a shape", Memory::Low);
+    let packs = setup.layout.packs;
+    let [main, overflow] = packs.tables()[..] else {
+        panic!("two tables")
+    };
+    let (proof, input) = prove(&setup, Tables::new(&setup, &sample.witness));
+    assert!(accepts(&setup.layout, &setup.iv, &input, &proof));
+    for memory in [Memory::Fast, Memory::Files] {
+        let other = Setup::new(&sample.circuit, &sample.bytecode, b"a shape", memory);
+        let (other_proof, _) = prove(&other, Tables::new(&other, &sample.witness));
+        assert_eq!(
+            (other_proof.stream, other_proof.openings),
+            (proof.stream.clone(), proof.openings.clone())
+        );
+    }
+    let cases = [
+        (
+            "a word of the last page of the main table",
+            main.column(2) + main.row(50, 7, 1, 30),
+        ),
+        (
+            "a word of the overflow table",
+            overflow.column(4) + overflow.row(0, 3, 4, 5),
+        ),
+        (
+            "an input lane of the last call, in the overflow table",
+            packs.b_words() + 6 * packs.calls() + PACK * overflow.first,
+        ),
+        (
+            "an input lane past the tables",
+            packs.b_words() + 6 * packs.calls() + packs.table_calls(),
+        ),
+    ];
+    for (name, at) in cases {
+        let mut tables = Tables::new(&setup, &sample.witness);
+        words_mut(&mut tables.words)[at].0 ^= 1;
+        let (proof, input) = prove(&setup, tables);
+        assert!(!accepts(&setup.layout, &setup.iv, &input, &proof), "{name}");
     }
 }

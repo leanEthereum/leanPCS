@@ -4,7 +4,7 @@
 use crate::prover::load;
 use crate::prover::weights::Weights;
 use crate::prover::witness::transpose8;
-use crate::{LANES, PACK, Packs, USED_ROWS, dual, psi};
+use crate::{LANES, PACK, Packs, Table, USED_ROWS, dual, psi};
 use leanvm_statement::field::{E, K, ONE, ZERO};
 use leanvm_statement::scalar::powers;
 use leanvm_verifier::keccak::RMFE_EMBED;
@@ -28,25 +28,30 @@ pub struct BitSums {
 }
 
 impl BitSums {
-    /// Each row and column contributes eight pairs of packs at a time. The products' transposed bits index tables of
-    /// sums of eight powers of `u²`.
-    pub fn new(packs: Packs, words: &[F64], weights: &Weights, u: E) -> Self {
-        let pairs = packs.count() / 2;
-        let squares: Vec<F192> = powers(u.square(), pairs).into_iter().map(F192::from).collect();
-        let tables: Vec<[Wide; 256]> = squares
+    /// Each row and column of `table` contributes eight pairs of packs at a time. The products' transposed bits index
+    /// tables of sums of eight powers of `u²`, from the power `u^first` of the table's first pack.
+    pub fn new(table: Table, words: &[F64], weights: &Weights, u: E) -> Self {
+        let pairs = table.count() / 2;
+        let offset = u.pow(table.first as u64);
+        let squares: Vec<F192> = powers(u.square(), pairs)
+            .into_iter()
+            .map(|x| F192::from(offset * x))
+            .collect();
+        let power_sums: Vec<[Wide; 256]> = squares
             .as_chunks::<8>()
             .0
             .iter()
             .map(|powers| {
-                let mut table = [[0; 4]; 256];
+                let mut sums = [[0; 4]; 256];
                 for mask in 1..256usize {
                     let power = powers[mask.trailing_zeros() as usize];
-                    table[mask] = xor(table[mask & (mask - 1)], [power.c0, power.c1, power.c2, 0]);
+                    sums[mask] = xor(sums[mask & (mask - 1)], [power.c0, power.c1, power.c2, 0]);
                 }
-                table
+                sums
             })
             .collect();
-        let run = |x: usize, q: usize| &words[((x % 5) << packs.row_vars()) + (q << packs.log)..][..packs.count()];
+        let chunk_words =
+            |x: usize, q: usize, chunk: usize| &words[table.column(x) + table.word(16 * chunk, q)..][..16];
         let zero = || Self {
             even: [ZERO; PRODUCT_BITS],
             odd: [ZERO; PRODUCT_BITS],
@@ -57,11 +62,10 @@ impl BitSums {
             USED_ROWS,
             zero,
             |total, q| {
-                let columns: [&[F64]; 5] = from_fn(|x| run(x, q));
                 let mut bits = [[[[0; 4]; PRODUCT_BITS]; 3]; 5];
                 let mut linear = [[Prod8::ZERO; 2]; 5];
-                for (chunk, table) in tables.iter().enumerate() {
-                    let words: [&[F64]; 5] = columns.map(|c| &c[16 * chunk..16 * chunk + 16]);
+                for (chunk, sums) in power_sums.iter().enumerate() {
+                    let words: [&[F64]; 5] = from_fn(|x| chunk_words(x, q, chunk));
                     let power = F192x8::from_array(squares[8 * chunk..][..8].try_into().expect("eight powers"));
                     for x in 0..5 {
                         let (a, b, own) = (words[(x + 1) % 5], words[(x + 2) % 5], words[x]);
@@ -75,7 +79,7 @@ impl BitSums {
                                 let rows =
                                     (0..8).fold(0, |rows, i| rows | (products[i] >> (8 * byte) & 0xff) << (8 * i));
                                 for (z, mask) in transpose8(rows).to_le_bytes().into_iter().enumerate() {
-                                    bits[8 * byte + z] = xor(bits[8 * byte + z], table[mask as usize]);
+                                    bits[8 * byte + z] = xor(bits[8 * byte + z], sums[mask as usize]);
                                 }
                             }
                         }

@@ -11,7 +11,7 @@ use crate::bus::{Bus, Draws, PAIRS, bus};
 use crate::prover::linear::{LOW, ReadSum, pieces};
 use crate::prover::quadratic::Quadratic;
 use crate::prover::tables::Tables;
-use crate::setup::{C1, C2, F, INPUT_PORTS, Layout, RAW_SLOT, Setup, Stack, stack_words, to_cosets, words_mut};
+use crate::setup::{C1, C2, F, INPUT_PORTS, Layout, Setup, Stack, stack_words, to_cosets, words_mut};
 use crate::verifier::{Claim, FOLDS, Proof, seed};
 use leanvm_statement::field::{E, ONE, ZERO};
 use leanvm_statement::multilinear::extend;
@@ -138,14 +138,17 @@ fn sumcheck(
     }
     clock.lap("bus");
     let weights = Weights::new(v);
-    let sums = BitSums::new(packs, stacks[C1], &weights, u);
-    let raw_lanes = &stacks[C1][RAW_SLOT << rows..];
-    let mut terms: Vec<E> = sums
-        .terms(u)
+    let tables = packs.tables();
+    let sums: Vec<BitSums> = tables
         .iter()
-        .zip(raw_terms(packs, raw_lanes, &weights, u))
-        .map(|(&a, b)| a + b)
+        .map(|&t| BitSums::new(t, stacks[C1], &weights, u))
         .collect();
+    let raw_start = packs.b_words();
+    let raw_lanes = &stacks[C1][raw_start..];
+    let mut terms = raw_terms(packs, raw_lanes, &weights, u).to_vec();
+    for table_terms in sums.iter().map(|s| s.terms(u)) {
+        terms.iter_mut().zip(table_terms).for_each(|(t, x)| *t += x);
+    }
     clock.lap("bit sums");
     let (rb, factors) = fold_rounds(&mut pairs, &mut terms, writer);
     pairs.weights.iter().for_each(|&a| writer.send(a));
@@ -155,8 +158,10 @@ fn sumcheck(
     let coefficients: Vec<E> = (0..bus.reads.len())
         .map(|read| form.terms.get(&read).copied().unwrap_or(ZERO))
         .collect();
-    let mut cubic = Cubic::new(packs, stacks[C1], &weights, u, &factors);
-    let raw_start = RAW_SLOT << rows;
+    let mut cubics: Vec<Cubic> = tables
+        .iter()
+        .map(|&t| Cubic::new(t, stacks[C1], &weights, u, &factors))
+        .collect();
     let raw_words = stacks[C1][raw_start..][..64 * packs.calls()]
         .iter()
         .map(|w| E::new(w.0, 0, 0))
@@ -166,17 +171,46 @@ fn sumcheck(
     let mut linear = ReadSum::new(pieces, coefficients, stacks, tiles, raw_start >> LOW, raw);
     clock.lap("shared rounds");
 
-    // The joint sumcheck folds the rows, checks the cover and folds the slots.
-    let mut r = row_rounds(rows, &mut cubic, &mut linear, sums.message(u, &factors), writer, clock);
-    let b = cubic.values();
-    let even = [b[0], b[2], b[4]];
-    even.iter().for_each(|&x| writer.send(x));
-    let xi = writer.sample();
-    let end = terminal(packs, u, v, &factors, &r);
-    let mut slot = linear.slots();
-    slot.weights[..5].copy_from_slice(&end.linear);
-    slot.values[..5].copy_from_slice(&b);
-    cover(&mut slot.weights[..1 << slots], &end.product, &even, xi);
+    // The joint sumcheck folds the rows, checks the cover of each table after its rows and folds the slots.
+    let first = sums.iter().map(|s| s.message(u, &factors)).fold([ZERO; 3], add);
+    let mut r = Vec::with_capacity(rows + slots);
+    for _ in 0..rows {
+        let [c0, c2, c3] = if r.is_empty() {
+            first
+        } else {
+            cubics
+                .iter_mut()
+                .zip(&tables)
+                .filter(|(_, t)| t.row_vars() > r.len())
+                .map(|(cubic, _)| cubic.message())
+                .fold([ZERO; 3], add)
+        };
+        let [d0, d2] = linear.message();
+        [c0 + d0, c2 + d2, c3].into_iter().for_each(|c| writer.send(c));
+        let x = writer.sample();
+        for (cubic, _) in cubics.iter_mut().zip(&tables).filter(|(_, t)| t.row_vars() > r.len()) {
+            cubic.bind(x);
+        }
+        linear.bind(x);
+        r.push(x);
+        if r.len() == LOW {
+            clock.lap("row rounds on the reads' tiles");
+        }
+        if let Some(t) = tables.iter().position(|t| t.row_vars() == r.len()) {
+            let b = cubics[t].values();
+            let even = [b[0], b[2], b[4]];
+            even.iter().for_each(|&x| writer.send(x));
+            let xi = writer.sample();
+            let end = terminal(tables[t], u, v, &factors, &r);
+            let at = tables[t].start >> r.len();
+            let slot = linear.slots();
+            slot.values[at..][..5].copy_from_slice(&b);
+            slot.weights[at..][..5].copy_from_slice(&end.linear);
+            cover(&mut slot.weights[at..][..5], &end.product, &even, xi);
+        }
+    }
+    clock.lap("row rounds");
+    let slot = linear.slots();
     for _ in 0..slots {
         slot.message().into_iter().for_each(|c| writer.send(c));
         let x = writer.sample();
@@ -188,7 +222,7 @@ fn sumcheck(
         slot.values[g] * outside.inv()
     });
     values.iter().for_each(|&x| writer.send(x));
-    clock.lap("cover and slots");
+    clock.lap("slots");
     (r, values)
 }
 
@@ -209,29 +243,8 @@ fn fold_rounds(pairs: &mut Quadratic, terms: &mut Vec<E>, writer: &mut ChainWrit
     (rb, factors(&lambdas))
 }
 
-fn row_rounds(
-    rows: usize,
-    cubic: &mut Cubic,
-    reads: &mut ReadSum,
-    first: [E; 3],
-    writer: &mut ChainWriter,
-    clock: &mut Clock,
-) -> Vec<E> {
-    let mut r = Vec::with_capacity(rows);
-    for _ in 0..rows {
-        let [c0, c2, c3] = if r.is_empty() { first } else { cubic.message() };
-        let [d0, d2] = reads.message();
-        [c0 + d0, c2 + d2, c3].into_iter().for_each(|c| writer.send(c));
-        let x = writer.sample();
-        cubic.bind(x);
-        reads.bind(x);
-        r.push(x);
-        if r.len() == LOW {
-            clock.lap("row rounds on the reads' tiles");
-        }
-    }
-    clock.lap("row rounds");
-    r
+fn add(a: [E; 3], b: [E; 3]) -> [E; 3] {
+    from_fn(|i| a[i] + b[i])
 }
 
 struct Clock(Instant, Phases);

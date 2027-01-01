@@ -43,7 +43,7 @@ use crate::pi2::prover::{self, Openings, Setup, open, prove};
 use crate::pi2::verifier::{Reduced, Spec};
 
 /// The capacity of the deployment is the largest stack log of a run that it proves.
-pub const CAPACITY: usize = 27;
+pub const CAPACITY: usize = leanvm_verifier::MAX_STACKED_LOG;
 
 /// How the pipeline proves.
 #[derive(Clone, Copy, Debug)]

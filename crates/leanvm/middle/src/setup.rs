@@ -22,7 +22,7 @@ use std::array::from_fn;
 use std::iter::once;
 
 pub use crate::domain::{to_basis, to_cosets};
-pub use crate::layout::{Block, C1, C2, Column, F, INPUT_PORTS, Layout, Limbs, PORTS, RAW_SLOT, Records, stack_vars};
+pub use crate::layout::{Block, C1, C2, Column, F, INPUT_PORTS, Layout, Limbs, PORTS, Records, stack_vars};
 pub use crate::stack::{Stack, stack_words, words_mut};
 
 /// The compiled circuit, verifier layout and fixed commitment.
@@ -180,16 +180,16 @@ struct Trace {
 impl Trace {
     fn place(packs: Packs, gate_vars: usize, p: usize, m: usize) -> (Self, usize) {
         let h = packs.call_vars();
-        let d = packs.row_vars();
+        // Lane `l` (an input lane for `l < 25`, the output lane `l - 25` else) of call `c` is the raw row `l 2^h + c`.
         let raw: Vec<Column> = (0..PORTS)
             .map(|l| Column {
                 stack: C1,
-                offset: 5 << d | l << h,
+                offset: packs.b_words() + (l << h),
                 vars: h,
             })
             .collect();
         let c1_sizes: Vec<usize> = [vec![h; PORTS], vec![gate_vars; 12], vec![p; 3], vec![m + 1; 6], vec![m]].concat();
-        let (c1, c1_end) = place(C1, (5 << d) + (1 << (h + 6)), &c1_sizes);
+        let (c1, c1_end) = place(C1, packs.b_words() + (1 << (h + 6)), &c1_sizes);
         let (lanes, columns) = c1.split_at(PORTS);
         let mut columns = columns.iter().copied();
         let operands = from_fn(|_| take(&mut columns));

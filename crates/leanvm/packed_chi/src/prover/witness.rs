@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The five columns of `B` and the raw lanes occupy the first words of `C1`.
+//! The columns of each table of `B` and the raw lanes occupy the first words of `C1`.
 
 use crate::{LANES, PACK, PACK_ROWS, Packs, USED_ROWS, plane};
 use leanvm_verifier::keccak::RMFE_EMBED;
@@ -25,41 +25,51 @@ const RMFE: [[u32; 256]; 2] = {
     tables
 };
 
-/// Writes `B(0) … B(4)` to `columns` and the raw lanes to `raw`, of `inputs` padded with zero states to the calls of
-/// `packs`.
+/// Writes the columns of each table to `columns` and the raw lanes to `raw`, of `inputs` padded with zero states to
+/// the calls of the tables. The raw rows past them are zero.
 pub fn write(packs: Packs, inputs: &[[u64; LANES]], columns: &mut [F64], raw: &mut [F64]) {
-    assert!(inputs.len() <= packs.calls(), "at most {} calls", packs.calls());
-    let calls = packs.calls();
-    let rows = 1 << packs.row_vars();
-    assert_eq!(columns.len(), 5 * rows);
+    let calls = packs.table_calls();
+    assert!(inputs.len() <= calls, "at most {calls} calls");
+    assert_eq!(columns.len(), packs.b_words());
     let state = |c: usize| inputs.get(c).copied().unwrap_or([0; LANES]);
     let outputs: Vec<[u64; LANES]> = parallel::map_collect(calls, |c| {
         let mut state = state(c);
         keccak_f(&mut state);
         state
     });
-    parallel::chunks_mut(&mut raw[..2 * LANES * calls], calls, |l, lane| {
+    parallel::chunks_mut(&mut raw[..2 * LANES * packs.calls()], packs.calls(), |l, lane| {
         let word = |c: usize| if l < LANES { state(c)[l] } else { outputs[c][l - LANES] };
-        lane.iter_mut().enumerate().for_each(|(c, w)| *w = F64(word(c)));
+        lane[..calls]
+            .iter_mut()
+            .enumerate()
+            .for_each(|(c, w)| *w = F64(word(c)));
+        lane[calls..].fill(F64::ZERO);
     });
-    let block = BLOCK.min(packs.count());
-    let mut scratch = vec![0u32; block * 5 * PACK_ROWS];
-    for first in (0..packs.count()).step_by(block) {
-        parallel::chunks_mut(&mut scratch, 5 * PACK_ROWS, |p, words| {
-            pack(from_fn(|i| state(PACK * (first + p) + i)), words);
-        });
-        // A chunk is one column's 64 rows of a plane, for every pack. The planes past 120 stay zero.
-        parallel::chunks_mut(columns, 64 << packs.log, |chunk, rows| {
-            if chunk % (PACK_ROWS / 64) >= USED_ROWS / 64 {
-                return;
-            }
-            for z in 0..64 {
-                let run = &mut rows[(z << packs.log) + first..][..block];
-                for (word, words) in run.iter_mut().zip(scratch.as_chunks::<{ 5 * PACK_ROWS }>().0) {
-                    *word = F64(words[64 * chunk + z] as u64);
+    for table in packs.tables() {
+        let columns = &mut columns[table.column(0)..table.column(5)];
+        let (page_packs, pages) = (1 << table.page_log, table.count() >> table.page_log);
+        let block = BLOCK.min(page_packs);
+        let mut scratch = vec![0u32; block * 5 * PACK_ROWS];
+        for first in (0..table.count()).step_by(block) {
+            parallel::chunks_mut(&mut scratch, 5 * PACK_ROWS, |p, words| {
+                pack(from_fn(|i| state(PACK * (table.first + first + p) + i)), words);
+            });
+            // A chunk is one column's 64 rows of a plane, for every pack of a page. The planes past 120 stay zero.
+            parallel::chunks_mut(columns, 64 << table.page_log, |chunk, rows| {
+                let (column_page, plane) = (chunk / (PACK_ROWS / 64), chunk % (PACK_ROWS / 64));
+                let (x, page) = (column_page / pages, column_page % pages);
+                if plane >= USED_ROWS / 64 || page != first >> table.page_log {
+                    return;
                 }
-            }
-        });
+                let at = x * PACK_ROWS + 64 * plane;
+                for z in 0..64 {
+                    let run = &mut rows[(z << table.page_log) + first % page_packs..][..block];
+                    for (word, words) in run.iter_mut().zip(scratch.as_chunks::<{ 5 * PACK_ROWS }>().0) {
+                        *word = F64(words[at + z] as u64);
+                    }
+                }
+            });
+        }
     }
 }
 

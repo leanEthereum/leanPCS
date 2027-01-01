@@ -3,17 +3,18 @@
 //! that π2 compiles.
 //!
 //! The roots and bytecode claim precede the first two wide draws. Six bus rounds fold the χ claim. The verifier
-//! reads two left factors, then processes one cubic round per row variable, the five-product cover and one quadratic
-//! round per slot variable. The three final values give one claim on each stack in commitment order.
+//! reads two left factors, then processes one cubic round per row variable, the five-product cover of each table of
+//! `B` after its row variables and one quadratic round per slot variable. The three final values give one claim on
+//! each stack in commitment order.
 
 use crate::bus::{Draws, bus};
-use crate::setup::{C1, Layout, RAW_SLOT};
+use crate::setup::{C1, Layout};
 use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
 use leanvm_statement::multilinear::{dot, eq_kernel, extend, poly_eval};
 use leanvm_statement::scalar::Scalar;
 use leanvm_statement::transcript::{ChainChannel, Channel, Checks, STATE_BYTES, chain_seed, root_halves};
-use packed_chi::{cover, factors, psi, round_constants, terminal};
+use packed_chi::{cover, factors, psi, raw_terminal, round_constants, terminal};
 use pcs_claim::lean_pcs::{PcsClaim, verify_claim};
 use primitives::field::F192;
 use std::array::from_fn;
@@ -137,18 +138,30 @@ pub fn verify<S: Scalar, C: Channel<S>>(
     let mut target =
         nu + rho * a[0] + rho2 * a[1] + rho2 * rho * delta + rho2.square() * bytecode_value + form.constant;
 
-    // The joint sumcheck folds the rows, checks the cover and folds the slots.
+    // The joint sumcheck folds the rows, checks the cover of each table after its rows and folds the slots. From the
+    // first cover on, `slots` holds the weights of `C1` on the variables left.
+    let (packs, factors) = (layout.packs, factors(&lambdas));
     let mut r = Vec::with_capacity(layout.rows() + layout.slots());
+    let mut slots: Vec<S> = Vec::new();
+    let tables = packs.tables();
     for _ in 0..layout.rows() {
         target = round(channel, target, 3, &mut r)?;
+        let x = r[r.len() - 1];
+        slots = slots.chunks(2).map(|w| w[0] + x * (w[0] + w[1])).collect();
+        let Some(&table) = tables.iter().find(|t| t.row_vars() == r.len()) else {
+            continue;
+        };
+        let even: [S; 3] = channel.next_scalars(3)?.try_into().expect("three values");
+        let xi = channel.sample();
+        if slots.is_empty() {
+            slots = vec![S::zero(); 1 << (layout.rows() + layout.slots() - r.len())];
+            slots[packs.b_words() >> r.len()] = raw_terminal(packs, u, v, &factors, &r);
+        }
+        let weights = terminal(table, u, v, &factors, &r);
+        let columns = &mut slots[table.start >> r.len()..][..5];
+        columns.iter_mut().zip(weights.linear).for_each(|(w, x)| *w += x);
+        target += cover(columns, &weights.product, &even, xi);
     }
-    let even: [S; 3] = channel.next_scalars(3)?.try_into().expect("three values");
-    let xi = channel.sample();
-    let weights = terminal(layout.packs, u, v, &factors(&lambdas), &r);
-    let mut slots = vec![S::zero(); 1 << layout.slots()];
-    slots[..5].copy_from_slice(&weights.linear);
-    slots[RAW_SLOT] = weights.raw;
-    target += cover(&mut slots, &weights.product, &even, xi);
     for _ in 0..layout.slots() {
         target = round(channel, target, 2, &mut r)?;
     }

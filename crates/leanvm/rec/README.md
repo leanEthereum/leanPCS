@@ -15,7 +15,7 @@ verifier on `claim ‖ transcript` and returns `pcs_statement` of M's three clai
 transcript) and π2's three.
 
 One deployment of M proves each run of a guest program with a stack log of at most its capacity
-(`pipeline::CAPACITY`, 27), at each stock rate. On the prepared guests (`mobile/e2e/stock-guest`) at 8, 128 and 400
+(`pipeline::CAPACITY`, 30), at each stock rate. On the prepared guests (`mobile/e2e/stock-guest`) at 8, 128 and 400
 signatures and at the rates 1/2 and 1/4, a proof frame has 522 B and 38,408 gas in D8t, 786 B and 58,892 gas in S32
 ([`AGENTS.md`](../../../AGENTS.md), "Numbers"). Design: [`docs/recursion.md`](../../../docs/recursion.md) (π2, its
 circuit and PIOP), [`docs/middle.md`](../../../docs/middle.md) (M) and [`docs/frame.md`](../../../docs/frame.md) (the

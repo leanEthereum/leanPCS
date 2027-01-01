@@ -6,16 +6,16 @@
 //! `K`, and the decode map `Dec` takes the product of two embeddings to the embedding of the AND of their bits. So a
 //! round is linear in its state after θ, ρ and π, except for one product per bit in χ.
 //!
-//! The committed words are five columns `B(x)`, each round's state after θ, ρ and π, and the raw lanes, the input
-//! and the output of each call. Word `p + P (z + 64 plane(j, y))` of `B(x)` holds bit `z` of lane `(x, y)` in round `j`
-//! of pack `p`. The equation of round `j ≤ 24` at lane `l`, bit `z` and pack `p` gets the weight
+//! The committed words are five columns `B(x)` of each table ([`Table`]), each round's state after θ, ρ and π, and the
+//! raw lanes, the input and the output of each call. In one page, word `p + P (z + 64 plane(j, y))` of `B(x)` holds bit
+//! `z` of lane `(x, y)` in round `j` of pack `p`. The equation of round `j ≤ 24` at lane `l`, bit `z` and pack `p` gets the weight
 //! `u^p v^(l + 25 z + 1600 j)`. Six Frobenius folds and one sumcheck on the rows reduce the weighted sum to one claim.
 //!
 //! The argument gives the host protocol terms of its rounds. The prover writes the words ([`prover::witness`]), sends
 //! the fold messages ([`prover::fold`]) and adds the row messages of [`prover::cubic::Cubic`] to the host's. The
-//! verifier gets the target from [`round_constants`] and the weights at the row point from [`factors`] and
-//! [`terminal`], and [`cover`] adds the weights of the products. What remains are claims on `B(0) … B(4)` and the raw
-//! lanes at the row point.
+//! verifier gets the target from [`round_constants`] and the weights at the row point of a table from [`factors`] and
+//! [`terminal`], and [`cover`] adds the weights of the products. [`raw_terminal`] gives the weight of the raw lanes.
+//! What remains are claims on `B(0) … B(4)` of each table and the raw lanes at the row point.
 
 #![forbid(unsafe_code)]
 
@@ -46,18 +46,24 @@ pub fn plane(j: usize, y: usize) -> usize {
     j % 8 + 8 * (y + 5 * (j / 8))
 }
 
-/// The argument groups the calls into `2^log` packs.
+/// The argument groups the calls into `2^log` packs of 16, which the raw lanes hold. The tables of `B` hold the first
+/// [`Packs::table_calls`] calls, and the raw rows past them are zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Packs {
     pub log: usize,
+    /// A main table holds half the packs in four pages, and an overflow table one more page.
+    pub overflow: bool,
 }
 
 impl Packs {
     /// The smallest power of two that holds all calls in packs of 16, with at least 16 packs for the prover's vector
-    /// width.
+    /// width. Calls that fit in five eighths of the `2^log` packs take two tables where [`Packs::tables`] permits it.
     pub fn for_calls(calls: usize) -> Self {
+        let packs = calls.div_ceil(PACK);
+        let log = packs.next_power_of_two().trailing_zeros().max(4) as usize;
         Self {
-            log: calls.div_ceil(PACK).next_power_of_two().trailing_zeros().max(4) as usize,
+            log,
+            overflow: log >= 7 && packs <= 5 << (log - 3),
         }
     }
 
@@ -78,14 +84,82 @@ impl Packs {
         (h - 2) << (h - 1)
     }
 
-    /// Variables of a column of `B`.
+    /// Variables of a column of the main table, the row variables of the joint sumcheck.
+    pub fn row_vars(self) -> usize {
+        self.tables()[0].row_vars()
+    }
+
+    /// The main table, then the overflow table. Their columns follow one another from word 0.
+    pub fn tables(self) -> Vec<Table> {
+        if !self.overflow {
+            return vec![Table {
+                first: 0,
+                log: self.log,
+                page_log: self.log,
+                start: 0,
+            }];
+        }
+        assert!(self.log >= 7, "an overflow page of at least 16 packs");
+        let main = Table {
+            first: 0,
+            log: self.log - 1,
+            page_log: self.log - 3,
+            start: 0,
+        };
+        let overflow = Table {
+            first: main.count(),
+            log: main.page_log,
+            page_log: main.page_log,
+            start: 5 << main.row_vars(),
+        };
+        vec![main, overflow]
+    }
+
+    /// The calls that the tables hold.
+    pub fn table_calls(self) -> usize {
+        PACK * self.tables().iter().map(|t| t.count()).sum::<usize>()
+    }
+
+    /// Words of the columns of all tables. The raw lanes follow them.
+    pub fn b_words(self) -> usize {
+        self.tables().iter().map(|t| 5 << t.row_vars()).sum()
+    }
+}
+
+/// A table of `B` holds `2^log` packs from pack `first`, in pages of `2^page_log` packs. Its column `x` starts at word
+/// `start + x 2^row_vars`, and in it page `g` holds word `p + 2^page_log (z + 64 plane)` of its pack `p` from
+/// `g 2^(page_log + 13)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Table {
+    pub first: usize,
+    pub log: usize,
+    pub page_log: usize,
+    pub start: usize,
+}
+
+impl Table {
+    pub fn count(self) -> usize {
+        1 << self.log
+    }
+
     pub fn row_vars(self) -> usize {
         self.log + PACK_ROWS.trailing_zeros() as usize
     }
 
-    /// The row of `B(x)` that holds bit `z` of lane row `y` in round `j` of pack `p`.
+    /// The first word of column `x`.
+    pub fn column(self, x: usize) -> usize {
+        self.start + (x << self.row_vars())
+    }
+
+    /// The word in a column of the table's pack `p` on pack row `q`.
+    pub fn word(self, p: usize, q: usize) -> usize {
+        let page = self.page_log;
+        (p & ((1 << page) - 1)) | q << page | (p >> page) << (page + PACK_ROWS.trailing_zeros() as usize)
+    }
+
+    /// The word of `B(x)` that holds bit `z` of lane row `y` in round `j` of the table's pack `p`.
     pub fn row(self, p: usize, j: usize, y: usize, z: usize) -> usize {
-        p + ((z + 64 * plane(j, y)) << self.log)
+        self.word(p, z + 64 * plane(j, y))
     }
 }
 
@@ -141,7 +215,8 @@ pub fn dual() -> &'static Dual {
     })
 }
 
-/// The round constants contribute `C_ι = ε(1^16) Σ_p Σ_(j < 24) Σ_(z ∈ RC_j) H_j[0, 0, z, p]`.
+/// The round constants contribute `C_ι = ε(1^16) Σ_p Σ_(j < 24) Σ_(z ∈ RC_j) H_j[0, 0, z, p]`, over the packs of the
+/// tables.
 pub fn round_constants<S: Scalar>(packs: Packs, u: S, v: S) -> S {
     let lane = powers(v, 5);
     let bit = powers(v.pow(25), 65);
@@ -159,9 +234,12 @@ pub fn round_constants<S: Scalar>(packs: Packs, u: S, v: S) -> S {
         };
         sum += round[j + 1] * S::sum((0..64).filter(|&z| RC[j] >> z & 1 == 1).map(weight));
     }
-    let packs_sum = (0..packs.log)
-        .fold((S::one(), u), |(sum, u), _| (sum * (S::one() + u), u.square()))
-        .0;
+    let packs_sum = S::sum(packs.tables().into_iter().map(|t| {
+        let sum = (0..t.log)
+            .fold((S::one(), u), |(sum, u), _| (sum * (S::one() + u), u.square()))
+            .0;
+        u.pow(t.first as u64) * sum
+    }));
     sum * packs_sum * S::constant(E::from(K(embed(u16::MAX))))
 }
 
@@ -199,23 +277,106 @@ fn raw_moments<S: Scalar>(t: S) -> (S, S) {
     (moment, moment * g + mu * (t + t * t2 + t2.square()))
 }
 
-/// The weights at the row point `r`, the multilinear extensions of the dense weights after the folds.
+/// The weights of a table at its row point `r`, the multilinear extensions of the dense weights after the folds.
 pub struct Terminal<S> {
     /// `L̃_x(r)`, the weight of `B(x)`.
     pub linear: [S; 5],
     /// `H̃'_x(r)`, the weight of the product of `B(x + 1)` and `B(x + 2)`.
     pub product: [S; 5],
-    /// `W̃(r)`, the weight of the raw lanes.
-    pub raw: S,
 }
 
-/// The row weights at `r` use the fold factors `f`. At each conjugate the weights factor into moments of `u`, of the
-/// lanes, bits and rounds of `v`, and of `μ`.
-pub fn terminal<S: Scalar>(packs: Packs, u: S, v: S, factors: &[S], r: &[S]) -> Terminal<S> {
-    let (pack, rest) = r.split_at(packs.log);
+/// The powers of a conjugate of `v` that the lanes, the bits and the rounds take.
+struct Steps<S> {
+    lanes: Vec<S>,
+    column_sum: S,
+    /// `J^i`, `i < 9`, with `J` the step of a round.
+    round_powers: Vec<S>,
+    /// `J^(8 i)`, `i < 4`.
+    groups: Vec<S>,
+}
+
+impl<S: Scalar> Steps<S> {
+    fn new(v: S) -> Self {
+        let lanes = powers(v, LANES + 1);
+        let column_sum = S::sum((0..5).map(|y| lanes[5 * y]));
+        let round_powers = powers(phi(lanes[LANES], 6), 9);
+        let groups = powers(round_powers[8], 4);
+        Self {
+            lanes,
+            column_sum,
+            round_powers,
+            groups,
+        }
+    }
+
+    fn bit(&self) -> S {
+        self.lanes[LANES]
+    }
+
+    fn column(&self, x: usize) -> S {
+        self.lanes[x % 5] * self.column_sum
+    }
+}
+
+/// The weights of `table` at its row point `r` use the fold factors `f`. At each conjugate the weights factor into
+/// the pack moment of `u` and moments of the lanes, bits and rounds of `v`.
+pub fn terminal<S: Scalar>(table: Table, u: S, v: S, factors: &[S], r: &[S]) -> Terminal<S> {
+    assert_eq!(r.len(), table.row_vars(), "a point on the rows of the table");
+    let (low_pack, rest) = r.split_at(table.page_log);
     let (bit, rest) = rest.split_at(6);
-    let (low_round, group) = rest.split_at(3);
+    let (low_round, rest) = rest.split_at(3);
+    let (group, chunk) = rest.split_at(4);
+    let pack = [low_pack, chunk].concat();
     let (eq_bit, eq_low, eq_group) = (eq_kernel(bit), eq_kernel(low_round), eq_kernel(group));
+
+    let mut out = Terminal {
+        linear: [S::zero(); 5],
+        product: [S::zero(); 5],
+    };
+    let (mut u, mut v) = (u, v);
+    for (k, &factor) in factors.iter().enumerate() {
+        let steps = Steps::new(v);
+        let (lanes, bit_step, round_step) = (&steps.lanes, steps.bit(), steps.round_powers[1]);
+        let row: [S; 5] = from_fn(|y| lanes[5 * y]);
+        // Σ over the rounds of `eq · J^j` on lane row `y`, all 24, and `Σ eq · J^(j + 1)` over the first 23.
+        let (round_powers, groups) = (&steps.round_powers, &steps.groups);
+        let low = dot(&round_powers[..8], &eq_low);
+        let all: [S; 5] = from_fn(|y| low * S::sum((0..3).map(|i| eq_group[5 * i + y] * groups[i])));
+        let first: [S; 5] = from_fn(|y| round_step * all[y] + eq_low[7] * eq_group[10 + y] * groups[3]);
+        let first_sum = S::sum(first);
+        let direct = round_step * dot(&row, &all);
+        let packs_moment = u.pow(table.first as u64) * moment(&pack, u);
+        let bits = moment(bit, bit_step);
+        let bits_shifted = bit_step * bits + eq_bit[63] * (S::one() + round_step);
+        let product: [S; 5] = from_fn(|x| {
+            bits * (lanes[x % 5] * direct + steps.column(x + 1) * first_sum)
+                + bits_shifted * steps.column(x + 4) * first_sum
+        });
+        let weight = factor * S::constant(E::from(dual().decode[k])) * packs_moment;
+        for x in 0..5 {
+            out.product[x] += weight * product[x];
+        }
+        if k == 0 {
+            let mut linear: [S; 5] = from_fn(|x| product[x] + product[(x + 3) % 5]);
+            // `Rot_c = Σ_z eq(r, (z + c) mod 64) Z^z`, down from `Rot_64 = Rot_0` with no division.
+            let mut rotated = [S::zero(); 64];
+            rotated[0] = bits;
+            for c in (1..64).rev() {
+                rotated[c] = bit_step * rotated[(c + 1) % 64] + eq_bit[c] * (S::one() + round_step);
+            }
+            for l in 0..LANES {
+                linear[PI[l] % 5] += lanes[l] * all[PI[l] / 5] * rotated[RHO[l] as usize];
+            }
+            out.linear = linear.map(|w| packs_moment * w);
+        }
+        (u, v) = (u.square(), v.square());
+    }
+    out
+}
+
+/// `W̃(r)`, the weight of the raw lanes at a point `r` with the fold factors `f`. The first coordinates of `r` are 4 for
+/// the call in a pack, `log` for the pack and 6 for the lane. Each other coordinate `r_i` adds the factor `1 + r_i`.
+pub fn raw_terminal<S: Scalar>(packs: Packs, u: S, v: S, factors: &[S], r: &[S]) -> S {
     let (call, rest) = r.split_at(4);
     let (raw_pack, rest) = rest.split_at(packs.log);
     let (lane, empty) = rest.split_at(6);
@@ -224,69 +385,29 @@ pub fn terminal<S: Scalar>(packs: Packs, u: S, v: S, factors: &[S], r: &[S]) -> 
     let outside = extend(S::one(), empty);
     eq_lane.iter_mut().for_each(|x| *x *= outside);
 
-    let mut out = Terminal {
-        linear: [S::zero(); 5],
-        product: [S::zero(); 5],
-        raw: S::zero(),
-    };
+    let mut raw = S::zero();
     let mut embedding = RMFE_EMBED.map(|e| K(e as u64));
     let (mut u, mut v) = (u, v);
-    for (k, &factor) in factors.iter().enumerate() {
-        let lanes = powers(v, LANES + 1);
-        let row: [S; 5] = from_fn(|y| lanes[5 * y]);
-        let column_sum = S::sum(row);
-        let lane_x = |x: usize| lanes[x % 5];
-        let bit_step = lanes[LANES];
-        let round_step = phi(bit_step, 6);
-        // Σ over the rounds of `eq · J^j` on lane row `y`, all 24, and `Σ eq · J^(j + 1)` over the first 23.
-        let round_powers = powers(round_step, 9);
-        let groups = powers(round_powers[8], 4);
-        let low = dot(&round_powers[..8], &eq_low);
-        let all: [S; 5] = from_fn(|y| low * S::sum((0..3).map(|i| eq_group[5 * i + y] * groups[i])));
-        let first: [S; 5] = from_fn(|y| round_step * all[y] + eq_low[7] * eq_group[10 + y] * groups[3]);
-        let first_sum = S::sum(first);
-        let direct = round_step * dot(&row, &all);
-        let packs_moment = moment(pack, u);
-        let bits = moment(bit, bit_step);
-        let bits_shifted = bit_step * bits + eq_bit[63] * (S::one() + round_step);
-        let column = |x: usize| lane_x(x) * column_sum;
-        let product: [S; 5] = from_fn(|x| {
-            packs_moment
-                * (bits * (lane_x(x) * direct + column(x + 1) * first_sum) + bits_shifted * column(x + 4) * first_sum)
-        });
-        let weight = factor * S::constant(E::from(dual().decode[k]));
-        for x in 0..5 {
-            out.product[x] += weight * product[x];
-        }
-        if k == 0 {
-            out.linear = from_fn(|x| product[x] + product[(x + 3) % 5]);
-            // `Rot_c = Σ_z eq(r, (z + c) mod 64) Z^z`, down from `Rot_64 = Rot_0` with no division.
-            let mut rotated = [S::zero(); 64];
-            rotated[0] = bits;
-            for c in (1..64).rev() {
-                rotated[c] = bit_step * rotated[(c + 1) % 64] + eq_bit[c] * (S::one() + round_step);
-            }
-            for l in 0..LANES {
-                out.linear[PI[l] % 5] += packs_moment * lanes[l] * all[PI[l] / 5] * rotated[RHO[l] as usize];
-            }
-        }
-        let (moment_z, moment_shifted) = raw_moments(bit_step);
+    for &factor in factors {
+        let steps = Steps::new(v);
+        let lanes = &steps.lanes;
+        let (moment_z, moment_shifted) = raw_moments(steps.bit());
         let calls = S::sum((0..PACK).map(|i| eq_call[i] * S::constant(E::from(embedding[i]))));
         let (mut input, mut input_shifted, mut output) = (S::zero(), S::zero(), S::zero());
         for x in 0..5 {
             let row_sum = S::sum((0..5).map(|y| eq_lane[x + 5 * y]));
-            input += S::sum((0..5).map(|y| eq_lane[x + 5 * y] * lanes[x + 5 * y])) + row_sum * column(x + 1);
-            input_shifted += row_sum * column(x + 4);
+            input += S::sum((0..5).map(|y| eq_lane[x + 5 * y] * lanes[x + 5 * y])) + row_sum * steps.column(x + 1);
+            input_shifted += row_sum * steps.column(x + 4);
             output += S::sum((0..5).map(|y| eq_lane[LANES + x + 5 * y] * lanes[x + 5 * y]));
         }
-        out.raw += factor
+        raw += factor
             * moment(raw_pack, u)
             * calls
-            * (moment_z * (input + groups[3] * output) + moment_shifted * input_shifted);
+            * (moment_z * (input + steps.groups[3] * output) + moment_shifted * input_shifted);
         embedding = embedding.map(K::square);
         (u, v) = (u.square(), v.square());
     }
-    out
+    raw
 }
 
 /// The sent values `B̂_0, B̂_2, B̂_4` cover the five products. Each other factor weighs its slot. Powers of `ξ`

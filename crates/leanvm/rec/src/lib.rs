@@ -9,7 +9,7 @@
 //!
 //! - [`eval`]: the graph evaluated on a real proof's calldata, every node's value: the witness `π2`'s prover starts
 //!   from.
-//! - [`inner`]: that graph of M's verifier, recorded once for each class.
+//! - [`inner`]: that graph of M's verifier, recorded once for each program.
 //! - [`circuit`]: `π2`'s circuit (D8t, rows of 8) and its witness, compiled from the graph; `circuit::spec` is the
 //!   PIOP's interface (docs/recursion.md).
 //! - [`pi2`]: `π2`'s PIOP: prover, verifier, contract.

@@ -6,7 +6,7 @@ M's own rounds are in docs/middle.md.
 
     python3 -I params/leanvm_rec_params.py
 
-MEASURED (crates/leanvm/rec, tests/middle.rs): pi2's positions used, at 8, 128 and 400 signatures and the number of ports.
+MEASURED (crates/leanvm/rec, tests/middle.rs): pi2's positions used and its ports, the same at each signature count.
 MODELLED (here): every soundness figure.
 
 pi2's rounds (docs/recursion.md, the linear copy argument with virtual pushes): the copy argument (alpha, gamma) after
@@ -25,10 +25,10 @@ LOGQ = 192  # |E| = 2^192
 EPS_OPEN = Fraction(1, 2 ** 160)
 
 # MEASURED (tests/middle.rs): pi2's circuit of M's verifier, M's three claims each hashed with its tag (h40).
-POSITIONS = {"D8t": (7_237_856, 7_493_192, 23), "S32": (3_365_760, 3_477_664, 22)}
+POSITIONS = {"D8t": (7_630_808, 23), "S32": (3_543_520, 22)}
 D8T = (23, 8)  # N = 2^23, rows of 8
 S32 = (22, 32)  # N = 2^22, rows of 32
-PORTS = 80  # The largest number of outside tags J among the benchmark classes.
+PORTS = 80  # The number of outside tags J.
 
 
 def bits(x):
@@ -73,10 +73,8 @@ def pi2_block_rounds(log_n, row):
 
 def main():
     print("== π2's circuit of M's verifier (MEASURED)")
-    for label, (small, large, log_n) in POSITIONS.items():
-        for signatures, used, ports in [("8", small, 78), ("128 and 400", large, PORTS)]:
-            print(f"  {label}, {signatures} signatures: {used:,} positions of 2^{log_n} "
-                  f"({100 * used / 2 ** log_n:.1f}%), {ports} ports")
+    for label, (used, log_n) in POSITIONS.items():
+        print(f"  {label}: {used:,} positions of 2^{log_n} ({100 * used / 2 ** log_n:.1f}%), {PORTS} ports")
     print("\n== each commitment binding one codeword, the rounds alone (params/), not a security level")
     for label, (log_n, row), rounds in (
         ("Slow-Prover/Low-Gas, D8t's rows of 8", D8T, pi2_rounds),

@@ -11,10 +11,7 @@ pub const C1: usize = 0;
 pub const C2: usize = 1;
 pub const F: usize = 2;
 
-/// `C1`'s slot of the raw lanes, after the five columns of `B`. Lane `l` (an input lane for `l < 25`, the output lane
-/// `l - 25` else) of call `c` is its row `l · calls + c`.
-pub const RAW_SLOT: usize = 5;
-/// The slot variables of `B(0) … B(4)` and the raw lanes in `C1`.
+/// The slot variables of the columns of `B` and the raw lanes in `C1`.
 pub const SLOT_VARS: usize = 3;
 
 /// Each call has 25 input ports followed by 25 output ports.
