@@ -216,7 +216,7 @@ theorem wPointOf_embed {s t : E} :
       toPoint _ ([(t + s) * (1 + t + s)⁻¹] ++ (pts s).drop 1 ++ [t]) := by
   have hl : ([(t + s) * (1 + t + s)⁻¹] ++ (pts s).drop 1 ++ [t]).length = 24 := by simp [length_pts]
   rw [wPointOf, embedPoint, hl]
-  simp only [inLane, laneFold, show 24 + 2 - 6 - 1 = 19 from rfl]
+  simp only [inLane, LeanVM.Parameters.Whir.initialFold, show 24 + 2 - 6 - 1 = 19 from rfl]
   exact congrArg _ (take_drop_insert _ [1, 0] (by rw [hl]; omega))
 
 theorem witness_getD {s t : E} {k : ℕ} (hk : 1 ≤ k) (hk' : k < 23) :

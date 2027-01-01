@@ -49,7 +49,7 @@ theorem wIndex_eq (b : Fin 24 → Bool) :
       Fin 26 → Bool) = dataIndex 26 (cubeIdx b) := by
   rw [cubeIdx_insertNth, cubeIdx_insertNth]
   simp only [show ((19 : Fin 26) : ℕ) = 19 from rfl, show ((19 : Fin 25) : ℕ) = 19 from rfl]
-  unfold dataIndex inLane laneFold
+  unfold dataIndex inLane LeanVM.Parameters.Whir.initialFold
   generalize cubeIdx b = J
   norm_num
   omega

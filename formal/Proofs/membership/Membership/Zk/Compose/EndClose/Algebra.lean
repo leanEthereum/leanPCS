@@ -158,7 +158,7 @@ theorem toPoint_toList {n : Nat} {l : List E} (h : l.length = n) : (toPoint n l)
 /-- `W`'s data point of an embedded point is the point. -/
 theorem wPointOf_embedPoint {q : List E} (hq : q.length = 24) : (wPointOf (embedPoint q)).toList = q := by
   have he : embedPoint q = q.take 19 ++ ([1, 0] ++ q.drop 19) := by
-    simp [embedPoint, hq, inLane, laneFold]
+    simp [embedPoint, hq, inLane, LeanVM.Parameters.Whir.initialFold]
   have hl : (embedPoint q).take 19 ++ (embedPoint q).drop 21 = q := by
     rw [he]
     simp [List.drop_append, hq, List.drop_eq_nil_of_le]

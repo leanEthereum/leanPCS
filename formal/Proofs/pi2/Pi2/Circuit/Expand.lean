@@ -26,7 +26,7 @@ namespace Pi2.Circuit
 
 open LeanVM.Parameters Spec.Pi1 Spec.Record Spec.Pi2.Compile LeanPcs.Field
 open LeanVM.Protocol.KeccakHash (digestHalves)
-open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier (eOfNat gen kBits)
 open LeanVM.Parameters Spec.Pi1 Spec.Pi2.Compile LeanPcs.Field
 
 variable (iv P S : Spec.Bytes)
@@ -419,10 +419,10 @@ def inner2 (step : Nat) : E × Array E → Nat → E × Array E := fun x kk ↦
 
 /-- `ringWeightE`'s second phase, a stage. -/
 def phase2 (xm : List E) : Array E → Nat → Array E := fun g j ↦
-  (List.foldl (inner2 (2 ^ j)) (xm.getD j 0, g) (List.range (Tower.kBits / (2 * 2 ^ j)))).2
+  (List.foldl (inner2 (2 ^ j)) (xm.getD j 0, g) (List.range (kBits / (2 * 2 ^ j)))).2
 
 theorem ringWeightE_eq (xp xo xm : List E) : Tower.ringWeightE xp xo xm =
-    ((List.range Tower.stages).foldl (phase2 xm) ((List.range Tower.kBits).foldl (phase1 xo) (xp, #[])).2).getD 0 0 :=
+    ((List.range Tower.stages).foldl (phase2 xm) ((List.range kBits).foldl (phase1 xo) (xp, #[])).2).getD 0 0 :=
   rfl
 
 theorem forIn_range_eq {β : Type} (n : Nat) (b : β) (f : Nat → β → RM (ForInStep β)) :
@@ -633,8 +633,8 @@ theorem symWeightAt_res {r : Rec} (hg : Good r) {ip io im : List Nat} {xp xo xm 
   apply Spec'.bind
   refine Spec'.mono (phase1_spec iv P S hg1 (hp.ext iv P S he1) (ho.ext iv P S he1) hone)
     fun st r' ⟨hg', he', hgl⟩ ↦ ?_
-  have hsz : ((List.range Tower.kBits).foldl (phase1 xo) (xp, #[])).2.size = 64 := phase1_size xo xp 64
-  generalize hG1 : ((List.range Tower.kBits).foldl (phase1 xo) (xp, #[])).2 = G1 at hsz
+  have hsz : ((List.range kBits).foldl (phase1 xo) (xp, #[])).2.size = 64 := phase1_size xo xp 64
+  generalize hG1 : ((List.range kBits).foldl (phase1 xo) (xp, #[])).2 = G1 at hsz
   have hgl' : ListE iv P S r' st.2.toList G1.toList := by rw [← hG1]; exact hgl
   have hm' := hm.ext iv P S (he1.trans he')
   apply Spec'.bind

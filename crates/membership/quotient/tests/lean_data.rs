@@ -89,12 +89,7 @@ fn lean_files() -> Vec<(PathBuf, String)> {
         bytes(&sigma_digest(&circuit.sigma))
     )
     .unwrap();
-    c.push_str(
-        "/-- The deployed circuit's padded wiring, as the Lean builds it; a function of `()`: a compiled \
-         constant would be\nevaluated when every program importing this module starts. -/\n\
-         def circuitSigma (_ : Unit) : Array Nat := paddedSigma (membership logRows)\n\n\
-         end Spec.Membership.Data\n\nend\n",
-    );
+    c.push_str("end Spec.Membership.Data\n\nend\n");
 
     let mut i = String::from(HEADER);
     i.push_str("public import Spec.Membership.Index\n\n");

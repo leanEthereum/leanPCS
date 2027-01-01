@@ -21,10 +21,7 @@ The repository's Rust files that this text names are those of commit `9c933c59a`
 namespace Spec.Tower
 
 open LeanVM.Parameters
-open LeanVM.Protocol.Verifier (gen)
-
-/-- `K_BITS`. -/
-def kBits : Nat := 64
+open LeanVM.Protocol.Verifier (gen kBits)
 
 /-- `STAGES`: stage `j` has shift `2^j`. -/
 def stages : Nat := 6

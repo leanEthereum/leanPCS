@@ -133,11 +133,11 @@ theorem sat_msg₁ (hS : SatHonest) {st : Statement} {w : Witness} (h : Relation
 theorem wTable_dataIndex (data : Array K) (maskLow maskHigh : ℕ → Array K) {j : ℕ} (hj : j < 2 ^ 24) :
     (wTable 26 data maskLow maskHigh).getD (dataIndex 26 j) 0 = data.getD j 0 := by
   have hd : dataIndex 26 j = j % 2 ^ 19 + 2 ^ 19 + j / 2 ^ 19 * 2 ^ 21 := by
-    unfold dataIndex inLane laneFold; norm_num
+    unfold dataIndex inLane LeanVM.Parameters.Whir.initialFold; norm_num
   have hlt : dataIndex 26 j < 2 ^ 26 := by rw [hd]; omega
   unfold wTable
   rw [Base.Novel.getD_ofFn _ hlt]
-  simp only [inLane, laneFold, show 26 - 6 = 20 from rfl, show 20 - 1 = 19 from rfl]
+  simp only [inLane, LeanVM.Parameters.Whir.initialFold, show 26 - 6 = 20 from rfl, show 20 - 1 = 19 from rfl]
   have hl : dataIndex 26 j / 2 ^ 20 = 2 * (j / 2 ^ 19) := by rw [hd]; omega
   have hx : dataIndex 26 j % 2 ^ 20 = j % 2 ^ 19 + 2 ^ 19 := by rw [hd]; omega
   rw [hl, hx, ite_eq_left (by omega), ite_eq_right (by omega), show 2 * (j / 2 ^ 19) / 2 = j / 2 ^ 19 by omega,
