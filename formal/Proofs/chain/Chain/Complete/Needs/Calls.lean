@@ -64,6 +64,21 @@ theorem openCost_le {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 28) :
   rw [show 16 + (n - 16) = n by omega] at h
   exact of_decide_eq_true h
 
+/-- **The table of the openings of `29 … 32` variables**, evaluated. -/
+theorem openCosts_wide :
+    (List.range 4).all (fun k ↦ decide (openCost Spec.Prover.grindTries ⟨29 + k, Frame.logInvRate⟩ ≤ 2 ^ 32)) =
+      true := by
+  decide +kernel
+
+/-- **An honest opening** of a shape of `16 … 32` variables at leanPCS's rate makes at most `2^32` calls. -/
+theorem openCost_le_wide {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) :
+    openCost Spec.Prover.grindTries ⟨n, Frame.logInvRate⟩ ≤ 2 ^ 32 := by
+  rcases Nat.lt_or_ge n 29 with h | h
+  · exact (openCost_le h1 (by omega)).trans (by norm_num)
+  · have hk := List.all_eq_true.mp openCosts_wide (n - 29) (List.mem_range.mpr (by omega))
+    rw [show 29 + (n - 29) = n by omega] at hk
+    exact of_decide_eq_true hk
+
 /-- **An honest commitment** of a valid shape at leanPCS's rate makes at most `2^30` calls. -/
 theorem commit_costM {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (hr : shape.logInvRate = Frame.logInvRate)
     (w : Vector K (2 ^ shape.n)) :

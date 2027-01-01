@@ -14,6 +14,7 @@ public import VerifierCircuit.Statement
 public import Middle.Statement.Protocol
 public import Middle.Statement.Complete
 public import Middle.Proof.Parts.Decode
+public import Middle.Proof.Parts.Counts
 
 /-!
 # The end statements at a deployment of M and at a deployed capacity
@@ -75,6 +76,20 @@ structure MiddleIs (m : Protocol) (k : Class) (c : Spec.VerifierCircuit.Circuit)
     (Spec.LeanPcs.digestBytes root.root) = some st ∧ st.layout = layoutAt k.data (Spec.LeanPcs.digestBytes root.root)
   /-- The Keccak-256 digest of the serialized circuit is the data's. -/
   digest : Spec.keccak256 (Spec.Middle.serialized c) = k.data.circuitDigest
+
+/-- **M's verifier is the specification's** at the capacity `cap` and the range bytes `shape`, with the circuit `c`
+and its serializer. The protocol is `Middle.Statement.protocolOf` at the program's bytecode, with M's own prover. The
+program has at most `2^27` instructions, and the circuit and the range bytes have the sizes that M's setup takes. -/
+structure MiddleSized (m : Protocol) (cap : Capacity) (shape : Bytes) (c : Spec.VerifierCircuit.Circuit)
+    (serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)) : Prop where
+  /-- M is `Middle.Statement.protocolOf` at the circuit, with its own prover. -/
+  verifier : m = Middle.Statement.protocolOf m.program cap c serialize (bytecodeOf m.program) shape m.prove
+  /-- The program has at most `2^27` instructions. -/
+  size : m.program.logSize ≤ 27
+  /-- The circuit has the sizes that M's setup takes. -/
+  counts : Middle.Statement.Counts c (m.program.logSize + 4)
+  /-- The range bytes are at most `2^16`. -/
+  shape : shape.length ≤ 2 ^ 16
 
 /-- **M's deployment is the specification's** at the deployment `k`. A concrete deployment has these facts by its
 definition. -/
@@ -170,6 +185,21 @@ structure MiddleFacts (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.Verifie
   setup : ∃ st, Spec.Middle.Setup.new c (bytecodeOf p) k.data.shape k.data.layout.fixed = some st ∧
     st.layout = k.data.layout
 
+/-- The sizes of M's circuit at the deployment `k`, the program `p` and its verifier circuit `(c, e)`. The program has
+at most `2^27` instructions, and the circuit and the data's range bytes have the sizes that M's setup takes. -/
+structure MiddleCounts (k : Class) (p : LeanIsa.LeanIsaProgram) (c : Spec.VerifierCircuit.Circuit)
+    (e : Spec.VerifierCircuit.Universal.PoolEncoding) : Prop where
+  /-- `(c, e)` is the verifier circuit of the program at the capacity. -/
+  circuit : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords p) k.capacity = some (c, e)
+  /-- The capacity is admitted. -/
+  admitted : VerifierCircuit.Statement.Admitted p k.capacity
+  /-- The program has at most `2^27` instructions. -/
+  size : p.logSize ≤ 27
+  /-- The circuit has the sizes that M's setup takes. -/
+  counts : Middle.Statement.Counts c (p.logSize + 4)
+  /-- The data's range bytes are at most `2^16`. -/
+  shape : k.data.shape.length ≤ 2 ^ 16
+
 /-- The facts of M's circuit and setup, F's root and the program's IV (`lake exe middle-setup-diff capacity`), and
 the facts of π2's release (`lake exe pi2-release-check`) at the deployment `k`, the program `p` and its verifier circuit
 `(c, e)`. -/
@@ -200,9 +230,9 @@ structure Closed (k : Class) : Prop where
   /-- U's end theorems, from no hypothesis. -/
   stock : ∀ p c (e : Spec.VerifierCircuit.Universal.PoolEncoding) rate address nonzero,
     StockTheorems (deploymentOf k p c e.serialize rate address nonzero) (Stock.extractor p) Stock.prover
-  /-- M's end theorems, from the facts of M's circuit and setup. -/
+  /-- M's end theorems, from the sizes of M's circuit. -/
   middle : ∀ p c e rate address nonzero, let d := deploymentOf k p c e.serialize rate address nonzero
-    MiddleFacts k p c e → MiddleTheorems d.toProtocol (middleExtractor d k)
+    MiddleCounts k p c e → MiddleTheorems d.toProtocol (middleExtractor d k)
   /-- π2's end theorems on M, from the facts, π2's views and checks at the deployment's fixed root, and the
   assumption `witnessUniform`. -/
   chain : ∀ p c e rate address nonzero, let d := deploymentOf k p c e.serialize rate address nonzero

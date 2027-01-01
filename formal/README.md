@@ -41,7 +41,9 @@ bytecode they are
   circuit, its knowledge soundness at both readings and its completeness, proved in `Proofs/verifier_circuit` and
   `Proofs/middle`) and `chain_holds : ChainHypotheses … → ChainTheorems …` (π2 on M in both folds, from the fields
   `model`, `views`, `deployed`, `witness`, `witnessUniform`). `theorems_hold` joins them. `Closed` has the same five
-  parts as its fields. M's part takes `MiddleFacts`, and π2's part on M takes `Facts`, `Views`, `witness` and
+  parts as its fields. M's part takes `MiddleCounts`, the sizes of M's circuit (`Middle.Statement.Counts`) and a
+  program of at most `2^27` instructions, which `MiddleFacts` gives at each deployment (`middleCounts_of`), and π2's
+  part on M takes `Facts`, `Views`, `witness` and
   `witnessUniform`. If `witnessUniform` failed at some root, π2's part would say nothing, the others would stand. No
   soundness theorem reads M's prover (`deployed.honest`). M and the chain have no zero knowledge statement.
 - **The model.** Every bound is at an adversary of `Q` calls of the permutation `π`, `π⁻¹` (Keccak-f[1600] as a random

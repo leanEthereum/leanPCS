@@ -12,6 +12,8 @@ public import VerifierCircuit.Proof.ComposeUClosed
 public import VerifierCircuit.Proof.ComposeUGenerator
 public import EipFormal.Statement
 public import EipFormal.MiddleData
+public import Chain.Complete.Needs.Calls
+public import Middle.Proof.SetupSizes
 
 /-!
 # EipFormal
@@ -87,35 +89,41 @@ theorem stock_holds (d : Deployment) : StockTheorems d (Stock.extractor d.progra
 
 section Middle
 
-variable {m : Protocol} {c : Spec.VerifierCircuit.Circuit}
+variable {m : Protocol} {cap : Capacity} {shape : Bytes} {c : Spec.VerifierCircuit.Circuit}
   {serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)}
 
-/-- The setup at each fixed root has the deployed layout and fits M's argument. -/
-theorem setupFits (h : MiddleIs m k c serialize) (root : Root) : ∃ st, Spec.Middle.Setup.new c (bytecodeOf m.program)
-    k.data.shape (Spec.LeanPcs.digestBytes root.root) = some st ∧
-      st.layout = layoutAt k.data (Spec.LeanPcs.digestBytes root.root) ∧ Middle.Statement.SetupFits st := by
-  obtain ⟨st, hnew, hlay⟩ := h.setup root
-  obtain ⟨hb, hm, hG, hr⟩ := setupFits_data k.mem (Spec.LeanPcs.digestBytes root.root)
-  rw [← hlay] at hb hm hG hr
-  exact ⟨st, hnew, hlay, Middle.Proof.setupFitsOf c _ _ _ st h.wellFormed hnew hb hm hG hr⟩
+/-- The setup at each fixed root fits M's argument and its error bound, and `F` has at least `16` variables. -/
+theorem setupFits (h : MiddleSized m cap shape c serialize) (root : Root) : ∃ st,
+    Spec.Middle.Setup.new c (bytecodeOf m.program) shape (Spec.LeanPcs.digestBytes root.root) = some st ∧
+      Middle.Statement.SetupFits st ∧ Middle.Statement.SizesFit st shape ∧ Middle.Statement.GameSizes st ∧
+      16 ≤ st.layout.stacks.getD Spec.Middle.f 0 :=
+  have hsize := h.size
+  h.counts.setup_fits (bytecodeOf_length _) (by omega) h.shape _
 
-/-- **The deployed facts give `Middle.Statement.IsMiddle`.** -/
-theorem isMiddle (h : MiddleIs m k c serialize) :
-    Middle.Statement.IsMiddle m c (bytecodeOf m.program) k.data.shape := by
+/-- **The sizes of the circuit give `Middle.Statement.IsMiddle`.** -/
+theorem isMiddle (h : MiddleSized m cap shape c serialize) :
+    Middle.Statement.IsMiddle m c (bytecodeOf m.program) shape := by
+  have hfits := setupFits h
+  have hwf := h.counts.wellFormed
   rw [h.verifier]
-  refine Middle.Proof.isMiddle h.wellFormed ?_ fun root ↦ ?_
+  refine Middle.Proof.isMiddle hwf ?_ fun root ↦ ?_
   · rw [bytecodeOf, List.map_map]
     exact List.map_id _
-  · obtain ⟨st, hnew, -, hfits⟩ := setupFits h root
+  · obtain ⟨st, hnew, hfits, -⟩ := hfits root
     exact ⟨st, hnew, hfits⟩
 
-theorem sizesFit (h : MiddleIs m k c serialize) (root : Root) (st : Spec.Middle.Setup)
-    (hnew : Spec.Middle.Setup.new c (bytecodeOf m.program) k.data.shape
-      (Spec.LeanPcs.digestBytes root.root) = some st) :
-    Middle.Statement.SizesFit st k.data.shape ∧ Middle.Statement.GameSizes st := by
-  obtain ⟨st', hnew', hlay⟩ := h.setup root
+theorem sizesFit (h : MiddleSized m cap shape c serialize) (root : Root) (st : Spec.Middle.Setup)
+    (hnew : Spec.Middle.Setup.new c (bytecodeOf m.program) shape (Spec.LeanPcs.digestBytes root.root) = some st) :
+    Middle.Statement.SizesFit st shape ∧ Middle.Statement.GameSizes st := by
+  obtain ⟨st', hnew', -, hsz, hgame, -⟩ := setupFits h root
   obtain rfl := Option.some.inj (hnew.symm.trans hnew')
-  exact ⟨sizesFit_data k.mem hlay, ⟨fun g hg ↦ (hlay ▸ stacks_data k.mem _ g hg).trans (by decide)⟩⟩
+  exact ⟨hsz, hgame⟩
+
+/-- The deployed facts give the sizes of the circuit. -/
+theorem sized (h : MiddleIs m k c serialize) : MiddleSized m k.capacity k.data.shape c serialize := by
+  obtain ⟨st, hnew, hlay⟩ := h.setup Middle.Statement.refRoot
+  obtain ⟨hsize, hcounts, hshape⟩ := counts_data k.mem h.wellFormed hnew hlay
+  exact ⟨h.verifier, hsize, hcounts, hshape⟩
 
 /-- The fixed table has the shape of the deployed layout's `F`. -/
 theorem fixedShape_eq (h : MiddleIs m k c serialize) :
@@ -139,7 +147,9 @@ theorem recorded_eq (h : MiddleIs m k c serialize) {n : Type → Type} [Monad n]
     (π : Keccak.KeccakState → n Keccak.KeccakState) (iv : Bytes) (root : Root) (i : Input) (stream : Bytes) :
     (·.map Vector.toList) <$> m.reduce .recorded π iv root i stream =
       (k.data.graph root).runWith π iv i.toList stream := by
-  obtain ⟨st, hnew, hlay, hfits⟩ := setupFits h root
+  obtain ⟨st, hnew, hlay⟩ := h.setup root
+  obtain ⟨st', hnew', hfits, -⟩ := setupFits (sized h) root
+  obtain rfl := Option.some.inj (hnew.symm.trans hnew')
   rw [h.verifier]
   simp only [Middle.Statement.protocolOf, hnew]
   refine (Middle.Proof.recorded_toClaims (Middle.Proof.calls_length hnew hfits) π iv i.toList stream).trans ?_
@@ -152,8 +162,8 @@ theorem readings (h : MiddleIs m k c serialize) (r : Reading) (root : Root) (i :
       pure (Id.run (m.claimsWith r keccakPerm root i stream)) := by
   rw [h.verifier]
   exact (Middle.Proof.claimsWith_natural (M := Id) (fun x ↦ (pure (Id.run x) : Rpm.Comp _)) (fun _ ↦ rfl)
-    (fun _ _ ↦ (pure_bind _ _).symm) (fun root ↦ (setupFits h root).elim fun st h ↦ ⟨st, h.1, h.2.2⟩) r keccakPerm
-    root i stream).symm
+    (fun _ _ ↦ (pure_bind _ _).symm) (fun root ↦ (setupFits (sized h) root).elim fun st h ↦ ⟨st, h.1, h.2.1⟩) r
+    keccakPerm root i stream).symm
 
 end Middle
 
@@ -189,19 +199,20 @@ theorem middleProver (h : Deployed d r k) : Chain.Complete.MiddleProver d := by
       Spec.Chain.chainStateWith Spec.Frame.keccakPermutation (Middle.Statement.ivInput c k.data.shape root) := by
     rw [hm.verifier]
     rfl
-  have hh := Middle.Proof.Honest.provesWith_of (isMiddle hm) (h.honest c e hce)
-  exact ⟨Middle.Proof.Game.forward (isMiddle hm) hh hiv, Middle.Proof.Game.cost (isMiddle hm) hh (sizesFit hm) hiv⟩
+  have hh := Middle.Proof.Honest.provesWith_of (isMiddle (sized hm)) (h.honest c e hce)
+  exact ⟨Middle.Proof.Game.forward (isMiddle (sized hm)) hh hiv,
+    Middle.Proof.Game.cost (isMiddle (sized hm)) hh (sizesFit (sized hm)) hiv⟩
 
 /-- **The generator replays** each input in scope of M at the capacity (`ComposeU.buildReplays`). -/
-theorem replays (h : Deployed d r k) {c : Spec.VerifierCircuit.Circuit}
+theorem replays {m : Protocol} {cap : Capacity} (hcirc : CircuitIs m cap) {c : Spec.VerifierCircuit.Circuit}
     {e : Spec.VerifierCircuit.Universal.PoolEncoding}
-    (hce : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords d.program) k.capacity = some (c, e)) :
-    Middle.Statement.Replays d.toProtocol k.capacity c := by
+    (hce : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords m.program) cap = some (c, e)) :
+    Middle.Statement.Replays m cap c := by
   obtain ⟨c', e', hce', hrep⟩ := VerifierCircuit.Proof.ComposeU.buildReplays
-    (VerifierCircuit.Proof.walkFacts_of_pending VerifierCircuit.Proof.pendingRecordsU) d.program k.capacity h.circuit.1
+    (VerifierCircuit.Proof.walkFacts_of_pending VerifierCircuit.Proof.pendingRecordsU) m.program cap hcirc.1
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hce.symm.trans hce'))
   intro i u ⟨haccept, hfits⟩
-  rw [h.circuit.2.1] at hfits
+  rw [hcirc.2.1] at hfits
   obtain ⟨w, hb, hw⟩ := hrep i u haccept hfits
   exact ⟨c, w, hb, hw⟩
 
@@ -210,8 +221,8 @@ theorem middleHonest (h : Deployed d r k) : Chain.Complete.MiddleHonest d := by
   obtain ⟨-, -, c, e, hce, -⟩ := h.circuit
   have hm := h.middle c e hce
   refine ⟨middleProver h, ?_, readings hm⟩
-  obtain ⟨st, -, hlay⟩ := hm.setup k.data.fixedRoot
-  have hvalid := (sizesFit_data k.mem hlay).valid Spec.Middle.f (by decide)
+  obtain ⟨st, hnew, hlay⟩ := hm.setup k.data.fixedRoot
+  have hvalid := (sizesFit (sized hm) k.data.fixedRoot st hnew).1.valid Spec.Middle.f (by decide)
   rw [hlay] at hvalid
   rw [fixedShape_eq hm]
   exact ⟨hvalid, rfl⟩
@@ -226,33 +237,48 @@ theorem contract_holds (h : ChainHypotheses d r k) (fold : Spec.Pi2.Fold) :
   rw [h.deployed.release.2]
   exact k.contracts fold (h.views fold) hcalls rfl
 
-/-- **M's end theorems**, at M's extractor, from the facts of M's deployment. -/
-theorem middle_holds (h : Deployed d r k) : MiddleTheorems d.toProtocol (middleExtractor d k) := by
-  obtain ⟨-, hcap, c, e, hce, -⟩ := id h.circuit
-  have hm := h.middle c e hce
-  obtain ⟨c', e', hce', hcorr⟩ := circuitCorrectAt h
+/-- **M's end theorems** at M's extractor, for a circuit of bounded size. -/
+theorem middleTheorems {m : Protocol} {cap : Capacity} {shape : Bytes} {c : Spec.VerifierCircuit.Circuit}
+    {e : Spec.VerifierCircuit.Universal.PoolEncoding} (hcirc : CircuitIs m cap)
+    (hce : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords m.program) cap = some (c, e))
+    (hm : MiddleSized m cap shape c e.serialize)
+    (honest : Middle.Statement.IsHonest m cap c (bytecodeOf m.program) shape) :
+    MiddleTheorems m (Middle.Statement.extractor LeanPcs.pcsExtractor c (bytecodeOf m.program) shape e.serialize
+      (Middle.Statement.witnessOf c)) := by
+  obtain ⟨c', e', hce', hcorr⟩ := VerifierCircuit.Proof.circuitCorrectU m.program cap hcirc.1
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hce.symm.trans hce'))
-  have hcc : CircuitCorrect d.program d.capacity (VerifierCircuit.Statement.satisfied d.program c) e.serialize := by
-    rw [hcap]
+  have hcc : CircuitCorrect m.program m.capacity (VerifierCircuit.Statement.satisfied m.program c) e.serialize := by
+    rw [hcirc.2.1]
     exact hcorr
-  have hext : middleExtractor d k = Middle.Statement.extractor LeanPcs.pcsExtractor c (bytecodeOf d.program)
-      k.data.shape e.serialize (Middle.Statement.witnessOf c) := by
-    rw [middleExtractor, hce]
   have hsz r st hn := (sizesFit hm r st hn).1
-  have hcommit : LeanPcs.Zk.Masked.Calls.commitCost d.fixedShape ≤ 2 ^ 30 := by
-    rw [fixedShape_eq hm]
-    exact commitCost_data k.mem _
-  have hopen : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries d.fixedShape ≤ 2 ^ 32 := by
-    rw [fixedShape_eq hm]
-    exact (openCost_data k.mem _).trans (by norm_num)
-  rw [hext]
-  exact { circuit := circuitCorrect_of (circuitCorrectAt h) h.circuit
-          knowledgeSoundness :=
-            Middle.Proof.Knowledge.knowledgeSoundness (isMiddle hm) hcc hsz hcommit hopen
+  obtain ⟨st, hnew, -, -, hgame, hfix⟩ := setupFits hm Middle.Statement.refRoot
+  obtain ⟨st', hnew', -, hshape, -⟩ := (isMiddle hm).setup Middle.Statement.refRoot
+  obtain rfl := Option.some.inj (hnew.symm.trans hnew')
+  have hF := hgame.stackVars Spec.Middle.f (by decide)
+  have hcommit : LeanPcs.Zk.Masked.Calls.commitCost m.fixedShape ≤ 2 ^ 30 := by
+    rw [hshape]
+    exact Chain.Complete.commitCost_le hfix hF
+  have hopen : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries m.fixedShape ≤ 2 ^ 32 := by
+    rw [hshape]
+    exact Chain.Complete.openCost_le_wide hfix hF
+  exact { circuit := circuitCorrect_of ⟨c, e, hce, hcorr⟩ hcirc
+          knowledgeSoundness := Middle.Proof.Knowledge.knowledgeSoundness (isMiddle hm) hcc hsz hcommit hopen
           recordedKnowledgeSoundness :=
             Middle.Proof.Knowledge.recordedKnowledgeSoundness (isMiddle hm) hcc hsz hcommit hopen
-          completeness :=
-            Middle.Proof.completeness (isMiddle hm) (h.honest c e hce) (replays h hce) (sizesFit hm) }
+          completeness := Middle.Proof.completeness (isMiddle hm) honest (replays hcirc hce) (sizesFit hm) }
+
+/-- M's extractor at the verifier circuit of the program. -/
+theorem middleExtractor_eq {c : Spec.VerifierCircuit.Circuit} {e : Spec.VerifierCircuit.Universal.PoolEncoding}
+    (hce : VerifierCircuit.Statement.circuit (LeanIsa.bytecodeWords d.program) k.capacity = some (c, e)) :
+    middleExtractor d k = Middle.Statement.extractor LeanPcs.pcsExtractor c (bytecodeOf d.program) k.data.shape
+      e.serialize (Middle.Statement.witnessOf c) := by
+  rw [middleExtractor, hce]
+
+/-- **M's end theorems**, at M's extractor, from the facts of M's deployment. -/
+theorem middle_holds (h : Deployed d r k) : MiddleTheorems d.toProtocol (middleExtractor d k) := by
+  obtain ⟨-, -, c, e, hce, -⟩ := id h.circuit
+  rw [middleExtractor_eq hce]
+  exact middleTheorems h.circuit hce (sized (h.middle c e hce)) (h.honest c e hce)
 
 /-- What π2 on M takes at a fold, from the hypotheses. -/
 theorem chainHypotheses (h : ChainHypotheses d r k) (fold : Spec.Pi2.Fold) :

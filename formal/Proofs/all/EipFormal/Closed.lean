@@ -78,12 +78,21 @@ theorem model_of (facts : Facts k p c e)
     rw [instanceAt_eq hd]
     exact facts.release fold
 
+/-- The facts of M's circuit and setup give its sizes. -/
+theorem middleCounts_of (facts : MiddleFacts k p c e) : MiddleCounts k p c e := by
+  obtain ⟨st, hnew, hlay⟩ := facts.setup
+  obtain ⟨hsize, hcounts, hshape⟩ := counts_data k.mem facts.wellFormed hnew (by rw [hlay])
+  exact ⟨facts.circuit, facts.admitted, hsize, hcounts, hshape⟩
+
 /-- **The end theorems at each deployment**, each part from its own hypotheses. -/
 theorem closed (k : Class) : Closed k where
   leanPcs := leanPcs_holds
   membership := membership_holds
   stock _ _ _ _ _ _ := stock_holds _
-  middle _ _ _ _ _ _ facts := middle_holds (deployed_of facts)
+  middle p c e rate address nonzero facts := by
+    rw [middleExtractor_eq (d := deploymentOf k p c e.serialize rate address nonzero) facts.circuit]
+    exact middleTheorems ⟨facts.admitted, rfl, c, e, facts.circuit, rfl, fun _ _ ↦ Iff.rfl, fun _ ↦ rfl⟩ facts.circuit
+      ⟨rfl, facts.size, facts.counts, facts.shape⟩ rfl
   chain _ _ _ _ _ _ facts views witness witnessUniform :=
     have hd := deployed_of facts.toMiddleFacts
     chain_holds
