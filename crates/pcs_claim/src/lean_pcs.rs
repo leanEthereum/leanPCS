@@ -493,6 +493,8 @@ pub fn first_level_rows(claim: &PcsClaim, proof: &[u8]) -> Option<(Vec<usize>, V
     Some((queries, rows))
 }
 
+pub mod zk;
+
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

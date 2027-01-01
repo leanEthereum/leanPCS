@@ -16,11 +16,11 @@ lean_pcs.workspace = true
 parallel.workspace = true
 libc.workspace = true
 leanvm_verifier.workspace = true
+rand.workspace = true
 
 [dev-dependencies]
 evm_link = { workspace = true, features = ["machine"] }
 revm.workspace = true
-rand.workspace = true
 # leanVM's prover crates, for the masked layouts' tests (`src/test_whir.rs`: the encoded rows, an opening at coins
 # no root moves).
 pcs.workspace = true
