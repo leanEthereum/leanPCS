@@ -3,7 +3,8 @@
 # Limitations
 
 What the end statements (`Security/Pi1.lean`, proved for each guest program of at most `2^27` instructions
-by `EipFormal.genericClosed`, and at the deployment of the capacity 30 by `EipFormal.Xmss.theorems_hold`) do not prove.
+by `EipFormal.genericClosed`, and at the deployment of the capacity 32, `LeanVM.Parameters.Whir.maxLogStack`, by
+`EipFormal.Xmss.theorems_hold`) do not prove.
 
 ## The two key assumptions
 
@@ -18,6 +19,8 @@ by `EipFormal.genericClosed`, and at the deployment of the capacity 30 by `EipFo
 
 - Classical adversaries only, no quantum security.
 - π1 and the chain have no zero knowledge statement.
+- leanPCS's theorems (`Security/LeanPcs.lean`) are for the rate 1/2 only (`LeanPcs.logInvRate` is 1). No other rate
+  has a theorem.
 - The end statements at a deployment (`EipFormal.Closed`) take the facts that the runners evaluate
   (`Pi1Facts`, `Facts`, `Views`, `witness`), membership's two checks and one assumption (`witnessUniform`). Each
   other fact of the deployment holds by the definition of `EipFormal.deploymentOf` (`README.md`, "Hypotheses").
@@ -31,6 +34,9 @@ by `EipFormal.genericClosed`, and at the deployment of the capacity 30 by `EipFo
   (`Pr[Collision]` in `OuterReduction`). Membership's relation evaluates `h40` at the real Keccak too, so the step
   from a witness of `msg` to a consumer's `(y, root)` rests on the collision resistance of SHAKE256-320 there.
   `Membership.Tree` states its analogue over `π`.
+- π1's completeness is probabilistic and covers only a U that the stock verifier accepts within the capacity
+  (`InScope`). The honest proof of such a U is rejected with probability at most `completenessBound Q` (`Completeness`
+  in `Security/Pi1/Protocol.lean`).
 - The chain's completeness leaves free the failures of the honest runs of π1 and of the stock prover at the real Keccak
   (`Pr[pi1Failure]`, `Pr[stockFailure]` in `ChainCompleteness`).
 - The deployed EVM bytecode is tested, not proved equal to its recorded graph. `evm-graph-diff` tests membership's

@@ -13,8 +13,9 @@ the private part.
 - Make a helper lemma `private` when only its own file uses it.
 - Collect the changes of statements and definitions low in the imports (`Spec/`, `Statement/`, the first modules
   of a proof chain) into one edit, then build once.
-- A change in `Spec.Keccak` or `Spec.Field` rebuilds 1,600 modules, about 5 minutes on 32 cores. A
-  change in `Spec.VerifierCircuit.Circuit` rebuilds about 490 modules, `Spec.Pi1.Keccak` about 140.
+- `Spec.Keccak` and `Spec.Field` are modules of upstream's `spec` package. They change only with its pin, and such a
+  change rebuilds most of the tree. By the import lines, a change in `Spec.VerifierCircuit.Circuit` rebuilds about 930
+  modules, `Spec.Pi1.Keccak` about 190.
 
 ## Build one module
 
