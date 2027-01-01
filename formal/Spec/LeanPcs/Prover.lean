@@ -1,35 +1,93 @@
 module
 
-public import Spec.LeanPcs.Verifier
+public import Spec.Schemes.LeanPcsVerifier
 public import Spec.Prover.Run
 public import Spec.Prover.Whir
 
 /-!
 # The honest prover of leanPCS
 
-This file defines the honest commitment `commit` and the honest opening `prove` of leanPCS over
-a permutation `π` in any monad, SHAKE256-320 the sponge over `π`, transcribed from
-`crates/upstream/lean_pcs/prover/src/lib.rs` (`commit`, `open`) and its zero-knowledge layout from
-`zk.rs` (`commit`, `open`). Both are deterministic.
+leanPCS commits to `2^n` words of `K` and opens their multilinear extension at one point of `E^n`. Its verifier is
+upstream's (`Spec/Schemes/LeanPcsVerifier.lean`, namespace `LeanPcs`), at the rate `1/2`. This file defines the
+honest commitment `commit` and the honest opening `prove` over a permutation `π` in any monad, SHAKE256-320 the sponge
+over `π`, transcribed from leanVM's `crates/lean_pcs/src/prover.rs` (`commit`, `open`). Both are deterministic. The
+zero-knowledge layout is the one of `crates/pcs_claim/src/mask.rs` (`embed`, `embed_point`).
 
-* **The commitment** is the root of the tree of SHAKE256-320 over the level-`0` word of the words
-  (`stackWordFast`), every lane committed.
-* **The opening.** `prove` runs the prover's program beside the verifier's program, with the same
-  steps: the honest prover of the WHIR levels (`levelsA`), with a grind before each fold
-  challenge, from the weight table of the claim. Its only search is the proof-of-work nonce search
-  of each grind, bounded by `LeanVM.Prover.grindTries`.
-* **The zero-knowledge layout** (`Zk.commit`, `Zk.prove`): the commitment to data inside a table
-  whose other words are the prover's coins, and the opening of a claim on the data, with the
-  cases in which the prover gives no opening.
+* **The commitment** is the root of the tree of SHAKE256-320 over the level-`0` word of the words (`stackWordFast`),
+  every lane committed.
+* **The opening.** `prove` runs the prover's program beside the verifier's program, with the same steps: the honest
+  prover of the WHIR levels (`levelsA`), with a grind before each fold challenge, from the weight table of the claim.
+  Its only search is the proof-of-work nonce search of each grind, bounded by `LeanVM.Prover.grindTries`.
+* **The zero-knowledge layout** (`Zk`, `Prover.Zk.commit`, `Prover.Zk.prove`): the commitment to data inside a table
+  whose other words are the prover's coins, and the opening of a claim on the data, with the cases in which the
+  prover gives no opening.
 -/
 
 @[expose] public section
 
-namespace Spec.LeanPcs.Prover
+namespace Spec.LeanPcs
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-open LeanVM.Semantics (KeccakState)
-open LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+
+export _root_.LeanPcs (minVariables maxVariables securityBits initialReduction subsequentFold levelsFrom Level
+  Digest320 digestOfBytes digestBytes shakePadBlock shakeAbsorbWith shake256_320With hashLeafWith hashPairWith
+  LeanPcsState takeDigestBack takeRoot beside pairUp climbLevels openWith run foldRounds version Commitment elementBytes
+  elementOfBytes ValidSize ladder verifyWhir Claim claimSeedWith verifyReadWith verifyBytesWith)
+
+variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
+
+/-! ## The public shape -/
+
+/-- The public shape of a commitment: `2^n` words. -/
+structure Shape where
+  /-- `n`, the number of variables of `f`. -/
+  n : Nat
+  deriving DecidableEq, Repr
+
+/-- `2^(ℓ_0)`, the number of lanes of level `0`. -/
+def Shape.lanes (_ : Shape) : Nat := _root_.LeanPcs.lanes
+
+/-- **A valid shape**: a valid size, `16 ≤ n ≤ 32`. -/
+def Shape.Valid (shape : Shape) : Prop := ValidSize shape.n
+
+instance {shape : Shape} : Decidable shape.Valid := inferInstanceAs (Decidable (ValidSize _))
+
+/-! ## The hash -/
+
+/-- **A root as the two scalars it travels in**: its first three words, then its last two and a
+zero word. -/
+def rootScalars (root : Digest320) : E × E :=
+  (E.ofLimbs (K.ofLane root[0]) (K.ofLane root[1]) (K.ofLane root[2]),
+    E.ofLimbs (K.ofLane root[3]) (K.ofLane root[4]) 0)
+
+/-- SHAKE256's state after the last block of `data`: its first bytes are SHAKE256's output. -/
+def shakeStateWith (data : Bytes) : M KeccakState :=
+  shakeAbsorbWith π (data.length / rate) (Vector.replicate 25 0) data
+
+/-- SHAKE256-320's digest of a sponge's state: its first five lanes. -/
+abbrev digest320Of (state : KeccakState) : Digest320 :=
+  #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3, Keccak.lane state 4]
+
+/-- SHAKE256-320 is the digest of SHAKE256's state. -/
+theorem shake256_320With_eq (data : Bytes) :
+    shake256_320With π data = (do let state ← shakeStateWith π data; pure (digest320Of state)) :=
+  rfl
+
+/-! ## The claim and its bytes -/
+
+/-- **A claim** on `2^n` committed words: their multilinear extension takes `value` at `point`. The
+commitment is given separately. -/
+structure PcsClaim (n : Nat) where
+  point : Vector E n
+  value : E
+
+/-- **The bytes of a claim** on `commitment`: upstream's (`Claim.encode`), `66 + 24 n` bytes. -/
+def claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) : Bytes :=
+  (⟨commitment, claim.point.toList, claim.value⟩ : Claim).encode
+
+namespace Prover
+
+open LeanVM.Prover
 
 /-! ## The levels -/
 
@@ -109,10 +167,6 @@ def Tree.openingBytes (t : Tree) (positions : List Nat) : Bytes :=
 
 /-! ## The run -/
 
-section Run
-
-variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
-
 /-- The levels of a tree from a level of `2^k` nodes up to the root: parent `j` hashes nodes `2j`
 and `2j + 1` (`hashPairWith`). -/
 def levelsM : Nat → Array Digest320 → M (List (Array Digest320))
@@ -188,9 +242,9 @@ def Committed.claimAt {shape : Shape} (committed : Committed shape) (point : Vec
 of the words (`stackWordFast`), and the commitment is its root. It is none if the shape has no
 levels. -/
 def commit (shape : Shape) (words : Vector K (2 ^ shape.n)) : M (Option (Committed shape)) := do
-  let some (first :: _) := ladder shape.n shape.logInvRate | pure none
+  let some (first :: _) := ladder shape.n | pure none
   let tree ← buildTreeM π (levelHeight shape.n first.whir)
-    (stackWordFast shape.n shape.logInvRate shape.lanes words.toArray)
+    (stackWordFast shape.n LeanPcs.logInvRate shape.lanes words.toArray)
   return some ⟨words, ⟨tree.root⟩, tree⟩
 
 /-- **The honest opening** over `π` of the claim at `point` (`Committed.claimAt`), with at most
@@ -200,39 +254,99 @@ commitment `0`. It is none if the shape has no levels or if a grind finds no non
 `LeanVM.Prover.grindTries`. -/
 def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.n) :
     M (Option Proof) := do
-  let some levels := ladder shape.n shape.logInvRate | pure none
+  let some levels := ladder shape.n | pure none
   let claim := committed.claimAt point
-  let seed ← claimSeedWith π shape committed.commitment claim
+  let seed ← claimSeedWith π ⟨committed.commitment, point.toList, claim.value⟩
   let verifier := verifyWhir levels shape.n point.toList claim.value
   let prover := proveWhir levels shape.n committed.words.toArray point.toList
   Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩ [committed.tree]
 
-/-! ## The zero-knowledge layout -/
+end Prover
 
-/-- **The honest commitment to data in the zero-knowledge layout**, over `π`, at the rate exponent
-`logInvRate`, with the prover's coins `masks`, a table of uniform words: the commitment to the
-table of the data and the masks (`Zk.table`). It is none if the table has fewer than
-`2^Zk.minVariables` words or if the shape has no levels. -/
-def Zk.commit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n))
-    (masks : Vector K (2 ^ (n + 2))) : M (Option (Committed ⟨n + 2, logInvRate⟩)) := do
-  if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
-  Spec.LeanPcs.Prover.commit π ⟨n + 2, logInvRate⟩ (Spec.LeanPcs.Zk.table data masks)
+/-! ## The zero-knowledge layout
 
-/-- **The honest opening of data in the zero-knowledge layout**, over `π`, at the point `p` of the
-data: the opening of the table at `Zk.point p` (`prove`). It is none if `p` does not hide the data
-(`Zk.hides`), if `prove` gives none, or if a fold challenge of level `0` of the opening lies in
+Data of `2^n` words is committed inside a table of `2^(n+2)` words, `64` lanes of `2^(n-4)` cells, whose other words
+are uniform in `K`. The data lies in the lanes of even index, in the half of their cells whose top bit is one. A claim
+on the data at a point `p` is the claim on the table at `Zk.point p`, and its opening is an ordinary opening.
+
+Such an opening hides the data beyond the claim's value if `p` hides it (`Zk.hides`) and no fold challenge of level
+`0` lies in `K`. The honest prover gives no opening when a fold challenge does or `p` does not hide the data
+(`Prover.Zk.prove`). -/
+
+/-- Whether `x` lies in `K`. -/
+def inK (x : E) : Bool := decide (x.c1 = 0 ∧ x.c2 = 0)
+
+namespace Zk
+
+/-- **Where a table of `2^(n+2)` words holds the data**: at index `i`, cell `x` of lane `s`, the
+word `x - 2^(n-5) + 2^(n-5) (s / 2)` of the data if `s` is even and `x ≥ 2^(n-5)`, and none
+otherwise. -/
+def dataWord (n i : Nat) : Option Nat :=
+  let half := 2 ^ (n - 5)
+  let x := i % (2 * half)
+  let s := i / (2 * half)
+  if s % 2 = 0 ∧ half ≤ x then some (x - half + half * (s / 2)) else none
+
+/-- **The table of data and masks**: the data where the layout holds it (`dataWord`), and the
+words of `masks` elsewhere. -/
+def table {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
+    Vector K (2 ^ (n + 2)) :=
+  Vector.ofFn fun i ↦ match dataWord n i.val with
+    | some j => data.toArray.getD j 0
+    | none => masks[i]
+
+/-- **The point of the table at which it takes the value of the data at `p`**: `p` with the
+coordinate `1` at the top cell bit and the coordinate `0` at the first lane bit, before its last
+five coordinates. -/
+def point {n : Nat} (p : Vector E n) : Vector E (n + 2) :=
+  Vector.ofFn fun i ↦
+    if i.val < n - 5 then p.toArray.getD i.val 0
+    else if i.val = n - 5 then 1
+    else if i.val = n - 4 then 0
+    else p.toArray.getD (i.val - 2) 0
+
+/-- **A point hides the data**: two of its cell coordinates, all but its last five, are outside
 `K`. -/
-def Zk.prove {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) :
-    M (Option Proof) := do
+def hides {n : Nat} (p : Vector E n) : Bool :=
+  decide (2 ≤ ((p.toList.take (n - 5)).filter fun x ↦ !inK x).length)
+
+end Zk
+
+/-- **The fold challenges of level `0`** of an opening proof of `claim`, over `π`: the first fold rounds of the
+verifier's program (`foldRounds`), from `claimSeedWith`. None if the size has no levels or if the rounds reject. -/
+def Prover.Zk.firstFolds (claim : Claim) (proof : Proof) : M (Option (List E)) :=
+  match ladder claim.point.length with
+  | some (⟨level, bits⟩ :: _) => do
+    let seed ← claimSeedWith π claim
+    pure ((← run π (foldRounds bits level.fold claim.value) ⟨⟨seed, [], none⟩, proof, [], {}⟩).map (·.1.1))
+  | _ => pure none
+
+/-- **The honest commitment to data in the zero-knowledge layout**, over `π`, with the prover's coins `masks`, a table
+of uniform words: the commitment to the table of the data and the masks (`Zk.table`). It is none if the data has
+fewer than `2^minVariables` words or if the shape has no levels. -/
+def Prover.Zk.commit {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
+    M (Option (Committed ⟨n + 2⟩)) := do
+  if n < minVariables then return none
+  Spec.LeanPcs.Prover.commit π ⟨n + 2⟩ (Spec.LeanPcs.Zk.table data masks)
+
+/-- **Whether an opening proof of `claim` is good**, over `π`: none if the verifier rejects it (`verifyReadWith`) or if
+`Zk.firstFolds` gives none, else whether no fold challenge of level `0` lies in `K`. -/
+def Prover.Zk.goodOpening (claim : Claim) (proof : Proof) : M (Option Bool) := do
+  let some _ ← verifyReadWith π claim proof | pure none
+  let some folds ← Zk.firstFolds π claim proof | pure none
+  return some (folds.all fun x ↦ !inK x)
+
+/-- **The honest opening of data in the zero-knowledge layout**, over `π`, at the point `p` of the data: the opening
+of the table at `Zk.point p` (`prove`). It is none if `p` does not hide the data (`Zk.hides`), if `prove` gives none,
+or if the opening is not good (`Zk.goodOpening`). -/
+def Prover.Zk.prove {n : Nat} (committed : Committed ⟨n + 2⟩) (p : Vector E n) : M (Option Proof) := do
   if !Spec.LeanPcs.Zk.hides p then return none
   let point := Spec.LeanPcs.Zk.point p
   let some proof ← Spec.LeanPcs.Prover.prove π committed point | pure none
-  let some folds ← verifyFoldsWith π ⟨n + 2, logInvRate⟩ committed.commitment
-    (committed.claimAt point) proof | pure none
-  return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  let claim := committed.claimAt point
+  let good ← Zk.goodOpening π ⟨committed.commitment, point.toList, claim.value⟩ proof
+  return if good = some true then some proof else none
 
-end Run
-
-end Spec.LeanPcs.Prover
+end Spec.LeanPcs
 
 end

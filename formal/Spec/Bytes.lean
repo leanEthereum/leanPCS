@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanPcs.Verifier
+public import Spec.LeanPcs.Prover
 
 /-!
 # Bytes

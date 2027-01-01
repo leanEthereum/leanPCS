@@ -21,7 +21,7 @@ namespace Spec.Pi1
 open LeanVM.Parameters
 
 /-- **The setup commitment's shape** at a shape (`f_stack`): the stack of `setup_columns`, at leanPCS's rate. -/
-def setupShape (shape : Shape) : Spec.LeanPcs.Shape := ⟨(StackLayout.new (setupColumns shape)).vars, Frame.logInvRate⟩
+def setupShape (shape : Shape) : Spec.LeanPcs.Shape := ⟨(StackLayout.new (setupColumns shape)).vars⟩
 
 /-! ## A column's coefficients (`Column::from_values`) -/
 

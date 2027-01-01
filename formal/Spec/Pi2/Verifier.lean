@@ -425,10 +425,10 @@ def Instance.iv (inst : Instance) : Bytes :=
     inst.circuit.digest ++ [inst.circuit.logN.toUInt8])
 
 /-- **The shape of `W`'s commitment** for a circuit (`stack_vars`), at leanPCS's rate. -/
-def Circuit.witnessShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).1, Frame.logInvRate⟩
+def Circuit.witnessShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).1⟩
 
 /-- **The shape of the setup's commitment** for a circuit, `σ` alone (`stack_vars`), at leanPCS's rate. -/
-def Circuit.setupShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).2.2, Frame.logInvRate⟩
+def Circuit.setupShape (c : Circuit) : Spec.LeanPcs.Shape := ⟨(stackVars c.logN).2.2⟩
 
 /-- **`W`'s commitment as a transcript names it** (`reduce`'s reads): its root after the public data, if the
 transcript holds it. -/

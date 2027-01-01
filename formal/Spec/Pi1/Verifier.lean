@@ -504,7 +504,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 /-- **`contract_iv(shape, KECCAK_REC4, program_iv, setup)`**, over `π`: the chain's state (`chainStateWith`, 40 bytes)
 of the tag, the program's IV, the setup commitment (`F`'s root, as a claim encodes it), the shape and the variant. -/
 def contractIvWith (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitment) : m Bytes :=
-  chainStateWith π (ivTag ++ programIv ++ setup.bytes ++ shapeBytes shape ++ variantBytes)
+  chainStateWith π (ivTag ++ programIv ++ Spec.LeanPcs.digestBytes setup.root ++ shapeBytes shape ++ variantBytes)
 
 /-- **The verifier on the stream**, over `π` (`rust_verifier_with`): the seed of the contract's IV and the public
 input, the reduction, nothing of the stream left. The reduction or its error, and the channel (whose `zeros` are
@@ -536,7 +536,7 @@ def contractIv (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitm
 
 /-- A leanPCS claim's bytes on a root, a point and a value (`Spec.LeanPcs.claimBytes`). -/
 def claimOf (root : Bytes) (point : List E) (value : E) : Bytes :=
-  Spec.LeanPcs.claimBytes ⟨point.length, 1⟩ ⟨Spec.LeanPcs.digestOfBytes root⟩ ⟨⟨point.toArray, rfl⟩, value⟩
+  Spec.LeanPcs.claimBytes ⟨point.length⟩ ⟨Spec.LeanPcs.digestOfBytes root⟩ ⟨⟨point.toArray, rfl⟩, value⟩
 
 /-- **The three claims' bytes** (`contract::expected_claims`): `C1`'s and `C2`'s on their roots as the stream holds
 them, the setup's on the commitment the contract binds; each at the batch's point cut to its stack's variables. -/

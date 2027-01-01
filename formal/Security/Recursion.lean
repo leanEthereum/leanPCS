@@ -217,7 +217,7 @@ def pi1Accepts (deployment : Pi1.Deployment) (setup : Spec.LeanPcs.Commitment) (
   | none => pure false
   | some claims => do
     let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-      Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+      LeanPcs.verifyBytesWith Rpm.queryPermutation claim proof
     return attempt.openings.map Prod.fst == claims && claims.all Spec.Frame.wellFormed && verdicts.all id
 
 /-- **π1-rec4's experiment with Keccak-f[1600] as its Fiat–Shamir**, in the recursion: the setups, an adversary given

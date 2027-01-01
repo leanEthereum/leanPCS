@@ -9,7 +9,7 @@ public import Security.Model
 Everything that is proved of leanPCS, in the random-permutation model (`Security.Probability`): the end
 statements are the fields of `Security.LeanPcsTheorems`, at the end of the file.
 
-* **Extraction** (`Security.LeanPcs.Extraction`), on the verifier (`Spec/LeanPcs/Verifier.lean`): the
+* **Extraction** (`Security.LeanPcs.Extraction`), on upstream's verifier (`LeanPcs.verifyReadWith`): the
   commitment binds a polynomial. Its definitions name no honest prover.
 * **Completeness** (`Security.LeanPcs.Completeness`, and `Security.LeanPcs.ZkCompleteness` in the zero-knowledge
   layout), on the honest prover (`Spec/LeanPcs/Prover.lean`).
@@ -31,7 +31,6 @@ open LeanVM.Protocol.Compile
 
 /-! ## Extraction
 
-The rate exponent is fixed before the game, as the claim's bytes do not hold it (`verifyBytesWith`).
 An adversary commits, then opens its commitment at a point it chooses afterwards. A straight-line
 extractor reads the commitment and the queries the adversary asked before committing, and outputs
 words. Except with the bound's probability, every opening the verifier accepts is a claim that holds
@@ -85,16 +84,16 @@ structure ExtractionOutcome where
   /-- The verifier accepted the opening. -/
   accepted : Bool
 
-/-- **The extraction experiment** at the rate exponent `logInvRate`: the adversary until it commits,
-each of its queries recorded (`Rpm.recordQuery`) from an empty log; then its opening phase; then
-the verifier over `π` (`Rpm.queryPermutation`) on the opening, at the shape of the adversary's `n`
-and `logInvRate`. -/
-def extractionExperiment (logInvRate : Nat) (adversary : ExtractionAdversary) :
+/-- **The extraction experiment**: the adversary until it commits, each of its queries recorded
+(`Rpm.recordQuery`) from an empty log; then its opening phase; then the verifier over `π`
+(`Rpm.queryPermutation`) on the opening, at the shape of the adversary's `n`. -/
+def extractionExperiment (adversary : ExtractionAdversary) :
     Rpm.Comp ExtractionOutcome := do
   let (output, commitLog) ← (adversary.interp Rpm.recordQuery).run []
   let (claim, proof) ← output.opening
-  let shape : Shape := ⟨output.n, logInvRate⟩
-  let accepted ← Spec.LeanPcs.verifyWith Rpm.queryPermutation shape output.commitment claim proof
+  let shape : Shape := ⟨output.n⟩
+  let accepted := (← LeanPcs.verifyReadWith Rpm.queryPermutation
+    ⟨output.commitment, claim.point.toList, claim.value⟩ proof).isSome
   return ⟨shape, output.commitment, commitLog, claim, proof, accepted⟩
 
 /-- **A straight-line extractor**: from a shape, a commitment and the queries asked before it was
@@ -116,13 +115,13 @@ and each of the at most `2^15` of the verifier, and a quadratic term:
 def extractionBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 15) / 2 ^ 160 + ((Q : Rat) + 2 ^ 15) ^ 2 / 2 ^ 319
 
-/-- **Extraction in the random-permutation model**, for the extractor `extractor`: at every rate
-exponent, an adversary of at most `Q` calls of `π` and `π⁻¹` on every path
-(`ExtractionAdversary.CallsAtMost`, its coins free) breaks extraction, against the lazily sampled
-permutation, with probability at most `extractionBound Q`. -/
+/-- **Extraction in the random-permutation model**, for the extractor `extractor`: an adversary of
+at most `Q` calls of `π` and `π⁻¹` on every path (`ExtractionAdversary.CallsAtMost`, its coins free)
+breaks extraction, against the lazily sampled permutation, with probability at most
+`extractionBound Q`. -/
 def Extraction (extractor : CommitmentExtractor) : Prop :=
-  ∀ (logInvRate : Nat) (adversary : ExtractionAdversary) (Q : Nat), adversary.CallsAtMost Q →
-    Rpm.Pr (Rpm.run (extractionExperiment logInvRate adversary)) (BreaksExtraction extractor) ≤
+  ∀ (adversary : ExtractionAdversary) (Q : Nat), adversary.CallsAtMost Q →
+    Rpm.Pr (Rpm.run (extractionExperiment adversary)) (BreaksExtraction extractor) ≤
       extractionBound Q
 
 /-! ## Completeness
@@ -173,8 +172,8 @@ def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Bool 
   let choice ← adversary
   let accepted ← match ← honestOpening choice.shape choice.words choice.choosePoint with
     | none => pure false
-    | some (commitment, claim, proof) =>
-      Spec.LeanPcs.verifyWith Rpm.queryPermutation choice.shape commitment claim proof
+    | some (commitment, claim, proof) => do
+      pure (← LeanPcs.verifyReadWith Rpm.queryPermutation ⟨commitment, claim.point.toList, claim.value⟩ proof).isSome
   return (decide choice.shape.Valid, accepted)
 
 /-- **The completeness bound** for `Q` calls of `π` and `π⁻¹`: `2^-188` for each call of the
@@ -209,21 +208,20 @@ def draws {A : Type} (count : Nat) (draw : Rpm.Coins A) : Rpm.Coins (List A) :=
 def uniformTable (m : Nat) : Rpm.Coins (Vector K (2 ^ m)) :=
   (fun words ↦ Vector.ofFn fun i ↦ words.getD i.val 0) <$> draws (2 ^ m) uniformWord
 
-/-- **The data size and the rate exponent admit the zero-knowledge layout**: the table of
-`2^(n+2)` words has a valid shape and at least `2^Zk.minVariables` words. -/
-def ZkValid (n logInvRate : Nat) : Prop :=
-  Shape.Valid ⟨n + 2, logInvRate⟩ ∧ Zk.minVariables ≤ n + 2
+/-- **The data size admits the zero-knowledge layout**: the table of `2^(n+2)` words has a valid
+shape and the data has at least `2^minVariables` words. -/
+def ZkValid (n : Nat) : Prop :=
+  Shape.Valid ⟨n + 2⟩ ∧ minVariables ≤ n
 
-instance {n logInvRate : Nat} : Decidable (ZkValid n logInvRate) :=
+instance {n : Nat} : Decidable (ZkValid n) :=
   inferInstanceAs (Decidable (_ ∧ _))
 
 /-! ### Completeness in the zero-knowledge layout -/
 
 /-- **A completeness choice in the zero-knowledge layout**: the number of variables of the data,
-a rate exponent, the data, and how to choose the data point from the commitment. -/
+the data, and how to choose the data point from the commitment. -/
 structure ZkCompletenessChoice where
   n : Nat
-  logInvRate : Nat
   data : Vector K (2 ^ n)
   choosePoint : Commitment → Rpm.Comp (Vector E n)
 
@@ -248,15 +246,14 @@ structure ZkCompletenessOutcome where
 /-- **The completeness experiment in the zero-knowledge layout**: the adversary's choice; the
 honest commitment with a fresh table of uniform words (`Prover.Zk.commit`); the adversary's data
 point; the honest opening there (`Prover.Zk.prove`); then the verifier over the same `π` on the
-claim on the table at `Zk.point`, at the shape of the table. An outcome with no commitment counts
-as a point that hides the data, so that the bound counts it. -/
+claim on the table at `Zk.point`. An outcome with no commitment counts as a point that hides the
+data, so that the bound counts it. -/
 def zkCompletenessExperiment (adversary : ZkCompletenessAdversary) :
     Rpm.Comp ZkCompletenessOutcome := do
   let choice ← adversary
-  let shape : Shape := ⟨choice.n + 2, choice.logInvRate⟩
   let masks ← Rpm.liftCoins (uniformTable (choice.n + 2))
-  let valid := decide (ZkValid choice.n choice.logInvRate)
-  match ← Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data masks with
+  let valid := decide (ZkValid choice.n)
+  match ← Prover.Zk.commit Rpm.queryPermutation choice.data masks with
   | none => return ⟨valid, true, false, false⟩
   | some committed =>
     let p ← choice.choosePoint committed.commitment
@@ -266,7 +263,8 @@ def zkCompletenessExperiment (adversary : ZkCompletenessAdversary) :
     match ← Prover.Zk.prove Rpm.queryPermutation committed p with
     | none => return ⟨valid, Zk.hides p, false, claimsData⟩
     | some proof =>
-      let accepted ← Spec.LeanPcs.verifyWith Rpm.queryPermutation shape committed.commitment claim proof
+      let accepted := (← LeanPcs.verifyReadWith Rpm.queryPermutation
+        ⟨committed.commitment, claim.point.toList, claim.value⟩ proof).isSome
       return ⟨valid, Zk.hides p, accepted, claimsData⟩
 
 /-- **The completeness bound in the zero-knowledge layout** for `Q` calls of `π` and `π⁻¹`:
@@ -292,18 +290,17 @@ def ZkCompleteness : Prop :=
 A distinguisher chooses the data, sees the honest commitment to it in the layout, chooses a data
 point, sees the honest opening there, and outputs a bit; it queries `π` and `π⁻¹` throughout. In
 the ideal world a simulator answers every one of its calls of `π` and `π⁻¹`, and makes the
-commitment and the proof without the data: it is given the size of the data, the rate exponent,
-the point and the claim's value, which the data fixes. The two worlds' probabilities of the bit
-`true` differ by at most the bound. The statement covers one opening of a commitment. -/
+commitment and the proof without the data: it is given the size of the data, the point and the
+claim's value, which the data fixes. The two worlds' probabilities of the bit `true` differ by at
+most the bound. The statement covers one opening of a commitment. -/
 
 /-! ### The distinguisher -/
 
-/-- **A distinguisher's choice**: the number of variables of the data, a rate exponent and the
-data; from the commitment, the data point and how to decide from the opening, `none` when the
-honest prover made no proof. -/
+/-- **A distinguisher's choice**: the number of variables of the data and the data; from the
+commitment, the data point and how to decide from the opening, `none` when the honest prover made
+no proof. -/
 structure ZeroKnowledgeChoice where
   n : Nat
-  logInvRate : Nat
   data : Vector K (2 ^ n)
   choosePoint : Commitment → Rpm.Comp (Vector E n × (Option Proof → Rpm.Comp Bool))
 
@@ -327,9 +324,9 @@ point, the honest opening there (`Prover.Zk.prove`), and the distinguisher's bit
 (`Rpm.queryPermutation`). False if the layout is not admitted or no commitment is made. -/
 def realWorld (distinguisher : ZeroKnowledgeDistinguisher) : Rpm.Comp Bool := do
   let choice ← distinguisher
-  if ZkValid choice.n choice.logInvRate then
+  if ZkValid choice.n then
     let masks ← Rpm.liftCoins (uniformTable (choice.n + 2))
-    match ← Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data masks with
+    match ← Prover.Zk.commit Rpm.queryPermutation choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← choice.choosePoint committed.commitment
@@ -340,15 +337,14 @@ def realWorld (distinguisher : ZeroKnowledgeDistinguisher) : Rpm.Comp Bool := do
 /-! ### The ideal world -/
 
 /-- **A simulator**: its state, from `start`; how it answers a call of `π` or `π⁻¹`; the
-commitment to data of `2^n` words at a rate exponent; and the opening proof of the claim that the
-data takes a value at a point, or none. Each step flips coins and updates the state. It never sees
-the data. -/
+commitment to data of `2^n` words; and the opening proof of the claim that the data takes a value
+at a point, or none. Each step flips coins and updates the state. It never sees the data. -/
 structure Simulator where
   State : Type
   start : State
   answer : State → Rpm.PermutationQuery → Rpm.Coins (KeccakState × State)
-  commit : State → (n logInvRate : Nat) → Rpm.Coins (Commitment × State)
-  prove : State → (n logInvRate : Nat) → Commitment → Vector E n → E →
+  commit : State → (n : Nat) → Rpm.Coins (Commitment × State)
+  prove : State → (n : Nat) → Commitment → Vector E n → E →
     Rpm.Coins (Option Proof × State)
 
 /-- The ideal world's queries: a coin flipped, a call of `π` or `π⁻¹` answered by the simulator. -/
@@ -365,12 +361,12 @@ def idealWorld (simulator : Simulator) (distinguisher : ZeroKnowledgeDistinguish
     Rpm.Coins Bool :=
   let Spec.LeanPcs.run : StateT simulator.State Rpm.Coins Bool := do
     let choice ← distinguisher.interp simulator.handle
-    if ZkValid choice.n choice.logInvRate then
-      let commitment ← fun state ↦ simulator.commit state choice.n choice.logInvRate
+    if ZkValid choice.n then
+      let commitment ← fun state ↦ simulator.commit state choice.n
       let (p, decide) ← (choice.choosePoint commitment).interp simulator.handle
       let value := multilinearEval (choice.data.toList.map ofK) p.toList
       let proof ← fun state ↦
-        simulator.prove state choice.n choice.logInvRate commitment p value
+        simulator.prove state choice.n commitment p value
       (decide proof).interp simulator.handle
     else
       pure false

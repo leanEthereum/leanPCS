@@ -21,7 +21,7 @@ namespace Spec.Pi1.Prover
 open LeanVM.Parameters Spec.KeccakVm
 
 /-- **`C1`'s commitment's shape** at a shape: its stack's variables, at leanPCS's rate. -/
-def c1Shape (shape : Shape) : Spec.LeanPcs.Shape := ⟨(StackLayout.new (c1Columns shape)).vars, Frame.logInvRate⟩
+def c1Shape (shape : Shape) : Spec.LeanPcs.Shape := ⟨(StackLayout.new (c1Columns shape)).vars⟩
 
 /-- **Table `t`'s counters' inverse column** (`c1_polys`): row `i`'s counters' product, inverted (`0` stays `0`). -/
 def inverseColumn (trace : Trace) (t : Nat) : Array K :=

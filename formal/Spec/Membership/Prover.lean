@@ -170,7 +170,7 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   for (lane, stream, count) in highDraws do
     maskHigh := maskHigh.set! lane (← draw stream count).toArray
   let wWords := wTable (mv + 2) (uC ++ vC) (maskLow.getD · #[]) (maskHigh.getD · #[])
-  let some wCommitted ← Spec.LeanPcs.Prover.commit π ⟨mv + 2, Frame.logInvRate⟩ (toWords (mv + 2) wWords) | return none
+  let some wCommitted ← Spec.LeanPcs.Prover.commit π ⟨mv + 2⟩ (toWords (mv + 2) wWords) | return none
   let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
   let chain ← Chain.initWith π (label indexCom statement)
   let (alpha, chain) ← (chain.absorb wRoot).sampleWith π
@@ -185,7 +185,7 @@ def proveCellsWith (index : Index) (statement : Statement) (cells : Array K) : m
   for (lane, c, stream, count) in tDraws mv do
     tMasks := tMasks.set! (lane * chunks + c) (← draw stream count).toArray
   let tWords := tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]
-  let some tCommitted ← Spec.LeanPcs.Prover.commit π ⟨mv + 4, Frame.logInvRate⟩ (toWords (mv + 4) tWords) | return none
+  let some tCommitted ← Spec.LeanPcs.Prover.commit π ⟨mv + 4⟩ (toWords (mv + 4) tWords) | return none
   let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
   let (s, _) ← (chain.absorb tRoot).sampleWith π
   -- 5. The values, the claims, the openings.

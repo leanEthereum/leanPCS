@@ -1,16 +1,15 @@
 module
 
 public import Spec.Frame.Frame
-public import Spec.LeanPcs.Verifier
+public import Spec.LeanPcs.Prover
 
 /-!
 # What the block proves, over a permutation
 
 The frame's hashes over a permutation `π` are `H40.lean`'s `…With` forms; this module adds what the block proves of a
 statement (`frame::block_proves`) over `π`, each claim's opening checked by leanPCS's verifier
-(`lean_pcs::verify`, `Spec.LeanPcs.verifyBytesWith`) at leanPCS's rate (`lean_pcs::LOG_INV_RATE`). The games of
-`Security`
-run them over the random permutation; with `keccakPermutation` in `Id` they are the deployed functions.
+(`lean_pcs::verify`, `LeanPcs.verifyBytesWith`). The games of `Security` run them over the random permutation; with
+`keccakPermutation` in `Id` they are the deployed functions.
 -/
 
 @[expose] public section
@@ -19,9 +18,6 @@ namespace Spec.Frame
 
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Semantics (KeccakState keccakF1600)
-
-/-- leanPCS's rate exponent: WHIR at rate `1/2` (`lean_pcs::LOG_INV_RATE`). -/
-def logInvRate : Nat := 1
 
 /-- Keccak-f[1600] as a permutation in any monad (in `Id` it is `Spec.keccakPerm`). -/
 def keccakPermutation {m : Type → Type} [Monad m] (x : KeccakState) : m KeccakState := pure (keccakF1600 x)
@@ -39,7 +35,7 @@ well-formed and its opening accepted, and `pcs_statement(claims) = statement` (`
 def blockProvesWith (pcsStatementOf : List Bytes → m Bytes) (statement : Bytes) (openings : List (Bytes × Bytes)) :
     m Bool := do
   let claims := openings.map Prod.fst
-  let verdicts ← openings.mapM fun (claim, proof) ↦ Spec.LeanPcs.verifyBytesWith π logInvRate claim proof
+  let verdicts ← openings.mapM fun (claim, proof) ↦ LeanPcs.verifyBytesWith π claim proof
   let computed ← pcsStatementOf claims
   return decide (1 ≤ claims.length) && decide (claims.length ≤ maxPcsClaimsPerStatement) &&
     claims.all wellFormed && verdicts.all id && computed == statement

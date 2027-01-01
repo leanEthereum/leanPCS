@@ -213,7 +213,7 @@ def verify (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : L
 
 /-- A claim's bytes on a commitment (`Commitment::pcs_claim`, `PcsClaim::encode`): leanPCS's. -/
 def Claim.bytes (claim : Claim) (on : Spec.LeanPcs.Commitment) : Bytes :=
-  Spec.LeanPcs.claimBytes ⟨claim.point.length, Frame.logInvRate⟩ on ⟨⟨⟨claim.point⟩, rfl⟩, claim.value⟩
+  Spec.LeanPcs.claimBytes ⟨claim.point.length⟩ on ⟨⟨⟨claim.point⟩, rfl⟩, claim.value⟩
 
 /-- **The three claims' bytes** in order `W`, index, `T` (`Claims::pcs_claims`). -/
 def Claims.pcsClaims (claims : Claims) (index : Spec.LeanPcs.Commitment) (commitments : Commitments) : List Bytes :=

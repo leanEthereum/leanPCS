@@ -34,7 +34,7 @@ def plainIndexTable (logRows : Nat) (sigma : Array Nat) : Array K :=
     coefficients (logRows + 1) 0 (sigmaValues logRows sigma).2
 
 /-- The index commitment's shape at `2^22` rows: `2^24` words at leanPCS's rate. -/
-def plainIndexShape : Spec.LeanPcs.Shape := ⟨plainLogRows + 2, Frame.logInvRate⟩
+def plainIndexShape : Spec.LeanPcs.Shape := ⟨plainLogRows + 2⟩
 
 /-- **The index's committed words** at `2^22` rows. -/
 def plainIndexWords (sigma : Array Nat) : Vector K (2 ^ plainIndexShape.n) :=

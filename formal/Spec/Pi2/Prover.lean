@@ -302,7 +302,7 @@ def foldStage (y : BlockInputs) : Fold → FoldInputs → ChanM m Unit
 reads' bytes (`Plan.reads`), `w` the `N` words. The stream (the reads first), and `W`'s and `Q`'s commitments. -/
 def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
     m (Option (Bytes × Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩)) := do
+      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩)) := do
   let c := inst.circuit
   let spec := inst.spec
   let mm := c.logN
@@ -316,8 +316,7 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
   let sigmaNovel := Membership.coefficients mm 0 (Array.ofFn (n := n) fun i ↦ point (c.sigma.getD i.val 0))
   let kappaNovel := Membership.coefficients mm 0 (kappaValues c)
   let onD := fun (novel : Array K) ↦ Membership.values (mm + 1) offset (Membership.padTo novel (2 * n))
-  let run : ChanM m (Spec.LeanPcs.Prover.Committed c.witnessShape × Spec.LeanPcs.Prover.Committed ⟨qv,
-    Frame.logInvRate⟩) := do
+  let run : ChanM m (Spec.LeanPcs.Prover.Committed c.witnessShape × Spec.LeanPcs.Prover.Committed ⟨qv⟩) := do
     send reads
     -- 1. `W`.
     let some wCom ← liftChan (Spec.LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
@@ -330,7 +329,7 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
     let qD := qValues spec (onD wNovel) (onD sigmaNovel) (onD kappaNovel) (limbwise onD hC) alpha gammas
     let qC := limbwise (Membership.coefficients (mm + 1) offset) qD
     -- 4. `Q`.
-    let some qCom ← liftChan (Spec.LeanPcs.Prover.commit π ⟨qv, Frame.logInvRate⟩ (stackOf qv (quotientWords mm hC qC)))
+    let some qCom ← liftChan (Spec.LeanPcs.Prover.commit π ⟨qv⟩ (stackOf qv (quotientWords mm hC qC)))
       | failure
     send (Spec.LeanPcs.digestBytes qCom.commitment.root)
     let t ← sampleWith π
