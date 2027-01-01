@@ -155,7 +155,7 @@ private theorem busU_extract {s b : Builder} {t u : Transcript} (hs : Allocated 
   obtain ⟨⟨v, m⟩, z, d, frontRun, bodyRun⟩ := Pins.Front.walk_bind run
   obtain ⟨body, rfl⟩ := Pins.Front.lift_run bodyRun
   have front := fun {w : Word → UInt64} (base : BaseWords w) (lc : Layout) (byte : l.logBytecode = lc.logBytecode) =>
-    (busFrontU_at base hs ht l lc counts hc.2.2.2.2.2.1 hc.1 byte input (input.map w) rfl).check frontRun
+    (busFrontU_at base hs ht l lc counts hc.2.2.2.2.2.1 hc.1 byte input hi (input.map w) rfl).check frontRun
   obtain ⟨w₀, base₀⟩ : ∃ w, BaseWords w := ⟨fun i => if i = 1 then 1 else 0, rfl, rfl⟩
   obtain ⟨hd, sd, hz, ⟨hv, hm, plen⟩, -⟩ := front base₀ high (bus_class hr highBuilt).2.2.2.2.1
   have bodyAt {m' : Nat} {ns' : List Nat} {lc : Layout} (built : LeanVM.Protocol.Verifier.buildLayout code m' ns' =

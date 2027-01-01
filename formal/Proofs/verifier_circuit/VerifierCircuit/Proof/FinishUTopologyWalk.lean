@@ -108,14 +108,10 @@ theorem walkU_topology (l : Layout) (r : Range) (small : l.stackLog < 64) (fits 
   refine (digest_topology.toU KeepsUnits.nextDigest).bindEq fun root => ?_
   refine (readOodU_topology (congrArg (·.stacking.stack) hc.2)).bind ?_
   rintro ⟨oodAt, oodValue⟩ _ ⟨rfl, oodFixed⟩
-  refine (verifyBusBalanceU_topology l hc.2 pl rows).bindEq fun bus => ?_
-  refine sampleU_topology.bindEq fun base => (WalkPairU.liftEq (powers_topology _ _)).bindEq fun xi => ?_
+  refine (verifyBusBalanceU_topology l hc.2 pl rows ws).bindEq fun bus => ?_
+  refine sampleU_topology.bindEq fun base => (WalkPairU.liftEq (powers_topology _ _)).bindEq fun fp => ?_
   refine (WalkPairU.liftEq (dot_topology _ _)).bindEq fun total => ?_
   refine (tableSumcheckU_topology _ hc.2 ..).bindEq fun ev => ?_
-  refine sampleU_topology.bindEq fun c => ?_
-  refine (WalkPairU.forInEq _ _ fun x cl => ?_).bindEq fun claims => ?_
-  · obtain ⟨⟨a, b⟩, col⟩ := x
-    exact (WalkPairU.liftEq (mle_topology _ _)).bindEq fun _ => StatePair.pure rfl
   refine (claimsU_topology _ _).bindEq ?_
   rintro ⟨⟨out, ov⟩, ins, iv⟩
   dsimp only

@@ -67,8 +67,8 @@ theorem walkU_flushed (m : Nat) (l : LeanVM.Protocol.Verifier.Layout) (r : Range
     | with_reducible apply lift_ports | with_reducible apply lift_flushed | with_reducible apply walkLift_calm
     | exact post_guard _ _
     | with_reducible exact readAnnouncedU_units m _ _ | with_reducible exact digest_calm m
-    | with_reducible exact readOodU_units m _ | with_reducible exact busBalanceU_units m _ _ _ _
-    | with_reducible exact tableSumcheckU_units m _ _ _ _ _ _ _
+    | with_reducible exact readOodU_units m _ | with_reducible exact busBalanceU_units m _ _ _ _ _
+    | with_reducible exact tableSumcheckU_units m _ _ _ _ _ _
     | with_reducible exact keccakClaimsU_units m _ _ | with_reducible exact keccakReductionU_units m _ _ _ _ _ _ _
     | with_reducible exact ringSwitchU_units m _ _ _
     | bind_port

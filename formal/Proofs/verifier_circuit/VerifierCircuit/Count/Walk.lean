@@ -189,11 +189,11 @@ theorem busBalance_mono {l : LeanVM.Protocol.Verifier.Layout} {depth width heigh
 /-- The sizes of the walk. They are the sums of the announced sizes, the placements, the bus balance, the table
 sumcheck, the Keccak claims and reduction, the ring switch and the batching of the stacked claims. -/
 def walkCost (h : Nat) (read place bus table : Sizes) : Sizes :=
-  read + place + bus + ((LeanVM.Protocol.Verifier.tables.map (·.nConstraints)).sum + 3) • ⟨3, 0, 0⟩ + table +
+  read + place + bus + LeanVM.Protocol.Verifier.nTrees • ⟨3, 0, 0⟩ + table +
     Verifier.keccakWordBits • ⟨5, 1, 0⟩ + 2 ^ Verifier.keccakWordBits • ⟨4, 0, 0⟩ + ⟨18432, 0, 0⟩ +
     (LeanVM.Protocol.Verifier.keccakOutputWords + LeanVM.Protocol.Verifier.keccakInputWords) • ⟨4, 0, 0⟩ +
     keccakCost h +
-    ⟨8 + 32 + 31 * 89 + 4 + 5 + 12 + 5 + 15 + 9200 + 34 + 1 + 5 + 512 * 7, 2 + 31 + 1 + 1 + 1 + 16 + 1, 0⟩
+    ⟨8 + 32 + 31 * 89 + 4 + 5 + 12 + 9200 + 34 + 1 + 5 + 512 * 7, 2 + 31 + 1 + 1 + 16 + 1, 0⟩
 
 /-- The walk adds at most the sum of its phases. The stacking, the placements and their steps enter through their
 bounds, with the shapes `Shape` and `Placed` that their lemmas keep. -/
@@ -249,23 +249,16 @@ theorem walk_costs (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (input : Di
   rintro bus hbus
   obtain ⟨hpoint, hbytecode, -, hforms⟩ := hbus
   apply Counted.bind sample_costs
-  rintro xiBase _
+  rintro fpBase _
   apply Counted.bind (lift_costs (powers_length _ _))
-  rintro xi hxi
-  simp only [List.splitAt_eq]
-  apply Counted.bind (lift_costs (dot_costs _ _ (k := 3) (by simp [hxi])))
+  rintro fp hfp
+  apply Counted.bind (lift_costs (dot_costs _ _ (k := 3) (by simp [hfp, LeanVM.Protocol.Verifier.nTrees])))
   rintro target₀ _
   apply Counted.bind (costs_le (tableSumcheck_costs LeanVM.Protocol.Verifier.tables counts bus.forms _ bus.point
                                  target₀
     (rounds := 30) (entries := 32) (fun h hh ↦ ⟨(hheights h hh).2, (hheights h hh).1⟩) hforms)
-    (by rw [hlength, List.length_drop, hxi, Nat.add_sub_cancel_left]; exact Sizes.le_refl _))
+    (by rw [hlength, hfp]; exact Sizes.le_refl _))
   rintro ev hev
-  apply Counted.bind sample_costs
-  rintro c _
-  apply Counted.bind (costs_forIn_le (n := ⟨5, 0, 0⟩) _ _ (k := 3) (by simp) fun ⟨⟨a, b⟩, col⟩ _ _ ↦
-    costs_le (Counted.bind (lift_costs (multilinearEval_costs [a, b] [c] (k := 2) (l := 1) (by simp) (by simp)))
-      fun _ _ ↦ Counted.pure trivial) (by sizes_le))
-  rintro claims _
   split
   rename_i height _
   apply Counted.bind (keccakClaims_costs _ _ (P := fun _ ↦ True) fun ws hws ↦ outputWeights_costs ws hws)
@@ -427,7 +420,7 @@ theorem circuit_builder (hlog : p.logSize ≤ 27) (hc : circuit (bytecodeWords p
     ∃ b h, h ≤ 30 ∧ c = b.finishWithWires.circuit ∧ Balanced b ∧ sizesOf b ≤ recordBound h := by
   obtain ⟨r, l, x, b, hr, hl, hrun, rfl⟩ := circuit_record hc
   have hb := layout_bounds hlog hr hl
-  obtain ⟨hnc, htables, -⟩ := tables_bounds
+  obtain ⟨htables, -⟩ := tables_bounds
   have hlen : LeanVM.Protocol.Verifier.opKeccak < l.tableLogHeights.length := by rw [hb.heightsLength, htables]; decide
   have hkeccak : l.tableLogHeights[LeanVM.Protocol.Verifier.opKeccak]! ≤ 30 := by
     rw [getElem!_pos l.tableLogHeights _ hlen]; exact hb.heights _ (List.getElem_mem hlen)

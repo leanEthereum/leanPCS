@@ -71,8 +71,6 @@ def OpeningRecordable (opening : Universal.Opening) (b : Builder) : Prop :=
     ∀ q pt, Allocated q → b.values.size ≤ q.values.size → ListBound pt q →
       pt.length = opening.ladder.stack.high → Replay q (opening.basis pt) ValBound
 
--- Needs the walk without the public phase (#1298) and the table phase with `powers xc nTrees` (#1237).
-set_option warningAsError false in
 /-- The walk of the range of a capacity records from each allocated state with a ready transcript, for any hints,
 and ends with no pending sponge value and an opening that WHIR on the pool can record. -/
 theorem walkU_recordingStage {code : List K} {cap : Nat} {r : Range}
@@ -80,7 +78,140 @@ theorem walkU_recordingStage {code : List K} {cap : Nat} {r : Range}
     {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (zero : s.constants[(0 : UInt64)]? = some 0)
     {ws : Digest} (hw : Bounded ws s) :
     RecordingRun s t (Universal.walk l r ws) (fun res u b =>
-      u.sponge.pending = [] ∧ OpeningRecordable res.opening b) := by sorry  -- STUBBED_PROOF
+      u.sponge.pending = [] ∧ OpeningRecordable res.opening b) := by
+  have runs := keccakRunsU_of_layout hr
+  have floor : 0 < r.low.tableLogHeights[LeanVM.Protocol.Verifier.opKeccak]! :=
+    lt_of_lt_of_le (by decide) ((range_window hr).2.2.2.2 LeanVM.Protocol.Verifier.opKeccak (by decide)).1
+  unfold Universal.walk
+  refine RecordingRun.bind (readAnnouncedU_records hr hs ht) ?_
+  rintro ⟨counts, rows⟩ u₁ b₁ run₁ hb₁ z₁ hu₁ ⟨hcounts, -, hrows⟩
+  have facts := (readAnnouncedU_runFacts hc hr).run run₁
+  have rfacts := readAnnouncedU_facts hc hr run₁ zero
+  have keccakFits := (readAnnouncedU_keccakFits hc hr).run run₁
+  have sizes := (readAnnouncedU_claimSizes hc hr).run run₁
+  have heightsOf := (readAnnouncedU_heights l r).run run₁
+  obtain ⟨cells, shape, nonempty, lanes, active, inK, stackHint, rateHint⟩ :=
+    readAnnouncedU_recordable hr hs ht run₁ rfacts.lanesPositive
+      (readAnnouncedU_levelsActive hr hs ht run₁ ((readAnnouncedU_constantStack l r).run run₁)) rfacts.inK
+      ((readAnnouncedU_stackHint l r).run run₁)
+  obtain ⟨newFits, entries, pushFramework, countFramework⟩ := readAnnouncedU_placeFacts hc hr hs ht run₁
+  dsimp only at facts keccakFits sizes heightsOf ⊢
+  have stackHigh : counts.ladder.stack.high = counts.stacking.stack.high := by rw [facts.ladder.1]
+  refine RecordingRun.lift (placements_records hb₁ counts.stacking l hcounts.2.2.2 newFits)
+    fun placements b₂ hb₂ z₂ ⟨hP, placeShape⟩ => ?_
+  obtain ⟨selectorsFit, basisFits⟩ := placements_fit placeShape entries pushFramework countFramework
+  refine RecordingRun.bind (frontDigest_stage hb₂ (hu₁.grow z₂)).recording fun root u₃ b₃ _ hb₃ z₃ hu₃ hroot => ?_
+  refine RecordingRun.bind (readOodU_point hb₃ hu₃ counts.stacking.stack
+    (hcounts.2.2.2.1.grow (by omega)) facts.stackLow facts.stackEntries) ?_
+  rintro ⟨oodWeight, oodValue⟩ u₄ b₄ - hb₄ z₄ hu₄ ⟨z, hood, hz, zLength, hov⟩
+  dsimp only at hood hov
+  subst hood
+  refine RecordingRun.bind (verifyBusBalanceU_records hb₄ hu₄ l counts placements rows
+    (selectorRecords _) ⟨hP.grow (by omega), selectorsFit⟩ (hcounts.2.2.2.2.2.1.grow (by omega))
+    facts.depthEntries (hcounts.1.grow (by omega)) (fun o m => (hcounts.2.1 o m).grow (by omega)) facts.heights
+    (fun row m => listBound_grow (hrows row m) (by omega)) facts.rowLengths ws (hw.grow (by omega))) ?_
+  rintro bus u₅ b₅ run₅ hb₅ z₅ hu₅ ⟨hbus, forms, totals⟩
+  have busCount := (verifyBusBalanceU_count l counts placements rows ws).run run₅
+  have busPoints := (verifyBusBalanceU_claimPoints l counts placements rows ws sizes.1).run run₅
+  refine RecordingRun.sample hb₅ hu₅ fun xc u₆ b₆ hb₆ z₆ hu₆ empty₆ hxc => ?_
+  refine RecordingRun.lift ((powers_replay hb₆ xc hxc _).withReturns (powers_returns _ _)).records
+    fun fp b₇ hb₇ z₇ ⟨hfp, fpLength⟩ => ?_
+  refine RecordingRun.lift (dot_replay hb₇ _ _ hfp (listBound_grow hbus.totals (by omega))
+    (fpLength.trans totals.symm)).records fun target b₈ hb₈ z₈ htarget => ?_
+  have positive := heightsOf.positive (t := LeanVM.Protocol.Verifier.opKeccak) (by decide) floor
+  refine RecordingRun.bind (tableSumcheckU_records hb₈ (hu₆.grow (by omega)) empty₆ counts bus.forms _ bus.point
+    target facts.count positive (fun o m x hx => valBound_grow (hcounts.2.1 o m x hx) (by omega))
+    (hbus.forms.grow (by omega)) (listBound_grow hbus.point (by omega)) (listBound_grow hfp z₈) htarget
+    (by rw [fpLength]; exact forms)) ?_
+  rintro ev u₉ b₉ run₉ hb₉ z₉ hu₉ hev
+  have widths := (tableSumcheckU_widths counts bus.forms _ bus.point target facts.count).run run₉
+  have keccakPoint := (runs.points counts bus.forms _ bus.point target).run run₉
+  have tablePoints := (tableSumcheckU_pointLengths counts bus.forms _ bus.point target).run run₉
+  let claims := bus.claims ++ tableColumns ev
+  have hclaims : ColumnsBound claims b₉ := fun x m => (List.mem_append.mp m).elim
+    (fun m => ⟨listBound_grow (hbus.claims x m).1 (by omega), valBound_grow (hbus.claims x m).2 (by omega)⟩)
+    (fun m => tableColumns_bound ev hev x m)
+  have evLength : ev.length = LeanVM.Protocol.Verifier.tableWidths.length := by
+    simpa using congrArg List.length widths
+  have keccakIndex : LeanVM.Protocol.Verifier.opKeccak < ev.length := by rw [evLength]; decide
+  have vsLength :
+      (ev[LeanVM.Protocol.Verifier.opKeccak]!).2.length = LeanVM.Protocol.Verifier.keccakColumns.length := by
+    have h := congrArg (·[LeanVM.Protocol.Verifier.opKeccak]?) widths
+    simp only [LeanVM.Protocol.Verifier.tableWidths, List.getElem?_map, List.getElem?_eq_getElem keccakIndex,
+      List.getElem?_eq_getElem
+        (show LeanVM.Protocol.Verifier.opKeccak < LeanVM.Protocol.Verifier.tables.length by decide),
+      Option.map_some, Option.some.injEq] at h
+    rw [getElem!_pos ev _ keccakIndex, h]
+    rfl
+  obtain ⟨hpt, hvs⟩ := RowsBound.index hev LeanVM.Protocol.Verifier.opKeccak
+  refine RecordingRun.bind (keccakClaims_stage hb₉ hu₉ _ _
+    (fun v m => hvs v (List.mem_of_mem_drop (List.mem_of_mem_take m)))
+    (fun v m => hvs v (List.mem_of_mem_drop (List.mem_of_mem_take m)))
+    (keccakWords vsLength).1 (keccakWords vsLength).2).recording ?_
+  rintro ⟨⟨out, ov⟩, ins, iv⟩ u₁₀ b₁₀ - hb₁₀ z₁₀ hu₁₀ ⟨hko, hkov, hki, hkiv, nko, nki⟩
+  obtain ⟨height, hheight, heightHigh, heightEntries⟩ := facts.keccak
+  have heightBound : ∀ x ∈ height.entries, ValBound x b₁₀ := fun x m =>
+    valBound_grow (hcounts.2.1 height (List.mem_of_getElem? hheight) x m) (by omega)
+  have long : height.high ≤ counts.ladder.stack.high := by
+    have := keccakFits height (by rw [hheight]; rfl)
+    rw [stackHigh]; omega
+  split
+  rotate_left
+  · rename_i none
+    rw [hheight] at none
+    exact absurd rfl (none height)
+  rename_i height' hheight'
+  rw [hheight] at hheight'
+  cases hheight'
+  refine RecordingRun.bind (verifyKeccakU_records switchedRecords hb₁₀ hu₁₀ height _ _ out ov ins iv heightBound
+    heightEntries (listBound_grow hpt (by omega)) hko hkov hki hkiv
+    ((keccakPoint height (by rw [hheight]; rfl) heightEntries).trans heightHigh) nko (by rw [nki]) runs.four
+    heightHigh) ?_
+  rintro ⟨kpt, slices⟩ u₁₁ b₁₁ - hb₁₁ z₁₁ hu₁₁ ⟨hkpt, hslices, kptLength, -⟩
+  dsimp only at kptLength
+  refine RecordingRun.bind (ringSwitchU_weightStage (n := counts.ladder.stack.high) hb₁₁ hu₁₁ kpt slices height
+    hkpt hslices (fun x m => valBound_grow (heightBound x m) (by omega)) (List.ne_nil_of_length_pos heightEntries)
+    (by omega) long).recording ?_
+  rintro ⟨target', weight⟩ u₁₂ b₁₂ - hb₁₂ z₁₂ hu₁₂ ⟨htarget', ring⟩
+  refine exposeWalkAll_records hb₁₂ hu₁₂ bus.bytecodePoint (listBound_grow hbus.bytecodePoint (by omega))
+    fun bytecodePoint b₁₃ hb₁₃ z₁₃ => ?_
+  refine exposeWalk_records hb₁₃ bus.bytecodeValue (valBound_grow hbus.bytecodeValue (by omega))
+    fun bytecodeValue b₁₄ hb₁₄ z₁₄ _ => ?_
+  refine RecordingRun.guard (walkU_claims_count busCount widths (by rfl)) ?_
+  refine RecordingRun.sample hb₁₄ ((hu₁₂.grow z₁₃).grow z₁₄) fun sc u₁₅ b₁₅ hb₁₅ z₁₅ hu₁₅ empty₁₅ hsc => ?_
+  let kept := claims.filter (fun x => placements.commits x.column)
+  have keptBound : ∀ x ∈ kept, ListBound x.point b₁₅ ∧ ValBound x.value b₁₅ := fun x m =>
+    ⟨listBound_grow (hclaims x (List.mem_filter.mp m).1).1 (by omega),
+      valBound_grow (hclaims x (List.mem_filter.mp m).1).2 (by omega)⟩
+  have hvalues : ListBound ([target'] ++ kept.map (·.value) ++ [oodValue]) b₁₅ := fun v m => by
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at m
+    rcases m with (rfl | ⟨x, mx, rfl⟩) | rfl
+    · exact valBound_grow htarget' (by omega)
+    · exact (keptBound x mx).2
+    · exact valBound_grow hov (by omega)
+  refine RecordingRun.lift ((powers_replay hb₁₅ sc hsc _).withReturns (powers_returns _ _)).records
+    fun scales b₁₆ hb₁₆ z₁₆ ⟨hscales, scalesLength⟩ => ?_
+  refine RecordingRun.lift (dot_replay hb₁₆ _ _ hscales (listBound_grow hvalues z₁₆) scalesLength).records
+    fun target b₁₇ hb₁₇ z₁₇ htarget₁₇ => ?_
+  refine ⟨_, u₁₅, b₁₇, rfl, hb₁₇, le_rfl, hu₁₅.grow (by omega), empty₁₅, htarget₁₇, hroot.grow (by omega),
+    cells.grow (by omega), shape, nonempty, lanes, active, inK, stackHint, rateHint, ?_⟩
+  have short : ∀ x ∈ kept, x.point.length ≤ counts.ladder.stack.high := by
+    obtain ⟨-, memory, bytecode, heights, -, -⟩ := sizes
+    intro x mx
+    rw [stackHigh]
+    rcases List.mem_append.mp (List.mem_filter.mp mx).1 with m | m
+    · rcases busPoints x m with h | h <;> omega
+    · obtain ⟨⟨base, pt', vs⟩, mz, mx'⟩ := List.mem_flatMap.mp m
+      obtain ⟨⟨v, k⟩, -, rfl⟩ := List.mem_map.mp mx'
+      obtain ⟨o, ho, h⟩ := tablePoints _ (List.of_mem_zip mz).2
+      exact h.trans (heights o ho)
+  intro q x hq zq hx len
+  exact stackBasis_replay (s := b₁₇) (n := counts.ladder.stack.high) (hP.grow (by omega))
+    (by rw [stackHigh]; exact basisFits) (fun q x hq zq hx len => ring q x hq (by omega) hx len)
+    (listBound_grow hscales z₁₇) (by simp [scalesLength, kept])
+    (fun x m => listBound_grow (keptBound x m).1 (by omega))
+    (fun x m => (List.mem_filter.mp m).2) short (listBound_grow hz (by omega)) (zLength.trans stackHigh.symm)
+    q x hq zq hx len
 
 /-- The public words and the transcript seed keep the pins separate, so the seed caches the constant zero. -/
 private theorem seed_pinState {i : Input} {u : Bytes} {iv : Digest256} {ws : Digest} {b a : Builder}

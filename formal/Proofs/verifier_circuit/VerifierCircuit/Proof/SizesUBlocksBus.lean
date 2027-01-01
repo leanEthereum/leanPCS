@@ -131,7 +131,6 @@ theorem stock_placements {code : List K} {m : Nat} {rows : List Nat} {lc : Layou
       rfl
     · contradiction
 
-set_option warningAsError false in
 /-- The push side of a stock layout is the push sources of the circuit at their kappa values. -/
 theorem stockPush_closed {code : List K} {m : Nat} {rows : List Nat} {lc : Layout}
     (built : buildLayout code m rows = some lc) :
@@ -139,7 +138,15 @@ theorem stockPush_closed {code : List K} {m : Nat} {rows : List Nat} {lc : Layou
       (4 + (tables.map (·.flushes.push.length)).sum)).map (kappaValue m lc.tableLogHeights)
     (stockSide lc 0).framework ++ (stockSide lc 0).tables =
       (List.range sizes.length).map fun i => ({ variableCount := sizes.getD i 0, index := blockOffset sizes i } :
-        Placement) := by sorry  -- STUBBED_PROOF
+        Placement) := by
+  intro sizes
+  obtain ⟨length, memory, push, -⟩ := stock_heights built
+  have same : [0, 1, lc.logMemory, lc.logBytecode] ++ lc.push.map (·.logRows) = sizes := by
+    simp only [sizes, pushSources, List.map_append, tableSources_values _ m _ length, push, memory]
+    simp [kappaValue]
+  have closed := (busLayout_closed [0, 1, lc.logMemory, lc.logBytecode] lc.push).2.1
+  simp only [same] at closed
+  exact closed
 
 /-- The count side of a stock layout is the count sources of the circuit, after the push and the pull sources, at their
 kappa values. -/
@@ -159,13 +166,50 @@ theorem stockCount_closed {code : List K} {m : Nat} {rows : List Nat} {lc : Layo
   simp only [same] at closed
   exact closed
 
-set_option warningAsError false in
 /-- Where the stack of a class fits `2^maxLogStack`, each index of its stock layout is below `2^32`. -/
 theorem stock_small {code : List K} {m : Nat} {rows : List Nat} {lc : Layout}
     (built : buildLayout code m rows = some lc)
     (fits : stackTotal lc.logBytecode m lc.tableLogHeights ≤ 2 ^ LeanVM.Parameters.Whir.maxLogStack) :
     (∀ (c : Nat) (p : Placement), lc.placements[c]? = some (some p) → p.index < 2 ^ 32) ∧
     (∀ p ∈ (stockSide lc 0).framework ++ (stockSide lc 0).tables, p.index < 2 ^ 32) ∧
-    ∀ p ∈ (stockSide lc 2).framework ++ (stockSide lc 2).tables, p.index < 2 ^ 32 := by sorry  -- STUBBED_PROOF
+    ∀ p ∈ (stockSide lc 2).framework ++ (stockSide lc 2).tables, p.index < 2 ^ 32 := by
+  have fits32 : stackTotal lc.logBytecode m lc.tableLogHeights ≤ 2 ^ 32 := fits
+  have pushBelow := pushTotal_lt lc.logBytecode m lc.tableLogHeights
+  have columns (c : Nat) (p : Placement) (placed : lc.placements[c]? = some (some p)) : p.index < 2 ^ 32 := by
+    rw [stock_placements built] at placed
+    have inside := (placementsOf_aligned _ _ _ c p placed).2
+    have log := (placementsOf_stack m lc.logBytecode lc.tableLogHeights).1
+    rw [← stackTotal_groups] at log
+    have bits := bitLength_le (v := stackTotal lc.logBytecode m lc.tableLogHeights - 1) (by
+      have := Nat.two_pow_pos 32
+      omega)
+    have stack : 2 ^ (placementsOf (columnKappas m lc.logBytecode lc.tableLogHeights)).2.1 ≤ 2 ^ 32 :=
+      Nat.pow_le_pow_right (by decide) (by
+        rw [log]
+        exact Nat.max_le.mpr ⟨by decide, bits⟩)
+    have := Nat.two_pow_pos p.variableCount
+    omega
+  have pushes (p : Placement) (mem : p ∈ (stockSide lc 0).framework ++ (stockSide lc 0).tables) :
+      p.index < 2 ^ 32 := by
+    have below := block_below _ p ((stockPush_closed built).symm ▸ mem)
+    simp only [List.map_map, Function.comp_def] at below
+    have : pushTotal lc.logBytecode m lc.tableLogHeights < 2 ^ 32 := by omega
+    unfold pushTotal at this
+    omega
+  have counts (p : Placement) (mem : p ∈ (stockSide lc 2).framework ++ (stockSide lc 2).tables) :
+      p.index < 2 ^ 32 := by
+    have below := block_below _ p ((stockCount_closed built).symm ▸ mem)
+    simp only [List.map_map, Function.comp_def, countSources] at below
+    have le := tableSources_le (fun source => 2 ^ kappaValue m lc.tableLogHeights source) _ _ countColumns_le_push
+    have total : pushTotal lc.logBytecode m lc.tableLogHeights =
+        1 + 2 + 2 ^ m + 2 ^ lc.logBytecode +
+          ((tableSources (·.flushes.push.length)).map fun source =>
+            2 ^ kappaValue m lc.tableLogHeights source).sum := by
+      simp [pushTotal, pushSources, kappaValue]
+      omega
+    have := Nat.two_pow_pos m
+    have := Nat.two_pow_pos lc.logBytecode
+    omega
+  exact ⟨columns, pushes, counts⟩
 
 end VerifierCircuit.Proof

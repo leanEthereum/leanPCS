@@ -9,7 +9,7 @@ public import VerifierCircuit.Proof.ComposeUVerifier
 # Public ports of the universal circuit
 
 The front exposes the public input, then the limbs of the bytecode point and value.
-The bus depth covers the bytecode, and the share sumcheck adds four coordinates.
+The bus depth covers the bytecode, and the slot point adds four coordinates.
 The opening and the final renumbering preserve the number of ports.
 -/
 
@@ -85,15 +85,38 @@ private theorem announced_depth {r : Universal.Range} {l : LeanVM.Protocol.Verif
 
 open Pins.Front (walk_bind lift_run)
 
-set_option warningAsError false in
 private theorem bus_length {l : LeanVM.Protocol.Verifier.Layout} {counts : Universal.Counts}
     {placements : Universal.Placements} {rows : List (List Val)} {input : Digest} {s b : Builder} {t u : Transcript}
     {bus : BusResult}
     (depth : l.logBytecode ≤ counts.stacking.depth.high) (hs : Balanced s) (ht : Ready t)
     (run : ((Universal.verifyBusBalance l counts placements rows input).run t).run s = some ((bus, u), b)) :
     bus.bytecodePoint.length = l.logBytecode + 4 := by
-  -- needs the length of `samples busBits` in the front, and `busBodyU` returns `point.take logBytecode ++ slotPoint`
-  sorry  -- STUBBED_PROOF
+  rw [busU_split] at run
+  obtain ⟨⟨v, m⟩, _, _, front, body⟩ := walk_bind run
+  unfold busFrontU at front
+  obtain ⟨slotPoint, _, _, samples, more⟩ := walk_bind front
+  obtain ⟨ws, _, _, kernel, more⟩ := walk_bind more
+  obtain ⟨beta, _, _, sample, more⟩ := walk_bind more
+  obtain ⟨x, _, _, new, more⟩ := walk_bind more
+  obtain ⟨⟨count, pt, trees⟩, _, _, steps, tail⟩ := walk_bind more
+  obtain ⟨-, h₁, r₁, slotLength⟩ := samples_costs _ t ht hs samples
+  obtain ⟨-, h₂, r₂, -⟩ := lift_costs (eqKernel_costs slotPoint le_rfl) _ r₁ h₁ kernel
+  obtain ⟨-, h₃, r₃, -⟩ := sample_costs _ r₂ h₂ sample
+  obtain ⟨-, h₄, r₄, high, active⟩ := lift_costs (slots_costs _) _ r₃ h₃ new
+  have len := (verifyGkrGrandProducts_costs x _ r₄ h₄ steps).2.2.2
+  change pt.length = _ at len
+  have returns : WalkReturns (busFrontTail l counts slotPoint ws beta count pt trees input)
+      (fun r => r.1.slotPoint = slotPoint ∧ r.1.point = pt) := by
+    unfold busFrontTail
+    repeat first | exact WalkReturns.pure ⟨rfl, rfl⟩ | refine WalkReturns.skip _ fun _ => ?_
+  obtain ⟨hsp, hpt⟩ : v.slotPoint = slotPoint ∧ v.point = pt := returns.run tail
+  have out := (lift_run body).1
+  unfold busBodyU at out
+  iterate 4 obtain ⟨_, _, -, out⟩ := run_bind out
+  cases out
+  show (v.point.take l.logBytecode ++ v.slotPoint).length = _
+  rw [List.length_append, List.length_take, hsp, hpt, slotLength, show LeanVM.Protocol.Verifier.busBits = 4 from rfl]
+  omega
 
 /-- The builder operations before the opening keep the list of shuffles. -/
 @[instance_reducible] def sameShuffles : BuilderInvariant where
@@ -153,8 +176,7 @@ private theorem walk_length {r : Universal.Range} {l : LeanVM.Protocol.Verifier.
   have len := bus_length ((announced_depth hr).run read) a₄.1 a₄.2.1 balance
   refine WalkReturns.run (P := fun r : Universal.WalkResult => r.bytecodePoint.length = l.logBytecode + 4) ?_ tail
   refine WalkReturns.skip _ fun _ => WalkReturns.skip _ fun _ => WalkReturns.skip _ fun _ =>
-    WalkReturns.skip _ fun _ => WalkReturns.skip _ fun _ => WalkReturns.skip _ fun _ =>
-    WalkReturns.skip _ fun ⟨⟨_, _⟩, _, _⟩ => ?_
+    WalkReturns.skip _ fun _ => WalkReturns.skip _ fun ⟨⟨_, _⟩, _, _⟩ => ?_
   dsimp only
   split
   · refine WalkReturns.skip _ fun ⟨_, _⟩ => WalkReturns.skip _ fun ⟨_, _⟩ => ?_

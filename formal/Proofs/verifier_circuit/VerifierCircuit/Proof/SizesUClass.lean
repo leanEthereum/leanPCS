@@ -93,11 +93,20 @@ theorem stackTotal_groups (b m : Nat) (hs : List Nat) :
   simp only [Nat.reduceEqDiff, ↓reduceIte, Nat.reduceSub, Nat.reduceAdd, Nat.add_zero, Nat.zero_add, Nat.one_mul]
   omega
 
-set_option warningAsError false in
 private theorem pushSources (b : Nat) :
     (Universal.blockKappaSources b).take (4 + (tables.map (·.flushes.push.length)).sum) =
-      [(0, 0), (0, 1), (1, 0), (0, b)] ++ List.replicate 5 (2, 0) ++ List.replicate 5 (3, 0) ++ List.replicate 3 (4, 0) ++
-        List.replicate 5 (5, 0) ++ List.replicate 6 (6, 0) ++ List.replicate 32 (7, 0) := by sorry  -- STUBBED_PROOF
+      [(0, 0), (0, 1), (1, 0), (0, b)] ++ List.replicate 5 (2, 0) ++ List.replicate 5 (3, 0) ++
+        List.replicate 3 (4, 0) ++ List.replicate 5 (5, 0) ++ List.replicate 6 (6, 0) ++ List.replicate 32 (7, 0) := by
+  have blocks : (tables.flatMap fun table =>
+      List.replicate table.flushes.push.length ((2 + table.opcode, 0) : Universal.Source)) =
+      List.replicate 5 (2, 0) ++ List.replicate 5 (3, 0) ++ List.replicate 3 (4, 0) ++
+        List.replicate 5 (5, 0) ++ List.replicate 6 (6, 0) ++ List.replicate 32 (7, 0) := by
+    decide +kernel
+  have count : (tables.map (·.flushes.push.length)).sum = 56 := by decide +kernel
+  unfold Universal.blockKappaSources
+  dsimp only
+  rw [count, blocks]
+  simp
 
 /-- The push side of a class is the four framework blocks and the push blocks of each table. -/
 theorem pushTotal_value (b m : Nat) (hs : List Nat) :
@@ -362,11 +371,32 @@ theorem range_layout_window {r : Range} {code : List K} {l : Layout} (hr : r.lay
       (·.flushes.push.length) ∘ Prod.fst := rfl
   rw [first, ← List.map_map, List.map_fst_zip (by omega)]
 
-set_option warningAsError false in
 /-- The depth of the push side of the stock layout of a class is the stock height of its push total. -/
 theorem pushDepth {code : List K} {m : Nat} {rows : List Nat} {lc : Layout}
     (built : buildLayout code m rows = some lc) :
     (LeanVM.Protocol.Verifier.busLayout [0, 1, lc.logMemory, lc.logBytecode] lc.push).depth =
-      log2Ceil (pushTotal lc.logBytecode lc.logMemory lc.tableLogHeights) := by sorry  -- STUBBED_PROOF
+      log2Ceil (pushTotal lc.logBytecode lc.logMemory lc.tableLogHeights) := by
+  obtain ⟨_, _, -, -, -, -, -, rowsLength, heights, -, -, -, blocks⟩ := buildLayout_parts built
+  have heightsLength : lc.tableLogHeights.length = 6 := by
+    rw [heights, List.length_zipWith, rowsLength]; decide
+  have pushes := congrArg (·.1) blocks
+  simp only at pushes
+  rw [(busLayout_closed _ _).2.2, pushTotal_value, pushes,
+    (busBlocks_groups _ _ (by rw [heightsLength, rowsLength]; decide)).1]
+  obtain ⟨h0, h1, h2, h3, h4, h5, same⟩ : ∃ h0 h1 h2 h3 h4 h5, lc.tableLogHeights = [h0, h1, h2, h3, h4, h5] := by
+    match lc.tableLogHeights, heightsLength with
+    | [h0, h1, h2, h3, h4, h5], _ => exact ⟨h0, h1, h2, h3, h4, h5, rfl⟩
+  have tablesPush : tables.map (·.flushes.push.length) = [5, 5, 3, 5, 6, 32] := by decide +kernel
+  have zipped : (tables.zip lc.tableLogHeights).map (fun x => (x.1.flushes.push.length, x.2)) =
+      (tables.map (·.flushes.push.length)).zip lc.tableLogHeights := by
+    rw [List.zip_map_left]; rfl
+  rw [zipped, tablesPush, same]
+  simp only [groupSizes, List.zip_cons_cons, List.zip_nil_right, List.flatMap_cons, List.flatMap_nil,
+    List.cons_append, List.nil_append, List.map_cons, List.map_append, List.map_replicate, List.sum_cons,
+    List.sum_append, List.sum_replicate, List.map_nil, List.sum_nil, List.getD_cons_zero, List.getD_cons_succ,
+    smul_eq_mul, Nat.pow_zero]
+  unfold log2Ceil
+  congr 1
+  omega
 
 end VerifierCircuit.Proof

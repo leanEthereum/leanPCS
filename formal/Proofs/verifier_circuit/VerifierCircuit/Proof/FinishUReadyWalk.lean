@@ -112,8 +112,6 @@ private theorem exposeWalk_ready (v : Val) {s : Builder} (t : Transcript) (hv : 
     exact ⟨expose_ready hc (hc.allocated.size ▸ (bounds i hit).trans_le zc) re, by cases re; rfl, trivial⟩
   exact (ReadyWalk.liftBuild ex).bind fun _ _ _ _ _ => .pure trivial
 
--- Needs the walk without the public phase (#1298) and the table phase with `powers xc nTrees` (#1237).
-set_option warningAsError false in
 /-- The walk of a range keeps the builder ready for the finisher and bounds the root, the ladder, the target and the
 bytecode claim. The basis of the opening is a ready step with a bounded value at each later bounded point. -/
 theorem walkU_ready (l : Layout) (r : Range) {ws : Digest} (s : Builder) (t : Transcript) (hw : Bounded ws s)
@@ -121,6 +119,91 @@ theorem walkU_ready (l : Layout) (r : Range) {ws : Digest} (s : Builder) (t : Tr
     ReadyWalk s t (Universal.walk l r ws) (fun res b => Bounded res.opening.root b ∧
       LadderBound res.opening.ladder b ∧ ValBound res.opening.target b ∧ (∀ p ∈ res.bytecodePoint, Bounded p b) ∧
       Bounded res.bytecodeValue b ∧
-      ∀ pt c, b.values.size ≤ c.values.size → ListBound pt c → ReadyStep c (res.opening.basis pt) ValBound) := by sorry  -- STUBBED_PROOF
+      ∀ pt c, b.values.size ≤ c.values.size → ListBound pt c → ReadyStep c (res.opening.basis pt) ValBound) := by
+  unfold Universal.walk
+  refine ((readAnnouncedU_ready l r s t).withReturns runs.heights).bind fun x u₁ b₁ z₁ hx => ?_
+  obtain ⟨counts, rows⟩ := x
+  obtain ⟨⟨hc, hl, hrows⟩, hk⟩ := hx
+  dsimp only at hk ⊢
+  refine (ReadyWalk.liftBuild (Placements.new_ready hc.2.2.2 l)).bind fun placements u₂ b₂ z₂ hP => ?_
+  refine (nextDigest_ready b₂ u₂).bind fun root u₃ b₃ z₃ hroot => ?_
+  refine (readOodU_ready b₃ u₃ (hc.2.2.2.1.grow (by omega))).bind fun ood u₄ b₄ z₄ hood => ?_
+  obtain ⟨oodWeight, oodValue⟩ := ood
+  obtain ⟨⟨zs, hzs, rfl⟩, hov⟩ := hood
+  refine (verifyBusBalanceU_ready b₄ u₄ l (countsGrow hc (by omega)) (hP.grow (by omega))
+    (fun row m => listBound_grow (hrows row m) (by omega)) (fun i m => Nat.lt_of_lt_of_le (hw i m) (by omega))).bind
+    fun bus u₅ b₅ z₅ hbus => ?_
+  refine (sample_ready b₅ u₅).bind fun xc u₆ b₆ z₆ hxc => ?_
+  refine (ReadyWalk.liftBuild (powers_ready _ hxc)).bind fun fp u₇ b₇ z₇ hfp => ?_
+  refine (ReadyWalk.liftBuild (dot_ready hfp (listBound_grow hbus.totals (by omega)))).bind
+    fun target u₈ b₈ z₈ htarget => ?_
+  refine ((tableSumcheckU_ready b₈ u₈ tables (fun o m => (hc.2.1 o m).grow (by omega))
+    (hbus.forms.grow (by omega)) (listBound_grow hfp z₈) (listBound_grow hbus.point (by omega)) htarget).withReturns
+    (runs.points _ _ _ _ _)).bind fun ev u₉ b₉ z₉ hev => ?_
+  have hclaims : ColumnsBound (bus.claims ++ tableColumns ev) b₉ := fun x m => (List.mem_append.mp m).elim
+    (fun m => ⟨listBound_grow (hbus.claims x m).1 (by omega), valBound_grow (hbus.claims x m).2 (by omega)⟩)
+    (fun m => tableColumns_bound ev hev.1 x m)
+  obtain ⟨hpt, hvs⟩ := rowsIndex hev.1 opKeccak
+  have hout : ListBound ((ev[opKeccak]!.2.drop LeanVM.Protocol.Verifier.keccakOut).take
+      LeanVM.Protocol.Verifier.keccakOutputWords) b₉ :=
+    fun v m => hvs v (List.mem_of_mem_drop (List.mem_of_mem_take m))
+  have hins : ListBound ((ev[opKeccak]!.2.drop LeanVM.Protocol.Verifier.keccakInw).take
+      LeanVM.Protocol.Verifier.keccakInputWords) b₉ :=
+    fun v m => hvs v (List.mem_of_mem_drop (List.mem_of_mem_take m))
+  refine (keccakClaims_ready b₉ u₉ hout hins).bindSponge (keccakClaims_ground _ _) trivial
+    fun kc u₁₀ b₁₀ z₁₀ hkc ground => ?_
+  obtain ⟨hko, hkov, hki, hkiv, nko, nki⟩ := hkc
+  split
+  rotate_left
+  · exact ReadyWalk.failure
+  rename_i height hheight
+  have entry := hk height hheight
+  have hh : OneHotBound height b₁ := hc.2.1 height (List.mem_of_getElem? hheight)
+  refine (ReadyWalk.of_recording fun hr sp => verifyKeccakU_finishReady hr ⟨sp, ground⟩ height _ _ _ _ _ _
+    (fun x m => valBound_grow (hh x m) (by omega)) entry.1 (listBound_grow hpt (by omega)) hko hkov hki hkiv
+    ((hev.2 height hheight entry.1).trans entry.2) nko nki runs.four entry.2).bind fun ks u₁₁ b₁₁ z₁₁ hks => ?_
+  refine (ringSwitchU_ready b₁₁ u₁₁ ks.1 height hks.2.1).bind fun rs u₁₂ b₁₂ z₁₂ hrs => ?_
+  obtain ⟨target', weight⟩ := rs
+  obtain ⟨htg, cs, hcs, hweight⟩ := hrs
+  dsimp only at hweight htg ⊢
+  subst hweight
+  refine (ReadyWalk.mapList (P := Bounded) bus.bytecodePoint (fun h z => h.grow z) fun v m d u zd =>
+    exposeWalk_ready v u (valBound_grow (hbus.bytecodePoint v m) (by omega))).bind fun bp u₁₃ b₁₃ z₁₃ hbp => ?_
+  refine (exposeWalk_ready bus.bytecodeValue u₁₃ (valBound_grow hbus.bytecodeValue (by omega))).bind
+    fun bv u₁₄ b₁₄ z₁₄ hbv => ?_
+  refine (walkGuard _ b₁₄ u₁₄).bind fun _ u₁₅ b₁₅ z₁₅ _ => ?_
+  refine (sample_ready b₁₅ u₁₅).bind fun sc u₁₆ b₁₆ z₁₆ hsc => ?_
+  refine (ReadyWalk.liftBuild (powers_ready _ hsc)).bind fun scales u₁₇ b₁₇ z₁₇ hscales => ?_
+  let kept := (bus.claims ++ tableColumns ev).filter (fun x => placements.commits x.column)
+  have hfiltered : ∀ x ∈ kept, ListBound x.point b₁₇ ∧ ValBound x.value b₁₇ := fun x m =>
+    ⟨listBound_grow (hclaims x (List.mem_filter.mp m).1).1 (by omega),
+      valBound_grow (hclaims x (List.mem_filter.mp m).1).2 (by omega)⟩
+  have hvalues : ListBound ([target'] ++ kept.map (·.value) ++ [oodValue]) b₁₇ := fun v m => by
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at m
+    rcases m with (rfl | ⟨x, mx, rfl⟩) | rfl
+    · exact valBound_grow htg (by omega)
+    · exact (hfiltered x mx).2
+    · exact valBound_grow hov (by omega)
+  refine (ReadyWalk.liftBuild (dot_ready hscales hvalues)).bind fun target u₁₈ b₁₈ z₁₈ htarget => ?_
+  refine .pure ⟨hroot.grow (by omega), ladderGrow hl (by omega), htarget, fun p m => (hbp p m).grow (by omega),
+    hbv.grow (by omega), fun pt c zc hpt => ?_⟩
+  dsimp only
+  refine (Placements.atStack_ready (hP.grow (by omega)) hpt).bind fun shared c₁ _ y₁ hsh => ?_
+  refine (Placements.above_ready (hP.grow (by omega)) _ hsh).bind fun ab c₂ _ y₂ hab => ?_
+  refine ((window_ready pt height _ (listBound_grow hpt (by omega))
+    (fun x m => valBound_grow (hh x m) (by omega))).bind fun win c₃ _ y₃ hwin =>
+      ringWeight_ready _ _ _ (listBound_grow hks.1 (by omega)) hwin (listBound_grow hcs (by omega))).bind
+    fun wv c₄ _ y₄ hwv => ?_
+  refine (readyMul _ _ (valBound_grow hab y₄) hwv).bind fun first c₅ _ y₅ hfirst => ?_
+  refine (Placements.onStack_ready (hP.grow (by omega)) (fun x m => listBound_grow (hfiltered x m).1 (by omega))
+    (hsh.grow (by omega))).bind fun ons c₆ _ y₆ hons => ?_
+  refine (eqEval_ready (listBound_grow hzs (by omega)) (listBound_grow hpt (by omega))).bind
+    fun oe c₇ _ y₇ hoe => ?_
+  refine dot_ready (listBound_grow hscales (by omega)) fun v m => ?_
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at m
+  rcases m with (rfl | m) | rfl
+  · exact valBound_grow hfirst (by omega)
+  · exact valBound_grow (hons v m) y₇
+  · exact hoe
 
 end VerifierCircuit.Proof

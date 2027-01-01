@@ -469,10 +469,32 @@ private theorem keccakSlot_lt {c slot : Nat} (h : keccakSlot c = some slot) : sl
       · contradiction
   · contradiction
 
-set_option warningAsError false in
 /-- The placements of a stock layout follow the slots of q_keccak. -/
 theorem slotsFollow_of_built {code : List LeanVM.Parameters.K} {m : Nat} {rows : List Nat} {l : Layout}
-    (built : buildLayout code m rows = some l) : SlotsFollow l := by sorry  -- STUBBED_PROOF
+    (built : buildLayout code m rows = some l) : SlotsFollow l := by
+  have placements : l.placements = (placementsOf (columnKappas m l.logBytecode l.tableLogHeights)).1 := by
+    unfold buildLayout at built
+    split at built
+    · contradiction
+    · split at built
+      · cases built; rfl
+      · contradiction
+  have length : (columnKappas m l.logBytecode l.tableLogHeights).length = 208 := by
+    simp only [columnKappas, List.length_append, List.length_cons, List.length_nil, List.length_flatMap,
+      List.length_replicate]
+    decide +kernel
+  intro c slot pc pq hslot hc hq
+  rw [placements] at hc hq
+  have hlen : c < (columnKappas m l.logBytecode l.tableLogHeights).length := by
+    have := (List.getElem?_eq_some_iff.mp hc).1
+    simpa [placementsOf] using this
+  rw [placementsOf_slot _ _ _ c slot hlen hslot] at hc
+  have q := placementsOf_group m l.logBytecode l.tableLogHeights 2 0 (by simp [stackGroups]) (by simp [stackGroups])
+  rw [length, show groupStart (stackGroups m l.logBytecode l.tableLogHeights) 2 + 0 = 5 from rfl,
+    show (committedColumns 208).getD 5 0 = qkeccak by decide +kernel] at q
+  rw [q] at hq
+  cases hc; cases hq
+  exact ⟨by simp, by simp [stackGroups], keccakSlot_lt hslot⟩
 
 private theorem busBlocks_lengths (heights rows : List Nat) (hh : heights.length =
                                                               LeanVM.Protocol.Verifier.tables.length) (hr : rows.length

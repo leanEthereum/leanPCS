@@ -104,11 +104,6 @@ theorem walkU_port_order {l r ws s b t u} {res : Universal.WalkResult}
     apply Ordered.skip (keepPorts_lift (powers_ports _ _)); intro _
     apply Ordered.skip (keepPorts_lift (dot_ports _ _)); intro _
     apply Ordered.skip (tableSumcheckU_ports _ _ _ _ _ _); intro _
-    apply Ordered.skip sample_ports; intro _
-    apply Ordered.skip
-    · apply keepPorts_for; rintro ⟨⟨a,b⟩,n⟩ acc
-      exact PortActions.bind (keepPorts_lift (mle_ports _ _)) fun _ => PortActions.pure _
-    intro _
     apply Ordered.skip (keccakClaims_ports _ _); rintro ⟨⟨out,ov⟩,ins,iv⟩
     cases announced.1.heights[LeanVM.Protocol.Verifier.opKeccak]? with
     | none => exact Ordered.failure _
