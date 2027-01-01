@@ -6,7 +6,7 @@
 //! The text is the instructions, one per line, then the hints and the streams as `isa::CompiledProgram::export_hints`
 //! writes them. The debug prints, the function ranges and the source lines are left out.
 
-use isa::{BitsDest, CompiledProgram, DerefMode, KeccakFlags, Op, Program, RHint};
+use isa::{BitsDest, CompiledProgram, KeccakFlags, Op, Program, RHint};
 use lean_vm_core::cpu::{execute, from_scalar};
 use leanvm_verifier::{E, K};
 use std::fmt::Write;
@@ -38,7 +38,7 @@ pub fn class(log_inv_rate: u64, program: &Program, witness: &Witness, input: [E;
 
 pub fn write(program: &CompiledProgram, witness: &Witness, input: [E; 2], class: Class) -> String {
     let (log_inv_rate, memory, rows) = class;
-    let mut out = format!("leanvm-guest 1\nclass {log_inv_rate} {memory}");
+    let mut out = format!("leanvm-guest 2\nclass {log_inv_rate} {memory}");
     for n in rows {
         write!(out, " {n}").unwrap();
     }
@@ -52,14 +52,7 @@ pub fn write(program: &CompiledProgram, witness: &Witness, input: [E; 2], class:
             Op::Xor { a, b, c } => format!("x {a} {b} {c}"),
             Op::Mul { a, b, c } => format!("m {a} {b} {c}"),
             Op::Set { o, k } => format!("s {o} {:x} {:x} {:x}", k.c0, k.c1, k.c2),
-            Op::Deref { o1, o2, o3, mode } => {
-                let mode = match mode {
-                    DerefMode::Cell => "c",
-                    DerefMode::Pc => "p",
-                    DerefMode::Fp => "f",
-                };
-                format!("d {o1} {o2} {o3} {mode}")
-            }
+            Op::Deref { o1, o2, o3 } => format!("d {o1} {o2} {o3}"),
             Op::Jump { oc, od, of } => format!("j {oc} {od} {of}"),
             Op::Keccak {
                 m: [m0, m1, m2, m3],
@@ -95,7 +88,7 @@ pub fn write(program: &CompiledProgram, witness: &Witness, input: [E; 2], class:
 pub fn read(text: &str) -> Result<(CompiledProgram, Witness, [E; 2], Class), String> {
     let mut t = Tokens(text.split_ascii_whitespace());
     t.expect("leanvm-guest")?;
-    if t.next()? != "1" {
+    if t.next()? != "2" {
         return Err("a guest file of another version: run the guest preparer to update it".into());
     }
     t.expect("class")?;
@@ -139,6 +132,7 @@ pub fn read(text: &str) -> Result<(CompiledProgram, Witness, [E; 2], Class), Str
         main_frame,
         fn_ranges: Vec::new(),
         src_lines: Vec::new(),
+        src_files: Vec::new(),
     };
     Ok((program, witness, input, class))
 }
@@ -199,12 +193,6 @@ impl<'a> Tokens<'a> {
                 o1: self.int()?,
                 o2: self.int()?,
                 o3: self.int()?,
-                mode: match self.next()? {
-                    "c" => DerefMode::Cell,
-                    "p" => DerefMode::Pc,
-                    "f" => DerefMode::Fp,
-                    other => return Err(format!("a mode, not {other}")),
-                },
             },
             "j" => Op::Jump {
                 oc: self.int()?,
@@ -256,10 +244,6 @@ impl<'a> Tokens<'a> {
                 ptr: self.int()?,
                 sel: self.int()?,
                 sizes: (0..self.int()?).map(|_| self.int()).collect::<Result<_, _>>()?,
-            },
-            "ca" => RHint::CellAddress {
-                ptr: self.int()?,
-                cell: self.int()?,
             },
             "ws" => RHint::WitnessStack {
                 name: self.next()?.to_string(),

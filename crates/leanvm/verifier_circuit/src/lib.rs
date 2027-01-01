@@ -19,20 +19,19 @@ use crate::builder::{Val, Word, bits, booleans, pack, record, record_cells, repl
 use crate::bus::{ColumnClaim, table_sumcheck, verify_bus_balance};
 use crate::class::{Counts, OneHot, assert_eq_if};
 use crate::keccak::verify_keccak;
-use crate::multilinear::{Placements, dot, eq_eval, eq_kernel, multilinear_eval, powers};
+use crate::multilinear::{Placements, dot, eq_eval, powers};
 use crate::ring_switch::ring_switch;
 use crate::transcript::{Digest, Transcript};
 use crate::whir::Ladder;
 use leanvm_rec_1::circuit::{Cell, Circuit, StockSource};
 use leanvm_verifier::keccak::{INPUT_WORDS, OUTPUT_WORDS};
 use leanvm_verifier::layout::{
-    GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, Layout, MAX_TABLE_LOG, MEMORY_0, MEMORY_1, MEMORY_2, MIN_LOG_MEMORY,
-    N_TABLES, OP_KECCAK, QKECCAK, TABLE_LOG_FLOORS, build_layout, table_log_heights,
+    GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, Layout, MAX_TABLE_LOG, MIN_LOG_MEMORY, N_TABLES, OP_KECCAK, QKECCAK,
+    TABLE_LOG_FLOORS, build_layout, table_log_heights,
 };
 use leanvm_verifier::{
-    Bytecode, E, KECCAK_INPUT_BASE, KECCAK_WORD_BITS, MAX_LOG_INV_RATE, MAX_LOG_MEMORY, MAX_STACKED_CLAIMS,
-    MAX_STACKED_LOG, MIN_LOG_INV_RATE, MIN_STACKED_LOG, Summary, VerifierError, derive_config, n_xi_powers, require,
-    xi_form_base,
+    Bytecode, E, MAX_LOG_INV_RATE, MAX_LOG_MEMORY, MAX_STACKED_CLAIMS, MAX_STACKED_LOG, MIN_LOG_INV_RATE,
+    MIN_STACKED_LOG, N_BUS_TREES, Summary, VerifierError, derive_config, require,
 };
 use std::array::from_fn;
 
@@ -320,10 +319,10 @@ fn read_ood(transcript: &mut Transcript, stack: &OneHot) -> StackClaim {
     (Box::new(move |x| eq_eval(&z, x)), value)
 }
 
-/// A common equality table on [`KECCAK_WORD_BITS`] challenges batches the output words and the input words separately.
+/// The powers of one challenge batch the output words, then the input words, separately.
 fn keccak_claims(transcript: &mut Transcript, out: &[Val], input: &[Val]) -> [(Vec<Val>, Val); 2] {
-    let weights = eq_kernel(&transcript.samples(KECCAK_WORD_BITS));
-    let (w_out, w_in) = (&weights[..OUTPUT_WORDS], &weights[KECCAK_INPUT_BASE..][..INPUT_WORDS]);
+    let weights = powers(transcript.sample(), OUTPUT_WORDS + INPUT_WORDS);
+    let (w_out, w_in) = weights.split_at(OUTPUT_WORDS);
     [
         (keccak::output_weights(w_out), dot(w_out, out)),
         (w_in.to_vec(), dot(w_in, input)),
@@ -379,20 +378,17 @@ pub fn walk(transcript: &mut Transcript, layout: &Layout, range: &Range, public_
     let root = transcript.next_digest();
     let ood = read_ood(transcript, &counts.stacking.stack);
 
-    let bus = verify_bus_balance(layout, &counts, &placements, &rows, transcript);
+    let bus = verify_bus_balance(layout, &counts, &placements, &rows, public_input, transcript);
 
     // The table sumcheck starts at the bus point.
-    let n_constraints = xi_form_base(&layout.tables);
     let xi = transcript.sample();
-    let xi_powers = powers(xi, n_xi_powers(&layout.tables));
-    let (constraint_powers, form_powers) = xi_powers.split_at(n_constraints);
-    let target = dot(form_powers, &bus.totals);
+    let form_powers = powers(xi, N_BUS_TREES);
+    let target = dot(&form_powers, &bus.totals);
     let evaluations = table_sumcheck(
         &layout.tables,
         &counts,
         &bus.forms,
-        constraint_powers,
-        form_powers,
+        &form_powers,
         &bus.point,
         target,
         transcript,
@@ -404,20 +400,6 @@ pub fn walk(transcript: &mut Transcript, layout: &Layout, range: &Range, public_
             point: point.clone(),
             value,
         }));
-    }
-
-    // Each public memory claim evaluates its limb's line at the challenge.
-    let public_challenge = transcript.sample();
-    let [w0, w1, w2, w3] = public_input.map(Val::from);
-    let mut public_point = vec![Val::ZERO; layout.placements[MEMORY_0].expect("memory is committed").variables];
-    public_point[0] = public_challenge;
-    let public_pairs = [(w0, w2), (w1, w3), (Val::ZERO, Val::ZERO)];
-    for (column, (low, high)) in [MEMORY_0, MEMORY_1, MEMORY_2].into_iter().zip(public_pairs) {
-        claims.push(ColumnClaim {
-            column,
-            point: public_point.clone(),
-            value: multilinear_eval(&[low, high], &[public_challenge]),
-        });
     }
 
     // The Keccak reduction checks the table's input and output words.

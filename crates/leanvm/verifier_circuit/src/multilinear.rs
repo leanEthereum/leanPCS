@@ -93,9 +93,9 @@ impl Stacking {
         let sources = column_kappa_sources(layout.log_bytecode);
         let stacked: Vec<Source> = sources.iter().flatten().copied().collect();
         let blocks = block_kappa_sources(layout.log_bytecode);
-        // Push and pull start with three framework blocks: the state, the memory and the bytecode.
-        let (push, rest) = blocks.split_at(3 + layout.push.len());
-        let (pull, count) = rest.split_at(3 + layout.pull.len());
+        // Push and pull start with four framework blocks: the state, the public input, the memory and the bytecode.
+        let (push, rest) = blocks.split_at(4 + layout.push.len());
+        let (pull, count) = rest.split_at(4 + layout.pull.len());
         assert_eq!(push, pull);
 
         let mut order = Order::new(memory, heights, stacked.iter().chain(&blocks).copied().collect());

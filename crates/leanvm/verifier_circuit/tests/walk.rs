@@ -3,7 +3,7 @@
 
 #[path = "support/program.rs"]
 mod guest;
-use guest::program;
+use guest::{input, program};
 use lean_vm_core::cpu::{prove, public_input_bytes};
 use leanvm_rec_1::circuit::{Circuit, Violation};
 use leanvm_verifier::keccak::PRODUCT_BITS;
@@ -15,7 +15,6 @@ use leanvm_verifier_circuit::class::{Counts, OneHot};
 use leanvm_verifier_circuit::multilinear::Placements;
 use leanvm_verifier_circuit::transcript::Transcript;
 use leanvm_verifier_circuit::{Range, Shape, build, public_words, walk};
-use primitives::field::F192;
 
 struct Proof {
     bytecode: &'static Bytecode,
@@ -46,10 +45,9 @@ impl Proof {
     }
 }
 
-/// The stock prover's proof on the public input of `seed`.
-fn proof(seed: u64) -> Proof {
-    let half = |k: u64| F192::new(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ k, k << 7 | seed, 0);
-    let public_input = [half(1), half(2)];
+/// The stock prover's proof on the public input that the program computes.
+fn proof() -> Proof {
+    let public_input = input();
     let (bytes, _) = prove(program(), &[], public_input, 1).expect("the stock prover");
     Proof::new(program().bytecode(), public_input_bytes(&public_input), bytes)
 }
@@ -88,10 +86,8 @@ fn witness_public(circuit: &Circuit, witness: &[u64]) -> Vec<u64> {
 }
 
 #[test]
-fn honest_proofs_satisfy_one_circuit() {
-    let (first, second) = (proof(1), proof(2));
-    assert_eq!(Shape::of(&first.summary), Shape::of(&second.summary));
-    assert_ne!(first.bytes, second.bytes);
+fn an_honest_proof_satisfies_its_circuit() {
+    let first = proof();
     let checked = |proof: &Proof| {
         let (circuit, witness, mut public) = walk_circuit(proof, &proof.public_input, &proof.bytes);
         assert_eq!(public[..public.len() - 3], public_values(proof, &proof.public_input));
@@ -102,7 +98,6 @@ fn honest_proofs_satisfy_one_circuit() {
         circuit
     };
     let circuit = checked(&first);
-    assert_eq!(circuit, checked(&second));
     println!("walk: {}", counts(&circuit));
 }
 
@@ -144,7 +139,7 @@ fn counts(circuit: &Circuit) -> String {
 /// cells give the same witness. Adding or removing a byte where the cursors meet fails.
 #[test]
 fn build_takes_the_whole_proof() {
-    let proof = proof(1);
+    let proof = proof();
     let range = proof.range();
     let (circuit, witness) = build(proof.bytecode, &range, &proof.public_input, &proof.bytes).unwrap();
     assert_eq!(
@@ -186,7 +181,7 @@ fn build_takes_the_whole_proof() {
 /// witness's own public values.
 #[test]
 fn tampers_break_the_circuit() {
-    let proof = proof(1);
+    let proof = proof();
     let bytecode = proof.bytecode;
     let upstream = |public_input: &[u8; 32], bytes: &[u8]| verify_execution(bytecode, public_input, bytes).map(drop);
     let rejects = |public_input: &[u8; 32], bytes: &[u8]| {
@@ -224,8 +219,7 @@ fn tampers_break_the_circuit() {
     let bytecode_value = stream.iter().position(|&s| s == value).unwrap();
     let cases = [
         (13, VerifierError::GkrLayer(0)),
-        (bytecode_value - 4 * round - 1, VerifierError::BytecodeShare),
-        (bytecode_value, VerifierError::BytecodeShare),
+        (bytecode_value, VerifierError::TableSumcheckTerminal),
         (keccak.start - 1, VerifierError::TableSumcheckTerminal),
         (keccak.start + PRODUCT_BITS, VerifierError::KeccakProduct),
         (keccak.end - opening - 1, VerifierError::KeccakLayer),
@@ -271,7 +265,7 @@ fn tampers_break_the_circuit() {
             &layout,
         );
         let placements = Placements::new(&counts, &layout);
-        verify_bus_balance(&layout, &counts, &placements, &rows, &mut transcript);
+        verify_bus_balance(&layout, &counts, &placements, &rows, [Word::free(0); 4], &mut transcript);
     });
     assert!(matches!(circuit.check(&witness, &[]), Err(Violation::Gate(_))));
 

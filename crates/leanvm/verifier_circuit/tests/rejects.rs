@@ -11,12 +11,11 @@ use cases::{cases, verdict};
 use lean_vm_core::cpu::{prove, public_input_bytes};
 use leanvm_verifier::{MAX_STACKED_LOG, VerifierError, verify_execution};
 use leanvm_verifier_circuit::{Range, Shape, build};
-use primitives::field::F192;
 
 #[test]
 fn each_region_rejects() {
     let bytecode = guest::program().bytecode();
-    let input = [F192::new(3, 5, 0), F192::new(7, 11, 0)];
+    let input = guest::input();
     let (proof, _) = prove(guest::program(), &[], input, 2).expect("the stock prover");
     let public_input = public_input_bytes(&input);
     let summary = verify_execution(bytecode, &public_input, &proof).expect("an honest proof");

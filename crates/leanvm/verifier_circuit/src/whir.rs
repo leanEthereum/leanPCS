@@ -223,11 +223,10 @@ fn rows(
     tree: &Tree,
     positions: &[Val],
     row_words: &OneHot,
-    leaf_words: usize,
     fold: impl Fn(&[Word]) -> Val,
 ) -> Vec<Val> {
     t.switched(tree.active, vec![Val::ZERO; positions.len()], |t| {
-        merkle::open(t, pool, tree, positions, row_words, leaf_words, fold)
+        merkle::open(t, pool, tree, positions, row_words, fold)
     })
 }
 
@@ -364,21 +363,21 @@ impl FoldState {
             ((root, ood), (value, t.sample()))
         });
         let positions = queries(t, first, slot);
-        let leaf_words = if level == 0 { 1 << count } else { 3 << count };
+        // Level 0 committed one word for each lane it commits, lane 0 first, and a deeper level three for each lane.
         let row_words = if level == 0 {
             ladder.lanes.clone()
         } else {
-            OneHot::new(leaf_words, leaf_words, leaf_words)
+            OneHot::new(3 << count, 3 << count, 3 << count)
         };
         // The dot product with the equality table evaluates the row at the fold challenges.
         let eq = eq_kernel(&self.folds[start..]);
         let fold = |row: &[Word]| {
             let lanes: Vec<Val> = if level == 0 {
-                row.iter().rev().copied().map(Val::from).collect()
+                row.iter().copied().map(Val::from).collect()
             } else {
                 row.as_chunks::<3>().0.iter().copied().map(Val::from_limbs).collect()
             };
-            dot(&eq, &lanes)
+            dot(&eq[..lanes.len()], &lanes)
         };
         let lambda = t.switched(slot.next, Val::ZERO, |t| t.sample());
         let tree = Tree {
@@ -387,7 +386,7 @@ impl FoldState {
             height: &slot.height,
             active: slot.active,
         };
-        let values = rows(t, pool, &tree, &positions, &row_words, leaf_words, fold);
+        let values = rows(t, pool, &tree, &positions, &row_words, fold);
         let normalized = coordinates(mu, &positions);
         if lambda != Val::ZERO {
             let weights: Vec<Val> = (powers(lambda, positions.len()).into_iter())

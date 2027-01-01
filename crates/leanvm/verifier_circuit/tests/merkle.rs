@@ -12,23 +12,22 @@ use leanvm_verifier_circuit::class::OneHot;
 use leanvm_verifier_circuit::merkle::{self, Entry, Node, Pool, Sizes, level};
 use leanvm_verifier_circuit::transcript::Transcript;
 use std::array::from_fn;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-/// The heights, the row lengths, the leaf length and the query slots of one tree of the pool.
+/// The heights, the row lengths and the query slots of one tree of the pool.
 struct Shape {
     heights: RangeInclusive<usize>,
     rows: RangeInclusive<usize>,
-    leaf_words: usize,
     slots: usize,
 }
 
 #[rustfmt::skip]
 const SHAPES: [Shape; 3] = [
-    Shape { heights: 3..=7, rows: 17..=19, leaf_words: 20, slots: 6 },
-    Shape { heights: 3..=6, rows: 4..=4, leaf_words: 4, slots: 5 },
-    Shape { heights: 2..=4, rows: 3..=6, leaf_words: 6, slots: 3 },
+    Shape { heights: 3..=7, rows: 17..=19, slots: 6 },
+    Shape { heights: 3..=6, rows: 4..=4, slots: 5 },
+    Shape { heights: 2..=4, rows: 3..=6, slots: 3 },
 ];
 
 #[derive(Clone, Copy)]
@@ -71,21 +70,19 @@ fn positions(queries: Queries, height: usize, slots: usize) -> Vec<u64> {
         .collect()
 }
 
-/// A Keccak tree of tree `number` of the pool. `levels[d]` holds the nodes `d` levels above the leaves. A leaf with
-/// zero words before its row has `prefix` in its first word, which is zero in each tree that the reader accepts.
+/// A Keccak tree of tree `number` of the pool. `levels[d]` holds the nodes `d` levels above the leaves. A leaf is its
+/// row.
 struct NativeTree {
     number: usize,
     row_words: usize,
-    prefix: u64,
     levels: Vec<Vec<[u8; 32]>>,
 }
 
 impl NativeTree {
-    fn new(number: usize, height: usize, row_words: usize, prefix: u64) -> Self {
+    fn new(number: usize, height: usize, row_words: usize) -> Self {
         let mut tree = Self {
             number,
             row_words,
-            prefix,
             levels: Vec::new(),
         };
         tree.levels
@@ -100,21 +97,9 @@ impl NativeTree {
         tree
     }
 
-    fn leaf_words(&self) -> usize {
-        SHAPES[self.number].leaf_words
-    }
-
-    /// The zero words, then the row.
     fn leaf(&self, index: u64) -> Vec<u64> {
-        let zeros = self.leaf_words() - self.row_words;
-        (0..self.leaf_words())
-            .map(|j| {
-                if j < zeros {
-                    if j == 0 { self.prefix } else { 0 }
-                } else {
-                    1000 * self.number as u64 + 3 * index + j as u64 + 1
-                }
-            })
+        (0..self.row_words)
+            .map(|j| 1000 * self.number as u64 + 3 * index + j as u64 + 1)
             .collect()
     }
 
@@ -123,16 +108,12 @@ impl NativeTree {
     }
 
     fn row_bytes(&self, index: u64) -> Vec<u8> {
-        let leaf = self.leaf(index);
-        leaf[leaf.len() - self.row_words..]
-            .iter()
-            .flat_map(|w| w.to_le_bytes())
-            .collect()
+        self.leaf(index).iter().flat_map(|w| w.to_le_bytes()).collect()
     }
 
     fn opening(&self, positions: &[u64]) -> Vec<u8> {
         let positions: Vec<usize> = positions.iter().map(|&q| q as usize).collect();
-        let row = |q: usize| self.leaf(q as u64)[self.leaf_words() - self.row_words..].to_vec();
+        let row = |q: usize| self.leaf(q as u64);
         open(1 << self.height(), &positions, |d, i| self.levels[d][i], row)
     }
 }
@@ -240,12 +221,12 @@ fn outcome(run: &Run, edit: &Edit) -> Outcome {
                 active: if number == 2 { active } else { Val::ONE },
             };
             let opened = t.switched(tree.active, vec![Val::ZERO; queries.len()], |t| {
-                let mut entries = merkle::entries(t, &mut pool, &tree, &queries, rows.value, shape.leaf_words);
+                let mut entries = merkle::entries(t, &mut pool, &tree, &queries, rows.value);
                 edit(number, &mut entries, &mut pool.nodes);
                 let fold = |row: &[Word]| {
                     Val::from_limbs([row[0], row[1], row[2]]) + row[3..].iter().map(|&w| Val::from(w)).sum::<Val>()
                 };
-                merkle::opening(&mut pool, &tree, &queries, &entries, &rows, shape.leaf_words, fold)
+                merkle::opening(&mut pool, &tree, &queries, &entries, &rows, fold)
             });
             assert_eq!(t.finish(), Ok(()));
             let one_hots = height.entries.iter().chain(&rows.entries);
@@ -293,30 +274,6 @@ fn depth(number: usize, word: u64) -> Option<usize> {
     (0..64).find(|&depth| level(number, depth).c0 == word)
 }
 
-/// The units of tree `number` with the children that the leaves of the entries and the units below give, deepest
-/// first, as a prover that changes a leaf makes them.
-fn rehash(number: usize, entries: &[Entry], nodes: &mut [Node]) {
-    let words = |digest: [u8; 32]| Digest(digest).words();
-    let bytes = |words: [u64; 4]| -> [u8; 32] { from_fn(|at| words[at / 8].to_le_bytes()[at % 8]) };
-    let height = entries[0].path.siblings.len();
-    let leaf = |entry: &Entry| words(hash_words(entry.path.leaf.iter().map(|word| word.0)));
-    let mut at: HashMap<(u64, usize), [u64; 4]> = (entries.iter())
-        .map(|entry| ((entry.path.leaf_index, height), leaf(entry)))
-        .collect();
-    for depth in (0..height).rev() {
-        for node in nodes.iter_mut().filter(|node| node.level == level(number, depth).c0) {
-            for (side, child) in node.children.iter_mut().enumerate() {
-                *child = at
-                    .get(&(2 * node.index + side as u64, depth + 1))
-                    .copied()
-                    .unwrap_or(*child);
-            }
-            let [left, right] = node.children.map(bytes);
-            at.insert((node.index, depth), words(hash_pair(&left, &right)));
-        }
-    }
-}
-
 /// The first entry after entry 0 that has its own index and whose sibling leaf no entry opens.
 fn lone(entries: &[Entry]) -> usize {
     let indices: BTreeSet<u64> = entries.iter().map(|entry| entry.path.leaf_index).collect();
@@ -331,7 +288,7 @@ fn last_word(entry: &mut Entry) {
 }
 
 /// The runs and edits of a cheating prover. Each changes a public value, the bytes, the entries or the units.
-fn cheats<'a>(runs: &[Run<'a>], prefixed: &'a NativeTree) -> Vec<(&'static str, Run<'a>, Edit)> {
+fn cheats<'a>(runs: &[Run<'a>]) -> Vec<(&'static str, Run<'a>, Edit)> {
     let (repeats, equal, inactive) = (&runs[2], &runs[3], &runs[4]);
     let changed = |run: &Run<'a>, change: &dyn Fn(&mut Run<'a>)| {
         let mut run = run.clone();
@@ -459,18 +416,6 @@ fn cheats<'a>(runs: &[Run<'a>], prefixed: &'a NativeTree) -> Vec<(&'static str, 
             none(),
         ),
         (
-            "(m) nonzero word before the largest row, paths rehashed",
-            changed(repeats, &|run| {
-                let opening = &mut run.openings[0];
-                (opening.tree, opening.root) = (prefixed, prefixed.levels[prefixed.height()][0]);
-                opening.proof = prefixed.opening(&opening.queries);
-            }),
-            on(0, |entries, nodes| {
-                entries.iter_mut().for_each(|entry| entry.path.leaf[0].0 = 1);
-                rehash(0, entries, nodes);
-            }),
-        ),
-        (
             "(n) a unit of a tree that the class does not have",
             inactive.clone(),
             on(2, |_, nodes| {
@@ -521,7 +466,7 @@ fn first_repeat(entries: &mut [Entry]) -> &mut Entry {
 #[test]
 fn trees_of_each_class_open_through_one_pool() {
     let trees: Vec<[NativeTree; 3]> = (CLASSES.iter())
-        .map(|class| from_fn(|n| NativeTree::new(n, class.trees[n].0, class.trees[n].1, 0)))
+        .map(|class| from_fn(|n| NativeTree::new(n, class.trees[n].0, class.trees[n].1)))
         .collect();
     let runs: Vec<Run> = CLASSES
         .iter()
@@ -567,9 +512,7 @@ fn trees_of_each_class_open_through_one_pool() {
             .downcast_ref::<String>()
             .is_some_and(|message| message.contains("units for a pool of"))
     );
-    let (height, row_words, _) = CLASSES[2].trees[0];
-    let prefixed = NativeTree::new(0, height, row_words, 1);
-    for (case, cheat, edit) in cheats(&runs, &prefixed) {
+    for (case, cheat, edit) in cheats(&runs) {
         assert!(!check(&cheat, &edit).satisfied, "{case}");
     }
     // A repeated entry with another row keeps the value of the first entry of its index.

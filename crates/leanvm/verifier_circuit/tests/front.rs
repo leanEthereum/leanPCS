@@ -39,6 +39,7 @@ fn front(range: &Range, bytes: &[u8], summary: &Summary) -> (Circuit, bool) {
 }
 
 #[test]
+#[ignore = "needs a program with hinted counts compiled for the ISA of leanVM 467b974b"]
 fn proofs_of_several_classes_and_rates_share_one_front() {
     let proofs = [((1024, 1), 1), ((2048, 300), 2), ((4096, 600), 4)].map(|(counts, rate)| proof(counts, rate));
     let bytecode = program().bytecode();

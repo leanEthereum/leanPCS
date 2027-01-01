@@ -5,13 +5,15 @@
 
 use fiat_shamir_prover::ProverState;
 use leanvm_rec_1::circuit::Circuit;
-use leanvm_verifier::{Digest, E, K, Transcript, Tree, VerifierError, derive_config, eq_eval};
+use leanvm_verifier::{
+    Digest, E, K, QUERY_GRINDING_BITS, Transcript, Tree, VerifierError, WhirConfig, derive_config, eq_eval,
+};
 use leanvm_verifier_circuit::Opening;
 use leanvm_verifier_circuit::builder::{Val, Word, record};
 use leanvm_verifier_circuit::class::OneHot;
 use leanvm_verifier_circuit::whir::Ladder;
 use leanvm_verifier_circuit::{multilinear, transcript, whir};
-use pcs::{Oracle, PointOpening, StackClaim, open_points, project_claims};
+use pcs::stack_open::{StackClaim, open_oracle, project_claims};
 use primitives::field::{F64, F192};
 use rand::{RngCore, SeedableRng, rngs::StdRng};
 use std::ops::RangeInclusive;
@@ -40,20 +42,44 @@ struct KeccakTree;
 impl Tree for KeccakTree {
     type Root = Digest;
 
-    fn next_root(t: &mut Transcript) -> Result<Digest, VerifierError> {
+    fn next_root(&mut self, t: &mut Transcript) -> Result<Digest, VerifierError> {
         t.next_digest()
     }
 
     fn open(
+        &mut self,
         t: &mut Transcript,
         root: Digest,
         height: usize,
         q: &[u64],
-        row: usize,
         leaf: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
-        t.merkle(root, height, q, row, leaf)
+        t.merkle(root, height, q, leaf)
     }
+}
+
+/// The fold challenges of the WHIR opening on `config` in `t`, by a replay of the front cursor. The openings sit at the
+/// back.
+fn folds(mut t: Transcript, config: &WhirConfig) -> Result<Vec<E>, VerifierError> {
+    t.next_digest()?;
+    let mut folds = Vec::new();
+    for (level, (&fold, &rate)) in config.folds.iter().zip(&config.log_inv_rates).enumerate() {
+        for _ in 0..fold {
+            t.next_scalars(2)?;
+            t.grind_check(config.fold_grinding_bits[level])?;
+            folds.push(t.sample());
+        }
+        if level + 1 < config.folds.len() {
+            // The next root, the OOD point and value, the grind, the queries and lambda.
+            let mu = config.log_n - folds.len();
+            t.next_digest()?;
+            t.samples(mu);
+            t.next_scalar()?;
+            t.grind_check(QUERY_GRINDING_BITS)?;
+            t.samples(config.queries[level].div_ceil(192 / (mu + rate)) + 1);
+        }
+    }
+    Ok(folds)
 }
 
 fn lanes(n: usize) -> usize {
@@ -90,32 +116,27 @@ fn prove((n, rate): (usize, usize)) -> Proof {
     let projections = project_claims(&table, data.shapes(), &config, from_ref(&claim));
     let mut ps = ProverState::new([0; 4], [n as u64, 0, 0, 0]);
     ps.add_root(&commitment.root);
-    let mut one = [PointOpening {
-        ps,
-        claims: vec![claim],
-        scalars: vec![F192::ONE],
-        projections: vec![&projections[0]],
-    }];
-    open_points(&config, Oracle::Owned(data), table, lanes(n), None, &mut one).unwrap();
-    let [opening] = one;
+    open_oracle(&mut ps, &config, data, table, claim, Some(&projections[0][..]), None).unwrap();
     Proof {
         n,
         rate,
         point,
         target: values[0],
-        bytes: opening.ps.into_proof(),
+        bytes: ps.into_proof(),
     }
 }
 
 fn native(proof: &Proof, bytes: &[u8], target: E) -> Result<Vec<E>, VerifierError> {
     let mut input = [0; 32];
     input[..8].copy_from_slice(&(proof.n as u64).to_le_bytes());
-    let mut t = Transcript::new(bytes, Digest([0; 32]), Digest(input), true);
+    let transcript = || Transcript::new(bytes, Digest([0; 32]), Digest(input), true);
+    let mut t = transcript();
     let root = t.next_digest()?;
     let config = derive_config(proof.n, proof.rate)?;
     let basis = |x: &[E]| eq_eval(&proof.point, x);
-    let folds = leanvm_verifier::verify_whir::<KeccakTree>(&mut t, &config, lanes(proof.n), target, root, &basis)?;
-    t.finish().map(|_| folds)
+    leanvm_verifier::verify_whir(&mut t, &mut KeccakTree, &config, lanes(proof.n), target, root, &basis)?;
+    t.finish()?;
+    folds(transcript(), &config)
 }
 
 /// Runs the circuit of the box on `bytes` with the hints of the class `(n, rate)`. Returns the circuit, the folds,

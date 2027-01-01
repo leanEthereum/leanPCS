@@ -12,20 +12,21 @@ use std::array::from_fn;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::iter::repeat_n;
 
-/// Computes Keccak-256 of the words. One gate XORs up to three data or padding lanes into the rate.
-fn hash(words: &[Word]) -> Digest {
-    const LANES: usize = RATE / 8;
-    let (blocks, tail) = words.as_chunks::<LANES>();
+/// The lanes of the rate.
+const LANES: usize = RATE / 8;
+
+/// The first four lanes of the state after each block of `input`, whose length is a multiple of the rate. One gate
+/// XORs up to three lanes into the rate.
+fn absorb(input: &[Word]) -> Vec<Digest> {
+    let (blocks, rest) = input.as_chunks::<LANES>();
+    assert!(rest.is_empty(), "whole blocks");
     let zero = Word::constant(0);
     let mut state: Option<[Word; STATE_LANES]> = None;
-    for (index, block) in blocks.iter().map(|block| &block[..]).chain([tail]).enumerate() {
-        let last = index == blocks.len();
-        let pad = |lane: usize| u64::from(last && lane == block.len()) | u64::from(last && lane == LANES - 1) << 63;
-        let input: [Word; LANES] =
-            from_fn(|lane| block.get(lane).copied().unwrap_or_else(|| Word::constant(pad(lane))));
+    let mut digests = Vec::with_capacity(blocks.len());
+    for input in blocks {
         let mut lanes = state.unwrap_or([zero; STATE_LANES]);
         match state {
-            None => lanes[..LANES].copy_from_slice(&input),
+            None => lanes[..LANES].copy_from_slice(input),
             Some(state) => {
                 for start in (0..LANES)
                     .step_by(3)
@@ -34,28 +35,64 @@ fn hash(words: &[Word]) -> Digest {
                     let three = |words: &[Word]| {
                         Val::from_limbs([0, 1, 2].map(|i| words.get(start + i).copied().unwrap_or(zero)))
                     };
-                    let sum = (three(&state[..LANES]) + three(&input)).limbs();
+                    let sum = (three(&state[..LANES]) + three(input)).limbs();
                     for (lane, word) in (start..LANES).zip(sum) {
                         lanes[lane] = word;
                     }
                 }
             }
         }
-        state = Some(keccak_f(lanes));
+        let next = keccak_f(lanes);
+        digests.push(next[..4].try_into().expect("four digest lanes"));
+        state = Some(next);
     }
-    state.expect("the padded final block")[..4]
-        .try_into()
-        .expect("four digest lanes")
+    digests
+}
+
+/// The padding word at lane `j` of a message of `n` words: `0x01` right after the message and `0x80` in the last byte
+/// of its last block.
+fn pad(n: usize, j: usize) -> u64 {
+    u64::from(j == n) | u64::from(j == LANES * (n / LANES + 1) - 1) << 63
+}
+
+/// Computes Keccak-256 of the words.
+fn hash(words: &[Word]) -> Digest {
+    let n = words.len();
+    let padded: Vec<Word> = (0..LANES * (n / LANES + 1))
+        .map(|j| words.get(j).copied().unwrap_or_else(|| Word::constant(pad(n, j))))
+        .collect();
+    *absorb(&padded).last().expect("a block")
+}
+
+/// Computes Keccak-256 of the first `count` words, the words past `count` being zero. It absorbs the blocks of the
+/// longest message and selects the digest after the last block of the class's.
+fn hash_prefix(words: &[Word], count: &OneHot) -> Digest {
+    if count.low == count.high() {
+        return hash(&words[..count.low]);
+    }
+    let lengths = count.low..=count.high();
+    let padded: Vec<Word> = (0..LANES * (count.high() / LANES + 1))
+        .map(|j| {
+            let word = words.get(j).map_or(Val::ZERO, |&word| Val::from(word));
+            let pads: Vec<Val> = lengths.clone().map(|n| Val::from(E::new(pad(n, j), 0, 0))).collect();
+            (word + count.select(&pads)).limbs()[0]
+        })
+        .collect();
+    let digests = absorb(&padded);
+    from_fn(|lane| {
+        let candidates: Vec<Val> = lengths.clone().map(|n| Val::from(digests[n / LANES][lane])).collect();
+        count.select(&candidates).limbs()[0]
+    })
 }
 
 /// Each level consumes one sibling for a parent with only one queried child. Where the transcript does not read, each
 /// path is a zero row with no sibling and takes no byte.
-fn read_paths(t: &mut Transcript, sorted: &[u64], height: usize, row: usize, leaf: usize) -> Vec<MerklePath> {
+fn read_paths(t: &mut Transcript, sorted: &[u64], height: usize, row: usize) -> Vec<MerklePath> {
     if !t.reads() {
         return (sorted.iter())
             .map(|&leaf_index| MerklePath {
                 leaf_index,
-                leaf: vec![K(0); leaf],
+                leaf: vec![K(0); row],
                 siblings: Vec::new(),
             })
             .collect();
@@ -72,9 +109,7 @@ fn read_paths(t: &mut Transcript, sorted: &[u64], height: usize, row: usize, lea
     let bytes = t.back(len);
     let zero = NativeDigest([0; 32]);
     let mut native = NativeTranscript::new(&bytes, zero, zero, false);
-    native
-        .merkle(zero, height, sorted, row, leaf)
-        .expect("the exact token count");
+    native.merkle(zero, height, sorted, row).expect("the exact token count");
     native
         .finish()
         .expect("the opening consumes its tokens")
@@ -375,42 +410,25 @@ pub struct Entry {
     pub path: MerklePath,
 }
 
-/// The words of the leaf of `path`. The words before the longest row are the constant zero, and a word that the
-/// class's row leaves out is zero.
-fn leaf(path: &MerklePath, row_words: &OneHot, leaf_words: usize) -> Vec<Word> {
-    assert!(row_words.high() <= leaf_words, "the row fits the leaf");
-    let first_free = leaf_words - row_words.high();
+/// The lanes of the leaf of `path`, as many as the longest row. A lane past the class's row is zero.
+fn leaf(path: &MerklePath, row_words: &OneHot) -> Vec<Word> {
     let kept = row_words.mask();
-    let row: Vec<Word> = (path.leaf.iter().enumerate())
-        .map(|(j, w)| {
-            if j < first_free {
-                Word::constant(0)
-            } else {
-                Word::free(w.0)
-            }
+    (0..row_words.high())
+        .map(|j| {
+            let word = Word::free(path.leaf.get(j).map_or(0, |word| word.0));
+            assert_eq_if(Val::ONE + kept[j], Val::from(word), Val::ZERO);
+            word
         })
-        .collect();
-    // Word `j` holds lane `leaf_words - 1 - j`, and a lane past the class's row is zero.
-    for (j, &word) in row.iter().enumerate().skip(first_free) {
-        assert_eq_if(Val::ONE + kept[leaf_words - 1 - j], Val::from(word), Val::ZERO);
-    }
-    row
+        .collect()
 }
 
 /// Reads the opening of `tree` at the query slots and gives the units of its paths to the pool. Returns the entries in
 /// the order of the slots' values, so that equal indices are next to each other.
-pub fn entries(
-    t: &mut Transcript,
-    pool: &mut Pool,
-    tree: &Tree,
-    queries: &[Val],
-    row_words: usize,
-    leaf_words: usize,
-) -> Vec<Entry> {
+pub fn entries(t: &mut Transcript, pool: &mut Pool, tree: &Tree, queries: &[Val], row_words: usize) -> Vec<Entry> {
     let mut order: Vec<usize> = (0..queries.len()).collect();
     order.sort_unstable_by_key(|&slot| (queries[slot].value().c0, slot));
     let sorted: Vec<u64> = order.iter().map(|&slot| queries[slot].value().c0).collect();
-    let paths = read_paths(t, &sorted, tree.height.value, row_words, leaf_words);
+    let paths = read_paths(t, &sorted, tree.height.value, row_words);
     pool.read(tree.number, &paths);
     (order.into_iter().zip(paths).enumerate())
         .map(|(k, (slot, path))| Entry {
@@ -430,7 +448,6 @@ pub fn opening(
     queries: &[Val],
     entries: &[Entry],
     row_words: &OneHot,
-    leaf_words: usize,
     fold: impl Fn(&[Word]) -> Val,
 ) -> Vec<Val> {
     // Entry 0 gives the live claim that ends at the root's take.
@@ -448,12 +465,12 @@ pub fn opening(
     let mut rows = Vec::with_capacity(entries.len());
     for (k, entry) in entries.iter().enumerate() {
         let index = Val::from(Word::free(entry.path.leaf_index));
-        let row = leaf(&entry.path, row_words, leaf_words);
+        let row = leaf(&entry.path, row_words);
         let repeat = k.checked_sub(1).map_or(Val::ZERO, |k| repeats[k]);
         assert_eq_if(repeat, index, before.0);
         let value = mux(repeat, before.1, fold(&row));
         pool.give(Claim {
-            digest: hash(&row),
+            digest: hash_prefix(&row, row_words),
             index,
             level: (Val::ONE + repeat) * leaf_level,
         });
@@ -482,9 +499,8 @@ pub fn open(
     tree: &Tree,
     queries: &[Val],
     row_words: &OneHot,
-    leaf_words: usize,
     fold: impl Fn(&[Word]) -> Val,
 ) -> Vec<Val> {
-    let entries = entries(t, pool, tree, queries, row_words.value, leaf_words);
-    opening(pool, tree, queries, &entries, row_words, leaf_words, fold)
+    let entries = entries(t, pool, tree, queries, row_words.value);
+    opening(pool, tree, queries, &entries, row_words, fold)
 }

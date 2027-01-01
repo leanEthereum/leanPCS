@@ -1,14 +1,14 @@
-// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 6a633f64, crates/verifier/src/bus.rs.
+// Adapted from leanVM (https://github.com/leanEthereum/leanVM) at 457c5d18, crates/verifier/src/bus.rs.
 // MIT OR Apache-2.0; see AGENTS.md.
 //! Bus balance and decomposition, then the table sumcheck.
 
 use crate::builder::Val;
 use crate::class::{Counts, OneHot, mux};
 use crate::multilinear::{Placements, dot, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval};
-use crate::transcript::{Transcript, sumcheck, switched_sumcheck};
+use crate::transcript::{Digest, Transcript, switched_sumcheck};
 use leanvm_verifier::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, Layout, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS,
-    OP_JUMP, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, gpow,
+    SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, gpow,
 };
 use leanvm_verifier::{E, N_BUS_TREES as N_TREES};
 use std::collections::BTreeMap;
@@ -147,17 +147,19 @@ pub struct BusResult {
     pub totals: Vec<Val>,
 }
 
-/// The verifier reads the fingerprint, the batched GKR, the framework columns at zeta, then the bytecode share and its
-/// sumcheck. Each entry in `rows` gives one table's row count in bits. `layout` is the layout of the largest class of
+/// The verifier reads the fingerprint, the weight of tuple slot `x` being `eq(slot_point, x)`, the batched GKR, the
+/// framework columns at zeta, then the bytecode's share. Each entry in `rows` gives one table's row count in bits. `layout` is the layout of the largest class of
 /// the range.
 pub fn verify_bus_balance(
     layout: &Layout,
     counts: &Counts,
     placements: &Placements,
     rows: &[Vec<Val>],
+    public_input: Digest,
     transcript: &mut Transcript,
 ) -> BusResult {
-    let weights = transcript.samples(1 << BUS_BITS);
+    let slot_point = transcript.samples(BUS_BITS);
+    let weights = eq_kernel(&slot_point);
     let beta = transcript.sample();
     let slots = GkrSlots::new(&counts.stacking.depth);
     let (count_root, point, tree_values) = verify_gkr_grand_products(&slots, transcript);
@@ -181,16 +183,24 @@ pub fn verify_bus_balance(
     let memory_index = index_mle(memory_low);
     let bytecode_index = index_mle(bytecode_low);
 
-    let bytecode_share = transcript.next_scalar();
-    let (slot_point, claim) = sumcheck(transcript, bytecode_share, 3, &[None; BUS_BITS]);
     let bytecode_value = transcript.next_scalar();
     let bytecode_point = [bytecode_low, &slot_point].concat();
-    claim.assert_eq(dot(&eq_kernel(&slot_point), &weights) * bytecode_value);
 
-    let framework = |pc: Val, memory_count: Val, bytecode_count: Val| {
+    // The public input's two reads, of cells g^0 and g^1 at count one: at zeta, the value limbs of row x being the
+    // public input's half x, they are the line through the two halves. Its words are 128-bit, so the top limb is zero.
+    let z = point[0];
+    let [w0, w1, w2, w3] = public_input.map(Val::from);
+    let input = [(w0, w2), (w1, w3)].map(|(low, high)| (Val::ONE + z) * low + z * high);
+    let input_index = index_mle(&point[..1]);
+
+    let framework = |pc: Val, input_count: Val, memory_count: Val, bytecode_count: Val| {
         let sep = |value: E| Val::from(value);
         vec![
             dot(&weights[..3], &[sep(SEP_STATE), pc, Val::from(gpow(0))]),
+            dot(
+                &weights[..5],
+                &[sep(SEP_MEM), input_index, input_count, input[0], input[1]],
+            ),
             dot(
                 &weights[..6],
                 &[
@@ -202,7 +212,7 @@ pub fn verify_bus_balance(
                     memory[2],
                 ],
             ),
-            dot(&weights[..3], &[sep(SEP_BYTECODE), bytecode_index, bytecode_count]) + bytecode_share,
+            dot(&weights[..3], &[sep(SEP_BYTECODE), bytecode_index, bytecode_count]) + bytecode_value,
         ]
     };
 
@@ -213,13 +223,13 @@ pub fn verify_bus_balance(
     let sides: [Side; N_TREES] = [
         (
             &layout.push,
-            framework(Val::from(gpow(0)), Val::ONE, Val::ONE),
+            framework(Val::from(gpow(0)), Val::from(gpow(1)), Val::ONE, Val::ONE),
             &weights,
             beta,
         ),
         (
             &layout.pull,
-            framework(final_pc, memory_final, bytecode_final),
+            framework(final_pc, Val::ONE, memory_final, bytecode_final),
             &weights,
             beta,
         ),
@@ -260,21 +270,6 @@ pub fn verify_bus_balance(
     }
 }
 
-/// Only JUMP contributes table constraints. They are `b + v_cond w` and `v_cond (b + 1)`.
-pub fn constraints(table: &Table, columns: &[Val]) -> Vec<Val> {
-    if table.opcode != OP_JUMP {
-        return vec![];
-    }
-    let [condition, inverse, flag] = ["v_cond", "w", "b"].map(|name| {
-        columns[table
-            .columns
-            .iter()
-            .position(|column| column == name)
-            .expect("a JUMP column")]
-    });
-    vec![flag + condition * inverse, condition * (flag + Val::ONE)]
-}
-
 /// A table's point, and its columns' evaluations there.
 pub type TableEvaluations = (Vec<Val>, Vec<Val>);
 
@@ -285,7 +280,6 @@ pub fn table_sumcheck(
     tables: &[Table],
     counts: &Counts,
     bus_forms: &[Vec<SymForm>],
-    constraint_powers: &[Val],
     form_powers: &[Val],
     equality_point: &[Val],
     target: Val,
@@ -324,17 +318,9 @@ pub fn table_sumcheck(
         rows.push((point, values));
     }
     let mut terminal = Val::ZERO;
-    let mut cursor = 0;
-    for (((table, (_, evaluations)), forms), &weight) in tables.iter().zip(&rows).zip(bus_forms).zip(&weights) {
-        let table_constraints = constraints(table, evaluations);
-        assert_eq!(table_constraints.len(), table.n_constraints());
-        let summand = dot(
-            &constraint_powers[cursor..cursor + table_constraints.len()],
-            &table_constraints,
-        );
+    for (((_, evaluations), forms), &weight) in rows.iter().zip(bus_forms).zip(&weights) {
         let form_values: Vec<Val> = forms.iter().map(|form| form.evaluate(evaluations)).collect();
-        terminal += weight * (summand + dot(form_powers, &form_values));
-        cursor += table_constraints.len();
+        terminal += weight * dot(form_powers, &form_values);
     }
     terminal.assert_eq(claim);
     rows

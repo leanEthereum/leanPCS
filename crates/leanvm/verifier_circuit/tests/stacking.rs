@@ -43,7 +43,7 @@ fn side(framework: &[usize], blocks: &[usize]) -> Vec<Placement> {
 /// Records the stacking of `class` in `range` and checks each value against upstream's layout of `class`.
 fn stacking(range: &Range, top: &Layout, class: &Shape, rng: &mut StdRng) -> (Circuit, Vec<u64>) {
     let stock = class.layout(program().bytecode()).expect("an admitted class");
-    let framework = [0, stock.log_memory, stock.log_bytecode];
+    let framework = [0, 1, stock.log_memory, stock.log_bytecode];
     let log_rows = |blocks: &[BusBlock]| blocks.iter().map(|block| block.log_rows).collect::<Vec<_>>();
     let (push, count) = (
         side(&framework, &log_rows(&stock.push)),

@@ -4,23 +4,20 @@
 
 #[path = "support/program.rs"]
 mod guest;
-use guest::program;
+use guest::{input, program};
 use lean_vm_core::cpu::{prove, public_input_bytes};
 use leanvm_rec_1::circuit::{Circuit, Violation};
 use leanvm_verifier::keccak::{INPUT_WORDS, KeccakShape, OUTPUT_WORDS, PRODUCT_BITS};
 use leanvm_verifier::layout::{K_BITS, KECCAK_INW, KECCAK_OUT, Layout, N_TABLES, OP_KECCAK, TABLE_LOG_FLOORS};
-use leanvm_verifier::{
-    E, KECCAK_INPUT_BASE, KECCAK_WORD_BITS, Summary, VerifierError, n_xi_powers, verify_execution, xi_form_base,
-};
+use leanvm_verifier::{E, N_BUS_TREES, Summary, VerifierError, verify_execution};
 use leanvm_verifier_circuit::builder::{Val, record};
 use leanvm_verifier_circuit::bus::{table_sumcheck, verify_bus_balance};
 use leanvm_verifier_circuit::class::{Counts, OneHot};
 use leanvm_verifier_circuit::keccak::{output_weights, verify_keccak};
-use leanvm_verifier_circuit::multilinear::{Placements, dot, eq_kernel, powers};
+use leanvm_verifier_circuit::multilinear::{Placements, dot, powers};
 use leanvm_verifier_circuit::ring_switch::ring_switch;
-use leanvm_verifier_circuit::transcript::Transcript;
+use leanvm_verifier_circuit::transcript::{Digest, Transcript};
 use leanvm_verifier_circuit::{Shape, public_words, row_count};
-use primitives::field::F192;
 
 struct Proof {
     public_input: [u8; 32],
@@ -30,7 +27,12 @@ struct Proof {
 
 /// The walk at the proof's own class up to the Keccak reduction: the KECCAK table's point, and the claims on its output
 /// words and on its input words.
-fn keccak_inputs(transcript: &mut Transcript, layout: &Layout, shape: &Shape) -> (Vec<Val>, [(Vec<Val>, Val); 2]) {
+fn keccak_inputs(
+    transcript: &mut Transcript,
+    layout: &Layout,
+    shape: &Shape,
+    input: Digest,
+) -> (Vec<Val>, [(Vec<Val>, Val); 2]) {
     let size = |value: usize| OneHot::new(value, value, value);
     let announced = transcript.next_scalars(2 + N_TABLES);
     let heights: Vec<OneHot> = shape.table_log_heights.iter().map(|&h| size(h)).collect();
@@ -46,24 +48,21 @@ fn keccak_inputs(transcript: &mut Transcript, layout: &Layout, shape: &Shape) ->
     transcript.next_digest();
     transcript.samples(layout.stack_log);
     transcript.next_scalar();
-    let bus = verify_bus_balance(layout, &counts, &Placements::new(&counts, layout), &rows, transcript);
-    let xi_powers = powers(transcript.sample(), n_xi_powers(&layout.tables));
-    let (constraint_powers, form_powers) = xi_powers.split_at(xi_form_base(&layout.tables));
-    let target = dot(form_powers, &bus.totals);
+    let bus = verify_bus_balance(layout, &counts, &Placements::new(&counts, layout), &rows, input, transcript);
+    let form_powers = powers(transcript.sample(), N_BUS_TREES);
+    let target = dot(&form_powers, &bus.totals);
     let evaluations = table_sumcheck(
         &layout.tables,
         &counts,
         &bus.forms,
-        constraint_powers,
-        form_powers,
+        &form_powers,
         &bus.point,
         target,
         transcript,
     );
-    transcript.sample();
     let (point, values) = &evaluations[OP_KECCAK];
-    let weights = eq_kernel(&transcript.samples(KECCAK_WORD_BITS));
-    let (w_out, w_in) = (&weights[..OUTPUT_WORDS], &weights[KECCAK_INPUT_BASE..][..INPUT_WORDS]);
+    let weights = powers(transcript.sample(), OUTPUT_WORDS + INPUT_WORDS);
+    let (w_out, w_in) = weights.split_at(OUTPUT_WORDS);
     let output = (output_weights(w_out), dot(w_out, &values[KECCAK_OUT..][..OUTPUT_WORDS]));
     let inputs = (w_in.to_vec(), dot(w_in, &values[KECCAK_INW..][..INPUT_WORDS]));
     (point.clone(), [output, inputs])
@@ -79,7 +78,7 @@ fn run(proof: &Proof, bytes: &[u8], low: usize, high: usize, hint: usize) -> (Ci
     let (values, circuit, witness) = record(|| {
         let input = public_words(&proof.public_input);
         let mut transcript = Transcript::new(bytes, bytecode.fiat_shamir_iv(), input);
-        let (point, [output, inputs]) = keccak_inputs(&mut transcript, &layout, &shape);
+        let (point, [output, inputs]) = keccak_inputs(&mut transcript, &layout, &shape, input);
         let instance = [point.clone(), vec![Val::ZERO; high - point.len()]].concat();
         let height = OneHot::new(low, high, hint);
         let keccak = KeccakShape {
@@ -115,9 +114,8 @@ fn run(proof: &Proof, bytes: &[u8], low: usize, high: usize, hint: usize) -> (Ci
 /// active round with a selector cell (the class at the top).
 #[test]
 fn the_reduction_follows_the_keccak_height() {
-    let half = |k: u64| F192::new(k, k << 7, 0);
-    let (bytes, _) = prove(program(), &[], [half(1), half(2)], 1).expect("the stock prover");
-    let public_input = public_input_bytes(&[half(1), half(2)]);
+    let (bytes, _) = prove(program(), &[], input(), 1).expect("the stock prover");
+    let public_input = public_input_bytes(&input());
     let summary = verify_execution(program().bytecode(), &public_input, &bytes).expect("an honest proof");
     let proof = Proof {
         public_input,

@@ -3,7 +3,7 @@
 
 #[path = "support/program.rs"]
 mod guest;
-use guest::program;
+use guest::{input, program};
 use isa::Program;
 use lean_vm_core::cpu::{prove, public_input_bytes};
 use leanvm_rec_1::prover::Memory;
@@ -12,7 +12,6 @@ use leanvm_rec_1::setup::Setup;
 use leanvm_rec_1::verifier::accepts;
 use leanvm_verifier::{MAX_STACKED_LOG, verify_execution};
 use leanvm_verifier_circuit::{Range, Shape, build, circuit};
-use primitives::field::F192;
 use std::panic::catch_unwind;
 
 /// The setup of the proof's circuit, π1 of its witness, and the check with the three openings.
@@ -46,7 +45,7 @@ fn class_range(shape: Shape) -> Range {
 
 #[test]
 fn a_stock_proof_has_a_pi1_proof() {
-    let public_input = [F192::new(3, 5, 0), F192::new(7, 11, 0)];
+    let public_input = input();
     let (bytes, _) = prove(program(), &[], public_input, 1).expect("the stock prover");
     let input = public_input_bytes(&public_input);
     let setup = pi1(program(), &input, &bytes);
