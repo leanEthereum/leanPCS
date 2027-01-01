@@ -21,26 +21,6 @@ open Spec.Field Spec.VerifierCircuit
 open LeanPCS.Spec.Verifier (Table tables)
 open LeanPCS.Spec.VerifierCircuit.Universal (Counts switchedSumcheck Bus.masked)
 
-private theorem recording_lift {α β : Type} {s : Builder} {t : Transcript} {f : Build α} {g : α → Walk β}
-    {P : α → Builder → Prop} {Q : β → Builder → Prop} (ht : Ready t s) (hf : Replay s f P)
-    (k : ∀ a b, Allocated b → s.values.size ≤ b.values.size → Ready t b → P a b → RecordingStage b t (g a) Q) :
-    RecordingStage s t (liftM f >>= g) Q := by
-  obtain ⟨a, b, run, hb, e, hp⟩ := hf
-  obtain ⟨z, v, d, last, hd, bd, hv, hq⟩ := k a b hb e.size (ht.lift e) hp
-  exact ⟨z, v, d, Option.bind_eq_some_iff.mpr ⟨_, Option.bind_eq_some_iff.mpr ⟨_, run, rfl⟩, last⟩, hd,
-    e.size.trans bd, hv, hq⟩
-
-private theorem switched_append (claim : Val) (count : Nat) (rounds rounds' : List (Val × Option Val)) :
-    switchedSumcheck claim count (rounds ++ rounds') = (do
-      let (pt, y) ← switchedSumcheck claim count rounds
-      let (pt', z) ← switchedSumcheck y count rounds'
-      pure (pt ++ pt', z)) := by
-  induction rounds generalizing claim with
-  | nil => simp [switchedSumcheck_nil]
-  | cons r rounds ih =>
-    obtain ⟨sel, eq⟩ := r
-    simp only [List.cons_append, switchedSumcheck_cons, ih, bind_assoc, pure_bind]
-
 private theorem mask_first (o : OneHot) :
     BuildReturns o.mask (fun m => 0 < o.low → m.getD 0 (.constant 0) = .constant 1) := by
   unfold OneHot.mask
@@ -109,14 +89,14 @@ theorem tableSumcheckU_records {s : Builder} {t : Transcript} (hs : Allocated s)
   obtain ⟨o, ho, low, nonempty⟩ := positive
   have hn : 0 < (counts.heights.map OneHot.high).foldl max 0 :=
     (lt_foldl_max _ 0 0).mpr (.inr ⟨o.high, List.mem_map_of_mem ho, by unfold OneHot.high; omega⟩)
-  refine recording_lift ht ((tableSelectors_replay hs counts.heights entries tables.length _).withResult
+  refine RecordingStage.lift ht ((tableSelectors_replay hs counts.heights entries tables.length _).withResult
     (selectors_first counts.heights tables.length _ hn count ⟨o, ho, low⟩))
     fun ⟨below, active⟩ b hb sb hb' ⟨⟨lb, hbm, _, ha⟩, rest, first⟩ => ?_
   dsimp only at first ⊢
   subst first
   have sc : Stage b t (switchedSumcheck target 4 ((Val.constant 1 :: rest).reverse.map (·, none)))
       (fun r d => ListBound r.1 d ∧ ValBound r.2 d ∧ r.2.cells.isSome) := by
-    simp only [List.reverse_cons, List.map_append, List.map_cons, List.map_nil, switched_append]
+    simp only [List.reverse_cons, List.map_append, List.map_cons, List.map_nil, switchedSumcheck_append]
     refine (switchedSumcheck_stage hb hb' empty target (valBound_grow hv sb) 4 _ fun x hx => ?_).stage.bind
       fun ⟨pt, y⟩ u d hd bd hu ⟨hpt, hy⟩ => ?_
     · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx

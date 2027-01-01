@@ -147,9 +147,6 @@ theorem sumcheckRound_empty {s : Builder} {t : Transcript} (hs : Allocated s) (h
     fun w hw => ?_⟩
   rw [ec w hw, values w (a₁ w (a₂ w hw)), polyEval_zeros]
 
-private theorem pairs_checked : MuxChecked (Val × Val) (fun p b => ValBound p.1 b ∧ ValBound p.2 b)
-    (fun w p => (eval w p.1, eval w p.2)) := MuxChecked.prod MuxChecked.val MuxChecked.val
-
 private theorem pairs_replay : MuxReplay (Val × Val) (fun p b => ValBound p.1 b ∧ ValBound p.2 b) :=
   MuxReplay.prod (A := ValBound) (B := ValBound) (fun h size => valBound_grow h size)
     (fun h size => valBound_grow h size) MuxReplay.val MuxReplay.val
@@ -189,9 +186,10 @@ private theorem switchedRound_empty {s : Builder} {t : Transcript} (hs : Allocat
       rw [readIf_run, ite_eq_right hint, run]
       rfl
   obtain ⟨y, v, c, run, hcb, hon, size, agrees, hv, drained, hp, reads, hy₁, hy₂, value⟩ := first
-  obtain ⟨z, sp, e, run, he, ce, hu, hz, pending, law⟩ := readIf_select pairs_checked pairs_replay
-    (keep := (Val.constant 0, claim)) c1 c0 run hcb hon size ht hv hsel ⟨constant_bound 0 s, hc⟩ ⟨hy₁, hy₂⟩
-    (drained.trans empty.symm)
+  obtain ⟨z, sp, e, run, he, ce, hu, hz, pending, law⟩ :=
+    readIf_select (MuxChecked.prod MuxChecked.val MuxChecked.val) pairs_replay
+      (keep := (Val.constant 0, claim)) c1 c0 run hcb hon size ht hv hsel ⟨constant_bound 0 s, hc⟩ ⟨hy₁, hy₂⟩
+      (drained.trans empty.symm)
   refine ⟨_, e, run, he, ce.honest hon, size.trans ce.size, fun w hw => agrees w (ce.agrees hw), hu, pending empty,
     hp, reads, hz.1, hz.2, fun w hw => ?_⟩
   have hint : eval w sel = eval (hints s) sel := eval_agrees hsel (agrees w (ce.agrees hw))

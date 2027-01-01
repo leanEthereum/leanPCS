@@ -153,7 +153,7 @@ theorem entryHints_leaves {xs : List ℕ} {f : ℕ → Spec.Verifier.Compile.Ope
       ((List.find?_isSome (xs := entryValues es) (p := fun x => decide (x.index = xs[j]))).mpr
         ⟨⟨e.path.leafIndex, e.path.leaf, e.repeat⟩, List.mem_map_of_mem hes, by simp [index]⟩)
     obtain ⟨e', he', rfl⟩ := List.mem_map.mp (List.mem_of_find?_eq_some hx)
-    exact ⟨e', he', first_entry head chain hx, by simpa using List.find?_some hx⟩
+    exact ⟨e', he', LeafClaims.first_entry head chain hx, by simpa using List.find?_some hx⟩
   have sub : (T.leaves .field).Subperm ((es.map (entryHint L.lane)).map hintClaim) := by
     refine List.Nodup.subperm ?_ fun c hc => ?_
     · refine List.Nodup.map_on (fun a ha b hb e => ?_) (distinctPositions_pairwise _).nodup

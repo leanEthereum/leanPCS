@@ -22,7 +22,7 @@ namespace VerifierCircuit.Proof.Pins.Pool
 
 open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal.Merkle VerifierCircuit.Proof.Pins.Whir
 
-private theorem hintOf_quiet (record : Val × Val) : Quietly (Hint.of record) :=
+theorem hintOf_quiet (record : Val × Val) : Quietly (Hint.of record) :=
   Quietly.bind (Val.value_quiet _) fun _ => Quietly.bind (Val.value_quiet _) fun _ => Quietly.pure _
 
 section
@@ -54,7 +54,7 @@ private theorem ends_fold (xs : List α) (a : β) {f : β → α → Build β} (
   | nil => exact Ends.pure h0
   | cons x xs ih => rw [List.foldlM_cons]; exact (step a s x h0).bind fun b q h => ih b h
 
-private theorem slot_zip {n N : Nat} {ys : List α} {pre rest : List ((Val × Val) × α)} {x : (Val × Val) × α}
+theorem slot_zip {n N : Nat} {ys : List α} {pre rest : List ((Val × Val) × α)} {x : (Val × Val) × α}
     (h : ((List.range N).map (slot n)).zip ys = pre ++ x :: rest) :
     pre.length < N ∧ x.1 = slot n pre.length ∧ x.2 ∈ ys := by
   have e := congrArg (·[pre.length]?) h
@@ -159,16 +159,16 @@ def OpenedValues (s t : Builder) (vs : List Val) : Prop :=
     ∀ k < m, ∀ j : Nat, j < 3 → Alone t (lo + 6 * k + 3 + j)
 
 /-- The words from `lo` to `hi` have plain classes, one class for each word. -/
-private def Apart (b : Builder) (lo hi : Nat) : Prop :=
+def Apart (b : Builder) (lo hi : Nat) : Prop :=
   ∀ w, lo ≤ w → w < hi → Plain b w ∧ ∀ u, lo ≤ u → u < hi → root b.parent u = root b.parent w → u = w
 
 section
 variable {s t : Builder} {lo hi : Nat}
 
-private theorem apart_alone (h : ∀ w, lo ≤ w → w < hi → Alone s w) : Apart s lo hi :=
+theorem apart_alone (h : ∀ w, lo ≤ w → w < hi → Alone s w) : Apart s lo hi :=
   fun w l r => ⟨(h w l r).plain,fun u _ _ e => (h w l r).only u e⟩
 
-private theorem Apart.mono {lo' : Nat} (ap : Apart s lo hi) (le : lo ≤ lo') : Apart s lo' hi :=
+theorem Apart.mono {lo' : Nat} (ap : Apart s lo hi) (le : lo ≤ lo') : Apart s lo' hi :=
   fun w l r => ⟨(ap w (Nat.le_trans le l) r).1,fun u lu ru => (ap w (Nat.le_trans le l) r).2 u (Nat.le_trans le lu) ru⟩
 
 private theorem Apart.quiet (ap : Apart s lo hi) (le : hi ≤ s.parent.size) (st : PinState s) (q : Quiet s t) :
@@ -221,7 +221,7 @@ private theorem joinAll_apart {pairs : List (Word × Word)} (run : (joinAll pair
     rwa [List.length_cons,show x + (rest.length + 1) = x + 1 + rest.length by word_omega]
 
 /-- An assertion of the three lowest words keeps the other words apart. -/
-private theorem assertEq_apart {b : Val} (run : ((Val.fromLimbs #v[lo,lo + 1,lo + 2]).assertEq b).run s = some ((),t))
+theorem assertEq_apart {b : Val} (run : ((Val.fromLimbs #v[lo,lo + 1,lo + 2]).assertEq b).run s = some ((),t))
     (st : PinState s) (ap : Apart s lo hi) (le : hi ≤ s.parent.size) : Apart t (lo + 3) hi := by
   have firsts (r : Ext) : ((#v[lo,lo + 1,lo + 2] : Ext).toList.zip r.toList).map Prod.fst =
       List.range' lo ((#v[lo,lo + 1,lo + 2] : Ext).toList.zip r.toList).length := by
@@ -239,7 +239,7 @@ private theorem assertEq_apart {b : Val} (run : ((Val.fromLimbs #v[lo,lo + 1,lo 
     obtain ⟨⟨r,u⟩,hl,hj⟩ := Option.bind_eq_some_iff.mp run
     simpa using joinAll_apart hj (firsts r) (ap.quiet le st (Val.limbs_quiet _ hl st.size))
 
-private theorem apart_fresh (ap : Apart s lo hi) (h : lo + 3 ≤ hi) (le : hi ≤ s.parent.size) :
+theorem apart_fresh (ap : Apart s lo hi) (h : lo + 3 ≤ hi) (le : hi ≤ s.parent.size) :
     FreshVal s (Val.fromLimbs #v[lo,lo + 1,lo + 2]) := by
   have e (j : Fin 3) : (#v[lo,lo + 1,lo + 2] : Ext)[j] = lo + j := by match j with | ⟨0,_⟩ | ⟨1,_⟩ | ⟨2,_⟩ => rfl
   refine ⟨_,rfl,fun i => ?_⟩

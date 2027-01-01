@@ -25,6 +25,20 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
 open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
+/-- A run of `f` continues as a run of `g`. -/
+theorem walk_bind_run {α β : Type} {f : Walk α} {g : α → Walk β} {t u : Transcript} {s b : Builder}
+    {a : α} (h : (f.run t).run s = some ((a, u), b)) : ((f >>= g).run t).run s = ((g a).run u).run b := by
+  change ((f.run t).run s).bind _ = _
+  rw [h]
+  rfl
+
+/-- A lifted run of `g` keeps the transcript. -/
+theorem walk_lift_run {α : Type} {g : Build α} {t : Transcript} {s b : Builder} {a : α}
+    (h : g.run s = some (a, b)) : ((liftM g : Walk α).run t).run s = some ((a, t), b) := by
+  show (g >>= fun a => pure (a, t)).run s = _
+  rw [StateT.run_bind, h]
+  rfl
+
 /-- The proof bytes from `t` to `u`: the active front words that the recording appends, then the bytes that are left,
 then `back` from the end of the proof. The reads flag stays. -/
 structure PrefixU (s : Builder) (t : Transcript) (b : Builder) (u : Transcript) (back : Bytes) : Prop where

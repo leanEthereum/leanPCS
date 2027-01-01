@@ -50,9 +50,6 @@ theorem zeroKept_mapM {α β : Type} (xs : List α) {f : α → Build β} {P : �
     rcases List.mem_cons.mp hz with rfl | hz
     exacts [hy, hys z hz]
 
-private theorem bit_inK (b : Bool) : InK (bit b) := by
-  unfold bit; split <;> exact InK.constant ⟨rfl, rfl⟩
-
 private theorem kept {α : Type} {f : Build α} (k : @KeepsPorts zeroInvariant α f) : ZeroKept f (fun _ => True) :=
   ZeroKept.ofPorts k ⟨fun _ => trivial⟩
 
@@ -87,7 +84,8 @@ private theorem level_inK {ladder : Ladder} (hst : ∀ x ∈ ladder.stack.entrie
   refine (zeroKept_lift _).bind fun top _ => ?_
   refine (zeroKept_forIn _ (I := fun _ => True) (fun c _ counts _ => (ZeroKept.guard _).bind fun _ _ =>
     (ZeroKept.guard _).bind fun _ _ => .pure trivial) _ trivial).bind fun counts _ => ?_
-  refine (Ladder.pick_inK hst hra fun _ => bit_inK _).bind fun active ha => ?_
+  refine (Ladder.pick_inK hst hra fun b => by unfold bit; split <;> exact InK.constant ⟨rfl, rfl⟩).bind
+    fun active ha => ?_
   refine (kept (Whir.Ladder.pick_ports _ _)).bind fun _ _ => ?_
   refine (kept (Whir.Ladder.pick_ports _ _)).bind fun _ _ => ?_
   refine (kept (Whir.Ladder.masks_ports _ _)).bind fun _ _ => ?_

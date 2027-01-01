@@ -81,16 +81,13 @@ def busBodyU (l : Layout) (counts : Counts) (placements : Placements) (rows : Li
   return ⟨frameworkClaims m (v.point.take l.logBytecode) v.memory v.mf v.bf, v.bytecodePoint, v.bytecodeValue,
     v.point, forms, totals⟩
 
-private theorem foldLoop {α β : Type} (f : β → α → Build β) (xs : List α) (b : β) :
-    xs.foldlM f b = forIn xs b (fun x a => do return .yield (← f a x)) := (forIn_fold f xs b).symm
-
 theorem busU_split (l : Layout) (counts : Counts) (placements : Placements) (rows : List (List Val)) :
     Universal.verifyBusBalance l counts placements rows = (do
       let (v, m) ← busFrontU l counts
       liftM (busBodyU l counts placements rows v m)) := by
   simp only [Universal.verifyBusBalance, busFrontU, bytecodeShare, busBodyU, frameworkClaims, fingerprints, sidesU,
     busFrontTail, sideU, accumulateWith, List.zipIdx_cons, List.zipIdx_nil, List.forIn_cons, List.forIn_nil, sideTerms,
-    foldLoop, sideBlock, blockFormCells, grid0, lift_forIn, liftM_bind, liftM_pure, bind_assoc, pure_bind, bind_pure,
-    Array.toList_push, List.nil_append, List.cons_append]
+    ← forIn_fold, sideBlock, blockFormCells, grid0, lift_forIn, liftM_bind, liftM_pure, bind_assoc, pure_bind,
+    bind_pure, Array.toList_push, List.nil_append, List.cons_append]
 
 end VerifierCircuit.Proof

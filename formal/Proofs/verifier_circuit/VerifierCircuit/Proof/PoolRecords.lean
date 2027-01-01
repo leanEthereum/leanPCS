@@ -46,22 +46,6 @@ private theorem _root_.VerifierCircuit.Proof.Records.bindRun {α β : Type} {s :
   let ⟨y, t, r, rest⟩ := h
   ⟨y, t, by simp [StateT.run_bind, run, r], rest⟩
 
-private theorem _root_.VerifierCircuit.Proof.Replay.vector {n : Nat} {α β : Type} {f : α → Build β}
-    {xs : Vector α n} {s : Builder} {P : List β → Builder → Prop} (h : Replay s (xs.toList.mapM f) P) :
-    Replay s (xs.mapM f) (fun ys u => P ys.toList u) := by
-  obtain ⟨ys, t, he, ht, st, hp⟩ := h
-  have eq : Array.toList <$> (Vector.toArray <$> xs.mapM f) = xs.toList.mapM f := by
-    rw [Vector.toArray_mapM, Array.toList_mapM]; rfl
-  rw [← eq] at he
-  simp only [StateT.run_map] at he
-  cases r : (xs.mapM f).run s with
-  | none => simp [r] at he
-  | some z =>
-    obtain ⟨zs, t'⟩ := z
-    simp only [r] at he
-    cases he
-    exact ⟨zs, t', r, ht, st, hp⟩
-
 private theorem _root_.VerifierCircuit.Proof.Replay.foldlM {α β : Type} (f : β → α → Build β)
     (I : List α → β → Builder → Prop)
     (step : ∀ pre x b t, Allocated t → I pre b t → Replay t (f b x) (I (pre ++ [x]))) :

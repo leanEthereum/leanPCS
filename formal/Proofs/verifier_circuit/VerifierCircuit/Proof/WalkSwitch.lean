@@ -92,10 +92,6 @@ theorem CheckedWalk.atU {α β : Type} {s : Builder} {t : Transcript} {f : Walk 
   exact ⟨hb, sb, hu, ha, fun holds => (law w h holds).imp_right fun front _ =>
     ⟨trivial, front.toU (keeps.run run).1⟩⟩
 
-/-- A front run reads the same from a transcript with another cursor and reads flag. -/
-theorem FrontRunU.reset {β : Type} {w : Word → UInt64} {t u : Transcript} {p : VerifierProgram β} {b : β}
-    (c : Cursor) (r : Bool) (h : FrontRunU w { t with cursor := c, reads := r } u p b) : FrontRunU w t u p b := h
-
 /-- A unit whose selector reads one keeps a front run, at an end transcript with the same front words and a sponge
 that reads the same. -/
 theorem FrontRunU.unit_one {β : Type} {w : Word → UInt64} {t v u : Transcript} {p : VerifierProgram β} {b : β}
@@ -220,7 +216,7 @@ theorem switched_at {α β : Type} [Mux α] {Bound : α → Builder → Prop} {r
     · exact on.check stepRun
     · obtain ⟨hc, sc, hv, hy, law⟩ := off.check stepRun
       exact ⟨hc, sc, hv, hy, fun holds => (law holds).imp_right fun go ok =>
-        (go ok).imp_right (FrontRunU.reset _ _)⟩
+        (go ok).imp_right fun h => h⟩
   obtain ⟨hc, sc, hv, hyc, law⟩ := facts
   have hselc := valBound_grow hsel sc
   obtain ⟨hd, cd, hspd, lawSponge⟩ := (MuxChecked.sponge.checked hc hselc (sponge ▸ hv)

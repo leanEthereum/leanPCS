@@ -47,18 +47,16 @@ private theorem KeepsUnits.grindCheckIf (sel : Val) (n : Nat) : KeepsUnits (Tran
       using run)
 
 /-- `Val.assertEq` records honestly where the two values read equal at each agreeing assignment. -/
-private theorem assertEq_honest {s : Builder} (hs : Allocated s) (hon : Honest s) {a b : Val} (ha : ValBound a s)
+theorem assertEq_honest {s : Builder} (hs : Allocated s) (hon : Honest s) {a b : Val} (ha : ValBound a s)
     (hb : ValBound b s) (right : ∀ w, Agrees w s → eval w a = eval w b) :
     ∃ d, (a.assertEq b).run s = some ((), d) ∧ Allocated d ∧ Honest d ∧ s.values.size ≤ d.values.size ∧
       ∀ w, Agrees w d → Agrees w s := by
   obtain ⟨d, re, law⟩ := assertEq_replay hs ha hb (right _ (fun _ _ => rfl))
-  have agrees (w : Word → UInt64) (hw : Agrees w d) : Agrees w s :=
-    fun i hi => (hw i (Nat.lt_of_lt_of_le hi law.size)).trans (law.values i hi)
-  refine ⟨d, re, law.allocated, fun w hw => ?_, law.size, agrees⟩
-  have prior := hon w (agrees w hw)
+  refine ⟨d, re, law.allocated, fun w hw => ?_, law.size, fun _ hw => law.checks.agrees hw⟩
+  have prior := hon w (law.checks.agrees hw)
   have raw := law.raw_write w hw prior.1
   have base : Base w := base_reads law.allocated hw
-  exact ⟨raw, (law.copies w base.fields.1 raw).mpr ⟨prior.2, right w (agrees w hw)⟩⟩
+  exact ⟨raw, (law.copies w base.fields.1 raw).mpr ⟨prior.2, right w (law.checks.agrees hw)⟩⟩
 
 /-- The guarded equality of a value with cells and the constant zero records honestly where the selector times the
 value reads zero at each agreeing assignment. -/
@@ -81,7 +79,7 @@ private theorem assertEqIf_honest {s : Builder} (hs : Allocated s) (hon : Honest
   obtain ⟨m, b, mr, hb, eb, hm⟩ := mul_replay hs sel ⟨some x, k⟩ hsel ha
   have honB := eb.honest hon
   have value (w : Word → UInt64) (hw : Agrees w b) : eval w m = 0 := by
-    have base := baseOf hb hw
+    have base := baseWords_of hb hw
     rw [((mul_reads w base.oneExt base.zeroExt sel _).read mr (honB w hw).1).2]
     exact zero w (eb.agrees hw)
   obtain ⟨d, dr, hd', hond, sd, ad⟩ := assertEq_honest hb honB hm (constant_bound 0 b)

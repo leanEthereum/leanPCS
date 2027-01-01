@@ -43,29 +43,6 @@ theorem ForwardU.mono {α β : Type} {s : Builder} {t : Transcript} {f : Walk α
     let ⟨a, u, b, re, pre, sync', ha, hr⟩ := h.replay sync run
     ⟨a, u, b, re, pre, sync', imp a b ha, hr⟩⟩
 
-/-- A lifted recorder step whose output reads as `z` keeps the transcript, then a continuation that has the value. -/
-theorem ForwardU.recordKeep {α β γ δ : Type} {s : Builder} {t : Transcript} {f : Build α} {g : α → Walk β}
-    {z : γ} {p : VerifierProgram δ} {B : α → Builder → Prop} {C : β → Builder → Prop}
-    {value : (Word → UInt64) → α → γ} {R : (Word → UInt64) → β → δ → Prop}
-    (hf : ForwardU s t (liftM f) (Pure.pure z) B (fun w a y => value w a = y))
-    (hg : ∀ a b, ForwardPrefixU s t b t → B a b → NamedValue b value a z → ForwardU b t (g a) p C R) :
-    ForwardU s t (liftM f >>= g) p C R := by
-  constructor
-  intro q q' y sync run
-  obtain ⟨a, u, b, step, pre, mid, bound, names⟩ := hf.replay (q' := q) sync rfl
-  obtain rfl : u = t := by
-    cases e : f.run s with
-    | none => simp [e] at step
-    | some r =>
-      obtain ⟨_, _⟩ := r
-      simp [e] at step
-      exact step.1.2.symm
-  obtain ⟨v, tr, d, rest, pref, out, bv, val⟩ := (hg a b pre bound names).replay mid run
-  refine ⟨v, tr, d, ?_, pre.trans pref, out, bv, val⟩
-  change ((((liftM f : Walk α).run u).run s).bind _) = _
-  rw [step]
-  exact rest
-
 /-- A layer after the root appends front words and units over them. -/
 theorem Appends.layer (even : Val) (values point : List Val) : Appends (Universal.layer even values point) := by
   unfold Universal.layer
@@ -104,13 +81,7 @@ theorem layerU_forward {s : Builder} {t : Transcript} (reads : t.reads = true) (
       (KeepsUnits.lift _)) fun claim b₂ pre₂ hclaim eclaim => ?_
   have size₂ := pre₁.size.trans pre₂.size
   have back₂ (w : Word → UInt64) (hw : Agrees w b₂) : Agrees w s := pre₁.agrees w (pre₂.agrees w hw)
-  have bounds : ∀ r ∈ init.map (fun p => (Val.constant 1, some p)) ++ [(even, some last)],
-      ValBound r.1 b₂ ∧ ∀ x ∈ r.2, ValBound x b₂ := by
-    intro r mem
-    simp only [List.mem_append, List.mem_map, List.mem_singleton] at mem
-    rcases mem with ⟨p, mem, rfl⟩ | rfl
-    · exact ⟨constant_bound 1 b₂, fun x hx => by cases hx; exact valBound_grow (hpt p (by simp [mem])) size₂⟩
-    · exact ⟨valBound_grow he size₂, fun x hx => by cases hx; exact valBound_grow (hpt _ (by simp)) size₂⟩
+  have bounds := layerRounds_bound (valBound_grow he size₂) fun x h => valBound_grow (hpt x h) size₂
   have bools : ∀ r ∈ init.map (fun p => (Val.constant 1, some p)) ++ [(even, some last)],
       eval (hints b₂) r.1 = 0 ∨ eval (hints b₂) r.1 = 1 := by
     intro r mem

@@ -139,7 +139,7 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
   obtain ⟨slot, hslot⟩ : ∃ slot, opening.ladder.levels[k]? = some slot := ⟨_, List.getElem?_eq_getElem hk⟩
   have hcount : top.folds[k]? = some top.folds[k] := List.getElem?_eq_getElem hkt
   have hslotb : SlotBound slot s := cells.2.2.2.1 slot (List.mem_of_getElem? hslot)
-  obtain ⟨hact, hlast, hnext, hheight, hsamples, hqueries, hoods, hblocks⟩ := hslotb
+  obtain ⟨hact, hlast, hnext, -, -, -, hoods, hblocks⟩ := id hslotb
   unfold FoldState.level
   simp only [htop, hslot, liftSome]
   simp only [hcount, liftSome]
@@ -176,9 +176,7 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
     fun ⟨⟨⟨root₁, ood₁⟩, value₁, first⟩, u₃⟩ b₃ hb₃ sb₃ ⟨⟨⟨hroot₁, hood₁l, hood₁b⟩, hv₁, hfirst⟩, hu₃⟩ => ?_
   have s₃ : s.values.size ≤ b₃.values.size := s₂.trans sb₃
   rw [StateT.run_bind]
-  refine Checked.seq (queries_keptU hb₃ hu₃ shape hslot hfirst ⟨valBound_grow hact s₃, valBound_grow hlast s₃,
-    valBound_grow hnext s₃, hheight.grow s₃, listBound_grow hsamples s₃, listBound_grow hqueries s₃,
-    listBound_grow hoods s₃, listBound_grow hblocks s₃⟩)
+  refine Checked.seq (queries_keptU hb₃ hu₃ shape hslot hfirst (hslotb.grow s₃))
     fun ⟨positions, u₄⟩ b₄ hb₄ sb₄ ⟨hu₄, hposb, hposl⟩ => ?_
   have s₄ : s.values.size ≤ b₄.values.size := s₃.trans sb₄
   dsimp only at hpt hptb hptl hc₁ hresl hresb hf₁ hroot₁ hood₁l hood₁b hv₁ hfirst hposb hposl
@@ -204,9 +202,7 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
         · exact valBound_grow (hptb x hx) (sb₂.trans (sb₃.trans sb₄)))
       (listBound_grow hresb (sb₃.trans sb₄)) (by rw [hresl]; exact (shape.slots slot (List.mem_of_getElem? hslot)).2)
       (fun i hi => Nat.lt_of_lt_of_le (hroot₁ i hi) sb₄) (listBound_grow hood₁b sb₄) hoodLength
-      (valBound_grow hv₁ sb₄) hposb ⟨valBound_grow hact s₄, valBound_grow hlast s₄,
-        valBound_grow hnext s₄, hheight.grow s₄, listBound_grow hsamples s₄, listBound_grow hqueries s₄,
-        listBound_grow hoods s₄, listBound_grow hblocks s₄⟩ hrow fits (hpool.grow s₄)
+      (valBound_grow hv₁ sb₄) hposb (hslotb.grow s₄) hrow fits (hpool.grow s₄)
   have hrowB : OneHotBound (if k = 0 then opening.ladder.lanes
       else ⟨3 * 2 ^ top.folds[k], 3 * 2 ^ top.folds[k], [.constant 1]⟩) b₄ := by
     split

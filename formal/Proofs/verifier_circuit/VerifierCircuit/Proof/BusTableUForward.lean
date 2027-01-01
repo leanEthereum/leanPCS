@@ -186,26 +186,6 @@ private theorem forwardU_comap {α β γ : Type} {s : Builder} {t : Transcript} 
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj right)
   exact h.replay sync left
 
-/-- A lifted recorder step first, its continuation from the same transcript. -/
-private theorem liftFirst_forwardU {α β γ δ : Type} {s : Builder} {t : Transcript} {f : Build α} {g : α → Walk β}
-    {z : γ} {p : VerifierProgram δ} {B : α → Builder → Prop} {C : β → Builder → Prop}
-    {value : (Word → UInt64) → α → γ} {R : (Word → UInt64) → β → δ → Prop}
-    (hf : ForwardU s t (liftM f) (Pure.pure z) B (fun w a y => value w a = y))
-    (hg : ∀ a b, ForwardPrefixU s t b t → B a b → NamedValue b value a z → ForwardU b t (g a) p C R) :
-    ForwardU s t (liftM f >>= g) p C R := by
-  constructor
-  intro q q' y sync run
-  obtain ⟨a, u, b, step, pre, mid, bound, names⟩ := hf.replay (q' := q) sync rfl
-  obtain rfl : t = u := by
-    obtain ⟨_, -, same⟩ := Option.bind_eq_some_iff.mp step
-    cases same
-    rfl
-  obtain ⟨v, tr, d, rest, pref, out, bv, val⟩ := (hg a b pre bound names).replay mid run
-  refine ⟨v, tr, d, ?_, pre.trans pref, out, bv, val⟩
-  change ((((liftM f : Walk α).run t).run s).bind _) = _
-  rw [step]
-  exact rest
-
 /-- From a sponge with no pending value, the table sumcheck of a range replays the stock table sumcheck of the class
 whose heights the one-hots name. Each table's point is the stock point continued by zeros up to the largest height of
 the table. -/
@@ -248,7 +228,7 @@ theorem tableSumcheckU_forward {s : Builder} (t : Transcript) (empty : t.sponge.
     have sel := tableSelectors_reads w base (classHeights w hw) N
     rw [count] at sel
     exact sel.imp fun _ ⟨e₁, e₂⟩ => Prod.ext e₁ e₂
-  refine liftFirst_forwardU selectors fun ⟨below, active⟩ b sb ⟨lb, hbm, la, ha⟩ names => ?_
+  refine ForwardU.recordKeep selectors fun ⟨below, active⟩ b sb ⟨lb, hbm, la, ha⟩ names => ?_
   have masks (w : Word → UInt64) (hw : Agrees w b) :
       below.map (List.map (eval w)) = List.zipWith (fun o k => maskValues o.high k) counts.heights heights ∧
         active.map (eval w) = List.replicate H 1 ++ List.replicate (N - H) 0 := by

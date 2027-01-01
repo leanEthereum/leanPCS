@@ -15,7 +15,8 @@ open Spec.Field Spec.Keccak Spec.VerifierCircuit
 open Spec.Verifier.Compile
 open LeanPcs.Protocol.Compile (takeScalar_toBytes_append takeDigest_digestBytes_append)
 
-private theorem observe_read (w : Word → UInt64) (hz : w 0 = 0) (ho : readExt w oneExt = 1)
+/-- An observation keeps the front and absorbs the value into the sponge, which has no ground value. -/
+theorem observe_read (w : Word → UInt64) (hz : w 0 = 0) (ho : readExt w oneExt = 1)
     (v : Val) (t : Transcript) : Reads w ((Transcript.observe v).run t) (fun (_,u) =>
       u.front = t.front ∧ t.sponge.ground = none ∧ readSponge w u.sponge =
         Id.run (absorb (m := Id) keccakF1600 (readSponge w t.sponge) (eval w v) dsObserve)) := by

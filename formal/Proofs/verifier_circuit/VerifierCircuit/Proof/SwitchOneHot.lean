@@ -121,38 +121,9 @@ theorem oneHot_checked {s : Builder} (hs : Allocated s) (low high value : Nat) :
   refine ⟨bitsNat bs, Nat.le_of_lt_succ below, ?_⟩
   rw [List.map_take, values, indicator, ← List.map_take, List.take_range, Nat.min_eq_left fill, indicator]
 
-/-- A run of `mapM` gives one output for each input. -/
-theorem mapM_run_length {α β : Type} (f : α → Build β) (xs : List α) {s t : Builder} {ys : List β}
-    (run : (xs.mapM f).run s = some (ys, t)) : ys.length = xs.length := by
-  induction xs generalizing s ys with
-  | nil => simp only [List.mapM_nil] at run; cases run; rfl
-  | cons x xs ih =>
-    rw [List.mapM_cons, StateT.run_bind] at run
-    obtain ⟨⟨y, u⟩, _, rest⟩ := Option.bind_eq_some_iff.mp run
-    rw [StateT.run_bind] at rest
-    obtain ⟨⟨zs, v⟩, rz, last⟩ := Option.bind_eq_some_iff.mp rest
-    cases last
-    simp [ih rz]
-
 /-- The equality table of `n` points has `2^n` entries. -/
 theorem eqKernel_length (pt : List Val) {s t : Builder} {out : List Val}
-    (run : (eqKernel pt).run s = some (out, t)) : out.length = 2 ^ pt.length := by
-  unfold eqKernel at run
-  generalize hlow : [Val.constant 1] = low at run
-  have len : low.length = 1 := by rw [← hlow]; rfl
-  rw [← Nat.mul_one (2 ^ pt.length), ← len]
-  clear hlow len
-  induction pt generalizing low s with
-  | nil => cases run; simp
-  | cons r pt ih =>
-    rw [List.foldlM_cons, StateT.run_bind] at run
-    obtain ⟨⟨mid, u⟩, first, rest⟩ := Option.bind_eq_some_iff.mp run
-    rw [StateT.run_bind] at first
-    obtain ⟨⟨pairs, v⟩, rp, last⟩ := Option.bind_eq_some_iff.mp first
-    cases last
-    rw [ih _ rest]
-    simp only [List.length_append, List.length_map, mapM_run_length _ _ rp, List.length_cons, pow_succ]
-    ring
+    (run : (eqKernel pt).run s = some (out, t)) : out.length = 2 ^ pt.length := eqKernel_size pt run
 
 private theorem booleans_length {bs : List Bool} {s t : Builder} {l : List Val}
     (run : (booleans bs).run s = some (l, t)) : l.length = bs.length := by

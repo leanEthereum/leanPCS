@@ -1,6 +1,23 @@
 module
 
 public import VerifierCircuit.Statement
+public import VerifierCircuit.Count.Library
+public import VerifierCircuit.Count.Bus
+public import VerifierCircuit.Count.Keccak
+public import VerifierCircuit.Count.Merkle
+public import VerifierCircuit.Count.Placements
+public import VerifierCircuit.Count.Stacking
+public import VerifierCircuit.Count.Walk
+public import VerifierCircuit.Count.WellFormed
+public import VerifierCircuit.Count.Whir
+public import VerifierCircuit.Count.ZeroPins
+public import VerifierCircuit.Count.ZeroPinsBits
+public import VerifierCircuit.Count.ZeroPinsFront
+public import VerifierCircuit.Count.ZeroPinsOneHot
+public import VerifierCircuit.Count.ZeroPinsRecorded
+public import VerifierCircuit.Count.ZeroPinsSizes
+public import VerifierCircuit.Count.ZeroPinsSteps
+public import VerifierCircuit.Count.ZeroPinsWhir
 public import VerifierCircuit.Proof.ComposeUClosed
 public import VerifierCircuit.Proof.ComposeUGenerator
 public import VerifierCircuit.Proof.ComposeUGuards

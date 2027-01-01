@@ -9,8 +9,8 @@ open LeanPCS
 
 The universal reader of the entries (`Universal.Merkle.entries`) reads the stock opening of a tree at the sorted query
 values (`readPaths_stock`), and the pool reader adds the units of the stock paths (`HashPool.read_honest`). The entries
-then have the hypotheses of the honest opening (`LeafClaims.entries_honest`), and an entry that does not repeat has a
-larger index than each entry before it (`HonestEntries`, `entries_active`). Where the transcript does not read, the
+then have the hypotheses of the honest opening, and an entry that does not repeat has a larger index than each entry
+before it (`HonestEntries`, `honestEntries`, `entries_active`). Where the transcript does not read, the
 paths are zero rows with no sibling, and the reader adds no unit (`entries_inactive`). The opening folds only leaves of
 its entries (`opening_fold_congr`).
 -/
@@ -123,50 +123,6 @@ theorem sort_zipIdx {xs : List ℕ} {order : List (ℕ × ℕ)}
     simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true, beq_iff_eq] at hab
     omega
 
-/-- The entries of an opening at the sorted values with the path `f q` of each value `q`. Each entry has the path of
-its index, and an entry that does not repeat has a larger index than each entry before it. -/
-private theorem entries_sorted (values : List ℕ) (f : ℕ → Spec.Verifier.Compile.Opening)
-    (hf : ∀ q, (f q).leafIndex = q) :
-    let order := values.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)
-    let sorted := order.map (·.1)
-    let repeats := false :: (sorted.zip sorted.tail).map fun (before, index) => before == index
-    let es : List Universal.Merkle.Entry :=
-      (order.zip (repeats.zip (sorted.map f))).map fun ((_, slot), r, path) => ⟨slot, r, path⟩
-    (∀ e ∈ es, e.path = f e.path.leafIndex) ∧
-      es.Pairwise fun x y => y.repeat = false → x.path.leafIndex < y.path.leafIndex := by
-  intro order sorted repeats es
-  obtain ⟨hsorted, -⟩ := sort_zipIdx (xs := values) (order := order) rfl
-  have horder : order.length = values.length := by simp [order]
-  have hsorted' : sorted.length = values.length := by simp [sorted, horder]
-  have hrepeats : values.length ≤ repeats.length := by
-    rcases Nat.eq_zero_or_pos values.length with h | h
-    · simp [h]
-    · simp [repeats, hsorted']
-      omega
-  have hlen : es.length = values.length := by
-    simp only [es, List.length_map, List.length_zip, horder, hsorted']
-    omega
-  have hget : ∀ k (hk : k < es.length), es[k] = ⟨(order[k]'(by omega)).2, repeats[k]'(by omega),
-      f (sorted[k]'(by omega))⟩ := by
-    intro k hk
-    simp [es]
-  refine ⟨fun e he => ?_, List.pairwise_iff_getElem.mpr fun i j hi hj hij hr => ?_⟩
-  · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he
-    rw [hget k hk, hf]
-  rw [hget i hi, hget j hj, hf, hf]
-  rw [hget j hj] at hr
-  obtain ⟨j, rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
-  have ne : sorted[j]'(by omega) ≠ sorted[j + 1]'(by omega) := by
-    simpa [repeats, List.getElem_zip] using hr
-  have le : ∀ a b (ha : a < sorted.length) (hb : b < sorted.length), a ≤ b → sorted[a] ≤ sorted[b] := by
-    intro a b ha hb hab
-    rcases Nat.eq_or_lt_of_le hab with rfl | hab
-    · exact le_rfl
-    · exact List.pairwise_iff_getElem.mp hsorted a b ha hb hab
-  have := le i j (by omega) (by omega) (by omega)
-  have := le j (j + 1) (by omega) (by omega) (by omega)
-  omega
-
 private theorem foldlM_fixed {α β : Type} {f : β → α → Option β} {a : β} :
     ∀ l : List α, (∀ x ∈ l, f a x = some a) → l.foldlM f a = some a
   | [], _ => rfl
@@ -195,6 +151,8 @@ structure HonestEntries (values : List ℕ) (f : ℕ → Spec.Verifier.Compile.O
   paths : ∀ e ∈ es, e.path = f e.path.leafIndex
   ordered : es.Pairwise fun x y => y.repeat = false → x.path.leafIndex < y.path.leafIndex
 
+/-- Where the path of each sorted value depends on the value alone and has that value as its index, the entries of an
+opening have the facts of `HonestEntries`. -/
 theorem honestEntries (values : List ℕ) (f : ℕ → Spec.Verifier.Compile.Opening)
     (hf : ∀ q, (f q).leafIndex = q) :
     let order := values.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)
@@ -202,9 +160,66 @@ theorem honestEntries (values : List ℕ) (f : ℕ → Spec.Verifier.Compile.Ope
     let repeats := false :: (sorted.zip sorted.tail).map fun (before, index) => before == index
     HonestEntries values f
       ((order.zip (repeats.zip (sorted.map f))).map fun ((_, slot), r, path) => ⟨slot, r, path⟩) := by
-  obtain ⟨slots, first, repeats, index⟩ := LeafClaims.entries_honest values f hf
-  obtain ⟨paths, ordered⟩ := entries_sorted values f hf
-  exact ⟨slots, first, repeats, index, paths, ordered⟩
+  intro order sorted repeats
+  let es : List Universal.Merkle.Entry :=
+    (order.zip (repeats.zip (sorted.map f))).map fun ((_, slot), r, path) => ⟨slot, r, path⟩
+  show HonestEntries values f es
+  obtain ⟨ascending, -⟩ := sort_zipIdx (xs := values) (order := order) rfl
+  have horder : order.length = values.length := by simp [order]
+  have hsorted : sorted.length = values.length := by simp [sorted, horder]
+  have hrepeats : values.length ≤ repeats.length := by
+    rcases Nat.eq_zero_or_pos values.length with h | h
+    · simp [h]
+    · simp [repeats, hsorted]
+      omega
+  have hlen : es.length = values.length := by
+    simp only [es, List.length_map, List.length_zip, horder, hsorted]
+    omega
+  have hget : ∀ k (hk : k < es.length), es[k] = ⟨(order[k]'(by omega)).2, repeats[k]'(by omega),
+      f (sorted[k]'(by omega))⟩ := by
+    intro k hk
+    simp [es]
+  refine ⟨?_, ?_, ?_, ?_, fun e he => ?_, List.pairwise_iff_getElem.mpr fun i j hi hj hij hr => ?_⟩
+  · have slots : es.map (·.slot) = order.map (·.2) :=
+      List.ext_getElem (by simp [hlen, horder]) fun k h₁ _ => by
+        simp only [List.getElem_map]
+        rw [hget k (by simpa using h₁)]
+    rw [slots, List.range_eq_range', ← List.zipIdx_map_snd]
+    exact (List.mergeSort_perm _ _).map _
+  · intro e he
+    have h0 : 0 < es.length := List.length_pos_iff_exists_mem.mpr ⟨e, List.mem_of_mem_head? he⟩
+    rw [List.head?_eq_getElem?, List.getElem?_eq_getElem h0, Option.mem_def, Option.some.injEq] at he
+    rw [← he, hget 0 h0]
+    rfl
+  · rw [List.isChain_iff_getElem]
+    intro k hk hr
+    have e₁ := hget k (by omega)
+    have e₂ := hget (k + 1) hk
+    rw [e₂] at hr
+    rw [e₁, e₂]
+    have hs : sorted[k]'(by omega) = sorted[k + 1]'(by omega) := by
+      simpa [repeats, List.getElem_zip] using hr
+    simp only [hs]
+  · intro e he
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he
+    rw [hget k hk]
+    have hmem : order[k]'(by omega) ∈ values.zipIdx := (List.mergeSort_perm _ _).subset (List.getElem_mem _)
+    simpa [hf, sorted] using List.mem_zipIdx_iff_getElem?.mp hmem
+  · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he
+    rw [hget k hk, hf]
+  rw [hget i hi, hget j hj, hf, hf]
+  rw [hget j hj] at hr
+  obtain ⟨j, rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
+  have ne : sorted[j]'(by omega) ≠ sorted[j + 1]'(by omega) := by
+    simpa [repeats, List.getElem_zip] using hr
+  have le : ∀ a b (ha : a < sorted.length) (hb : b < sorted.length), a ≤ b → sorted[a] ≤ sorted[b] := by
+    intro a b ha hb hab
+    rcases Nat.eq_or_lt_of_le hab with rfl | hab
+    · exact le_rfl
+    · exact List.pairwise_iff_getElem.mp ascending a b ha hb hab
+  have := le i j (by omega) (by omega) (by omega)
+  have := le j (j + 1) (by omega) (by omega) (by omega)
+  omega
 
 /-- The universal reader reads the stock reader's paths where the transcript reads. -/
 private theorem readPathsU_stock {s : Builder} {t : Transcript} (reads : t.reads = true) (sorted : List ℕ)
@@ -284,12 +299,6 @@ theorem entries_inactive {s : Builder} {t : Transcript} (pool : Universal.Merkle
   rw [run_bind_of (readPathsU_off reads _ _ _ _), read_zero]
   rfl
 
-private theorem lift_run {α : Type} {g : Build α} {t : Transcript} {s b : Builder} {a : α}
-    (h : g.run s = some (a, b)) : ((liftM g : Walk α).run t).run s = some ((a, t), b) := by
-  show (g >>= fun a => pure (a, t)).run s = _
-  rw [StateT.run_bind, h]
-  rfl
-
 /-- The universal opening runs its entries, then its opening from the pool and the transcript after the entries. -/
 theorem open_run {pool pool' : Universal.Merkle.Pool} {tree : Universal.Merkle.Tree} {queries : List Val}
     {rowWords : OneHot} {leafWords : ℕ} {fold : List Word → Build Val} {t t' : Transcript} {s b : Builder}
@@ -300,6 +309,6 @@ theorem open_run {pool pool' : Universal.Merkle.Pool} {tree : Universal.Merkle.T
     ((Universal.Merkle.open pool tree queries rowWords leafWords fold).run t).run s = some ((a, t'), b) := by
   unfold Universal.Merkle.open
   rw [run_bind_of entries]
-  exact lift_run opening
+  exact walk_lift_run opening
 
 end VerifierCircuit.Proof

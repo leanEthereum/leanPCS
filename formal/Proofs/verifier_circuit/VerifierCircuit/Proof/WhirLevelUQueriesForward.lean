@@ -273,18 +273,6 @@ private theorem addWindows_zero {s : Builder} (hs : Allocated s) (heights : List
       exact hv ▸ constant_bound 0 c
     · exact h (bits_zero base bitsRead (limbsRead.trans zero)) (fun v hv => by simp at hv; simp [hv]) zeroWindows
 
-/-- One step of the loop of `sampleWindows`. -/
-private def sampleStep (first : Val) (level : Level) (x : Val × Nat) (windows : List (List Val)) :
-    Walk (ForInStep (List (List Val))) := do
-  let sample ← if x.2 = 0 then pure first else Transcript.switched x.1 (.constant 0) Transcript.sample
-  return .yield (← liftM (addWindows (heightsOf level) x.2 sample windows))
-
-private theorem sampleWindows_step (first : Val) (level : Level) :
-    sampleWindows first level =
-      forIn level.samples.zipIdx ((heightsOf level).map fun _ => []) (sampleStep first level) := rfl
-
-/-- The samples after the first where each sample mask reads zero. Each sample and its windows read zero, so the slots
-read zero where the windows so far read zero. -/
 private theorem loopZero_at {w : Word → UInt64} (base : BaseWords w) (first : Val) {level : Level} (n : Nat) :
     ∀ (i : Nat), level.samples.length - i = n → ∀ (windows : List (List Val)) {s : Builder} {t : Transcript},
       0 < i → Allocated s → Ready t s → QueriesBound level s → (∀ ws ∈ windows, ListBound ws s) →

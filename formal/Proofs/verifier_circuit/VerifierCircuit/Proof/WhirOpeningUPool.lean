@@ -48,16 +48,6 @@ theorem Ladder.pool_units {ladder : Universal.Whir.Ladder} {sizes : Universal.Me
   · simp only [guard, fits, ↓reduceIte] at h
     simp at h
 
-/-- The claim of the record of a claim is the claim. -/
-theorem hintClaim_recordOf (c : HashPool.Claim K K) :
-    HashPool.hintClaim (HashPool.hintOf (LeafClaims.recordOf c)) = c := by
-  obtain ⟨level, index, digest⟩ := c
-  simp only [HashPool.hintClaim, HashPool.hintOf, LeafClaims.recordOf]
-  congr 1
-  ext i hi
-  match i, hi with
-  | 0, _ | 1, _ | 2, _ | 3, _ => rfl
-
 private theorem flatMap_append_perm {α β : Type} (xs : List α) (f g : α → List β) :
     (xs.flatMap fun x => f x ++ g x).Perm (xs.flatMap g ++ xs.flatMap f) := by
   induction xs with
@@ -77,7 +67,7 @@ theorem AddsAll.opened {w : Word → UInt64} {p : Universal.Merkle.Pool} {parts 
     simp [HashPool.claimsAt, Function.comp_def]
   have back (cs : List (HashPool.Claim K K)) :
       (cs.map LeafClaims.recordOf).map (HashPool.hintClaim ∘ HashPool.hintOf) = cs := by
-    simp [Function.comp_def, hintClaim_recordOf]
+    simp [Function.comp_def, LeafClaims.hintClaim_recordOf]
   constructor
   · rw [claims]
     refine ((h.gives.map _).trans ?_)

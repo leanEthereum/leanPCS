@@ -224,14 +224,7 @@ theorem layer_at {w : Word → UInt64} (base : BaseWords w) {s : Builder} {t : T
     ((CheckedWalk.liftValue hu₁ (polyEval_replay hb₁ values
       (fun x mem => valBound_grow (hv.2 x mem) s₁) combiner hcomb) fun w base =>
     polyEval_reads w base values combiner).atU (KeepsUnits.lift _) w base _) fun claim u₂ b₂ hb₂ s₂ hu₂ hclaim => ?_
-  have bounds : ∀ r ∈ init.map (fun p => (Val.constant 1, some p)) ++ [(even, some last)],
-      ValBound r.1 b₂ ∧ ∀ x ∈ r.2, ValBound x b₂ := by
-    intro r mem
-    simp only [List.mem_append, List.mem_map, List.mem_singleton] at mem
-    rcases mem with ⟨p, mem, rfl⟩ | rfl
-    · exact ⟨constant_bound 1 b₂, fun x hx => by cases hx; exact valBound_grow (hp p (by simp [mem])) (s₁.trans s₂)⟩
-    · exact ⟨valBound_grow he (s₁.trans s₂), fun x hx =>
-      by cases hx; exact valBound_grow (hp _ (by simp)) (s₁.trans s₂)⟩
+  have bounds := layerRounds_bound (valBound_grow he (s₁.trans s₂)) fun x h => valBound_grow (hp x h) (s₁.trans s₂)
   refine (((switchedSumcheck_at hb₂ hu₂ base claim hclaim 5 _ bounds).withResult
       ⟨fun run => switchedSumcheck_length _ _ _ run⟩).weaken fun ok r mem => ?_).plainBind
     fun ⟨x, claim'⟩ u₃ b₃ hb₃ s₃ hu₃ ⟨⟨hx, hcl⟩, lenx⟩ => ?_
@@ -260,10 +253,7 @@ theorem slot_at {w : Word → UInt64} (base : BaseWords w) {s : Builder} {t : Tr
         else pure ((readGkrState w p).1, (readGkrState w p).2 ++ [0, 0]))
       (readGkrState w) (GkrStateBound 3 (p.2.length + 2))
       ((eval w even = 0 ∨ eval w even = 1) ∧ (eval w active = 0 ∨ eval w active = 1)) (fun _ => True) := by
-  have keep : GkrStateBound 3 (p.2.length + 2) (p.1, p.2 ++ [.constant 0, .constant 0]) s :=
-    ⟨hp.1, by simp, fun x mem => (List.mem_append.mp mem).elim (hp.2.2 x) fun mem => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-      rcases mem with rfl | rfl <;> exact constant_bound 0 s⟩
+  have keep : GkrStateBound 3 (p.2.length + 2) (p.1, p.2 ++ [.constant 0, .constant 0]) s := hp.zeros
   have step := switched_at (cells_mux 3 (p.2.length + 2)) base hs ht ha keep (post := fun _ => True)
     (layer_at base hs ht he hp.1 hp.2.2 nonempty)
     (layer_at base hs (t := { t with cursor := { proof := [] }, reads := false }) ht he hp.1 hp.2.2 nonempty)
@@ -332,9 +322,7 @@ theorem root_at {w : Word → UInt64} (base : BaseWords w) {s : Builder} {t : Tr
   have hv₃ : values.length = 3 ∧ ∀ x ∈ values, ValBound x b₃ :=
     ⟨hv.1, fun x mem => valBound_grow (hv.2 x mem) (s₁.trans (s₂.trans s₃))⟩
   have keep : GkrStateBound 3 2 (values, [.constant 0, .constant 0]) b₃ :=
-    ⟨hv₃, rfl, fun x mem => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-      rcases mem with rfl | rfl <;> exact constant_bound 0 b₃⟩
+    GkrStateBound.zeros (p := (values, [])) ⟨hv₃, rfl, nofun⟩
   have child (step : Nat) (two : step ≤ 2) {b : Builder} {u : Transcript} (hb : Allocated b) (hu : Ready u b)
       (sb : b₃.values.size ≤ b.values.size) :=
     (children_checked (t := u) hb hu hv₃.1 (valBound_grow hclaim (s₃.trans sb))

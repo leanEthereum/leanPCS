@@ -13,9 +13,8 @@ open LeanPCS
 
 `Universal.Merkle.entries` sorts the query slots by their values, reads a path for each sorted value and marks each
 entry whose value is the value before it. Where the path of a value depends on the value alone, as for the paths of the
-stock reader, the entries have the hypotheses of the honest direction (`entries_honest`). Their slots are each slot
-once, the first entry does not repeat, an entry that repeats has the path of the entry before it, and the index of
-each path is the value of its slot. For any hints, the run keeps the sponge and the front words, gives an entry for each
+stock reader, the entries have the hypotheses of the honest direction (`honestEntries` of `WhirOpeningUOpenEntries`).
+For any hints, the run keeps the sponge and the front words, gives an entry for each
 slot with a leaf of `leafWords` words, and changes only the nodes of the pool (`entries_kept`). From a ready start it
 runs and keeps the builder (`entries_records`, with `entries_runs` of `LeafClaimsRecords`).
 
@@ -30,60 +29,6 @@ boundary `Opened` of the closed pool (`Adds.opened`).
 namespace VerifierCircuit.Proof.LeafClaims
 
 open Spec.Field Spec.VerifierCircuit HashPool
-
-/-- Where the path of each sorted value depends on the value alone and has that value as its index, the entries of an
-opening hold each slot once, the first entry does not repeat, an entry that repeats has the path of the entry before
-it, and the index of each path is the value of its slot. -/
-theorem entries_honest (values : List ℕ) (f : ℕ → Spec.Verifier.Compile.Opening) (hf : ∀ q, (f q).leafIndex = q) :
-    let order := values.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)
-    let sorted := order.map (·.1)
-    let repeats := false :: (sorted.zip sorted.tail).map fun (before, index) => before == index
-    let es : List Universal.Merkle.Entry :=
-      (order.zip (repeats.zip (sorted.map f))).map fun ((_, slot), r, path) => ⟨slot, r, path⟩
-    (es.map (·.slot)).Perm (List.range values.length) ∧ (∀ e ∈ es.head?, e.repeat = false) ∧
-      es.IsChain (fun x y => y.repeat = true → y.path = x.path) ∧
-      ∀ e ∈ es, values[e.slot]? = some e.path.leafIndex := by
-  intro order sorted repeats es
-  have horder : order.length = values.length := by simp [order]
-  have hsorted : sorted.length = values.length := by simp [sorted, horder]
-  have hrepeats : values.length ≤ repeats.length := by
-    rcases Nat.eq_zero_or_pos values.length with h | h
-    · simp [h]
-    · simp [repeats, hsorted]
-      omega
-  have hlen : es.length = values.length := by
-    simp only [es, List.length_map, List.length_zip, horder, hsorted]
-    omega
-  have hget : ∀ k (hk : k < es.length), es[k] = ⟨(order[k]'(by omega)).2, repeats[k]'(by omega),
-      f (sorted[k]'(by omega))⟩ := by
-    intro k hk
-    simp [es]
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · have slots : es.map (·.slot) = order.map (·.2) :=
-      List.ext_getElem (by simp [hlen, horder]) fun k h₁ _ => by
-        simp only [List.getElem_map]
-        rw [hget k (by simpa using h₁)]
-    rw [slots, List.range_eq_range', ← List.zipIdx_map_snd]
-    exact (List.mergeSort_perm _ _).map _
-  · intro e he
-    have h0 : 0 < es.length := List.length_pos_iff_exists_mem.mpr ⟨e, List.mem_of_mem_head? he⟩
-    rw [List.head?_eq_getElem?, List.getElem?_eq_getElem h0, Option.mem_def, Option.some.injEq] at he
-    rw [← he, hget 0 h0]
-    rfl
-  · rw [List.isChain_iff_getElem]
-    intro k hk hr
-    have e₁ := hget k (by omega)
-    have e₂ := hget (k + 1) hk
-    rw [e₂] at hr
-    rw [e₁, e₂]
-    have hs : sorted[k]'(by omega) = sorted[k + 1]'(by omega) := by
-      simpa [repeats, List.getElem_zip] using hr
-    simp only [hs]
-  · intro e he
-    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he
-    rw [hget k hk]
-    have hmem : order[k]'(by omega) ∈ values.zipIdx := (List.mergeSort_perm _ _).subset (List.getElem_mem _)
-    simpa [hf, sorted] using List.mem_zipIdx_iff_getElem?.mp hmem
 
 private theorem value_checked {s : Builder} (hs : Allocated s) (v : Val) :
     Checked s v.value (fun _ _ => True) (fun _ _ => True) := by
@@ -204,14 +149,5 @@ theorem open_kept {s : Builder} (hs : Allocated s) (t : Transcript) (pool : Univ
     rw [hpool] at opens
     obtain ⟨o, ho, part, ⟨nodes, gives, takes⟩, rest⟩ := opens
     exact ⟨o, ho, part, ⟨nodes, gives, takes⟩, rest⟩
-
-/-- A record of the pool read through `recordOf` and decoded as `Hint.of` decodes it is the claim again. -/
-theorem hintClaim_recordOf (c : Claim K K) : hintClaim (hintOf (recordOf c)) = c := by
-  obtain ⟨l, i, d⟩ := c
-  simp only [hintClaim, hintOf, recordOf]
-  congr 1
-  ext j hj
-  match j, hj with
-  | 0, _ | 1, _ | 2, _ | 3, _ => rfl
 
 end VerifierCircuit.Proof.LeafClaims

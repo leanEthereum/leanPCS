@@ -136,4 +136,15 @@ structure SwitchedRecords : Prop where
     RecordingStage s t (switchedSumcheck claim count rounds)
       (fun r b => ListBound r.1 b ∧ ValBound r.2 b ∧ r.1.length = rounds.length)
 
+/-- The rounds of selectors with the coordinates of a point are bounded where the selectors and the point are. -/
+theorem zipRounds_bound {b : Builder} {sels point : List Val} (hs : ∀ x ∈ sels, ValBound x b)
+    (hp : ∀ x ∈ point, ValBound x b) : ∀ r ∈ sels.zip (point.map some), ValBound r.1 b ∧ ∀ x ∈ r.2, ValBound x b := by
+  intro r mem
+  obtain ⟨h1, h2⟩ := List.of_mem_zip mem
+  obtain ⟨y, hy, e⟩ := List.mem_map.mp h2
+  refine ⟨hs _ h1, fun x hx => ?_⟩
+  rw [← e] at hx
+  cases hx
+  exact hp y hy
+
 end VerifierCircuit.Proof

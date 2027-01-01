@@ -13,45 +13,7 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
 
 theorem buildMapM_length {α β : Type} (f : α → Build β) (xs : List α) {s b : Builder}
-    {ys : List β} (run : (xs.mapM f).run s = some (ys,b)) : ys.length = xs.length := by
-  induction xs generalizing s ys b with
-  | nil => cases run; rfl
-  | cons x xs ih =>
-    cases e : (f x).run s with
-    | none => simp [List.mapM_cons,e] at run
-    | some pair =>
-      obtain ⟨a,b₁⟩ := pair
-      cases d : (xs.mapM f).run b₁ with
-      | none => simp [List.mapM_cons,e,d] at run
-      | some pair =>
-        obtain ⟨as,b₂⟩ := pair
-        simp [List.mapM_cons,e,d] at run
-        obtain ⟨rfl,_⟩ := run
-        simp [ih d]
-
-theorem eqKernel_size (pt : List Val) {s b : Builder} {vs : List Val}
-    (run : (eqKernel pt).run s = some (vs,b)) : vs.length = 2 ^ pt.length := by
-  let step : List Val → Val → Build (List Val) := fun low r => do
-    let ps ← low.mapM fun (v : Val) => do let hi ← v.mul r; pure (← v.add hi,hi)
-    pure (ps.map Prod.fst ++ ps.map Prod.snd)
-  have go (xs low : List Val) (s b : Builder) (vs : List Val)
-      (run : (xs.foldlM step low).run s = some (vs,b)) : vs.length = low.length * 2^xs.length := by
-    induction xs generalizing low vs s b with
-    | nil => cases run; simp
-    | cons r xs ih =>
-      simp only [List.foldlM_cons,step,bind_assoc,pure_bind] at run
-      let f := fun (v : Val) => do let hi ← v.mul r; pure (← v.add hi,hi)
-      change ((low.mapM f).run s).bind (fun p => (xs.foldlM step (p.1.map Prod.fst ++ p.1.map Prod.snd)).run
-          p.2) = _ at run
-      cases e : (low.mapM f).run s with
-      | none => simp [e] at run
-      | some pair =>
-        obtain ⟨ps,q⟩ := pair
-        have recRun : (xs.foldlM step (ps.map Prod.fst ++ ps.map Prod.snd)).run q = some (vs,b) := by
-          simpa only [e,Option.bind_some] using run
-        rw [ih _ _ _ _ recRun,List.length_append,List.length_map,List.length_map,buildMapM_length f low e,
-          List.length_cons,pow_succ' 2,← Nat.mul_assoc,Nat.mul_two]
-  simpa using go pt [.constant 1] s b vs run
+    {ys : List β} (run : (xs.mapM f).run s = some (ys,b)) : ys.length = xs.length := mapM_run_length f xs run
 
 theorem WalkReads.bindOfRun {α β γ δ : Type} {w : Word → UInt64} {f : Walk α} {g : α → Walk β}
     {p : VerifierProgram γ} {k : γ → VerifierProgram δ} {v : α → γ} {out : β → δ} {P : α → Prop}

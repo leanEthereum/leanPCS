@@ -196,14 +196,8 @@ theorem verifyLayerU_forward (F : SwitchedHonest Fwd) {s : Builder} (t : Transcr
   let rounds := sels.zip (c.point.map some)
   have rl : rounds.length = k + d - 3 := by simp [rounds,nsel,len]
   have bl : bits.length = rounds.length := by rw [middleBits_length,rl]; omega
-  have hr : ∀ r ∈ rounds, ValBound r.1 b ∧ ∀ x ∈ r.2, ValBound x b := by
-    intro r hr'
-    obtain ⟨h1,h2⟩ := List.of_mem_zip hr'
-    refine ⟨hsel _ h1,fun x hx => ?_⟩
-    obtain ⟨y,hy',e⟩ := List.mem_map.mp h2
-    rw [← e] at hx
-    cases hx
-    exact valBound_grow (hc.2.2.1 _ hy') sb
+  have hr : ∀ r ∈ rounds, ValBound r.1 b ∧ ∀ x ∈ r.2, ValBound x b :=
+    zipRounds_bound hsel fun x hx => valBound_grow (hc.2.2.1 x hx) sb
   have snd (w : Word → UInt64) : rounds.map (fun r => r.2.map (eval w)) = (c.point.map (eval w)).map some := by
     rw [show (fun r : Val × Option Val => r.2.map (eval w)) = Option.map (eval w) ∘ Prod.snd from rfl,
       ← List.map_map,List.map_snd_zip (by simp [nsel,len])]

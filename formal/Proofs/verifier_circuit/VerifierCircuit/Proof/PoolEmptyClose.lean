@@ -48,23 +48,6 @@ structure EmptyPool (c : Config) (levels : List Level) (k : ℕ) (pool : Univers
     (pool.nodes.toList.map HashPool.nodeModel).Perm (trees.flatMap fun t => HashPool.treeNodes t (node t.number)) ∧
     trees.map (·.number) = List.range (min k c.folds.length) ∧ ∀ t ∈ trees, TreeFits c t (node t.number)
 
-/-- The sizes of the pool of a ladder are the sizes of its most units, its levels and its query slots. -/
-theorem Ladder.pool_new {ladder : Ladder} {sizes : Universal.Merkle.Sizes} (h : ladder.pool = some sizes) :
-    Universal.Merkle.Sizes.new sizes.units ladder.levels.length (ladder.levels.map (·.queries.length)).sum =
-      some sizes := by
-  unfold Universal.Whir.Ladder.pool at h
-  obtain ⟨most, -, h⟩ := Option.bind_eq_some_iff.mp h
-  have units : sizes.units = most := by
-    unfold Universal.Merkle.Sizes.new at h
-    by_cases fits : most < 2 ^ 31 ∧ ladder.levels.length ≤ 2 ^ 31
-    · simp only [guard, fits, and_self, ↓reduceIte] at h
-      cases h
-      rfl
-    · simp only [guard, fits, ↓reduceIte] at h
-      simp at h
-  rw [units]
-  exact h
-
 private theorem pathNodes_le {height count : ℕ} {positions xs : List ℕ} (length : xs.length = count)
     (same : ∀ x, x ∈ positions ↔ x ∈ xs) (inside : ∀ x ∈ positions, x < 2 ^ height) :
     (HashPool.pathNodes height positions).length ≤ HashPool.unionBound height count := by

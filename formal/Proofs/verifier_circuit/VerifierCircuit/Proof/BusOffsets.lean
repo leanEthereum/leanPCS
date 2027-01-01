@@ -75,9 +75,6 @@ private theorem order_sorted (sizes : List Nat) :
     simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
     omega
 
-private theorem order_nodup (sizes : List Nat) : (order sizes).Nodup :=
-  (List.mergeSort_perm _ _).nodup_iff.mpr List.nodup_range
-
 private theorem range_weights (sizes : List Nat) :
     (List.range sizes.length).map (fun j => 2 ^ sizes.getD j 0) = sizes.map (2 ^ ·) := by
   apply List.ext_getElem (by simp)
@@ -95,7 +92,7 @@ theorem stackOffsets_offset (sizes : List Nat) (i : Nat) (hi : i < sizes.length)
     (stackOffsets sizes).1.getD i 0 = blockOffset sizes i := by
   have mem : i ∈ order sizes := List.mem_mergeSort.mpr (List.mem_range.mpr hi)
   obtain ⟨pre, post, split⟩ := List.append_of_mem mem
-  have nodup := order_nodup sizes
+  have nodup : (order sizes).Nodup := (List.mergeSort_perm _ _).nodup_iff.mpr List.nodup_range
   have sorted := order_sorted sizes
   rw [split] at nodup sorted
   rw [List.nodup_append] at nodup

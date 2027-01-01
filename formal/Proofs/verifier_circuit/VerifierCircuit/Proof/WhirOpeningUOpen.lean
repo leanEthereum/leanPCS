@@ -57,39 +57,6 @@ private theorem foldOrZero_honest {s : Builder} {leafWords : ℕ} {fold : List W
     refine Honestly.pure hq ⟨(fun _ h => nomatch h), zq⟩ fun w _ _ => ?_
     simp [valueOrZero, hlen, eval, Val.constant]
 
-/-- The first entry of an index does not repeat. -/
-theorem first_entry {xs : List LeafClaims.EntryValue} (first : ∀ x ∈ xs.head?, x.repeat = false)
-    (chain : xs.IsChain fun x y => y.repeat = true → y.index = x.index) {q : ℕ} {x : LeafClaims.EntryValue}
-    (hx : xs.find? (fun x => x.index = q) = some x) : x.repeat = false := by
-  obtain ⟨hq, pre, post, rfl, hpre⟩ := List.find?_eq_some_iff_append.mp hx
-  simp only [decide_eq_true_eq] at hq
-  rcases List.eq_nil_or_concat pre with rfl | ⟨pre, y, rfl⟩
-  · exact first x rfl
-  cases h : x.repeat
-  · rfl
-  have link := (List.isChain_append.mp chain).2.2 y (by simp) x rfl h
-  have := hpre y (by simp)
-  simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at this
-  exact absurd (link.symm.trans hq) this
-
-/-- The leaf of the first entry of index `q`, which does not repeat, is the serializer's leaf of `q`. -/
-private theorem firstLeaf_eq {w : Word → UInt64} {o : Universal.Merkle.OpeningCells} {q : ℕ}
-    {x : LeafClaims.EntryValue}
-    (hx : (o.entries.map (LeafClaims.EntryValue.ofCells w)).find? (fun x => x.index = q) = some x)
-    (hr : x.repeat = false) :
-    ∃ c ∈ o.entries, LeafClaims.EntryValue.ofCells w c = x ∧ eval w c.2.2 = 0 ∧ firstLeaf w o q = x.leaf := by
-  rw [List.find?_map] at hx
-  obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp hx
-  obtain ⟨hq, pre, post, hsplit, hpre⟩ := List.find?_eq_some_iff_append.mp hc
-  have zero : eval w c.2.2 = 0 := by simpa [LeafClaims.EntryValue.ofCells] using hr
-  have index : (w c.1).toNat = q := by simpa [LeafClaims.EntryValue.ofCells] using hq
-  refine ⟨c, List.mem_of_find?_eq_some hc, rfl, zero, ?_⟩
-  have found : o.entries.find? (fun x => (w x.1).toNat = q ∧ eval w x.2.2 = 0) = some c := by
-    refine List.find?_eq_some_iff_append.mpr ⟨by simp [index, zero], pre, post, hsplit, fun a ha => ?_⟩
-    have other : (w a.1).toNat ≠ q := by simpa [LeafClaims.EntryValue.ofCells] using hpre a ha
-    simp [other]
-  simp only [firstLeaf, found, LeafClaims.EntryValue.ofCells]
-
 /-- The values of the entries of an opening, in the order of the entries. -/
 def entryValues (es : List Universal.Merkle.Entry) : List LeafClaims.EntryValue :=
   es.map fun e => ⟨e.path.leafIndex, e.path.leaf, e.repeat⟩
@@ -121,7 +88,8 @@ private theorem firstLeaf_honest {w : Word → UInt64} {o : Universal.Merkle.Ope
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp
     ((List.find?_isSome (xs := entryValues es) (p := fun x => decide (x.index = xs[k]))).mpr
       ⟨⟨e.path.leafIndex, e.path.leaf, e.repeat⟩, List.mem_map_of_mem hes, by simp [he']⟩)
-  obtain ⟨-, -, -, -, leaf⟩ := firstLeaf_eq (o := o) (cells ▸ hx) (first_entry first chain hx)
+  obtain ⟨-, -, -, -, leaf⟩ :=
+    LeafClaims.firstLeaf_eq (o := o) (cells ▸ hx) (LeafClaims.first_entry first chain hx)
   rw [leaf]
   obtain ⟨e', he'', rfl⟩ := List.mem_map.mp (show x ∈ entryValues es from List.mem_of_find?_eq_some hx)
   have index : e'.path.leafIndex = xs[k] := by simpa using List.find?_some hx

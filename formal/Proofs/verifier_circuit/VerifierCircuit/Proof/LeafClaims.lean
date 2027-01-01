@@ -1,6 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.ComposeSerializePool
+public import VerifierCircuit.Proof.PoolKept
 
 open LeanPCS
 
@@ -30,6 +31,15 @@ its second operand the last word, the index word and the level word. -/
 def recordOf (c : Claim K K) : E × E :=
   (E.ofLimbs (K.ofLane c.digest[0]) (K.ofLane c.digest[1]) (K.ofLane c.digest[2]),
     E.ofLimbs (K.ofLane c.digest[3]) c.index c.level)
+
+/-- A record of the pool read through `recordOf` and decoded as `Hint.of` decodes it is the claim again. -/
+theorem hintClaim_recordOf (c : Claim K K) : hintClaim (hintOf (recordOf c)) = c := by
+  obtain ⟨l, i, d⟩ := c
+  simp only [hintClaim, hintOf, recordOf]
+  congr 1
+  ext j hj
+  match j, hj with
+  | 0, _ | 1, _ | 2, _ | 3, _ => rfl
 
 /-- The values of one entry of an opening. These are its index, the words of its leaf, and whether it repeats the index
 of the entry before it. -/

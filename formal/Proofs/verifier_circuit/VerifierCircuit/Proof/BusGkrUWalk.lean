@@ -25,6 +25,24 @@ abbrev GkrStateBound (n m : Nat) (p : List Val × List Val) (b : Builder) : Prop
 abbrev readGkrState (w : Word → UInt64) (p : List Val × List Val) : List E × List E :=
   (p.1.map (eval w), p.2.map (eval w))
 
+/-- A GKR state with two zero coordinates appended is bounded. -/
+theorem GkrStateBound.zeros {n m : Nat} {p : List Val × List Val} {b : Builder} (h : GkrStateBound n m p b) :
+    GkrStateBound n (m + 2) (p.1, p.2 ++ [.constant 0, .constant 0]) b :=
+  ⟨h.1, by simp [h.2.1], fun x mem => (List.mem_append.mp mem).elim (h.2.2 x) fun mem => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
+    rcases mem with rfl | rfl <;> exact constant_bound 0 b⟩
+
+/-- The rounds of a layer after the root are bounded where the selector of the last round and the point are. -/
+theorem layerRounds_bound {b : Builder} {even last : Val} {init : List Val} (he : ValBound even b)
+    (hp : ∀ x ∈ init ++ [last], ValBound x b) :
+    ∀ r ∈ init.map (fun p => (Val.constant 1, some p)) ++ [(even, some last)],
+      ValBound r.1 b ∧ ∀ x ∈ r.2, ValBound x b := by
+  intro r mem
+  simp only [List.mem_append, List.mem_map, List.mem_singleton] at mem
+  rcases mem with ⟨p, mem, rfl⟩ | rfl
+  · exact ⟨constant_bound 1 b, fun x hx => by cases hx; exact hp p (by simp [mem])⟩
+  · exact ⟨he, fun x hx => by cases hx; exact hp _ (by simp)⟩
+
 /-- The children of a step of three trees, the tree reads written out. -/
 theorem children_trees (a b c claim combiner : Val) (step : Nat) :
     Universal.children [a, b, c] claim combiner step = (do

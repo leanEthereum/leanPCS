@@ -110,15 +110,14 @@ theorem sums_cells {N : Nat} : ∀ {rest done d d' : List (Val × Val)} {s t : B
       step.1 step.2.1 step.2.2
     exact ⟨tsize, nd', by simpa using cover', by simpa using hd'⟩
 
-/-- A selection of the constants 0 and 1, one of them the constant 1, by a one-hot of separate cells is the constant 1
-or has cells. -/
-theorem OneHot.select_bits {o : OneHot} {values : List Val} {s t : Builder} {x : Val}
+/-- A selection of the constants 0 and 1 by a one-hot of separate cells is the value of all entries or has cells. -/
+theorem OneHot.select_split {o : OneHot} {values : List Val} {s t : Builder} {x : Val}
     (run : (o.select values).run s = some (x, t)) (size : s.parent.size = s.values.size)
     (cells : OneHot.SeparateCells o) (bound : OneHotBound o s)
-    (bits : ∀ v ∈ values, v = .constant 0 ∨ v = .constant 1) (one : Val.constant 1 ∈ values) :
-    x = .constant 1 ∨ x.cells.isSome := by
+    (bits : ∀ v ∈ values, v = .constant 0 ∨ v = .constant 1) :
+    (∀ v ∈ values, v = x) ∨ x.cells.isSome := by
   cases values with
-  | nil => simp at one
+  | nil => exact .inl (by simp)
   | cons first rest =>
   rw [select_form] at run
   obtain ⟨_, u, g, run1⟩ := Pins.Front.build_bind run
@@ -126,12 +125,19 @@ theorem OneHot.select_bits {o : OneHot} {values : List Val} {s t : Builder} {x :
   split at run1
   · rename_i all
     cases run1
-    exact .inl (of_decide_eq_true (List.all_eq_true.mp all _ one)).symm
+    exact .inl fun v m => of_decide_eq_true (List.all_eq_true.mp all v m)
   rename_i all
   have two : ∃ v ∈ first :: rest, ∃ w ∈ first :: rest, v ≠ w := by
     simp only [List.all_eq_true, decide_eq_true_eq, not_forall] at all
     obtain ⟨v, m, ne⟩ := all
     exact ⟨v, m, first, List.mem_cons_self, ne⟩
+  have one : Val.constant 1 ∈ first :: rest := by
+    obtain ⟨v, mv, w, mw, ne⟩ := two
+    rcases bits v mv with rfl | rfl
+    · rcases bits w mw with rfl | rfl
+      · exact absurd rfl ne
+      · exact mw
+    · exact mv
   obtain ⟨hcells, ns⟩ := cells.resolve_left fun one => by
     rw [one] at len
     obtain rfl : rest = [] := List.length_eq_zero_iff.mp (by simpa using len)
@@ -195,6 +201,15 @@ theorem OneHot.select_bits {o : OneHot} {values : List Val} {s t : Builder} {x :
   obtain ⟨rfl, -⟩ := Pins.add_none_left run3 rfl
   exact .inr (by simp)
 
+/-- A selection of the constants 0 and 1, one of them the constant 1, by a one-hot of separate cells is the constant 1
+or has cells. -/
+theorem OneHot.select_bits {o : OneHot} {values : List Val} {s t : Builder} {x : Val}
+    (run : (o.select values).run s = some (x, t)) (size : s.parent.size = s.values.size)
+    (cells : OneHot.SeparateCells o) (bound : OneHotBound o s)
+    (bits : ∀ v ∈ values, v = .constant 0 ∨ v = .constant 1) (one : Val.constant 1 ∈ values) :
+    x = .constant 1 ∨ x.cells.isSome :=
+  (OneHot.select_split run size cells bound bits).imp (fun all => (all _ one).symm) id
+
 theorem forall₂_right {α β : Type} {R : α → β → Prop} :
     ∀ {xs : List α} {ys : List β}, List.Forall₂ R xs ys → ∀ y ∈ ys, ∃ x ∈ xs, R x y
   | _, _, .nil, _, m => absurd m List.not_mem_nil
@@ -213,15 +228,12 @@ theorem forall₂_left {α β : Type} {R : α → β → Prop} :
     · obtain ⟨y, my, ry⟩ := forall₂_left rest x m
       exact ⟨y, List.mem_cons_of_mem _ my, ry⟩
 
-/-- A pick of a value that is the same in each row, the constant 0 or 1 at each config and 1 at some config, by a stack
-one-hot of separate cells is the constant 1 or has cells. -/
-theorem Ladder.pick_bits {ladder : Ladder} {value : Config → Val} {s t : Builder} {x : Val}
+/-- A pick is the stack selection of one value of each row, where the configs of a row have one value. -/
+theorem Ladder.pick_stack {ladder : Ladder} {value : Config → Val} {s t : Builder} {x : Val}
     (run : (ladder.pick value).run s = some (x, t)) (size : s.parent.size = s.values.size)
-    (cells : OneHot.SeparateCells ladder.stack) (bound : OneHotBound ladder.stack s)
-    (rows : ∀ row ∈ ladder.configs, ∀ c ∈ row, ∀ c' ∈ row, value c = value c')
-    (bits : ∀ row ∈ ladder.configs, ∀ c ∈ row, value c = .constant 0 ∨ value c = .constant 1)
-    (one : ∃ row ∈ ladder.configs, ∃ c ∈ row, value c = .constant 1) :
-    x = .constant 1 ∨ x.cells.isSome := by
+    (rows : ∀ row ∈ ladder.configs, ∀ c ∈ row, ∀ c' ∈ row, value c = value c') :
+    ∃ atStack u, (ladder.stack.select atStack).run u = some (x, t) ∧ u.parent.size = u.values.size ∧
+      s.values.size ≤ u.values.size ∧ List.Forall₂ (fun row y => y ∈ row.map value) ladder.configs atStack := by
   unfold Universal.Whir.Ladder.pick at run
   obtain ⟨st, u, loop, final⟩ := Pins.Front.build_bind run
   have inv := (Pins.Whir.Ends.loop ladder.configs ([], #[]) _
@@ -261,6 +273,18 @@ theorem Ladder.pick_bits {ladder : Ladder} {value : Config → Val} {s t : Build
       · rw [Array.toList_push]
         exact List.rel_append hat (.cons sel .nil)
   obtain ⟨usize, ule, -, chosen⟩ := inv
+  exact ⟨_, u, final, usize, ule, chosen⟩
+
+/-- A pick of a value that is the same in each row, the constant 0 or 1 at each config and 1 at some config, by a stack
+one-hot of separate cells is the constant 1 or has cells. -/
+theorem Ladder.pick_bits {ladder : Ladder} {value : Config → Val} {s t : Builder} {x : Val}
+    (run : (ladder.pick value).run s = some (x, t)) (size : s.parent.size = s.values.size)
+    (cells : OneHot.SeparateCells ladder.stack) (bound : OneHotBound ladder.stack s)
+    (rows : ∀ row ∈ ladder.configs, ∀ c ∈ row, ∀ c' ∈ row, value c = value c')
+    (bits : ∀ row ∈ ladder.configs, ∀ c ∈ row, value c = .constant 0 ∨ value c = .constant 1)
+    (one : ∃ row ∈ ladder.configs, ∃ c ∈ row, value c = .constant 1) :
+    x = .constant 1 ∨ x.cells.isSome := by
+  obtain ⟨_, u, final, usize, ule, chosen⟩ := Ladder.pick_stack run size rows
   refine OneHot.select_bits final usize cells (bound.grow ule) (fun v m => ?_) ?_
   · obtain ⟨row, mrow, hv⟩ := forall₂_right chosen v m
     obtain ⟨c, mc, rfl⟩ := List.mem_map.mp hv
@@ -307,22 +331,29 @@ theorem mem_zip_range' {α : Type} {l : List α} {c : α} (a : Nat) (h : c ∈ l
   obtain ⟨⟨k, c'⟩, mk, rfl⟩ := List.mem_map.mp m
   exact ⟨k, mk⟩
 
-theorem mapM_each {α β : Type} {f : α → Build β} {P : β → Prop} {s₀ : Builder}
-    (quiet : ∀ x, Pins.Quietly (f x))
-    : ∀ {xs : List α} {s t : Builder} {ys : List β}, (∀ x ∈ xs, ∀ {u y v}, (f x).run u = some (y, v) →
-      u.parent.size = u.values.size → s₀.values.size ≤ u.values.size → P y) → (xs.mapM f).run s = some (ys, t) →
-      s.parent.size = s.values.size → s₀.values.size ≤ s.values.size → ∀ y ∈ ys, P y
-  | [], _, _, _, _, run, _, _ => by cases run; simp
+theorem mapM_forall₂_quiet {α β : Type} {f : α → Build β} {R : α → β → Prop} {s₀ : Builder}
+    (quiet : ∀ x, Pins.Quietly (f x)) :
+    ∀ {xs : List α} {s t : Builder} {ys : List β}, (∀ x ∈ xs, ∀ {u y v}, (f x).run u = some (y, v) →
+      u.parent.size = u.values.size → s₀.values.size ≤ u.values.size → R x y) → (xs.mapM f).run s = some (ys, t) →
+      s.parent.size = s.values.size → s₀.values.size ≤ s.values.size → List.Forall₂ R xs ys
+  | [], _, _, _, _, run, _, _ => by cases run; exact .nil
   | x :: xs, s, t, ys, each, run, size, le => by
     rw [List.mapM_cons] at run
     obtain ⟨y, u, first, run⟩ := Pins.Front.build_bind run
     obtain ⟨zs, v, rest, run⟩ := Pins.Front.build_bind run
     cases run
     obtain ⟨usize, ule⟩ := quiet_values (quiet x first size) size
-    intro z mz
-    rcases List.mem_cons.mp mz with rfl | mz
-    · exact each x List.mem_cons_self first size le
-    · exact mapM_each quiet (fun x' m => each x' (List.mem_cons_of_mem _ m)) rest usize (le.trans ule) z mz
+    exact .cons (each x List.mem_cons_self first size le)
+      (mapM_forall₂_quiet quiet (fun x' m => each x' (List.mem_cons_of_mem _ m)) rest usize (le.trans ule))
+
+theorem mapM_each {α β : Type} {f : α → Build β} {P : β → Prop} {s₀ : Builder}
+    (quiet : ∀ x, Pins.Quietly (f x))
+    : ∀ {xs : List α} {s t : Builder} {ys : List β}, (∀ x ∈ xs, ∀ {u y v}, (f x).run u = some (y, v) →
+      u.parent.size = u.values.size → s₀.values.size ≤ u.values.size → P y) → (xs.mapM f).run s = some (ys, t) →
+      s.parent.size = s.values.size → s₀.values.size ≤ s.values.size → ∀ y ∈ ys, P y :=
+  fun each run size le y my => by
+    obtain ⟨_, _, h⟩ := forall₂_right (mapM_forall₂_quiet (R := fun _ y => P y) quiet each run size le) y my
+    exact h
 
 /-- Each level of `Ladder.new` has an activity bit that is not the constant 0, where the stack one-hot has separate
 cells. The rate one-hot needs no condition: the guards give one folds list for each row. -/

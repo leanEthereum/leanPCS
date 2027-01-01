@@ -197,7 +197,7 @@ private theorem induced_eq (w : Word → UInt64) (p : List Val) (what : List (Li
     | [], _, hw, _ => simp at hw
     | _ :: _, [], _, hl => simp at hl
 
-private theorem Replay.forIn {α β : Type} {xs : List α} {b : β} {f : α → β → Build (ForInStep β)}
+theorem Replay.forIn {α β : Type} {xs : List α} {b : β} {f : α → β → Build (ForInStep β)}
     {P : β → Builder → Prop} {s : Builder} (hs : Allocated s) (hb : P b s)
     (step : ∀ a ∈ xs, ∀ c t, Allocated t → s.values.size ≤ t.values.size → P c t →
       Replay t (f a c) (fun r u => P r.value u)) :
@@ -206,11 +206,10 @@ private theorem Replay.forIn {α β : Type} {xs : List α} {b : β} {f : α → 
   | nil => exact Replay.pure hs hb
   | cons a xs ih =>
     rw [List.forIn_cons]
-    apply (step a (by simp) b s hs (Nat.le_refl _) hb).bind
-    intro r t ht st hr
+    refine (step a List.mem_cons_self b s hs le_rfl hb).bind fun r t ht st hr => ?_
     cases r with
     | done c => exact Replay.pure ht hr
-    | yield c => exact ih ht hr (fun a ha c u hu tu hc => step a (by simp [ha]) c u hu (st.size.trans tu) hc)
+    | yield c => exact ih ht hr fun a ha c u hu tu hc => step a (List.mem_cons_of_mem _ ha) c u hu (st.size.trans tu) hc
 
 private theorem Replay.mapLength {α β : Type} (xs : List α) {f : α → Build β} {P : β → Builder → Prop}
     {s : Builder} (hs : Allocated s) (lift : ∀ {a b c}, P a b → Extends b c → P a c)

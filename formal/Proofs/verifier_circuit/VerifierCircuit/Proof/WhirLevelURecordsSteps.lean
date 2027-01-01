@@ -24,6 +24,16 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit
 open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
+theorem liftM_some {α : Type} (a : α) : (liftM (some a) : Walk α) = pure a := rfl
+
+theorem rows_choice {β : Type} (c : Prop) [Decidable c] (x : OneHot) (l : Nat) (f : OneHot → Walk β) :
+    (if c then (pure x >>= f) else (liftM (OneHot.new l l l) >>= f)) =
+      f (if c then x else ⟨l, l, [.constant 1]⟩) := by
+  split
+  · rfl
+  · rw [OneHot.new_point]
+    rfl
+
 /-- The query slots of a level in the records direction (`queriesU_stage`). From a sponge with no
 pending value, for any hints, the slots record, end with no pending value and give a bounded value for each query
 mask. The selection of a slot needs a count for each height, and the window of one height needs a height of at most
@@ -204,16 +214,14 @@ private theorem observe_ones (v : Val) (k : Nat) :
     obtain ⟨rfl, rfl⟩ := absorbed
     exact ⟨by simp [tags, Ones.next, full, List.replicate_succ'], rfl⟩
 
-private theorem scalar_ones (k : Nat) : SpongeRuns Transcript.nextScalar (Ones k) (Ones (Ones.next k)) :=
-  (next_sponge _).bind fun v => (observe_ones v k).bind fun _ => SpongeRuns.pure _ _
-
 private theorem scalars_ones (k : Nat) :
     ∀ xs : List Nat, SpongeRuns (xs.mapM fun _ => Transcript.nextScalar) (Ones k) (Ones (Ones.next^[xs.length] k))
   | [] => SpongeRuns.pure _ _
   | _ :: xs => by
     rw [List.mapM_cons]
-    exact (scalar_ones k).bind fun _ => ((scalars_ones (Ones.next k) xs).imp (fun _ h => h)
-      fun _ h => by simpa [Function.iterate_succ_apply] using h).bind fun _ => SpongeRuns.pure _ _
+    exact ((next_sponge _).bind fun v => (observe_ones v k).bind fun _ => SpongeRuns.pure _ _).bind fun _ =>
+      ((scalars_ones (Ones.next k) xs).imp (fun _ h => h)
+        fun _ h => by simpa [Function.iterate_succ_apply] using h).bind fun _ => SpongeRuns.pure _ _
 
 /-- Four scalar reads from no pending value or four pending values leave four. -/
 theorem scalars_four : SpongeRuns (Transcript.nextScalars 4) (fun p => Ones 0 p ∨ Ones 4 p) (Ones 4) := by

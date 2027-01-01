@@ -45,8 +45,6 @@ private theorem mapM_walk_records {α β : Type} {s : Builder} {t : Transcript} 
     · exact grow hy bc
     · exact hys z hz
 
-theorem liftM_some {α : Type} (a : α) : (liftM (some a) : Walk α) = pure a := rfl
-
 private theorem zip_drop_length {α β : Type} (l : List α) (m : List β) :
     (l.zip m).length + (l.drop m.length).length = l.length := by
   simp only [List.length_zip, List.length_drop]
@@ -90,14 +88,6 @@ theorem CleanStage.loop {α β : Type} (xs : List α) {s : Builder} {t : Transcr
     refine (step pre x ys b q u hxs hq sq hu eu zq hb).bind fun r v c hc qc hv ev zc ⟨b', hr, hb'⟩ => ?_
     subst hr
     simpa using ih (pre ++ [x]) b' c v (by simp [hxs]) hc (sq.trans qc) hv ev zc hb'
-
-theorem rows_choice {β : Type} (c : Prop) [Decidable c] (x : OneHot) (l : Nat) (f : OneHot → Walk β) :
-    (if c then (pure x >>= f) else (liftM (OneHot.new l l l) >>= f)) =
-      f (if c then x else ⟨l, l, [.constant 1]⟩) := by
-  split
-  · rfl
-  · rw [OneHot.new_point]
-    rfl
 
 section
 

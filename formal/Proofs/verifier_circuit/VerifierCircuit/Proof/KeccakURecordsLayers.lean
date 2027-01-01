@@ -28,15 +28,6 @@ theorem RecordingStage.sample {β : Type} {s : Builder} {t : Transcript} {g : Va
   obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k x u b hb e.size hu (sample_pending.run run ht.2).1 hx
   exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,run,last⟩,hd,e.size.trans bd,hv,hq⟩
 
-/-- A build step, then a walk from the same transcript. -/
-theorem RecordingStage.lift {α β : Type} {s : Builder} {t : Transcript} {f : Build α} {g : α → Walk β}
-    {P : α → Builder → Prop} {Q : β → Builder → Prop} (ht : Ready t s) (hf : Replay s f P)
-    (k : ∀ a b, Allocated b → s.values.size≤b.values.size → Ready t b → P a b → RecordingStage b t (g a) Q) :
-    RecordingStage s t (liftM f >>= g) Q := by
-  obtain ⟨a,b,run,hb,e,hp⟩ := hf
-  obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k a b hb e.size (ht.lift e) hp
-  exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,Option.bind_eq_some_iff.mpr ⟨_,run,rfl⟩,last⟩,hd,e.size.trans bd,hv,hq⟩
-
 private theorem switchedRoundLayer_records (R : SwitchedRecords) {s : Builder} {t : Transcript} (hs : Allocated s)
     (ht : Ready t s) (pending : t.sponge.pending = []) (height : OneHot) (c : Claim) (mu : List Val) (k start : Val)
     (hh : ∀ x ∈ height.entries, ValBound x s) (entries : 0<height.entries.length)
@@ -48,14 +39,7 @@ private theorem switchedRoundLayer_records (R : SwitchedRecords) {s : Builder} {
   apply RecordingStage.lift ht ((activeRounds_replay hs height 4 keccakSegmentBits hh).withResult
     (activeRounds_length height 4 keccakSegmentBits entries))
   rintro sels b hb sb hb' ⟨hsel,nsel⟩
-  have hr : ∀ r ∈ sels.zip (c.point.map some), ValBound r.1 b ∧ ∀ x ∈ r.2, ValBound x b := by
-    intro r hr'
-    obtain ⟨h1,h2⟩ := List.of_mem_zip hr'
-    refine ⟨hsel _ h1,fun x hx => ?_⟩
-    obtain ⟨y,hy',e⟩ := List.mem_map.mp h2
-    rw [← e] at hx
-    cases hx
-    exact valBound_grow (hc.2.2.1 _ hy') sb
+  have hr := zipRounds_bound hsel fun x hx => valBound_grow (hc.2.2.1 x hx) sb
   apply (R.sumcheck start 3 _ hb hb' pending (valBound_grow hy sb) hr).bind
   rintro ⟨pt,target⟩ u d hd bd hu ⟨hp,hy',npt⟩
   have dim : WalkReturns (sumcheck target 4 (List.replicate keccakLocalBits none))

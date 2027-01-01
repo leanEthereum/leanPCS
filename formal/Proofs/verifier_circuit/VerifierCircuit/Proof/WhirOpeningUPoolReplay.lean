@@ -26,32 +26,6 @@ open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Com
 open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
 open LeanPcs.Protocol.Compile (distinctPositions distinctPositions_pairwise mem_distinctPositions)
 
-private theorem run_bind_eq {α β : Type} {f : Walk α} {g : α → Walk β} {t t' : Transcript} {s s' : Builder} {a : α}
-    (h : (f.run t).run s = some ((a, t'), s')) : ((f >>= g).run t).run s = ((g a).run t').run s' := by
-  rw [StateT.run_bind, StateT.run_bind, h]
-  rfl
-
-private theorem lift_run {α : Type} {g : Build α} {t : Transcript} {s b : Builder} {a : α}
-    (h : g.run s = some (a, b)) : ((liftM g : Walk α).run t).run s = some ((a, t), b) := by
-  show (g >>= fun a => pure (a, t)).run s = _
-  rw [StateT.run_bind, h]
-  rfl
-
-/-- The sizes of the pool of a ladder are its units, one root for each level and one entry for each query slot. -/
-private theorem pool_new {ladder : Ladder} {sizes : Universal.Merkle.Sizes} (h : ladder.pool = some sizes) :
-    Universal.Merkle.Sizes.new sizes.units ladder.levels.length (ladder.levels.map (·.queries.length)).sum =
-      some sizes := by
-  unfold Universal.Whir.Ladder.pool at h
-  obtain ⟨units, -, h⟩ := Option.bind_eq_some_iff.mp h
-  have e := h
-  unfold Universal.Merkle.Sizes.new at e
-  by_cases fits : units < 2 ^ 31 ∧ (List.length ladder.levels ≤ 2 ^ 31)
-  · simp only [fits, guard, and_self, ↓reduceIte] at e
-    cases e
-    exact h
-  · simp only [guard, fits, ↓reduceIte] at e
-    simp at e
-
 /-- A sum over the trees of parts whose part `i` adds at most `bound i` below `n` and nothing from `n` on. -/
 private theorem trees_sum_le (f : HashPool.Tree → ℕ) (bound : ℕ → ℕ) (n : ℕ) :
     ∀ (parts : List (HashPool.Pool K K)) (k : ℕ),
@@ -196,7 +170,7 @@ theorem verifyWhir_forwardU (levels : LevelsAndLastForward) {s : Builder} {t : T
       · simp only [not_exists] at ht
         simp [List.eq_nil_iff_forall_not_mem.mpr ht]
     · rw [tsize, gsize]
-      exact pool_new hsizes
+      exact Ladder.pool_new hsizes
   obtain ⟨closed, b', crun, hb', kb', ⟨hclosed, planned, frees, sinks, hplan, hunitsEq⟩, hholds⟩ :=
     HashPool.pool_forward sync'.allocated zb pool sizes bound fits
   refine ⟨(state.folds, closed), u, b', back, ?_, ⟨hb', sync'.ready.grow kb'.size,
@@ -205,10 +179,10 @@ theorem verifyWhir_forwardU (levels : LevelsAndLastForward) {s : Builder} {t : T
   · have ne : (!opening.ladder.levels.isEmpty) = true := by
       have : opening.ladder.levels ≠ [] := List.ne_nil_of_length_pos (lt_of_lt_of_le hpos hfolds)
       simpa [List.isEmpty_iff] using this
-    rw [verifyWhir_split, run_bind_eq (guard_walk_run ne t s), run_bind_eq lrun,
-      run_bind_eq (show ((liftM opening.ladder.pool : Walk _).run u).run b = some ((sizes, u), b) by
+    rw [verifyWhir_split, walk_bind_run (guard_walk_run ne t s), walk_bind_run lrun,
+      walk_bind_run (show ((liftM opening.ladder.pool : Walk _).run u).run b = some ((sizes, u), b) by
         rw [hsizes]; rfl),
-      run_bind_eq (lift_run crun)]
+      walk_bind_run (walk_lift_run crun)]
     rfl
   · obtain ⟨cs, us, hf, hu, hr, hbytes⟩ := pre.bytes
     exact ⟨pre.size.trans kb'.size, fun w hw => pre.agrees w (kb'.agrees hw), pre.reads, cs, us, hf, hu, hr,

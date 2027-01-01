@@ -53,7 +53,8 @@ theorem foldRounds_eq (sel claim : Val) (folds : List Val) (n : Nat) :
     simp only [List.forIn_cons, List.length_cons, List.replicate_succ, switchedSumcheck_cons, bind_assoc, pure_bind,
       ih, List.append_assoc, List.singleton_append]
 
-private theorem switchedStock_offs (claim : E) (count n : Nat) :
+/-- Stock sumcheck rounds that are all off pass the claim with zero challenges. -/
+theorem switchedStock_allOff (claim : E) (count n : Nat) :
     switchedStock claim count (List.replicate n (false, none)) = Pure.pure (List.replicate n 0, claim) := by
   induction n with
   | zero => rfl
@@ -94,7 +95,7 @@ theorem foldRounds_kept {s : Builder} {t : Transcript} (hs : Allocated s) (ht : 
   simp only [List.drop_left', rounds] at run ⊢
   rcases bool with zero | one
   · have ne : eval w sel ≠ 1 := by rw [zero]; exact zero_ne_one
-    simp only [ne, decide_false, ↓reduceIte, switchedStock_offs] at run ⊢
+    simp only [ne, decide_false, ↓reduceIte, switchedStock_allOff] at run ⊢
     exact run roots
   · have stock := switchedStock_ones (eval w claim) 3 (List.replicate n none)
     simp only [List.map_replicate] at stock

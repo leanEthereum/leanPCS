@@ -78,9 +78,10 @@ theorem select_reads (w : Word → UInt64) (base : BaseWords w) (o : OneHot) (va
         rw [pairSum_filter, sums, foldl_add]
         simp [pairSum, weighted]
 
-private theorem indicator_sum (n k : Nat) (hk : k < n) : (indicator n k).sum = 1 := by
-  rw [indicator, List.range_eq_range', sum_indicator]
-  simp [hk]
+/-- The indicator of a position below its length sums to one. -/
+theorem indicator_sum_of_lt (n k : Nat) (hk : k < n) : (indicator n k).sum = 1 := by
+  rw [indicator, List.sum_map_ite_eq, List.count_eq_one_of_mem List.nodup_range (List.mem_range.mpr hk)]
+  simp
 
 private theorem window_step (x : List E) (high k : Nat) (le : k ≤ high) (fits : high ≤ x.length) :
     ((maskValues high k).zip x).map (fun p => p.1 * p.2) = x.take k ++ List.replicate (high - k) 0 := by
@@ -111,7 +112,7 @@ theorem window_reads (w : Word → UInt64) (base : BaseWords w) (x : List Val) (
       fun h => x[h + i]!)) (fun v => eval w v = eval w x[k + i]!) := by
     refine (select_reads w base height _).imp fun v hv => ?_
     have values := onehot.2.2
-    rw [hv (by rw [values]; exact indicator_sum _ _ onehot.2.1),
+    rw [hv (by rw [values]; exact indicator_sum_of_lt _ _ onehot.2.1),
       weighted_indicator w _ _ (k - height.low) (by simpa [entries] using values) (by simpa [← entries] using
         onehot.2.1)]
     simp only [List.getElem_map, List.getElem_range']

@@ -147,9 +147,6 @@ theorem switchedRun_forwardU {α β : Type} [Mux α] {Bound : α → Builder →
     · rw [((law w hw).1 (sel_one w hw)).2]
       exact sync'.sponge w (be.agrees hw)
 
-private theorem poolReplay : MuxReplay Universal.Merkle.openings.Pool (fun _ _ => True) :=
-  fun hs _ _ _ => Replay.pure hs trivial
-
 /-- The switched opening of a level's tree from a run of the opening, from the proof where the activity bit reads one
 and from the empty proof where it reads zero. The run changes only the cursor of the transcript. The pool is the pool
 of the opening, and the values read as its values where the bit reads one and as zeros where it reads zero. The sponge
@@ -195,7 +192,7 @@ theorem rows_run {s : Builder} {t : Transcript} {pool : Universal.Merkle.Pool} {
       (fun p b => (p.1.length = positions.length ∧ ∀ x ∈ p.1, ValBound x b) ∧ True) := MuxReplay.prod
     (fun h size => ⟨h.1, fun x m => valBound_grow (h.2 x m) size⟩)
     (fun _ _ => trivial) (MuxReplay.list (Bound := ValBound) valBound_grow MuxReplay.val positions.length)
-    poolReplay
+    fun hs _ _ _ => Replay.pure hs trivial
   let v : Transcript := { (if eval (hints s) tree.active = 1 then u else
     { u with cursor := t.cursor, reads := t.reads }) with
     units := u.units.push (t.front.size, u.front.size, tree.active) }

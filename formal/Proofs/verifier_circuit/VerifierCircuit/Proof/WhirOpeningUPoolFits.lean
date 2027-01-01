@@ -23,6 +23,21 @@ open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder)
 def classUnits (c : Config) : Nat :=
   ((List.range c.folds.length).map fun i => HashPool.unionBound (classHeight c i) c.queries[i]!).sum
 
+/-- The sizes of the pool of a ladder are its units, one root for each level and one entry for each query slot. -/
+theorem Ladder.pool_new {ladder : Ladder} {sizes : Universal.Merkle.Sizes} (h : ladder.pool = some sizes) :
+    Universal.Merkle.Sizes.new sizes.units ladder.levels.length (ladder.levels.map (·.queries.length)).sum =
+      some sizes := by
+  unfold Universal.Whir.Ladder.pool at h
+  obtain ⟨units, -, h⟩ := Option.bind_eq_some_iff.mp h
+  have e := h
+  unfold Universal.Merkle.Sizes.new at e
+  by_cases fits : units < 2 ^ 31 ∧ (List.length ladder.levels ≤ 2 ^ 31)
+  · simp only [fits, guard, and_self, ↓reduceIte] at e
+    cases e
+    exact h
+  · simp only [guard, fits, ↓reduceIte] at e
+    simp at e
+
 /-- The units of the pool of the ladder hold the trees of each class of the range. -/
 theorem Ladder.pool_fits {ladder : Ladder} {sizes : Universal.Merkle.Sizes} (h : ladder.pool = some sizes)
     {c : Config} (hc : c ∈ ladder.configs.flatten) : classUnits c ≤ sizes.units := by

@@ -63,7 +63,7 @@ private theorem carried_eq (fold : List K → E) (leafAt : ℕ → List K) :
       rw [value, (List.isChain_cons_cons.mp chain).1 hr]
 
 /-- The first entry of an index does not repeat. -/
-private theorem first_entry {xs : List EntryValue} (first : ∀ x ∈ xs.head?, x.repeat = false)
+theorem first_entry {xs : List EntryValue} (first : ∀ x ∈ xs.head?, x.repeat = false)
     (chain : xs.IsChain fun x y => y.repeat = true → y.index = x.index) {q : ℕ} {x : EntryValue}
     (hx : xs.find? (fun x => x.index = q) = some x) : x.repeat = false := by
   obtain ⟨hq, pre, post, rfl, hpre⟩ := List.find?_eq_some_iff_append.mp hx
@@ -101,7 +101,7 @@ theorem OneHotReads.oneHotAt_eq {w : Word → UInt64} {o : OneHot} {v : ℕ} (h 
     simp; omega
 
 /-- The leaf of the first entry of index `q`, which does not repeat, is the serializer's leaf of `q`. -/
-private theorem firstLeaf_eq {w : Word → UInt64} {o : Universal.Merkle.OpeningCells} {q : ℕ} {x : EntryValue}
+theorem firstLeaf_eq {w : Word → UInt64} {o : Universal.Merkle.OpeningCells} {q : ℕ} {x : EntryValue}
     (hx : (o.entries.map (EntryValue.ofCells w)).find? (fun x => x.index = q) = some x) (hr : x.repeat = false) :
     ∃ c ∈ o.entries, EntryValue.ofCells w c = x ∧ eval w c.2.2 = 0 ∧ firstLeaf w o q = x.leaf := by
   rw [List.find?_map] at hx

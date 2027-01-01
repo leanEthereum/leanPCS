@@ -19,18 +19,6 @@ open LeanPCS.Spec.VerifierCircuit.Universal (switchedSumcheck)
 open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
 open LeanPCS.Spec.Verifier (keccakSegmentBits keccakDepth qkeccakSlotBits keccakBits keccakInputWords)
 
-/-- The switched sumcheck over two lists of rounds runs the rounds of each list in turn. -/
-theorem switchedSumcheck_append (claim : Val) (count : Nat) (rounds rounds' : List (Val × Option Val)) :
-    switchedSumcheck claim count (rounds ++ rounds') = (do
-      let (pt,y) ← switchedSumcheck claim count rounds
-      let (pt',z) ← switchedSumcheck y count rounds'
-      pure (pt ++ pt',z)) := by
-  induction rounds generalizing claim with
-  | nil => simp [switchedSumcheck]
-  | cons r rounds ih =>
-    obtain ⟨sel,eq⟩ := r
-    simp only [List.cons_append,switchedSumcheck_cons,ih,bind_assoc,pure_bind,List.cons_append]
-
 private theorem activeRounds_ones (o : OneHot) (start tail : Nat) (entries : 0<o.entries.length) :
     BuildReturns (activeRounds o start tail)
       (fun sels => ∃ m, sels = m ++ List.replicate tail (.constant 1) ∧ m.length = o.high-start) := by

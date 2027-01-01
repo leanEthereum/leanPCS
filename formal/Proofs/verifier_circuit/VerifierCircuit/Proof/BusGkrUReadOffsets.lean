@@ -15,24 +15,9 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
 
-private def pad (padding : E) : Walk Val := do
-  let ws ← (words padding).mapM fun limb => do
-    let w ← Word.free limb
-    modify fun t => { t with front := t.front.push w }
-    return w
-  pure (Val.fromLimbs ws)
-
-private theorem nextScalarOr_eq (padding : E) : Transcript.nextScalarOr padding =
-    get >>= fun t => (if t.reads then Transcript.next else pad padding) >>= fun v =>
-      Transcript.observe v >>= fun _ => pure v := by
-  unfold Transcript.nextScalarOr pad
-  congr
-  funext t
-  split <;> simp only [bind_assoc]
-
 private theorem nextScalarOr_wire (padding : E) :
     WalkReturns (Transcript.nextScalarOr padding) (fun v => v.cells.isSome ∧ v.offset = 0) := by
-  rw [nextScalarOr_eq]
+  rw [nextScalarOr_split]
   refine WalkReturns.skip _ fun t => WalkReturns.bind ?_ fun v h => WalkReturns.skip _ fun _ => WalkReturns.pure h
   split
   · unfold Transcript.next

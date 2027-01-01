@@ -45,17 +45,6 @@ theorem grindCheck_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht
     exact ⟨laws.allocated,sc.size.trans (cd.size.trans grow),⟨fun x hx => Nat.lt_of_lt_of_le (hp.state x hx) grow,
       fun x hx => valBound_grow (hp.pending x hx) grow,fun x hx => valBound_grow (hp.ground x hx) grow⟩⟩
 
-private theorem word_stage {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) :
-    Stage s t Transcript.word (fun i b => i < b.values.size) :=
-  (word_replay hs t).imp fun _ _ _ e ⟨hi,hp,_⟩ => ⟨by rw [Ready,hp]; exact ht.lift e,hi⟩
-
-private theorem observe_stage {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s)
-    {x : Val} (hx : ValBound x s) : Stage s t (Transcript.observe x) (fun _ _ => True) := by
-  unfold Stage
-  simp only [Transcript.observe,StateT.run_bind,StateT.run_get,StateT.run_monadLift,StateT.run_set,
-    pure_bind,bind_assoc]
-  exact (absorb_replay hs ht.1 hx 1 ht.2).bind fun _ _ hb _ hp => Replay.pure hb ⟨hp,trivial⟩
-
 theorem nextDigest_checked {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) :
     Checked s (Transcript.nextDigest.run t) (fun r b => Ready r.2 b ∧ Bounded r.1 b)
       (fun w r => r.2.front.toList = t.front.toList ++ r.1.toList ∧ ∀ h width row rest roots log, ∃ log',

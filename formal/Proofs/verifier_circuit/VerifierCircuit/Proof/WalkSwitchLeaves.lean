@@ -24,35 +24,36 @@ open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open LeanPcs.Protocol.Compile (takeScalar_toBytes_append)
 
 /-- The read inside an inactive switched step. -/
-private def pad (padding : E) : Walk Val := do
+def padRead (padding : E) : Walk Val := do
   let ws ← (words padding).mapM fun limb => do
     let w ← Word.free limb
     modify fun t => { t with front := t.front.push w }
     return w
   pure (Val.fromLimbs ws)
 
-private theorem nextScalarOr_eq (padding : E) : Transcript.nextScalarOr padding = do
+/-- The scalar read with padding reads proof words or pads, then observes the value. -/
+theorem nextScalarOr_split (padding : E) : Transcript.nextScalarOr padding = do
     let t ← get
-    let v ← (if t.reads then Transcript.next else pad padding)
+    let v ← (if t.reads then Transcript.next else padRead padding)
     Transcript.observe v
     return v := by
-  unfold Transcript.nextScalarOr pad
+  unfold Transcript.nextScalarOr padRead
   congr 1
   funext t
   split <;> simp only [bind_assoc, pure_bind]
 
 private theorem nextScalarOr_run (padding : E) (t : Transcript) :
     (Transcript.nextScalarOr padding).run t = (do
-      let v ← (if t.reads then Transcript.next else pad padding)
+      let v ← (if t.reads then Transcript.next else padRead padding)
       Transcript.observe v
       return v).run t := by
-  rw [nextScalarOr_eq]
+  rw [nextScalarOr_split]
   rfl
 
 private theorem pad_run (padding : E) (t : Transcript) (s : Builder) :
-    ((pad padding).run t).run s = (((words padding).mapM Word.free).run s).map fun (ws, b) =>
+    ((padRead padding).run t).run s = (((words padding).mapM Word.free).run s).map fun (ws, b) =>
       ((Val.fromLimbs ws, { t with front := t.front ++ ws.toArray }), b) := by
-  simp [pad, words, mapM_three, Word.free, StateT.run_bind, ← Array.append_singleton, Array.append_assoc]
+  simp [padRead, words, mapM_three, Word.free, StateT.run_bind, ← Array.append_singleton, Array.append_assoc]
 
 /-- Where the transcript reads proof bytes, the scalar read with padding runs as `nextScalar`. -/
 theorem nextScalarOr_of_reads (padding : E) {t : Transcript} (h : t.reads = true) :
@@ -64,36 +65,18 @@ theorem nextScalarOr_of_reads (padding : E) {t : Transcript} (h : t.reads = true
 theorem KeepsUnits.nextScalarOr (padding : E) : KeepsUnits (Transcript.nextScalarOr padding) := by
   have keepsGet : KeepsUnits (get : Walk Transcript) :=
     ⟨fun run => by cases run; exact ⟨rfl, rfl, List.prefix_refl _⟩⟩
-  have keepsPad : KeepsUnits (pad padding) := by
+  have keepsPad : KeepsUnits (padRead padding) := by
     refine ⟨fun {s b t u a} run => ?_⟩
     rw [pad_run] at run
     obtain ⟨⟨ws, c⟩, -, e⟩ := Option.map_eq_some_iff.mp run
     cases e
     exact ⟨rfl, rfl, by simp⟩
-  rw [nextScalarOr_eq]
+  rw [nextScalarOr_split]
   refine keepsGet.bind fun t => (?_ : KeepsUnits (if t.reads then _ else _)).bind fun v =>
     (KeepsUnits.observe v).bind fun _ => KeepsUnits.pure v
   split
   · exact KeepsUnits.next
   · exact keepsPad
-
-private theorem observe_read (w : Word → UInt64) (hz : w 0 = 0) (ho : readExt w oneExt = 1) (v : Val)
-    (t : Transcript) : Reads w ((Transcript.observe v).run t) (fun (_, u) => u.front = t.front ∧
-      t.sponge.ground = none ∧
-      readSponge w u.sponge = Id.run (absorb (m := Id) keccakF1600 (readSponge w t.sponge) (eval w v) dsObserve)) := by
-  cases hg : t.sponge.ground with
-  | none =>
-    simp only [Transcript.observe, StateT.run_bind, StateT.run_get, StateT.run_monadLift, StateT.run_set, pure_bind,
-      bind_assoc]
-    change Reads w (t.sponge.absorb v 1 >>= fun s => pure ((), { t with sponge := s })) _
-    apply (absorb_reads w hz ho _ _ 1 hg).bind
-      (fun s => Reads.pure w _ (P := (· = ((), { t with sponge := s }))) rfl)
-    rintro s _ hs rfl
-    exact ⟨rfl, True.intro, hs⟩
-  | some c =>
-    constructor
-    intro s x u h
-    simp [Transcript.observe, Sponge.absorb, hg, StateT.run_bind, StateT.run_monadLift] at h
 
 /-- Three new front words that read as a scalar, then its observation, read as `readScalar`. -/
 private theorem observed_stock (w : Word → UInt64) (base : BaseWords w) {first : Walk Val} {t : Transcript}
@@ -119,7 +102,7 @@ private theorem observed_stock (w : Word → UInt64) (base : BaseWords w) {first
     rfl
 
 private theorem pad_prefix (w : Word → UInt64) (padding : E) (t : Transcript) :
-    Reads w ((pad padding).run t) (fun (v, u) => ∃ xs, u.front.toList = t.front.toList ++ xs ∧
+    Reads w ((padRead padding).run t) (fun (v, u) => ∃ xs, u.front.toList = t.front.toList ++ xs ∧
       u.sponge = t.sponge ∧ frontBytes w xs = (eval w v).toBytes) := by
   refine ⟨fun {s x q} run hq => ?_⟩
   rw [pad_run] at run

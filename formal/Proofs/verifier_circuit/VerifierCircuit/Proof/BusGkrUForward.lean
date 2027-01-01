@@ -71,9 +71,7 @@ theorem rootU_forward {s : Builder} {t : Transcript} (reads : t.reads = true) (g
     rw [ecl _ (pre₃.agrees _ hw), values, ec _ (pre₂.agrees _ (pre₃.agrees _ hw))]
   have odd₃ : eval (hints b₃) odd = 1 + ev := eodd _ fun _ _ => rfl
   have keep : GkrStateBound 3 2 (values, [.constant 0, .constant 0]) b₃ :=
-    ⟨hv₃, rfl, fun x mem => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-      rcases mem with rfl | rfl <;> exact constant_bound 0 b₃⟩
+    GkrStateBound.zeros (p := (values, [])) ⟨hv₃, rfl, nofun⟩
   have first := switched_forwardHonest (cells_mux 3 2) (cells_replay 3 2)
     (keep := (values, [.constant 0, .constant 0])) (y₀ := (vs, [0, 0])) clear₁.1 hodd keep
     (fun w hw => by simp [readGkrState, named w (back₃ w hw)])
@@ -118,10 +116,7 @@ theorem slotsU_forward {even : Val} :
   | a :: actives, s, t, p, y, reads, clear, he, bool, ha, hp, named, nonempty => by
     simp only [slotsWalk, List.foldlM_cons, List.map_cons]
     rw [slotsStock]
-    have keep : GkrStateBound 3 (p.2.length + 2) (p.1, p.2 ++ [.constant 0, .constant 0]) s :=
-      ⟨hp.1, by simp, fun x mem => (List.mem_append.mp mem).elim (hp.2.2 x) fun mem => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-        rcases mem with rfl | rfl <;> exact constant_bound 0 s⟩
+    have keep : GkrStateBound 3 (p.2.length + 2) (p.1, p.2 ++ [.constant 0, .constant 0]) s := hp.zeros
     have layers : SpongeRuns (Universal.layer even p.1 p.2) Clear Clear :=
       (layer_clear _ _ _).imp (fun _ h => h.2) fun _ h => h
     have head := switched_forwardHonest (cells_mux 3 (p.2.length + 2)) (cells_replay 3 _)

@@ -26,6 +26,15 @@ theorem RecordingStage.bind {α β : Type} {s : Builder} {t : Transcript} {f : W
   obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k a u b hb sb hu hp
   exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,raw,last⟩,hd,sb.trans bd,hv,hq⟩
 
+/-- A build step, then a walk from the same transcript. -/
+theorem RecordingStage.lift {α β : Type} {s : Builder} {t : Transcript} {f : Build α} {g : α → Walk β}
+    {P : α → Builder → Prop} {Q : β → Builder → Prop} (ht : Ready t s) (hf : Replay s f P)
+    (k : ∀ a b, Allocated b → s.values.size≤b.values.size → Ready t b → P a b → RecordingStage b t (g a) Q) :
+    RecordingStage s t (liftM f >>= g) Q := by
+  obtain ⟨a,b,run,hb,e,hp⟩ := hf
+  obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k a b hb e.size (ht.lift e) hp
+  exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,Option.bind_eq_some_iff.mpr ⟨_,run,rfl⟩,last⟩,hd,e.size.trans bd,hv,hq⟩
+
 theorem RecordingStage.strengthen {α : Type} {s : Builder} {t : Transcript} {f : Walk α} {P Q : α → Builder → Prop}
     (h : RecordingStage s t f P) (law : ∀ a u b, (f.run t).run s=some ((a,u),b) → P a b → Q a b) :
     RecordingStage s t f Q := by

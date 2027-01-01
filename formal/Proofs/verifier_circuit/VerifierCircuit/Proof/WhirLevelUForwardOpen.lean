@@ -277,13 +277,6 @@ theorem openedTree {node : Nat → Nat → Digest256} {leafAt : Nat → List K} 
     (fun x hx => by rw [leaves x ((members x).mp hx)]; exact shape x ((members x).mp hx)) tree.leaves tree.parents
     tree.roots
 
-/-- A run of `f` continues as a run of `g`. -/
-theorem walk_bind_run {α β : Type} {f : Walk α} {g : α → Walk β} {t u : Transcript} {s b : Builder}
-    {a : α} (h : (f.run t).run s = some ((a, u), b)) : ((f >>= g).run t).run s = ((g a).run u).run b := by
-  change ((f.run t).run s).bind _ = _
-  rw [h]
-  rfl
-
 /-- The opening and the end of an active level after its head `h`, from the stock opening of commitment `k` at the
 queries `xs`. -/
 theorem levelTail_forward (merkle : OpenForward) {s : Builder} {t : Transcript} {q q' : VerifierProgramState}

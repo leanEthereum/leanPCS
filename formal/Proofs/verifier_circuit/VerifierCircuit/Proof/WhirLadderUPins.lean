@@ -26,150 +26,12 @@ open LeanPCS.Spec.Verifier (Layout)
 open LeanPCS.Spec.VerifierCircuit.Universal (Range)
 open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level bit)
 
-/-- A selection of the constants 0 and 1 by a one-hot of separate cells is the value of all entries or has cells. -/
-private theorem select_split {o : OneHot} {values : List Val} {s t : Builder} {x : Val}
-    (run : (o.select values).run s = some (x, t)) (size : s.parent.size = s.values.size)
-    (cells : OneHot.SeparateCells o) (bound : OneHotBound o s)
-    (bits : ∀ v ∈ values, v = .constant 0 ∨ v = .constant 1) :
-    (∀ v ∈ values, v = x) ∨ x.cells.isSome := by
-  cases values with
-  | nil => exact .inl (by simp)
-  | cons first rest =>
-  rw [select_form] at run
-  obtain ⟨_, u, g, run1⟩ := Pins.Front.build_bind run
-  obtain ⟨len, rfl⟩ := guard_run g
-  split at run1
-  · rename_i all
-    cases run1
-    exact .inl fun v m => of_decide_eq_true (List.all_eq_true.mp all v m)
-  rename_i all
-  have two : ∃ v ∈ first :: rest, ∃ w ∈ first :: rest, v ≠ w := by
-    simp only [List.all_eq_true, decide_eq_true_eq, not_forall] at all
-    obtain ⟨v, m, ne⟩ := all
-    exact ⟨v, m, first, List.mem_cons_self, ne⟩
-  have one : Val.constant 1 ∈ first :: rest := by
-    obtain ⟨v, mv, w, mw, ne⟩ := two
-    rcases bits v mv with rfl | rfl
-    · rcases bits w mw with rfl | rfl
-      · exact absurd rfl ne
-      · exact mw
-    · exact mv
-  obtain ⟨hcells, ns⟩ := cells.resolve_left fun one => by
-    rw [one] at len
-    obtain rfl : rest = [] := List.length_eq_zero_iff.mp (by simpa using len)
-    obtain ⟨v, mv, w, mw, ne⟩ := two
-    simp only [List.mem_singleton] at mv mw
-    exact ne (mv.trans mw.symm)
-  have sep := Pins.Front.zip_sep ns len fun l2 => by
-    obtain ⟨second, rfl⟩ := List.length_eq_one_iff.mp (show rest.length = 1 by simp at len; omega)
-    obtain ⟨v, mv, w, mw, ne⟩ := two
-    simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, ne_eq, Option.some.injEq]
-    intro e
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at mv mw
-    rcases mv with rfl | rfl <;> rcases mw with rfl | rfl <;> simp_all
-  obtain ⟨d, w, hd, run2⟩ := Pins.Front.build_bind run1
-  have entry : ∀ z ∈ [] ++ o.entries.zip (first :: rest), ∃ c, z.1.cells = some c ∧ c[0] < u.values.size := by
-    intro z m
-    have mz := (List.of_mem_zip (by simpa using m)).1
-    obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp (hcells z.1 mz)
-    exact ⟨c, hc, bound z.1 mz c hc c[0] (by simp)⟩
-  obtain ⟨-, nd, cover, hds⟩ := sums_cells (N := u.values.size) (done := []) hd size (Nat.le_refl _) entry sep
-    (by simp) (by simp) (by simp) (by simp)
-  have vals : ∀ p ∈ d, p.1 = .constant 0 ∨ p.1 = .constant 1 := fun p m => by
-    have := (hds p m).1
-    simp only [List.nil_append, List.map_snd_zip (Nat.le_of_eq len)] at this
-    exact bits _ this
-  obtain ⟨z, mz, hz⟩ : ∃ z ∈ o.entries.zip (first :: rest), z.2 = .constant 1 := by
-    have m : Val.constant 1 ∈ (o.entries.zip (first :: rest)).map Prod.snd := by
-      rw [List.map_snd_zip (Nat.le_of_eq len)]; exact one
-    exact List.mem_map.mp m
-  obtain ⟨q, mq, hq⟩ := cover z (by simpa using mz)
-  have qOne : q.1 = .constant 1 := hq.trans hz
-  have only : d.filter (fun x => decide (x.1 ≠ .constant 0)) = [q] := by
-    have qIn : q ∈ d.filter (fun x => decide (x.1 ≠ .constant 0)) :=
-      List.mem_filter.mpr ⟨mq, by simp [qOne, Val.constant]⟩
-    have nd' := nd.sublist (List.Sublist.map Prod.fst (List.filter_sublist (p := fun x => decide (x.1 ≠ .constant 0))))
-    have same : (d.filter (fun x => decide (x.1 ≠ .constant 0))).map Prod.fst =
-        List.replicate (d.filter (fun x => decide (x.1 ≠ .constant 0))).length (Val.constant 1) := by
-      refine List.eq_replicate_iff.mpr ⟨by simp, fun a ma => ?_⟩
-      obtain ⟨p, mp, rfl⟩ := List.mem_map.mp ma
-      have m' := List.mem_filter.mp mp
-      exact (vals p m'.1).resolve_left (by simpa using m'.2)
-    rw [same, List.nodup_replicate] at nd'
-    generalize d.filter (fun x => decide (x.1 ≠ .constant 0)) = F at qIn nd'
-    match F, qIn, nd' with
-    | [a], qIn, _ => rw [List.mem_singleton.mp qIn]
-    | _ :: _ :: _, _, nd' => simp at nd'
-  rw [only] at run2
-  obtain ⟨c, hc⟩ : ∃ c, q.2.cells = some c := by
-    rcases (hds q mq).2 with ⟨z', mz', e⟩ | ⟨c, hc, -⟩
-    · rw [e]
-      exact Option.isSome_iff_exists.mp (hcells z'.1 (List.of_mem_zip (by simpa using mz')).1)
-    · exact ⟨c, hc⟩
-  obtain ⟨qv, qs⟩ := q
-  dsimp only at qOne hc
-  subst qOne
-  simp only [List.foldlM_cons, List.foldlM_nil, bind_pure] at run2
-  obtain ⟨m, v, hm, run3⟩ := Pins.Front.build_bind run2
-  rcases Pins.mul_none_right hm rfl with ⟨h, -⟩ | ⟨c', hc', hsc⟩
-  · rw [hc] at h; cases h
-  obtain ⟨rfl, rfl⟩ := Pins.Front.scale_one hsc
-  obtain ⟨rfl, -⟩ := Pins.add_none_left run3 rfl
-  exact .inr (by simp)
-
-/-- A pick is the stack selection of one value of each row, where the configs of a row have one value. -/
-private theorem pick_stack {ladder : Ladder} {value : Config → Val} {s t : Builder} {x : Val}
-    (run : (ladder.pick value).run s = some (x, t)) (size : s.parent.size = s.values.size)
-    (rows : ∀ row ∈ ladder.configs, ∀ c ∈ row, ∀ c' ∈ row, value c = value c') :
-    ∃ atStack u, (ladder.stack.select atStack).run u = some (x, t) ∧ u.parent.size = u.values.size ∧
-      s.values.size ≤ u.values.size ∧ List.Forall₂ (fun row y => y ∈ row.map value) ladder.configs atStack := by
-  unfold Universal.Whir.Ladder.pick at run
-  obtain ⟨st, u, loop, final⟩ := Pins.Front.build_bind run
-  have inv := (Pins.Whir.Ends.loop ladder.configs ([], #[]) _
-    (fun pre (st : List (List Val × Val) × Array Val) b => b.parent.size = b.values.size ∧
-      s.values.size ≤ b.values.size ∧ (∀ q ∈ st.1, q.2 ∈ q.1) ∧
-      List.Forall₂ (fun row y => y ∈ row.map value) pre st.2.toList)
-    ⟨size, Nat.le_refl _, by simp, by simp⟩ ?step).run loop
-  case step =>
-    rintro pre row rest ⟨rows', atStack⟩ q split ⟨qsize, qle, hrows, hat⟩
-    have mrow : row ∈ ladder.configs := by rw [split]; simp
-    dsimp only
-    split
-    · rename_i fst selected found
-      have mem := List.mem_of_find?_eq_some found
-      have key : fst = row.map value := by simpa using List.find?_some found
-      refine Pins.Whir.Ends.pure ⟨_, rfl, qsize, qle, hrows, ?_⟩
-      rw [Array.toList_push]
-      exact List.rel_append hat (.cons (key ▸ hrows _ mem) .nil)
-    · refine Pins.Whir.Ends.bind (P := fun selected v => v.parent.size = v.values.size ∧
-        s.values.size ≤ v.values.size ∧ selected ∈ row.map value) ⟨fun {y v} hrun => ?_⟩
-        fun selected v ⟨vsize, vle, sel⟩ => Pins.Whir.Ends.pure ⟨_, rfl, vsize, vle, fun q' mq' => ?_, ?_⟩
-      · obtain ⟨vsize, qv⟩ := quiet_values (Pins.OneHot.select_quiet _ _ hrun qsize) qsize
-        refine ⟨vsize, qle.trans qv, ?_⟩
-        cases row with
-        | nil =>
-          have h0 := OneHot.select_same hrun (v := .constant 0) (by simp)
-          have h1 := OneHot.select_same hrun (v := .constant 1) (by simp)
-          exact absurd (h0.symm.trans h1) fun e => zero_ne_one (Val.mk.inj e).2
-        | cons c cs =>
-          rw [OneHot.select_same hrun (v := value c) fun y my => ?_]
-          · simp
-          · obtain ⟨c', mc', rfl⟩ := List.mem_map.mp my
-            exact rows _ mrow c' mc' c (by simp)
-      · rcases List.mem_append.mp mq' with mq' | mq'
-        · exact hrows q' mq'
-        · rw [List.mem_singleton.mp mq']; exact sel
-      · rw [Array.toList_push]
-        exact List.rel_append hat (.cons sel .nil)
-  obtain ⟨usize, ule, -, chosen⟩ := inv
-  exact ⟨_, u, final, usize, ule, chosen⟩
-
 /-- A pick of a value that all configs share is that value. -/
 private theorem pick_same {ladder : Ladder} {value : Config → Val} {s t : Builder} {x v : Val}
     (run : (ladder.pick value).run s = some (x, t)) (size : s.parent.size = s.values.size)
     (rows : ∀ row ∈ ladder.configs, ∀ c ∈ row, ∀ c' ∈ row, value c = value c')
     (same : ∀ c ∈ ladder.configs.flatten, value c = v) : x = v := by
-  obtain ⟨atStack, u, final, -, -, chosen⟩ := pick_stack run size rows
+  obtain ⟨atStack, u, final, -, -, chosen⟩ := Ladder.pick_stack run size rows
   refine OneHot.select_same final fun y my => ?_
   obtain ⟨row, mrow, hy⟩ := forall₂_right chosen y my
   obtain ⟨c, mc, rfl⟩ := List.mem_map.mp hy
@@ -182,8 +44,8 @@ private theorem pick_split {ladder : Ladder} {value : Config → Val} {s t : Bui
     (rows : ∀ row ∈ ladder.configs, ∀ c ∈ row, ∀ c' ∈ row, value c = value c')
     (bits : ∀ c ∈ ladder.configs.flatten, value c = .constant 0 ∨ value c = .constant 1) :
     (∀ c ∈ ladder.configs.flatten, value c = x) ∨ x.cells.isSome := by
-  obtain ⟨atStack, u, final, usize, ule, chosen⟩ := pick_stack run size rows
-  refine (select_split final usize cells (bound.grow ule) fun v m => ?_).imp (fun all c mc => ?_) id
+  obtain ⟨atStack, u, final, usize, ule, chosen⟩ := Ladder.pick_stack run size rows
+  refine (OneHot.select_split final usize cells (bound.grow ule) fun v m => ?_).imp (fun all c mc => ?_) id
   · obtain ⟨row, mrow, hv⟩ := forall₂_right chosen v m
     obtain ⟨c, mc, rfl⟩ := List.mem_map.mp hv
     exact bits c (List.mem_flatten.mpr ⟨row, mrow, mc⟩)
@@ -228,21 +90,6 @@ private theorem level_last {ladder : Ladder} {i : Nat} {heights : List Val} {s t
     exact ne (pick_same h4 size3 sameRow fun c mc => by simp [bit, none c mc])
 
 /-- A run of `mapM` relates each element to its result, where each run of `f x` from a grown state does. -/
-theorem mapM_forall₂_quiet {α β : Type} {f : α → Build β} {R : α → β → Prop} {s₀ : Builder}
-    (quiet : ∀ x, Pins.Quietly (f x)) :
-    ∀ {xs : List α} {s t : Builder} {ys : List β}, (∀ x ∈ xs, ∀ {u y v}, (f x).run u = some (y, v) →
-      u.parent.size = u.values.size → s₀.values.size ≤ u.values.size → R x y) → (xs.mapM f).run s = some (ys, t) →
-      s.parent.size = s.values.size → s₀.values.size ≤ s.values.size → List.Forall₂ R xs ys
-  | [], _, _, _, _, run, _, _ => by cases run; exact .nil
-  | x :: xs, s, t, ys, each, run, size, le => by
-    rw [List.mapM_cons] at run
-    obtain ⟨y, u, first, run⟩ := Pins.Front.build_bind run
-    obtain ⟨zs, v, rest, run⟩ := Pins.Front.build_bind run
-    cases run
-    obtain ⟨usize, ule⟩ := quiet_values (quiet x first size) size
-    exact .cons (each x List.mem_cons_self first size le)
-      (mapM_forall₂_quiet quiet (fun x' m => each x' (List.mem_cons_of_mem _ m)) rest usize (le.trans ule))
-
 theorem forall₂_range {β : Type} {R : Nat → β → Prop} :
     ∀ {start n : Nat} {ys : List β}, List.Forall₂ R (List.range' start n) ys →
       ∀ {i : Nat} {y : β}, ys[i]? = some y → R (start + i) y

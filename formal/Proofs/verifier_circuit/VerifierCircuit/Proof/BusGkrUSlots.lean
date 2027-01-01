@@ -30,10 +30,6 @@ def SlotsBound (o : OneHot) (slots : GkrSlots) (b : Builder) : Prop :=
   slots.depth = o.high ∧ slots.active.length = (o.high + 1) / 2 - 1 ∧ ValBound slots.even b ∧
     ∀ x ∈ slots.active, ValBound x b
 
-private theorem indicator_sum (n k : Nat) (hk : k < n) : (indicator n k).sum = 1 := by
-  rw [indicator, List.sum_map_ite_eq, List.count_eq_one_of_mem List.nodup_range (List.mem_range.mpr hk)]
-  simp
-
 /-- At the indicator of `k`, the slots read as those of the depth `low + k`. -/
 theorem gkrSlots_checked {s : Builder} (hs : Allocated s) (o : OneHot) (ho : ∀ x ∈ o.entries, ValBound x s) :
     Checked s (GkrSlots.new o) (SlotsBound o)
@@ -58,7 +54,7 @@ theorem gkrSlots_checked {s : Builder} (hs : Allocated s) (o : OneHot) (ho : ∀
   have size : below.length = o.high := by simpa [maskValues] using congrArg List.length (mask.trans oneHot.mask)
   have width : o.high + 1 - o.low = o.high - o.low + 1 := by omega
   refine ⟨?_, fun i hi => ?_⟩
-  · rw [select (by rw [values]; exact indicator_sum _ _ (by omega)),
+  · rw [select (by rw [values]; exact indicator_sum_of_lt _ _ (by omega)),
       weighted_indicator w _ _ k (by simpa [width] using values) (by simp; omega), List.getElem_map,
       List.getElem_range', Nat.one_mul, eval_constant]
   · simp only [List.length_map, List.length_drop, List.length_range] at hi

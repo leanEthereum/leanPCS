@@ -3,6 +3,7 @@ module
 public import VerifierCircuit.Proof.WhirQueriesU
 public import VerifierCircuit.Proof.SizesUBaseReplay
 public import VerifierCircuit.Proof.WalkRecordChecks
+import VerifierCircuit.Proof.WhirAlgebra
 
 /-! # The query slots of a WHIR level for any hints
 
@@ -87,20 +88,6 @@ private theorem bitsMap_completes {s : Builder} (hs : Allocated s) :
       fun ls c hc bc hls => Completes.pure hc fun v hv => ?_
     rw [List.flatten_cons, List.mem_append] at hv
     exact hv.elim (fun hv => valBound_grow (hl v hv) bc) (hls v)
-
-private theorem Replay.forIn {α β : Type} {xs : List α} {b : β} {f : α → β → Build (ForInStep β)}
-    {P : β → Builder → Prop} {s : Builder} (hs : Allocated s) (hb : P b s)
-    (step : ∀ a ∈ xs, ∀ c t, Allocated t → s.values.size ≤ t.values.size → P c t →
-      Replay t (f a c) (fun r u => P r.value u)) :
-    Replay s (forIn xs b f) P := by
-  induction xs generalizing s b with
-  | nil => exact Replay.pure hs hb
-  | cons a xs ih =>
-    rw [List.forIn_cons]
-    refine (step a List.mem_cons_self b s hs le_rfl hb).bind fun r t ht st hr => ?_
-    cases r with
-    | done c => exact Replay.pure ht hr
-    | yield c => exact ih ht hr fun a ha c u hu tu hc => step a (List.mem_cons_of_mem _ ha) c u hu (st.size.trans tu) hc
 
 private theorem Replay.mapLength {α β : Type} (xs : List α) {f : α → Build β} {P : β → Builder → Prop}
     {s : Builder} (hs : Allocated s) (lift : ∀ {a b c}, P a b → Extends b c → P a c)

@@ -4,6 +4,8 @@ public import VerifierCircuit.Proof.WhirLevelURecords
 public import VerifierCircuit.Proof.WhirLevelURecordsLast
 public import VerifierCircuit.Proof.WhirQueriesUStage
 public import VerifierCircuit.Proof.WhirLevelUHints
+import VerifierCircuit.Proof.WhirRuns
+import VerifierCircuit.Proof.WhirLevelUFacts
 
 open LeanPCS
 
@@ -22,45 +24,6 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit
 open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 open LeanPCS.Spec.Verifier.Whir (initialFold)
-
--- Copied from `WhirRuns` (`levelsFrom_folds`, `ladder_folds`).
-
-private theorem levelsFrom_folds : ∀ fuel remaining prevFold prevRate reduction,
-    ∀ g ∈ Spec.Verifier.Whir.levelsFrom fuel remaining prevFold prevRate reduction, 0 < g.1
-  | 0, _, _, _, _ => by simp [Spec.Verifier.Whir.levelsFrom]
-  | fuel + 1, remaining, prevFold, prevRate, reduction => by
-    unfold Spec.Verifier.Whir.levelsFrom
-    split
-    · simp
-    · rename_i h
-      rintro g (_ | ⟨_, hg⟩)
-      · simp only [Spec.Verifier.Whir.subsequentFold, Spec.Verifier.Whir.residualMaxLog] at h ⊢
-        omega
-      · exact levelsFrom_folds _ _ _ _ _ g hg
-
-private theorem ladder_folds {logN rate : Nat} {levels : List Spec.Verifier.Whir.Level}
-    (h : Spec.Verifier.Whir.ladder logN rate = some levels) : ∀ l ∈ levels, 0 < l.fold := by
-  unfold Spec.Verifier.Whir.ladder at h
-  split at h <;> [skip; cases h]
-  dsimp only at h
-  split at h <;> [skip; cases h]
-  cases h
-  intro l hl
-  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hl
-  rw [List.getElem_zipWith]
-  have hi' : i < (Spec.Verifier.Whir.ladderShape logN rate).length := by
-    simp only [List.length_zipWith] at hi
-    omega
-  rcases List.mem_cons.mp (List.getElem_mem hi') with h | h
-  · rw [h]
-    exact Nat.zero_lt_succ _
-  · exact levelsFrom_folds _ _ _ _ _ _ h
-
-private theorem ladderCells_grow {ladder : Ladder} {b c : Builder} (h : LadderCells ladder b)
-    (size : b.values.size ≤ c.values.size) : LadderCells ladder c :=
-  ⟨fun x hx => valBound_grow (h.1 x hx) size, fun x hx => valBound_grow (h.2.1 x hx) size,
-    fun x hx => valBound_grow (h.2.2.1 x hx) size, fun slot hs => (h.2.2.2.1 slot hs).grow size,
-    listBound_grow h.2.2.2.2 size⟩
 
 /-- The query slots of `queriesU_stage` give `QueriesRecords`. -/
 theorem queries_records : QueriesRecords := by
@@ -140,7 +103,7 @@ private theorem levels_from (queries : QueriesRecords) (merkle : OpenRecords) (g
       simp only [Option.toList_some, List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons,
         List.sum_nil, Nat.add_zero]
     refine levels_from queries merkle grind htop hlen positive first facts oods logN fits n (m + 1) r.1 r.2
-      (by omega) hb hu eu zb (ladderCells_grow cells sb) hr (fun _ => zr)
+      (by omega) hb hu eu zb (cells.grow sb) hr (fun _ => zr)
       (by rw [hrl, hfolds, List.sum_take_succ _ _ hft]) (by rw [sums]; exact hrp)
 
 /-- The records direction of the levels and the last part. For any hints, from a ready transcript with no pending
@@ -213,7 +176,7 @@ theorem levelsAndLast_records (merkle : OpenRecords) (grind : GrindRecords)
     Universal.Merkle.openings.default (by simp) hs ht empty zero cells init (by simp) (by simp [FoldState.new])
     (by simpa using empty₀)
   obtain ⟨⟨⟩, v, c, run₂, hc, bc, hv, -⟩ := last_records hb hu eu opening st hst
-    (zst (List.length_pos_of_ne_nil nonempty).ne') (ladderCells_grow cells sb) shape.table (by simp [htop])
+    (zst (List.length_pos_of_ne_nil nonempty).ne') (cells.grow sb) shape.table (by simp [htop])
     fun q pt hq bq hpt hl => basis q pt hq (sb.trans bq) hpt hl
   refine ⟨(st, p), v, c, ?_, hc, sb.trans bc, hv, fun g hg => (hp.1 g hg).grow bc, fun g hg => (hp.2.1 g hg).grow bc,
     hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2⟩

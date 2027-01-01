@@ -19,18 +19,6 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile
 open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
-/-- Stock sumcheck rounds that are all off pass the claim with zero challenges. -/
-theorem switchedStock_allOff (claim : E) (count a : Nat) :
-    switchedStock claim count (List.replicate a (false, none)) = Pure.pure (List.replicate a 0, claim) := by
-  induction a with
-  | zero => rfl
-  | succ n ih =>
-    show (do
-      let (pt, y) ← switchedStock claim count (List.replicate n (false, none))
-      Pure.pure ((0 : E) :: pt, y)) = _
-    rw [ih]
-    rfl
-
 /-- A walk that replays a pure stock program, then a continuation that replays the empty stock program. The
 continuation has the facts of the walk at the value of the pure program. -/
 private theorem ForwardU.pureBind {α β γ : Type} {s : Builder} {t : Transcript} {f : Walk α} {g : α → Walk β}

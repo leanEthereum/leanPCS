@@ -51,24 +51,14 @@ def levelWalk (state : FoldState) (pool : Universal.Merkle.Pool) (ladder : Ladde
   levelEnd state slot top.logN rounds.1 rounds.2 last.1 next.1.1 next.1.2 next.2.1 lambda positions opened.1
     opened.2
 
-private theorem rowWords_choice {β : Type} (c : Prop) [Decidable c] (x : OneHot) (l : Nat) (f : OneHot → Walk β) :
-    (if c then (pure x >>= f) else (liftM (OneHot.new l l l) >>= f)) =
-      f (if c then x else ⟨l, l, [.constant 1]⟩) := by
-  split
-  · rfl
-  · rw [OneHot.new_point]
-    rfl
-
-private theorem liftM_some' {α : Type} (a : α) : (liftM (some a) : Walk α) = pure a := rfl
-
 theorem level_eq {state : FoldState} {pool : Universal.Merkle.Pool} {ladder : Ladder} {top : Config} {slot : Level}
     {k count : Nat} (htop : ladder.top = some top) (hslot : ladder.levels[k]? = some slot)
     (hcount : top.folds[k]? = some count) :
     state.level Universal.Merkle.openings pool ladder k = levelWalk state pool ladder top slot k count := by
   unfold FoldState.level
   simp only [htop, hslot]
-  rw [liftM_some', pure_bind, liftM_some', pure_bind, hcount, liftM_some', pure_bind, foldRounds_eq]
-  simp only [rowWords_choice]
+  rw [liftM_some, pure_bind, liftM_some, pure_bind, hcount, liftM_some, pure_bind, foldRounds_eq]
+  simp only [rows_choice]
   rfl
 
 private theorem grindSample_then {β : Type} (sel : Val) {k : Val → Walk β} (h : ∀ x, SpongeRuns (k x) Clear Clear) :

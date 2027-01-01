@@ -307,13 +307,7 @@ theorem layer_records {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
   refine (Stage.liftBuild hu₁ (polyEval_replay hb₁ values (listBound_grow hv.1.2 s₁) combiner hcomb)).recording
     |>.bindSponge (SpongeRuns.lift _ Clear) clear fun claim u₂ b₂ hb₂ s₂ hu₂ clear hclaim => ?_
   have point (p : Val) (mem : p ∈ init ++ [last]) : ValBound p b₂ := valBound_grow (hv.2.2 p mem) (s₁.trans s₂)
-  have bounds : ∀ r ∈ init.map (fun p => (Val.constant 1, some p)) ++ [(even, some last)],
-      ValBound r.1 b₂ ∧ ∀ x ∈ r.2, ValBound x b₂ := by
-    intro r mem
-    simp only [List.mem_append, List.mem_map, List.mem_singleton] at mem
-    rcases mem with ⟨p, mem, rfl⟩ | rfl
-    · exact ⟨constant_bound 1 b₂, fun x hx => by cases hx; exact point p (by simp [mem])⟩
-    · exact ⟨valBound_grow he (s₁.trans s₂), fun x hx => by cases hx; exact point _ (by simp)⟩
+  have bounds := layerRounds_bound (valBound_grow he (s₁.trans s₂)) point
   refine ((switchedSumcheck_stage hb₂ hu₂ clear.1 claim hclaim 5 _ bounds).stage.withResult
       ⟨fun run => switchedSumcheck_length _ _ _ run⟩).recording.bind
     fun ⟨x, claim'⟩ u₃ b₃ hb₃ s₃ hu₃ ⟨⟨hx, hcl⟩, lenx⟩ => ?_
@@ -368,10 +362,7 @@ theorem slotsWalk_records {s : Builder} {t : Transcript} (hs : Allocated s) (ht 
   | cons a actives ih =>
     unfold slotsWalk
     rw [List.foldlM_cons]
-    have keep : GkrStateBound 3 (p.2.length + 2) (p.1, p.2 ++ [.constant 0, .constant 0]) s :=
-      ⟨hp.1, by simp, fun x mem => (List.mem_append.mp mem).elim (hp.2.2 x) fun mem => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-        rcases mem with rfl | rfl <;> exact constant_bound 0 s⟩
+    have keep : GkrStateBound 3 (p.2.length + 2) (p.1, p.2 ++ [.constant 0, .constant 0]) s := hp.zeros
     have clears : SpongeRuns (Universal.layer even p.1 p.2) Clear Clear :=
       (layer_clear _ _ _).imp (fun _ h => h.2) fun _ h => h
     refine (switched_clearRecords (cells_replay 3 (p.2.length + 2)) cells_grow hs ht empty (ha a (by simp)) keep clears

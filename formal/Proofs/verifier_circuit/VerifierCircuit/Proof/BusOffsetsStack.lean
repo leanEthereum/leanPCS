@@ -32,9 +32,6 @@ def stackGroups (m b : Nat) (hs : List Nat) : List (Nat × Nat) :=
   [(4, m), (1, b), (1, hs.getD opKeccak 0 + qkeccakSlotBits), (15, hs.getD 0 0), (15, hs.getD 1 0),
     (8, hs.getD 2 0), (15, hs.getD 3 0), (14, hs.getD 4 0), (35, hs.getD opKeccak 0)]
 
-private theorem committedColumns_nodup (count : Nat) : (committedColumns count).Nodup :=
-  List.nodup_range.sublist List.filter_sublist
-
 private theorem idxOf_getElem (l : List Nat) (nodup : l.Nodup) (p : Nat) (hp : p < l.length) : l.idxOf l[p] = p := by
   have inside := List.idxOf_lt_length_of_mem (List.getElem_mem hp)
   have back := List.getElem_idxOf inside
@@ -60,7 +57,7 @@ theorem placementsOf_closed (kappas : List Nat) :
     have member := List.mem_filter.mp (List.getElem_mem hp)
     simp only [List.mem_range, decide_eq_true_eq, Option.isNone_iff_eq_none] at member
     obtain ⟨inside, free, real⟩ := member
-    have place : columns.idxOf columns[p] = p := idxOf_getElem _ (committedColumns_nodup _) p hp
+    have place : columns.idxOf columns[p] = p := idxOf_getElem _ (List.nodup_range.sublist List.filter_sublist) p hp
     have offset := stackOffsets_offset sizes p (by simpa [sizes] using hp)
     simp only [placementsOf, List.getElem?_map, List.getElem?_zipIdx, List.getElem?_eq_getElem inside,
       Option.map_some, Nat.zero_add, free, real, ite_false]

@@ -36,13 +36,10 @@ def groupedLayerU (height : OneHot) (n step : Nat) (c : Claim) : Walk Claim := d
   let k ← sum mu
   switchedRoundLayer height c mu k (← polyEval prod s)
 
-private theorem asLoop {α : Type} (f : Val → α → Build Val) (xs : List α) (a : Val) :
-    xs.foldlM f a = forIn xs a (fun x v => do return .yield (← f v x)) := (forIn_fold f xs a).symm
-
 theorem verifyLayerU_grouped (height : OneHot) (n step : Nat) (c : Claim) :
     Universal.KeccakGkr.verifyLayer height n step c = groupedLayerU height n step c := by
   simp only [Universal.KeccakGkr.verifyLayer,groupedLayerU,switchedRoundLayer,layerHead,projectionCells,iotaCells,
-    laneZero,projectedCoeffs,laneBits,iotaMask,asLoop,localLayerWalk,localCells,chiCells,layerOutput,nextLanes,
+    laneZero,projectedCoeffs,laneBits,iotaMask,← forIn_fold,localLayerWalk,localCells,chiCells,layerOutput,nextLanes,
     walk_lift_map,layerCombine,lift_forIn,liftM_bind,liftM_pure,bind_assoc,pure_bind]
   rfl
 

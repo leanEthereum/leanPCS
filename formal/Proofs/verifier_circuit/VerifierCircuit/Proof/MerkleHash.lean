@@ -302,7 +302,7 @@ theorem pair_reads (w : Word → UInt64) (base : BaseWords w) (a b : Digest) :
   simpa [Merkle.pair, digestBytes, List.flatMap_append, Vector.toList_map] using
     hash_reads w base (a.toList ++ b.toList)
 
-private theorem Replay.vector {n : Nat} {α β : Type} {f : α → Build β} {xs : Vector α n} {s : Builder}
+theorem Replay.vector {n : Nat} {α β : Type} {f : α → Build β} {xs : Vector α n} {s : Builder}
     {P : List β → Builder → Prop} (h : Replay s (xs.toList.mapM f) P) :
     Replay s (xs.mapM f) (fun ys u => P ys.toList u) := by
   obtain ⟨ys, t, he, ht, st, hp⟩ := h

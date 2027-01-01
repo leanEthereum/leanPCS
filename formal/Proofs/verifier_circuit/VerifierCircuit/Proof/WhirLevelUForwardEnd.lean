@@ -25,19 +25,6 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier Spec.Verifier.Compile LeanPcs.Field
 open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
--- Copied from `WhirForward` (`baseOf`, `assertEq_honest`, `forIn_honest`).
-
-private theorem assertEq_honest {s : Builder} (hs : Allocated s) (hon : Honest s) {a b : Val} (ha : ValBound a s)
-    (hb : ValBound b s) (right : ∀ w, Agrees w s → eval w a = eval w b) :
-    ∃ d, (a.assertEq b).run s = some ((), d) ∧ Allocated d ∧ Honest d ∧ s.values.size ≤ d.values.size ∧
-      ∀ w, Agrees w d → Agrees w s := by
-  obtain ⟨d, re, law⟩ := assertEq_replay hs ha hb (right _ (fun _ _ => rfl))
-  refine ⟨d, re, law.allocated, fun w hw => ?_, law.size, fun _ hw => law.checks.agrees hw⟩
-  have prior := hon w (law.checks.agrees hw)
-  have raw := law.raw_write w hw prior.1
-  have base : Base w := base_reads law.allocated hw
-  exact ⟨raw, (law.copies w base.fields.1 raw).mpr ⟨prior.2, right w (law.checks.agrees hw)⟩⟩
-
 private theorem forIn_honest {α : Type} {s : Builder} (xs : List α) (body : α → PUnit → Build (ForInStep PUnit))
     (step : ∀ x ∈ xs, ∀ q, Allocated q → Honest q → s.values.size ≤ q.values.size → (∀ w, Agrees w q → Agrees w s) →
       ∃ q', (body x PUnit.unit).run q = some (.yield PUnit.unit, q') ∧ Allocated q' ∧ Honest q' ∧
@@ -232,7 +219,7 @@ theorem last_forwardU {s : Builder} {t : Transcript} (clear : Clear t.sponge)
       obtain ⟨W, hW, hval⟩ := slot w (aq w (e₁.agrees hw)) ok x hx
       have hlen : st.residual.length = 2 ^ W.length := by
         rw [hb.residual.2, ← List.length_map (f := ofK), ← hW, List.length_map, (hb.normalized.1 _ hmw).2]
-      rw [((novelEval_readsAt w (baseOf hq₁ hw) st.residual x.2 W hW hlen).read re₁ (hon₁ w hw).1).2, hval]
+      rw [((novelEval_readsAt w (baseWords_of hq₁ hw) st.residual x.2 W hW hlen).read re₁ (hon₁ w hw).1).2, hval]
     obtain ⟨d, re₂, hd, hond, sd, ad⟩ := assertEq_honest hq₁ hon₁ hy₁
       (valBound_grow (hb.values.1 _ hmv) (sq.trans e₁.size)) right
     refine ⟨d, ?_, hd, hond, e₁.size.trans sd, fun w hw => e₁.agrees (ad w hw)⟩

@@ -281,6 +281,18 @@ theorem switchedSumcheck_stage {s : Builder} {t : Transcript} (hs : Allocated s)
 theorem switchedSumcheck_nil (claim : Val) (count : Nat) :
     Universal.switchedSumcheck claim count [] = pure ([], claim) := rfl
 
+/-- The switched sumcheck over two lists of rounds runs the rounds of each list in turn. -/
+theorem switchedSumcheck_append (claim : Val) (count : Nat) (rounds rounds' : List (Val × Option Val)) :
+    Universal.switchedSumcheck claim count (rounds ++ rounds') = (do
+      let (pt, y) ← Universal.switchedSumcheck claim count rounds
+      let (pt', z) ← Universal.switchedSumcheck y count rounds'
+      pure (pt ++ pt', z)) := by
+  induction rounds generalizing claim with
+  | nil => simp [switchedSumcheck_nil]
+  | cons r rounds ih =>
+    obtain ⟨sel, eq⟩ := r
+    simp only [List.cons_append, switchedSumcheck_cons, ih, bind_assoc, pure_bind]
+
 /-- The switched sumcheck appends front words and units over them. -/
 theorem Appends.switchedSumcheck (claim : Val) (count : Nat) (rounds : List (Val × Option Val)) :
     Appends (Universal.switchedSumcheck claim count rounds) := by

@@ -19,6 +19,39 @@ theorem forIn_fold {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type}
   | nil => rfl
   | cons x xs ih => simp only [List.forIn_cons,bind_assoc,pure_bind,List.foldlM_cons,ih]
 
+/-- A run of `mapM` gives one output for each input. -/
+theorem mapM_run_length {α β : Type} (f : α → Build β) (xs : List α) {s t : Builder} {ys : List β}
+    (run : (xs.mapM f).run s = some (ys, t)) : ys.length = xs.length := by
+  induction xs generalizing s ys with
+  | nil => simp only [List.mapM_nil] at run; cases run; rfl
+  | cons x xs ih =>
+    rw [List.mapM_cons, StateT.run_bind] at run
+    obtain ⟨⟨y, u⟩, _, rest⟩ := Option.bind_eq_some_iff.mp run
+    rw [StateT.run_bind] at rest
+    obtain ⟨⟨zs, v⟩, rz, last⟩ := Option.bind_eq_some_iff.mp rest
+    cases last
+    simp [ih rz]
+
+/-- The equality table of `n` points has `2^n` entries. -/
+theorem eqKernel_size (pt : List Val) {s b : Builder} {vs : List Val}
+    (run : (eqKernel pt).run s = some (vs, b)) : vs.length = 2 ^ pt.length := by
+  unfold eqKernel at run
+  generalize hlow : [Val.constant 1] = low at run
+  have len : low.length = 1 := by rw [← hlow]; rfl
+  rw [← Nat.mul_one (2 ^ pt.length), ← len]
+  clear hlow len
+  induction pt generalizing low s with
+  | nil => cases run; simp
+  | cons r pt ih =>
+    rw [List.foldlM_cons, StateT.run_bind] at run
+    obtain ⟨⟨mid, u⟩, first, rest⟩ := Option.bind_eq_some_iff.mp run
+    rw [StateT.run_bind] at first
+    obtain ⟨⟨pairs, v⟩, rp, last⟩ := Option.bind_eq_some_iff.mp first
+    cases last
+    rw [ih _ rest]
+    simp only [List.length_append, List.length_map, mapM_run_length _ _ rp, List.length_cons, pow_succ]
+    rw [Nat.mul_assoc, Nat.two_mul]
+
 private theorem low_high (w : Word → UInt64) (h : BaseWords w) (r v : Val) :
     Reads w (do let hi ← v.mul r; pure (← v.add hi,hi))
       (fun p => (eval w p.1,eval w p.2) = (eval w v * (1+eval w r),eval w v * eval w r)) := by

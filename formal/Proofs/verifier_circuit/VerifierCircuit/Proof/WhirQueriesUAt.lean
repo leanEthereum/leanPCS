@@ -177,12 +177,12 @@ theorem lift_at {α β : Type} {w : Word → UInt64} (base : BaseWords w) {s : B
   exact ⟨hpost, FrontRunU.pure w t _⟩
 
 /-- One step of the loop of `sampleWindows`. -/
-private def sampleStep (first : Val) (level : Universal.Whir.Level) (x : Val × Nat) (windows : List (List Val)) :
+def sampleStep (first : Val) (level : Universal.Whir.Level) (x : Val × Nat) (windows : List (List Val)) :
     Walk (ForInStep (List (List Val))) := do
   let sample ← if x.2 = 0 then pure first else Transcript.switched x.1 (.constant 0) Transcript.sample
   return .yield (← liftM (addWindows (heightsOf level) x.2 sample windows))
 
-private theorem sampleWindows_step (first : Val) (level : Universal.Whir.Level) :
+theorem sampleWindows_step (first : Val) (level : Universal.Whir.Level) :
     sampleWindows first level =
       forIn level.samples.zipIdx ((heightsOf level).map fun _ => []) (sampleStep first level) := rfl
 
