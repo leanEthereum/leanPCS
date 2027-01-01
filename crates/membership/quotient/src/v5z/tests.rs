@@ -250,7 +250,7 @@ fn proofs_are_pinned() {
         .map(|b| format!("{b:02x}"))
         .collect();
     // Pinned at v5g: its label (the name `membership-v5g`, the circuit's IV, the proof frame's resolved claim) and the
-    // PIOPs' chain fix every challenge and the masks' key; leanPCS's WHIR shape (`crates/upstream/README.md`) the
+    // PIOPs' chain fix every challenge and the masks' key; leanPCS's WHIR shape (`lean_pcs::config`) the
     // openings.
     assert_eq!(hex, "ccc8c440eff1ae1a1746ae87bb4611ba42518d851d8788a3a86b0b0b951f6e9a");
 }
@@ -814,7 +814,7 @@ fn completeness_on_membership() {
     assert_eq!(
         digest, "0e28158fca019b432435de6d3a24cf680668606c54422f662147291101690fba",
         "the proof (the pruned masks, docs/membership.md; v5g's label and chain, docs/frame.md; leanPCS's WHIR shape, \
-         crates/upstream/README.md)"
+         lean_pcs::config)"
     );
     assert_eq!(
         verify_openings(

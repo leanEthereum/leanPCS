@@ -347,6 +347,6 @@ nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s,
   (and first two) moved by any `τ`, its one relation; Lemmas 3′, 6′ at the coins of real proofs.
 - `evm` (`v5z_tests.rs`, `adversarial.rs`): the contract = the Rust verifier on every input byte flipped (bits 0 and
   7), the honest frame accepted with exactly its `limits.execution` and its statement proven by the three real
-  openings (`lean_pcs_verifier`); every statement, `msg`, key and transcript byte, the lengths, degenerate proofs
+  openings (`lean_pcs`); every statement, `msg`, key and transcript byte, the lengths, degenerate proofs
   rejected; random inputs; the gas walk; bytecode pins; a consumer (`a_consumer_recomputes_the_message`: the root
   from storage, `y` from calldata, `msg` by `KECCAKF1600`, the real frame's claim rebuilt); `gas_report` (ignored).

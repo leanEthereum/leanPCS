@@ -35,7 +35,7 @@
 //! `Q`, `R`, `P` with `--full`).
 //!
 //! An opening (`OPENING`: `NBYTES bytes`) is leanPCS's (leanVM `10a632c8`, `pcs_claim::lean_pcs`): its bytes, in
-//! hex, as `lean_pcs_verifier::verify` reads them (scalars from the front, Merkle openings from the back).
+//! hex, as `lean_pcs::verify` reads them (scalars from the front, Merkle openings from the back).
 //!
 //! Tokens are separated by spaces: a hash (the message, a leanPCS root) is its 40 bytes in hex, an element of `E`
 //! its three limbs `c0:c1:c2` in hex, a word of `K` 16 hex digits.

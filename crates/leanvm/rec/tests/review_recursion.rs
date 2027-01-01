@@ -13,13 +13,13 @@
 //!   verifier (one of each kind), a hash of a π1 claim that is not the circuit's, another public input, a
 //!   zero port's limbs forced to zero against their producers, a hole moved, a `one` slot's consumer cleared. In every
 //!   case π2's claim on `Q` is false on the committed table, its opening by the honest opener is rejected by
-//!   `lean_pcs_verifier`, and the statement the contract returns hashes exactly that false claim (so the block cannot
+//!   `lean_pcs`, and the statement the contract returns hashes exactly that false claim (so the block cannot
 //!   prove it).
 //!
 //! - `trace_to_contract_with_every_opening` (ignored, `LEANVM_TRACE=<trace>`): one run from the trace to the contract in
 //!   which each of the six declared claims has an opening the reference verifier accepts: π1-rec4's proof made from
 //!   the trace (Flock's copied-block skip on, the low-memory prover), its three openings verified
-//!   (`prover::prove::verify`: the Rust verifier's claims, `lean_pcs_verifier`), the claims they prove being exactly
+//!   (`prover::prove::verify`: the Rust verifier's claims, `lean_pcs`), the claims they prove being exactly
 //!   those whose hashes π2's circuit computes; π2's proof of that stream, its three openings verified; the contract
 //!   returning the statement of the six. The pipeline's test times this path but verifies neither π1's openings nor the
 //!   contract; `pi2_real.rs` takes π1's claims from a committed vector.

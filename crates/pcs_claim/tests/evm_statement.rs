@@ -142,7 +142,7 @@ fn every_count_of_claims() {
     let mut rng = StdRng::seed_from_u64(32);
     let tag = evm_link::wire::tag32(evm_link::wire::STATEMENT_TAG);
     let direct = |hashes: &[[u8; 40]]| {
-        lean_pcs_verifier::shake256_320(&[&tag[..], hashes.as_flattened(), &[hashes.len() as u8]].concat()).0
+        lean_pcs::shake256_320(&[&tag[..], hashes.as_flattened(), &[hashes.len() as u8]].concat()).0
     };
     for k in 1..=evm_link::wire::MAX_PCS_CLAIMS_PER_STATEMENT {
         let claims: Vec<PcsClaim> = (0..k).map(|j| claim(&mut rng, [1, 16, 7, 32][j % 4], j as u8)).collect();

@@ -279,7 +279,7 @@ impl Sponge {
 
     /// **SHAKE256** of `message` from a fresh sponge: its first `lanes` lanes after the last permutation
     /// (`5 ≤ lanes ≤ 17`), `64 · lanes` bits in byte order. At 5 lanes it is SHAKE256-320
-    /// (`lean_pcs_verifier::shake256_320`; the EIP draft's `h40(tag, x)` is it of `tag32 ‖ x`).
+    /// (`lean_pcs::shake256_320`; the EIP draft's `h40(tag, x)` is it of `tag32 ‖ x`).
     pub fn shake256_lanes(&mut self, b: &mut Builder, message: &[Bit], lanes: usize) -> Vec<Value> {
         self.lanes(b, message, lanes, SHAKE_PAD)
     }

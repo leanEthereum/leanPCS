@@ -1,7 +1,7 @@
 # The provers on phones
 
 Time to make what a benchmark needs on chain, on the phone: **its proof plus the aggregation of its leanPCS openings
-into one leanVM proof** (leanVM `6a633f64`'s aggregation, vendored in `crates/upstream`; `mobile/aggregate`, one
+into one leanVM proof** (leanVM's aggregation; `mobile/aggregate`, one
 node). AWS Device Farm; every proof byte-identical to x86's, every opening accepted and every statement equal to
 leanVM's. Medians of 2 rounds (the 4 GB phones: one; an iPhone round is the median of 3 warm proofs), the best build
 (SHA3 where the phone has it), 8 threads (the iPhones: 6). The Pixel 10 and the Pixel 8a measured on 2026-12-28, with
@@ -9,7 +9,9 @@ leanPCS's level 0 in the unique-decoding regime (the openings about 10% larger t
 the other phones on
 2026-12-24 and 25, with level 0 at the Johnson radius and before the SHAKE256 protocol (`h40` and the transcripts as
 SHAKE256): Device Farm no longer offers the Galaxys nor the Pixel 3a, and the iPhones' app is built on a macOS
-runner ([`mobile/ios`](../../mobile/ios/README.md)).
+runner ([`mobile/ios`](../../mobile/ios/README.md)). The aggregation in each figure below is that of the guest
+vendored then (leanVM `6a633f64`'s). The second table below has the three Pixels that ran leanVM's guest at the pin in
+`Cargo.toml`.
 
 | Benchmark | What it proves | In the transaction (calldata) | Gas (the proof frame's; without the 21,000 base and the per-frame costs) |
 |---|---|---|---|
@@ -20,7 +22,7 @@ runner ([`mobile/ios`](../../mobile/ios/README.md)).
 Fast-Prover/High-Gas is the block fold (`docs/recursion.md` §6: six claims, as Slow-Prover/Low-Gas).
 
 What the transaction carries is the proof frame: the claim, the 40-byte statement and the PIOP's transcript. The
-openings are not sent: the leanVM proof that aggregates them (318–333 KB) goes to the block.
+openings are not sent: the leanVM proof that aggregates them (340–355 KB) goes to the block.
 
 | Phone | Released | RAM | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas |
 |---|---|---|---|---|---|
@@ -50,6 +52,26 @@ unchanged, 15.5 s against 13.9 s), and the A15's Slow-Prover/Low-Gas took 88.8 s
 (2.05 GB at Fast-Prover/High-Gas's): Device Farm gives one phone of a model, not the same one, and a 4 GB phone's time
 follows what it has free. A Galaxy A14 5G is not in the table: both its runs stalled (Device Farm's 15-minute job limit
 ended each), at a load average of 28 with 1.4–1.5 GB available.
+
+With leanVM's guest at the pin in `Cargo.toml` (2027-01-01, the mean of 2 rounds, each the median of 3 warm proofs, 8
+threads):
+
+| Phone | Released | RAM | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas |
+|---|---|---|---|---|---|
+| Pixel 11 | 2026 | 12 GB | 6.7 s | 6.7 s | 5.1 s |
+| Pixel 8a | 2024 | 8 GB | 15.0 s | 17.0 s | 11.7 s |
+| Pixel 6 Pro | 2021 | 12 GB | 16.0 s | 17.0 s | 13.5 s |
+
+The Pixel 11 and the Pixel 6 Pro ran the fast provers, and the Pixel 8a ran the low-memory ones. The two rounds of
+the Pixel 8a differ by up to 40% for one build (membership 12.5 s and 17.5 s), so its row is not a comparison with the
+first table. In one job with both builds, the provers of the vendored build and of this build take the same time on
+each of these phones, and the aggregation by leanVM's guest is faster and has a lower peak.
+
+leanVM's own guest at the pinned revision aggregates membership's 3 openings (a proof of 342,048 B) in 0.94 s on a
+Pixel 11, 2.45 s on a Pixel 6 Pro and 2.1 to 3.1 s on a Pixel 8a (peak 1.85 GB, against 2.33 GB for the guest
+vendored then). The 6 openings of a recursion take 1.72 s on a Pixel 11 and 4.9 s on a Pixel 6 Pro (354,584 B and
+354,232 B, peak 3.49 GB against 4.44 GB). On an iPhone 14 in the `low` mode, with upstream `main` at `4747573c`, it
+takes 2.515 s for membership and 5.499 s and 5.159 s for the recursions (peak footprint 0.73 and 1.24 GiB).
 
 **What bounds the phones.** At 8 signatures π2 is most of the recursion's time (its circuit is `2^24` positions in
 D8t, `2^23` in S32, whatever π1's size): `Q`'s commitment and opening lead, then `q` on the extension coset. The
@@ -102,7 +124,7 @@ them in one leanVM node. On a phone: `BENCH=aggregate NDK=... sh mobile/android/
 --threads 8 --repeat 1 membership.pcs` (likewise `a.pcs`, `b.pcs`; `--memory low` on 4 GB phones); on the iPhone,
 `testAggregation` ([`mobile/ios`](../../mobile/ios/README.md)) with the files in `mobile/ios/pcs/`.
 
-The figures above are warm proofs, with π2's per-circuit setup and the aggregation guest's compilation apart. A
+The figures above are warm proofs, with π2's per-circuit setup and the aggregation's setup apart. A
 process that proves once pays both (each mostly one thread's work); `mobile/e2e` runs the pipeline and the
 aggregation in one process and overlaps them ([`../prover.md`](../prover.md)): `BENCH=e2e NDK=... sh
 mobile/android/build.sh`, then `LEANVM_TRACE=. ./e2e_base --once` (`--memory low` on 4 GB phones). Not yet run on a

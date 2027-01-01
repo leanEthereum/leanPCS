@@ -9,7 +9,7 @@
 //!   with the Rust verifier;
 //! - `real_end_to_end` (`PI2_VECTOR=keccak128_rec4|keccak8_rec4|keccak_rec4`, default `keccak128_rec4`): π2's prover
 //!   on the real witness, its openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by
-//!   the reference verifier `lean_pcs_verifier`, what the block's openings prove), and the contract returning the
+//!   the reference verifier `lean_pcs`, what the block's openings prove), and the contract returning the
 //!   statement (the EIP draft's `pcs_statement`) of exactly its claims: π1's three (the vector's, which π1's
 //!   openings prove) and π2's three; the statement is not that of any other list of claims, and flipped calldata bytes
 //!   give no such statement (`statement_and_calldata_attacks`). Its gas is the frame transaction's (EIP-8141,
@@ -390,7 +390,7 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
     statement_and_calldata_attacks(&inst, &recorded, &data, &block);
     // The proof frame `claim || statement || transcript`: `LEANPCS_VERIFIER` (the mock machine's) accepts it with exactly
     // the gas its PIOP takes, not one less; its dependency is the statement, which the block proves by the six claims'
-    // openings (π2's three verified here by `lean_pcs_verifier`; π1's the vector's, which π1's openings prove).
+    // openings (π2's three verified here by `lean_pcs`; π1's the vector's, which π1's openings prove).
     let framed = contract::frame(&data, &statement);
     assert_eq!(evm_link::frame::statement(&framed), Some(statement));
     let (accepted, execution) = contract::frame_execution(&inst, &recorded, &framed);

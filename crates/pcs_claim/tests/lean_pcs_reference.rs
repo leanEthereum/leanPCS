@@ -3,10 +3,10 @@
 // equality with leanPCS's own prover on stacks of every kind and at π1's and π2's sizes and paths, and the verifier's
 // robustness; π1's sizes and lane counts are those `review_layouts.rs` listed.
 //! This crate's leanPCS (`pcs_claim::lean_pcs`) against leanVM `10a632c8`'s: the prover's shape is
-//! `lean_pcs_verifier::config`'s at every `n` it commits; on stacks of many patterns (whole, partial, with interior
+//! `lean_pcs::config`'s at every `n` it commits; on stacks of many patterns (whole, partial, with interior
 //! and trailing zero lanes, sparse lanes that the encode keeps compact, one nonzero word) and at points of several
 //! kinds (random, boolean, in `K^n`, zero), every way this crate proves a claim (alone, from a kept
-//! codeword or encoded again, owned, batched, through a scratch buffer or fresh words) gives `lean_pcs_prover`'s
+//! codeword or encoded again, owned, batched, through a scratch buffer or fresh words) gives `lean_pcs`'s
 //! bytes, and its verifier accepts; so does a commitment from a first lane (`Options::first_lane`), against the table
 //! with its zeros written out; adversarial bytes are rejected without a panic.
 //!
@@ -36,11 +36,11 @@ fn whole(words: &[F64], n: usize) -> Vec<F64> {
     w
 }
 
-/// leanPCS's own prover on the same words and point: its claim and its proof.
-fn reference_proof(words: &[F64], n: usize, point: &[F192]) -> (lean_pcs_verifier::PcsClaim, Vec<u8>) {
-    let committed = lean_pcs_prover::commit(whole(words, n));
+/// leanPCS's dense prover, without options, on the same words and point: its claim and its proof.
+fn reference_proof(words: &[F64], n: usize, point: &[F192]) -> (lean_pcs::LeanPcsClaim, Vec<u8>) {
+    let committed = lean_pcs::commit(whole(words, n).iter().map(|w| w.0).collect());
     let point: Vec<E> = point.iter().map(|&x| E::from(x)).collect();
-    lean_pcs_prover::open(committed, &point)
+    lean_pcs::open(committed, &point)
 }
 
 fn env_list(name: &str, default: &[usize]) -> Vec<usize> {
@@ -184,10 +184,10 @@ fn check_one(n: usize, pattern: usize, seed: u64, heavy: bool) {
 fn the_config_is_lean_pcs_table() {
     assert_eq!((MIN_VARIABLES, MAX_VARIABLES), (16, 32));
     for n in MIN_VARIABLES..=MAX_VARIABLES {
-        assert_eq!(config(n).folds, lean_pcs_verifier::config(n, LOG_INV_RATE).expect("a table").folds);
+        assert_eq!(config(n).folds, lean_pcs::config(n).expect("a table").folds);
     }
-    assert!(lean_pcs_verifier::config(MIN_VARIABLES - 1, LOG_INV_RATE).is_none());
-    assert!(lean_pcs_verifier::config(MAX_VARIABLES + 1, LOG_INV_RATE).is_none());
+    assert!(lean_pcs::config(MIN_VARIABLES - 1).is_none());
+    assert!(lean_pcs::config(MAX_VARIABLES + 1).is_none());
 }
 
 /// Every pattern at `2^16` and `2^17` words.
