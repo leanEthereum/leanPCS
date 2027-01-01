@@ -119,10 +119,69 @@ theorem getD_ofFn_lt {α : Type} {n : ℕ} (f : Fin n → α) (d : α) {i : ℕ}
     (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
   simp [Array.getD_eq_getD_getElem?, h]
 
--- From the scratch theorem K4.trace_getD (SPARE-LEAN/Spare.lean), with the nested words of Prover.trace.
-set_option warningAsError false in
+private def cachedBit (packs : Packs) (inputs : ℕ → KeccakState) (x p q : ℕ) : K :=
+  let calls := Array.ofFn (n := packs.tableCalls) fun c ↦ Prover.rounds (inputs c.val)
+  let j := q / 64 % 8 + 8 * (q / 64 / 8 / 5)
+  if j < 24 then
+    embed fun i ↦ (LeanVM.Semantics.Keccak.lane ((calls.getD (16 * p + i) default).1.getD j default)
+      (x + 5 * (q / 64 / 8 % 5))).toNat.testBit (q % 64)
+  else 0
+
+private theorem cachedBit_eq (packs : Packs) (inputs : ℕ → KeccakState) {x p : ℕ} (hx : x < 5)
+    (hp : p < tablePacks packs) (q : ℕ) :
+    cachedBit packs inputs x p q =
+      let j := q / 64 % 8 + 8 * (q / 64 / 8 / 5)
+      if j < 24 then honestB (states inputs p) j (x + 5 * (q / 64 / 8 % 5)) (q % 64) else 0 := by
+  simp only [cachedBit, honestB, wordOf]
+  split_ifs with hj
+  · refine embed_congr fun i hi ↦ ?_
+    have hc : 16 * p + i < packs.tableCalls := by rw [tableCalls_eq, pack]; omega
+    rw [getD_ofFn_lt _ _ hc, rounds_bits _ hj (by omega) (Nat.mod_lt _ (by decide))]
+    rfl
+  · rfl
+
 theorem trace_getD (packs : Packs) (inputs : ℕ → KeccakState) (i : ℕ) :
-    (Prover.trace packs inputs).getD i 0 = honestTrace packs inputs i := by sorry  -- STUBBED_PROOF
+    (Prover.trace packs inputs).getD i 0 = honestTrace packs inputs i := by
+  unfold Prover.trace honestTrace
+  rw [getD_ofFn]
+  by_cases hi : i < packs.bWords + 64 * packs.calls
+  · simp only [hi, ↓reduceDIte, ↓reduceIte]
+    cases hf : packs.tables.find? (fun t ↦ t.start ≤ i ∧ i < t.start + 5 * 2 ^ t.rowVars) with
+    | none =>
+      simp only [laneAt]
+      by_cases hc : (i - packs.bWords) % packs.calls < packs.tableCalls
+      · simp only [hc, ↓reduceIte]
+        rw [getD_ofFn_lt _ _ hc, rounds_snd]
+      · simp only [hc, ↓reduceIte]
+    | some t =>
+      have h := List.find?_some hf
+      simp only [decide_eq_true_eq] at h
+      have ht := List.mem_of_find?_eq_some hf
+      let x := (i - t.start) / 2 ^ t.rowVars
+      let w := (i - t.start) % 2 ^ t.rowVars
+      let p := w % 2 ^ t.pageLog + w / 2 ^ (t.pageLog + 13) * 2 ^ t.pageLog
+      let q := w / 2 ^ t.pageLog % 2 ^ 13
+      have hx : x < 5 := (Nat.div_lt_iff_lt_mul (by positivity)).mpr (by omega)
+      have hp : p < t.count := word_pack_lt t (pageLog_le packs t ht) (w := w) (Nat.mod_lt _ (by positivity))
+      have hend := first_add_capacity_le packs ht
+      unfold Table.capacity at hend
+      change (if q < 7680 ∨ t.nestedPacks = 0 then cachedBit packs inputs x (t.first + p) q
+        else cachedBit packs inputs x (t.first + t.count + p % t.nestedPacks) (p / t.nestedPacks * 512 + q % 512)) =
+        wordAt inputs t x w
+      unfold q
+      by_cases hq : w / 2 ^ t.pageLog % 2 ^ 13 < 7680 ∨ t.nestedPacks = 0
+      · simp only [wordAt, writeB, decodeWord, hq, ↓reduceIte]
+        exact cachedBit_eq packs inputs (p := t.first + p) hx (by omega) q
+      · have he := Nat.mod_lt p (show 0 < t.nestedPacks by omega)
+        simp only [wordAt, writeB, decodeWord, hq, ↓reduceIte]
+        exact cachedBit_eq packs inputs (p := t.first + t.count + p % t.nestedPacks) hx (by omega)
+          (p / t.nestedPacks * 512 + q % 512)
+  · simp only [hi, ↓reduceDIte, find?_column_none packs (i := i) (by omega), ↓reduceIte]
+
+theorem trace_transition (s : Packs) (hv : s.overflow → 3 ≤ s.log) (inputs : ℕ → KeccakState) (u v : E) :
+    Pi1.Statement.transition s (fun i ↦ (Prover.trace s inputs).getD i 0) u v = 0 := by
+  rw [show (fun i ↦ (Prover.trace s inputs).getD i 0) = honestTrace s inputs from funext (trace_getD s inputs),
+    ← eval_polyV, polyV_honest s inputs hv, Polynomial.eval_zero]
 
 end Pi1.Proof.Honest
 

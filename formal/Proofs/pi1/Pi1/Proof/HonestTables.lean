@@ -52,6 +52,52 @@ theorem raw_lt_start (c : Circuit) {l i : ℕ} (hl : l < 50) (hi : i < (packsOf 
   rw [c1Start_eq]
   omega
 
+section Views
+
+open Spec.Pi1.Keccak
+variable {s : Packs}
+
+/-- The list searched by the residual is independent of all witness values. -/
+abbrev PageRead := Table × (Trace → Trace)
+
+def pages (s : Packs) : List PageRead :=
+  s.tables.flatMap fun t ↦ if 0 < t.nestedPacks then [(t, id), (t.nestedTable, t.pull)] else [(t, id)]
+
+theorem views_map (s : Packs) (c : Trace) :
+    s.views c = (pages s).map fun a ↦ (a.1, a.2 c) := by
+  unfold Packs.views pages
+  rw [List.map_flatMap]
+  apply List.flatMap_congr
+  intro t _
+  unfold Table.views
+  split <;> rfl
+
+theorem page_congr {c c' : Trace} (h : ∀ i < s.bWords + 64 * s.calls, c i = c' i)
+    {a : PageRead} (ha : a ∈ pages s) {p j l z : ℕ} (hp : p < a.1.count)
+    (hj : j < 24) (hl : l < 25) (hz : z < 64) :
+    Pi1.Statement.packWord a.1 (a.2 c) p j l z = Pi1.Statement.packWord a.1 (a.2 c') p j l z := by
+  obtain ⟨t, ht, hm⟩ := List.mem_flatMap.mp ha
+  have hx : l % 5 < 5 := Nat.mod_lt _ (by decide)
+  have hy : l / 5 < 5 := by omega
+  have hbase (hpb : p < t.count) :
+      Pi1.Statement.packWord t c p j l z = Pi1.Statement.packWord t c' p j l z := by
+    have hr := row_lt t (pageLog_le s t ht) hpb hj hy hz
+    have hlt := before_raw ht hx (w := t.row p j (l / 5) z) hr
+    exact h _ (lt_of_lt_of_le hlt (Nat.le_add_right _ _))
+  split at hm
+  · rename_i hs
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+    rcases hm with rfl | rfl
+    · exact hbase hp
+    · have he : p < t.nestedPacks := (virtual_count hs) ▸ (show p < t.nestedTable.count from hp)
+      change Pi1.Statement.packWord t.nestedTable (t.pull c) p j l z =
+        Pi1.Statement.packWord t.nestedTable (t.pull c') p j l z
+      rw [pull_packWord c he hj hl hz, pull_packWord c' he hj hl hz]
+      have hw := (nested_bounds (nested_page ht hs) he (lt_trans (used_row hj hy hz) (by decide))).2
+      exact h _ (lt_of_lt_of_le (before_raw ht hx hw) (Nat.le_add_right _ _))
+  · obtain rfl := List.mem_singleton.mp hm
+    exact hbase hp
+
 /-- **A residual reads the trace below the end of the raw lanes** only. -/
 theorem res_congr (packs : Keccak.Packs) {c1 c1' : Trace} (h : ∀ y < packs.bWords + 64 * packs.calls, c1 y = c1' y)
     {p j l z : ℕ} (hp : p < packs.count) (hj : j < 25) (hl : l < 25) (hz : z < 64) :
@@ -70,24 +116,36 @@ theorem res_congr (packs : Keccak.Packs) {c1 c1' : Trace} (h : ∀ y < packs.bWo
   have hout (i : ℕ) (hi : i < 16) : output packs c1 (16 * p + i) = output packs c1' (16 * p + i) := by
     simp only [output]
     exact congrArg Vector.ofFn (funext fun l ↦ by rw [hraw i hi (25 + l) (by omega)])
-  rw [res, res, residualAt, residualAt]
-  cases hf : packs.tables.find? (fun t ↦ t.first ≤ p ∧ p < t.first + t.count) with
-  | some t =>
-    have hsome := List.find?_some hf
-    simp only [decide_eq_true_eq] at hsome
-    have ht := List.mem_of_find?_eq_some hf
-    refine residual_congr hin hout (fun j hj l hl z hz ↦ ?_) hj hl hz
-    have hrow := row_lt t (pageLog_le packs t ht) (show p - t.first < t.count by omega) hj (show l / 5 < 5 by omega) hz
-    have h1 : l % 5 * 2 ^ t.rowVars ≤ 4 * 2 ^ t.rowVars := Nat.mul_le_mul_right _ (by omega)
-    have h2 := start_add_le_bWords packs ht
-    exact h _ (by omega)
+  simp only [res, residualAt, views_map, List.find?_map, Function.comp_def, holds]
+  cases hf : (pages packs).find? (fun a ↦ decide (a.1.first ≤ p ∧ p < a.1.first + a.1.count)) with
+  | some a =>
+    have hs := List.find?_some hf
+    simp only [decide_eq_true_eq] at hs
+    have hq : p - a.1.first < a.1.count := by omega
+    exact residual_congr hin hout
+      (fun _ h1 _ h2 _ h3 ↦ page_congr h (List.mem_of_find?_eq_some hf) hq h1 h2 h3) hj hl hz
   | none =>
-    dsimp only
-    simp only [rawResidual]
+    simp only [Option.map_none, rawResidual]
     split_ifs
     · exact thetaWord_congr (fun l _ z _ ↦ laneWord_congr hin l z) hl hz
     · exact laneWord_congr hout l z
     · rfl
+
+namespace Witness
+
+open Finset
+
+theorem transition_honest (hv : s.overflow → 3 ≤ s.log) (inputs : ℕ → KeccakState) {c : Trace}
+    (h : ∀ i < s.bWords + 64 * s.calls, c i = honestTrace s inputs i) (u v : E) :
+    transition s c u v = 0 := by
+  refine sum_eq_zero fun p hp ↦ sum_eq_zero fun j hj ↦ sum_eq_zero fun l hl ↦ sum_eq_zero fun z hz ↦ ?_
+  simp only [mem_range] at hp hj hl hz
+  have hr := (res_congr s h hp hj hl hz).trans (res_honest s inputs hv hp hj hl hz)
+  rw [show residualAt s c p j l z = 0 from hr, ofK_zero, mul_zero]
+
+end Witness
+
+end Views
 
 variable {c : Circuit} {bytecode : List UInt64} {shape root : Spec.Bytes} {s : Setup} {w : Array UInt64}
   (hs : s = setupOf c bytecode shape root)
@@ -341,12 +399,8 @@ theorem traceOf_eq {y : ℕ} (hy : y < c1Start c) :
 theorem transition_honest (u v : E) : transition s.layout.packs (traceOf s (c1Words s c w)) u v = 0 := by
   have hpacks : s.layout.packs = packsOf c := by rw [hs, setupOf_layout, layoutOf_packs]
   rw [hpacks]
-  refine Finset.sum_eq_zero fun p hp ↦ Finset.sum_eq_zero fun j hj ↦ Finset.sum_eq_zero fun l hl ↦
-    Finset.sum_eq_zero fun z hz ↦ ?_
-  rw [Finset.mem_range] at hp hj hl hz
-  change wt u v p j l z * ofK (res (packsOf c) (traceOf s (c1Words s c w)) p j l z) = 0
-  rw [res_congr (packsOf c) (fun y hy ↦ traceOf_eq hs (by rwa [c1Start_eq])) hp hj hl hz,
-    res_honest (packsOf c) (inputsOf c w) (three_le_log_forCalls _) hp hj hl hz, LeanVM.Parameters.ofK_zero, mul_zero]
+  exact Witness.transition_honest (s := packsOf c) (three_le_log_forCalls _) (inputsOf c w)
+    (fun y hy ↦ traceOf_eq hs (by rwa [c1Start_eq])) u v
 
 omit hs in
 /-- **The honest tables hold π1's relations.** -/

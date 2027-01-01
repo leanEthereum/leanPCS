@@ -375,7 +375,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-open Spec.Pi1 (Channel zero one square squareN pow powers sumList sumMap eqKernel dot)
+open Spec.Scalar (Channel zero one square squareN pow powers sumList sumMap eqKernel dot)
 open Spec.Pi1.Keccak (Packs Table mu63 dualDecode unit embed)
 
 variable {S : Type} {M : Type → Type} [Monad M] [Channel S M] [Inhabited S]

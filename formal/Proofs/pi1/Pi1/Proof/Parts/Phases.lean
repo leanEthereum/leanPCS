@@ -29,6 +29,67 @@ equations that read it, in the Frobenius form.
 
 namespace Pi1.Statement
 
+open Spec.Pi1.Keccak
+
+/-- A logical page paired with the trace that supplies its five columns. -/
+abbrev View := Table × Trace
+
+end Pi1.Statement
+
+namespace Spec.Pi1.Keccak
+
+open Pi1.Statement
+
+def Table.column (t : Table) (x : ℕ) : ℕ := t.start + x * 2 ^ t.rowVars
+
+def Table.placed (t : Table) (p j y z : ℕ) : ℕ :=
+  t.address p (z + 64 * plane j y)
+
+/-- Read a nested page through its physical column addresses. -/
+def Table.pull (t : Table) (c : Trace) : Trace := fun i ↦
+  let n := 2 ^ t.nestedTable.rowVars
+  let x := (i - t.start) / n
+  let row := (i - t.start) % n
+  c (t.column x + t.nestedWord (row % t.nestedPacks) (row / t.nestedPacks))
+
+def Table.views (t : Table) (c : Trace) : List View :=
+  if 0 < t.nestedPacks then [(t, c), (t.nestedTable, t.pull c)] else [(t, c)]
+
+def Packs.views (s : Packs) (c : Trace) : List View := s.tables.flatMap (·.views c)
+
+end Spec.Pi1.Keccak
+
+namespace Pi1.Proof
+
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Parameters Spec.Pi1.Keccak Pi1.Statement Finset
+
+variable (packs : Packs) (t : Table) (c1 : Trace)
+
+/-- The inputs of the sixteen calls of pack `p`. -/
+def packInputs (p i : ℕ) : KeccakState := input packs c1 (16 * p + i)
+
+/-- The outputs of the sixteen calls of pack `p`. -/
+def packOutputs (p i : ℕ) : KeccakState := output packs c1 (16 * p + i)
+
+/-- `Σ_(row<n) T(row) w(row)`, a weight `w` read against a table `T`. -/
+def pair (n : ℕ) (T w : ℕ → E) : E := ∑ row ∈ range n, T row * w row
+
+/-- The word of column `σ` of table `t` at `row`. -/
+def slotWord (σ row : ℕ) : E := ofK (c1 (t.start + σ * 2 ^ t.rowVars + row))
+
+/-- The raw lanes' word at `row`. -/
+def rawWord (row : ℕ) : E := ofK (c1 (packs.bWords + row))
+
+/-- The unit factors of twist `k`. -/
+def unitFactors (k : ℕ) : List E := (List.range 64).map fun i ↦ if i = k then 1 else 0
+
+end Pi1.Proof
+
+namespace Pi1.Statement
+
+open Pi1.Proof
+
 open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Finset
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
@@ -38,9 +99,9 @@ variable (packs : Packs)
 
 /-! ## The weighted sum -/
 
-/-- Round `j`'s word of lane `l`, bit `z`, of pack `p` of table `t` is its `B(l mod 5)` at row `(p, j, ⌊l / 5⌋, z)`. -/
+/-- Read the round word from the trace of this view. Only the round words use the pullback. -/
 def packWord (t : Table) (c1 : Trace) (p j l z : ℕ) : K :=
-  c1 (t.start + l % 5 * 2 ^ t.rowVars + t.row p j (l / 5) z)
+  c1 (t.column (l % 5) + t.row p j (l / 5) z)
 
 /-- **The weight of equation `(j, l, z)` of pack `p`** is `u^p v^(l + 25 z + 1600 j)`. -/
 def wt (u v : E) (p j l z : ℕ) : E := u ^ p * v ^ (l + 25 * z + 1600 * j)
@@ -50,18 +111,20 @@ and its output at `j = 24`. -/
 def rawResidual (inputs outputs : ℕ → KeccakState) (j l z : ℕ) : K :=
   if j = 0 then thetaWord (laneWord inputs) l z else if j = 24 then laneWord outputs l z else 0
 
-/-- The residual of equation `(j, l, z)` of pack `p`, on the words of its table, or `rawResidual` past the tables. -/
-def residualAt (c1 : Trace) (p j l z : ℕ) : K :=
-  let inputs (i : ℕ) := input packs c1 (16 * p + i)
-  let outputs (i : ℕ) := output packs c1 (16 * p + i)
-  match packs.tables.find? fun t ↦ t.first ≤ p ∧ p < t.first + t.count with
-  | some t => residual inputs outputs (packWord t c1 (p - t.first)) j l z
+def holds (p : ℕ) (a : View) : Bool := decide (a.1.first ≤ p ∧ p < a.1.first + a.1.count)
+
+/-- Read the raw lanes from the trace and the round words from the view containing pack `p`. -/
+def residualAt (s : Packs) (c : Trace) (p j l z : ℕ) : K :=
+  let inputs := packInputs s c p
+  let outputs := packOutputs s c p
+  match (s.views c).find? (holds p) with
+  | some (a, b) => residual inputs outputs (packWord a b (p - a.first)) j l z
   | none => rawResidual inputs outputs j l z
 
-/-- **The weighted sum of the residuals** of every pack. -/
-def transition (c1 : Trace) (u v : E) : E :=
-  ∑ p ∈ range packs.count, ∑ j ∈ range 25, ∑ l ∈ range 25, ∑ z ∈ range 64,
-    wt u v p j l z * ofK (residualAt packs c1 p j l z)
+/-- The weighted sum of all residuals, including the raw lanes past the tables. -/
+def transition (s : Packs) (c : Trace) (u v : E) : E :=
+  ∑ p ∈ range s.count, ∑ j ∈ range 25, ∑ l ∈ range 25, ∑ z ∈ range 64,
+    wt u v p j l z * ofK (residualAt s c p j l z)
 
 /-- 1. **The packed equations are sixteen Keccak-f[1600]**, whatever the words `B`. -/
 def PackedSound : Prop :=
@@ -94,7 +157,7 @@ def rawBitWeight (u v : E) (p l z : ℕ) : E :=
 
 /-- **The linear weight** of table `t`'s `B(x)` at `row`. Equation `j` of its pack `p` (the pack `first + p`) reads
 `B_j` through `ρπ`, and `A_j` reads `B_j[x]` and `B_j[x − 2]`. -/
-def linearWeight (t : Table) (u v : E) (x row : ℕ) : E :=
+def ownLinearWeight (t : Table) (u v : E) (x row : ℕ) : E :=
   ∑ p ∈ range t.count, ∑ j ∈ range 24,
     ((∑ l ∈ range 25, ∑ z ∈ range 64,
         if keccakPi l % 5 = x ∧ t.row p j (keccakPi l / 5) ((z + keccakRho.getD l 0) % 64) = row then
@@ -106,10 +169,22 @@ def linearWeight (t : Table) (u v : E) (x row : ℕ) : E :=
 
 /-- **The product weight** of table `t`'s `B(x + 1) B(x + 2)` at `row` after the folds' factors `f` is
 `Σ_k f_k m_k φ^k(H_j)`. -/
-def productWeight (t : Table) (u v : E) (f : List E) (x row : ℕ) : E :=
+def ownProductWeight (t : Table) (u v : E) (f : List E) (x row : ℕ) : E :=
   ∑ k ∈ range f.length, f.getD k 0 * ofK (dualDecode k) *
     ∑ p ∈ range t.count, ∑ j ∈ range 24, ∑ y ∈ range 5, ∑ z ∈ range 64,
       if t.row p j y z = row then phi (chiWeight u v (t.first + p) j (x + 5 * y) z) k else 0
+
+/-- Place the nested page's weights at their physical addresses. -/
+def scatter (t : Table) (w : ℕ → E) (row : ℕ) : E :=
+  ∑ i ∈ range (2 ^ t.nestedTable.rowVars),
+    if t.nestedWord (i % t.nestedPacks) (i / t.nestedPacks) = row then w i else 0
+
+def dense (t : Table) (w : Table → ℕ → E) : ℕ → E :=
+  if 0 < t.nestedPacks then fun row ↦ w t row + scatter t (w t.nestedTable) row else w t
+
+def linearWeight (t : Table) (u v : E) (x : ℕ) := dense t fun a ↦ ownLinearWeight a u v x
+def productWeight (t : Table) (u v : E) (f : List E) (x : ℕ) :=
+  dense t fun a ↦ ownProductWeight a u v f x
 
 /-- **The raw weight** at `row` of the raw lanes after the folds' factors `f`. Lane `l` of call `16 p + i` gets
 `Σ_k f_k φ^k(e_i) Σ_z μ_z φ^k(w_z)`, `w_z` the weight of its bit `z`. -/
@@ -120,18 +195,34 @@ def rawWeight (u v : E) (f : List E) (row : ℕ) : E :=
         ofK (K.powTwoPow (unit i) k) * ∑ z ∈ range 64, ofK (mu z) * phi (rawBitWeight u v p l z) k
       else 0
 
-/-- **The rows' sum** after the folds' factors `f`: each row's words of each table with their dense weights, and the
-raw lanes with theirs. -/
-def rowSum (u v : E) (f : List E) (c1 : Trace) : E :=
-  (packs.tables.map fun t ↦ ∑ row ∈ range (2 ^ t.rowVars),
-    let w (σ : ℕ) : E := ofK (c1 (t.start + σ * 2 ^ t.rowVars + row))
-    f.getD 0 0 * (∑ x ∈ range 5, linearWeight t u v x row * w x) +
-      ∑ x ∈ range 5, productWeight t u v f x row * w ((x + 1) % 5) * w ((x + 2) % 5)).sum +
-    ∑ row ∈ range (64 * packs.calls), rawWeight packs u v f row * ofK (c1 (packs.bWords + row))
+end Pi1.Statement
 
-/-- **The bundle**, whose twist `k` is the rows' sum at the unit factors `k`. -/
-def bundle (c1 : Trace) (u v : E) (k : ℕ) : E :=
-  rowSum packs u v ((List.range 64).map fun i ↦ if i = k then 1 else 0) c1
+namespace Pi1.Proof
+
+open LeanVM.Parameters Spec.Pi1.Keccak Pi1.Statement Finset
+
+/-- Row sum of a physical table, with the two ends of each product at the same address. -/
+def tableSum (t : Table) (c : Trace) (u v : E) (f : List E) : E :=
+  f.getD 0 0 * ∑ x ∈ range 5, pair (2 ^ t.rowVars) (slotWord t c x) (linearWeight t u v x) +
+    ∑ x ∈ range 5, pair (2 ^ t.rowVars)
+      (fun i ↦ slotWord t c ((x + 1) % 5) i * slotWord t c ((x + 2) % 5) i)
+      (productWeight t u v f x)
+
+end Pi1.Proof
+
+namespace Pi1.Statement
+
+open LeanVM.Parameters Spec.Pi1.Keccak Pi1.Proof Finset
+
+variable (packs : Packs)
+
+/-- The physical table pairings and the raw lanes' pairing after the folds. -/
+def rowSum (s : Packs) (u v : E) (f : List E) (c : Trace) : E :=
+  (s.tables.map fun t ↦ tableSum t c u v f).sum +
+    pair (64 * s.calls) (rawWord s c) (rawWeight s u v f)
+
+/-- Twist `k` is the rows' sum at the unit factors for `k`. -/
+def bundle (s : Packs) (c : Trace) (u v : E) (k : ℕ) := rowSum s u v (unitFactors k) c
 
 /-- **The χ claim's value** on a bundle of `n` twists is `Σ_(k<n) ψ^k(t_k)`. -/
 def claimOf (n : ℕ) (t : ℕ → E) : E := ∑ k ∈ range n, psi (t k) k

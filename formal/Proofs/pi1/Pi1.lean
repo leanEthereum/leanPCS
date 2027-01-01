@@ -38,6 +38,7 @@ public import Pi1.Proof.HonestEnd
 public import Pi1.Proof.HonestForward
 public import Pi1.Proof.HonestSpecTables
 public import Pi1.Proof.HonestSpecWeights
+public import Pi1.Proof.Transfers
 public import Pi1.Proof.HonestSpec
 public import Pi1.Statement.Protocol
 public import Pi1.Proof.Protocol

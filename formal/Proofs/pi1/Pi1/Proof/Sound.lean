@@ -230,7 +230,7 @@ theorem rawWeight_eq_zero {row : ℕ} (h : 2 ^ (R.packs.callVars + 6) ≤ row) :
 theorem claim_start (hR : R.Fits) : R.claim 0 [] [] = rowSum R.packs R.u R.v R.f R.trace + R.extra.T [] := by
   obtain ⟨-, -, hc⟩ := bWords_fits hR.packs
   simp only [claim, show 0 < cut R.packs by omega, ↓reduceIte]
-  rw [rowSum_eq]
+  rw [rowSum]
   refine congrArg (· + R.extra.T []) (congrArg₂ (· + ·) (congrArg List.sum (List.map_congr_left fun t _ ↦ ?_)) ?_)
   · simp only [show 0 < t.rowVars by simp [Table.rowVars], ↓reduceIte]
     exact R.table_nil t

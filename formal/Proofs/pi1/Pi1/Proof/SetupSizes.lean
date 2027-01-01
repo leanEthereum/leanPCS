@@ -183,6 +183,7 @@ theorem log_le : (packsOf c).log ≤ 12 := by
   have hpacks : (c.permutations.size + Keccak.pack - 1) / Keccak.pack ≤ 2 ^ 12 := by
     simp only [Keccak.pack]
     omega
+  rw [packsOf, forCalls_log_eq]
   exact max_le (bits_le hpacks) (by norm_num)
 
 theorem gateVars_le : gateVarsOf c ≤ 26 := by

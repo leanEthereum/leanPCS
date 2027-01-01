@@ -88,60 +88,143 @@ theorem residual_congr {ins ins' outs outs' : ℕ → KeccakState} {B B' : ℕ �
 
 variable (packs : Packs) (inputs : ℕ → KeccakState)
 
-/-- The honest word of `B(x)` of table `t` at its word `w` decodes the pack, the round, the plane row and the bit. -/
-def wordAt (t : Table) (x w : ℕ) : K :=
-  let p := t.first + w % 2 ^ t.pageLog + w / 2 ^ (t.pageLog + 13) * 2 ^ t.pageLog
-  let q := w / 2 ^ t.pageLog % 2 ^ 13
-  let j := q / 64 % 8 + 8 * (q / 64 / 8 / 5)
-  if j < 24 then honestB (fun k ↦ inputs (16 * p + k)) j (x + 5 * (q / 64 / 8 % 5)) (q % 64) else 0
+variable {s : Packs} {t : Table}
 
-/-- The honest raw word at `row` is lane `l` of call `c`, its input for `l < 25`, its output else, and zero for a call
-past the tables. -/
-def laneAt (row : ℕ) : K :=
-  let (l, c) := (row / packs.calls, row % packs.calls)
-  if c < packs.tableCalls then
-    K.ofLane (if l < 25 then LeanVM.Semantics.Keccak.lane (inputs c) l else LeanVM.Semantics.Keccak.lane (keccakF1600
-                                                                                                           (inputs c))
-                                                                                                               (l - 25))
+/-- Decode a physical column offset into a global pack and a logical row. -/
+def decodeWord (t : Table) (w : ℕ) : ℕ × ℕ :=
+  let p := w % 2 ^ t.pageLog + w / 2 ^ (t.pageLog + 13) * 2 ^ t.pageLog
+  let q := w / 2 ^ t.pageLog % 2 ^ 13
+  if q < 7680 ∨ t.nestedPacks = 0 then (t.first + p, q)
+  else (t.first + t.count + p % t.nestedPacks, p / t.nestedPacks * 512 + q % 512)
+
+theorem decode_word {q : ℕ} (p : ℕ) (hq : q < 8192) :
+    decodeWord t (t.word p q) =
+      if q < 7680 ∨ t.nestedPacks = 0 then (t.first + p, q)
+      else (t.first + t.count + p % t.nestedPacks, p / t.nestedPacks * 512 + q % 512) := by
+  have hlt : q < 2 ^ 13 := hq
+  have hp : t.word p q % 2 ^ t.pageLog + t.word p q / 2 ^ (t.pageLog + 13) * 2 ^ t.pageLog = p := by
+    rw [word_mod, pow_add, ← Nat.div_div_eq_div_mul, word_div, Nat.add_mul_div_left _ _ (by positivity),
+      Nat.div_eq_of_lt hlt, zero_add, Nat.mod_add_div']
+  have hr : t.word p q / 2 ^ t.pageLog % 2 ^ 13 = q := by
+    rw [word_div, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hlt]
+  simp only [decodeWord, hp, hr]
+
+theorem decode_ordinary (t : Table) (p : ℕ) {q : ℕ} (hq : q < 7680) :
+    decodeWord t (t.word p q) = (t.first + p, q) := by
+  rw [decode_word (q := q) p (by omega), ite_eq_left (Or.inl hq)]
+
+theorem decode_nested {e q : ℕ} (he : e < t.nestedPacks) :
+    decodeWord t (t.nestedWord e q) = (t.first + t.count + e, q) := by
+  rw [Table.nestedWord, decode_word (q := 7680 + q % 512) _ (by omega), ite_eq_right (by omega), mul_comm (q / 512),
+    (split_address he (q / 512)).1, (split_address he (q / 512)).2]
+  congr 1
+  omega
+
+theorem address_lt (ht : t ∈ s.tables) {p q : ℕ} (hp : p < t.capacity) (hq : q < 7680) :
+    t.address p q < 2 ^ t.rowVars := by
+  let j := q / 64 % 8 + 8 * (q / 64 / 8 / 5)
+  let y := q / 64 / 8 % 5
+  have hj : j < 24 := by unfold j; omega
+  have hy : y < 5 := Nat.mod_lt _ (by decide)
+  have hq' : q % 64 + 64 * plane j y = q := by unfold plane j y; omega
+  have h := placed_lt ht hp hj hy (Nat.mod_lt q (by decide))
+  rwa [Table.placed, hq'] at h
+
+theorem decode_address (ht : t ∈ s.tables) {p q : ℕ} (hp : p < t.capacity) (hq : q < 7680) :
+    decodeWord t (t.address p q) = (t.first + p, q) := by
+  rw [Table.address]
+  split
+  · exact decode_ordinary t p hq
+  · unfold Table.capacity at hp
+    have he : p - t.count < t.nestedPacks := by omega
+    rw [decode_nested he]
+    congr 1
+    omega
+
+/-- The global B word determines table, column, logical pack and pack row.
+No physical word used here can also be a raw lane. -/
+theorem physical_injective {a b : Table} (ha : a ∈ s.tables) (hb : b ∈ s.tables)
+    {x y p p' q q' : ℕ} (hx : x < 5) (hy : y < 5) (hp : p < a.capacity) (hp' : p' < b.capacity)
+    (hq : q < 7680) (hq' : q' < 7680)
+    (h : a.column x + a.address p q = b.column y + b.address p' q') :
+    a = b ∧ x = y ∧ p = p' ∧ q = q' ∧ a.column x + a.address p q < s.bWords := by
+  have hw := address_lt ha hp hq
+  obtain ⟨rfl, hxy, he⟩ := columns_injective ha hb hx hy hw (address_lt hb hp' hq') h
+  have hd := congrArg (decodeWord a) he
+  rw [decode_address ha hp hq, decode_address hb hp' hq', Prod.mk.injEq, Nat.add_left_cancel_iff] at hd
+  exact ⟨rfl, hxy, hd.1, hd.2, before_raw ha hx hw⟩
+
+/-- The first packs retain their ordinary addresses. -/
+theorem address_base {p : ℕ} (hp : p < t.count) (q : ℕ) : t.address p q = t.word p q := by
+  rw [Table.address, ite_eq_left hp]
+
+def writeB (B : ℕ → ℕ → ℕ → ℕ → K) (t : Table) (x w : ℕ) : K :=
+  let (p, q) := decodeWord t w
+  let j := q / 64 % 8 + 8 * (q / 64 / 8 / 5)
+  if j < 24 then B p j (x + 5 * (q / 64 / 8 % 5)) (q % 64) else 0
+
+def states (inputs : ℕ → KeccakState) (p k : ℕ) := inputs (16 * p + k)
+
+def laneAt (s : Packs) (inputs outputs : ℕ → KeccakState) (row : ℕ) : K :=
+  let (l, i) := (row / s.calls, row % s.calls)
+  if i < s.tableCalls then
+    K.ofLane (if l < 25 then LeanVM.Semantics.Keccak.lane (inputs i) l
+      else LeanVM.Semantics.Keccak.lane (outputs i) (l - 25))
   else 0
+
+/-- The honest column word at a physical address. -/
+def wordAt (t : Table) (x w : ℕ) : K := writeB (fun p ↦ honestB (states inputs p)) t x w
 
 /-- **The honest trace** of the calls `inputs`. -/
 def honestTrace : Trace := fun i ↦
   match packs.tables.find? fun t ↦ t.start ≤ i ∧ i < t.start + 5 * 2 ^ t.rowVars with
   | some t => wordAt inputs t ((i - t.start) / 2 ^ t.rowVars) ((i - t.start) % 2 ^ t.rowVars)
-  | none => if i < packs.bWords + 64 * packs.calls then laneAt packs inputs (i - packs.bWords) else 0
+  | none =>
+    if i < packs.bWords + 64 * packs.calls then
+      laneAt packs inputs (fun k ↦ keccakF1600 (inputs k)) (i - packs.bWords)
+    else 0
 
-theorem packWord_honest {t : Table} (ht : t ∈ packs.tables) {p j l z : ℕ} (hp : p < t.count) (hj : j < 24)
-    (hl : l < 25) (hz : z < 64) :
-    packWord t (honestTrace packs inputs) p j l z = honestB (fun k ↦ inputs (16 * (t.first + p) + k)) j l z := by
-  have hrow := row_lt t (pageLog_le packs t ht) hp hj (show l / 5 < 5 by omega) hz
-  have hpos : 0 < 2 ^ t.rowVars := by positivity
-  have hcol : (l % 5 * 2 ^ t.rowVars + t.row p j (l / 5) z) / 2 ^ t.rowVars = l % 5 ∧
-      (l % 5 * 2 ^ t.rowVars + t.row p j (l / 5) z) % 2 ^ t.rowVars = t.row p j (l / 5) z := by
-    rw [add_comm, Nat.add_mul_div_right _ _ hpos, Nat.div_eq_of_lt hrow, zero_add, Nat.add_mul_mod_self_right,
-      Nat.mod_eq_of_lt hrow]
-    exact ⟨rfl, rfl⟩
-  have hend : l % 5 * 2 ^ t.rowVars + t.row p j (l / 5) z < 5 * 2 ^ t.rowVars := by
-    have : l % 5 * 2 ^ t.rowVars ≤ 4 * 2 ^ t.rowVars := Nat.mul_le_mul_right _ (by omega)
-    omega
-  have hq : z + 64 * plane j (l / 5) < 2 ^ 13 := by simp only [plane]; omega
-  have hdiv := word_div t p (z + 64 * plane j (l / 5))
-  have hpack : t.first + t.row p j (l / 5) z % 2 ^ t.pageLog +
-      t.row p j (l / 5) z / 2 ^ (t.pageLog + 13) * 2 ^ t.pageLog = t.first + p := by
-    rw [Table.row, word_mod, pow_add, ← Nat.div_div_eq_div_mul, hdiv, Nat.add_mul_div_left _ _ (by positivity),
-      Nat.div_eq_of_lt hq, zero_add, add_assoc, Nat.mod_add_div']
-  have hround : t.row p j (l / 5) z / 2 ^ t.pageLog % 2 ^ 13 = z + 64 * plane j (l / 5) := by
-    rw [Table.row, hdiv, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hq]
-  have hj' : (z + 64 * plane j (l / 5)) / 64 % 8 + 8 * ((z + 64 * plane j (l / 5)) / 64 / 8 / 5) = j := by
-    simp only [plane]; omega
-  rw [packWord, honestTrace, find?_column packs ht (by omega) (by omega)]
-  dsimp only
-  rw [add_assoc t.start, Nat.add_sub_cancel_left, hcol.1, hcol.2]
-  dsimp only [wordAt]
-  rw [hpack, hround, hj']
-  simp only [hj, ↓reduceIte]
-  rw [show l % 5 + 5 * ((z + 64 * plane j (l / 5)) / 64 / 8 % 5) = l by simp only [plane]; omega,
-    show (z + 64 * plane j (l / 5)) % 64 = z by omega]
+theorem read_honest (ht : t ∈ s.tables) {x w : ℕ} (hx : x < 5) (hw : w < 2 ^ t.rowVars) :
+    honestTrace s inputs (t.column x + w) = writeB (fun p ↦ honestB (states inputs p)) t x w := by
+  obtain ⟨h₁, h₂⟩ := column_bounds (t := t) hx hw
+  rw [honestTrace, find?_column s ht h₁ h₂]
+  simp only [wordAt, Table.column, add_assoc, Nat.add_sub_cancel_left]
+  rw [add_comm _ w, mul_comm x, (split_address hw x).1, (split_address hw x).2]
+
+theorem writeB_eq {w p j l z : ℕ} (hj : j < 24) (hl : l < 25) (hz : z < 64)
+    (hw : decodeWord t w = (p, z + 64 * plane j (l / 5))) :
+    writeB (fun p ↦ honestB (states inputs p)) t (l % 5) w = honestB (states inputs p) j l z := by
+  let q := z + 64 * plane j (l / 5)
+  have hj' : q / 64 % 8 + 8 * (q / 64 / 8 / 5) = j := by unfold q plane; omega
+  have hl' : l % 5 + 5 * (q / 64 / 8 % 5) = l := by unfold q plane; omega
+  have hz' : q % 64 = z := by unfold q; omega
+  change decodeWord t w = (p, q) at hw
+  simp only [writeB, hw, hj', hl', hz', hj, ↓reduceIte]
+
+theorem packWord_honest {a : Table} {b : Trace} (ht : (a, b) ∈ packs.views (honestTrace packs inputs))
+    {p j l z : ℕ} (hp : p < a.count) (hj : j < 24) (hl : l < 25) (hz : z < 64) :
+    packWord a b p j l z = honestB (states inputs (a.first + p)) j l z := by
+  have hq := used_row hj (show l / 5 < 5 by omega) hz
+  have hrow := row_lt a (view_pageLog ht) hp hj (show l / 5 < 5 by omega) hz
+  obtain ⟨t, htm, hmem⟩ := List.mem_flatMap.mp ht
+  have hcases : (a = t ∧ b = honestTrace packs inputs) ∨
+      (0 < t.nestedPacks ∧ a = t.nestedTable ∧ b = t.pull (honestTrace packs inputs)) := by
+    unfold Table.views at hmem
+    split at hmem
+    · rename_i hs
+      simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
+      exact hmem.imp_right (fun h ↦ ⟨hs, h⟩)
+    · exact Or.inl (Prod.mk.inj (List.mem_singleton.mp hmem))
+  rcases hcases with ⟨rfl, rfl⟩ | ⟨hs, rfl, rfl⟩
+  · change honestTrace packs inputs (t.column (l % 5) + t.word p (z + 64 * plane j (l / 5))) = _
+    change t.word p (z + 64 * plane j (l / 5)) < 2 ^ t.rowVars at hrow
+    rw [read_honest inputs htm (Nat.mod_lt l (by decide)) hrow]
+    exact writeB_eq inputs hj hl hz (decode_ordinary t p hq)
+  · rw [virtual_count hs] at hp
+    have hpage := nested_page htm hs
+    have hq' : z + 64 * plane j (l / 5) < 8192 := by omega
+    rw [pull_packWord _ hp hj hl hz, read_honest inputs htm (Nat.mod_lt _ (by decide)) (nested_bounds hpage hp hq').2]
+    exact writeB_eq inputs hj hl hz (decode_nested hp)
 
 theorem laneAt_eq {l c : ℕ} (hc : c < packs.calls) :
     (l * packs.calls + c) / packs.calls = l ∧ (l * packs.calls + c) % packs.calls = c := by
@@ -151,7 +234,8 @@ theorem laneAt_eq {l c : ℕ} (hc : c < packs.calls) :
   · rw [add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hc]
 
 theorem rawLane_honest {l c : ℕ} (hl : l < 50) (hc : c < packs.calls) :
-    rawLane packs (honestTrace packs inputs) l c = laneAt packs inputs (l * packs.calls + c) := by
+    rawLane packs (honestTrace packs inputs) l c =
+      laneAt packs inputs (fun i ↦ keccakF1600 (inputs i)) (l * packs.calls + c) := by
   have hle : l * packs.calls + c < 64 * packs.calls := by
     have : l * packs.calls ≤ 49 * packs.calls := Nat.mul_le_mul_right _ (by omega)
     omega
@@ -167,7 +251,7 @@ theorem input_honest (hv : packs.overflow → 3 ≤ packs.log) {c : ℕ} (hc : c
   intro l hl
   obtain ⟨h1, h2⟩ := laneAt_eq packs (l := l) hc'
   simp [input, rawLane_honest packs inputs (show l < 50 by omega) hc', laneAt, h1, h2, hl, hc,
-                                                            LeanVM.Semantics.Keccak.lane]
+    LeanVM.Semantics.Keccak.lane]
 
 theorem output_honest (hv : packs.overflow → 3 ≤ packs.log) {c : ℕ} (hc : c < packs.tableCalls) :
     output packs (honestTrace packs inputs) c = keccakF1600 (inputs c) := by
@@ -176,7 +260,7 @@ theorem output_honest (hv : packs.overflow → 3 ≤ packs.log) {c : ℕ} (hc : 
   intro l hl
   obtain ⟨h1, h2⟩ := laneAt_eq packs (l := 25 + l) hc'
   simp [output, rawLane_honest packs inputs (show 25 + l < 50 by omega) hc', laneAt, h1, h2, hl, hc,
-                                                                  LeanVM.Semantics.Keccak.lane]
+    LeanVM.Semantics.Keccak.lane]
 
 /-- The raw lanes of a call past the tables are zero. -/
 theorem rawLane_past {l c : ℕ} (hl : l < 50) (h1 : packs.tableCalls ≤ c) (h2 : c < packs.calls) :
@@ -185,15 +269,59 @@ theorem rawLane_past {l c : ℕ} (hl : l < 50) (h1 : packs.tableCalls ≤ c) (h2
   rw [rawLane_honest packs inputs hl h2, laneAt]
   simp only [e2, show ¬ c < packs.tableCalls by omega, ↓reduceIte]
 
-theorem laneWord_zero {states : ℕ → KeccakState} (h : ∀ i < 16, ∀ l < 25, LeanVM.Semantics.Keccak.lane (states i) l =
-                                                   0) {l : ℕ}
-    (hl : l < 25) (z : ℕ) : laneWord states l z = 0 :=
+theorem laneWord_zero {states : ℕ → KeccakState}
+    (h : ∀ i < 16, ∀ l < 25, LeanVM.Semantics.Keccak.lane (states i) l = 0) {l : ℕ} (hl : l < 25) (z : ℕ) :
+    laneWord states l z = 0 :=
   (embed_congr (b := fun _ ↦ false) fun i hi ↦ by simp [h i hi l hl]).trans embed_false
 
--- From the scratch theorem K4.res_honest (SPARE-LEAN/Spare.lean).
-set_option warningAsError false in
 theorem res_honest (hv : packs.overflow → 3 ≤ packs.log) {p j l z : ℕ} (hp : p < packs.count) (hj : j < 25)
-    (hl : l < 25) (hz : z < 64) : res packs (honestTrace packs inputs) p j l z = 0 := by sorry  -- STUBBED_PROOF
+    (hl : l < 25) (hz : z < 64) : res packs (honestTrace packs inputs) p j l z = 0 := by
+  rw [res, residualAt]
+  cases hf : (packs.views (honestTrace packs inputs)).find? (holds p) with
+  | some a =>
+    obtain ⟨t, b⟩ := a
+    have hsome := List.find?_some hf
+    simp only [holds, decide_eq_true_eq] at hsome
+    obtain ⟨ht1, ht2⟩ := hsome
+    have ht := List.mem_of_find?_eq_some hf
+    have hc : ∀ i < 16, 16 * p + i < packs.tableCalls := fun i hi ↦ by
+      have : t.first + t.count ≤ tablePacks packs := (views_consecutive _ _).end_le ht
+      rw [tableCalls_eq, pack]
+      omega
+    dsimp only
+    unfold packInputs packOutputs
+    rw [residual_congr (fun i hi ↦ input_honest packs inputs hv (hc i hi))
+      (fun i hi ↦ output_honest packs inputs hv (hc i hi))
+      (fun j hj l hl z hz ↦ packWord_honest packs inputs ht (show p - t.first < t.count by omega) hj hl hz) hj hl hz,
+      show t.first + (p - t.first) = p by omega]
+    exact residual_honest _ hj hl hz
+  | none =>
+    have hpast : tablePacks packs ≤ p := by
+      by_contra! h
+      obtain ⟨a, ha, h₁, h₂⟩ := (views_consecutive packs (honestTrace packs inputs)).exists_view (Nat.zero_le _) h
+      exact absurd (List.find?_eq_none.mp hf a ha) (by simp [holds, h₁, h₂])
+    have h1 : packs.tableCalls ≤ 16 * p := by rw [tableCalls_eq, pack]; omega
+    rw [Packs.count] at hp
+    have h2 : 16 * p + 16 ≤ packs.calls := by rw [Packs.calls, pack]; omega
+    have hin : ∀ i < 16, ∀ l < 25,
+        LeanVM.Semantics.Keccak.lane (input packs (honestTrace packs inputs) (16 * p + i)) l = 0 :=
+      fun i hi l hl ↦ by
+        have := rawLane_past packs inputs (show l < 50 by omega) (show packs.tableCalls ≤ 16 * p + i by omega)
+          (show 16 * p + i < packs.calls by omega)
+        simp [input, LeanVM.Semantics.Keccak.lane, hl, this]
+    have hout : ∀ i < 16, ∀ l < 25,
+        LeanVM.Semantics.Keccak.lane (output packs (honestTrace packs inputs) (16 * p + i)) l = 0 :=
+      fun i hi l hl ↦ by
+        have := rawLane_past packs inputs (show 25 + l < 50 by omega) (show packs.tableCalls ≤ 16 * p + i by omega)
+          (show 16 * p + i < packs.calls by omega)
+        simp [output, LeanVM.Semantics.Keccak.lane, hl, this]
+    simp only [rawResidual]
+    unfold packInputs packOutputs
+    split_ifs
+    · rw [thetaWord_congr (a' := fun _ _ ↦ 0) (fun l hl z _ ↦ laneWord_zero hin hl z) hl hz]
+      simp [thetaWord, columnWord]
+    · exact laneWord_zero hout hl z
+    · rfl
 
 theorem take_succ_getD {l : List E} {n : ℕ} (h : n < l.length) : l.take (n + 1) = l.take n ++ [l.getD n 0] := by
   rw [List.take_add_one, List.getElem?_eq_getElem h, List.getD_eq_getElem _ _ h]

@@ -13,7 +13,8 @@ verifier's on `E`. The weights at the row point are related field by field.
 
 namespace Pi1.Proof.Record
 
-open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1 Spec.Pi1.Generic
+open Spec Spec.Pi1 LeanVM.Parameters Spec.Record Spec.Pi1.Generic
+open Spec.Transcript (ChannelM)
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 

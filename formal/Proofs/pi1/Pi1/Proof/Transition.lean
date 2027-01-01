@@ -3,7 +3,7 @@ module
 public import Pi1.Proof.Packed
 public import Pi1.Proof.Rounds
 public import Pi1.Proof.Eq
-public import Pi1.Proof.Pages
+public import Pi1.Proof.PagesLayout
 public import Mathlib.Algebra.Polynomial.BigOperators
 
 /-!
@@ -30,12 +30,27 @@ variable (packs : Packs) (c1 : Trace)
 /-- The residual of equation `(j, l, z)` of pack `p`. -/
 def res (p j l z : ℕ) : K := residualAt packs c1 p j l z
 
--- From the scratch theorem K4.exists_res_ne (SPARE-LEAN/Spare.lean). The residual must cover the nested packs.
-set_option warningAsError false in
 /-- **A wrong call of the tables leaves a nonzero residual** of its pack, which is on its table's words. -/
 theorem exists_res_ne (hv : packs.overflow → 3 ≤ packs.log)
     (h : ∃ c < packs.tableCalls, output packs c1 c ≠ keccakF1600 (input packs c1 c)) :
-    ∃ p < packs.count, ∃ j < 25, ∃ l < 25, ∃ z < 64, res packs c1 p j l z ≠ 0 := by sorry  -- STUBBED_PROOF
+    ∃ p < packs.count, ∃ j < 25, ∃ l < 25, ∃ z < 64, res packs c1 p j l z ≠ 0 := by
+  obtain ⟨i, hi, hne⟩ := h
+  rw [tableCalls_eq, pack] at hi
+  have hp : i / 16 < tablePacks packs := by omega
+  by_contra! hall
+  obtain ⟨a, ha, h₁, h₂⟩ := (views_consecutive packs c1).exists_view (Nat.zero_le _) hp
+  have hs : ((packs.views c1).find? (holds (i / 16))).isSome := List.find?_isSome.mpr
+    ⟨a, ha, decide_eq_true ⟨h₁, h₂⟩⟩
+  obtain ⟨⟨t, b⟩, ht⟩ := Option.isSome_iff_exists.mp hs
+  have hres : ∀ j < 25, ∀ l < 25, ∀ z < 64, residual (packInputs packs c1 (i / 16))
+      (packOutputs packs c1 (i / 16)) (packWord t b (i / 16 - t.first)) j l z = 0 := by
+    intro j hj l hl z hz
+    have h := hall (i / 16) (hp.trans_le (tablePacks_le_count _ hv)) j hj l hl z hz
+    simpa only [res, residualAt, ht] using h
+  have he := packedSound_of_residual _ _ _ hres (i % 16) (Nat.mod_lt _ (by decide))
+  unfold packInputs packOutputs at he
+  rw [Nat.div_add_mod] at he
+  exact hne he
 
 /-- The weighted sum as a polynomial in `v`. -/
 noncomputable def polyV (u : E) : E[X] :=
