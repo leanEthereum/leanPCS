@@ -11,16 +11,7 @@ open Spec.VerifierCircuit
 
 attribute [local instance] growthInvariant
 
-def grab (xs : List Word) (start : Nat) : Ext := Vector.ofFn fun j => xs.getD (start+j.val) 0
-
-def write (start : Nat) (sum : Ext) (xs : List Nat) (lanes : Lanes) : Lanes :=
-  xs.foldl (fun a j => a.set! (start+j) sum[j]!) lanes
-
-def mix (input : Vector Word 17) (lanes : Lanes) (group : Nat) : Build Lanes := do
-  let start := 3*group
-  if !((input.toList.drop start).take 3).any (· != 0) then return lanes
-  let out ← (← (Val.fromLimbs (grab (lanes.toList.take 17) start)).add (.fromLimbs (grab input.toList start))).limbs
-  return write start out (List.range (min 3 (17-start))) lanes
+export Spec.VerifierCircuit.Merkle (grab write mix)
 
 private theorem write_other (start : Nat) (sum : Ext) (xs : List Nat) (lanes : Lanes) (k : Fin 25)
     (miss : ∀ j ∈ xs, start+j ≠ k.val) : (write start sum xs lanes)[k] = lanes[k] := by

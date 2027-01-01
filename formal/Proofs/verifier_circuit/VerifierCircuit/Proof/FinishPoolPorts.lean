@@ -67,12 +67,60 @@ set_option linter.concreteInstances false in -- Callers select the builder invar
 theorem leaf_ports (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) :
     PortsKept (leaf path rowWords) := by
   unfold leaf
-  repeat first | with_reducible apply OneHot.mask_ports | with_reducible apply assertEqIf_ports | port_step
+  repeat port_step
 
-set_option warningAsError false in
 set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
-theorem hashPrefix_ports [PermutationInvariant inv] (ws : List Word) (count : OneHot) :
-    PortsKept (hashPrefix ws count) := by sorry  -- STUBBED_PROOF
+theorem buildPlan_ports (o : OneHot) : PortsKept (buildPlan o) := by
+  unfold buildPlan planBlock
+  repeat first | with_reducible apply OneHot.mask_ports | port_step
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem laneGate_ports (m : Val) (x : Word) (p : Val) : PortsKept (laneGate m x p) := by
+  unfold laneGate
+  repeat first | with_reducible apply KeepsPorts.gate | port_step
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem inputAt_ports (p : Plan) (row : List Word) (b : Block) (i : Nat) (j : Fin 17) :
+    PortsKept (inputAt p row b i j) := by
+  unfold inputAt
+  dsimp only
+  repeat first | with_reducible apply laneGate_ports | port_step
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem fixEnd_ports (p : Plan) (b : Block) (i : Nat) (v : Vector Word 17) : PortsKept (fixEnd p b i v) := by
+  unfold fixEnd
+  repeat first | with_reducible apply laneGate_ports | port_step
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem absorbBlock_ports [PermutationInvariant inv] (s : Option Lanes) (v : Vector Word 17) :
+    PortsKept (Spec.VerifierCircuit.Merkle.absorbBlock s v) := by
+  have mix (l : Lanes) (i : Nat) : PortsKept (Spec.VerifierCircuit.Merkle.mix v l i) := by
+    unfold Spec.VerifierCircuit.Merkle.mix
+    dsimp only
+    repeat port_step
+  cases s <;> unfold Spec.VerifierCircuit.Merkle.absorbBlock <;> repeat first | with_reducible apply mix | port_step
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem hashSelected_ports [PermutationInvariant inv] (p : Plan) (row : List Word) :
+    PortsKept (hashSelected p row) := by
+  unfold hashSelected round Spec.VerifierCircuit.Merkle.digest
+  repeat first
+    | with_reducible apply inputAt_ports | with_reducible apply fixEnd_ports
+    | with_reducible apply absorbBlock_ports | port_step
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem prepare_ports (o : OneHot) : PortsKept (prepare o) := by
+  unfold prepare
+  split
+  · port_step
+  · repeat first | with_reducible apply buildPlan_ports | port_step
+
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
+theorem hashPrefix_ports [PermutationInvariant inv] (q : Option Plan) (ws : List Word) :
+    PortsKept (hashPrefix q ws) := by
+  cases q with
+  | none => exact merkleHash_ports ws
+  | some p => exact hashSelected_ports p ws
 
 set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem opening_ports [PermutationInvariant inv] [ShuffleInvariant inv] (pool : Pool) (tree : Tree)
@@ -80,7 +128,8 @@ theorem opening_ports [PermutationInvariant inv] [ShuffleInvariant inv] (pool : 
     (hf : ∀ ws, PortsKept (fold ws)) : PortsKept (opening pool tree queries entries rowWords fold) := by
   unfold opening
   repeat first
-    | with_reducible apply hf | with_reducible apply leaf_ports | with_reducible apply hashPrefix_ports | with_reducible apply OneHot.select_ports
+    | with_reducible apply hf | with_reducible apply leaf_ports | with_reducible apply prepare_ports
+    | with_reducible apply hashPrefix_ports | with_reducible apply OneHot.select_ports
     | with_reducible apply assertEqIf_ports | with_reducible apply mux_ports
     | with_reducible apply Pool.give_ports | with_reducible apply Pool.take_ports | with_reducible apply shuffle_ports
     | port_step

@@ -137,7 +137,7 @@ def StockAt (c : Config) (lanes : Nat) (G : List E → E) (k : Nat) (st : FoldSt
     stockRun (whirLevels c.logN c.folds[0]! G k (c.levels.drop k) ss) q = some ((), q')) ∧
   (c.folds.length ≤ k → ∃ last : LastRead, 0 < last.queries.length ∧
     (∀ w, Agrees w s → LastMatchU w c st last ∧ SlotCopies w st last.queries.length) ∧
-    stockRun (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) G last) q = some ((), q'))
+    stockRun (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) q = some ((), q'))
 
 /-- What level `k` of the class `c` adds at `w` from the pool `pool` to `after`, with the units `nodes`, the labelling
 `node` and the bytes `back` of its tree: a part of the value model with dead free claims, the opening of the level, the

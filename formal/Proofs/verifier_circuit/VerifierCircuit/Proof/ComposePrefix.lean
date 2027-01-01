@@ -17,11 +17,33 @@ inductive ScalarPrefix : List E → Bytes → Bytes → Prop where
   | cons {x xs b mid stop} (first : takeScalar b = some (x,mid)) (rest : ScalarPrefix xs mid stop) :
       ScalarPrefix (x :: xs) b stop
 
-set_option warningAsError false in
 private theorem interpretation_bind {α β : Type} (π : LeanVM.Semantics.KeccakState → Id LeanVM.Semantics.KeccakState)
     (p : VerifierProgram α) (k : α → VerifierProgram β)
     (s : VerifierProgramState) : LeanVM.Protocol.Compile.run π (p >>= k) s =
-      (LeanVM.Protocol.Compile.run π p s).bind (fun (a,u) => LeanVM.Protocol.Compile.run π (k a) u) := by sorry  -- STUBBED_PROOF
+      (LeanVM.Protocol.Compile.run π p s).bind (fun (a,u) => LeanVM.Protocol.Compile.run π (k a) u) := by
+  change LeanVM.Protocol.Compile.run π (p.bind k) s = _
+  induction p generalizing s with
+  | ret => rfl
+  | fail => rfl
+  | read f ih =>
+    simp only [VerifierProgram.bind, run]
+    split <;> first | exact ih _ _ | rfl
+  | sample f ih => exact ih _ _
+  | grind n p ih =>
+    simp only [VerifierProgram.bind, run]
+    split
+    · simp only [bind]
+      split <;> first | exact ih _ | rfl
+    · rfl
+  | commit h w p ih =>
+    simp only [VerifierProgram.bind, run]
+    split <;> first | exact ih _ | rfl
+  | query i ps f ih =>
+    simp only [VerifierProgram.bind, run]
+    split
+    · simp only [bind]
+      split <;> first | exact ih _ _ | rfl
+    · rfl
 
 private theorem parsed_prefix (π : LeanVM.Semantics.KeccakState → Id LeanVM.Semantics.KeccakState) {n : Nat}
     {s t : VerifierProgramState} {xs : List E}

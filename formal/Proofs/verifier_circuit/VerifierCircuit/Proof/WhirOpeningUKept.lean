@@ -80,12 +80,12 @@ private theorem levels_keptU (merkle : OpenKept) (opening : Universal.Opening)
                   (classRow c lanes (pool.openings.size + i)) (backs.getD (pool.openings.size + i) []) ∧
                 FreeOff part tree) →
               ∀ G v, (∀ last, LastMatchU w c r.1.1 last → ∀ roots,
-                  BackRunU w r.2 v roots [] [] (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) G last) ()) →
+                  BackRunU w r.2 v roots [] [] (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) ()) →
                 (k < c.folds.length → ∀ ss roots, LevelMatchU w c lanes k st ss roots → ∃ added,
                   BackRunU w t v roots added ((backs.drop k).reverse.flatten)
                     (whirLevels c.logN c.folds[0]! G k (c.levels.drop k) ss) ()) ∧
                 (c.folds.length ≤ k → ∀ last, LastMatchU w c st last → ∀ roots,
-                  BackRunU w t v roots [] [] (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) G last) ())) := by
+                  BackRunU w t v roots [] [] (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) ())) := by
   intro n
   induction n with
   | zero =>

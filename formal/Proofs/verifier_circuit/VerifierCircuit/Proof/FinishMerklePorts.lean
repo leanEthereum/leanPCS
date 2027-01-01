@@ -28,6 +28,7 @@ theorem shuffle_ports [ShuffleInvariant inv] (rows : List (Val × Val)) (dest : 
   exact PortActions.bind getB fun s => assignShuffle_growth rows (shuffleHints rows dest (s.values[·]!))
 
 -- The declaration holds for each instance of its classes, not only for the global instance.
+-- Open: no scratch theorem covers the split hash; the old proof in rebase/stubbed follows the one-loop form.
 set_option warningAsError false in
 set_option linter.concreteInstances false in
 theorem merkleHash_ports [PermutationInvariant inv] (ws : List Word) : PortsKept (Merkle.hash ws) := by sorry  -- STUBBED_PROOF

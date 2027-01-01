@@ -24,7 +24,7 @@ theorem sampleQueries_first (height : Nat) {count : Nat} (positive : 0 < count) 
 theorem whirLevels_last (logN laneFolds : Nat) (evaluateBasis : List E → E) (index : Nat) (level : Whir.Level)
     (s : WhirState) :
     whirLevels logN laneFolds evaluateBasis index [level] s =
-      stockLastHead logN index level s >>= stockLastTail logN laneFolds index evaluateBasis := by
+      stockLastHead logN index level s >>= stockLastTail logN laneFolds index level.fold evaluateBasis := by
   rw [whirLevels]
   simp only [stockLastHead, VerifierProgram.bind_assoc']
   rfl

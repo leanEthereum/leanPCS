@@ -263,6 +263,7 @@ theorem Sponge.challenge_quiet (s : Sponge) : Quietly s.challenge := by unfold S
 theorem Transcript.read_quiet (side : Side) (size : Nat) : WalkQuietly (Transcript.read side size) := by
   unfold Transcript.read; repeat quiet_step
 
+-- Open: no scratch theorem covers the split hash.
 set_option warningAsError false in
 theorem Merkle.hash_quiet (ws : List Word) : Quietly (Merkle.hash ws) := by sorry  -- STUBBED_PROOF
 

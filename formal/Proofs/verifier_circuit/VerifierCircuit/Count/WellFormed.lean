@@ -262,7 +262,8 @@ private theorem opening_one (pool : Pool) (tree : Tree) (queries : List Val) (en
     | with_reducible apply AddsOne.beforeStep (shuffle_one _ _)
     | with_reducible apply AddsOne.afterStep
     | with_reducible apply hf | with_reducible apply leaf_ports | with_reducible apply OneHot.select_ports
-    | with_reducible apply merkleHash_ports | with_reducible apply assertEqIf_ports | with_reducible apply mux_ports
+    | with_reducible apply prepare_ports | with_reducible apply hashPrefix_ports
+    | with_reducible apply assertEqIf_ports | with_reducible apply mux_ports
     | with_reducible apply Pool.give_ports | with_reducible apply Pool.take_ports | port_step
 
 private def AddsOnWalk {α : Type} (n : Nat) (f : Walk α) : Prop :=

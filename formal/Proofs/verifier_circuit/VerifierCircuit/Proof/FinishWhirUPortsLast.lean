@@ -71,13 +71,18 @@ structure OpeningsPorts (inv : BuilderInvariant) (merkle : Openings) : Prop wher
   close (pool : merkle.Pool) (sizes : Merkle.Sizes) : @KeepsPorts inv _ (merkle.close pool sizes)
 
 -- The declaration holds for each instance of its classes, not only for the global instance.
-set_option warningAsError false in
 set_option linter.concreteInstances false in
 omit act rules in
 /-- `verifyWhir` keeps the ports of each builder invariant that permutations and shuffles keep, given Merkle openings
 and a weight program that keep them. At `inv := growthInvariant` this is the growth of the recording. -/
 theorem verifyWhirU_ports [PermutationInvariant inv] [ShuffleInvariant inv] {merkle : Openings}
     (openings : OpeningsPorts inv merkle) (opening : Universal.Opening) (basis : ∀ p, PortsKept (opening.basis p)) :
-    @PortsKept Walk _ (instPortActionsWalk (inv := inv)) _ (verifyWhir merkle opening) := by sorry  -- STUBBED_PROOF
+    @PortsKept Walk _ (instPortActionsWalk (inv := inv)) _ (verifyWhir merkle opening) := by
+  refine verifyWhirU_effect (fun sel => ?_) (fun sel => grindCheckIf_ports sel _) (fun pool tree _ _ _ hf => ?_)
+    openings.close opening basis
+  · exact switched_ports sel _ (keepPorts_list _ fun _ => scalar_ports) fun a =>
+      Mux.list_ports (fun x y => Mux.val_ports x sel y) a _
+  · exact switched_ports tree.active _ (openings.open _ _ _ _ _ hf) fun a =>
+      Mux.prod_ports (Mux.list_ports fun x y => Mux.val_ports x _ y) (fun x _ => PortActions.pure x) a _
 
 end VerifierCircuit.Proof

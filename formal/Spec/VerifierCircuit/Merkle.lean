@@ -31,6 +31,25 @@ def absorb (ws : List Word) : Build (List Digest) := do
     state := some next
   return digests.toList
 
+def grab (xs : List Word) (start : Nat) : Ext := Vector.ofFn fun j => xs.getD (start+j.val) 0
+
+def write (start : Nat) (sum : Ext) (xs : List Nat) (lanes : Lanes) : Lanes :=
+  xs.foldl (fun a j => a.set! (start+j) sum[j]!) lanes
+
+/-- Adds group `group` of three input words to the rate of `lanes`. A group of zero cells is skipped. -/
+def mix (input : Vector Word 17) (lanes : Lanes) (group : Nat) : Build Lanes := do
+  let start := 3*group
+  if !((input.toList.drop start).take 3).any (· != 0) then return lanes
+  let out ← (← (Val.fromLimbs (grab (lanes.toList.take 17) start)).add (.fromLimbs (grab input.toList start))).limbs
+  return write start out (List.range (min 3 (17-start))) lanes
+
+/-- The state after one block of 17 words. The first block fills the rate, a later block is added to the state. -/
+def absorbBlock (s : Option Lanes) (input : Vector Word 17) : Build Lanes := do
+  let mixed ← match s with
+    | none => pure (Vector.ofFn fun j : Fin 25 => if h : j.val < 17 then input[j.val] else 0)
+    | some prev => (List.range 6).foldlM (mix input) prev
+  keccak_f mixed
+
 def pad (n j : Nat) : UInt64 :=
   ((if j = n then 1 else 0) + (if j = 17 * (n / 17 + 1) - 1 then 2 ^ 63 else 0) : Nat).toUInt64
 

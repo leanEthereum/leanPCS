@@ -25,6 +25,7 @@ theorem hintedDigest_topology (x y : LeanVM.Protocol.Digest256) :
   · apply List.forall₂_iff_get.mpr; exact ⟨by simp,by simp⟩
   · intro _ _ _; apply free_topology
 
+-- Open: no scratch theorem covers the split hash; LEAF-REPLAY `opening_topology` uses the block-order form.
 set_option warningAsError false in
 theorem merkleHash_topology (ws : List Word) : FixedBuild (Merkle.hash ws) := by sorry  -- STUBBED_PROOF
 

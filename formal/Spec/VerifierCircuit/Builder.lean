@@ -171,4 +171,11 @@ def bits (word : Word) (start : Nat) : Build (List Val) := do
   (← pack bs start).assertEq (.ofWord word)
   return bs
 
+/-- One gate `m * x + p` on the word `x`, with a fresh output even where the operators would fold it. -/
+def laneGate (m : Val) (x : Word) (p : Val) : Build Word := do
+  let a ← m.limbs
+  let c ← p.limbs
+  let d ← gate a #v[x,0,0] c
+  return d[0]
+
 end Spec.VerifierCircuit

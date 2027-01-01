@@ -23,7 +23,7 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-open Spec.VerifierCircuit.Merkle (absorb hash pad)
+open Spec.VerifierCircuit.Merkle (hash)
 
 /-- The level word of depth `depth` of tree `tree`, the root at depth 0. The roots of two trees are `2^32` levels
 apart, and the bounds keep each exponent below the order of `g`. -/
@@ -213,28 +213,89 @@ structure Entry where
   «repeat» : Bool
   path : LeanVM.Protocol.Compile.Opening
 
-/-- Keccak-256 of the first `count` words, the words past `count` being zero. It absorbs the blocks of the longest
-message and selects the digest after the last block of the class's. -/
-def hashPrefix (ws : List Word) (count : OneHot) : Build Digest := do
-  if count.low = count.high then return (← hash (ws.take count.low))
-  let lengths := List.range' count.low count.entries.length
-  let padded ← (List.range (17 * (count.high / 17 + 1))).mapM fun j => do
-    let word := (ws[j]?.map Val.ofWord).getD (.constant 0)
-    let pads := lengths.map fun n => Val.constant (ofK (K.ofLane (pad n j)))
-    return (← (← word.add (← count.select pads)).limbs)[0]
-  let digests ← absorb padded
-  (Vector.finRange 4).mapM fun lane => do
-    let candidates ← lengths.mapM fun n => do return Val.ofWord (← liftM digests[n / 17]?)[lane]
-    return (← (← count.select candidates).limbs)[0]
+/-- The structural values of one block of a selected hash: whether the message ends in it, the top pad bit of its
+last lane at that end, and that lane's pad when its first pad bit is in the same lane. -/
+structure Block where
+  stop : Val
+  top : Val
+  corner : Val
 
-/-- The lanes of the leaf of `path`, as many as the longest row. A lane past the class's row is zero. -/
+/-- The values that the hashes of one opening share: the one-hot of the row words, its mask and one block each. -/
+structure Plan where
+  o : OneHot
+  keep : List Val
+  blocks : List Block
+
+/-- The entry of width `j`, zero outside the interval of the one-hot. -/
+def flag (o : OneHot) (j : Nat) : Val :=
+  if j < o.low then .constant 0 else o.entries.getD (j - o.low) (.constant 0)
+
+/-- `[k ≤ n]` from the mask, one at `k = 0`. -/
+def threshold (m : List Val) (k : Nat) : Val :=
+  if k = 0 then .constant 1 else m.getD (k - 1) (.constant 0)
+
+def planBlock (o : OneHot) (m : List Val) (i : Nat) : Build Block := do
+  let stop ← (threshold m (17*i)).add (threshold m (17*(i+1)))
+  let top ← stop.mul (.constant (ofK (K.ofBits (2^63))))
+  let corner ← (flag o (17*i+16)).add top
+  return ⟨stop,top,corner⟩
+
+def buildPlan (o : OneHot) : Build Plan := do
+  let m ← o.mask
+  let blocks ← (List.range (o.high / 17 + 1)).mapM (planBlock o m)
+  return ⟨o,m,blocks⟩
+
+/-- Lane `j` of block `i`: a raw word below `low`, the pad past `high`, else the masked word plus its pad. -/
+def inputAt (p : Plan) (row : List Word) (b : Block) (i : Nat) (j : Fin 17) : Build Word := do
+  let k := 17*i + j.val
+  if k < p.o.low then return row.getD k 0
+  if p.o.high ≤ k then
+    let q := if j.val = 16 then b.corner else flag p.o k
+    return (← q.limbs)[0]
+  let m := if k+1 = p.o.high then flag p.o p.o.high else p.keep.getD k (.constant 0)
+  let c := if j.val = 16 ∧ k = p.o.low then b.corner else flag p.o k
+  laneGate m (row.getD k 0) c
+
+/-- Adds the top pad bit to lane 16 of a block that the interval crosses there. -/
+def fixEnd (p : Plan) (b : Block) (i : Nat) (v : Vector Word 17) : Build (Vector Word 17) := do
+  if p.o.low < 17*i+16 ∧ 17*i+16 < p.o.high then
+    let x ← laneGate (.constant 1) v[16] b.top
+    return v.set 16 x
+  return v
+
+/-- The state and the two digest sums after the blocks before. -/
+abbrev Acc := Option Lanes × Val × Val
+
+def round (p : Plan) (row : List Word) (a : Acc) (x : Block × Nat) : Build Acc := do
+  let input ← (Vector.finRange 17).mapM (inputAt p row x.1 x.2)
+  let v ← fixEnd p x.1 x.2 input
+  let s ← Spec.VerifierCircuit.Merkle.absorbBlock a.1 v
+  let lo ← a.2.1.add (← x.1.stop.mul (.fromLimbs #v[s[0],s[1],s[2]]))
+  let hi ← a.2.2.add (← x.1.stop.mul (.ofWord s[3]))
+  return (some s,lo,hi)
+
+/-- Keccak-256 of the first `n` words of `row`, `n` the value of the plan's one-hot. It absorbs the blocks of the
+longest message and adds the state after the last block of the class's to the digest sums. -/
+def hashSelected (p : Plan) (row : List Word) : Build Digest := do
+  let a ← p.blocks.zipIdx.foldlM (round p row) (none,.constant 0,.constant 0)
+  Spec.VerifierCircuit.Merkle.digest a.2
+
+/-- The plan of an opening. A one-hot of one width takes the ordinary hash and no plan. The recorded hint does not
+choose the branch. -/
+def prepare (o : OneHot) : Build (Option Plan) := do
+  if o.low = o.high then return none
+  return some (← buildPlan o)
+
+/-- Keccak-256 of the first words of `row`, as many as the one-hot of the plan gives. -/
+def hashPrefix (q : Option Plan) (row : List Word) : Build Digest :=
+  match q with
+  | none => hash row
+  | some p => hashSelected p row
+
+/-- The lanes of the leaf of `path`, as many as the longest row. Each is a free word, and a lane past the path is zero
+in the hints. -/
 def leaf (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) : Build (List Word) := do
-  let kept ← rowWords.mask
-  (List.range rowWords.high).mapM fun j => do
-    let word ← Word.free ((path.leaf[j]?.map (·.lane)).getD 0)
-    let some keep := kept[j]? | failure
-    assertEqIf (← (Val.constant 1).add keep) (.ofWord word) (.constant 0)
-    return word
+  (List.range rowWords.high).mapM fun j => Word.free ((path.leaf[j]?.map (·.lane)).getD 0)
 
 /-- Each level consumes one sibling for a parent with only one queried child. Where the transcript does not read, each
 path is a zero row with no sibling and takes no byte. -/
@@ -265,6 +326,7 @@ def opening (pool : Pool) (tree : Tree) (queries : List Val) (entries : List Ent
     return Val.constant (ofK (← level tree.number h)))
   let leafLevel ← tree.active.mul (← height.select levels)
   let repeats ← booleans ((entries.drop 1).map (·.repeat))
+  let hashPlan ← prepare rowWords
   let start := (pool, (Val.constant 0, Val.constant 0), ([] : List (Val × Val)), [])
   let (pool, _, rows, cells) ← ((Val.constant 0 :: repeats).zip entries).foldlM (init := start)
     fun (pool, before, rows, cells) («repeat», entry) => do
@@ -272,7 +334,7 @@ def opening (pool : Pool) (tree : Tree) (queries : List Val) (entries : List Ent
       let row ← leaf entry.path rowWords
       assertEqIf «repeat» (.ofWord index) before.1
       let value ← mux «repeat» before.2 (← fold row)
-      let pool ← pool.give ⟨← hashPrefix row rowWords, .ofWord index, ← (← (Val.constant 1).add «repeat»).mul leafLevel⟩
+      let pool ← pool.give ⟨← hashPrefix hashPlan row, .ofWord index, ← (← (Val.constant 1).add «repeat»).mul leafLevel⟩
       return (pool, (.ofWord index, value), rows ++ [(.ofWord index, value)], cells ++ [(index, row, «repeat»)])
   let top ← liftM (level tree.number 0)
   let pool ← pool.take ⟨tree.root, .constant 0, ← tree.active.mul (.constant (ofK top))⟩

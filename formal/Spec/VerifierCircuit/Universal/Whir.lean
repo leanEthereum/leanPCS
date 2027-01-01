@@ -228,6 +228,13 @@ def rows (merkle : Openings) (pool : merkle.Pool) (tree : Merkle.Tree) (position
   switched tree.active (positions.map fun _ => .constant 0, pool)
     (merkle.open pool tree positions rowWords fold)
 
+/-- The equality table of level `level`, masked at level 0 to the lanes of the class. -/
+def levelWeights (level : Nat) (rowWords : OneHot) (eq : List Val) : Build (List Val) := do
+  if level = 0 then
+    let mask ← rowWords.mask
+    (eq.zip mask).mapM fun (e, m) => e.mul m
+  else pure eq
+
 structure FoldState where
   claim : Val
   root : Digest
@@ -290,14 +297,15 @@ def level (state : FoldState) (merkle : Openings) (pool : merkle.Pool) (ladder :
     liftM (OneHot.new (3 * 2 ^ count) (3 * 2 ^ count) (3 * 2 ^ count))
   -- The dot product with the equality table evaluates the row at the fold challenges.
   let eq ← eqKernel (folds.drop start)
+  let lambda ← switched slot.next (Val.constant 0) sample
+  -- Level 0 masks the table to the class's lanes, so that the words past them do not count.
+  let weights ← levelWeights level rowWords eq
   let fold := fun (row : List Word) => do
-    let lanes ← if level = 0 then
-        pure (row.map Val.ofWord ++ List.replicate (2 ^ count - row.length) (.constant 0)) else
+    let lanes ← if level = 0 then pure (row.map Val.ofWord) else
       (groupsOfThree row).mapM fun g => do
         let [a, b, c] := g | failure
         pure (Val.fromLimbs #v[a, b, c])
-    dot eq lanes
-  let lambda ← switched slot.next (Val.constant 0) sample
+    dot weights lanes
   let tree : Merkle.Tree := ⟨level, state.root, slot.height, slot.active⟩
   let (values, pool) ← rows merkle pool tree positions rowWords fold
   let normalized ← coordinates mu positions

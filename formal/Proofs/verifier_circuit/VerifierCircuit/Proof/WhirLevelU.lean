@@ -153,13 +153,12 @@ def stockLastHead (logN index : Nat) (level : Whir.Level) (s : WhirState) : Veri
 
 /-- The last level of the stock opening after its openings: the residual check of each query, the final sumcheck and
 the terminal check. -/
-def stockLastTail (logN laneFolds index : Nat) (evaluateBasis : List E → E) (last : LastRead) :
+def stockLastTail (logN laneFolds index count : Nat) (evaluateBasis : List E → E) (last : LastRead) :
     VerifierProgram Unit := do
   let s := last.state
   let mu := logN - s.alphas.length
-  let lanesOf : List K → List E := fun row ↦ if index = 0 then row.reverse.map ofK else extRow row
   VerifierProgram.require ((List.zip last.queries last.words).all fun (query, row) ↦
-    foldRow (lanesOf row) last.alphas = novelEval last.folded (subspaceAt mu (K.ofBits query)))
+    foldRow (lanesOf index count row) last.alphas = novelEval last.folded (subspaceAt mu (K.ofBits query)))
   let (tail, claim) ← sumcheck s.claim 3 (List.replicate mu none)
   let point := s.alphas ++ tail
   let weight := s.glued.foldl

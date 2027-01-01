@@ -241,6 +241,7 @@ private theorem xor_reads (w : Word → UInt64) (base : BaseWords w) (x y : Ext)
   rw [hd, ha]
   simp [eval, Val.fromLimbs]
 
+-- Open: no scratch theorem covers the split hash (pads before `absorb`); LEAF-REPLAY proves the block-order form.
 set_option warningAsError false in
 theorem hash_reads (w : Word → UInt64) (base : BaseWords w) (ws : List Word) :
     Reads w (Merkle.hash ws) (fun d => d.map w = keccak256 ((ws.map w).flatMap wordBytes)) := by sorry  -- STUBBED_PROOF
@@ -363,6 +364,7 @@ private theorem input_named {ws block : List Word} {s t : Builder} (hb : ∀ x �
   · ext j hj
     simpa using (word j hj).2 w hw
 
+-- Open: no scratch theorem covers the split hash (pads before `absorb`); LEAF-REPLAY proves the block-order form.
 set_option warningAsError false in
 theorem hash_replay {s : Builder} (hs : Allocated s) (ws : List Word) (hw : ∀ i ∈ ws, i < s.values.size) :
     Replay s (Merkle.hash ws) (Named (keccak256 ((ws.map (hints s)).flatMap wordBytes))) := by sorry  -- STUBBED_PROOF
