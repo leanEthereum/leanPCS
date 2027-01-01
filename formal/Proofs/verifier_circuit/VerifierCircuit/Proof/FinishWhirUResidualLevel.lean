@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.FinishWhirUPorts
+
 public import VerifierCircuit.Proof.FinishWhirUResidualSteps
 import Batteries.Control.Lemmas
 
@@ -198,7 +200,10 @@ private theorem levelU_residual {merkle : Whir.Openings} (openings : OpeningsPor
     refine Recorder.skipR (switched_ports _ _ sample_ports fun a => val _ a _) fun lambda _ _ g => ?_
     replace hm := hm.trans g.size
     clear g
-    refine Recorder.skipR (switched_ports _ _ (openings.open _ _ _ _ _ _ fun ws => ?_) fun a =>
+    refine Recorder.skipR (transcript_lift (levelWeights_ports ..)) fun _ _ _ g => ?_
+    replace hm := hm.trans g.size
+    clear g
+    refine Recorder.skipR (switched_ports _ _ (openings.open _ _ _ _ _ fun ws => ?_) fun a =>
       Mux.prod_ports (Mux.list_ports fun x y => Mux.val_ports x _ y) (fun x _ => PortActions.pure x) a _)
       fun ⟨_, _⟩ _ _ g => ?_
     · split

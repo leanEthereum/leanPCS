@@ -92,15 +92,6 @@ theorem fixEnd_ports (p : Plan) (b : Block) (i : Nat) (v : Vector Word 17) : Por
   repeat first | with_reducible apply laneGate_ports | port_step
 
 set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
-theorem absorbBlock_ports [PermutationInvariant inv] (s : Option Lanes) (v : Vector Word 17) :
-    PortsKept (Spec.VerifierCircuit.Merkle.absorbBlock s v) := by
-  have mix (l : Lanes) (i : Nat) : PortsKept (Spec.VerifierCircuit.Merkle.mix v l i) := by
-    unfold Spec.VerifierCircuit.Merkle.mix
-    dsimp only
-    repeat port_step
-  cases s <;> unfold Spec.VerifierCircuit.Merkle.absorbBlock <;> repeat first | with_reducible apply mix | port_step
-
-set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem hashSelected_ports [PermutationInvariant inv] (p : Plan) (row : List Word) :
     PortsKept (hashSelected p row) := by
   unfold hashSelected round Spec.VerifierCircuit.Merkle.digest

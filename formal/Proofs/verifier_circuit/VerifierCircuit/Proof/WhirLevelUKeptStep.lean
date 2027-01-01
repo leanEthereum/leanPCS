@@ -27,16 +27,16 @@ private theorem BackRunU.bindRoots {α β : Type} {w : Word → UInt64} {t u v :
 
 /-- The stock step from the next commitment to the query positions, as `stockNext` and the positions after the
 first sample. -/
-private theorem stockNext_bind {β : Type} (height width row mu depth count : Nat) (positive : 0 < count)
+private theorem stockNext_bind {β : Type} (height row mu depth count : Nat) (positive : 0 < count)
     (rest : List E → E → List Nat → VerifierProgram β) :
     (do
-      VerifierProgram.readCommitment height width
+      VerifierProgram.readCommitment height row
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
       let queries ← sampleQueries depth count
       rest oodPoint oodValue queries : VerifierProgram β) =
-      stockNext height width row mu >>= fun next =>
+      stockNext height row mu >>= fun next =>
         sampleQueriesFrom depth count next.2.2 >>= rest next.1 next.2.1 := by
   rw [sampleQueries_first depth positive]
   simp only [stockNext, VerifierProgram.bind_assoc']
@@ -84,8 +84,8 @@ theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {
       (pt.map (eval w), eval w claim₁))
     (residual : BackRunU w u₁ u₂ roots [] [] (Pure.pure ()) ()) (hres : ∀ x ∈ res, eval w x = 0)
     (nextRun : BackRunU w u₂ u₃ roots
-      [(root₁.map w, classHeight c (k + 1), classLeaf c (k + 1), classLeaf c (k + 1))] []
-      (stockNext (classHeight c (k + 1)) (classLeaf c (k + 1)) (classLeaf c (k + 1)) (classMu c k))
+      [((root₁.map w), (classHeight c (k + 1)), (classLeaf c (k + 1)))] []
+      (stockNext (classHeight c (k + 1)) (classLeaf c (k + 1)) (classMu c k))
       ((ood₁.map (eval w)).take (classMu c k), eval w value₁, eval w first))
     (hoodLength : ood₁.length = muTop)
     (hoodZero : (ood₁.map (eval w)).drop (classMu c k) = List.replicate (muTop - classMu c k) 0)
@@ -98,10 +98,9 @@ theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {
     (opens : ∀ roots', roots'[k]? = roots[k]? →
       BackRunU w v v roots' [] back (VerifierProgram.queryOpenings k xs) (xs.map leaf))
     (hvals : values.map (eval w) = (xs ++ extra).map fun q =>
-      foldRow (if k = 0 then (leaf q).reverse.map ofK else extRow (leaf q)) (pt.map (eval w)))
+      foldRow (lanesOf k l.fold (leaf q)) (pt.map (eval w)))
     (claim : eval w st'.claim = eval w claim₁ + eval w lambda * (eval w value₁ + eval w lambda *
-      LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda)
-                                                           positions.length)
+      LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
         (slot.queries.map (eval w))) (values.map (eval w))))
     (glued₀ : lambda = .constant 0 → st'.glued = st.glued)
     (glued : lambda ≠ .constant 0 → ∃ normalized weights,
@@ -132,14 +131,14 @@ theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {
     omega
   have hleaf : 3 * 2 ^ next.fold = classLeaf c (k + 1) := by
     simp [classLeaf, List.getElem!_eq_getElem?_getD, hfold]
-  refine ⟨?ss, [(root₁.map w, classHeight c (k + 1), classLeaf c (k + 1), classLeaf c (k + 1))], ?run, ?mt⟩
+  refine ⟨?ss, [((root₁.map w), (classHeight c (k + 1)), (classLeaf c (k + 1)))], ?run, ?mt⟩
   case run =>
     rw [stockStep, hm.claim]
     refine fold.then ?_
     dsimp only
-    rw [hmu, hheight, hleaf, hdepth, stockNext_bind _ _ _ _ _ _ hcount]
+    rw [hmu, hheight, hleaf, hdepth, stockNext_bind _ _ _ _ _ hcount]
     refine BackRunU.skip residual ?_
-    refine nextRun.bindRoots ?_
+    refine BackRunU.bindRoots nextRun ?_
     dsimp only
     refine BackRunU.front queries ?_
     refine (lam _).then ?_
@@ -153,11 +152,10 @@ theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {
         (slot.queries.map (eval w)) =
         LeanVM.Protocol.Verifier.powers (eval w lambda) xs.length ++ List.replicate extra.length 0 := by
       rw [hmask, ← hslots, hextra, powers_ones]
-    have hbatch : LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda)
-                                                                       positions.length)
+    have hbatch : LeanVM.Protocol.Verifier.dot (List.zipWith (· * ·) (LeanVM.Protocol.Verifier.powers (eval w lambda) positions.length)
         (slot.queries.map (eval w))) (values.map (eval w)) =
         sumE (List.zipWith (fun row queryWeight => queryWeight *
-          foldRow (if k = 0 then row.reverse.map ofK else extRow row) (pt.map (eval w)))
+          foldRow (lanesOf k l.fold row) (pt.map (eval w)))
           (xs.map leaf) (LeanVM.Protocol.Verifier.powers (eval w lambda) xs.length)) := by
       rw [hweights, hvals, List.map_append, dot_append_zeros _ _ _ _ (by simp [powers_length]), ← dot_map,
         List.map_map]
@@ -171,7 +169,7 @@ theorem levelRuns_step {w : Word → UInt64} (base : BaseWords w) {c : Config} {
     · simp only [glueLevel, hlen]
       by_cases h0 : lambda = .constant 0
       · rw [glued₀ h0]
-        exact hm.glued.zeros _ (by simp [h0])
+        exact GluedReadsU.zeros hm.glued _ (by simp [h0])
       · obtain ⟨normalized, weights, hgl, hcoords, -, hwv⟩ := glued h0
         rw [hgl]
         exact GluedReadsU.step base hm.glued _ (classMu c k) muTop xs extra _ hstart hmuTop

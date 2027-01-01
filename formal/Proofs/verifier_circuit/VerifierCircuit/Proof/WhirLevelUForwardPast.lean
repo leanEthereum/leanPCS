@@ -14,6 +14,8 @@ no tree to the pool, and the end of the level keeps the values and the coordinat
 
 namespace VerifierCircuit.Proof
 
+open Spec.VerifierCircuit.Universal.Whir (levelWeights)
+
 open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -188,7 +190,7 @@ theorem levelTail_past (merkle : OpenForward) {s : Builder} {t : Transcript} {q 
     (positions : ∀ v ∈ h.positions, eval (hints s) v = 0) (nonempty : slot.queries ≠ []) :
     ∃ (r : FoldState × Universal.Merkle.Pool) (u : Transcript) (b : Builder),
       ((Universal.Whir.rows Universal.Merkle.openings pool ⟨k, state.root, slot.height, slot.active⟩ h.positions
-        ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩ (3 * 2 ^ count) (rowFold k h.eq) >>= fun opened =>
+        ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩ (rowFold k h.eq) >>= fun opened =>
         levelEnd state slot logN h.rounds.1 h.rounds.2 h.last.1 h.next.1.1 h.next.1.2 h.next.2.1 h.lambda
           h.positions opened.1 opened.2).run t).run s = some ((r, u), b) ∧
       Synchronized b u q ∧ Clear u.sponge ∧ u.reads = t.reads ∧ PrefixU s t b u [] ∧ r.2.nodes = pool.nodes ∧
@@ -221,7 +223,7 @@ theorem levelTail_past (merkle : OpenForward) {s : Builder} {t : Transcript} {q 
     head.positions.1 ne hb.root cells.1 cells.2.2.2.1 (fun x hx => by
       obtain rfl := List.mem_singleton.mp hx
       exact constant_bound _ _) kact kh fits entries (by simp [OneHot.high]) (by simp [OneHot.high]) number
-    heightValue le_rfl height ⟨_, single_reads _ _⟩ act positions fold
+    heightValue le_rfl height ⟨_, single_reads _ _⟩ act positions (by simpa [OneHot.high] using fold)
   have agrees (w : Word → UInt64) (hw : Agrees w b) : Agrees w s := fun j hj => (hw j (by omega)).trans (kept j hj)
   have off : ¬ eval (hints s) slot.active = 1 := by rw [act]; exact zero_ne_one
   obtain ⟨z, v, e, zrun, hz, he, be, agrees', honest, hv, hzb, hzl, vcursor, vfront, vreads, ⟨us, hus, rus⟩,
@@ -280,7 +282,7 @@ theorem levelPast_forward (queries : QueriesForward) (merkle : OpenForward) {s :
     (hb : FoldShapeBound top.logN ladder.rounds.length (ladderSlots ladder) state s)
     (hfolds : state.folds.length = (top.folds.take k).sum) (pool : Universal.Merkle.Pool) :
     ∃ (r : FoldState × Universal.Merkle.Pool) (u : Transcript) (b : Builder),
-      ((state.level Universal.Merkle.openings pool ladder k).run t).run s = some ((r, u), b) ∧
+      ((FoldState.level state Universal.Merkle.openings pool ladder k).run t).run s = some ((r, u), b) ∧
       Synchronized b u q ∧ Clear u.sponge ∧ u.reads = true ∧ PrefixU s t b u [] ∧ r.2.nodes = pool.nodes ∧
       (∃ (rowWords : OneHot) (positions : List Val), positions.length = slot.queries.length ∧
         LeafClaims.Appended { pool with nodes := r.2.nodes } r.2 ⟨k, state.root, slot.height, slot.active⟩ rowWords
@@ -298,7 +300,7 @@ theorem levelPast_forward (queries : QueriesForward) (merkle : OpenForward) {s :
   have cellsSlot : SlotBound slot s := cells.2.2.2.1 slot hslotMem
   have levelReads (w : Word → UInt64) (hw : Agrees w s) : LevelReads w c k slot := (hL w hw).levels k slot hslot
   rw [level_eq htop hslot (List.getElem?_eq_getElem hkt), levelWalk_head]
-  simp only [hk0, ↓reduceIte]
+  simp only [hk0, ↓reduceIte, levelWeights, liftM_pure, pure_bind]
   obtain ⟨h, u₁, b₁, run₁, pre₁, sync₁, head₁, zeros₁⟩ := (levelHead_past queries clear (count := top.folds[k])
     hb.claim hb.folds hb.root cellsSlot levelReads hkc (shape.heads slot hslotMem) (shape.counts slot hslotMem).symm
     (shape.heights slot hslotMem) (shape.slots slot hslotMem).1).replay sync rfl

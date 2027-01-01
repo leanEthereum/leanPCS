@@ -61,8 +61,7 @@ theorem readPathsU_kept {s : Builder} (hs : Allocated s) (t : Transcript) (sorte
   refine Kept.ofGet ?_
   split
   · exact Kept.pure hs t ⟨by simp, by simp⟩ fun _ _ => trivial
-  · exact (readPaths_kept hs t sorted height row).imp
-      (fun _ _ _ _ ⟨hl, hp⟩ => ⟨hl, fun p hp' => (hp p hp').trans (Nat.sub_add_cancel fits)⟩) fun _ _ _ h => h
+  · exact readPaths_kept hs t sorted height row
 
 /-- For any hints, the entries of an opening keep the sponge and the front words. There is an entry for each slot, each
 leaf has `rowWords` words, and the pool changes only in its nodes. -/
@@ -91,55 +90,53 @@ theorem entries_kept {s : Builder} (hs : Allocated s) (t : Transcript) (pool : U
   · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp he
     exact hleaf _ (List.of_mem_zip (List.of_mem_zip hx).2).2
 
+open Spec.VerifierCircuit.Universal.Merkle (Plan prepare hashSelected hashPrefix leaf opening entries readPaths «open»)
 /-- A recorded opening that holds adds its part of the value model to the pool (`Opens`). Where the opening is active,
 its tree is the serializer's `openingTree`, it gives the fields of `TreeReads` that it owns, and it returns the fold of
-the leaf at each query value once no free claim sits at the place of an opened leaf. This assumes nothing about the
-hash. -/
+the leaf at each query value once no free claim sits at the place of an opened leaf. -/
 theorem opening_kept {s : Builder} (hs : Allocated s) (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
-    (queries : List Val) (entries : List Universal.Merkle.Entry) (rowWords : OneHot) (leafWords : ℕ)
+    (queries : List Val) (entries : List Universal.Merkle.Entry) (rowWords : OneHot)
     (fold : List Word → Build Val) (F : (Word → UInt64) → List UInt64 → E)
     (hq : ListBound queries s) (hroot : Bounded tree.root s) (hactive : ValBound tree.active s)
     (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s)
-    (hleaf : ∀ e ∈ entries, e.path.leaf.length = leafWords)
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → (∀ i ∈ ws, i < q.values.size) →
       Checked q (fold ws) ValBound (fun w v => eval w v = F w (ws.map w))) :
-    Checked s (Universal.Merkle.opening pool tree queries entries rowWords fold)
+    Checked s (opening pool tree queries entries rowWords fold)
       (fun r b => Appended pool r.2 tree rowWords queries entries.length b ∧ ListBound r.1 b ∧
         r.1.length = queries.length)
       (fun w r => ∀ (active : Bool) (height row : ℕ), eval w tree.active = (if active then 1 else 0) →
         OneHotReads w tree.height height → OneHotReads w rowWords row →
-        Opens w pool r.2 r.1 active height row leafWords (fun l => F w (l.map K.lane))) :=
-  (opening_reads hs pool tree queries entries rowWords leafWords fold F hq hroot hactive hheight hrow hleaf
+        Opens w pool r.2 r.1 active height row rowWords.high (fun l => F w (l.map K.lane))) :=
+  (opening_reads hs pool tree queries entries rowWords fold F hq hroot hactive hheight hrow
     hfold).imp (fun _ _ _ _ h => h) fun _ _ _ h active height row on heightAt rowAt => by
       obtain ⟨xs, reads⟩ := h active height row on heightAt rowAt
       exact reads.opens heightAt rowAt
 
-/-- A recorded universal opening (`Universal.Merkle.open`, the entries and then the opening) that holds keeps the sponge
+/-- A recorded universal opening (`«open»`, the entries and then the opening) that holds keeps the sponge
 and the front words and adds its part of the value model to the pool. The pool after the entries differs from `pool`
 only in its nodes. -/
 theorem open_kept {s : Builder} (hs : Allocated s) (t : Transcript) (pool : Universal.Merkle.Pool)
-    (tree : Universal.Merkle.Tree) (queries : List Val) (rowWords : OneHot) (leafWords : ℕ)
+    (tree : Universal.Merkle.Tree) (queries : List Val) (rowWords : OneHot)
     (fold : List Word → Build Val) (F : (Word → UInt64) → List UInt64 → E)
     (hq : ListBound queries s) (hroot : Bounded tree.root s) (hactive : ValBound tree.active s)
-    (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s) (fits : rowWords.value ≤ leafWords)
+    (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s)
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → (∀ i ∈ ws, i < q.values.size) →
       Checked q (fold ws) ValBound (fun w v => eval w v = F w (ws.map w))) :
-    Kept s t (Universal.Merkle.open pool tree queries rowWords fold)
+    Kept s t («open» pool tree queries rowWords fold)
       (fun r b => (∃ nodes, Appended { pool with nodes } r.2 tree rowWords queries queries.length b) ∧
         ListBound r.1 b ∧ r.1.length = queries.length)
       (fun w r => ∀ (active : Bool) (height row : ℕ), eval w tree.active = (if active then 1 else 0) →
         OneHotReads w tree.height height → OneHotReads w rowWords row →
-        Opens w pool r.2 r.1 active height row leafWords (fun l => F w (l.map K.lane))) := by
-  unfold Universal.Merkle.open
+        Opens w pool r.2 r.1 active height row rowWords.high (fun l => F w (l.map K.lane))) := by
+  unfold «open»
   refine Kept.seq (entries_kept hs t pool tree queries rowWords.value)
-    fun x u b _ _ hb sb ⟨hlen, hleaf, hpool⟩ => ?_
+    fun x u b _ _ hb sb ⟨hlen, _, hpool⟩ => ?_
   obtain ⟨es, pool'⟩ := x
   replace hpool : pool' = { pool with nodes := pool'.nodes } := hpool
-  replace hleaf : ∀ e ∈ es, e.path.leaf.length = leafWords := hleaf
   replace hlen : es.length = queries.length := hlen
-  refine (Kept.lift (opening_kept hb pool' tree queries es rowWords leafWords fold F
+  refine (Kept.lift (opening_kept hb pool' tree queries es rowWords fold F
     (fun v hv => valBound_grow (hq v hv) sb) (fun i hi => Nat.lt_of_lt_of_le (hroot i hi) sb)
-    (valBound_grow hactive sb) (hheight.grow sb) (hrow.grow sb) hleaf
+    (valBound_grow hactive sb) (hheight.grow sb) (hrow.grow sb)
     fun ws q hq' sq => hfold ws q hq' (sb.trans sq))).imp
     (fun r c _ _ ⟨app, hr, hl⟩ => ⟨⟨pool'.nodes, ?_⟩, hr, hl⟩) fun w r _ h _ active height row on hh hr => ?_
   · rw [hlen, hpool] at app

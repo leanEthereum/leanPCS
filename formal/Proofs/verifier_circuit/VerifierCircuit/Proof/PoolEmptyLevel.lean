@@ -21,6 +21,8 @@ not the constant zero.
 
 namespace VerifierCircuit.Proof
 
+open Spec.VerifierCircuit.Universal.Whir (levelWeights)
+
 open LeanVM.Parameters Spec.VerifierCircuit
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
@@ -37,7 +39,7 @@ theorem LadderShape.queries_pos {ladder : Ladder} (shape : LadderShape ladder) {
 /-- A run of level `k` reads its slot. -/
 private theorem level_slot {state : FoldState} {pool : Universal.Merkle.Pool} {ladder : Ladder} {k : ℕ}
     {t u : Transcript} {s b : Builder} {r : FoldState × Universal.Merkle.Pool}
-    (run : ((state.level Universal.Merkle.openings pool ladder k).run t).run s = some ((r, u), b)) :
+    (run : ((FoldState.level state Universal.Merkle.openings pool ladder k).run t).run s = some ((r, u), b)) :
     ∃ slot, ladder.levels[k]? = some slot := by
   cases h : ladder.levels[k]? with
   | some slot => exact ⟨slot, rfl⟩
@@ -59,7 +61,7 @@ theorem level_empty {s₀ s : Builder} {t : Transcript} (hs : Allocated s) (curs
     {k : ℕ} {state : FoldState} (hroot : Bounded state.root s) {pool : Universal.Merkle.Pool}
     (hpool : EmptyPool c ladder.levels k pool s) :
     ∀ {r : FoldState × Universal.Merkle.Pool} {u : Transcript} {b : Builder},
-      ((state.level Universal.Merkle.openings pool ladder k).run t).run s = some ((r, u), b) →
+      ((FoldState.level state Universal.Merkle.openings pool ladder k).run t).run s = some ((r, u), b) →
       Keeps s b ∧ Allocated b ∧ EmptyCursor b u ∧ EmptyPool c ladder.levels (k + 1) r.2 b := by
   intro r u b run
   obtain ⟨top, htop, length, -⟩ := shape.top
@@ -70,7 +72,8 @@ theorem level_empty {s₀ s : Builder} {t : Transcript} (hs : Allocated s) (curs
   have at₀ := reads.levels k slot hslot
   rw [level_eq htop hslot (List.getElem?_eq_getElem (length ▸ hk)), levelWalk_head] at run
   obtain ⟨h, u₁, b₁, head, rest⟩ := seqWalk run
-  obtain ⟨opened, u₂, b₂, rows, last⟩ := seqWalk rest
+  obtain ⟨factors, uw, bw, weights, afterWeights⟩ := seqWalk rest
+  obtain ⟨opened, u₂, b₂, rows, last⟩ := seqWalk afterWeights
   -- The head is the front, the query slots and the back.
   rw [levelHead_front] at head
   obtain ⟨f, t₂, s₂, front, rest₁⟩ := seqWalk head
@@ -95,20 +98,31 @@ theorem level_empty {s₀ s : Builder} {t : Transcript} (hs : Allocated s) (curs
     (by rw [← at₀.queries]; exact List.map_congr_left fun v hv => eval_agrees (hqueries v hv) s₀₂.hints)
     deep.le (shape.slots slot hmem).1 queries
   -- The rows of the tree add the level to the pool.
-  have s₁ := k₂.trans (k₃.trans k₁)
+  obtain ⟨kw, hbw, cw⟩ := step_empty
+    (keepPorts_lift (inv := allocatedKept) (levelWeights_ports (inv := allocatedKept) ..))
+    (WalkPost.liftBuild fun h _ => h) hb₁ c₁ weights
+  have s₁ := k₂.trans (k₃.trans (k₁.trans kw))
   have s₀₁ := keeps.trans s₁
-  have same (p : Val) (hp : p ∈ positions) : eval (hints b₁) p = eval (hints s₃) p :=
-    eval_agrees (bound₃ p hp) k₁.hints
+  have same (p : Val) (hp : p ∈ positions) : eval (hints bw) p = eval (hints s₃) p :=
+    eval_agrees (bound₃ p hp) (k₁.trans kw).hints
   subst hpositions
-  have fits : (if k = 0 then ladder.lanes else
-      (⟨if k = 0 then 2 ^ top.folds[k] else 3 * 2 ^ top.folds[k], if k = 0 then 2 ^ top.folds[k] else
-        3 * 2 ^ top.folds[k], [.constant 1]⟩ : OneHot)).value ≤ if k = 0 then 2 ^ top.folds[k] else
-        3 * 2 ^ top.folds[k] := by
+  let width := 3 * 2 ^ top.folds[k]
+  let rowWords := if k = 0 then ladder.lanes else (⟨width, width, [.constant 1]⟩ : OneHot)
+  have bound : OneHotBound rowWords bw := by
+    unfold rowWords
     split
-    · subst k
-      simpa [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem (length ▸ hk)] using lanes top htop
-    · exact le_rfl
-  obtain ⟨k₄, hb₂, c₄, pool₂⟩ := rows_emptyPool hb₁ c₁ hslot (hpool.keep s₁) rfl
+    · exact cells.2.2.1.grow s₀₁.size
+    · intro x hx
+      obtain rfl := List.mem_singleton.mp hx
+      exact constant_bound _ _
+  have rowAt : OneHotReads (hints bw) rowWords rowWords.value := by
+    unfold rowWords
+    split
+    · refine OneHotReads.agrees cells.2.2.1 ?_ s₀₁.hints
+      specialize lanes top htop
+      unfold OneHotReads
+    · simp [OneHotReads, indicator, eval_constant]
+  obtain ⟨k₄, hb₂, c₄, pool₂⟩ := rows_emptyPool hbw cw hslot (hpool.keep s₁) rfl
     (by have := shape.numbers; omega) (hroot.grow s₁.size) (valBound_grow hactive s₀₁.size) (nonzero slot hmem)
     (fun x hx => valBound_grow (hheight x hx) s₀₁.size)
     (by rw [eval_agrees hactive s₀₁.hints]; exact at₀.active) (hreads.agrees hheight s₀₁.hints) deep
@@ -119,7 +133,7 @@ theorem level_empty {s₀ s : Builder} {t : Transcript} (hs : Allocated s) (curs
     (fun hkc p hp q hq => by
       rw [same p (List.mem_of_mem_drop hp), same q (List.mem_of_mem_head? hq)]
       exact copies₃ p (by simpa [hkc] using hp) q hq)
-    fits (fun ws => rowFold_kept (inv := allocatedKept) k _ ws) rows
+    bound rowAt (fun ws => rowFold_kept (inv := allocatedKept) k _ ws) rows
   -- The end returns the pool.
   obtain ⟨k₅, hb, cb⟩ := levelEnd_empty _ _ _ _ _ _ _ _ _ _ _ _ _ hb₂ c₄ last
   have pool_eq := (levelEnd_pool _ _ _ _ _ _ _ _ _ _ _ _ _).run last

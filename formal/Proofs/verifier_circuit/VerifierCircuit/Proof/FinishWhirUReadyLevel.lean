@@ -16,16 +16,29 @@ the switched branch of another level, the query slots, the rows and the claim up
 
 namespace VerifierCircuit.Proof
 
+open Spec.VerifierCircuit.Universal.Whir (levelWeights)
+
 open LeanVM.Parameters Spec.VerifierCircuit
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal.Whir (FoldState Openings)
 
-/-- A level keeps the builder ready and bounds the next fold state and the pool, for any hints. -/
+/-- Masking the equality table preserves readiness and bounds each coefficient. -/
+theorem levelWeights_ready {s : Builder} (k : Nat) {o : OneHot} (ho : OneHotBound o s)
+    {eq : List Val} (he : ListBound eq s) : ReadyStep s (levelWeights k o eq) ListBound := by
+  unfold levelWeights
+  split
+  · apply (OneHot.mask_ready ho).bind
+    intro m b _ sb hm
+    refine StateStep.mapList _ (P := ValBound) (fun h z => valBound_grow h z) fun p hp d bd => ?_
+    obtain ⟨hx, hy⟩ := List.of_mem_zip hp
+    exact readyMul _ _ (valBound_grow (he _ hx) (sb.trans bd)) (valBound_grow (hm _ hy) bd)
+  · exact .pure he
+
 theorem levelU_ready {merkle : Openings} {bound : merkle.Pool → Builder → Prop} (h : OpeningsReady merkle bound)
     {s : Builder} (t : Transcript) (state : FoldState) (pool : merkle.Pool) (ladder : Universal.Whir.Ladder)
     (level : Nat) (hs : FoldBoundU state s) (hp : bound pool s) (hl : LadderBound ladder s) :
-    ReadyWalk s t (state.level merkle pool ladder level) (fun r b => FoldBoundU r.1 b ∧ bound r.2 b) := by
+    ReadyWalk s t (FoldState.level state merkle pool ladder level) (fun r b => FoldBoundU r.1 b ∧ bound r.2 b) := by
   unfold FoldState.level
   apply (ReadyWalk.liftBuild (readyOption (P := fun _ _ => True) _ _ fun _ _ => trivial)).bind
   intro top _ _ z₁ _
@@ -124,22 +137,28 @@ theorem levelU_ready {merkle : Openings} {bound : merkle.Pool → Builder → Pr
       (sample_ready _ _) (sample_ready _ _) fun a c zc ha' =>
         Mux.val_ready _ _ _ (valBound_grow hn' zc) ha' (constant_bound _ _)).bind
     intro lambda u b₁₀ z₁₀ hlam
+    apply (ReadyWalk.liftBuild (levelWeights_ready level (hrw.grow (z₉.trans z₁₀))
+      (listBound_grow heq z₁₀))).bind
+    intro factors u bw zw hw
+    have hlam := valBound_grow hlam zw
+    have z₁₀ := z₁₀.trans zw
     have zs := zs.trans z₁₀
-    extract_lets tree
-    refine ReadyWalk.bind (rowsU_ready h _ pool tree positions rowWords _ _ (h.grow hp zs) (hs.root.grow zs)
+    extract_lets fold tree
+    refine ReadyWalk.bind (rowsU_ready h _ pool tree positions rowWords fold (h.grow hp zs) (hs.root.grow zs)
       (hh.grow zs) (valBound_grow ha zs) (listBound_grow hpos (z₈.trans (z₉.trans z₁₀))) (hrw.grow (z₉.trans z₁₀))
       ?fold) ?opened
     case fold =>
       intro ws c zc hws
-      have heq := listBound_grow heq (z₁₀.trans zc)
+      unfold fold
+      have heq := listBound_grow hw zc
       split
       · exact (StateStep.pure (P := ListBound) fun v m => by
           obtain ⟨w, mw, rfl⟩ := List.mem_map.mp m
           rintro _ ⟨⟩ i mi
           simp only [Vector.toList_mk, List.mem_cons, List.not_mem_nil, or_false] at mi
           rcases mi with rfl | rfl | rfl
-          · exact hws i (List.mem_reverse.mp mw)
-          all_goals exact Nat.zero_lt_of_lt (hws w (List.mem_reverse.mp mw))).bind
+          · exact hws i mw
+          all_goals exact Nat.zero_lt_of_lt (hws w mw)).bind
             fun lanes d _ zd hl => dot_ready (listBound_grow heq zd) hl
       · refine (StateStep.mapList _ (P := ValBound) (fun h z => valBound_grow h z) fun g mg d zd => ?_).bind
           fun lanes d _ zd hl => dot_ready (listBound_grow heq zd) hl
@@ -158,7 +177,7 @@ theorem levelU_ready {merkle : Openings} {bound : merkle.Pool → Builder → Pr
     apply (ReadyWalk.liftBuild (coordinates_ready _ (listBound_grow hpos (z₈.trans (z₉.trans (z₁₀.trans z₁₁)))))).bind
     intro normalized u b₁₂ z₁₂ hnorm
     extract_lets jp
-    have hjp (c : Val) (gs : List Whir.Glued) (v : Transcript) (d : Builder) (zd : b₁₂.values.size ≤ d.values.size)
+    have hjp (c : Val) (gs : List Spec.VerifierCircuit.Whir.Glued) (v : Transcript) (d : Builder) (zd : b₁₂.values.size ≤ d.values.size)
         (hc' : ValBound c d) (hg' : ∀ g ∈ gs, ValBound g.lam d ∧ ListBound g.ood d ∧ (∀ x ∈ g.what, ListBound x d) ∧
           ListBound g.weights d) :
         ReadyWalk d v (jp () c gs) (fun r b => FoldBoundU r.1 b ∧ bound r.2 b) := by

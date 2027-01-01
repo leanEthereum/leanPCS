@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.FinishUTopologySizes
+
 public import VerifierCircuit.Proof.FinishWhirUTopologyQueries
 import Batteries.Control.Lemmas
 
@@ -170,6 +172,18 @@ private theorem groups_width {ws : List Word} {lanes : List Val} {s t : Builder}
       | _ :: _ :: _ :: _, h1, _ => exact absurd rfl (h1 _ _ _ _)
     all_goals assumption
 
+theorem levelWeights_topology (k : Nat) {r r' : OneHot} (same : Erase.oneHot r = Erase.oneHot r')
+    (eq : List Val) : Mirrors (levelWeights k r eq) (levelWeights k r' eq) Eq := by
+  obtain ⟨low, v, entries⟩ := r
+  obtain ⟨low', v', entries'⟩ := r'
+  simp only [Erase.oneHot, OneHot.mk.injEq] at same
+  obtain ⟨rfl, _, rfl⟩ := same
+  unfold levelWeights
+  split
+  · apply (mask_topology _).bindEq
+    exact fun _ => Mirrors.mapListEq _ fun _ => mul_topology _ _
+  · exact .pure rfl
+
 /-- A level of two ladders that agree up to the values of their one-hots, from one state and related pools, gives the
 same state and related pools and records one topology, for any hints. -/
 theorem levelU_topology {merkle : Openings} {Same : merkle.Pool → merkle.Pool → Prop}
@@ -227,6 +241,7 @@ theorem levelU_topology {merkle : Openings} {Same : merkle.Pool → merkle.Pool 
   all_goals
     apply StatePair.bindEq (WalkPairU.liftEq (kernel_topology _)); intro eq
     apply StatePair.bindEq (switched_pairU _ _ sampleU_topology fun _ => Mux.val_topology ..); intro lambda
+    apply StatePair.bindEq (StatePair.lift (levelWeights_topology level rowWords eq).sameRuns); intro factors
     refine StatePair.bind (rowsU_topology geometry same
       (congrArg (Merkle.Tree.mk level state.root · s.active) (congrArg Level.height slot)) positions rowWords _
       (fun ws => ?_) ?_) ?_

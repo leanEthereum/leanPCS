@@ -23,8 +23,14 @@ public import VerifierCircuit.Proof.ComposeUGenerator
 public import VerifierCircuit.Proof.ComposeUGuards
 public import VerifierCircuit.Proof.FinishComputedTranscript
 public import VerifierCircuit.Proof.FinishReplayPrimitives
+public import VerifierCircuit.Proof.LeafSelectedChecked
+public import VerifierCircuit.Proof.LeafSelectedDependencies
+public import VerifierCircuit.Proof.LeafSelectedReplay
+public import VerifierCircuit.Proof.MerkleAbsorb
 public import VerifierCircuit.Proof.SerializeRow
 public import VerifierCircuit.Proof.SizesURowCountReplay
+public import VerifierCircuit.Proof.WhirLevelUNatural
+public import VerifierCircuit.Proof.WhirLevelUNaturalWeights
 public import VerifierCircuit.Proof.WhirQueriesUForward
 
 /-!

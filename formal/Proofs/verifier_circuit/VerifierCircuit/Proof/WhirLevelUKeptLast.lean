@@ -137,8 +137,6 @@ theorem novelEval_readsAt (w : Word → UInt64) (base : BaseWords w) (cs what : 
       rw [novelEval_halveAt W _ (by simpa using hc), ← hw, List.foldl_map, ← hy]
       rfl
 
-
-
 theorem mem_rotateLeft {α : Type} {l : List α} {n : Nat} {x : α} (h : x ∈ l.rotateLeft n) : x ∈ l := by
   unfold List.rotateLeft at h
   dsimp only at h
@@ -356,9 +354,7 @@ theorem last_keptU {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready
         List.length_map]
     have hnovel := hy _ (novelEval_readsAt w base st.residual cs _ hcoords (by rw [hW]; exact hb.residual.2))
     rw [hk, novelEval_pad hn _ _ k extra hM.folded] at hnovel
-    have hidx : (c.folds.length - 1 = 0) = (c.folds.length = 1) :=
-      propext (by have := List.length_pos_iff.mpr nonempty; omega)
-    simp only [hidx, decide_eq_true_eq]
+    simp only [decide_eq_true_eq]
     rw [← hval, ← hyv, hnovel]
   · rw [hM.claim]
     refine BackRunU.then hsc ?_

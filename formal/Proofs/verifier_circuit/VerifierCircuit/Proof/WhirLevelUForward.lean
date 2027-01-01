@@ -58,15 +58,13 @@ structure Labelled (t : HashPool.Tree) (node : Nat → Nat → Digest256) : Prop
     keccak256 (digestBytes (node k (2 * (q / 2 ^ (k + 1)))) ++ digestBytes (node k (2 * (q / 2 ^ (k + 1)) + 1)))
   roots : ∀ q ∈ t.positions, node t.height (q / 2 ^ t.height) = t.root
 
-/-- The stock reader accepts `bytes` as the opening of the tree `t` with leaves of `width` words, of which it reads the
-last `row`, and leaves `rest` (`openWith_labelled`). `node` labels the tree, each opened leaf has zero words before
-its row, and `bytes` are `rest` followed by the pruned bytes of the labelling. -/
-structure StockOpened (t : HashPool.Tree) (width row : Nat) (node : Nat → Nat → Digest256) (bytes rest : Bytes)
-    (openings : List Compile.Opening) : Prop where
-  accepted : Id.run (openWith (m := Id) keccakF1600 t.root t.height width t.positions bytes) =
+/-- The stock reader accepts the opening with `row` words per leaf, leaving `rest`. The labelling supplies
+the pruned bytes after `rest`. -/
+structure StockOpened (t : HashPool.Tree) (row : Nat) (node : Nat → Nat → Digest256) (bytes rest : Bytes)
+    (openings : List LeanVM.Protocol.Compile.Opening) : Prop where
+  accepted : Id.run (openWith (m := Id) keccakF1600 t.root t.height row t.positions bytes) =
     some (openings, rest)
-  shape : ∀ q ∈ t.positions, ∃ words : List K, words.length = row ∧
-    t.leafAt q = List.replicate (width - row) 0 ++ words
+  shape : ∀ q ∈ t.positions, (t.leafAt q).length = row
   labelled : Labelled t node
   openings : openings = t.positions.map fun q => ⟨q, t.leafAt q, pathAt node t.height q⟩
   bytes : bytes = rest ++ prunedBytes node t.leafAt t.height t.positions
@@ -108,7 +106,7 @@ structure OpenForward : Prop where
   active : ∀ {s : Builder} {t : Transcript} (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
     (queries : List Val) (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val)
     (F : (Word → UInt64) → List UInt64 → E) (honest : HashPool.Tree) (row : Nat) (node : Nat → Nat → Digest256)
-    {rest : Bytes} {openings : List Compile.Opening},
+    {rest : Bytes} {openings : List LeanVM.Protocol.Compile.Opening},
     Allocated s → s.constants[(0 : UInt64)]? = some 0 → t.reads = true → ListBound queries s →
     Bounded tree.root s → ValBound tree.active s → OneHotBound tree.height s → OneHotBound rowWords s →
     LeafClaims.InK tree.active → (∀ x ∈ tree.height.entries, LeafClaims.InK x) →
@@ -119,9 +117,9 @@ structure OpenForward : Prop where
     OneHotReads (hints s) rowWords row → honest.positions ≠ [] → (∀ q ∈ honest.positions, q < 2 ^ honest.height) →
     queries.map (eval (hints s)) = (honest.positions ++
       List.replicate (queries.length - honest.positions.length) honest.positions[0]!).map eOfNat →
-    StockOpened honest leafWords row node t.cursor.proof rest openings →
+    StockOpened honest row node t.cursor.proof rest openings →
     (∀ ws q, Allocated q → q.constants[(0 : UInt64)]? = some 0 → s.values.size ≤ q.values.size →
-      (∀ i ∈ ws, i < q.values.size) → ws.length = leafWords →
+      (∀ i ∈ ws, i < q.values.size) → ws.length = rowWords.high →
       Replay q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0 ∧
         ∀ w, Agrees w b → eval w v = F w (ws.map w))) →
     ∃ r b, ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s =
@@ -135,7 +133,7 @@ structure OpenForward : Prop where
         (nodes.map HashPool.nodeModel).Perm (HashPool.treeNodes honest node)) ∧
       ∀ w, Agrees w b → Holds w s → ∃ o part, r.2.openings.back? = some o ∧ LeafClaims.Adds w pool r.2 part ∧
         part.trees = [openingTree w o honest.height] ∧ (∀ x ∈ part.frees, x.level = HashPool.Encoding.field.dead) ∧
-        OpeningFits w o honest.height leafWords row ∧ (∀ q ∈ honest.positions, firstLeaf w o q = honest.leafAt q) ∧
+        OpeningFits w o honest.height leafWords row ∧ (∀ q ∈ honest.positions, (firstLeaf w o q).take row = honest.leafAt q) ∧
         r.1.map (eval w) = (positionsAt w o).map fun q => F w ((firstLeaf w o q).map K.lane)
   inactive : ∀ {s : Builder} {t : Transcript} (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
     (queries : List Val) (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val)
@@ -149,7 +147,7 @@ structure OpenForward : Prop where
     (∃ row, OneHotReads (hints s) rowWords row) →
     eval (hints s) tree.active = 0 → (∀ v ∈ queries, eval (hints s) v = 0) →
     (∀ ws q, Allocated q → q.constants[(0 : UInt64)]? = some 0 → s.values.size ≤ q.values.size →
-      (∀ i ∈ ws, i < q.values.size) → ws.length = leafWords →
+      (∀ i ∈ ws, i < q.values.size) → ws.length = rowWords.high →
       Replay q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0 ∧
         ∀ w, Agrees w b → eval w v = F w (ws.map w))) →
     ∃ r b, ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s = some ((r, t), b) ∧
@@ -185,7 +183,7 @@ def LevelsAndLastForward : Prop :=
       Replay q (opening.basis pt) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) →
     (∀ w, Agrees w s → LadderReads w opening.ladder c ∧ OneHotReads w opening.ladder.lanes lanes ∧
       WeightReadsAtU w opening.ladder.stack.high c.logN opening.basis G ∧
-      q.roots = [(opening.root.map w, classHeight c 0, classLeaf c 0, lanes)]) →
+      q.roots = [(opening.root.map w, classHeight c 0, lanes)]) →
     opening.ladder.lanes.value = lanes →
     (∀ i slot, opening.ladder.levels[i]? = some slot → i < c.folds.length → slot.height.value = classHeight c i) →
     lanes ≤ 2 ^ c.folds[0]! →

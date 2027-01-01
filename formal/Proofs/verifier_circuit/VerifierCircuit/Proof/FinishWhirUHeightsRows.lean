@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.LeafSelectedDependencies
+
 public import VerifierCircuit.Proof.FinishWhirUHeightsLeaf
 public import VerifierCircuit.Proof.FinishWhirUHeights
 public import VerifierCircuit.Proof.FinishWhirUProduct
@@ -62,20 +64,20 @@ private theorem ReadBetween.two {s₀ s u t : Builder} {j : Word} (hs : ForestRe
   exact Nat.lt_irrefl _ (Nat.lt_of_lt_of_le high (le.trans low'))
 
 /-- A fold whose steps over elements of `R` raise the count of `I` ends at the count plus the length of the list. -/
-private theorem foldlM_count {α β : Type} {f : α → β → Build α} (I : Nat → α → Builder → Prop) (R : β → Prop)
-    (step : ∀ n a x, R x → ∀ {s t b}, I n a s → (f a x).run s = some (b, t) → I (n + 1) b t) :
-    ∀ (xs : List β) {n a s t b}, (∀ x ∈ xs, R x) → I n a s → (xs.foldlM f a).run s = some (b, t) →
+private theorem foldlM_count {α β : Type} {f : α → β → Build α} (I : Nat → α → Builder → Prop)
+    (step : ∀ n a x {s t b}, I n a s → (f a x).run s = some (b, t) → I (n + 1) b t) :
+    ∀ (xs : List β) {n a s t b}, I n a s → (xs.foldlM f a).run s = some (b, t) →
       I (n + xs.length) b t
-  | [], _, _, _, _, _, _, h, run => by
+  | [], _, _, _, _, _, h, run => by
     simp only [List.foldlM_nil] at run
     cases run
     exact h
-  | x :: xs, n, a, s, t, b, hx, h, run => by
+  | x :: xs, n, a, s, t, b, h, run => by
     rw [List.foldlM_cons] at run
     obtain ⟨a', u, first, rest⟩ := build_bind run
-    have := foldlM_count I R step xs (fun y hy => hx y (.tail _ hy)) (step n a x (hx x List.mem_cons_self) h first)
-      rest
-    rwa [List.length_cons, Nat.add_comm xs.length 1, ← Nat.add_assoc]
+    have counted := foldlM_count I step xs (step n a x h first) rest
+    rw [List.length_cons, Nat.add_comm xs.length 1, ← Nat.add_assoc]
+    exact counted
 
 private theorem booleans_length {s t : Builder} {bs : List Bool} {vs : List Val}
     (run : (booleans bs).run s = some (vs, t)) : vs.length = bs.length := by
@@ -102,41 +104,45 @@ theorem opening_rows {s t : Builder} {pool : Pool} {tree : Tree} {queries : List
   subst s₂
   obtain ⟨S, s₃, -, G₃, r₃⟩ := grow_bind (OneHot.select_ports _ _) r₂
   obtain ⟨leafLevel, s₄, -, G₄, r₄⟩ := grow_bind (KeepsPorts.mul _ _) r₃
-  obtain ⟨repeats, s₅, bools, G₅, r₅⟩ := grow_bind (booleans_ports _) r₄
+  obtain ⟨repeats, sb, bools, Gb, rp⟩ := grow_bind (booleans_ports _) r₄
+  obtain ⟨sched, s₅, planned, Gp, r₅⟩ := grow_bind (prepare_ports _) rp
+  have G₅ := growthInvariant.trans Gb Gp
   obtain ⟨⟨pool₁, before, rows, cells⟩, s₆, folded, r₆⟩ := build_bind r₅
   clear run r₁ r₂ r₃ r₄ r₅
   dsimp only at r₆
   have G₅' : RecordingGrowth s s₅ := growth G₃ (growth G₄ G₅)
+  have shape := (LeafSelected.prepare_shape _).run planned
   have h₅ : ForestReady s₅ := G₅'.forest hs
   have post := foldlM_count (n := 0)
     (fun n (a : Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)) b =>
       RecordingGrowth s₅ b ∧ a.1.openings = pool.openings ∧ ∀ v ∈ rowWords.entries.drop 1, ∀ c ∈ v.cells,
         ∀ j ∈ c.toList, (1 ≤ n → ReadBetween s₅ b (CoveredClass b) j) ∧ (2 ≤ n → TwoReaders b j))
-    (fun x : Val × Entry => leafWords ≤ x.2.path.leaf.length) ?step _ ?long
+    ?step _
     ⟨growthInvariant.refl _, rfl, fun _ _ _ _ _ _ => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩⟩
     folded
-  case long => exact fun x hx => long x.2 (List.of_mem_zip hx).2
   case step =>
-    intro n a x hx s' t' b' ⟨G, openings, reads⟩ step
+    intro n a x s' t' b' ⟨G, openings, reads⟩ step
     obtain ⟨index, a₁, -, G₁, step⟩ := grow_bind (KeepsPorts.free _) step
     obtain ⟨row, a₂, leafRun, G₂, step⟩ := grow_bind (leaf_ports _ _) step
     obtain ⟨_, a₃, -, G₃, step⟩ := grow_bind (assertEqIf_ports _ _ _) step
     obtain ⟨_, a₄, -, G₄, step⟩ := grow_bind (hf _) step
     obtain ⟨value, a₅, -, G₅, step⟩ := grow_bind (mux_ports _ _ _) step
-    obtain ⟨digest, a₆, -, G₆, step⟩ := grow_bind (merkleHash_ports _) step
+    obtain ⟨digest, a₆, hashRun, G₆, step⟩ := grow_bind (hashPrefix_ports _ _) step
     obtain ⟨one, a₇, -, G₇, step⟩ := grow_bind (KeepsPorts.add _ _) step
     obtain ⟨lv, a₈, -, G₈, step⟩ := grow_bind (KeepsPorts.mul _ _) step
     obtain ⟨q, a₉, give, G₉, step⟩ := grow_bind (Pool.give_ports _ _) step
     cases step
     obtain ⟨⟨r, rfl⟩, -⟩ := Pool.give_reaches give
-    have rest := growth G₃ (growth G₄ (growth G₅ (growth G₆ (growth G₇ (growth G₈ G₉)))))
+    have toHash := growth G₁ (growth G₂ (growth G₃ (growth G₄ G₅)))
+    have after := growth G₇ (growth G₈ G₉)
+    have entry := growth toHash (growth G₆ after)
     have hs' : ForestReady s' := G.forest h₅
-    have h₁ : ForestReady a₁ := G₁.forest hs'
-    have fresh := leaf_reads h₁ leafRun
-    refine ⟨growth G (growth G₁ (growth G₂ rest)), openings, fun v hv c hc j hj => ?_⟩
-    have new := (fresh v hv c hc j hj).move rest fun _ c' => .here (c'.grow (G₂.forest h₁) rest)
-    refine ⟨fun _ => new.before (growth G G₁).size, fun more => ?_⟩
-    exact ReadBetween.two hs' ((reads v hv c hc j hj).1 (by omega)) (growth G₁ (growth G₂ rest)) new G₁.size
+    have hashStart := toHash.forest hs'
+    have fresh := LeafSelected.leaf_reads hashStart shape ((LeafSelected.rawLeaf_length _ _).run leafRun) hashRun
+    refine ⟨growth G entry, openings, fun v hv c hc j hj => ?_⟩
+    have new := (fresh v hv c hc j hj).move after fun _ c' => .here (c'.grow (G₆.forest hashStart) after)
+    refine ⟨fun _ => new.before (growth G toHash).size, fun more => ?_⟩
+    exact ReadBetween.two hs' ((reads v hv c hc j hj).1 (by omega)) entry new toHash.size
   obtain ⟨G₆, openings₆, reads₆⟩ := post
   obtain ⟨top, b₁, -, H₁, r₇⟩ := grow_bind (keepPorts_option _) r₆
   obtain ⟨_, b₂, -, H₂, r₈⟩ := grow_bind (KeepsPorts.mul _ _) r₇
@@ -161,7 +167,6 @@ theorem opening_rows {s t : Builder} {pool : Pool} {tree : Tree} {queries : List
       omega
     exact ⟨(bound v (List.mem_of_mem_drop hv) c hc j hj).trans_le G.size,
       ((reads₆ v hv c hc j hj).2 (by omega)).grow (G₆.forest h₅) H⟩
-
 /-- An opening on the walk keeps `RowsRead` and adds its row one-hot, where its entries are allocated and a row one-hot
 of two entries or more comes with two query slots or more. -/
 theorem open_rows {s b : Builder} {t u : Transcript} {pool : Pool} {tree : Tree} {queries : List Val}
@@ -248,10 +253,12 @@ theorem levelU_rows {s b : Builder} {t u : Transcript} {state : FoldState} {pool
     cases run
   | some count =>
   rw [level_eq htop hslot hcount, levelWalk_head] at run
-  obtain ⟨hd, t₁, b₁, head, r₁⟩ := walk_bind run
-  obtain ⟨opened, t₂, b₂, rows, rest⟩ := walk_bind r₁
-  have G₁ : RecordingGrowth s b₁ := (levelHead_grows state slot count t).eq head
-  have step := rows_rows (fun ws => rowFold_kept k hd.eq ws) (G₁.forest hs) ?bound ?two (h.grow hs G₁ fun _ => id)
+  obtain ⟨hd, t₁, b₀, head, afterHead⟩ := walk_bind run
+  obtain ⟨factors, _, b₁, weights, afterWeights⟩ := walk_bind afterHead
+  obtain ⟨opened, t₂, b₂, rows, rest⟩ := walk_bind afterWeights
+  have gw : RecordingGrowth b₀ b₁ := (show KeepsPorts _ from levelWeights_ports _ _ _).eq (lift_run weights).1
+  have G₁ : RecordingGrowth s b₁ := growth ((levelHead_grows state slot count t).eq head) gw
+  have step := rows_rows (fun ws => rowFold_kept k factors ws) (G₁.forest hs) ?bound ?two (h.grow hs G₁ fun _ => id)
     rows
   case bound =>
     split

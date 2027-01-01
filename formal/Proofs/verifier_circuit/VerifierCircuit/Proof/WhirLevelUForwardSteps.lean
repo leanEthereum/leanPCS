@@ -439,13 +439,13 @@ theorem ones_decide : ∀ (n m : Nat), m ≤ n →
 /-- The next step where the OOD masks read `m` ones, with the first OOD mask the constant one: the commitment of the
 next tree, `m` OOD samples, zeros for the other masks, the OOD value, the grind and the first query sample. The root
 reads as nothing, since the stock reads it as a commitment. -/
-theorem nextStep_forward {s : Builder} (t : Transcript) {sel : Val} {ood : List Val} {m height width row : Nat}
+theorem nextStep_forward {s : Builder} (t : Transcript) {sel : Val} {ood : List Val} {m height row : Nat}
     (hsel : ValBound sel s) (hood : ListBound ood s) (clear : t.sponge.pending = []) (ground : t.sponge.ground = none)
     (head : ∀ x ∈ ood.head?, x = .constant 1) (hm : m ≤ ood.length)
     (reads : ood.map (eval (hints s)) = ones ood.length m) :
     ForwardU s t (nextStep sel ood)
       (do
-        let y ← stockNext height width row m
+        let y ← stockNext height row m
         Pure.pure (((), y.1 ++ List.replicate (ood.length - m) 0), y.2.1, y.2.2))
       (fun r b => (Bounded r.1.1 b ∧ (r.1.2.length = ood.length ∧ ∀ x ∈ r.1.2, ValBound x b)) ∧
         (ValBound r.2.1 b ∧ ValBound r.2.2 b))
@@ -476,7 +476,7 @@ theorem nextStep_forward {s : Builder} (t : Transcript) {sel : Val} {ood : List 
   | nil =>
     obtain rfl : m = 0 := by simpa using hm
     rw [List.mapM_nil]
-    refine (((nextDigest_forward s t height width row).toU KeepsUnits.nextDigest).bind
+    refine (((nextDigest_forward s t height row).toU KeepsUnits.nextDigest).bind
       (k := fun _ => Pure.pure [] >>= fun zs => _) fun root u b _ pre hroot _ =>
         (ForwardU.pure ([] : List Val) ([] : List E) (B := fun oods _ => oods = [])
           (R := fun w oods zs => oods.map (eval w) = zs) rfl fun _ _ => rfl).bind fun oods u₁ b₁ zs pre₁ ho names =>
@@ -495,7 +495,7 @@ theorem nextStep_forward {s : Builder} (t : Transcript) {sel : Val} {ood : List 
       · simp [h] at reads⟩
     simp only [Nat.succ_pos, ↓reduceIte, Nat.add_sub_cancel, true_and] at reads
     rw [List.mapM_cons, switched_one]
-    refine (((nextDigest_forward s t height width row).toU KeepsUnits.nextDigest).bindRun
+    refine (((nextDigest_forward s t height row).toU KeepsUnits.nextDigest).bindRun
       (k := fun _ => (do
         let y ← VerifierProgram.sampleChallenge
         let z ← VerifierProgram.sampleChallenges m'

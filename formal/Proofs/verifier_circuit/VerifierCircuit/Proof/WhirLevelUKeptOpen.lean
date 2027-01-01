@@ -21,8 +21,8 @@ open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
 
 /-- The stock reader opens `xs` from the bytes that open `xs` followed by copies of a position of `xs`, and gives the
 first openings. -/
-theorem openWith_pad {root : Digest256} {height width row : Nat} {xs : List Nat} {a : Nat} (ha : a ∈ xs) (n : Nat)
-    {bytes rest : Bytes} {openings : List Compile.Opening}
+theorem openWith_pad {root : Digest256} {height width : Nat} {xs : List Nat} {a : Nat} (ha : a ∈ xs) (n : Nat)
+    {bytes rest : Bytes} {openings : List LeanVM.Protocol.Compile.Opening}
     (h : Id.run (openWith (m := Id) keccakF1600 root height width (xs ++ List.replicate n a) bytes) =
       some (openings, rest)) :
     Id.run (openWith (m := Id) keccakF1600 root height width xs bytes) = some (openings.take xs.length, rest) := by
@@ -46,9 +46,9 @@ theorem openWith_pad {root : Digest256} {height width row : Nat} {xs : List Nat}
 /-- The stock reads the leaves of commitment `i` at the positions `xs` from the bytes that open the tree `tree`, whose
 positions are `xs` followed by copies of the first position. -/
 theorem BackRunU.queryPad {w : Word → UInt64} (v : Transcript) {roots : Roots} {i : Nat} {tree : HashPool.Tree}
-    {width row : Nat} {back : Bytes} {xs : List Nat} (n : Nat) (positive : 0 < xs.length)
+    {row : Nat} {back : Bytes} {xs : List Nat} (n : Nat) (positive : 0 < xs.length)
     (positions : tree.positions = xs ++ List.replicate n xs[0]!)
-    (hr : roots[i]? = some (tree.root, tree.height, width)) (opens : OpensAt tree width row back) :
+    (hr : roots[i]? = some (tree.root, tree.height, row)) (opens : OpensAt tree row back) :
     BackRunU w v v roots [] back (VerifierProgram.queryOpenings i xs) (xs.map tree.leafAt) := by
   have first : xs[0]! ∈ xs := by
     cases xs with

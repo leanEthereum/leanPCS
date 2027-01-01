@@ -55,7 +55,7 @@ theorem open_offsets (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tre
     WalkReturns (Universal.Merkle.open pool tree queries rowWords fold) (fun r => ZeroOffsets r.1) := by
   unfold Universal.Merkle.open Universal.Merkle.opening
   refine WalkReturns.skip _ fun ⟨entries, pool⟩ => BuildReturns.liftWalk ?_
-  iterate 9 refine BuildReturns.skip _ fun _ => ?_
+  iterate 10 refine BuildReturns.skip _ fun _ => ?_
   refine (shuffle_offsets _ _).bind fun moved hm =>
     (BuildReturns.mapList (P := fun v : Val => v.offset = 0) _ fun ⟨⟨index, value⟩, query⟩ mem => ?_).bind
       fun values hv => BuildReturns.pure hv

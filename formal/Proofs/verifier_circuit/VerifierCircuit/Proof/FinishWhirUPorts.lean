@@ -19,6 +19,8 @@ opening with no sponge step.
 
 namespace VerifierCircuit.Proof
 
+open Spec.VerifierCircuit.Universal.Whir (levelWeights)
+
 open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal Spec.VerifierCircuit.Universal.Whir
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
@@ -107,6 +109,12 @@ theorem ite_ports {α : Type} {c : Prop} [Decidable c] {f g : Walk α} (yes : Po
 
 -- The declaration holds for each instance of its classes, not only for the global instance.
 set_option linter.concreteInstances false in
+omit act rules in
+theorem levelWeights_ports (k : Nat) (o : OneHot) (eq : List Val) : PortsKept (levelWeights k o eq) := by
+  unfold levelWeights
+  split <;> repeat first | with_reducible apply OneHot.mask_ports | port_step
+
+set_option linter.concreteInstances false in
 include act rules in
 /-- A level keeps the predicate of each instance of `TranscriptRulesU`, given the three steps that the rules do not
 cover: a residual block, the guarded grind and the rows of the level's tree. -/
@@ -149,6 +157,7 @@ theorem levelU_effect {merkle : Openings}
   all_goals
     refine PortActions.bind (transcript_lift (eqKernel_ports _)) fun eq => ?_
     refine PortActions.bind (rules.switched _ _ flushes_sample rules.sample fun a => Mux.val_ports a _ _) fun _ => ?_
+    refine PortActions.bind (transcript_lift (levelWeights_ports ..)) fun _ => ?_
     refine PortActions.bind (rows _ _ _ _ _ fun ws => ?_) fun _ => ?_
     · split
       · exact PortActions.bind (PortActions.pure _) fun _ => dot_ports _ _

@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.LeafSelectedReplay
+
 public import VerifierCircuit.Proof.LeafClaims
 public import VerifierCircuit.Proof.WhirRunsMerkle
 public import VerifierCircuit.Proof.FinishPoolPorts
@@ -310,6 +312,8 @@ theorem record_replay {s : Builder} (hs : Allocated s) (zero : s.constants[(0 : 
     exacts [d 3 (by omega), hit.trans_le e'.size, hlu]
   · simp [valPair, eval, Val.fromLimbs, readExt, ri w (e'.agrees hw), rl w hw]
 
+open LeafSelected
+open Spec.VerifierCircuit.Universal.Merkle (Plan prepare hashSelected hashPrefix leaf opening entries readPaths «open»)
 private theorem kept {α : Type} {s : Builder} {f : Build α} {B : α → Builder → Prop} (h : Records s f B)
     (k : PortsKept f) (zero : s.constants[(0 : UInt64)]? = some 0) :
     Records s f (fun a b => B a b ∧ b.constants[(0 : UInt64)]? = some 0) :=
@@ -356,43 +360,9 @@ private theorem assertEqIf_records {s : Builder} (hs : Allocated s) {sel a b : V
     exact assertEq_records hu hm (constant_bound 0 u) (.inl om)
   · exact Records.pure ht trivial
 
-private theorem mem_zipIdx_drop {α : Type} {l : List α} {k j : ℕ} {a : α} (h : (a, j) ∈ l.zipIdx.drop k) :
-    k ≤ j ∧ a ∈ l := by
-  obtain ⟨m, hm⟩ := List.mem_iff_getElem?.mp h
-  rw [List.getElem?_drop, List.getElem?_zipIdx] at hm
-  cases hl : l[k + m]? with
-  | none => simp [hl] at hm
-  | some b =>
-    simp only [hl, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hm
-    obtain ⟨rfl, rfl⟩ := hm
-    exact ⟨by omega, List.mem_of_getElem? hl⟩
-
-/-- The words of a leaf are allocated for any path once the longest row has a word and fits in the leaf. -/
-private theorem leaf_records {s : Builder} (hs : Allocated s) (path : LeanVM.Protocol.Compile.Opening)
-    {rowWords : OneHot} (hrow : OneHotBound rowWords s) (hhigh : 0 < rowWords.high) :
-    Records s (Universal.Merkle.leaf path rowWords) (fun row b => ∀ i ∈ row, i < b.values.size) := by
-  unfold Universal.Merkle.leaf
-  rw [show (guard (rowWords.high ≤ leafWords) : Build Unit) = pure () by simp [hwords], pure_bind]
-  refine ((mask_replay hs rowWords hrow).records.returns (mask_length rowWords)).bind
-    fun kept b hb sb ⟨hk, lk⟩ => ?_
-  refine (Replay.listMap _ hb (P := fun i t => i < t.values.size) (fun h e => h.trans_le e.size)
-    fun p _ c hc _ => ?_).records.bind fun row d hd bd hrow' => ?_
-  · split
-    split
-    · exact (constant_replay hc 0).imp fun _ _ _ _ h => h.1
-    · exact (free_replay hc _).imp fun _ _ _ _ h => h.1
-  refine (Records.loop _ PUnit.unit _ (fun _ _ _ => True) hd trivial fun pre x rest _ q hxs hq sq _ => ?_).bind
-    fun _ u hu du _ => Records.pure hu fun i hi => (hrow' i hi).trans_le du
-  obtain ⟨word, j⟩ := x
-  obtain ⟨hj, hword⟩ := mem_zipIdx_drop (l := row) (k := leafWords - rowWords.high) (a := word) (j := j)
-    (by rw [hxs]; simp)
-  obtain ⟨keep, hkeep⟩ : ∃ keep, kept[leafWords - 1 - j]? = some keep :=
-    ⟨_, List.getElem?_eq_getElem (by unfold OneHot.high at hhigh hwords hj; omega)⟩
-  simp only [hkeep]
-  refine (add_replay hq _ _ (constant_bound 1 q) (valBound_grow (hk keep (List.mem_of_getElem? hkeep))
-    (by omega))).records.bind fun one c hc sc hone => ?_
-  refine (assertEqIf_records hc hone (ofWord_bound hc ((hrow' word hword).trans_le (by omega)))
-    (constant_bound 0 c) rfl).bind fun _ u hu _ _ => Records.pure hu ⟨_, rfl, trivial⟩
+theorem leaf_records {s : Builder} (hs : Allocated s) (path : LeanVM.Protocol.Compile.Opening) (o : OneHot) :
+    Records s (leaf path o) (fun ws t => ws.length = o.high ∧ ∀ i ∈ ws, i < t.values.size) :=
+  ((leaf_replay hs path o).imp fun _ _ _ _ h => ⟨h.1, h.2.1⟩).records
 
 private theorem foldlM_records {α β : Type} (xs : List α) (init : β) (f : β → α → Build β)
     (I : List α → β → Builder → Prop) {s : Builder} (hs : Allocated s) (h0 : I [] init s)
@@ -424,7 +394,7 @@ private theorem mapM_records {α β : Type} (f : α → Build β) (B : β → Bu
     rcases List.mem_cons.mp hz with rfl | hz
     exacts [mono _ _ _ hy qr, hys z hz]
 
-private theorem level_some {tree depth : ℕ} (ht : tree < 2 ^ 31) (hd : depth < 64) :
+private theorem level_present {tree depth : ℕ} (ht : tree < 2 ^ 31) (hd : depth < 64) :
     Universal.Merkle.level tree depth = some (g ^ (2 ^ 32 * tree + depth)) := by
   simp [Universal.Merkle.level, show tree < 2147483648 from ht, hd]
 
@@ -434,7 +404,7 @@ private theorem levels_some {tree : ℕ} (ht : tree < 2 ^ 31) : ∀ depths : Lis
   | [], _ => rfl
   | d :: depths, hd => by
     rw [List.mapM_cons, levels_some ht depths fun x hx => hd x (List.mem_cons_of_mem _ hx)]
-    simp [level_some ht (hd d List.mem_cons_self)]
+    simp [level_present ht (hd d List.mem_cons_self)]
 
 /-- The state of the entry loop of an opening after `k` entries at `b`. The pool has `k` more given records, and the
 state holds the index and the value of the last entry and the rows and the cells of the entries. -/
@@ -453,26 +423,25 @@ private structure Looped (pool : Universal.Merkle.Pool) (k : ℕ)
 private theorem entry_records {q : Builder} (hq : Allocated q) {pool : Universal.Merkle.Pool} {k : ℕ}
     {st : Universal.Merkle.Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)}
     (hst : Looped pool k st q) (x : Val × Universal.Merkle.Entry) (hrx : ValBound x.1 q) (krx : InK x.1)
-    {rowWords : OneHot} (hrow : OneHotBound rowWords q)
-    (hwords : 0 < rowWords.high) {leafLevel : Val} (hll : ValBound leafLevel q)
+    {rowWords : OneHot} {pl : Option Plan} (hp : ScheduleBound rowWords pl q) {leafLevel : Val} (hll : ValBound leafLevel q)
     (kll : InK leafLevel) {fold : List Word → Build Val}
     (hfold : ∀ ws b, Allocated b → q.values.size ≤ b.values.size → b.constants[(0 : UInt64)]? = some 0 →
       (∀ i ∈ ws, i < b.values.size) →
       Records b (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) :
     Records q (do
         let index ← Word.free x.2.path.leafIndex.toUInt64
-        let row ← Universal.Merkle.leaf x.2.path rowWords
+        let row ← leaf x.2.path rowWords
         assertEqIf x.1 (Val.ofWord index) st.2.1.1
         let value ← mux x.1 st.2.1.2 (← fold row)
-        let pool ← st.1.give ⟨← hashPrefix row rowWords, Val.ofWord index, ← (← (Val.constant 1).add x.1).mul leafLevel⟩
+        let pool ← st.1.give ⟨← hashPrefix pl row, Val.ofWord index, ← (← (Val.constant 1).add x.1).mul leafLevel⟩
         return (pool, (Val.ofWord index, value), st.2.2.1 ++ [(Val.ofWord index, value)],
           st.2.2.2 ++ [(index, row, x.1)]))
       (Looped pool (k + 1)) := by
   obtain ⟨gives, hg, lg, bg⟩ := hst.gives
   refine (kept (free_replay hq _).records (KeepsPorts.free _) hst.zero).bind
     fun index q₁ h₁ s₁ ⟨⟨hidx, _⟩, z₁⟩ => ?_
-  refine (kept (leaf_records h₁ x.2.path (hrow.grow s₁) hwords) (leaf_ports _ _ _) z₁).bind
-    fun row q₂ h₂ s₂ ⟨hrow₂, z₂⟩ => ?_
+  refine (kept (leaf_records h₁ x.2.path rowWords) (leaf_ports _ _) z₁).bind
+    fun row q₂ h₂ s₂ ⟨⟨hlen, hrow₂⟩, z₂⟩ => ?_
   refine (kept (assertEqIf_records h₂ (valBound_grow hrx (by omega))
     (ofWord_bound h₂ (Nat.lt_of_lt_of_le hidx s₂)) (valBound_grow hst.before.1 (by omega)) hst.before.2.1.symm)
     (assertEqIf_ports _ _ _) z₂).bind fun _ q₃ h₃ s₃ ⟨_, z₃⟩ => ?_
@@ -480,13 +449,13 @@ private theorem entry_records {q : Builder} (hq : Allocated q) {pool : Universal
     fun fv q₄ h₄ s₄ ⟨hfv, z₄⟩ => ?_
   refine (kept (mux_replay h₄ (valBound_grow hrx (by omega)) (valBound_grow hst.before.2.2 (by omega))
     hfv).records (mux_ports _ _ _) z₄).bind fun value q₅ h₅ s₅ ⟨hvalue, z₅⟩ => ?_
-  refine (kept (hash_replay h₅ row fun i hi => (hrow₂ i hi).trans_le (s₃.trans (s₄.trans s₅))).records
-    (merkleHash_ports _) z₅).bind fun digest q₆ h₆ s₆ ⟨hdig, z₆⟩ => ?_
+  refine (kept (hashPrefix_replay h₅ (hp.grow (by omega)) hlen fun i hi => (hrow₂ i hi).trans_le (s₃.trans (s₄.trans s₅))).records
+    (hashPrefix_ports _ _) z₅).bind fun digest q₆ h₆ s₆ ⟨hdig, z₆⟩ => ?_
   refine ((InK.add (InK.constant (v := 1) ⟨rfl, rfl⟩) krx).records (add_replay h₆ _ _ (constant_bound 1 _)
     (valBound_grow hrx (by omega))).records z₆).bind fun one q₇ h₇ s₇ ⟨hone, z₇, kone⟩ => ?_
   refine ((InK.mul kone kll).records (mul_replay h₇ _ _ hone (valBound_grow hll (by omega))).records z₇).bind
     fun level q₈ h₈ s₈ ⟨hlevel, z₈, klevel⟩ => ?_
-  refine (give_records h₈ z₈ st.1 (fun i hi => Nat.lt_of_lt_of_le (hdig.1 i hi) (by omega))
+  refine (give_records h₈ z₈ st.1 (fun i hi => Nat.lt_of_lt_of_le (hdig i hi) (by omega))
     (ofWord_bound h₈ (Nat.lt_of_lt_of_le hidx (by omega))) hlevel (InK.ofWord _) klevel).bind
     fun pool' q₉ h₉ s₉ ⟨z₉, r, hp, hr⟩ => ?_
   refine Records.pure h₉ ⟨z₉, ⟨gives ++ [r], ?_, by simp [lg], fun g hg' => ?_⟩,
@@ -530,7 +499,7 @@ private theorem root_records {b₄ : Builder} (h₄ : Allocated b₄) {pool : Un
         r.1.length = queries.length ∧ b.constants[(0 : UInt64)]? = some 0) := by
   obtain ⟨z₄, ⟨gives, hg, lg, bg⟩, -, ⟨lr, br⟩, ⟨lc, bc⟩⟩ := hst
   refine Records.bind (P := fun top b => b = b₄ ∧ top = g ^ (2 ^ 32 * tree.number + 0))
-    ⟨_, b₄, by rw [level_some hnumber (by omega)]; rfl, h₄, le_rfl, rfl, rfl⟩ fun top b _ _ ⟨hb, ht⟩ => ?_
+    ⟨_, b₄, by rw [level_present hnumber (by omega)]; rfl, h₄, le_rfl, rfl, rfl⟩ fun top b _ _ ⟨hb, ht⟩ => ?_
   subst ht
   rw [hb]
   refine ((InK.mul kactive (InK.constant ⟨rfl, rfl⟩)).records (mul_replay h₄ _ _ hactive
@@ -570,10 +539,10 @@ theorem opening_records {s : Builder} (hs : Allocated s) (zero : s.constants[(0 
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → q.constants[(0 : UInt64)]? = some 0 →
       (∀ i ∈ ws, i < q.values.size) →
       Records q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) :
-    Records s (Universal.Merkle.opening pool tree queries entries rowWords fold)
+    Records s (opening pool tree queries entries rowWords fold)
       (fun r b => Appended pool r.2 tree rowWords queries entries.length b ∧ ListBound r.1 b ∧
         r.1.length = queries.length ∧ b.constants[(0 : UInt64)]? = some 0) := by
-  unfold Universal.Merkle.opening
+  unfold opening
   rw [show (guard (queries ≠ [] ∧ entries.length = queries.length) : Build Unit) = pure () by simp [hne, hlen],
     pure_bind]
   dsimp only
@@ -607,16 +576,18 @@ theorem opening_records {s : Builder} (hs : Allocated s) (zero : s.constants[(0 
     · obtain ⟨i, hi, e⟩ := List.mem_map.mp h
       rw [← e]
       exact ⟨ofWord_bound h₃ (hbits i hi), InK.ofWord i⟩
+  refine (kept (prepare_replay h₃ (hrow.grow (by omega))).records (prepare_ports _) z₃).bind
+    fun pl bp hap sp ⟨⟨hp, _⟩, zp⟩ => ?_
   refine Records.bind (foldlM_records ((Val.constant 0 :: ids.map Val.ofWord).zip entries)
-    (pool, (Val.constant 0, Val.constant 0), [], []) _ (fun pre st b => Looped pool pre.length st b) h₃ ?init
+    (pool, (Val.constant 0, Val.constant 0), [], []) _ (fun pre st b => Looped pool pre.length st b) hap ?init
     fun pre x rest st q hxs hq sq hst => ?step) fun st b₄ h₄ s₄ hst => ?_
   case init =>
-    exact ⟨z₃, ⟨[], by simp, rfl, by simp⟩, ⟨constant_bound 0 _, rfl, constant_bound 0 _⟩, ⟨rfl, by simp⟩,
+    exact ⟨zp, ⟨[], by simp, rfl, by simp⟩, ⟨constant_bound 0 _, rfl, constant_bound 0 _⟩, ⟨rfl, by simp⟩,
       ⟨rfl, by simp⟩⟩
   case step =>
     obtain ⟨hrx, krx⟩ := hrep x (by rw [hxs]; simp)
-    simpa only [List.length_append, List.length_singleton] using entry_records hq hst x (valBound_grow hrx sq) krx
-      (hrow.grow (by omega)) hwords (valBound_grow hll (by omega)) kll fun ws b hb sb => hfold ws b hb (by omega)
+    simpa only [List.length_append, List.length_singleton] using entry_records hq hst x (valBound_grow hrx (sp.trans sq)) krx
+      (hp.grow sq) (valBound_grow hll (by omega)) kll fun ws b hb sb => hfold ws b hb (by omega)
   have hn : ((Val.constant 0 :: ids.map Val.ofWord).zip entries).length = entries.length := by
     simp only [List.length_zip, List.length_cons, List.length_map, lids, List.length_drop]
     have := List.length_pos_of_ne_nil hne
@@ -661,7 +632,6 @@ private theorem readPaths_siblings (sorted : List ℕ) (height leaf : ℕ) :
     · exact WalkReturns.pure (by simp [climbLevels_length _ _ _ h])
     · exact walk_failure
   · exact walk_failure
-
 
 /-- The values of the query slots in the order of `entries` are ascending. -/
 private theorem sorted_pairwise (values : List ℕ) :

@@ -161,7 +161,7 @@ theorem levelLast_forward (queries : QueriesForward) (merkle : OpenForward) {s :
     (hk : k + 1 = c.folds.length) {l : LeanVM.Parameters.Whir.Level} (hl : c.levels[k]? = some l)
     (stock : stockRun (stockLastHead c.logN k l ss) q = some (last, q')) :
     ∃ (r : FoldState × Universal.Merkle.Pool) (u : Transcript) (b : Builder) (node : Nat → Nat → Digest256)
-      (leafAt : Nat → List K), ((state.level Universal.Merkle.openings pool ladder k).run t).run s =
+      (leafAt : Nat → List K), ((FoldState.level state Universal.Merkle.openings pool ladder k).run t).run s =
         some ((r, u), b) ∧ Synchronized b u q' ∧ Clear u.sponge ∧ u.reads = true ∧
       PrefixU s t b u (prunedBytes node leafAt (classHeight c k) last.queries) ∧
       last.queries.length = c.queries[k]! ∧ (∀ x ∈ last.queries, x < 2 ^ classHeight c k) ∧

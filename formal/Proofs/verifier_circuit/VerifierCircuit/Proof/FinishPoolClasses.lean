@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.LeafSelectedChecked
+
 public import VerifierCircuit.Proof.FinishPoolPorts
 public import VerifierCircuit.Proof.ComposePinsPoolQuiet
 public import VerifierCircuit.Proof.ComposePinsUQuiet
@@ -284,31 +286,24 @@ theorem Pool.unit_classes {p : Pool} {s : Builder} (hs : ForestReady s) (node : 
     hj₁.trans_le (g₂.size.trans (g₃.size.trans (g₄.size.trans (g₅.size.trans (g₆.size.trans g.size)))))
   exact covered_reached (g.forest hb₆) bound (g.covered (covered j (List.mem_append_left _ word)))
 
-/-- The row words of a leaf are fresh stored inputs or the cached zero, and its lane guard joins only a product with
-cell 0. -/
-theorem leaf_classes {s : Builder} (hs : ForestReady s) (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) :
-    Classes s (leaf path rowWords) (fun row b => ∀ j ∈ row,
-      j < b.values.size ∧ (CoveredClass b j ∨ DescriptorClass b j ∧ SourceWord b j)) := by
-  unfold leaf
-  refine Classes.bind hs (Classes.quiet hs (keepPorts_guard _) (Pins.Quietly.guard _)) fun _ b₁ h₁ _ _ _ => ?_
-  refine Classes.bind h₁ (Classes.quiet h₁ (OneHot.mask_ports _) (Pins.OneHot.mask_quiet _)) fun kept b₂ h₂ _ _ _ => ?_
-  refine Classes.bind h₂ (Classes.list (P := fun j b => j < b.values.size ∧
-      (CoveredClass b j ∨ DescriptorClass b j ∧ SourceWord b j))
-    (fun hb ⟨lt,h⟩ g k => ⟨lt.trans_le g.size,h.imp (·.grow hb g) fun ⟨d,src⟩ => ⟨k _ d,g.sourceWord src⟩⟩) h₂ ?_)
-    fun row b₃ h₃ _ _ hrow => ?_
-  · rintro ⟨w,j⟩ _ b hb _
-    dsimp only
-    split
-    · exact (constant_classes hb 0).post fun _ _ _ _ ⟨lt,c⟩ => ⟨lt,.inl c⟩
-    · exact (free_bound hb _).post fun _ _ _ _ ⟨lt,d,src⟩ => ⟨lt,.inr ⟨d,src⟩⟩
-  refine Classes.bind h₃ (Classes.loop h₃ fun ⟨word,j⟩ _ b hb _ => Classes.action hb ?_ fun _ => trivial)
-    fun _ _ _ g k _ => Classes.pure fun j hj => let ⟨lt,h⟩ := hrow j hj
-      ⟨lt.trans_le g.size,h.imp (·.grow h₃ g) fun ⟨d,src⟩ => ⟨k _ d,g.sourceWord src⟩⟩
-  dsimp only
-  split
-  · exact ClassAction.bind (ClassAction.quiet (KeepsPorts.add _ _) (Pins.Val.add_quiet _ _)) fun _ =>
-      ClassAction.bind (assertEqIf_classes _ _ fun _ => rfl) fun _ => ClassAction.pure _
-  · exact ClassAction.bind (ClassAction.quiet keepPorts_buildFailure Pins.Quietly.fail) fun _ => ClassAction.pure _
+theorem rawLeaf_classes {s : Builder} (hs : ForestReady s) (path : LeanVM.Protocol.Compile.Opening) (o : OneHot) :
+    Classes s (leaf path o) (fun row b => row.length = o.high ∧
+      ∀ j ∈ row, j < b.values.size ∧ DescriptorClass b j ∧ SourceWord b j) := by
+  have alloc : Classes s (leaf path o) (fun row b =>
+      ∀ j ∈ row, j < b.values.size ∧ DescriptorClass b j ∧ SourceWord b j) :=
+    Classes.list (P := fun j b => j < b.values.size ∧ DescriptorClass b j ∧ SourceWord b j)
+      (fun _ ⟨lt,d,src⟩ g k => ⟨lt.trans_le g.size,k _ d,g.sourceWord src⟩) hs
+      (fun _ _ _ hb _ => free_bound hb _)
+  constructor
+  intro row t run
+  obtain ⟨g,k,hr⟩ := alloc.run run
+  exact ⟨g, k, (LeafSelected.rawLeaf_length path o).run run, hr⟩
+
+theorem leaf_classes {s : Builder} (hs : ForestReady s) (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot)
+    : Classes s (leaf path rowWords) (fun row b => ∀ j ∈ row,
+      j < b.values.size ∧ (CoveredClass b j ∨ DescriptorClass b j ∧ SourceWord b j)) :=
+  (rawLeaf_classes hs path rowWords).post fun _ _ _ _ hr j hj =>
+    ⟨(hr.2 j hj).1, .inr (hr.2 j hj).2⟩
 
 private theorem fromLimbs_limbs (x : Ext) : (Val.fromLimbs x).limbs = pure x := by simp [Val.limbs,Val.fromLimbs]
 

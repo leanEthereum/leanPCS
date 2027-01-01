@@ -73,7 +73,9 @@ theorem opening_heightProducts {s t : Builder} {pool : Pool} {tree : Tree} {quer
   obtain ⟨hlev, rfl⟩ := option_run hl
   obtain ⟨S, s₃, sel, G₃, r₃⟩ := grow_bind (OneHot.select_ports _ _) r₂
   obtain ⟨leafLevel, s₄, mul, G₄, r₄⟩ := grow_bind (KeepsPorts.mul _ _) r₃
-  obtain ⟨repeats, s₅, bools, G₅, r₅⟩ := grow_bind (booleans_ports _) r₄
+  obtain ⟨repeats, sb, bools, Gb, rp⟩ := grow_bind (booleans_ports _) r₄
+  obtain ⟨sched, s₅, planned, Gp, r₅⟩ := grow_bind (prepare_ports _) rp
+  have G₅ := growthInvariant.trans Gb Gp
   obtain ⟨⟨pool₁, before, rows, cells⟩, s₆, folded, r₆⟩ := build_bind r₅
   clear run r₁ r₂ r₃ r₄ r₅
   dsimp only at r₆
@@ -112,7 +114,7 @@ theorem opening_heightProducts {s t : Builder} {pool : Pool} {tree : Tree} {quer
     obtain ⟨_, a₃, -, G₃, step⟩ := grow_bind (assertEqIf_ports _ _ _) step
     obtain ⟨_, a₄, -, G₄, step⟩ := grow_bind (hf _) step
     obtain ⟨value, a₅, -, G₅, step⟩ := grow_bind (mux_ports _ _ _) step
-    obtain ⟨digest, a₆, -, G₆, step⟩ := grow_bind (merkleHash_ports _) step
+    obtain ⟨digest, a₆, -, G₆, step⟩ := grow_bind (hashPrefix_ports _ _) step
     obtain ⟨one, a₇, add, G₇, step⟩ := grow_bind (KeepsPorts.add _ _) step
     obtain ⟨lv, a₈, mul', G₈, step⟩ := grow_bind (KeepsPorts.mul _ _) step
     obtain ⟨q, a₉, give, G₉, step⟩ := grow_bind (Pool.give_ports _ _) step

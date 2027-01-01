@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.FinishUTopologySizes
+
 public import VerifierCircuit.Proof.FinishPathRead
 public import VerifierCircuit.Proof.RingSwitchUFinish
 public import VerifierCircuit.Proof.SwitchTopology
@@ -244,30 +246,84 @@ theorem read_keeps {p a : Pool} {tree : Nat} {ps : List LeanVM.Protocol.Compile.
   obtain ⟨⟨_, _⟩, _, h⟩ := h
   cases h; rfl
 
-private theorem mask_topology (o : OneHot) : FixedBuild o.mask :=
-  (Mirrors.foldEq _ _ fun _ _ => (add_topology _ _).bindEq fun _ => .pure rfl).bindEq fun _ => .pure rfl
+private theorem block_topology (o : OneHot) (m : List Val) (i : Nat) : FixedBuild (planBlock o m i) :=
+  (add_topology _ _).bindEq fun _ => (mul_topology _ _).bindEq fun _ =>
+    (add_topology _ _).bindEq fun _ => .pure rfl
 
-/-- `leaf` reads the range and the cells of the row one-hot, not its hint. -/
-theorem leaf_topology {a b : LeanVM.Protocol.Compile.Opening} (len : a.leaf.length = b.leaf.length) {r r' : OneHot}
-    (same : SameOneHot r r') : Mirrors (leaf a r) (leaf b r') Eq := by
-  obtain ⟨low, _, entries⟩ := r
-  obtain ⟨_, _, _⟩ := r'
-  obtain ⟨rfl, rfl⟩ := same
-  unfold leaf
-  simp only [OneHot.high]
-  apply (Mirrors.guard _).bindEq; intro _
-  apply (mask_topology _).bindEq; intro kept
-  refine (Mirrors.list (R := fun (x y : K × Nat) => True ∧ x.2 = y.2) (S := Eq) ?_
-    (related_indices (lengths len))).bind ?_
-  · rintro ⟨w, j⟩ ⟨w', _⟩ ⟨_, rfl⟩
-    by_cases low : j < n - (low + entries.length - 1) <;> simp only [low, ite_true, ite_false]
-    · exact constant_topology 0
-    · exact Proof.free_topology _ _
-  intro row row' eq; rw [List.forall₂_eq_eq_eq] at eq; subst eq
-  refine (Mirrors.forInEq _ _ fun x _ => ?_).bindEq fun _ => .pure rfl
+def SameSchedule (q q' : Option Plan) : Prop := ∀ row, hashPrefix q row = hashPrefix q' row
+
+theorem prepare_topology {o o' : OneHot} (same : SameOneHot o o') :
+    Mirrors (prepare o) (prepare o') SameSchedule := by
+  have high : o.high = o'.high := by simp only [OneHot.high, same.1, same.2]
+  unfold prepare
+  rw [same.1, high]
   split
-  · exact (add_topology _ _).bindEq fun _ => (assertEqIf_topology _ _ _).bindEq fun _ => .pure rfl
-  · exact ⟨fun _ run => by simp [Option.failure_eq_none] at run⟩
+  · exact Mirrors.pure fun _ => rfl
+  obtain ⟨low, value, cells⟩ := o
+  obtain ⟨_, _, _⟩ := o'
+  obtain ⟨rfl, rfl⟩ := same
+  unfold buildPlan
+  apply Mirrors.bind (R := fun p p' : Plan => ∀ row, hashSelected p row = hashSelected p' row)
+  · apply Mirrors.bind (R := Eq)
+    · exact mask_topology _
+    · rintro m _ rfl
+      apply Mirrors.bind (R := Eq)
+      · exact Mirrors.mapListEq _ (block_topology _ m)
+      · rintro bs _ rfl
+        exact Mirrors.pure fun _ => rfl
+  · intro _ _ h
+    exact Mirrors.pure h
+
+/-- The free-word count depends only on the one-hot range. -/
+theorem leaf_topology (a b : LeanVM.Protocol.Compile.Opening) {r r' : OneHot} (same : SameOneHot r r') :
+    Mirrors (leaf a r) (leaf b r') Eq := by
+  have high : r.high = r'.high := by simp only [OneHot.high, same.1, same.2]
+  unfold leaf
+  rw [high, ← List.forall₂_eq_eq_eq]
+  exact Mirrors.list (R := Eq) (fun _ _ _ => VerifierCircuit.Proof.free_topology _ _)
+    (by rw [List.forall₂_eq_eq_eq])
+
+private theorem laneGate_topology (m : Val) (x : Word) (c : Val) : FixedBuild (laneGate m x c) :=
+  (limbs_topology _).bindEq fun _ => (limbs_topology _).bindEq fun _ =>
+    (gate_topology _ _ _).bindEq fun _ => .pure rfl
+
+private theorem inputAt_topology (p : Plan) (row : List Word) (b : Block) (i : Nat) (j : Fin 17) :
+    FixedBuild (inputAt p row b i j) := by
+  simp only [inputAt]
+  split
+  · exact .pure rfl
+  split
+  · exact (limbs_topology _).bindEq fun _ => .pure rfl
+  · exact laneGate_topology _ _ _
+
+private theorem fixEnd_topology (p : Plan) (b : Block) (i : Nat) (v : Vector Word 17) :
+    FixedBuild (fixEnd p b i v) := by
+  unfold fixEnd
+  split
+  · exact (laneGate_topology _ _ _).bindEq fun _ => .pure rfl
+  · exact .pure rfl
+
+private theorem round_topology (p : Plan) (row : List Word) (a : Acc) (x : Block × Nat) :
+    FixedBuild (round p row a x) := by
+  have inputs : FixedBuild ((Vector.finRange 17).mapM (inputAt p row x.1 x.2)) := by
+    apply Mirrors.vectorEq (R := Eq) (by rw [List.forall₂_eq_eq_eq])
+    rintro j _ rfl
+    exact inputAt_topology _ _ _ _ _
+  exact inputs.bindEq fun v => (fixEnd_topology _ _ _ v).bindEq fun input =>
+    (absorb_topology _ input).bindEq fun _ => (mul_topology _ _).bindEq fun _ =>
+    (add_topology _ _).bindEq fun _ => (mul_topology _ _).bindEq fun _ =>
+    (add_topology _ _).bindEq fun _ => .pure rfl
+
+theorem selected_topology (p : Plan) (row : List Word) : FixedBuild (hashSelected p row) :=
+  (Mirrors.foldEq _ _ fun x a => round_topology p row a x).bindEq fun _ =>
+    (limbs_topology _).bindEq fun _ => (limbs_topology _).bindEq fun _ => .pure rfl
+
+theorem hashPrefix_topology {q q' : Option Plan} (same : SameSchedule q q') (row : List Word) :
+    Mirrors (hashPrefix q row) (hashPrefix q' row) Eq := by
+  rw [same row]
+  cases q' with
+  | none => exact merkleHash_topology _
+  | some p => exact selected_topology p row
 
 private theorem zip_related {α β γ : Type} {R : β → γ → Prop} (zs : List α) {xs : List β} {ys : List γ}
     (rel : List.Forall₂ R xs ys) : List.Forall₂ (fun a b => a.1 = b.1 ∧ R a.2 b.2) (zs.zip xs) (zs.zip ys) := by
@@ -275,16 +331,16 @@ private theorem zip_related {α β γ : Type} {R : β → γ → Prop} (zs : Lis
   | nil => simp
   | cons h _ ih => cases zs with | nil => exact .nil | cons z zs => exact .cons ⟨rfl, h⟩ (ih zs)
 
-/-- `opening` records one topology for two trees and two row one-hots with other hints, and for two lists of entries
-with other slots, repeat flags and paths. `pairs` keeps the length of each leaf, which fixes the cells of its row. -/
 theorem opening_topology {p q : Pool} (same : SamePool p q) {t t' : Tree} (sameTree : SameTree t t') (qs : List Val)
-    {es fs : List Entry} (pairs : List.Forall₂ (fun a b : Entry => a.path.leaf.length = b.path.leaf.length) es fs)
+    {es fs : List Entry} (lengths : es.length = fs.length)
     {r r' : OneHot} (sameRow : SameOneHot r r') {fold : List Word → Build Val}
     (fixed : ∀ ws, FixedBuild (fold ws)) :
     Mirrors (opening p t qs es r fold) (opening q t' qs fs r' fold) fun a b => a.1 = b.1 ∧ SamePool a.2 b.2 := by
   obtain ⟨number, root, ⟨low, _, entries⟩, active⟩ := t
   obtain ⟨_, _, ⟨_, _, _⟩, _⟩ := t'
   obtain ⟨rfl, rfl, ⟨rfl, rfl⟩, rfl⟩ := sameTree
+  have pairs : List.Forall₂ (fun _ _ => True) es fs :=
+    List.forall₂_iff_get.mpr ⟨lengths, fun _ _ _ => trivial⟩
   unfold opening
   dsimp only
   rw [pairs.length_eq]
@@ -293,15 +349,16 @@ theorem opening_topology {p q : Pool} (same : SamePool p q) {t t' : Tree} (sameT
   apply (select_topology _ levels).bind; rintro height _ rfl
   apply (mul_topology _ _).bind; rintro leafLevel _ rfl
   apply (booleans_topology _ _ (by simp [pairs.length_eq])).bind; rintro repeats _ rfl
+  apply (prepare_topology sameRow).bind; intro schedule schedule' sameSchedule
   refine (Mirrors.foldRelated (S := fun a b => SamePool a.1 b.1 ∧ a.2 = b.2) (zip_related _ pairs) ⟨same, rfl⟩
     ?_).bind ?_
-  · rintro ⟨_, e⟩ ⟨_, f⟩ ⟨rfl, len⟩ ⟨pool, before, rows, cells⟩ ⟨pool', _⟩ ⟨same, rfl⟩
-    apply (Proof.free_topology _ _).bind; rintro index _ rfl
-    apply (leaf_topology len sameRow).bind; rintro row _ rfl
+  · rintro ⟨_, e⟩ ⟨_, f⟩ ⟨rfl, _⟩ ⟨pool, before, rows, cells⟩ ⟨pool', _⟩ ⟨same, rfl⟩
+    apply (VerifierCircuit.Proof.free_topology _ _).bind; rintro index _ rfl
+    apply (leaf_topology e.path f.path sameRow).bind; rintro row _ rfl
     apply (assertEqIf_topology _ _ _).bind; rintro _ _ rfl
     apply (fixed row).bind; rintro folded _ rfl
     apply (mux_topology _ _ _).bind; rintro value _ rfl
-    apply (merkleHash_topology row).bind; rintro digest _ rfl
+    apply (hashPrefix_topology sameSchedule row).bind; rintro digest _ rfl
     apply (add_topology _ _).bind; rintro sum _ rfl
     apply (mul_topology _ _).bind; rintro place _ rfl
     apply (give_topology same _).bind; intro _ _ same

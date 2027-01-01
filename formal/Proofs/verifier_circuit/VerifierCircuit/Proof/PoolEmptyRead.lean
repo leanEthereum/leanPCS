@@ -62,11 +62,11 @@ private theorem digestBytes_default : ∀ x ∈ digestBytes (default : Digest256
 /-- The pruned bytes of the empty labelling are zero bytes. -/
 theorem prunedBytes_empty (width height : ℕ) (ps : List ℕ) :
     ∀ x ∈ prunedBytes (emptyNode width ps) (emptyLeaf width) height ps, x = 0 := by
-  have rows : ∀ tok ∈ leafRows (emptyLeaf width) row (distinctPositions ps), ∀ x ∈ tok, x = 0 := by
+  have rows : ∀ tok ∈ leafRows (emptyLeaf width) (distinctPositions ps), ∀ x ∈ tok, x = 0 := by
     intro tok htok x hx
     obtain ⟨q, -, rfl⟩ := List.mem_map.mp htok
     obtain ⟨k, hk, hx⟩ := List.mem_flatMap.mp hx
-    rw [emptyLeaf, List.drop_replicate] at hk
+    rw [emptyLeaf] at hk
     rw [List.eq_of_mem_replicate hk] at hx
     exact wordBytes_zero x hx
   have siblings : ∀ (h l : ℕ) (is : List ℕ), (∀ i, i ∈ is ↔ ∃ q ∈ ps, q / 2 ^ l = i) →
@@ -143,7 +143,7 @@ theorem readPaths_short {s : Builder} {t : Transcript} (sorted : List ℕ) (heig
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
     Nat.add_sub_cancel, Nat.div_one, List.forIn_pure_yield_eq_foldl, pure_bind]
   rw [foldl_siblingBytes, List.length_range']
-  have hread : (Transcript.read .back (8 * row * sorted.eraseDups.length +
+  have hread : (Transcript.read .back (8 * leaf * sorted.eraseDups.length +
       siblingBytes height sorted.eraseDups)).run t = pure (mid ++ p1, { t with cursor := c }) := by
     rw [← hl1, ← hl2, Nat.add_comm, ← List.length_append]
     have bytes : (t.cursor.read .back (mid ++ p1).length).1 = mid ++ p1 := by
@@ -194,31 +194,30 @@ theorem entries_empty {s : Builder} {t : Transcript} (pool : Universal.Merkle.Po
     (order := xs.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)) rfl
   have hmem : ∀ q, q ∈ (xs.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)).map (·.1) ↔
       q ∈ xs := fun q => sorted.2.mem_iff
-  have accepted := openWith_pruned (emptyNode leafWords xs) (emptyLeaf leafWords)
-    (emptyNode leafWords xs tree.height.value 0) tree.height.value leafWords _ []
-    (fun _ _ => ⟨List.replicate row 0, by simp, by
-      rw [emptyLeaf, ← List.replicate_add, Nat.sub_add_cancel fits]⟩)
-    (fun q hq => emptyNode_leaves leafWords ((hmem q).mp hq))
-    (fun k _ q hq => emptyNode_parents leafWords k ((hmem q).mp hq))
+  have accepted := openWith_pruned (emptyNode row xs) (emptyLeaf row)
+    (emptyNode row xs tree.height.value 0) tree.height.value row _ []
+    (fun _ _ => by simp [emptyLeaf])
+    (fun q hq => emptyNode_leaves row ((hmem q).mp hq))
+    (fun k _ q hq => emptyNode_parents row k ((hmem q).mp hq))
     (fun q hq => by rw [Nat.div_eq_of_lt (below q ((hmem q).mp hq))])
-  have zeros := prunedBytes_members (emptyNode leafWords xs) (emptyLeaf leafWords) tree.height.value hmem ▸
-    prunedBytes_empty leafWords tree.height.value xs
-  obtain ⟨c, hc, paths⟩ := readPaths_short (s := s) _ tree.height.value leafWords sorted.1 proof zeros
+  have zeros := prunedBytes_members (emptyNode row xs) (emptyLeaf row) tree.height.value hmem ▸
+    prunedBytes_empty row tree.height.value xs
+  obtain ⟨c, hc, paths⟩ := readPaths_short (s := s) _ tree.height.value row sorted.1 proof zeros
     (by rw [List.nil_append] at accepted; exact accepted)
   have pathsU : ((Universal.Merkle.readPaths ((xs.zipIdx.mergeSort fun a b =>
       a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)).map (·.1)) tree.height.value row).run t).run s =
       some ((((xs.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)).map (·.1)).map fun q =>
-        ⟨q, emptyLeaf leafWords q, pathAt (emptyNode leafWords xs) tree.height.value q⟩,
+        ⟨q, emptyLeaf row q, pathAt (emptyNode row xs) tree.height.value q⟩,
           { t with cursor := c }), s) := by
     unfold Universal.Merkle.readPaths
     rw [StateT.run_bind, StateT.run_get, pure_bind]
     have on : (!t.reads) = false := by simp [reads]
     simp only [on, Bool.false_eq_true, ↓reduceIte]
     exact paths
-  obtain ⟨nodes, hread, hnodes⟩ := HashPool.read_honest pool (emptyTree tree.number tree.height.value leafWords xs)
-    (emptyNode leafWords xs) hmem few deep
+  obtain ⟨nodes, hread, hnodes⟩ := HashPool.read_honest pool (emptyTree tree.number tree.height.value row xs)
+    (emptyNode row xs) hmem few deep
     (fun q hq => (below q hq).trans_le (Nat.pow_le_pow_right (by decide) deep))
-    (fun q hq => emptyNode_leaves leafWords hq) (fun k _ q hq => emptyNode_parents leafWords k hq)
+    (fun q hq => emptyNode_leaves row hq) (fun k _ q hq => emptyNode_parents row k hq)
   refine ⟨_, nodes, c, hc, ?_, honestEntries xs _ fun _ => rfl, hnodes⟩
   unfold Universal.Merkle.entries
   rw [run_bind_of (lanes_run t s queries), lanes]

@@ -49,9 +49,9 @@ theorem length_extRow : ∀ l : List K, (extRow l).length = l.length / 3
   | [] | [_] | [_, _] => by simp [extRow]
 
 theorem rowLanes_lanes (i : Nat) (l : List K) :
-    rowLanes i (l.map (·.lane)) = if i = 0 then l.reverse.map ofK else extRow l := by
+    rowLanes i (l.map (·.lane)) = if i = 0 then l.map ofK else extRow l := by
   unfold rowLanes
-  split <;> simp [List.map_reverse, Function.comp_def]
+  split <;> simp [Function.comp_def]
 
 theorem powers_length (b : E) (n : Nat) : (LeanVM.Protocol.Verifier.powers b n).length = n := by
   suffices ∀ a, (powersFrom a b n).length = n from this 1

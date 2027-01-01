@@ -129,7 +129,7 @@ theorem EntryReads.opens {w : Word → UInt64} {before after : Universal.Merkle.
   set o : Universal.Merkle.OpeningCells := ⟨tree, rowWords, queries, cells⟩
   have ho : o ∈ after.openings.back? := by simp [hpush, o]
   cases active
-  · refine ⟨o, ho, ⟨[], xs.map (EntryValue.claim 0), [(0, tree.root.map w)], []⟩, ⟨rfl, ?_, ?_⟩, fun _ => rfl,
+  · refine ⟨o, ho, ⟨[], xs.map (EntryValue.claim row 0), [(0, tree.root.map w)], []⟩, ⟨rfl, ?_, ?_⟩, fun _ => rfl,
       fun h => nomatch h⟩
     · rw [reads.gives]
       simp [Pool.gives, Function.comp_def]
@@ -178,7 +178,7 @@ theorem EntryReads.opens {w : Word → UInt64} {before after : Universal.Merkle.
     have hr := first_entry reads.first reads.repeats hx
     obtain ⟨-, -, -, -, hleaf⟩ := firstLeaf_eq (o := o) (hcells ▸ hx) hr
     exact ⟨x, hx, by simpa using List.find?_some hx, hr, hleaf⟩
-  have sub : (t.leaves Encoding.field).Subperm (xs.map (EntryValue.claim L)) := by
+  have sub : (t.leaves Encoding.field).Subperm (xs.map (EntryValue.claim row L)) := by
     refine List.Nodup.subperm ?_ ?_
     · refine List.Nodup.map_on (fun a ha b hb h => ?_) (distinctPositions_pairwise _).nodup
       exact ofBits_inj (bound a (mem_distinctPositions.mp ha)) (bound b (mem_distinctPositions.mp hb))
@@ -188,13 +188,15 @@ theorem EntryReads.opens {w : Word → UInt64} {before after : Universal.Merkle.
       obtain ⟨x, hx, hxq, hxr, hleaf⟩ := earliest q (mem_distinctPositions.mp hq)
       refine List.mem_map.mpr ⟨x, List.mem_of_find?_eq_some hx, ?_⟩
       simp only [EntryValue.claim, hxr, Bool.false_eq_true, ↓reduceIte, hxq, ← hleaf]
+      have erow : oneHotAt w o.rowWords = some row := OneHotReads.oneHotAt_eq rowAt
+      rw [show row = (oneHotAt w o.rowWords).getD 0 by rw [erow]; rfl]
       rfl
-  obtain ⟨frees, hfrees⟩ : ∃ frees, (xs.map (EntryValue.claim L)).Perm (t.leaves Encoding.field ++ frees) := by
+  obtain ⟨frees, hfrees⟩ : ∃ frees, (xs.map (EntryValue.claim row L)).Perm (t.leaves Encoding.field ++ frees) := by
     obtain ⟨l, hl, hsub⟩ := sub
     obtain ⟨m, hm⟩ := hsub.exists_perm_append
     exact ⟨m, hm.trans (hl.append_right m)⟩
   refine ⟨o, ho, ⟨[], frees, [], [t]⟩, ⟨rfl, ?_, ?_⟩, ?_, fun _ => ⟨rfl, OneHotReads.oneHotAt_eq heightAt,
-    OneHotReads.oneHotAt_eq rowAt, reads.number, by have := reads.deep; omega, hqueries, ?_, ?_, ?_⟩⟩
+    OneHotReads.oneHotAt_eq rowAt, reads.number, by have := reads.deep; omega, hqueries, ?_, reads.fits, ?_, ?_⟩⟩
   · rw [reads.gives]
     refine List.Perm.append_left _ ?_
     have := (hfrees.trans List.perm_append_comm).map recordOf
@@ -226,9 +228,9 @@ theorem EntryReads.opens {w : Word → UInt64} {before after : Universal.Merkle.
     · rfl
     exfalso
     let live : Claim K K → Bool := fun c => decide ((c.level, c.index) = (L, K.ofBits x.index))
-    have two : 2 ≤ (xs.map (EntryValue.claim L)).countP live := by
-      have first : (live ∘ EntryValue.claim L) x₀ = true := by simp [live, EntryValue.claim, h₀r, h₀q]
-      have later : 0 < post.countP (live ∘ EntryValue.claim L) :=
+    have two : 2 ≤ (xs.map (EntryValue.claim row L)).countP live := by
+      have first : (live ∘ EntryValue.claim row L) x₀ = true := by simp [live, EntryValue.claim, h₀r, h₀q]
+      have later : 0 < post.countP (live ∘ EntryValue.claim row L) :=
         List.countP_pos_iff.mpr ⟨x, hx, by simp [live, EntryValue.claim, hr]⟩
       rw [hsplit, List.countP_map, List.countP_append, List.countP_cons, first]
       simp only [↓reduceIte]
@@ -269,9 +271,6 @@ theorem EntryReads.opens {w : Word → UInt64} {before after : Universal.Merkle.
   simp only [List.getElem_map]
   rw [← e.2, carriedEq p hpc, same]
 
-/-! One active opening of tree 0 at height 1 with one entry at position 1, a row of one word, and the records of its
-leaf claim and its root, satisfies every hypothesis of `EntryReads.opens` together. A first entry that repeats and a
-nonzero word before the row are rejected. -/
 namespace Witness
 
 /-- The index word is cell 2 with the value 1, the leaf word is cell 3 with the value 7. -/
@@ -289,7 +288,7 @@ def records (cs : List (Claim K K)) : Array (Val × Val) :=
   (cs.map fun c => (Val.constant (recordOf c).1, Val.constant (recordOf c).2)).toArray
 
 def after : Universal.Merkle.Pool where
-  gives := records [entry.claim (Encoding.field.level 0 1)]
+  gives := records [entry.claim 1 (Encoding.field.level 0 1)]
   takes := records [⟨Encoding.field.level 0 0, 0, #v[0, 0, 0, 0]⟩]
   openings := #[⟨tree, rowWords, queries, cells⟩]
 
@@ -299,7 +298,9 @@ theorem reads : EntryReads w {} after tree rowWords true 1 1 1 (fun _ => 5) quer
   repeats := by simp
   gives := by simp [after, records, valPair, tree]
   takes := by simp [after, records, valPair, tree, w]
-  shape := by simp [entry]
+  lower := by decide
+  fits := by decide
+  shape := by decide
   slots := by simp [carried, entry, queries, values]
   length := ⟨rfl, rfl⟩
   number := by decide
@@ -319,12 +320,9 @@ theorem first_rejected (xs : List EntryValue) (hx : xs.head? = some ⟨1, [K.ofL
     ¬ EntryReads w {} after tree rowWords true 1 1 1 (fun _ => 5) queries values xs := fun h => by
   simpa using h.first _ hx
 
-/-- A nonzero word before the row is rejected. -/
 theorem shape_rejected :
-    ¬ EntryReads w {} after tree rowWords true 1 0 1 (fun _ => 5) queries values [entry] := fun h => by
-  obtain ⟨words, -, he⟩ := h.shape entry (by simp)
-  simp only [entry, Nat.sub_zero, List.replicate_one, List.cons_append, List.nil_append, List.cons.injEq] at he
-  exact absurd (congrArg K.lane he.1) (by decide)
+    ¬ EntryReads w {} after tree rowWords true 1 0 1 (fun _ => 5) queries values [entry] := fun h =>
+  absurd h.lower (by decide)
 
 end Witness
 

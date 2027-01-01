@@ -58,7 +58,7 @@ structure LevelMatchU (w : Word → UInt64) (c : Config) (lanes k : Nat) (st : F
   alphas : ss.alphas = st.folds.map (eval w)
   glued : GluedReadsU w c.logN st.glued ss.glued
   count : roots.length = k + 1
-  root : roots[k]? = some (st.root.map w, classHeight c k, classLeaf c k)
+  root : roots[k]? = some (((st.root.map w), (classHeight c k), (classRow c lanes k)))
   residual : ∀ x ∈ st.residual, eval w x = 0
   values : ∀ x ∈ st.values, eval w x = 0
   normalized : ∀ cs ∈ st.normalized, ∀ x ∈ cs, eval w x = 0
@@ -77,10 +77,9 @@ structure LastMatchU (w : Word → UInt64) (c : Config) (st : FoldState) (last :
   words : last.words.length = last.queries.length
   queries : ∀ (j q : Nat) (row : List K), last.queries[j]? = some q → last.words[j]? = some row →
     ∃ (v : Val) (cs : List Val), st.values[j]? = some v ∧ st.normalized[j]? = some cs ∧
-    eval w v = foldRow (if c.folds.length = 1 then row.reverse.map ofK else extRow row) last.alphas ∧
+    eval w v = foldRow (lanesOf (c.folds.length - 1) c.folds[c.folds.length - 1]! row) last.alphas ∧
     ∃ (n : Nat) (extra : List K), c.logN - c.folds.sum ≤ n ∧
       cs.map (eval w) = ((subspaceAt n (K.ofBits q)).take (c.logN - c.folds.sum) ++ extra).map ofK
-
 /-- The query slots of the levels that can be the last, the count of values and coordinates of the state. -/
 def ladderSlots (ladder : Ladder) : Nat :=
   ((ladder.levels.filter (·.last ≠ .constant 0)).map (·.queries.length)).max?.getD 0

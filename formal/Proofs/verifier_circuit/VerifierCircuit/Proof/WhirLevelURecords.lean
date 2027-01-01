@@ -1,5 +1,8 @@
 module
 
+public import VerifierCircuit.Proof.WhirLevelUNaturalWeights
+public import VerifierCircuit.Proof.WhirLevelUForwardLevel
+
 public import VerifierCircuit.Proof.WhirLevelURecordsRows
 public import VerifierCircuit.Proof.WhirForward
 
@@ -265,18 +268,21 @@ theorem levelU_records (queries : QueriesRecords) (merkle : OpenRecords) (grind 
   rw [rows_choice]
   have s₄ := s₃.trans sb₄
   let leafWords := if k = 0 then 2 ^ count else 3 * 2 ^ count
-  have rowFacts : OneHotBound (if k = 0 then ladder.lanes else ⟨leafWords, leafWords, [.constant 1]⟩) b₄ ∧
-      0 < (if k = 0 then ladder.lanes else ⟨leafWords, leafWords, [.constant 1]⟩ : OneHot).high ∧
-      (if k = 0 then ladder.lanes else ⟨leafWords, leafWords, [.constant 1]⟩ : OneHot).high ≤ leafWords ∧
-      (if k = 0 then ladder.lanes else ⟨leafWords, leafWords, [.constant 1]⟩ : OneHot).value ≤ leafWords := by
+  have rowFacts : OneHotBound (if k = 0 then ladder.lanes else ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩) b₄ ∧
+      0 < (if k = 0 then ladder.lanes else ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩ : OneHot).high ∧
+      (if k = 0 then ladder.lanes else ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩ : OneHot).high ≤ leafWords ∧
+      (if k = 0 then ladder.lanes else ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩ : OneHot).entries ≠ [] := by
     by_cases k0 : k = 0
     · simp only [k0, ↓reduceIte, leafWords]
-      exact ⟨fun x hx => valBound_grow (hlanes x hx) s₄, fits k0⟩
+      obtain ⟨pos, cap, value⟩ := fits k0
+      refine ⟨fun x hx => valBound_grow (hlanes x hx) s₄, pos, cap, ?_⟩
+      intro emptyEntries
+      simp only [OneHot.high, emptyEntries, List.length_nil, Nat.add_zero] at pos cap
     · simp only [k0, ↓reduceIte, leafWords, OneHot.high]
-      refine ⟨fun x hx => ?_, by have := Nat.two_pow_pos count; simp; omega, by simp, le_rfl⟩
+      refine ⟨fun x hx => ?_, by simp, by simp, by simp⟩
       obtain rfl := List.mem_singleton.mp hx
       exact fun _ e => nomatch e
-  generalize (if k = 0 then ladder.lanes else ⟨leafWords, leafWords, [.constant 1]⟩ : OneHot) = rowWords at rowFacts ⊢
+  generalize choice : (if k = 0 then ladder.lanes else ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩ : OneHot) = rowWords at rowFacts ⊢
   have dropLen : (List.drop state.folds.length rounds.2).length = count := by simp [hl₁]
   refine (CleanStage.lift ((eqKernel_replay hb₄ _ fun x hx => valBound_grow (hf₁ x (List.mem_of_mem_drop hx))
     (sb₂.trans (sb₃.trans sb₄))).records.withRun fun _ _ run => eqKernel_size _ run) (eqKernel_ports _) hu₄ eu₄
@@ -284,6 +290,14 @@ theorem levelU_records (queries : QueriesRecords) (merkle : OpenRecords) (grind 
   rw [dropLen] at heql
   refine (lambda_clean hb₅ hu₅ eu₅ zb₅ (valBound_grow cells.2.2.1 (s₄.trans sb₅))).bind
     fun lam u₆ b₆ hb₆ sb₆ hu₆ eu₆ zb₆ ⟨⟨hlam, zlam⟩, lamZero⟩ => ?_
+  have first (h : k = 0) : rowWords.entries ≠ [] ∧ rowWords.high ≤ eq.length :=
+    ⟨rowFacts.2.2.2, by rw [heql]; simpa only [leafWords, h, ↓reduceIte] using rowFacts.2.2.1⟩
+  have later (h : k ≠ 0) : rowWords.high = 3 * eq.length := by
+    rw [← choice, heql]
+    simp [leafWords, h, OneHot.high]
+  refine (CleanStage.lift (levelWeights_replay hb₆ k (rowFacts.1.grow (sb₅.trans sb₆))
+      (listBound_grow heq sb₆) first later).records (levelWeights_ports ..) hu₆ eu₆ zb₆).bind
+    fun factors uw bw hbw sw huw euw zbw ⟨hfac, hlenFac, _⟩ => ?_
   have s₆ := s₄.trans (sb₅.trans sb₆)
   have hne : positions ≠ [] := List.ne_nil_of_length_pos (hposl ▸ List.length_pos_of_ne_nil facts.queries)
   have hhigh : slot.height.high < 64 := by
@@ -291,20 +305,16 @@ theorem levelU_records (queries : QueriesRecords) (merkle : OpenRecords) (grind 
     have := List.length_pos_of_ne_nil facts.entries
     unfold OneHot.high
     omega
-  refine (rows_clean (tree := ⟨k, state.root, slot.height, slot.active⟩) merkle hb₆ hu₆ eu₆ zb₆ facts.active
-    (listBound_grow hpos (sb₅.trans sb₆)) hne (hstate.root.grow s₆) (valBound_grow cells.1 s₆)
-    (fun x hx => valBound_grow (cells.2.2.2.1 x hx) s₆) (fun x hx => valBound_grow (rowFacts.1 x hx) (sb₅.trans sb₆))
+  have s₄w := sb₅.trans (sb₆.trans sw)
+  refine (rows_clean (tree := ⟨k, state.root, slot.height, slot.active⟩) merkle hbw huw euw zbw facts.active
+    (listBound_grow hpos s₄w) hne (hstate.root.grow (s₆.trans sw)) (valBound_grow cells.1 (s₆.trans sw))
+    (fun x hx => valBound_grow (cells.2.2.2.1 x hx) (s₆.trans sw)) (rowFacts.1.grow s₄w)
     facts.inK.1 facts.inK.2 facts.number facts.entries hhigh facts.hint rowFacts.2.1
-    (fun ws q hq sq zq hws hlen => ?_) (fun ws => ?_)).bind
-    fun x2 u₇ b₇ hb₇ sb₇ hu₇ eu₇ zb₇ ⟨app, hvals, zvals, hvl⟩ => ?_
-  · refine ((rowFold_named hq k eq (listBound_grow heq (sb₆.trans sq)) ws hws ?_).records.withRun
-      fun _ _ run => KeepsPorts.eq (inv := zeroCached) (?_ : ZeroBuild _) run zq).imp
-      fun _ _ _ _ ⟨⟨hv, _⟩, z⟩ => ⟨hv, z⟩
-    · by_cases k0 : k = 0 <;> simp only [k0, ↓reduceIte, heql, leafWords] at hlen ⊢ <;> omega
-    · refine (show PortsKept (m := Build) _ from ?_)
-      split <;> repeat first | apply dot_ports | port_step
-  · refine (show PortsKept (m := Build) _ from ?_)
-    split <;> repeat first | apply dot_ports | port_step
+    (fun ws q hq sq zq hws hlen => (rowFold_replay hq zq k rowWords.high (listBound_grow hfac sq)
+      hlenFac ws hws hlen).records.imp fun _ _ _ _ h => ⟨h.1, h.2.1⟩)
+    (rowFold_zero k factors)).bind
+    fun x2 u₇ b₇ hb₇ sw₇ hu₇ eu₇ zb₇ ⟨app, hvals, zvals, hvl⟩ => ?_
+  have sb₇ := sw.trans sw₇
   refine (CleanStage.lift (coordinates_replay hb₇ _ positions
     (listBound_grow hpos (sb₅.trans (sb₆.trans sb₇)))).records (coordinates_zero _ _) hu₇ eu₇ zb₇).bind
     fun normalized u₈ b₈ hb₈ sb₈ hu₈ eu₈ zb₈ ⟨hnl, hnorm⟩ => ?_
@@ -331,7 +341,7 @@ theorem levelU_records (queries : QueriesRecords) (merkle : OpenRecords) (grind 
       obtain ⟨a, o, w, x, l⟩ := hg g mem
       exact ⟨valBound_grow a qb, listBound_grow o qb, fun v hv => listBound_grow (w v hv) qb, listBound_grow x qb, l⟩
     · rw [hp, ← hposl]
-      exact (hpool.grow (by omega)).append (app.grow (by omega))
+      exact PoolCounts.append (PoolCounts.grow hpool (by omega)) (app.grow (by omega))
   have oldGlued {q : Builder} (sq : s.values.size ≤ q.values.size) (g : Whir.Glued) (mem : g ∈ state.glued) :
       ValBound g.lam q ∧ ListBound g.ood q ∧ (∀ o ∈ g.what, ListBound o q) ∧ ListBound g.weights q ∧
         g.ood.length = high - g.start :=

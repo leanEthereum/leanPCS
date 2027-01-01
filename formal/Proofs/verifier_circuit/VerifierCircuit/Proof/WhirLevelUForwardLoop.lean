@@ -83,25 +83,25 @@ theorem level_runs (kept : OpenKept) {s : Builder} {t : Transcript} (hs : Alloca
     (hk : k < opening.ladder.levels.length) (st : FoldState) (pool : Universal.Merkle.Pool)
     (hb : FoldShapeBound top.logN opening.ladder.rounds.length (ladderSlots opening.ladder) st s)
     (hfolds : st.folds.length = (top.folds.take k).sum) (hpool : PoolBoundU pool s)
-    (hlanes : opening.ladder.lanes.value ≤ 2 ^ top.folds[0]!) {c : Config} {lanes : Nat}
+    (_hlanes : opening.ladder.lanes.value ≤ 2 ^ top.folds[0]!) {c : Config} {lanes : Nat}
     (hL : ∀ w, Agrees w s → LadderReads w opening.ladder c ∧ OneHotReads w opening.ladder.lanes lanes)
-    (hle : lanes ≤ 2 ^ c.folds[0]!) (size : pool.openings.size = k)
+    (_hle : lanes ≤ 2 ^ c.folds[0]!) (size : pool.openings.size = k)
     {r : FoldState × Universal.Merkle.Pool} {u : Transcript} {b : Builder} {back : Bytes}
-    (run : ((st.level Universal.Merkle.openings pool opening.ladder k).run t).run s = some ((r, u), b))
+    (run : ((FoldState.level st Universal.Merkle.openings pool opening.ladder k).run t).run s = some ((r, u), b))
     (honest : Honest b) (agrees : ∀ w, Agrees w b → Agrees w s)
     (mine : ∀ w, Agrees w b → k < c.folds.length → ∃ o part, r.2.openings[pool.openings.size]? = some o ∧
       LeafClaims.Adds w pool r.2 part ∧ (∀ x ∈ part.frees, x.level = HashPool.Encoding.field.dead) ∧
       part.trees = [openingTree w o (classHeight c k)] ∧
-      OpensAt (openingTree w o (classHeight c k)) (classLeaf c k) (classRow c lanes k) back) :
+      OpensAt (openingTree w o (classHeight c k)) (classRow c lanes k) back) :
     FoldShapeBound top.logN opening.ladder.rounds.length (ladderSlots opening.ladder) r.1 b ∧
       r.1.folds.length = (top.folds.take (k + 1)).sum ∧ PoolBoundU r.2 b ∧
       ∀ w, Agrees w b → LevelRuns w c lanes k st r.1 t u back := by
   obtain ⟨alloc, -, ⟨-, fsb, flen, pbu, -, osize⟩, law⟩ :=
-    (level_keptU kept hs ht opening htop shape cells k hk st pool hb hfolds hpool hlanes).check run
+    (level_keptU kept hs ht opening htop shape cells k hk st pool hb hfolds hpool).check run
   refine ⟨fsb, flen, pbu, fun w hw => ?_⟩
   obtain ⟨hLw, hlw⟩ := hL w (agrees w hw)
   obtain ⟨-, parts, hlen, hadds, hopen, hruns⟩ :=
-    (law w (baseWords_of_agrees alloc hw) (honest w hw)).2 c lanes hLw hlw hle (fun _ => size)
+    (law w (baseWords_of_agrees alloc hw) (honest w hw)).2 c lanes hLw hlw (fun _ => size)
       (fun h => by omega)
   dsimp only at osize hlen hopen hruns
   refine hruns back fun part tree hp htr => ?_
@@ -223,7 +223,7 @@ theorem active_done (kept : OpenKept) {s : Builder} {t : Transcript} {q : Verifi
     (hfolds : st.folds.length = (top.folds.take k).sum) (hpool : PoolBoundU pool s) (size : pool.openings.size = k)
     {r : FoldState × Universal.Merkle.Pool} {u : Transcript} {b : Builder} {node : Nat → Nat → Digest256}
     {leafAt : Nat → List K} {xs : List Nat} {rowWords : OneHot} {positions : List Val}
-    (run : ((st.level Universal.Merkle.openings pool opening.ladder k).run t).run s = some ((r, u), b))
+    (run : ((FoldState.level st Universal.Merkle.openings pool opening.ladder k).run t).run s = some ((r, u), b))
     (honest : Honest b) (clear : Clear u.sponge) (reads : u.reads = true)
     (bytes : PrefixU s t b u (prunedBytes node leafAt (classHeight c k) xs))
     (xsLength : xs.length = c.queries[k]!) (positive : 0 < c.queries[k]!)
@@ -239,8 +239,7 @@ theorem active_done (kept : OpenKept) {s : Builder} {t : Transcript} {q : Verifi
   obtain ⟨cells', hopen, -, -⟩ := opened.appended.openings
   obtain ⟨gs, hgives, hgl, -⟩ := opened.appended.gives
   obtain ⟨tk, htakes, -⟩ := opened.appended.takes
-  have shape' : ∀ x ∈ xs, ∃ ws : List K, ws.length = classRow c lanes k ∧
-      leafAt x = List.replicate (classLeaf c k - classRow c lanes k) 0 ++ ws := by
+  have shape' : ∀ x ∈ xs, (leafAt x).length = classRow c lanes k := by
     rw [← rowEq]
     exact opened.shape
   have perW (w : Word → UInt64) (hw : Agrees w b) : ∃ o part, r.2.openings[pool.openings.size]? = some o ∧
@@ -252,7 +251,7 @@ theorem active_done (kept : OpenKept) {s : Builder} {t : Transcript} {q : Verifi
       prunedBytes node leafAt (classHeight c k) xs =
         prunedBytes node (openingTree w o (classHeight c k)).leafAt (classHeight c k) (classRow c lanes k)
           (openingTree w o (classHeight c k)).positions ∧
-      OpensAt (openingTree w o (classHeight c k)) (classLeaf c k) (classRow c lanes k)
+      OpensAt (openingTree w o (classHeight c k)) (classRow c lanes k)
         (prunedBytes node leafAt (classHeight c k) xs) := by
     obtain ⟨o, part, hback, hadds, htrees, hdead, hfits, hleaves, hpos⟩ := opened.parts w hw
     rw [hopen, Array.back?_push] at hback
@@ -261,7 +260,8 @@ theorem active_done (kept : OpenKept) {s : Builder} {t : Transcript} {q : Verifi
       rw [hpos]
       exact mem_copied _ nonempty
     obtain ⟨lab, same, opens⟩ := openedTree (t := openingTree w o (classHeight c k)) opened.labelled shape'
-      (by rw [openingTree, ← eo]; exact (Bounded.map_hints hb.root (bytes.agrees w hw)).symm) rfl members hleaves
+      (by rw [openingTree, ← eo]; exact (Bounded.map_hints hb.root (bytes.agrees w hw)).symm) rfl members
+      (fun x hx => by simp only [openingTree, hfits.rowAt, Option.getD_some]; exact hleaves x hx)
     exact ⟨o, part, by rw [hopen, ← eo]; simp, by rw [← eo], hadds, hdead, htrees, rowEq ▸ hfits, members, lab, same,
       opens⟩
   obtain ⟨fsb, flen, pbu, runs⟩ := level_runs kept sync.allocated sync.ready opening htop shape cells hk st pool hb
@@ -308,7 +308,7 @@ theorem level_forwardU (queries : QueriesForward) (merkle : OpenForward) (kept :
     (hb : FoldShapeBound top.logN opening.ladder.rounds.length (ladderSlots opening.ladder) st s)
     (hfolds : st.folds.length = (top.folds.take k).sum) (hpool : PoolBoundU pool s) (size : pool.openings.size = k)
     (stock : StockAt c lanes G k st s q q') :
-    ∃ r u b back, ((st.level Universal.Merkle.openings pool opening.ladder k).run t).run s = some ((r, u), b) ∧
+    ∃ r u b back, ((FoldState.level st Universal.Merkle.openings pool opening.ladder k).run t).run s = some ((r, u), b) ∧
       LevelDone opening top c lanes k pool s t r u b back ∧
       ∃ q₁, Synchronized b u q₁ ∧ StockAt c lanes G (k + 1) r.1 b q₁ q' := by
   obtain ⟨slot, hslot⟩ : ∃ slot, opening.ladder.levels[k]? = some slot := ⟨_, List.getElem?_eq_getElem hk⟩
@@ -348,7 +348,10 @@ theorem level_forwardU (queries : QueriesForward) (merkle : OpenForward) (kept :
         hb hfolds hpool size run sync'.honest clear' reads' bytes xsLen (queriesEq ▸ positive) below rowEq posLen
         opened
       refine ⟨r, u, b, _, run, done, q₁, sync', fun h => absurd h (by omega), fun _ => ⟨last, ?_,
-        fun w hw => ⟨?_, copies w hw⟩, by rw [show c.folds.length - 1 = k by omega]; exact h₂⟩⟩
+        fun w hw => ⟨?_, copies w hw⟩, by
+          have he : c.folds[k]! = c.levels[k].fold := by simp [Config.folds, List.getElem!_eq_getElem?_getD, hl]
+          rw [show c.folds.length - 1 = k by omega, he]
+          exact h₂⟩⟩
       · rw [xsLen, queriesEq]
         exact positive
       · obtain ⟨last', brun, hlm⟩ := (runs w hw).last hk1' _ ss q.roots hl (hm w (bytes.agrees w hw))

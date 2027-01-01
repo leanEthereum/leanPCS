@@ -67,23 +67,17 @@ private theorem triples_named {q : Builder} (hq : Allocated q) : ∀ ws : List W
 theorem rowFold_named {q : Builder} (hq : Allocated q) (i : Nat) (eq : List Val) (heq : ListBound eq q)
     (ws : List Word) (hws : ∀ x ∈ ws, x < q.values.size)
     (hlen : if i = 0 then eq.length = ws.length else 3 * eq.length = ws.length) :
-    Replay q (if i = 0 then do
-        let vals ← pure (List.map Val.ofWord ws.reverse)
-        dot eq vals
-      else do
-        let vals ← List.mapM (fun g => match g with
-          | [a, b, c] => pure (Val.fromLimbs #v[a, b, c])
-          | _ => failure) (groupsOfThree ws)
-        dot eq vals)
+    Replay q (rowFold i eq ws)
       (fun v t => ValBound v t ∧
         ∀ w, Agrees w t → eval w v = LeanVM.Protocol.Verifier.dot (eq.map (eval w)) (rowLanes i (ws.map w))) := by
+  unfold rowFold
   by_cases hi : i = 0
   · simp only [hi, ↓reduceIte, pure_bind] at hlen ⊢
     refine (dot_named hq eq _ heq (fun v hv => ?_) (by simpa using hlen)).imp fun v t ht _ h => ⟨h.1, fun w hw => ?_⟩
     · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hv
-      exact ofWord_bound hq (hws x (List.mem_reverse.mp hx))
+      exact ofWord_bound hq (hws x hx)
     · rw [h.2 w hw]
-      simp [rowLanes, List.map_reverse, ofWord_eval w (baseWords_of ht hw).zero, Function.comp_def]
+      simp [rowLanes, ofWord_eval w (baseWords_of ht hw).zero, Function.comp_def]
   · simp only [hi, ↓reduceIte] at hlen ⊢
     refine (triples_named hq ws hws ⟨eq.length, by omega⟩).bind fun vals t ht qt hv => ?_
     refine (dot_named ht eq vals (listBound_grow heq qt.size) hv.1 (by omega)).imp

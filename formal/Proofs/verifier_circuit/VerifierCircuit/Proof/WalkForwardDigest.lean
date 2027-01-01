@@ -13,12 +13,12 @@ open LeanVM.Protocol (Digest256)
 
 /-- The root has no return port in the stock program. Its four words name the digest appended to the stock root list. -/
 theorem commitment_forward {s : Builder} {t : Transcript} {q q' : VerifierProgramState}
-    (sync : Synchronized s t q) (height width row : Nat)
+    (sync : Synchronized s t q) (height width : Nat)
     (actual : stockRun (VerifierProgram.readCommitment height width) q=some ((),q')) :
     ∃ (d : Digest256) (ds : Digest) (u : Transcript) (b : Builder), (Transcript.nextDigest.run t).run s=some
     ((ds,u),b) ∧
       ForwardPrefix s t b u ∧ Synchronized b u q' ∧ Bounded ds b ∧
-      (∀ w, Agrees w b → ds.map w=d) ∧ q'.roots=q.roots++[(d,height,width,row)] ∧
+      (∀ w, Agrees w b → ds.map w=d) ∧ q'.roots=q.roots++[(d,height,width)] ∧
       q.proof=digestBytes d ++ q'.proof := by
   have ground : q.sponge.ground=none := by
     rw [sync.sponge (hints s) (fun _ _ => rfl)]
@@ -38,7 +38,7 @@ theorem commitment_forward {s : Builder} {t : Transcript} {q q' : VerifierProgra
     let q' : VerifierProgramState := {q with
       sponge := Id.run (absorb (m := Id) keccakF1600
         (Id.run (absorb (m := Id) keccakF1600 q.sponge (digestHalves d).1 dsObserve)) (digestHalves d).2 dsObserve)
-      proof := rest, roots := q.roots ++ [(d,height,width,row)],
+      proof := rest, roots := q.roots ++ [(d,height,width)],
       read := {q.read with scalars := q.read.scalars ++ [(digestHalves d).1,(digestHalves d).2]}}
     have original : t.cursor.proof=digestBytes d ++ rest := digest_read_bytes read
     have canonical (w : Word → UInt64) (hw : Agrees w b) : frontBytes w ds.toList = digestBytes d := by
@@ -46,7 +46,7 @@ theorem commitment_forward {s : Builder} {t : Transcript} {q q' : VerifierProgra
       simp [frontBytes,digestBytes,Vector.toList_map,List.flatMap_map,Function.comp_def]
     have laws (w : Word → UInt64) (hw : Agrees w b) := by
       let base : BaseWords w := ⟨(hw 1 hb.base).trans hb.one,(hw 0 (by have := hb.base; omega)).trans hb.zero⟩
-      exact ((nextDigest_stock w base.zero base.oneExt t height width row).read re (hon w hw).1).2
+      exact ((nextDigest_stock w base.zero base.oneExt t height width).read re (hon w hw).1).2
     have state (w : Word → UInt64) (hw : Agrees w b) : q'.sponge=readSponge w u.sponge := by
       have go := (laws w hw).2 rest q.roots q.read
       have start : stockState w t (frontBytes w ds.toList ++ rest) q.roots q.read=q := by
@@ -63,12 +63,12 @@ theorem commitment_forward {s : Builder} {t : Transcript} {q q' : VerifierProgra
       ⟨hb,ready,hon,by simp [cursor],by simpa [cursor] using sync.live,state⟩,bound,name,rfl,digest_read_bytes cut⟩
     intro w hw; simpa only [canonical w hw,cursor] using original
 
-theorem nextDigest_forward (s : Builder) (t : Transcript) (height width row : Nat) :
+theorem nextDigest_forward (s : Builder) (t : Transcript) (height width : Nat) :
     Forward s t Transcript.nextDigest (VerifierProgram.readCommitment height width) Bounded
     (fun _ _ _ => True) := by
   constructor
   rintro q q' ⟨⟩ sync stock
-  obtain ⟨_,d,u,b,re,pre,out,bound,_⟩ := commitment_forward sync height width row stock
+  obtain ⟨_,d,u,b,re,pre,out,bound,_⟩ := commitment_forward sync height width stock
   exact ⟨d,u,b,re,pre,out,bound,fun _ _ => trivial⟩
 
 end VerifierCircuit.Proof

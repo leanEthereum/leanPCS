@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.LeafSelectedReplay
+
 public import VerifierCircuit.Proof.PoolEmptyQueriesValues
 public import VerifierCircuit.Proof.PoolKept
 public import VerifierCircuit.Proof.SizesUBase
@@ -129,78 +131,70 @@ theorem record_kept {s : Builder} (hs : Allocated s) {c : Universal.Merkle.Claim
     | 0, _ | 1, _ | 2, _ | 3, _ => simp
     | _ + 4, h => omega
 
-/-- A row reads as the lanes of its leaf where its words before `firstFree` read zero and the leaf is zero there. -/
-private theorem row_lanes (w : Word → UInt64) {leaf : List K} {row : List Word} {firstFree : ℕ}
-    (zeros : ∀ j < firstFree, leaf.getD j 0 = 0)
-    (h : List.Forall₂ (fun p i => w i = if p.2 < firstFree then 0 else p.1.lane) leaf.zipIdx row) :
-    row.map w = leaf.map K.lane := by
-  refine List.ext_getElem (by simp [← h.length_eq]) fun j h₁ h₂ => ?_
-  have hj := h.get (by simpa using h₂) (by simpa using h₁)
-  simp only [List.get_eq_getElem, List.getElem_zipIdx, zero_add] at hj
-  simp only [List.getElem_map, hj]
-  split
-  · rename_i lt
-    have z := zeros j lt
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h₂), Option.getD_some] at z
-    rw [z]
-    rfl
-  · rfl
-
-/-- The words of a leaf read as its lanes where the leaf is zero before the first free word. -/
-theorem leaf_kept {s : Builder} (hs : Allocated s) (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot)
-    (leafWords : ℕ) (zeros : ∀ j < leafWords - rowWords.high, path.leaf.getD j 0 = 0) :
-    KeptRun s (Universal.Merkle.leaf path rowWords) fun row t => Allocated t ∧
-      (∀ i ∈ row, i < t.values.size) ∧ ∀ w, Agrees w t → row.map w = path.leaf.map K.lane := by
-  unfold Universal.Merkle.leaf
-  refine KeptRun.bind (KeptRun.ofGuard _) fun _ t₀ _ ⟨e₀, _⟩ => ?_
-  subst e₀
-  extract_lets firstFree
-  refine KeptRun.bind (KeptRun.ofAllocated (OneHot.mask_ports (inv := allocatedKept) _) hs) fun kept t₁ _ h₁ => ?_
-  refine KeptRun.bind (KeptRun.ofReplayAllocated (replay_list
-    (p := fun (x : K × ℕ) i t => i < t.values.size ∧ Names (if x.2 < firstFree then 0 else x.1.lane) i t)
-    (fun x q hq => ?_) (fun e h => ⟨Nat.lt_of_lt_of_le h.1 e.size, fun w hw => h.2 w (e.agrees hw)⟩)
-    path.leaf.zipIdx h₁)) fun row t₂ _ ⟨h₂, hrow⟩ => ?_
-  · obtain ⟨x, j⟩ := x
-    dsimp only
-    split
-    · exact constant_replay hq 0
-    · exact free_replay hq x.lane
-  refine KeptRun.bind (KeptRun.ofAllocated ?_ h₂) fun _ t₃ k₃ h₃ => KeptRun.pure ⟨h₃, fun i hi => ?_, fun w hw => ?_⟩
-  · let _ : BuilderInvariant := allocatedKept
-    change PortsKept (m := Build) _
-    repeat first | with_reducible apply assertEqIf_ports | port_step
-  · obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hi
-    exact ((List.forall₂_iff_get.mp hrow).2 j (by simpa [hrow.length_eq] using hj) hj).1.trans_le k₃.size
-  · exact row_lanes w zeros (hrow.imp fun _ _ h => h.2 w (k₃.agrees hw))
-
+open LeafSelected
+open Spec.VerifierCircuit.Universal.Merkle (Plan prepare hashSelected hashPrefix leaf opening entries readPaths «open»)
+/-- The raw allocation preserves the hints and has structural length even on the empty path. -/
+theorem leaf_kept {s : Builder} (hs : Allocated s) (path : LeanVM.Protocol.Compile.Opening) (o : OneHot) :
+    KeptRun s (leaf path o) fun ws t => Allocated t ∧ ws.length = o.high ∧
+      (∀ i ∈ ws, i < t.values.size) ∧ ∀ w, Agrees w t → ws.map w = (raw o.high path.leaf).map K.lane :=
+  KeptRun.ofReplayAllocated (leaf_replay hs path o)
 /-- The hint of the record that the entry `e` gives, with `levelLane` the level word of a first entry. -/
 def entryHint (levelLane : UInt64) (e : Universal.Merkle.Entry) : Universal.Merkle.Hint :=
   ⟨keccak256 (e.path.leaf.flatMap K.toBytes), e.path.leafIndex.toUInt64, if e.repeat then 0 else levelLane⟩
+
+theorem selected_kept
+    {s : Builder} {o : OneHot} {p : Plan} {ws : List Word} (hs : Allocated s) (hp : PlanBound o p s)
+    (len : ws.length = o.high) (bound : ∀ i ∈ ws, i < s.values.size) :
+    KeptRun s (hashSelected p ws) fun d t => Allocated t ∧ Bounded d t ∧
+      ∀ w, Agrees w t → ∀ n, PlanReads w n p →
+        d.map w = keccak256 (((ws.map w).take n).flatMap wordBytes) := by
+  intro d t run
+  obtain ⟨k, ht, hd⟩ := KeptRun.ofReplayAllocated (selected_replay hs hp len bound) run
+  exact ⟨k, ht, hd, selected_hints hs hp len bound run⟩
+
+theorem hashPrefix_kept
+    {s : Builder} {o : OneHot} {p : Option Plan} {ws : List Word} (hs : Allocated s) (hp : ScheduleBound o p s)
+    (len : ws.length = o.high) (bound : ∀ i ∈ ws, i < s.values.size) :
+    KeptRun s (hashPrefix p ws) fun d t => Allocated t ∧ Bounded d t ∧
+      ∀ w, Agrees w t → ∀ n, ScheduleReads w o n p →
+        d.map w = keccak256 (((ws.map w).take n).flatMap wordBytes) := by
+  cases p with
+  | some p => exact selected_kept hs hp len bound
+  | none =>
+    intro d t run
+    obtain ⟨k, ht, hd, hv⟩ := KeptRun.ofReplayAllocated (hash_replay hs ws bound) run
+    refine ⟨k, ht, hd, fun w hw n hn => ?_⟩
+    have eq : ws.map w = ws.map (hints s) := List.map_congr_left fun i hi => k.agrees hw i (bound i hi)
+    rw [singleton_take hp hn len, eq, hv w hw]
+
+attribute [local irreducible] KeptRun
 
 /-- One entry gives the record of the claim of its leaf, at the level word zero where it repeats the entry before it. -/
 private theorem entry_values {s : Builder} (hs : Allocated s) (p : Universal.Merkle.Pool) (before : Val × Val)
     (rows : List (Val × Val)) (cells : List (Word × List Word × Val)) {rep : Val} (e : Universal.Merkle.Entry)
     (hrep : ValBound rep s) (hrepv : ∀ w, Agrees w s → eval w rep = bitE e.repeat) {rowWords : OneHot}
-    {leafWords : ℕ} (zeros : ∀ j < leafWords - rowWords.high, e.path.leaf.getD j 0 = 0) {leafLevel : Val} {L : E}
+    {pl : Option Plan} {n : ℕ} (hp : ScheduleBound rowWords pl s) (len : e.path.leaf.length = n)
+    (planv : ∀ w, Agrees w s → ScheduleReads w rowWords n pl) {leafLevel : Val} {L : E}
     (hlevel : ValBound leafLevel s) (hlevelv : ∀ w, Agrees w s → eval w leafLevel = L)
     {fold : List Word → Build Val} (hfold : ∀ ws, @KeepsPorts allocatedKept _ (fold ws)) :
     KeptRun s (do
         let index ← Word.free e.path.leafIndex.toUInt64
-        let row ← Universal.Merkle.leaf e.path rowWords
+        let row ← leaf e.path rowWords
         assertEqIf rep (.ofWord index) before.1
         let value ← mux rep before.2 (← fold row)
-        let p ← p.give ⟨← hashPrefix row rowWords, .ofWord index, ← (← (Val.constant 1).add rep).mul leafLevel⟩
+        let p ← p.give ⟨← hashPrefix pl row, .ofWord index, ← (← (Val.constant 1).add rep).mul leafLevel⟩
         return (p, (Val.ofWord index, value), rows ++ [(Val.ofWord index, value)], cells ++ [(index, row, rep)]))
       fun st t => Allocated t ∧ ∃ g, st.1 = {p with gives := p.gives.push g} ∧ PackedBound g t ∧
         ∀ w, Agrees w t → hintOf (valPair w g) = entryHint L.c0.lane e := by
   simp only [Universal.Merkle.Pool.give, bind_assoc, pure_bind]
   refine KeptRun.bind (KeptRun.ofReplayAllocated (free_replay hs _)) fun index t₁ k₁ ⟨h₁, hi₁, ni⟩ => ?_
-  refine KeptRun.bind (leaf_kept h₁ e.path rowWords leafWords zeros) fun row t₂ k₂ ⟨h₂, hrb, hrv⟩ => ?_
+  refine KeptRun.bind (leaf_kept h₁ e.path rowWords) fun row t₂ k₂ ⟨h₂, hlen, hrb, hrv⟩ => ?_
   refine KeptRun.bind (KeptRun.ofAllocated (assertEqIf_ports (inv := allocatedKept) _ _ _) h₂) fun _ t₃ k₃ h₃ => ?_
   refine KeptRun.bind (KeptRun.ofAllocated (hfold row) h₃) fun _ t₄ k₄ h₄ => ?_
   refine KeptRun.bind (KeptRun.ofAllocated (mux_ports (inv := allocatedKept) _ _ _) h₄) fun _ t₅ k₅ h₅ => ?_
   have k₂₅ := k₃.trans (k₄.trans k₅)
-  refine KeptRun.bind (KeptRun.ofReplayAllocated (hash_replay h₅ row fun i hi => (hrb i hi).trans_le k₂₅.size))
+  refine KeptRun.bind (hashPrefix_kept h₅ (hp.grow (k₁.trans (k₂.trans k₂₅)).size)
+    hlen fun i hi => (hrb i hi).trans_le k₂₅.size)
     fun d t₆ k₆ ⟨h₆, hd⟩ => ?_
   have k₀₆ := k₁.trans (k₂.trans (k₂₅.trans k₆))
   refine KeptRun.bind (KeptRun.ofReplayAllocated (add_value h₆ (Val.constant 1) rep (constant_bound 1 t₆)
@@ -214,7 +208,10 @@ private theorem entry_values {s : Builder} (hs : Allocated s) (p : Universal.Mer
   have w₈ := k₉.agrees hw
   have w₀ := (k₀₆.trans k₇).agrees (k₈.agrees w₈)
   have digest : d.map w = keccak256 (e.path.leaf.flatMap K.toBytes) := by
-    rw [hd.2 w (k₇.agrees (k₈.agrees w₈)), hrv _ k₂₅.hints, List.flatMap_map]
+    have pn := planv w w₀
+    have fits : n ≤ rowWords.high := hp.high pn
+    have w₆ := k₇.agrees (k₈.agrees w₈)
+    rw [hd.2 w w₆ n pn, hrv w (k₂₅.agrees (k₆.agrees w₆)), ← List.map_take, raw_take len fits, List.flatMap_map]
     rfl
   have index : (eval w (Val.ofWord index)).c0.lane = e.path.leafIndex.toUInt64 :=
     (congrArg K.lane (congrArg E.c0 (ofWord_eval w (base_reads h₉ hw).1 index))).trans
@@ -232,16 +229,17 @@ private theorem entry_values {s : Builder} (hs : Allocated s) (p : Universal.Mer
 gives the claim of its leaf at the level word of the height that the one-hot reads, times the activity bit. -/
 theorem opening_values {s : Builder} (hs : Allocated s) {pool : Universal.Merkle.Pool}
     (hpool : HashPool.PoolBound pool s) {tree : Universal.Merkle.Tree} {queries : List Val}
-    {es : List Universal.Merkle.Entry} {rowWords : OneHot} {leafWords : ℕ} {fold : List Word → Build Val}
+    {es : List Universal.Merkle.Entry} {rowWords : OneHot} {fold : List Word → Build Val}
     (hfold : ∀ ws, @KeepsPorts allocatedKept _ (fold ws)) (hroot : Bounded tree.root s)
     (hactive : ValBound tree.active s) (hheight : OneHotBound tree.height s) {height : ℕ}
     (reads : OneHotReads (hints s) tree.height height)
     (bit : eval (hints s) tree.active = 0 ∨ eval (hints s) tree.active = 1)
     (first : ∀ e ∈ es.head?, e.repeat = false)
-    (zeros : ∀ e ∈ es, ∀ j < leafWords - rowWords.high, e.path.leaf.getD j 0 = 0)
+    (hrow : OneHotBound rowWords s) {n : ℕ} (rowAt : OneHotReads (hints s) rowWords n)
+    (lengths : ∀ e ∈ es, e.path.leaf.length = n)
     {leafLevel top : K} (hleaf : Universal.Merkle.level tree.number height = some leafLevel)
     (htop : Universal.Merkle.level tree.number 0 = some top) :
-    KeptRun s (Universal.Merkle.opening pool tree queries es rowWords fold) fun r b =>
+    KeptRun s (opening pool tree queries es rowWords fold) fun r b =>
       r.2.nodes = pool.nodes ∧ r.2.units = pool.units ∧ HashPool.PoolBound r.2 b ∧
       hintsAt b r.2.gives = hintsAt s pool.gives ++
         es.map (entryHint (if eval (hints s) tree.active = 1 then leafLevel.lane else 0)) ∧
@@ -256,7 +254,7 @@ theorem opening_values {s : Builder} (hs : Allocated s) {pool : Universal.Merkle
     List.map_congr_left fun r hr' => by
       have hr := hr r (Array.mem_def.mpr hr')
       rw [eval_agrees hr.1 k.hints, eval_agrees hr.2 k.hints]
-  unfold Universal.Merkle.opening
+  unfold opening
   refine KeptRun.bind (KeptRun.ofGuard _) fun _ t₀ _ ⟨e₀, hne, hlen⟩ => ?_
   subst t₀
   refine KeptRun.bind (KeptRun.ofOption _) fun levels t₁ _ ⟨e₁, hlv⟩ => ?_
@@ -301,19 +299,24 @@ theorem opening_values {s : Builder} (hs : Allocated s) {pool : Universal.Merkle
   have bits := LeafClaims.repeats_read h₄ es ids first hidb fun w hw => by rw [hidv w hw, List.map_map]; rfl
   have snd : ((Val.constant 0 :: ids.map Val.ofWord).zip es).map Prod.snd = es :=
     List.map_snd_zip (by simp only [List.length_cons, List.length_map, hidl, List.length_drop]; omega)
+  have k₀₄ := k₂.trans (k₃.trans k₄)
+  refine KeptRun.bind (KeptRun.ofReplayAllocated (prepare_replay h₄ (hrow.grow k₀₄.size)))
+    fun pl tp kp ⟨htp, hp, hpv⟩ => ?_
   refine KeptRun.bind (KeptRun.foldlM _ _ _ (fun done st t => Allocated t ∧ ∃ gs : List (Val × Val),
       st.1 = {pool with gives := pool.gives ++ gs.toArray} ∧ (∀ g ∈ gs, PackedBound g t) ∧
       ∀ w, Agrees w t → gs.map (fun g => hintOf (valPair w g)) =
         done.map fun x => entryHint (if eval (hints s) tree.active = 1 then ofK leafLevel else 0 : E).c0.lane x.2)
-    ⟨h₄, [], by simp, by simp, fun _ _ => rfl⟩ fun done x rest st q hxs kq ⟨hq, gs, hst, hgb, hgv⟩ => ?_)
+    ⟨htp, [], by simp, by simp, fun _ _ => rfl⟩ fun done x rest st q hxs kq ⟨hq, gs, hst, hgb, hgv⟩ => ?_)
     fun st t₅ k₅ ⟨h₅, gs, hst, hgb, hgv⟩ => ?_
   · obtain ⟨rep, e⟩ := x
     obtain ⟨p, before, rows, cells⟩ := st
     have hx : (rep, e) ∈ (Val.constant 0 :: ids.map Val.ofWord).zip es := by rw [hxs]; simp
     obtain ⟨hrb, hrv⟩ := bits _ hx
-    refine (entry_values hq p before rows cells e (valBound_grow hrb kq.size) (fun w hw => hrv w (kq.agrees hw))
-      (zeros e (List.of_mem_zip hx).2) (valBound_grow hlvl (k₄.trans kq).size)
-      (fun w hw => hL w ((k₄.trans kq).agrees hw)) hfold).imp fun st' t kt ⟨ht, g, hst', hg, hgv'⟩ =>
+    refine (entry_values hq p before rows cells e (valBound_grow hrb (kp.trans kq).size)
+      (fun w hw => hrv w ((kp.trans kq).agrees hw)) (hp.grow kq.size) (lengths e (List.of_mem_zip hx).2)
+      (fun w hw => hpv w (kq.agrees hw) n (rowAt.agrees hrow ((k₀₄.trans (kp.trans kq)).agrees hw)))
+      (valBound_grow hlvl (k₄.trans (kp.trans kq)).size)
+      (fun w hw => hL w ((k₄.trans (kp.trans kq)).agrees hw)) hfold).imp fun st' t kt ⟨ht, g, hst', hg, hgv'⟩ =>
         ⟨ht, gs ++ [g], ?_, fun y hy => ?_, fun w hw => ?_⟩
     · dsimp only at hst
       rw [hst', hst]
@@ -331,7 +334,7 @@ theorem opening_values {s : Builder} (hs : Allocated s) {pool : Universal.Merkle
   subst t₆
   rw [htop, Option.some.injEq] at htop'
   subst htop'
-  have k₀₅ : Keeps s t₅ := ((k₂.trans k₃).trans k₄).trans k₅
+  have k₀₅ : Keeps s t₅ := k₀₄.trans (kp.trans k₅)
   refine KeptRun.bind (KeptRun.ofReplayAllocated (mul_value h₅ _ _ (valBound_grow hactive k₀₅.size)
     (constant_bound _ t₅))) fun lv t₇ k₇ ⟨h₇, hlv, hlvv⟩ => ?_
   simp only [Universal.Merkle.Pool.take, bind_assoc, pure_bind]

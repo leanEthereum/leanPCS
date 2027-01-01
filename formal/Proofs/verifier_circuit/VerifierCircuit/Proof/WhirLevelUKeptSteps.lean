@@ -261,15 +261,14 @@ theorem residualStep_kept {s : Builder} {t : Transcript} (hs : Allocated s) (ht 
 /-- A digest read as a run that adds its root. -/
 theorem nextDigest_back {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) :
     Checked s (Transcript.nextDigest.run t) (fun r b => Bounded r.1 b ∧ Ready r.2 b)
-      (fun w r => ∀ roots height width, BackRunU w t r.2 roots [(r.1.map w, height, width)] []
-        (VerifierProgram.readCommitment height width) ()) := by
+      (fun w r => ∀ roots height row, BackRunU w t r.2 roots [((r.1.map w), height, row)] []
+        (VerifierProgram.readCommitment height row) ()) := by
   constructor
   intro ⟨d, u⟩ b run
   obtain ⟨hb, sb, ⟨hu, hd⟩, law⟩ := (nextDigest_checked hs ht).check run
-  refine ⟨hb, sb, ⟨hd, hu⟩, fun w base holds => (law w base holds).imp_right fun ⟨front, stock⟩ roots h width row => ?_⟩
+  refine ⟨hb, sb, ⟨hd, hu⟩, fun w base holds => (law w base holds).imp_right fun ⟨front, stock⟩ roots h row => ?_⟩
   refine ⟨d.toList, [], front, by simp [(KeepsUnits.nextDigest.run run).1], by simp, fun rest log => ?_⟩
-  simpa [activeWords_nil] using stock h width row rest roots log
-
+  simpa [activeWords_nil] using stock h row rest roots log
 /-- The step of another level's branch: the next root, the OOD samples under their mask, the OOD value, the grind and
 the first query sample. -/
 def nextStep (sel : Val) (ood : List Val) : Walk ((Digest × List Val) × Val × Val) := do
@@ -282,8 +281,8 @@ def nextStep (sel : Val) (ood : List Val) : Walk ((Digest × List Val) × Val ×
 
 /-- The stock read of the next commitment, `m` OOD samples, the OOD value, the grind and the first query
 sample. -/
-def stockNext (height width row m : Nat) : VerifierProgram (List E × E × E) := do
-  VerifierProgram.readCommitment height width
+def stockNext (height row m : Nat) : VerifierProgram (List E × E × E) := do
+  VerifierProgram.readCommitment height row
   let ood ← VerifierProgram.sampleChallenges m
   let value ← VerifierProgram.readScalar
   VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
@@ -295,10 +294,10 @@ theorem nextStep_kept {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
     Checked s ((nextStep sel ood).run t)
       (fun r b => ((Bounded r.1.1.1 b ∧ (r.1.1.2.length = ood.length ∧ ∀ x ∈ r.1.1.2, ValBound x b)) ∧
         (ValBound r.1.2.1 b ∧ ValBound r.1.2.2 b)) ∧ Ready r.2 b)
-      (fun w r => eval w sel = 1 → ∀ j : Nat × Nat × Nat × Nat, j.1 ≤ ood.length ∧
+      (fun w r => eval w sel = 1 → ∀ j : Nat × Nat × Nat, j.1 ≤ ood.length ∧
         ood.map (eval w) = ones ood.length j.1 → (r.1.1.2.map (eval w)).drop j.1 = List.replicate (ood.length - j.1) 0 ∧
-        ∀ roots, BackRunU w t r.2 roots [(r.1.1.1.map w, j.2.1, j.2.2.1, j.2.2.2)] []
-          (stockNext j.2.1 j.2.2.1 j.2.2.2 j.1) ((r.1.1.2.map (eval w)).take j.1, eval w r.1.2.1, eval w r.1.2.2)) := by
+        ∀ roots, BackRunU w t r.2 roots [((r.1.1.1.map w), j.2.1, j.2.2)] []
+          (stockNext j.2.1 j.2.2 j.1) ((r.1.1.2.map (eval w)).take j.1, eval w r.1.2.1, eval w r.1.2.2)) := by
   unfold nextStep
   rw [StateT.run_bind]
   refine Checked.seq (nextDigest_back hs ht) fun ⟨root, u₁⟩ b₁ hb₁ sb₁ ⟨hroot, hu₁⟩ => ?_
@@ -320,7 +319,7 @@ theorem nextStep_kept {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Re
   rw [eval_constant] at drop
   refine ⟨by rw [← List.map_drop, drop], fun roots => ?_⟩
   rw [stockNext, sampleChallenges_repeat, ← List.map_take]
-  simpa using (hdigest roots j.2.1 j.2.2.1 j.2.2.2).bind (k := fun _ =>
+  simpa using (hdigest roots j.2.1 j.2.2).bind (k := fun _ =>
       repeatProgram VerifierProgram.sampleChallenge j.1 >>= fun xs => VerifierProgram.readScalar >>= fun value =>
         VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits >>= fun _ =>
           VerifierProgram.sampleChallenge >>= fun first => Pure.pure (xs, value, first))

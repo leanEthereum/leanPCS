@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.LeafSelectedDependencies
+
 public import VerifierCircuit.Proof.FinishWhirUPoolClasses
 public import VerifierCircuit.Proof.FinishTerminalClasses
 import VerifierCircuit.Proof.FinishPoolReady
@@ -227,22 +229,29 @@ theorem opening_classesU {s : Builder} (hs : ForestReady s) {pool : Pool} (hp : 
     rcases List.mem_cons.mp hr' with rfl | hr'
     · exact .inl rfl
     · exact hr r hr'
+  refine Classes.bind h₅ (Classes.action h₅
+    (ClassAction.quiet (prepare_ports _) (LeafSelected.prepare_quiet _))
+    (P := fun q _ => LeafSelected.Schedule rowWords q) (LeafSelected.prepare_shape _).run)
+    fun sched bp hp' gp kp shape => ?_
+  have hp₅ := hp₅.grow @hW h₅ gp (input kp)
+  have hw₅ := walkGrow hw₅ h₅ gp kp
+  have wires : ∀ r ∈ Val.constant 0 :: repeats, RepeatWire bp r := fun r hr => (wires r hr).grow gp
   let I := fun (v : Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)) (b : Builder) =>
     PoolReachedU W v.1 b ∧ (∀ e ∈ v.2.2.2, EntryFold b e ∧ ∃ x, (Val.ofWord e.1,x) ∈ v.2.2.1) ∧
       (∀ r ∈ Val.constant 0 :: repeats, RepeatWire b r) ∧ Walked b
-  refine Classes.bind h₅ ((Classes.fold I h₅ ⟨hp₅,by simp,wires,hw₅⟩ ?_).withRun fun run =>
+  refine Classes.bind hp' ((Classes.fold I hp' ⟨hp₅,by simp,wires,hw₅⟩ ?_).withRun fun run =>
     fold_length (fun v => v.2.2.1.length) ?_ _ _ run) ?_
   · rintro ⟨r,entry⟩ hx ⟨q,before,rows,cells⟩ b hb ⟨hq,hcells,hrep,hw⟩
     have rw := hrep r (List.of_mem_zip hx).1
     dsimp only
     refine Classes.bind hb (free_bound hb _) fun index b₁ h₁ g₁ k₁ hi => ?_
-    refine Classes.bind h₁ (leaf_classes h₁ _ _) fun row b₂ h₂ g₂ k₂ hrow => ?_
+    refine Classes.bind h₁ (rawLeaf_classes h₁ _ _) fun row b₂ h₂ g₂ k₂ ⟨len,hrow⟩ => ?_
     refine Classes.bind h₂ (Classes.action h₂ (assertEqIf_classes _ _ fun h => absurd h rw.ne_one) fun _ => trivial)
       fun _ b₃ h₃ g₃ k₃ _ => ?_
     refine Classes.bind h₃ (Classes.action h₃ (hf row) fun _ => trivial) fun _ b₄ h₄ g₄ k₄ _ => ?_
     refine Classes.bind h₄ (Classes.action h₄ (mux_classes _ _ _) fun _ => trivial) fun value b₅ h₅ g₅ k₅ _ => ?_
-    refine Classes.bind h₅ (Classes.action h₅ (quiet_action (merkleHash_ports _) (Pins.Merkle.hash_quiet _))
-      fun run => merkle_hash_dependencies row h₅ run) fun _ b₆ h₆ g₆ k₆ deps => ?_
+    refine Classes.bind h₅ (Classes.action h₅ (quiet_action (hashPrefix_ports _ _) (LeafSelected.hashPrefix_quiet _ _))
+      fun run => LeafSelected.hashPrefix_dependencies row h₅ shape len run) fun _ b₆ h₆ g₆ k₆ deps => ?_
     refine (Classes.action (P := fun (y : Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)) _ =>
         (y.1.units = q.units ∧ y.1.openings = q.openings) ∧ y.2.2.1 = rows ++ [(.ofWord index,value)] ∧
           y.2.2.2 = cells ++ [(index,row,r)]) h₆ ?_ ?_).post ?_
@@ -270,9 +279,8 @@ theorem opening_classesU {s : Builder} (hs : ForestReady s) {pool : Pool} (hp : 
       · simp only [List.mem_singleton] at he
         subst he
         refine ⟨⟨hi.1.trans_le (g₂.size.trans G₆.size),fun j hj => ?_,rw.grow G⟩,value,by simp⟩
-        obtain ⟨lt,h⟩ := hrow j hj
-        refine ⟨lt.trans_le G₆.size,h.imp (·.grow h₂ G₆) fun ⟨d,src⟩ => .inr ⟨g.dependency (deps j hj),
-          K₆ _ d,G₆.sourceWord src⟩⟩
+        obtain ⟨lt,d,src⟩ := hrow j hj
+        exact ⟨lt.trans_le G₆.size, .inr (.inr ⟨g.dependency (deps j hj),K₆ _ d,G₆.sourceWord src⟩)⟩
   · rintro ⟨q,before,rows,cells⟩ ⟨r,entry⟩ s y t run
     dsimp only at run
     refine (?_ : BuildReturns _ fun (y : Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)) =>

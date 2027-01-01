@@ -311,11 +311,14 @@ private theorem level_one {ladder : Ladder} (shape : LadderShape ladder)
     exact fun sel => switched_ports sel _ (keepPorts_list _ fun _ => scalar_ports)
       fun a => Mux.list_ports (fun x y => Mux.val_ports x sel y) a _
   obtain ⟨h, _, a, first, rest⟩ := walk_bind run
-  obtain ⟨⟨_, _⟩, v, d, opened, last⟩ := walk_bind rest
+  obtain ⟨factors, _, a', weights, afterWeights⟩ := walk_bind rest
+  obtain ⟨⟨_, _⟩, v, d, opened, last⟩ := walk_bind afterWeights
+  have same : a.circuit.shuffles = a'.circuit.shuffles :=
+    (show KeepsPorts _ from levelWeights_ports _ _ _).eq (Pins.Front.lift_run weights).1
   have front : s.circuit.shuffles = a.circuit.shuffles := (head t).eq first
   have back : d.circuit.shuffles = b.circuit.shuffles := (levelEnd_ports _ _ _ _ _ _ _ _ _ _ _ _ _ v).eq last
-  rw [front, ← back]
-  exact rows_one _ _ _ _ _ (rowFold_kept k h.eq) (active _ (List.getElem_mem hk)) opened
+  rw [front, same, ← back]
+  exact rows_one _ _ _ _ _ (rowFold_kept k factors) (active _ (List.getElem_mem hk)) opened
 
 private theorem AddsOnWalk.fold {α : Type} {step : α → Nat → Walk α} (ks : List Nat) (init : α)
     (each : ∀ y k, k ∈ ks → AddsOnWalk 1 (step y k)) :

@@ -111,7 +111,7 @@ theorem switchedRun_forwardU {α β : Type} [Mux α] {Bound : α → Builder →
         cursor := t.cursor, reads := t.reads, units := v.units.push (t.front.size, v.front.size, sel) }), c) := by
       rw [readIf_run]
       simp only [show sel.assigned (s.values[·]!) = 0 from zero, zero_ne_one, ↓reduceIte, re, Option.map_some]
-    obtain ⟨z, sp, e, run, he, ce, hu, hz, law, -⟩ := select_run checked replay c1 c0 rr hc honest_c
+    obtain ⟨z, sp, e, run, he, ce, hu, hz, law, -⟩ := select_run c1 c0 rr hc honest_c
       sc sync.ready hv hsel hkeep hx drained
     have agrees (w : Word → UInt64) (hw : Agrees w e) : Agrees w s := ac w (ce.agrees hw)
     have sel_zero (w : Word → UInt64) (hw : Agrees w e) : eval w sel = 0 := by
@@ -133,7 +133,7 @@ theorem switchedRun_forwardU {α β : Type} [Mux α] {Bound : α → Builder →
       rw [readIf_run]
       simp only [show sel.assigned (s.values[·]!) = 1 from one, ↓reduceIte, re]
       rfl
-    obtain ⟨z, sp, e, run, he, be, hu, hz, law, -⟩ := select_run checked replay c1 c0 rr sync'.allocated sync'.honest
+    obtain ⟨z, sp, e, run, he, be, hu, hz, law, -⟩ := select_run c1 c0 rr sync'.allocated sync'.honest
       pre.size sync.ready sync'.ready hsel hkeep ha (drained one a u b re)
     have sel_one (w : Word → UInt64) (hw : Agrees w e) : eval w sel = 1 := by
       rw [reads w (pre.agrees w (be.agrees hw)), one]
@@ -152,7 +152,7 @@ and from the empty proof where it reads zero. The run changes only the cursor of
 of the opening, and the values read as its values where the bit reads one and as zeros where it reads zero. The sponge
 reads as before, and the transcript keeps its front words and its reads flag and has no new active front word. -/
 theorem rows_run {s : Builder} {t : Transcript} {pool : Universal.Merkle.Pool} {tree : Universal.Merkle.Tree}
-    {positions : List Val} {rowWords : OneHot} {leafWords : Nat} {fold : List Word → Build Val}
+    {positions : List Val} {rowWords : OneHot} {fold : List Word → Build Val}
     (ht : Ready t s) (hact : ValBound tree.active s) (hnot : tree.active ≠ .constant 0) (empty : t.sponge.pending = [])
     (bool : eval (hints s) tree.active = 0 ∨ eval (hints s) tree.active = 1)
     {r : List Val × Universal.Merkle.Pool} {u : Transcript} {b : Builder}
@@ -206,7 +206,7 @@ theorem rows_run {s : Builder} {t : Transcript} {pool : Universal.Merkle.Pool} {
     · rw [ite_eq_left h] at run
       simp only [show tree.active.assigned (s.values[·]!) = 1 from h, h, ↓reduceIte, run, Option.map_some, v]
   have v_sponge : v.sponge = t.sponge := by simp only [v]; split <;> exact u_sponge
-  obtain ⟨z, sp, e, zrun, he, be, hv, ⟨⟨hzl, hzb⟩, -⟩, law, d, sr, zr⟩ := select_run checked replay
+  obtain ⟨z, sp, e, zrun, he, be, hv, ⟨⟨hzl, hzb⟩, -⟩, law, d, sr, zr⟩ := select_run
     (keep := (positions.map fun _ => Val.constant 0, pool)) c1 hnot rr hb honest sb ht
     (by unfold Ready; rw [v_sponge]; exact ht.grow sb) hact ⟨⟨by simp, fun x hx => by
       obtain ⟨_, -, rfl⟩ := List.mem_map.mp hx

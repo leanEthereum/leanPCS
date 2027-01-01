@@ -72,7 +72,8 @@ def firstLeaf (w : Spec.VerifierCircuit.Word → UInt64) (o : Universal.Merkle.O
 
 /-- The tree of the value model that an opening serves at raw words, with the height `height`. -/
 def openingTree (w : Spec.VerifierCircuit.Word → UInt64) (o : Universal.Merkle.OpeningCells) (height : ℕ) : HashPool.Tree :=
-  ⟨o.tree.number, o.tree.root.map w, height, positionsAt w o, firstLeaf w o⟩
+  ⟨o.tree.number, o.tree.root.map w, height, positionsAt w o,
+    fun q => (firstLeaf w o q).take ((oneHotAt w o.rowWords).getD 0)⟩
 
 /-- The node of the value model that a unit holds at raw words. -/
 def unitNode (w : Spec.VerifierCircuit.Word → UInt64) (u : Universal.Merkle.UnitCells) : HashPool.Node K K :=
@@ -98,7 +99,7 @@ def rawTreeTokens (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Word 
   let paths ← (positions.eraseDups.mergeSort (· ≤ ·)).mapM fun q => do
     let (_, words, _) ← entries.find? fun (index, _, sel) => index = q ∧ sel = 0
     let siblings ← (List.range height).mapM fun l => node l (sibling (q / 2 ^ l))
-    return (⟨q, (words.drop (words.length - row)).flatMap wordBytes, siblings⟩ : Path)
+    return (⟨q, (words.take row).flatMap wordBytes, siblings⟩ : Path)
   openingTokens paths
 
 /-- The facts of a witness that the serializer of an active opening needs. The one-hots read `height` and `row`, the
@@ -112,6 +113,7 @@ structure TreeReads (pool : Universal.Merkle.Pool) (w : Spec.VerifierCircuit.Wor
   number : o.tree.number < 2 ^ 31
   deep : height ≤ 64
   firsts : ∀ q ∈ positionsAt w o, ∃ x ∈ o.entries, (w x.1).toNat = q ∧ eval w x.2.2 = 0
+  length : ∀ q ∈ positionsAt w o, ((openingTree w o height).leafAt q).length = row
   nodes : ∀ q ∈ positionsAt w o, ∀ d < height, ∃ n ∈ poolNodes pool w,
     n.place = (HashPool.Encoding.field.level o.tree.number d, HashPool.Encoding.field.index (q / 2 ^ (height - d)))
 
@@ -164,26 +166,26 @@ pool give and the leaves of the first entries. -/
 theorem rawTreeTokens_pruned {pool : Universal.Merkle.Pool} {w : Spec.VerifierCircuit.Word → UInt64} {o : Universal.Merkle.OpeningCells}
     {height row : ℕ} (reads : TreeReads pool w o height row) :
     rawTreeTokens pool w o = some ((prunedTokens (HashPool.labels .field (poolNodes pool w) (openingTree w o height))
-      (firstLeaf w o) height row (positionsAt w o)).map (Token.mk .back)) := by
-  obtain ⟨active, heightAt, rowAt, number, deep, firsts, nodes⟩ := reads
+      (openingTree w o height).leafAt height (positionsAt w o)).map (Token.mk .back)) := by
+  obtain ⟨active, heightAt, rowAt, number, deep, firsts, _, nodes⟩ := reads
   unfold rawTreeTokens
   simp only [active, heightAt, rowAt, ne_eq, not_true_eq_false, ↓reduceIte, Option.bind_eq_bind, Option.bind_some]
   set label := HashPool.labels .field (poolNodes pool w) (openingTree w o height) with hlabel
   rw [show ((o.queries.map fun query => (eval w query).c0.lane.toNat).eraseDups.mergeSort
     fun x1 x2 => decide (x1 ≤ x2)) = distinctPositions (positionsAt w o) from rfl]
-  rw [mapM_reads (g := fun q => (⟨q, ((firstLeaf w o q).drop ((firstLeaf w o q).length - row)).flatMap K.toBytes,
+  rw [mapM_reads (g := fun q => (⟨q, ((firstLeaf w o q).take row).flatMap K.toBytes,
     pathAt label height q⟩ : Path)) _ (fun q hq => ?_)]
   · rw [Option.bind_some]
     rcases hd : distinctPositions (positionsAt w o) with _ | ⟨a, rest⟩
     · simp [prunedTokens, leafRows, hd, prunedSiblings_nil, openingTokens]
     · rw [← hd]
-      refine openingTokens_pruned label (firstLeaf w o) height row _ _ (by simp [hd]) ?_ ?_ ?_
+      refine openingTokens_pruned label (openingTree w o height).leafAt height _ _ (by simp [hd]) ?_ ?_ ?_
       · intro p hp
         obtain ⟨q, -, rfl⟩ := List.mem_map.mp hp
         rfl
       · intro p hp
         obtain ⟨q, -, rfl⟩ := List.mem_map.mp hp
-        rfl
+        simp only [openingTree, rowAt, Option.getD_some]
       · simp only [List.map_map, Function.comp_def, List.map_id']
         exact eraseDups_of_lt (distinctPositions_pairwise _)
   · have hq' := mem_distinctPositions.mp hq
@@ -193,7 +195,7 @@ theorem rawTreeTokens_pruned {pool : Universal.Merkle.Pool} {w : Spec.VerifierCi
     have leaf : firstLeaf w o q = y.2.1.map (K.ofLane ∘ w) := by unfold firstLeaf; rw [hy]
     simp only [List.find?_map, Function.comp_def, hy, Option.map_some, Option.bind_some]
     rw [mapM_reads (g := fun l => label l (sibling (q / 2 ^ l))) _ (fun l hl => ?_)]
-    · simp [leaf, pathAt, ← List.map_drop, List.flatMap_map, K.toBytes, Function.comp_def]
+    · simp [leaf, pathAt, ← List.map_take, List.flatMap_map, K.toBytes, Function.comp_def]
     have hl' := List.mem_range.mp hl
     rw [show Universal.Merkle.level o.tree.number (height - (l + 1)) =
         some (HashPool.Encoding.field.level o.tree.number (height - (l + 1))) by
@@ -269,11 +271,11 @@ theorem rawTokensPool_bytes {e : PoolEncoding} {w : Spec.VerifierCircuit.Word �
   ⟨_, by rw [rawTokensPool, pool, rawTokensU, front]; rfl, rfl⟩
 
 /-- The bytes of the back tokens of a pruned opening are its pruned bytes. -/
-theorem serializeTokens_pruned (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height row : ℕ)
-    (positions : List ℕ) : serializeTokens ((prunedTokens node leafAt height row positions).map (Token.mk .back)) =
-      prunedBytes node leafAt height row positions := by
+theorem serializeTokens_pruned (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height : ℕ)
+    (positions : List ℕ) : serializeTokens ((prunedTokens node leafAt height positions).map (Token.mk .back)) =
+      prunedBytes node leafAt height positions := by
   rw [prunedBytes]
-  generalize prunedTokens node leafAt height row positions = bs
+  generalize prunedTokens node leafAt height positions = bs
   induction bs with
   | nil => rfl
   | cons b bs ih =>
@@ -328,12 +330,13 @@ theorem serializePool_raw (e : PoolEncoding) (cells : Array UInt64) (w : Spec.Ve
     bytecodeClaim_reads e.toEncoding cells w front.1.2.2, rawTokensPool]
   cases rawPoolTokens e.pool w <;> cases rawTokensU e.toFront w <;> rfl
 
-set_option warningAsError false in
 /-- The honest witness serializes the tokens of `rawTokensPool` at the hints. -/
 theorem serializePool_honest {b : Builder} (r : FinishReady b) (honest : Holds (hints b) b)
     (e : PoolEncoding) (wires : e.wires = b.finishWithWires.wires)
     (covered : EncodingWordsPool e (fun i => i < b.parent.size ∧ Addressable b i)) :
     e.serialize b.finishWithWires.witness =
-      (rawTokensPool e (hints b)).map (fun ts => (serializeTokens ts, rawClaim e.toEncoding (hints b))) := by sorry  -- STUBBED_PROOF
+      (rawTokensPool e (hints b)).map (fun ts => (serializeTokens ts, rawClaim e.toEncoding (hints b))) := by
+  apply serializePool_raw
+  exact covered.imp fun i hi => finish_descriptor r honest e.toEncoding wires i hi.1 hi.2
 
 end VerifierCircuit.Proof

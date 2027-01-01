@@ -34,34 +34,14 @@ private theorem foldlM_congr_mem {α β : Type} {m : Type → Type} [Monad m] {f
     exact foldlM_congr_mem l b fun b y hy => h b y (List.mem_cons_of_mem _ hy)
 
 theorem mapM_length {α β : Type} {f : α → Build β} : ∀ {xs : List α} {s t : Builder} {ys : List β},
-    (xs.mapM f).run s = some (ys, t) → ys.length = xs.length
-  | [], _, _, _, hrun => by cases hrun; rfl
-  | x :: xs, s, t, ys, hrun => by
-    rw [List.mapM_cons, StateT.run_bind] at hrun
-    obtain ⟨⟨y, u⟩, -, hrun⟩ := Option.bind_eq_some_iff.mp hrun
-    rw [StateT.run_bind] at hrun
-    obtain ⟨⟨zs, v⟩, hz, hrun⟩ := Option.bind_eq_some_iff.mp hrun
-    cases hrun
-    simp [mapM_length hz]
+    (xs.mapM f).run s = some (ys, t) → ys.length = xs.length :=
+  fun {_ _ _ _} run => mapM_run_length f _ run
 
-private theorem run_bind_some {α β : Type} {f : Build α} {g : α → Build β} {s t : Builder} {b : β}
-    (run : (f >>= g).run s = some (b, t)) : ∃ a u, f.run s = some (a, u) ∧ (g a).run u = some (b, t) := by
-  rw [StateT.run_bind] at run
-  obtain ⟨⟨a, u⟩, hf, hg⟩ := Option.bind_eq_some_iff.mp run
-  exact ⟨a, u, hf, hg⟩
-
-/-- The words of a leaf are as many as the words of its path. -/
-private theorem leaf_length (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot) (leafWords : ℕ)
-    {s t : Builder} {row : List Word} (run : (Universal.Merkle.leaf path rowWords).run s = some (row, t)) :
-    row.length = path.leaf.length := by
-  unfold Universal.Merkle.leaf at run
-  dsimp only at run
-  obtain ⟨_, u₁, -, run⟩ := run_bind_some run
-  obtain ⟨kept, u₂, -, run⟩ := run_bind_some run
-  obtain ⟨row', u₃, hrow, run⟩ := run_bind_some run
-  obtain ⟨_, u₄, -, run⟩ := run_bind_some run
-  obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj run)
-  exact (mapM_length hrow).trans (by simp)
+open Spec.VerifierCircuit.Universal.Merkle (Plan prepare hashSelected hashPrefix leaf opening entries readPaths «open»)
+theorem leaf_length (path : LeanVM.Protocol.Compile.Opening) (rowWords : OneHot)
+    {s t : Builder} {row : List Word} (run : (leaf path rowWords).run s = some (row, t)) :
+    row.length = rowWords.high :=
+  (LeafSelected.rawLeaf_length path rowWords).run run
 
 private theorem bind_congr_of {α β : Type} {f : Build α} {g g' : α → Build β} {P : α → Prop}
     (hf : ∀ s a t, f.run s = some (a, t) → P a) (h : ∀ a, P a → g a = g' a) : f >>= g = f >>= g' := by
@@ -72,25 +52,24 @@ private theorem bind_congr_of {α β : Type} {f : Build α} {g g' : α → Build
   · rfl
   · simp only [Option.bind_eq_bind, Option.bind_some, h a (hf s a t hfs)]
 
-/-- The opening folds only leaves of its entries, so two folds that agree on lists of `leafWords` words give one
+/-- The opening folds only leaves of its entries, so two folds that agree on lists of `rowWords.high` words give one
 opening. -/
 theorem opening_fold_congr {pool : Universal.Merkle.Pool} {tree : Universal.Merkle.Tree} {queries : List Val}
-    {entries : List Universal.Merkle.Entry} {rowWords : OneHot} {leafWords : ℕ} {fold fold' : List Word → Build Val}
-    (hleaf : ∀ e ∈ entries, e.path.leaf.length = leafWords) (h : ∀ ws, ws.length = leafWords → fold ws = fold' ws) :
-    Universal.Merkle.opening pool tree queries entries rowWords fold =
-      Universal.Merkle.opening pool tree queries entries rowWords fold' := by
-  unfold Universal.Merkle.opening
+    {entries : List Universal.Merkle.Entry} {rowWords : OneHot} {fold fold' : List Word → Build Val}
+    (h : ∀ ws, ws.length = rowWords.high → fold ws = fold' ws) :
+    opening pool tree queries entries rowWords fold =
+      opening pool tree queries entries rowWords fold' := by
+  unfold opening
   dsimp only
   refine bind_congr fun _ => bind_congr fun levels => bind_congr fun d => bind_congr fun leafLevel =>
-    bind_congr fun repeats => ?_
+    bind_congr fun repeats => bind_congr fun pl => ?_
   refine congrArg (· >>= _) (foldlM_congr_mem _ _ fun b x hx => ?_)
   obtain ⟨pool, before, rows, cells⟩ := b
   obtain ⟨rep, entry⟩ := x
   dsimp only
-  refine bind_congr fun index => bind_congr_of (P := fun row => row.length = leafWords) (fun s row t run => ?_)
+  refine bind_congr fun index => bind_congr_of (P := fun row => row.length = rowWords.high) (fun s row t run => ?_)
     fun row hrow => ?_
-  · rw [leaf_length _ _ _ run]
-    exact hleaf entry (List.of_mem_zip hx).2
+  · exact leaf_length _ _ run
   · rw [h row hrow]
 
 theorem run_bind_of {α β : Type} {s : Builder} {t t' : Transcript} {f : Walk α} {g : α → Walk β}
@@ -250,13 +229,13 @@ private theorem readPathsU_off {s : Builder} {t : Transcript} (reads : t.reads =
 /-- Where the transcript reads and the back of the proof holds a stock opening of `honest` at the values `xs` of the
 query slots, the entries read it, keep the builder, and add the units of the stock paths to the pool. -/
 theorem entries_active {s : Builder} {t : Transcript} (pool : Universal.Merkle.Pool)
-    (tree : Universal.Merkle.Tree) (queries : List Val) (row leafWords : ℕ) (honest : HashPool.Tree)
+    (tree : Universal.Merkle.Tree) (queries : List Val) (row : ℕ) (honest : HashPool.Tree)
     (node : ℕ → ℕ → Digest256) {rest : Bytes} {openings : List LeanVM.Protocol.Compile.Opening} (xs : List ℕ)
     (reads : t.reads = true) (number : tree.number = honest.number) (few : honest.number < 2 ^ 31)
     (height : tree.height.value = honest.height) (deep : honest.height ≤ 64)
     (lanes : queries.map (fun v => (eval (hints s) v).c0.lane.toNat) = xs)
     (members : ∀ q, q ∈ xs ↔ q ∈ honest.positions) (below : ∀ q ∈ honest.positions, q < 2 ^ honest.height)
-    (stock : StockOpened honest leafWords row node t.cursor.proof rest openings) :
+    (stock : StockOpened honest row node t.cursor.proof rest openings) :
     ∃ (es : List Universal.Merkle.Entry) (nodes : List Universal.Merkle.Node),
       ((Universal.Merkle.entries pool tree queries row).run t).run s =
         some (((es, { pool with nodes := pool.nodes ++ nodes.toArray }),
@@ -270,7 +249,7 @@ theorem entries_active {s : Builder} {t : Transcript} (pool : Universal.Merkle.P
   have bytes : t.cursor.proof = rest ++ prunedBytes node honest.leafAt honest.height
       ((xs.zipIdx.mergeSort fun a b => a.1 < b.1 || (a.1 == b.1 && a.2 ≤ b.2)).map (·.1)) := by
     rw [stock.bytes, prunedBytes_members node honest.leafAt honest.height fun q => (hmem q).symm]
-  have accepted := openWith_pruned node honest.leafAt honest.root honest.height leafWords _ rest
+  have accepted := openWith_pruned node honest.leafAt honest.root honest.height row _ rest
     (fun q hq => stock.shape q ((hmem q).mp hq)) (fun q hq => stock.labelled.leaves q ((hmem q).mp hq))
     (fun k hk q hq => stock.labelled.parents k hk q ((hmem q).mp hq))
     (fun q hq => stock.labelled.roots q ((hmem q).mp hq))
@@ -303,7 +282,7 @@ theorem entries_inactive {s : Builder} {t : Transcript} (pool : Universal.Merkle
 
 /-- The universal opening runs its entries, then its opening from the pool and the transcript after the entries. -/
 theorem open_run {pool pool' : Universal.Merkle.Pool} {tree : Universal.Merkle.Tree} {queries : List Val}
-    {rowWords : OneHot} {leafWords : ℕ} {fold : List Word → Build Val} {t t' : Transcript} {s b : Builder}
+    {rowWords : OneHot} {fold : List Word → Build Val} {t t' : Transcript} {s b : Builder}
     {es : List Universal.Merkle.Entry} {a : List Val × Universal.Merkle.Pool}
     (entries : ((Universal.Merkle.entries pool tree queries rowWords.value).run t).run s =
       some (((es, pool'), t'), s))

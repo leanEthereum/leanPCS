@@ -148,7 +148,7 @@ theorem levels_closed {w : Word → UInt64} {ladder : Universal.Whir.Ladder} {po
     (hopen : ∀ i o part, pool.openings[i]? = some o → parts[i]? = some part → LevelOpening w c lanes i o part) :
     ∃ trees, rawPoolTokens closed w = some trees ∧ ∃ backs : List Bytes, backs.length ≤ c.folds.length ∧
       (∀ i part tree, parts[i]? = some part → part.trees = [tree] →
-        OpensAt tree (classLeaf c i) (classRow c lanes i) (backs.getD i []) ∧ FreeOff part tree) ∧
+        OpensAt tree (classRow c lanes i) (backs.getD i []) ∧ FreeOff part tree) ∧
       backs.reverse.flatten = serializeTokens trees.flatten := by
   obtain ⟨m, hnodes, htrees, hfrees, hbal⟩ := close _ _ _ hadds.opened
   have nodes : m.nodes = poolNodes closed w := by
@@ -207,7 +207,7 @@ theorem levels_closed {w : Word → UInt64} {ladder : Universal.Whir.Ladder} {po
   -- The back tokens of each opening of the closed pool.
   let tokens (i : Nat) : List Token := match pool.openings[i]? with
     | some o => if i < c.folds.length then (prunedTokens (HashPool.labels .field (poolNodes closed w)
-        (openingTree w o (classHeight c i))) (firstLeaf w o) (classHeight c i) (classRow c lanes i)
+        (openingTree w o (classHeight c i))) (openingTree w o (classHeight c i)).leafAt (classHeight c i)
         (positionsAt w o)).map (Token.mk .back) else []
     | none => []
   have raw : rawPoolTokens closed w = some ((List.range' 0 pool.openings.size).map tokens) := by
@@ -225,7 +225,7 @@ theorem levels_closed {w : Word → UInt64} {ladder : Universal.Whir.Ladder} {po
       have ht : openingTree w o (classHeight c i) ∈ m.trees := member i part hp (by simp [trees])
       simp only [active, ↓reduceIte]
       rw [rawTreeTokens_pruned ⟨fits.active, fits.heightAt, fits.rowAt, fits.number, fits.deep,
-        fits.firsts, fun q hq d hd => ?_⟩]
+        fits.firsts, fits.committed, fun q hq d hd => ?_⟩]
       obtain ⟨n, hn, place⟩ := hbal.exists_node HashPool.Encoding.field_exact fewNodes fewTrees ht fits.deep hq
         (positions o q hq) hd
       exact ⟨n, nodes ▸ hn, place⟩
@@ -240,14 +240,14 @@ theorem levels_closed {w : Word → UInt64} {ladder : Universal.Whir.Ladder} {po
     have hsize : i < pool.openings.size := (Array.getElem?_eq_some_iff.mp ho).1
     have back : ((List.range (min pool.openings.size c.folds.length)).map (serializeTokens ∘ tokens)).getD i [] =
         prunedBytes (HashPool.labels .field m.nodes (openingTree w o (classHeight c i)))
-          (openingTree w o (classHeight c i)).leafAt (openingTree w o (classHeight c i)).height (classRow c lanes i)
+          (openingTree w o (classHeight c i)).leafAt (openingTree w o (classHeight c i)).height
           (openingTree w o (classHeight c i)).positions := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega)]
       simp only [Option.map_some, Option.getD_some, Function.comp_apply, tokens, ho, hi, ↓reduceIte,
         serializeTokens_pruned, nodes]
       rfl
     refine ⟨fun rest => ⟨_, back ▸ hbal.opens HashPool.Encoding.field_exact fewNodes numbers fewTrees ht fits.deep
-      (positions o) fits.shape rest, by simp⟩, fun cl hcl q hq hplace => ?_⟩
+      (positions o) fits.committed rest, by simp⟩, fun cl hcl q hq hplace => ?_⟩
     have free : cl ∈ m.frees := hfrees cl (List.mem_flatMap.mpr ⟨part, List.mem_of_getElem? hp, hcl⟩)
     exact hbal.free_off_path HashPool.Encoding.field_exact fewNodes fewTrees ht fits.deep hq (positions o q hq)
       numbers le_rfl free (by simpa [HashPool.Claim.place, HashPool.Encoding.field] using hplace)
@@ -311,7 +311,7 @@ theorem verifyWhir_keptU (levels : LevelsAndLastKept) {s : Builder} {t : Transcr
       (fun w r => ∀ c lanes, LadderReads w opening.ladder c → OneHotReads w opening.ladder.lanes lanes →
         lanes ≤ 2 ^ c.folds[0]! → ∃ trees, rawPoolTokens r.1.2 w = some trees ∧
           ∀ G, WeightReadsAtU w opening.ladder.stack.high c.logN opening.basis G → ∃ added,
-            BackRunU w t r.2 [(opening.root.map w, classHeight c 0, classLeaf c 0, lanes)] added
+            BackRunU w t r.2 [(opening.root.map w, classHeight c 0, lanes)] added
               (serializeTokens trees.flatten)
               (whirLevels c.logN c.folds[0]! G 0 c.levels ⟨eval w opening.target, [], []⟩) ()) := by
   rw [verifyWhir_split]

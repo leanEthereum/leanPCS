@@ -1,5 +1,8 @@
 module
 
+public import VerifierCircuit.Proof.MerkleAbsorb
+public import VerifierCircuit.Proof.FinishMerklePorts
+
 public import VerifierCircuit.Proof.FinishHashBlocks
 public import VerifierCircuit.Proof.FinishArithmeticReady
 public import Spec.VerifierCircuit.Merkle
@@ -27,104 +30,39 @@ private theorem map_facts {α β : Type} {f : α → Build β} (P : α → β �
     obtain ⟨⟨vs,u⟩,read,eq⟩ := Option.bind_eq_some_iff.mp next
     cases eq; exact .cons (point x r) (ih read)
 
-private def paddedLane (ws : List Word) (j : Fin 17) : Build Word := do
-  if let some w := ws[j.val]? then return w
-  let pad : Nat := (if j.val = ws.length then 1 else 0) + (if j.val = 16 then 2 ^ 63 else 0)
-  Word.constant pad.toUInt64
-
-private theorem block_prefix (ws : List Word) {s t : Builder} {input : Vector Word 17}
-    (run : ((Vector.finRange 17).mapM (paddedLane ws)).run s = some (input,t)) (k : Fin 17)
-    {w : Word} (atWord : ws[k.val]? = some w) : input[k] = w := by
-  let P (j : Fin 17) (v : Word) := ∀ d, ws[j.val]? = some d → v = d
-  have point (j : Fin 17) {s t : Builder} {v : Word} (h : ((paddedLane ws j).run s) = some (v,t)) : P j v := by
-    intro d hd; simp [paddedLane,hd] at h; exact h.1.symm
-  have eq : Array.toList <$> (Vector.toArray <$> (Vector.finRange 17).mapM (paddedLane ws)) =
-      (Vector.finRange 17).toList.mapM (paddedLane ws) := by
-    rw [Vector.toArray_mapM,Array.toList_mapM]; rfl
-  have rel := map_facts P point (Vector.finRange 17).toList (s := s) (t := t) (ys := input.toList)
-    (by rw [← eq]; simp only [StateT.run_map,run]; rfl)
-  have h := (List.forall₂_iff_get.mp rel).2 k.val (by simp) (by simp)
-  simpa [P] using h w (by simpa using atWord)
-
-private def rowLanes (input : Vector Word 17) : Lanes := Vector.ofFn fun j => if h : j.val < 17 then input[j.val] else 0
-
-private def hashBlock (ws : List Word) : Build Digest := do
-  let input ← (Vector.finRange 17).mapM (paddedLane ws)
-  let full ← keccak_f (rowLanes input)
-  return #v[full[0],full[1],full[2],full[3]]
-
-private theorem hash_one_block (ws : List Word) (small : ws.length < 17) : Merkle.hash ws = hashBlock ws := by
-  simp only [Merkle.hash,Std.Legacy.Range.forIn_eq_forIn_range',Std.Legacy.Range.size,
-    Nat.sub_zero,Nat.add_sub_cancel,Nat.div_one,Nat.div_eq_of_lt small,List.range'_succ,List.range'_zero,
-    List.forIn_cons,List.forIn_nil,Nat.mul_zero,List.drop_zero,List.take_of_length_le (by omega : ws.length ≤ 17),
-    Option.isNone_none,ite_true,bind_assoc,pure_bind]
-  rfl
-
-/-- Every word of a short Merkle row or digest pair survives the permutation call, including folded calls. -/
-theorem merkle_short_hash_covered {ws : List Word} (small : ws.length < 17) {s t : Builder} {d : Digest}
-    (run : (Merkle.hash ws).run s = some (d,t)) : ∀ i ∈ ws ++ d.toList, CoveredWord t i := by
-  rw [hash_one_block ws small] at run
-  simp only [hashBlock,StateT.run_bind] at run
-  obtain ⟨⟨input,b⟩,block,next⟩ := Option.bind_eq_some_iff.mp run
-  let lanes := rowLanes input
-  obtain ⟨⟨full,u⟩,perm,done⟩ := Option.bind_eq_some_iff.mp next
-  change some (#v[full[0],full[1],full[2],full[3]],u) = some (d,t) at done
-  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj done)
-  intro i hi
-  apply keccak_covered (s := b) (a := lanes) (b := full) perm i
-  rcases List.mem_append.mp hi with word | out
-  · obtain ⟨k,atWord⟩ := List.mem_iff_getElem?.mp word
-    have bound := (List.getElem?_eq_some_iff.mp atWord).1
-    let pos : Fin 17 := ⟨k,Nat.lt_trans bound small⟩
-    let j : Fin 25 := ⟨k,Nat.lt_trans pos.2 (by decide : 17 < 25)⟩
-    have val := block_prefix ws (s := s) (t := b) block pos atWord
-    have atLane : lanes[j] = i := by simpa [lanes,rowLanes,j,pos,pos.2] using val
-    apply List.mem_append_left
-    exact atLane ▸ (show lanes[j] ∈ lanes.toList by simp)
-  · apply List.mem_append_right
-    change i ∈ [full[0],full[1],full[2],full[3]] at out
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at out
-    rcases out with rfl | rfl | rfl | rfl <;> simp
+open HashBlocks
 
 attribute [local instance] growthInvariant
 
-private def hashResult (st : Option Lanes) : Build Digest := do
-  let some full := st | failure
-  return #v[full[0],full[1],full[2],full[3]]
+private theorem pad_growth (ws : List Word) : PortsKept (pads ws) := by
+  unfold pads padWord
+  repeat port_step
 
-private def hashRound (ws : List Word) (i : Nat) (state : Option Lanes) : Build (ForInStep (Option Lanes)) := do
-  let block := (ws.drop (17*i)).take 17
-  let input ← (Vector.finRange 17).mapM (paddedLane block)
-  let mut lanes := state.getD (Vector.replicate 25 0)
-  if state.isNone then
-    lanes := rowLanes input
-  else
-    for group in [:6] do
-      let start := 3*group
-      let grab (xs : List Word) := Val.fromLimbs (Vector.ofFn fun j => xs.getD (start+j.val) 0)
-      if ((input.toList.drop start).take 3).any (· != 0) then
-        let sum ← (← (grab (lanes.toList.take 17)).add (grab input.toList)).limbs
-        for j in [:min 3 (17-start)] do lanes := lanes.set! (start+j) sum[j]!
-  return .yield (some (← keccak_f lanes))
+private theorem round_growth (ws : List Word) (i : Nat) (st : Option Lanes) :
+    PortsKept (hashRound ws i st) :=
+  PortActions.bind (absorbBlock_ports _ _) fun _ => PortActions.pure _
 
-private theorem by_round (ws : List Word) : Merkle.hash ws =
-    (forIn (List.range' 0 (ws.length/17+1)) none (hashRound ws) >>= hashResult) := by
-  simp only [Merkle.hash,Std.Legacy.Range.forIn_eq_forIn_range',Std.Legacy.Range.size,Nat.sub_zero,
-    Nat.add_sub_cancel,Nat.div_one]
-  congr 1
-  congr 1
-  funext i st
-  unfold hashRound
-  simp only [Std.Legacy.Range.forIn_eq_forIn_range',Std.Legacy.Range.size,Nat.sub_zero,Nat.add_sub_cancel,Nat.div_one]
-  rfl
+private theorem pad_at {ws xs : List Word} {s t : Builder}
+    (run : (pads ws).run s = some (xs,t)) (k : Nat) (hk : k < ws.length) : xs[k]? = ws[k]? := by
+  let P := fun (j : Nat) (x : Word) => ∀ i, ws[j]? = some i → x = i
+  have each : ∀ j {a b x}, (padWord ws j).run a = some (x,b) → P j x := by
+    intro j a b x h i e
+    simp only [padWord, e] at h
+    cases h
+    rfl
+  have rel := map_facts P each _ run
+  have len := rel.length_eq
+  simp only [List.length_range] at len
+  have hit : k < xs.length := by omega
+  have eq := (List.forall₂_iff_get.mp rel).2 k (by simp; omega) hit
+  simp only [P, List.get_eq_getElem, List.getElem_range] at eq
+  rw [List.getElem?_eq_getElem hit, eq _ (List.getElem?_eq_getElem hk), List.getElem?_eq_getElem hk]
 
-private theorem round_growth (ws : List Word) (i : Nat) (state : Option Lanes) : PortsKept (hashRound ws i state) := by
-  unfold hashRound
-  apply PortActions.bind
-  · apply keepPorts_vec; intro j; unfold paddedLane; split <;> repeat port_step
-  · intro input; cases state <;> simp only [Option.isNone_none,Option.isNone_some,Bool.false_eq_true,ite_true,ite_false,
-      Std.Legacy.Range.forIn_eq_forIn_range']
-    all_goals repeat port_step
+private theorem input_at (xs : List Word) (n : Nat) (p : Fin 17) {i : Word}
+    (h : xs[17*n+p.val]? = some i) : (input xs n)[p] = i := by
+  simp [input, List.getD_eq_getElem?_getD, List.getElem?_take, p.isLt, List.getElem?_drop, h]
+
+private def rowLanes (input : Vector Word 17) : Lanes := Vector.ofFn fun j => if h : j.val < 17 then input[j.val] else 0
 
 private theorem lane_mem (v : Vector Word 17) (p : Fin 17) : v[p] ∈ (rowLanes v).toList := by
   let j : Fin 25 := ⟨p.val,p.isLt.trans (by decide : 17 < 25)⟩
@@ -132,145 +70,116 @@ private theorem lane_mem (v : Vector Word 17) (p : Fin 17) : v[p] ∈ (rowLanes 
     simp [rowLanes,j,p.isLt]
   exact atLane ▸ (show (rowLanes v)[j.val]'j.isLt ∈ (rowLanes v).toList by simp)
 
-private theorem first_lanes (ws : List Word) {input : Vector Word 17} {s b q : Builder} {full : Lanes}
-    (block : ((Vector.finRange 17).mapM (paddedLane (ws.take 17))).run s = some (input,b))
-    (perm : (keccak_f (rowLanes input)).run b = some (full,q)) :
+theorem absorb_dep {prev : Option Lanes} {v : Vector Word 17} {s t : Builder} {out : Lanes}
+    (hs : ForestReady s) (old : ∀ a, prev = some a → ∀ j ∈ a.toList, CoveredWord s j)
+    (run : (Merkle.absorbBlock prev v).run s = some (out,t)) :
+    (∀ j : Fin 17, RawDependency t v[j]) ∧ ∀ j ∈ out.toList, CoveredWord t j := by
+  have total := (show KeepsPorts _ from absorbBlock_ports _ _).eq run
+  cases prev with
+  | none =>
+    simp only [Merkle.absorbBlock, pure_bind] at run
+    have perm : (keccak_f (rowLanes v)).run s = some (out,t) := run
+    exact ⟨fun j => .covered (keccak_covered perm _ (List.mem_append_left _ (lane_mem v j))),
+      fun j hj => keccak_covered perm j (List.mem_append_right _ hj)⟩
+  | some xs =>
+    rw [Merkle.absorbBlock, StateT.run_bind] at run
+    obtain ⟨⟨a,b⟩,mix,perm⟩ := Option.bind_eq_some_iff.mp run
+    have growth := (show KeepsPorts _ from keepPorts_keccak a).eq perm
+    have reached := Merkle.mix_block_reaches (lanes:=xs) (input:=v) mix growth (total.forest hs)
+      (fun j hj => .covered (total.covered (old xs rfl j hj)))
+      (fun j hj => .covered (keccak_covered perm j (List.mem_append_left _ hj)))
+    exact ⟨fun j => reached _ (by simp),fun j hj => keccak_covered perm j (List.mem_append_right _ hj)⟩
+
+private theorem first_lanes {ws xs : List Word} {s b q : Builder} {full : Lanes}
+    (block : (pads ws).run s = some (xs,b))
+    (perm : (keccak_f (rowLanes (input xs 0))).run b = some (full,q)) :
     ∀ i ∈ ws.take 17, CoveredWord q i := by
   intro i hi
-  obtain ⟨k,atWord⟩ := List.mem_iff_getElem?.mp hi
-  have bound := (List.getElem?_eq_some_iff.mp atWord).1
-  let pos : Fin 17 := ⟨k,bound.trans_le (by simp)⟩
-  have val := block_prefix (ws.take 17) (s := s) (t := b) block pos atWord
-  apply keccak_covered (a := rowLanes input) perm i
+  obtain ⟨k,hk,rfl⟩ := List.mem_iff_getElem.mp hi
+  simp only [List.length_take] at hk
+  let pos : Fin 17 := ⟨k,by omega⟩
+  have val : (input xs 0)[pos] = (ws.take 17)[k] := by
+    apply input_at
+    simpa [pos, List.getElem?_eq_getElem (show k < ws.length by omega)] using pad_at block k (by omega)
+  apply keccak_covered perm
   apply List.mem_append_left
-  exact val ▸ lane_mem input pos
+  exact val ▸ lane_mem _ pos
 
 /-- Every word in the first absorption block of an arbitrary-length row reaches a permutation or a pin. -/
 theorem merkle_hash_prefix_covered (ws : List Word) {s t : Builder} {d : Digest}
     (run : (Merkle.hash ws).run s = some (d,t)) : ∀ i ∈ ws.take 17, CoveredWord t i := by
-  rw [by_round,List.range'_succ,List.forIn_cons,bind_assoc] at run
-  change ((hashRound ws 0 none).run s).bind _ = _ at run
-  obtain ⟨⟨first,e⟩,firstRun,rest⟩ := Option.bind_eq_some_iff.mp run
-  simp only [hashRound,Nat.mul_zero,List.drop_zero,Option.isNone_none,ite_true,StateT.run_bind] at firstRun
-  obtain ⟨⟨input,b⟩,block,next⟩ := Option.bind_eq_some_iff.mp firstRun
-  obtain ⟨⟨full,q⟩,perm,done⟩ := Option.bind_eq_some_iff.mp next
-  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj done)
-  change ((forIn _ (some full) (hashRound ws) >>= hashResult).run q) = _ at rest
-  have keep : PortsKept (m := Build) (forIn (List.range' (0+1) (ws.length/17) 1) (some full) (hashRound ws) >>=
+  rw [by_round, StateT.run_bind] at run
+  obtain ⟨⟨xs,b⟩,block,tail⟩ := Option.bind_eq_some_iff.mp run
+  rw [List.range'_succ,List.forIn_cons,bind_assoc] at tail
+  simp only [hashRound, Merkle.absorbBlock, pure_bind, bind_assoc, StateT.run_bind] at tail
+  obtain ⟨⟨full,q⟩,perm,rest⟩ := Option.bind_eq_some_iff.mp tail
+  have keep : PortsKept (m := Build) (forIn (List.range' 1 (ws.length/17)) (some full) (hashRound xs) >>=
       hashResult) := by
-    apply PortActions.bind (keepPorts_for _ _ (round_growth ws))
-    intro last; cases last <;> first | exact keepPorts_buildFailure | apply PortActions.pure
+    apply PortActions.bind (keepPorts_for _ _ (round_growth xs))
+    intro last
+    unfold hashResult
+    repeat port_step
   have after := (show KeepsPorts _ from keep).eq rest
-  exact fun i hi => after.covered (first_lanes ws block perm i hi)
+  exact fun i hi => after.covered (first_lanes block perm i hi)
 
-private def EmitsCovered {α : Type} (f : Build α) (P : α → Builder → Prop) :=
-  ∀ {s b x}, f.run s = some (x,b) → P x b
-
-private theorem skipBuild {α β : Type} {f : Build α} {g : α → Build β} {P : β → Builder → Prop}
-    (rest : ∀ a, EmitsCovered (g a) P) : EmitsCovered (f >>= g) P := by
-  intro s b x run; change (f.run s).bind _ = _ at run
-  obtain ⟨⟨a,q⟩,_,tail⟩ := Option.bind_eq_some_iff.mp run
-  exact rest a tail
+/-- Every word of a short Merkle row or digest pair survives the permutation call, including folded calls. -/
+theorem merkle_short_hash_covered {ws : List Word} (small : ws.length < 17) {s t : Builder} {d : Digest}
+    (run : (Merkle.hash ws).run s = some (d,t)) : ∀ i ∈ ws ++ d.toList, CoveredWord t i := by
+  have prefix := merkle_hash_prefix_covered ws run
+  rw [List.take_of_length_le small.le] at prefix
+  rw [by_round, StateT.run_bind] at run
+  obtain ⟨⟨xs,b⟩,_,tail⟩ := Option.bind_eq_some_iff.mp run
+  simp only [Nat.div_eq_of_lt small, List.range'_succ, List.forIn_cons, hashRound, Merkle.absorbBlock,
+    bind_assoc, pure_bind, List.range'_zero, List.forIn_nil, StateT.run_bind] at tail
+  obtain ⟨⟨full,u⟩,perm,done⟩ := Option.bind_eq_some_iff.mp tail
+  change some (headDigest full,u) = some (d,t) at done
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj done)
+  intro i hi
+  rcases List.mem_append.mp hi with word | out
+  · exact prefix i word
+  · apply keccak_covered perm
+    apply List.mem_append_right
+    change i ∈ [full[0],full[1],full[2],full[3]] at out
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at out
+    rcases out with rfl | rfl | rfl | rfl <;> simp
 
 private def HasState (st : Option Lanes) (b : Builder) := ∃ full, st = some full ∧ ∀ j ∈ full.toList, CoveredWord b j
 
-private theorem emittedRound (ws : List Word) (i : Nat) (st : Option Lanes) :
-    EmitsCovered (hashRound ws i st)
-    (fun step b => ∃ full, step = .yield (some full) ∧ ∀ j ∈ full.toList, CoveredWord b j) := by
-  have finish (v : Lanes) : EmitsCovered (do return .yield (some (← keccak_f v)) : Build (ForInStep (Option Lanes)))
-      (fun step b => ∃ full, step = .yield (some full) ∧ ∀ j ∈ full.toList, CoveredWord b j) := by
-    intro s b r run
-    change ((keccak_f v).run s).bind _ = _ at run
-    obtain ⟨⟨lanes,e⟩,call,done⟩ := Option.bind_eq_some_iff.mp run
-    cases done
-    exact ⟨lanes,rfl,fun j h => keccak_covered call j (List.mem_append_right _ h)⟩
-  unfold hashRound
-  apply skipBuild; intro input
-  cases st with
-  | none => exact finish _
-  | some full => apply skipBuild; intro out; exact finish _
-
-private theorem hashTailState (ws : List Word) (ks : List Nat) {s t : Builder} {st last : Option Lanes}
-    (start : HasState st s) (run : (forIn ks st (hashRound ws)).run s = some (last,t)) : HasState last t := by
-  induction ks generalizing s st with
-  | nil => cases run; exact start
-  | cons k ks ih =>
-    rw [List.forIn_cons] at run
-    change ((hashRound ws k st).run s).bind _ = _ at run
-    obtain ⟨⟨step,q⟩,call,tail⟩ := Option.bind_eq_some_iff.mp run
-    obtain ⟨full,rfl,h⟩ := emittedRound ws k st call
-    exact ih ⟨full,rfl,h⟩ tail
-
-private theorem mixed_round (ws : List Word) (idx : Nat) (prior : Lanes) : hashRound ws idx (some prior) =
-    (do let input ← (Vector.finRange 17).mapM (paddedLane ((ws.drop (17*idx)).take 17))
-        let mixed ← (List.range 6).foldlM (MerkleBlock.mix input) prior
-        return .yield (some (← keccak_f mixed))) := by
-  unfold hashRound
-  apply congrArg (Bind.bind ((Vector.finRange 17).mapM (paddedLane ((ws.drop (17*idx)).take 17))))
-  funext input
-  simp only [Option.isNone_some,Bool.false_eq_true,ite_false,Option.getD_some,
-    Std.Legacy.Range.forIn_eq_forIn_range',Std.Legacy.Range.size,Nat.sub_zero,Nat.add_sub_cancel,Nat.div_one]
-  rw [← forIn_fold]
-  congr 1
-  congr 1
-  funext g a
-  by_cases active : ((input.toList.drop (3*g)).take 3).any (· != 0) = true
-  · simp [MerkleBlock.mix,MerkleBlock.grab,MerkleBlock.write,active,List.range_eq_range',List.forIn_pure_yield_eq_foldl]
-  · simp [MerkleBlock.mix,active]
-
-private theorem mixed_reads (ws : List Word) (idx : Nat) (prior : Lanes) {s b : Builder} {step}
+private theorem hashTail_reaches (xs : List Word) (ks : List Nat) {prior : Lanes} {last : Option Lanes} {s t : Builder}
     (hs : ForestReady s) (old : ∀ j ∈ prior.toList, CoveredWord s j)
-    (run : (hashRound ws idx (some prior)).run s = some (step,b)) :
-    ∀ j ∈ (ws.drop (17*idx)).take 17, RawDependency b j := by
-  have total := (show KeepsPorts _ from round_growth ws idx (some prior)).eq run
-  rw [mixed_round] at run
-  simp only [StateT.run_bind] at run
-  obtain ⟨⟨input,a⟩,pad,tail⟩ := Option.bind_eq_some_iff.mp run
-  obtain ⟨⟨lanes,d⟩,mix,tail⟩ := Option.bind_eq_some_iff.mp tail
-  obtain ⟨⟨out,q⟩,perm,done⟩ := Option.bind_eq_some_iff.mp tail
-  cases done
-  have growth := (show KeepsPorts _ from keepPorts_keccak lanes).eq perm
-  have reached := MerkleBlock.mix_block_reaches mix growth (total.forest hs)
-    (fun j hj => .covered (total.covered (old j hj)))
-    (fun j hj => .covered (keccak_covered perm j (List.mem_append_left _ hj)))
-  intro j hj
-  obtain ⟨k,atWord⟩ := List.mem_iff_getElem?.mp hj
-  have hk := (List.getElem?_eq_some_iff.mp atWord).1
-  let pos : Fin 17 := ⟨k,hk.trans_le (by simp)⟩
-  exact (block_prefix _ pad pos atWord) ▸ reached input[pos] (by simp)
-
-private theorem hashTail_reaches (ws : List Word) (ks : List Nat) {prior : Lanes} {last : Option Lanes} {s t : Builder}
-    (hs : ForestReady s) (old : ∀ j ∈ prior.toList, CoveredWord s j)
-    (run : (forIn ks (some prior) (hashRound ws)).run s = some (last,t)) :
-    ∀ k ∈ ks, ∀ j ∈ (ws.drop (17*k)).take 17, RawDependency t j := by
+    (run : (forIn ks (some prior) (hashRound xs)).run s = some (last,t)) :
+    HasState last t ∧ ∀ k ∈ ks, ∀ p : Fin 17, RawDependency t (input xs k)[p] := by
   induction ks generalizing s prior with
-  | nil => simp
+  | nil => cases run; exact ⟨⟨prior,rfl,old⟩, by simp⟩
   | cons k ks ih =>
-    rw [List.forIn_cons] at run
-    change ((hashRound ws k (some prior)).run s).bind _ = _ at run
-    obtain ⟨⟨step,q⟩,call,tail⟩ := Option.bind_eq_some_iff.mp run
-    have words := mixed_reads ws k prior hs old call
-    have forest := ((show KeepsPorts _ from round_growth ws k (some prior)).eq call).forest hs
-    obtain ⟨full,rfl,covers⟩ := emittedRound ws k (some prior) call
-    have grow := (show KeepsPorts _ from keepPorts_for (m := Build) ks (some full) (round_growth ws)).eq tail
-    intro g hit j hj
-    rcases List.mem_cons.mp hit with rfl | hit
-    · exact grow.dependency (words j hj)
-    · exact ih forest covers tail g hit j hj
+    rw [List.forIn_cons, hashRound, bind_assoc] at run
+    simp only [pure_bind, StateT.run_bind] at run
+    obtain ⟨⟨v,b⟩,call,tail⟩ := Option.bind_eq_some_iff.mp run
+    have growth := (show KeepsPorts _ from absorbBlock_ports _ _).eq call
+    obtain ⟨deps,covered⟩ := absorb_dep hs (by intro a e; cases e; exact old) call
+    obtain ⟨state,rest⟩ := ih (growth.forest hs) covered tail
+    refine ⟨state, fun j hj p => ?_⟩
+    rcases List.mem_cons.mp hj with rfl | hit
+    · have grow := (show KeepsPorts _ from keepPorts_for (m := Build) ks (some v) (round_growth xs)).eq tail
+      exact grow.dependency (deps p)
+    · exact rest j hit p
 
 /-- Every input of every Merkle row reaches a permutation or pin through the actual raw gates. -/
 theorem merkle_hash_dependencies (ws : List Word) {s t : Builder} {d : Digest} (forest : ForestReady s)
     (run : (Merkle.hash ws).run s = some (d,t)) : ∀ j ∈ ws, RawDependency t j := by
   have initial := merkle_hash_prefix_covered ws run
-  rw [by_round,List.range'_succ,List.forIn_cons,bind_assoc] at run
-  change ((hashRound ws 0 none).run s).bind _ = _ at run
-  obtain ⟨⟨step,b⟩,call,tail⟩ := Option.bind_eq_some_iff.mp run
-  have hb := ((show KeepsPorts _ from round_growth ws 0 none).eq call).forest forest
-  obtain ⟨full,rfl,covered⟩ := emittedRound ws 0 none call
-  change ((forIn (List.range' 1 (ws.length/17)) (some full) (hashRound ws)).run b).bind _ = _ at tail
+  rw [by_round, StateT.run_bind] at run
+  obtain ⟨⟨xs,a⟩,pad,r⟩ := Option.bind_eq_some_iff.mp run
+  have ha := ((show KeepsPorts _ from pad_growth ws).eq pad).forest forest
+  rw [List.range'_succ, List.forIn_cons] at r
+  simp only [hashRound, bind_assoc, pure_bind] at r
+  rw [StateT.run_bind] at r
+  obtain ⟨⟨full,b⟩,call,tail⟩ := Option.bind_eq_some_iff.mp r
+  have hb := ((show KeepsPorts _ from absorbBlock_ports _ _).eq call).forest ha
+  obtain ⟨_,covered⟩ := absorb_dep ha (by simp) call
+  rw [StateT.run_bind] at tail
   obtain ⟨⟨st,e⟩,rest,endRun⟩ := Option.bind_eq_some_iff.mp tail
-  have words := hashTail_reaches ws _ hb covered rest
-  obtain ⟨lanes,rfl,_⟩ := hashTailState ws _ ⟨full,rfl,covered⟩ rest
+  obtain ⟨⟨lanes,rfl,_⟩,words⟩ := hashTail_reaches xs _ hb covered rest
   cases endRun
   intro j hj
   obtain ⟨k,hk,rfl⟩ := List.mem_iff_getElem.mp hj
@@ -281,19 +190,21 @@ theorem merkle_hash_dependencies (ws : List Word) {s t : Builder} {d : Digest} (
   · let n := k/17
     have hlevel : n ∈ List.range' 1 (ws.length/17) :=
       List.mem_range'.mpr ⟨n-1,by dsimp [n]; omega,by dsimp [n]; omega⟩
-    apply words n hlevel
-    have eq : 17*n+k%17 = k := by dsimp [n]; omega
-    exact List.mem_iff_getElem.mpr ⟨k%17,by simp; omega,by simp [eq]⟩
+    let p : Fin 17 := ⟨k%17, by omega⟩
+    have val : (input xs n)[p] = ws[k] := by
+      apply input_at
+      rw [show 17*n + p.val = k by dsimp [n,p]; omega, pad_at pad k hk, List.getElem?_eq_getElem hk]
+    exact val ▸ words n hlevel p
 
 section
 variable {I : Builder → Prop} [steps : HashInputSteps I]
 
 private theorem padded_ready {ws : List Word} {s : Builder} (bounds : ∀ w ∈ ws, w < s.values.size) :
-    StateStep I s ((Vector.finRange 17).mapM (paddedLane ws)) Bounded := by
-  apply StateStep.mapVector _ (P := fun w t => w < t.values.size) (fun h sz => h.trans_le sz)
+    StateStep I s (pads ws) (fun xs t => ∀ w ∈ xs, w < t.values.size) := by
+  apply StateStep.mapList _ (P := fun w t => w < t.values.size) (fun h sz => h.trans_le sz)
   intro j _ t st
-  unfold paddedLane
-  cases atWord : ws[j.val]? with
+  unfold padWord
+  cases atWord : ws[j]? with
   | none => exact steps.constant _ _
   | some w => exact .pure ((bounds w (List.mem_of_getElem? atWord)).trans_le st)
 
@@ -371,40 +282,53 @@ private theorem rowLanes_ready {s : Builder} (hs : I s) {input : Vector Word 17}
   · apply hi; simp
   · exact Nat.zero_lt_of_lt (steps.allocated hs).base
 
+theorem absorbBlock_ready {s : Builder} {v : Vector Word 17} {prev : Option Lanes}
+    (hv : Bounded v s) (hp : ∀ l, prev = some l → Bounded l s) :
+    StateStep I s (Merkle.absorbBlock prev v) Bounded := by
+  apply StateStep.of_ready
+  intro hs
+  unfold Merkle.absorbBlock
+  cases prev with
+  | none =>
+    rw [pure_bind]
+    exact steps.permutation (rowLanes_ready hs hv)
+  | some l =>
+    apply (all_mix_ready (List.range 6) hv (hp l rfl)).bind
+    exact fun _ _ _ _ h => steps.permutation h
+
 private theorem hashRound_ready (ws : List Word) (i : Nat) (st : Option Lanes) {s : Builder}
     (words : ∀ j ∈ ws, j < s.values.size) (prev : ∀ x ∈ st, Bounded x s) :
     StateStep I s (hashRound ws i st) (fun step b => ∃ v, step = .yield (some v) ∧ Bounded v b) := by
-  have source := padded_ready (I := I) (ws := (ws.drop (17*i)).take 17) (fun j h =>
-      words j (List.mem_of_mem_drop (List.mem_of_mem_take h)))
-  cases st with
-  | none =>
-    simp only [hashRound,Option.isNone_none,ite_true]
-    apply source.bind; intro input b hb _ hi
-    apply (steps.permutation (rowLanes_ready hb hi)).bind; intro out q _ _ ho
-    exact .pure ⟨_,rfl,ho⟩
-  | some lanes =>
-    rw [mixed_round]
-    apply source.bind; intro input b _ sz hi
-    apply (all_mix_ready (List.range 6) hi (fun j h => (prev lanes rfl j h).trans_le sz)).bind; intro mixed q _ _ h
-    apply (steps.permutation h).bind; intro out t _ _ bound
-    exact .pure ⟨_,rfl,bound⟩
+  apply StateStep.of_ready
+  intro hs
+  have hi : Bounded (input ws i) s := by
+    intro x hx
+    obtain ⟨j,hj,rfl⟩ := List.mem_iff_getElem.mp hx
+    simp only [input, Vector.getElem_toList, Vector.getElem_ofFn, List.getD_eq_getElem?_getD]
+    cases h : ((ws.drop (17*i)).take 17)[j]? with
+    | none => exact Nat.zero_lt_of_lt (steps.allocated hs).base
+    | some w => exact words w (List.mem_of_mem_drop (List.mem_of_mem_take (List.mem_of_getElem? h)))
+  refine (absorbBlock_ready (I := I) (prev := st) hi fun l e => prev l e).bind fun out _ _ _ ho =>
+    .pure ⟨out,rfl,ho⟩
 
 /-- Every Merkle hash round bounds all gate operands and permutation inputs, including the
     inter-block XORs and the padding-only block of a row of length divisible by seventeen. -/
 theorem merkle_hash_inputs (ws : List Word) {s : Builder} (words : ∀ j ∈ ws, j < s.values.size) :
     StateStep I s (Merkle.hash ws) Bounded := by
   rw [by_round]
-  have loop (ks : List Nat) (st : Option Lanes) {q : Builder} (w : ∀ j ∈ ws, j < q.values.size)
+  apply (padded_ready (I := I) words).bind
+  intro xs t _ _ bounds
+  have loop (ks : List Nat) (st : Option Lanes) {q : Builder} (w : ∀ j ∈ xs, j < q.values.size)
       (prior : ∀ x ∈ st, Bounded x q) :
-      StateStep I q (forIn ks st (hashRound ws)) (fun last b => ∀ x ∈ last, Bounded x b) := by
+      StateStep I q (forIn ks st (hashRound xs)) (fun last b => ∀ x ∈ last, Bounded x b) := by
     induction ks generalizing st q with
     | nil => exact .pure prior
     | cons k ks ih =>
       rw [List.forIn_cons]
-      apply (hashRound_ready ws k st w prior).bind
+      apply (hashRound_ready xs k st w prior).bind
       rintro _ t _ sz ⟨out,rfl,ho⟩
       exact ih (some out) (fun j h => (w j h).trans_le sz) (by intro v e; cases e; exact ho)
-  apply (loop _ none words (by simp)).bind
+  apply (loop _ none bounds (by simp)).bind
   intro opt b _ _ atEnd
   cases opt with
   | none => constructor; intro _ _ _ r; simp [hashResult,Option.failure_eq_none] at r

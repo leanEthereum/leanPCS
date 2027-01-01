@@ -101,12 +101,36 @@ theorem sums_keep {w : Word → UInt64} {st st' : FoldState} {values : List Val}
     · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
 
 /-- The fold of a leaf of `2 ^ |alphas|` lanes by the equality table is the stock fold of the row. -/
-private theorem foldRow_rowLanes (k : Nat) (alphas : List E) (leaf : List K)
-    (length : leaf.length = (if k = 0 then 1 else 3) * 2 ^ alphas.length) :
-    LeanVM.Protocol.Verifier.dot (LeanVM.Protocol.Verifier.eqKernel alphas) (rowLanes k (leaf.map K.lane)) =
-      foldRow (if k = 0 then leaf.reverse.map ofK else extRow leaf) alphas := by
-  rw [rowLanes_lanes, foldRow, dot_eqKernel_le]
-  by_cases h0 : k = 0 <;> simp [h0, length_extRow, length]
+private theorem foldRow_rowLanes (k : Nat) (alphas : List E) (leaf : List K) {H n : Nat}
+    (len : leaf.length = H) (fits : n ≤ H)
+    (first : k = 0 → H ≤ 2 ^ alphas.length) (later : k ≠ 0 → H = n ∧ n = 3 * 2 ^ alphas.length) :
+    LeanVM.Protocol.Verifier.dot (coeffs k H n (LeanVM.Protocol.Verifier.eqKernel alphas)) (rowLanes k (leaf.map K.lane)) =
+      foldRow (lanesOf k alphas.length (leaf.take n)) alphas := by
+  rw [rowLanes_lanes, foldRow]
+  by_cases h : k = 0
+  · have width : (LeanVM.Protocol.Verifier.eqKernel alphas).length = 2 ^ alphas.length := by
+      suffices h : ∀ a : List E, (LeanVM.Protocol.Verifier.eqKernel a).length = 2 ^ a.length from h alphas
+      intro a
+      induction a using List.reverseRecOn with
+      | nil => rfl
+      | append_singleton a x ih =>
+        unfold LeanVM.Protocol.Verifier.eqKernel at *
+        simp only [List.foldl_append, List.foldl_cons, List.foldl_nil, List.length_append, List.length_map,
+          List.length_singleton, ih, pow_succ, Nat.mul_two]
+    simp only [h, ↓reduceIte, lanesOf, List.length_take, len, Nat.min_eq_left fits]
+    have selected : ((leaf.take n).map ofK).length ≤ 2 ^ alphas.length := by
+      rw [List.length_map, List.length_take, len, Nat.min_eq_left fits]
+      exact fits.trans (first h)
+    rw [List.take_of_length_le selected]
+    rw [folded (LeanVM.Protocol.Verifier.eqKernel alphas) _ (n := n) (by simp [coeffs, len]) (by simpa [len] using fits)
+      (by rw [List.length_map, len, width]; exact first h), width, List.map_take]
+    apply dot_eqKernel
+    simp only [List.length_append, List.length_map, List.length_take, len, Nat.min_eq_left fits,
+      List.length_replicate, Nat.add_sub_of_le (fits.trans (first h))]
+  · obtain ⟨e, depth⟩ := later h
+    simp only [h, ↓reduceIte, lanesOf, coeffs, List.take_of_length_le (show leaf.length ≤ n by omega)]
+    apply dot_eqKernel
+    rw [length_extRow, len, e, depth, Nat.mul_div_cancel_left _ (by decide)]
 
 /-- Level `k` of the ladder. Each run keeps the bounds and adds at most one opening to the pool. Each satisfying
 assignment that reads the ladder as a class `c` gives the part of the value model that the level adds to the pool,
@@ -116,22 +140,21 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
     (shape : LadderShape opening.ladder) (cells : LadderCells opening.ladder s) (k : Nat)
     (hk : k < opening.ladder.levels.length) (st : FoldState) (pool : Universal.Merkle.Pool)
     (hb : FoldShapeBound top.logN opening.ladder.rounds.length (ladderSlots opening.ladder) st s)
-    (hfolds : st.folds.length = (top.folds.take k).sum) (hpool : PoolBoundU pool s)
-    (hlanes : opening.ladder.lanes.value ≤ 2 ^ top.folds[0]!) :
-    Checked s ((st.level Universal.Merkle.openings pool opening.ladder k).run t)
+    (hfolds : st.folds.length = (top.folds.take k).sum) (hpool : PoolBoundU pool s) :
+    Checked s ((FoldState.level st Universal.Merkle.openings pool opening.ladder k).run t)
       (fun r b => Ready r.2 b ∧ FoldShapeBound top.logN opening.ladder.rounds.length
         (ladderSlots opening.ladder) r.1.1 b ∧
         r.1.1.folds.length = (top.folds.take (k + 1)).sum ∧ PoolBoundU r.1.2 b ∧
         pool.openings.toList <+: r.1.2.openings.toList ∧ r.1.2.openings.size ≤ pool.openings.size + 1)
       (fun w r => ∀ c lanes, LadderReads w opening.ladder c → OneHotReads w opening.ladder.lanes lanes →
-        lanes ≤ 2 ^ c.folds[0]! → (k < c.folds.length → pool.openings.size = k) →
+        (k < c.folds.length → pool.openings.size = k) →
         (c.folds.length ≤ k → c.folds.length ≤ pool.openings.size) →
         (k < c.folds.length → r.1.2.openings.size = pool.openings.size + 1) ∧
         ∃ parts, parts.length = r.1.2.openings.size - pool.openings.size ∧ AddsAll w pool r.1.2 parts ∧
           (∀ o part, r.1.2.openings[pool.openings.size]? = some o → parts[0]? = some part →
             LevelOpening w c lanes pool.openings.size o part) ∧
           ∀ back, (∀ part tree, parts[0]? = some part → part.trees = [tree] →
-              OpensAt tree (classLeaf c k) (classRow c lanes k) back ∧ FreeOff part tree) →
+              OpensAt tree (classRow c lanes k) back ∧ FreeOff part tree) →
             LevelRuns w c lanes k st r.1.1 t r.2 back) := by
   obtain ⟨top', htop', hlen, -, hcfg, hood⟩ := shape.top
   have e : top' = top := Option.some.inj (htop'.symm.trans htop)
@@ -163,11 +186,11 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
   rw [StateT.run_bind]
   refine Checked.seq (switched_back (MuxChecked.prod (MuxChecked.prod (MuxChecked.vector 4)
       (MuxChecked.list MuxChecked.val slot.ood.length)) (MuxChecked.prod MuxChecked.val MuxChecked.val))
-      (ι := Nat × Nat × Nat × Nat) (value := fun j rd => (rd.1.2.take j.1, rd.2.1, rd.2.2))
+      (ι := Nat × Nat × Nat) (value := fun j rd => (rd.1.2.take j.1, rd.2.1, rd.2.2))
       (pre := fun w j => j.1 ≤ slot.ood.length ∧ slot.ood.map (eval w) = ones slot.ood.length j.1)
       (post := fun _ j rd => rd.1.2.drop j.1 = List.replicate (slot.ood.length - j.1) 0)
-      (p := fun _ j => stockNext j.2.1 j.2.2.1 j.2.2.2 j.1)
-      (added := fun _ j rd => [(rd.1.1, j.2.1, j.2.2.1, j.2.2.2)]) hb₂ hu₂ (valBound_grow hnext s₂)
+      (p := fun _ j => stockNext j.2.1 j.2.2 j.1)
+      (added := fun _ j rd => [(rd.1.1, j.2.1, j.2.2)]) hb₂ hu₂ (valBound_grow hnext s₂)
       ⟨⟨fun i hi => Nat.lt_of_lt_of_le (hb.root i hi) s₂, ⟨by simp, fun x hx => by
         obtain rfl := List.eq_of_mem_replicate hx; exact constant_bound _ _⟩⟩, constant_bound _ _, hf₁⟩
       (Appends.nextStep _ _)
@@ -193,8 +216,7 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
     rw [List.sum_append] at take
     rw [hfolds₁, hood₁l, hood k slot hslot ne, classMu]
     omega
-  have tail := fun (rowWords : OneHot) (hrow : OneHotBound rowWords b₄)
-      (fits : rowWords.value ≤ if k = 0 then 2 ^ top.folds[k] else 3 * 2 ^ top.folds[k]) =>
+  have tail := fun (rowWords : OneHot) (hrow : OneHotBound rowWords b₄) =>
     levelTail_kept merkle hb₄ hu₄ st pool k top.folds[k] slot claim₁ folds₁ res root₁ ood₁ value₁ positions rowWords
       (hb.grow s₄) (valBound_grow hc₁ (sb₂.trans (sb₃.trans sb₄))) (by
         rw [hpt]; intro x hx
@@ -203,7 +225,7 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
         · exact valBound_grow (hptb x hx) (sb₂.trans (sb₃.trans sb₄)))
       (listBound_grow hresb (sb₃.trans sb₄)) (by rw [hresl]; exact (shape.slots slot (List.mem_of_getElem? hslot)).2)
       (fun i hi => Nat.lt_of_lt_of_le (hroot₁ i hi) sb₄) (listBound_grow hood₁b sb₄) hoodLength
-      (valBound_grow hv₁ sb₄) hposb (hslotb.grow s₄) hrow fits (hpool.grow s₄)
+      (valBound_grow hv₁ sb₄) hposb (hslotb.grow s₄) hrow (hpool.grow s₄)
   have hrowB : OneHotBound (if k = 0 then opening.ladder.lanes
       else ⟨3 * 2 ^ top.folds[k], 3 * 2 ^ top.folds[k], [.constant 1]⟩) b₄ := by
     split
@@ -211,23 +233,15 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
     · intro x hx
       obtain rfl := List.mem_singleton.mp hx
       exact constant_bound _ _
-  have hfits : (if k = 0 then opening.ladder.lanes
-      else (⟨3 * 2 ^ top.folds[k], 3 * 2 ^ top.folds[k], [.constant 1]⟩ : OneHot)).value ≤
-      if k = 0 then 2 ^ top.folds[k] else 3 * 2 ^ top.folds[k] := by
-    split
-    · rename_i hk0
-      subst hk0
-      simpa [List.getElem!_eq_getElem?_getD, hkt] using hlanes
-    · simp
   refine Checked.walk_eq (g := levelTail st pool k top.folds[k] top.logN slot claim₁ folds₁ res root₁ ood₁ value₁
       positions (if k = 0 then opening.ladder.lanes
         else ⟨3 * 2 ^ top.folds[k], 3 * 2 ^ top.folds[k], [.constant 1]⟩))
     (by split <;> rename_i hk0 <;>
       simp only [levelTail, levelEnd, OneHot.new_point, liftM_pure, pure_bind, hk0, ↓reduceIte] <;> rfl)
-    ((Checked.impBound (tail _ hrowB hfits) fun w r b hB base hP => ?_).imp
+    ((Checked.impBound (tail _ hrowB) fun w r b hB base hP => ?_).imp
       (fun r b _ _ h => ⟨h.1, h.2.1, by rw [h.2.2.1, hfolds₁], h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1⟩)
       fun _ _ _ h => h)
-  intro hQ hN hR hF c lanes hc hlanesR hlanesLe hpk hpL
+  intro hQ hN hR hF c lanes hc hlanesR hpk hpL
   dsimp only at hQ hN hR hF hB hP
   subst hpt
   obtain ⟨-, fb, hf, hroot', -, -, -, hzero, hpush⟩ := hB
@@ -259,7 +273,7 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
     exact fun roots => (BackRunU.pure_eq (h.2 roots)).2
   have nextRun : eval w slot.next = 0 → ∀ roots, BackRunU w u₂ u₃ roots [] [] (Pure.pure ()) () := by
     intro n0
-    have h := (hN next01).2 (slot.ood.length, 0, 0, 0) ⟨le_rfl, by
+    have h := (hN next01).2 (slot.ood.length, 0, 0) ⟨le_rfl, by
       rw [hl.ood]; simp [show ¬ k + 1 < c.folds.length by simpa [hl.next] using n0]⟩
     simp only [n0, zero_ne_one, ↓reduceIte] at h
     exact fun roots => (BackRunU.pure_eq (h.2 roots)).2
@@ -356,8 +370,17 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
     split
     · exact hlanesR
     · exact ⟨le_rfl, by simp, by simp [indicator]⟩
-  obtain ⟨o, ho, part, hadds, hoff, hon⟩ := (hrowsP act01).2.2 hA (decide (k < c.folds.length)) height _
+  obtain ⟨bound, o, ho, part, hadds, hoff, hon⟩ := (hrowsP act01).2.2 hA (decide (k < c.folds.length)) height _
     (by rw [hl.active]; by_cases h : k < c.folds.length <;> simp [h]) hheight' hrowR
+  have capacity : (if k = 0 then opening.ladder.lanes else
+      ⟨3 * 2 ^ top.folds[k], 3 * 2 ^ top.folds[k], [.constant 1]⟩ : OneHot).high ≤
+      (if k = 0 then 2 ^ top.folds[k] else 3 * 2 ^ top.folds[k]) := by
+    by_cases h : k = 0
+    · rw [if_pos h, if_pos h]
+      have cap := bound h
+      rw [if_pos h, hptl] at cap
+      exact cap
+    · simp [h, OneHot.high]
   rw [hcells, Array.back?_push, Option.mem_def, Option.some.injEq] at ho
   have hoq : o.queries = positions := by rw [← ho]
   have hotree : o.tree = ⟨k, st.root, slot.height, slot.active⟩ := by rw [← ho]
@@ -396,22 +419,21 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
       by_contra h
       have := hpL (by omega)
       omega
-    obtain ⟨htrees, hhAt, hrAt, hnum, hdeep, -, hfirsts, hshapeL, -⟩ := hon (by simpa using hkL)
+    obtain ⟨htrees, hhAt, hrAt, hnum, hdeep, -, hfirsts, hcap, hshapeL, -⟩ := hon (by simpa using hkL)
+    replace hcap := And.intro hcap.1 (hcap.2.trans capacity)
     rw [hheightEq hkL] at htrees hhAt hdeep
     rw [hpk hkL]
     refine ⟨by rw [hotree], htrees, by rw [hotree]; simp [hl.active, hkL], hhAt, by rw [hrAt, hrowEq hkL], hnum,
-      hdeep, hfirsts, fun q hq => ?_⟩
-    obtain ⟨ws, hws, e⟩ := hshapeL q hq
-    exact ⟨ws, by rw [hws, hrowEq hkL], by rw [e, hleafEq hkL, hrowEq hkL]⟩
+      hdeep, hfirsts, by rwa [hrowEq hkL, hleafEq hkL] at hcap, hshapeL⟩
   have common : k < c.folds.length → ∀ l, c.levels[k]? = some l → ∃ xs : List Nat,
       FrontRunU w u₃ u₄ (sampleQueriesFrom (classHeight c k) l.queries (eval w first)) xs ∧ 0 < l.queries ∧
       xs.length = l.queries ∧ c.queries[k]! = l.queries ∧
       positions.map (eval w) = (xs ++ List.replicate (slot.queries.length - l.queries) xs[0]!).map eOfNat ∧
       slot.queries.map (eval w) = ones slot.queries.length xs.length ∧
-      (∀ roots', roots'[k]? = some (st.root.map w, classHeight c k, classLeaf c k) →
-        BackRunU w r.2 r.2 roots' [] back (VerifierProgram.queryOpenings k xs) (xs.map (firstLeaf w o))) ∧
+      (∀ roots', roots'[k]? = some (((st.root.map w), (classHeight c k), (classRow c lanes k))) →
+        BackRunU w r.2 r.2 roots' [] back (VerifierProgram.queryOpenings k xs) (xs.map (openingTree w o (classHeight c k)).leafAt)) ∧
       values.map (eval w) = (xs ++ List.replicate (slot.queries.length - l.queries) xs[0]!).map (fun q =>
-        foldRow (if k = 0 then (firstLeaf w o q).reverse.map ofK else extRow (firstLeaf w o q)) (pt.map (eval w))) ∧
+        foldRow (lanesOf k l.fold ((openingTree w o (classHeight c k)).leafAt q)) (pt.map (eval w))) ∧
       ∀ roots, BackRunU w t u₁ roots [] [] (sumcheck (eval w st.claim) 3 (List.replicate l.fold none))
         (pt.map (eval w), eval w claim₁) := by
     intro hkL l hlk
@@ -424,7 +446,8 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
     have a1 : eval w slot.active = 1 := by simp [hl.active, hkL]
     obtain ⟨xs, hxsRun, hxs, hxsLt, hposEq⟩ := (hQ c hcmem hl).2 hkL
     rw [hlq] at hxsRun hxs hposEq
-    obtain ⟨htrees, -, -, -, hdeep, -, -, hshapeL, hvalsRaw⟩ := hon (by simpa using hkL)
+    obtain ⟨htrees, -, hrAt, -, hdeep, -, -, hcap, hshapeL, hvalsRaw⟩ := hon (by simpa using hkL)
+    replace hcap := And.intro hcap.1 (hcap.2.trans capacity)
     rw [hheightEq hkL] at htrees hdeep hvalsRaw
     have hfirst : xs[0]! ∈ xs := by
       cases xs with
@@ -443,31 +466,26 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
           (positions.map (eval w)).map fun x => x.c0.lane.toNat := by simp [Function.comp_def]
       rw [positionsAt, hoq, e, hposEq, List.map_map]
       exact (List.map_congr_left fun x hx => eOfNat_toNat (lt x hx)).trans (List.map_id _)
-    have hrowLe : (if k = 0 then lanes else 3 * 2 ^ top.folds[k]) ≤
-        if k = 0 then 2 ^ top.folds[k] else 3 * 2 ^ top.folds[k] := by
-      by_cases h0 : k = 0
-      · simp only [ite_eq_left h0]
-        have e : c.folds[0]! = c.folds[k]! := by rw [h0]
-        rw [← hfk hkL, ← e]
-        exact hlanesLe
-      · simp only [ite_eq_right h0, le_refl]
-    have hleafLen : ∀ q ∈ positionsAt w o,
-        (firstLeaf w o q).length = (if k = 0 then 1 else 3) * 2 ^ (pt.map (eval w)).length := by
-      intro q hq
-      obtain ⟨ws, hws, e⟩ := hshapeL q hq
-      rw [e, List.length_append, List.length_replicate, hws, List.length_map, hptl]
-      by_cases h0 : k = 0
-      · simp only [ite_eq_left h0] at hrowLe ⊢
-        omega
-      · simp only [ite_eq_right h0]
-        omega
+    have horow : o.rowWords = (if k = 0 then opening.ladder.lanes
+        else ⟨3 * 2 ^ top.folds[k], 3 * 2 ^ top.folds[k], [.constant 1]⟩) := by rw [← ho]
+    have hrounds : l.fold = (pt.map (eval w)).length := by rw [hlfold, List.length_map, hptl]
     obtain ⟨opens, free⟩ := hback part (openingTree w o (classHeight c k)) rfl htrees
     refine ⟨xs, hxsRun, hqpos, hxs, hlq, hposEq, by rw [hl.queries]; simp [hkL, hlq, hxs], fun roots' hr => ?_, ?_,
       fun roots => ?_⟩
     · refine BackRunU.queryPad r.2 (slot.queries.length - l.queries) (by omega) hposAt ?_ opens
       rw [hr, openingTree, hotree]
     · rw [hvalsRaw free, hposAt]
-      refine List.map_congr_left fun q hq => foldRow_rowLanes k _ _ (hleafLen q (hposAt ▸ hq))
+      rw [← horow, hrounds]
+      refine List.map_congr_left fun q hq => ?_
+      simp only [openingTree, hrAt, Option.getD_some]
+      refine foldRow_rowLanes k _ _ (hshapeL q (hposAt ▸ hq)) hcap.1 ?_ ?_
+      · intro h
+        rw [List.length_map, hptl]
+        simpa only [ite_eq_left h] using hcap.2
+      · intro h
+        rw [List.length_map, hptl]
+        simp only [ite_eq_right h] at hcap ⊢
+        exact ⟨le_antisymm hcap.2 hcap.1, trivial⟩
     · have h := hF act01 roots
       simp only [a1, ↓reduceIte] at h
       rw [hlfold]
@@ -495,7 +513,7 @@ theorem level_keptU (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : All
     have hmuTop : classMu c k ≤ top.logN - (st.folds ++ pt).length := by
       rw [hfolds₁, takeEq, classMu]
       omega
-    have hnRun := (hN next01).2 (classMu c k, classHeight c (k + 1), classLeaf c (k + 1), classLeaf c (k + 1))
+    have hnRun := (hN next01).2 (classMu c k, classHeight c (k + 1), classLeaf c (k + 1))
       ⟨q₆ hk1, by rw [hl.ood]; simp [hk1]⟩
     simp only [n1, ↓reduceIte, true_implies] at hnRun
     obtain ⟨hoodZero, nRun⟩ := hnRun

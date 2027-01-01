@@ -63,17 +63,17 @@ theorem LeafClaims.Opens.values {w : Word → UInt64} {before after : Universal.
     LeafClaims.Opens w before after values' active height row leafWords fold := by
   obtain ⟨o, ho, part, adds, off, on⟩ := h
   refine ⟨o, ho, part, adds, off, fun a => ?_⟩
-  obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉⟩ := on a
-  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, fun free => (same a).trans (h₉ free)⟩
+  obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, hfit, h₉⟩ := on a
+  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, hfit, fun free => (same a).trans (h₉ free)⟩
 
 /-- The switched opening of a level's tree. Each run keeps the bounds of the pool and adds at most one opening, which
 is the opening of `tree` where the activity bit is not the constant zero. It reads no front word. Where the activity
 bit reads zero the values read zero, and where it is not the constant zero the pool holds what the opening adds. -/
 theorem rows_kept (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s)
     (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree) (positions : List Val) (rowWords : OneHot)
-    (leafWords : Nat) (fold : List Word → Build Val) (F : (Word → UInt64) → List UInt64 → E)
+    (fold : List Word → Build Val) (F : (Word → UInt64) → List UInt64 → E)
     (hpos : ListBound positions s) (hroot : Bounded tree.root s) (hact : ValBound tree.active s)
-    (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s) (fits : rowWords.value ≤ leafWords)
+    (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s)
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → (∀ i ∈ ws, i < q.values.size) →
       Checked q (fold ws) ValBound (fun w v => eval w v = F w (ws.map w)))
     (hpool : PoolBoundU pool s) :
@@ -88,9 +88,9 @@ theorem rows_kept (merkle : OpenKept) {s : Builder} {t : Transcript} (hs : Alloc
         (tree.active ≠ .constant 0 → ∀ (active : Bool) (height row : Nat),
           eval w tree.active = (if active then 1 else 0) → OneHotReads w tree.height height →
           OneHotReads w rowWords row →
-          LeafClaims.Opens w pool r.1.2 r.1.1 active height row leafWords (fun l => F w (l.map K.lane)))) := by
-  have opened := fun (t₀ : Transcript) => merkle.kept hs t₀ pool tree positions rowWords leafWords fold F hpos hroot
-    hact hheight hrow fits hfold
+          LeafClaims.Opens w pool r.1.2 r.1.1 active height row rowWords.high (fun l => F w (l.map K.lane)))) := by
+  have opened := fun (t₀ : Transcript) => merkle.kept hs t₀ pool tree positions rowWords fold F hpos hroot
+    hact hheight hrow hfold
   have keeps := merkle.units pool tree positions rowWords fold
   have zeros : ∀ w, (positions.map fun _ => Val.constant 0).map (eval w) = List.replicate positions.length 0 := by
     intro w; simp

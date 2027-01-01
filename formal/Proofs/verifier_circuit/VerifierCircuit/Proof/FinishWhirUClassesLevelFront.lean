@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.FinishWhirUPorts
+
 public import VerifierCircuit.Proof.FinishWhirUClassesLevelFrontEnd
 public import VerifierCircuit.Proof.FinishWhirUClassesLevel
 
@@ -22,6 +24,14 @@ open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal.Whir (FoldState Openings Ladder)
 open Pins.Front (lift_run)
+
+private theorem levelWeights_quiet (k : Nat) (o : OneHot) (eq : List Val) :
+    Pins.Quietly (Universal.Whir.levelWeights k o eq) := by
+  unfold Universal.Whir.levelWeights
+  split
+  · exact Pins.Quietly.bind (Pins.OneHot.mask_quiet _) fun _ =>
+      Pins.Quietly.list _ fun _ => Pins.Val.mul_quiet _ _
+  · exact Pins.Quietly.pure _
 attribute [local instance] growthInvariant
 
 private theorem roundFront (sel claim : Val) {s : Builder} {tr : Transcript} (hs : ForestReady s)
@@ -100,7 +110,7 @@ theorem levelU_frontClasses {merkle : Openings} {bound : merkle.Pool → Builder
   rintro positions u₄ b₄ g₄ r ⟨⟨q, cl, hpos⟩, f⟩
   have h₄ := g₄.forest h₃
   have r := (r.move f).append hpos
-  extract_lets leafWords tree glued sums jp
+  extract_lets tree glued sums jp
   have hrow (rowWords : OneHot) {b : Builder} (hb : ForestReady b)
       (r : LevelCarried bound walk u₄ pool (slot.active :: slot.height.entries.drop 1) state.values
         (positions ++ value :: (res ++ c₀ :: state.residual)) b) :
@@ -112,6 +122,9 @@ theorem levelU_frontClasses {merkle : Openings} {bound : merkle.Pool → Builder
     rintro lambda u₆ b₆ g₆ r ⟨⟨hl, zl, q, cl⟩, f⟩
     have h₆ := g₆.forest h₅
     have r := (r.move f).push ⟨hl, zl⟩
+    refine InputWalk.afterQuietWith (LevelCarried.grow h) h₆ r (levelWeights_ports _ _ _)
+      (levelWeights_quiet _ _ _) fun factors bw gw r _ => ?_
+    have h₆ := gw.forest h₆
     refine (rowsU_frontClasses h pool tree positions rowWords _ h₆ q cl r.onPool r.onWords
       (fun x m => r.onData x (by simp [m])) (fun ws => ?_) (fun ws => ?_) r.onFront).bindWith
         (LevelCarried.grow h) h₆ r ?_

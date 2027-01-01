@@ -58,8 +58,7 @@ theorem LadderReads.folds_length {w : Word → UInt64} {ladder : Ladder} {c : Co
 openings add to the pool and, where back bytes open the tree of each part, the stock run of the levels of `c` from `k`
 on, up to a run `tail` of the part after the levels. -/
 private theorem levels_keptU (merkle : OpenKept) (opening : Universal.Opening)
-    {top : Config} (htop : opening.ladder.top = some top) (shape : LadderShape opening.ladder)
-    (hlanes : opening.ladder.lanes.value ≤ 2 ^ top.folds[0]!) :
+    {top : Config} (htop : opening.ladder.top = some top) (shape : LadderShape opening.ladder) :
     ∀ (n k : Nat) (st : FoldState) (pool : Universal.Merkle.Pool) {s : Builder} {t : Transcript}, Allocated s →
       Ready t s → LadderCells opening.ladder s → k + n = opening.ladder.levels.length →
       FoldShapeBound top.logN opening.ladder.rounds.length (ladderSlots opening.ladder) st s →
@@ -76,8 +75,7 @@ private theorem levels_keptU (merkle : OpenKept) (opening : Universal.Opening)
             (∀ i o part, r.1.2.openings[pool.openings.size + i]? = some o → parts[i]? = some part →
               LevelOpening w c lanes (pool.openings.size + i) o part) ∧
             ∀ backs : List Bytes, backs.length ≤ c.folds.length → (∀ i part tree, parts[i]? = some part →
-                part.trees = [tree] → OpensAt tree (classLeaf c (pool.openings.size + i))
-                  (classRow c lanes (pool.openings.size + i)) (backs.getD (pool.openings.size + i) []) ∧
+                part.trees = [tree] → OpensAt tree (classRow c lanes (pool.openings.size + i)) (backs.getD (pool.openings.size + i) []) ∧
                 FreeOff part tree) →
               ∀ G v, (∀ last, LastMatchU w c r.1.1 last → ∀ roots,
                   BackRunU w r.2 v roots [] [] (stockLastTail c.logN c.folds[0]! (c.folds.length - 1) c.folds[c.folds.length - 1]! G last) ()) →
@@ -99,7 +97,7 @@ private theorem levels_keptU (merkle : OpenKept) (opening : Universal.Opening)
     rw [List.range'_succ, List.foldlM_cons]
     change Walked s t _ _ _
     refine Walked.seq
-      (level_keptU merkle hs ht opening htop shape cells k (by omega) st pool hb hfolds hpool hlanes)
+      (level_keptU merkle hs ht opening htop shape cells k (by omega) st pool hb hfolds hpool)
       fun ⟨st₀, pool₀⟩ u₀ b₀ hb₀ sb₀ ⟨hr₀, hfb₀, hfl₀, hpb₀, hpre₀, hsz₀⟩ => ?_
     refine (ih (k + 1) st₀ pool₀ hb₀ hr₀ (cells.grow sb₀) (by omega) hfb₀ hfl₀ hpb₀).imp (fun _ _ _ _ h => h)
       fun w r _ ⟨hpre, hlater⟩ hfirst => ⟨hpre₀.trans hpre, fun c lanes hL hl hle hk hLk => ?_⟩
@@ -107,7 +105,7 @@ private theorem levels_keptU (merkle : OpenKept) (opening : Universal.Opening)
     have size₀ := hpre₀.length_le
     have size := hpre.length_le
     simp only [Array.length_toList] at size₀ size
-    obtain ⟨hone, parts₀, hlen₀, hadds₀, hopen₀, hruns₀⟩ := hfirst c lanes hL hl hle hk hLk
+    obtain ⟨hone, parts₀, hlen₀, hadds₀, hopen₀, hruns₀⟩ := hfirst c lanes hL hl hk hLk
     obtain ⟨parts, hlen, hadds, hopen, hruns⟩ := hlater c lanes hL hl hle
       (fun h => by rw [hone (by omega), hk (by omega)])
       (fun h => by
@@ -138,7 +136,7 @@ private theorem levels_keptU (merkle : OpenKept) (opening : Universal.Opening)
         rw [hidx] at ho ⊢
         exact hopen (i - parts₀.length) o part ho hp
     have hfirstBacks : ∀ part tree, parts₀[0]? = some part → part.trees = [tree] →
-        OpensAt tree (classLeaf c k) (classRow c lanes k) (backs.getD k []) ∧ FreeOff part tree := by
+        OpensAt tree (classRow c lanes k) (backs.getD k []) ∧ FreeOff part tree := by
       intro part tree hp htr
       obtain ⟨o, -, hlev⟩ := hpart part hp
       by_cases hkL : k < c.folds.length
@@ -149,7 +147,7 @@ private theorem levels_keptU (merkle : OpenKept) (opening : Universal.Opening)
       · rw [(hlev.inactive (hLk (by omega))).2] at htr
         cases htr
     have hlaterBacks : ∀ i part tree, parts[i]? = some part → part.trees = [tree] →
-        OpensAt tree (classLeaf c (pool₀.openings.size + i)) (classRow c lanes (pool₀.openings.size + i))
+        OpensAt tree (classRow c lanes (pool₀.openings.size + i))
           (backs.getD (pool₀.openings.size + i) []) ∧ FreeOff part tree := by
       intro i part tree hp htr
       have h := hbacks (parts₀.length + i) part tree (by
@@ -182,7 +180,7 @@ private theorem levels_keptU (merkle : OpenKept) (opening : Universal.Opening)
 
 /-- The extract direction of the levels and the last part. -/
 theorem levelsAndLast_kept (merkle : OpenKept) : LevelsAndLastKept := by
-  intro s t hs ht opening htarget hroot cells shape hlanes hbasis
+  intro s t hs ht opening htarget hroot cells shape _hlanes hbasis
   obtain ⟨top, htop, -⟩ := shape.top
   have hstart :
       FoldShapeBound top.logN opening.ladder.rounds.length (ladderSlots opening.ladder) (FoldState.new opening) s :=
@@ -205,7 +203,7 @@ theorem levelsAndLast_kept (merkle : OpenKept) : LevelsAndLastKept := by
   unfold levelsAndLast
   change Walked s t _ _ _
   rw [List.range_eq_range']
-  refine Walked.seq (levels_keptU merkle opening htop shape (hlanes top htop) opening.ladder.levels.length 0
+  refine Walked.seq (levels_keptU merkle opening htop shape opening.ladder.levels.length 0
     (FoldState.new opening) Universal.Merkle.openings.default hs ht cells (by simp) hstart (by simp [FoldState.new])
     ⟨by simp [empty], by simp [empty], rfl⟩) ?_
   rintro ⟨st, pool⟩ u b hb sb ⟨hr, hfb, hpb⟩
@@ -218,7 +216,7 @@ theorem levelsAndLast_kept (merkle : OpenKept) : LevelsAndLastKept := by
     fun i o part ho hp => by simpa [empty] using hopen i o part (by simpa [empty] using ho) hp,
     fun backs hbl hbacks G hG => ?_⟩
   have hmatch : LevelMatchU w c lanes 0 (FoldState.new opening) ⟨eval w opening.target, [], []⟩
-      [(opening.root.map w, classHeight c 0, classLeaf c 0, lanes)] :=
+      [(opening.root.map w, classHeight c 0, lanes)] :=
     { claim := rfl
       alphas := rfl
       glued := fun _ _ _ _ => Reads.pure w _ (by simp [eval_constant])

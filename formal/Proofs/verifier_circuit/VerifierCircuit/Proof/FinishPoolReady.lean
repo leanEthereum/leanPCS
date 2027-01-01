@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.LeafSelectedReplay
+
 public import VerifierCircuit.Proof.FinishShuffleReady
 public import VerifierCircuit.Proof.FinishHashWires
 public import VerifierCircuit.Proof.FinishSumcheckReady
@@ -312,30 +314,142 @@ theorem leaf_ready {s : Builder} (path : LeanVM.Protocol.Compile.Opening) (rowWo
     (hr : ListBound rowWords.entries s) :
     StateStep I s (leaf path rowWords) (fun ws b => ∀ w ∈ ws, w < b.values.size) := by
   unfold leaf
-  apply (guardStep _ _).bind; intro _ t₁ _ z₁ _
-  dsimp only
-  apply (maskStep rowWords (listBound_grow hr z₁)).bind; intro kept t₂ _ z₂ hk
-  apply (StateStep.mapList _ (P := fun w b => w < b.values.size) (fun h z => h.trans_le z) ?_).bind
-  · intro row t₃ _ z₃ hrow
-    apply (StateStep.forList _ _ _ (fun _ _ => True) trivial ?_).bind
-    · intro _ t₄ _ z₄ _; exact .pure fun w m => (hrow w m).trans_le z₄
-    · rintro ⟨word, j⟩ m _ b zb _
-      dsimp only
-      split
-      · rename_i keep hkeep
-        apply (PoolSteps.add _ _ (constant_bound 1 _)
-          (valBound_grow (hk keep (List.mem_of_getElem? hkeep)) (z₃.trans zb))).bind
-        intro sel c hc zc hsel
-        apply (assertEqIfStep _ _ _ hsel (ofWord_bound (HashInputSteps.allocated hc)
-          ((hrow word (List.fst_mem_of_mem_zipIdx (List.mem_of_mem_drop m))).trans_le (zb.trans zc)))
-          (constant_bound 0 _)).bind
-        intro _ _ _ _ _; exact .pure trivial
-      · exact ⟨fun _ run => by simp [Option.failure_eq_none] at run⟩
-  · rintro ⟨w, j⟩ _ t _
-    dsimp only
+  exact StateStep.mapList _ (P := fun w b => w < b.values.size) (fun h z => h.trans_le z)
+    fun _ _ _ _ => PoolSteps.free _ _
+
+open LeafSelected
+
+private theorem blockStep {s : Builder} {o : OneHot} {m : List Val} (ho : OneHotBound o s)
+    (hm : ListBound m s) (i : Nat) : StateStep I s (planBlock o m i) BlockBound := by
+  unfold planBlock
+  apply (PoolSteps.add _ _ (threshold_bound hm _) (threshold_bound hm _)).bind
+  intro stop t _ st hstop
+  apply (PoolSteps.mul _ _ hstop (constant_bound _ _)).bind
+  intro top u _ tu htop
+  apply (PoolSteps.add _ _ (flag_bound (ho.grow (st.trans tu)) _) htop).bind
+  intro corner v _ uv hc
+  exact .pure ⟨valBound_grow hstop (tu.trans uv), valBound_grow htop uv, hc⟩
+
+private theorem prepareStep {s : Builder} {o : OneHot} (ho : OneHotBound o s) :
+    StateStep I s (prepare o) (ScheduleBound o) := by
+  unfold prepare
+  split
+  · exact .pure ‹o.low = o.high›
+  simp only [buildPlan, bind_assoc, pure_bind]
+  apply (maskStep o ho).bind
+  intro m t _ st hm
+  have blocks : StateStep I t ((List.range (o.high / 17 + 1)).mapM (planBlock o m))
+      (fun bs u => ∀ b ∈ bs, BlockBound b u) :=
+    StateStep.mapList _ (P := BlockBound) (fun h z => h.grow z)
+      fun i _ _ z => blockStep (ho.grow (st.trans z)) (listBound_grow hm z) i
+  constructor
+  intro q u ht run
+  rw [StateT.run_bind] at run
+  obtain ⟨⟨bs,v⟩,steps,done⟩ := Option.bind_eq_some_iff.mp run
+  cases done
+  obtain ⟨hv, tv, hb⟩ := blocks.run ht steps
+  exact ⟨hv, tv, rfl, by simpa using mapM_run_length _ _ steps, ho.grow (st.trans tv), listBound_grow hm tv, hb⟩
+
+private theorem laneStep {s : Builder} {m p : Val} {x : Word}
+    (hm : ValBound m s) (hx : x < s.values.size) (hp : ValBound p s) :
+    StateStep I s (laneGate m x p) (fun w t => w < t.values.size) := by
+  unfold laneGate
+  apply (HashInputSteps.limbs m hm).bind
+  intro a t _ st ha
+  apply (HashInputSteps.limbs p (valBound_grow hp st)).bind
+  intro c u hu tu hc
+  have z := Nat.zero_lt_of_lt (HashInputSteps.allocated hu).base
+  have h : Bounded #v[x,0,0] u := by
+    intro i hi
+    simp at hi
+    rcases hi with rfl | rfl
+    · exact hx.trans_le (st.trans tu)
+    · exact z
+  apply (HashInputSteps.gate (ha.grow tu) h hc).bind
+  exact fun _ _ _ _ hd => .pure (hd _ (by simp))
+
+private theorem inputStep {s : Builder} {o : OneHot} {p : Plan} (hp : PlanBound o p s)
+    {row : List Word} (hr : ∀ x ∈ row, x < s.values.size) {b : Block} (hb : BlockBound b s)
+    (i : Nat) (j : Fin 17) : StateStep I s (inputAt p row b i j) (fun w t => w < t.values.size) := by
+  apply StateStep.of_ready
+  intro hs
+  have ho : OneHotBound p.o s := hp.1.symm ▸ hp.2.2.1
+  have hx := LeafSelected.word_bound (HashInputSteps.allocated hs) hr (17*i+j.val)
+  simp only [inputAt]
+  split
+  · exact .pure hx
+  split
+  · refine (HashInputSteps.limbs _ ?_).bind fun _ _ _ _ ha => .pure (ha _ (by simp))
     split
-    · exact HashInputSteps.constant 0 t
-    · exact PoolSteps.free _ t
+    · exact hb.2.2
+    · exact flag_bound ho _
+  · refine laneStep ?_ hx ?_
+    · split
+      · exact flag_bound ho _
+      · exact LeafSelected.getD_bound hp.2.2.2.1 _ (constant_bound _ _)
+    · split
+      · exact hb.2.2
+      · exact flag_bound ho _
+
+private theorem fixStep {s : Builder} (p : Plan) {b : Block} (hb : BlockBound b s)
+    (i : Nat) {v : Vector Word 17} (hv : Bounded v s) : StateStep I s (fixEnd p b i v) Bounded := by
+  unfold fixEnd
+  split
+  · refine (laneStep (constant_bound _ _) (hv _ (by simp)) hb.2.1).bind fun z t _ st hz => ?_
+    refine StateStep.pure fun x hx => ?_
+    obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hx
+    simp only [Vector.getElem_toList, Vector.getElem_set]
+    split
+    · exact hz
+    · exact hv.grow st _ (by simp)
+  · exact .pure hv
+
+private theorem roundStep {s : Builder} {o : OneHot} {p : Plan} (hp : PlanBound o p s)
+    {row : List Word} (hr : ∀ x ∈ row, x < s.values.size) {a : Acc} (ha : AccBound a s)
+    {b : Block} (hb : BlockBound b s) (i : Nat) :
+    StateStep I s (round p row a (b,i)) AccBound := by
+  unfold round
+  apply (StateStep.mapVector _ (P := fun w t => w < t.values.size) (fun h z => h.trans_le z)
+    fun j _ _ z => inputStep (hp.grow z) (fun x hx => (hr x hx).trans_le z) (hb.grow z) i j).bind
+  intro v t _ st hv
+  refine (fixStep p (hb.grow st) i hv).bind fun input u _ tu hin => ?_
+  have su := st.trans tu
+  have prev : PrevBound a.1 u := fun l e => (ha.1 l e).grow su
+  refine (absorbBlock_ready hin prev).bind fun l r _ ur hl => ?_
+  have sr := su.trans ur
+  have stop := valBound_grow hb.1 sr
+  refine (PoolSteps.mul _ _ stop (lo_bound hl)).bind fun x r₁ _ g₁ hx => ?_
+  refine (PoolSteps.add _ _ (valBound_grow ha.2.1 (sr.trans g₁)) hx).bind fun low r₂ h₂ g₂ hlow => ?_
+  have rr₂ := g₁.trans g₂
+  have high := ofWord_bound (HashInputSteps.allocated h₂) (hl.grow rr₂ l[3] (by simp))
+  refine (PoolSteps.mul _ _ (valBound_grow stop rr₂) high).bind fun y r₃ _ g₃ hy => ?_
+  refine (PoolSteps.add _ _ (valBound_grow ha.2.2 (sr.trans (rr₂.trans g₃))) hy).bind fun z r₄ _ g₄ hz => ?_
+  refine StateStep.pure ⟨?_, valBound_grow hlow (g₃.trans g₄), hz⟩
+  rintro _ ⟨⟩
+  exact hl.grow (rr₂.trans (g₃.trans g₄))
+
+private theorem hashPrefixStep {s : Builder} {o : OneHot} {q : Option Plan} (hq : ScheduleBound o q s)
+    {ws : List Word} (hw : ∀ x ∈ ws, x < s.values.size) : StateStep I s (hashPrefix q ws) Bounded := by
+  cases q with
+  | none => exact merkle_hash_inputs ws hw
+  | some p =>
+    have hp : PlanBound o p s := hq
+    have initial : AccBound start s := ⟨(fun _ h => nomatch h), constant_bound _ _, constant_bound _ _⟩
+    refine (StateStep.foldList p.blocks.zipIdx start (round p ws) AccBound initial ?_).bind ?_
+    · rintro ⟨b,i⟩ mem a t st ha
+      have planT := hp.grow st
+      exact roundStep planT (fun x hx => (hw x hx).trans_le st) ha
+        (planT.2.2.2.2 b (List.fst_mem_of_mem_zipIdx mem)) i
+    · intro a t _ _ ha
+      refine (HashInputSteps.limbs _ ha.2.1).bind fun x u _ tu hx => ?_
+      refine (HashInputSteps.limbs _ (valBound_grow ha.2.2 tu)).bind fun y v _ uv hy => ?_
+      refine StateStep.pure fun i hi => ?_
+      simp at hi
+      rcases hi with rfl | rfl | rfl | rfl
+      · exact hx.grow uv _ (by simp)
+      · exact hx.grow uv _ (by simp)
+      · exact hx.grow uv _ (by simp)
+      · exact hy _ (by simp)
 
 /-- The bounds of the state of the loop of an opening, which holds the pool, the entry before, the rows and the
 cells. -/
@@ -376,6 +490,10 @@ theorem opening_ready {s : Builder} (pool : Pool) (tree : Tree) (queries : List 
   apply (PoolSteps.mul _ _ (valBound_grow active (z₁₂.trans z₃)) hs).bind; intro leafLevel t₄ _ z₄ hll
   apply (PoolSteps.booleans _ _).bind; intro repeats t₅ _ z₅ hrep
   have z₁₅ := z₁₂.trans (z₃.trans (z₄.trans z₅))
+  apply (prepareStep (o := rowWords) (listBound_grow row z₁₅)).bind
+  intro sched tp _ zp planned
+  have z₁₅ := z₁₅.trans zp
+  have z₅ := z₅.trans zp
   apply (StateStep.foldList _ _ _ LoopBound ⟨hp.grow z₁₅, ⟨constant_bound 0 _, constant_bound 0 _⟩,
     by simp, by simp⟩ ?_).bind
   · rintro ⟨q, _, rows, cells⟩ t₆ _ z₆ ⟨hq₆, _, hrows, hcells⟩
@@ -405,7 +523,7 @@ theorem opening_ready {s : Builder} (pool : Pool) (tree : Tree) (queries : List 
       exact .pure (valBound_grow hx.2 z)
   · rintro ⟨rep, entry⟩ m ⟨q, before, rows, cells⟩ b zb ⟨hqb, hbefore, hrows, hcells⟩
     have hrep' : ValBound rep b := (List.mem_cons.mp (List.of_mem_zip m).1).elim (· ▸ constant_bound 0 b)
-      fun m => valBound_grow (hrep rep m) zb
+      fun m => valBound_grow (hrep rep m) (zp.trans zb)
     have zs := z₁₅.trans zb
     dsimp only
     apply (PoolSteps.free _ _).bind; intro index c₁ _ y₁ hi
@@ -419,7 +537,7 @@ theorem opening_ready {s : Builder} (pool : Pool) (tree : Tree) (queries : List 
     apply (muxStep _ _ _ (valBound_grow hrep' b₄) (valBound_grow hbefore.2 b₄) hfo).bind
     intro value c₅ _ y₅ hval
     have w₅ := y₃.trans (y₄.trans y₅)
-    apply (merkle_hash_inputs ws fun w n => (hws w n).trans_le w₅).bind; intro d c₆ _ y₆ hd
+    apply (hashPrefixStep (planned.grow (zb.trans (b₄.trans y₅))) (ws := ws) fun w n => (hws w n).trans_le w₅).bind; intro d c₆ _ y₆ hd
     have b₆ := b₄.trans (y₅.trans y₆)
     apply (PoolSteps.add _ _ (constant_bound 1 _) (valBound_grow hrep' b₆)).bind
     intro selector c₇ _ y₇ hsel

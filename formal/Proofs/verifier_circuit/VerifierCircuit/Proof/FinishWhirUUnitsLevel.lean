@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.FinishWhirUPorts
+
 public import VerifierCircuit.Proof.FinishWhirUUnitsQueries
 import Batteries.Control.Lemmas
 
@@ -156,7 +158,7 @@ theorem levelU_units {merkle : Openings} (hm : OpeningsUnits merkle) (state : Fo
         | refine KeepsPorts.bind (keepPorts_list (m := Build) _ fun g => ?_) fun _ => dot_ports _ _
           rcases g with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, _⟩⟩⟩⟩ <;>
             first | exact KeepsPorts.pure _ | exact keepPorts_buildFailure
-    | exact coordinates_ports _ _ | exact eqKernel_ports _ | exact OneHot.new_ports _ _ _ | exact powers_ports _ _
+    | exact coordinates_ports _ _ | exact levelWeights_ports .. | exact eqKernel_ports _ | exact OneHot.new_ports _ _ _ | exact powers_ports _ _
     | exact dot_ports _ _ | exact KeepsPorts.add _ _ | exact KeepsPorts.mul _ _
 
 end VerifierCircuit.Proof

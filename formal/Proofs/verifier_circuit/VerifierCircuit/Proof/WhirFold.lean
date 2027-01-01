@@ -18,9 +18,21 @@ open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
 
+/-- The fold of a row of a level at the equality table `eq`: the lanes of a level-0 row, or the triples of words of a
+later row. -/
+def rowFold (k : Nat) (eq : List Val) (row : List Word) : Build Val :=
+  if k = 0 then do
+    let lanes ← pure (List.map Val.ofWord row)
+    dot eq lanes
+  else do
+    let lanes ← List.mapM (fun g => match g with
+      | [a, b, c] => pure (Val.fromLimbs #v[a, b, c])
+      | _ => failure) (groupsOfThree row)
+    dot eq lanes
+
 /-- The lanes of an opened row as the stock fold reads them. -/
 def rowLanes (i : Nat) (row : List UInt64) : List E :=
-  if i = 0 then row.reverse.map (ofK ∘ K.ofLane) else LeanVM.Protocol.Verifier.extRow (row.map K.ofLane)
+  if i = 0 then row.map (ofK ∘ K.ofLane) else LeanVM.Protocol.Verifier.extRow (row.map K.ofLane)
 
 theorem dotValue_checked {s : Builder} (hs : Allocated s) (xs ys : List Val) (hx : ListBound xs s)
     (hy : ListBound ys s) :
@@ -50,21 +62,15 @@ private theorem triples_eval (w : Word → UInt64) : ∀ (ws : List Word) (vals 
 
 theorem rowFold_checked {s : Builder} (hs : Allocated s) (i : Nat) (eq : List Val) (heq : ListBound eq s)
     (ws : List Word) (hws : ∀ x ∈ ws, x < s.values.size) :
-    Checked s (if i = 0 then do
-        let vals ← pure (List.map Val.ofWord ws.reverse)
-        dot eq vals
-      else do
-        let vals ← List.mapM (fun g => match g with
-          | [a, b, c] => pure (Val.fromLimbs #v[a, b, c])
-          | _ => failure) (groupsOfThree ws)
-        dot eq vals) ValBound
+    Checked s (rowFold i eq ws) ValBound
       (fun w v => eval w v = LeanVM.Protocol.Verifier.dot (eq.map (eval w)) (rowLanes i (ws.map w))) := by
+  unfold rowFold
   by_cases hi : i = 0
   · simp only [hi, ↓reduceIte, pure_bind]
     refine (dotValue_checked hs eq _ heq fun v hv => ?_).imp (fun _ _ _ _ h => h) fun w v base h => ?_
     · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hv
-      exact ofWord_bound hs (hws x (List.mem_reverse.mp hx))
-    · simp [h, rowLanes, List.map_reverse, ofWord_eval w base.zero, Function.comp_def]
+      exact ofWord_bound hs (hws x hx)
+    · simp [h, rowLanes, ofWord_eval w base.zero, Function.comp_def]
   · simp only [hi, ↓reduceIte]
     refine (Checked.mapM _ ValBound (fun _ => IsTriple) (fun _ _ _ h st => valBound_grow h st) _ hs
       fun g hg t ht st => ?_).seq fun vals t ht st ⟨_, hb⟩ => ?_

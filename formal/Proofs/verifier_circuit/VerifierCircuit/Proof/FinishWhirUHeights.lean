@@ -121,10 +121,12 @@ theorem levelU_heights {s b : Builder} {t u : Transcript} {state : FoldState} {p
     cases run
   | some count =>
   rw [level_eq htop hslot hcount, levelWalk_head] at run
-  obtain ⟨hd, t₁, b₁, head, run⟩ := walk_bind run
-  obtain ⟨opened, t₂, b₂, rows, rest⟩ := walk_bind run
-  have G₁ : RecordingGrowth s b₁ := (levelHead_grows state slot count t).eq head
-  obtain ⟨G₂, keep, added, reach⟩ := rows_heights (fun ws => rowFold_kept k hd.eq ws)
+  obtain ⟨hd, t₁, b₀, head, afterHead⟩ := walk_bind run
+  obtain ⟨factors, _, b₁, weights, afterWeights⟩ := walk_bind afterHead
+  obtain ⟨opened, t₂, b₂, rows, rest⟩ := walk_bind afterWeights
+  have gw : RecordingGrowth b₀ b₁ := (show KeepsPorts _ from levelWeights_ports _ _ _).eq (lift_run weights).1
+  have G₁ : RecordingGrowth s b₁ := growth ((levelHead_grows state slot count t).eq head) gw
+  obtain ⟨G₂, keep, added, reach⟩ := rows_heights (fun ws => rowFold_kept k factors ws)
     (oneHot_grow (heights slot (List.mem_of_getElem? hslot)) G₁) (h.grow G₁ (fun _ => id) fun _ => id) rows
   have G₃ : RecordingGrowth b₂ b := ((levelEnd_ports ..) t₂).eq rest
   rw [(levelEnd_pool ..).run rest]

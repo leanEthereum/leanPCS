@@ -64,43 +64,6 @@ theorem entries_leaves {p q : Pool} (same : SamePool p q) (t t' : Tree) (qs : Li
     exact hp _ (List.of_mem_zip (List.of_mem_zip mem).2).2
   exact .pure ⟨⟨m, leaves hp _ _⟩, ⟨m', leaves hp' _ _⟩, sameRead⟩
 
-/-- A successful `leaf` gives one word for each word of the path's leaf. -/
-private theorem leaf_words {path : LeanVM.Protocol.Compile.Opening} {rowWords : OneHot}
-    {s t : Builder} {row : List Word} (run : (leaf path rowWords).run s = some (row, t)) :
-    row.length = path.leaf.length := by
-  unfold leaf at run
-  obtain ⟨_, _, -, run⟩ := bind_run run
-  obtain ⟨_, _, -, run⟩ := bind_run run
-  obtain ⟨ws, _, mapped, run⟩ := bind_run run
-  obtain ⟨_, _, -, run⟩ := bind_run run
-  cases run
-  simpa using mapM_run_length _ _ mapped
-
-/-- A successful `opening` has an entry for each query, at least one query, and folds the row of its first entry. -/
-private theorem opening_folds {p : Pool} {t : Tree} {qs : List Val} {es : List Entry} {r : OneHot} {n : Nat}
-    {fold : List Word → Build Val} {s u : Builder} {x : List Val × Pool}
-    (run : (opening p t qs es r n fold).run s = some (x, u)) :
-    es.length = qs.length ∧ ∃ e rest, es = e :: rest ∧
-      ∃ ws s' v t', ws.length = e.path.leaf.length ∧ (fold ws).run s' = some (v, t') := by
-  unfold opening at run
-  obtain ⟨_, _, hg, run⟩ := bind_run run
-  obtain ⟨ne, len⟩ := (guard_run hg).1
-  have nonempty : es ≠ [] := by rintro rfl; exact ne (List.length_eq_zero_iff.mp (by simpa using len.symm))
-  obtain ⟨e, rest, rfl⟩ := List.exists_cons_of_ne_nil nonempty
-  refine ⟨len, e, rest, rfl, ?_⟩
-  obtain ⟨_, _, -, run⟩ := bind_run run
-  obtain ⟨_, _, -, run⟩ := bind_run run
-  obtain ⟨_, _, -, run⟩ := bind_run run
-  obtain ⟨_, _, -, run⟩ := bind_run run
-  obtain ⟨_, _, loop, -⟩ := bind_run run
-  rw [List.zip_cons_cons, List.foldlM_cons] at loop
-  obtain ⟨_, _, step, -⟩ := bind_run loop
-  obtain ⟨_, _, -, step⟩ := bind_run step
-  obtain ⟨row, _, leafRun, step⟩ := bind_run step
-  obtain ⟨_, _, -, step⟩ := bind_run step
-  obtain ⟨v, _, folded, -⟩ := bind_run step
-  exact ⟨row, _, v, _, leaf_words leafRun, folded⟩
-
 /-- `open` records one topology for two trees and two row one-hots that agree up to their values, for a fold of one
 width. -/
 theorem open_topology {p q : Pool} (same : SamePool p q) {a b : Tree}
@@ -122,16 +85,13 @@ theorem open_topology {p q : Pool} (same : SamePool p q) {a b : Tree}
   rintro ⟨es, p⟩ ⟨fs, q⟩ ⟨⟨m, hl⟩, ⟨m', hl'⟩, same⟩
   apply WalkPair.liftRuns
   intro s t u v x y top left right
-  obtain ⟨len, e, es, rfl, ws, _, _, _, hw, fw⟩ := opening_folds left
-  obtain ⟨len', f, fs, rfl, ws', _, _, _, hw', fw'⟩ := opening_folds right
-  have one : m = m' := by
-    have := width fw fw'
-    rwa [hw, hw', hl _ (by simp), hl' _ (by simp)] at this
-  have pairs : List.Forall₂ (fun a b : Entry => a.path.leaf.length = b.path.leaf.length) (e :: es) (f :: fs) :=
-    List.forall₂_iff_get.mpr ⟨len.trans len'.symm, fun i _ _ =>
-      (hl _ (List.mem_map_of_mem (List.getElem_mem _))).trans
-        (one ▸ (hl' _ (List.mem_map_of_mem (List.getElem_mem _))).symm)⟩
-  exact (opening_topology same sameTree positions pairs sameRow fixed).sameRuns top left right
+  have length {p : Pool} {t : Tree} {es : List Entry} {r : OneHot} {a b : Builder} {z}
+      (run : (opening p t positions es r fold).run a = some (z,b)) : es.length = positions.length := by
+    unfold opening at run
+    obtain ⟨_, _, guard, _⟩ := bind_run run
+    exact (guard_run guard).1.2
+  exact (opening_topology same sameTree positions ((length left).trans (length right).symm) sameRow fixed).sameRuns
+    top left right
 
 /-- The Merkle openings of the pool record one topology for pools that agree up to the hints. -/
 theorem poolOpenings_topology : OpeningsTopology Universal.Merkle.openings SamePool where

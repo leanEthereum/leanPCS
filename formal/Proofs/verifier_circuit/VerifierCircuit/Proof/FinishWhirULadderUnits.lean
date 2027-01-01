@@ -92,7 +92,7 @@ theorem levelU_activeUnit (state : FoldState) (pool : Universal.Merkle.Pool) (la
   have rows (h : LevelHead) (pool' : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
       (rowWords : OneHot) (fold : List Word → Build Val) :
       Appends (Universal.Whir.rows Universal.Merkle.openings pool' tree h.positions rowWords fold) :=
-    Appends.switched _ _ (open_keepsUnits _ _ _ _ _ _).appends
+    Appends.switched _ _ (open_keepsUnits _ _ _ _ _).appends
   cases htop : ladder.top with
   | none =>
     have fail : ∀ t s, ((state.level Universal.Merkle.openings pool ladder k).run t).run s = none := fun t s => by
@@ -112,10 +112,11 @@ theorem levelU_activeUnit (state : FoldState) (pool : Universal.Merkle.Pool) (la
     exact ⟨(never fail).1, fun _ _ => (never fail).2 _⟩
   | some count =>
   rw [level_eq htop hslot hcount, levelWalk_head]
-  refine ⟨(Appends.levelHead _ _ _).bind fun h => (rows h _ _ _ _ _).bind fun _ => (KeepsUnits.levelEnd ..).appends,
+  refine ⟨(Appends.levelHead _ _ _).bind fun h => (KeepsUnits.lift _).appends.bind fun _ =>
+    (rows h _ _ _ _).bind fun _ => (KeepsUnits.levelEnd ..).appends,
     fun slot' e => ?_⟩
   cases e
-  exact EndsWithUnit.after fun _ => EndsWithUnit.before (EndsWithUnit.switched _ _ _) fun _ =>
+  exact EndsWithUnit.after fun _ => EndsWithUnit.after fun _ => EndsWithUnit.before (EndsWithUnit.switched _ _ _) fun _ =>
     (KeepsUnits.levelEnd ..).appends
 
 /-- The checks after the levels append units only. -/

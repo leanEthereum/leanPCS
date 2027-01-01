@@ -77,7 +77,7 @@ theorem verifyWhir_forwardU (levels : LevelsAndLastForward) {s : Builder} {t : T
       Replay q (opening.basis pt) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0))
     (readsAt : ∀ w, Agrees w s → LadderReads w opening.ladder c ∧ OneHotReads w opening.ladder.lanes lanes ∧
       WeightReadsAtU w opening.ladder.stack.high c.logN opening.basis G ∧
-      q.roots = [(opening.root.map w, classHeight c 0, classLeaf c 0, lanes)])
+      q.roots = [(opening.root.map w, classHeight c 0, lanes)])
     (lanesValue : opening.ladder.lanes.value = lanes)
     (heightValues : ∀ i slot, opening.ladder.levels[i]? = some slot → i < c.folds.length →
       slot.height.value = classHeight c i)
@@ -214,7 +214,7 @@ theorem verifyWhir_forwardU (levels : LevelsAndLastForward) {s : Builder} {t : T
   -- The back tokens of each opening of the closed pool.
   let tokens : ℕ → List Token := fun i => match pool.openings[i]? with
     | some o => if i < c.folds.length then (prunedTokens (HashPool.labels .field (poolNodes closed w)
-        (openingTree w o (classHeight c i))) (firstLeaf w o) (classHeight c i) (classRow c lanes i)
+        (openingTree w o (classHeight c i))) (openingTree w o (classHeight c i)).leafAt (classHeight c i)
         (positionsAt w o)).map (Token.mk .back) else []
     | none => []
   have raw : rawPoolTokens closed w = some ((List.range' 0 pool.openings.size).map tokens) := by
@@ -230,7 +230,7 @@ theorem verifyWhir_forwardU (levels : LevelsAndLastForward) {s : Builder} {t : T
     by_cases act : i < c.folds.length
     · obtain ⟨number, ptrees, fits⟩ := lo.active act
       simp only [act, ↓reduceIte]
-      refine rawTreeTokens_pruned ⟨fits.active, fits.heightAt, fits.rowAt, fits.number, fits.deep, fits.firsts,
+      refine rawTreeTokens_pruned ⟨fits.active, fits.heightAt, fits.rowAt, fits.number, fits.deep, fits.firsts, fits.committed,
         fun q hq d hd => ⟨HashPool.honestNode .field i (classHeight c i) (node i) (classHeight c i - 1 - d)
           (q / 2 ^ (classHeight c i - d)), ?_, ?_⟩⟩
       · rw [nodes]
@@ -267,7 +267,7 @@ theorem verifyWhir_forwardU (levels : LevelsAndLastForward) {s : Builder} {t : T
       have ht : openingTree w pool.openings[i] (classHeight c i) ∈ parts.flatMap (·.trees) :=
         List.mem_flatMap.mpr ⟨part, List.mem_of_getElem? hp, by simp [ptrees]⟩
       refine (HashPool.prunedBytes_read (post := post.map HashPool.nodeModel) hunits (numbers w parts hlen hopen)
-        few inside ht (classRow c lanes i)).trans ?_
+        few inside ht).trans ?_
       rw [(trees i part _ hp ptrees).2.2.2.2]
       simp only [openingTree, number]
     · simp only [act, ↓reduceIte]

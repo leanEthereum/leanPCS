@@ -1,5 +1,7 @@
 module
 
+import VerifierCircuit.Count.Whir
+
 public import VerifierCircuit.Count.Library
 public import Spec.VerifierCircuit.Universal.Counts
 public import Batteries.Data.List.Basic
@@ -413,7 +415,6 @@ theorem layOut_costs (kappas : List Source) :
           (ih fun x hx ↦ h x (by simp [hx]))
     exact sum_le sizes fun x hx ↦ by obtain ⟨_, _, h⟩ := hsize.2 x hx; exact h
 
-
 theorem logSize_costs (total : Total) (floor : Nat) (hhigh : max floor (log2Ceil total.high) ≤ 30)
     (hvalue : total.low ≤ total.value) :
     costs (logSize total floor) ⟨500, 0, 0⟩
@@ -452,26 +453,33 @@ theorem committedLanes_le (placed : Nat) :
   omega
 
 theorem lanes_costs (stack : OneHot) (bits : List Val) (total : Total) (hstack : stack.entries.length ≤ 32) :
-    costs (lanes stack bits total) ⟨1300, 0, 0⟩ fun o ↦ o.entries.length ≤ 64 ∧ o.value ≤ 64 := by
+    costs (lanes stack bits total) ⟨1300, 0, 0⟩ fun o ↦ o.entries.length ≤ 64 ∧ o.value ≤ 64 ∧ o.high ≤ 64 := by
   have hvalue := committedLanes_le total.value
   unfold lanes
   dsimp only
   refine costs_le (n := 0 + (0 + ⟨1300, 0, 0⟩))
-    (costs_bind (option_costs _) fun least ↦ costs_bind (option_costs _) fun most ↦ ?_) (by sizes_le)
+    (Counted.bind (option_eq _) fun least hleast ↦ costs_bind (option_costs _) fun most ↦ ?_) (by sizes_le)
+  have small : least ≤ 64 := by
+    have h := (List.min?_eq_some_iff.mp hleast).1
+    rcases List.mem_append.mp h with h | h
+    · obtain ⟨x, _, rfl⟩ := List.mem_map.mp h
+      exact committedLanes_le _
+    · obtain rfl := List.mem_singleton.mp h
+      exact committedLanes_le _
   split
   · have : log2Ceil (least - least + 1) = 0 := by rw [Nat.sub_self]; rfl
     exact costs_le (Counted.mono (oneHot_new_facts _ _ _) (Sizes.le_refl _) fun _ h ↦
-      ⟨by omega, by rw [h.2.1]; exact hvalue⟩) (by rw [this]; sizes_le)
+      ⟨by omega, by rw [h.2.1]; exact hvalue, by omega⟩) (by rw [this]; sizes_le)
   · refine costs_le (n := LeanVM.Parameters.Whir.initialFold • ⟨160, 0, 0⟩ + (2 ^ 6 • ⟨4, 0, 0⟩ + (0 + 0)))
       (Counted.bind (costs_mapM (Q := fun _ ↦ True) _ fun _ _ ↦ ?_) fun digits hd ↦
-      Counted.bind (eqKernel_costs digits (k := 6) ?_) fun entries he ↦ costs_bind (guard_costs _) fun _ ↦
+      Counted.bind (eqKernel_costs digits (k := 6) ?_) fun entries he ↦ Counted.bind (guard_costs _) fun _ hg ↦
       Counted.pure ?_) (by simp only [LeanVM.Parameters.Whir.initialFold]; sizes_le)
     · exact costs_le (costs_bind (costs_mapM (n := 0) (Q := fun _ ↦ True) _ fun _ _ ↦ option_costs _) fun _ ↦
         oneHot_select_costs _ _) (by sizes_le)
     · simp only [hd.1, List.length_range, LeanVM.Parameters.Whir.initialFold]; omega
-    · refine ⟨?_, hvalue⟩
-      simp only [List.length_take, List.length_drop, he, hd.1, List.length_range, LeanVM.Parameters.Whir.initialFold]
-      omega
+    · refine ⟨?_, hvalue, ?_⟩ <;>
+        simp only [OneHot.high, List.length_take, List.length_drop, he, hd.1, List.length_range,
+          LeanVM.Parameters.Whir.initialFold] at * <;> omega
 
 /-! ## The stacking -/
 
@@ -532,7 +540,7 @@ def StackingShape (l : LeanVM.Protocol.Verifier.Layout) (s : Stacking) : Prop :=
     blockRuns (stackedBlocks s.columns) ≤ runs (stackedSources l) ∧
     s.sides[0].length ≤ (sideSources l).1.length ∧ blockRuns s.sides[0] ≤ runs (sideSources l).1 ∧
     s.sides[1].length ≤ (sideSources l).2.length ∧ blockRuns s.sides[1] ≤ runs (sideSources l).2 ∧
-    s.lanes.value ≤ 64 ∧ (stackedBlocks s.columns).length ≤ (stackedSources l).length
+    (s.lanes.value ≤ 64 ∧ s.lanes.high ≤ 64) ∧ (stackedBlocks s.columns).length ≤ (stackedSources l).length
 
 /-- `mapM` relates each element to its result and adds the gates of each element. -/
 theorem costs_mapM_forall₂ {α β : Type} {f : α → Build β} {c : α → Nat} {R : α → β → Prop} (xs : List α)
@@ -716,8 +724,6 @@ theorem stacking_new_costs (memory : OneHot) (heights : List OneHot) (l : LeanVM
       rfl
     rw [sum]
     sizes_le
-
-
 
 /-! ## The announced sizes -/
 

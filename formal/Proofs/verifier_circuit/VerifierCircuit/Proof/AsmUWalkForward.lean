@@ -107,7 +107,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
   rw [commit, stockRun_bind] at stock
   obtain ⟨⟨⟨⟩, q₃⟩, stockRoot, stock⟩ := Option.bind_eq_some_iff.mp stock
   obtain ⟨root, u₃, b₃, rootRun, whole⟩ := splitRecordedWalk _ _ whole
-  obtain ⟨pre₃, sync₃, -, -⟩ := ((nextDigest_forward b₂ u₁ _ _ _).toU KeepsUnits.nextDigest).onRecording.replay
+  obtain ⟨pre₃, sync₃, -, -⟩ := ((nextDigest_forward b₂ u₁ _ _).toU KeepsUnits.nextDigest).onRecording.replay
     rootRun sync₂ stockRoot
   -- The out-of-domain sample at the stack log of the class.
   change stockRun (LeanVM.Protocol.Verifier.readOod lc.stackLog >>= fun ood =>

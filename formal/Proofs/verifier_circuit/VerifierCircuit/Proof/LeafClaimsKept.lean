@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.LeafSelectedReplay
+
 public import VerifierCircuit.Proof.LeafClaims
 public import VerifierCircuit.Proof.SizesUBase
 import VerifierCircuit.Proof.SizesUOrderStep
@@ -12,8 +14,8 @@ import Batteries.Control.Lemmas
 # The circuit of one opening of the hash pool, read entry by entry
 
 A run of `Universal.Merkle.opening` that holds reads as `EntryReads` (`opening_reads`). The loop over the entries keeps
-the bounds `EntriesBound` and the reading `EntriesRead`. One entry (`entry_checked`) reads its leaf words before the
-last `row` as zero (`leaf_checked`) and its record as `recordOf` of its claim (`record_checked`). Its repeat bit
+the bounds `EntriesBound` and the reading `EntriesRead`. One entry (`entry_checked`) allocates the raw leaf in lane order
+(`leaf_checked`) and its record as `recordOf` of its claim (`record_checked`). Its repeat bit
 selects the index and the value of the entry before it.
 -/
 
@@ -28,6 +30,8 @@ open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
 open LeanVM.Parameters (ofK_injective ofK_zero ofK_one)
 
+open LeafSelected
+open Spec.VerifierCircuit.Universal.Merkle (Plan prepare hashSelected hashPrefix leaf opening entries readPaths «open»)
 /-- The state of the loop over the entries. It holds the pool, the index and the value of the entry before, the rows
 of the shuffle and the cells of the entries. -/
 private abbrev Entries := Universal.Merkle.Pool × (Val × Val) × List (Val × Val) × List (Word × List Word × Val)
@@ -45,13 +49,13 @@ private structure EntriesBound (pool : Universal.Merkle.Pool) (k : ℕ) (st : En
 private structure EntriesRead (w : Word → UInt64) (pool : Universal.Merkle.Pool) (level : K) (row leafWords : ℕ)
     (fold : List K → E) (st : Entries) (xs : List EntryValue) : Prop where
   gives : st.1.gives.toList.map (valPair w) =
-    pool.gives.toList.map (valPair w) ++ xs.map fun x => recordOf (x.claim level)
+    pool.gives.toList.map (valPair w) ++ xs.map fun x => recordOf (x.claim row level)
   rows : st.2.2.1.map (valPair w) = (carried fold 0 xs).map fun p => (eOfNat p.1, p.2)
   index : ∀ x ∈ xs.getLast?, eval w st.2.1.1 = eOfNat x.index
   value : eval w st.2.1.2 = ((carried fold 0 xs).getLast?.map (·.2)).getD 0
   first : ∀ x ∈ xs.head?, x.repeat = false
   repeats : xs.IsChain fun x y => y.repeat = true → y.index = x.index
-  shape : ∀ x ∈ xs, ∃ words : List K, words.length = row ∧ x.leaf = List.replicate (leafWords - row) 0 ++ words
+  shape : ∀ x ∈ xs, x.leaf.length = leafWords
 
 private theorem wordFree_checked {s : Builder} (hs : Allocated s) (v : UInt64) :
     Checked s (Word.free v) (fun i t => i < t.values.size) (fun _ _ => True) :=
@@ -162,91 +166,15 @@ private theorem Checked.foldlM {α β : Type} (f : β → α → Build β) (xs :
     simp only [List.append_assoc, List.cons_append, List.nil_append] at k
     exact k
 
-/-- The words of a leaf before the last `row` read zero, where the one-hot of the row reads `row`. -/
-private theorem leaf_checked {s : Builder} (hs : Allocated s) (path : LeanVM.Protocol.Compile.Opening) {rowWords :
-                                                                                                         OneHot}
-    (hrow : OneHotBound rowWords s) {leafWords : ℕ} (hlen : path.leaf.length = leafWords) :
-    Checked s (Universal.Merkle.leaf path rowWords)
-      (fun ws t => ws.length = leafWords ∧ ∀ i ∈ ws, i < t.values.size)
-      (fun w ws => ∀ row, OneHotReads w rowWords row → ∃ words : List K, words.length = row ∧
-        ws.map (K.ofLane ∘ w) = List.replicate (leafWords - row) 0 ++ words) := by
-  unfold Universal.Merkle.leaf
-  refine Checked.guard fun hhigh => ?_
-  extract_lets firstFree
-  refine Checked.seq (oneHot_mask_reads hs hrow) fun kept t ht st hkept => ?_
-  refine Checked.seq (Checked.mapM _ (fun i b => i < b.values.size)
-    (fun w (vj : K × ℕ) i => vj.2 < firstFree → w i = 0) (fun _ _ _ h g => Nat.lt_of_lt_of_le h g)
-    path.leaf.zipIdx ht fun vj _ q hq _ => ?_) fun ws u hu tu ⟨hwl, hwb⟩ => ?_
-  · obtain ⟨v, j⟩ := vj
-    dsimp only
-    split
-    · exact (wordConstant_checked hq 0).imp (fun _ _ _ _ h => h) fun w _ _ h _ => h
-    · rename_i hj
-      exact (wordFree_checked hq _).imp (fun _ _ _ _ h => h) fun _ _ _ _ h => absurd h hj
-  refine Checked.seq (Checked.loop (ws.zipIdx.drop firstFree) PUnit.unit _
-    (fun _ _ q => u.values.size ≤ q.values.size)
-    (fun w pre _ => (∀ v, OneHotReads w rowWords v →
-        kept.map (eval w) = (List.range rowWords.high).map fun j => if j < v then 1 else 0) →
-      ∀ row, OneHotReads w rowWords row → ∀ p ∈ pre, row ≤ leafWords - 1 - p.2 → w p.1 = 0)
-    hu (Nat.le_refl _) (fun _ _ _ _ _ _ hp => nomatch hp) fun pre x rest _ q hxs hq uq => ?_)
-    fun _ v hv uv _ => ?_
-  · obtain ⟨word, j⟩ := x
-    have hword : word < q.values.size := by
-      have hx : (word, j) ∈ ws.zipIdx := List.mem_of_mem_drop (by rw [hxs]; simp)
-      exact Nat.lt_of_lt_of_le (hwb _ (List.fst_mem_of_mem_zipIdx hx)) uq
-    dsimp only
-    split
-    · rename_i keep hkeep
-      refine Checked.seq (add_checked hq (constant_bound 1 q)
-        (valBound_grow (hkept keep (List.mem_of_getElem? hkeep)) (tu.trans uq))) fun sel q₁ hq₁ sq₁ hsel => ?_
-      refine Checked.seq (assertEqIf_checked hq₁ hsel (ofWord_bound hq₁ (Nat.lt_of_lt_of_le hword sq₁))
-        (constant_bound 0 q₁)) fun _ q₂ hq₂ sq₂ _ => ?_
-      refine Checked.pure hq₂ ⟨_, rfl, uq.trans (sq₁.trans sq₂)⟩ fun w base hif hsel' hpre =>
-        ⟨_, rfl, fun mask row hr p hp hle => ?_⟩
-      rcases List.mem_append.mp hp with hp | hp
-      · exact hpre mask row hr p hp hle
-      rw [List.mem_singleton] at hp
-      subst hp
-      have hk := congrArg (·[leafWords - 1 - j]?) (mask row hr)
-      simp only [List.getElem?_map, hkeep, Option.map_some] at hk
-      dsimp only at hle ⊢
-      have hl : leafWords - 1 - j < rowWords.high := by
-        by_contra hn
-        rw [List.getElem?_eq_none (by rw [List.length_range]; exact Nat.le_of_not_lt hn)] at hk
-        exact nomatch hk
-      rw [List.getElem?_range hl, Option.map_some, ite_eq_right (Nat.not_lt.mpr hle)] at hk
-      have one : eval w sel = 1 := by rw [hsel', eval_constant, Option.some.inj hk, add_zero]
-      have e := hif.2 one
-      rw [ofWord_eval w base.zero, eval_constant] at e
-      exact congrArg K.lane (ofK_injective (e.trans ofK_zero.symm))
-    · exact ⟨fun he => by simp [StateT.run_failure] at he⟩
-  have hff : firstFree = leafWords - rowWords.high := rfl
-  refine Checked.pure hv ⟨by rw [hwl, List.length_zipIdx, hlen], fun i hi => Nat.lt_of_lt_of_le (hwb i hi) uv⟩
-    fun w base hloop hmap mask row hr => ?_
-  have hrh : row ≤ rowWords.high := hr.high
-  have hz : ∀ j (hj : j < ws.length), j < leafWords - row → w ws[j] = 0 := by
-    intro j hj hjr
-    by_cases hf : j < firstFree
-    · have := hmap.get (by rw [List.length_zipIdx]; rw [hwl, List.length_zipIdx] at hj; exact hj) hj
-      simp only [List.get_eq_getElem, List.getElem_zipIdx] at this
-      exact this (by omega)
-    · refine hloop mask row hr (ws[j], j) ?_ (by dsimp only; omega)
-      rw [List.mem_iff_getElem]
-      refine ⟨j - firstFree, by rw [List.length_drop, List.length_zipIdx]; omega, ?_⟩
-      simp only [List.getElem_drop, List.getElem_zipIdx, Prod.mk.injEq]
-      exact ⟨by congr 1; omega, by omega⟩
-  have hwsl : ws.length = leafWords := by rw [hwl, List.length_zipIdx, hlen]
-  refine ⟨(ws.drop (leafWords - row)).map (K.ofLane ∘ w), by rw [List.length_map, List.length_drop]; omega, ?_⟩
-  conv_lhs => rw [← List.take_append_drop (leafWords - row) ws]
-  rw [List.map_append]
-  congr 1
-  rw [List.eq_replicate_iff]
-  refine ⟨by rw [List.length_map, List.length_take]; omega, fun b hb => ?_⟩
-  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
-  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hi
-  rw [List.length_take] at hj
-  rw [Function.comp_apply, List.getElem_take, hz j _ (by omega)]
-  rfl
+/-- Structural length is independent of the parsed hints. -/
+theorem leaf_checked {s : Builder} (hs : Allocated s) (path : LeanVM.Protocol.Compile.Opening) (o : OneHot) :
+    Checked s (leaf path o)
+      (fun ws t => ws.length = o.high ∧ ∀ i ∈ ws, i < t.values.size) (fun _ _ => True) := by
+  rw [leaf_raw path o]
+  refine (Checked.mapM (fun k : K => Word.free k.lane) (fun i b => i < b.values.size)
+    (fun _ _ _ => True) (fun _ _ _ h g => Nat.lt_of_lt_of_le h g) (raw o.high path.leaf) hs
+    (fun _ _ _ hq _ => wordFree_checked hq _)).imp ?_ (fun _ _ _ _ => trivial)
+  exact fun _ _ _ _ h => ⟨h.1.trans (raw_length _ _), h.2⟩
 
 private theorem eOfNat_inj {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : eOfNat a = eOfNat b) : a = b := by
   have := congrArg (fun k : K ↦ k.lane.toNat) (ofK_injective h)
@@ -259,10 +187,10 @@ private theorem EntriesRead.push {w : Word → UInt64} {pool p : Universal.Merkl
     {cells cells' : List (Word × List Word × Val)} {xs : List EntryValue}
     (h : EntriesRead w pool level row leafWords fold (p, before, rows, cells) xs)
     (bound : ∀ y ∈ xs, y.index < 2 ^ 64) {x : EntryValue} (hx : x.index < 2 ^ 64) {g : Val × Val} {index value : Val}
-    (hg : valPair w g = recordOf (x.claim level)) (hindex : eval w index = eOfNat x.index)
+    (hg : valPair w g = recordOf (x.claim row level)) (hindex : eval w index = eOfNat x.index)
     (hrepeat : x.repeat = true → xs ≠ [] ∧ eval w index = eval w before.1)
     (hvalue : eval w value = if x.repeat then eval w before.2 else fold x.leaf)
-    (hshape : ∃ words : List K, words.length = row ∧ x.leaf = List.replicate (leafWords - row) 0 ++ words) :
+    (hshape : x.leaf.length = leafWords) :
     EntriesRead w pool level row leafWords fold
       ({p with gives := p.gives.push g}, (index, value), rows ++ [(index, value)], cells') (xs ++ [x]) where
   gives := by
@@ -302,26 +230,26 @@ private theorem entry_checked {s : Builder} (hs : Allocated s) {pool p : Univers
     {before : Val × Val} {rows : List (Val × Val)} {cells : List (Word × List Word × Val)} {k : ℕ}
     (hst : EntriesBound pool k (p, before, rows, cells) s) {rep : Val} (hrep : ValBound rep s)
     (hfirst : cells = [] → rep = Val.constant 0) (entry : Universal.Merkle.Entry) {rowWords : OneHot}
-    (hrow : OneHotBound rowWords s) {leafWords : ℕ} (hleaf : entry.path.leaf.length = leafWords) {leafLevel : Val}
+    {pl : Option Plan} (hp : ScheduleBound rowWords pl s) {leafLevel : Val}
     (hlevel : ValBound leafLevel s) {fold : List Word → Build Val} {F : (Word → UInt64) → List UInt64 → E}
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → (∀ i ∈ ws, i < q.values.size) →
       Checked q (fold ws) ValBound (fun w v => eval w v = F w (ws.map w))) :
     Checked s (do
         let index ← Word.free entry.path.leafIndex.toUInt64
-        let row ← Universal.Merkle.leaf entry.path rowWords
+        let row ← leaf entry.path rowWords
         assertEqIf rep (.ofWord index) before.1
         let value ← mux rep before.2 (← fold row)
-        let p ← p.give ⟨← hashPrefix row rowWords, .ofWord index, ← (← (Val.constant 1).add rep).mul leafLevel⟩
+        let p ← p.give ⟨← hashPrefix pl row, .ofWord index, ← (← (Val.constant 1).add rep).mul leafLevel⟩
         return (p, (Val.ofWord index, value), rows ++ [(Val.ofWord index, value)], cells ++ [(index, row, rep)]))
       (EntriesBound pool (k + 1))
-      (fun w st => ∀ level row, eval w leafLevel = ofK level → OneHotReads w rowWords row →
+      (fun w st => ∀ level row, eval w leafLevel = ofK level → ScheduleReads w rowWords row pl →
         (eval w rep = 0 ∨ eval w rep = 1) →
-        EntriesRead w pool level row leafWords (fun l => F w (l.map K.lane)) (p, before, rows, cells)
+        EntriesRead w pool level row rowWords.high (fun l => F w (l.map K.lane)) (p, before, rows, cells)
           (cells.map (EntryValue.ofCells w)) →
-        EntriesRead w pool level row leafWords (fun l => F w (l.map K.lane)) st
+        EntriesRead w pool level row rowWords.high (fun l => F w (l.map K.lane)) st
           (st.2.2.2.map (EntryValue.ofCells w))) := by
   refine Checked.seq (wordFree_checked hs _) fun index s₁ hs₁ ss₁ hindex => ?_
-  refine Checked.seq (leaf_checked hs₁ entry.path (hrow.grow ss₁) hleaf) fun row s₂ hs₂ ss₂ ⟨hrl, hrb⟩ => ?_
+  refine Checked.seq (leaf_checked hs₁ entry.path rowWords) fun row s₂ hs₂ ss₂ ⟨hrl, hrb⟩ => ?_
   have g₂ : s.values.size ≤ s₂.values.size := ss₁.trans ss₂
   refine Checked.seq (assertEqIf_checked hs₂ (valBound_grow hrep g₂) (ofWord_bound hs₂ (Nat.lt_of_lt_of_le hindex ss₂))
     (valBound_grow hst.before.1 g₂)) fun _ s₃ hs₃ ss₃ _ => ?_
@@ -331,14 +259,14 @@ private theorem entry_checked {s : Builder} (hs : Allocated s) {pool p : Univers
   refine Checked.seq (mux_checked hs₄ (valBound_grow hrep g₄) (valBound_grow hst.before.2 g₄) hfv)
     fun value s₅ hs₅ ss₅ hvalue => ?_
   have t₂₅ : s₂.values.size ≤ s₅.values.size := ss₃.trans (ss₄.trans ss₅)
-  refine Checked.seq (Checked.ofReplay (hash_replay hs₅ row fun i hi => Nat.lt_of_lt_of_le (hrb i hi) t₂₅)
-    fun w base => hash_reads w base row) fun d s₆ hs₆ ss₆ hd => ?_
+  refine Checked.seq (hashPrefix_checked hs₅ (hp.grow (g₄.trans ss₅)) hrl
+    fun i hi => Nat.lt_of_lt_of_le (hrb i hi) t₂₅) fun d s₆ hs₆ ss₆ hd => ?_
   have g₆ : s.values.size ≤ s₆.values.size := g₄.trans (ss₅.trans ss₆)
   refine Checked.seq (add_checked hs₆ (constant_bound 1 s₆) (valBound_grow hrep g₆)) fun r₁ s₇ hs₇ ss₇ hr₁ => ?_
   refine Checked.seq (mul_checked hs₇ hr₁ (valBound_grow hlevel (g₆.trans ss₇))) fun lv s₈ hs₈ ss₈ hlv => ?_
   have t₁₈ : s₁.values.size ≤ s₈.values.size := ss₂.trans (t₂₅.trans (ss₆.trans (ss₇.trans ss₈)))
   simp only [Universal.Merkle.Pool.give, bind_assoc, pure_bind]
-  refine Checked.seq (record_checked hs₈ (fun i hi => Nat.lt_of_lt_of_le (hd.1 i hi) (ss₇.trans ss₈))
+  refine Checked.seq (record_checked hs₈ (fun i hi => Nat.lt_of_lt_of_le (hd i hi) (ss₇.trans ss₈))
     (ofWord_bound hs₈ (Nat.lt_of_lt_of_le hindex t₁₈)) hlv) fun g s₉ hs₉ ss₉ hg => ?_
   have g₉ : s.values.size ≤ s₉.values.size := g₆.trans (ss₇.trans (ss₈.trans ss₉))
   have t₅₉ : s₅.values.size ≤ s₉.values.size := ss₆.trans (ss₇.trans (ss₈.trans ss₉))
@@ -348,7 +276,7 @@ private theorem entry_checked {s : Builder} (hs : Allocated s) {pool p : Univers
   refine Checked.pure hs₉ ⟨by rw [hfields], ⟨gs ++ [g], by dsimp only; rw [hgs]; simp, by simp [hgl], ?_⟩,
     ⟨ofWord_bound hs₉ hindex₉, valBound_grow hvalue t₅₉⟩, ⟨by simp [hst.rows.1], ?_⟩,
     ⟨by simp [hst.cells.1], ?_⟩⟩
-    fun w base eg elv er₁ ed evalue efv eif eshape _ level rowN elevel erow ebit hread => ?_
+    fun w base eg elv er₁ ed evalue efv eif _ _ level rowN elevel erow ebit hread => ?_
   · intro x hx
     rcases List.mem_append.mp hx with hx | hx
     · exact (hgb x hx).grow g₉
@@ -372,7 +300,7 @@ private theorem entry_checked {s : Builder} (hs : Allocated s) {pool p : Univers
     rw [ofWord_eval w base.zero]
     simp only [eOfNat, K.ofBits, EntryValue.ofCells, UInt64.ofNat_toNat]
   rw [eval_constant] at er₁
-  refine hread.push (fun y hy => ?_) (bit _) ?_ one (fun e => ?_) ?_ (eshape rowN erow)
+  refine hread.push (fun y hy => ?_) (bit _) ?_ one (fun e => ?_) ?_ (by simp [EntryValue.ofCells, hrl])
   · obtain ⟨c, -, rfl⟩ := List.mem_map.mp hy
     exact bit c
   · have hlevelc : (eval w lv).c0 = if (EntryValue.ofCells w (index, row, rep)).repeat then 0 else level := by
@@ -388,8 +316,8 @@ private theorem entry_checked {s : Builder} (hs : Allocated s) {pool p : Univers
       rw [ofWord_eval w base.zero]
       simp only [EntryValue.ofCells, K.ofBits, UInt64.ofNat_toNat]
       rfl
-    have hdigest : d.map w = keccak256 ((EntryValue.ofCells w (index, row, rep)).leaf.flatMap K.toBytes) := by
-      rw [ed, EntryValue.ofCells, List.flatMap_map, List.flatMap_map]
+    have hdigest : d.map w = keccak256 (((EntryValue.ofCells w (index, row, rep)).leaf.take rowN).flatMap K.toBytes) := by
+      rw [ed rowN erow, EntryValue.ofCells, ← List.map_take, ← List.map_take, List.flatMap_map, List.flatMap_map]
       rfl
     rw [eg]
     dsimp only
@@ -438,21 +366,20 @@ private theorem slots_eq {w : Word → UInt64} : ∀ {moved : List (Val × Val)}
 of the opening read `active`, `height` and `row`, the cells that it pushes, the records that it gives and takes, the
 shapes of the leaves and the values of the query slots are those of `EntryReads`. -/
 theorem opening_reads {s : Builder} (hs : Allocated s) (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
-    (queries : List Val) (entries : List Universal.Merkle.Entry) (rowWords : OneHot) (leafWords : ℕ)
+    (queries : List Val) (entries : List Universal.Merkle.Entry) (rowWords : OneHot)
     (fold : List Word → Build Val) (F : (Word → UInt64) → List UInt64 → E)
     (hq : ListBound queries s) (hroot : Bounded tree.root s) (hactive : ValBound tree.active s)
     (hheight : OneHotBound tree.height s) (hrow : OneHotBound rowWords s)
-    (hleaf : ∀ e ∈ entries, e.path.leaf.length = leafWords)
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → (∀ i ∈ ws, i < q.values.size) →
       Checked q (fold ws) ValBound (fun w v => eval w v = F w (ws.map w))) :
-    Checked s (Universal.Merkle.opening pool tree queries entries rowWords fold)
+    Checked s (opening pool tree queries entries rowWords fold)
       (fun r b => Appended pool r.2 tree rowWords queries entries.length b ∧ ListBound r.1 b ∧
         r.1.length = queries.length)
       (fun w r => ∀ (active : Bool) (height row : ℕ), eval w tree.active = (if active then 1 else 0) →
         OneHotReads w tree.height height → OneHotReads w rowWords row →
-        ∃ xs, EntryReads w pool r.2 tree rowWords active height row leafWords (fun l => F w (l.map K.lane))
+        ∃ xs, EntryReads w pool r.2 tree rowWords active height row rowWords.high (fun l => F w (l.map K.lane))
           queries r.1 xs) := by
-  unfold Universal.Merkle.opening
+  unfold opening
   refine Checked.guard fun ⟨hne, hlen⟩ => ?_
   refine Checked.seq (Checked.option hs _) fun levels s₁ hs₁ ss₁ hlevels => ?_
   obtain ⟨hlv, hdeep⟩ := levels_eq _ _ _ hlevels
@@ -465,11 +392,12 @@ theorem opening_reads {s : Builder} (hs : Allocated s) (pool : Universal.Merkle.
   refine Checked.seq (booleans_checked hs₃ _) fun repeats s₄ hs₄ ss₄ ⟨ids, hids, hidl, hidb⟩ => ?_
   subst hids
   have g₄ : s.values.size ≤ s₄.values.size := ss₁.trans (ss₂.trans (ss₃.trans ss₄))
+  refine Checked.seq (prepare_checked hs₄ (hrow.grow g₄)) fun pl sp hsp gp hp => ?_
   refine Checked.seq (Checked.foldlM _ _ _ (fun pre st t => EntriesBound pool pre.length st t)
-    (fun w _ st => ∀ level row, eval w leafLevel = ofK level → OneHotReads w rowWords row →
+    (fun w _ st => ∀ level row, eval w leafLevel = ofK level → ScheduleReads w rowWords row pl →
       (∀ r ∈ Val.constant 0 :: ids.map Val.ofWord, eval w r = 0 ∨ eval w r = 1) →
-      EntriesRead w pool level row leafWords (fun l => F w (l.map K.lane)) st (st.2.2.2.map (EntryValue.ofCells w)))
-    hs₄ ⟨rfl, ⟨[], by simp, rfl, by simp⟩, ⟨constant_bound 0 s₄, constant_bound 0 s₄⟩, ⟨rfl, by simp⟩, ⟨rfl, by simp⟩⟩
+      EntriesRead w pool level row rowWords.high (fun l => F w (l.map K.lane)) st (st.2.2.2.map (EntryValue.ofCells w)))
+    hsp ⟨rfl, ⟨[], by simp, rfl, by simp⟩, ⟨constant_bound 0 sp, constant_bound 0 sp⟩, ⟨rfl, by simp⟩, ⟨rfl, by simp⟩⟩
     (fun w _ level row _ _ _ => ⟨by simp, by simp [carried], by simp, by simp [carried], by simp, by simp, by simp⟩)
     fun pre x rest st q hxs hq sq hB => ?_) fun st s₅ hs₅ ss₅ hB => ?_
   · obtain ⟨rep, entry⟩ := x
@@ -484,9 +412,9 @@ theorem opening_reads {s : Builder} (hs : Allocated s) (pool : Universal.Merkle.
       | cons e es =>
         simp only [List.zip_cons_cons, List.nil_append, List.cons.injEq, Prod.mk.injEq] at hxs
         exact hxs.1.1.symm
-    refine (entry_checked hq hB (valBound_grow (?_ : ValBound rep s₄) sq) hfirst entry
-      (hrow.grow (g₄.trans sq)) (hleaf entry (List.of_mem_zip hx).2) (valBound_grow hleafLevel (ss₄.trans sq))
-      fun ws q' hq' sq' hws => hfold ws q' hq' ((g₄.trans sq).trans sq') hws).imp
+    refine (entry_checked hq hB (valBound_grow (?_ : ValBound rep s₄) (gp.trans sq)) hfirst entry
+      (hp.grow sq) (valBound_grow hleafLevel (ss₄.trans (gp.trans sq)))
+      fun ws q' hq' sq' hws => hfold ws q' hq' ((g₄.trans (gp.trans sq)).trans sq') hws).imp
       (fun _ _ _ _ h => by rwa [List.length_append, List.length_singleton])
       fun w _ base h hpre level row hl hr hbits =>
         h level row hl hr (hbits rep (List.of_mem_zip hx).1) (hpre level row hl hr hbits)
@@ -495,7 +423,7 @@ theorem opening_reads {s : Builder} (hs : Allocated s) (pool : Universal.Merkle.
     · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
       exact ofWord_bound hs₄ (hidb i hi)
   obtain ⟨p, before, rows, cells⟩ := st
-  have g₅ : s.values.size ≤ s₅.values.size := g₄.trans ss₅
+  have g₅ : s.values.size ≤ s₅.values.size := g₄.trans (gp.trans ss₅)
   dsimp only
   refine Checked.seq (Checked.option hs₅ _) fun top s₆ hs₆ ss₆ htop => ?_
   refine Checked.seq (mul_checked hs₆ (valBound_grow hactive (g₅.trans ss₆)) (constant_bound _ s₆))
@@ -535,7 +463,7 @@ theorem opening_reads {s : Builder} (hs : Allocated s) (pool : Universal.Merkle.
   refine Checked.pure hs₁₀ ⟨⟨⟨gs, hgs, by rw [hgl, hzip], fun g hg => (hgb g hg).grow t₅₁₀⟩,
       ⟨rec, by rw [← htakes], hrec.grow (ss₉.trans ss₁₀)⟩, hnodes, hunits,
       ⟨cells, by rw [← hopen], hcl, fun c hc => ?_⟩⟩, hvb, hvq⟩
-    fun w base hmap hperm hrecP hlvP _ hread ⟨ids', hids', hbits⟩ hleafP hselP _ active height row hact hh hr => ?_
+    fun w base hmap hperm hrecP hlvP _ hread hplan ⟨ids', hids', hbits⟩ hleafP hselP _ active height row hact hh hr => ?_
   · obtain ⟨h₁, h₂, h₃⟩ := hB.cells.2 c hc
     exact ⟨Nat.lt_of_lt_of_le h₁ t₅₁₀, fun i hi => Nat.lt_of_lt_of_le (h₂ i hi) t₅₁₀, valBound_grow h₃ t₅₁₀⟩
   have hbits' : ∀ r ∈ Val.constant 0 :: ids.map Val.ofWord, eval w r = 0 ∨ eval w r = 1 :=
@@ -548,9 +476,9 @@ theorem opening_reads {s : Builder} (hs : Allocated s) (pool : Universal.Merkle.
       Nat.one_mul, Nat.add_sub_cancel' hh.1]
     cases active <;> simp only [Bool.false_eq_true, ↓reduceIte, zero_mul, one_mul, ofK_zero]
     rfl
-  have hread' := hread _ row hlevel hr hbits'
+  have hread' := hread _ row hlevel (hplan row hr) hbits'
   refine ⟨_, ⟨cells, by rw [← hopen], rfl⟩, hread'.first, hread'.repeats,
-    hread'.gives, ?_, hread'.shape, ?_, ⟨hvq, by rw [List.length_map, hcl, hlen]⟩, hn, hdeep height hin⟩
+    hread'.gives, ?_, hr.1, ⟨hr.high, le_rfl⟩, hread'.shape, ?_, ⟨hvq, by rw [List.length_map, hcl, hlen]⟩, hn, hdeep height hin⟩
   · show (p.takes.push rec).toList.map (valPair w) = _
     rw [htakes, Array.toList_push, List.map_append, List.map_singleton, hrecP]
     have hlvc : (eval w lv).c0 = if active then HashPool.Encoding.field.level tree.number 0 else 0 := by

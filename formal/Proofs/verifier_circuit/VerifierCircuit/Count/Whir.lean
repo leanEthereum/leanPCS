@@ -100,7 +100,7 @@ def LadderFits (ladder : Ladder) (s : WhirSizes) : Prop :=
       ∀ (i : Nat) (l : LevelSizes), s.levels[i]? = some l → top.folds[i]?.getD 0 ≤ l.count) ∧
     ladder.rounds.length ≤ s.rounds ∧ (∀ level ∈ ladder.levels, level.queries.length ≤ s.slots) ∧
     ladder.stack.high ≤ s.high ∧ ladder.stack.entries.length ≤ s.stack ∧ ladder.rate.entries.length ≤ s.rate ∧
-    ladder.configs.length ≤ s.rows ∧ ladder.lanes.entries.length ≤ s.lanes ∧ ladder.lanes.value ≤ s.lanes
+    ladder.configs.length ≤ s.rows ∧ ladder.lanes.entries.length ≤ s.lanes ∧ ladder.lanes.high ≤ s.lanes
 
 /-! ## The ladder -/
 
@@ -204,7 +204,7 @@ def newCost (s : WhirSizes) : Sizes :=
     s.rounds • pickCost s.rows s.rate s.stack
 
 theorem new_costs (stack rate lanes : OneHot) (configs : List (List Config)) {n : Nat} {s : WhirSizes}
-    (hlanes : lanes.entries.length ≤ n) (hvalue : lanes.value ≤ n)
+    (hlanes : lanes.entries.length ≤ n) (hvalue : lanes.high ≤ n)
     (hs : ladderSizes stack.low rate.low n configs = some s) :
     costs (Ladder.new stack rate lanes configs) (newCost s)
       fun ladder ↦ LadderFits ladder s ∧ ladder.configs = configs := by
@@ -453,15 +453,28 @@ theorem take_succ_sum (levels : List LevelSizes) (f : LevelSizes → Nat) {i : N
 /-- The sizes of the sums of the residual and of the query values and coordinates at the end of a level. -/
 def foldTailCost (s : WhirSizes) : Sizes := 2 ^ s.rounds • ⟨1, 0, 0⟩ + s.slots • (⟨4, 0, 0⟩ + s.rounds • ⟨4, 0, 0⟩)
 
-/-- The sizes of `FoldState.level` with the list lengths `s` and `l`, and `opening` the sizes of the Merkle opening.
--/
+/-- One suffix sum per entry and at most one multiplication per equality coefficient. -/
+def levelWeightsCost (m n : Nat) : Sizes := m • (⟨1, 0, 0⟩ : Sizes) + n • (⟨3, 0, 0⟩ : Sizes)
+
+theorem levelWeights_costs (i : Nat) (o : OneHot) (eq : List Val) {m n : Nat}
+    (hm : o.entries.length ≤ m) (hn : eq.length ≤ n) :
+    costs (Universal.Whir.levelWeights i o eq) (levelWeightsCost m n) fun ys ↦ ys.length ≤ n := by
+  unfold Universal.Whir.levelWeights
+  split
+  · exact Counted.mono (costs_bind (costs_le (oneHot_mask_costs o) (Sizes.smul_le_smul_right _ hm)) fun mask ↦
+      Counted.mono (costs_mapM (n := ⟨3, 0, 0⟩) (Q := fun _ ↦ True) (eq.zip mask)
+        fun x _ ↦ mul_costs x.1 x.2) (Sizes.smul_le_smul_right _ (show (eq.zip mask).length ≤ n by simp; omega))
+        fun ys h ↦ show ys.length ≤ n by rw [h.1, List.length_zip]; omega) (Sizes.le_refl _) fun _ h ↦ h
+  · exact costs_le (Counted.pure hn) (by unfold levelWeightsCost; sizes_le)
+
+/-- Cost of a WHIR level, including the shared weights and its opening. -/
 def foldLevelCost (s : WhirSizes) (l : LevelSizes) (opening : Sizes) : Sizes :=
   l.count • (roundCost 3 + ⟨89, 0, 0⟩) +
     (l.blocks • ⟨4 * 4 + 79 + 4 * 5, 4, 0⟩ + ⟨603 + 5 + 79 + 4 * l.blocks * 5 + 5, 3, 0⟩ +
     (⟨8, 2, 0⟩ + l.ood • ⟨89, 1, 0⟩ + ⟨4 + 603 + 5 + 79 + 12 + l.ood * 5 + 10, 4, 0⟩ +
-    (queriesCost l + (⟨10, 0, 0⟩ + (2 ^ l.count • ⟨4, 0, 0⟩ + (⟨89, 1, 0⟩ + (opening + ⟨79 + l.queries * 5, 0, 0⟩ +
+    (queriesCost l + (⟨10, 0, 0⟩ + (2 ^ l.count • ⟨4, 0, 0⟩ + (⟨89, 1, 0⟩ + (levelWeightsCost (max s.lanes 1) (2 ^ l.count) + (opening + ⟨79 + l.queries * 5, 0, 0⟩ +
     (l.queries • (s.logN • ⟨7, 0, 0⟩) + (⟨l.queries * 10 + 8, 0, 0⟩ +
-    foldTailCost s)))))))))
+    foldTailCost s))))))))))
 
 /-- The fold state after `i` levels bounds its residual, its query values and coordinates, and the glued levels with
 at most the query slots and the OOD samples of the first `i` levels. -/
@@ -478,7 +491,7 @@ theorem foldLevel_costs (merkle : Openings) (opening : Universal.Opening) (s : W
       s.levels[i]? = some l → inv i pool → tree.number = i →
       positions.length ≤ l.queries → tree.height.entries.length = l.heights → tree.height.low = l.low →
       rowWords.entries.length ≤ max s.lanes 1 →
-      rowWords.value ≤ max s.lanes (3 * 2 ^ l.count) →
+      rowWords.high ≤ max s.lanes (3 * 2 ^ l.count) →
       (∀ row, Costs (fold row) (2 ^ l.count • ⟨4, 0, 0⟩)) →
       costs (merkle.open pool tree positions rowWords fold) (openCost l) fun r ↦ inv (i + 1) r.2)
     (state : FoldState) (pool : merkle.Pool) (i : Nat) (l : LevelSizes) (hl : s.levels[i]? = some l)
@@ -539,16 +552,17 @@ theorem foldLevel_costs (merkle : Openings) (opening : Universal.Opening) (s : W
   split
   all_goals first
   | refine Counted.bind (Counted.mono (k := ⟨10, 0, 0⟩) (P := fun rowWords : OneHot ↦
-      rowWords.entries.length ≤ max s.lanes 1 ∧ rowWords.value ≤ max s.lanes (2 ^ count))
+      rowWords.entries.length ≤ max s.lanes 1 ∧ rowWords.high ≤ max s.lanes (2 ^ count))
       (Counted.pure ⟨by omega, by omega⟩) (by sizes_le) fun _ h ↦ h) fun rowWords hrow ↦ ?_
   | refine Counted.bind (Counted.mono (k := ⟨10, 0, 0⟩) (Q := fun rowWords : OneHot ↦
-      rowWords.entries.length ≤ max s.lanes 1 ∧ rowWords.value ≤ max s.lanes (3 * 2 ^ count))
+      rowWords.entries.length ≤ max s.lanes 1 ∧ rowWords.high ≤ max s.lanes (3 * 2 ^ count))
       (lift_costs (oneHot_value _ _ _)) (by simp only [Nat.sub_self, Nat.zero_add, hlog]; sizes_le)
-      fun _ h ↦ ⟨by omega, by omega⟩) fun rowWords hrow ↦ ?_
+      fun _ h ↦ ⟨by omega, by unfold OneHot.high; omega⟩) fun rowWords hrow ↦ ?_
   all_goals refine Counted.bind (lift_costs (eqKernel_costs _ hdrop)) fun eq heq ↦ ?_
   all_goals have heq' : eq.length ≤ 2 ^ l.count := heq ▸ Nat.pow_le_pow_right (by omega) hdrop
   all_goals (refine Counted.bind (P := fun _ ↦ True) (costs_le (k := ⟨89, 1, 0⟩)
     (switched_costs sample_costs trivial fun _ ↦ muxVal_costs _ _ _) (by sizes_le)) fun lambda _ ↦ ?_)
+  all_goals refine Counted.bind (lift_costs (levelWeights_costs i rowWords eq hrow.1 heq')) fun factors hlen ↦ ?_
   all_goals (refine Counted.bind (Counted.mono (k := openCost l + ⟨79 + l.queries * 5, 0, 0⟩)
     (switched_keeps (Q := fun r ↦ inv (i + 1) r.2) (k := (positions.map fun _ ↦ Val.constant 0).length • ⟨5, 0, 0⟩)
       (hopen i l pool _ positions rowWords _ hl hpool rfl hpos
@@ -557,9 +571,9 @@ theorem foldLevel_costs (merkle : Openings) (opening : Universal.Opening) (s : W
   all_goals first
     | (intro row; try dsimp only
        first
-       | exact costs_le (costs_bind (costs_pure _) fun lanes ↦ dot_costs eq lanes heq') (by sizes_le)
+       | exact costs_le (costs_bind (costs_pure _) fun lanes ↦ dot_costs factors lanes hlen) (by sizes_le)
        | exact costs_le (costs_bind (costs_mapM_le (n := 0) _ (Nat.le_refl _) fun g _ ↦ by
-          split <;> first | exact costs_pure _ | exact failure_costs (n := 0)) fun lanes ↦ dot_costs eq lanes heq')
+          split <;> first | exact costs_pure _ | exact failure_costs (n := 0)) fun lanes ↦ dot_costs factors lanes hlen)
           (by sizes_le))
     | (dsimp only [Mux.mux]
        exact costs_le (costs_bind (muxList_costs (fun _ _ ↦ muxVal_costs _ _ _) _) fun _ ↦
@@ -741,7 +755,7 @@ theorem verifyWhir_costs (merkle : Openings) (opening : Universal.Opening) (s : 
       s.levels[i]? = some l → inv i pool → tree.number = i →
       positions.length ≤ l.queries → tree.height.entries.length = l.heights → tree.height.low = l.low →
       rowWords.entries.length ≤ max s.lanes 1 →
-      rowWords.value ≤ max s.lanes (3 * 2 ^ l.count) →
+      rowWords.high ≤ max s.lanes (3 * 2 ^ l.count) →
       (∀ row, Costs (fold row) (2 ^ l.count • ⟨4, 0, 0⟩)) →
       costs (merkle.open pool tree positions rowWords fold) (openCost l) fun r ↦ inv (i + 1) r.2)
     (closeCost : Sizes)

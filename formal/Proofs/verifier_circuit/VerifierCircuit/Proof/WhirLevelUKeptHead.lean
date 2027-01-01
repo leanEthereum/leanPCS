@@ -95,7 +95,7 @@ theorem levelRuns_head {w : Word → UInt64} (base : BaseWords w) {c : Config} {
     (opens : BackRunU w v v roots [] back (VerifierProgram.queryOpenings k xs) (xs.map leaf))
     (hvl : values.length = positions.length)
     (hvals : values.map (eval w) = (xs ++ extra).map fun q =>
-      foldRow (if k = 0 then (leaf q).reverse.map ofK else extRow (leaf q)) (pt.map (eval w)))
+      foldRow (lanesOf k l.fold (leaf q)) (pt.map (eval w)))
     (claim : eval w st'.claim = eval w claim₁)
     (glued₀ : lambda = .constant 0 → st'.glued = st.glued)
     (glued : lambda ≠ .constant 0 → ∃ g, st'.glued = st.glued ++ [g] ∧ g.lam = lambda)
@@ -169,7 +169,7 @@ theorem levelRuns_head {w : Word → UInt64} (base : BaseWords w) {c : Config} {
   obtain ⟨v, cs, hv, hcs, hvv, hcsv⟩ := hsum j _ _ (List.getElem?_eq_getElem hjs) (List.getElem?_eq_getElem hjc)
     values[j] normalized[j] (by rw [ite_eq_left hjv]; exact List.getElem?_eq_getElem hjv)
     (by rw [ite_eq_left hjv]; exact List.getElem?_eq_getElem hjn)
-  have hy : eval w values[j] = foldRow (if k = 0 then (leaf q).reverse.map ofK else extRow (leaf q))
+  have hy : eval w values[j] = foldRow (lanesOf k l.fold (leaf q))
       (pt.map (eval w)) := by
     have := congrArg (·[j]?) hvals
     simp only [List.getElem?_map, List.getElem?_eq_getElem hjv, List.getElem?_append_left hj, hq,
@@ -182,8 +182,8 @@ theorem levelRuns_head {w : Word → UInt64} (base : BaseWords w) {c : Config} {
     exact Option.some.inj this
   refine ⟨v, cs, hv, hcs, ?_, muTop, ?_⟩
   · show _ = foldRow _ (pt.map (eval w))
-    rw [hvv, hm.values _ (List.getElem_mem hjs), hlast, zero_add, one_mul, hy, ← hk]
-    simp only [Nat.add_eq_right]
+    rw [hvv, hm.values _ (List.getElem_mem hjs), hlast, zero_add, one_mul, hy, ← hk, Nat.add_sub_cancel]
+    simp [Config.folds, List.getElem!_eq_getElem?_getD, hl]
   have hmem := List.getElem_mem hjc
   obtain ⟨more, hmore⟩ := coords_prefix (n := normalized[j].length) (fun z hz => by
       obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hz

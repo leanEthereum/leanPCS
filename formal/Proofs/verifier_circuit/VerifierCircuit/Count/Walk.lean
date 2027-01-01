@@ -119,7 +119,6 @@ theorem finish_sizes (b : Builder) (hb : Balanced b) :
     simp only [Prod.mk.injEq] at eq
     simpa [← eq.1, ← eq.2] using hb t (Array.mem_toList_iff.mp ht)
 
-
 theorem recording_costs (code : List K) (l : LeanVM.Protocol.Verifier.Layout) (r : Universal.Range) (input : Vector
                                                                                                       UInt8 32)
     (proof : List UInt8) {walkSizes whirSizes : Sizes} {P : Universal.WalkResult → Prop}
@@ -237,7 +236,7 @@ theorem walk_costs (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (input : Di
   apply costs_bind nextDigest_costs
   rintro root
   apply Counted.bind (costs_le (readOod_costs _) (k := ⟨32 + 31 * 89, 31, 0⟩ + ⟨4, 1, 0⟩) (by sizes_le))
-   
+
   rintro ⟨oodWeight, oodValue⟩ hood
   replace hood : ∀ x, Costs (oodWeight x) ⟨155, 0, 0⟩ := fun x ↦ costs_le (hood x) (by sizes_le)
   apply Counted.bind (costs_le (verifyBusBalance_costs l counts placements rows input (width := 32) hp hblocks hmemory
@@ -262,11 +261,11 @@ theorem walk_costs (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (input : Di
   split
   rename_i height _
   apply Counted.bind (keccakClaims_costs _ _ (P := fun _ ↦ True) fun ws hws ↦ outputWeights_costs ws hws)
-   
+
   rintro ⟨⟨out, ov⟩, ins, iv⟩ _
   dsimp only
   apply Counted.bind (verifyKeccak_costs height l.tableLogHeights[LeanVM.Protocol.Verifier.opKeccak]! _ _ _ _ _)
-   
+
   rintro ⟨kpt, slices⟩ ⟨hhigh, hkpt, hslices⟩
   dsimp only at hhigh hkpt hslices ⊢
   apply Counted.bind (ringSwitch_costs kpt slices height (by omega) hslices)
@@ -275,7 +274,7 @@ theorem walk_costs (l : LeanVM.Protocol.Verifier.Layout) (r : Range) (input : Di
   rw [liftM_walk]
   apply Counted.bind (costs_mapM_le (n := ⟨1, 0, 0⟩) _ (k := 34)
     (by rw [hbytecode]; simp only [LeanVM.Protocol.Verifier.busBits]; omega) fun v _ ↦ exposeWalk_costs v)
-   
+
   rintro bytecodePoint _
   apply Counted.bind (exposeWalk_costs _)
   rintro bytecodeValue _
@@ -314,8 +313,8 @@ def LadderOk (ladder : Whir.Ladder) : Prop :=
 
 theorem openingCost_mono {q q' h h' m m' w w' : Nat} {fold : Sizes} (hq : q ≤ q') (hh : h ≤ h') (hm : m ≤ m')
     (hw : w ≤ w') : openingCost q h m w fold ≤ openingCost q' h' m' w' fold := by
-  obtain ⟨g₁, g₂, g₃⟩ := hashCost_mono hw
-  unfold openingCost
+  have div : w / 17 ≤ w' / 17 := Nat.div_le_div_right hw
+  unfold openingCost prefixCost planCost
   simp only [Sizes.le_def, Sizes.add_gates, Sizes.add_calls, Sizes.add_records, Sizes.smul_gates, Sizes.smul_calls,
     Sizes.smul_records]
   exact ⟨Nat.add_le_add (Nat.mul_le_mul hq (by omega)) (by omega),
@@ -352,7 +351,7 @@ theorem whir_costs (opening : Universal.Opening) (hladder : LadderOk opening.lad
   refine costs_le (verifyWhir_costs Merkle.openings opening s sized lows inv (by simp [inv, Merkle.openings])
     (fun n pool h ↦ Nat.le_trans h (sum_take_le_succ _ _ n)) openBound ?_ (closeBound s 7000) ?_ basis
     fun x hx ↦ hbasis x (by omega)) ?_
-  · intro i l pool tree positions rowWords fold hl hinv _ hpos hheights _ hleaf hrow hvalue hfold
+  · intro i l pool tree positions rowWords fold hl hinv _ hpos hheights _ hrow hvalue hfold
     refine Counted.mono (open_costs pool tree positions rowWords fold hfold) ?_ fun r hr ↦ ?_
     · refine openingCost_mono hpos (by omega) (by omega) ?_
       have : 64 ≤ max 64 (3 * 2 ^ l.count) := Nat.le_max_left _ _
@@ -403,7 +402,7 @@ theorem ladderOf_costs (l : LeanVM.Protocol.Verifier.Layout) : LadderCosts l ⟨
   · subst hne; exact new_empty _ _ _
   obtain ⟨hnodes, t, hsizes, hlows, hhigh', hcost, hlanes, hnew⟩ := ladder_bounds hs.2.1 hne hconfigs
   exact costs_le (Counted.mono (new_costs s.stack rate s.lanes configs (n := 64) hs.2.2.2.1
-    hs.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (by rw [hlow]; exact hsizes)) (Sizes.le_refl _) fun ladder ⟨hfits, hconf⟩ ↦
+    hs.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2 (by rw [hlow]; exact hsizes)) (Sizes.le_refl _) fun ladder ⟨hfits, hconf⟩ ↦
       ⟨t, hfits, hlows, hhigh', hlanes, hcost, hconf ▸ hnodes⟩) hnew
 
 /-- The sizes of the recording at the Keccak height `h`. They are the sizes of the front, of the walk and of the WHIR

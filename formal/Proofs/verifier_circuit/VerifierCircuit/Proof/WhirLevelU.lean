@@ -175,11 +175,10 @@ def BackRunU {β : Type} (w : Word → UInt64) (t u : Transcript) (roots added :
       stockRun p (stockState w t (frontBytes w (activeWords w units t.front.size cells) ++ rest ++ back) roots log) =
         some (b, stockState w u rest (roots ++ added) log')
 
-/-- The stock reader accepts `back` as the opening of the tree `t` with leaves of `width` words, of which it reads the
-last `row`, and returns the leaves of `t`. -/
-def OpensAt (t : HashPool.Tree) (width row : Nat) (back : Bytes) : Prop :=
-  ∀ rest, ∃ openings : List Compile.Opening,
-    Id.run (openWith (m := Id) keccakF1600 t.root t.height width t.positions (rest ++ back)) =
+/-- The stock reader accepts `back` as the opening of the tree `t` with leaves of `row` words, and returns the leaves of `t`. -/
+def OpensAt (t : HashPool.Tree) (row : Nat) (back : Bytes) : Prop :=
+  ∀ rest, ∃ openings : List LeanVM.Protocol.Compile.Opening,
+    Id.run (openWith (m := Id) keccakF1600 t.root t.height row t.positions (rest ++ back)) =
       some (openings, rest) ∧ openings.map (·.leaf) = t.positions.map t.leafAt
 
 /-- No free claim of `part` sits at the place of an opened leaf of `t`. -/
@@ -201,10 +200,10 @@ structure AddsAll (w : Word → UInt64) (before after : Universal.Merkle.Pool) (
 the opening keeps the units of the transcript. -/
 structure OpenKept : Prop where
   kept : ∀ {s : Builder}, Allocated s → ∀ (t : Transcript) (pool : Universal.Merkle.Pool)
-    (tree : Universal.Merkle.Tree) (queries : List Val) (rowWords : OneHot) (leafWords : Nat)
+    (tree : Universal.Merkle.Tree) (queries : List Val) (rowWords : OneHot)
     (fold : List Word → Build Val) (F : (Word → UInt64) → List UInt64 → E),
     ListBound queries s → Bounded tree.root s → ValBound tree.active s → OneHotBound tree.height s →
-    OneHotBound rowWords s → rowWords.value ≤ leafWords →
+    OneHotBound rowWords s →
     (∀ ws q, Allocated q → s.values.size ≤ q.values.size → (∀ i ∈ ws, i < q.values.size) →
       Checked q (fold ws) ValBound (fun w v => eval w v = F w (ws.map w))) →
     Kept s t (Universal.Merkle.open pool tree queries rowWords fold)
@@ -212,11 +211,10 @@ structure OpenKept : Prop where
         ListBound r.1 b ∧ r.1.length = queries.length)
       (fun w r => ∀ (active : Bool) (height row : Nat), eval w tree.active = (if active then 1 else 0) →
         OneHotReads w tree.height height → OneHotReads w rowWords row →
-        LeafClaims.Opens w pool r.2 r.1 active height row leafWords (fun l => F w (l.map K.lane)))
+        LeafClaims.Opens w pool r.2 r.1 active height row rowWords.high (fun l => F w (l.map K.lane)))
   units : ∀ (pool : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree) (queries : List Val) (rowWords : OneHot)
     (fold : List Word → Build Val),
     KeepsUnits (Universal.Merkle.open pool tree queries rowWords fold)
-
 /-- The levels and the last part of `verifyWhir` on the pool, before the close of the pool. -/
 def levelsAndLast (opening : Universal.Opening) : Walk (FoldState × Universal.Merkle.Pool) := do
   let start := (FoldState.new opening, Universal.Merkle.openings.default)
@@ -227,7 +225,7 @@ def levelsAndLast (opening : Universal.Opening) : Walk (FoldState × Universal.M
 
 /-- The facts of an active opening `o` at `w` that the serializer of the pool and the balance of the pool read: the
 activity bit reads one, the one-hots read the height and the row, the tree number and the height fit the level words,
-each position has a first entry, and the words of each leaf before the last `row` of `width` are zero. -/
+each position has a first entry, and the first `row` words fit the allocated leaf and the fold. -/
 structure OpeningFits (w : Word → UInt64) (o : Universal.Merkle.OpeningCells) (height width row : Nat) : Prop where
   active : eval w o.tree.active = 1
   heightAt : oneHotAt w o.tree.height = some height
@@ -235,8 +233,13 @@ structure OpeningFits (w : Word → UInt64) (o : Universal.Merkle.OpeningCells) 
   number : o.tree.number < 2 ^ 31
   deep : height ≤ 64
   firsts : ∀ q ∈ positionsAt w o, ∃ x ∈ o.entries, (w x.1).toNat = q ∧ eval w x.2.2 = 0
-  shape : ∀ q ∈ positionsAt w o, ∃ words : List K, words.length = row ∧
-    firstLeaf w o q = List.replicate (width - row) 0 ++ words
+  fits : row ≤ o.rowWords.high ∧ o.rowWords.high ≤ width
+  shape : ∀ q ∈ positionsAt w o, (firstLeaf w o q).length = o.rowWords.high
+
+theorem OpeningFits.committed {w : Word → UInt64} {o : Universal.Merkle.OpeningCells}
+    {height width row : Nat} (h : OpeningFits w o height width row) (q : Nat) (hq : q ∈ positionsAt w o) :
+    ((openingTree w o height).leafAt q).length = row := by
+  simp only [openingTree, h.rowAt, Option.getD_some, List.length_take, h.shape q hq, Nat.min_eq_left h.fits.1]
 
 /-- The opening `o` of level `i` and the part `part` of the value model that it adds to the pool at `w`, at the class
 `c` with level-0 rows of `lanes` words. Where `c` has the level, the tree number is `i` and `part` has the tree of `o`
@@ -268,9 +271,9 @@ def LevelsAndLastKept : Prop :=
           (∀ i o part, r.1.2.openings[i]? = some o → parts[i]? = some part → LevelOpening w c lanes i o part) ∧
           ∀ backs : List Bytes, backs.length ≤ c.folds.length → (∀ i part tree, parts[i]? = some part →
               part.trees = [tree] →
-              OpensAt tree (classLeaf c i) (classRow c lanes i) (backs.getD i []) ∧ FreeOff part tree) →
+              OpensAt tree (classRow c lanes i) (backs.getD i []) ∧ FreeOff part tree) →
             ∀ G, WeightReadsAtU w opening.ladder.stack.high c.logN opening.basis G → ∃ added,
-              BackRunU w t r.2 [(opening.root.map w, classHeight c 0, classLeaf c 0, lanes)] added
+              BackRunU w t r.2 [(opening.root.map w, classHeight c 0, lanes)] added
                 (backs.reverse.flatten) (whirLevels c.logN c.folds[0]! G 0 c.levels ⟨eval w opening.target, [], []⟩) ())
 
 end VerifierCircuit.Proof

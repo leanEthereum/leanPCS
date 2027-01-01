@@ -52,7 +52,7 @@ private theorem levels_forwardU (queries : QueriesForward) (merkle : OpenForward
       StockAt c lanes G k st s q q' →
       ∃ r u b back, (((List.range' k n).foldlM (m := Walk)
           (fun ((state, pool) : FoldState × Universal.Merkle.Pool) level =>
-            state.level Universal.Merkle.openings pool opening.ladder level) (st, pool)).run t).run s =
+            FoldState.level state Universal.Merkle.openings pool opening.ladder level) (st, pool)).run t).run s =
           some ((r, u), b) ∧
         Clear u.sponge ∧ PrefixU s t b u back ∧ b.constants[(0 : UInt64)]? = some 0 ∧
         FoldShapeBound top.logN opening.ladder.rounds.length (ladderSlots opening.ladder) r.1 b ∧

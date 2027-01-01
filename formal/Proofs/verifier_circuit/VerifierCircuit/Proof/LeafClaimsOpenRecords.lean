@@ -18,7 +18,7 @@ namespace VerifierCircuit.Proof.LeafClaims
 open LeanVM.Parameters Spec.VerifierCircuit
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
-
+open Spec.VerifierCircuit.Universal.Merkle (Plan prepare hashSelected hashPrefix leaf opening entries readPaths «open»)
 /-- The universal opening records for any hints. It keeps the sponge and the constant zero, appends one opening to the
 pool after the nodes that its entries read, and returns a value with offset zero for each query slot. -/
 theorem open_records {s : Builder} {t : Transcript} (hs : Allocated s) (zero : s.constants[(0 : UInt64)]? = some 0)
@@ -31,34 +31,34 @@ theorem open_records {s : Builder} {t : Transcript} (hs : Allocated s) (zero : s
     (hfold : ∀ ws q, Allocated q → s.values.size ≤ q.values.size → q.constants[(0 : UInt64)]? = some 0 →
       (∀ i ∈ ws, i < q.values.size) → ws.length = rowWords.high →
       Records q (fold ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0)) :
-    ∃ r u b, ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s = some ((r, u), b) ∧
+    ∃ r u b, ((«open» pool tree queries rowWords fold).run t).run s = some ((r, u), b) ∧
       Allocated b ∧ s.values.size ≤ b.values.size ∧ u.sponge = t.sponge ∧
       b.constants[(0 : UInt64)]? = some 0 ∧
       Appended { pool with nodes := r.2.nodes } r.2 tree rowWords queries queries.length b ∧
       ListBound r.1 b ∧ ZeroOffsets r.1 ∧ r.1.length = queries.length := by
   obtain ⟨⟨es, read⟩, u, entries⟩ := entries_runs pool tree queries rowWords.value t s hnumber hvalue
-  obtain ⟨-, -, ⟨sponge, -, len, leaves, nodes⟩, -⟩ :=
+  obtain ⟨-, -, ⟨sponge, -, len, _, nodes⟩, -⟩ :=
     (entries_kept hs t pool tree queries rowWords.value).check entries
-  dsimp only at len leaves nodes
-  let fold' : List Word → Build Val := fun ws => if ws.length = leafWords then fold ws else pure (.constant 0)
-  have same : Universal.Merkle.opening read tree queries es rowWords fold' =
-      Universal.Merkle.opening read tree queries es rowWords fold :=
-    opening_fold_congr leaves fun ws h => by simp [fold', h]
+  dsimp only at len nodes
+  let fold' : List Word → Build Val := fun ws => if ws.length = rowWords.high then fold ws else pure (.constant 0)
+  have same : opening read tree queries es rowWords fold' =
+      opening read tree queries es rowWords fold :=
+    opening_fold_congr fun ws h => by simp [fold', h]
   have records := opening_records hs zero read tree queries es rowWords fold' hq hroot hactive hheight hrow
-    kactive kheight len hne hnumber ⟨List.length_pos_iff.mpr hdepth, hhigh⟩ ⟨hwords, hleaf⟩
+    kactive kheight len hne hnumber ⟨List.length_pos_iff.mpr hdepth, hhigh⟩ hwords
     fun ws q hq' sq zq hws => by
       simp only [fold']
       split
       · exact hfold ws q hq' sq zq hws (by assumption)
       · exact Records.pure hq' ⟨constant_bound 0 q, zq⟩
   rw [same] at records
-  obtain ⟨r, b, opening, hb, sb, app, hr, hl, zb⟩ := records
-  have run : ((Universal.Merkle.open pool tree queries rowWords fold).run t).run s = some ((r, u), b) := by
-    unfold Universal.Merkle.open
+  obtain ⟨r, b, opened, hb, sb, app, hr, hl, zb⟩ := records
+  have run : ((«open» pool tree queries rowWords fold).run t).run s = some ((r, u), b) := by
+    unfold «open»
     rw [StateT.run_bind, StateT.run_bind, entries]
-    change (((liftM (Universal.Merkle.opening read tree queries es rowWords fold) : Walk _).run u).run s) = _
-    change ((Universal.Merkle.opening read tree queries es rowWords fold).run s).bind _ = _
-    rw [opening]
+    change (((liftM (opening read tree queries es rowWords fold) : Walk _).run u).run s) = _
+    change ((opening read tree queries es rowWords fold).run s).bind _ = _
+    rw [opened]
     rfl
   refine ⟨r, u, b, run, hb, sb, sponge, zb, ?_, hr, (open_offsets pool tree queries rowWords fold).run run,
     hl⟩

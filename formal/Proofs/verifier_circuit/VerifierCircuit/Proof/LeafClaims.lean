@@ -57,8 +57,8 @@ def EntryValue.ofCells (w : Word → UInt64) (c : Word × List Word × Val) : En
 
 /-- The claim that an entry gives at the leaf level word `level`. An entry that repeats gives its claim at the level
 word zero. -/
-def EntryValue.claim (level : K) (x : EntryValue) : Claim K K :=
-  ⟨if x.repeat then 0 else level, K.ofBits x.index, keccak256 (x.leaf.flatMap K.toBytes)⟩
+def EntryValue.claim (row : ℕ) (level : K) (x : EntryValue) : Claim K K :=
+  ⟨if x.repeat then 0 else level, K.ofBits x.index, keccak256 ((x.leaf.take row).flatMap K.toBytes)⟩
 
 /-- The index of each entry with the value that it carries. This value is the fold of its leaf, or the value of the
 entry before it where it repeats. `before` is the value before the first entry. -/
@@ -73,7 +73,7 @@ def carried (fold : List K → E) : E → List EntryValue → List (ℕ × E)
 the opening pushes, in their order. The first entry does not repeat, and an entry that repeats has the index of the
 entry before it. The opening appends the claim of each entry at the leaf level word to the given claims of the pool,
 and the claim of the root to the taken claims, both at the level word zero where the opening is not active. Each leaf
-has `leafWords` words, zero before the last `row`. The indices with the carried values are the values of the query
+has `rowWords.high` raw words and authenticates the first `row`. The indices with the carried values are the values of the query
 slots with the values that the opening returns, up to the order of the slots. The tree number and the height are
 inside the bounds of the level words. -/
 structure EntryReads (w : Word → UInt64) (before after : Universal.Merkle.Pool) (tree : Universal.Merkle.Tree)
@@ -84,10 +84,12 @@ structure EntryReads (w : Word → UInt64) (before after : Universal.Merkle.Pool
   first : ∀ x ∈ xs.head?, x.repeat = false
   repeats : xs.IsChain fun x y => y.repeat = true → y.index = x.index
   gives : after.gives.toList.map (valPair w) = before.gives.toList.map (valPair w) ++
-    xs.map fun x => recordOf (x.claim (if active then Encoding.field.level tree.number height else 0))
+    xs.map fun x => recordOf (x.claim row (if active then Encoding.field.level tree.number height else 0))
   takes : after.takes.toList.map (valPair w) = before.takes.toList.map (valPair w) ++
     [recordOf ⟨if active then Encoding.field.level tree.number 0 else 0, 0, tree.root.map w⟩]
-  shape : ∀ x ∈ xs, ∃ words : List K, words.length = row ∧ x.leaf = List.replicate (leafWords - row) 0 ++ words
+  lower : rowWords.low ≤ row
+  fits : row ≤ rowWords.high ∧ rowWords.high ≤ leafWords
+  shape : ∀ x ∈ xs, x.leaf.length = rowWords.high
   slots : ((carried fold 0 xs).map fun p => (eOfNat p.1, p.2)).Perm ((queries.map (eval w)).zip (values.map (eval w)))
   length : values.length = queries.length ∧ xs.length = queries.length
   number : tree.number < 2 ^ 31
@@ -107,7 +109,7 @@ structure Adds (w : Word → UInt64) (before after : Universal.Merkle.Pool) (par
 its row `row` words. `o` holds the cells of the opening, and a pool `part` of the value model holds its claims. Where
 the opening is active, `part` has its tree `openingTree w o height`, and the opening gives the fields of `TreeReads`
 that it owns. These are the readings of the one-hots, the bounds of the tree number and the height, an entry that does
-not repeat at each position, and the zero words before the row of each leaf. The reading of the activity bit is the
+not repeat at each position, and the raw width of each leaf. The reading of the activity bit is the
 caller's. The query values are the positions, and the opening returns the fold of the leaf at each
 position once no free claim of `part` sits at the place of an opened leaf. Where the opening is not active, `part`
 has no tree. -/
@@ -120,8 +122,8 @@ def Opens (w : Word → UInt64) (before after : Universal.Merkle.Pool) (values :
       o.tree.number < 2 ^ 31 ∧ height ≤ 64 ∧
       o.queries.map (eval w) = (positionsAt w o).map eOfNat ∧
       (∀ q ∈ positionsAt w o, ∃ x ∈ o.entries, (w x.1).toNat = q ∧ eval w x.2.2 = 0) ∧
-      (∀ q ∈ positionsAt w o, ∃ words : List K, words.length = row ∧
-        firstLeaf w o q = List.replicate (leafWords - row) 0 ++ words) ∧
+      (row ≤ o.rowWords.high ∧ o.rowWords.high ≤ leafWords) ∧
+      (∀ q ∈ positionsAt w o, (firstLeaf w o q).length = o.rowWords.high) ∧
       ((∀ c ∈ part.frees, ∀ q ∈ positionsAt w o,
           (c.level, c.index) ≠ (Encoding.field.level o.tree.number height, K.ofBits q)) →
         values.map (eval w) = (positionsAt w o).map fun q => fold (firstLeaf w o q)))

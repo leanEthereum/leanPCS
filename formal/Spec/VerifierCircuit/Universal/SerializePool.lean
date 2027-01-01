@@ -55,7 +55,7 @@ def PoolEncoding.treeTokens (e : PoolEncoding) (w : Array UInt64) (o : Merkle.Op
   let paths ← (positions.eraseDups.mergeSort (· ≤ ·)).mapM fun q => do
     let (_, words, _) ← entries.find? fun (index, _, sel) => index = q ∧ sel = 0
     let siblings ← (List.range height).mapM fun l => node l (sibling (q / 2 ^ l))
-    return (⟨q, (words.drop (words.length - row)).flatMap wordBytes, siblings⟩ : Path)
+    return (⟨q, (words.take row).flatMap wordBytes, siblings⟩ : Path)
   openingTokens paths
 
 def PoolEncoding.tokens (e : PoolEncoding) (w : Array UInt64) : Option (List Token) := do

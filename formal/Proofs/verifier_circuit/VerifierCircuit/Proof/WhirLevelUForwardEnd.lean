@@ -166,7 +166,7 @@ theorem last_forwardU {s : Builder} {t : Transcript} (clear : Clear t.sponge)
     omega
   -- Each query value reads as the residual at the coordinates of its slot.
   have slot : ∀ w, Agrees w s → ((last.queries.zip last.words).all fun x =>
-      decide (foldRow (if c.folds.length - 1 = 0 then x.2.reverse.map ofK else extRow x.2) last.alphas =
+      decide (foldRow (lanesOf (c.folds.length - 1) c.folds[c.folds.length - 1]! x.2) last.alphas =
         novelEval last.folded (subspaceAt (c.logN - c.folds.sum) (K.ofBits x.1)))) = true →
       ∀ x ∈ st.values.zip st.normalized, ∃ W : List K, x.2.map (eval w) = W.map ofK ∧
         novelEval (st.residual.map (eval w)) W = eval w x.1 := by
@@ -184,11 +184,8 @@ theorem last_forwardU {s : Builder} {t : Transcript} (clear : Clear t.sponge)
       obtain ⟨k, hk⟩ := hM.residual
       have hall := of_decide_eq_true (List.all_eq_true.mp ok (last.queries[j], last.words[j])
         (List.mem_iff_getElem?.mpr ⟨j, List.getElem?_zip_eq_some.mpr ⟨hq, hrow⟩⟩))
-      have hidx : (c.folds.length - 1 = 0) = (c.folds.length = 1) :=
-        propext (by have := List.length_pos_iff.mpr nonempty; omega)
       refine ⟨_, hcoords, ?_⟩
       rw [hk, novelEval_pad hn _ _ k extra hM.folded, hval, ← hall]
-      simp only [hidx]
     intro x hx
     obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hx
     obtain ⟨hv, hcs⟩ := List.getElem?_zip_eq_some.mp hj

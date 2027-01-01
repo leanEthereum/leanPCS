@@ -1,5 +1,7 @@
 module
 
+public import VerifierCircuit.Proof.WhirForward
+
 public import VerifierCircuit.Proof.WhirLevelUForwardTail
 public import VerifierCircuit.Proof.WhirQueriesUStage
 public import VerifierCircuit.Proof.WalkSwitchSumcheckForward
@@ -14,22 +16,12 @@ public import VerifierCircuit.Proof.FinishWhirUPorts
 
 namespace VerifierCircuit.Proof
 
+open Spec.VerifierCircuit.Universal.Whir (levelWeights)
+
 open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open Spec.VerifierCircuit.Universal.Whir (Config Ladder Level FoldState)
-
-/-- The fold of a row of a level at the equality table `eq`: the lanes of a level-0 row, or the triples of words of a
-later row. -/
-def rowFold (k : Nat) (eq : List Val) (row : List Word) : Build Val :=
-  if k = 0 then do
-    let lanes ← pure (List.map Val.ofWord row.reverse)
-    dot eq lanes
-  else do
-    let lanes ← List.mapM (fun g => match g with
-      | [a, b, c] => pure (Val.fromLimbs #v[a, b, c])
-      | _ => failure) (groupsOfThree row)
-    dot eq lanes
 
 /-- `FoldState.level` with its branches named. -/
 def levelWalk (state : FoldState) (pool : Universal.Merkle.Pool) (ladder : Ladder) (top : Config) (slot : Level)
@@ -43,18 +35,19 @@ def levelWalk (state : FoldState) (pool : Universal.Merkle.Pool) (ladder : Ladde
     ((state.root, List.replicate slot.ood.length (Val.constant 0)), Val.constant 0, last.2)
     (nextStep slot.next slot.ood)
   let positions ← Universal.Whir.queries next.2.2 slot
-  let leafWords := if k = 0 then 2 ^ count else 3 * 2 ^ count
+  let leafWords := 3 * 2 ^ count
   let eq ← liftM (Spec.VerifierCircuit.eqKernel (List.drop state.folds.length rounds.2))
   let lambda ← Transcript.switched slot.next (Val.constant 0) Transcript.sample
+  let factors ← liftM (levelWeights k (if k = 0 then ladder.lanes else ⟨leafWords, leafWords, [.constant 1]⟩) eq)
   let opened ← Universal.Whir.rows Universal.Merkle.openings pool ⟨k, state.root, slot.height, slot.active⟩ positions
-    (if k = 0 then ladder.lanes else ⟨leafWords, leafWords, [.constant 1]⟩) (rowFold k eq)
+    (if k = 0 then ladder.lanes else ⟨leafWords, leafWords, [.constant 1]⟩) (rowFold k factors)
   levelEnd state slot top.logN rounds.1 rounds.2 last.1 next.1.1 next.1.2 next.2.1 lambda positions opened.1
     opened.2
 
 theorem level_eq {state : FoldState} {pool : Universal.Merkle.Pool} {ladder : Ladder} {top : Config} {slot : Level}
     {k count : Nat} (htop : ladder.top = some top) (hslot : ladder.levels[k]? = some slot)
     (hcount : top.folds[k]? = some count) :
-    state.level Universal.Merkle.openings pool ladder k = levelWalk state pool ladder top slot k count := by
+    FoldState.level state Universal.Merkle.openings pool ladder k = levelWalk state pool ladder top slot k count := by
   unfold FoldState.level
   simp only [htop, hslot]
   rw [liftM_some, pure_bind, liftM_some, pure_bind, hcount, liftM_some, pure_bind, foldRounds_eq]
@@ -119,10 +112,13 @@ def levelHead (state : FoldState) (slot : Level) (count : Nat) : Walk LevelHead 
 theorem levelWalk_head (state : FoldState) (pool : Universal.Merkle.Pool) (ladder : Ladder) (top : Config)
     (slot : Level) (k count : Nat) :
     levelWalk state pool ladder top slot k count = levelHead state slot count >>= fun (h : LevelHead) =>
+      (liftM (levelWeights k (if k = 0 then ladder.lanes else
+          ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩)
+        h.eq) : Walk (List Val)) >>= fun factors =>
       Universal.Whir.rows Universal.Merkle.openings pool ⟨k, state.root, slot.height, slot.active⟩
         h.positions (if k = 0 then ladder.lanes else
-          ⟨if k = 0 then 2 ^ count else 3 * 2 ^ count, if k = 0 then 2 ^ count else 3 * 2 ^ count, [.constant 1]⟩)
-        (if k = 0 then 2 ^ count else 3 * 2 ^ count) (rowFold k h.eq) >>= fun opened =>
+          ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩)
+        (rowFold k factors) >>= fun opened =>
       levelEnd state slot top.logN h.rounds.1 h.rounds.2 h.last.1 h.next.1.1 h.next.1.2 h.next.2.1 h.lambda
         h.positions opened.1 opened.2 := by
   simp only [levelWalk, levelHead, bind_assoc, pure_bind]
@@ -212,11 +208,11 @@ theorem levelHead_step (queries : QueriesForward) {s : Builder} {t : Transcript}
     (counts : slot.height.entries.length = slot.counts.length)
     (room : c.queries[k]! ≤ slot.queries.length ∧ sampleCount (classHeight c k) c.queries[k]! ≤ slot.samples.length ∧
       c.queries[k]! ≤ slot.counts.getD (classHeight c k - slot.height.low) 0 ∧ classMu c k ≤ slot.ood.length)
-    (positive : 0 < c.queries[k]!) (deep : 0 < classHeight c k ∧ classHeight c k ≤ 64) (height width row : Nat) :
+    (positive : 0 < c.queries[k]!) (deep : 0 < classHeight c k ∧ classHeight c k ≤ 64) (height row : Nat) :
     ForwardU s t (levelHead state slot count)
       (do
         let r ← LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate count none)
-        let n ← stockNext height width row (classMu c k)
+        let n ← stockNext height row (classMu c k)
         let xs ← sampleQueriesFrom (classHeight c k) c.queries[k]! n.2.2
         let lam ← VerifierProgram.sampleChallenge
         Pure.pure (r, n, xs, lam))
@@ -229,11 +225,9 @@ theorem levelHead_step (queries : QueriesForward) {s : Builder} {t : Transcript}
   have act1 : eval (hints s) slot.active = 1 := by rw [at_s.active, ite_eq_left (by omega)]
   unfold levelHead
   have rounds := levelRounds_forward t clear count hclaim named hfolds hact act1
-  refine ForwardU.ofStockEq (p := (LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate count none) >>= fun y =>
-                                                                                                              Pure.pure
-                                                                                                                  y)
+  refine ForwardU.ofStockEq (p := (LeanVM.Protocol.Verifier.sumcheck x 3 (List.replicate count none) >>= fun y => Pure.pure y)
       >>= fun r => Pure.pure (List.replicate (4 * slot.blocks.length) (0 : E), (0 : E)) >>= fun _ =>
-      stockNext height width row (classMu c k) >>= fun n =>
+      stockNext height row (classMu c k) >>= fun n =>
       sampleQueriesFrom (classHeight c k) c.queries[k]! n.2.2 >>= fun xs => Pure.pure () >>= fun _ =>
       VerifierProgram.sampleChallenge >>= fun lam => Pure.pure (r, n, xs, lam)) ?_
     (by simp only [VerifierProgram.bind_assoc']; rfl)
@@ -267,7 +261,7 @@ theorem levelHead_step (queries : QueriesForward) {s : Builder} {t : Transcript}
       (nextReplay slot.ood.length) (s := b₂) (t := u₂)
       (keep := ((state.root, List.replicate slot.ood.length (Val.constant 0)), Val.constant 0, l.2))
       (y₀ := (((), List.replicate slot.ood.length (0 : E)), (0 : E), yl.2))
-      (p := stockNext height width row (classMu c k) >>= fun y =>
+      (p := stockNext height row (classMu c k) >>= fun y =>
         Pure.pure (((), y.1 ++ List.replicate (slot.ood.length - classMu c k) 0), y.2.1, y.2.2))
       (valBound_grow hnext s₂) ⟨⟨hroot.grow s₂, by simp, fun v hv => by
         obtain rfl := List.eq_of_mem_replicate hv
@@ -375,6 +369,15 @@ theorem rowFold_zero (k : Nat) (eq : List Val) (ws : List Word) : ZeroBuild (row
   split
   · exact PortActions.bind (PortActions.pure _) fun _ => dot_ports _ _
   · exact PortActions.bind (keepPorts_list _ fun g => by repeat port_step) fun _ => dot_ports _ _
+
+theorem rowFold_replay {q : Builder} (hq : Allocated q) (zq : q.constants[(0 : UInt64)]? = some 0)
+    (k H : Nat) {eq : List Val} (he : ListBound eq q)
+    (len : if k = 0 then eq.length = H else 3 * eq.length = H)
+    (ws : List Word) (hws : ∀ i ∈ ws, i < q.values.size) (hl : ws.length = H) :
+    Replay q (rowFold k eq ws) (fun v b => ValBound v b ∧ b.constants[(0 : UInt64)]? = some 0 ∧
+      ∀ w, Agrees w b → eval w v = LeanVM.Protocol.Verifier.dot (eq.map (eval w)) (rowLanes k (ws.map w))) := by
+  obtain ⟨x, b, run, hb, e, hx, hP⟩ := rowFold_named hq k eq he ws hws (by rw [hl]; exact len)
+  exact ⟨x, b, run, hb, e, hx, KeepsPorts.eq (inv := zeroCached) (rowFold_zero k eq ws) run zq, hP⟩
 
 end
 

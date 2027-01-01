@@ -66,7 +66,7 @@ theorem stockRun_roots {α : Type} (p : VerifierProgram α) {y : α} {q' : Verif
     intro q h
     simp only [stockRun, LeanVM.Protocol.Compile.run] at h
     split at h
-    · rename_i root height width row _
+    · rename_i root height width _
       generalize openWith (m := Id) keccakF1600 root height width ps q.proof = o at h
       dsimp only [bind, Id.run] at h
       split at h
@@ -161,7 +161,7 @@ theorem levelOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     (nonempty : xs ≠ []) {words : List (List K)}
     (stock : stockRun (VerifierProgram.queryOpenings k xs) q₁ = some (words, q')) :
     ∃ (r : FoldState × Universal.Merkle.Pool) (u : Transcript) (b : Builder) (node : Nat → Nat → Digest256)
-      (leafAt : Nat → List K), ((state.level Universal.Merkle.openings pool ladder k).run t).run s =
+      (leafAt : Nat → List K), ((FoldState.level state Universal.Merkle.openings pool ladder k).run t).run s =
         some ((r, u), b) ∧ Synchronized b u q' ∧ Clear u.sponge ∧ u.reads = true ∧
       PrefixU s t b u (prunedBytes node leafAt (classHeight c k) xs) ∧
       (∀ x ∈ xs, x < 2 ^ classHeight c k) ∧
@@ -179,20 +179,19 @@ theorem levelOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
     rw [classLeaf, countEq]
     by_cases k0 : k = 0 <;> simp [k0]
   have rowEq : classRow c lanes k = (if k = 0 then ladder.lanes else
-      (⟨if k = 0 then 2 ^ count else 3 * 2 ^ count, if k = 0 then 2 ^ count else 3 * 2 ^ count,
+      (⟨3 * 2 ^ count, 3 * 2 ^ count,
         [.constant 1]⟩ : OneHot)).value := by
     by_cases k0 : k = 0
     · simp [classRow, k0, lanesValue]
     · simp only [classRow, k0, ↓reduceIte, leafEq]
-  have hroot : q₁.roots[k]? = some (state.root.map (hints b₁), slot.height.value,
-      if k = 0 then 2 ^ count else 3 * 2 ^ count, (if k = 0 then ladder.lanes else
-      (⟨if k = 0 then 2 ^ count else 3 * 2 ^ count, if k = 0 then 2 ^ count else 3 * 2 ^ count,
-        [.constant 1]⟩ : OneHot)).value) := by
+  have hroot : q₁.roots[k]? = some (((state.root.map (hints b₁)), slot.height.value, (if k = 0 then ladder.lanes else
+      (⟨3 * 2 ^ count, 3 * 2 ^ count,
+        [.constant 1]⟩ : OneHot))).value) := by
     have e := (hm (hints b₁) agrees₁).root
     obtain ⟨tail, htail⟩ := roots
-    rw [← htail, List.getElem?_append_left (List.getElem?_eq_some_iff.mp e).1, e, heightValue, leafEq, rowEq]
+    rw [← htail, List.getElem?_append_left (List.getElem?_eq_some_iff.mp e).1, e, heightValue, rowEq]
   have hrw : OneHotBound (if k = 0 then ladder.lanes else
-      (⟨if k = 0 then 2 ^ count else 3 * 2 ^ count, if k = 0 then 2 ^ count else 3 * 2 ^ count,
+      (⟨3 * 2 ^ count, 3 * 2 ^ count,
         [.constant 1]⟩ : OneHot)) b₁ := by
     split
     · exact cells.2.2.1.grow s₁
@@ -200,9 +199,9 @@ theorem levelOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
       obtain rfl := List.mem_singleton.mp hx
       exact constant_bound _ _
   have rows : 0 < (if k = 0 then ladder.lanes else
-      (⟨if k = 0 then 2 ^ count else 3 * 2 ^ count, if k = 0 then 2 ^ count else 3 * 2 ^ count,
+      (⟨3 * 2 ^ count, 3 * 2 ^ count,
         [.constant 1]⟩ : OneHot)).high ∧ (if k = 0 then ladder.lanes else
-      (⟨if k = 0 then 2 ^ count else 3 * 2 ^ count, if k = 0 then 2 ^ count else 3 * 2 ^ count,
+      (⟨3 * 2 ^ count, 3 * 2 ^ count,
         [.constant 1]⟩ : OneHot)).high ≤ if k = 0 then 2 ^ count else 3 * 2 ^ count := by
     split
     · rename_i k0
@@ -211,9 +210,9 @@ theorem levelOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
       simpa [e] using lanesHigh
     · simp [OneHot.high]
   have row : OneHotReads (hints b₁) (if k = 0 then ladder.lanes else
-      (⟨if k = 0 then 2 ^ count else 3 * 2 ^ count, if k = 0 then 2 ^ count else 3 * 2 ^ count,
+      (⟨3 * 2 ^ count, 3 * 2 ^ count,
         [.constant 1]⟩ : OneHot)) (if k = 0 then ladder.lanes else
-      (⟨if k = 0 then 2 ^ count else 3 * 2 ^ count, if k = 0 then 2 ^ count else 3 * 2 ^ count,
+      (⟨3 * 2 ^ count, 3 * 2 ^ count,
         [.constant 1]⟩ : OneHot)).value := by
     split
     · rw [lanesValue]
@@ -222,7 +221,7 @@ theorem levelOpen_forward (merkle : OpenForward) {s : Builder} {t : Transcript} 
   obtain ⟨r, u, b, node, leafAt, run₂, sync₂, clear₂, reads₂, pre₂, opened, copies⟩ := levelTail_forward merkle
     sync₁ ((levelHead_clear state slot count).run run₁ clear) (pre₁.reads.trans reads)
     (KeepsPorts.eq (inv := zeroCached) (levelHead_zero state slot count t) run₁ zero) state pool slot k count
-    top.logN _ _ h stock hroot rfl head₁ (hb.grow s₁) (shape.slots slot hslotMem).2
+    top.logN _ ladder.lanes h stock hroot rfl head₁ (hb.grow s₁) (shape.slots slot hslotMem).2
     (fun hlam => by
       rw [head₁.folds.2, head₁.ood.2, hfolds, ← (List.getElem?_eq_some_iff.mp hcount).2]
       exact oodLength htop shape hslot (List.getElem?_eq_some_iff.mp hcount).1 fun h0 => hlam (head₁.lambda.2 h0))
@@ -264,7 +263,7 @@ theorem levelStep_forward (queries : QueriesForward) (merkle : OpenForward) {s :
     {l next : LeanVM.Parameters.Whir.Level} (hl : c.levels[k]? = some l)
     (stock : stockRun (stockStep c.logN k l next ss) q = some (ss', q')) :
     ∃ (r : FoldState × Universal.Merkle.Pool) (u : Transcript) (b : Builder) (node : Nat → Nat → Digest256)
-      (leafAt : Nat → List K) (xs : List Nat), ((state.level Universal.Merkle.openings pool ladder k).run t).run s =
+      (leafAt : Nat → List K) (xs : List Nat), ((FoldState.level state Universal.Merkle.openings pool ladder k).run t).run s =
         some ((r, u), b) ∧ Synchronized b u q' ∧ Clear u.sponge ∧ u.reads = true ∧
       PrefixU s t b u (prunedBytes node leafAt (classHeight c k) xs) ∧
       xs.length = c.queries[k]! ∧ (∀ x ∈ xs, x < 2 ^ classHeight c k) ∧
@@ -295,7 +294,7 @@ theorem levelStep_forward (queries : QueriesForward) (merkle : OpenForward) {s :
   obtain rfl : q₇ = q' := (Prod.mk.inj (Option.some.inj h₁)).2
   have headRun : stockRun (do
       let r ← LeanVM.Protocol.Verifier.sumcheck ss.claim 3 (List.replicate l.fold none)
-      let n ← stockNext (levelHeight (classMu c k) next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold) (classMu c k)
+      let n ← stockNext (levelHeight (classMu c k) next) (3 * 2 ^ next.fold) (classMu c k)
       let xs ← sampleQueriesFrom (classHeight c k) c.queries[k]! n.2.2
       let lam ← VerifierProgram.sampleChallenge
       Pure.pure (r, n, xs, lam)) q = some (((alphas, claim), (ood, value, first), xs, lam), q₆) := by
@@ -305,7 +304,7 @@ theorem levelStep_forward (queries : QueriesForward) (merkle : OpenForward) {s :
     (fun w hw => (hm w hw).claim.symm) hb.folds hb.root (cells.2.2.2.1 slot hslotMem)
     (fun w hw => (hL w hw).levels k slot hslot) hk (shape.heads slot hslotMem) (shape.counts slot hslotMem).symm
     ⟨room₁, room₂, room₃, room₄ hk⟩ (queriesEq ▸ positive) deep
-    (levelHeight (classMu c k) next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)).replay sync headRun
+    (levelHeight (classMu c k) next) (3 * 2 ^ next.fold)).replay sync headRun
   have xsLength := sampleQueriesFrom_length deep hxs
   obtain ⟨r, u, b, node, leafAt, run, sync', clear', reads', prefix', below, opened, -⟩ :=
     levelOpen_forward merkle clear reads zero htop shape cells hslot hL hlanes lanesValue lanesHigh heightValue inK hnot
