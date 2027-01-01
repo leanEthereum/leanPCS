@@ -3,6 +3,7 @@ module
 public import VerifierCircuit.Proof.StackUPlaceSteps
 public import VerifierCircuit.Proof.StackUGroupPlace
 import VerifierCircuit.Proof.BusOffsetsRange
+import VerifierCircuit.Proof.SizesUClass
 import Mathlib.Tactic.IntervalCases
 
 /-! # The placements of the universal circuit read as the stock placements of the class
@@ -71,12 +72,9 @@ theorem columnKappaSources_qkeccak (lb c : Nat)
 theorem columnKappaSources_at_qkeccak (lb : Nat) :
     (columnKappaSources lb)[LeanVM.Protocol.Verifier.qkeccak]? =
       some (some (2 + LeanVM.Protocol.Verifier.opKeccak, LeanVM.Protocol.Verifier.qkeccakSlotBits)) := by
-  have slot : LeanVM.Protocol.Verifier.keccakSlot LeanVM.Protocol.Verifier.qkeccak = none := by decide
-  have virtual : LeanVM.Protocol.Verifier.qkeccak ∉ LeanVM.Protocol.Verifier.keccakVirtualColumns := by decide
   unfold columnKappaSources
-  rw [List.getElem?_map, List.getElem?_zipIdx, List.getElem?_append_left (by simp [LeanVM.Protocol.Verifier.qkeccak])]
-  simp [LeanVM.Protocol.Verifier.qkeccak] at slot virtual ⊢
-  simp [slot, virtual]
+  rw [List.getElem?_map, List.getElem?_zipIdx, List.getElem?_append_left (by simp [qkeccak])]
+  rfl
 
 /-- The blocks that carry the sources of their columns leave q_keccak alone with its kappa source. -/
 theorem qkeccakAlone_of_sources {st : Stacking} {lb : Nat} (h : StackingSources st lb) : QkeccakAlone st := by
@@ -88,21 +86,24 @@ theorem qkeccakAlone_of_sources {st : Stacking} {lb : Nat} (h : StackingSources 
   exact columnKappaSources_qkeccak lb c hb
 
 /-- The placements that `Placements.new st L` records read as the stock placements of each class `l` whose stacking the
-blocks of `st` read. The heights `stack.high` and `depth.high` are between 1 and 31, so each exponent of `x` stays
-below `2^63` and two equal powers give equal exponents (`group_checked`). Each kappa's `oneHot.high` is at most the
+blocks of `st` read. The heights `stack.high` and `depth.high` are between 1 and 32, and the columns and each bus side
+have at most `2^8` blocks, so each exponent of `x` stays below `2^63` and two equal powers give equal exponents
+(`group_checked`). Each kappa's `oneHot.high` is at most the
 length `max stack.high depth.high` of the windows above, so a window covers the size of its kappa.
 `alone` keeps the group of q_keccak for its slots (`qkeccakAlone_of_sources`).
 The reading asks for `SlotsFollow l` and the bus block counts of `L` (`slotsFollow_of_built`, `busLengths_of_built`). -/
 theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L : Layout)
-    (bound : StackingBound st s) (stackTop : 1 ≤ st.stack.high ∧ st.stack.high ≤ 31)
-    (depthTop : 1 ≤ st.depth.high ∧ st.depth.high ≤ 31)
+    (bound : StackingBound st s) (stackTop : 1 ≤ st.stack.high ∧ st.stack.high ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (depthTop : 1 ≤ st.depth.high ∧ st.depth.high ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (few : st.columns.length ≤ 2 ^ 8 ∧ st.sides[0].length ≤ 2 ^ 8 ∧ st.sides[1].length ≤ 2 ^ 8)
     (kappaWithin : ∀ (source : Source) (kappa : Kappa), st.kappas[source]? = some kappa →
       kappa.oneHot.high ≤ max st.stack.high st.depth.high)
     (alone : QkeccakAlone st) :
     Checked s (Placements.new st L) PlacementsBound
       (fun w P => ∀ value (l : Layout), StackingBlocks w value st l → SlotsFollow l →
         L.push.length = l.push.length → L.count.length = l.count.length → PlacementsReads w value P l) := by
-  have kappaTop : ∀ (source : Source) (kappa : Kappa), st.kappas[source]? = some kappa → kappa.oneHot.high ≤ 31 :=
+  have kappaTop : ∀ (source : Source) (kappa : Kappa), st.kappas[source]? = some kappa →
+      kappa.oneHot.high ≤ LeanVM.Parameters.Whir.maxLogStack :=
     fun k x e => (kappaWithin k x e).trans (max_le stackTop.2 depthTop.2)
   unfold Placements.new
   simp only []
@@ -171,9 +172,13 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
       rw [List.partition_eq_filter_filter] at hsplit
       cases hsplit
       exact ⟨rfl, rfl⟩
-    have kappaTop0 : ∀ (source : Source) (kappa : Kappa), P0.kappas[source]? = some kappa → kappa.oneHot.high ≤ 31 :=
+    have kappaTop0 : ∀ (source : Source) (kappa : Kappa), P0.kappas[source]? = some kappa →
+        kappa.oneHot.high ≤ LeanVM.Parameters.Whir.maxLogStack :=
       kappaTop
-    refine Checked.seq (place_checked 0 (stacked.map Prod.snd) st.stack.high stackTop.1 stackTop.2 ht hP0
+    have stackedFew : (stacked.map Prod.snd).length ≤ 2 ^ 8 := by
+      rw [List.length_map, parts.2, ← hblocks]
+      exact (List.length_filter_le _ _).trans ((List.length_filterMap_le _ _).trans (by simpa using few.1))
+    refine Checked.seq (place_checked 0 (stacked.map Prod.snd) st.stack.high stackTop.1 stackTop.2 stackedFew ht hP0
       (fun b hb => by
         obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hb
         rw [parts.2] at hx
@@ -254,13 +259,13 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
         (fun k x e => kappaTop k x (by rw [P2frame.1] at e; exact e)))
       fun r4 t4 ht4 st4 ⟨hb4, frame4, ⟨more4, groups4⟩, length4, others4⟩ => ?_
     refine Checked.guardRun fun pushLe => ?_
-    refine Checked.seq (place_checked 1 st.sides[0] st.depth.high depthTop.1 depthTop.2 ht4 hb4
+    refine Checked.seq (place_checked 1 st.sides[0] st.depth.high depthTop.1 depthTop.2 few.2.1 ht4 hb4
       (fun b hb => valBound_grow (sideBound 0 b hb) (st1.trans st4))
       (fun k x e => kappaTop k x (by rw [frame4.1, P2frame.1] at e; exact e)))
       fun r5 t5 ht5 st5 ⟨hb5, frame5, columns5, extend5, length5, bound5, _⟩ => ?_
     refine Checked.runPure rfl ?_
     refine Checked.guardRun fun countLe => ?_
-    refine Checked.seq (place_checked 2 st.sides[1] st.depth.high depthTop.1 depthTop.2 ht5 hb5
+    refine Checked.seq (place_checked 2 st.sides[1] st.depth.high depthTop.1 depthTop.2 few.2.2 ht5 hb5
       (fun b hb => valBound_grow (sideBound 1 b hb) (st1.trans (st4.trans st5)))
       (fun k x e => kappaTop k x (by rw [frame5.1, frame4.1, P2frame.1] at e; exact e)))
       fun r7 t7 ht7 st7 ⟨hb7, frame7, columns7, extend7, length7, bound7, _⟩ => ?_
@@ -429,7 +434,7 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
             rw [at_] at ho
             cases ho
             exact .some reads
-      · obtain ⟨fwLen, tablesLen⟩ := busLayout_lengths [0, l.logMemory, l.logBytecode] l.push
+      · obtain ⟨fwLen, tablesLen⟩ := busLayout_lengths [0, 1, l.logMemory, l.logBytecode] l.push
         have pushReads := R5 value _ kr4 blocksRead.push blocksRead.small.2.1
         have k : st.sides[0].length - L.push.length = (stockSide l 0).framework.length := by
           have := blocksRead.push.length_eq
@@ -457,17 +462,12 @@ theorem placements_checked {s : Builder} (hs : Allocated s) (st : Stacking) (L :
         rw [frame7.2.2.2, frame5.2.2.2, frame4.2.2.2, P2frame.2.2.2] at e
         cases e
 
-private theorem keccakSlot_lt {c slot : Nat} (h : keccakSlot c = some slot) : slot < 2 ^ qkeccakSlotBits := by
-  unfold keccakSlot LeanVM.Protocol.Verifier.keccakSlotOf at h
-  have : LeanVM.Protocol.Verifier.qkeccakSlots + LeanVM.Protocol.Verifier.qkeccakSpare ≤ 2 ^ qkeccakSlotBits ∧
+/-- The slot of a column of `q_keccak` is below `2^qkeccakSlotBits`. -/
+theorem keccakSlot_lt {c slot : Nat} (h : keccakSlot c = some slot) : slot < 2 ^ qkeccakSlotBits := by
+  have : LeanVM.Protocol.Verifier.qkeccakSlots + LeanVM.Protocol.Verifier.qkeccakSpare = 2 ^ qkeccakSlotBits ∧
       25 ≤ 2 ^ qkeccakSlotBits := by decide
-  split at h
-  · split at h
-    · cases h; omega
-    · split at h
-      · cases h; omega
-      · contradiction
-  · contradiction
+  unfold keccakSlot LeanVM.Protocol.Verifier.keccakSlotOf at h
+  split_ifs at h <;> cases h <;> omega
 
 /-- The placements of a stock layout follow the slots of q_keccak. -/
 theorem slotsFollow_of_built {code : List LeanVM.Parameters.K} {m : Nat} {rows : List Nat} {l : Layout}
@@ -496,19 +496,6 @@ theorem slotsFollow_of_built {code : List LeanVM.Parameters.K} {m : Nat} {rows :
   cases hc; cases hq
   exact ⟨by simp, by simp [stackGroups], keccakSlot_lt hslot⟩
 
-private theorem busBlocks_lengths (heights rows : List Nat) (hh : heights.length =
-                                                              LeanVM.Protocol.Verifier.tables.length) (hr : rows.length
-                                                                                                        =
-                                                                                                            LeanVM.Protocol.Verifier.tables.length) : (LeanVM.Protocol.Verifier.busBlocks heights rows).1.length = (LeanVM.Protocol.Verifier.tables.map fun t => t.flushes.push.length).sum ∧ (LeanVM.Protocol.Verifier.busBlocks heights rows).2.2.length = (LeanVM.Protocol.Verifier.tables.map fun t => t.countColumns.length).sum := by
-  have z : (LeanVM.Protocol.Verifier.tables.zip (heights.zip rows)).map Prod.fst = LeanVM.Protocol.Verifier.tables :=
-    List.map_fst_zip (by simp; omega)
-  simp only [LeanVM.Protocol.Verifier.busBlocks, List.length_flatMap, List.length_map]
-  constructor
-  · conv => rhs; rw [← z]
-    simp [List.map_map, Function.comp_def]
-  · conv => rhs; rw [← z]
-    simp [List.map_map, Function.comp_def]
-
 /-- Two layouts of one program have as many push and count bus blocks. -/
 theorem busLengths_of_built {code code' : List LeanVM.Parameters.K} {m m' : Nat} {rows rows' : List Nat} {l l' : Layout}
     (built : buildLayout code m rows = some l) (built' : buildLayout code' m' rows' = some l') :
@@ -520,7 +507,7 @@ theorem busLengths_of_built {code code' : List LeanVM.Parameters.K} {m m' : Nat}
     intro code m rows l built
     obtain ⟨_, _, _, _, _, _, _, length, heights, _, _, _, blocks⟩ := buildLayout_parts built
     have floors : LeanVM.Protocol.Verifier.tableLogFloors.length = LeanVM.Protocol.Verifier.tables.length := by decide
-    obtain ⟨push, count⟩ := busBlocks_lengths l.tableLogHeights rows (by rw [heights]; simp [length, floors])
+    obtain ⟨push, -, count⟩ := busBlocks_length_sums l.tableLogHeights rows (by rw [heights]; simp [length, floors])
       length
     rw [← blocks] at push count
     exact ⟨push, count⟩

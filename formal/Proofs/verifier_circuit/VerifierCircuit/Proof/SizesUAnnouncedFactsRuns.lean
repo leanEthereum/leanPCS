@@ -67,8 +67,8 @@ theorem table_push_source (b : Nat) {t : Nat} (ht : t < tables.length) :
   rw [← len, Nat.add_comm]
   simp only [blockKappaSources, List.cons_append, List.nil_append, List.append_assoc, List.take_succ_cons,
     List.take_left]
-  exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-    (List.contains_iff_mem.mp (List.all_eq_true.mp all t (List.mem_range.mpr ht)))))
+  exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+    (List.contains_iff_mem.mp (List.all_eq_true.mp all t (List.mem_range.mpr ht))))))
 
 private theorem liftReturns {α : Type} (o : Option α) : BuildReturns (liftM o : Build α) (fun a => o = some a) :=
   ⟨fun run => liftM_run run⟩

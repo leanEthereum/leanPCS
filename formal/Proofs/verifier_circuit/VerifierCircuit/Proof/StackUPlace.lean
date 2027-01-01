@@ -184,11 +184,14 @@ def GroupsExtend (Q : Placements) (cube : Fin 3) (groups : Vector (List Group) 3
 
 /-- The extract reading of `Placements.place` at cube `cube`. The new placements keep all but the groups of the cube,
 to which groups are appended. A block whose kappa no other block has gets a fixed place or the place of a run of one
-block. A satisfying assignment reads each place as the stock placement of its block. -/
+block. A satisfying assignment reads each place as the stock placement of its block. At most `2^8` blocks keep each
+group at most 8 bits wide. -/
 def PlaceStep (cube : Fin 3) : Prop :=
-  ∀ (blocks : List Block) (top : Nat) {q : Builder} {Q : Placements}, 1 ≤ top → top ≤ 31 → Allocated q →
-    PlacementsBound Q q → (∀ b ∈ blocks, ValBound b.power q) →
-    (∀ (source : Source) (kappa : Kappa), Q.kappas[source]? = some kappa → kappa.oneHot.high ≤ 31) →
+  ∀ (blocks : List Block) (top : Nat) {q : Builder} {Q : Placements}, 1 ≤ top →
+    top ≤ LeanVM.Parameters.Whir.maxLogStack → blocks.length ≤ 2 ^ 8 → Allocated q → PlacementsBound Q q →
+    (∀ b ∈ blocks, ValBound b.power q) →
+    (∀ (source : Source) (kappa : Kappa), Q.kappas[source]? = some kappa →
+      kappa.oneHot.high ≤ LeanVM.Parameters.Whir.maxLogStack) →
     Checked q ((Placements.place cube blocks top).run Q)
       (fun r t => PlacementsBound r.2 t ∧ SameFrame Q r.2 ∧ r.2.columns = Q.columns ∧ GroupsExtend Q cube r.2.groups ∧
         r.1.length = blocks.length ∧ (∀ place ∈ r.1, PlaceBound place t) ∧
@@ -202,9 +205,10 @@ def PlaceStep (cube : Fin 3) : Prop :=
 /-- The extract reading of `Placements.group` for a run of one block in the stack: one group is appended, and the
 place of the block reads as its stock placement. -/
 def GroupOne : Prop :=
-  ∀ (qk : Block) (top : Nat) {q : Builder} {Q : Placements}, 1 ≤ top → top ≤ 31 → Allocated q →
-    PlacementsBound Q q → ValBound qk.power q →
-    (∀ (source : Source) (kappa : Kappa), Q.kappas[source]? = some kappa → kappa.oneHot.high ≤ 31) →
+  ∀ (qk : Block) (top : Nat) {q : Builder} {Q : Placements}, 1 ≤ top → top ≤ LeanVM.Parameters.Whir.maxLogStack →
+    Allocated q → PlacementsBound Q q → ValBound qk.power q →
+    (∀ (source : Source) (kappa : Kappa), Q.kappas[source]? = some kappa →
+      kappa.oneHot.high ≤ LeanVM.Parameters.Whir.maxLogStack) →
     Checked q ((Placements.group 0 [qk] top).run Q)
       (fun r t => PlacementsBound r.2 t ∧ SameFrame Q r.2 ∧ r.2.columns = Q.columns ∧
         (∃ group, r.2.groups = Q.groups.set 0 (Q.groups[0] ++ [group])) ∧
@@ -344,8 +348,10 @@ theorem placeSlots_checked {s : Builder} (hs : Allocated s) {P : Placements} (hP
     (hslots : ∀ x ∈ slots, ValBound x.2.power s) (nodup : (slots.map Prod.fst).Nodup)
     (shape : ∀ place, P.columns[LeanVM.Protocol.Verifier.qkeccak]? = some (some place) →
       (∃ bits kappa, place = .fixed bits kappa) ∨ ∃ g, place = .grouped g qk.kappa [] (.constant 0))
-    (single : GroupOne) (one : 1 ≤ top) (top31 : top ≤ 31) (hqk : ValBound qk.power s)
-    (small : ∀ (source : Source) (kappa : Kappa), P.kappas[source]? = some kappa → kappa.oneHot.high ≤ 31) :
+    (single : GroupOne) (one : 1 ≤ top) (topMax : top ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (hqk : ValBound qk.power s)
+    (small : ∀ (source : Source) (kappa : Kappa), P.kappas[source]? = some kappa →
+      kappa.oneHot.high ≤ LeanVM.Parameters.Whir.maxLogStack) :
     Checked s ((Placements.placeSlots slots qk LeanVM.Protocol.Verifier.qkeccakSlotBits top).run P)
       (fun r t => SlotsSet P slots r.2 t)
       (fun w r => ∀ value pq (stock : Nat → Placement), KappasRead w value P → BlockReads w value qk pq →
@@ -380,7 +386,7 @@ theorem placeSlots_checked {s : Builder} (hs : Allocated s) {P : Placements} (hP
     | fixed bits k =>
       simp only [pure_bind]
       rw [discard_bind, StateT.run_bind]
-      refine Checked.seq (single qk top one top31 hs hP hqk small)
+      refine Checked.seq (single qk top one topMax hs hP hqk small)
         fun r t ht st ⟨hb, frame, columns, ⟨group, hgroups⟩, _⟩ => ?_
       refine Checked.quietState (a := r.2) rfl ?_
       rw [StateT.run_bind]
@@ -401,7 +407,7 @@ theorem placeSlots_checked {s : Builder} (hs : Allocated s) {P : Placements} (hP
         simpa [columns] using reads value pq stock groupAt blocks
   · simp only [ite_true]
     rw [StateT.run_bind]
-    refine (constantSlots_checked hs hP slots top (by omega) hslots nodup).bind
+    refine (constantSlots_checked hs hP slots top (topMax.trans (by decide)) hslots nodup).bind
       (fun r t ht st h => Checked.pure ht h fun _ _ => rfl)
       fun w r r' base reads e value pq stock _ _ _ _ blocks => ?_
     cases e

@@ -185,7 +185,7 @@ private theorem rowCount_final {w : Word → UInt64} (base : Base w) {ids : List
   apply List.ext_getElem (by simp [padBits, len])
   intro j hj _
   simp only [List.length_map] at hj
-  simp [padBits, wordBit_eval base ok hj, prefix_bit base ok (by omega : H + 1 ≤ 64), show j < H + 1 by omega, bitE]
+  simp [padBits, wordBit_eval base ok hj, prefix_bit base ok (by omega : H + 1 ≤ 64), show j ≤ H by omega, bitE]
 
 /-- A satisfying assignment reads the count as a number `n` whose stock height is the height `h` that the one-hot
 reads, and the returned bits as the bits of `n` up to the largest height. -/

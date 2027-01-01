@@ -2,6 +2,7 @@ module
 
 public import VerifierCircuit.Proof.SizesUAnnouncedFacts
 import VerifierCircuit.Proof.SizesUStacking
+import VerifierCircuit.Proof.SizesUBlocksBus
 import Batteries.Control.Lemmas
 import Mathlib.Data.List.ReduceOption
 
@@ -9,8 +10,8 @@ import Mathlib.Data.List.ReduceOption
 
 Each run of `Stacking.new` has the structural facts of `StackingFacts` when the stack of the least one-hots fits
 `2^l.stackLog` and each kappa of the largest one-hots is at most `l.stackLog`, from each builder
-(`stacking_facts_run`). This is `stacking_facts` with no allocation premise. Each run of `Universal.readAnnounced` at
-the range of a capacity has these facts (`readAnnouncedU_stackingFacts`).
+(`stacking_facts_run`). Each run of `Universal.readAnnounced` at the range of a capacity has these facts
+(`readAnnouncedU_stackingFacts`).
 -/
 
 @[expose] public section
@@ -131,7 +132,7 @@ theorem stacking_facts_run {s t : Builder} {memory : OneHot} {heights : List One
   obtain ⟨rfl, rfl⟩ := run
   dsimp only at hOrder h1 h2 h3 hStack hDepth hBy hColumns ⊢
   have floor : LeanVM.Parameters.Whir.minLogStack = 16 := rfl
-  have top : LeanVM.Parameters.Whir.maxLogStack = 30 := rfl
+  have top : LeanVM.Parameters.Whir.maxLogStack = 32 := rfl
   -- The order, the three layouts and the stack and depth one-hots.
   have shape := order_new_shape hOrder
   obtain ⟨sizes1, found1, low1, high1⟩ := layOut_totals _ h1
@@ -167,20 +168,53 @@ theorem stacking_facts_run {s t : Builder} {memory : OneHot} {heights : List One
   have stackLowLog := (log2Ceil_le _ _).mpr (stackLow ▸ lowFits)
   have pushLowLog := (log2Ceil_le _ _).mpr ((pushLow ▸ pushSmall).le.trans lowFits)
   have pushLowOne := le_log2Ceil (pushLow ▸ pushLarge)
-  refine ⟨?_, ?_, fun source kappa found => ?_, fun c b hc slot => ?_⟩
+  -- The columns of the stack and the blocks of each bus side.
+  have kept := columns_kept (fun x hx => by
+    obtain ⟨b, c⟩ := x
+    cases b with
+    | some b => rfl
+    | none =>
+      dsimp only at hx ⊢
+      rw [hx]
+      rfl) _ hColumns
+  obtain ⟨⟨blocks, rest⟩, hrun, e⟩ := Option.map_eq_some_iff.mp (liftM_run hBy)
+  cases e
+  have next := next_kappas_prefix _ _ _ _ hrun prefix1
+  refine ⟨?_, ?_, ?_, fun source kappa found => ?_, fun c b hc slot => ?_⟩
   · dsimp only
     constructor <;> omega
   · dsimp only
     constructor <;> omega
+  · have sources : (columnKappaSources l.logBytecode).length ≤ 2 ^ 8 := by
+      simp only [columnKappaSources, List.length_map, List.length_zipIdx, List.length_append, List.length_cons,
+        List.length_nil, List.length_flatMap, List.length_replicate]
+      decide +kernel
+    have sides : (blockKappaSources l.logBytecode).length ≤ 2 ^ 8 := by
+      simp only [blockKappaSources, List.length_append, List.length_cons, List.length_nil, List.length_flatMap,
+        List.length_replicate, busBlock_totals]
+      omega
+    have pushed := (layOut_prefix _ h2).length_le
+    have counted := (layOut_prefix _ h3).length_le
+    have columns := kept.length_eq
+    have byColumn := next.length_eq
+    simp only [List.length_map, List.splitAt_eq, List.length_take, List.length_drop, List.length_zipIdx]
+      at pushed counted columns byColumn
+    refine ⟨?_, show r2.1.length ≤ 2 ^ 8 by omega, show r3.1.length ≤ 2 ^ 8 by omega⟩
+    dsimp only
+    omega
   · -- Each kappa is at most the largest stack log.
     dsimp only at found ⊢
     rw [kappas] at found
     have member : source ∈ (columnKappaSources l.logBytecode).reduceOption ++ blockKappaSources l.logBytecode :=
       List.contains_iff_mem.mp (Std.TreeSet.mem_ofList.mp (order_new_keys hOrder found))
     have high := (bounds source kappa found).2
-    rcases (List.mem_append.mp member).elim .inr (blockSources_stacked _ source) with zero | stacked
+    rcases (List.mem_append.mp member).elim (fun h => .inr (.inr h)) (blockSources_stacked _ source) with
+      zero | one | stacked
     · subst zero
       simp only [kappaValue, ↓reduceIte, Nat.add_zero] at high
+      omega
+    · subst one
+      simp only [kappaValue, ↓reduceIte] at high
       omega
     have within := high.trans (highWithin source stacked)
     obtain ⟨o, mem, ho⟩ := forall₂_mem found1.flip stacked
@@ -192,22 +226,11 @@ theorem stacking_facts_run {s t : Builder} {memory : OneHot} {heights : List One
     have := le_log2Ceil fits
     omega
   · -- The block of each column outside the slots has the source of its column.
-    have kept := columns_kept (fun x hx => by
-      obtain ⟨b, c⟩ := x
-      cases b with
-      | some b => rfl
-      | none =>
-        dsimp only at hx ⊢
-        rw [hx]
-        rfl) _ hColumns
     dsimp only at hc
     obtain ⟨hcLength, hcAt⟩ := List.getElem?_eq_some_iff.mp hc
     have keptAt := kept.get (by rw [kept.length_eq]; exact hcLength) hcLength
     simp only [List.get_eq_getElem, List.getElem_zipIdx, Nat.zero_add] at keptAt
     have byAt := (keptAt slot).symm.trans hcAt
-    obtain ⟨⟨blocks, rest⟩, hrun, e⟩ := Option.map_eq_some_iff.mp (liftM_run hBy)
-    cases e
-    have next := next_kappas_prefix _ _ _ _ hrun prefix1
     have hb : c < blocks.length := by
       have := kept.length_eq
       simp only [List.length_zipIdx] at this

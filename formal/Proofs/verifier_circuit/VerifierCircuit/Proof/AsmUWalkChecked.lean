@@ -20,7 +20,8 @@ class runs over the active front words to a stock boundary that the opening of t
 
 namespace VerifierCircuit.Proof
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.VerifierCircuit
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM (decEqFinFunction bitLength log2Ceil)
 open LeanVM.Semantics (KeccakState keccakF1600)
@@ -35,7 +36,7 @@ def frontBytesU (w : Word → UInt64) (f : FrontTraceU) : Bytes :=
   frontBytes w (activeWords w f.transcript.units.toList 0 f.transcript.front.toList)
 
 /-- The values that the stock interpreter and the circuit share at the entry to WHIR, at the class `c` of the ladder
-that the witness reads (the twin of `OpeningInput`). -/
+that the witness reads. -/
 structure OpeningInputU (f : FrontTraceU) (w : Word → UInt64) (cut : StockBoundary) (mid : VerifierProgramState) :
     Prop where
   sponge : mid.sponge = readSponge w f.transcript.sponge
@@ -59,7 +60,7 @@ structure OpeningBoundU (res : Universal.WalkResult) (b : Builder) : Prop where
   value : Bounded res.bytecodeValue b
 
 /-- The stock front program of the class that `w` reads runs over the active front words of the walk to a boundary
-that the opening of the walk reads (the twin of `FullFront`). -/
+that the opening of the walk reads. -/
 def FullFrontU (w : Word → UInt64) (t u : Transcript) (code : List K) (input : Digest) (res : Universal.WalkResult) :
     Prop :=
   ∃ (cut : StockBoundary) (c : Universal.Whir.Config) (lanes : Nat) (cells : List Word)
@@ -166,15 +167,14 @@ theorem stockAfterOod_split (lc : Layout) (rate : Nat) (input : Digest256) (ood 
         let (o, slices) ← LeanVM.Protocol.Verifier.keccakPhase lc ev
         LeanVM.Protocol.Verifier.ringSwitch o slices)
       stockBatchTail lc rate bus claims ring ood) := by
-  simp only [stockAfterOod, stockFrontClaims, stockBatchTail, stock_bind_assoc, program_pure_bind,
-    List.append_assoc]
+  simp only [stockAfterOod, stockFrontClaims, stockBatchTail, stock_bind_assoc, program_pure_bind]
 
 theorem CountsBound.grow {counts : Universal.Counts} {s b : Builder} (h : CountsBound counts s)
     (g : s.values.size ≤ b.values.size) : CountsBound counts b :=
   ⟨h.1.grow g, fun o ho => (h.2.1 o ho).grow g, h.2.2.1.grow g, h.2.2.2.grow g⟩
 
 /-- The middle and the end of the walk of a range read as the stock program of the class after its out-of-domain
-sample (the twin of `afterRoot_at` without the root and the sample). -/
+sample. -/
 theorem afterOodU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (ht : Ready t s)
     {r : Universal.Range} {code : List K} {l : Layout} (hr : r.layout code = some l)
     {counts : Universal.Counts} {placements : Universal.Placements} {rows : List (List Val)} {input root : Digest}
@@ -226,9 +226,8 @@ theorem afterOodU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (h
   rw [stockAfterOod_split]
   exact frontStock.bind (ringStock.bind tailStock)
 
-/-- The extract direction of the walk of a range (the twin of `walk_stock`). A satisfying assignment reads a class of
-the range, and the stock front program of the class runs over the active front words to the boundary that the
-opening of the walk reads. -/
+/-- The extract direction of the walk of a range. A satisfying assignment reads a class of the range, and the stock
+front program of the class runs over the active front words to the boundary that the opening of the walk reads. -/
 theorem walkU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (ht : Ready t s)
     (w : Word → UInt64) (h : BaseWords w) {r : Universal.Range} {code : List K} {l : Layout} {cap : Nat}
     (hc : Universal.Range.ofCapacity code cap = some r) (hr : r.layout code = some l)
@@ -250,7 +249,7 @@ theorem walkU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (ht : 
   have stacking := (readAnnouncedU_stackingFacts hc hr).run sizesRun
   obtain ⟨placed,rfl⟩ := Pins.Front.lift_run placeRun
   obtain ⟨a₂,g₂,placeBound,placeLaw⟩ := (placements_checked a₁ counts.stacking l countsBound.2.2.2
-    stacking.stackTop stacking.depthTop stacking.kappaWithin stacking.alone).check placed
+    stacking.stackTop stacking.depthTop stacking.few stacking.kappaWithin stacking.alone).check placed
   -- T3 the root.
   obtain ⟨a₃,e₃,r₃,rootBound⟩ := (frontDigest_stage a₂ (r₁.grow g₂)).partialStage.run rootRun
   have rootUnits := (KeepsUnits.nextDigest.run rootRun).1
@@ -285,7 +284,7 @@ theorem walkU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (ht : 
   obtain ⟨holds₄,afterRead⟩ := afterLaw w h holds
   obtain ⟨holds₃,-⟩ := (oodAt 0).2.2.2.2 holds₄
   have holds₂ : Holds w b₂ :=
-    ⟨((nextDigest_stock w h.zero h.oneExt u₂ 0 0 0).read rootRun holds₃.1).1,(e₃.copies w).mp holds₃.2⟩
+    ⟨((nextDigest_stock w h.zero h.oneExt u₂ 0 0).read rootRun holds₃.1).1,(e₃.copies w).mp holds₃.2⟩
   obtain ⟨holds₁,placeReads⟩ := placeLaw w h holds₂
   obtain ⟨holds₀,c,lc,ns,has,fixed,-,len,classes,countsRead,countsBlocks,ladderReads,bits,sizesFront⟩ :=
     sizesLaw w h holds₁
@@ -321,7 +320,6 @@ theorem walkU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (ht : 
   have commit : LeanVM.Protocol.Verifier.commitStack (withRows lc ns).stackLog c.logInvRate (withRows lc ns).stackLanes
       =
       VerifierProgram.readCommitment (classHeight c' 0) lc.stackLanes := by
-    rw [show classLeaf c' 0 = 2 ^ a.fold from Nat.one_mul _]
     change LeanVM.Protocol.Verifier.commitStack lc.stackLog c.logInvRate lc.stackLanes = _
     simp only [LeanVM.Protocol.Verifier.commitStack, lad, LeanVM.Protocol.Verifier.liftOption]
     rfl
@@ -336,7 +334,7 @@ theorem walkU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s) (ht : 
   exact ⟨cut,c',lc.stackLanes,cells,units,scalars,logN.symm,by rw [logN, rate]; exact lad,ladderReadsAt,
     countsRead.2.2.2.2.1,lanesFit,target,basis,claim,front,unitsEq,within,stock⟩
 
-/-- The extract direction of the recorded front of a range (the twin of `recordedFront_extract`). -/
+/-- The extract direction of the recorded front of a range. -/
 theorem recordedFrontU_extract {l r code i u f} {cap : Nat} (capacity : Universal.Range.ofCapacity code cap = some r)
     (layout : r.layout code = some l)
     (front : recordedFrontU l r code i u f) {w : Word → UInt64} (base : BaseWords w)

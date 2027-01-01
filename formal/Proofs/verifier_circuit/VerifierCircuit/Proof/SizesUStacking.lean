@@ -9,10 +9,11 @@ import Mathlib.Data.List.TakeWhile
 
 /-! # The structural facts of the stacking of the universal circuit
 
-A run of `Stacking.new` has a stack one-hot and a depth one-hot whose largest values lie between 1 and 31, each kappa at
-most the larger of the two, and the block of each column outside the slots of q_keccak at the kappa source of its column
-(`stacking_facts`). These are the structural hypotheses of `placements_checked`. The inputs that they ask for hold at
-the least and the largest class of the range of a capacity (`capacity_stacking_inputs`, `stacking_facts_of_capacity`).
+A run of `Stacking.new` has a stack one-hot and a depth one-hot whose largest values lie between 1 and 32, each kappa at
+most the larger of the two, at most `2^8` columns and blocks in each bus side, and the block of each column outside the
+slots of q_keccak at the kappa source of its column (`stacking_facts`). These are the structural hypotheses of
+`placements_checked`. The inputs that they ask for hold at the least and the largest class of the range of a capacity
+(`capacity_stacking_inputs`, `stacking_facts_of_capacity`).
 -/
 
 @[expose] public section
@@ -30,8 +31,9 @@ attribute [local instance] lexOrd
 
 /-- The structural facts of a stacking that `placements_checked` asks for. -/
 structure StackingFacts (st : Stacking) (logBytecode : Nat) : Prop where
-  stackTop : 1 ≤ st.stack.high ∧ st.stack.high ≤ 31
-  depthTop : 1 ≤ st.depth.high ∧ st.depth.high ≤ 31
+  stackTop : 1 ≤ st.stack.high ∧ st.stack.high ≤ LeanVM.Parameters.Whir.maxLogStack
+  depthTop : 1 ≤ st.depth.high ∧ st.depth.high ≤ LeanVM.Parameters.Whir.maxLogStack
+  few : st.columns.length ≤ 2 ^ 8 ∧ st.sides[0].length ≤ 2 ^ 8 ∧ st.sides[1].length ≤ 2 ^ 8
   kappaWithin : ∀ (source : Source) (kappa : Kappa), st.kappas[source]? = some kappa →
     kappa.oneHot.high ≤ max st.stack.high st.depth.high
   sources : StackingSources st logBytecode
@@ -219,7 +221,8 @@ private theorem columnKappaSources_drop (lb : Nat) :
   rw [List.getElem?_append_right (by simp), List.getElem?_append_right (by simp)]
   simp
 
-/-- Each source of a bus block other than the state block is the source of a column in the stack. -/
+/-- Each source of a bus block other than the state block and the public input block is the source of a column in the
+stack. -/
 theorem blockSources_stacked (lb : Nat) :
     ∀ k ∈ blockKappaSources lb, k = (0, 0) ∨ k = (0, 1) ∨ k ∈ (columnKappaSources lb).reduceOption := by
   have tables : ∀ table ∈ LeanVM.Protocol.Verifier.tables,
@@ -241,14 +244,15 @@ theorem blockSources_stacked (lb : Nat) :
   intro k hk
   unfold blockKappaSources at hk
   simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hk
-  rcases hk with (((rfl | rfl | rfl) | h) | ((rfl | rfl | rfl) | h)) | h
+  rcases hk with (((rfl | rfl | rfl | rfl) | h) | ((rfl | rfl | rfl | rfl) | h)) | h
   all_goals first
     | exact .inl rfl
-    | exact .inr memory
-    | exact .inr bytecode
+    | exact .inr (.inl rfl)
+    | exact .inr (.inr memory)
+    | exact .inr (.inr bytecode)
     | (obtain ⟨table, mem, h⟩ := List.mem_flatMap.mp h
        rw [(List.mem_replicate.mp h).2]
-       exact .inr (stacked _ (tables table mem)))
+       exact .inr (.inr (stacked _ (tables table mem))))
 
 
 

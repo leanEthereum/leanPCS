@@ -282,12 +282,13 @@ private abbrev CandReads (w : Word → UInt64) (kappa : OneHot) (above : List Va
 
 /-- `Placements.group` appends one group to cube `cube` and gives one bounded place for each block of the run. The
 place of a run of one block has an empty window and the constant carry zero. A satisfying assignment reads each place
-as the stock placement of its block. The kappas are at most 31 and `top` is between 1 and 31, so each exponent of `x`
-stays below `2^63` and two equal powers give equal exponents. -/
+as the stock placement of its block. The kappas are at most 32, `top` is between 1 and 32 and the run has at most `2^8`
+blocks, so each exponent of `x` stays below `2^63` and two equal powers give equal exponents. -/
 theorem group_checked {s : Builder} (hs : Allocated s) {P : Placements} (hP : PlacementsBound P s) {cube : Nat}
     (hcube : cube < 3) (first : Block) (rest : List Block) (same : ∀ b ∈ rest, b.kappa = first.kappa)
-    {top : Nat} (positive : 1 ≤ top) (small : top ≤ 31)
-    (kappas : ∀ (source : Source) (kappa : Kappa), P.kappas[source]? = some kappa → kappa.oneHot.high ≤ 31)
+    (few : rest.length + 1 ≤ 2 ^ 8) {top : Nat} (positive : 1 ≤ top) (small : top ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (kappas : ∀ (source : Source) (kappa : Kappa), P.kappas[source]? = some kappa →
+      kappa.oneHot.high ≤ LeanVM.Parameters.Whir.maxLogStack)
     (powers : ∀ b ∈ first :: rest, ValBound b.power s) :
     Checked s ((Placements.group cube (first :: rest) top).run P)
       (fun r t => PlacementsBound r.2 t ∧
@@ -305,7 +306,9 @@ theorem group_checked {s : Builder} (hs : Allocated s) {P : Placements} (hP : Pl
   extract_lets width start candidate carried
   have hkappa := hP.kappas _ _ hk
   have habove := hP.above _ _ ha
-  have high31 : kappa.high ≤ 31 := kappas _ _ hk
+  have highMax : kappa.high ≤ 32 := kappas _ _ hk
+  have widthMax : width ≤ 8 := (log2Ceil_le _ 8).mpr (by simpa using few)
+  replace small : top ≤ 32 := small
   have hcand : ∀ (carry length : Nat) (t : Builder), Allocated t → s.values.size ≤ t.values.size →
       Checked t ((candidate carry length).run P)
         (fun r u => r.2 = P ∧ ListBound r.1 u ∧ r.1.length = kappa.low + width + (length - (kappa.low + width)) ∧
@@ -552,7 +555,7 @@ theorem group_checked {s : Builder} (hs : Allocated s) {P : Placements} (hP : Pl
 /-- The run of one block of `Placements.group` in the stack. -/
 theorem group_one : GroupOne := by
   intro qk top q Q positive small hq hQ power kappas
-  refine ((group_checked hq hQ (by decide) qk [] (fun _ h => nomatch h) positive small kappas
+  refine ((group_checked hq hQ (by decide) qk [] (fun _ h => nomatch h) (by decide) positive small kappas
     fun b m => by rw [List.mem_singleton.mp m]; exact power).impBound
       fun w r t ⟨_, _, _, _, single⟩ _ reads value pq kread block idx => ?_).imp
     (fun ⟨_, R⟩ _ _ _ ⟨hb, ⟨g, e⟩, _, _, single⟩ => by

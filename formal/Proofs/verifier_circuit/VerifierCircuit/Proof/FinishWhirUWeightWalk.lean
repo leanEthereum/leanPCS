@@ -16,7 +16,8 @@ gate output past the start of the call (`walkU_basisNew`). Each front recording 
 @[expose] public section
 
 namespace VerifierCircuit.Proof
-open LeanVM.Parameters Spec.VerifierCircuit LeanVM.Protocol.Compile Spec.VerifierCircuit.Universal
+open LeanVM.Parameters Spec.VerifierCircuit Spec.VerifierCircuit.Universal
+open LeanVM.Protocol.Compile hiding Word
 open LeanVM.Protocol.KeccakHash (digestHalves)
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM.Protocol.Verifier (Layout)
@@ -51,7 +52,7 @@ theorem walkU_basisNew {s b : Builder} {t u : Transcript} (hs : Allocated s) (ht
   obtain ⟨placeBuild, rfl⟩ := lift_run placeRun
   have stacking := (readAnnouncedU_stackingFacts hc hr).run sizesRun
   obtain ⟨a₂, g₂, hP, -⟩ := (placements_checked a₁ counts.stacking l countsBound.2.2.2 stacking.stackTop
-    stacking.depthTop stacking.kappaWithin stacking.alone).check placeBuild
+    stacking.depthTop stacking.few stacking.kappaWithin stacking.alone).check placeBuild
   obtain ⟨⟨root', t₃'⟩, s₃', e₃, a₃, x₃, r₃, -⟩ := frontDigest_stage a₂ (r₁.grow g₂)
   rw [rootRun] at e₃
   cases e₃

@@ -415,13 +415,13 @@ theorem layOut_costs (kappas : List Source) :
           (ih fun x hx ↦ h x (by simp [hx]))
     exact sum_le sizes fun x hx ↦ by obtain ⟨_, _, h⟩ := hsize.2 x hx; exact h
 
-theorem logSize_costs (total : Total) (floor : Nat) (hhigh : max floor (log2Ceil total.high) ≤ 30)
+theorem logSize_costs (total : Total) (floor : Nat) (hhigh : max floor (log2Ceil total.high) ≤ 32)
     (hvalue : total.low ≤ total.value) :
     costs (logSize total floor) ⟨500, 0, 0⟩
-      fun r ↦ r.1.entries.length ≤ 31 ∧ r.1.high ≤ 30 ∧ r.2.length ≤ 30 := by
+      fun r ↦ floor ≤ r.1.low ∧ r.1.entries ≠ [] ∧ r.1.high ≤ 32 ∧ r.2.length ≤ 32 := by
   unfold logSize
   dsimp only
-  refine costs_le (n := ⟨3, 0, 0⟩ + (⟨275, 0, 0⟩ + (⟨120, 0, 0⟩ + (0 + (⟨31, 0, 0⟩ + 0))))) ?_ (by sizes_le)
+  refine costs_le (n := ⟨3, 0, 0⟩ + (⟨293, 0, 0⟩ + (⟨128, 0, 0⟩ + (0 + (⟨32, 0, 0⟩ + 0))))) ?_ (by sizes_le)
   refine costs_bind (mul_costs _ _) fun p ↦ Counted.bind (costs_le (exponentBits_costs p _ 0 _ (Nat.zero_le _))
     (by sizes_le)) fun bits hbits ↦ Counted.bind (costs_le (costs_foldlM_index
       (I := fun i (r : List Val × Val) ↦ r.1.length = i) (n := ⟨4, 0, 0⟩) _ (fun i b k _ _ hb ↦ ?_) rfl)
@@ -435,7 +435,8 @@ theorem logSize_costs (total : Total) (floor : Nat) (hhigh : max floor (log2Ceil
   · have hlow : max floor (log2Ceil total.low) ≤ max floor (log2Ceil total.high) :=
       max_le (le_max_left _ _) ((Proof.log2Ceil_le _ _).mpr (by omega))
     simp only [OneHot.high, List.length_cons, he.1, List.length_zip, List.length_append, List.length_tail, hr,
-      List.length_reverse, List.length_range', hbits.1, List.length_nil]
+      List.length_reverse, List.length_range', hbits.1, List.length_nil, ne_eq, reduceCtorEq, not_false_eq_true,
+      true_and]
     omega
 
 /-- The level-0 lanes of a stack of the least stack log that holds it are at most 64. -/
@@ -534,7 +535,8 @@ def stackedBlocks (columns : List (Option Block)) : List Block :=
 /-- The sizes of a stacking of the layout `l` that the placements read. Each one-hot is small, each list of blocks has
 at most the blocks and the runs of one kappa of its sources, and the table has at most one kappa for each source. -/
 def StackingShape (l : LeanVM.Protocol.Verifier.Layout) (s : Stacking) : Prop :=
-  s.stack.entries.length ≤ 32 ∧ s.stack.high ≤ 30 ∧ s.depth.high ≤ 30 ∧ s.lanes.entries.length ≤ 64 ∧
+  s.stack.entries.length ≤ 32 ∧ s.stack.low + (s.stack.entries.length - 1) ≤ 32 ∧ s.depth.high ≤ 32 ∧
+    s.lanes.entries.length ≤ 64 ∧
     KappasBounded s.kappas ∧ KappasLow s.kappas ∧ s.kappas.toList.length ≤ (stackingSources l).eraseDups.length ∧
     s.columns.length = (columnKappaSources l.logBytecode).length ∧
     blockRuns (stackedBlocks s.columns) ≤ runs (stackedSources l) ∧
@@ -626,12 +628,15 @@ def stackingCost (l : LeanVM.Protocol.Verifier.Layout) : Sizes :=
 
 theorem stacking_new_costs (memory : OneHot) (heights : List OneHot) (l : LeanVM.Protocol.Verifier.Layout)
     (hmemory : OneHotBounded memory ∧ memory.low ≤ 30) (hheights : ∀ h ∈ heights, OneHotBounded h ∧ h.low ≤ 30)
-    (hstack : l.stackLog ≤ 30) (hbytecode : l.logBytecode ≤ 40) :
+    (hstack : l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack) (hbytecode : l.logBytecode ≤ 40) :
     costs (Stacking.new memory heights l) (stackingCost l) (StackingShape l) := by
   have floor : LeanVM.Parameters.Whir.minLogStack = 16 := rfl
   have hcap : ∀ total : Nat, min total (2 ^ l.stackLog) ≤ 2 ^ l.stackLog := fun _ ↦ Nat.min_le_right _ _
-  have hlog : ∀ total floor : Nat, floor ≤ 30 → max floor (log2Ceil (min total (2 ^ l.stackLog))) ≤ 30 :=
-    fun total floor h ↦ max_le h (((Proof.log2Ceil_le _ _).mpr (hcap total)).trans hstack)
+  have entries : ∀ o : OneHot, 16 ≤ o.low → o.entries ≠ [] → o.high ≤ 32 →
+      o.entries.length ≤ 32 ∧ o.low + (o.entries.length - 1) ≤ 32 := fun o hlow hne hhigh ↦ by
+    have := List.length_pos_of_ne_nil hne
+    simp only [OneHot.high] at hhigh
+    omega
   have height : ∀ h, heights[LeanVM.Protocol.Verifier.opKeccak]? = some h → OneHotBounded h :=
     fun h hh ↦ (hheights h (List.mem_of_getElem? hh)).1
   have inner : costs (do
@@ -667,11 +672,12 @@ theorem stacking_new_costs (memory : OneHot) (heights : List OneHot) (l : LeanVM
   refine Counted.bind (inner order horder.1) fun x hx ↦ ?_
   obtain ⟨hkappas, hx⟩ := hx
   obtain ⟨hlength₁, hruns, hlow₁, hhigh₁, hlength₂, hruns₂, hlow₂, hhigh₂, hlength₃, hruns₃⟩ := hx
-  have log (total : Total) (floor : Nat) (hfloor : floor ≤ 30) (h : total.high ≤ 2 ^ l.stackLog) :
-      max floor (log2Ceil total.high) ≤ 30 :=
+  have log (total : Total) (floor : Nat) (hfloor : floor ≤ 32) (h : total.high ≤ 2 ^ l.stackLog) :
+      max floor (log2Ceil total.high) ≤ 32 :=
     max_le hfloor (((Proof.log2Ceil_le _ _).mpr h).trans hstack)
   refine Counted.bind (logSize_costs _ _ (log _ _ (by rw [floor]; omega) hhigh₁) hlow₁) fun stack hstack' ↦
-    Counted.bind (lanes_costs stack.1 stack.2 _ (by omega)) fun lanes hlanes ↦
+    have hstackEntries := entries stack.1 (floor ▸ hstack'.1) hstack'.2.1 hstack'.2.2.1
+    Counted.bind (lanes_costs stack.1 stack.2 _ hstackEntries.1) fun lanes hlanes ↦
     Counted.bind (logSize_costs _ _ (log _ _ (by omega) hhigh₂) hlow₂) fun depth hdepth ↦
     Counted.bind (option_facts _) fun byColumn hbyColumn ↦ ?_
   rw [StateT.run'_eq] at hbyColumn
@@ -712,7 +718,7 @@ theorem stacking_new_costs (memory : OneHot) (heights : List OneHot) (l : LeanVM
       (runs_le_of_sublist (within.map _)).trans hruns
     have hcolumns_length := hcolumns.length_eq
     simp only [List.length_zipIdx] at hcolumns_length
-    exact ⟨Nat.le_trans hstack'.1 (by omega), hstack'.2.1, hdepth.2.1, hlanes.1, hkappas ▸ horder.1,
+    exact ⟨hstackEntries.1, hstackEntries.2, hdepth.2.2.1, hlanes.1, hkappas ▸ horder.1,
       hkappas ▸ horder.2.1, hkappas ▸ horder.2.2, hcolumns_length.symm.trans hlength, runs_stacked, hlength₂, hruns₂,
       hlength₃, hruns₃, hlanes.2, within.length_le.trans hlength₁⟩
   · have sum : ((byColumn.zipIdx.map fun p ↦ if (LeanVM.Protocol.Verifier.keccakSlot p.2).isSome then 163 else 0).sum) =
@@ -742,7 +748,8 @@ def LadderCosts (l : LeanVM.Protocol.Verifier.Layout) (ladder : Sizes) (Q : Whir
 theorem counts_new_costs (memory : OneHot) (heights : List OneHot) (rate : OneHot) (l : LeanVM.Protocol.Verifier.Layout)
     {ladder : Sizes} {Q : Whir.Ladder → Prop} (hladder : LadderCosts l ladder Q)
     (hmemory : OneHotBounded memory ∧ memory.low ≤ 30) (hheights : ∀ h ∈ heights, OneHotBounded h ∧ h.low ≤ 30)
-    (hrate : rate.low = 1 ∧ rate.high = 4) (hstack : l.stackLog ≤ 30) (hbytecode : l.logBytecode ≤ 40) :
+    (hrate : rate.low = 1 ∧ rate.high = 4) (hstack : l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)
+    (hbytecode : l.logBytecode ≤ 40) :
     costs (Counts.new memory heights rate l) (stackingCost l + ladder)
       fun c ↦ StackingShape l c.stacking ∧ Q c.ladder ∧ c.memory = memory ∧ c.heights = heights := by
   have split : Counts.new memory heights rate l = Stacking.new memory heights l >>= fun stacking ↦
@@ -777,7 +784,7 @@ theorem found_costs {α : Type} (found : Option Shape) (low : Shape) (rest : Sha
     exact costs_le (k := n) (costs_bind (modify_costs fun _ ↦ rfl) fun _ ↦ h low) (by sizes_le)
 
 theorem readAnnounced_costs (l : LeanVM.Protocol.Verifier.Layout) (r : Range) {ladder : Sizes} {Q : Whir.Ladder → Prop}
-    (hladder : LadderCosts l ladder Q) (hr : RangeBounded r) (hstack : l.stackLog ≤ 30)
+    (hladder : LadderCosts l ladder Q) (hr : RangeBounded r) (hstack : l.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)
     (hbytecode : l.logBytecode ≤ 40) :
     costs (readAnnounced l r) (announcedCost + (stackingCost l + ladder))
       fun x ↦ StackingShape l x.1.stacking ∧ Q x.1.ladder ∧ x.1.memory.entries.length ≤ 32 ∧

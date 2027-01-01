@@ -784,7 +784,7 @@ theorem placeSlots_costs (slots : List (Nat × Block)) (qkeccak : Block) (width 
 
 /-- The sizes of the placements of the layout `l`. -/
 def placementsCost (l : LeanVM.Protocol.Verifier.Layout) : Sizes :=
-  ⟨30 * (stackingSources l).eraseDups.length +
+  ⟨32 * (stackingSources l).eraseDups.length +
       1300 * (runs (stackedSources l) + runs (sideSources l).1 + runs (sideSources l).2 + 1) +
       90 * ((stackedSources l).length + (sideSources l).1.length + (sideSources l).2.length + 1),
     0, 0⟩
@@ -851,7 +851,8 @@ theorem stacked_blocks (L : List (Option Block × Nat)) :
 
 theorem placements_new_costs (s : Stacking) (l : LeanVM.Protocol.Verifier.Layout) (hs : StackingShape l s)
     (hfit : PlacementsFit l) : costs (Placements.new s l) (placementsCost l) (PlacementsShape l) := by
-  obtain ⟨-, hhigh, hdepth, -, hkb, hkl, hklen, hcols, hruns0, hlen1, hruns1, hlen2, hruns2, -, hlen0'⟩ := hs
+  obtain ⟨-, hstack, hdepth, -, hkb, hkl, hklen, hcols, hruns0, hlen1, hruns1, hlen2, hruns2, -, hlen0'⟩ := hs
+  have hhigh : s.stack.high ≤ 32 := by simp only [OneHot.high]; omega
   obtain ⟨hfit0, hfit1, hfit2⟩ := hfit
   let blocks := s.columns.zipIdx.filterMap fun x ↦ x.1.map (x.2, ·)
   have hstacked : (blocks.partition fun x ↦ (LeanVM.Protocol.Verifier.keccakSlot x.1).isSome).2.map Prod.snd =
@@ -928,8 +929,8 @@ theorem placements_new_costs (s : Stacking) (l : LeanVM.Protocol.Verifier.Layout
       omega
   unfold Placements.new
   dsimp only
-  refine costs_le (Counted.bind (costs_mapM_le (n := ⟨30, 0, 0⟩) (k := (stackingSources l).eraseDups.length)
-    s.kappas.toList hklen fun x _ ↦ costs_le (costs_bind (costs_mapM_le (n := ⟨1, 0, 0⟩) (k := 30) _
+  refine costs_le (Counted.bind (costs_mapM_le (n := ⟨32, 0, 0⟩) (k := (stackingSources l).eraseDups.length)
+    s.kappas.toList hklen fun x _ ↦ costs_le (costs_bind (costs_mapM_le (n := ⟨1, 0, 0⟩) (k := 32) _
       (by simp only [List.length_range]; omega) fun k _ ↦ by count_auto) fun _ ↦ costs_pure _) (by sizes_le))
     fun aboveWindow _ ↦ Counted.bind (inner _ (start _))
       fun r hr ↦ Counted.pure hr.1) ?_

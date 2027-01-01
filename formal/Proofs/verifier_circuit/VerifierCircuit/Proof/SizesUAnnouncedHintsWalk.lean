@@ -117,7 +117,7 @@ private theorem walkU_sizes {l : Layout} {r : Range} {input : Digest} {s b : Bui
                  | with_reducible apply tableSumcheckU_ports | with_reducible apply keccakClaims_ports
                  | with_reducible apply keccakReductionU_ports | with_reducible apply ringSwitchU_ports
                  | with_reducible apply powers_ports | with_reducible apply dot_ports
-                 | with_reducible apply mle_ports | with_reducible apply transcript_lift | transcript_step
+                 | with_reducible apply transcript_lift | transcript_step
 end
 
 /-- At the end of each run of the walk of a range, the hints read the one-hot of the level-0 lanes and the

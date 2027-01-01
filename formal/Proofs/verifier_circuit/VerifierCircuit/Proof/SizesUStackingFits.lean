@@ -88,7 +88,7 @@ theorem stackFits_of_capacity {code : List K} {capacity : Nat} {r : Range} {l : 
     rw [List.getElem_map, this, getElem!_pos _ i h₂]
   rw [← (announcedSize_bounds hMemory).1, ← lows] at lowFits
   have small := stacking_highs_le window.1 push lowFits hStacking
-  have top : LeanVM.Parameters.Whir.maxLogStack = 30 := rfl
+  have top : LeanVM.Parameters.Whir.maxLogStack = 32 := rfl
   dsimp only
   exact ⟨by omega, by omega⟩
 

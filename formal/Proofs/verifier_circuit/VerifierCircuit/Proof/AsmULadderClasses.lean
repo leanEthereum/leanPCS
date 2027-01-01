@@ -27,7 +27,7 @@ open LeanVM.Protocol.Verifier (Layout)
 open Spec.VerifierCircuit.Universal (Range)
 open Spec.VerifierCircuit.Universal.Whir (Config Ladder bit)
 
-private theorem window_depth : ∀ logN < 31, ∀ rate < 5, ∀ levels ∈ (LeanVM.Parameters.Whir.ladder logN rate).toList,
+private theorem window_depth : ∀ logN < 33, ∀ rate < 5, ∀ levels ∈ (LeanVM.Parameters.Whir.ladder logN rate).toList,
     ∀ i < levels.length, 0 < (levels.map (·.fold))[i]! ∧
       logN + rate ≤ logN - ((levels.map (·.fold)).take (i + 1)).sum + (levels.map (·.logInvRate))[i]! + 15 := by
   decide +kernel

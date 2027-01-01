@@ -35,8 +35,8 @@ theorem fitsU_announced {p : LeanIsaProgram} {cap : Nat} {u : Bytes} (fit : Secu
   · next layout rate h => exact ⟨layout, rate, h, of_decide_eq_true fit⟩
   · cases fit
 
-/-- The honest walk of a range, the twin of `walk_forwardOn`. Given a recording, an accepting stock front of a proof
-within the capacity makes it honest, synchronized with the stock boundary and reading the active front words. -/
+/-- The honest walk of a range. Given a recording, an accepting stock front of a proof within the capacity makes it
+honest, synchronized with the stock boundary and reading the active front words. -/
 theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap : Nat}
     {r : Universal.Range} (hr : Universal.Range.ofCapacity (bytecodeWords p) cap = some r) {l : Layout}
     (hl : r.layout (bytecodeWords p) = some l) (input : Digest) (digest : Digest256) (hi : Bounded input s)
@@ -48,7 +48,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
   constructor
   intro res u b whole q q' cut sync stock
   -- The sizes: the honest run at the class `c` of the proof, and the stock sizes of that class.
-  obtain ⟨c, lc, ns, stop, counts, rows, u₁, b₁, has, fixed, -, -, -, len, classes, consumed, sized, -, -, -, -,
+  obtain ⟨c, lc, ns, stop, counts, rows, u₁, b₁, -, fixed, -, -, -, len, classes, consumed, sized, -, -, -, -,
     -, -, countsBound, -, rowsBound, -, -, -, named₁⟩ :=
     fitsU_honest_sizes ladderOf_ladderReplay p hr hl sync.allocated sync.honest sync.ready announced stackFits
   rw [stockFront_afterOod, stockRun_bind] at stock
@@ -79,7 +79,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
     (placements_replay sync₁.allocated sync₁.honest counts.stacking l countsBound.2.2.2 newFits
       (readAnnouncedU_stackingHonest hl sync.allocated sync.ready sized)).reads
       (placements_checked sync₁.allocated counts.stacking l countsBound.2.2.2 stacking.stackTop stacking.depthTop
-        stacking.kappaWithin stacking.alone)
+        stacking.few stacking.kappaWithin stacking.alone)
   have selectorsFit := (placements_fit shape entries pushFramework countFramework).1
   obtain ⟨P', v₂, d₂, placedRun, whole⟩ := splitRecordedWalk _ _ whole
   have placedRun' : ((liftM (Universal.Placements.new counts.stacking l) : Walk _).run u₁).run b₁ =
@@ -130,7 +130,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
     have same := busLengths_of_built highBuilt built
     rw [highEq]
     exact same
-  obtain ⟨pre₅, sync₅, -, claim⟩ := (afterOodU_forwardOn u₄ hl has fixed len classes root
+  obtain ⟨pre₅, sync₅, -, claim⟩ := (afterOodU_forwardOn u₄ hl fixed len classes root
     (start.reads.trans reads) (fun o ho => (facts.heights o ho).2) facts.keccak
     (fun i h => (hi i h).trans_le start.size) (countsBound.grow size₄) (hP.grow (pre₃.size.trans pre₄.size))
     selectorsFit (fun row h => listBound_grow (rowsBound row h) size₄) oodBound fun w hw =>
@@ -140,9 +140,9 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
         (named₁ w (back₄ w hw)).2.2.2, (oodReads w hw).2⟩).replay whole sync₄ stock
   exact ⟨start.trans pre₅, sync₅, trivial, claim⟩
 
-/-- The honest recording of the front of a range, the twin of the `replay` field of `WalkPhases`. An accepting stock
-front of a proof within the capacity has a recording that is honest, ends at the stock cursor, names the public input
-and reads the proof as the active front words and the rest. -/
+/-- The honest recording of the front of a range. An accepting stock front of a proof within the capacity has a
+recording that is honest, ends at the stock cursor, names the public input and reads the proof as the active front
+words and the rest. -/
 theorem recordedFrontU_replay (p : LeanIsaProgram) {cap : Nat} {r : Universal.Range}
     (hc : Universal.Range.ofCapacity (bytecodeWords p) cap = some r) {l : Layout}
     (hr : r.layout (bytecodeWords p) = some l) {i : Input} {u : Bytes} {cut : StockBoundary}

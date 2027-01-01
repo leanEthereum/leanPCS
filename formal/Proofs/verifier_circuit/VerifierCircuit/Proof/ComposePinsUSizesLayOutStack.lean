@@ -113,7 +113,7 @@ theorem stackingFresh_of_layOut (h : LayOutFacts) : StackingFresh := by
       | some slot => exact .inr rfl) hcols
   have hcs : checkedStack st = c1.1 := checkedStack_eq_stacked (fun bs => by
       cases bs
-      · simp [StateT.run_bind,StateT.run_get,StateT.run_failure]; rfl
+      · simp [StateT.run_bind,StateT.run_get,StateT.run_failure]
       · rfl) len1 eby
     (by rw [← est]; exact cols)
   have mem {l : List Block} {r : List Block} {b : Block} (m : r ∈ l.splitBy fun a b => a.kappa == b.kappa)

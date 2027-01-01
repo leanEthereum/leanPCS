@@ -78,7 +78,7 @@ theorem newFits_of_parts {memory : OneHot} {heights : List OneHot} {l : Layout} 
   have pairs : (tables.map (·.flushes.pull.length)).sum = (tables.map (·.flushes.push.length)).sum := by
     decide +kernel
   have pushSides : (blockKappaSources l.logBytecode).take (4 + l.push.length) =
-      [(0, 0), (1, 0), (0, l.logBytecode)] ++ tableSources (·.flushes.push.length) := by
+      [(0, 0), (0, 1), (1, 0), (0, l.logBytecode)] ++ tableSources (·.flushes.push.length) := by
     rw [push]
     exact pushSources _
   have countSides : ((blockKappaSources l.logBytecode).drop (4 + l.push.length)).drop (4 + l.pull.length) =

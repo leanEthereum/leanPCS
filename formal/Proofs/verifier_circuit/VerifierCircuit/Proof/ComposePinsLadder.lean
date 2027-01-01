@@ -8,7 +8,7 @@ namespace VerifierCircuit.Proof.Pins
 
 open LeanVM.Parameters.Whir
 
-private theorem window_folds : ∀ logN < 31, ∀ rate < 5,
+private theorem window_folds : ∀ logN < 33, ∀ rate < 5,
     ∀ levels ∈ (ladder logN rate).toList, (levels.map (·.fold)).sum < logN := by
   decide +kernel
 

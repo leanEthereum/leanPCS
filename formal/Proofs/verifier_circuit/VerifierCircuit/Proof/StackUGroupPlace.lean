@@ -100,7 +100,8 @@ private theorem unique_place : ∀ {t : Builder} {runs : List (List Block)} {pla
 
 /-- The extract reading of `Placements.place` at each cube. -/
 theorem place_checked (cube : Fin 3) : PlaceStep cube := by
-  intro blocks top q Q positive small hq hQ powers kappas
+  intro blocks top q Q positive small few hq hQ powers kappas
+  replace small : top ≤ 32 := small
   unfold Placements.place
   dsimp only
   generalize hruns : List.splitBy _ blocks = runs
@@ -120,6 +121,8 @@ theorem place_checked (cube : Fin 3) : PlaceStep cube := by
     rw [kappa x hx, kappa y hy]
   have powersRun : ∀ run ∈ runs, ∀ b ∈ run, ValBound b.power q := fun run m b mb =>
     powers b (by rw [← flat]; exact List.mem_flatten.mpr ⟨run, m, mb⟩)
+  have runsFew : ∀ run ∈ runs, run.length ≤ 2 ^ 8 := fun run m =>
+    (List.sublist_flatten_of_mem m).length_le.trans (flat ▸ few)
   rw [StateT.run_bind]
   refine Checked.seq (B := fun (r : List (List Place) × Placements) t => PlacementsBound r.2 t ∧
       (∃ more, r.2 = { Q with groups := Q.groups.set cube (Q.groups[cube] ++ more) }) ∧
@@ -146,7 +149,8 @@ theorem place_checked (cube : Fin 3) : PlaceStep cube := by
         refine Checked.quietState quiet ?_
         cases b
         · simp only [Bool.false_eq_true, ↓reduceIte]
-          refine (group_checked hq hQ cube.isLt first rest one positive small kappas powersOne).imp
+          refine (group_checked hq hQ cube.isLt first rest one (runsFew _ List.mem_cons_self) positive small kappas
+            powersOne).imp
             (fun r t _ _ ⟨hb, ⟨g, e⟩, len, pb, single⟩ => ⟨hb, ⟨[g], e⟩, by simpa using len, pb,
               fun x hx place hp => ?_⟩) fun w r _ h value kread ps blocksR idx => h value ps kread blocksR idx
           obtain ⟨rfl, rfl⟩ := List.cons_eq_cons.mp hx
@@ -184,7 +188,8 @@ theorem place_checked (cube : Fin 3) : PlaceStep cube := by
         rw [StateT.run_bind]
         refine Checked.seq (ih ht hb kappas (fun r m => shape r (List.mem_cons_of_mem _ m))
           (fun r m => same r (List.mem_cons_of_mem _ m))
-          fun r m b mb => valBound_grow (powersRun r (List.mem_cons_of_mem _ m) b mb) qt)
+          (fun r m b mb => valBound_grow (powersRun r (List.mem_cons_of_mem _ m) b mb) qt)
+          fun r m => runsFew r (List.mem_cons_of_mem _ m))
           fun r u hu tu ⟨hb', ⟨m₂, e⟩, hrest⟩ => ?_
         obtain ⟨placess, Q₂⟩ := r
         simp only at e

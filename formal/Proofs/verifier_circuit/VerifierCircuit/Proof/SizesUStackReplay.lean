@@ -92,7 +92,7 @@ theorem sources_inside (b : Nat) :
 /-- Column `qkeccak` has a block of its own, at the kappa of the slot height. -/
 theorem qkeccak_source (b : Nat) : (Universal.columnKappaSources b)[LeanVM.Protocol.Verifier.qkeccak]? = some (some (2
                                                                                                                       +
-                                                                                                                          LeanVM.Protocol.Verifier.opKeccak, LeanVM.Protocol.Verifier.qkeccakSlotBits)) := by
+    LeanVM.Protocol.Verifier.opKeccak, LeanVM.Protocol.Verifier.qkeccakSlotBits)) := by
   unfold Universal.columnKappaSources
   simp only [List.getElem?_map, List.getElem?_zipIdx, LeanVM.Protocol.Verifier.qkeccak]
   simp
@@ -179,7 +179,8 @@ theorem stacking_replay {s : Builder} (hs : Allocated s) (honest : Honest s) {me
   have lt := pushTotal_lt l.logBytecode m hs'
   have pushPositive : 1 ≤ pushTotal l.logBytecode m hs' := by
     rw [pushTotal_value]
-    omega
+    simp only [Nat.add_assoc]
+    exact Nat.le_add_right 1 _
   have capacity : 2 ^ l.stackLog ≤ 2 ^ LeanVM.Parameters.Whir.maxLogStack := Nat.pow_le_pow_right (by omega) window.2
   have capped (high : Nat) : log2Ceil (min high (2 ^ l.stackLog)) ≤ l.stackLog :=
     (log2Ceil_le _ _).mpr (Nat.min_le_right _ _)
