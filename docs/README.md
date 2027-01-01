@@ -8,8 +8,10 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
 - [`pcs.md`](pcs.md): the PCS claim, leanPCS as used, why a root binds one table (unique decoding at level 0).
 - [`membership.md`](membership.md): the zero-knowledge Merkle membership proof (v5g): circuit, PIOP, soundness, the
   pole condition, zero knowledge over plain WHIR (masked and pruned layouts, padding rows), the contract.
-- [`pi1.md`](pi1.md): π1-rec4, the univariate PIOP for the Keccak VM: statement, heap bus, Flock on the Keccak-f
-  block, Fiat–Shamir shape, soundness, prover.
+- [`verifier_circuit.md`](verifier_circuit.md) describes the stock leanVM verifier as a fixed circuit, with the
+  builder, the transcript ports, each upstream check, the height class and the Merkle trees.
+- [`middle.md`](middle.md) describes the middle proof M of a stock leanVM proof U, with its circuit, commitments,
+  packed χ argument, copy argument, transcript, verifier, prover and soundness.
 - [`recursion.md`](recursion.md): π2v12: the circuit compiler, D8t and S32, the linear copy argument with virtual
   pushes, the block fold of recursion Fast-Prover/High-Gas, soundness, the contract.
 - [`mldsa.md`](mldsa.md): ML-DSA-87 verification (FIPS 204) as a circuit of membership's gate, proven by

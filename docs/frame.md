@@ -22,7 +22,7 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
   first 32 bytes and a word whose top 8 bytes are its last 8); hashed by the SHAKE256 sponge on EIP-8563's
   `KECCAKF1600` (`evm_link::sponge::Sponge`: `tag32("leanPCS-claim")` absorbed as a constant, then the packed claim
   read from memory, into one 200-byte state placed at the claim's slot of the hash list, so its first 40 bytes are the
-  hash; the padding a constant, no capacity byte written), after `given` hashes copied from calldata (π1's claims,
+  hash; the padding a constant, no capacity byte written), after `given` hashes copied from calldata (M's claims,
   hashed in π2's circuit); the list hashed after `tag32("leanPCS-statement")`, likewise a constant, then the count, a
   constant of the contract folded into the padding's (`Sponge::finish_with_const`), the state's first 40 bytes
   returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` and
@@ -61,7 +61,7 @@ figure assumes EIP-8563 as in its PR 12961 (`KECCAKF1600` at `0x21`, 60 gas: pro
 is floor-bound (its bytes set the price), and so are membership's and ML-DSA-87's. Fast-Prover/High-Gas's pays its
 standard gas, above its floor, which depends on the zero bytes of the claim (the PIOP's address and the public input: 12
 gas each); the figures take an address of 20 nonzero bytes. The figures and the margins: `AGENTS.md`, "Numbers";
-measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
+measured by `gas_report` (membership), `chain_d8t` and `chain_s32` (the recursion).
 
 ## 4. Soundness of the frame
 
@@ -79,7 +79,7 @@ a statement's is odd (`33 + 40k` bytes) and a claim's `2 mod 8` (`32 + 66 + 24n`
 calls `T` as `−log₂ sup min(1, ε)/T`; the enshrined target is 160) `L = L'`, and the PIOP's knowledge soundness applies
 unchanged. Order matters: a reordered, shortened or extended list is another statement.
 
-**The chain.** The PIOPs' Fiat–Shamir chain (π1's, π2's, membership's; `evm_link::chain`) runs on the same
+**The chain.** The PIOPs' Fiat–Shamir chain (M's, π2's, membership's; `evm_link::chain`) runs on the same
 Keccak-f[1600] as leanPCS's hashes and `h40`, kept apart by its padding, not by lengths: it is SHAKE256's sponge with
 its own domain byte `0x02` in place of SHAKE's `0x1F` (the byte right after the message, `0x80` in the block's last
 byte, one byte `0x82` when they meet). A padded message's last nonzero byte before `pad10*1`'s last bit is its domain
@@ -90,10 +90,10 @@ sponge-to-permutation step charges), and a step may absorb any number of bytes. 
 (`0x01 ..= 0x7F`: suffix bits, then `pad10*1`'s first bit); `0x02` is the suffix `0`, which no FIPS 202 or SP 800-185
 function uses on byte strings (Keccak-256 `0x01`, SHA-3 `0x06`, SHAKE `0x1F`, cSHAKE `0x04`, RawSHAKE `0x07`).
 
-For the recursion the contract is given π1's three hashes `H_i` (the transcript's first 120 bytes) and hashes π2's
+For the recursion the contract is given M's three hashes `H_i` (the transcript's first 120 bytes) and hashes π2's
 three claims itself: off an `h40` collision `L = (c'_1, c'_2, c'_3, c_4, c_5, c_6)` with `claim_hash(c'_i) = H_i`;
 π2's claims hold, so π2's circuit is satisfied with its public ports equal to the `H_i`, i.e. `H_i` is the hash of
-π1's claim `c_i` as π1's verifier leaves it; off a second collision `c'_i = c_i`, π1's claims hold
+M's claim `c_i` as M's verifier leaves it; off a second collision `c'_i = c_i`, M's claims hold
 ([`recursion.md`](recursion.md) §7).
 
 **Binding the claim.** The label absorbs `k, m, key, msg` before any challenge, so a transcript is tied to its
@@ -106,7 +106,7 @@ is absorbed, not compared with `ADDRESS`: another address with the same code is 
 - Test `HASCLAIM(LEANPCS_VERIFIER, …)`, never the PIOP contract's own claim (the draft's first Security
   Consideration).
 - **The frame binds no transaction.** `msg` is explicit: membership's is `h40("membership-msg", y ‖ root)`, π2's is
-  π1's public input. Anyone can copy a pending frame into another transaction; what a consumer authorizes must be in
+  M's public input. Anyone can copy a pending frame into another transaction; what a consumer authorizes must be in
   `msg` (its own `y`, or an echo-PIOP). EIP-8141 substitutes the signing hash for an all-zero `msg`; membership's, an
   `h40` output, is zero with probability `2^-320` only.
 - **A membership consumer** holds the tree's `root` (in its storage), reads `y` (40 bytes) from its own calldata,
