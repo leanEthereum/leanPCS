@@ -31,13 +31,13 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            formal/Spec/.lake
-            formal/Security/.lake
-          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Spec/lean-toolchain', 'formal/Spec/lake-manifest.json', 'formal/Spec/lakefile.toml', 'formal/Security/lean-toolchain', 'formal/Security/lake-manifest.json', 'formal/Security/lakefile.toml') }}-${{ hashFiles('formal/Spec/**/*.lean', 'formal/Security/**/*.lean') }}
-          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Spec/lean-toolchain', 'formal/Spec/lake-manifest.json', 'formal/Spec/lakefile.toml', 'formal/Security/lean-toolchain', 'formal/Security/lake-manifest.json', 'formal/Security/lakefile.toml') }}-
+            formal/LeanPCS/Spec/.lake
+            formal/LeanPCS/Security/.lake
+          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/LeanPCS/Spec/lean-toolchain', 'formal/LeanPCS/Spec/lake-manifest.json', 'formal/LeanPCS/Spec/lakefile.toml', 'formal/LeanPCS/Security/lean-toolchain', 'formal/LeanPCS/Security/lake-manifest.json', 'formal/LeanPCS/Security/lakefile.toml') }}-${{ hashFiles('formal/LeanPCS/Spec/**/*.lean', 'formal/LeanPCS/Security/**/*.lean') }}
+          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/LeanPCS/Spec/lean-toolchain', 'formal/LeanPCS/Spec/lake-manifest.json', 'formal/LeanPCS/Spec/lakefile.toml', 'formal/LeanPCS/Security/lean-toolchain', 'formal/LeanPCS/Security/lake-manifest.json', 'formal/LeanPCS/Security/lakefile.toml') }}-
       - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
-          lake-package-directory: formal/Spec
+          lake-package-directory: formal/LeanPCS/Spec
           auto-config: false
           build: false
           test: false
@@ -52,8 +52,8 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            formal/Spec/.lake
-            formal/Security/.lake
+            formal/LeanPCS/Spec/.lake
+            formal/LeanPCS/Security/.lake
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
   formalization:
@@ -65,9 +65,10 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            formal/Spec/.lake
-            formal/Security/.lake
+            formal/LeanPCS/Spec/.lake
+            formal/LeanPCS/Security/.lake
             formal/Proofs/*/.lake
+            formal/tools/.lake
             formal/.packages/*
             !formal/.packages/mathlib
           key: lake-formalization-${{ runner.os }}-${{ hashFiles('formal/**/lean-toolchain', 'formal/**/lake-manifest.json', 'formal/**/lakefile.toml') }}-${{ hashFiles('formal/**/*.lean') }}
@@ -93,6 +94,17 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The guests of 8, 128 and 400 signatures from leanVM 9d50c92a3's frontend, as bench.sh prepares them.
+      - name: Prepare the guests
+        run: |
+          git init -q target/bench/leanvm.git
+          git -C target/bench/leanvm.git fetch -q --depth 1 https://github.com/leanEthereum/leanVM \
+            9d50c92a34aabb4df6b0c4502f056e1f07b26bab
+          sh mobile/e2e/stock-guest/prepare.sh target/bench/leanvm.git
+          cargo build --release --locked --manifest-path mobile/e2e/stock-guest/Cargo.toml --target-dir target \
+            --bin guest
+          mkdir -p target/bench/guests
+          for n in 8 128 400; do target/release/guest $n 1 target/bench/guests/xmss$n.guest; done
       - name: Build and check (check-all.sh proofs vectors)
         working-directory: formal
         run: ./check-all.sh proofs vectors
@@ -101,9 +113,10 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            formal/Spec/.lake
-            formal/Security/.lake
+            formal/LeanPCS/Spec/.lake
+            formal/LeanPCS/Security/.lake
             formal/Proofs/*/.lake
+            formal/tools/.lake
             formal/.packages/*
             !formal/.packages/mathlib
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}

@@ -69,9 +69,8 @@ if [ ! -f "$guest" ]; then
         --target-dir "$target" --bin guest
     mkdir -p "$work/guests"
     prepared=$(mktemp "$guest.XXXXXX")
-    # The stock rate is 1/4 at 8 signatures, where it halves M's two large tables, and 1/2 otherwise.
-    if [ "$xmss" = 8 ]; then log_inv_rate=2; else log_inv_rate=1; fi
-    quiet "$logs/guest" "$target/release/guest" "$xmss" "$log_inv_rate" "$prepared"
+    # The stock rate is 1/2 (`log_inv_rate` 1).
+    quiet "$logs/guest" "$target/release/guest" "$xmss" 1 "$prepared"
     mv "$prepared" "$guest"
 fi
 
