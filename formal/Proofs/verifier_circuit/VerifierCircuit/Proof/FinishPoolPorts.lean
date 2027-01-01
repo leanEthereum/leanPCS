@@ -20,33 +20,39 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit
 open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
 
--- The lemmas hold for each instance of their classes, not only for the global instance.
-set_option linter.concreteInstances false
 variable [inv : BuilderInvariant]
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem Hint.of_ports (record : Val × Val) : PortsKept (Hint.of record) := by
   unfold Hint.of; repeat port_step
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem Claim.record_ports (c : Claim) : PortsKept c.record := by unfold Claim.record; repeat port_step
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem Pool.give_ports (p : Pool) (c : Claim) : PortsKept (p.give c) :=
   PortActions.bind (Claim.record_ports c) fun _ => PortActions.pure _
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem Pool.take_ports (p : Pool) (c : Claim) : PortsKept (p.take c) :=
   PortActions.bind (Claim.record_ports c) fun _ => PortActions.pure _
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem Pool.unit_ports [PermutationInvariant inv] (p : Pool) (node : Node) : PortsKept (p.unit node) := by
   unfold Pool.unit
   repeat first
     | with_reducible apply merkleHash_ports | with_reducible apply Pool.give_ports
     | with_reducible apply Pool.take_ports | port_step
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem Pool.free_ports (p : Pool) (hint : Hint) : PortsKept (p.free hint) := by
   unfold Pool.free; repeat first | with_reducible apply Pool.give_ports | port_step
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem Pool.sink_ports (p : Pool) (hint : Hint) : PortsKept (p.sink hint) := by
   unfold Pool.sink; repeat first | with_reducible apply Pool.take_ports | port_step
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem Pool.close_ports [PermutationInvariant inv] [ShuffleInvariant inv] (p : Pool) (sizes : Sizes) :
     PortsKept (p.close sizes) := by
   unfold Pool.close
@@ -55,11 +61,13 @@ theorem Pool.close_ports [PermutationInvariant inv] [ShuffleInvariant inv] (p : 
     | with_reducible apply Pool.sink_ports | with_reducible apply shuffle_ports
     | with_reducible apply Hint.of_ports | port_step
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem leaf_ports (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot) (leafWords : Nat) :
     PortsKept (leaf path rowWords leafWords) := by
   unfold leaf
   repeat first | with_reducible apply OneHot.mask_ports | with_reducible apply assertEqIf_ports | port_step
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem opening_ports [PermutationInvariant inv] [ShuffleInvariant inv] (pool : Pool) (tree : Tree)
     (queries : List Val) (entries : List Entry) (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val)
     (hf : ∀ ws, PortsKept (fold ws)) : PortsKept (opening pool tree queries entries rowWords leafWords fold) := by
@@ -70,6 +78,7 @@ theorem opening_ports [PermutationInvariant inv] [ShuffleInvariant inv] (pool : 
     | with_reducible apply Pool.give_ports | with_reducible apply Pool.take_ports | with_reducible apply shuffle_ports
     | port_step
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem readPaths_ports (sorted : List Nat) (height row leaf : Nat) :
     PortsKept (Universal.Merkle.readPaths sorted height row leaf) := by
   unfold Universal.Merkle.readPaths; repeat first | with_reducible apply paths_ports | port_step
@@ -79,6 +88,7 @@ variable [act : PortActions Walk] (liftB : ∀ {α : Type} {f : Build α}, Ports
   (readPaths : ∀ sorted height row leaf, PortsKept (Universal.Merkle.readPaths sorted height row leaf))
 include liftB readPaths
 
+set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 /-- The entries keep each walk action that keeps the lifted builder steps and the path reads. -/
 theorem entries_effect (pool : Pool) (tree : Tree) (queries : List Val) (rowWords leafWords : Nat) :
     PortsKept (entries pool tree queries rowWords leafWords) := by
@@ -87,6 +97,7 @@ theorem entries_effect (pool : Pool) (tree : Tree) (queries : List Val) (rowWord
     | with_reducible apply readPaths | exact liftB (keepPorts_option _) | exact liftB (keepPorts_valValue _)
     | exact PortActions.pure _ | port_step
 
+set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 theorem open_effect [PermutationInvariant inv] [ShuffleInvariant inv] (pool : Pool) (tree : Tree)
     (queries : List Val) (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val)
     (hf : ∀ ws, PortsKept (fold ws)) : PortsKept («open» pool tree queries rowWords leafWords fold) :=
@@ -94,6 +105,7 @@ theorem open_effect [PermutationInvariant inv] [ShuffleInvariant inv] (pool : Po
 
 end
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem open_ports [PermutationInvariant inv] [ShuffleInvariant inv] (pool : Pool) (tree : Tree)
     (queries : List Val) (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val)
     (hf : ∀ ws, PortsKept (fold ws)) : PortsKept («open» pool tree queries rowWords leafWords fold) :=

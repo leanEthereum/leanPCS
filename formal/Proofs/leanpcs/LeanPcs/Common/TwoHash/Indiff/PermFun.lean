@@ -20,9 +20,6 @@ the flag rises the two agree; a fresh permutation answer drawn by rejection is u
 unused points (`uniformAvoiding_rejection`).
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -30,12 +27,11 @@ namespace LeanPcs.Common.TwoHash
 
 section Setting
 
-variable {Dg E C Msg : Type}
-  [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
-  [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg]
-  [Fintype Dg] [Fintype E] [Fintype C]
-  [SampleableType Dg] [SampleableType E] [SampleableType C]
-  (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg E C)
+variable {Dg E C Msg : Type} [XorOp Dg] [XorOp E]
+
+section
+
+variable (P : Padding Msg (Dg × E)) (iv : SpState Dg E C)
 
 /-- The distinguisher's queries in the permutation model: a hash query becomes the sponge's. -/
 noncomputable def toPerm : QueryImpl (dSpec Msg Dg (SpState Dg E C))
@@ -57,29 +53,6 @@ theorem simulateQ_absorbStates {σ : Type}
   | cons B bs ih =>
     simp only [absorbStates, simulateQ_bind, simulateQ_query, OracleQuery.input_query,
       OracleQuery.cont_query, id_map, simulateQ_pure, ih]
-
-/-- **The real world unfolds into the permutation model.** -/
-theorem realGame_eq_toPerm {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α) :
-    realGame P iv D = (simulateQ (permExt lazyRandomPermutation) (simulateQ (toPerm P iv) D)).run' [] := by
-  rw [realGame, ← QueryImpl.simulateQ_compose]
-  congr 2
-  funext t
-  rcases t with n | m | q
-  · simp [toPerm, permExt, realImpl]
-  · simp [toPerm, realImpl, spongeWith, simulateQ_absorbStates, permExt]
-  · simp [toPerm, permExt, realImpl]
-
-/-- **The real world over random functions unfolds into the permutation model.** -/
-theorem funGame_eq_toPerm {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α) :
-    (simulateQ (funImpl P iv) D).run' [] =
-      (simulateQ (permExt lazyFun) (simulateQ (toPerm P iv) D)).run' [] := by
-  rw [← QueryImpl.simulateQ_compose]
-  congr 2
-  funext t
-  rcases t with n | m | q
-  · simp [toPerm, permExt, funImpl]
-  · simp [toPerm, funImpl, spongeWith, simulateQ_absorbStates, permExt]
-  · simp [toPerm, permExt, funImpl]
 
 theorem isWeightBound_absorbStates (s : SpState Dg E C) (bs : List (Dg × E)) :
     QueryCostAtMost (absorbStates (fun x ↦
@@ -113,10 +86,46 @@ theorem isWeightBound_toPerm {α : Type} (D : OracleComp (dSpec Msg Dg (SpState 
     have := h1.bind fun u ↦ ih u (q - queryCost P t) (hk u)
     rwa [Nat.add_sub_cancel' ht] at this
 
+variable [DecidableEq Dg] [DecidableEq E] [DecidableEq C]
+  [SampleableType Dg] [SampleableType E] [SampleableType C]
+
+variable [Fintype Dg] [Fintype E] [Fintype C] in
+/-- **The real world unfolds into the permutation model.** -/
+theorem realGame_eq_toPerm {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α) :
+    realGame P iv D = (simulateQ (permExt lazyRandomPermutation) (simulateQ (toPerm P iv) D)).run' [] := by
+  rw [realGame, ← QueryImpl.simulateQ_compose]
+  congr 2
+  funext t
+  rcases t with n | m | q
+  · simp [toPerm, permExt, realImpl]
+  · simp [toPerm, realImpl, spongeWith, simulateQ_absorbStates, permExt]
+  · simp [toPerm, permExt, realImpl]
+
+variable [P.Lawful]
+
+/-- **The real world over random functions unfolds into the permutation model.** -/
+theorem funGame_eq_toPerm {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α) :
+    (simulateQ (funImpl P iv) D).run' [] =
+      (simulateQ (permExt lazyFun) (simulateQ (toPerm P iv) D)).run' [] := by
+  rw [← QueryImpl.simulateQ_compose]
+  congr 2
+  funext t
+  rcases t with n | m | q
+  · simp [toPerm, permExt, funImpl]
+  · simp [toPerm, funImpl, spongeWith, simulateQ_absorbStates, permExt]
+  · simp [toPerm, permExt, funImpl]
+
+end
+
 /-- For a distinguisher making at most `q` permutation calls in all (counting the sponge's), the
 real world over the random permutation and over the random function give every event
 probabilities within `q² / |S|`. -/
-theorem realGame_funGame_le {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α)
+theorem realGame_funGame_le [XorCancel Dg] [XorCancel E]
+    [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg]
+    [Fintype Dg] [Fintype E] [Fintype C]
+    [SampleableType Dg] [SampleableType E] [SampleableType C]
+    (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg E C)
+    {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α)
     (q : ℕ) (hD : QueryCostAtMost D (queryCost (Dg := Dg) P) q) (p : α → Prop) :
     Pr{let a ← realGame P iv D}[p a] ≤ Pr{let a ← (simulateQ (funImpl P iv) D).run' []}[p a] +
         q * (q / (Fintype.card (SpState Dg E C) : ℝ≥0∞)) ∧

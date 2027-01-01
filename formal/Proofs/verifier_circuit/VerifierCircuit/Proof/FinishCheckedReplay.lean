@@ -1,8 +1,10 @@
 module
 
 public import VerifierCircuit.Proof.FinishArithmeticReady
-public meta import Lean.Elab.Term
-import all VerifierCircuit.Proof.WalkFoldAllocation
+public import VerifierCircuit.Proof.WalkFoldAllocation
+public import VerifierCircuit.Proof.FinishValueInputs
+
+/-! # Arithmetic replays that preserve finisher readiness -/
 
 open LeanPCS
 
@@ -37,35 +39,32 @@ theorem CheckedReplay.bind {α β : Type} {s : Builder} {f : Build α} {g : α �
   obtain ⟨ht,e,q⟩ := (hg a b hb.allocated g p).run hb rest
   exact ⟨ht,g.trans e,q⟩
 
-/- Reuse an existing allocation proof with explicitly specified stronger lemmas. The result is an ordinary proof term
-checked at the new theorem's type. -/
-open Lean Elab Term in
-elab "replay_with " source:ident " using " fromNames:ident,+ " to " toNames:ident,+ : term => do
-  let env ← getEnv
-  let source ← resolveGlobalConstNoOverload source
-  let some (.thmInfo th) := env.find? source | throwError "expected an imported theorem"
-  let fromNames ← fromNames.getElems.mapM resolveGlobalConstNoOverload
-  let toNames ← toNames.getElems.mapM resolveGlobalConstNoOverload
-  unless fromNames.size == toNames.size do throwError "supply a replacement for each lemma"
-  let names := Std.HashMap.ofList (fromNames.zip toNames).toList
-  let proof := th.value.replace fun
-    | .const n us => (names.get? n).map fun n' => .const n' us
-    | _ => none
-  let xs := (← getLCtx).decls.toArray.filterMap id
-  return mkAppN proof (xs.filter (fun d => !d.isImplementationDetail) |>.map (·.toExpr))
+/-- The sum of two bounded values is a checked replay. -/
+theorem CheckedReplay.add {s : Builder} (hs : Allocated s) (a b : Val) (ha : ValBound a s) (hb : ValBound b s) :
+    CheckedReplay s (a.add b) ValBound := .of_step (add_replay hs a b ha hb).partial (readyAdd a b ha hb)
+
+/-- The product of two bounded values is a checked replay. -/
+theorem CheckedReplay.mul {s : Builder} (hs : Allocated s) (a b : Val) (ha : ValBound a s) (hb : ValBound b s) :
+    CheckedReplay s (a.mul b) ValBound := .of_step (mul_replay hs a b ha hb).partial (readyMul a b ha hb)
+
+/-- The arithmetic replay rules for runs that preserve finisher readiness. -/
+def checkedRules : ReplayRules Allocated where
+  run := CheckedReplay
+  pure := CheckedReplay.pure
+  bind := CheckedReplay.bind
+  add := CheckedReplay.add
+  mul := CheckedReplay.mul
 
 theorem CheckedReplay.listMap {α β : Type} (xs : List α) {f : α → Build β} {P : β → Builder → Prop}
     {s : Builder} (hs : Allocated s) (liftP : ∀ {a b c}, P a b → Extends b c → P a c)
     (step : ∀ a ∈ xs, ∀ b, Allocated b → s.values.size ≤ b.values.size → CheckedReplay b (f a) P) :
     CheckedReplay s (xs.mapM f) (fun ys c => ∀ y ∈ ys, P y c) :=
-  replay_with Replay.listMap using Replay, Replay.pure, Replay.bind to CheckedReplay, CheckedReplay.pure,
-      CheckedReplay.bind
+  checkedRules.listMap xs hs liftP step
 
 theorem CheckedReplay.listFold {α β : Type} (xs : List α) (a : β) {f : β → α → Build β} {P : β → Builder → Prop}
     {s : Builder} (hs : Allocated s) (ha : P a s)
     (step : ∀ x ∈ xs, ∀ b, Allocated b → s.values.size ≤ b.values.size → ∀ y, P y b → CheckedReplay b (f y x) P) :
     CheckedReplay s (xs.foldlM f a) P :=
-  replay_with Replay.listFold using Replay, Replay.pure, Replay.bind to CheckedReplay, CheckedReplay.pure,
-      CheckedReplay.bind
+  checkedRules.listFold xs a hs ha step
 
 end VerifierCircuit.Proof

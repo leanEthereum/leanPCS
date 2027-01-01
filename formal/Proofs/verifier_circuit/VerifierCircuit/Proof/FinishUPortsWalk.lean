@@ -21,16 +21,16 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
 
--- The lemmas hold for each instance of their classes, not only for the global instance.
-set_option linter.concreteInstances false
 variable [inv : BuilderInvariant] [act : PortActions Walk] [rules : TranscriptRulesU inv act]
 
 omit act rules
 
+set_option linter.concreteInstances false in -- Callers select the walk actions locally.
 omit inv in
 include act in
 theorem walkLift {α : Type} {f : Walk α} (h : PortsKept f) : PortsKept (liftM f : Walk α) := h
 
+set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 include act rules in
 theorem exposeWalk (expose : ∀ w, @KeepsPorts inv _ (Word.expose w)) (v : Val) :
     PortsKept (m := Walk) (do
@@ -44,12 +44,15 @@ theorem exposeWalk (expose : ∀ w, @KeepsPorts inv _ (Word.expose w)) (v : Val)
   apply PortActions.bind (keepPorts_for _ _ ?_); exact fun _ => PortActions.pure _
   intro w _; exact PortActions.bind (transcript_lift (expose w)) fun _ => PortActions.pure _
 
+set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 include act rules in
 theorem sampleU : PortsKept Transcript.sample := rules.sample
 
+set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 include act rules in
 theorem digestU : PortsKept Transcript.nextDigest := rules.digest
 
+set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 include act rules in
 /-- The walk of a range keeps the predicate of each instance of `TranscriptRulesU` whose invariant keeps
 `Word.expose`. -/
@@ -66,6 +69,7 @@ theorem walkU_expose_effect (expose : ∀ w, @KeepsPorts inv _ (Word.expose w)) 
                | with_reducible apply powers_ports | with_reducible apply dot_ports
                | with_reducible apply mle_ports | bind_transcript
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 /-- The weight of the out-of-domain claim keeps the ports at each point. -/
 theorem readOodU_returns (stack : OneHot) :
     WalkReturns (Universal.readOod stack) (fun c => ∀ x, PortsKept (c.1 x)) := by
@@ -77,6 +81,7 @@ omit inv in
 private theorem returns_failure {α : Type} {P : α → Prop} : WalkReturns (failure : Walk α) P :=
   ⟨fun run => by simp [Option.failure_eq_none] at run⟩
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 /-- The basis that the walk of a range returns keeps the ports at each point. -/
 theorem walkU_returns (l : Spec.Verifier.Layout) (r : Range) (input : Digest) :
     WalkReturns (Universal.walk l r input) (fun res => ∀ x, PortsKept (res.opening.basis x)) := by
@@ -92,12 +97,14 @@ theorem walkU_returns (l : Spec.Verifier.Layout) (r : Range) (input : Digest) :
                | with_reducible apply Placements.above_ports | with_reducible apply Placements.onStack_ports
                | with_reducible apply dot_ports | exact (hrs _).2 | exact hood _ | port_step
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 /-- Each call of the basis that a run of the walk of a range returns keeps the ports. -/
 theorem walkU_basis_ports {l r ws x y a b} {res : Universal.WalkResult}
     (run : ((Universal.walk l r ws).run x).run a = some ((res,y),b)) (point : List Val) :
     PortsKept (res.opening.basis point) :=
   (walkU_returns l r ws).run run point
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 /-- Each call of the basis that a run of the walk of a range returns keeps the relation of the builder invariant. -/
 theorem walkU_basis_keeps {l r ws x y a b} {res : Universal.WalkResult}
     (run : ((Universal.walk l r ws).run x).run a = some ((res,y),b)) (point : List Val) :

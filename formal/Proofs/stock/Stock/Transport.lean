@@ -51,6 +51,23 @@ private partial def rewriteTerm (names : Names) (e : Expr) : Expr :=
 
 private abbrev Copy := StateRefT Names CoreM
 
+/-- An exposed definition can contain a hidden proof of an index bound. Reuse it when the
+type is unchanged, otherwise prove the bound on the transported data. -/
+private def modelProof (ci : ConstantInfo) (cv : ConstantVal) : TermElabM Expr := do
+  unless ← Meta.isProp cv.type do throwError "stock definition body unavailable: {ci.name}"
+  if Kernel.isDefEqGuarded (← getEnv) {} ci.type cv.type then
+    return mkConst ci.name (ci.levelParams.map Level.param)
+  let proof ← `(by
+    intros
+    first
+    | rfl
+    | exact Nat.two_pow_pos _
+    | apply Nat.one_lt_two_pow; rename_i h; exact Nat.ne_of_gt h.1
+    | omega)
+  let value ← Term.elabTermEnsuringType proof cv.type
+  Term.synthesizeSyntheticMVarsNoPostponing
+  instantiateMVars value
+
 private partial def copyDecl (src : Environment) (n : Name) : Copy Unit := do
   if (← get).contains n then return
   let m := moduleOf src n
@@ -94,6 +111,11 @@ private partial def copyDecl (src : Environment) (n : Name) : Copy Unit := do
     | .defnInfo d => pure <| .defnDecl { d with toConstantVal := cv, value := sub d.value, all := [cv.name] }
     | .thmInfo t => pure <| .thmDecl { t with toConstantVal := cv, value := sub t.value, all := [cv.name] }
     | .opaqueInfo o => pure <| .opaqueDecl { o with toConstantVal := cv, value := sub o.value, all := [cv.name] }
+    | .axiomInfo _ =>
+      -- Only the specification needs index proofs. Require the pinned proof bodies elsewhere.
+      unless (`Spec).isPrefixOf m do throwError "stock proof body unavailable: {n} from {m}"
+      let value ← (modelProof ci cv).run'.run'
+      pure <| .thmDecl { toConstantVal := cv, value }
     | _ => throwError "stock proof body unavailable: {n} from {m}"
   addDecl decl (forceExpose := true)
 
@@ -133,6 +155,9 @@ private partial def checkModel (src : Environment) (n : Name) :
   | .ctorInfo a, .ctorInfo b =>
     unless a.cidx == b.cidx do throwError "stock model constructor index differs: {n}"
   | .recInfo _, .recInfo _ | .thmInfo _, .thmInfo _ => pure ()
+  | .axiomInfo _, .axiomInfo _ =>
+    -- A plain import omits theorem bodies. Their types were compared above. Definitions must still be exposed.
+    unless ← (Meta.isProp localInfo.type).run' do throwError "stock model definition body unavailable: {n}"
   | _, _ => throwError "stock model declaration kind differs: {n} and {loc}"
 
 /-- Check the computational definitions reused from the chain against their pinned bodies. -/

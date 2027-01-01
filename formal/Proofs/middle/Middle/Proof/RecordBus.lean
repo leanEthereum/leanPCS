@@ -167,8 +167,7 @@ theorem sim_others {w : Val} {values : List Nat} {values' : List E} (hv : Rel.R 
 
 /-! ## The bus -/
 
--- `sauto` steps through the whole of `bus`, about 100 lines of the specification, in one proof.
-set_option maxHeartbeats 800000 in
+/-- The recorder's bus simulates the verifier's bus on related ports and draws. -/
 theorem sim_bus {w : Val} (layout : Layout) {ports : List Nat} {ports' : List E} (hp : Rel.R w ports ports')
     {draws : Draws Nat} {draws' : Draws E} (hd : Rel.R w draws draws') :
     SimAt env w (bus layout ports draws) (bus layout ports' draws') := by

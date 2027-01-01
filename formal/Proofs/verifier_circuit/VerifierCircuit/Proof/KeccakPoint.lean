@@ -175,35 +175,39 @@ theorem transposedPoint_reads (w : Word → UInt64) (h : BaseWords w) (lanes poi
     rw [hf,zip_factors] at hy
     exact hy
 
-private theorem bit_replay {s : Builder} (hs : Allocated s) (p : Val) (i : Nat) (hp : ValBound p s) :
-    Replay s (bitVal p i) ValBound := by
+private theorem ReplayFor.bitBound {I : Builder → Prop} [KeccakSteps I]
+    {s : Builder} (hs : I s) (p : Val) (i : Nat) (hp : ValBound p s) :
+    ReplayFor I s (bitVal p i) ValBound := by
   unfold bitVal
   split
-  · exact Replay.pure hs hp
-  · exact add_replay hs _ p (fun _ e => by cases e) hp
+  · exact ReplayFor.pure hs hp
+  · exact KeccakSteps.add hs _ p (fun _ e => by cases e) hp
 
-private theorem factor_replay {s : Builder} (hs : Allocated s) (a b : Val) (ha : ValBound a s) (hb : ValBound b s) :
-    Replay s (factorCells (a,b)) (fun arr t => ListBound arr.toList t) := by
-  apply (Replay.listMap (List.range 4) hs (P := ValBound) (fun h e => h.lift e) ?_).bind
-  · intro vs d hd _ hv; exact Replay.pure hd (by simpa only [List.toList_toArray] using (show ListBound vs d from hv))
+private theorem ReplayFor.factorBound {I : Builder → Prop} [KeccakSteps I]
+    {s : Builder} (hs : I s) (a b : Val) (ha : ValBound a s) (hb : ValBound b s) :
+    ReplayFor I s (factorCells (a,b)) (fun arr t => ListBound arr.toList t) := by
+  apply (ReplayFor.listMap (List.range 4) hs (P := ValBound) (fun h e => h.lift e) ?_).bind
+  · intro vs d hd _ hv; exact ReplayFor.pure hd (by simpa only [List.toList_toArray] using (show ListBound vs d
+      from hv))
   · intro i _ c hc sc
-    apply (bit_replay hc a (i/2) (valBound_grow ha sc)).bind
+    apply (ReplayFor.bitBound hc a (i/2) (valBound_grow ha sc)).bind
     intro x d hd cd hx
-    apply (bit_replay hd b (i%2) (valBound_grow hb (sc.trans cd.size))).bind
+    apply (ReplayFor.bitBound hd b (i%2) (valBound_grow hb (sc.trans cd.size))).bind
     intro y e he de hy
-    exact mul_replay he x y (hx.lift de) hy
+    exact KeccakSteps.mul he x y (hx.lift de) hy
 
 private def CacheBound (c : Cache) (s : Builder) := ∀ p ∈ c.toList, ∀ y ∈ p, ValBound y s
 
-private theorem memo_replay {s : Builder} (hs : Allocated s) (fs : List (Array Val)) (a : CarryState) (term : Val × Nat)
+private theorem ReplayFor.memoBound {I : Builder → Prop} [KeccakSteps I]
+    {s : Builder} (hs : I s) (fs : List (Array Val)) (a : CarryState) (term : Val × Nat)
     (hf : ∀ f ∈ fs, ListBound f.toList s) (hc : CacheBound a.1 s) (ha : ValBound a.2 s) (hw : ValBound term.1 s) :
-    Replay s (memoStep fs a term) (fun q b => CacheBound q.1 b ∧ ValBound q.2 b) := by
-  have lookup : Replay s (cached fs a.1 term.2) ValBound := by
+    ReplayFor I s (memoStep fs a term) (fun q b => CacheBound q.1 b ∧ ValBound q.2 b) := by
+  have lookup : ReplayFor I s (cached fs a.1 term.2) ValBound := by
     unfold cached
     cases hit : a.1[term.2]! with
-    | none => exact correlation_replay hs fs _ hf
+    | none => exact ReplayFor.correlationBound hs fs _ hf
     | some y =>
-      apply Replay.pure hs
+      apply ReplayFor.pure hs
       by_cases bounded : term.2 < a.1.size
       · have mem : a.1[term.2] ∈ a.1.toList := by simp
         rw [getElem!_pos a.1 term.2 bounded] at hit
@@ -212,11 +216,11 @@ private theorem memo_replay {s : Builder} (hs : Allocated s) (fs : List (Array V
         contradiction
   apply lookup.bind
   intro y b hb sb hy
-  apply (mul_replay hb term.1 y (hw.lift sb) hy).bind
+  apply (KeccakSteps.mul hb term.1 y (hw.lift sb) hy).bind
   intro z d hd bd hz
-  apply (add_replay hd a.2 z (valBound_grow ha (sb.size.trans bd.size)) hz).bind
+  apply (KeccakSteps.add hd a.2 z (valBound_grow ha (sb.size.trans bd.size)) hz).bind
   intro tot e he de htot
-  apply Replay.pure he
+  apply ReplayFor.pure he
   refine ⟨?_,htot⟩
   intro o ho v hv
   rw [Array.toList_set!] at ho
@@ -224,14 +228,15 @@ private theorem memo_replay {s : Builder} (hs : Allocated s) (fs : List (Array V
   · exact valBound_grow (hc _ old v hv) (sb.size.trans (bd.size.trans de.size))
   · cases hv; exact (hy.lift bd).lift de
 
-private theorem transposedPoint_replay {s : Builder} (hs : Allocated s) (ls pt zs localPt laneEq zEq : List Val)
+private theorem ReplayFor.transposedPoint {I : Builder → Prop} [KeccakSteps I]
+    {s : Builder} (hs : I s) (ls pt zs localPt laneEq zEq : List Val)
     (hw : WeightBound (.transposed ls pt zs) s) (hp : ListBound localPt s) (hl : ListBound laneEq s) :
-    Replay s ((Weights.transposed ls pt zs).atPoint localPt laneEq zEq) ValBound := by
+    ReplayFor I s ((Weights.transposed ls pt zs).atPoint localPt laneEq zEq) ValBound := by
   rw [pointCells_eq]
   unfold pointCells
-  apply (Replay.listMap (P := fun (arr : Array Val) b => ListBound arr.toList b) _ hs (fun h e => h.lift e) ?_).bind
+  apply (ReplayFor.listMap (P := fun (arr : Array Val) b => ListBound arr.toList b) _ hs (fun h e => h.lift e) ?_).bind
   · intro fs b hb sb hf
-    apply (shifts_replay hb ls laneEq (listBound_grow hw.1 sb.size) (hl.lift sb)).bind
+    apply (ReplayFor.shiftsBound hb ls laneEq (listBound_grow hw.1 sb.size) (hl.lift sb)).bind
     intro ts c hc bc hts
     let P := fun (q : CarryState) (d : Builder) => CacheBound q.1 d ∧ ValBound q.2 d
     have init : P (Array.replicate 64 none,.constant 0) c := by
@@ -240,13 +245,13 @@ private theorem transposedPoint_replay {s : Builder} (hs : Allocated s) (ls pt z
       simp at ho
       subst o
       contradiction
-    apply (Replay.listFold (P := P) ts _ hc init ?_).bind
-    · intro q d hd _ hq; exact Replay.pure hd hq.2
+    apply (ReplayFor.listFold (P := P) ts _ hc init ?_).bind
+    · intro q d hd _ hq; exact ReplayFor.pure hd hq.2
     · intro term hit d hd cd q hq
-      exact memo_replay hd fs q term (fun f hit => listBound_grow (hf f hit) (bc.size.trans cd)) hq.1 hq.2
+      exact ReplayFor.memoBound hd fs q term (fun f hit => listBound_grow (hf f hit) (bc.size.trans cd)) hq.1 hq.2
         (valBound_grow (hts term hit) cd)
   · rintro ⟨a,b⟩ hit d hd sd
-    exact factor_replay hd a b (valBound_grow (hp _ (List.mem_of_mem_take (List.of_mem_zip hit).1)) sd)
+    exact ReplayFor.factorBound hd a b (valBound_grow (hp _ (List.mem_of_mem_take (List.of_mem_zip hit).1)) sd)
       (valBound_grow (hw.2.1 _ (List.of_mem_zip hit).2) sd)
 
 theorem weightsPoint_partial {s : Builder} (hs : Allocated s) (ws : Weights) (localPt laneEq zEq : List Val)
@@ -257,19 +262,26 @@ theorem weightsPoint_partial {s : Builder} (hs : Allocated s) (ws : Weights) (lo
     apply (weightsRow_replay hs (.dense xs) laneEq hw hl).partial.bind
     intro row b hb sb hr
     exact dot_partial hb zEq row (hz.lift sb) hr
-  | transposed ls pt zs => exact (transposedPoint_replay hs ls pt zs localPt laneEq zEq hw hp hl).partial
+  | transposed ls pt zs => exact Replay.partial (ReplayFor.transposedPoint hs ls pt zs localPt laneEq zEq hw hp hl)
+
+/-- Evaluating the weights at a bounded point preserves the invariant. -/
+theorem ReplayFor.weightsPoint {I : Builder → Prop} [KeccakSteps I]
+    {s : Builder} (hs : I s) (ws : Weights) (localPt laneEq zEq : List Val)
+    (hw : WeightBound ws s) (hp : ListBound localPt s) (hl : ListBound laneEq s) (hz : ListBound zEq s)
+    (size : zEq.length=64) : ReplayFor I s (ws.atPoint localPt laneEq zEq) ValBound := by
+  cases ws with
+  | transposed ls pt zs => exact ReplayFor.transposedPoint hs ls pt zs localPt laneEq zEq hw hp hl
+  | dense xs =>
+    obtain ⟨row,b,re,hb,e,hr⟩ := ReplayFor.weightsRow hs (.dense xs) laneEq hw hl
+    have len : row.length=64 := by simpa using buildMapM_length _ (List.range 64) re
+    apply (show ReplayFor I s ((Weights.dense xs).row laneEq) (fun ys b => ListBound ys b ∧ ys.length=64) from
+        ⟨row,b,re,hb,e,hr,len⟩).bind
+    intro ys d hd sd ⟨hy,rows⟩
+    exact KeccakSteps.dot hd zEq ys (hz.lift sd) hy (size.trans rows.symm)
 
 theorem weightsPoint_replay {s : Builder} (hs : Allocated s) (ws : Weights) (localPt laneEq zEq : List Val)
     (hw : WeightBound ws s) (hp : ListBound localPt s) (hl : ListBound laneEq s) (hz : ListBound zEq s)
-    (size : zEq.length=64) : Replay s (ws.atPoint localPt laneEq zEq) ValBound := by
-  cases ws with
-  | transposed ls pt zs => exact transposedPoint_replay hs ls pt zs localPt laneEq zEq hw hp hl
-  | dense xs =>
-    obtain ⟨row,b,re,hb,e,hr⟩ := weightsRow_replay hs (.dense xs) laneEq hw hl
-    have len : row.length=64 := by simpa using buildMapM_length _ (List.range 64) re
-    apply (show Replay s ((Weights.dense xs).row laneEq) (fun ys b => ListBound ys b ∧ ys.length=64) from
-        ⟨row,b,re,hb,e,hr,len⟩).bind
-    intro ys d hd sd ⟨hy,rows⟩
-    exact dot_replay hd zEq ys (hz.lift sd) hy (size.trans rows.symm)
+    (size : zEq.length=64) : Replay s (ws.atPoint localPt laneEq zEq) ValBound :=
+  ReplayFor.weightsPoint (I := Allocated) hs ws localPt laneEq zEq hw hp hl hz size
 
 end VerifierCircuit.Proof

@@ -253,8 +253,8 @@ def chiRows (low : Bool) : Nat := if low then 1 else 2
 /-- The rows of a round: θ, χ, ι. -/
 def roundRows (low : Bool) : Nat := 3200 + 1600 * chiRows low + 64
 
--- Elaborating the round's builder (`Builder.round`, 1600 cells) recurses past the default depth (512).
-set_option maxRecDepth 10000 in
+-- Use the two wiring lemmas without reducing the permutation of 1600 wires.
+attribute [local irreducible] rhoPi in
 /-- **A round** computes `KeccakBits.round`; when `low`, the input's lanes `4`–`7` being rows, in at
 most `4864` rows, and its result is rows. -/
 theorem spec_round {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc : UInt64) (low : Bool)
@@ -309,8 +309,6 @@ theorem spec_keccakF {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (l
 
 /-! ## SHAKE256 of a block -/
 
--- Elaborating the 24 rounds' builder (`shakeBlock`) recurses past the default depth (512).
-set_option maxRecDepth 10000 in
 /-- **SHAKE256 of a one-block message** (`Gates::shake`), the message of `L ≤ 135` bytes, read to `out ≤ 136` bytes:
 bit `k` of its result computes bit `k` of `PcsCircuit.ShakeBits.hash L` of the message's bits; when `low`, the
 message's bits `256 … 511` being rows, in at most `24 · 4864` rows, and its result is rows. -/
@@ -331,9 +329,10 @@ theorem spec_shakeBlock {msg : Array Src} {b : Builder} {L : Nat} (out : Nat) (h
     intro i hi z hz
     simp only [State.get]
     rw [getD_map_range_toArray _ _ _ _ (by omega)]
-  have hs : StateComputes b (((List.range 1600).map fun k =>
+  generalize ((List.range 1600).map (fun k =>
       if k < 8 * L then msg.getD k .zero else if k < 8 * L + 5 then Src.one
-      else if k = 64 * 16 + 63 then Src.one else Src.zero).toArray)
+      else if k = 64 * 16 + 63 then Src.one else Src.zero)).toArray = initial at get0 ⊢
+  have hs : StateComputes b initial
       (fun v => PcsCircuit.ShakeBits.init L fun p => read v (msg.getD p .zero)) := by
     intro i hi z hz
     rw [get0 i hi z hz]
@@ -345,9 +344,7 @@ theorem spec_shakeBlock {msg : Array Src} {b : Builder} {L : Nat} (out : Nat) (h
       · split
         · exact computes_one b
         · exact computes_zero b
-  have hl : low = true → MidRows (((List.range 1600).map fun k =>
-      if k < 8 * L then msg.getD k .zero else if k < 8 * L + 5 then Src.one
-      else if k = 64 * 16 + 63 then Src.one else Src.zero).toArray) := by
+  have hl : low = true → MidRows initial := by
     intro h i hi4 hi z hz
     obtain ⟨h64, hrow⟩ := hlow h
     rw [get0 i (by omega) z hz, ite_eq_left (by omega)]

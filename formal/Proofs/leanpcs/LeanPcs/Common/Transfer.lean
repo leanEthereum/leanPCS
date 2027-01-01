@@ -19,9 +19,6 @@ it keeps holds; the two-oracle model's `pathsOf_ideal2` reads the simulator's ha
 transcript so.
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -63,6 +60,7 @@ theorem fst_mem_support_of_mem_support_rom {β : Type} {X : OracleComp (unifSpec
   support_simulateQ_run'_subset hs.romImpl X c (by
     rw [StateT.run'_eq, support_map]; exact ⟨z, hz, rfl⟩)
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- A lifted computation keeps the simulator's state. -/
 theorem snd_eq_of_mem_support_liftM {β : Type} (x : OracleComp (unifSpec + hs) β)
     (σ : SimState Dg E C) {z : β × SimState Dg E C}
@@ -73,6 +71,7 @@ theorem snd_eq_of_mem_support_liftM {β : Type} (x : OracleComp (unifSpec + hs) 
   obtain ⟨_, -, rfl⟩ := hz
   rfl
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- **The simulator's state is the replay of the transcript** on every reachable state of the
 logged simulator, when `sim` moves its state by the replayed bookkeeping and `base` keeps it off
 permutation queries. -/
@@ -100,6 +99,7 @@ theorem logImpl_state_eq_replay
     rw [hreplay q _ _ hu, hinv]
     rfl
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- **The logged simulator, run in the random oracle model**: on every reachable state, the
 simulator's state is the replay of the transcript, and an invariant `Good` of the simulator's
 state and the cache holds, when `sim` moves its state by the replayed bookkeeping

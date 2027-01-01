@@ -1,5 +1,6 @@
 module
 
+public import VerifierCircuit.Proof.KeccakReplay
 import Batteries.Control.Lemmas
 public import VerifierCircuit.Proof.WalkStraight
 public import VerifierCircuit.Proof.BusTableWeights
@@ -89,16 +90,17 @@ theorem correlation_reads (w : Word → UInt64) (h : BaseWords w) (factors : Lis
 theorem arrayBound_get {s : Builder} {a : Array Val} (ha : ListBound a.toList s) (i : Nat) : ValBound a[i]! s := by
   simpa only [Array.getElem!_toList] using listBound_index ha i
 
-private theorem carryRecord {s : Builder} (hs : Allocated s) (bit c : Nat) (cs f a : Array Val) (k : Nat)
+private theorem ReplayFor.carryRecord {I : Builder → Prop} [KeccakSteps I]
+    {s : Builder} (hs : I s) (bit c : Nat) (cs f a : Array Val) (k : Nat)
     (hc : ListBound cs.toList s) (hf : ListBound f.toList s) (ha : ListBound a.toList s) :
-    Replay s (addCarry bit c cs f a k) (fun b t => ListBound b.toList t) := by
+    ReplayFor I s (addCarry bit c cs f a k) (fun b t => ListBound b.toList t) := by
   let j := (k+bit+c)/2
   let i := 2*k+(k ^^^ bit ^^^ c)
-  apply (mul_replay hs cs[c]! f[i]! (arrayBound_get hc _) (arrayBound_get hf _)).bind
+  apply (KeccakSteps.mul hs cs[c]! f[i]! (arrayBound_get hc _) (arrayBound_get hf _)).bind
   intro x b hb sb hx
-  apply (add_replay hb a[j]! x ((arrayBound_get ha _).lift sb) hx).bind
+  apply (KeccakSteps.add hb a[j]! x ((arrayBound_get ha _).lift sb) hx).bind
   intro y d hd bd hy
-  apply Replay.pure hd
+  apply ReplayFor.pure hd
   intro v hit
   rw [Array.toList_set!] at hit
   rcases List.mem_or_eq_of_mem_set hit with hit | rfl
@@ -110,23 +112,30 @@ private theorem initCarry {s : Builder} (u v : E) : ListBound #[Val.constant u,.
   simp only [List.mem_cons,List.not_mem_nil,or_false] at h
   rcases h with rfl | rfl <;> exact fun _ e => by cases e
 
-private theorem carryRound_replay {s : Builder} (hs : Allocated s) (shift : Nat) (cs : Array Val) (p : Array Val × Nat)
+private theorem ReplayFor.carryRoundBound {I : Builder → Prop} [KeccakSteps I]
+    {s : Builder} (hs : I s) (shift : Nat) (cs : Array Val) (p : Array Val × Nat)
     (hc : ListBound cs.toList s) (hp : ListBound p.1.toList s) :
-    Replay s (carryRound shift cs p) (fun b t => ListBound b.toList t) := by
+    ReplayFor I s (carryRound shift cs p) (fun b t => ListBound b.toList t) := by
   let bit := (shift/2^p.2)%2
   unfold carryRound
-  apply Replay.listFold (P := fun (b : Array Val) t => ListBound b.toList t) (List.range 2) _ hs (initCarry 0 0)
+  apply ReplayFor.listFold (P := fun (b : Array Val) t => ListBound b.toList t) (List.range 2) _ hs (initCarry 0 0)
   intro c _ b hb sb a ha
-  apply Replay.listFold (P := fun (b : Array Val) t => ListBound b.toList t) _ a hb ha
+  apply ReplayFor.listFold (P := fun (b : Array Val) t => ListBound b.toList t) _ a hb ha
   intro k _ d hd bd a ha
-  exact carryRecord hd bit c cs p.1 a k (listBound_grow hc (sb.trans bd)) (listBound_grow hp (sb.trans bd)) ha
+  exact ReplayFor.carryRecord hd bit c cs p.1 a k (listBound_grow hc (sb.trans bd)) (listBound_grow hp (sb.trans bd)) ha
+
+/-- A bounded correlation input gives a bounded value. -/
+theorem ReplayFor.correlationBound {I : Builder → Prop} [KeccakSteps I]
+    {s : Builder} (hs : I s) (fs : List (Array Val)) (shift : Nat)
+    (hf : ∀ f ∈ fs, ListBound f.toList s) : ReplayFor I s (correlation fs shift) ValBound := by
+  rw [groupedCorrelation]
+  apply (ReplayFor.listFold (P := fun b t => ListBound b.toList t) fs.zipIdx _ hs (initCarry 1 0) ?_).bind
+  · intro cs b hb _ hc; exact KeccakSteps.add hb cs[0]! cs[1]! (arrayBound_get hc _) (arrayBound_get hc _)
+  · intro p hit b hb sb cs hc
+    exact ReplayFor.carryRoundBound hb shift cs p hc (listBound_grow (hf _ (List.fst_mem_of_mem_zipIdx hit)) sb)
 
 theorem correlation_replay {s : Builder} (hs : Allocated s) (fs : List (Array Val)) (shift : Nat)
-    (hf : ∀ f ∈ fs, ListBound f.toList s) : Replay s (correlation fs shift) ValBound := by
-  rw [groupedCorrelation]
-  apply (Replay.listFold (P := fun b t => ListBound b.toList t) fs.zipIdx _ hs (initCarry 1 0) ?_).bind
-  · intro cs b hb _ hc; exact add_replay hb cs[0]! cs[1]! (arrayBound_get hc _) (arrayBound_get hc _)
-  · intro p hit b hb sb cs hc
-    exact carryRound_replay hb shift cs p hc (listBound_grow (hf _ (List.fst_mem_of_mem_zipIdx hit)) sb)
+    (hf : ∀ f ∈ fs, ListBound f.toList s) : Replay s (correlation fs shift) ValBound :=
+  ReplayFor.correlationBound (I := Allocated) hs fs shift hf
 
 end VerifierCircuit.Proof

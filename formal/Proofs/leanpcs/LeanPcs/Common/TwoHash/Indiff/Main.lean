@@ -38,9 +38,6 @@ The proof chains the games of the sections below, of `Indiff.PermFun` (on `Indif
    `map_run_visImpl_false`, `idealTGame_evalDistEq_idealGame`).
 -/
 
--- Some declarations of the module's sections leave their instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -50,8 +47,10 @@ namespace LeanPcs.Common
 
 section RoPart
 
-variable {Msg Dg τ : Type} [DecidableEq Msg] [DecidableEq τ] [SampleableType Dg]
-  {O : OracleSpec.{0, 0} τ} [∀ t, SampleableType (O.Range t)]
+variable {Msg Dg τ : Type}
+
+section
+variable {O : OracleSpec.{0, 0} τ}
 
 /-- The random oracle part of a cache of the random oracle and another oracle `O`. -/
 def roPart (c : (roSpec Msg Dg + O).QueryCache) : (roSpec Msg Dg).QueryCache :=
@@ -60,6 +59,7 @@ def roPart (c : (roSpec Msg Dg + O).QueryCache) : (roSpec Msg Dg).QueryCache :=
 @[simp] theorem roPart_apply (c : (roSpec Msg Dg + O).QueryCache) (m : Msg) :
     roPart c m = c (.inl m) := rfl
 
+variable [DecidableEq Msg] [DecidableEq τ] in
 /-- Recording a random-oracle answer commutes with forgetting `O`. -/
 theorem roPart_cacheQuery_inl (c : (roSpec Msg Dg + O).QueryCache) (m : Msg) (d : Dg) :
     roPart (c.cacheQuery (.inl m) d) = (roPart c).cacheQuery m d := by
@@ -69,8 +69,15 @@ theorem roPart_cacheQuery_inl (c : (roSpec Msg Dg + O).QueryCache) (m : Msg) (d 
   · rw [roPart_apply, QueryCache.cacheQuery_of_ne _ _ (by simpa using h),
       QueryCache.cacheQuery_of_ne _ _ h, roPart_apply]
 
+end
+
+variable [DecidableEq Msg] [DecidableEq τ] [SampleableType Dg]
+  {O : OracleSpec.{0, 0} τ} [∀ t, SampleableType (O.Range t)]
+
+omit [SampleableType Dg] [∀ t, SampleableType (O.Range t)] in
 /-- Recording an answer of `O` is invisible to the random oracle part. -/
-theorem roPart_cacheQuery_inr (c : (roSpec Msg Dg + O).QueryCache) (x : τ) (t : O.Range x) :
+theorem roPart_cacheQuery_inr [SampleableType Dg] {O : OracleSpec.{0, 0} τ} [∀ t, SampleableType (O.Range t)]
+    (c : (roSpec Msg Dg + O).QueryCache) (x : τ) (t : O.Range x) :
     roPart (c.cacheQuery (.inr x) t) = roPart c := by
   refine QueryCache.ext fun m' ↦ ?_
   rw [roPart_apply, QueryCache.cacheQuery_of_ne _ _ (by simp), roPart_apply]
@@ -180,9 +187,14 @@ structure Cons (cs : CState Dg E C Msg) (c : ACache Msg Dg E C) : Prop where
 def Inv (cs : CState Dg E C Msg) (c : ACache Msg Dg E C) : Prop :=
   Struct P iv cs c ∧ (cs.bad = false → ¬ EC P iv cs.vis c → Cons P iv cs c)
 
+end Invariant
+
+section Lookups
+
+variable {Dg E C Msg : Type}
+
 /-! ### Lists and lookups -/
 
-omit [DecidableEq E] [DecidableEq C] [DecidableEq Msg] in
 /-- A prefix of a padding's prefix is a prefix of the padding, or empty. -/
 theorem init_mem_prefixesOf {bs β : List (Dg × E)} {B : Dg × E}
     (h : β ++ [B] ∈ prefixesOf bs) : β = [] ∨ β ∈ prefixesOf bs := by
@@ -200,7 +212,6 @@ theorem init_mem_prefixesOf {bs β : List (Dg × E)} {B : Dg × E}
       _ = (β ++ [B]).take (i + 1) := by rw [hβ]
       _ = β := by rw [List.take_left' (by omega)]
 
-omit [DecidableEq E] [DecidableEq C] [DecidableEq Msg] in
 /-- The prefixes of a list are its nonempty `take`s. -/
 theorem mem_prefixesOf {bs β : List (Dg × E)} :
     β ∈ prefixesOf bs ↔ ∃ i < bs.length, β = bs.take (i + 1) := by
@@ -209,6 +220,7 @@ theorem mem_prefixesOf {bs β : List (Dg × E)} :
   · rintro ⟨i, hi, rfl⟩; exact ⟨i, hi, rfl⟩
   · rintro ⟨i, hi, rfl⟩; exact ⟨i, hi, rfl⟩
 
+variable [DecidableEq Dg] [DecidableEq E] [DecidableEq C] in
 /-- A forward lookup finds the output of a recorded edge whose input is unique. -/
 theorem fwdLookup_eq_some_of_mem {A : PermutationEdges (SpState Dg E C)} {x y : SpState Dg E C}
     (h : (x, y) ∈ A) (huniq : ∀ e ∈ A, e.1 = x → e.2 = y) : forwardLookup A x = some y := by
@@ -225,6 +237,7 @@ theorem fwdLookup_eq_some_of_mem {A : PermutationEdges (SpState Dg E C)} {x y : 
       · simp only [Prod.mk.injEq] at h; exact absurd h.1.symm hax
       · exact ih h fun e he ↦ huniq e (List.mem_cons_of_mem _ he)
 
+variable [DecidableEq Dg] [DecidableEq E] [DecidableEq C] in
 /-- An inverse lookup finds the input of a recorded edge whose output is unique. -/
 theorem invLookup_eq_some_of_mem {A : PermutationEdges (SpState Dg E C)} {x y : SpState Dg E C}
     (h : (x, y) ∈ A) (huniq : ∀ e ∈ A, e.2 = y → e.1 = x) : inverseLookup A y = some x := by
@@ -242,13 +255,17 @@ theorem invLookup_eq_some_of_mem {A : PermutationEdges (SpState Dg E C)} {x y : 
       · exact ih h fun e he ↦ huniq e (List.mem_cons_of_mem _ he)
 
 /-- The rooted state of `chainOf` is a chain with the node's capacity. -/
-theorem _root_.LeanPcs.Common.chainOf_some {VC : List (SpState Dg E C × List (Dg × E))} {x s : SpState Dg E C}
+theorem _root_.LeanPcs.Common.chainOf_some
+    [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C]
+    [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C]
+    {VC : List (SpState Dg E C × List (Dg × E))} {x s : SpState Dg E C}
     {β : List (Dg × E)} (h : chainOf VC x = some (s, β)) : (s, β) ∈ VC ∧ s.2 = x.2 := by
   have h1 := List.mem_of_find?_eq_some h
   have h2 := List.find?_some h
   simp only [decide_eq_true_eq] at h2
   exact ⟨h1, h2⟩
 
+variable [DecidableEq C] in
 /-- Without a `chainOf`, no chain has the node's capacity. -/
 theorem chainOf_none {VC : List (SpState Dg E C × List (Dg × E))} {x : SpState Dg E C}
     (h : chainOf VC x = none) : ∀ p ∈ VC, p.1.2 ≠ x.2 := by
@@ -257,6 +274,8 @@ theorem chainOf_none {VC : List (SpState Dg E C × List (Dg × E))} {x : SpState
   simp [hpx] at this
 
 /-! ### Visible capacities -/
+
+variable (iv : SpState Dg E C)
 
 /-- Membership in the visible capacities. -/
 theorem mem_knownC {σ : SimState Dg E C} {k : C} :
@@ -290,7 +309,8 @@ theorem mem_knownC_cons {σ : SimState Dg E C} {x y : SpState Dg E C}
     · exact Or.inr ⟨(x, y), Or.inl rfl, h⟩
 
 /-- A rooted state's capacity is visible. -/
-theorem chain_cap_mem_knownC {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
+theorem chain_cap_mem_knownC [XorOp Dg] [XorOp E] (P : Padding Msg (Dg × E)) (iv : SpState Dg E C)
+    {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
     (hS : Struct P iv cs c) {p : SpState Dg E C × List (Dg × E)} (hp : p ∈ cs.sim.chains) :
     p.1.2 ∈ knownC iv cs.sim := by
   by_cases h : p.2 = []
@@ -300,7 +320,7 @@ theorem chain_cap_mem_knownC {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
   · obtain ⟨q, -, B, -, he⟩ := hS.chainEdge p hp h
     exact snd_mem_knownC iv he
 
-end Invariant
+end Lookups
 
 /-! ## Consequences of the invariant
 
@@ -311,12 +331,7 @@ edges the full view should hold form a partial bijection (`gEdge_fst_inj`, `gEdg
 
 section Consequences
 
-variable {Dg E C Msg : Type}
-  [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
-  [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg]
-  [Fintype Dg] [Fintype E] [Fintype C]
-  [SampleableType Dg] [SampleableType E] [SampleableType C]
-  (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg E C)
+variable {Dg E C Msg : Type} (P : Padding Msg (Dg × E)) (iv : SpState Dg E C)
 
 /-- A path the analysis keeps track of: rooted by the simulator, or hidden. -/
 def KnownPath (cs : CState Dg E C Msg) (β : List (Dg × E)) : Prop :=
@@ -324,7 +339,6 @@ def KnownPath (cs : CState Dg E C Msg) (β : List (Dg × E)) : Prop :=
 
 variable {P iv} {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
 
-omit [DecidableEq E] [DecidableEq C] [DecidableEq Msg] in
 /-- Prefixes of paddings are nonempty. -/
 theorem ne_nil_of_mem_prefixesOf {bs β : List (Dg × E)} (h : β ∈ prefixesOf bs) : β ≠ [] := by
   rw [mem_prefixesOf] at h
@@ -363,10 +377,13 @@ theorem exists_chain_of_mem_vPaths {β : List (Dg × E)} (h : β ∈ vPaths cs.s
   obtain ⟨⟨s, β'⟩, hp, rfl⟩ := h
   exact ⟨s, hp⟩
 
+variable [XorOp Dg] [XorOp E]
+
 /-- The empty path is rooted. -/
 theorem nil_mem_vPaths (hS : Struct P iv cs c) : ([] : List (Dg × E)) ∈ vPaths cs.sim :=
   List.mem_map.mpr ⟨(iv, []), hS.root, rfl⟩
 
+variable [DecidableEq Dg] [DecidableEq E] in
 /-- Known paths are closed under dropping the last block. -/
 theorem knownPath_init (hS : Struct P iv cs c) {β : List (Dg × E)} {B : Dg × E}
     (h : KnownPath P cs (β ++ [B])) : KnownPath P cs β := by
@@ -396,6 +413,7 @@ theorem chain_eq_of_path (hS : Struct P iv cs c) (hC : VisCons cs.sim)
   rw [h1] at h2
   exact chain_eq_of_cap hC hp hq (by rw [Option.some.inj h2])
 
+variable [DecidableEq Dg] [DecidableEq E] in
 /-- Without collisions, the end states of distinct known paths have distinct capacities. -/
 theorem sv_cap_inj (hS : Struct P iv cs c) (hC : VisCons cs.sim) (hEC : ¬ EC P iv cs.vis c)
     {β γ : List (Dg × E)} {s s' : SpState Dg E C} (hβ : KnownPath P cs β)
@@ -430,6 +448,7 @@ theorem sv_cap_inj (hS : Struct P iv cs c) (hC : VisCons cs.sim) (hEC : ¬ EC P 
     refine hEC ⟨β, s, hβ, (svC_of_hidden hβ) ▸ hs, Or.inr ⟨γ, s', hγ, Ne.symm hne,
       (svC_of_hidden hγ) ▸ hs', h.symm⟩⟩
 
+variable [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] in
 /-- Without collisions, distinct known paths have distinct sponge nodes. -/
 theorem node_inj (hS : Struct P iv cs c) (hC : VisCons cs.sim) (hEC : ¬ EC P iv cs.vis c)
     {β γ : List (Dg × E)} {B B' : Dg × E} {s s' : SpState Dg E C}
@@ -473,11 +492,13 @@ theorem unrooted_ne_node (hS : Struct P iv cs c) (hEC : ¬ EC P iv cs.vis c)
     rw [← hcap]
     exact fst_mem_knownC iv he
 
+omit [XorOp Dg] [XorOp E] in
 /-- A hidden value has no visible capacity. -/
 theorem hidden_cap_notMem (hEC : ¬ EC P iv cs.vis c) {β : List (Dg × E)}
     {v : SpState Dg E C} (hβ : Hidden P cs.vis β) (hv : valC P c β = some v) :
     v.2 ∉ knownC iv cs.sim := fun h ↦ hEC ⟨β, v, hβ, hv, Or.inl h⟩
 
+variable [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] in
 /-- The edges the full view should hold have distinct inputs. -/
 theorem gEdge_fst_inj (hS : Struct P iv cs c) (hC : VisCons cs.sim) (hEC : ¬ EC P iv cs.vis c)
     {e e' : SpState Dg E C × SpState Dg E C} (he : GEdge P iv cs c e)
@@ -511,6 +532,7 @@ theorem gEdge_fst_inj (hS : Struct P iv cs c) (hC : VisCons cs.sim) (hEC : ¬ EC
     obtain rfl := Option.some.inj hv'
     rfl
 
+variable [DecidableEq Dg] [DecidableEq E] in
 /-- The edges the full view should hold have distinct outputs. -/
 theorem gEdge_snd_inj (hS : Struct P iv cs c) (hC : VisCons cs.sim) (hEC : ¬ EC P iv cs.vis c)
     {e e' : SpState Dg E C × SpState Dg E C} (he : GEdge P iv cs c e)
@@ -573,6 +595,8 @@ theorem hiddenEdge_mono {vs vs' : VState Dg E C Msg} {c c' : ACache Msg Dg E C} 
   obtain ⟨β, B, s, v, hβ, hs, hv, rfl⟩ := he
   exact ⟨β, B, s, v, hH _ hβ, svC_mono hc hs, valC_mono P hc hv, rfl⟩
 
+omit [DecidableEq E] [DecidableEq C] [DecidableEq Msg] [Fintype C] [SampleableType C] [P.Lawful] [XorCancel Dg]
+  [XorCancel E] [DecidableEq Dg] [Fintype Dg] [Fintype E] [SampleableType Dg] [SampleableType E] in
 /-- A known path's end state is cached. -/
 theorem svC_known {cs : CState Dg E C Msg} {c : ACache Msg Dg E C} (hS : Struct P iv cs c)
     {β : List (Dg × E)} (h : KnownPath P cs β) : ∃ s, svC P iv c β = some s := by
@@ -596,6 +620,7 @@ theorem svC_eq_of_le {c c' : ACache Msg Dg E C} (h : c ≤ c') {β : List (Dg ×
 
 /-! ### Lookups in the full view -/
 
+set_option linter.unusedSectionVars false in -- Keep the hypotheses shared by the two lookup proofs.
 /-- The full view answers a forward query with the edge it should hold. -/
 theorem fwdLookup_all {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
     (hS : Struct P iv cs c) (hC : Cons P iv cs c) (hEC : ¬ EC P iv cs.vis c)
@@ -604,6 +629,8 @@ theorem fwdLookup_all {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
     have := gEdge_fst_inj hS hC.vis hEC ((hC.allMem e).mp he) h hex
     rw [this]
 
+omit [DecidableEq Msg] [P.Lawful] in
+set_option linter.unusedSectionVars false in -- Keep the hypotheses shared by the two lookup proofs.
 /-- The full view answers an inverse query with the edge it should hold. -/
 theorem invLookup_all {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
     (hS : Struct P iv cs c) (hC : Cons P iv cs c) (hEC : ¬ EC P iv cs.vis c)
@@ -612,6 +639,8 @@ theorem invLookup_all {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
     have := gEdge_snd_inj hS hC.vis hEC ((hC.allMem e).mp he) h hey
     rw [this]
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg]
+  [SampleableType E] [SampleableType C] [P.Lawful] in
 /-- The full view has no forward answer where it should hold no edge. -/
 theorem fwdLookup_all_none {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
     (hC : Cons P iv cs c) {x : SpState Dg E C} (h : ∀ y, ¬ GEdge P iv cs c (x, y)) :
@@ -621,6 +650,8 @@ theorem fwdLookup_all_none {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
   obtain ⟨⟨x', y⟩, he, rfl⟩ := List.mem_map.mp hx
   exact h y ((hC.allMem _).mp he)
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg]
+  [SampleableType E] [SampleableType C] [P.Lawful] in
 /-- The full view has no inverse answer where it should hold no edge. -/
 theorem invLookup_all_none {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
     (hC : Cons P iv cs c) {y : SpState Dg E C} (h : ∀ x, ¬ GEdge P iv cs c (x, y)) :
@@ -632,6 +663,8 @@ theorem invLookup_all_none {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
 
 /-! ### The visible state after a new edge -/
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E]
+  [SampleableType C] in
 /-- Recording a fresh simulator edge whose answer has no visible capacity keeps the simulator's
 state consistent, given how the edge is classified. -/
 theorem visCons_cons {σ : SimState Dg E C} (hV : VisCons σ) {x y : SpState Dg E C}
@@ -659,6 +692,8 @@ theorem visCons_cons {σ : SimState Dg E C} (hV : VisCons σ) {x y : SpState Dg 
         · exact hun p hpo
         · exact hold e he p hp hpo
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] [P.Lawful] in
 /-- `Struct` only reads the simulator's state and the hashed messages. -/
 theorem Struct.of_eq {cs cs' : CState Dg E C Msg} {c : ACache Msg Dg E C}
     (h : Struct P iv cs c) (h1 : cs'.sim = cs.sim) (h2 : cs'.hashed = cs.hashed) :
@@ -684,6 +719,8 @@ theorem inv_fwd_recorded {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
   refine ⟨hC.vis, hC.allMem, ?_⟩
   simp [hC.noDiff]
 
+omit [DecidableEq Msg] [Fintype C] [SampleableType C] [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E]
+  [SampleableType Dg] [SampleableType E] in
 /-- **Fresh unrooted node.** -/
 theorem inv_fwd_unrooted {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
     (hI : Inv P iv cs c) {x : SpState Dg E C} (hy : forwardLookup cs.sim.edges x = none)
@@ -808,6 +845,8 @@ theorem not_ec_of_reveal {cs : CState Dg E C Msg} {vs' : VState Dg E C Msg}
         exact Or.inl (hwv ▸ hvK')
       · exact Or.inr ⟨γ, w, (hHid' γ).mpr ⟨hγ, hγ0⟩, hγne, valC_mono P hcc hw, hwv⟩
 
+omit [DecidableEq Msg] [P.Lawful] [DecidableEq C] [Fintype C] [SampleableType C] in
+set_option linter.unusedSectionVars false in -- Keep the hypotheses of the rooted forward step.
 /-- A hidden edge out of a rooted node `x = absorb s B` runs along the node's own path. -/
 theorem hidden_of_hiddenEdge_rooted {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
     (hS : Struct P iv cs c) (hV : VisCons cs.sim) (hEC : ¬ EC P iv cs.vis c)
@@ -1021,6 +1060,7 @@ theorem inv_combFwd {cs : CState Dg E C Msg} {c : ACache Msg Dg E C} (hI : Inv P
     rw [hc]
     exact inv_fwd_unrooted u hI hy hch
 
+set_option linter.unusedSectionVars false in -- Keep the hypotheses used by the inverse step.
 /-- The inverse step keeps the invariant. -/
 theorem inv_invOut {cs : CState Dg E C Msg} {c : ACache Msg Dg E C} (hI : Inv P iv cs c)
     (y : SpState Dg E C) : Inv P iv (invOut iv cs y u).2 c := by
@@ -1119,6 +1159,8 @@ def walkState (vf : List (Dg × E) → SpState Dg E C) (pre : List (Dg × E)) (s
     (bs : List (Dg × E)) (i : ℕ) : SpState Dg E C :=
   if i = 0 then s else vf (pre ++ bs.take i)
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 /-- One block further along the walk. -/
 theorem walkState_cons (vf : List (Dg × E) → SpState Dg E C) (pre : List (Dg × E))
     (s y : SpState Dg E C) (B : Dg × E) (bs : List (Dg × E)) (i : ℕ)
@@ -1126,6 +1168,8 @@ theorem walkState_cons (vf : List (Dg × E) → SpState Dg E C) (pre : List (Dg 
     walkState vf (pre ++ [B]) y bs i = walkState vf pre s (B :: bs) (i + 1) := by
   rcases i with _ | i <;> simp [walkState, hy, List.take_succ_cons]
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E]
+  [SampleableType C] in
 theorem pathStates_getD (A : PermutationEdges (SpState Dg E C))
     (vf : List (Dg × E) → SpState Dg E C) :
     ∀ (bs pre : List (Dg × E)) (s : SpState Dg E C),
@@ -1160,6 +1204,8 @@ theorem map_eq_of_forall₂ {α β : Type} {R : α → β → Prop} {f : α → 
     rw [List.map_cons, hf _ List.mem_cons_self _ h,
       map_eq_of_forall₂ t fun a ha d hd ↦ hf a (List.mem_cons_of_mem _ ha) d hd]
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [Fintype Dg] [Fintype E]
+  [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 /-- A property of the walk's node edges along `B :: bs` from `s` holds along `bs` from the next
 state. -/
 theorem walk_shift (vf : List (Dg × E) → SpState Dg E C) (pre : List (Dg × E)) (s : SpState Dg E C)
@@ -1174,6 +1220,8 @@ theorem walk_shift (vf : List (Dg × E) → SpState Dg E C) (pre : List (Dg × E
   rw [walkState_cons vf pre s y B bs i hy]
   simpa [List.take_succ_cons] using this
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E]
+  [SampleableType C] in
 /-- If the target edge set `G` is a partial function, holds every recorded edge and every node
 edge of the walk, and every used path's node edge is recorded, the walk ends in the value of the
 whole path, records only target edges, keeps the recorded edges, and records every node edge. -/
@@ -1254,11 +1302,15 @@ theorem detWalk_spec (used : List (Dg × E) → Bool) (vf : List (Dg × E) → S
         (fun e he ↦ List.mem_cons_of_mem _ (hA₀ e he))
         (fun e he ↦ List.mem_cons_of_mem _ he)
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [Fintype Dg] [Fintype E]
+  [SampleableType Dg] [SampleableType E] in
 /-- The prefixes of a hashed message's padding, as `take`s. -/
 theorem take_succ_eq_append {bs : List (Dg × E)} {i : ℕ} (h : i < bs.length) :
     bs.take (i + 1) = bs.take i ++ [bs[i]] := by
   rw [List.take_add_one, List.getElem?_eq_getElem h]; rfl
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq Msg]
+  [Fintype Dg] [Fintype E] [SampleableType Dg] [SampleableType E] [P.Lawful] in
 /-- The hashed prefixes after hashing `m`. -/
 theorem mem_hPaths_cons {L : List Msg} {m : Msg} {β : List (Dg × E)} :
     β ∈ hPaths P (m :: L) ↔ β ∈ prefixesOf (P.pad m) ∨ β ∈ hPaths P L := by
@@ -1352,6 +1404,8 @@ theorem walk_used_mem_all {cs : CState Dg E C Msg} {c c' : ACache Msg Dg E C}
     refine (hC.allMem _).mpr (Or.inr ⟨pm.take i, pm[i], _, _, hhid, hs₀, hv₀, ?_⟩)
     rw [take_succ_eq_append hi]
 
+omit [DecidableEq Msg] [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg]
+  [SampleableType E] [SampleableType C] in
 /-- The full view's walk along `pad m` reads back the random oracle's digests of `P.outs m`. -/
 theorem realOuts_of_walk {c' : ACache Msg Dg E C} {m : Msg} {ds : List Dg}
     {A : PermutationEdges (SpState Dg E C)} {vf : List (Dg × E) → SpState Dg E C}
@@ -1513,6 +1567,8 @@ variable {Dg E C Msg : Type}
   [SampleableType Dg] [SampleableType E] [SampleableType C]
   (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg E C)
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] [P.Lawful] in
 /-- The initial state satisfies the invariant. -/
 theorem inv_init : Inv P iv (CState.init iv : CState Dg E C Msg) ∅ := by
   refine ⟨⟨List.mem_singleton_self _, fun p hp ↦ ?_, fun p hp hne ↦ ?_, fun β hβ ↦ ?_⟩,
@@ -1528,6 +1584,7 @@ theorem inv_init : Inv P iv (CState.init iv : CState Dg E C Msg) ∅ := by
     rintro ⟨β, B, s, v, hβ, -⟩
     simp [Hidden, CState.vis, hPaths] at hβ
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- A coin of the combined game leaves the state and the cache alone. -/
 theorem combStep_inl_run (n : ℕ) (cs : CState Dg E C Msg) (c : ACache Msg Dg E C) :
     (simulateQ (aSpec Msg Dg E C).romImpl ((combStep P iv (.inl n)).run cs)).run c =
@@ -1566,6 +1623,7 @@ noncomputable abbrev foldReal : QueryImpl (dSpec Msg Dg (SpState Dg E C))
     (StateT (CState Dg E C Msg × ACache Msg Dg E C) ProbComp) :=
   foldRO (combReal P iv)
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The steps of either answer of the combined game reach the states of the combined step. -/
 theorem mem_support_fold_comb (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
     (s : CState Dg E C Msg × ACache Msg Dg E C) {z}
@@ -1698,6 +1756,7 @@ theorem endPhase_support (ms : List Msg) (c : ACache Msg Dg E C)
       rw [valC_mono P h3 hv]; simp
     · exact h4 m' hm' i hi
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- Hashed messages are never forgotten by the visible game. -/
 theorem visImpl_hashed_mono (pre : Bool) {α : Type}
     (oa : OracleComp (dSpec Msg Dg (SpState Dg E C)) α) (vs : VState Dg E C Msg) (m : Msg)
@@ -1728,6 +1787,7 @@ theorem visImpl_hashed_mono (pre : Bool) {α : Type}
     obtain ⟨u, -, rfl⟩ := hz
     exact hs
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- An output reachable in the random oracle model is reachable with arbitrary answers. -/
 theorem fst_mem_support_of_mem_support_run {β : Type}
     {X : OracleComp (unifSpec + aSpec Msg Dg E C) β} {c : ACache Msg Dg E C}
@@ -1736,12 +1796,14 @@ theorem fst_mem_support_of_mem_support_run {β : Type}
   support_simulateQ_run'_subset (aSpec Msg Dg E C).romImpl X c (by
     rw [StateT.run'_eq, support_map]; exact ⟨z, hz, rfl⟩)
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The visible game's hash step with path queries is the path queries, then the step without. -/
 theorem visImpl_true_hash (m : Msg) (vs : VState Dg E C Msg) :
     (visImpl P iv true (.inr (.inl m))).run vs =
       (skel (C := C) P [] (P.pad m) >>= fun _ ↦ (visImpl P iv false (.inr (.inl m))).run vs) := by
   simp [visImpl]
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The visible game's hash step records the message. -/
 theorem visImpl_hash_support (pre : Bool) (m : Msg) (vs : VState Dg E C Msg)
     {z : List Dg × VState Dg E C Msg}
@@ -1756,6 +1818,7 @@ theorem visImpl_hash_support (pre : Bool) (m : Msg) (vs : VState Dg E C Msg)
     obtain ⟨d, -, rfl⟩ := hz
     rfl
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- A visible-game run with its end phase. -/
 theorem visRun_query_bind (pre : Bool) {α : Type}
     (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
@@ -1849,6 +1912,7 @@ structure VStruct (σ : SimState Dg E C) (c : ACache Msg Dg E C) : Prop where
 
 variable {P iv}
 
+omit [DecidableEq Msg] [P.Lawful] in
 /-- A fresh rooted node's path is not yet rooted. -/
 theorem rootedPath_notMem {σ : SimState Dg E C} {c : ACache Msg Dg E C}
     (hV : VStruct P iv σ c) {x s : SpState Dg E C} {β : List (Dg × E)}
@@ -1864,6 +1928,8 @@ theorem rootedPath_notMem {σ : SimState Dg E C} {c : ACache Msg Dg E C}
   subst this
   exact (fwdLookup_eq_none_iff.mp hy) (List.mem_map.mpr ⟨_, h2, by simp [absorb_blockTo hsx]⟩)
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] [P.Lawful] in
 /-- The initial state satisfies the bookkeeping. -/
 theorem vStruct_init : VStruct P iv (SimState.init iv) (∅ : ACache Msg Dg E C) := by
   refine ⟨List.mem_singleton_self _, fun p hp ↦ ?_, fun p hp hne ↦ ?_, by simp [SimState.init],
@@ -1913,6 +1979,7 @@ theorem vStruct_visFwd {σ : SimState Dg E C} {c : ACache Msg Dg E C} (hV : VStr
   · exact hV.mono le_rfl (fun _ ↦ rfl) rfl fun e he ↦ List.mem_cons_of_mem _ he
 
 variable (P) in
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- A coin of the simulator over path values. -/
 theorem idealT_inl_run (n : ℕ) (σ : SimState Dg E C) (c : ACache Msg Dg E C) :
     (simulateQ (aSpec Msg Dg E C).romImpl ((idealTImpl P (.inl n)).run σ)).run c =
@@ -1925,6 +1992,7 @@ theorem idealT_inl_run (n : ℕ) (σ : SimState Dg E C) (c : ACache Msg Dg E C) 
   simp [h]
 
 variable (P) in
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- A hash query of the simulator over path values. -/
 theorem idealT_hash_run (m : Msg) (σ : SimState Dg E C) (c : ACache Msg Dg E C) :
     (simulateQ (aSpec Msg Dg E C).romImpl ((idealTImpl P (.inr (.inl m))).run σ)).run c =
@@ -1993,6 +2061,15 @@ The simulator over path values (`idealTImpl`) draws a rooted node's value from t
 
 section PathValues
 
+/-- The run of a random-oracle query of the ideal world. -/
+theorem ro_run_hq {Dg Msg : Type} [XorOp Dg] [XorCancel Dg] [DecidableEq Dg] [DecidableEq Msg]
+    [Fintype Dg] [SampleableType Dg]
+    (m : Msg) (c : (roSpec Msg Dg).QueryCache) :
+    (simulateQ (roSpec Msg Dg).romImpl
+      ((roSpec Msg Dg).query m : OracleComp (unifSpec + roSpec Msg Dg) Dg)).run c =
+      roStep (hs := roSpec Msg Dg) m c :=
+  run_hq (hs := roSpec Msg Dg) m c
+
 variable {Dg E C Msg : Type}
   [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
   [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg]
@@ -2000,6 +2077,8 @@ variable {Dg E C Msg : Type}
   [SampleableType Dg] [SampleableType E] [SampleableType C]
   (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg E C)
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [Fintype Dg]
+  [Fintype E] [Fintype C] in
 /-- The rest of the rate and the capacity of a uniform state are uniform. -/
 theorem uniform_rest_evalDistEq {β : Type} (f : E × C → ProbComp β) :
     (($ᵗ (SpState Dg E C)) >>= fun t ↦ f (t.1.2, t.2)) =ᵈ (($ᵗ (E × C)) >>= f) := by
@@ -2008,6 +2087,7 @@ theorem uniform_rest_evalDistEq {β : Type} (f : E × C → ProbComp β) :
   simp only [bind_assoc, pure_bind]
   exact EvalDistEq.bind_const _ _
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- A coin of the ideal world. -/
 theorem ideal_inl_run (n : ℕ) (σ : SimState Dg E C) (c : (roSpec Msg Dg).QueryCache) :
     (simulateQ (roSpec Msg Dg).romImpl ((idealImpl P (.inl n)).run σ)).run c =
@@ -2015,13 +2095,6 @@ theorem ideal_inl_run (n : ℕ) (σ : SimState Dg E C) (c : (roSpec Msg Dg).Quer
   simp only [idealImpl, StateT.run_monadLift, monadLift_self]
   rw [simulateQ_bind, StateT.run_bind, roSim.run_liftM]
   simp
-
-/-- The run of a random-oracle query of the ideal world. -/
-theorem ro_run_hq (m : Msg) (c : (roSpec Msg Dg).QueryCache) :
-    (simulateQ (roSpec Msg Dg).romImpl
-      ((roSpec Msg Dg).query m : OracleComp (unifSpec + roSpec Msg Dg) Dg)).run c =
-      roStep (hs := roSpec Msg Dg) m c :=
-  run_hq (hs := roSpec Msg Dg) m c
 
 omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E]
   [DecidableEq C] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType E] [SampleableType C] in
@@ -2050,6 +2123,7 @@ theorem roPart_hAll (ms : List Msg) (c : ACache Msg Dg E C) :
     refine bind_congr fun w ↦ ?_
     rw [← ih w.2, bind_map_left]
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- A hash query of the ideal world. -/
 theorem ideal_hash_run (m : Msg) (σ : SimState Dg E C) (c : (roSpec Msg Dg).QueryCache) :
     (simulateQ (roSpec Msg Dg).romImpl ((idealImpl P (.inr (.inl m))).run σ)).run c =
@@ -2059,6 +2133,7 @@ theorem ideal_hash_run (m : Msg) (σ : SimState Dg E C) (c : (roSpec Msg Dg).Que
   rw [simulateQ_bind, StateT.run_bind]
   simp [map_eq_bind_pure_comp]
 
+omit [XorOp E] [XorCancel E] [DecidableEq E] [DecidableEq C] [Fintype E] [Fintype C] in
 /-- The simulator's rooted answer for a padded message. -/
 theorem rootedAnswer_run_some {β : List (Dg × E)} {m : Msg} (hm : P.unpad β = some m)
     (c : (roSpec Msg Dg).QueryCache) :
@@ -2069,6 +2144,8 @@ theorem rootedAnswer_run_some {β : List (Dg × E)} {m : Msg} (hm : P.unpad β =
   rw [simulateQ_bind, StateT.run_bind, ro_run_hq]
   simp [simulateQ_romImpl_liftM_run]
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [Fintype Dg]
+  [Fintype E] [Fintype C] in
 /-- The simulator's rooted answer for a path that pads no message. -/
 theorem rootedAnswer_run_none {β : List (Dg × E)} (hm : P.unpad β = none)
     (c : (roSpec Msg Dg).QueryCache) :
@@ -2077,6 +2154,7 @@ theorem rootedAnswer_run_none {β : List (Dg × E)} (hm : P.unpad β = none)
   simp only [rootedAnswer, hm]
   exact simulateQ_romImpl_liftM_run _ _
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The path value of a path whose oracle point is fresh. -/
 theorem val_run_fresh_some {β : List (Dg × E)} {m : Msg} (hm : P.unpad β = some m)
     (c : ACache Msg Dg E C) (hβ : c (.inr β) = none) :
@@ -2095,6 +2173,7 @@ theorem val_run_fresh_some {β : List (Dg × E)} {m : Msg} (hm : P.unpad β = so
     rw [roStep_of_none hβ]
     simp
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The path value of a path that pads no message, at a fresh oracle point. -/
 theorem val_run_fresh_none {β : List (Dg × E)} (hm : P.unpad β = none)
     (c : ACache Msg Dg E C) (hβ : c (.inr β) = none) :
@@ -2211,6 +2290,8 @@ variable {Dg E C Msg : Type}
 def FreshVal (c : ACache Msg Dg E C) (β : List (Dg × E)) : Prop :=
   c (.inr β) = none ∧ ∀ m, P.unpad β = some m → c (.inl m) = none
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [Fintype Dg]
+  [Fintype E] [Fintype C] in
 /-- A uniform digest part replaced by an independent one leaves a uniform state. -/
 theorem uniform_digest_evalDistEq :
     (($ᵗ Dg) >>= fun d ↦ ($ᵗ (SpState Dg E C)) >>= fun t ↦
@@ -2221,6 +2302,7 @@ theorem uniform_digest_evalDistEq :
   refine (EvalDistEq.bind_right _ fun d ↦ EvalDistEq.bind_const _ _).trans ?_
   exact EvalDistEq.rfl
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- **The value of a fresh path is a uniform state.** -/
 theorem val_fresh_evalDistEq {β : List (Dg × E)} {c : ACache Msg Dg E C}
     (h : FreshVal P c β) :
@@ -2238,7 +2320,8 @@ theorem bind_fst_evalDistEq {α β γ : Type} {X : ProbComp (α × β)} {Y : Pro
     (h : Prod.fst <$> X =ᵈ Y) (R : α → ProbComp γ) : (X >>= fun w ↦ R w.1) =ᵈ (Y >>= R) := by
   rw [← bind_map_left]; exact EvalDistEq.bind_left h R
 
-omit [DecidableEq E] [DecidableEq C] in
+omit [DecidableEq E] [DecidableEq C] [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg]
+  [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 /-- Querying the value of one path keeps the other paths fresh. -/
 theorem freshVal_of_val_support {β γ : List (Dg × E)} {c c' : ACache Msg Dg E C}
     (hne : γ ≠ β) (hagree : ∀ t, ¬ ValPt (C := C) P β t → c' t = c t) (h : FreshVal P c γ) :
@@ -2306,6 +2389,8 @@ def UInv (cs : CState Dg E C Msg) (c : ACache Msg Dg E C) : Prop :=
   (∀ β, c (.inr β) ≠ none → usedPath P cs.sim.chains cs.hashed β = true) ∧
     (∀ m, c (.inl m) ≠ none → usedPath P cs.sim.chains cs.hashed (P.pad m) = true)
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg] [Fintype E]
+  [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 /-- An unused path is fresh. -/
 theorem freshVal_of_uInv {cs : CState Dg E C Msg} {c : ACache Msg Dg E C} (h : UInv P cs c)
     {β : List (Dg × E)} (hβ : usedPath P cs.sim.chains cs.hashed β = false) : FreshVal P c β := by
@@ -2315,6 +2400,8 @@ theorem freshVal_of_uInv {cs : CState Dg E C Msg} {c : ACache Msg Dg E C} (h : U
   rw [(P.unpad_eq_some_iff β m).mp hm, hβ] at this
   exact Bool.noConfusion this
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg] [Fintype E]
+  [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 /-- Used paths stay used as rooted paths and hashed messages accumulate. -/
 theorem usedPath_mono {VC VC' : List (SpState Dg E C × List (Dg × E))} {L L' : List Msg}
     (hVC : ∀ p ∈ VC, p ∈ VC') (hL : ∀ m ∈ L, m ∈ L') {β : List (Dg × E)}
@@ -2342,6 +2429,7 @@ theorem combInv_run (y : SpState Dg E C) (cs : CState Dg E C Msg) (c : ACache Ms
   rw [simulateQ_bind, StateT.run_bind, drawSt_run]
   simp
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The run of the combined hash step. -/
 theorem combHash_run (m : Msg) (cs : CState Dg E C Msg) (c : ACache Msg Dg E C) :
     (simulateQ (aSpec Msg Dg E C).romImpl ((combHash P iv m).run cs)).run c =
@@ -2355,7 +2443,8 @@ theorem combHash_run (m : Msg) (cs : CState Dg E C Msg) (c : ACache Msg Dg E C) 
   rw [simulateQ_bind, StateT.run_bind]
   simp [map_eq_bind_pure_comp]
 
-omit [DecidableEq E] [DecidableEq C] [DecidableEq Msg] in
+omit [DecidableEq E] [DecidableEq C] [DecidableEq Msg] [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
+  [DecidableEq Dg] [Fintype Dg] [Fintype E] [SampleableType Dg] [SampleableType E] in
 theorem prefix_mem_prefixesOf {β bs : List (Dg × E)} (h : β <+: bs) (hne : β ≠ []) :
     β ∈ prefixesOf bs := by
   have hlen : 0 < β.length := List.length_pos_iff.mpr hne
@@ -2364,10 +2453,14 @@ theorem prefix_mem_prefixesOf {β bs : List (Dg × E)} (h : β <+: bs) (hne : β
   rw [Nat.sub_add_cancel hlen]
   exact List.prefix_iff_eq_take.mp h
 
+omit [DecidableEq E] [DecidableEq Msg] [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg]
+  [Fintype Dg] [Fintype E] [SampleableType Dg] [SampleableType E] in
 theorem pad_outs_mem_prefixesOf {m m' : Msg} (h : m' ∈ P.outs m) :
     P.pad m' ∈ prefixesOf (P.pad m) :=
   prefix_mem_prefixesOf (P.outs_prefix h) (P.pad_ne_nil m')
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg] [Fintype E]
+  [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 /-- The prefixes of the padding of a message are used once it is hashed. -/
 theorem usedPath_of_mem_prefixesOf {VC : List (SpState Dg E C × List (Dg × E))} {L : List Msg}
     {m : Msg} (hm : m ∈ L) {β : List (Dg × E)} (h : β ∈ prefixesOf (P.pad m)) :
@@ -2466,6 +2559,7 @@ theorem uInv_combStep (t : (dSpec Msg Dg (SpState Dg E C)).Domain) {cs : CState 
       simp only [invOut, visInv]; split <;> rfl
     exact ⟨fun β hβ ↦ by rw [hsim]; exact hU.1 β hβ, fun m hm ↦ by rw [hsim]; exact hU.2 m hm⟩
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The run of the simulator's step at a fresh rooted node. -/
 theorem visFwd_run_rooted {σ : SimState Dg E C} {x s : SpState Dg E C} {β : List (Dg × E)}
     (hy : forwardLookup σ.edges x = none) (hch : chainOf σ.chains x = some (s, β))
@@ -2478,7 +2572,7 @@ theorem visFwd_run_rooted {σ : SimState Dg E C} {x s : SpState Dg E C} {β : Li
   rw [simulateQ_bind, StateT.run_bind]
   simp [map_eq_bind_pure_comp]
 
-omit [Fintype Dg] [Fintype E] [Fintype C] in
+omit [Fintype Dg] [Fintype E] [Fintype C] [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] in
 theorem lazyFun_fwd_support (x : SpState Dg E C) (A : PermutationEdges (SpState Dg E C)) {p}
     (hp : p ∈ support ((lazyFun (.forward x)).run A)) :
     forwardLookup p.2 x = some p.1 ∧
@@ -2495,7 +2589,7 @@ theorem lazyFun_fwd_support (x : SpState Dg E C) (A : PermutationEdges (SpState 
     subst hp
     exact ⟨hx, fun _ _ h ↦ h⟩
 
-omit [Fintype Dg] [Fintype E] [Fintype C] in
+omit [Fintype Dg] [Fintype E] [Fintype C] [XorCancel Dg] [XorCancel E] in
 theorem absorbAll_lazyFun_support (bs : List (Dg × E)) (s : SpState Dg E C)
     (A : PermutationEdges (SpState Dg E C)) {w}
     (hw : w ∈ support ((absorbAll (fun x ↦ lazyFun (.forward x)) s bs).run A)) :
@@ -2510,7 +2604,7 @@ theorem absorbAll_lazyFun_support (bs : List (Dg × E)) (s : SpState Dg E C)
     obtain ⟨p, hp, hw⟩ := hw
     exact fun x' y' h ↦ ih p.1 p.2 hw x' y' ((lazyFun_fwd_support _ _ hp).2 x' y' h)
 
-omit [Fintype Dg] [Fintype E] [Fintype C] in
+omit [Fintype Dg] [Fintype E] [Fintype C] [XorCancel Dg] [XorCancel E] in
 theorem absorbStates_lazyFun_evalDistEq (bs : List (Dg × E)) (s : SpState Dg E C)
     (A : PermutationEdges (SpState Dg E C)) :
     (absorbStates (fun x ↦ lazyFun (.forward x)) s bs).run A =ᵈ
@@ -2529,6 +2623,7 @@ theorem absorbStates_lazyFun_evalDistEq (bs : List (Dg × E)) (s : SpState Dg E 
     simp only [Function.comp_apply, pathStates, hlook]
     exact EvalDistEq.rfl
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- One step of the folded combined game answering with the full view. -/
 theorem foldReal_run (t : (dSpec Msg Dg (SpState Dg E C)).Domain) (cs : CState Dg E C Msg)
     (c : ACache Msg Dg E C) :
@@ -2637,6 +2732,16 @@ Together: probability at most `(3q² + 2q) / |C|` for a distinguisher of cost `q
 
 section Collision
 
+/-- A uniform state's capacity lands in a list of capacities with probability at most its length
+over `|C|`. -/
+theorem _root_.LeanPcs.Common.prEvent_cap_mem_le {Dg E C : Type}
+    [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C]
+    [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C]
+    (L : List C) :
+    Pr{let t ← $ᵗ (SpState Dg E C)}[t.2 ∈ L] ≤ L.length / (Fintype.card C : ℝ≥0∞) :=
+  SampleableType.prEvent_uniformSample_prod_le_of_forall_fst (fun t : SpState Dg E C ↦ t.2 ∈ L)
+    fun _ ↦ prEvent_uniform_mem_le L
+
 variable {Dg E C Msg : Type}
   [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
   [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg]
@@ -2656,11 +2761,15 @@ def Coll (H : Finset (List (Dg × E))) (K : List C) (c : ACache Msg Dg E C) : Pr
 noncomputable def collCaps (H : Finset (List (Dg × E))) (c : ACache Msg Dg E C) : List C :=
   H.toList.filterMap fun γ ↦ (c (.inr γ)).map Prod.snd
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C]
+  [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 theorem length_collCaps_le (H : Finset (List (Dg × E))) (c : ACache Msg Dg E C) :
     (collCaps H c).length ≤ H.card := by
   unfold collCaps
   exact (List.length_filterMap_le _ _).trans (by simp)
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [Fintype Dg] [Fintype E] [Fintype C]
+  [SampleableType Dg] [SampleableType E] [SampleableType C] in
 /-- A collision after recording a fresh answer is an old collision, or the fresh answer's
 capacity among the visible and the cached capacities. -/
 theorem coll_cacheQuery {H : Finset (List (Dg × E))} {K : List C} {c : ACache Msg Dg E C}
@@ -2695,17 +2804,12 @@ theorem coll_cacheQuery {H : Finset (List (Dg × E))} {K : List C} {c : ACache M
       · rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using hδβ)] at ht'
         exact Or.inl ⟨γ, hγ, t₀, ht₀, Or.inr ⟨δ, hδ, hne, t', ht', heq⟩⟩
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C]
+  [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 /-- Collisions only read the path oracle's answers. -/
 theorem coll_congr {H : Finset (List (Dg × E))} {K : List C} {c c' : ACache Msg Dg E C}
     (h : ∀ β, c' (.inr β) = c (.inr β)) : Coll H K c' ↔ Coll H K c := by
   simp only [Coll, h]
-
-/-- A uniform state's capacity lands in a list of capacities with probability at most its length
-over `|C|`. -/
-theorem _root_.LeanPcs.Common.prEvent_cap_mem_le (L : List C) :
-    Pr{let t ← $ᵗ (SpState Dg E C)}[t.2 ∈ L] ≤ L.length / (Fintype.card C : ℝ≥0∞) :=
-  SampleableType.prEvent_uniformSample_prod_le_of_forall_fst (fun t : SpState Dg E C ↦ t.2 ∈ L)
-    fun _ ↦ prEvent_uniform_mem_le L
 
 /-- **A path value creates a collision with probability at most `(|K| + |H|) / |C|`.** -/
 theorem prEvent_coll_val (H : Finset (List (Dg × E))) (K : List C) (β : List (Dg × E))
@@ -2791,6 +2895,7 @@ noncomputable abbrev visF : QueryImpl (dSpec Msg Dg (SpState Dg E C))
     (StateT (VState Dg E C Msg × ACache Msg Dg E C) ProbComp) :=
   foldRO (visImpl P iv false)
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The reachable outcomes of a visible step without path queries. -/
 theorem visImpl_false_support (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
     (vs : VState Dg E C Msg) {z} (hz : z ∈ support ((visImpl P iv false t).run vs)) :
@@ -2824,6 +2929,7 @@ theorem visImpl_false_support (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
     refine ⟨rfl, ?_, fun _ _ ↦ ⟨_, rfl⟩⟩
     simp only [visInv]; split <;> simp
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The reachable outcomes of a folded visible step come from the unfolded step. -/
 theorem visF_support (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
     (s : VState Dg E C Msg × ACache Msg Dg E C) {z} (hz : z ∈ support ((visF P iv t).run s)) :
@@ -2850,6 +2956,7 @@ theorem vStruct_visF (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
 def vsize (vs : VState Dg E C Msg) : ℕ :=
   vs.1.edges.length + (vs.2.1.map fun m ↦ (P.pad m).length).sum
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- A visible step raises the size by at most its cost. -/
 theorem vsize_visF (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
     (s : VState Dg E C Msg × ACache Msg Dg E C) {z} (hz : z ∈ support ((visF P iv t).run s)) :
@@ -2958,22 +3065,31 @@ theorem prEvent_visF_bad_le (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
 noncomputable def hiddenSet (vs : VState Dg E C Msg) : Finset (List (Dg × E)) :=
   ((hPaths P vs.2.1).filter fun β ↦ β ∉ vPaths vs.1).toFinset
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg] [Fintype E]
+  [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] [P.Lawful] in
 theorem mem_hiddenSet {vs : VState Dg E C Msg} {β : List (Dg × E)} :
     β ∈ hiddenSet P vs ↔ Hidden P vs β := by
   simp [hiddenSet, Hidden]
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg] [Fintype E]
+  [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] [P.Lawful] in
 theorem card_hiddenSet_le (vs : VState Dg E C Msg) :
     (hiddenSet P vs).card ≤ (vs.2.1.map fun m ↦ (P.pad m).length).sum := by
   unfold hiddenSet
   refine (List.toFinset_card_le _).trans ((List.length_filter_le _ _).trans (le_of_eq ?_))
   simp only [hPaths, List.length_flatMap, prefixesOf, List.length_map, List.length_range]
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 theorem length_knownC (σ : SimState Dg E C) : (knownC iv σ).length = 2 * σ.edges.length + 1 := by
   simp only [knownC, List.length_cons, List.length_flatMap, List.length_cons, List.length_nil]
   induction σ.edges with
   | nil => simp
   | cons e l ih => simp only [List.map_cons, List.sum_cons, List.length_cons] at ih ⊢; omega
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C]
+  [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C]
+  [P.Lawful] in
 /-- The capacity of a cached path value is the path oracle's answer's. -/
 theorem valC_cap {c : ACache Msg Dg E C} {β : List (Dg × E)} {v : SpState Dg E C}
     (h : valC P c β = some v) : ∃ t, c (.inr β) = some t ∧ t.2 = v.2 := by
@@ -2984,6 +3100,8 @@ theorem valC_cap {c : ACache Msg Dg E C} {β : List (Dg × E)} {v : SpState Dg E
     exact ⟨t, ht, rfl⟩
   · exact ⟨v, h, rfl⟩
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg] [Fintype E]
+  [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] [P.Lawful] in
 /-- A hidden collision is a collision among the path oracle's answers at hidden paths. -/
 theorem coll_of_EC {vs : VState Dg E C Msg} {c : ACache Msg Dg E C} (h : EC P iv vs c) :
     Coll (hiddenSet P vs) (knownC iv vs.1) c := by
@@ -2995,6 +3113,8 @@ theorem coll_of_EC {vs : VState Dg E C Msg} {c : ACache Msg Dg E C} (h : EC P iv
   · obtain ⟨t', ht', htw⟩ := valC_cap P hw
     exact Or.inr ⟨γ, (mem_hiddenSet P).mpr hγ, hne, t', ht', by rw [htw, hwv, htv]⟩
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C]
+  [SampleableType Dg] [SampleableType E] [SampleableType C] [P.Lawful] in
 /-- No hidden path has a path-oracle answer before the end phase. -/
 theorem not_coll_of_vStruct {vs : VState Dg E C Msg} {c : ACache Msg Dg E C}
     (hV : VStruct P iv vs.1 c) (K : List C) : ¬ Coll (hiddenSet P vs) K c := by
@@ -3105,6 +3225,7 @@ theorem combStep_answer_eq (t : (dSpec Msg Dg (SpState Dg E C)).Domain) (cs : CS
     simp only [invOut, Bool.or_eq_false_iff, decide_eq_false_iff_not, not_not]
     exact ⟨fun h ↦ h.2, fun h ↦ by simp [h]⟩
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- One step of the folded combined game answering with the simulator. -/
 theorem foldIdeal_run (t : (dSpec Msg Dg (SpState Dg E C)).Domain) (cs : CState Dg E C Msg)
     (c : ACache Msg Dg E C) :
@@ -3185,6 +3306,7 @@ theorem prEvent_comb_bad_or_EC_le {α : Type} (D : OracleComp (dSpec Msg Dg (SpS
           · exact Or.inr ⟨γ, w', hγ, hne, valC_mono P hle hw', hwv⟩
     · simp [hw]
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The output of a visible game run with the end phase is the output of the run without it. -/
 theorem visRun_output (pre : Bool) {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α)
     (vs : VState Dg E C Msg) (c : ACache Msg Dg E C) :

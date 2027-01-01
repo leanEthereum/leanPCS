@@ -18,7 +18,8 @@ theorem FormBound.grow {s b : Builder} {f : SymForm} (h : FormBound f s) (le : s
 theorem GridBound.grow {s b : Builder} {fs : FormGrid} (h : GridBound fs s) (le : s.values.size ≤ b.values.size) :
     GridBound fs b := fun row hr f hf => (h row hr f hf).grow le
 
-private theorem insert_bound {s : Builder} {f : SymForm} (hf : FormBound f s) (m : List Nat) (v : Val)
+/-- Inserting a bounded coefficient preserves the form bound. -/
+theorem insert_bound {s : Builder} {f : SymForm} (hf : FormBound f s) (m : List Nat) (v : Val)
     (hv : ValBound v s) : FormBound (f.insert m v) s := by
   intro p hp
   have perm := Std.TreeMap.toList_insert_perm (t := f) (k := m) (v := v)
@@ -34,17 +35,24 @@ private theorem coeff_bound {s : Builder} {f : SymForm} (hf : FormBound f s) (m 
   | none => intro _ e; cases e
   | some v => exact hf (m,v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr eq)
 
+/-- Adding bounded terms preserves the form bound. -/
+theorem ReplayRules.addTerms {I : Builder → Prop} (r : ReplayRules I)
+    {s : Builder} (hs : I s) (f : SymForm) (hf : FormBound f s)
+    (terms : List (List Nat × Val)) (ht : ∀ p ∈ terms, ValBound p.2 s) (k : Val) (hk : ValBound k s) :
+    r.run s (f.addTerms terms k) FormBound := by
+  unfold SymForm.addTerms
+  apply r.listFold terms f hs hf
+  rintro ⟨m,c⟩ hm b hb sb g hg
+  apply r.bind (r.mul hb k c (valBound_grow hk sb) (valBound_grow (ht _ hm) sb))
+  intro d u hu bu hd
+  apply r.bind (r.add hu (g.getD m (.constant 0)) d ((coeff_bound hg m).lift bu) hd)
+  intro v q hq uq hv
+  exact r.pure hq (insert_bound (hg.grow (bu.size.trans uq.size)) m v hv)
+
 theorem addTerms_replay {s : Builder} (hs : Allocated s) (f : SymForm) (hf : FormBound f s)
     (terms : List (List Nat × Val)) (ht : ∀ p ∈ terms, ValBound p.2 s) (k : Val) (hk : ValBound k s) :
-    Replay s (f.addTerms terms k) FormBound := by
-  unfold SymForm.addTerms
-  apply Replay.listFold terms f hs hf
-  rintro ⟨m,c⟩ hm b hb sb g hg
-  apply (mul_replay hb k c (valBound_grow hk sb) (valBound_grow (ht _ hm) sb)).bind
-  intro d u hu bu hd
-  apply (add_replay hu (g.getD m (.constant 0)) d ((coeff_bound hg m).lift bu) hd).bind
-  intro v q hq uq hv
-  exact Replay.pure hq (insert_bound (hg.grow (bu.size.trans uq.size)) m v hv)
+    Replay s (f.addTerms terms k) FormBound :=
+  allocationRules.addTerms hs f hf terms ht k hk
 
 theorem blockForm_replay {s : Builder} (hs : Allocated s) (block : Spec.Verifier.BusBlock) (ws : List Val)
     (shift : Val) (hw : ListBound ws s) (hb : ValBound shift s) : Replay s
@@ -62,7 +70,8 @@ theorem blockForm_replay {s : Builder} (hs : Allocated s) (block : Spec.Verifier
   obtain ⟨⟨m,c⟩,_,rfl⟩ := List.mem_map.mp hq
   intro _ e; cases e
 
-private theorem update_grid_bound {s : Builder} {fs : FormGrid} (hf : GridBound fs s) (i j : Nat)
+/-- Updating one grid entry with a bounded form preserves the grid bound. -/
+theorem update_grid_bound {s : Builder} {fs : FormGrid} (hf : GridBound fs s) (i j : Nat)
     (f : SymForm) (val : FormBound f s) : GridBound (fs.modify i (·.set! j f)) s := by
   intro row hm
   simp only [Array.toList_modify,List.modify_eq_set] at hm
@@ -79,7 +88,8 @@ private theorem update_grid_bound {s : Builder} {fs : FormGrid} (hf : GridBound 
       | some r => exact hf r (List.mem_of_getElem? he) g (by simpa only [he,Option.getD_some] using hg)
     · exact val
 
-private theorem defaultFormBound {s : Builder} {row : Array SymForm} (hf : FormRowBound row s) (i : Nat) :
+/-- A row of bounded forms also bounds its entries read with the default. -/
+theorem defaultFormBound {s : Builder} {row : Array SymForm} (hf : FormRowBound row s) (i : Nat) :
     FormBound row[i]! s := by
   by_cases hi : i < row.size
   · rw [getElem!_pos row i hi]; exact hf _ (by simp)

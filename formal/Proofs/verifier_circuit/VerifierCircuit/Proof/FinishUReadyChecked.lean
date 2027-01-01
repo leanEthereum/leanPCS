@@ -5,8 +5,8 @@ public import VerifierCircuit.Proof.FinishMultilinearInputs
 public import VerifierCircuit.Proof.KeccakUSponge
 public import LeanPCS.Spec.VerifierCircuit.Universal.RingSwitch
 public import LeanPCS.Spec.VerifierCircuit.Walk
-import all VerifierCircuit.Proof.RingSwitchBounds
-import all VerifierCircuit.Proof.KeccakWindowBounds
+public import VerifierCircuit.Proof.RingSwitchBounds
+public import VerifierCircuit.Proof.KeccakWindowBounds
 import Batteries.Control.Lemmas
 
 /-! # Readiness of the ring switch and the Keccak claims
@@ -25,68 +25,28 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.VerifierCircuit
 open LeanPCS.Spec.Verifier (keccakBits keccakInputWords)
 
-/-- The sum of two bounded values is a checked replay. -/
-theorem CheckedReplay.add {s : Builder} (hs : Allocated s) (a b : Val) (ha : ValBound a s) (hb : ValBound b s) :
-    CheckedReplay s (a.add b) ValBound := .of_step (add_replay hs a b ha hb).partial (readyAdd a b ha hb)
-
-/-- The product of two bounded values is a checked replay. -/
-theorem CheckedReplay.mul {s : Builder} (hs : Allocated s) (a b : Val) (ha : ValBound a s) (hb : ValBound b s) :
-    CheckedReplay s (a.mul b) ValBound := .of_step (mul_replay hs a b ha hb).partial (readyMul a b ha hb)
-
 private theorem checkedPolyEval {s : Builder} (hs : Allocated s) (xs : List Val) (hx : ListBound xs s) (r : Val)
     (hr : ValBound r s) : CheckedReplay s (polyEval xs r) ValBound :=
   .of_step (polyEval_replay hs xs hx r hr).partial (polyEval_ready xs r hx hr)
 
-private theorem checkedFrobenius8 {s : Builder} (hs : Allocated s) (v : Val) (n : Nat) (hv : ValBound v s) :
-    CheckedReplay s (frobenius8 v n) ValBound :=
-  CheckedReplay.listFold _ _ hs hv (fun _ _ _ hb _ x hx => CheckedReplay.mul hb x x hx hx)
-
-private theorem checkedRingPsi {s : Builder} (hs : Allocated s) (v : Val) (g : List Val) (hv : ValBound v s)
-    (hg : ListBound g s) : CheckedReplay s (ringPsi v g) ValBound :=
-  replay_with ringPsi_replay using
-    Replay, Replay.bind, Replay.pure, Replay.listFold, mul_replay, add_replay
-    to CheckedReplay, CheckedReplay.bind, CheckedReplay.pure, CheckedReplay.listFold, CheckedReplay.mul,
-        CheckedReplay.add
-
-private theorem checkedRingCoefficients {s : Builder} (hs : Allocated s) (f g : List Val) (hf : ListBound f s)
-    (hg : ListBound g s) : CheckedReplay s (ringCoefficients f g) ListBound :=
-  replay_with ringCoefficients_replay using
-    Replay, Replay.bind, Replay.pure, Replay.listFold, Replay.listMap, mul_replay, frobenius8_replay
-    to CheckedReplay, CheckedReplay.bind, CheckedReplay.pure, CheckedReplay.listFold, CheckedReplay.listMap,
-        CheckedReplay.mul, checkedFrobenius8
-
-private theorem checkedRingTarget {s : Builder} (hs : Allocated s) (slices f g : List Val)
-    (hz : ListBound slices s) (hf : ListBound f s) (hg : ListBound g s) :
-    CheckedReplay s (ringTarget slices f g) ValBound :=
-  replay_with ringTarget_replay using
-    Replay, Replay.bind, Replay.pure, Replay.listFold, Replay.listMap, mul_replay, add_replay, frobenius8_replay,
-        ringPsi_replay, polyEval_replay
-    to CheckedReplay, CheckedReplay.bind, CheckedReplay.pure, CheckedReplay.listFold, CheckedReplay.listMap,
-        CheckedReplay.mul, CheckedReplay.add, checkedFrobenius8, checkedRingPsi, checkedPolyEval
-
-private theorem checkedWeightsOf {s : Builder} (hs : Allocated s) (windows : Nat → List Spec.Verifier.Window)
-    (ws : List Val) (hw : ListBound ws s) (n : Nat) :
-    CheckedReplay s (KeccakGkr.weightsOf windows ws n) (fun ys b => ListBound ys b ∧ ys.length = n) :=
-  replay_with weightsOf_replay using
-    Replay, Replay.bind, Replay.pure, Replay.listFold, mul_replay, add_replay
-    to CheckedReplay, CheckedReplay.bind, CheckedReplay.pure, CheckedReplay.listFold, CheckedReplay.mul,
-        CheckedReplay.add
-
 /-- The ring coefficients of bounded challenges are bounded. -/
 theorem ringCoefficients_ready {s : Builder} {f g : List Val} (hf : ListBound f s) (hg : ListBound g s) :
     ReadyStep s (ringCoefficients f g) ListBound :=
-  StateStep.of_ready fun h => (checkedRingCoefficients h.allocated f g hf hg).step
+  StateStep.of_ready fun h =>
+    CheckedReplay.step (checkedRules.ringCoefficients h.allocated f g hf hg)
 
 /-- The ring target of bounded slices and challenges is bounded. -/
 theorem ringTarget_ready {s : Builder} {slices f g : List Val} (hz : ListBound slices s) (hf : ListBound f s)
     (hg : ListBound g s) : ReadyStep s (ringTarget slices f g) ValBound :=
-  StateStep.of_ready fun h => (checkedRingTarget h.allocated slices f g hz hf hg).step
+  StateStep.of_ready fun h =>
+    CheckedReplay.step (checkedRules.ringTarget @checkedPolyEval h.allocated slices f g hz hf hg)
 
 /-- The window weights of bounded words are bounded and there are `n` of them. -/
 theorem weightsOf_ready {s : Builder} (windows : Nat → List Spec.Verifier.Window) {ws : List Val}
     (hw : ListBound ws s) (n : Nat) :
     ReadyStep s (KeccakGkr.weightsOf windows ws n) (fun ys b => ListBound ys b ∧ ys.length = n) :=
-  StateStep.of_ready fun h => (checkedWeightsOf h.allocated windows ws hw n).step
+  StateStep.of_ready fun h =>
+    CheckedReplay.step (checkedRules.weightsOf h.allocated windows ws hw n)
 
 /-- The ring switch of bounded slices bounds its target. Its weight is the ring weight of bounded coefficients at the
 q_keccak window of the point. -/

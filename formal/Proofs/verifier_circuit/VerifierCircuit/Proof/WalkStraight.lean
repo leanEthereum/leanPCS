@@ -76,22 +76,30 @@ theorem dot_partial {s : Builder} (hs : Allocated s) (xs ys : List Val) (hx : Li
 
 def FormBound (f : SymForm) (s : Builder) := ∀ p ∈ f.toList, ValBound p.2 s
 
-theorem form_evaluate_replay {s : Builder} (hs : Allocated s) (f : SymForm) (hf : FormBound f s)
-    (xs : List Val) (hx : ListBound xs s) : Replay s (f.evaluate xs) ValBound := by
+/-- A bounded form at bounded inputs has a bounded value. -/
+theorem ReplayRules.evaluate {I : Builder → Prop} (r : ReplayRules I)
+    {s : Builder} (hs : I s) (f : SymForm) (hf : FormBound f s)
+    (xs : List Val) (hx : ListBound xs s) : r.run s (f.evaluate xs) ValBound := by
   unfold SymForm.evaluate
-  apply Replay.listFold f.toList (.constant 0) (P := ValBound) hs (fun _ e => by cases e)
+  apply r.listFold f.toList (.constant 0) (P := ValBound) hs (fun _ e => by cases e)
   rintro ⟨m,c⟩ hm b hb sb a ha
-  apply (Replay.listFold m c (P := ValBound) hb (valBound_grow (hf _ hm) sb) ?_).bind
+  apply r.bind (r.listFold m c (P := ValBound) hb (valBound_grow (hf _ hm) sb) ?_)
   · intro v d hd bd hv
-    exact add_replay hd a v (ha.lift bd) hv
+    exact r.add hd a v (ha.lift bd) hv
   · intro j _ d hd bd v hv
-    exact mul_replay hd v xs[j]! hv (valBound_grow (listBound_index hx j) (sb.trans bd))
+    exact r.mul hd v xs[j]! hv (valBound_grow (listBound_index hx j) (sb.trans bd))
 
-theorem constraints_replay {s : Builder} (hs : Allocated s) (t : Spec.Verifier.Table)
-    (vs : List Val) (hv : ListBound vs s) : Replay s (constraints t vs) ListBound := by
-  unfold constraints
+theorem form_evaluate_replay {s : Builder} (hs : Allocated s) (f : SymForm) (hf : FormBound f s)
+    (xs : List Val) (hx : ListBound xs s) : Replay s (f.evaluate xs) ValBound :=
+  allocationRules.evaluate hs f hf xs hx
+
+/-- The constraints at bounded columns are bounded. -/
+theorem ReplayRules.constraints {I : Builder → Prop} (r : ReplayRules I)
+    {s : Builder} (hs : I s) (t : Spec.Verifier.Table)
+    (vs : List Val) (hv : ListBound vs s) : r.run s (constraints t vs) ListBound := by
+  unfold Spec.VerifierCircuit.constraints
   split
-  · exact Replay.pure hs (by intro a h; contradiction)
+  · exact r.pure hs (by intro a h; contradiction)
   · let col := Spec.Verifier.columnIndexByName t.columns
     let x := vs[col "v_cond"]!
     let y := vs[col "w"]!
@@ -99,18 +107,22 @@ theorem constraints_replay {s : Builder} (hs : Allocated s) (t : Spec.Verifier.T
     have hx := listBound_index hv (col "v_cond")
     have hy := listBound_index hv (col "w")
     have hb := listBound_index hv (col "b")
-    apply (mul_replay hs x y hx hy).bind
+    apply r.bind (r.mul hs x y hx hy)
     intro v s₁ h₁ e₁ hv
-    apply (add_replay h₁ b v (hb.lift e₁) hv).bind
+    apply r.bind (r.add h₁ b v (hb.lift e₁) hv)
     intro first s₂ h₂ e₂ hfirst
-    apply (add_replay h₂ b (.constant 1) ((hb.lift e₁).lift e₂) (fun _ e => by cases e)).bind
+    apply r.bind (r.add h₂ b (.constant 1) ((hb.lift e₁).lift e₂) (fun _ e => by cases e))
     intro b1 s₃ h₃ e₃ hb1
-    apply (mul_replay h₃ x b1 (((hx.lift e₁).lift e₂).lift e₃) hb1).bind
+    apply r.bind (r.mul h₃ x b1 (((hx.lift e₁).lift e₂).lift e₃) hb1)
     intro last s₄ h₄ e₄ hlast
-    apply Replay.pure h₄
+    apply r.pure h₄
     intro a ha
     simp at ha
     exact ha.elim (fun e => e ▸ (hfirst.lift e₃).lift e₄) (fun e => e ▸ hlast)
+
+theorem constraints_replay {s : Builder} (hs : Allocated s) (t : Spec.Verifier.Table)
+    (vs : List Val) (hv : ListBound vs s) : Replay s (constraints t vs) ListBound :=
+  allocationRules.constraints hs t vs hv
 
 def FormRowBound (row : Array SymForm) (s : Builder) := ∀ f ∈ row.toList, FormBound f s
 

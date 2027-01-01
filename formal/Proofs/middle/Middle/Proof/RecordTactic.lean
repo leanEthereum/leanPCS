@@ -122,7 +122,8 @@ elab "rel_up " hw:term : tactic => withMainContext do
 
 open Lean Elab Tactic Meta in
 /-- **`rel_split`**: every related pair of local pairs `Rel.R w p q` is split into its components (and the code's
-`match` on them reduced). A builder or a bus is taken apart on both sides, its data fields made one. -/
+`match` on them reduced). A bus is taken apart on both sides, its data fields made one. Split
+a builder only when the goal applies a builder operation to it. -/
 elab "rel_split" : tactic => do
   let structs : List (Name × Nat) := [(`LeanPCS.Spec.Middle.Claim, 3), (`LeanPCS.Spec.Middle.Aff, 2),
       (`LeanPCS.Spec.Middle.Draws, 5),
@@ -136,6 +137,7 @@ elab "rel_split" : tactic => do
     -- Candidates: (kind, hypothesis, p, q) with kind 0 data, 1 pair, 2 structure (its arity), 3 builder or bus.
     let cands ← withMainContext do
       let mut out : Array (Nat × Name × Name × Name × Nat) := #[]
+      let tgt ← instantiateMVars (← getMainTarget)
       for ldecl in ← getLCtx do
         if ldecl.isImplementationDetail then continue
         let ty ← instantiateMVars ldecl.type
@@ -144,6 +146,12 @@ elab "rel_split" : tactic => do
         let q := ty.getArg! 5
         let pTy ← whnfR (← inferType p)
         if let some n := pTy.getAppFn.constName? then
+          -- Passing a builder through a fold needs just its relation. Splitting all eight fields
+          -- makes every later bind transport the relations for each field separately.
+          if n == ``Spec.Middle.Builder &&
+              (tgt.find? fun e ↦ e.isApp && e.appArg! == p &&
+                e.getAppFn.constName?.any (fun f ↦ f.getPrefix == n)).isNone then
+            continue
           if let some (_, k) := structs.find? (·.1 == n) then
             out := out.push (2, ldecl.userName, .anonymous, .anonymous, k)
             continue

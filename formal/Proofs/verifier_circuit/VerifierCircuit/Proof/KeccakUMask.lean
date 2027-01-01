@@ -99,15 +99,20 @@ theorem activeRounds_reads (w : Word → UInt64) (base : BaseWords w) (o : OneHo
   rintro m _ hm rfl h
   rw [List.map_append, List.map_drop, hm, h.mask, List.map_replicate, eval_constant]
 
-theorem activeRounds_replay {s : Builder} (hs : Allocated s) (o : OneHot) (start tail : Nat)
-    (ho : ∀ x ∈ o.entries, ValBound x s) :
-    Replay s (activeRounds o start tail) ListBound := by
+/-- Selectors preserve any invariant kept by the mask. -/
+theorem ReplayFor.selectors {I : Builder → Prop} {s : Builder} (o : OneHot) (start tail : Nat)
+    (mask : ReplayFor I s o.mask ListBound) : ReplayFor I s (activeRounds o start tail) ListBound := by
   unfold activeRounds
-  refine (mask_replay hs o ho).bind fun m t ht _ hm => Replay.pure ht fun x hx => ?_
+  refine mask.bind fun m t ht _ hm => ReplayFor.pure ht fun x hx => ?_
   rcases List.mem_append.mp hx with h | h
   · exact hm x (List.mem_of_mem_drop h)
   · obtain rfl := List.eq_of_mem_replicate h
     exact constant_bound 1 t
+
+theorem activeRounds_replay {s : Builder} (hs : Allocated s) (o : OneHot) (start tail : Nat)
+    (ho : ∀ x ∈ o.entries, ValBound x s) :
+    Replay s (activeRounds o start tail) ListBound :=
+  ReplayFor.selectors o start tail (mask_replay hs o ho)
 
 private theorem fold_length {f : List Val × Val → Val → Build (List Val × Val)}
     (step : ∀ p x, BuildReturns (f p x) (fun q => q.1.length = p.1.length + 1)) :

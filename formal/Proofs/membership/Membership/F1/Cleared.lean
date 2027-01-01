@@ -38,9 +38,6 @@ nonzero coefficient `rest a k m x₀ (-a x₀)`. These are the residue equations
 2 and 1.
 -/
 
--- Would need more than three `omit … in` (unused: `[Fintype ι]`, `[DecidableEq ι]`).
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.F1
@@ -48,7 +45,7 @@ namespace Membership.F1
 section Cleared
 
 variable {F : Type*} [Field F]
-variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+variable {ι : Type*} [Fintype ι]
 
 /-- The common denominator `Π_x (X + a x)^(k x)`. -/
 noncomputable def denom (a : ι → F) (k : ι → ℕ) : F[X] := ∏ x, (X + C (a x)) ^ k x
@@ -64,7 +61,7 @@ theorem cof_mul_denom (a : ι → F) {k m : ι → ℕ} (hm : ∀ x, m x ≤ k x
   rw [← pow_add, Nat.sub_add_cancel (hm x)]
 
 /-- Raising the common denominator multiplies every cofactor by the same polynomial. -/
-theorem cof_mono (a : ι → F) {k k' m : ι → ℕ} (hm : ∀ x, m x ≤ k x) (hk : ∀ x, k x ≤ k' x) :
+theorem cof_mono [DecidableEq ι] (a : ι → F) {k k' m : ι → ℕ} (hm : ∀ x, m x ≤ k x) (hk : ∀ x, k x ≤ k' x) :
     cof a k' m = cof a k m * cof a k' k := by
   unfold cof
   rw [← prod_mul_distrib]
@@ -84,19 +81,21 @@ theorem eval_denom_ne_zero {a : ι → F} (k : ι → ℕ) {α : F} (hα : ∀ x
     exact pow_ne_zero _ (by simpa using hα x)
 
 /-- Where no label is a root, the cofactor is the common denominator over the term's. -/
-theorem eval_cof (a : ι → F) {k m : ι → ℕ} (hm : ∀ x, m x ≤ k x) {α : F} (hα : ∀ x, α + a x ≠ 0) :
+theorem eval_cof [DecidableEq ι] (a : ι → F) {k m : ι → ℕ} (hm : ∀ x, m x ≤ k x) {α : F} (hα : ∀ x, α + a x ≠ 0) :
     (cof a k m).eval α = (denom a k).eval α * ((denom a m).eval α)⁻¹ := by
   have h := congrArg (eval α) (cof_mul_denom a hm)
   rw [eval_mul] at h
   rw [← h, mul_assoc, mul_inv_cancel₀ (eval_denom_ne_zero m hα), mul_one]
 
 /-- The cofactor's degree is at most `∑ x, k x`. -/
-theorem natDegree_cof_le (a : ι → F) (k m : ι → ℕ) : (cof a k m).natDegree ≤ ∑ x, k x := by
+theorem natDegree_cof_le [DecidableEq ι] (a : ι → F) (k m : ι → ℕ) : (cof a k m).natDegree ≤ ∑ x, k x := by
   unfold cof
   refine (natDegree_prod_le _ _).trans (sum_le_sum fun x _ => ?_)
   refine natDegree_pow_le.trans ?_
   rw [natDegree_X_add_C, mul_one]
   omega
+
+variable [DecidableEq ι]
 
 /-- The multiplicity of a simple pole at `x`. -/
 def single (x : ι) : ι → ℕ := fun y => if y = x then 1 else 0
@@ -117,8 +116,9 @@ of `x` and one for the edge into `x`. -/
 def mu {τ : Type*} (σ : Equiv.Perm ι) (own : τ → Finset ι) (t : τ) (x : ι) : ℕ :=
   (if x ∈ own t then 1 else 0) + (if σ.symm x ∈ own t then 1 else 0)
 
+omit [Fintype ι] [DecidableEq ι] in
 /-- A term's pole order at a label is at most `2`. -/
-theorem mu_le_two {τ : Type*} (σ : Equiv.Perm ι) (own : τ → Finset ι) (t : τ) (x : ι) :
+theorem mu_le_two [Fintype ι] [DecidableEq ι] {τ : Type*} (σ : Equiv.Perm ι) (own : τ → Finset ι) (t : τ) (x : ι) :
     mu σ own t x ≤ 2 := by
   unfold mu; split_ifs <;> omega
 

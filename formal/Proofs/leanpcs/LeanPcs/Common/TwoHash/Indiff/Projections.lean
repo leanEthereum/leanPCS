@@ -12,9 +12,6 @@ over path values once the hashed messages and the collision flag are forgotten
 (`map_run_visImpl_false`). Both are equalities of oracle computations.
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec
 
 namespace LeanPcs.Common.TwoHash
@@ -28,6 +25,7 @@ variable {Dg E C Msg : Type}
   [SampleableType Dg] [SampleableType E] [SampleableType C]
   (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg E C)
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- The full view's walk makes the queries of `skel`. -/
 theorem map_allWalk (used : List (Dg × E) → Bool) (pre : List (Dg × E)) (s : SpState Dg E C)
     (A : PermutationEdges (SpState Dg E C)) (bs : List (Dg × E)) :
@@ -65,6 +63,7 @@ theorem map_run_combIdeal {α : Type} (oa : OracleComp (dSpec Msg Dg (SpState Dg
       (simulateQ (visImpl P iv true) oa).run cs.vis :=
   OracleComp.map_run_simulateQ_eq_of_query_map_eq _ _ _ (combIdeal_proj P iv) oa cs
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- One step of the visible game without path queries, projected to the simulator state, is one
 step of the simulator over path values. -/
 theorem visImpl_false_proj (t : (dSpec Msg Dg (SpState Dg E C)).Domain)

@@ -9,9 +9,40 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit
 
+/-- A structural recording may install a new copy constraint. It preserves the given invariant and cursor readiness. -/
+def RecordingFor (I : Builder → Prop) {α : Type} (s : Builder) (t : Transcript) (f : Walk α) (P : α → Builder → Prop) :=
+  ∃ a u b, (f.run t).run s=some ((a,u),b) ∧ I b ∧ s.values.size≤b.values.size ∧ Ready u b ∧ P a b
+
+/-- Compose two recordings that preserve the same invariant. -/
+theorem RecordingFor.bind {I : Builder → Prop} {α β : Type} {s : Builder} {t : Transcript} {f : Walk α} {g : α → Walk β}
+    {P : α → Builder → Prop} {Q : β → Builder → Prop} (h : RecordingFor I s t f P)
+    (k : ∀ a u b, I b → s.values.size≤b.values.size → Ready u b → P a b → RecordingFor I b u (g a) Q) :
+    RecordingFor I s t (f >>= g) Q := by
+  obtain ⟨a,u,b,raw,hb,sb,hu,hp⟩ := h
+  obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k a u b hb sb hu hp
+  exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,raw,last⟩,hd,sb.trans bd,hv,hq⟩
+
+/-- Run a builder replay before a recording. -/
+theorem RecordingFor.lift {I : Builder → Prop} {α β : Type} {s : Builder} {t : Transcript}
+    {f : Build α} {g : α → Walk β}
+    {P : α → Builder → Prop} {Q : β → Builder → Prop} (ht : Ready t s) (hf : ReplayFor I s f P)
+    (k : ∀ a b, I b → s.values.size≤b.values.size → Ready t b → P a b → RecordingFor I b t (g a) Q) :
+    RecordingFor I s t (liftM f >>= g) Q := by
+  obtain ⟨a,b,run,hb,e,hp⟩ := hf
+  obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k a b hb e.size (ht.lift e) hp
+  exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,Option.bind_eq_some_iff.mpr ⟨_,run,rfl⟩,last⟩,hd,e.size.trans bd,hv,hq⟩
+
+/-- Use a fact of the recorded run to strengthen its postcondition. -/
+theorem RecordingFor.strengthen {I : Builder → Prop} {α : Type} {s : Builder} {t : Transcript}
+    {f : Walk α} {P Q : α → Builder → Prop}
+    (h : RecordingFor I s t f P) (law : ∀ a u b, (f.run t).run s=some ((a,u),b) → P a b → Q a b) :
+    RecordingFor I s t f Q := by
+  obtain ⟨a,u,b,raw,hb,sb,hu,hp⟩ := h
+  exact ⟨a,u,b,raw,hb,sb,hu,law a u b raw hp⟩
+
 /-- A structural recording may install a new copy constraint. It preserves allocation and cursor readiness. -/
 def RecordingStage {α : Type} (s : Builder) (t : Transcript) (f : Walk α) (P : α → Builder → Prop) :=
-  ∃ a u b, (f.run t).run s=some ((a,u),b) ∧ Allocated b ∧ s.values.size≤b.values.size ∧ Ready u b ∧ P a b
+  RecordingFor Allocated s t f P
 
 theorem Stage.recording {α : Type} {s : Builder} {t : Transcript} {f : Walk α} {P : α → Builder → Prop}
     (h : Stage s t f P) : RecordingStage s t f P := by
@@ -21,25 +52,20 @@ theorem Stage.recording {α : Type} {s : Builder} {t : Transcript} {f : Walk α}
 theorem RecordingStage.bind {α β : Type} {s : Builder} {t : Transcript} {f : Walk α} {g : α → Walk β}
     {P : α → Builder → Prop} {Q : β → Builder → Prop} (h : RecordingStage s t f P)
     (k : ∀ a u b, Allocated b → s.values.size≤b.values.size → Ready u b → P a b → RecordingStage b u (g a) Q) :
-    RecordingStage s t (f >>= g) Q := by
-  obtain ⟨a,u,b,raw,hb,sb,hu,hp⟩ := h
-  obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k a u b hb sb hu hp
-  exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,raw,last⟩,hd,sb.trans bd,hv,hq⟩
+    RecordingStage s t (f >>= g) Q :=
+  RecordingFor.bind (I := Allocated) h k
 
 /-- A build step, then a walk from the same transcript. -/
 theorem RecordingStage.lift {α β : Type} {s : Builder} {t : Transcript} {f : Build α} {g : α → Walk β}
     {P : α → Builder → Prop} {Q : β → Builder → Prop} (ht : Ready t s) (hf : Replay s f P)
     (k : ∀ a b, Allocated b → s.values.size≤b.values.size → Ready t b → P a b → RecordingStage b t (g a) Q) :
-    RecordingStage s t (liftM f >>= g) Q := by
-  obtain ⟨a,b,run,hb,e,hp⟩ := hf
-  obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k a b hb e.size (ht.lift e) hp
-  exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,Option.bind_eq_some_iff.mpr ⟨_,run,rfl⟩,last⟩,hd,e.size.trans bd,hv,hq⟩
+    RecordingStage s t (liftM f >>= g) Q :=
+  RecordingFor.lift (I := Allocated) ht hf k
 
 theorem RecordingStage.strengthen {α : Type} {s : Builder} {t : Transcript} {f : Walk α} {P Q : α → Builder → Prop}
     (h : RecordingStage s t f P) (law : ∀ a u b, (f.run t).run s=some ((a,u),b) → P a b → Q a b) :
-    RecordingStage s t f Q := by
-  obtain ⟨a,u,b,raw,hb,sb,hu,hp⟩ := h
-  exact ⟨a,u,b,raw,hb,sb,hu,law a u b raw hp⟩
+    RecordingStage s t f Q :=
+  RecordingFor.strengthen (I := Allocated) h law
 
 private theorem checkAt {s : Builder} {t : Transcript} {a b : Val} (hs : Allocated s) (ht : Ready t s)
     (ha : ValBound a s) (hb : ValBound b s)

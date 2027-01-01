@@ -105,24 +105,31 @@ theorem localCells_partial {s : Builder} (hs : Allocated s) (ws : Weights) (p ts
   exact (Replay.pure hf (show LocalBound ⟨z,l,y⟩ f from
     ⟨listBound_grow hz ((bd.size.trans de.size).trans ef.size),listBound_grow hl (de.size.trans ef.size),hy⟩)).partial
 
-theorem localCells_replay {s : Builder} (hs : Allocated s) (ws : Weights) (p ts : List Val) (k : Val)
+/-- Local layer cells preserve the invariant and their bounds. -/
+theorem ReplayFor.localCellsBound {I : Builder → Prop} [KeccakSteps I]
+    {s : Builder} (hs : I s) (ws : Weights) (p ts : List Val) (k : Val)
     (hw : WeightBound ws s) (hp : ListBound p s) (ht : ListBound ts s) (hk : ValBound k s) (len : 6≤p.length) :
-    Replay s (localCells ws p ts k) LocalBound := by
-  have kernel : Replay s (eqKernel (p.take 6)) (fun xs b => ListBound xs b ∧ xs.length=64) := by
-    obtain ⟨xs,b,re,hb,sb,hxs⟩ := eqKernel_replay hs (p.take 6) (fun a h => hp a (List.mem_of_mem_take h))
+    ReplayFor I s (localCells ws p ts k) LocalBound := by
+  have kernel : ReplayFor I s (eqKernel (p.take 6)) (fun xs b => ListBound xs b ∧ xs.length=64) := by
+    obtain ⟨xs,b,re,hb,sb,hxs⟩ := KeccakSteps.kernel hs (p.take 6) (fun a h => hp a (List.mem_of_mem_take h))
     exact ⟨xs,b,re,hb,sb,hxs,by simpa [Nat.min_eq_left len] using eqKernel_size _ re⟩
   apply kernel.bind
   intro z b hb sb ⟨hz,ns⟩
-  apply (eqKernel_replay hb (p.drop 6) (fun a h => (hp a (List.mem_of_mem_drop h)).lift sb)).bind
+  apply (KeccakSteps.kernel hb (p.drop 6) (fun a h => (hp a (List.mem_of_mem_drop h)).lift sb)).bind
   intro l d hd bd hl
   let sd := sb.size.trans bd.size
-  apply (weightsPoint_replay hd ws p l z (hw.grow sd) (listBound_grow hp sd) hl (hz.lift bd) ns).bind
+  apply (ReplayFor.weightsPoint hd ws p l z (hw.grow sd) (listBound_grow hp sd) hl (hz.lift bd) ns).bind
   intro v e he de hv
   let se := sd.trans de.size
-  apply (chiCells_replay he v k ts hv (valBound_grow hk se) (listBound_grow ht se)).bind
+  apply (ReplayFor.chiCellsBound he v k ts hv (valBound_grow hk se) (listBound_grow ht se)).bind
   intro y f hf ef hy
-  exact (Replay.pure hf (show LocalBound ⟨z,l,y⟩ f from
+  exact (ReplayFor.pure hf (show LocalBound ⟨z,l,y⟩ f from
     ⟨listBound_grow hz ((bd.size.trans de.size).trans ef.size),listBound_grow hl (de.size.trans ef.size),hy⟩))
+
+theorem localCells_replay {s : Builder} (hs : Allocated s) (ws : Weights) (p ts : List Val) (k : Val)
+    (hw : WeightBound ws s) (hp : ListBound p s) (ht : ListBound ts s) (hk : ValBound k s) (len : 6≤p.length) :
+    Replay s (localCells ws p ts k) LocalBound :=
+  ReplayFor.localCellsBound (I := Allocated) hs ws p ts k hw hp ht hk len
 
 theorem layerLocal_checked {s : Builder} {tr : Transcript} (hs : Allocated s) (ht : Ready tr s) (w : Word → UInt64)
     (h : BaseWords w) (ws : Weights) (p ts : List Val) (k : Val) (hw : WeightBound ws s)

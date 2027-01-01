@@ -12,9 +12,6 @@ the cache only grows, the cached value of a path (`valC`) is the value the step 
 rest of the step is a function of these values and of the uniform draws.
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec
 
 namespace LeanPcs.Common.TwoHash
@@ -43,6 +40,7 @@ def ValPt (β : List (Dg × E)) : (aSpec Msg Dg E C).Domain → Prop
   | .inl m => P.unpad β = some m
   | .inr γ => γ = β
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- Cached values stay cached. -/
 theorem valC_mono {c c' : ACache Msg Dg E C} (h : c ≤ c') {β : List (Dg × E)}
     {v : SpState Dg E C} (hv : valC P c β = some v) : valC P c' β = some v := by
@@ -69,6 +67,7 @@ theorem _root_.LeanPcs.Common.roStep_support {ι : Type} [DecidableEq ι] {hs : 
     subst hz
     exact ⟨le_rfl, h, fun _ _ ↦ rfl⟩
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- **The value step.** Querying the value of `β` caches it, keeps the cache elsewhere, and
 returns the cached value. -/
 theorem val_support (β : List (Dg × E)) (c : ACache Msg Dg E C)
@@ -96,6 +95,7 @@ theorem val_support (β : List (Dg × E)) (c : ACache Msg Dg E C)
     simp only [valC, hm]
     exact ht
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- Querying the value of a path whose value is cached returns it and changes nothing. -/
 theorem val_run_of_valC (β : List (Dg × E)) (c : ACache Msg Dg E C) {v : SpState Dg E C}
     (hv : valC P c β = some v) :
@@ -144,6 +144,7 @@ theorem hAll_support (ms : List Msg) (c : ACache Msg Dg E C) {z : List Dg × ACa
     refine ⟨le_trans hc₁ hc₂, List.Forall₂.cons (hc₂ hd) hds, fun t ht ↦ ?_⟩
     rw [hc₂' t fun m' hm' ↦ ht m' (List.mem_cons_of_mem _ hm'), hc₁' t (ht m List.mem_cons_self)]
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- A uniform draw leaves the cache alone. -/
 theorem drawSt_run (c : ACache Msg Dg E C) :
     (simulateQ (aSpec Msg Dg E C).romImpl
@@ -230,6 +231,7 @@ theorem allWalk_support (used : List (Dg × E) → Bool) (pre : List (Dg × E))
       rw [← hvB]
       exact hdet vf hvf
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- **The forward step of the simulator over path values.** Either `x` is recorded, or it is a
 fresh rooted node whose path value is queried, or a fresh unrooted node answered with `u`. -/
 theorem visFwd_support (x u : SpState Dg E C) (σ : SimState Dg E C) (c : ACache Msg Dg E C)
@@ -285,6 +287,7 @@ theorem combInv_support (y : SpState Dg E C) (cs : CState Dg E C Msg) (c : ACach
   obtain ⟨u, -, rfl⟩ := hz
   exact ⟨u, rfl⟩
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- The combined hash step's reachable outcomes. -/
 theorem combHash_support (m : Msg) (cs : CState Dg E C Msg) (c : ACache Msg Dg E C)
     {z : ((List Dg × List Dg) × CState Dg E C Msg) × ACache Msg Dg E C}

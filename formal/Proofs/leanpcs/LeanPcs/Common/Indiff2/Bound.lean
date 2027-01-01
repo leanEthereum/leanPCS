@@ -100,9 +100,6 @@ fresh points (`ideal1_evalDistEq_ideal1F`): the simulator becomes `simulator2`, 
 the adversary's permutation queries and the honest direct calls (`ideal1FImpl`).
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec
 
 namespace LeanPcs.Common
@@ -116,6 +113,7 @@ variable {Dg E C Msg : Type}
   [SampleableType Dg] [SampleableType E] [SampleableType C]
   (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg E C)
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- The duplex discipline after a direct call. -/
 theorem duplexOK_query_bind_F (NF : (Dg × E) → Prop) {α : Type} (x : SpState Dg E C)
     (k : SpState Dg E C → OracleComp (dSpec2 Msg Dg (SpState Dg E C)) α)
@@ -123,6 +121,7 @@ theorem duplexOK_query_bind_F (NF : (Dg × E) → Prop) {α : Type} (x : SpState
     DuplexOK iv NF (liftM ((dSpec2 Msg Dg (SpState Dg E C)).query (.inr (.inr (.inr x)))) >>= k)
       hist ↔ Admissible iv NF hist x ∧ ∀ y, DuplexOK iv NF (k y) (y :: hist) := Iff.rfl
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- The duplex discipline after any other query. -/
 theorem duplexOK_query_bind_other (NF : (Dg × E) → Prop) {α : Type}
     (t : (dSpec2 Msg Dg (SpState Dg E C)).Domain) (ht : ∀ x, t ≠ .inr (.inr (.inr x)))
@@ -136,6 +135,7 @@ theorem duplexOK_query_bind_other (NF : (Dg × E) → Prop) {α : Type}
   · exact Iff.rfl
   · exact absurd rfl (ht x)
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- The cost of the unfolded game is the cost of the two-oracle game. -/
 theorem isWeightBound_toOne {α : Type} (D : OracleComp (dSpec2 Msg Dg (SpState Dg E C)) α)
     (q : ℕ) (hD : QueryCostAtMost D (queryCost2 (Dg := Dg) P) q) :
@@ -161,6 +161,7 @@ noncomputable def ideal1Impl : QueryImpl (dSpec2 Msg Dg (SpState Dg E C))
     (StateT (SimState Dg E C) (OracleComp (unifSpec + roSpec Msg Dg))) :=
   (idealImpl P) ∘ₛ toOne (E := E) (C := C)
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The one-oracle ideal world of the unfolded game. -/
 theorem idealGame_toOne {α : Type} (D : OracleComp (dSpec2 Msg Dg (SpState Dg E C)) α) :
     idealGame P iv (simulateQ (toOne (E := E) (C := C)) D) =
@@ -180,6 +181,7 @@ noncomputable def ideal1FImpl : QueryImpl (dSpec2 Msg Dg (SpState Dg E C))
 /-- The cache of the two-oracle ROM. -/
 abbrev HCache (Msg Dg St : Type) := (hfSpec Msg Dg St).QueryCache
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- The two-oracle simulator's rooted answer for a padded message. -/
 theorem rootedAnswer2_run_some {β : List (Dg × E)} {m : Msg} (hm : P.unpad β = some m)
     (x : SpState Dg E C) (c : HCache Msg Dg (SpState Dg E C)) :
@@ -190,6 +192,7 @@ theorem rootedAnswer2_run_some {β : List (Dg × E)} {m : Msg} (hm : P.unpad β 
   rw [simulateQ_bind, StateT.run_bind, hQuery, run_hq]
   simp [simulateQ_romImpl_liftM_run]
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- The two-oracle simulator's rooted answer for a path that pads no message is `F`. -/
 theorem rootedAnswer2_run_none {β : List (Dg × E)} (hm : P.unpad β = none)
     (x : SpState Dg E C) (c : HCache Msg Dg (SpState Dg E C)) :
@@ -197,6 +200,7 @@ theorem rootedAnswer2_run_none {β : List (Dg × E)} (hm : P.unpad β = none)
       roStep (hs := hfSpec Msg Dg (SpState Dg E C)) (.inr x) c := by
   simp only [rootedAnswer2, hm, fQuery, run_hq]
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- An `F` query of the two-oracle ROM. -/
 theorem fQuery_run (x : SpState Dg E C) (c : HCache Msg Dg (SpState Dg E C)) :
     (simulateQ (hfSpec Msg Dg (SpState Dg E C)).romImpl (fQuery (Msg := Msg) (Dg := Dg) x)).run c =
@@ -278,6 +282,7 @@ theorem simulator2_fwd_run (x : SpState Dg E C) (s : FState Msg Dg E C) :
         simp [replayStep, hy, hch]
   · simp
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 theorem simulator2_inv_run (y : SpState Dg E C) (s : FState Msg Dg E C) :
     (fun y ↦ (y.1.1, (y.1.2, y.2))) <$> (simulateQ (hfSpec Msg Dg (SpState Dg E C)).romImpl
       ((simulator2 P (.inverse y)).run s.1)).run s.2 = invStep2 y s := by
@@ -288,6 +293,7 @@ theorem simulator2_inv_run (y : SpState Dg E C) (s : FState Msg Dg E C) :
     simp [replayStep, hx, Functor.map_map]
   · simp
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [P.Lawful] in
 /-- A coin of the folded worlds. -/
 theorem ideal1F_inl_run (n : ℕ) (σ : SimState Dg E C) (c : HCache Msg Dg (SpState Dg E C)) :
     (simulateQ (hfSpec Msg Dg (SpState Dg E C)).romImpl ((ideal1FImpl P (.inl n)).run σ)).run c =
@@ -299,6 +305,7 @@ theorem ideal1F_inl_run (n : ℕ) (σ : SimState Dg E C) (c : HCache Msg Dg (SpS
   rw [simulateQ_bind, StateT.run_bind]
   simp [h]
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [P.Lawful] in
 /-- An `H` query of the folded worlds. -/
 theorem ideal1F_hash_run (m : Msg) (σ : SimState Dg E C) (c : HCache Msg Dg (SpState Dg E C)) :
     (simulateQ (hfSpec Msg Dg (SpState Dg E C)).romImpl
@@ -309,6 +316,9 @@ theorem ideal1F_hash_run (m : Msg) (σ : SimState Dg E C) (c : HCache Msg Dg (Sp
   simp
 
 /-! ## The one-oracle ideal world is the world with `F` -/
+
+section
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C]
 
 theorem ideal1Impl_fwd (q : PermutationQuery (SpState Dg E C)) :
     ideal1Impl P (.inr (.inr (.inl q))) = idealImpl P (.inr (.inr q)) := by
@@ -326,10 +336,13 @@ theorem ideal1Impl_hash (m : Msg) : ideal1Impl (E := E) (C := C) P (.inr (.inl m
     idealImpl P (.inr (.inl m)) := by
   simp [ideal1Impl, toOne]
 
+end
+
 /-- `F` has been queried at recorded inputs only. -/
 def FDom (σ : SimState Dg E C) (c : HCache Msg Dg (SpState Dg E C)) : Prop :=
   ∀ x, c (.inr x) ≠ none → x ∈ σ.edges.map Prod.fst
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 theorem mem_replayStep_edges {σ : SimState Dg E C}
     (r : PermutationQuery (SpState Dg E C) × SpState Dg E C) {e : SpState Dg E C × SpState Dg E C}
     (he : e ∈ σ.edges) : e ∈ (replayStep σ r).edges := by
@@ -346,6 +359,8 @@ theorem mem_replayStep_edges {σ : SimState Dg E C}
     · exact he
     · exact List.mem_cons_of_mem _ he
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E]
+  [SampleableType C] in
 theorem fst_mem_replayStep_fwd (σ : SimState Dg E C) (x y : SpState Dg E C) :
     x ∈ (replayStep σ (.forward x, y)).edges.map Prod.fst := by
   simp only [replayStep]
@@ -353,6 +368,7 @@ theorem fst_mem_replayStep_fwd (σ : SimState Dg E C) (x y : SpState Dg E C) :
   · next y' hy => exact List.mem_map.mpr ⟨_, mem_of_fwdLookup_eq_some hy, rfl⟩
   · split <;> simp
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 theorem fDom_replayStep {σ : SimState Dg E C} {c c' : HCache Msg Dg (SpState Dg E C)}
     (hF : FDom σ c) (r : PermutationQuery (SpState Dg E C) × SpState Dg E C)
     (hc : ∀ x', c' (.inr x') ≠ none → c (.inr x') ≠ none ∨ r.1 = .forward x') :
@@ -366,6 +382,7 @@ theorem fDom_replayStep {σ : SimState Dg E C} {c c' : HCache Msg Dg (SpState Dg
     subst h
     exact fst_mem_replayStep_fwd σ x' a
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 theorem fDom_fwdStep2 (x : SpState Dg E C) (s : FState Msg Dg E C) (hF : FDom s.1 s.2) {z}
     (hz : z ∈ support (fwdStep2 P x s)) : FDom z.2.1 z.2.2 := by
   obtain ⟨σ, c⟩ := s
@@ -507,9 +524,6 @@ Both worlds carry a book (`Book`) of the fresh draws, the direct calls' answers,
 the disagreement flag (`ideal1F_le_shadow`).
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec
 
 namespace LeanPcs.Common
@@ -569,6 +583,7 @@ noncomputable def shadowImpl : QueryImpl (dSpec2 Msg Dg (SpState Dg E C))
       let y ← fQuery (Msg := Msg) (Dg := Dg) x
       pure (y, replayStep σ (.forward x, y))
 
+omit [P.Lawful] in
 theorem shadow_F_run (x : SpState Dg E C) (s : FState Msg Dg E C) :
     ((foldRO (shadowImpl P)) (.inr (.inr (.inr x)))).run s = fStep x s := by
   rw [foldRO_run]
@@ -576,6 +591,7 @@ theorem shadow_F_run (x : SpState Dg E C) (s : FState Msg Dg E C) :
     simulateQ_pure, StateT.run_pure, fStep]
   simp
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [P.Lawful] in
 theorem shadow_eq_ideal1F (t : (dSpec2 Msg Dg (SpState Dg E C)).Domain)
     (ht : ∀ x, t ≠ .inr (.inr (.inr x))) :
     (foldRO (shadowImpl P)) t = (foldRO (ideal1FImpl P)) t := by
@@ -649,6 +665,7 @@ noncomputable def aug2 (NF : (Dg × E) → Prop) [DecidablePred NF] :
 
 /-! ## Identical until disagreement -/
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [P.Lawful] in
 /-- Where the worlds agree, the simulator's forward step is the direct call. -/
 theorem fwdStep2_eq_fStep (x : SpState Dg E C) (s : FState Msg Dg E C)
     (h : disagree P s x = false) : fwdStep2 P x s = fStep x s := by
@@ -667,6 +684,8 @@ theorem fwdStep2_eq_fStep (x : SpState Dg E C) (s : FState Msg Dg E C)
   · simp only [hy, decide_eq_false_iff_not, not_not] at h
     simp only [fStep, roStep_of_some h, map_pure, replayStep, hy]
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg]
+  [SampleableType E] [SampleableType C] [P.Lawful] in
 theorem bookUpd_flag (NF : (Dg × E) → Prop) [DecidablePred NF]
     (t : (dSpec2 Msg Dg (SpState Dg E C)).Domain) (s : FState Msg Dg E C) (a)
     (b : Book (SpState Dg E C)) (hb : b.flag = true) : (bookUpd P iv NF t s a b).flag = true := by
@@ -677,6 +696,8 @@ theorem bookUpd_flag (NF : (Dg × E) → Prop) [DecidablePred NF]
   · simp only [bookUpd]; split_ifs <;> exact hb
   · simp [bookUpd, hb]
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg]
+  [SampleableType E] [SampleableType C] [P.Lawful] in
 theorem aug_flag_mono (NF : (Dg × E) → Prop) [DecidablePred NF]
     (impl : QueryImpl (dSpec2 Msg Dg (SpState Dg E C)) (StateT (FState Msg Dg E C) ProbComp))
     (t : (dSpec2 Msg Dg (SpState Dg E C)).Domain) (s : FState Msg Dg E C × Book (SpState Dg E C))
@@ -755,9 +776,6 @@ discipline the violation flag stays down (`viol_false`), and each fresh draw col
 probability at most `q / |C|` (`prEvent_b0_le`).
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -774,12 +792,14 @@ variable {Dg E C Msg : Type}
 
 /-! ## The runs of the shadow world -/
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [P.Lawful] in
 theorem shadow_inl_run (n : ℕ) (s : FState Msg Dg E C) :
     ((foldRO (shadowImpl P)) (.inl n)).run s =
       (fun u ↦ (u, s)) <$> (unifSpec.query n : ProbComp (Fin (n + 1))) := by
   rw [shadow_eq_ideal1F P _ (by simp), foldRO_run, ideal1F_inl_run]
   simp [Functor.map_map]
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [P.Lawful] in
 theorem shadow_hash_run (m : Msg) (s : FState Msg Dg E C) :
     ((foldRO (shadowImpl P)) (.inr (.inl m))).run s =
       (fun w ↦ (w.1, (s.1, w.2))) <$>
@@ -808,6 +828,10 @@ instance (b : Book (SpState Dg E C)) : Decidable (B0 iv b) := by
 
 variable {iv}
 
+section
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C]
+
 theorem b0_mono {b b' : Book (SpState Dg E C)} (hF : b.dF.Sublist b'.dF)
     (hI : b.dI.Sublist b'.dI) (h : B0 iv b) : B0 iv b' := fun h' ↦
   h (h'.sublist (((hF.cons_cons iv).append hI).map Prod.snd))
@@ -835,6 +859,7 @@ theorem b0_of_ne {b : Book (SpState Dg E C)} {u v : SpState Dg E C}
     · exact List.mem_cons_of_mem _ hw
   exact hne (List.inj_on_of_nodup_map hn' (hmem hu) (hmem hv) h)
 
+variable [DecidableEq C] in
 theorem cap_mem_of_b0_dF {b : Book (SpState Dg E C)} (a : SpState Dg E C) (hb : ¬ B0 iv b)
     (h : B0 iv { b with dF := a :: b.dF }) : a.2 ∈ capsOf iv b := by
   by_contra ha
@@ -847,6 +872,7 @@ theorem cap_mem_of_b0_dF {b : Book (SpState Dg E C)} (a : SpState Dg E C) (hb : 
     exact List.Perm.swap _ _ _
   exact hp2.nodup_iff.mpr (List.nodup_cons.mpr ⟨ha, not_not.mp hb⟩)
 
+variable [DecidableEq C] in
 theorem cap_mem_of_b0_dI {b : Book (SpState Dg E C)} (a : SpState Dg E C) (hb : ¬ B0 iv b)
     (h : B0 iv { b with dI := a :: b.dI }) : a.2 ∈ capsOf iv b := by
   by_contra ha
@@ -855,6 +881,8 @@ theorem cap_mem_of_b0_dI {b : Book (SpState Dg E C)} (a : SpState Dg E C) (hb : 
     simp only [capsOf, List.map_append, List.map_cons]
     exact List.perm_middle
   exact hp.nodup_iff.mpr (List.nodup_cons.mpr ⟨ha, not_not.mp hb⟩)
+
+end
 
 /-! ## The bookkeeping invariant -/
 
@@ -882,6 +910,8 @@ structure SInv (NF : (Dg × E) → Prop) (s : FState Msg Dg E C × Book (SpState
   hist : ∀ y ∈ s.2.hist, y ∈ s.2.dF
   flag : s.2.flag = true → B0 iv s.2 ∨ s.2.viol = true
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 theorem SStruct.mono_lists {NF : (Dg × E) → Prop} {s : FState Msg Dg E C}
     {dF dI dF' dI' : List (SpState Dg E C)} (h : SStruct iv NF s dF dI) (hF : dF ⊆ dF')
     (hI : dI ⊆ dI') : SStruct iv NF s dF' dI' := by
@@ -897,6 +927,8 @@ theorem SStruct.mono_lists {NF : (Dg × E) → Prop} {s : FState Msg Dg E C}
       · exact Or.inl hr
       · exact Or.inr (hF hr)
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E]
+  [SampleableType C] in
 theorem replayStep_fwd_cases (σ : SimState Dg E C) (x y : SpState Dg E C) :
     replayStep σ (.forward x, y) = σ ∨ (forwardLookup σ.edges x = none ∧
       (replayStep σ (.forward x, y)).edges = (x, y) :: σ.edges ∧
@@ -961,6 +993,7 @@ theorem SStruct.fStep {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
         · exact Or.inl (hle h1)
         · exact Or.inr h1
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- The last block of a padded message is final. -/
 theorem not_nf_of_unpad {NF : (Dg × E) → Prop}
     (hNF : ∀ m β B, P.pad m = β ++ [B] → ¬ NF B) {β : List (Dg × E)} {B : Dg × E}
@@ -1027,6 +1060,8 @@ theorem b0_of_disagree {NF : (Dg × E) → Prop}
     · exact b0_of_cross hbase h1 hcap
     · exact key r hr hrx hrnf
 
+omit [DecidableEq Msg] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 /-- Booking a new forward answer `a` keeps the history and flag facts. -/
 theorem SInv.cons_dF {NF : (Dg × E) → Prop} {s s' : FState Msg Dg E C}
     {b : Book (SpState Dg E C)} (hs : SInv iv NF (s, b)) {a : SpState Dg E C}
@@ -1036,6 +1071,8 @@ theorem SInv.cons_dF {NF : (Dg × E) → Prop} {s s' : FState Msg Dg E C}
   · exact Or.inl (b0_mono (List.sublist_cons_self _ _) (List.Sublist.refl _) h1)
   · exact Or.inr h1
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg]
+  [SampleableType E] [SampleableType C] in
 /-- A forward query the simulator has not answered is not cached either. -/
 theorem SInv.cache_none {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
     {c : HCache Msg Dg (SpState Dg E C)} {b : Book (SpState Dg E C)} (hs : SInv iv NF ((σ, c), b))
@@ -1053,6 +1090,8 @@ theorem SInv.fStep_fresh {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
     (List.subset_cons_self _ _) (fun _ h ↦ h)
   exact hs.cons_dF hst
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 /-- The invariant only reads the cache's direct calls. -/
 theorem SInv.of_cache_inr {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
     {c c' : HCache Msg Dg (SpState Dg E C)} {b : Book (SpState Dg E C)}
@@ -1065,6 +1104,8 @@ theorem SInv.of_cache_inr {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
   · exact Or.inl (by rw [hinr]; exact h1)
   · exact Or.inr h1
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg]
+  [SampleableType E] [SampleableType C] in
 /-- A fresh inverse answer `a` keeps the bookkeeping invariant, booked. -/
 theorem SInv.inv_fresh {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
     {c : HCache Msg Dg (SpState Dg E C)} {b : Book (SpState Dg E C)} (hs : SInv iv NF ((σ, c), b))
@@ -1196,9 +1237,6 @@ uniform capacity, which collides with the at most `q` earlier capacities with pr
 (`prEvent_disagree_le`).
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -1215,6 +1253,8 @@ variable {Dg E C Msg : Type}
 
 /-! ## The violation flag -/
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg]
+  [SampleableType E] [SampleableType C] [P.Lawful] in
 theorem bookUpd_hist_viol (NF : (Dg × E) → Prop) [DecidablePred NF]
     (t : (dSpec2 Msg Dg (SpState Dg E C)).Domain) (ht : ∀ x, t ≠ .inr (.inr (.inr x)))
     (s : FState Msg Dg E C) (a) (b : Book (SpState Dg E C)) :
@@ -1226,6 +1266,7 @@ theorem bookUpd_hist_viol (NF : (Dg × E) → Prop) [DecidablePred NF]
   · simp only [bookUpd]; split_ifs <;> exact ⟨rfl, rfl⟩
   · exact absurd rfl (ht x)
 
+omit [P.Lawful] in
 /-- **Under the duplex discipline the violation flag stays down.** -/
 theorem viol_false (NF : (Dg × E) → Prop) [DecidablePred NF] {α : Type}
     (D : OracleComp (dSpec2 Msg Dg (SpState Dg E C)) α) (hist : List (SpState Dg E C))
@@ -1260,6 +1301,8 @@ theorem viol_false (NF : (Dg × E) → Prop) [DecidablePred NF] {α : Type}
 /-- The number of fresh draws. -/
 def bookSize (b : Book (SpState Dg E C)) : ℕ := b.dF.length + b.dI.length
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg]
+  [SampleableType E] [SampleableType C] [P.Lawful] in
 theorem bookSize_bookUpd (NF : (Dg × E) → Prop) [DecidablePred NF]
     (t : (dSpec2 Msg Dg (SpState Dg E C)).Domain) (s : FState Msg Dg E C) (a)
     (b : Book (SpState Dg E C)) :
@@ -1278,9 +1321,12 @@ theorem bookSize_bookUpd (NF : (Dg × E) → Prop) [DecidablePred NF]
     all_goals (try simp only [List.length_cons])
     all_goals omega
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 theorem length_capsOf (b : Book (SpState Dg E C)) : (capsOf iv b).length = bookSize b + 1 := by
   simp [capsOf, bookSize]
 
+omit [XorOp E] [XorCancel E] [DecidableEq E] [Fintype E] in
 theorem prEvent_cap_ec_le (L : List C) :
     Pr{let ec ← $ᵗ (E × C)}[ec.2 ∈ L] ≤ L.length / (Fintype.card C : ℝ≥0∞) :=
   SampleableType.prEvent_uniformSample_prod_le_of_forall_fst (fun ec : E × C ↦ ec.2 ∈ L)
@@ -1399,6 +1445,8 @@ theorem prEvent_b0_le (NF : (Dg × E) → Prop) [DecidablePred NF] {α : Type}
 
 /-! ## The disagreement bound -/
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg] [Fintype Dg]
+  [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C] in
 theorem sInv_init (NF : (Dg × E) → Prop) :
     SInv iv NF (((SimState.init iv : SimState Dg E C), (∅ : HCache Msg Dg (SpState Dg E C))),
       Book.init) := by

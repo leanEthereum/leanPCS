@@ -20,9 +20,6 @@ of those games that reads the head of each hash answer (`toSingle`), with the sa
 same output distribution in both worlds (`realGame_eq_single`, `idealGame_eq_single`).
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -98,6 +95,7 @@ noncomputable def idealGame (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState
 
 variable (P : Padding Msg (Dg × E)) [P.Lawful]
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- A coin of the ideal world. -/
 theorem ideal_inl_run (n : ℕ) (σ : SimState Dg E C) (c : (roSpec Msg Dg).QueryCache) :
     (simulateQ (roSpec Msg Dg).romImpl ((idealImpl P (.inl n)).run σ)).run c =
@@ -106,6 +104,7 @@ theorem ideal_inl_run (n : ℕ) (σ : SimState Dg E C) (c : (roSpec Msg Dg).Quer
   rw [simulateQ_bind, StateT.run_bind, roSim.run_liftM]
   simp
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- A hash query of the ideal world. -/
 theorem ideal_hash_run (m : Msg) (σ : SimState Dg E C) (c : (roSpec Msg Dg).QueryCache) :
     (simulateQ (roSpec Msg Dg).romImpl ((idealImpl P (.inr (.inl m))).run σ)).run c =
@@ -114,6 +113,7 @@ theorem ideal_hash_run (m : Msg) (σ : SimState Dg E C) (c : (roSpec Msg Dg).Que
   rw [simulateQ_bind, StateT.run_bind, TwoHash.ro_run_hq]
   simp
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- The simulator's rooted answer for a padded message. -/
 theorem rootedAnswer_run_some {β : List (Dg × E)} {m : Msg} (hm : P.unpad β = some m)
     (c : (roSpec Msg Dg).QueryCache) :
@@ -124,6 +124,7 @@ theorem rootedAnswer_run_some {β : List (Dg × E)} {m : Msg} (hm : P.unpad β =
   rw [simulateQ_bind, StateT.run_bind, TwoHash.ro_run_hq]
   simp [simulateQ_romImpl_liftM_run]
 
+set_option linter.unusedSectionVars false in -- Keep the exported oracle instance arguments in order.
 /-- The simulator's rooted answer for a path that pads no message. -/
 theorem rootedAnswer_run_none {β : List (Dg × E)} (hm : P.unpad β = none)
     (c : (roSpec Msg Dg).QueryCache) :
@@ -164,6 +165,10 @@ variable {Dg E C Msg : Type}
   [SampleableType Dg] [SampleableType E] [SampleableType C]
   (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg E C)
 
+section
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg]
+  [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C]
+
 /-- The state after the last of a nonempty list of blocks is the last state the absorption
 collects. -/
 theorem getD_absorbStates {m : Type → Type} [Monad m] [LawfulMonad m]
@@ -187,6 +192,9 @@ theorem spongeWith_single {m : Type → Type} [Monad m] [LawfulMonad m]
   rw [← getD_absorbStates π (P.pad_ne_nil msg) iv iv, Functor.map_map]
   rfl
 
+end
+
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] in
 /-- **The real world is the real world of `P.single`**, for the distinguisher reading heads. -/
 theorem realGame_eq_single {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α) :
     realGame P iv D = TwoHash.realGame P.single iv (simulateQ (toSingle iv.out) D) := by
@@ -198,10 +206,12 @@ theorem realGame_eq_single {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg
     exact spongeWith_single P iv _ m _
   · simp [toSingle, TwoHash.realImpl, realImpl]
 
+omit [XorCancel Dg] [XorCancel E] [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- The simulator is the simulator of `P.single`. -/
 theorem simulator_eq_single :
     TwoHash.simulator (C := C) P.single = simulator P := rfl
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] in
 /-- **The ideal world is the ideal world of `P.single`**, for the distinguisher reading heads. -/
 theorem idealGame_eq_single {α : Type} (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α) :
     idealGame P iv D = TwoHash.idealGame P.single iv (simulateQ (toSingle iv.out) D) := by
@@ -211,6 +221,9 @@ theorem idealGame_eq_single {α : Type} (D : OracleComp (dSpec Msg Dg (SpState D
   · simp [toSingle, TwoHash.idealImpl, idealImpl, TwoHash.roOuts, TwoHash.roAll, Padding.single]
   · simp [toSingle, TwoHash.idealImpl, idealImpl, simulator_eq_single]
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq Dg] [DecidableEq E] [DecidableEq C]
+  [DecidableEq Msg] [Fintype Dg] [Fintype E] [Fintype C] [SampleableType Dg] [SampleableType E] [SampleableType C]
+  [P.Lawful] in
 /-- Reading heads keeps the cost. -/
 theorem isWeightBound_toSingle {α : Type} (d : Dg)
     (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α) (q : ℕ)

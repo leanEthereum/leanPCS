@@ -1,4 +1,4 @@
--- https://github.com/leanEthereum/leanVM/blob/6a633f6480f553e8170bd88910618d4507bbcb65/formal/Proofs/lean_vm/LeanVM/Protocol/OpenPruned.lean
+-- https://github.com/leanEthereum/leanVM/blob/6a633f64/formal/Proofs/lean_vm/LeanVM/Protocol/OpenPruned.lean
 module
 
 public import LeanPcs.Protocol.OpenPruned

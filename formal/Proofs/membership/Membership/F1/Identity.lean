@@ -23,9 +23,6 @@ public import Base.Ntt.Basis
   (`sat_of_errOf`).
 -/
 
--- Would need more than three `omit … in` (unused: `[CharP K 2]`).
-set_option linter.unusedSectionVars false
-
 open Finset Polynomial
 
 namespace Membership.F1
@@ -35,7 +32,7 @@ open Base.Ntt
 open Membership.F1 (Wiring Cell Term Params label pinCount)
 open Chi (gate)
 
-variable {K E : Type*} [Field K] [DecidableEq K] [CharP K 2] [Field E] [Algebra K E]
+variable {K E : Type*} [Field K] [DecidableEq K]
 
 /-! ### The half domain's geometry -/
 
@@ -44,7 +41,7 @@ theorem label_uCell (P : Params K) (r : P.R') (j : Fin 2) : P.ℓ (uCell P r j) 
 
 /-- The `ṽ`-cell the slot at `y_r + j` pairs: `C` is labelled `y_r + 1 + γ`, `Y` is labelled
 `y_r + γ = (y_r + 1) + 1 + γ` (characteristic 2). -/
-theorem label_vCell (P : Params K) (r : P.R') (j : Fin 2) : P.ℓ (vCell P r j) = pos P r j + (P.γ + 1) := by
+theorem label_vCell [CharP K 2] (P : Params K) (r : P.R') (j : Fin 2) : P.ℓ (vCell P r j) = pos P r j + (P.γ + 1) := by
   have h2 : (1 : K) + 1 = 0 := CharTwo.add_self_eq_zero 1
   fin_cases j
   · simp [vCell, pos, Params.ℓ, label]; ring
@@ -72,23 +69,23 @@ theorem row_mem (P : Params K) (r : P.R') : r.1 ∈ P.T' := by
   simpa [pos] using this
 
 /-- `n' = 2 |R'|`. -/
-theorem card_T' (P : Params K) : P.T'.card = 2 * P.R'.card := by
+theorem card_T' [CharP K 2] (P : Params K) : P.T'.card = 2 * P.R'.card := by
   rw [card_eq_sum_ones, sum_T' P (fun _ => 1)]
   simp [mul_comm]
 
 /-- Eight anchor rows: at least eight rows. -/
-theorem eight_le_card_R' (P : Params K) : 8 ≤ P.R'.card := by
+theorem eight_le_card_R' [CharP K 2] (P : Params K) : 8 ≤ P.R'.card := by
   have h := Fintype.card_le_of_embedding P.wiring.pins
   rw [Fintype.card_fin, Fintype.card_coe] at h
   exact h
 
 /-- The `ũ` cell at position `y_r + j` holds `u` there. -/
-theorem cells_uCell (P : Params K) (g : WMsg K) (r : P.R') (j : Fin 2) :
+theorem cells_uCell [CharP K 2] (P : Params K) (g : WMsg K) (r : P.R') (j : Fin 2) :
     cells P g (uCell P r j) = g.u.eval (pos P r j) := by
   fin_cases j <;> simp [cells, uCell, pos]
 
 /-- The `ṽ` cell at position `y_r + j` holds `v` at the position plus `1`. -/
-theorem cells_vCell (P : Params K) (g : WMsg K) (r : P.R') (j : Fin 2) :
+theorem cells_vCell [CharP K 2] (P : Params K) (g : WMsg K) (r : P.R') (j : Fin 2) :
     cells P g (vCell P r j) = g.v.eval (pos P r j + 1) := by
   have h2 : (1 : K) + 1 = 0 := CharTwo.add_self_eq_zero 1
   fin_cases j
@@ -97,6 +94,7 @@ theorem cells_vCell (P : Params K) (g : WMsg K) (r : P.R') (j : Fin 2) :
 
 /-! ### `hSum` over `E` -/
 
+variable [Field E] [Algebra K E] in
 /-- **`hSum` over `E`**, by coordinates: a polynomial over `E` of degree `≤ n' − 2` sums to zero on `T'`. -/
 theorem sum_T'_eval_eq_zero (P : Params K) (p : E[X]) (hp : p.natDegree + 2 ≤ 2 * P.R'.card) :
     ∑ y ∈ P.T', p.eval (algebraMap K E y) = 0 := by
@@ -113,16 +111,19 @@ theorem sum_T'_eval_eq_zero (P : Params K) (p : E[X]) (hp : p.natDegree + 2 ≤ 
   rw [h, map_zero, mul_zero]
 
 /-- `vT'` vanishes on `T'`. -/
-theorem vT'_eval_eq_zero (P : Params K) {y : K} (hy : y ∈ P.T') : (vT' P).eval y = 0 := by
+theorem vT'_eval_eq_zero [CharP K 2] (P : Params K) {y : K} (hy : y ∈ P.T') : (vT' P).eval y = 0 := by
   rw [vT', eval_prod]
   exact prod_eq_zero hy (by simp)
 
 /-! ### `D_u, D_v, S_u, S_v` on `T'` -/
 
+section
+variable [CharP K 2] [Field E] [Algebra K E]
 variable {P : Params K}
 
+omit [CharP K 2] [Field E] [Algebra K E] in
 /-- `D_u` at position `y_r + j` is `Dc` of the `ũ` cell there. -/
-theorem Du_eval_pos (I : Index P) (α : E) (r : P.R') (j : Fin 2) :
+theorem Du_eval_pos [CharP K 2] [Field E] [Algebra K E] {P : Params K} (I : Index P) (α : E) (r : P.R') (j : Fin 2) :
     (DuPoly I α).eval (algebraMap K E (pos P r j)) = Dc P α (uCell P r j) := by
   rw [Dc, label_uCell, ← I.hu r j]
   simp only [DuPoly, eval_mul, eval_add, eval_C, eval_X, mapE, mapE_eval]
@@ -133,8 +134,9 @@ theorem Dv_eval_pos (I : Index P) (α : E) (r : P.R') (j : Fin 2) :
   rw [Dc, label_vCell, ← I.hv r j]
   simp only [DvPoly, eval_mul, eval_add, eval_C, eval_X, mapE, mapE_eval, map_add, add_assoc]
 
+omit [CharP K 2] [Field E] [Algebra K E] in
 /-- `S_u` at position `y_r + j` is `Sc` of the `ũ` cell there. -/
-theorem Su_eval_pos (I : Index P) (r : P.R') (j : Fin 2) :
+theorem Su_eval_pos [CharP K 2] [Field E] [Algebra K E] {P : Params K} (I : Index P) (r : P.R') (j : Fin 2) :
     algebraMap K E ((SuPoly I).eval (pos P r j)) = Sc P (uCell P r j) := by
   rw [Sc, label_uCell, ← I.hu r j]
   simp [SuPoly]
@@ -211,10 +213,12 @@ theorem consistent_sum [CharP E 2] (I : Index P) (stmt : Params.Stmt K) (g : WMs
         rw [hb, natDegree_mul X_ne_zero hb0, natDegree_X]; ring
       omega
 
+end
+
 /-! ### The errors -/
 
 /-- `Z_{R'+1}` vanishes on `R' + 1`. -/
-theorem hz_of (P : Params K) (g : WMsg K) (r : P.R') : (zPoly P g).eval (r.1 + 1) = 0 := by
+theorem hz_of [CharP K 2] (P : Params K) (g : WMsg K) (r : P.R') : (zPoly P g).eval (r.1 + 1) = 0 := by
   rw [zPoly, eval_mul, vRows1, eval_prod, prod_eq_zero r.2 (by simp), zero_mul]
 
 theorem not_mem_pinSet_row (P : Params K) (r : P.R') : r.1 ∉ pinSet P := fun h => by
@@ -222,13 +226,13 @@ theorem not_mem_pinSet_row (P : Params K) (r : P.R') : r.1 ∉ pinSet P := fun h
   exact row_ne_succ P r (P.wiring.pins k) hk.symm
 
 /-- `κ` vanishes on `R'`. -/
-theorem hk0_of (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (r : P.R') :
+theorem hk0_of [CharP K 2] (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (r : P.R') :
     (kapPoly P stmt g).eval r.1 = 0 := by
   rw [kapPoly, eval_mul, cofPins, eval_prod,
     prod_eq_zero (mem_sdiff.mpr ⟨row_mem P r, not_mem_pinSet_row P r⟩) (by simp), zero_mul]
 
 /-- `κ` vanishes at the `C` positions of the rows that are not anchors. -/
-theorem hk1_of (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (r : P.R')
+theorem hk1_of [CharP K 2] (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (r : P.R')
     (hr : ∀ k, P.wiring.pins k ≠ r) : (kapPoly P stmt g).eval (r.1 + 1) = 0 := by
   have hn : r.1 + 1 ∉ pinSet P := fun h => by
     obtain ⟨k, -, hk⟩ := mem_image.mp h
@@ -243,11 +247,11 @@ theorem vRows1_eval_ne (P : Params K) (r : P.R') : (vRows1 P).eval r.1 ≠ 0 := 
   exact sub_ne_zero.mpr (row_ne_succ P r ⟨r', hr'⟩)
 
 /-- The pins' positions are distinct. -/
-theorem pinPos_injective (P : Params K) : Function.Injective (pinPos P) := fun _ _ h =>
+theorem pinPos_injective [CharP K 2] (P : Params K) : Function.Injective (pinPos P) := fun _ _ h =>
   P.wiring.pins.injective (Subtype.ext (add_right_cancel h))
 
 /-- The pin polynomial takes the statement's `k`-th value at pin `k`'s position. -/
-theorem pinPoly_eval_pin (P : Params K) (stmt : Params.Stmt K) (k : Fin pinCount) :
+theorem pinPoly_eval_pin [CharP K 2] (P : Params K) (stmt : Params.Stmt K) (k : Fin pinCount) :
     (pinPoly P stmt).eval (pinPos P k) = stmt k :=
   Lagrange.eval_interpolate_at_node _ (pinPos_injective P).injOn (mem_univ k)
 
@@ -261,7 +265,7 @@ theorem cofPins_eval_pin_ne (P : Params K) (k : Fin pinCount) : (cofPins P).eval
   exact mem_image.mpr ⟨k, mem_univ _, rfl⟩
 
 /-- **Row `r`'s error** is `Z_{R'+1}(y_r)` times its gate. -/
-theorem errOf_row (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (r : P.R') :
+theorem errOf_row [CharP K 2] (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (r : P.R') :
     errOf P (fun y => (kapPoly P stmt g).eval y) (fun y => (zPoly P g).eval y) (.inl r) =
       (vRows1 P).eval r.1 *
         gate (cells P g (r, 0)) (cells P g (r, 1)) (cells P g (r, 2)) (cells P g (r, 3)) := by
@@ -270,7 +274,7 @@ theorem errOf_row (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (r : P.R') 
   ring
 
 /-- **Pin `k`'s error** is `κ_k (w + stmt k)`. -/
-theorem errOf_pin (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (k : Fin pinCount) :
+theorem errOf_pin [CharP K 2] (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (k : Fin pinCount) :
     errOf P (fun y => (kapPoly P stmt g).eval y) (fun y => (zPoly P g).eval y) (.inr k) =
       (cofPins P).eval (pinPos P k) * (cells P g (P.wiring.pinCell k) + stmt k) := by
   show (kapPoly P stmt g).eval (pinPos P k) = _
@@ -278,7 +282,7 @@ theorem errOf_pin (P : Params K) (stmt : Params.Stmt K) (g : WMsg K) (k : Fin pi
   simp [cells, Wiring.pinCell, pinPos]
 
 /-- **No error and the copies give the relation.** -/
-theorem sat_of_errOf (P : Params K) (stmt : Params.Stmt K) (g : WMsg K)
+theorem sat_of_errOf [CharP K 2] (P : Params K) (stmt : Params.Stmt K) (g : WMsg K)
     (h : (∀ c, cells P g (P.wiring.σ c) = cells P g c) ∧
       ∀ t, errOf P (fun y => (kapPoly P stmt g).eval y) (fun y => (zPoly P g).eval y) t = 0) :
     P.Sat stmt (cells P g) := by

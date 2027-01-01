@@ -4,8 +4,8 @@ public import VerifierCircuit.Proof.FinishUReadyGkr
 public import VerifierCircuit.Proof.FinishUReadyAt
 public import VerifierCircuit.Proof.FinishUReadyChecked
 public import VerifierCircuit.Proof.FinishBusFrontReady
-import all VerifierCircuit.Proof.BusFormAllocation
-import all VerifierCircuit.Proof.WalkStraight
+public import VerifierCircuit.Proof.BusFormAllocation
+public import VerifierCircuit.Proof.WalkStraight
 public import VerifierCircuit.Proof.SizesUAnnounced
 import Batteries.Control.Lemmas
 
@@ -26,30 +26,17 @@ open Spec.Field Spec.VerifierCircuit
 open LeanPCS.Spec.Verifier (Layout)
 open LeanPCS.Spec.VerifierCircuit.Universal (Placements Counts)
 
-private theorem addTerms_gateBounds {s : Builder} (hs : Allocated s) (f : SymForm) (hf : FormBound f s)
-    (terms : List (List Nat × Val)) (ht : ∀ p ∈ terms, ValBound p.2 s) (k : Val) (hk : ValBound k s) :
-    CheckedReplay s (f.addTerms terms k) FormBound :=
-  replay_with addTerms_replay using
-    Replay, PartialReplay, Replay.bind, PartialReplay.bind, Replay.pure, Replay.listFold, mul_replay, add_replay
-    to CheckedReplay, CheckedReplay, CheckedReplay.bind, CheckedReplay.bind, CheckedReplay.pure, CheckedReplay.listFold,
-        CheckedReplay.mul, CheckedReplay.add
-
-private theorem form_evaluate_gateBounds {s : Builder} (hs : Allocated s) (f : SymForm) (hf : FormBound f s)
-    (xs : List Val) (hx : ListBound xs s) : CheckedReplay s (f.evaluate xs) ValBound :=
-  replay_with form_evaluate_replay using
-    Replay, PartialReplay, Replay.bind, PartialReplay.bind, Replay.listFold, mul_replay, add_replay
-    to CheckedReplay, CheckedReplay, CheckedReplay.bind, CheckedReplay.bind, CheckedReplay.listFold, CheckedReplay.mul,
-        CheckedReplay.add
-
 /-- Adding bounded terms to a bounded form keeps it bounded. -/
 theorem SymForm.addTerms_ready {s : Builder} {f : SymForm} (hf : FormBound f s) {terms : List (List Nat × Val)}
     (ht : ∀ p ∈ terms, ValBound p.2 s) {k : Val} (hk : ValBound k s) : ReadyStep s (f.addTerms terms k) FormBound :=
-  StateStep.of_ready fun h => (addTerms_gateBounds h.allocated f hf terms ht k hk).step
+  StateStep.of_ready fun h =>
+    CheckedReplay.step (checkedRules.addTerms h.allocated f hf terms ht k hk)
 
 /-- A bounded form at bounded values is bounded. -/
 theorem SymForm.evaluate_ready {s : Builder} {f : SymForm} (hf : FormBound f s) {xs : List Val}
     (hx : ListBound xs s) : ReadyStep s (f.evaluate xs) ValBound :=
-  StateStep.of_ready fun h => (form_evaluate_gateBounds h.allocated f hf xs hx).step
+  StateStep.of_ready fun h =>
+    CheckedReplay.step (checkedRules.evaluate h.allocated f hf xs hx)
 
 /-- The padding weight of a bounded point and bits is bounded. -/
 theorem paddingWeight_ready {s : Builder} {point bs : List Val} (hp : ListBound point s) (hb : ListBound bs s) :

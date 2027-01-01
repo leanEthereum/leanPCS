@@ -22,9 +22,6 @@ open LeanPCS
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[Algebra K M]`, `[CharP M 2]`).
-set_option linter.unusedSectionVars false
-
 namespace Base.Ntt
 
 /-! ## The transform -/
@@ -49,8 +46,9 @@ def stageF (fwd : Bool) (lam : ℕ → K) (k : ℕ) (a : ℕ → M) (p : ℕ) : 
 /-- `0 < 2 * 2 ^ k`. -/
 theorem two_pow_pos' (k : ℕ) : 0 < 2 * 2 ^ k := by positivity
 
+omit [CharP M 2] in
 /-- A layer at the position `r` of block `Q`. -/
-theorem stageF_at (fwd : Bool) (lam : ℕ → K) (k : ℕ) (a : ℕ → M) (Q r : ℕ)
+theorem stageF_at [CharP M 2] (fwd : Bool) (lam : ℕ → K) (k : ℕ) (a : ℕ → M) (Q r : ℕ)
     (hr : r < 2 * 2 ^ k) :
     stageF fwd lam k a (2 * 2 ^ k * Q + r) =
       if fwd then
@@ -75,8 +73,9 @@ theorem stageF_at (fwd : Bool) (lam : ℕ → K) (k : ℕ) (a : ℕ → M) (Q r 
 theorem pos_decomp (k p : ℕ) : 2 * 2 ^ k * (p / (2 * 2 ^ k)) + p % (2 * 2 ^ k) = p :=
   Nat.div_add_mod p _
 
+omit [Algebra K M] [CharP M 2] in
 /-- `2 = 0` in `M`. -/
-theorem two_eq_zero_M : (2 : M) = 0 := CharTwo.two_eq_zero
+theorem two_eq_zero_M [Algebra K M] [CharP M 2] : (2 : M) = 0 := CharTwo.two_eq_zero
 
 /-- **The inverse layer undoes the layer.** -/
 theorem stageF_true_false (lam : ℕ → K) (k : ℕ) (a : ℕ → M) :
@@ -119,13 +118,15 @@ def valuesF (lamOf : ℕ → ℕ → K) (m : ℕ) (c : ℕ → M) : ℕ → M :=
 def coefficientsF (lamOf : ℕ → ℕ → K) (m : ℕ) (v : ℕ → M) : ℕ → M :=
   (List.range m).foldl (fun a k ↦ stageF false (lamOf k) k a) v
 
+omit [CharP M 2] in
 /-- `valuesF` at `m + 1` layers is layer `m`'s butterfly, then the `m` lower layers. -/
-theorem valuesF_succ (lamOf : ℕ → ℕ → K) (m : ℕ) (c : ℕ → M) :
+theorem valuesF_succ [CharP M 2] (lamOf : ℕ → ℕ → K) (m : ℕ) (c : ℕ → M) :
     valuesF lamOf (m + 1) c = valuesF lamOf m (stageF true (lamOf m) m c) := by
   simp [valuesF, List.range_succ, List.foldr_append]
 
+omit [CharP M 2] in
 /-- `coefficientsF` at `m + 1` layers is the `m` lower layers, then layer `m`'s butterfly. -/
-theorem coefficientsF_succ (lamOf : ℕ → ℕ → K) (m : ℕ) (v : ℕ → M) :
+theorem coefficientsF_succ [CharP M 2] (lamOf : ℕ → ℕ → K) (m : ℕ) (v : ℕ → M) :
     coefficientsF lamOf (m + 1) v = stageF false (lamOf m) m (coefficientsF lamOf m v) := by
   simp [coefficientsF, List.range_succ, List.foldl_append]
 
@@ -434,7 +435,7 @@ theorem X_succ_high {k lo : ℕ} (hlo : lo < 2 ^ k) (x : K) :
   rw [Nat.testBit_two_pow_add_gt (Finset.mem_range.mp ht)]
 
 section Eval
-variable {M : Type} [CommRing M] [Algebra K M] [CharP M 2]
+variable {M : Type} [CommRing M] [Algebra K M]
 /-- **The novel-basis polynomial of `2^m` coefficients at `x`**: `Σ_j X_j(x) c_j`. -/
 def nov (m : ℕ) (c : ℕ → M) (x : K) : M := ∑ j ∈ range (2 ^ m), algebraMap K M (X m j x) * c j
 
@@ -489,6 +490,8 @@ theorem iterate_at {m : ℕ} (hB : CantorUpTo m) (offset : K) {k hi i' : ℕ} (h
     congr 1; omega
   · rw [ite_eq_left h, ← Base.Ntt.point_two_mul_add_one]
     congr 1; omega
+
+variable [CharP M 2]
 
 /-- **The step**: layer `k` takes the invariant at `k + 1` to the invariant at `k`. -/
 theorem inv_step {m : ℕ} (hB : CantorUpTo m) (offset : K) {k : ℕ} (hm : m ≤ basisSize) (hk : k < m)

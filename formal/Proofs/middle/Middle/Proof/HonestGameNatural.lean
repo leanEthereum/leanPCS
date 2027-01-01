@@ -23,9 +23,6 @@ open LeanPCS
 
 @[expose] public section
 
--- Some lemmas take only part of the section's morphism laws.
-set_option linter.unusedSectionVars false
-
 namespace Middle.Proof.Game
 
 open Spec Spec.Field Spec.Keccak Spec.Middle Middle.Statement Middle.Proof.Honest Middle.Proof.FiatShamir Security
@@ -151,8 +148,10 @@ permutation mapped by `φ`. -/
 def NatC {α : Type} (p : ChannelM M α) (q : ChannelM N α) : Prop :=
   ∀ (π : KeccakState → M KeccakState) c, φ (runC p π c) = runC q (fun x ↦ φ (π x)) c
 
+omit [LawfulMonad M] [LawfulMonad N] hbind in
 theorem natC_pure {α : Type} (a : α) : NatC @φ (pure a : ChannelM M α) (pure a) := fun _ _ ↦ hpure _
 
+omit [LawfulMonad M] [LawfulMonad N] in
 theorem natC_bind {α β : Type} {x : ChannelM M α} {y : ChannelM N α} {f : α → ChannelM M β}
     {g : α → ChannelM N β} (hx : NatC @φ x y) (hf : ∀ a, NatC @φ (f a) (g a)) : NatC @φ (x >>= f) (y >>= g) := by
   intro π c
@@ -165,8 +164,9 @@ theorem natC_bind {α β : Type} {x : ChannelM M α} {y : ChannelM N α} {f : α
 theorem natC_map {α β : Type} (f : α → β) {x : ChannelM M α} {y : ChannelM N α} (hx : NatC @φ x y) :
     NatC @φ (f <$> x) (f <$> y) := by
   rw [map_eq_bind_pure_comp, map_eq_bind_pure_comp]
-  exact natC_bind @φ hpure hbind hx fun _ ↦ natC_pure @φ hpure hbind _
+  exact natC_bind @φ hpure hbind hx fun _ ↦ natC_pure @φ hpure _
 
+omit [LawfulMonad M] [LawfulMonad N] hbind in
 /-- A program that does not read `π`. -/
 theorem natC_of_runC {α : Type} {p : ChannelM M α} {q : ChannelM N α}
     (r : KeccakChannel → Except Error α × KeccakChannel) (h : ∀ π c, runC p π c = pure (r c))
@@ -175,18 +175,19 @@ theorem natC_of_runC {α : Type} {p : ChannelM M α} {q : ChannelM N α}
 
 theorem natC_mapM {α β : Type} {f : α → ChannelM M β} {g : α → ChannelM N β} (hf : ∀ a, NatC @φ (f a) (g a)) :
     ∀ l : List α, NatC @φ (l.mapM f) (l.mapM g)
-  | [] => natC_pure @φ hpure hbind _
+  | [] => natC_pure @φ hpure _
   | a :: l => by
     simp only [List.mapM_cons]
     exact natC_bind @φ hpure hbind (hf a) fun _ ↦ natC_bind @φ hpure hbind (natC_mapM hf l) fun _ ↦
-      natC_pure @φ hpure hbind _
+      natC_pure @φ hpure _
 
 theorem natC_nextScalars (n : ℕ) :
     NatC @φ (Spec.Pi1.nextScalars (S := E) (M := ChannelM M) n) (Spec.Pi1.nextScalars (S := E) (M := ChannelM N) n) :=
-  natC_mapM @φ hpure hbind (fun _ ↦ natC_of_runC @φ hpure hbind _ (runC_nextScalar) (runC_nextScalar)) _
+  natC_mapM @φ hpure hbind (fun _ ↦ natC_of_runC @φ hpure _ (runC_nextScalar) (runC_nextScalar)) _
 
+omit hbind in
 theorem natC_requireZeros (zs : List E) : NatC @φ (requireZeros (m := M) zs) (requireZeros zs) :=
-  natC_of_runC @φ hpure hbind _ (runC_requireZeros zs) (runC_requireZeros zs)
+  natC_of_runC @φ hpure _ (runC_requireZeros zs) (runC_requireZeros zs)
 
 theorem natC_draw : ∀ d : Draw, NatC @φ (d.run (m := M)) d.run
   | .plain => fun π c ↦ by
@@ -199,28 +200,28 @@ theorem natC_draw : ∀ d : Draw, NatC @φ (d.run (m := M)) d.run
 theorem natC_readRound (L : ChainLayout) (j : ℕ) (s : RoundSpec) :
     NatC @φ (readRound (m := M) L j s) (readRound L j s) := by
   unfold readRound
-  refine natC_bind @φ hpure hbind (natC_mapM @φ hpure hbind (fun _ ↦ natC_of_runC @φ hpure hbind _
+  refine natC_bind @φ hpure hbind (natC_mapM @φ hpure hbind (fun _ ↦ natC_of_runC @φ hpure _
     (runC_nextInteger 4) (runC_nextInteger 4)) _) fun _ ↦ natC_bind @φ hpure hbind (natC_nextScalars @φ hpure hbind _)
       fun _ ↦ ?_
   cases s.root <;> refine natC_bind @φ hpure hbind ?_ fun _ ↦ natC_bind @φ hpure hbind
-    (natC_nextScalars @φ hpure hbind _) fun _ ↦ natC_pure @φ hpure hbind _
-  · exact natC_pure @φ hpure hbind _
-  · exact natC_map @φ hpure hbind _ (natC_of_runC @φ hpure hbind _ runC_nextRoot runC_nextRoot)
+    (natC_nextScalars @φ hpure hbind _) fun _ ↦ natC_pure @φ hpure _
+  · exact natC_pure @φ hpure _
+  · exact natC_map @φ hpure hbind _ (natC_of_runC @φ hpure _ runC_nextRoot runC_nextRoot)
 
 theorem natC_runRoundsW {α : Type} (P : ChainProg α) (L : ChainLayout) :
     ∀ (rs : List RoundSpec) (done : Done), NatC @φ (runRoundsW (m := M) P L rs done) (runRoundsW P L rs done)
-  | [], _ => natC_pure @φ hpure hbind _
+  | [], _ => natC_pure @φ hpure _
   | s :: rs, done => by
     simp only [runRoundsW_cons]
     exact natC_bind @φ hpure hbind (natC_readRound @φ hpure hbind L _ s) fun _ ↦
-      natC_bind @φ hpure hbind (natC_requireZeros @φ hpure hbind _) fun _ ↦
+      natC_bind @φ hpure hbind (natC_requireZeros @φ hpure _) fun _ ↦
         natC_bind @φ hpure hbind (natC_draw @φ hpure hbind _) fun _ ↦ natC_runRoundsW P L rs _
 
 /-- **A chain program's run commutes with `φ`.** -/
 theorem natC_runW {α : Type} (P : ChainProg α) (L : ChainLayout) : NatC @φ (runW (m := M) P L) (runW P L) :=
   natC_bind @φ hpure hbind (natC_runRoundsW @φ hpure hbind P L _ _) fun _ ↦
     natC_bind @φ hpure hbind (natC_nextScalars @φ hpure hbind _) fun _ ↦
-      natC_bind @φ hpure hbind (natC_requireZeros @φ hpure hbind _) fun _ ↦ natC_pure @φ hpure hbind _
+      natC_bind @φ hpure hbind (natC_requireZeros @φ hpure _) fun _ ↦ natC_pure @φ hpure _
 
 /-! ## The readings -/
 
@@ -237,6 +238,7 @@ theorem claimsWith_natural {s : Setup} (hv : VerifierProg s) (iv publicInput str
   rw [claimsWith_eq_claimsOf, claimsWith_eq_claimsOf, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
     claimsOf_natural φ hpure hbind π hv]
 
+omit [LawfulMonad M] [LawfulMonad N] in
 theorem foldlM_natural {α β : Type} (f : β → α → M β) :
     ∀ (l : List α) (b : β), φ (l.foldlM f b) = l.foldlM (fun b a ↦ φ (f b a)) b
   | [], b => hpure b
@@ -286,6 +288,7 @@ omit hpure hbind in
 /-- **A staged computation through `φ`.** -/
 def NatE {ε α : Type} (x : ExceptT ε M α) (y : ExceptT ε N α) : Prop := φ x.run = y.run
 
+omit [LawfulMonad M] [LawfulMonad N] in
 theorem natE_bind {ε α β : Type} {x : ExceptT ε M α} {y : ExceptT ε N α} {f : α → ExceptT ε M β}
     {g : α → ExceptT ε N β} (hx : NatE @φ x y) (hf : ∀ a, NatE @φ (f a) (g a)) : NatE @φ (x >>= f) (y >>= g) := by
   unfold NatE at *
@@ -295,8 +298,10 @@ theorem natE_bind {ε α β : Type} {x : ExceptT ε M α} {y : ExceptT ε N α} 
   · exact hpure _
   · exact hf a
 
+omit [LawfulMonad M] [LawfulMonad N] hbind in
 theorem natE_pure {ε α : Type} (a : α) : NatE @φ (pure a : ExceptT ε M α) (pure a) := hpure _
 
+omit [LawfulMonad M] [LawfulMonad N] hbind in
 theorem natE_throw {ε α : Type} (e : ε) : NatE @φ (throw e : ExceptT ε M α) (throw e) := hpure _
 
 theorem natE_lift {ε α : Type} {x : M α} {y : N α} (h : φ x = y) :
@@ -309,8 +314,8 @@ theorem natE_someOr {ε α : Type} {x : M (Option α)} {y : N (Option α)} (h : 
   unfold someOr
   refine natE_bind @φ hpure hbind (natE_lift @φ hpure hbind h) fun o ↦ ?_
   rcases o with _ | a
-  · exact natE_throw @φ hpure hbind e
-  · exact natE_pure @φ hpure hbind a
+  · exact natE_throw @φ hpure e
+  · exact natE_pure @φ hpure a
 
 theorem proveG_natural (wit : Input → Bytes → Option (Array UInt64)) (c : Circuit) (bytecode : List UInt64)
     (shape : Bytes) (root : Root) (choice : Choice)
@@ -321,9 +326,9 @@ theorem proveG_natural (wit : Input → Bytes → Option (Array UInt64)) (c : Ci
   refine natE_bind @φ hpure hbind (natE_lift @φ hpure hbind (PcsUse.chainStateWith_natural φ hpure hbind π _))
     fun iv ↦ ?_
   rcases hs : Setup.new c bytecode shape (Spec.LeanPcs.digestBytes root.root) with _ | s
-  · exact natE_throw @φ hpure hbind _
+  · exact natE_throw @φ hpure _
   rcases wit choice.1 choice.2 with _ | w
-  · exact natE_throw @φ hpure hbind _
+  · exact natE_throw @φ hpure _
   refine natE_bind @φ hpure hbind (natE_someOr @φ hpure hbind (streamWith_natural φ hpure hbind π π s c w _ _) _)
     fun x ↦ ?_
   refine natE_bind @φ hpure hbind (natE_someOr @φ hpure hbind (LeanPcs.Natural.commit_natural φ hpure hbind π _ _) _)
@@ -334,7 +339,7 @@ theorem proveG_natural (wit : Input → Bytes → Option (Array UInt64)) (c : Ci
   refine natE_bind @φ hpure hbind (natE_someOr @φ hpure hbind (openingWith_natural φ hpure hbind π _ _) _) fun o1 ↦ ?_
   refine natE_bind @φ hpure hbind (natE_someOr @φ hpure hbind (openingWith_natural φ hpure hbind π _ _) _) fun o2 ↦ ?_
   exact natE_bind @φ hpure hbind (natE_someOr @φ hpure hbind (openingWith_natural φ hpure hbind π _ _) _) fun o3 ↦
-    natE_pure @φ hpure hbind _
+    natE_pure @φ hpure _
 
 /-- **The honest tail commutes with `φ`**, M's verifier its chain program at the setup of the root. -/
 theorem tailG_natural (wit : Input → Bytes → Option (Array UInt64)) (c : Circuit) (bytecode : List UInt64)
@@ -346,7 +351,7 @@ theorem tailG_natural (wit : Input → Bytes → Option (Array UInt64)) (c : Cir
   congr 1
   refine natE_bind @φ hpure hbind (proveG_natural φ hpure hbind π wit c bytecode shape root choice hv) fun proof ↦ ?_
   exact natE_bind @φ hpure hbind (natE_lift @φ hpure hbind (frameG_natural φ hpure hbind π root hv _)) fun v ↦
-    natE_pure @φ hpure hbind _
+    natE_pure @φ hpure _
 
 end Middle.Proof.Game
 

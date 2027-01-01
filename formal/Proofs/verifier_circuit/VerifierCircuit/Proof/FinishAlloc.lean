@@ -48,19 +48,34 @@ theorem Extends.trans {r s t : Builder} (f : Extends r s) (g : Extends s t) : Ex
   ⟨Nat.le_trans f.size g.size, fun i hi => (g.values i (Nat.lt_of_lt_of_le hi f.size)).trans (f.values i hi),
    fun w => (g.copies w).trans (f.copies w), fun w hw hr => g.raw w hw (f.raw w (g.agrees hw) hr)⟩
 
-/-- A total successful recorder step, with its allocated values and constraints. -/
-def Replay {α : Type} (s : Builder) (f : Build α) (P : α → Builder → Prop) : Prop :=
-  ∃ x t, f.run s = some (x,t) ∧ Allocated t ∧ Extends s t ∧ P x t
+/-- A total successful recorder step, with a chosen invariant on the resulting builder. -/
+def ReplayFor (I : Builder → Prop) {α : Type} (s : Builder) (f : Build α) (P : α → Builder → Prop) : Prop :=
+  ∃ x t, f.run s = some (x,t) ∧ I t ∧ Extends s t ∧ P x t
 
-theorem Replay.pure {α : Type} {s : Builder} (hs : Allocated s) {x : α} {P : α → Builder → Prop}
-    (hp : P x s) : Replay s (pure x) P := ⟨x,s,rfl,hs,.refl _,hp⟩
+/-- Returning a value keeps the invariant. -/
+theorem ReplayFor.pure {I : Builder → Prop} {α : Type} {s : Builder} (hs : I s) {x : α} {P : α → Builder → Prop}
+    (hp : P x s) : ReplayFor I s (pure x) P := ⟨x,s,rfl,hs,.refl _,hp⟩
 
-theorem Replay.bind {α β : Type} {s : Builder} {f : Build α} {g : α → Build β}
-    {P : α → Builder → Prop} {Q : β → Builder → Prop} (hf : Replay s f P)
-    (hg : ∀ a t, Allocated t → Extends s t → P a t → Replay t (g a) Q) : Replay s (f >>= g) Q := by
+/-- Compose two replays at the same builder invariant. -/
+theorem ReplayFor.bind {I : Builder → Prop} {α β : Type} {s : Builder} {f : Build α} {g : α → Build β}
+    {P : α → Builder → Prop} {Q : β → Builder → Prop} (hf : ReplayFor I s f P)
+    (hg : ∀ a t, I t → Extends s t → P a t → ReplayFor I t (g a) Q) : ReplayFor I s (f >>= g) Q := by
   obtain ⟨a,t,he,ht,st,hp⟩ := hf
   obtain ⟨b,u,hg,hu,tu,hq⟩ := hg a t ht st hp
   exact ⟨b,u,by simp [he,hg],hu,st.trans tu,hq⟩
+
+/-- A total successful recorder step, with its allocated values and constraints. -/
+def Replay {α : Type} (s : Builder) (f : Build α) (P : α → Builder → Prop) : Prop :=
+  ReplayFor Allocated s f P
+
+theorem Replay.pure {α : Type} {s : Builder} (hs : Allocated s) {x : α} {P : α → Builder → Prop}
+    (hp : P x s) : Replay s (pure x) P :=
+  ReplayFor.pure (I := Allocated) hs hp
+
+theorem Replay.bind {α β : Type} {s : Builder} {f : Build α} {g : α → Build β}
+    {P : α → Builder → Prop} {Q : β → Builder → Prop} (hf : Replay s f P)
+    (hg : ∀ a t, Allocated t → Extends s t → P a t → Replay t (g a) Q) : Replay s (f >>= g) Q :=
+  ReplayFor.bind (I := Allocated) hf hg
 
 theorem Replay.imp {α : Type} {s : Builder} {f : Build α} {P Q : α → Builder → Prop}
     (h : Replay s f P) (imp : ∀ x t, Allocated t → Extends s t → P x t → Q x t) : Replay s f Q := by

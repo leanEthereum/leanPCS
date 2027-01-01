@@ -20,16 +20,16 @@ class PortActions (m : Type → Type) [Monad m] where
 
 abbrev PortsKept {m : Type → Type} [Monad m] [PortActions m] {α : Type} (f : m α) := PortActions.keeps f
 
--- The lemmas hold for each instance of their classes, not only for the global instance.
-set_option linter.concreteInstances false
 variable [inv : BuilderInvariant]
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 include inv in
 instance : PortActions Build where
   keeps := KeepsPorts
   pure := KeepsPorts.pure
   bind := KeepsPorts.bind
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 include inv in
 instance : PortActions Walk where
   keeps f := ∀ t, KeepsPorts (f.run t)
@@ -38,30 +38,39 @@ instance : PortActions Walk where
     intro α β f g first next t; rw [StateT.run_bind]
     apply KeepsPorts.bind (first t); rintro ⟨x,u⟩; exact next x u
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_lift {α : Type} {f : Build α} (h : PortsKept f) : PortsKept (liftM f : Walk α) :=
   fun t => KeepsPorts.bind h fun x => KeepsPorts.pure (x,t)
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_option {α : Type} (x : Option α) : PortsKept (liftM x : Build α) := by
   constructor; intro s t a eq; cases x <;> cases eq; exact inv.refl _
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_get : PortsKept (get : Walk Transcript) := fun t => KeepsPorts.pure (t,t)
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_set (t : Transcript) : PortsKept (set t : Walk Unit) := fun _ => KeepsPorts.pure ((),t)
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_modify (f : Transcript → Transcript) : PortsKept (modify f : Walk Unit) :=
   fun t => KeepsPorts.pure ((),f t)
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_failure {α : Type} : PortsKept (failure : Walk α) := by
   intro t; constructor; intro s u a h; simp [Option.failure_eq_none] at h
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_buildFailure {α : Type} : PortsKept (failure : Build α) := by
   constructor; intro s u a h; simp [Option.failure_eq_none] at h
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_guard (p : Prop) [Decidable p] : PortsKept (guard (f := Build) p) := by
   by_cases h : p
   · simpa [h] using (PortActions.pure (m := Build) ())
   · simpa [h] using (keepPorts_buildFailure (α := Unit))
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_walkGuard (p : Prop) [Decidable p] : PortsKept (guard (f := Walk) p) := by
   by_cases h : p
   · simpa [h] using (PortActions.pure (m := Walk) ())
@@ -98,6 +107,7 @@ theorem keepPorts_for {m : Type → Type} [Monad m] [PortActions m]
     rw [List.forIn_cons]
     exact PortActions.bind (h _ _) fun step => by cases step <;> first | apply PortActions.pure | apply ih
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_vec {α β : Type} {n : Nat} (xs : Vector α n) {f : α → Build β}
     (each : ∀ x, PortsKept (f x)) : PortsKept (xs.mapM f) := by
   constructor; intro s t a run
@@ -106,6 +116,7 @@ theorem keepPorts_vec {α β : Type} {n : Nat} (xs : Vector α n) {f : α → Bu
   exact (show KeepsPorts _ from keepPorts_list xs.toList each).eq (a :=
       a.toList) (by rw [← eq]; simp only [StateT.run_map,run]; rfl)
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_keccak [PermutationInvariant inv] (a : Lanes) : PortsKept (keccak_f a) := by
   constructor; intro s t out run
   simp only [keccak_f,StateT.run_bind,StateT.run_get,pure_bind] at run
@@ -116,8 +127,10 @@ theorem keepPorts_keccak [PermutationInvariant inv] (a : Lanes) : PortsKept (kec
     exact inv.trans ((show KeepsPorts _ from keepPorts_vec _ KeepsPorts.free).eq alloc)
       (PermutationInvariant.permutation (inv := inv) b _ (free_vector_bounds alloc))
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_valValue (v : Val) : PortsKept v.value := by constructor; rintro s _ _ ⟨⟩; exact inv.refl s
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 theorem keepPorts_valFree (v : E) : PortsKept (Val.free v) := by
   unfold Val.free; exact keepPorts_map _ (keepPorts_vec _ KeepsPorts.free)
 

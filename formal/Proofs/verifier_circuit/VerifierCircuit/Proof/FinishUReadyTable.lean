@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.FinishUReadyBalance
-import all VerifierCircuit.Proof.WalkStraight
+public import VerifierCircuit.Proof.WalkStraight
 import Batteries.Control.Lemmas
 
 /-! # Readiness of the table sumcheck of a range
@@ -20,17 +20,11 @@ open Spec.Field Spec.VerifierCircuit
 open LeanPCS.Spec.Verifier (Table)
 open LeanPCS.Spec.VerifierCircuit.Universal (Counts)
 
-private theorem constraints_gateBounds {s : Builder} (hs : Allocated s) (t : Spec.Verifier.Table)
-    (vs : List Val) (hv : ListBound vs s) : CheckedReplay s (constraints t vs) ListBound :=
-  replay_with constraints_replay using
-    Replay, PartialReplay, Replay.bind, PartialReplay.bind, Replay.pure, add_replay, mul_replay
-    to CheckedReplay, CheckedReplay, CheckedReplay.bind, CheckedReplay.bind, CheckedReplay.pure, CheckedReplay.add,
-        CheckedReplay.mul
-
 /-- The constraints of a table at bounded columns are bounded. -/
 theorem constraints_ready {s : Builder} (t : Table) {vs : List Val} (hv : ListBound vs s) :
     ReadyStep s (constraints t vs) ListBound :=
-  StateStep.of_ready fun h => (constraints_gateBounds h.allocated t vs hv).step
+  StateStep.of_ready fun h =>
+    CheckedReplay.step (checkedRules.constraints h.allocated t vs hv)
 
 private theorem arrayGet {xs : Array Val} {b : Builder} (h : ∀ v ∈ xs.toList, ValBound v b) (i : Nat) :
     ValBound xs[i]! b := by

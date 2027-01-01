@@ -23,36 +23,31 @@ open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
 macro "bind_transcript" : tactic => `(tactic| first
   | monad_port | with_reducible apply transcript_lift | transcript_step)
 
--- The lemmas hold for each instance of their classes, not only for the global instance.
-set_option linter.concreteInstances false
 variable [inv : BuilderInvariant] [act : PortActions Walk] [rules : TranscriptRulesU inv act]
 
 omit act rules
 
+set_option linter.concreteInstances false in -- Callers select the builder invariant locally.
 /-- The first coordinates of a point under a mask keep the ports. -/
 theorem Bus.masked_ports (point mask : List Val) : PortsKept (Bus.masked point mask) := by
   unfold Bus.masked; repeat bind_port
 
-include act rules in
-private theorem scalarsU (n : Nat) : PortsKept (Transcript.nextScalars n) := keepPorts_list _ fun _ => rules.scalar
-
-include act rules in
-private theorem rejectU : PortsKept Transcript.reject := rules.reject
-
+set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 include act rules in
 /-- The polynomial of a sumcheck round keeps the predicate. -/
 theorem sumcheckRoundPoly_ports (count : Nat) (claim : Val) (eq : Option Val) :
     PortsKept (Transcript.sumcheckRoundPoly count claim eq) := by
   unfold Transcript.sumcheckRoundPoly
   split
-  · exact PortActions.bind rules.scalar fun _ => PortActions.bind (scalarsU _) fun _ =>
+  · exact PortActions.bind rules.scalar fun _ => PortActions.bind (rules.nextScalars _) fun _ =>
       PortActions.bind (transcript_lift (keepPorts_fold _ _ fun _ _ => keepPorts_add _ _)) fun _ =>
       PortActions.bind (transcript_lift (keepPorts_add _ _)) fun _ => PortActions.pure _
-  · exact PortActions.bind (scalarsU _) fun _ =>
+  · exact PortActions.bind (rules.nextScalars _) fun _ =>
       PortActions.bind (transcript_lift (keepPorts_fold _ _ fun _ _ => keepPorts_add _ _)) fun _ =>
       PortActions.bind (transcript_lift (keepPorts_mul _ _)) fun _ =>
       PortActions.bind (transcript_lift (keepPorts_add _ _)) fun _ => PortActions.pure _
 
+set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 include act rules in
 /-- The switched sumcheck keeps the predicate. -/
 theorem switchedSumcheckU_ports (claim : Val) (count : Nat) (rounds : List (Val × Option Val)) :
@@ -65,6 +60,7 @@ theorem switchedSumcheckU_ports (claim : Val) (count : Nat) (rounds : List (Val 
   exact PortActions.bind (sumcheckRoundPoly_ports _ _ _) fun _ => PortActions.bind rules.sample fun _ =>
     PortActions.bind (transcript_lift (polyEval_ports _ _)) fun _ => PortActions.pure _
 
+set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 include act rules in
 /-- The out-of-domain point with a sample count that is data keeps the predicate. -/
 theorem readOodU_ports (stack : OneHot) : PortsKept (Universal.readOod stack) := by
@@ -73,11 +69,12 @@ theorem readOodU_ports (stack : OneHot) : PortsKept (Universal.readOod stack) :=
     PortActions.bind (keepPorts_list _ fun sel => rules.switched sel _ flushes_sample rules.sample
       fun a => Mux.val_ports a sel _) fun _ => PortActions.bind rules.scalar fun _ => PortActions.pure _
 
+set_option linter.concreteInstances false in -- Callers select the invariant and walk actions locally.
 include act rules in
 /-- The announced sizes keep the predicate. -/
 theorem readAnnouncedU_ports (l : Spec.Verifier.Layout) (r : Range) : PortsKept (Universal.readAnnounced l r) := by
   dsimp only [Universal.readAnnounced]
-  repeat first | monad_port | with_reducible apply scalarsU | with_reducible apply rejectU
+  repeat first | monad_port | with_reducible apply rules.nextScalars | with_reducible exact rules.reject
                | with_reducible apply Range.find_ports | with_reducible apply OneHot.new_ports
                | with_reducible apply OneHot.select_ports | with_reducible apply rowCountU_ports
                | with_reducible apply Counts.new_ports | bind_transcript

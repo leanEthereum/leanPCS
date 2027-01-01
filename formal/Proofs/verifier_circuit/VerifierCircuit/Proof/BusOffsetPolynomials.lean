@@ -10,10 +10,16 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit
 
-theorem Replay.withResult {α : Type} {s : Builder} {f : Build α} {P : α → Builder → Prop} {Q : α → Prop}
-    (h : Replay s f P) (q : BuildReturns f Q) : Replay s f (fun a b => P a b ∧ Q a) := by
+/-- Add a fact about every successful result to the replay postcondition. -/
+theorem ReplayFor.withResult {I : Builder → Prop} {α : Type} {s : Builder} {f : Build α} {P : α → Builder → Prop}
+      {Q : α → Prop}
+    (h : ReplayFor I s f P) (q : BuildReturns f Q) : ReplayFor I s f (fun a b => P a b ∧ Q a) := by
   obtain ⟨a,b,raw,hb,sb,hp⟩ := h
   exact ⟨a,b,raw,hb,sb,hp,q.run raw⟩
+
+theorem Replay.withResult {α : Type} {s : Builder} {f : Build α} {P : α → Builder → Prop} {Q : α → Prop}
+    (h : Replay s f P) (q : BuildReturns f Q) : Replay s f (fun a b => P a b ∧ Q a) :=
+  ReplayFor.withResult (I := Allocated) h q
 
 theorem Stage.withResult {α : Type} {s : Builder} {t : Transcript} {f : Walk α} {P : α → Builder → Prop} {Q : α → Prop}
     (h : Stage s t f P) (q : WalkReturns f Q) : Stage s t f (fun a b => P a b ∧ Q a) := by

@@ -1,30 +1,6 @@
 module
 
-public import VerifierCircuit.Proof.FinishReplayLift
-import all VerifierCircuit.Proof.FinishReplayPrimitives
-import all VerifierCircuit.Proof.WalkReplay
-import all VerifierCircuit.Proof.WalkFoldAllocation
-import all VerifierCircuit.Proof.FinishAlloc
-import all VerifierCircuit.Proof.KeccakURecordsPhase
-import all VerifierCircuit.Proof.KeccakURecordsLayers
-import all VerifierCircuit.Proof.KeccakUMask
-import all VerifierCircuit.Proof.KeccakRecordLocal
-import all VerifierCircuit.Proof.KeccakRecordFirst
-import all VerifierCircuit.Proof.WalkRecordChecks
-import all VerifierCircuit.Proof.WalkRoundWires
-import all VerifierCircuit.Proof.WalkRoundAllocation
-import all VerifierCircuit.Proof.KeccakWindowBounds
-import all VerifierCircuit.Proof.BusOffsetPolynomials
-import all VerifierCircuit.Proof.WalkHornerWires
-import all VerifierCircuit.Proof.KeccakLayerBounds
-import all VerifierCircuit.Proof.KeccakRowBounds
-import all VerifierCircuit.Proof.WalkAllocation
-import all VerifierCircuit.Proof.KeccakLayerLocal
-import all VerifierCircuit.Proof.KeccakPoint
-import all VerifierCircuit.Proof.KeccakCarry
-import all VerifierCircuit.Proof.KeccakSliceBounds
-import all VerifierCircuit.Proof.BusTablePhase
-import all VerifierCircuit.Proof.BusSideAllocation
+public import VerifierCircuit.Proof.FinishReplayPrimitives
 public import VerifierCircuit.Proof.KeccakURecordsPhase
 
 open LeanPCS
@@ -55,7 +31,7 @@ theorem verifyKeccakU_finishRecording (R : SwitchedFinishRecords) {s : Builder} 
     (ho : ListBound out s) (hv : ValBound ov s) (hw : ListBound ins s) (hiv : ValBound iv s) (nt : inst.length=n)
     (no : out.length=keccakBits) (ni : ins.length≤keccakInputWords) (four : 4≤n) (top : height.high=n) :
     FinishRecordingStage s t (Universal.KeccakGkr.verifyKeccak height n inst out ov ins iv) (SliceBound n) :=
-  finish_recording verifyKeccakU_records with SwitchedRecords, SwitchedRecords.sumcheck
-    to SwitchedFinishRecords, SwitchedFinishRecords.sumcheck
+  RecordingFor.verifyKeccakU (I := FinishReady) ⟨R.sumcheck⟩ hs ht height n inst out ov ins iv hh entries hi ho
+    hv hw hiv nt no ni four top
 
 end VerifierCircuit.Proof

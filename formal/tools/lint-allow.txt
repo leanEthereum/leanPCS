@@ -4,36 +4,16 @@
 # lemma, then delete the line. The option itself still has its reason beside it in the file.
 #
 # Options for the whole file.
-*	linter.unusedSectionVars	where `omit … in` would be needed more than three times; the file's comment names the unused variables
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishFrontPorts.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishPortActions.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishPortArithmetic.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishPorts.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishPoolPorts.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUPortsBus.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUPortsKeccak.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUPortsTranscript.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUPortsWalk.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
 #
 # maxHeartbeats, each scoped to one declaration.
-Proofs/middle/Middle/Proof/RecordBus.lean	maxHeartbeats	`sim_bus`: `sauto` steps through the whole of `bus` in one proof
 #
 # maxRecDepth, each scoped to one declaration.
-Proofs/membership/Membership/F0/Chi/KeccakGadget.lean	maxRecDepth	elaborating the Keccak-f round's builder (1600 cells) and the 24 rounds'
-Proofs/pi2/Pi2/Piop/Basic.lean	maxRecDepth	`decide` on the 36 basis vectors in `K` (`cantorOK`)
 #
 # import all: core's private definitions, for the kernel to evaluate (`decide +kernel`) the tables' column names
 # (strings, `SHA3`'s built with `s!`) and `StateT`'s failure. Replacing the names by indices in `Spec` would remove them.
-Proofs/pi2/Pi2/Piop/Tail.lean	import all	`StateT.failure` is not exposed: its unfolding gives `failure_bind`
-Proofs/stock/Stock/Model.lean	import all	the transport compares the bodies of the specification's definitions with the pinned upstream's
 Proofs/stock/Stock/Realization.lean	import all	the transport checks the pinned upstream proofs again on the specification's definitions
 # import all in the circuit's proof: the proofs of the lemmas that `replay_with` and `finish_recording` specialize
 # (a plain import does not load a theorem's proof).
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishCheckedReplay.lean	import all	`replay_with` copies the proofs of `Replay.listMap` and `Replay.listFold` (`WalkFoldAllocation`), and a plain import does not load a proof
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUReadyBalance.lean	import all	`replay_with` copies the proofs of `addTerms_replay` (`BusFormAllocation`) and `form_evaluate_replay` (`WalkStraight`), and a plain import does not load a proof
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUReadyChecked.lean	import all	`replay_with` copies the proofs of the `ring*_replay` lemmas (`RingSwitchBounds`) and `weightsOf_replay` (`KeccakWindowBounds`), and a plain import does not load a proof
-Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUReadyTable.lean	import all	`replay_with` copies the proof of `constraints_replay` (`WalkStraight`), and a plain import does not load a proof
-Proofs/verifier_circuit/VerifierCircuit/Proof/KeccakURecordsFinish.lean	import all	`finish_recording` copies the proof of `verifyKeccakU_records` with the proofs of the lemmas that it uses, in the 24 modules that it imports whole, and a plain import does not load a proof
 #
 # Lines over 120 columns: generated data, written by the tool its header names.
 Proofs/all/Test/Chacha/Data.lean	long lines	generated (`lean_chacha_vectors.rs`): the vectors' hex strings
@@ -43,15 +23,12 @@ LeanPCS/Spec/Membership/Data/Graph.lean	long lines	generated: the contract's gra
 LeanPCS/Spec/Membership/Data/Index.lean	long lines	generated: the index's data
 LeanPCS/Spec/Mldsa/Circuit/Index.lean	long lines	generated: ML-DSA-87's index commitment
 #
-Proofs/leanpcs/LeanPcs/MulNBits.lean	long lines	the ladders' masks: hexadecimal literals the kernel reads whole
-Proofs/verifier_circuit/VerifierCircuit/Proof/MerklePruned.lean	long lines	the link to the upstream file that the proof follows
 #
 # Lines over 120 columns, pending: files not yet wrapped (each a debt, like the options above).
 LeanPCS/Spec/Frame/Frame.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
 LeanPCS/Spec/KeccakVm/Machine.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
 LeanPCS/Spec/Membership/Half.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
 LeanPCS/Spec/Membership/Prover.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-LeanPCS/Spec/Pi2/Cantor.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
 LeanPCS/Spec/Pi2/Compile.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
 LeanPCS/Spec/Pi2/Compile/Builder.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
 LeanPCS/Spec/Pi2/Compile/Keccak.lean	long lines	pending: the Spec's transcriptions are not wrapped yet

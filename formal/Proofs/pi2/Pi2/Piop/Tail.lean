@@ -1,8 +1,7 @@
 module
 
 public import Pi2.Piop.Quotient
--- `StateT.failure` is not exposed: its unfolding gives `failure_bind`.
-import all Init.Control.State
+import Batteries.Control.Lemmas
 import Mathlib.Tactic.LinearCombination
 
 /-!
@@ -32,10 +31,8 @@ def liftOpt {m : Type → Type} [Monad m] {α : Type} : Option α → ChanM m α
 /-- A failure bound to anything fails. -/
 theorem failure_bind {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} (f : α → ChanM m β) :
     ((failure : ChanM m α) >>= f) = failure := by
-  funext s
-  show (StateT.bind failure f) s = (failure : OptionT m (β × Chan))
-  simp only [StateT.bind]
-  show (failure : OptionT m (α × Chan)) >>= _ = (failure : OptionT m (β × Chan))
+  apply StateT.ext; intro s
+  rw [StateT.run_bind, StateT.run_failure, StateT.run_failure]
   apply OptionT.ext
   simp [OptionT.run_failure]
 
