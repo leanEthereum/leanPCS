@@ -354,27 +354,35 @@ fn setup_rejects_two_pins_of_one_cell() {
     Setup::new(&sample.circuit, &sample.bytecode, b"small", Memory::Low);
 }
 
+/// The sample with 700 gates on 2100 new constants. The constants' block is taller than the gate floor of 2^10 rows,
+/// so the gate table takes its height.
 #[test]
-#[should_panic(expected = "each copy block fits the digits of t")]
-fn setup_rejects_a_constant_block_taller_than_the_digits() {
-    let cells = 3072;
-    let gates = (0..cells as u32)
-        .step_by(3)
-        .map(|i| Gate {
-            a: [i; 3],
-            b: [i + 1; 3],
-            c: [i + 2; 3],
-            d: [i; 3],
-        })
-        .collect();
-    let circuit = Circuit {
-        gates,
-        cells,
-        constants: (0..cells as u32).map(|cell| (cell, u64::from(cell))).collect(),
-        public: vec![0; INPUT_PORTS + 3],
-        ..Circuit::default()
+fn a_constant_block_above_the_gate_floor_sets_the_gate_table_height() {
+    let sample = sample();
+    let zero = sample.circuit.constants[0].0;
+    let mut b = Build {
+        circuit: sample.circuit,
+        witness: sample.witness,
+        zero,
+        rng: StdRng::seed_from_u64(9),
     };
-    Setup::new(&circuit, &[0], b"small", Memory::Low);
+    let first = b.circuit.gates.len();
+    for i in 0..700 {
+        let [x, y, z] = [0, 1, 2].map(|j| {
+            let cell = b.constant(3 * i + j + 2);
+            b.word(cell)
+        });
+        b.gate(x, y, z);
+    }
+    let setup = Setup::new(&b.circuit, &sample.bytecode, b"a shape", Memory::Low);
+    assert_eq!(setup.layout.gate_vars, 12);
+    let honest = || Tables::new(&setup, &b.witness);
+    let (proof, input) = prove(&setup, honest());
+    assert!(accepts(&setup.layout, &setup.iv, &input, &proof));
+    let mut tables = honest();
+    tables.operands[0][0][first].0 ^= 1;
+    let (proof, input) = prove(&setup, tables);
+    assert!(!accepts(&setup.layout, &setup.iv, &input, &proof));
 }
 
 /// The sample's setup for the Lean runner `middle-setup-diff sample` in `formal/tools`: the serialized circuit, the bytecode, the shape's bytes, F's root, the IV and the layout as words.

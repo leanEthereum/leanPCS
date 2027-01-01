@@ -62,10 +62,10 @@ impl Setup {
             "the public input, p_bc and v_bc"
         );
         let packs = Packs::for_calls(circuit.permutations.len());
-        let gate_vars = bits(circuit.gates.len()).max(packs.lane_degree().ilog2() as usize + 1);
+        let gate_floor = bits(circuit.gates.len()).max(packs.lane_degree().ilog2() as usize + 1);
         let (records, levels) = records(circuit);
-        let wiring = Wiring::new(circuit, &records, gate_vars, packs.call_vars());
-        let (mut layout, ends) = layout(packs, gate_vars, &wiring, bytecode_vars);
+        let wiring = Wiring::new(circuit, &records, gate_floor, packs.call_vars());
+        let (mut layout, ends) = layout(packs, wiring.gate_vars, &wiring, bytecode_vars);
         let (fixed, sigma, masks) = fixed_stack(&layout, &wiring, &levels, bytecode, ends[F], memory);
         layout.fixed = fixed.root();
         let iv = chain_seed(&[

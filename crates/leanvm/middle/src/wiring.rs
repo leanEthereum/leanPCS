@@ -72,6 +72,8 @@ pub(crate) fn records(circuit: &Circuit) -> (Vec<Option<[Ext; 2]>>, Vec<u64>) {
 
 pub(crate) struct Wiring {
     pub lists: Vec<(usize, Vec<Option<Node>>)>,
+    /// The gate table's variables, at least those of the pack table and the constants' block.
+    pub gate_vars: usize,
     pub offsets: Vec<u64>,
     pub sigma: Vec<u64>,
     pub constants: Vec<[u64; 3]>,
@@ -132,6 +134,11 @@ impl Wiring {
             }
         }
         let kappa = bits(constants.len()).max(1);
+        let gate_vars = gate_vars.max(p).max(kappa);
+        for (vars, list) in &mut lists[..4] {
+            *vars = gate_vars;
+            list.resize(1 << gate_vars, None);
+        }
         lists[constant_block] = rows(kappa, &|r| constants.get(r).map(|&c| Node::Constant(c)));
         assert!(
             lists.iter().all(|(vars, _)| *vars <= gate_vars.max(m + 1)),
@@ -146,6 +153,7 @@ impl Wiring {
         let (offsets, sigma) = cycles(&lists);
         Self {
             lists,
+            gate_vars,
             offsets,
             sigma,
             packed,

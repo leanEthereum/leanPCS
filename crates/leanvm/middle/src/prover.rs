@@ -20,8 +20,8 @@ use packed_chi::prover::cubic::Cubic;
 use packed_chi::prover::fold::{BitSums, halve, raw_terms, raw_weights, upper};
 use packed_chi::prover::weights::Weights;
 use packed_chi::{cover, factors, terminal};
-use pcs_claim::Words;
-use primitives::field::F64;
+use pcs_claim::{Words, lean_pcs};
+use primitives::field::{F64, F192};
 use std::array::from_fn;
 use std::mem;
 use std::time::Instant;
@@ -219,7 +219,12 @@ fn sumcheck(
     }
     let values: [E; 3] = from_fn(|g| {
         let outside = extend(ONE, &r[layout.stacks[g]..]);
-        slot.values[g] * outside.inv()
+        if outside == ZERO {
+            let point: Vec<F192> = r[..layout.stacks[g]].iter().map(|&x| F192::from(x)).collect();
+            E::from(lean_pcs::evaluate(stacks[g], &point))
+        } else {
+            slot.values[g] * outside.inv()
+        }
     });
     values.iter().for_each(|&x| writer.send(x));
     clock.lap("slots");
