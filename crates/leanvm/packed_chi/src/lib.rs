@@ -32,7 +32,7 @@ pub mod prover;
 pub use leanvm_verifier::keccak::PACK;
 /// Rounds of Keccak-f[1600].
 pub const ROUNDS: usize = 24;
-pub use leanvm_verifier::STATE_LANES as LANES;
+pub use leanvm_verifier::keccak::STATE_LANES as LANES;
 /// Rows per pack in a column of `B`, covering 64 bits of 128 planes.
 pub const PACK_ROWS: usize = 64 * 128;
 /// Occupied rows per pack in a column of `B`, covering 64 bits of 120 planes across 24 rounds.

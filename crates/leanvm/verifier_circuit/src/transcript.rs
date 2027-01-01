@@ -5,7 +5,8 @@
 use crate::builder::{Val, Word, bits, keccak_f};
 use crate::class::{assert_eq_if, mux};
 use crate::multilinear::poly_eval;
-use leanvm_verifier::{E, RATE_SCALARS, STATE_LANES, VerifierError};
+use leanvm_verifier::keccak::STATE_LANES;
+use leanvm_verifier::{E, RATE_SCALARS, VerifierError};
 
 const DS_OBSERVE: u64 = 1;
 const DS_POW_NONCE: u64 = 4;

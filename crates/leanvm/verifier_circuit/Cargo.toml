@@ -17,11 +17,10 @@ leanvm_verifier.workspace = true
 
 [dev-dependencies]
 rand.workspace = true
-# The stock leanVM prover and the compiler of its guests, for the proofs of the tests.
+# The stock leanVM prover, for the proofs of the tests.
 isa.workspace = true
 lean_vm_core.workspace = true
 primitives.workspace = true
-zkdsl_compiler.workspace = true
 # The stock prover's PCS, for openings alone.
 fiat_shamir_prover.workspace = true
 pcs.workspace = true

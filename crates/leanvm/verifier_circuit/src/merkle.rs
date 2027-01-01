@@ -6,9 +6,8 @@
 use crate::builder::{Val, Word, booleans, keccak_f, shuffle};
 use crate::class::{OneHot, assert_eq_if, mux};
 use crate::transcript::{Digest, Transcript};
-use leanvm_verifier::{
-    Digest as NativeDigest, E, K, MerklePath, RATE, STATE_LANES, Transcript as NativeTranscript, keccak_hash,
-};
+use keccak256::{RATE, STATE_LANES};
+use leanvm_verifier::{Digest as NativeDigest, E, K, MerklePath, Transcript as NativeTranscript, keccak_hash};
 use std::array::from_fn;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::iter::repeat_n;

@@ -5,39 +5,12 @@ use leanvm_verifier::layout::gpow;
 use leanvm_verifier::{Summary, verify_execution};
 use primitives::field::F192;
 use std::sync::OnceLock;
-use zkdsl_compiler::{compile, parse};
 
 /// A loop of Keccak calls and a loop of field arithmetic whose counts the prover hints, so that the proofs of one program
 /// fall into several classes.
-const SOURCE: &str = r#"
-from snark_lib import *
-
-def mix(value, tag):
-    if tag == 0:
-        return value
-    return value * GEN + value
-
-def main():
-    hinted = StackBuf(2)
-    hint_witness(hinted, "counts")
-    steps = hinted[0]
-    hashes = hinted[1]
-    assert log(steps) < 8192
-    assert log(hashes) < 8192
-    chain = HeapBuf(steps * GEN)
-    chain[1] = GEN
-    for index in mul_range(1, hashes):
-        digest = StackBuf(2)
-        keccak_cells([5, 7, 5, 7, 5, 7, 5, 7, 5, 7], digest)
-
-    for index in mul_range(1, steps):
-        chain[index * GEN] = mix(chain[index] + index, index) + index
-    return
-"#;
-
 pub fn program() -> &'static Program {
     static PROGRAM: OnceLock<Program> = OnceLock::new();
-    PROGRAM.get_or_init(|| Program::from(compile(&parse(SOURCE).expect("a zkDSL program"))))
+    PROGRAM.get_or_init(|| Program::__from_text(include_str!("classes.txt")).expect("a compiled program"))
 }
 
 pub fn input() -> [F192; 2] {

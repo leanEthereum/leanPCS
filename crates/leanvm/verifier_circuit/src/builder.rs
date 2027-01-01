@@ -3,7 +3,8 @@
 //! produces both the circuit and its witness. The order of operations fixes the wiring.
 
 use leanvm_rec_1::circuit::{Cell, Circuit, Ext, Gate, Permutation, Shuffle};
-use leanvm_verifier::{E, STATE_LANES};
+use leanvm_verifier::E;
+use leanvm_verifier::keccak::STATE_LANES;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::iter::{Product, Sum};
@@ -280,7 +281,7 @@ impl Word {
 /// `Keccak-f[1600]` of the lanes `input`. A call on constants is evaluated here and emits nothing.
 pub fn keccak_f(input: [Word; STATE_LANES]) -> [Word; STATE_LANES] {
     let mut state = input.map(Word::value);
-    leanvm_verifier::keccak_f(&mut state);
+    keccak256::keccak_f(&mut state);
     if with(|b| {
         input
             .iter()

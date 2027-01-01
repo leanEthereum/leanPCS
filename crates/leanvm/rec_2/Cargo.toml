@@ -42,8 +42,6 @@ tracing.workspace = true
 prover_alloc.workspace = true
 
 [dev-dependencies]
-# The compiler of the zkDSL guest preparer (`examples/zkdsl_guest.rs`).
-zkdsl_compiler.workspace = true
 # This crate with its tests' cheating prover (`test-support`), for the integration tests.
 leanvm_rec_2 = { path = ".", features = ["test-support"] }
 # The allocator of the proving runs: jemalloc, freed pages kept (leanVM's `allocator`).

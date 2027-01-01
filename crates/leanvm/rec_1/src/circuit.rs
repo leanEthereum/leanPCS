@@ -2,7 +2,9 @@
 //! The pi1 circuit has word cells, Keccak-f[1600] calls, gates `d = a b + c` over `E`, record shuffles and pins
 //! to constants and public values. Shared cell indices impose equality.
 
-use leanvm_verifier::{Bytecode, E, STATE_LANES, TAG, keccak_f, keccak_hash};
+use leanvm_verifier::keccak::STATE_LANES;
+use leanvm_verifier::{Bytecode, E, TAG, keccak_hash};
+use primitives::hash::keccak_f;
 use std::array::from_fn;
 
 /// The index of a word of `K` in the witness. Two uses of one cell are a copy constraint.

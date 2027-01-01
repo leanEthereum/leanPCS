@@ -54,6 +54,7 @@ bench_harness = { git = "https://github.com/leanEthereum/leanVM", rev = "179bd99
 aggregation = { git = "https://github.com/leanEthereum/leanVM", rev = "179bd99feaee0950bfd694c710d404fdece4d9a2" }
 dispatch = { git = "https://github.com/leanEthereum/leanVM", rev = "179bd99feaee0950bfd694c710d404fdece4d9a2" }
 isa = { git = "https://github.com/leanEthereum/leanVM", rev = "179bd99feaee0950bfd694c710d404fdece4d9a2" }
+lean_vm_core = { git = "https://github.com/leanEthereum/leanVM", rev = "179bd99feaee0950bfd694c710d404fdece4d9a2" }
 # This repository.
 aggregate = { path = "mobile/aggregate" }
 evm = { path = "crates/membership/evm" }
@@ -94,3 +95,4 @@ codegen-units = 1
 # aggregation = { path = "../leanVM/crates/aggregation" }
 # dispatch = { path = "../leanVM/crates/dispatch" }
 # isa = { path = "../leanVM/crates/isa" }
+# lean_vm_core = { path = "../leanVM/crates/prover/lean_vm_core" }
