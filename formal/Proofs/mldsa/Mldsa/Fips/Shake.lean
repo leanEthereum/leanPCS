@@ -1,8 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Mldsa.Fips204.Shake
-public import Spec.LeanPcs.Verifier
+public import LeanPCS.Spec.Mldsa.Fips204.Shake
+public import LeanPCS.Spec.LeanPcs.Verifier
 public import Mldsa.Shake.Sponge
 public import Base.Keccak.Sponge
 
@@ -15,12 +15,14 @@ sponge at rate 136): the two states are one (`spongeState_rate256`), and FIPS's 
 136 bytes, lanes little-endian (`outputBlock_eq_rateBytes`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Fips
 
 open Spec.Keccak
-open Spec.Mldsa.Fips204 (absorb rate256 spongeState)
+open LeanPCS.Spec.Mldsa.Fips204 (absorb rate256 spongeState)
 
 /-- Absorbing at rate 136 is leanPCS's SHAKE256 absorption. -/
 theorem absorb_rate256 : ∀ (n : Nat) (state : KeccakState) (data : Spec.Bytes),

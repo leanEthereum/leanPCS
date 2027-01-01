@@ -19,6 +19,8 @@ random oracle and the indifferentiability simulator answers `π`, `π⁻¹`.
   (`LeanPcs.Common.transfer2_320`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

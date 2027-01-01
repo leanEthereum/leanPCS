@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Complete.Deterministic
 public import LeanPcs.Complete.Cost
-public import Security.LeanPcs
+public import LeanPCS.Security.LeanPcs
 import LeanPcs.Common.QueryCost
 
 /-!
@@ -20,6 +20,8 @@ search found a nonce.
   (`isTotalQueryBound_honestV`, `hashBlocks_honestV`, `duplexVm_honestV`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Complete
@@ -27,7 +29,7 @@ namespace LeanPcs.Complete
 open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol Spec.Verifier
   LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover
-open Spec.Prover (Script grindTries)
+open LeanPCS.Spec.Prover (Script grindTries)
 open OracleComp OracleSpec
 
 /-- **What the adversary's side hands the honest side**: the shape, the words, the point and

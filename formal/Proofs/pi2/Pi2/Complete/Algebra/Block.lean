@@ -19,6 +19,8 @@ the half row `b(x)` (`blockHalf`), draws `ρ`. Here:
   `Pi2.Complete.Algebra.BlockClaims`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

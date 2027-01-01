@@ -7,7 +7,7 @@
 module
 
 public import LeanPcs.Protocol.Compile.Prog
-public import Spec.Prover.Run
+public import LeanPCS.Spec.Prover.Run
 import LeanPcs.Protocol.KeccakHash
 public import Mathlib.Data.Nat.Notation
 public import LeanPcs.Protocol.OpenPruned
@@ -23,13 +23,15 @@ nonce makes the low `bits` bits of the permutation's fourth lane zero. Here the 
 makes (`powOk_of_findNonce`).
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.Keccak
-open Spec.Prover (nonceOf)
+open _root_.LeanPCS.Spec.Field Spec.Keccak
+open LeanPCS.Spec.Prover (nonceOf)
 
 @[expose] public section
 

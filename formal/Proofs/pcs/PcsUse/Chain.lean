@@ -3,7 +3,7 @@ module
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import Base.Ntt.Novel
-public import Security.Frame
+public import LeanPCS.Security.Frame
 public import PcsUse.Basic
 public import PcsUse.Run
 public import PcsUse.Multi
@@ -24,15 +24,15 @@ public import PcsUse.Cost
 public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
-public import Spec.Membership.Half
+public import LeanPCS.Spec.Membership.Half
 public import LeanPcs.Common.FieldLaws
 public import Base.Chi.Cantor
 public import LeanPcs.Zk.Alg.Layout
-public import Spec.Membership.Verifier
+public import LeanPCS.Spec.Membership.Verifier
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
 public import LeanPcs.Field
-public import Security.Membership
+public import LeanPCS.Security.Membership
 public import LeanPcs.Common.Probability
 public import Base.Keccak.Bytes
 
@@ -50,6 +50,8 @@ What the chains' proofs share (the PIOPs' chains are the chain sponge's, `PcsUse
   (`not_bad_of_born`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -61,7 +63,7 @@ namespace PcsUse.Chain
 section
 open OracleComp OracleSpec
 open Spec Spec.Field Spec.Keccak LeanPcs.Protocol LeanPcs.Field
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open PcsUse (Always)
 export PcsUse (always_true)
 
@@ -225,7 +227,7 @@ section
 open Spec LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
-open Spec.LeanPcs (Digest320)
+open LeanPCS.Spec.LeanPcs (Digest320)
 /-- `FreshBad` is monotone in the bad set. -/
 theorem freshBad_mono {B B' : BadSet} (h : ∀ L m d, B L m d → B' L m d) {T : LeanPcs.PermutationTranscript}
     (hB : FreshBad B T) : FreshBad B' T := by

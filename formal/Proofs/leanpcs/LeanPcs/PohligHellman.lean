@@ -8,7 +8,7 @@
 module
 
 import LeanPcs.PowN
-public import Spec.Field
+public import LeanPCS.Spec.Field
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -22,6 +22,8 @@ The seven words are literals, checked here by `decide +kernel` on the words of t
 exponentiations by squaring (`g_pow_eq`, `powLoopN`, on native operations of `ℕ`). This module
 imports the field and the exponentiation on words (`PowN`) only.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

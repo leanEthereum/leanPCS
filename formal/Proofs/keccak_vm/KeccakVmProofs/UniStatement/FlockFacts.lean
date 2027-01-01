@@ -16,6 +16,8 @@ Lagrange basis values at the nodes (`lagrangeWeights_getD`); `dot` as a sum (`tx
 the Flock soundness of both blocks and the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) read them.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace KeccakVmProofs.UniStatement

@@ -4,6 +4,8 @@ module
 public import Membership.F0.Padded.Relation
 public import Membership.F0.Basis
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

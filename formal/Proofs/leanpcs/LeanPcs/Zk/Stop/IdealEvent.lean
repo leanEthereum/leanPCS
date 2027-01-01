@@ -26,6 +26,8 @@ through the stop.
   (`good_queries`), `Bad` reading no position.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

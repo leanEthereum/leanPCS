@@ -22,6 +22,8 @@ the word `w` (`ofBits_eq_sum_g`: `K.ofBits_eq_sum` with `x^j = g^j`, `g_pow_eq_o
 - `spec_konst_gexp`: `konst (gexp e)` reads `g^e`, `Mldsa.Exp.gz e` (`gexp_eq_gz`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Link

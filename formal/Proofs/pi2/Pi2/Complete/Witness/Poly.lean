@@ -10,6 +10,8 @@ public import Pi2.Complete.Iface
 coefficients of the novel ones, `Pi2.Sound.valueAt_subsetSums`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete

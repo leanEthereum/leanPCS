@@ -13,6 +13,8 @@ cell is `1` or `0`) make `Mldsa.Ball`'s model agree: the `c` wires read `Mldsa.B
 step's repacked bits are its selected word (`spec_ballSteps`, by `Mldsa.Ball`'s `stepsAfter`, step by step).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Run

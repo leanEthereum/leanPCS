@@ -16,19 +16,28 @@ linter.extra.unnecessarySeqFocus = true
 # Mathlib's flexible linter: `simp` without `only` closes its goal.
 weak.linter.flexible = true
 
-# The specification (`Spec/`) and the security statements (`Security/`) of leanPCS.
+# The specification (`LeanPCS/Spec/`) and the security statements (`LeanPCS/Security/`) of leanPCS.
 [[require]]
-name = "spec"
-path = "../../Spec"
+name = "eip-spec"
+path = "../../LeanPCS/Spec"
 
 [[require]]
-name = "security"
-path = "../../Security"
+name = "eip-security"
+path = "../../LeanPCS/Security"
 
 # The proved fast forms of the specification's Keccak and `K`'s product, and the copier.
 [[require]]
-name = "fast"
+name = "eip-fast"
 path = "../fast"
+
+# Upstream leanVM's Lean at the release tag `bindings-v0.26.0`, whose stock modules are those of
+# `6a633f64` (`crates/upstream`): its `ToMathlib` lemmas, which this package used to copy, and the
+# stock theorems that `Proofs/stock` reads.
+[[require]]
+name = "lean-vm"
+git = "https://github.com/leanEthereum/leanVM"
+rev = "5693a0f899bf77f02e59c567e88c8ac22302555a"
+subDir = "formal/Proofs/lean_vm"
 
 [[require]]
 name = "mathlib"

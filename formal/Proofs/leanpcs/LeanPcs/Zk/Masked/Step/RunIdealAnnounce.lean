@@ -14,6 +14,8 @@ simulator kept but for a coincidence of a fresh answer.
 * `seedLike_seedInput`, `seedAt_claimSeed`: the seed of a claim is the answer to a seed-like edge.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

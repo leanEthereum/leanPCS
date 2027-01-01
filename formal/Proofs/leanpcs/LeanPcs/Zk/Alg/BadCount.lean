@@ -10,6 +10,8 @@ The bad challenges (`Bad`) are counted among the fold challenges of level `0`: a
 has one coordinate fixed to one of `15` values, a conjugate of a lane coordinate of the point.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

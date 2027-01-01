@@ -17,6 +17,8 @@ For every permutation `π` (in `Id`), on a valid shape:
 So `prove` fails only at a proof-of-work search that finds no nonce below `grindTries`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Complete

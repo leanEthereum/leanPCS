@@ -19,6 +19,8 @@ by `Z'(x)`, and `D_u D_v(x)`, then interpolates (`coefficients 24 β₂₄`):
   `L = D_u D_v − c_u c_v w₂₄` of degree below `2^24` (on the coset `w₂₄ = 1`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial QuotientSecurity

@@ -15,6 +15,8 @@ extension of the witness's `B` coefficients) is the novel-basis polynomial of it
 and takes the witness's words on `V_m` (`wPoly_eval_omega`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

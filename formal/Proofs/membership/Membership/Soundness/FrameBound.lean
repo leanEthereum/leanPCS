@@ -12,6 +12,8 @@ openings', computed by the block; `always_experimentC`): `PcsUse.statementCollis
 capacity collisions and the transfer's.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -19,9 +21,9 @@ open Security
 namespace Membership.Soundness
 
 open Spec LeanPcs.Protocol
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open PcsUse (Always)
-open Security.Membership (proofCalls)
+open LeanPCS.Security.Membership (proofCalls)
 
 /-- The PIOP's claims, as the contract returned them. -/
 theorem claimBytesOf_view {o : TraceOutcome} {v : View} (h : o.accepted = true) (hv : o.view = some v) :

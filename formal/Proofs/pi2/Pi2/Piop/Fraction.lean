@@ -1,6 +1,6 @@
 module
 
-public import Spec.Pi2.Verifier
+public import LeanPCS.Spec.Pi2.Verifier
 public import LeanPcs.Common.FieldLaws
 public import Mathlib.Algebra.BigOperators.Field
 
@@ -11,6 +11,8 @@ public import Mathlib.Algebra.BigOperators.Field
 `0 / 1` if empty (`fractionOf`). With nonzero denominators the result is the sum of the terms
 (`fractionOf_foldl_addFraction`); the public side `c(α) = C_n / C_d` is `Σ_J F_J / (α + ω_(τ_J))` (`publicSide_div`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

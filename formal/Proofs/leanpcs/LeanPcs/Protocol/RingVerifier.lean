@@ -1,14 +1,14 @@
 /-
   LeanPcs.Protocol.RingVerifier
 
-  The statement's ring switching (`Spec/Verifier/RingSwitch.lean`) on `RingMap`'s definitions,
+  The statement's ring switching (`LeanPCS/Spec/Verifier/RingSwitch.lean`) on `RingMap`'s definitions,
   and the folds of its weight.
 -/
 
 module
 
 public import LeanPcs.Protocol.RingMap
-public import Spec.Verifier.RingSwitch
+public import LeanPCS.Spec.Verifier.RingSwitch
 
 /-!
 # The verifier's ring switching
@@ -21,6 +21,8 @@ transcribe the Rust as `RingMap`'s do, `frobenius8` by a power rather than by sq
 * `eqEval_eq_prod`, `foldl_zip_eqEval`, `ringWeight_fold`: `eq_eval` as a product, and the
   weight's inner and outer folds.
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Ring
 

@@ -21,6 +21,8 @@ its key, which for a block that unpads is `H` at its message).
 * `prEvent_chal_le`: the challenge after a root whose family is new is a uniform coordinate.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

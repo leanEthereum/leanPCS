@@ -14,18 +14,20 @@ first parts; on every path the runs are the runs in `Id` at a function that agre
 final edges (`lazy_evalK`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier
   LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open Spec.LeanPcs.Prover (Committed)
+open LeanPCS.Spec.LeanPcs.Prover (Committed)
 open OracleComp OracleSpec
 open scoped ENNReal
 

@@ -12,6 +12,8 @@ returns or fails (`WeakFollows`), whatever the claimed value is: the claimed val
 need not be that of the table.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -20,7 +22,7 @@ namespace LeanPcs.Zk
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script stackWordFast)
+open LeanPCS.Spec.Prover (Script stackWordFast)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 
 open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.WhirProver

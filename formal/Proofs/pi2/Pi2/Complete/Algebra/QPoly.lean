@@ -17,6 +17,8 @@ numerator `num` vanishes on `V_m` (`honestNum_eval_omega`), so `Z_V` divides it;
 and `q`'s coefficients are its novel-basis polynomial on `D`'s `2N` points (`novE_qCOf`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

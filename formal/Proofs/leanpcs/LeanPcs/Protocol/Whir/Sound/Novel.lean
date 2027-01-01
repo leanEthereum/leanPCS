@@ -9,8 +9,8 @@ import LeanPcs.Protocol.Whir.NovelCode
 import LeanPcs.Protocol.ToCompPoly.Multilinear
 import LeanPcs.Protocol.Whir.SubspaceAt
 import LeanPcs.Field
-import LeanPcs.ToMathlib.List
-import LeanPcs.ToMathlib.Nat
+import LeanVM.ToMathlib.List
+import LeanVM.ToMathlib.Nat
 
 /-!
 # The level interface and the novel basis
@@ -21,6 +21,8 @@ In order:
   (`card_oodSep_bad_le`);
 * the verifier's evaluation in the novel basis (`novelBasis`, `novelEval`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Whir.Sound
 

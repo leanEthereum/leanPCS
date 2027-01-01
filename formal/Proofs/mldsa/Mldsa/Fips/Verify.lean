@@ -21,6 +21,8 @@ the hint has at most `ω` ones, and `c̃ = H(μ ‖ w1Encode(UseHint(h, w'_appro
   bits are the circuit's UseHint outputs, `Mldsa.Fips.bitOf_w1Encode_w1Of`, `Mldsa.Bits.circuit_useHint`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Fips

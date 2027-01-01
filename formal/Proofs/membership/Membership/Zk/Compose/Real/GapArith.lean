@@ -19,6 +19,8 @@ the assembly of `DeployedBad` reaches. **`gapSum_le`**: it is within `gapError N
 * `refusalErrorZk_le`: leanPCS's refusals in closed form.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

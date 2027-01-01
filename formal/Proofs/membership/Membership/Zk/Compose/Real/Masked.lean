@@ -16,6 +16,8 @@ over a tree hash `H`, a permutation `π` and a lift of the model's computations 
 * in the random-permutation model at SHAKE256-320 over `π` (`maskedRpm`), the same (`toOracleComp_maskedRpm`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -25,7 +27,7 @@ namespace Membership.Zk.Compose
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (ZSpec askZ callH callPi chain embedZ embedZ_bind embedZ_pure liftZ toModel)
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 

@@ -26,6 +26,8 @@ program of the certificate reads the statement first.
   after the grind before it, is at most `pcsEps = 2^-160`.
 -/
 
+open LeanPCS
+
 namespace LeanPcs
 
 open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover

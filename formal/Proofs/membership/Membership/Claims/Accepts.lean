@@ -17,6 +17,8 @@ K`. **`claimsAt_lengths`**: the three points have `26`, `24`, `28` coordinates.
 points are the data's points with coordinates inserted (`Cut`), at the coordinates `w_k(s) / (1 + w_k(s))`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial

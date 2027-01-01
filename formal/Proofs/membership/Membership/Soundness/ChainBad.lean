@@ -33,6 +33,8 @@ All of it is stated at a chain kit (`ChainKit`: the statement a label names and 
 `Plain.Soundness.plainKit`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
@@ -45,7 +47,7 @@ open PcsUse.TranscriptChain (stateOf chalOf prevOf stateBad card_chalOf_mem_le c
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol
 open PcsUse (Evals BadSet)
-open Spec.LeanPcs (Digest320)
+open LeanPCS.Spec.LeanPcs (Digest320)
 
 /-! ## Reading the evaluations -/
 
@@ -186,7 +188,7 @@ variable {bad₁ : Statement → kit.WWords → E → Prop} {bad₂ : Statement 
   (h₃ : ∀ st W α T s stream, (Finset.univ.filter (bad₃t st W α T s stream)).card ≤ b₃)
   (h₄ : ∀ st W α T s stream, (Finset.univ.filter (bad₃r st W α T s stream)).card ≤ b₄)
 
-open Security.Membership (listW listT)
+open LeanPCS.Security.Membership (listW listT)
 
 include h₁ in
 theorem card_badA (H : Evals) (x : Bytes) : (Finset.univ.filter (BadA kit bad₁ H x)).card ≤ listW * b₁ := by

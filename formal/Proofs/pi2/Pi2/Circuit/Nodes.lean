@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Field
 public import Pi2.Circuit.Words
-import Pi1.Complete.Sync
+import Pi2.Bytes
 import Base.Evm.Words
 
 /-!
@@ -15,11 +15,13 @@ input's facts (`P`'s words are the statement limbs', its bits the public bits') 
 the ports are.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open Spec.Field Spec.Pi1 Spec.Record Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
 /-- **An element held by three limbs.** -/
 def ElemOk (bv : Nat → K) (L : Array Nat) (x : E) : Prop :=
@@ -38,7 +40,7 @@ def NodeOk (bv : Nat → K) (tr : Trace) (X : Array Value) (id : Nat) : Prop :=
   else ElemOk bv (limbsOf tr id) (X[id]!).toE
 
 /-- In the default graph (no kernels), a node reads exactly its operands. -/
-theorem nodeReads_default (n : Spec.Pi1.Node) : nodeReads default n = operandsOf n := by
+theorem nodeReads_default (n : Spec.Record.Node) : nodeReads default n = operandsOf n := by
   cases n <;> rfl
 
 variable {c : Layout.Circuit} {F : Flow} {w : Nat → K}
@@ -175,7 +177,7 @@ theorem pack_stream (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
     (h : packBytes c F u tr.bitSelf first n = true)
     (hr : ∀ i, first ≤ i → i < first + n → i < tr.hashed.size ∧ tr.hashed.getD i false = true)
     (hn : first + n ≤ tr.hashed.size) :
-    F.val c w u = K.ofLane (Spec.Pi1.beWord (((streamOf c F tr w).drop first).take n)) :=
+    F.val c w u = K.ofLane (Spec.Chain.beWord (((streamOf c F tr w).drop first).take n)) :=
   packBytes_val hok hw h (by rw [streamOf_length]; exact hn) fun p hp1 hp2 ↦ by
     have := streamOf_bit hok hw hb (hr (p / 8) (by omega) (by omega)).1 (hr (p / 8) (by omega) (by omega)).2
       (j := p % 8) (Nat.mod_lt _ (by decide))
@@ -235,9 +237,9 @@ theorem input_hashed (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck 
 
 theorem take8_wordBe (S : Spec.Bytes) {a : Nat} (x : UInt64) (ha : a + 8 ≤ S.length)
     (h : ∀ q < 8, S.getD (a + q) 0 = (x >>> (8 * (7 - q)).toUInt64).toUInt8) :
-    (S.drop a).take 8 = Spec.Pi1.wordBe x := by
+    (S.drop a).take 8 = Spec.Chain.wordBe x := by
   apply List.ext_getElem
-  · simp [Spec.Pi1.wordBe]; omega
+  · simp [Spec.Chain.wordBe]; omega
   · intro q h1 h2
     have hq : q < 8 := by simp at h1; omega
     rw [← List.getD_eq_getElem _ 0 h1, ← List.getD_eq_getElem _ 0 h2, getD_take_drop' _ hq, h q hq,
@@ -270,7 +272,7 @@ theorem input_free {id offset : Nat} (hlen : offset + 24 ≤ tr.hashed.size)
   unfold inputOf scalarOfBytes eNew
   simp only [ite_true]
   rw [sub_slice _ _ _ _ _ (by omega), sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega),
-    hw0, hw1, hw2, Pi1.Complete.beWord_wordBe, Pi1.Complete.beWord_wordBe, Pi1.Complete.beWord_wordBe]
+    hw0, hw1, hw2, Pi2.Bytes.beWord_wordBe, Pi2.Bytes.beWord_wordBe, Pi2.Bytes.beWord_wordBe]
 
 /-- **A statement word's limbs hold it**, the public input's words being the statement limbs'. -/
 theorem statement_ok (hok : F.ok c = true) (hw : Satisfied c w) {L : Array Nat} {k : Nat} (hk : k < 4)
@@ -283,7 +285,7 @@ theorem statement_ok (hok : F.ok c = true) (hw : Satisfied c w) {L : Array Nat} 
     unfold publicWords
     rw [getElem!_pos _ k (by simp; omega)]
     simp
-  rw [e, hP, beBytes_eq_wordBe, UInt64.ofNat_toNat, Pi1.Complete.beWord_wordBe, h0, zeroVal_val hok hw h1,
+  rw [e, hP, beBytes_eq_wordBe, UInt64.ofNat_toNat, Pi2.Bytes.beWord_wordBe, h0, zeroVal_val hok hw h1,
       zeroVal_val hok hw h2]
   rfl
 
@@ -299,7 +301,7 @@ theorem challenge_ok (hok : F.ok c = true) (hw : Satisfied c w) {L bits : Array 
   refine ⟨hL, ?_⟩
   rw [hv 0 (by decide), hv 1 (by decide), hv 2 (by decide)]
   unfold challengeAt scalarOfBytes eNew
-  rw [show Spec.Pi1.stateBytes - 24 + 24 * k = 16 + 24 * k from rfl]
+  rw [show Spec.Chain.stateBytes - 24 + 24 * k = 16 + 24 * k from rfl]
   rw [sub_slice _ _ _ _ _ (by omega), sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega),
     show 24 * k + 32 - 8 * 0 = 16 + 24 * k + 16 by omega, show 24 * k + 32 - 8 * 1 = 16 + 24 * k + 8 by omega,
     show 24 * k + 32 - 8 * 2 = 16 + 24 * k by omega]
@@ -557,10 +559,10 @@ structure PublicOk (bv : Nat → K) (tr : Trace) (P : Spec.Bytes) : Prop where
 /-- **A state's bits hold its rate's first 40 bytes**: `320` bits, each that of the 40 bytes. -/
 theorem digest_msgBits {d : Array Nat} {B : Spec.Bytes} (hl : B.length = 136) (hd : d.size = 320)
     (hdig : ∀ i < 320, F.val c w (d.getD i 0) = ofBool (bitOf B i)) :
-    (d.map Bit.v).size = 8 * (B.take Spec.Pi1.stateBytes).length ∧
+    (d.map Bit.v).size = 8 * (B.take Spec.Chain.stateBytes).length ∧
       ∀ j < (d.map Bit.v).size, bitVal c F w ((d.map Bit.v).getD j .zero) =
-        ofBool (bitOf (B.take Spec.Pi1.stateBytes) j) := by
-  refine ⟨by simp [hd, hl, Spec.Pi1.stateBytes], fun j hj ↦ ?_⟩
+        ofBool (bitOf (B.take Spec.Chain.stateBytes) j) := by
+  refine ⟨by simp [hd, hl, Spec.Chain.stateBytes], fun j hj ↦ ?_⟩
   rw [Array.size_map, hd] at hj
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem (by omega), Option.map_some,
     Option.getD_some]
@@ -570,7 +572,7 @@ theorem digest_msgBits {d : Array Nat} {B : Spec.Bytes} (hl : B.length = 136) (h
   rw [this]
   unfold bitOf
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take,
-    ite_eq_left (by simp only [Spec.Pi1.stateBytes]; omega)]
+    ite_eq_left (by simp only [Spec.Chain.stateBytes]; omega)]
 
 /-- **The stream's message bits hold its bytes `f .. t`**: `8 (t - f)` bits, each that of the stream's bytes there,
 every byte of them hashed. -/
@@ -593,15 +595,14 @@ theorem stream_msgBits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChec
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega),
     List.getElem?_drop, show (8 * f + j) / 8 = f + j / 8 by omega, show (8 * f + j) % 8 = j % 8 by omega]
 
-/-- **The seed holds its rate**: SHAKE256's on `π1`'s name, the IV and the public input `P`, the call's message being
-the name's and the IV's constant bits and the copies of the public bits. -/
+/-- **The seed holds its rate**: SHAKE256's on the prefix `D` (the name and the IV) and the public input `P`, the
+call's message being the prefix's constant bits and the copies of the public bits. -/
 theorem seed_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts, I.Sound c w)
-    (hb : bitsCheck c F tr = true) {id : Nat} {iv P : Spec.Bytes} (hP : PublicOk (F.val c w) tr P)
+    (hb : bitsCheck c F tr = true) {id : Nat} {D P : Spec.Bytes} (hP : PublicOk (F.val c w) tr P)
     (hpc : tr.publicCopy.size = 256)
-    (hcall : callOk c F tr insts id (constantBits pi1Name ++ constantBits iv ++ tr.publicCopy.map Bit.v) = true) :
+    (hcall : callOk c F tr insts id (constantBits D ++ tr.publicCopy.map Bit.v) = true) :
     HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
-      (Spec.rateBytes
-        (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm Spec.Chain.chainDomain (Spec.Pi1.name ++ iv ++ P)))) := by
+      (Spec.rateBytes (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm Spec.Chain.chainDomain (D ++ P)))) := by
   obtain ⟨_, _, _, _, _, hpub⟩ := bitsCheck_spec hb
   have hC : ∀ j < (tr.publicCopy.map Bit.v).size, bitVal c F w ((tr.publicCopy.map Bit.v).getD j .zero) =
       ofBool (bitOf P j) := by
@@ -613,10 +614,8 @@ theorem seed_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
       simp [Array.getD, show j < tr.publicCopy.size by omega]
     show F.val c w _ = _
     rw [e, ← linAll_val hok hw, linEq_eval (hpub j hj).2, LinForm.eval_atom]
-  obtain ⟨h12s, h12⟩ := msg_append (c := c) (F := F) (w := w) (constantBits_size _) (constantBits_size _)
-    (fun j hj ↦ constantBits_val _ (by rwa [constantBits_size] at hj))
-    (fun j hj ↦ constantBits_val _ (by rwa [constantBits_size] at hj)) (DA := pi1Name) (DB := iv)
-  obtain ⟨hs, hm⟩ := msg_append h12s (by rw [Array.size_map, hpc, hP.len]) h12 hC
+  obtain ⟨hs, hm⟩ := msg_append (c := c) (F := F) (w := w) (constantBits_size D)
+    (by rw [Array.size_map, hpc, hP.len]) (fun j hj ↦ constantBits_val _ (by rwa [constantBits_size] at hj)) hC
   exact call_ok hok hw hI hcall hs hm
 
 /-- **A hash node holds its rate**: the chain's on its state node's first 40 bytes `B.take 40` and the stream's bytes
@@ -629,7 +628,7 @@ theorem hash_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
       ((List.range (8 * (t - f))).map fun k ↦ streamMsgBit tr (8 * f + k)).toArray) = true) :
     HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
       (Spec.rateBytes (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm Spec.Chain.chainDomain
-        (B.take Spec.Pi1.stateBytes ++ ((streamOf c F tr w).drop f).take (t - f))))) := by
+        (B.take Spec.Chain.stateBytes ++ ((streamOf c F tr w).drop f).take (t - f))))) := by
   obtain ⟨hl, hd, hdig, -⟩ := hst
   obtain ⟨hA, hA'⟩ := digest_msgBits hl hd hdig
   obtain ⟨hB, hB'⟩ := stream_msgBits hok hw hb htn hhash

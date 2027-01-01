@@ -13,6 +13,8 @@ spans every polynomial of degree below `2^e` (`range_msgPoly`). Lagrange interpo
 takes it to `K` without moving its values at points of `K`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.ZkAlg

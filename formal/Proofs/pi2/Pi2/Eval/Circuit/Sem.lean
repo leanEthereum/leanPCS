@@ -1,13 +1,15 @@
 module
 
-public import Spec.Pi2.Layout
+public import LeanPCS.Spec.Pi2.Layout
 
 /-!
 # `Pi2.Circuit.Sem`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.Sem` that `pi2-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.Sem` that `middle-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.Sem`), so that the runner compiles no proof module.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

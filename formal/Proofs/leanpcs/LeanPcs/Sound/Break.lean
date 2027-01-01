@@ -22,6 +22,8 @@ A break is one of two events (`extract_of_static`'s hypotheses fail otherwise):
   (`prEvent_rootHit_commitExperiment_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open OracleComp OracleSpec MeasureTheory

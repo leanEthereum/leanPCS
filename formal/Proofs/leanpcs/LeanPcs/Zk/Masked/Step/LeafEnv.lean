@@ -22,6 +22,8 @@ It is a fact on the support of each move of the environment (`answerOk_step`), r
 over `quietBase` (`Keeps`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -32,11 +34,11 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script stackWordFast grindTries)
+open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open LeanPCS.Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## A point that hides the data -/

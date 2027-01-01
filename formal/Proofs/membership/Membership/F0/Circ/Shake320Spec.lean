@@ -4,6 +4,8 @@ module
 public import Membership.F0.Circ.Defs
 public import Base.Keccak.Sponge
 
+open LeanPCS
+
 @[expose] public section
 
 /-!
@@ -24,7 +26,7 @@ open Spec.Field Spec.Keccak
 open Base.Keccak
 
 -- Bit `q` of a byte string: `Spec.bitOf`.
-export Spec (bitOf)
+export LeanPCS.Spec (bitOf)
 
 /-- SHAKE256-320 of a byte string at Keccak-f[1600], its `40` bytes. -/
 def S320 (data : List UInt8) : List UInt8 :=

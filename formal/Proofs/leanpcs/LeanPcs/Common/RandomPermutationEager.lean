@@ -2,6 +2,8 @@ module
 
 public import LeanPcs.Common.Sponge
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

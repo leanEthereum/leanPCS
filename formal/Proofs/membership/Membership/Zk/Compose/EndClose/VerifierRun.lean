@@ -20,6 +20,8 @@ coordinate (`chainTwoCalls_le`).
 * **`verifierAccepts`**: `VerifierAccepts` proved, within `halfError Q`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

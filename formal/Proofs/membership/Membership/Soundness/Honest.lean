@@ -14,6 +14,8 @@ for every shape. **`honest_extracted_at`** charges them as leanPCS's own counts 
 `2^30.6`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -21,7 +23,7 @@ open Security
 namespace Membership.Soundness
 
 open PcsUse
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 
 variable {β α : Type} (shape : Spec.LeanPcs.Shape) (pre : Rpm.Comp β)

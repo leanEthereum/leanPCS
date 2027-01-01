@@ -15,6 +15,8 @@ public import LeanPcs.MulN
 native operations (`K.pow_eq_ofBits_powLoopN`). A decision that raises a word to a power rewrites
 to it first. -/
 
+open LeanPCS
+
 @[expose] public section
 
 open LeanPcs.MulNBits LeanPcs.MulN
@@ -46,7 +48,7 @@ theorem ofBits_powLoopN : ∀ (n acc b e : ℕ), e < 2 ^ n →
 
 end LeanPcs.PowN
 
-namespace Spec.Field
+namespace LeanPCS.Spec.Field
 
 open LeanPcs.PowN
 
@@ -56,6 +58,6 @@ theorem K.pow_eq_ofBits_powLoopN (b e : ℕ) (he : e < 2 ^ 64) :
     K.ofBits b ^ e = K.ofBits (powLoopN 64 1 b e) := by
   rw [ofBits_powLoopN 64 1 b e he, show K.ofBits 1 = 1 by decide +kernel, one_mul]
 
-end Spec.Field
+end LeanPCS.Spec.Field
 
 end

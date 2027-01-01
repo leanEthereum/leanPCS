@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Field
+public import LeanPCS.Spec.Field
 
 /-!
 # `K`'s product, for the kernel
@@ -13,6 +13,8 @@ literals (GMP), and `mulNat` the product with it: about fifteen times faster in 
 `mulNat` by writing it over a product taken as an argument (`…With mul`), equal to the statement's at `(· * ·)` by
 definition, then at `mulNat` by `mul_eq_mulNat`.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

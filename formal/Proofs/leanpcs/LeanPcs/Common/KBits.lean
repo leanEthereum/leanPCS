@@ -1,6 +1,6 @@
 module
 
-public import Spec.Field
+public import LeanPCS.Spec.Field
 
 /-!
 # The bits of `K`
@@ -10,7 +10,7 @@ exclusive or. Lean's core alone: a module that reads words and not the fields' l
 one rather than `LeanPcs.Common.FieldLaws`.
 -/
 
-namespace Spec.Field
+namespace LeanPCS.Spec.Field
 
 @[expose] public section
 
@@ -47,4 +47,4 @@ theorem K.lane_injective : Function.Injective K.lane := fun a b h ↦ by
 
 end
 
-end Spec.Field
+end LeanPCS.Spec.Field

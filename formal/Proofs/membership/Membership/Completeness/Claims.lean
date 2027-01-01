@@ -14,6 +14,8 @@ import Base.Ntt.Novel
   (`accepts_of_claims` the other way: every step there is an equation between nonzero multiples).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial

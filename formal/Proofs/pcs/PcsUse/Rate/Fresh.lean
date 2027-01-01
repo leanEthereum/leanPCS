@@ -22,6 +22,8 @@ probability at most `Q · b / 2^1088 + Q² / 2^508`. Unlike `PcsUse.fresh_le`, n
 needed: a rate answer is never changed (`rateAnswersOf_take_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

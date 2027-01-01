@@ -13,6 +13,8 @@ public import Membership.Zk.Compose.EndClose.Flat
   revealed values, so their draw commutes with `W`'s and `T`'s commitments and the challenges (`REq.swap_coins`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

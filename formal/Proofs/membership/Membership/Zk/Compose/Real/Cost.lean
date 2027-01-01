@@ -11,6 +11,8 @@ by the blocks of its padded input, `hashCost_zCost`): **`maskedCost_holds`**, `M
 `2^90` calls, for statements of at most `2^80` bytes.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -21,7 +23,7 @@ open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spe
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls Spec.Membership
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open LeanPcs.Zk (ZSpec callH callPi chain hashCost_zCost liftZ liftZ_liftCoins_bind_cost zCost)
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 

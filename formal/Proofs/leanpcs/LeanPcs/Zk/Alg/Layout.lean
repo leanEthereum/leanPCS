@@ -4,7 +4,7 @@ public import LeanPcs.Zk.Alg.Conds
 public import LeanPcs.Zk.Alg.Lines
 import LeanPcs.WhirProver.Ntt
 import LeanPcs.WhirProver.Mle
-import LeanPcs.ToMathlib.Finset
+import LeanVM.ToMathlib.Finset
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
@@ -23,6 +23,8 @@ the halves `h = 1` of the lanes with `u_0 = 0`.
   to zero cell by cell.
 * **The cells of the layout** (`cell_table`), and masks with any cells (`exists_masks`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

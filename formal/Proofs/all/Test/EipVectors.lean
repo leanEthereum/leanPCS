@@ -1,8 +1,8 @@
 module
 
-public import Spec.Evm.Run
+public import LeanPCS.Spec.Evm.Run
 public import Test.Fast.Base
-public import Spec.Chacha
+public import LeanPCS.Spec.Chacha
 public import Test.EipVectors.Data
 public import Test.Chacha.Data
 public import Test.Hex
@@ -18,6 +18,8 @@ Checks `Spec`'s frame, its hashes and its coins against the Rust's vectors: `Tes
 also checks that the EVM's word of an element (`Evm.ofE`) is its 24 bytes as a number, and that the Frobenius code and
 `FIELD_MUL` compute `E`'s on those words. It prints each failure and exits with `1` if there is one.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

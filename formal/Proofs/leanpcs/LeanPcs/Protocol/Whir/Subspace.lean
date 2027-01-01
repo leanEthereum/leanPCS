@@ -12,7 +12,7 @@ public import LeanPcs.Common.FieldLaws
 public import LeanPcs.Field
 public import Mathlib.Algebra.Polynomial.BigOperators
 import Mathlib.Algebra.CharP.Two
-public import Spec.Field
+public import LeanPCS.Spec.Field
 import Mathlib.Tactic.LinearCombination
 
 /-!
@@ -44,6 +44,8 @@ here; its first sentence (each `W_i` has only the monomials `X^(2^j)`) is not fo
   `i < 64`. At `i ≥ 64` the word `2^i` wraps to `0`, `e_i = 0`, and `Ŵ_i` is `0` by Lean's
   convention `0⁻¹ = 0`.
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Whir
 

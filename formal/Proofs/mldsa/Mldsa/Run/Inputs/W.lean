@@ -24,6 +24,8 @@ zero), its exponent integer `int_from_bits(r1 ‖ e, 2γ2 · 2^k ‖ 2^k, q − 
   `Mldsa.Fips.bitOf_w1Encode_w1Of'` and as bytes (`wireBytes`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Run

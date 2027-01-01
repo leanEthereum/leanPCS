@@ -22,6 +22,8 @@ import Base.Ntt.Novel
   words `3i`, `3i + 1`, `3i + 2` (`padWord`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial

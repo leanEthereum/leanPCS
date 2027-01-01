@@ -25,6 +25,8 @@ state, `always_recorded_spongeStateWith`), so its answer is a fresh digest of `2
   in order (`born_before`), and a state finds the message it is the answer of (`prevOf_eq`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -32,10 +34,10 @@ open Security
 namespace PcsUse.TranscriptChain
 
 open Spec Spec.Field LeanPcs.Protocol
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open PcsUse (Always Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
-open Spec.LeanPcs (Digest320)
+open LeanPCS.Spec.LeanPcs (Digest320)
 
 /-! ## Chain runs -/
 

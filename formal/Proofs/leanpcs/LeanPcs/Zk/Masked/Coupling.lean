@@ -22,6 +22,8 @@ challenges. The commitment shows nothing of the table: it is a root of a planted
 The shift is a bijection of the masks (`shiftMasks_involutive`), so it keeps their uniform law.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk

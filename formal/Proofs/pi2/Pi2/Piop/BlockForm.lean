@@ -23,6 +23,8 @@ part reads `p` and `q` within a half, its linear part `p` alone, its constant is
 * `card_eval_eq_le`: two different polynomials of degree at most `3` agree at at most three points.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

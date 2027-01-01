@@ -25,6 +25,8 @@ before the masks are drawn (`leaf_le`), those of the steps
 (`LeanPcs.Common.Interactive.secret_unpredictable_end` with `leaf_follows_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -36,7 +38,7 @@ variable {L : ZkLayout}
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open LeanPCS.Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## Events after a draw -/

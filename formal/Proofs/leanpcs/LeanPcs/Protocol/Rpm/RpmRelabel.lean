@@ -11,6 +11,8 @@ public import LeanPcs.Protocol.Rpm.Game
 public import LeanPcs.Protocol.Rpm.RomRelabel
 public import LeanPcs.Protocol.WithHash
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

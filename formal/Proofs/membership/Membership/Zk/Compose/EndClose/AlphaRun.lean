@@ -15,6 +15,8 @@ states of the size the run's calls before it give (the first phase's `Q`, the in
 * `halfError`, **`alphaFresh`**: `AlphaFresh` proved, `α ∈ alphaBadC` within `halfError Q`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

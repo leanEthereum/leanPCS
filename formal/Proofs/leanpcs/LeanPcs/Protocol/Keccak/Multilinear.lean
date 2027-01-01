@@ -9,7 +9,7 @@ module
 
 import LeanPcs.Protocol.Keccak.Linear
 public import LeanPcs.Protocol.EndToEnd.Complete.Sumcheck
-import LeanPcs.ToMathlib.Finset
+import LeanVM.ToMathlib.Finset
 import LeanPcs.Protocol.Verifier.EqKernel
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -28,6 +28,8 @@ The verifier's points are lists, the first coordinate the lowest bit of an index
 * `eqKernel_getD`: the verifier's `eqKernel pt` lists `eqAt pt w` for `w < 2^|pt|`;
 * `bitsE z m`: the hypercube point of index `z`, of `m` coordinates (`bitsE_length`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.KeccakGkr
 

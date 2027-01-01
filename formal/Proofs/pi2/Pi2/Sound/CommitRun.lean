@@ -8,15 +8,17 @@ public import Pi2.Sound.NeedsSetup
 leanPCS's honest commitment (`Spec.LeanPcs.Prover.commit`) hashes its leaves (the level-`0` word's rows, SHAKE256-320)
 and the tree's nodes (`80` bytes, SHAKE256-320); the commitment is the root. **`honestCommitOf A`** recomputes the
 commitment from hash answers `A` (a transcript's, `PcsUse.answersOf`): the leaves' and nodes' answers up to the root.
-**`leafHeads`**: the leaves' first `40` bytes (a chain state's length, `Spec.Pi1.stateBytes`), fixed by the words.
+**`leafHeads`**: the leaves' first `40` bytes (a chain state's length, `Spec.Chain.stateBytes`), fixed by the words.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
 namespace Pi2.Sound
 
 open Spec Spec.Verifier Spec.Field LeanPcs.Protocol
-open Spec.Prover (Word)
+open LeanPCS.Spec.Prover (Word)
 open PcsUse (leafBytes)
 
 /-- The tree's height and level-`0` word of the honest commitment of `words` (`Spec.LeanPcs.Prover.commit`); none if the
@@ -31,7 +33,7 @@ def treeOf (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Optio
 /-- **The leaves' first `40` bytes** of the honest commitment of `words`. -/
 def leafHeads (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : List Bytes :=
   match treeOf shape words with
-  | some (h, word) => (List.range (2 ^ h)).map fun x ↦ (leafBytes word x).take Spec.Pi1.stateBytes
+  | some (h, word) => (List.range (2 ^ h)).map fun x ↦ (leafBytes word x).take Spec.Chain.stateBytes
   | none => []
 
 variable (A : Bytes → Option Spec.LeanPcs.Digest320)

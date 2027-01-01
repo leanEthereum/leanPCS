@@ -22,6 +22,8 @@ equal with probability at most `m2Error` over the masks.
 * **The union bound** over the pairs of leaves (`plantedCollide_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -30,7 +32,7 @@ namespace LeanPcs.Zk.M2
 
 open Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.ZkAlg
-open Spec.Prover (stackWordFast)
+open LeanPCS.Spec.Prover (stackWordFast)
 open OracleComp
 open scoped ENNReal
 

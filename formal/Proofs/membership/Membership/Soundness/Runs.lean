@@ -16,6 +16,8 @@ runs over the model's `π` (`PcsUse.Sponge`): the challenges' four chain hashes 
 `pcs_statement` and the openings' (`PcsUse.StatementRun`) — what the frame check read (`ReadsRuns`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -27,10 +29,10 @@ open PcsUse.Chain (always_true)
 open PcsUse.Rate (RateAns rateOf chalAtRate)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open PcsUse (Always mem_commitQueries_append_left mem_commitQueries_append_right)
 open LeanPcs (PermutationTranscript)
-open Spec.LeanPcs (Digest320)
+open LeanPCS.Spec.LeanPcs (Digest320)
 
 /-! ## Chain runs -/
 

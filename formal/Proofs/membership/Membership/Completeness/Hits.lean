@@ -17,6 +17,8 @@ refusing the prover's stream, a hit `HitV` (the prover's chain and the verifier'
 next_v` the prover's `σ_u(s), σ_v(s)`); the frame check's `α` in `alphaBad`, a hit `HitA`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -29,14 +31,14 @@ attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.memb
   Spec.Membership.membershipBuilder
 
 open LeanPcs Spec.Keccak
-open Spec.LeanPcs hiding verifyWith elementBytes
+open LeanPCS.Spec.LeanPcs hiding verifyWith elementBytes
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
-open Spec.LeanPcs (Digest320)
+open LeanPCS.Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf)
-open Security.Membership (proofCalls)
+open LeanPCS.Security.Membership (proofCalls)
 
 /-- A transcript's part is in the transcript. -/
 theorem sub_right (T T' : LeanPcs.PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' := fun _ h ↦ List.mem_append_right _ h

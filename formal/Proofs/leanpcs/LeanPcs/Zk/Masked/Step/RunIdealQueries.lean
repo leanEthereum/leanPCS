@@ -16,6 +16,8 @@ most, on any challenges. With `first.whir.queries + 3 ≤ 2^9` at an admitted la
 of the opened positions gives at most `2^9 - 3` of them.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

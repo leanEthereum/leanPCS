@@ -12,6 +12,8 @@ cells, or its pull), read in `K` (`pushesAt_eq`), on a witness polynomial whose 
 A pair of `adapt L` holds exactly the positions of a block's row of its role (`pair_block`, `block_pair`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Sound

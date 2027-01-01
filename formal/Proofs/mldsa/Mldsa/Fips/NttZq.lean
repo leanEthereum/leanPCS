@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Mldsa.Fips204.Ntt
+public import LeanPCS.Spec.Mldsa.Fips204.Ntt
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.Tactic.Ring
 public import Mathlib.Tactic.LinearCombination
@@ -20,6 +20,8 @@ on disjoint pairs `(j, j + len)`, `j` running over `pairs`, and is computed in c
 `NTT⁻¹(ŵ)` is `256⁻¹` times the inverse's eight layers `inttZ`. Both outputs have their coefficients in `[0, q)`
 (`Canon`), where `toZ` is injective (`eq_of_toZ`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

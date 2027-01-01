@@ -5,7 +5,7 @@ public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.LinearAlgebra.Dual.Lemmas
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 public import Mathlib.LinearAlgebra.Dimension.Free
-public import Spec.LeanPcs.Verifier
+public import LeanPCS.Spec.LeanPcs.Verifier
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
@@ -27,6 +27,8 @@ import Mathlib.Tactic.LinearCombination
   `E` and `ℓ` over `E` with `Σ_u ℓ_u φ^t(w_u) = 0` for `t < 3` (`annih`), every `u ↦ trK (θ ℓ_u)` is
   a relation over `K` (`rel`: the `ν` over `K` with `Σ_u ν_u w_u = 0`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

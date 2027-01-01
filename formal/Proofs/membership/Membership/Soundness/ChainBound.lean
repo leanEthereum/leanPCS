@@ -19,6 +19,8 @@ at most `gameCalls Q` calls, give `chainTerm Q + stateTerm Q` and some of `model
 sizes.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -32,8 +34,8 @@ open PcsUse.Rate (chalAtRate)
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
-open Spec.LeanPcs (Digest320)
-open Security.Membership (proofCalls listW listT)
+open LeanPCS.Spec.LeanPcs (Digest320)
+open LeanPCS.Security.Membership (proofCalls listW listT)
 
 /-! ## A chain message's bytes -/
 

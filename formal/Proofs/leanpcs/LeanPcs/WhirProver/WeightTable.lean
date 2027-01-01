@@ -1,8 +1,8 @@
 module
 
-public import Spec.Prover.Whir
-public import Spec.Prover.Script
-public import Spec.Prover.Run
+public import LeanPCS.Spec.Prover.Whir
+public import LeanPCS.Spec.Prover.Script
+public import LeanPCS.Spec.Prover.Run
 public import LeanPcs.Protocol.EndToEnd.Complete.Sumcheck
 public import LeanPcs.Protocol.WithHash
 public import LeanPcs.Protocol.Whir.Complete.Opening
@@ -24,6 +24,8 @@ import LeanPcs.ToMathlib.Array
 `toList_basisTableA`: the executable weight table of the stack claims is the specification's.
 leanPCS's completeness and zero knowledge read it (`LeanPcs.Complete.Levels`, `LeanPcs.Zk.Alg.Lines`).
 -/
+
+open LeanPCS
 
 
 open Spec.Prover

@@ -35,13 +35,15 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
   `HonestCalls`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 open LeanPcs.Natural (shake256_320With_natural)
 
@@ -79,7 +81,7 @@ theorem realWorld_eq_with (distinguisher : ZeroKnowledgeDistinguisher) :
 
 section Defs
 
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)

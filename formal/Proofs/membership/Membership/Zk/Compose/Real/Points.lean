@@ -18,6 +18,8 @@ Pieces of `UnifCoupling`:
   (`toPoint 28`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

@@ -13,13 +13,15 @@ commits have rows of at most `96` words (`ScriptWordsLE`, which `wordsLE_proveWh
 honest script on every valid ladder).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Complete
 
 open Spec.LeanPcs Spec.Field LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 open OracleComp OracleSpec
 
 /-! ## Scripts that commit short rows -/

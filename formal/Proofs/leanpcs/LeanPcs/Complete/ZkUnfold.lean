@@ -13,17 +13,19 @@ same first parts. The adversary's side of the cut makes at most `Q + 2^40 + 2^60
 and `π⁻¹`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open Spec.LeanPcs.Prover (Committed)
+open LeanPCS.Spec.LeanPcs.Prover (Committed)
 open OracleComp OracleSpec
 open scoped ENNReal
 

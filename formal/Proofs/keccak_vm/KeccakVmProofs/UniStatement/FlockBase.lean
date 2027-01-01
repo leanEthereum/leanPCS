@@ -14,6 +14,8 @@ The packing (`packing`, `kBits`), the PHI basis and points (`phi`, `fixedChallen
 not depend on the block's size, which the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) reads too.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace KeccakVmProofs.UniStatement.Flock

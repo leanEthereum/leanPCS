@@ -43,6 +43,8 @@ domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed b
   (`thm:johnson-interleaved`; one in the unique-decoding regime `n + d < 2 a`).
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir.Sound
 
 open Spec.Field Polynomial Finset

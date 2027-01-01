@@ -1,9 +1,11 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Mldsa.Circuit.Gb
+public import LeanPCS.Spec.Mldsa.Circuit.Gb
 public import Membership.F0.Chi.BridgeLoops
 public import Mldsa.Shake.Gadgets
+
+open LeanPCS
 
 @[expose] public section
 
@@ -25,7 +27,7 @@ namespace Mldsa.Circuit
 
 open Membership.F0
 open Membership.F0.ChiBridge (srcTr rowTr Sim SimS srun GatesSim)
-open Spec.Mldsa.Circuit (Gb GbM)
+open LeanPCS.Spec.Mldsa.Circuit (Gb GbM)
 
 /-! ## Reading a `Gb` as a builder -/
 

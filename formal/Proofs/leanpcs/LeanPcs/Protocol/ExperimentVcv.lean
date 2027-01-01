@@ -1,13 +1,13 @@
 module
 
-public import Spec.Verifier.Lib
-public import Security.Rpm
-public import Spec.Prover.Run
-public import Spec.Prover.Witness
-public import Spec.Prover.Ntt
-public import Spec.Prover.Script
-public import Spec.Prover.Mle
-public import Spec.Prover.Whir
+public import LeanPCS.Spec.Verifier.Lib
+public import LeanPCS.Security.Rpm
+public import LeanPCS.Spec.Prover.Run
+public import LeanPCS.Spec.Prover.Witness
+public import LeanPCS.Spec.Prover.Ntt
+public import LeanPCS.Spec.Prover.Script
+public import LeanPCS.Spec.Prover.Mle
+public import LeanPCS.Spec.Prover.Whir
 public import LeanPcs.Common.RandomPermutation
 public import VCVio.EvalDist.ProbabilityNotation
 
@@ -18,6 +18,8 @@ The statement's experiments are over its own model (`Security.Rpm.Comp`, probabi
 work in VCVio's, over the oracles of `LeanPcs.Common.RandomPermutation` with bounds in `ℝ≥0∞`.
 `permutationQueriesVcv` reads the permutation queries of a VCVio transcript, with their answers.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

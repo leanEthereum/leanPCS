@@ -18,18 +18,20 @@ verifier's runs on `W`'s and `T`'s openings (`openBad`). Its draws cost nothing.
   `N + 2^33`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
 
 namespace Membership.Zk.Compose
 
-open Security.Membership (proofCalls)
+open LeanPCS.Security.Membership (proofCalls)
 
 open LeanPcs Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain openCost)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always cost_bind_le cost_bind_always_le
   cost_bind0 queryCostWithin_bind)
 

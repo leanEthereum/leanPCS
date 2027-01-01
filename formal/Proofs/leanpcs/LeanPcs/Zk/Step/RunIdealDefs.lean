@@ -24,6 +24,8 @@ not of the layout; the events of the run (`runHas`, `EvAtt`, `EvTail`, `Hit`) ar
   of `plant` and of `announce` (`plantCost`, `openCost`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk
@@ -31,7 +33,7 @@ namespace LeanPcs.Zk
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound grindTries)
+open LeanPCS.Spec.Prover (prodRound grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
 

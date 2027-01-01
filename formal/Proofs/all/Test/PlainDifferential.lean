@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Plain.Verifier
+public import LeanPCS.Spec.Plain.Verifier
 public import Test.Reduction
 public import Test.Common
 
@@ -15,6 +15,8 @@ and values), or its rejection, on random streams at `2^13` to `2^24` rows (the `
 interest among them) and on an honest plain proof's stream on a `2^14`-row circuit and its changes. It prints the
 count and fails if any line disagrees, or if there is none.
 -/
+
+open LeanPCS
 
 open Spec Spec.Membership Spec.Field Spec.Plain
 

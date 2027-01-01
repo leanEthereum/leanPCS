@@ -14,6 +14,8 @@ bad challenges (`Conds.lean`), its constructions (`Cancel.lean`) and the masks t
 (`Table.lean`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.T

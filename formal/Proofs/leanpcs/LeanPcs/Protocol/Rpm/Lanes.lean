@@ -4,6 +4,8 @@ public import Mathlib.Data.List.GetD
 public import LeanPcs.Common.Keccak
 public import LeanPcs.Common.Lemmas
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

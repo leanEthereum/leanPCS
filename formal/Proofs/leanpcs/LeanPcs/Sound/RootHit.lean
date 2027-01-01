@@ -18,6 +18,8 @@ outputs, the length `k` of the log at the commitment and the final log.
   of the second phase.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 /- The enumerations of the digests and of the states must never be unfolded by unification. -/

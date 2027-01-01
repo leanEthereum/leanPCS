@@ -4,6 +4,8 @@ module
 public import Membership.F0.Circ.Shake320Spec
 import Base.Evm.Words
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

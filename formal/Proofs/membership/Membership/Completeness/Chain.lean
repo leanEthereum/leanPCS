@@ -27,6 +27,8 @@ the transcript (`HitA`: `α`; `HitV`: the verifier's challenges refused on the p
 or a fresh bad answer of the transcript.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
@@ -36,7 +38,7 @@ namespace Membership.Completeness
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
-open Spec.LeanPcs (Digest320)
+open LeanPCS.Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
 open Membership.Soundness (length_msg take_msg take_msg_tagged WideRun chalAtRate_zero)
 open PcsUse.Rate (RateAns chalAtRate)

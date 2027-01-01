@@ -22,6 +22,8 @@ below was asked before, and the last leaf is a fresh draw.
 * `plantRun_root_le`: the same for the planted tree, one more term for the leaves.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

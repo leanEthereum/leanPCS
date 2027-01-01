@@ -23,6 +23,8 @@ in `Id` over `f` (the monad morphisms `evalF f` and `Id` into `Option`): so in a
 the verifier accepts the honest opening (`verifyFoldsH_id_proveH`, from `LeanPcs.Complete.verifyFoldsWith_prove`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -31,8 +33,8 @@ namespace PcsUse
 
 open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.Compile
   Spec.Verifier.Compile Spec.Prover LeanPcs.Field
-open Spec.Prover (grindTries)
-open Security.Frame (recorded)
+open LeanPCS.Spec.Prover (grindTries)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## Forward answers agreeing with a function -/
 

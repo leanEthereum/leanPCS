@@ -5,6 +5,8 @@ public import Membership.Completeness.Iface
 public import Membership.Completeness.Cells.Outputs
 public import Membership.Completeness.Cells.Inputs
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

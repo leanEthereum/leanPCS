@@ -20,6 +20,8 @@ opening is at most.
   a valid shape with probability at most `(QA + 2^47) (1 - 2^-17)^(2^25)`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Complete
@@ -28,7 +30,7 @@ open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Compile.Rom
 open LeanPcs.Protocol.Rom
 open LeanPcs.Protocol.EndToEnd.Sound (Moves)
-open Spec.Prover (Script nonceOf grindTries)
+open LeanPCS.Spec.Prover (Script nonceOf grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 open scoped ENNReal

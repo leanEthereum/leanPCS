@@ -22,6 +22,8 @@ conic witness claim on a wrong revealed triple (`bad₃t`, at most two, `badT`) 
 accepts, so each state back to `State₁` holds, which is the relation on the extracted cells.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Plain.Soundness
@@ -32,7 +34,7 @@ open Membership.Claims (Holds)
 open Membership.Soundness (resolvedClaim_of_input revealed bad₁Of bad₂Of bad₃tOf bad₃rOf card_bad₁Of_le card_bad₂Of_le
   card_bad₃tOf_le card_bad₃rOf_le state₁_of_accepts)
 open Plain.Model (badAlpha badS)
-open Security.Membership (badT badR)
+open LeanPCS.Security.Membership (badT badR)
 
 /-! ## The frame's bytes -/
 

@@ -3,7 +3,7 @@ module
 public import LeanPcs.Complete.ExpReplay
 public import LeanPcs.Protocol.ExperimentBridge
 public import LeanPcs.Protocol.Rpm.CostBase
-public import Security.Rpm
+public import LeanPCS.Security.Rpm
 public import LeanPcs.Common.Probability
 import LeanPcs.Common.QueryCost
 
@@ -25,6 +25,8 @@ What the cut of a completeness experiment uses, for any scheme:
 * a computation over the two calls, run over `π`, makes forward calls only (`fwdOnly_simulate`),
   and `runAdversaryThen` is one run against the lazy permutation (`runAdversaryThen_fst`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

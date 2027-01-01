@@ -24,6 +24,8 @@ The modules: `Shake` (the three SHAKE256 calls, `Spell`, the public words), `Gad
 (`selectBytes`), `Steps` (`oneHot`, `ballSteps`), `Ball` (`sampleInBall`, `cInts`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Run

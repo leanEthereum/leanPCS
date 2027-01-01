@@ -15,6 +15,8 @@ scalars the verifier reads off three hashes are the public input's four words an
 (`scalarsOf_hashes`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete

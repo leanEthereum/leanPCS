@@ -11,6 +11,8 @@ positions hold zero and whose ports' fingerprints are their public values, π2's
 `Pi2.Piop.Satisfies`), the terms it leaves out being zero.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete

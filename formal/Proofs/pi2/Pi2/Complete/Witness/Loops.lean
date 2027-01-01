@@ -11,6 +11,8 @@ words before it); `Plan.witness` a fold setting each creation position's final p
 (`witness_getD`: at final position `k`, the word of the value `k` pulls, `pullF`, given `rowsOk`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete

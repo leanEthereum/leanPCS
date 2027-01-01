@@ -30,6 +30,8 @@ checks a relation on the words it reads, so all nondeterminism is the choice of 
 through which the verifier receives a program.
 -/
 
+open LeanPCS
+
 namespace Lv42.Parameters
 open Spec.Field
 

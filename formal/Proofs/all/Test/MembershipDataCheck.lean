@@ -1,8 +1,8 @@
 module
 
-public import Spec.Membership.Data.Circuit
+public import LeanPCS.Spec.Membership.Data.Circuit
 public import Test.Fast.Contracts
-public import Spec.Membership.Data.Index
+public import LeanPCS.Spec.Membership.Data.Index
 
 /-!
 # The membership specification's generated data, evaluated
@@ -15,6 +15,8 @@ hypothesis `index` of `EipFormal.MembershipHypotheses` decided (`Security.Contra
 `membershipIndexCheck_iff`: leanPCS's commitment with Keccak-f[1600] of the index's words, by the Lean's prover, is
 `Data.indexCommitment`). It exits `0` exactly when every check holds.
 -/
+
+open LeanPCS
 
 open Spec Spec.Membership
 

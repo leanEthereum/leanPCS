@@ -21,6 +21,8 @@ probability `b / 2^320`.
   (`chain_of_run`), and every chain but the initial one was rooted by a new forward query (`chain_born`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -32,7 +34,7 @@ namespace PcsUse
 
 open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## The bad steps -/
 

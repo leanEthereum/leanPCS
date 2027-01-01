@@ -1,23 +1,25 @@
 module
 
-public import Spec.Pi1.Record
+public import LeanPCS.Spec.Record
 public import Mathlib.Data.List.GetD
 public import Pi2.Eval.Circuit.XSem
 
 /-!
-# π1's recorded graph's values, node by node
+# The recorded graph's values, node by node
 
-`Spec.Pi1.Graph.runWith`'s values, at Keccak-f[1600]: each node's value from those before it (`valuesOf`). A node
+`Spec.Record.Graph.runWith`'s values, at Keccak-f[1600]: each node's value from those before it (`valuesOf`). A node
 reads only its operands (`Node.reads`, `evalWith_congr`), so when they come before it, its value is its evaluation on
 the whole array (`valuesOf_get`). π2's compiler expands the graph (`Spec.Pi2.Compile.expand`); the expanded graph's
 values are the same function of its nodes (with no ring-weight node, it reads no kernel).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1
+open Spec.Field Spec.Pi1 Spec.Record
 
 /-- **A node reads only its operands.** -/
 theorem evalWith_congr (g : Graph) (iv pub stream : Spec.Bytes) (n : Node) {V V' : Array Value}

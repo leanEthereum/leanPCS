@@ -19,6 +19,8 @@ the game as a strategy in an environment (`inRom_lazyGame`) applies to it.
 * `M1On`: the bad event `M1` on a log with the planted leaves given apart, and `m1On_of_m1`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

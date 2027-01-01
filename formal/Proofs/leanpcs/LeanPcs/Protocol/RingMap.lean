@@ -33,6 +33,8 @@ The definitions below transcribe the Rust functions on lists (`frobenius8`, `rin
   positions.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Ring
 
 open Spec.Field Finset

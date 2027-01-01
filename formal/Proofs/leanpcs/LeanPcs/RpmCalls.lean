@@ -28,6 +28,8 @@ over them:
 * `pcsEvaluations`: the hash evaluations a transcript of permutation queries holds.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs

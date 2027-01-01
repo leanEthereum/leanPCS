@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Mldsa.Fips204.Encode
+public import LeanPCS.Spec.Mldsa.Fips204.Encode
 
 /-!
 # FIPS 204's bit strings, entry by entry
@@ -10,6 +10,8 @@ The facts about lists of bits and bytes the encodings need: an entry of a concat
 (`getElem?_flatMap_uniform`, `bitOf_flatMap_uniform`), BitsToInteger's bits (`testBit_bitsToInteger`), BytesToBits
 and BitsToBytes as `Spec.bitOf` (`getD_bytesToBits`, `bitOf_bitsToBytes`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

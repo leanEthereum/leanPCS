@@ -26,13 +26,15 @@ with probability at most `hitErr N Q₂`.
   the size of the states then.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm

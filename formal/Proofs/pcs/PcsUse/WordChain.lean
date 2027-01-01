@@ -19,6 +19,8 @@ extractor reads under a commitment whose tree is known from step `j` on (`known_
 before its tree) are the chain's choices at `j`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace PcsUse.Words
@@ -27,7 +29,7 @@ open Spec Spec.Field LeanPcs.Protocol
 open PcsUse (BadSet FreshBad answersOf)
 open PcsUse.Chain (Born)
 open LeanPcs (PermutationTranscript)
-open Spec.LeanPcs (Digest320)
+open LeanPCS.Spec.LeanPcs (Digest320)
 
 /-! ## The chain's words -/
 

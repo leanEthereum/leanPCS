@@ -22,6 +22,8 @@ import Mathlib.Tactic.LinearCombination
   `i` bit `i` of `n`.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.EndToEnd.Front
 
 open Spec.Field Spec.Verifier CompPoly CMlPolynomialEval

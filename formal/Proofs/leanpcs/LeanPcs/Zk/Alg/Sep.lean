@@ -14,6 +14,8 @@ single coordinates by `linearIndependent_cubeEq`.
   of `E^D`, `D ≥ 4`, are separated when every `α_b` is outside `K` and is no conjugate of `c_b`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.ZkAlg

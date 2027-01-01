@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Zk.Alg.Steer
 public import LeanPcs.Protocol.Whir.NovelBasis
-public import Spec.LeanPcs.Verifier
+public import LeanPCS.Spec.LeanPcs.Verifier
 
 /-!
 # The conditions of the cancelling mask, and the bad challenges
@@ -18,6 +18,8 @@ coordinates.
 * `Bad p αs` are the challenges for which the conditions are not proved, as conditions on single
   coordinates, for a point that hides the data and challenges with no coordinate in `K`.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

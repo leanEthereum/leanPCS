@@ -25,6 +25,8 @@ its extension is a product of one factor per coordinate, `∏_k (1 + ζ_k (1 + g
 characteristic two (leanVM's specification §6.5).
 -/
 
+open LeanPCS
+
 namespace Lv42.Protocol
 open LeanPcs.Protocol
 

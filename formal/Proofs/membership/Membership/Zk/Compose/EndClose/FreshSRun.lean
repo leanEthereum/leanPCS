@@ -16,6 +16,8 @@ public import Membership.Zk.Compose.EndClose.FreshS
 * `freshS`: `FreshS` proved, `s ∈ K` within `sError Q`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

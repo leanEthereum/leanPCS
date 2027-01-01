@@ -5,6 +5,8 @@ public import Mldsa.Shake.KeccakF
 public import Mldsa.Shake.Sponge
 import Membership.F0.Chi.Semantics
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

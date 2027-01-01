@@ -24,6 +24,8 @@ A cube point is `x : Fin m → Bool`, a point `p : Fin m → R`.
   `GQ` of the lanes that vanish on a set of points.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.ZkAlg

@@ -17,6 +17,8 @@ index's committed words is one of
   `honest_extracted_at` bounds it by `indexTerm Q`, its honest commitment and opening at the index's `2^24` words.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -26,10 +28,10 @@ namespace Membership.Soundness
 open PcsUse.Chain (cost_bind cost_map always_true)
 
 open Spec Spec.Membership LeanPcs.Protocol
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open PcsUse (Always)
 open Membership.Claims (Holds)
-open Security.Membership (proofCalls)
+open LeanPCS.Security.Membership (proofCalls)
 
 /-! ## The events -/
 

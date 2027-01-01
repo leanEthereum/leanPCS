@@ -13,6 +13,8 @@ tables written by `fillW`), and the codewords stay packed (`stackWordP`): each r
 (`kAt_nttStageP`, `kAt_stackCodesP`), so the word is the statement's (`stackWordP_eq`).
 -/
 
+open LeanPCS
+
 namespace Test.Fast
 
 open Spec.Field Spec.Keccak Spec.Prover Spec.Verifier

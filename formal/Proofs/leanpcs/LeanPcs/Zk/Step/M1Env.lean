@@ -15,6 +15,8 @@ The forms of the log that the facts on the environment over `quietBase` (`EnvInv
 * `logs_forM`: programming a list of points appends them.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk
@@ -24,7 +26,7 @@ open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
-open Spec.Prover (Script stackWordFast grindTries)
+open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec

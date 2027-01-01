@@ -16,6 +16,8 @@ at `z`, `L_y(z) = Π_{y' ∈ T', y' ≠ y} (z + y')/(y + y')`, is `κ/(z + y)` w
 `s + 1`: the Lagrange basis meets `LagrangeAt` (`lagrangeAt_lagrangeW`), for any padding points in `T'`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

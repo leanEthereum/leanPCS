@@ -40,6 +40,8 @@ analysed at the level's one degree `d` and threshold `A`.
   threshold above the degree (`exists_pair_of_lineExact_interleaved`).
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir.Sound
 
 open Spec.Field Spec.Verifier Polynomial Finset

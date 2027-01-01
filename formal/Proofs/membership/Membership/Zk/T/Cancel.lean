@@ -20,6 +20,8 @@ the lanes `L_T` (`inLT`): the lanes `a = 0` of the groups `0 … 24`, the partne
 claim and for no data with a row moved.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.T

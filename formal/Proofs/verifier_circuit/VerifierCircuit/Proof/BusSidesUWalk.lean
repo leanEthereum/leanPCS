@@ -1,0 +1,96 @@
+module
+
+public import VerifierCircuit.Proof.BusFront
+public import VerifierCircuit.Proof.BusGkrUWalk
+public import VerifierCircuit.Proof.BusSides
+import Batteries.Control.Lemmas
+public import VerifierCircuit.Proof.BusTableWalk
+
+open LeanPCS
+
+/-! # The bus balance of a range as a front and a body
+
+The universal bus balance reads its front (the fingerprint, the GKR at the slots of the bus depth, the masked memory
+point, the framework columns and the bytecode share, `busFrontU`) and then records its body (the padding weights, the
+fingerprints and the three sides, `busBodyU`) with no read (`busU_split`). Each side takes its selectors from the
+placements (`sideU`), and the rest of a side is the present `sideTerms`. -/
+
+@[expose] public section
+
+namespace VerifierCircuit.Proof
+
+open Spec.Field Spec.VerifierCircuit
+open LeanPCS.Spec.Verifier (Layout)
+open LeanPCS.Spec.VerifierCircuit.Universal (Counts Placements GkrSlots)
+
+/-- The front of the bus balance after the GKR, and the masked memory point. -/
+def busFrontTail (l : Layout) (counts : Counts) (ws : List Val) (beta count : Val) (point trees : List Val) :
+    Walk (BusFront Val × List Val) := do
+  count.assertNonzero
+  let mask ← liftM counts.memory.mask
+  let m ← liftM (Universal.Bus.masked point mask)
+  let b := point.take l.logBytecode
+  let mem ← Transcript.nextScalars 3
+  let mf ← Transcript.nextScalar
+  let bf ← Transcript.nextScalar
+  let mi ← indexMle m
+  let bi ← indexMle b
+  let (share, pt, v) ← bytecodeShare ws b
+  return (⟨ws, beta, point, trees, mem, mf, bf, mi, bi, share, pt, v⟩, m)
+
+/-- The front of the bus balance, and the masked memory point. -/
+def busFrontU (l : Layout) (counts : Counts) : Walk (BusFront Val × List Val) := do
+  let ws ← Transcript.samples (2 ^ Spec.Verifier.busBits)
+  let beta ← Transcript.sample
+  let slots ← liftM (GkrSlots.new counts.stacking.depth)
+  let (count, point, trees) ← Universal.verifyGkrGrandProducts slots
+  busFrontTail l counts ws beta count point trees
+
+/-- A side with its selectors given adds the framework fingerprints, the table blocks, the ones and the tree value. -/
+def accumulateWith (fs : FormGrid) (side : Nat) (blocks : List Spec.Verifier.BusBlock) (selectors ts : List Val)
+    (knownForms ws : List Val) (shift : Val) (pads : List Val) (tree : Val) : Build (FormGrid × Val) := do
+  let known ← dot selectors (← knownForms.mapM shift.add)
+  let (grid, pad) ← sideTerms blocks ts ws pads shift side fs
+  let ones ← (← sum (selectors ++ ts)).add (.constant 1)
+  return (grid, ← (← (← tree.add known).add ones).add pad)
+
+/-- A side whose selectors the placements give. -/
+def sideU (fs : FormGrid) (side : Nat) (blocks : List Spec.Verifier.BusBlock) (knownForms ws : List Val)
+    (shift : Val) (point pads : List Val) (tree : Val) (placements : Placements) :
+    Build ((FormGrid × Val) × Placements) := do
+  let (selectors, next) ← (Placements.busSelectors side point).run placements
+  return (← accumulateWith fs side blocks selectors[0] selectors[1] knownForms ws shift pads tree, next)
+
+/-- The three sides push, pull and count. -/
+def sidesU (l : Layout) (placements : Placements) (point pads ws : List Val) (beta : Val) (trees push pull : List Val) :
+    Build (FormGrid × List Val) := do
+  let ((a, x), p₁) ← sideU grid0 0 l.push push ws beta point pads trees[0]! placements
+  let ((b, y), p₂) ← sideU a 1 l.pull pull ws beta point pads trees[1]! p₁
+  let ((c, z), _) ← sideU b 2 l.count [] [.constant 1] (.constant 0) point pads trees[2]! p₂
+  return (c, [x, y, z])
+
+/-- The body of the bus balance computes the padding weights at the masked points, the fingerprints and the sides. -/
+def busBodyU (l : Layout) (counts : Counts) (placements : Placements) (rows : List (List Val)) (v : BusFront Val)
+    (m : List Val) : Build BusResult := do
+  let pads ← (rows.zip counts.heights).mapM fun (bs, h) => do
+    paddingWeight (← Universal.Bus.masked v.point (← h.mask)) bs
+  let fp := fingerprints v.weights v.memory v.mi v.bi v.share
+  let p ← fp (.constant 1) (.constant 1) (.constant 1)
+  let q ← fp (.constant (Spec.Verifier.gpow (2 ^ l.logBytecode - 1))) v.mf v.bf
+  let (forms, totals) ← sidesU l placements v.point pads v.weights v.beta v.trees p q
+  return ⟨frameworkClaims m (v.point.take l.logBytecode) v.memory v.mf v.bf, v.bytecodePoint, v.bytecodeValue,
+    v.point, forms, totals⟩
+
+private theorem foldLoop {α β : Type} (f : β → α → Build β) (xs : List α) (b : β) :
+    xs.foldlM f b = forIn xs b (fun x a => do return .yield (← f a x)) := (forIn_fold f xs b).symm
+
+theorem busU_split (l : Layout) (counts : Counts) (placements : Placements) (rows : List (List Val)) :
+    Universal.verifyBusBalance l counts placements rows = (do
+      let (v, m) ← busFrontU l counts
+      liftM (busBodyU l counts placements rows v m)) := by
+  simp only [Universal.verifyBusBalance, busFrontU, bytecodeShare, busBodyU, frameworkClaims, fingerprints, sidesU,
+    busFrontTail, sideU, accumulateWith, List.zipIdx_cons, List.zipIdx_nil, List.forIn_cons, List.forIn_nil, sideTerms,
+    foldLoop, sideBlock, blockFormCells, grid0, lift_forIn, liftM_bind, liftM_pure, bind_assoc, pure_bind, bind_pure,
+    Array.toList_push, List.nil_append, List.cons_append]
+
+end VerifierCircuit.Proof

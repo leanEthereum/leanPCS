@@ -11,6 +11,8 @@ calls on every proof at every shape, a hash costing the blocks of its padded mes
 (`pcsBlocks`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs

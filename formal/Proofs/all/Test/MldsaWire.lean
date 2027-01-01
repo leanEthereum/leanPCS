@@ -2,7 +2,7 @@ module
 
 public import Test.MldsaCircuitFast
 public import Mldsa.Wire.Check
-import Fast.Copy
+import LeanPCS.Fast.Copy
 
 /-!
 # The wiring's check on the circuit for OpenSSL's key
@@ -14,6 +14,8 @@ rows). `Mldsa.Wire`'s definitions are copied with the fast forms (as `Test/Mldsa
 circuit's), so the gadgets' run computes the constants `g^e` with the proved fast product. When the check fails, each
 of its parts is evaluated and printed. It exits `0` exactly when the check holds.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

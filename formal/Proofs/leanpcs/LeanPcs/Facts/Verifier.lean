@@ -1,7 +1,7 @@
 /-
   LeanPcs.Facts.Verifier
 
-  Facts about the verifier's selector points (`Spec/Verifier/Multilinear.lean`, `Layout.lean`), proved:
+  Facts about the verifier's selector points (`LeanPCS/Spec/Verifier/Multilinear.lean`, `Layout.lean`), proved:
   `selectorPoint_drop`, the low coordinates of a selector point dropped, and
   `Placement.stackPoint_eq_drop`, a placed point as the claim's point then the selector point's
   coordinates above the window.
@@ -9,10 +9,12 @@
 
 module
 
-public import Spec.Field
-import Fast.Keccak
+public import LeanPCS.Spec.Field
+import LeanPCS.Fast.Keccak
 public import LeanPcs.Common.FieldLaws
-public import Spec.Verifier.Lib
+public import LeanPCS.Spec.Verifier.Lib
+
+open LeanPCS
 
 open Spec.Verifier
 
@@ -33,7 +35,7 @@ theorem selectorPoint_drop (selector length v : ℕ) :
 end
 end LeanPcs.Facts
 
-namespace Spec.Verifier
+namespace LeanPCS.Spec.Verifier
 
 @[expose] public section
 
@@ -47,4 +49,4 @@ theorem Placement.stackPoint_eq_drop (p : Placement) (point : List E) (stackLog 
   rw [selectorPoint_drop, Placement.stackPoint]
 
 end
-end Spec.Verifier
+end LeanPCS.Spec.Verifier

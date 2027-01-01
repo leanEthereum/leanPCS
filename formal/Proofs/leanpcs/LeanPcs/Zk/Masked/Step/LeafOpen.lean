@@ -18,6 +18,8 @@ positions, makes not good.
   challenges are in `LeafOpen`, if it opens the matrix `0` at leaves only.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

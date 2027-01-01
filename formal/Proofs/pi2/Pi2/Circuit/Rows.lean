@@ -11,6 +11,8 @@ roles are known (`formulaAt_row`), its cells (`rowCells_row`), the push of an ex
 circuit (`push_expr`), and a placement's word as its value's producer's push (`cell_push`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit

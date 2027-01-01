@@ -19,6 +19,8 @@ index's (`expG_eqI`) and `T`'s (`expG_eqT`). So each opening is refused with pro
 `completenessBound (Q + 2^33)` (`Pr_wProve_le`, `Pr_iProve_le`, `Pr_tProve_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -35,8 +37,8 @@ open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open PcsUse.Opening (openingGame openingGame_le)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
-open Spec.Prover (grindTries)
-open Security.Membership (proofCalls)
+open LeanPCS.Spec.Prover (grindTries)
+open LeanPCS.Security.Membership (proofCalls)
 
 /-! ## The guarded experiment -/
 

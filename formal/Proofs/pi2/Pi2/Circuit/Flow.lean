@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Circuit.Sem
-public import Spec.Pi2.Compile.Builder
+public import LeanPCS.Spec.Pi2.Compile.Builder
 public import Pi2.Circuit.Poly
 public import Base.Facts
 public import Pi2.Eval.Circuit.Flow
@@ -18,6 +18,8 @@ value) be its anchor. Then (`val_holds`), on any satisfying witness, every place
 (`Flow.val`: its producer's push, or a free value's anchor's word), and a produced value is its formula on the values
 its row holds (`val_produced`). The flow is a certificate: how it was computed does not matter, only that it passes.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

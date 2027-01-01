@@ -19,12 +19,14 @@ Two facts of the run with completed leaves and its extracted history (`xrunC`), 
   completion read past the prefix.
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field Spec.Keccak
+open _root_.LeanPCS.Spec.Field Spec.Keccak
 
 @[expose] public section
 

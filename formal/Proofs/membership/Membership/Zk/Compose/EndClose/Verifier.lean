@@ -18,6 +18,8 @@ prover's inputs, finds the prover's `α` and `s` (`LazyOracle.frozen`, `Complete
   honest stream, `α ∉ alphaBad` and `s ∉ K`, but rarely.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

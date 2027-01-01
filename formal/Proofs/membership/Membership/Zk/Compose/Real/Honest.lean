@@ -15,6 +15,8 @@ digests are SHAKE256-320 over `π`. `proveCellsH` is the same prover with those 
 * `proveCellsH_natural`: a monad morphism commutes with it.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose
@@ -22,7 +24,7 @@ namespace Membership.Zk.Compose
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain)
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 section With
 

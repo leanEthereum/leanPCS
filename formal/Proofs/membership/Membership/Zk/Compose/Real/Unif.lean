@@ -19,6 +19,8 @@ layouts', `claimsAt_layoutPoints`), and the openings (`openings_coupled`: the st
 reported opening, `zkProveStopH_some`, and none where it is none, `zkProveStopH_none`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -29,7 +31,7 @@ open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanP
   Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
 open LeanPcs.Zk (chain)
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 

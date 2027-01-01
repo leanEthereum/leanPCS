@@ -6,21 +6,21 @@ public import Base.Ntt.Novel
 public import PcsUse.Chain
 public import PcsUse.Games
 public import PcsUse.Complete
-public import Spec.Membership.Half
+public import LeanPCS.Spec.Membership.Half
 public import LeanPcs.Field
 public import Base.Field.F64
-public import Spec.Membership.Circuit
-public import Fast.Keccak
-public import Spec.Bytes
+public import LeanPCS.Spec.Membership.Circuit
+public import LeanPCS.Fast.Keccak
+public import LeanPCS.Spec.Bytes
 public import Base.Chi.Protocol
 public import LeanPcs.Common.FieldLaws
 public import Base.Chi.Cantor
-public import Spec.Membership.Prover
+public import LeanPCS.Spec.Membership.Prover
 public import LeanPcs.Zk.Alg.Layout
-public import Spec.Membership.Verifier
+public import LeanPCS.Spec.Membership.Verifier
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
-public import Security.Frame
+public import LeanPCS.Security.Frame
 public import PcsUse.Basic
 public import PcsUse.Run
 public import PcsUse.Multi
@@ -39,7 +39,7 @@ public import PcsUse.Cost
 public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
-public import Security.Membership
+public import LeanPCS.Security.Membership
 public import LeanPcs.Common.Probability
 public import LeanPcs.Complete.ExpTools
 public import Base.Evm.Words
@@ -61,6 +61,8 @@ predicate), `AlwaysR` (with the transcript), `AlwaysOk`, the costs `CostE`, the 
 compared step by step on the lazy permutation (`Pr_runFrom_bind_mono_always`); the honest frame's facts
 (`wellFormed_claimBytes`, `pcsStatement_length`, `toPoint_eq`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -601,9 +603,9 @@ attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.memb
   Spec.Membership.membershipBuilder
 open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec LeanPcs.Field
 open PcsUse (Always)
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
-open Spec.LeanPcs (Digest320)
+open LeanPCS.Spec.LeanPcs (Digest320)
 section AlwaysR
 variable {ε α β : Type}
 /-- **Every recorded path of a staged computation ends in `P`** of its result and its log's transcript. -/

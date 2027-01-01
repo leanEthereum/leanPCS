@@ -6,6 +6,8 @@ public import LeanPcs.Field
 public import Base.Field.F64
 public import LeanPcs.Field
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

@@ -12,6 +12,8 @@ their bytes (`bytes_eq_of_limbs`), so the statement port's limbs spell the publi
 claim hash's limbs determine the hash.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Sound

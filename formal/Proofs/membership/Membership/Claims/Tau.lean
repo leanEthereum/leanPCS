@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Membership.Half
+public import LeanPCS.Spec.Membership.Half
 public import Base.Field.KernelMul
 
 /-!
@@ -13,6 +13,8 @@ vanishing on `R' = span(β₁ … β₂₂)`) evaluated by the kernel with `K`'s
 arguments (`eliminateWith`, `rowsVanishingWith`), equal to the statement's at `(· * ·)` and `(·⁻¹)`.
 Also the pinned points' count (`pinPoints_length`) and the copy slot's offset in `E` (`gammaE`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

@@ -1,6 +1,6 @@
 module
 
-public import Spec.Pi2.Verifier
+public import LeanPCS.Spec.Pi2.Verifier
 public import LeanPcs.Common.FieldLaws
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 public import Mathlib.Algebra.Polynomial.Degree.Operations
@@ -21,6 +21,8 @@ its coefficients `E` constants times powers of `γ`. Two readings as polynomials
 
 The verifier's powers of `γ`, `at! (powers γ (M + 1))`, are `γ^k` up to `M` (`at_powers`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

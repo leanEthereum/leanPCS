@@ -10,6 +10,8 @@ public import Pi2.Complete.Algebra.QPoly
 `1, Y, Y², Y³`) are `novE m (mul_x(h))`, `q`'s halves (`A = A₀ + Z_V A₁ = q`) and zero.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

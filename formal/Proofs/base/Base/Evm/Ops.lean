@@ -20,6 +20,8 @@ Frobenius), every result a value node (`isWord`). A sum and a product mean the s
 `mul_val`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Base.Evm

@@ -15,6 +15,8 @@ avoids it, and the commitment keeps the edges, so after it the list is the same,
   for `commitBoundG`, the label's `(blocks) (N + 2^33 + 1) / 2^512` and `(N + 2^33 + blocks + 1) / 2^512`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

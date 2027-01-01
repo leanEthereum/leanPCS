@@ -24,6 +24,8 @@ import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 `msgPoly_injective`: they are linearly independent (for `κ ≤ 64`).
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir
 
 open Spec.Field Polynomial

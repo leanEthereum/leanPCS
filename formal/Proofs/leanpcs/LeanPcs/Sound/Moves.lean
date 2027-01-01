@@ -22,6 +22,8 @@ no arithmetic.
   engine reads it, its doom at a root history, and the root history as a root of the program.
 -/
 
+open LeanPCS
+
 namespace LeanPcs
 
 open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover

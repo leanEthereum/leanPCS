@@ -12,6 +12,8 @@ and the claim's port packs its 40 bytes into five big-endian words (`claimPort_l
 `h40("leanPCS-claim", claim)`, limb `l` its bytes `8l .. 8l + 8`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit
@@ -61,9 +63,9 @@ theorem beWord_toNat_aux (B : Spec.Bytes) :
     rw [ih _ hlt (by omega), hval]
 
 /-- **A big-endian word of at most 8 bytes is its number.** -/
-theorem ofLane_beWord (B : Spec.Bytes) (hB : B.length ≤ 8) : K.ofLane (Spec.Pi1.beWord B) =
+theorem ofLane_beWord (B : Spec.Bytes) (hB : B.length ≤ 8) : K.ofLane (Spec.Chain.beWord B) =
     K.ofBits (Spec.beNat B) := by
-  unfold Spec.Pi1.beWord Spec.beNat K.ofBits
+  unfold Spec.Chain.beWord Spec.beNat K.ofBits
   congr 1
   apply UInt64.toNat_inj.mp
   rw [beWord_toNat_aux B 0 (by simp) hB, UInt64.toNat_ofNat']

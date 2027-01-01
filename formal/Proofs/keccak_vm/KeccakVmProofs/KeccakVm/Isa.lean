@@ -6,7 +6,7 @@
 module
 
 public import KeccakVmProofs.Lv42.Spec.Isa
-public import Spec.Keccak
+public import LeanPCS.Spec.Keccak
 
 /-!
 # The Keccak VM's leanISA
@@ -28,6 +28,8 @@ leanVM `9d50c92a3`'s `SHA3`: one step of that leanVM's cell sponge.
 * **The bytecode entry** of `SHA3` is `(g^5, o_m₀, o_m₁, o_m₂, o_m₃, o_tail, o_cap, o_out)`, the order of the
   `SHA3` table's bytecode flush (`layout.rs::flushes_sha3`); the other entries are Lv42's.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

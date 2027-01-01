@@ -23,6 +23,8 @@ The instances that make them usable by ArkLib's oracle-reduction framework, the 
 and the inner-product oracle on a column, are in `LeanPcs.Protocol.FieldOracle`.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol
 
 open Spec.Field CompPoly

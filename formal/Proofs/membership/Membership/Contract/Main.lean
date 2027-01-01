@@ -1,7 +1,7 @@
 module
 
 public import Membership.Contract.Transcript
-public import Security.Contracts
+public import LeanPCS.Security.Contracts
 
 /-!
 # The membership contract is its verifier
@@ -25,6 +25,8 @@ Keccak-f[1600], the deployed permutation (`Spec.Evm.run`); the games run the ver
 (`Spec.Membership.verifyFrameWith`), not the graph, so no statement of the graph over a permutation is needed: the
 graph evaluates every node, and its four chain hashes are the verifier's chain's, in order.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

@@ -25,6 +25,8 @@ pull-backs gives the descent the agreement-set extractor computes:
   candidate of the committed word, and not bad.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir.Sound
 
 open Spec.Field LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.EndToEnd Polynomial Finset

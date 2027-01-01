@@ -22,6 +22,8 @@ What the coupling of the real and the Merkle-lazy game a step at a time (`Couple
   of a tree.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

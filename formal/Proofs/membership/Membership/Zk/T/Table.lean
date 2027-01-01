@@ -14,6 +14,8 @@ import Base.Facts
 (`tTable_getD`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.T

@@ -7,15 +7,15 @@
 
 module
 
-public import Spec.Verifier.Lib
+public import LeanPCS.Spec.Verifier.Lib
 public import LeanPcs.Common.FieldLaws
 public import LeanPcs.Protocol.EndToEnd.Claims
 public import LeanPcs.Protocol.Compile.Cost
-import Spec.Verifier.Transcript
+import LeanPCS.Spec.Verifier.Transcript
 public import LeanPcs.Protocol.WithHash
-public import Spec.Verifier.Keccak
-import LeanPcs.ToMathlib.List
-import Spec.Verifier.Layout
+public import LeanPCS.Spec.Verifier.Keccak
+import LeanVM.ToMathlib.List
+import LeanPCS.Spec.Verifier.Layout
 
 /-!
 # The query cost of the verifier's sumchecks and query sampling
@@ -31,6 +31,8 @@ costs `1` (the sponge permutes once per four absorptions), a challenge `4` (one 
 * `glueLevel_alphas`: gluing a level's claims keeps the `α`s; `openCost_mono`: an opening of more
   positions costs more.
 -/
+
+open LeanPCS
 
 
 open Spec.Verifier

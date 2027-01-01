@@ -9,8 +9,8 @@
 module
 
 public import LeanPcs.Protocol.EndToEnd.Claims
-import LeanPcs.ToMathlib.Finset
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.Finset
+import LeanVM.ToMathlib.List
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
@@ -39,6 +39,8 @@ The honest WHIR prover holds two value tables on the cube `{0,1}^m` (index `i` i
 
 All of it is characteristic two: `E` has `1 + 1 = 0`.
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Whir.Complete
 

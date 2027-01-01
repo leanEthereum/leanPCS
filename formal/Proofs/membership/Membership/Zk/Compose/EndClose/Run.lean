@@ -16,6 +16,8 @@ revealed values (the verifier recomputes the prover's challenges and finds no de
   `wiringCheck`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

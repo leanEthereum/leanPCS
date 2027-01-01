@@ -12,6 +12,8 @@ public import LeanPcs.Protocol.Rpm.KitTransfer
 import LeanPcs.Common.RomComm
 public import LeanPcs.Protocol.WithHash
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

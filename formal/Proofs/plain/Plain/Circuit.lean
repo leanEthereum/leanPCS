@@ -22,6 +22,8 @@ A circuit is its padded wiring `σ` (`Spec.Plain`). Here:
   `readW W`, numbered, are these.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset

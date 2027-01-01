@@ -6,15 +6,17 @@ public import LeanPcs.Complete.Theorem
 public import LeanPcs.Complete.ZkTheorem
 public import LeanPcs.Zk.Main
 
+open LeanPCS
+
 public section
 
 /-! # The end theorems of leanPCS
 
-`LeanPcs.theorems_hold`: every statement of `Security/LeanPcs.lean` (`Security.LeanPcsTheorems`) at leanPCS's
+`LeanPcs.theorems_hold`: every statement of `LeanPCS/Security/LeanPcs.lean` (`Security.LeanPcsTheorems`) at leanPCS's
 commitment extractor and its zero-knowledge simulator, with no hypothesis. The construction is explained in
 `docs/leanpcs/zk_for_free.tex`. -/
 
-/-- **Every end theorem of leanPCS**, `Security/LeanPcs.lean`, at the commitment extractor
+/-- **Every end theorem of leanPCS**, `LeanPCS/Security/LeanPcs.lean`, at the commitment extractor
 `LeanPcs.pcsExtractor` (`Sound/PcsExtractor.lean`) and the simulator `LeanPcs.Zk.zkSimulator`
 (`Zk/IdealWorld.lean`), two Lean functions: extraction (`Sound/Main.lean`), completeness
 (`Complete/Theorem.lean`), completeness in the zero-knowledge layout (`Complete/ZkTheorem.lean`) and zero

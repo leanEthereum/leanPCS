@@ -1,10 +1,10 @@
 module
 
-import Spec.Prover.Script
+import LeanPCS.Spec.Prover.Script
 import LeanPcs.Protocol.EndToEnd.Complete.Sumcheck
 import LeanPcs.WhirProver.Mle
-public import Spec.Prover.Mle
-public import Spec.Prover.Witness
+public import LeanPCS.Spec.Prover.Mle
+public import LeanPCS.Spec.Prover.Witness
 public import LeanPcs.MulN
 public import LeanPcs.Protocol.Keccak.Linear
 public import Mathlib.Algebra.Polynomial.Degree.Defs
@@ -12,10 +12,10 @@ public import Mathlib.Algebra.Polynomial.Eval.Defs
 public import LeanPcs.Protocol.Keccak.Multilinear
 public import LeanPcs.Protocol.Compile.SpecRules.Leaves
 public import LeanPcs.Protocol.FieldOracle
-public import Spec.Verifier.Keccak
-import LeanPcs.ToMathlib.Finset
-import LeanPcs.ToMathlib.List
-public import Spec.Prover.Run
+public import LeanPCS.Spec.Verifier.Keccak
+import LeanVM.ToMathlib.Finset
+import LeanVM.ToMathlib.List
+public import LeanPCS.Spec.Prover.Run
 public import LeanPcs.Protocol.WithHash
 
 /-!
@@ -23,6 +23,8 @@ public import LeanPcs.Protocol.WithHash
 
 `eqKernel_getD_lt`: entry `w < 2^n` of `eqKernel pt`, `pt` of `n` coordinates, is `eqAt pt w`.
 -/
+
+open LeanPCS
 
 namespace LeanPcs.WhirProver.KeccakGkr
 

@@ -1,7 +1,7 @@
 module
 
-public import Spec.Verifier.Lib
-public import Security.Rpm
+public import LeanPCS.Spec.Verifier.Lib
+public import LeanPCS.Security.Rpm
 public import LeanPcs.Protocol.WithHash
 public import LeanPcs.Protocol.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
@@ -19,6 +19,8 @@ In order:
   and the random-permutation runs bounded by deterministic ones (`rpmRun_le_det`);
 * a cache of `LeanPcs.Common`'s two-oracle transfer read on lanes (`cmap`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Rpm
 

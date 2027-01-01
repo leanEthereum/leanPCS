@@ -19,6 +19,8 @@ The span of a basis of positions under an additive map is the span of the images
 carries the steps (`map_subZ`, `map_stepsOf`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

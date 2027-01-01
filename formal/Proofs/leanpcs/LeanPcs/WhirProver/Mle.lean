@@ -1,13 +1,13 @@
 /-
   LeanPcs.WhirProver.Mle
 
-  The array tables of `Spec/Prover/Mle.lean` are the verifier's lists: the equality table is
+  The array tables of `LeanPCS/Spec/Prover/Mle.lean` are the verifier's lists: the equality table is
   `eqKernel`, a fold is `foldPairs`; and the coefficient lists of the prover's round polynomials.
 -/
 
 module
 
-public import Spec.Prover.Mle
+public import LeanPCS.Spec.Prover.Mle
 import LeanPcs.Protocol.Whir.Complete.Tables
 public import LeanPcs.Protocol.EndToEnd.Claims
 import LeanPcs.Protocol.Verifier.EqKernel
@@ -23,6 +23,8 @@ import LeanPcs.Protocol.Verifier.EqKernel
   `polyEval_prodRound`, `getD_prodRound`: the product round's polynomial, at `x` the sum of the
   products of the two tables' lines between their entries `2u` and `2u + 1`.
 -/
+
+open LeanPCS
 
 
 open Spec.Prover

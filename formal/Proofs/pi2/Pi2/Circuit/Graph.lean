@@ -2,7 +2,7 @@ module
 
 public import Pi2.Circuit.Sponge
 public import Pi2.Circuit.Pack
-public import Spec.Pi2.Compile
+public import LeanPCS.Spec.Pi2.Compile
 public import Pi2.Circuit.XSem
 public import Pi2.Eval.Circuit.Graph
 
@@ -24,6 +24,8 @@ state bits the last instance's outputs. `nodes_ok` proves every live node holds 
 nodes.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit
@@ -42,7 +44,7 @@ section Stream
 
 variable (c : Layout.Circuit) (F : Flow) (tr : Trace) (w : Nat → K)
 
-/-- **Byte `i` of π1's stream as the witness holds it**: a hashed byte's eight free bits; a byte a read never hashed
+/-- **Byte `i` of the stream as the witness holds it**: a hashed byte's eight free bits; a byte a read never hashed
 owns, its limb's big-endian byte; zero else. -/
 def streamByte (owner : Array Nat) (i : Nat) : UInt8 :=
   if tr.hashed.getD i false then byteOf fun j ↦ toBool (F.val c w (tr.bitSelf.getD (8 * i + j) 0))
@@ -54,7 +56,7 @@ def streamByte (owner : Array Nat) (i : Nat) : UInt8 :=
       ((F.val c w ((limbsOf tr id).getD (2 - q / 8) 0)).lane >>> (8 * (7 - q % 8)).toUInt64).toUInt8
     | _ => 0
 
-/-- **π1's stream as the witness holds it.** -/
+/-- **The stream as the witness holds it.** -/
 def streamOf : Spec.Bytes := (List.range tr.hashed.size).map (streamByte c F tr w (freeOwner tr))
 
 end Stream

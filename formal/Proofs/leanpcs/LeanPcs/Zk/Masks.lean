@@ -9,6 +9,8 @@ The masks of the zero-knowledge layout (`uniformTable m`) are uniform on the tab
 of the tables keeps their law, as VCVio's.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security.Rpm
@@ -90,7 +92,7 @@ end Basic
 end Rpm
 end
 
-namespace Security.Rpm
+namespace LeanPCS.Security.Rpm
 
 @[expose] public section
 
@@ -112,7 +114,7 @@ def Coins.ZConstOn (c : Coins α) (S : Set α) (q : Rat) : Prop :=
   ∀ a, Pr c (· = a) = if a ∈ S then q else 0
 
 end
-end Security.Rpm
+end LeanPCS.Security.Rpm
 
 @[expose] public section
 namespace Rpm

@@ -12,6 +12,8 @@ public import LeanPcs.Protocol.Compile.Rom.Complete
 public import LeanPcs.Protocol.WithHash
 public import LeanPcs.Protocol.Rpm.Discipline
 
+open LeanPCS
+
 @[expose] public section
 
 /-!
@@ -24,7 +26,7 @@ state or into the answer of an earlier call, keeping the capacity. On lane state
 `DuplexVm`: every query `F x` keeps lanes `16..24` of the zero state or of an earlier answer
 (`AdmissibleVm`); lane `16` holds the padding's last byte, lanes `17..24` the capacity.
 
-The verifier's Fiat-Shamir sponge (`Spec/Verifier/Transcript.lean`) follows it: its seed is
+The verifier's Fiat-Shamir sponge (`LeanPCS/Spec/Verifier/Transcript.lean`) follows it: its seed is
 `F (seedInput iv publicInput)`, zero from lane `8` on, and each later call is
 `F (duplexInput sp)`, which overwrites lanes `0..15` and keeps lanes `16..24` of the sponge's
 state, itself the seed or a later answer (`admissibleVm_seedInput`, `admissibleVm_duplexInput`).
@@ -41,7 +43,7 @@ namespace LeanPcs.Protocol.Rpm
 open Spec.Field Spec.Keccak Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
   LeanPcs.Field
 open LeanPcs.Protocol.Compile.Rom
-open Spec.Prover (searchM)
+open LeanPCS.Spec.Prover (searchM)
 open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 

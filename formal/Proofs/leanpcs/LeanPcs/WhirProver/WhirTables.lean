@@ -6,7 +6,7 @@
 
 module
 
-public import Spec.Prover.Whir
+public import LeanPCS.Spec.Prover.Whir
 import LeanPcs.WhirProver.Ntt
 import LeanPcs.WhirProver.Mle
 import LeanPcs.ToMathlib.Array
@@ -16,13 +16,15 @@ import LeanPcs.Protocol.Verifier.EqKernel
 /-!
 # The opening's tables
 
-Each array computation of `Spec/Prover/Whir.lean` is the list computation of the
+Each array computation of `LeanPCS/Spec/Prover/Whir.lean` is the list computation of the
 specification (`LeanPcs.Protocol.Whir.Complete`): the tail round's coefficients (`prodRound_eq`),
 the incremental fold (`toList_foldPairsA`; a fold, the multilinear
 extension and the equality table are `LeanPcs.WhirProver.Mle`'s), the out-of-domain claim's table
 (`eqKernel_eq_tableOf`), gluing (`toList_glueTablesA`), the query table by tensor products
 (`toList_queryTableA`) and the stack table (`toList_stackTableA`).
 -/
+
+open LeanPCS
 
 
 open Spec.Prover

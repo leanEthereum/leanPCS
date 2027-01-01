@@ -15,6 +15,8 @@ else `1 + x_l`)` and `mleAt r a x = Σ_(k<2^r) eqW r x k · a_k`; and the verifi
 * `foldl_foldStep`: the top-down folds `witnessByValues` and the block fold run are `mleAt`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

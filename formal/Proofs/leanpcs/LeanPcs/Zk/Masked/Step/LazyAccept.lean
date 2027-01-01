@@ -32,6 +32,8 @@ programmed at both, holds one.
   (`refusalCauses`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -44,7 +46,7 @@ open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Veri
   LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open LeanPcs.Protocol.EndToEnd (laneBits)
-open Spec.Prover (Script stackWordFast grindTries)
+open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec

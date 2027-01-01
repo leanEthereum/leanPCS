@@ -16,6 +16,8 @@ opening run with them is an environment's computation (`toE_lazyOps_hash`, `toE_
 `toE_lazyOps_program`, `toE_lazyOps_note`, `toE_lazyOps_lift`: each is `toE` of the game's).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

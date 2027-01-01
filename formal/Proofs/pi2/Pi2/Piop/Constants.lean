@@ -13,6 +13,8 @@ denominator `d_p = Ẑ_s(t) + z_p` is `Ẑ_s(t + ω_base)` (`pairDen_eq`) and **
 `w_m(t) = S^m(t)`** (`pairIndicator`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

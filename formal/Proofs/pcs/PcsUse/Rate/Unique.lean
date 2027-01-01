@@ -20,6 +20,8 @@ cache; it cannot change either, for a structural reason that holds on every repl
   (`rateAnswersOf_take_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace PcsUse.Rate

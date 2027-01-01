@@ -3,7 +3,7 @@ module
 
 public import Mldsa.Wire.Check
 public import Mldsa.Link.Sat
-public import Spec.Mldsa.Circuit.Signature
+public import LeanPCS.Spec.Mldsa.Circuit.Signature
 public import Membership.F0.Chi.Words
 import Mathlib.Tactic.LinearCombination
 import Mldsa.Link.Konst
@@ -26,6 +26,8 @@ every copy of `σ`, the pins), the valuation `valOf cells` (`Spec.Mldsa.Circuit.
   `m`, the packed words are `Spec.wordsOf 5 m`, the statement's words (`Spec.Membership.Statement.words`);
 * **`deployed_sound`**: for the circuit for OpenSSL's key, given the evaluated `deployedWireCheck () = true`.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

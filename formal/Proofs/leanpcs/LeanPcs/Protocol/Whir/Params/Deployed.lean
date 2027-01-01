@@ -28,6 +28,8 @@ its list bound `Cert.list`.
   variables; `code_facts`: a checked level's code reads its certificate.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir.Params
 
 @[expose] public section

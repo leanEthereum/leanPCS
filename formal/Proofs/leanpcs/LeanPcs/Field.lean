@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.Field
+public import LeanPCS.Spec.Field
 public import LeanPcs.Common.FieldLaws
 public import LeanPcs.GetElemDecide
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
@@ -55,6 +55,8 @@ literal words (`decide +kernel`).
 Clean's `FiniteField K` is `instFiniteFieldK` in `LeanPcs.CleanField`, a separate
 module, keeping the field carrier independent of that interface for the Semantics layer.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -170,7 +172,7 @@ theorem two_pow_add_eq_xor {i v : ℕ} (hv : v < 2 ^ i) : 2 ^ i + v = 2 ^ i ^^^ 
 
 end LeanPcs.Field
 
-namespace Spec.Field
+namespace LeanPCS.Spec.Field
 
 open LeanPcs.Field LeanPcs.Common
 
@@ -264,7 +266,7 @@ theorem K.ofBits_eq_sum {i v : ℕ} (hv : v < 2 ^ i) :
       rw [ih hlt, hb]
       simp
 
-end Spec.Field
+end LeanPCS.Spec.Field
 
 namespace LeanPcs.Field
 

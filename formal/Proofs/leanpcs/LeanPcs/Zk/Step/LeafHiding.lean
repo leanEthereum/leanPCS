@@ -14,9 +14,11 @@ What the comparison of a distinguisher with one whose point hides the data
 * `iopPart_concat_announce`: an `announce` adds no move of the script to a history.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
-namespace Security.Rpm.Free
+namespace LeanPCS.Security.Rpm.Free
 
 open OracleComp
 
@@ -33,14 +35,14 @@ theorem prEvent_runTrace_query (env : (q : Q) → StateT σ ProbComp (A q)) (q :
   rw [runTrace_query]
   simp only [map_bind, Functor.map_map, Trace.transcript_cons]
 
-end Security.Rpm.Free
+end LeanPCS.Security.Rpm.Free
 
 namespace LeanPcs.Zk
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open LeanPCS.Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## The two environments -/

@@ -2,8 +2,8 @@
 -- the chain's byte lemmas, for every PIOP's transcript.
 module
 
-public import Spec.Chain
-public import Spec.LeanPcs.Verifier
+public import LeanPCS.Spec.Chain
+public import LeanPCS.Spec.LeanPcs.Verifier
 import Base.Evm.Words
 import LeanPcs.Protocol.Rpm.Lanes
 
@@ -14,6 +14,8 @@ import LeanPcs.Protocol.Rpm.Lanes
 (`wordBe_beWord`), a scalar's 24 bytes (`scalarBytes_scalarOfBytes`, so `scalarOfBytes` is injective on 24 bytes,
 `scalarOfBytes_inj`), and leanPCS's element bytes the chain's (`elementBytes_eq_scalarBytes`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

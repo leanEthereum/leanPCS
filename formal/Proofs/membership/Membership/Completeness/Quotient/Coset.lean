@@ -2,7 +2,7 @@
 module
 
 public import Membership.Completeness.Quotient.Novel
-public import Spec.Membership.Prover
+public import LeanPCS.Spec.Membership.Prover
 public import Base.Ntt.Novel
 import Base.Facts
 
@@ -18,6 +18,8 @@ import Base.Facts
 * `top_eq_sum`: the top coefficient of `2^m` coefficients is the sum of their polynomial over `span(β₀ … β_{m−1})`;
   `sum_T'_eq_cube`: `T'`'s points are the cube's.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

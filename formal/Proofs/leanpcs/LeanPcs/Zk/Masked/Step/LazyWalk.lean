@@ -19,6 +19,8 @@ at a result that the challenges of the history determine as the program says (`T
 * `lazyWalk`: the walk, by induction on the program.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -35,7 +37,7 @@ open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
 open LeanPcs.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanPcs.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck
   moves_sampleQueriesAux)
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 open LeanPcs.Protocol (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec

@@ -15,6 +15,8 @@ reads that is not of the layout.
 * `choice_query`: one call of the choice, then the rest of it.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

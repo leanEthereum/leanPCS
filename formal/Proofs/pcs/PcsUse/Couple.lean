@@ -21,13 +21,15 @@ queries with a
   is the computation run by one handler on the three states.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
 
 open OracleComp OracleSpec
 
-namespace Security.Rpm.Free
+namespace LeanPCS.Security.Rpm.Free
 
 variable {Q : Type} {A : Q → Type} {α β : Type}
 
@@ -59,11 +61,11 @@ theorem allLeaves_map {P : β → Prop} {f : α → β} {c : Free Q A α} (h : c
   rw [map_eq_bind_pure_comp]
   exact allLeaves_bind h fun _ ha ↦ ha
 
-end Security.Rpm.Free
+end LeanPCS.Security.Rpm.Free
 
 namespace PcsUse
 
-open Security.Rpm.Free (AllLeaves AllQueries)
+open LeanPCS.Security.Rpm.Free (AllLeaves AllQueries)
 
 /-! ## Probabilities along every path -/
 

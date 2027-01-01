@@ -19,6 +19,8 @@ gives a frame that the frame check at `g` accepts (`accId`), unless the frame's 
 * the statement the contract returns is the frame's.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Completeness

@@ -13,6 +13,8 @@ public import Base.Ntt.Novel
 (`limbwise_coefficients`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

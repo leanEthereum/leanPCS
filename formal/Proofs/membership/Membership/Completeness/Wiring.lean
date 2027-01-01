@@ -1,6 +1,6 @@
 module
 
-public import Spec.Membership.Index
+public import LeanPCS.Spec.Membership.Index
 
 /-!
 # Completeness: the evaluated check `wiringCheck`
@@ -9,6 +9,8 @@ public import Spec.Membership.Index
 `b` correction's denominator `d₀ + d₁ α + d₂ α²` (`Spec.Membership.Index.bDenominator`) is not the zero polynomial.
 Alone in its module, so that `lake exe eip-check-wiring` evaluates this definition and compiles no proof module.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

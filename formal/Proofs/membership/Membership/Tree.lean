@@ -4,7 +4,7 @@ module
 public import PcsUse.FrameRpm
 public import PcsUse.Rate
 public import PcsUse.TranscriptChain
-public import Spec.Membership.Relation
+public import LeanPCS.Spec.Membership.Relation
 
 /-!
 # The membership statement's hashes bind, in the random-permutation model
@@ -36,6 +36,8 @@ These theorems are over `π` and are not part of `EipFormal.theorems_hold`; the 
 Keccak-f[1600] are SHAKE256's collision resistance, which no theorem bounds.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -43,7 +45,7 @@ open Security
 namespace Membership.Tree
 
 open PcsUse LeanPcs LeanPcs.Protocol Spec.Membership
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## The statement over a permutation -/
 

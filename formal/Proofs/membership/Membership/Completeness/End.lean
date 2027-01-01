@@ -30,6 +30,8 @@ probability zero):
 (`SatHonest` is proved, `Cells.lean`). **`completeness_holds`**: given the evaluated `wiringCheck` alone.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -40,7 +42,7 @@ open PcsUse.Honest
 
 open OracleComp OracleSpec
 open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
-open Security.Membership (proofCalls)
+open LeanPCS.Security.Membership (proofCalls)
 
 /-! ## The parts at a function -/
 

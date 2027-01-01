@@ -19,6 +19,8 @@ opened have the statement the PIOP contract returned.
   opens at most `MAX_PCS_CLAIMS_PER_STATEMENT = 64` claims).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -29,7 +31,7 @@ open scoped ENNReal
 namespace PcsUse
 
 open LeanPcs Spec.Field Spec
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## `pcs_statement` at Keccak-f[1600] -/
 

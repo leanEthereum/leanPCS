@@ -34,6 +34,8 @@ verifier (`Spec.Verifier.verifyWhir`, transcribing `verify_whir`):
   `⌊192/depth⌋` chunks of `depth` bits are independent and uniform (`card_chunks`).
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir.Sound
 
 open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover

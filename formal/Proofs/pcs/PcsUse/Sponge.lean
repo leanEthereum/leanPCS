@@ -27,6 +27,8 @@ answer of `π` or `π⁻¹` repeats a capacity: the initial state's, an earlier 
   through `fresh_le`: `shakeCollision_le`, `Q · Q / 2^320 + Q² / 2^508`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -42,7 +44,7 @@ namespace PcsUse
 open LeanPcs Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## Capacity freshness -/
 

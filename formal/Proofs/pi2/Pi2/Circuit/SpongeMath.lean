@@ -3,8 +3,8 @@ module
 public import Pi2.Circuit.Rounds
 public import LeanPcs.Protocol.Rpm.Lanes
 public import LeanPcs.RpmCalls
-public import Spec.Bytes
-public import Spec.Pi2.Compile.Keccak
+public import LeanPCS.Spec.Bytes
+public import LeanPCS.Spec.Pi2.Compile.Keccak
 public import Base.Keccak.Sponge
 public import Pi2.Eval.Circuit.SpongeMath
 
@@ -19,6 +19,8 @@ with `t … 0x80` as `crates/leanvm/rec/src/circuit/keccak.rs`'s `bit_of` writes
 `bitOf_blockOf`). A byte string's bit `i` is bit `i mod 8` of byte `i / 8` (`bitOf`), as the circuit's messages hold
 them.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

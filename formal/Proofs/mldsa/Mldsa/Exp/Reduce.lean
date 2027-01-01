@@ -20,6 +20,8 @@ import Mathlib.Tactic.Ring
 - `congruent_sound`: `assert_congruent(lhs, x)` (`circuit.rs`) gives `lhs + q·M = x + q·k`, `0 ≤ k < 2^kbits`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Exp

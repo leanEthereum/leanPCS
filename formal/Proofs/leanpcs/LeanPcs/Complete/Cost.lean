@@ -26,6 +26,8 @@ Worst-case counts of the permutation calls, over the two calls of the random-ora
   (`hashBlocks` counts one for each).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Complete
@@ -33,7 +35,7 @@ namespace LeanPcs.Complete
 open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol Spec.Verifier
   LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 open OracleComp OracleSpec
 
 /-! ## The verifier's program -/

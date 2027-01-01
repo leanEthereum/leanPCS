@@ -12,6 +12,8 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 verifier's soundness and the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) read them.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace KeccakVmProofs.UniStatement

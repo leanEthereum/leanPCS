@@ -1,7 +1,7 @@
 module
 
 public import Base.Evm.Ops
-public import Spec.Membership.Contract
+public import LeanPCS.Spec.Membership.Contract
 
 /-!
 # The deployed graph
@@ -10,6 +10,8 @@ The deployed graph's nodes (`nodesL`) each read only nodes before them, and its 
 (`replayable`, decided by evaluation): so `Base.Evm`'s node-by-node semantics applies to it (`Base.Evm.W`,
 `Base.Evm.V`, `Base.Evm.vals_getD`, …), and its replay looks nodes up in `nodeIndex`.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

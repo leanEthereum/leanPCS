@@ -4,7 +4,7 @@ module
 public import LeanPcs.Field
 public import LeanPcs.Field
 public import LeanPcs.Common.FieldLaws
-public import Security.Rpm
+public import LeanPCS.Security.Rpm
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Control.Lawful
@@ -15,6 +15,8 @@ public import Mathlib.Control.Lawful
 Lemmas on lists, arrays, folds, monads, probabilities and the fields `K`, `E` that several packages' proofs use, each
 stated once here (none mentions a definition of the proofs' packages); the fields' own facts are in `LeanPcs.Field`.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

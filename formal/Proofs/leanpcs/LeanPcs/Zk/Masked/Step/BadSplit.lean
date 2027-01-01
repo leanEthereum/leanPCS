@@ -22,6 +22,8 @@ complete.
   complete a history complete its prefixes (`Within.of_prefix`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

@@ -3,7 +3,7 @@ module
 public import LeanPcs.Protocol.Compile.Rom.RunC
 public import LeanPcs.Protocol.OpenWithHashC
 public import LeanPcs.Common.MonadMorphism
-public import Spec.LeanPcs.Verifier
+public import LeanPCS.Spec.LeanPcs.Verifier
 
 /-!
 # leanPCS's hashes and the compiled run, through a monad morphism
@@ -13,6 +13,8 @@ SHAKE256-320 over a permutation (`shake256_320With_natural`) and with the compil
 program (`runWithHashC_natural`): each over the hash `H` and the permutation `F`, mapped by `φ`, is
 the same over `φ ∘ H` and `φ ∘ F`.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

@@ -8,7 +8,7 @@ module
 
 public import LeanPcs.Protocol.EndToEnd.Complete.Sumcheck
 import LeanPcs.Protocol.Whir.Complete.Tables
-import LeanPcs.ToMathlib.Finset
+import LeanVM.ToMathlib.Finset
 public import LeanPcs.Protocol.EndToEnd.Claims
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Algebra.BigOperators.Intervals
@@ -18,6 +18,8 @@ import Mathlib.Algebra.BigOperators.Intervals
 
 `eqEval_eq_prod_range`: `eq_eval` of two points of `h` coordinates as a product over the coordinates.
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.EndToEnd.Complete
 

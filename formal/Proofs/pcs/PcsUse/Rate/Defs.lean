@@ -3,7 +3,7 @@
 -- (`simEvals`, `answersOf`), with the whole rate of a path's end in place of its 320-bit digest.
 module
 
-public import Spec.Chain
+public import LeanPCS.Spec.Chain
 public import PcsUse.Fs
 
 /-!
@@ -21,6 +21,8 @@ block of its path's end: the digest part and the rest (`RateAns`).
   digest part (`Spec.Chain.stateBytes`); `chalAtRate a k`: the challenge `k` of a draw (`Spec.Chain.challengeAt`)
   read off it.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

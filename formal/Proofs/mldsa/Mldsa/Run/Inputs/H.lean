@@ -16,6 +16,8 @@ weights `1`) plus `7` free bits asserted equal to `ω = 75` as exponents, so mod
   `Mldsa.Fips.verifyMu_of_circuit`), by `Mldsa.Bits.h_section`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Run

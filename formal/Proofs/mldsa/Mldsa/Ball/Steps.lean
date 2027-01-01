@@ -15,6 +15,8 @@ most significant bit first, through `getD_flatMap_pair`); `old = Σ_{k<i} onehot
 (`applyPicks_eq`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Ball

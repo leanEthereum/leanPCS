@@ -22,6 +22,8 @@ The verifier of an opening (`pcsV`), every query answered by a log `ℓ`
 permutation call (`pcsV_cost`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open OracleComp OracleSpec

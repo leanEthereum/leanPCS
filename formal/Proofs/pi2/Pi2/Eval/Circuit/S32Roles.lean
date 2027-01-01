@@ -1,14 +1,16 @@
 module
 
 public import Pi2.Eval.Circuit.S32
-public import Spec.Pi2.Compile.Builder
+public import LeanPCS.Spec.Pi2.Compile.Builder
 
 /-!
 # `Pi2.Circuit.S32Roles`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.S32Roles` that `pi2-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.S32Roles` that `middle-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.S32Roles`), so that the runner compiles no proof module.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

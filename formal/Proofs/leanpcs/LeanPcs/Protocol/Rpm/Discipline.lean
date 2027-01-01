@@ -9,6 +9,8 @@ module
 
 public import LeanPcs.Protocol.WithHash
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

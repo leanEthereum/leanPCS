@@ -17,6 +17,8 @@ Merkle-lazy commitment (`commit_chal_le`, the challenge a chain answer, `shakeCo
 opening.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

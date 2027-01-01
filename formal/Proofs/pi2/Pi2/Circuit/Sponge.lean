@@ -19,6 +19,8 @@ last that of `Spec.keccakStateWith`, `Spec.LeanPcs.shakeStateWith` or `Spec.Chai
 is read through its input and output positions (`InstIO`), D8t's and S32's alike (`runInsts`, `runInsts_sound`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit
@@ -34,7 +36,7 @@ def InstIO.Sound (c : Layout.Circuit) (w : Nat → K) (I : InstIO) : Prop :=
     ∀ l < 25, l / 5 < I.planes → ∀ z < 64, push c w (I.outPos l z) = wordsOf (keccakF1600 s) l z
 
 /-- **Every instance of the deployed run is sound**, given the circuit check. -/
-theorem runInsts_sound {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} {w : Nat → K}
+theorem runInsts_sound {rows : Rows} {graph : Spec.Record.Graph} {iv : Spec.Bytes} {w : Nat → K}
     (h : circuitCheck rows graph iv = true) (hw : Satisfied (compileLayout rows graph iv) w) :
     ∀ I ∈ runInsts rows (deployedRun rows graph iv).2, I.Sound (compileLayout rows graph iv) w := by
   intro I hI s hs l hl hp z hz

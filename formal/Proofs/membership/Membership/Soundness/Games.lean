@@ -20,6 +20,8 @@ in the **capped experiment** (`experimentC`, `Pr_capped`), which verifies the op
 accepted: at most 64 claims, each well-formed, so its calls are bounded (`Chals.lean`, `experimentC_cost`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -31,7 +33,7 @@ namespace Membership.Soundness
 open PcsUse.Chain
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open PcsUse (Always)
 
 /-! ## Calls -/

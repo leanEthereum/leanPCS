@@ -19,6 +19,8 @@ With the Frobenius `φ` of `E` over `K` (`LeanPcs.ZkAlg.frob`):
   (`docs/membership.md` §6.6, Lemma A).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Mldsa.Circuit.Gb
+public import LeanPCS.Spec.Mldsa.Circuit.Gb
 public import Mldsa.Bits.Gadgets
 
 /-!
@@ -26,6 +26,8 @@ satisfies the original (`GSat.of_ext`): what a gadget's rows force stays forced.
 This is the target of the wiring's side of the proof (cells satisfying v5p's relation on the finished circuit give a
 valuation satisfying every row and asserted equality of the builder's last state).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

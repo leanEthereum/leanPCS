@@ -33,6 +33,8 @@ What the comparison of the Merkle-lazy run on the honest table with the ideal op
 * **The error terms of the steps** (`invErr`, `plantErr`, `announceErr`, `hitErr`, `openErr`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
@@ -41,7 +43,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound grindTries)
+open LeanPCS.Spec.Prover (prodRound grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
 

@@ -20,6 +20,8 @@ Merkle-lazy run stops: the two agree when the script follows the program until t
 returns or fails (`WeakFollows`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -32,7 +34,7 @@ open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural findNon
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 open LeanPcs.Protocol (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational

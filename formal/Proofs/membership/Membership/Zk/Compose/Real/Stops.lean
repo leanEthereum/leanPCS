@@ -14,6 +14,8 @@ leanPCS bounds the refusals of the Merkle-lazy world on the honest table for an 
 at `W`'s layout and at `T`'s.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

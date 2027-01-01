@@ -23,6 +23,8 @@ A distinguisher of the statement is an environment (`envOf`, `envOf_callsAtMost`
 `H1` is the environment's (`romWorld_eq_romWorldE`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

@@ -13,6 +13,8 @@ The real game and the Merkle-lazy game are coupled (`Coupled.game`); the log doe
 the Merkle-lazy world computes (`relTriple_runS_runL`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

@@ -25,6 +25,8 @@ at each opened leaf charged two calls (`lazyCommitE_cost'`, `lazyProveE_cost'`).
 `openCalls`, …, for any shape) serve the masked prover's transfer (`Real/Cost.lean`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -37,7 +39,7 @@ open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (History LazyCommitted LazyDriver Pick chain cost_bind_of_support)
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure)
-open Spec.Prover (Script grindTries)
+open LeanPCS.Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)

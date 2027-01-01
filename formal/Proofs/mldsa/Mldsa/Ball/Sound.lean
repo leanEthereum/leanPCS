@@ -18,6 +18,8 @@ twice, `Mldsa.Ball.Select`), and `pack` is injective on 8 bits (`K.ofBits_injOn`
 spells the `t`-th accepted byte.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Ball

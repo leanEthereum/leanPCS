@@ -1,0 +1,102 @@
+module
+
+public import VerifierCircuit.Proof.FinishMerklePorts
+public import VerifierCircuit.Proof.FinishUPortsSizes
+public import LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+
+/-! # Ports of the Merkle pool
+
+Each operation of the pool and of one opening keeps the relation of each builder invariant, and so the public ports
+and the growth of the recording (`growthInvariant`). The hash of a unit and of a leaf needs `PermutationInvariant`,
+and the shuffles of `Pool.close` and of an opening need `ShuffleInvariant`.
+-/
+
+open LeanPCS
+
+@[expose] public section
+
+namespace VerifierCircuit.Proof
+
+open Spec.Field Spec.Keccak Spec.VerifierCircuit
+open LeanPCS.Spec.VerifierCircuit.Universal.Merkle
+
+-- The lemmas hold for each instance of their classes, not only for the global instance.
+set_option linter.concreteInstances false
+variable [inv : BuilderInvariant]
+
+theorem Hint.of_ports (record : Val × Val) : PortsKept (Hint.of record) := by
+  unfold Hint.of; repeat port_step
+
+theorem Claim.record_ports (c : Claim) : PortsKept c.record := by unfold Claim.record; repeat port_step
+
+theorem Pool.give_ports (p : Pool) (c : Claim) : PortsKept (p.give c) :=
+  PortActions.bind (Claim.record_ports c) fun _ => PortActions.pure _
+
+theorem Pool.take_ports (p : Pool) (c : Claim) : PortsKept (p.take c) :=
+  PortActions.bind (Claim.record_ports c) fun _ => PortActions.pure _
+
+theorem Pool.unit_ports [PermutationInvariant inv] (p : Pool) (node : Node) : PortsKept (p.unit node) := by
+  unfold Pool.unit
+  repeat first
+    | with_reducible apply merkleHash_ports | with_reducible apply Pool.give_ports
+    | with_reducible apply Pool.take_ports | port_step
+
+theorem Pool.free_ports (p : Pool) (hint : Hint) : PortsKept (p.free hint) := by
+  unfold Pool.free; repeat first | with_reducible apply Pool.give_ports | port_step
+
+theorem Pool.sink_ports (p : Pool) (hint : Hint) : PortsKept (p.sink hint) := by
+  unfold Pool.sink; repeat first | with_reducible apply Pool.take_ports | port_step
+
+theorem Pool.close_ports [PermutationInvariant inv] [ShuffleInvariant inv] (p : Pool) (sizes : Sizes) :
+    PortsKept (p.close sizes) := by
+  unfold Pool.close
+  repeat first
+    | with_reducible apply Pool.unit_ports | with_reducible apply Pool.free_ports
+    | with_reducible apply Pool.sink_ports | with_reducible apply shuffle_ports
+    | with_reducible apply Hint.of_ports | port_step
+
+theorem leaf_ports (path : Spec.Verifier.Compile.Opening) (rowWords : OneHot) (leafWords : Nat) :
+    PortsKept (leaf path rowWords leafWords) := by
+  unfold leaf
+  repeat first | with_reducible apply OneHot.mask_ports | with_reducible apply assertEqIf_ports | port_step
+
+theorem opening_ports [PermutationInvariant inv] [ShuffleInvariant inv] (pool : Pool) (tree : Tree)
+    (queries : List Val) (entries : List Entry) (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val)
+    (hf : ∀ ws, PortsKept (fold ws)) : PortsKept (opening pool tree queries entries rowWords leafWords fold) := by
+  unfold opening
+  repeat first
+    | with_reducible apply hf | with_reducible apply leaf_ports | with_reducible apply OneHot.select_ports
+    | with_reducible apply merkleHash_ports | with_reducible apply assertEqIf_ports | with_reducible apply mux_ports
+    | with_reducible apply Pool.give_ports | with_reducible apply Pool.take_ports | with_reducible apply shuffle_ports
+    | port_step
+
+theorem readPaths_ports (sorted : List Nat) (height row leaf : Nat) :
+    PortsKept (Universal.Merkle.readPaths sorted height row leaf) := by
+  unfold Universal.Merkle.readPaths; repeat first | with_reducible apply paths_ports | port_step
+
+section
+variable [act : PortActions Walk] (liftB : ∀ {α : Type} {f : Build α}, PortsKept f → PortsKept (liftM f : Walk α))
+  (readPaths : ∀ sorted height row leaf, PortsKept (Universal.Merkle.readPaths sorted height row leaf))
+include liftB readPaths
+
+/-- The entries keep each walk action that keeps the lifted builder steps and the path reads. -/
+theorem entries_effect (pool : Pool) (tree : Tree) (queries : List Val) (rowWords leafWords : Nat) :
+    PortsKept (entries pool tree queries rowWords leafWords) := by
+  unfold entries
+  repeat first
+    | with_reducible apply readPaths | exact liftB (keepPorts_option _) | exact liftB (keepPorts_valValue _)
+    | exact PortActions.pure _ | port_step
+
+theorem open_effect [PermutationInvariant inv] [ShuffleInvariant inv] (pool : Pool) (tree : Tree)
+    (queries : List Val) (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val)
+    (hf : ∀ ws, PortsKept (fold ws)) : PortsKept («open» pool tree queries rowWords leafWords fold) :=
+  PortActions.bind (entries_effect liftB readPaths ..) fun _ => liftB (opening_ports _ _ _ _ _ _ _ hf)
+
+end
+
+theorem open_ports [PermutationInvariant inv] [ShuffleInvariant inv] (pool : Pool) (tree : Tree)
+    (queries : List Val) (rowWords : OneHot) (leafWords : Nat) (fold : List Word → Build Val)
+    (hf : ∀ ws, PortsKept (fold ws)) : PortsKept («open» pool tree queries rowWords leafWords fold) :=
+  open_effect keepPorts_lift readPaths_ports pool tree queries rowWords leafWords fold hf
+
+end VerifierCircuit.Proof

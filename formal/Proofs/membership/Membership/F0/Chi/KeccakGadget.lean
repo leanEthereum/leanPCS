@@ -5,6 +5,8 @@ public import Membership.F0.Chi.Semantics
 public import Membership.F0.Circ.Shake320Spec
 import Base.Facts
 
+open LeanPCS
+
 @[expose] public section
 
 /-!
@@ -25,7 +27,7 @@ namespace Membership.F0.ChiCircuit
 
 open Base.Keccak
 
-open _root_.Spec.Field Spec.Keccak Builder LeanPcs.Field
+open _root_.LeanPCS.Spec.Field Spec.Keccak Builder LeanPcs.Field
 
 /-! ## States and loops -/
 

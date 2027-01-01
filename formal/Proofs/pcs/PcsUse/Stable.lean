@@ -22,6 +22,8 @@ known root (`climb_known`): the openings, and so the word, are the same (`wordUn
 `wordUnder_take_eq_of_known`). A root no answer gives has the word under no answer (`wordUnder_of_unknown`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

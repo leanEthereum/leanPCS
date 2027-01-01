@@ -19,6 +19,8 @@ lemmas apply; the Rust's value-free assertions (`check`'s `2^62` bounds, `scale`
 - `spec_intWires` (binary factors), `spec_scaleReduce` (`t ≡ ζ·v`), `spec_subLazy` (`holds_subLazy`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Link

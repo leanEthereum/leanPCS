@@ -1,6 +1,6 @@
 module
 
-public import Spec.Pi2.VerifierSpec
+public import LeanPCS.Spec.Pi2.VerifierSpec
 public import LeanPcs.Common.FieldLaws
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Tactic.Ring
@@ -13,6 +13,8 @@ by their formula relative to their role, role `0` (`groupsOf`). Every pair is in
 (`sum_groupsOf`: a sum over the groups' pairs is the sum over the pairs) and its group's key is its own
 (`groupsOf_key`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

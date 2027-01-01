@@ -15,6 +15,8 @@ import LeanPcs.Protocol.KeccakHash
   level `0` that the opening's program returns are its challenges `1` to `6`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -29,7 +31,7 @@ open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open LeanPcs.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanPcs.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck
   moves_sampleQueriesAux)
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec

@@ -13,6 +13,9 @@ public import Base.Keccak.Bits
 public import Base.Keccak.Sponge
 public import Base.Keccak.Bytes
 public import LeanPcs.Common.Weight
+public import Base.Flock.Flock
+public import Base.Heap.Bus
+public import Base.Ntt.BetaAgree
 
 /-!
 # Base

@@ -3,6 +3,8 @@ module
 
 public import Membership.F0.Chi.Closed
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

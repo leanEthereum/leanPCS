@@ -16,6 +16,8 @@ of order `N = 2^64 − 1` (`LeanPcs.Generator.orderOf_g`, a kernel-checked certi
 - injectivity: `gz_eq_gz_iff` (`g^u = g^v ↔ u ≡ v mod N`) and `eq_of_gz_eq` (`|u − v| < N` gives `u = v`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Exp

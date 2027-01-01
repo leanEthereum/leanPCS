@@ -10,7 +10,7 @@ public import LeanPcs.Zk.Masked.Step.LazyOracle
 public import LeanPcs.OpenPruned
 public import LeanPcs.Complete.Coupling
 public import LeanPcs.Complete.Moves
-public import LeanPcs.ToMathlib.List
+public import LeanVM.ToMathlib.List
 public import LeanPcs.Protocol.KeccakHash
 public import LeanPcs.Zk.Step.LazyWalk
 public import LeanPcs.Zk.Masked.Calls
@@ -38,6 +38,8 @@ both give none.
 * `zkProveH_eq_stop`: the honest prover's proof with the opening stopped is its proof.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
@@ -46,7 +48,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

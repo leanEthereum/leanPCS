@@ -2,7 +2,7 @@
 module
 
 public import Mldsa.Bits.Gadgets
-public import Spec.Membership.Circuit
+public import LeanPCS.Spec.Membership.Circuit
 public import LeanPcs.Common.FieldLaws
 
 /-!
@@ -13,6 +13,8 @@ its bytes with `pack`, Horner's rows `(3, b, acc)` from the top bit (`gPackFrom`
 `Spec.Membership.three`; the Rust's first row `(3, b, 0)` is `b`). `pack` of eight bits is the `K` word of the byte
 they spell, `K.ofBits (bitsFrom f k 8)` (`gPackFrom_bitF`): `Σ b_i x^i` over `i < 8` has no carries.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

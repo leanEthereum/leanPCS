@@ -2,8 +2,9 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 #
 # The proofs' conventions, checked on the sources alone (no build; bash, grep, awk): run `formal/tools/lint.sh`.
-# It checks every Lean file of `Spec/`, `Security/` and `Proofs/`, and fails on
-#   * `sorry`, `admit`, `native_decide`, `Lean.ofReduceBool`, `debug.skipKernelTC`, an `axiom` declaration;
+# It checks every Lean file of `LeanPCS/Spec/`, `LeanPCS/Security/` and `Proofs/`, and fails on
+#   * `sorry`, `admit`, `native_decide`, `+native`, `bv_decide`, `unsafe`, `implemented_by`, `extern`,
+#     `Lean.ofReduceBool`, `debug.skipKernelTC`, an `axiom` declaration;
 #   * an option the allow-list `tools/lint-allow.txt` does not grant (lines `FILE<TAB>WHAT<TAB>REASON`, `FILE` a path
 #     from `formal/`, `DIR/` for the files under a directory, or `*` for every file): `maxHeartbeats`
 #     (`set_option maxHeartbeats`, `synthInstance.maxHeartbeats`) or `maxRecDepth`, scoped or not (`WHAT` the option);
@@ -24,7 +25,8 @@
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
-files=$(find Spec Security Proofs -name '*.lean' -not -path '*/.lake/*' | sed 's|^\./||' | sort)
+files=$(find LeanPCS Proofs -name '*.lean' -not -path '*/.lake/*' |
+  sed 's|^\./||' | sort)
 
 # Each file without its comments and string literals (nested block comments, line comments), as `path:line:text`.
 strip() {
@@ -71,7 +73,8 @@ check() {  # check NAME REGEX [EXCEPT: a regex of the `FILE:LINE:` prefixes left
   fi
 }
 
-check "sorry, admit, native_decide or the kernel bypassed" '(.*[^A-Za-z0-9_.?])?(sorry|admit|native_decide)([^A-Za-z0-9_?]|$)|.*(ofReduceBool|skipKernelTC)'
+check "sorry, admit, native code or the kernel bypassed" \
+  '(.*[^A-Za-z0-9_.?])?(sorry|admit|native_decide|bv_decide|unsafe|implemented_by|extern)([^A-Za-z0-9_?]|$)|.*(ofReduceBool|skipKernelTC|\+native)'
 check "an axiom declared" ' *(@\[[^]]*\] *)?(private |protected |noncomputable |unsafe )*axiom '
 # The allow-list: `FILE<TAB>WHAT` pairs (`*` for every file).
 allow=$(grep -v '^#' tools/lint-allow.txt | grep -v '^ *$' | awk -F'\t' 'NF < 3 || $3 == "" { print "lint-allow.txt: no reason: " $0 > "/dev/stderr" } { print $1 "\t" $2 }')
@@ -133,7 +136,7 @@ check "#print axioms outside an Axioms.lean (one audit a package: #audit_axioms)
 # Each proof package's axiom audit: present, a root of its library, importing every module of the package.
 for lake in Proofs/*/lakefile.toml; do
   dir=${lake%/lakefile.toml}
-  case "$dir" in Proofs/fast) continue ;; esac  # `Fast` is audited with `Spec` and `Security` (`EipFormal.Axioms`)
+  case "$dir" in Proofs/fast) continue ;; esac  # `LeanPCS.Fast` is audited with `LeanPCS.Spec` and `LeanPCS.Security` (`EipFormal.Axioms`)
   root=$(awk -F'"' '/^\[\[lean_lib\]\]/ { getline; print $2; exit }' "$lake")
   audit="$dir/$root/Axioms.lean"
   if ! grep -qE "^#audit_axioms $root( |$)" "$audit" 2>/dev/null; then

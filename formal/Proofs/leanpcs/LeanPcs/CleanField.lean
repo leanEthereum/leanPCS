@@ -7,8 +7,10 @@
 module
 
 public import Clean.Utils.FiniteField
-public import Spec.Field
+public import LeanPCS.Spec.Field
 public import LeanPcs.Common.FieldLaws
+
+open LeanPCS
 
 @[expose] public section
 

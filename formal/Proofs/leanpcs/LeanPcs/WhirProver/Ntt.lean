@@ -7,10 +7,10 @@
 
 module
 
-public import Spec.Prover.Ntt
+public import LeanPCS.Spec.Prover.Ntt
 public import LeanPcs.Protocol.Whir.Complete.Encoding
 import LeanPcs.Field
-import LeanPcs.ToMathlib.Finset
+import LeanVM.ToMathlib.Finset
 import LeanPcs.ToMathlib.Array
 
 /-!
@@ -29,6 +29,8 @@ import LeanPcs.ToMathlib.Array
   stack array `q.values.toArray`; `levelWordFast_eq`: the executable level word is
   `levelWord κ k R g` at every position.
 -/
+
+open LeanPCS
 
 
 open Spec.Prover

@@ -18,6 +18,8 @@ nonzero: multiplying by `ν(τ_i)`, `Σ_k g_k(i) ℓ_k(τ_i) = 0` with `ℓ_k = 
 every `ℓ_k` is zero, so every `θ_k` (`factor`'s last part), so the form.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

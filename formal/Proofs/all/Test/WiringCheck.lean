@@ -14,6 +14,8 @@ deployed index (`deployedIndex`, the membership circuit at `2^22` rows), the `b`
 the denominator's coefficients and exits `0` exactly when `wiringCheck = true`.
 -/
 
+open LeanPCS
+
 open Spec Spec.Membership Spec.Field
 
 /-- `wiringCheck`'s body on the denominator. -/

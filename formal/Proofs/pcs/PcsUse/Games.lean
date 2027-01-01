@@ -15,6 +15,8 @@ a sequence costs the sum (`LeanPcs.Complete.free_bind`), a record its computatio
 honest commitment at most `2^40` (`honestCommitment_cost`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -22,7 +24,7 @@ open Security
 namespace PcsUse
 
 open LeanPcs Spec.Field Spec.LeanIsa
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## Calls -/
 

@@ -2,11 +2,10 @@ module
 
 public import Pi2.Complete.Algebra.Stream
 public import Pi2.Circuit.Words
-import Pi1.Complete.Sync
+import Pi2.Bytes
 import Base.Facts
 public import Pi2.Complete.Iface
 public import Pi2.Sound.Chals
-import Pi1.Bytes
 import LeanPcs.OpenPruned
 
 /-!
@@ -16,6 +15,8 @@ import LeanPcs.OpenPruned
 the honest stream (`streamOf`'s: the reads, `W`'s and `Q`'s commitments, the fold values and `σ(t)`), the segments are
 its parts, so the chain is the prover's and the reduction reads back what the prover sent.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -53,8 +54,8 @@ variable (g : KeccakState → KeccakState)
 
 theorem chainWith_three (st s1 s2 s3 : Bytes) :
     (chainWith (pg g) st [s1, s2, s3] : List Bytes) =
-      [rg g (st ++ s1), rg g ((rg g (st ++ s1)).take Pi1.stateBytes ++ s2),
-        rg g ((rg g ((rg g (st ++ s1)).take Pi1.stateBytes ++ s2)).take Pi1.stateBytes ++ s3)] := rfl
+      [rg g (st ++ s1), rg g ((rg g (st ++ s1)).take Spec.Chain.stateBytes ++ s2),
+        rg g ((rg g ((rg g (st ++ s1)).take Spec.Chain.stateBytes ++ s2)).take Spec.Chain.stateBytes ++ s3)] := rfl
 
 /-- The stream's first chunks are the three reads and `W`'s root halves. -/
 theorem chunks_head (R Q T : Bytes) (c : Spec.LeanPcs.Commitment) (hR : R.length = 120) :
@@ -75,9 +76,11 @@ theorem chunks_mid (R W T : Bytes) (c : Spec.LeanPcs.Commitment) (hR : R.length 
 /-- The chunks at byte `200` are the eight fold values and `σ(t)`. -/
 theorem chunks_tail (R W Q : Bytes) (hR : R.length = 120) (hW : W.length = 40) (hQ : Q.length = 40)
     (f0 f1 f2 f3 f4 f5 f6 f7 σ : E) :
-    chunks (R ++ (W ++ (Q ++ ([f0, f1, f2, f3, f4, f5, f6, f7].flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ)))) 200
-        [24, 24, 24, 24, 24, 24, 24, 24, 24] = [f0, f1, f2, f3, f4, f5, f6, f7, σ].map Pi1.scalarBytes := by
-  simp [chunks, slice, List.drop_append, hR, hW, hQ, Pi1.Bytes.length_scalarBytes, List.take_of_length_le,
+    chunks
+        (R ++ (W ++ (Q ++
+          ([f0, f1, f2, f3, f4, f5, f6, f7].flatMap Spec.Chain.scalarBytes ++ Spec.Chain.scalarBytes σ))))
+        200 [24, 24, 24, 24, 24, 24, 24, 24, 24] = [f0, f1, f2, f3, f4, f5, f6, f7, σ].map Spec.Chain.scalarBytes := by
+  simp [chunks, slice, List.drop_append, hR, hW, hQ, Pi2.Bytes.length_scalarBytes, List.take_of_length_le,
     List.drop_of_length_le]
 
 /-- **The verifier off any three rates on the honest stream** (D8t): refused exactly when `valuesAll` is zero at
@@ -86,15 +89,16 @@ theorem verifyCore_values_honest (spec : VerifierSpec) (publicInput reads : Byte
     (wc qc : Spec.LeanPcs.Commitment) (x : FoldInputs) (hx : (foldValues x).length = 8) (s1 s3 s4 : Bytes) :
     verifyCore .values spec (statementWords publicInput) (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x)
         [s1, s3, s4] =
-      let head := honestHead publicInput reads wc qc (chalOf s1) (Pi1.challengeAt s1 1) (chalOf s3)
+      let head := honestHead publicInput reads wc qc (chalOf s1) (Spec.Chain.challengeAt s1 1) (chalOf s3)
       if valuesAll spec head (foldValues x).toArray (sigmaAt x) = 0 then none
       else some (valuesReduced spec head (foldValues x).toArray (sigmaAt x) (chalOf s4)) := by
   have hT : (tailBytes x).length = 216 := by
-    simp [tailBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, hx]
+    simp [tailBytes, Pi2.Bytes.length_scalarBytes, List.length_flatMap, hx]
   obtain ⟨σ, hσ⟩ : ∃ σ, sigmaAt x = σ := ⟨_, rfl⟩
   match hfs : foldValues x, hx with
   | [f0, f1, f2, f3, f4, f5, f6, f7], _ =>
-    have hTx : tailBytes x = [f0, f1, f2, f3, f4, f5, f6, f7].flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ := by
+    have hTx :
+        tailBytes x = [f0, f1, f2, f3, f4, f5, f6, f7].flatMap Spec.Chain.scalarBytes ++ Spec.Chain.scalarBytes σ := by
       rw [tailBytes, hfs, hσ]
     have hlen : (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x).length = 416 := by
       simp [hreads, comBytes_length, hT]
@@ -104,7 +108,7 @@ theorem verifyCore_values_honest (spec : VerifierSpec) (publicInput reads : Byte
     norm_num
     rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _), hTx,
       chunks_tail _ _ _ hreads (comBytes_length _) (comBytes_length _), hσ]
-    simp only [coreValues, viewValues, List.map_cons, List.map_nil, Pi1.Complete.scalarOfBytes_scalarBytes,
+    simp only [coreValues, viewValues, List.map_cons, List.map_nil, Pi2.Bytes.scalarOfBytes_scalarBytes,
       Option.bind_some, honestHead]
     rfl
 
@@ -121,12 +125,12 @@ theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .has
         let r1 := rg g (kg g (Fold.values.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
         let st3 := kg g (st1 ++ comBytes qc)
         let st4 := kg g (st3 ++ tailBytes x)
-        let head := honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeAt r1 1)
-          (Pi1.challengeOf st3)
+        let head := honestHead publicInput reads wc qc (Spec.Chain.challengeOf st1) (Spec.Chain.challengeAt r1 1)
+          (Spec.Chain.challengeOf st3)
         if valuesAll inst.spec head (foldValues x).toArray (sigmaAt x) = 0 then none
-        else some (valuesReduced inst.spec head (foldValues x).toArray (sigmaAt x) (Pi1.challengeOf st4)) := by
+        else some (valuesReduced inst.spec head (foldValues x).toArray (sigmaAt x) (Spec.Chain.challengeOf st4)) := by
   have hT : (tailBytes x).length = 216 := by
-    simp [tailBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, hx]
+    simp [tailBytes, Pi2.Bytes.length_scalarBytes, List.length_flatMap, hx]
   rw [verifyWith_eq (pg g) inst .values hr hf hl]
   cases publicInputOf claim with
   | none => rfl
@@ -147,7 +151,8 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
       let st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
       let r1 := rg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
       let st3 := kg g (st1 ++ comBytes qc)
-      some (honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeAt r1 1) (Pi1.challengeOf st3)) := by
+      some (honestHead publicInput reads wc qc (Spec.Chain.challengeOf st1) (Spec.Chain.challengeAt r1 1)
+        (Spec.Chain.challengeOf st3)) := by
   unfold headOf
   simp only [hp, hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, StateT.run']
   have hrc' : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (x c) = runC x c := fun _ _ _ ↦ rfl

@@ -14,6 +14,8 @@ partitioning the pairs (`Pi2.Piop.Groups`) **the pushes' fraction is `P_v(t)`**:
 cells are `w(t + ω_x)` (`pushPoly_eval_values`), its denominator `B` nonzero giving every `d_p ≠ 0`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

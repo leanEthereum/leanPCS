@@ -4,7 +4,7 @@ public import LeanPcs.OpenPruned
 public import LeanPcs.Protocol.Whir.Complete.Script
 public import LeanPcs.Protocol.EndToEnd.Sound.Moves
 public import LeanPcs.Protocol.Compile.Rom.Prover
-public import Spec.LeanPcs.Prover
+public import LeanPCS.Spec.LeanPcs.Prover
 
 /-!
 # An honest script beside the verifier's program, compiled
@@ -17,6 +17,8 @@ and the roots of the same trees, with every byte read. The hashes of the tree ar
 the statement holds for the tree of any leaf and node hash.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Complete
@@ -25,7 +27,7 @@ open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compi
   Spec.Prover
 open LeanPcs.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanPcs.Protocol.EndToEnd.Sound (Moves)
-open Spec.Prover (Script grindTries)
+open LeanPCS.Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 
 variable (π : KeccakState → Id KeccakState)

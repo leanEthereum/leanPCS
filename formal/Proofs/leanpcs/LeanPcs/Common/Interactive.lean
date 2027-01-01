@@ -40,12 +40,14 @@ The three rest on one law (`Free.prEvent_runTrace_eq`): a computation returns a 
 with the weight of the trace if it follows the transcript to the result, and never otherwise.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace Security.Rpm
+namespace LeanPCS.Security.Rpm
 
 namespace Free
 
@@ -643,7 +645,7 @@ end Run
 
 end Free
 
-end Security.Rpm
+end LeanPCS.Security.Rpm
 
 namespace LeanPcs.Common.Interactive
 

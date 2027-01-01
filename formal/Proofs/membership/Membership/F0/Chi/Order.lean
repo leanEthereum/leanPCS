@@ -4,6 +4,8 @@ module
 public import Membership.F0.Chi.Sound
 public import Membership.F0.Chi.Folds
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

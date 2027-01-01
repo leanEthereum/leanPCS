@@ -27,6 +27,8 @@ sampled permutation, follows the duplex discipline and makes at most `QV` permut
   break in `pcsDetRun (twoPhase logInvRate A) W.V`, for some deterministic `A` of the same budget.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open OracleComp OracleSpec

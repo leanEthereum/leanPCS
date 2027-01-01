@@ -22,6 +22,8 @@ bound on
 that probability (`EverBadLe`, `lazy_close_fake_of`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

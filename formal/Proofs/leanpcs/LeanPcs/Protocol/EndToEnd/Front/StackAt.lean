@@ -21,6 +21,8 @@ public import Mathlib.Data.Set.Card
 against the cube points (`boolPoint`): what a claim `(eq(z, ·), y)` reads.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.EndToEnd.Front
 
 open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier

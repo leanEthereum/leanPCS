@@ -1,25 +1,23 @@
-import Spec.Pi2.Compile
+import LeanPCS.Spec.Pi2.Compile
 import Test.Fast.Pi2
-import Spec.Recursion
 import Test.Common
 
 /-!
 # `pi2-circuit-diff`: the Lean compiler against the Rust's
 
-Reads the vectors `crates/leanvm/rec/tests/{lean_circuit_keccak,lean_d8_circuit,lean_pad_counts}.rs` write
+Reads the vectors `crates/leanvm/rec/tests/{lean_middle_data,lean_d8_circuit,lean_pad_counts}.rs` write
 (`LEAN_CIRCUIT_OUT`), runs the Lean transcription (`Spec.Pi2.Compile`) and prints its circuit as
 `tests/support/mod.rs`'s `circuit_text` prints the Rust's: the regions, blocks, ports, calls, hashed claims, `κ`,
 `σ` (by an FNV-1a hash and its Keccak-256) and the digest of `Spec.Pi2.adapt`'s circuit. Every line must
 be equal.
 
-- `pi2-circuit-diff graph G C…`: π1's recording `G` (`<vector>.graph`) compiled at each circuit file's width.
+- `pi2-circuit-diff graph G C…`: the recording `G` (`<vector>.graph`) compiled at each circuit file's width.
 - `pi2-circuit-diff sponge C…`: the sponge circuits, SHAKE256's `sponge_<W>_<n>_<lanes>.circuit` and the chain's
   `chain_<W>_<n>_<lanes>.circuit`.
 - `pi2-circuit-diff pad P`: `layout::pad_counts`'s vectors.
-- `pi2-circuit-diff deployed`: `Spec.Recursion.deploymentsAgree`, the compiler's circuits of π1's recorded graphs
-  (`Spec.Pi1.Data.graph`, `graph8`) = the generated instances' (`Spec.Pi2.Data`), their encoded claims too, and π1's
-  contract IVs = `Spec.Pi1.contractIv` (`Deployment.pi1IvAgrees`), both folds at 128 and 8 signatures.
 -/
+
+open LeanPCS
 
 open Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi2.Layout Spec.Field
 
@@ -118,15 +116,16 @@ def parseWord (w : String) : Compile.Word :=
   | 'c' => .const (beBytes 32 (parseHex (dropS w 1)))
   | _ => .stream (nat (dropS w 1))
 
-/-- The recording's text (`lean_circuit_keccak.rs`'s `graph_text`). -/
-def parseGraph (lines : Array String) : Pi1Record := Id.run do
-  let mut r : Pi1Record := default
+/-- The recording's text (`lean_middle_data.rs`'s `graph_text`). -/
+def parseGraph (lines : Array String) : Recording := Id.run do
+  let mut r : Recording := default
   let mut nodes : Array Node := #[]
   let mut kernels : Array (List Nat) := #[]
   let mut calls : Array (List Compile.Word) := #[]
   for l in lines do
     let ws := words l
     match ws with
+    | "name" :: [h] => r := { r with name := hexToBytes h }
     | "iv" :: [h] => r := { r with iv := hexToBytes h }
     | "stream_len" :: [n] => r := { r with streamLen := nat n }
     | "roots_at" :: _ :: rest => r := { r with rootsAt := rest.map nat }
@@ -195,13 +194,14 @@ open Pi2CircuitDiff in
 def main (args : List String) : IO UInt32 := do
   match args with
   | "graph" :: g :: circuits =>
-    let pi1 := parseGraph (← IO.FS.lines g)
-    IO.println s!"{g}: {pi1.nodes.size} nodes, {pi1.calls.length} claims, stream {pi1.streamLen} bytes"
+    let recording := parseGraph (← IO.FS.lines g)
+    IO.println
+      s!"{g}: {recording.nodes.size} nodes, {recording.calls.length} claims, stream {recording.streamLen} bytes"
     Test.runCases "pi2-circuit-diff graph" circuits fun c ↦ do
       let w ← logWidthOf c
       let rows : Rows := if w == 5 then .thirtyTwo else .eight
       let start ← IO.monoMsNow
-      let ok ← compare c (circuitText (compileLayout rows pi1)) c
+      let ok ← compare c (circuitText (compileLayout rows recording)) c
       IO.println s!"  ({(← IO.monoMsNow) - start} ms)"
       return ok
   | "sponge" :: circuits =>
@@ -217,10 +217,6 @@ def main (args : List String) : IO UInt32 := do
     let bad := lines.toList.filter (! padCase ·)
     for l in bad.take 3 do IO.println s!"  {l}"
     Test.verdict "pi2-circuit-diff pad" [("cases", lines.size)] bad.length
-  | ["deployed"] =>
-    Test.runCases "pi2-circuit-diff deployed" (Spec.Recursion.deploymentsAgree ()) fun (what, agrees) ↦ do
-      IO.println s!"{what}: {if agrees then "equal" else "DIFFERENT"}"
-      return agrees
   | _ =>
-    IO.println "usage: pi2-circuit-diff graph G C… | sponge C… | pad P | deployed"
+    IO.println "usage: pi2-circuit-diff graph G C… | sponge C… | pad P"
     return 2

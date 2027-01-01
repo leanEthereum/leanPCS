@@ -19,6 +19,8 @@ random-oracle theorem of the compiled verifier (`LeanPcs.Protocol.Compile.Rom`) 
 verifier (`LeanPcs.run_eq`, in `LeanPcs.WithHash`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs
@@ -111,7 +113,7 @@ theorem kit_takeRoot (bytes : Bytes) :
 end LeanPcs
 end
 
-namespace Spec.LeanPcs
+namespace LeanPCS.Spec.LeanPcs
 
 @[expose] public section
 
@@ -123,7 +125,7 @@ open LeanPcs.Protocol.Compile
 def PcsState.toRun (s : PcsState) : RunState 5 := ⟨s.sponge, s.proof, s.roots⟩
 
 end
-end Spec.LeanPcs
+end LeanPCS.Spec.LeanPcs
 
 @[expose] public section
 namespace LeanPcs
@@ -138,7 +140,7 @@ def Protocol.Compile.RunState.toPcs (s : RunState 5) : PcsState :=
 end LeanPcs
 end
 
-namespace Spec.LeanPcs
+namespace LeanPCS.Spec.LeanPcs
 
 @[expose] public section
 
@@ -149,7 +151,7 @@ open LeanPcs.Protocol.Compile
 @[simp] theorem PcsState.toPcs_toRun (s : PcsState) : s.toRun.toPcs = s := rfl
 
 end
-end Spec.LeanPcs
+end LeanPCS.Spec.LeanPcs
 
 @[expose] public section
 namespace LeanPcs

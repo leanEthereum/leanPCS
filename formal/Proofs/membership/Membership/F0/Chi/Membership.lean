@@ -4,6 +4,8 @@ module
 public import Membership.F0.Chi.KeccakGadget
 public import Membership.F0.Circ.Bytes
 
+open LeanPCS
+
 @[expose] public section
 
 /-!
@@ -23,7 +25,7 @@ open Base.Keccak (Bits)
 open PcsCircuit (bitOf hash_congr h40_bits h40_length Secret depth xh_bits leaf_length y_length bitOf_take
   bitOf_drop)
 
-open _root_.Spec.Field Builder
+open _root_.LeanPCS.Spec.Field Builder
 
 -- Facts about the sources a gadget returns must not be unfolded: reducing `IsRow a` or `Valid b a` by
 -- its match would evaluate the gadget's run.

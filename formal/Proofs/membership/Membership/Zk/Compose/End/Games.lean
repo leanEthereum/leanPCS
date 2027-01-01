@@ -38,6 +38,8 @@ hybrids line up step by step:
 the revealed values `X, C, S`; `Steps.lean` states what is left to the ideal world.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -46,7 +48,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 

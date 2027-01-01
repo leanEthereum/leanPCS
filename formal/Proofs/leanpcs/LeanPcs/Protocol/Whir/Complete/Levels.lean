@@ -29,6 +29,8 @@ table's lanes at its point. The fold rounds fold the rows as they fold the table
 the out-of-domain table and the query table (`levelInv_next`); `follows_levelsA` walks the levels.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir.Complete
 
 open Spec.Field Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Field

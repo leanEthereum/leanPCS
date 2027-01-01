@@ -15,6 +15,8 @@ the same linear form on the public scalars). The copy argument at every `γ` (`S
 hash's five limbs its five scalars (`claimHash_limbs`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Sound

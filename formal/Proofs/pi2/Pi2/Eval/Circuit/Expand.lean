@@ -5,22 +5,24 @@ public import Pi2.Eval.Circuit.Graph
 /-!
 # `Pi2.Circuit.Expand`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.Expand` that `pi2-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.Expand` that `middle-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.Expand`), so that the runner compiles no proof module.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1
+open Spec.Field Spec.Pi1 Spec.Record
 
 variable (iv P S : Spec.Bytes)
 
 /-- An element node: not a seed or a hash. -/
 def isElemOf (g : Graph) (j : Nat) : Bool := !isHashNode (g.nodes.getD j default)
 
-/-- **π1's graph is typed** (`compile.rs`'s `assert_typed`): every node reads earlier nodes; sums, products, bit fields
+/-- **The graph is typed** (`compile.rs`'s `assert_typed`): every node reads earlier nodes; sums, products, bit fields
 and ring weights read elements; a ring weight's kernel has `2n + 6` operands (six stages). -/
 def typedOk (g : Graph) : Bool :=
   (List.range g.nodes.size).all fun i ↦

@@ -28,6 +28,8 @@ inputs (bits or not), the expressions of `Mldsa.Bits.Gadgets` (`notG_eq`, `xorG_
 (`spec_bit`: `v² = v`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Link

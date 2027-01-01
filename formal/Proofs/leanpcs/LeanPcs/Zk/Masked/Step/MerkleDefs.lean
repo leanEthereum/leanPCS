@@ -19,6 +19,8 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 * `M1Le`, `M2Le`: the two events are rare.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

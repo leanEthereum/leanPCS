@@ -35,14 +35,16 @@ program returns a value breaking `Post`; it is the expectation `VerifierProgram.
 indicator of a bad return.
 -/
 
+open LeanPCS
+
 open Spec.Verifier.Compile
 
-namespace Spec.Verifier.Compile.VerifierProgram
+namespace LeanPCS.Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field LeanPcs.Field
+open _root_.LeanPCS.Spec.Field LeanPcs.Field
 variable {α : Type}
 
 /-! ## Expectations over the remaining challenges -/
@@ -111,12 +113,12 @@ theorem retExp_le_add {g g' : α → List Ev → ENNReal} {T : ENNReal}
     · simp
 
 end
-end Spec.Verifier.Compile.VerifierProgram
+end LeanPCS.Spec.Verifier.Compile.VerifierProgram
 
 namespace LeanPcs.Protocol.Compile
 @[expose] public section
 
-open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram LeanPcs.Field
+open _root_.LeanPCS.Spec.Field Spec.Verifier.Compile.VerifierProgram LeanPcs.Field
 variable {α : Type}
 
 namespace Spec

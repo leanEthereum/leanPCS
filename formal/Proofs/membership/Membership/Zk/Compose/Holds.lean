@@ -11,6 +11,8 @@ public import Membership.Zk.Compose.EndClose.All
 (`realClosePre_holds`: `Real/`; `endClose`: `EndClose/`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

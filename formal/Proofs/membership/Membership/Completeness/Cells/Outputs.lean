@@ -4,6 +4,8 @@ module
 public import Membership.F0.Deployed
 public import Membership.F0.Padded.Deployed
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

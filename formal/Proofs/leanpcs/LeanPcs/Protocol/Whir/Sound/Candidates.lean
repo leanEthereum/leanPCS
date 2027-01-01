@@ -18,6 +18,8 @@ The facts the level-0 list's candidates rest on, limb by limb:
   than `d` points of `K` is over `K`.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir.Sound
 
 @[expose] public section

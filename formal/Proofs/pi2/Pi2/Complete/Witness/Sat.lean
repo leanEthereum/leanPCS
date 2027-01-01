@@ -12,6 +12,8 @@ it so in value order); a given bit squares to itself; a dead slot reads only zer
 reaches pulls nothing, so holds zero (`reachOk`, `unreached_zero`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete

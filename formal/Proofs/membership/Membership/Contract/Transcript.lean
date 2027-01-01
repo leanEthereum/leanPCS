@@ -19,6 +19,8 @@ and the `wide` node its second, the rate's bytes `40 .. 64` (`V_wide`); the stre
 verifier's (`leafOK`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Contract

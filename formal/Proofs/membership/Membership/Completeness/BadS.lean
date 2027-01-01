@@ -19,6 +19,8 @@ The verifier's reduction (`claimsAt`) refuses its challenges when a denominator 
 * at `t = 1 + s` (the conic's `1 + t + s`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial

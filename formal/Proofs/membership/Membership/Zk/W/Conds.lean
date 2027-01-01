@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.W.Cancel
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.List
 import Membership.Zk.W.Sep
 public import LeanPcs.Zk.Step.LeafEnv
 import LeanPcs.Zk.Alg.BadConds
@@ -19,6 +19,8 @@ no `α_b` conjugate to the matching coordinate of the point, and no coordinate `
 of the data's point, `wHides` asks two of its first six coordinates outside `K` (the claim's moves
 on `2^6` cells, (N2)) and no coordinate `1` (the separating products' `eq(t_b, 0)` factors).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

@@ -23,6 +23,8 @@ padding words are drawn just before (`padD`), uniform on the lists of `paddingCo
   the decision is not constant and `s ∈ K`, plus `badX`, both ways.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

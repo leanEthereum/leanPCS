@@ -17,6 +17,8 @@ cut around `T`) output `true` with the same probability.
   `toE_lazyProve`); where `T`'s commitment is not made, `W`'s cut still opens `W` before `false` (`OEq.then_false`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -28,7 +30,7 @@ open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanP
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (History LSpec LazyCommitted RomCache RomSim lazyImpl plainBase runRom runS runS_bind runS_pure)
 open LeanPcs.Zk (Pick)
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 

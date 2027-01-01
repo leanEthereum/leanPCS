@@ -1,12 +1,12 @@
 module
 
-public import Security.Frame
+public import LeanPCS.Security.Frame
 public import LeanPcs.Common.Probability
 public import LeanPcs.Sound.Main
 public import LeanPcs.Common.RandomPermutation
 public import LeanPcs.Common.QueryCost
 public import LeanPcs.Natural
-public import Spec.Pi1.Transcript
+public import LeanPCS.Spec.Transcript
 
 /-!
 # Recorded computations, probabilities and the verifier's calls
@@ -23,6 +23,8 @@ The tools the rest of `PcsUse` and the protocol proofs share, in the statement's
   (`verifyBytesWith_cost`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -33,7 +35,7 @@ open scoped ENNReal
 namespace PcsUse
 
 open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## Recorded computations -/
 

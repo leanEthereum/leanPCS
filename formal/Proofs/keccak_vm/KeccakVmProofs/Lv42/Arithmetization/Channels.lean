@@ -19,6 +19,8 @@ public import Clean.Circuit.Basic
 public import Clean.Utils.Tactics.ProvableStructDeriving
 public import Mathlib.Data.Nat.Log
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

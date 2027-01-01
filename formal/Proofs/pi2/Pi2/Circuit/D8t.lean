@@ -2,7 +2,7 @@ module
 
 public import Pi2.Circuit.Rounds
 public import Pi2.Circuit.Poly
-public import Spec.Pi2.Compile.Keccak
+public import LeanPCS.Spec.Pi2.Compile.Keccak
 
 /-!
 # D8t's Keccak-f[1600]: the rows' constraints give Keccak-f of the inputs
@@ -21,6 +21,8 @@ the column sum `Σ_(y<5) c_y`; cell 7 holds `D_j[x][z]`. Χ row `(y', z')` (`X j
 two cells of a `d` row's unit; the same formula `c_s + c_(s+1)` at either place) holds the column sums of Θ rows
 `(x − 1, z)` and `(x + 1, z − 1)` and pushes `D`. The last round's Χ rows are those of planes `y' < L` only.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

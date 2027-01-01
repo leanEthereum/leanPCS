@@ -18,6 +18,8 @@ The log is written and never read: a run over `quietBase`, its log forgotten, is
 (`Security.Rpm.Free.map_transcript_runTrace`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

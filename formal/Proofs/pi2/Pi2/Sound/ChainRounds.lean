@@ -15,30 +15,32 @@ public import Pi2.Sound.ChainDefs
 * **`card_roundBad_zero_le`**, **`card_roundBad_succ_le`**: round `0`'s bad pairs `α, γ` are at most `2^27 |E|`
   (`card_alpha`, `card_gamma`), round `j + 1`'s bad challenges at most `roundB (j + 1)` (`card_t` …
   `card_rhoBlock`).
-* **`badHit_instOf`**: the bad sets read the circuit only, not π2's setup commitment (`facts_iff_circuit`).
+* The bad sets read the circuit only, not π2's setup commitment (`facts_iff_circuit`).
 * **The choices** (`listBound`: two words a commitment, the sole candidate of the word under its root, leanPCS's
   level `0` being in the unique-decoding regime, in each of its two readings), and **`chainSum_le`**: at most
   `2^29 + 2^14` bad challenges a call.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
 namespace Pi2.Sound
 
 open Spec Spec.Field Spec.Pi2 Pi2.Piop
-open Pi1.Sound.Chain
-open Security.Recursion (Setup instanceAt)
+open Pi2.Chain
+open LeanPCS.Security.Recursion (Setup)
 
 /-! ## The challenges off the rates -/
 
 theorem chOf_tail (l : List Bytes) (k : ℕ) : chOf l.tail k = chOf l (k + 1) := by
   cases l <;> simp [chOf]
 
-theorem gammaOf_iter (l : List Bytes) : Pi1.challengeAt ((List.tail^[0] l).headD []) 1 = gammaOf l := by
+theorem gammaOf_iter (l : List Bytes) : Spec.Chain.challengeAt ((List.tail^[0] l).headD []) 1 = gammaOf l := by
   cases l <;> rfl
 
 /-- A rate's challenge `0` is the challenge of its state. -/
-theorem challengeAt_zero (r : Bytes) : Pi1.challengeAt r 0 = chalOf r := by
+theorem challengeAt_zero (r : Bytes) : Spec.Chain.challengeAt r 0 = chalOf r := by
   unfold Spec.Chain.challengeAt chalOf Spec.Chain.challengeOf
   rw [List.drop_take, List.take_take]
   rfl
@@ -67,7 +69,7 @@ theorem viewValues_eq (statement : List E) (s : Bytes) (sts : List Bytes) :
   have e : viewValues statement (results s 0 valuesBlocks sts) =
       some ⟨headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136) (slice s 136 160)
         (slice s 160 176) (slice s 176 200)
-        (chalOf ((List.tail^[0] sts).headD [])) (Pi1.challengeAt ((List.tail^[0] sts).headD []) 1)
+        (chalOf ((List.tail^[0] sts).headD [])) (Spec.Chain.challengeAt ((List.tail^[0] sts).headD []) 1)
         (chalOf ((List.tail^[1] sts).headD [])), foldValuesOf s, sigmaTOf s,
         chalOf ((List.tail^[2] sts).headD [])⟩ := rfl
   rw [e]
@@ -82,7 +84,7 @@ theorem viewBlock_eq (statement : List E) (s : Bytes) (sts : List Bytes) :
   have e : viewBlock statement (results s 0 blockBlocks sts) =
       some ⟨headOf statement (slice s 0 40) (slice s 40 80) (slice s 80 120) (slice s 120 136) (slice s 136 160)
         (slice s 160 176) (slice s 176 200)
-        (chalOf ((List.tail^[0] sts).headD [])) (Pi1.challengeAt ((List.tail^[0] sts).headD []) 1)
+        (chalOf ((List.tail^[0] sts).headD [])) (Spec.Chain.challengeAt ((List.tail^[0] sts).headD []) 1)
         (chalOf ((List.tail^[1] sts).headD [])), coeffsOf s,
         chalOf ((List.tail^[2] sts).headD []), halfRowOf s,
         chalOf ((List.tail^[3] sts).headD [])⟩ := rfl
@@ -236,10 +238,10 @@ theorem segs_getD_length {fold : Fold} {s : Bytes} (hl : s.length = streamLen fo
 /-- **The chain's messages read the stream up to round `j`'s segment's end.** -/
 theorem streamOf_take {fold : Fold} {s : Bytes} {msgs : List Bytes} {j : ℕ} (hl : s.length = streamLen fold)
     (hm : msgs.length = roundCount fold)
-    (hseg : ∀ k (hk : k < msgs.length), msgs[k].drop Spec.Pi1.stateBytes = (segs s 0 0 (blocksOf fold)).getD k []) :
+    (hseg : ∀ k (hk : k < msgs.length), msgs[k].drop Spec.Chain.stateBytes = (segs s 0 0 (blocksOf fold)).getD k []) :
     streamOf (msgs.take (j + 1)) = s.take (segEnd fold j) := by
   have hlen := segs_length_eq hl
-  have e : (msgs.take (j + 1)).map (·.drop Spec.Pi1.stateBytes) = (segs s 0 0 (blocksOf fold)).take (j + 1) := by
+  have e : (msgs.take (j + 1)).map (·.drop Spec.Chain.stateBytes) = (segs s 0 0 (blocksOf fold)).take (j + 1) := by
     refine List.ext_getElem (by simp [hm, hlen]) fun i h1 h2 ↦ ?_
     simp only [List.getElem_map, List.getElem_take]
     have hi : i < msgs.length := by simp at h1; omega
@@ -395,32 +397,6 @@ theorem facts_iff_circuit (inst : Instance) : Facts inst ↔ Facts (circuitInst 
       h.groupsInRow⟩,
     fun h ↦ ⟨h.shape, h.sigma, h.tags, h.tauLt, h.logN_ge, h.logN_le, h.logRow, h.pubJ_le, h.maxGamma_le,
       h.groupsInRow⟩⟩
-
-theorem facts_instOf {d : Spec.Recursion.Deployment} {st : Setup} (h : Facts (instanceAt d st)) :
-    Facts (instOf d st.pi1) :=
-  (facts_iff_circuit (instOf d st.pi1)).2 ((facts_iff_circuit (instanceAt d st)).1 h)
-
-/-- **The bad sets do not read π2's setup commitment.** -/
-theorem badHit_instOf {fold : Fold} {d : Spec.Recursion.Deployment} {st : Setup} {statement : List E} {s : Bytes}
-    {sts : List Bytes} {W : WWords (instanceAt d st)} {Q : QWords (instanceAt d st)}
-    (h : badHit fold badSets (instanceAt d st) statement s sts W Q) :
-    badHit fold badSets (instOf d st.pi1) statement s sts W Q := by
-  cases fold with
-  | values =>
-    simp only [badHit, viewValues_eq, badSets] at h ⊢
-    rcases h with ⟨hf, h⟩ | ⟨hf, h⟩ | ⟨hf, h⟩ | ⟨hf, h⟩
-    · exact Or.inl ⟨facts_instOf hf, h⟩
-    · exact Or.inr (Or.inl ⟨facts_instOf hf, h⟩)
-    · exact Or.inr (Or.inr (Or.inl ⟨facts_instOf hf, h⟩))
-    · exact Or.inr (Or.inr (Or.inr ⟨facts_instOf hf, h⟩))
-  | block =>
-    simp only [badHit, viewBlock_eq, badSets] at h ⊢
-    rcases h with ⟨hf, h⟩ | ⟨hf, h⟩ | ⟨hf, h⟩ | ⟨hf, h⟩ | ⟨hf, h⟩
-    · exact Or.inl ⟨facts_instOf hf, h⟩
-    · exact Or.inr (Or.inl ⟨facts_instOf hf, h⟩)
-    · exact Or.inr (Or.inr (Or.inl ⟨facts_instOf hf, h⟩))
-    · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨facts_instOf hf, h⟩)))
-    · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨facts_instOf hf, h⟩)))
 
 /-! ## The shapes and the choices -/
 

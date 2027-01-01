@@ -3,10 +3,12 @@ module
 import LeanPcs.Protocol.WithHash
 public import LeanPcs.Protocol.ExperimentVcv
 public import LeanPcs.Protocol.Compile.Rom.Bridge
-import Spec.Prover.Run
+import LeanPCS.Spec.Prover.Run
 import LeanPcs.Protocol.Whir.Complete.Script
 import LeanPcs.Protocol.Compile.Rom.Prover
 import LeanPcs.Common.RandomPermutation
+
+open LeanPCS
 
 @[expose] public section
 

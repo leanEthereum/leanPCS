@@ -3,13 +3,15 @@ module
 
 public import Membership.F0.Circ.Bytes
 
+open LeanPCS
+
 @[expose] public section
 
 /-!
 # The membershipT circuit's builder, in the form the proofs read
 
 A second transcription of `quotient::circuit::Builder` (`crates/membership/quotient/src/circuit.rs`), next to the
-Statement's (`formal/Spec/Membership/Circuit.lean`): the same rows in the same order, its loops written as
+Statement's (`formal/LeanPCS/Spec/Membership/Circuit.lean`): the same rows in the same order, its loops written as
 `mapM` over `List.range` (the Statement's as `for` loops filling arrays). `BridgeSim.lean`, `BridgeLoops.lean`,
 `BridgeKeccak.lean`, `BridgeBuild.lean` prove the two make the same rows; `Semantics.lean`, `KeccakGadget.lean`,
 `Membership.lean` prove what these rows compute.
@@ -22,7 +24,7 @@ only `zero`, `one` and rows. A row `(X, Y, C)` computes `Y ⊕ (C ∧ ¬X)` on b
 
 namespace Membership.F0.ChiCircuit
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+open _root_.LeanPCS.Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-! ## Rows -/
 

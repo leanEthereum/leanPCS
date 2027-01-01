@@ -1,0 +1,251 @@
+circuit
+log_n 23 log_width 3
+regions 15
+region keccak8/theta
+ E 2 0:1 7:1 0
+ E 2 1:1 7:1 0
+ E 2 2:1 7:1 0
+ E 2 3:1 7:1 0
+ E 2 4:1 7:1 0
+ E 5 0:1 1:1 2:1 3:1 4:1 0
+ E 5 0:1 1:1 2:1 3:1 4:1 0
+ E 0 0
+region keccak8/chi
+ E 3 0:1 2:1 7:1 1 1:2:1
+ E 2 1:1 3:1 1 2:3:1
+ E 2 2:1 4:1 1 3:4:1
+ E 2 0:1 3:1 1 0:4:1
+ E 2 1:1 4:1 1 0:1:1
+ E 2 5:1 6:1 0
+ E 0 0
+ F
+region keccak8/d
+ E 2 0:1 1:1 0
+ E 0 0
+ E 2 2:1 3:1 0
+ E 0 0
+ E 2 4:1 5:1 0
+ E 0 0
+ E 2 6:1 7:1 0
+ E 0 0
+region xor
+ E 2 0:1 1:1 0
+ F
+ E 2 2:1 3:1 0
+ F
+ E 2 4:1 5:1 0
+ F
+ E 2 6:1 7:1 0
+ F
+region bit+copy
+ E 0 1 0:0:1
+ E 1 0:1 0
+ E 0 1 2:2:1
+ E 1 2:1 0
+ E 0 1 4:4:1
+ E 1 4:1 0
+ E 0 1 6:6:1
+ E 1 6:1 0
+region pack
+ F
+ F
+ F
+ F
+ F
+ F
+ F
+ E 8 0:1 1:2 2:4 3:8 4:10 5:20 6:40 7:80 0
+region pack-top3
+ F
+ F
+ F
+ E 3 0:1 1:2 2:4 0
+ F
+ F
+ F
+ E 3 4:1 5:2 6:4 0
+region e-mul
+ E 0 3 0:3:1 1:5:1 2:4:1
+ E 0 5 0:4:1 1:3:1 1:5:1 2:4:1 2:5:1
+ E 0 4 0:5:1 1:4:1 2:3:1 2:5:1
+ F
+ F
+ F
+ F
+ F
+region e-add
+ E 2 0:1 3:1 0
+ E 2 1:1 4:1 0
+ E 2 2:1 5:1 0
+ F
+ F
+ F
+ F
+ F
+region copy
+ E 1 1:1 0
+ F
+ E 1 3:1 0
+ F
+ E 1 5:1 0
+ F
+ E 1 7:1 0
+ F
+region port3
+ F
+ F
+ F
+ F
+ F
+ F
+ F
+ P 3 0 1 2
+region port4
+ F
+ F
+ F
+ F
+ F
+ F
+ F
+ P 4 0 1 2 3
+region bit+xor
+ E 0 1 0:0:1
+ E 2 0:1 1:1 0
+ E 0 1 2:2:1
+ E 2 2:1 3:1 0
+ E 0 1 4:4:1
+ E 2 4:1 5:1 0
+ E 0 1 6:6:1
+ E 2 6:1 7:1 0
+region one
+ E 0 0 C1
+ E 0 0 C1
+ E 0 0 C1
+ E 0 0 C1
+ E 0 0 C1
+ E 0 0 C1
+ E 0 0 C1
+ E 0 0 C1
+region port5
+ F
+ F
+ F
+ F
+ F
+ F
+ F
+ P 5 0 1 2 3 4
+blocks 24
+block 0 18 0
+block 262144 18 1
+block 524288 17 0
+block 655360 17 1
+block 786432 16 0
+block 851968 15 1
+block 884736 15 7
+block 917504 14 5
+block 933888 14 8
+block 950272 13 4
+block 958464 13 9
+block 966656 13 12
+block 974848 13 13
+block 983040 12 1
+block 987136 12 2
+block 991232 11 5
+block 993280 10 6
+block 994304 6 10
+block 994368 3 3
+block 994376 3 10
+block 994384 2 10
+block 994388 1 14
+block 994390 0 11
+block 994391 0 14
+ports 80
+port 7954439 Z
+port 7954447 Z
+port 7954455 Z
+port 7954463 Z
+port 7954471 Z
+port 7954479 Z
+port 7954487 Z
+port 7954495 Z
+port 7954503 Z
+port 7954511 Z
+port 7954519 Z
+port 7954527 Z
+port 7954535 Z
+port 7954543 Z
+port 7954551 Z
+port 7954559 Z
+port 7954567 Z
+port 7954575 Z
+port 7954583 Z
+port 7954591 Z
+port 7954599 Z
+port 7954607 Z
+port 7954615 Z
+port 7954623 Z
+port 7954631 Z
+port 7954639 Z
+port 7954647 Z
+port 7954655 Z
+port 7954663 Z
+port 7954671 Z
+port 7954679 Z
+port 7954687 Z
+port 7954695 Z
+port 7954703 Z
+port 7954711 Z
+port 7954719 Z
+port 7954727 Z
+port 7954735 Z
+port 7954743 Z
+port 7954751 Z
+port 7954759 Z
+port 7954767 Z
+port 7954775 Z
+port 7954783 Z
+port 7954791 Z
+port 7954799 Z
+port 7954807 Z
+port 7954815 Z
+port 7954823 Z
+port 7954831 Z
+port 7954839 Z
+port 7954847 Z
+port 7954855 Z
+port 7954863 Z
+port 7954871 Z
+port 7954879 Z
+port 7954887 Z
+port 7954895 Z
+port 7954903 Z
+port 7954911 Z
+port 7954919 Z
+port 7954927 Z
+port 7954935 Z
+port 7954943 Z
+port 7955015 Z
+port 7955023 Z
+port 7955031 Z
+port 7955039 Z
+port 7955047 Z
+port 7955055 Z
+port 7955063 Z
+port 7955071 Z
+port 7955079 Z
+port 7955087 Z
+port 7955095 Z
+port 7955103 Z
+port 7955111 H 0
+port 7955119 H 1
+port 7955127 S
+port 7955135 H 2
+calls 0
+hashed 3 0 1 2
+kappa 0
+sigma 8388608 b21551c536a30a2b
+sigma_keccak 83cfe241d8197922febeec36feb08bdf382359ce2f3bdf51ba47b97abd0822a1
+digest 741f0dad29f8d068b5761a3f0c19446e56f0e6c2947329f01b6245af6de207a1
+end

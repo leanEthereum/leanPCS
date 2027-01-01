@@ -24,6 +24,8 @@ The definitions are `Stop/Defs.lean`'s. Here: a program that starts with a sampl
 it until it ends (`weakFollows_fail`, `weakFollows_stopScript`). Its budget (`pCost_stopInK`) is in `Calls.lean`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk
@@ -31,7 +33,7 @@ namespace LeanPcs.Zk
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
 open LeanPcs.Protocol.EndToEnd.Sound (Moves)
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 
 section Program
 

@@ -19,13 +19,15 @@ glued over `n`:
   `pcsEps = 2^-160`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.Verifier.Compile LeanPcs.Protocol.Compile
 
 namespace LeanPcs.Sound
 
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 /-- A run of the node a read leads to, after the read, is a run of the read node. -/
 theorem reachable_read_cons {α : Type} {k : E → VerifierProgram α} {e : E} {h : List Ev}

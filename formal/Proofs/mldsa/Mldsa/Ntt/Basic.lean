@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Mldsa.Fips204.Ntt
+public import LeanPCS.Spec.Mldsa.Fips204.Ntt
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.Tactic.IntervalCases
 
@@ -26,10 +26,10 @@ The index geometry (`top_geom`, `bot_geom`) is proved for `l < 8`, `j < 256`.
 
 namespace Mldsa.Ntt
 
-open Spec.Mldsa.Fips204 (zeta bitRev8 nInv)
+open LeanPCS.Spec.Mldsa.Fips204 (zeta bitRev8 nInv)
 
 -- `Mldsa.Ntt.q` names FIPS 204's `q`.
-export Spec.Mldsa.Fips204 (q)
+export LeanPCS.Spec.Mldsa.Fips204 (q)
 
 /-- FIPS 204's `zetas[m] = ζ ^ BitRev8(m) mod q`, as a natural number. -/
 def zetas (m : ℕ) : ℕ := zeta ^ bitRev8 m % q

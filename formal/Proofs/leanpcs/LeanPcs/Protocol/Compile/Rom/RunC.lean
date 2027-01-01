@@ -26,12 +26,14 @@ once the run is over, so it records each commitment with the empty word: its his
 * `Completion.skeletal_stock`: the stock completion reads no history.
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field Spec.Keccak
+open _root_.LeanPCS.Spec.Field Spec.Keccak
 open OracleComp OracleSpec
 
 @[expose] public section

@@ -15,6 +15,8 @@ well-formed, decides `false`, as the real and ideal worlds do). The steps after 
 * **`zeroKnowledgePre_of_steps`**: `ZeroKnowledgePre simulator`, within `zkPreBound`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -26,7 +28,7 @@ open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec lazyImpl plainBase runRom)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
-open Security.Membership (PreDistinguisher ZkChoice)
+open LeanPCS.Security.Membership (PreDistinguisher ZkChoice)
 open scoped ENNReal
 
 open Classical in

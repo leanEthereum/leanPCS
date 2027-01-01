@@ -1,6 +1,6 @@
 module
 
-public import Spec.Pi2.Compile.Builder
+public import LeanPCS.Spec.Pi2.Compile.Builder
 public import LeanPcs.Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Tactic.Abel
@@ -16,6 +16,8 @@ of every term ever added (`build_eval`, `sem_linear`, `sem_quadratic`, `sem_add`
 regions mean what their construction says, whatever cancels.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit
@@ -27,7 +29,7 @@ def termValue (cells : Nat → K) (t : (Nat × Nat) × UInt64) : K :=
   K.ofLane t.2 * (if t.1.2 = linearKey then cells t.1.1 else cells t.1.1 * cells t.1.2)
 
 /-- **A builder's value**: the sum of its terms. -/
-def _root_.Spec.Pi2.Compile.PolyBuilder.sem (p : PolyBuilder) (cells : Nat → K) : K :=
+def _root_.LeanPCS.Spec.Pi2.Compile.PolyBuilder.sem (p : PolyBuilder) (cells : Nat → K) : K :=
     (p.terms.map (termValue cells)).sum
 
 /-- The word of lane `1` is `1`. -/

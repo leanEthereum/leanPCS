@@ -14,6 +14,8 @@ public import LeanPcs.Common.QueryCost
 import LeanPcs.Common.Lemmas
 import VCVio.EvalDist.Monad.Basic
 
+open LeanPCS
+
 @[expose] public section
 
 /-!
@@ -29,7 +31,7 @@ namespace LeanPcs.Protocol.Rpm
 
 open Spec.Field Spec.Keccak Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
   LeanPcs.Protocol.KeccakHash
-open Spec.Prover (searchM)
+open LeanPCS.Spec.Prover (searchM)
 open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 

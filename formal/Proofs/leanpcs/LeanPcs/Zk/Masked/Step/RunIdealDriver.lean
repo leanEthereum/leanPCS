@@ -38,6 +38,8 @@ every nonce of a search asks `π` at one input and the search fails as its first
   (`opening_moves_cost`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk Security
@@ -48,7 +50,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound grindTries)
+open LeanPCS.Spec.Prover (prodRound grindTries)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open LeanPcs.Zk.Calls (cost_bind cost_pure)
 open OracleComp OracleSpec

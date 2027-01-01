@@ -16,6 +16,8 @@ leanPCS's own words and layout.
 * `table_add`: the layout's table of a sum of data and masks is the sum of the tables.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk

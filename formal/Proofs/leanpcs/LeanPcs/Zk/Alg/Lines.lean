@@ -7,7 +7,7 @@ import LeanPcs.WhirProver.Mle
 import LeanPcs.WhirProver.Ntt
 import LeanPcs.WhirProver.WhirTables
 import LeanPcs.WhirProver.WeightTable
-import LeanPcs.ToMathlib.Finset
+import LeanVM.ToMathlib.Finset
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
@@ -26,6 +26,8 @@ are zero, then the view vanishes: the round polynomials and the claims' values a
 (`viewVanishes_of_lines`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -34,7 +36,7 @@ namespace LeanPcs.Zk
 
 open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd.Complete
-open Spec.Prover (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
+open LeanPCS.Spec.Prover (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
 open Finset
 
 /-! ## Tables -/

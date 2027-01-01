@@ -24,6 +24,8 @@ The bounds are generous: heights at most `54`, at most `7` levels, `2^32` scalar
 level.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -33,7 +35,7 @@ namespace LeanPcs.Zk.Calls
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
   LeanPcs.Protocol.KeccakHash LeanPcs.Common
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script grindTries)
+open LeanPCS.Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 
@@ -1212,7 +1214,7 @@ end LeanPcs.Zk.Calls
 namespace LeanPcs.Zk
 
 open LeanPcs.Zk.Calls
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 /-- **The costs of `ZSpec`'s oracles**: the tree hash costs the blocks of its padded message, a
 permutation call one. -/

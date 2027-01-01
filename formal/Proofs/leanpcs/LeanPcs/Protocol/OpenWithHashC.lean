@@ -27,13 +27,15 @@ a completion applied to each leaf before it is hashed, its pieces named by `open
   `1`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 /-- Open a commitment at `positions` from the back of the proof's bytes, in the tree of digests of
 `w` words, as the statement's `openWith` does, with `complete q` applied to the leaf at the

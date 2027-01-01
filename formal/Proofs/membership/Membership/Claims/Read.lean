@@ -22,6 +22,8 @@ On `P = params wiring` (`Setup`):
 * the extensions at the claims' points: `witness_mle`, `wiring_mle`, `copy_mle`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial

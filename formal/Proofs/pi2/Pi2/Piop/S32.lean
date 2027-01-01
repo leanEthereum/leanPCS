@@ -13,6 +13,8 @@ import Mathlib.Tactic.Ring
 cells is `P_v(t)`** (`pushPoly_eval_rows`), which the block fold's identity at `t` takes (`Pi2.Piop.block_identity`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

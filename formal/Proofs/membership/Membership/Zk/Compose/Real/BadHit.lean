@@ -19,6 +19,8 @@ a chain answer whose challenge lies in a fixed set `S` is a capacity collision o
   (`TDataOnlyBad`, at an index).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -26,12 +28,12 @@ open Security
 namespace Membership.Zk.Compose
 
 open LeanPcs
-open Spec.LeanPcs hiding verifyWith
+open LeanPCS.Spec.LeanPcs hiding verifyWith
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always BadSet FreshBad answersOf)
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
-open Spec.LeanPcs (Digest320 inK)
+open LeanPCS.Spec.LeanPcs (Digest320 inK)
 open PcsUse.TranscriptChain (ChainRun)
 
 /-! ## A challenge in a fixed set -/

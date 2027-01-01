@@ -15,6 +15,8 @@ What the walk of the prover's run beside the Merkle-lazy run of its moves (`Coup
   reads its matrix at the opened rows only.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk
@@ -23,7 +25,7 @@ open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural findNon
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 open LeanPcs.Protocol (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational

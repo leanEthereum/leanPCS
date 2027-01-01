@@ -1,0 +1,83 @@
+module
+
+public import VerifierCircuit.Proof.BusRowSizes
+
+open LeanPCS
+
+@[expose] public section
+namespace VerifierCircuit.Proof
+
+open Spec.Field Spec.VerifierCircuit
+
+/-- A structural recording may install a new copy constraint. It preserves allocation and cursor readiness. -/
+def RecordingStage {α : Type} (s : Builder) (t : Transcript) (f : Walk α) (P : α → Builder → Prop) :=
+  ∃ a u b, (f.run t).run s=some ((a,u),b) ∧ Allocated b ∧ s.values.size≤b.values.size ∧ Ready u b ∧ P a b
+
+theorem Stage.recording {α : Type} {s : Builder} {t : Transcript} {f : Walk α} {P : α → Builder → Prop}
+    (h : Stage s t f P) : RecordingStage s t f P := by
+  obtain ⟨⟨a,u⟩,b,raw,hb,sb,ht,hp⟩ := h
+  exact ⟨a,u,b,raw,hb,sb.size,ht,hp⟩
+
+theorem RecordingStage.bind {α β : Type} {s : Builder} {t : Transcript} {f : Walk α} {g : α → Walk β}
+    {P : α → Builder → Prop} {Q : β → Builder → Prop} (h : RecordingStage s t f P)
+    (k : ∀ a u b, Allocated b → s.values.size≤b.values.size → Ready u b → P a b → RecordingStage b u (g a) Q) :
+    RecordingStage s t (f >>= g) Q := by
+  obtain ⟨a,u,b,raw,hb,sb,hu,hp⟩ := h
+  obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k a u b hb sb hu hp
+  exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,raw,last⟩,hd,sb.trans bd,hv,hq⟩
+
+theorem RecordingStage.strengthen {α : Type} {s : Builder} {t : Transcript} {f : Walk α} {P Q : α → Builder → Prop}
+    (h : RecordingStage s t f P) (law : ∀ a u b, (f.run t).run s=some ((a,u),b) → P a b → Q a b) :
+    RecordingStage s t f Q := by
+  obtain ⟨a,u,b,raw,hb,sb,hu,hp⟩ := h
+  exact ⟨a,u,b,raw,hb,sb,hu,law a u b raw hp⟩
+
+private theorem checkAt {s : Builder} {t : Transcript} {a b : Val} (hs : Allocated s) (ht : Ready t s)
+    (ha : ValBound a s) (hb : ValBound b s)
+    (law : ∃ w, eval w a=eval w b) : RecordingStage s t (liftM (a.assertEq b)) (fun _ _ => True) := by
+  cases raw : (a.assertEq b).run s with
+  | none =>
+    have no := assertEq_spec hs a b ha hb
+    rw [raw] at no
+    obtain ⟨w,yes⟩ := law
+    exact False.elim (no w yes)
+  | some p =>
+    obtain ⟨⟨⟩,d⟩ := p
+    have post := assertEq_spec hs a b ha hb
+    rw [raw] at post
+    exact ⟨(),t,d,by exact Option.bind_eq_some_iff.mpr ⟨_,raw,rfl⟩,
+      post.allocated,post.size,ht.grow post.size,trivial⟩
+
+theorem assertEq_same_offset_records {s : Builder} {t : Transcript} {a b : Val} (hs : Allocated s) (ht : Ready t s)
+    (ha : ValBound a s) (hb : ValBound b s) (off : a.offset=b.offset) :
+    RecordingStage s t (liftM (a.assertEq b)) (fun _ _ => True) := by
+  apply checkAt hs ht ha hb
+  refine ⟨fun _ => 0,?_⟩
+  have zero (v : Val) : eval (fun _ => 0) v = v.offset := by
+    obtain ⟨c,k⟩ := v
+    cases c <;> simp [eval,readExt,show E.ofLimbs ⟨0⟩ ⟨0⟩ ⟨0⟩=0 from rfl]
+  simpa only [zero] using off
+
+/-- A copied limb vector can be joined even when the current hints disagree. -/
+theorem assertEq_cells_records {s : Builder} {t : Transcript} {a b : Val} (hs : Allocated s) (ht : Ready t s)
+    (ha : ValBound a s) (hb : ValBound b s) (wires : a.cells.isSome ∨ b.cells.isSome) :
+    RecordingStage s t (liftM (a.assertEq b)) (fun _ _ => True) := by
+  suffices ex : ∃ d, (a.assertEq b).run s=some ((),d) by
+    obtain ⟨d,raw⟩ := ex
+    have post := assertEq_spec hs a b ha hb
+    rw [raw] at post
+    exact ⟨(),t,d,Option.bind_eq_some_iff.mpr ⟨_,raw,rfl⟩,post.allocated,post.size,ht.grow post.size,trivial⟩
+  obtain ⟨bc,l⟩ := b
+  cases bc with
+  | some y =>
+    obtain ⟨d,raw,_⟩ := assertEq_cells hs ha (hb y rfl) l
+    exact ⟨d,raw⟩
+  | none =>
+    obtain ⟨ac,k⟩ := a
+    cases ac with
+    | none => simp at wires
+    | some x =>
+      obtain ⟨d,raw,_⟩ := assertEq_cells hs hb (ha x rfl) k
+      exact ⟨d,by simpa only [Val.assertEq,add_comm l k] using raw⟩
+
+end VerifierCircuit.Proof

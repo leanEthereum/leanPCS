@@ -14,6 +14,8 @@ public import Membership.Zk.T.M2
 * `t_layoutReq : TLayoutReq`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.T

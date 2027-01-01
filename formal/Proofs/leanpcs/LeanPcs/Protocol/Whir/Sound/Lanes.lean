@@ -8,8 +8,8 @@
 module
 
 public import LeanPcs.Protocol.Whir.Sound.Sumcheck
-import LeanPcs.ToMathlib.Finset
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.Finset
+import LeanVM.ToMathlib.List
 import LeanPcs.Protocol.Verifier.EqKernel
 import Mathlib.Tactic.Polynomial.Basic
 import Mathlib.Tactic.Basify
@@ -32,6 +32,8 @@ low bit) is what the round-by-round analysis reads:
 `joinMsg` regroups a message on `m` lane bits and `κ'` message bits into one message on
 `n = m + κ'` bits (`sum_joinMsg`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Whir.Sound
 

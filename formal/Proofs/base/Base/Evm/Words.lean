@@ -1,9 +1,9 @@
 module
 
 public import LeanPcs.Protocol.KeccakHash
-public import Spec.Evm.Run
-public import Spec.Pi1.Transcript
-public import Spec.Membership.Transcript
+public import LeanPCS.Spec.Evm.Run
+public import LeanPCS.Spec.Transcript
+public import LeanPCS.Spec.Membership.Transcript
 public import Base.Keccak.Bytes
 public import LeanPcs.Protocol.Rpm.Lanes
 
@@ -26,12 +26,14 @@ What a contract's 256-bit words are in the verifiers' terms (`Spec.Evm.Run`):
 * π1's and π2's transcript decoders read the number their bytes make (`scalarOfBytes_eq`, `challengeOf_eq`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Base.Evm
 
 open Spec Spec.Evm Spec.Field LeanPcs.Protocol
-open Spec.Membership (rootHalves halvesRoot)
+open LeanPCS.Spec.Membership (rootHalves halvesRoot)
 
 /-! ## Big-endian numbers -/
 

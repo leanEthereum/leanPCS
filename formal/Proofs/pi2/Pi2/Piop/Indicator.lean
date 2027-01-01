@@ -19,6 +19,8 @@ public import Pi2.Piop.Subspace
   evaluates as `w_m(t) / (Ẑ_s(t) + Ẑ_s(ω_base))` when `t` is off the coset (`indPoly_eval`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

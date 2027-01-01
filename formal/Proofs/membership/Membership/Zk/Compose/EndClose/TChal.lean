@@ -12,6 +12,8 @@ which a uniform answer makes uniform (`prEvent_digest320Of_eq`, `2^-320`); when 
 answer at the two blocks' message (`HFree`), `t` is a uniform coordinate but rarely (`chainTwoCalls_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

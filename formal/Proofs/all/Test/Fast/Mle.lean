@@ -1,7 +1,7 @@
 module
 
 public import Test.Fast.Par
-public import Spec.Prover.Mle
+public import LeanPCS.Spec.Prover.Mle
 
 /-!
 # The multilinear extension on arrays
@@ -10,6 +10,8 @@ The statement's `multilinearEval` folds a list, a pair of entries at a time, onc
 folds an array the same way (`foldPairsA`). They agree (`multilinearEval_eq_mleA`): the folded list is the folded
 array's (`foldPairs_toList`), so `multilinearEval` compiles as `mleA` on the list's array (`Test/Fast/Base.lean`).
 -/
+
+open LeanPCS
 
 namespace Test.Fast
 

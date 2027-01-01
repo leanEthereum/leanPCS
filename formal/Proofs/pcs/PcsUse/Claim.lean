@@ -17,6 +17,8 @@ bytes are extracted (`ClaimExtracted`) exactly when the claim holds of the extra
 24 bytes.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace PcsUse

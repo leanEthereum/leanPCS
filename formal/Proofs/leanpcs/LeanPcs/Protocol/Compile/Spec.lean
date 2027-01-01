@@ -46,14 +46,16 @@ commitment, an opening, and a joint bound for a sub-program with no prover move
 (`Spec.ofNoMove`), which is how the query positions of a WHIR level get their product bound.
 -/
 
+open LeanPCS
+
 open Spec.Prover
 
-namespace Spec.Verifier.Compile.VerifierProgram
+namespace LeanPCS.Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 variable {α β : Type}
 
 /-! ## Local runs -/
@@ -81,12 +83,12 @@ inductive Reach (p : VerifierProgram α) (h₀ : List Ev) : List Ev → Prop whe
       answer (h₀ ++ l) i ps = some rows → Reach p h₀ (l ++ [Ev.query rows])
 
 end
-end Spec.Verifier.Compile.VerifierProgram
+end LeanPCS.Spec.Verifier.Compile.VerifierProgram
 
 namespace LeanPcs.Protocol.Compile
 @[expose] public section
 
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 variable {α β : Type}
 
 /-- A local history ends with a prover move. -/

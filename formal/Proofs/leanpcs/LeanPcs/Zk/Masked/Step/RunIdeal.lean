@@ -27,6 +27,8 @@ term of the proofs of work. It is assembled here from the steps of `RunIdealStep
 * `run_le_ideal`: the environment's choice (`choice_step_proved`), and the terms (`fresh_terms_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -38,7 +40,7 @@ variable {L : ZkLayout}
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound)
+open LeanPCS.Spec.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 

@@ -15,6 +15,8 @@ public import KeccakVmProofs.Lv42.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

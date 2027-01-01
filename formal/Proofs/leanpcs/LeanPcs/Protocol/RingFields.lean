@@ -36,6 +36,8 @@ soundness rests on facts about `K = GF(2^64)` and `E = K[y]/(y^3 + y + 1)`
 The declarations live in `LeanPcs.Protocol.Ring`.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Ring
 
 open Spec.Field Finset LeanPcs.Field LeanPcs.PowN

@@ -11,6 +11,8 @@ reading three claim hashes, `W`'s commitment the transcript names is its root's 
 (`witnessCommitment_eq`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Sound

@@ -6,6 +6,8 @@ public import CompPoly.Fields.Binary.BF64
 public import LeanPcs.Common.FieldBridge
 public import Mathlib.Tactic.LinearCombination
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

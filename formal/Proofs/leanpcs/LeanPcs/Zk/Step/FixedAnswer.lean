@@ -18,6 +18,8 @@ reads that is not of the layout.
   alike as the script's moves of the history.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

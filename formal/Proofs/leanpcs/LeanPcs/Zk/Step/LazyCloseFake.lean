@@ -9,6 +9,8 @@ public import LeanPcs.Zk.Step.FixedAnswer
 reads an event after a computation whose every tail is within a bound.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

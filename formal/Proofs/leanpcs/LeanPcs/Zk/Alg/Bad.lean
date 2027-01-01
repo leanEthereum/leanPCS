@@ -16,6 +16,8 @@ The same construction moves the first `17` words of a row that is not opened by 
 no data difference and a view that stays zero (`exists_masks_moving_row`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk Spec.LeanPcs
@@ -23,7 +25,7 @@ open Spec.LeanPcs.Zk Spec.LeanPcs
 namespace LeanPcs.Zk
 
 open Spec.Field Spec.Verifier LeanPcs.ZkAlg
-open Spec.Prover (stackWordFast)
+open LeanPCS.Spec.Prover (stackWordFast)
 
 /-- A list of `n` elements is the list of its entries. -/
 theorem ofFn_getD {n : ℕ} (l : List E) (h : l.length = n) :

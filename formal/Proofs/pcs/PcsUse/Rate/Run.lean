@@ -21,6 +21,8 @@ in the game's transcript (`always_recorded_chainRateWith`), its result the 136 b
 `PcsUse.capBad_le`). So the draw's challenges are `chalAtRate` of the rate answer (`challengeAt_rateOf`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -31,7 +33,7 @@ open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm LeanPcs.Protocol LeanPcs.Protocol.
   LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open PcsUse (SimSt SpSt SpQuery SimLog RunIn FwdIn Always)
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## The run's rate is the answer -/
 

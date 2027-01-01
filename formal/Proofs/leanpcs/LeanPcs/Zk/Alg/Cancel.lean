@@ -21,6 +21,8 @@ asks any values instead of zero, moves the first `17` words of a row that is not
 (`exists_masks_moving_row_of_conds`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk

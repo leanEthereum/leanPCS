@@ -20,6 +20,8 @@ is WHIR's (`LeanPcs.Protocol.Whir.Sound.Spec`, Annex B's `thm:rbr`), the fold ro
   claim" (`OpeningPre`), the levels' specification from level 0's doom.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs

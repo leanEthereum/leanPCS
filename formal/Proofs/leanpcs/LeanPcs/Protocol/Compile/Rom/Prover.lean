@@ -8,15 +8,15 @@ module
 
 public import LeanPcs.Protocol.Compile.Prover
 public import LeanPcs.Protocol.Compile.Cost
-public import Spec.Prover.Run
+public import LeanPCS.Spec.Prover.Run
 public import LeanPcs.Protocol.WithHash
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.List
 import LeanPcs.Common.MonadMorphism
 
 /-!
 # The proof-of-work search against the random oracles
 
-The search (`Spec.Prover.searchM`, `Spec/Prover/Run.lean`) tries the nonces `0, 1, …, fuel - 1` in
+The search (`Spec.Prover.searchM`, `LeanPCS/Spec/Prover/Run.lean`) tries the nonces `0, 1, …, fuel - 1` in
 order, each absorbed into the sponge with tag `4` and permuted, the permutation's fourth lane checked
 (`absorbNonce`).
 
@@ -27,14 +27,16 @@ order, each absorbed into the sponge with tag `4` and permuted, the permutation'
   most `2 · fuel` times.
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.Keccak Spec.Verifier
+open _root_.LeanPCS.Spec.Field Spec.Keccak Spec.Verifier
 open LeanPcs.Protocol.Compile.Rom
-open Spec.Prover (nonceOf searchM)
+open LeanPCS.Spec.Prover (nonceOf searchM)
 open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 

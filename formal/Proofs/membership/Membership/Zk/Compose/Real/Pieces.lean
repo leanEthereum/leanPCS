@@ -17,6 +17,8 @@ At a function for the permutation and the tree hash (the monad `Id`), for any ma
 Pieces of `DeployedCoupled`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

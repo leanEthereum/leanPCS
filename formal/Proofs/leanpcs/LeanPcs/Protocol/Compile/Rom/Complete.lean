@@ -40,14 +40,16 @@ the log, whoever queried them.
   `ProverSp`: the honest prover's sponge between its moves.
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier LeanPcs.Field
+open _root_.LeanPCS.Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier LeanPcs.Field
 open LeanPcs.Protocol.Rom OracleComp OracleSpec
-open Spec.Prover (nonceOf searchM)
+open LeanPCS.Spec.Prover (nonceOf searchM)
 open LeanPcs.Protocol (findNonceBelow)
 open scoped ENNReal
 

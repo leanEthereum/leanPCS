@@ -21,6 +21,8 @@ distinguisher's environment (`envOf`) (`LeanPcs.Complete.zkRefusal_le_of_zk`):
   (`lazyFalse_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

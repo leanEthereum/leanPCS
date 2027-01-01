@@ -11,6 +11,8 @@ size (`2^26` words, `shortRun = 4096`); its point is `embedPoint`. With the fact
 and the bounds (`MembershipErrors`), `W`'s requirement `WLayoutReq` holds (`w_layoutReq`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.W

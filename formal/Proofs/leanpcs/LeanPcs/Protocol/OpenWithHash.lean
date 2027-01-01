@@ -9,7 +9,7 @@
 module
 
 public import LeanPcs.Common.FieldLaws
-public import Spec.Verifier.Lib
+public import LeanPCS.Spec.Verifier.Lib
 public import LeanPcs.Protocol.HashKit
 public import LeanPcs.Protocol.KeccakHash
 import LeanPcs.Facts.Lanes
@@ -38,13 +38,15 @@ tree (`pairUp_eq`, `takeDigestBack_eq`, `siblingsOf_eq`). The Keccak-256 hash ki
   with a count that adds up, holds of it once it holds of each hash (`climbLevels_induction`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.Keccak LeanPcs.Protocol.KeccakHash LeanPcs.Facts
+open _root_.LeanPCS.Spec.Field Spec.Keccak LeanPcs.Protocol.KeccakHash LeanPcs.Facts
 
 /-! ## Reading bytes -/
 

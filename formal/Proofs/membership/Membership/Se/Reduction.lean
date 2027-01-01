@@ -24,6 +24,8 @@ probability at most the knowledge-soundness adversary breaks (`Main.lean`, `se_l
 and `A`'s (**`reduction_budget`**).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -31,11 +33,11 @@ open Security
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose
-open Spec.Membership (Statement Proof)
-open Security.Membership (SeQuery SeAdversary SeState SeOutcome Simulable seModel seAnswer seExperiment
+open LeanPCS.Spec.Membership (Statement Proof)
+open LeanPCS.Security.Membership (SeQuery SeAdversary SeState SeOutcome Simulable seModel seAnswer seExperiment
   BreaksSimExtractability BreaksKnowledgeSoundness)
-open Security.Frame (recorded)
-open Security.Rpm.Free (AllLeaves AllQueries)
+open LeanPCS.Security.Frame (recorded)
+open LeanPCS.Security.Rpm.Free (AllLeaves AllQueries)
 
 /-! ## The reduction -/
 

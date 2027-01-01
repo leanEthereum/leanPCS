@@ -17,7 +17,7 @@ products `LeanPcs.Common.FieldModulus`'; a module imports this one only where it
 
 open CompPoly.Extension BF64
 
-namespace Spec.Field
+namespace LeanPCS.Spec.Field
 
 open LeanPcs.Common
 
@@ -57,6 +57,6 @@ def E.ringEquivExt : E ≃+* Ext3 :=
 @[simp] theorem E.toExt_div (x y : E) : (x / y).toExt = x.toExt / y.toExt :=
   map_div₀ E.ringEquivExt x y
 
-end Spec.Field
+end LeanPCS.Spec.Field
 
 end

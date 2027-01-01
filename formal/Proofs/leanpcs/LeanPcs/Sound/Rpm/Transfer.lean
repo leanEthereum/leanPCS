@@ -19,6 +19,8 @@ the hash evaluations of the commit transcript (`pcsEvaluations`), which the extr
 exactly the cache's hash answers (`commitEvals_eq_prefix`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open OracleComp OracleSpec

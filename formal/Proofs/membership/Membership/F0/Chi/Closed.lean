@@ -6,12 +6,14 @@ public import Membership.F0.Chi.Secret
 public import Membership.F0.Chi.Wiring
 public import Mathlib.Tactic.IrreducibleDef
 
+open LeanPCS
+
 @[expose] public section
 
 /-!
 # The closed circuit `membershipT 22`
 
-The Statement's circuit is `finishT` of its builder's run (`formal/Spec/Membership/Circuit.lean`). Here, for
+The Statement's circuit is `finishT` of its builder's run (`formal/LeanPCS/Spec/Membership/Circuit.lean`). Here, for
 general arguments (nothing evaluates the `2^22`-row run):
 
 * `builder_facts`: the builder's run (`qr`: the wires of the message, the builder) is `ChiCircuit`'s, read

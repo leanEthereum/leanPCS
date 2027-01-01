@@ -10,6 +10,8 @@ that folds the six lane variables, at the table's rate, and later levels. One ke
 them all.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

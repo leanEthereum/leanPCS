@@ -19,6 +19,8 @@ public import LeanPcs.Protocol.Rpm.RomRelabel
 import LeanPcs.Protocol.Rpm.RpmRelabel
 import VCVio.EvalDist.Monad.Basic
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

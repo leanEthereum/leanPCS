@@ -1,0 +1,59 @@
+module
+
+public import VerifierCircuit.Proof.ComposeUCorrect
+public import VerifierCircuit.Proof.AsmUOpeningForward
+
+/-! # The facts of the walk of a range
+
+WHIR on the pool records after the front recording of the empty proof (`recordedOpeningU_empty`). The three
+directions of the assembly give the fields of `ComposeU.WalkFacts` for the range of each admitted capacity, with the
+entry relation `OpeningInputU` (`walkFacts_of_pending`). The facts that wait for jobs in work are the fields of
+`PendingRecords`.
+-/
+
+open LeanPCS
+
+@[expose] public section
+
+namespace VerifierCircuit.Proof
+
+open Spec.Field Spec.VerifierCircuit
+open LeanPCS.Spec.LeanIsa (bytecodeWords)
+
+/-- WHIR on the pool records after the front recording of the empty proof (the twin of `OpeningPhases.empty`). -/
+theorem recordedOpeningU_empty {code : List K} {cap : Nat} {r : Universal.Range}
+    {l : Spec.Verifier.Layout} (hc : Universal.Range.ofCapacity code cap = some r) (hr : r.layout code = some l)
+    {f : FrontTraceU} (front : recordedFrontU l r code (Vector.replicate 32 0) [] f) : ∃ o, recordedOpeningU f o := by
+  obtain ⟨hs,ht,empty,zero,htarget,hroot,cells,shape,nonempty,lanes,active,inK,stackHint,rateHint,basis⟩ :=
+    recordedFrontU_state hc hr front
+  have grind : GrindRecords := ⟨grindSampleIf_records⟩
+  obtain ⟨⟨fold,pool⟩,v,c,levels,-,-,-,-⟩ := levelsAndLast_records openRecords grind hs ht empty zero
+    f.result.opening htarget hroot cells shape nonempty lanes active inK stackHint rateHint
+    fun q pt hq zq hpt len => (basis q pt hq zq hpt len).records
+  obtain ⟨config,read⟩ := recordedFrontU_hintsRead hc hr front
+  obtain ⟨sizes,hsizes,q,d,closed⟩ := poolClose_empty hr front shape active lanes.2.2 read levels
+  refine ⟨⟨fold.folds,q,v,d⟩,?_⟩
+  unfold recordedOpeningU
+  rw [verifyWhir_split]
+  simp [StateT.run_bind, nonempty, levels, hsizes, closed]
+  rfl
+
+/-- The walk of the range of each admitted capacity and WHIR on the pool have the facts that the composition takes. -/
+theorem walkFacts_of_pending (pending : PendingRecords) :
+    ∀ p cap, Statement.Admitted p cap → ∀ r l, Universal.Range.ofCapacity (bytecodeWords p) cap = some r →
+      r.layout (bytecodeWords p) = some l → ∃ entry, ComposeU.WalkFacts p cap r l entry := by
+  intro p cap _ r l hc hr
+  exact ⟨OpeningInputU, {
+    pool := poolOpenings_topology
+    existsRun := walkU_records hc hr _ _
+    extract := fun front _ base holds pub input rest => recordedFrontU_extract hc hr front base holds pub input rest
+    replay := fun front fit => recordedFrontU_replay p hc hr front fit
+    empty := fun front => recordedOpeningU_empty hc hr front
+    openingExtract := fun front opening w base holds => recordedOpeningU_extract hc hr front opening w base holds
+    openingReplay := fun front honest entered opening done =>
+      recordedOpeningU_replay hc hr front honest entered opening done
+    ready := fun front opening => recordedU_ready hr front opening
+    words := fun front opening => recordedU_encoding_words pending hc hr front opening
+    pins := fun front opening => recordedU_pins hc hr front opening }⟩
+
+end VerifierCircuit.Proof

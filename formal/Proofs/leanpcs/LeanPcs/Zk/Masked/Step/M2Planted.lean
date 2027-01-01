@@ -25,6 +25,8 @@ of the log are, in order, those of the first masks the commitment tries, so two 
 * **The masks of the game have the masks' law** (`M2.map_run_liftCoins`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -38,7 +40,7 @@ open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
 
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script stackWordFast)
+open LeanPCS.Spec.Prover (Script stackWordFast)
 open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec

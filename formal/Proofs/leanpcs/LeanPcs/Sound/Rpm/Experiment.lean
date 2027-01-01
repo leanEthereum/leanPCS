@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanPcs
+public import LeanPCS.Security.LeanPcs
 public import LeanPcs.Protocol.ExperimentRpm
 
 /-!
@@ -19,6 +19,8 @@ probabilities in `Rat`). Here is the same experiment in VCVio, over the oracles 
   (`extractionExperiment_eq`), for a verifier that reads in VCVio as itself
   (`VerifierReadsInVcv`, a fact of the verifier: it commutes with monad morphisms).
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -96,7 +98,7 @@ def ExtractionVcv (extractor : CommitmentExtractorVcv) : Prop :=
 end LeanPcs
 end
 
-namespace Security.LeanPcs
+namespace LeanPCS.Security.LeanPcs
 
 @[expose] public section
 
@@ -123,7 +125,7 @@ def ExtractionAdversary.ofVcv (adversary : ExtractionAdversaryVcv) : ExtractionA
     Rpm.ofOracleComp output.opening⟩ : CommitmentAndOpening)) <$> adversary)
 
 end
-end Security.LeanPcs
+end LeanPCS.Security.LeanPcs
 
 @[expose] public section
 namespace LeanPcs

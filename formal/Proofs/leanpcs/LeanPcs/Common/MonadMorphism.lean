@@ -1,6 +1,6 @@
 module
 
-public import Spec.Keccak
+public import LeanPCS.Spec.Keccak
 
 /-!
 # Monad morphisms and the generic combinators
@@ -11,13 +11,15 @@ module holds them with no probability in sight, so that what needs one does not 
 `LeanPcs.Common.Probability`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.Keccak
 
 namespace LeanPcs.Common
 
-open Spec.Keccak (KeccakState)
+open LeanPCS.Spec.Keccak (KeccakState)
 
 section Map
 

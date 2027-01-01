@@ -40,12 +40,14 @@ expectation at a fresh answer (`step_ineqH`, `step_ineqF`). On a final log witho
 acceptance gives the run, and `final_ineqGen` gives potential at least one.
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Rom
+open _root_.LeanPCS.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Rom
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 

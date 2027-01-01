@@ -17,6 +17,8 @@ The middle of `Spec.Mldsa.Circuit.Gb.run`: `zHat ← zInt.mapM ntt`, `cHat ← n
   `w_i ≡ NTT⁻¹(Σ_j Â_ij ∘ NTT(z_j) − NTT(c) ∘ t̂_i) (mod q)` (`Mldsa.Ntt.wApprox`), row by row.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Run

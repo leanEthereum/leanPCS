@@ -20,6 +20,8 @@ reachability, escape and boundaries are those of the node at the prefix (`reacha
 as a number (`kNat`). Read by leanPCS's soundness (`LeanPcs.Sound.AnyProgram`).
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.EndToEnd.Sound
 
 open Spec.Field

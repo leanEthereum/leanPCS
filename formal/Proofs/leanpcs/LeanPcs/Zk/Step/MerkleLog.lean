@@ -11,13 +11,15 @@ public import LeanPcs.Zk.Step.MerkleDefs
 `LeanPcs.Zk.Masked.Step.MerkleDefs`'s.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk
 
 open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
 open LeanPcs.Protocol.Compile Spec.Verifier
-open Spec.Prover (Script stackWordFast)
+open LeanPCS.Spec.Prover (Script stackWordFast)
 open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec

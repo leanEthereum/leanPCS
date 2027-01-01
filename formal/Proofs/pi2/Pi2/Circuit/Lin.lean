@@ -19,6 +19,8 @@ recognized by its `c²` slot reading itself (`isBit`, `isBit_sq`). Every check o
 these.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit

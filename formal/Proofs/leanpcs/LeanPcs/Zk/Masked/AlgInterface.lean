@@ -26,6 +26,8 @@ assume.
   hides the data (`firstMessage`); and the facts on the layout's points and values.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
@@ -34,7 +36,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open LeanPCS.Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
 
 /-- **The algebra of a masked layout**: the facts of linear algebra over `K` and `E` on the layout
 that the proof takes, at every admitted shape. In leanPCS's own layout they are `AlgFacts`

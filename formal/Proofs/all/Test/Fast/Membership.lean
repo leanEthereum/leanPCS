@@ -3,13 +3,13 @@ module
 public import Test.Fast.Base
 public import Test.Fast.Whir
 public import Test.Fast.Codes
-public import Spec.Membership.Prover
-public import Spec.Membership.Contract
-public import Spec.Membership.Index
-public import Spec.Membership.Data.Circuit
-public import Spec.Membership.Data.Index
-public import Spec.Membership.Data.Layout
-import Fast.Copy
+public import LeanPCS.Spec.Membership.Prover
+public import LeanPCS.Spec.Membership.Contract
+public import LeanPCS.Spec.Membership.Index
+public import LeanPCS.Spec.Membership.Data.Circuit
+public import LeanPCS.Spec.Membership.Data.Index
+public import LeanPCS.Spec.Membership.Data.Layout
+import LeanPCS.Fast.Copy
 
 /-!
 # The membership proof compiled with the fast forms
@@ -17,6 +17,8 @@ import Fast.Copy
 The membership proof's circuit, index, verifier, contract and prover, copied after `Test/Fast/Base.lean`, which
 says how.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

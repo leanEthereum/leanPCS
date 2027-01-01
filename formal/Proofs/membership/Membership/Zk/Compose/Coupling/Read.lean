@@ -23,6 +23,8 @@ table reads:
 * `nodup_blocks`: positions in distinct blocks are distinct.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

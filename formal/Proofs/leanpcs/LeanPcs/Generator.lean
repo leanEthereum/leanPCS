@@ -11,7 +11,7 @@ import LeanPcs.Field
 public import Mathlib.GroupTheory.OrderOfElement
 import Mathlib.Tactic.NormNum.Prime
 import LeanPcs.PohligHellman
-public import Spec.Field
+public import LeanPCS.Spec.Field
 public import LeanPcs.Common.FieldLaws
 import Mathlib.FieldTheory.Finite.Basic
 
@@ -37,6 +37,8 @@ the seven checks; `g^3` fails the seventh.
 Memory addresses and operands of later layers are `K` elements `gpow i = g ^ i`; `0` is never an
 address (`gpow_ne_zero`), and the fall-through successor of `pc` is `g * pc` (`gpow_succ`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

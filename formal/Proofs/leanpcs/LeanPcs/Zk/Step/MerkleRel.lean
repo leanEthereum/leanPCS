@@ -22,6 +22,8 @@ run (`runL`, the same with the log of the bad events `M1` and `M2`). The relatio
   caches agree, coupled on the answer; a step of the logged oracles; a coin leaves the cache.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

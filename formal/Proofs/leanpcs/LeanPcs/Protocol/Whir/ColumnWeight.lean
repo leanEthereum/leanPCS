@@ -21,6 +21,8 @@ Annex D of leanVM's specification, Lemma `lem:colweight`: for `x ∈ D_{κ,R}` t
 `Enc_{κ,R}(g)[x] = ⟨W_x, g⟩ = Σ_u W_x(u)·g(u)` (`enc_eq_sum_colWeight`, for `κ ≤ 64`).
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir
 
 open Spec.Field CompPoly CMlPolynomialEval

@@ -3,6 +3,8 @@ module
 
 public import Membership.F0.Chi.BridgeKeccak
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

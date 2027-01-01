@@ -27,6 +27,8 @@ For leanPCS at a rate exponent, at leanPCS's kit (`LeanPcs.kit`):
   levels with leaves and rows of `2^6` words, at a valid shape, and no root otherwise.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open scoped ENNReal

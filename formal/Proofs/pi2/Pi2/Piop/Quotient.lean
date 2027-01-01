@@ -23,6 +23,8 @@ the public side `c(α) = C_n / C_d` and the pushes `p(t) = v_0 + w_m A/B`, the i
 is the same once `Θ = X v_0 + Y A`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

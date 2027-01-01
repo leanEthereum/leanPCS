@@ -23,6 +23,8 @@ permutation and the stock completion:
 * `run_eq`: a run is `runWithHashC`'s, on the state of a run at the kit (`PcsState.toRun`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs

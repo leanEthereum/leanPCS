@@ -19,6 +19,8 @@ run is compared with the ideal opening (`run_le_ideal`), which leaves a leaf not
 probability at most `goodError` (`idealOpening_leafOpen_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
@@ -28,7 +30,7 @@ variable {L : ZkLayout}
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open LeanPCS.Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## The error terms -/

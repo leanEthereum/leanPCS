@@ -13,6 +13,8 @@ an R1CS on blocks of `2^17` bits, its constant position, the input and output po
 port) and completeness (`gen`, `holds_gen`, `in_gen`). Its inhabitant is `KeccakFlock.keccakFlockSpec`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Lv42.Parameters

@@ -1,7 +1,7 @@
 module
 
-public import Spec.LeanPcs.Verifier
-public import Spec.Chain
+public import LeanPCS.Spec.LeanPcs.Verifier
+public import LeanPCS.Spec.Chain
 public import LeanPcs.Protocol.WithHash
 
 /-!
@@ -17,6 +17,8 @@ input (`callShake`, `callChain`), beside the permutation (`callPermutation`,
 chain call and a SHAKE256 call are distinct queries, whatever their lengths: their inputs end with
 different suffix bytes. And the length of a claim's bytes, the seed's input (`length_claimBytes`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

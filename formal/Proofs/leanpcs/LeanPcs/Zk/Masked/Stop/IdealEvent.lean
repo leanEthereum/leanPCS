@@ -28,6 +28,8 @@ through the stop.
   `LeanPcs.Zk.Stop.IdealEvent` proves them from the bad set of `LeanPcs.Zk.Alg.Bad`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

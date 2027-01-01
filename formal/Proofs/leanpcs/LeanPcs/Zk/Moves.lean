@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanPcs
+public import LeanPCS.Security.LeanPcs
 
 /-!
 # A script as a strategy
@@ -13,6 +13,8 @@ program. Here the script is a computation that asks its moves (`Script.moves`, i
 * `Script.moves shown`: the script as a computation asking them, a commitment showing `shown` of its
   matrix: the matrix itself (`Word`), or nothing (`Unit`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -41,7 +43,7 @@ def Move.Answer {W : Type} : Move W → Type
 /-- **A script as a computation that asks its moves**, from the matrices committed so far, a
 commitment showing `shown` of its matrix. At a query it asks for the opening, sends the rows of
 that matrix at those positions, and continues with them. -/
-def _root_.Spec.Prover.Script.moves {W α : Type} (shown : Word → W) :
+def _root_.LeanPCS.Spec.Prover.Script.moves {W α : Type} (shown : Word → W) :
     Script α → List Word → Security.Rpm.Free (Move W) Move.Answer α
   | .ret a, _ => .pure a
   | .send x k, words => .query (.send x) fun _ ↦ k.moves shown words

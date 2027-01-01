@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Membership.Verifier
+public import LeanPCS.Spec.Membership.Verifier
 public import Test.Hex
 
 /-!
@@ -12,6 +12,8 @@ public import Test.Hex
 the two commitments (their roots) and the three claims (`n p_1 … p_n value`). `checkRWith`
 checks a reduction (`Spec.Membership.verify`, `Spec.Plain.plainVerify`) against one.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

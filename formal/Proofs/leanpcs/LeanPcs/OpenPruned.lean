@@ -9,18 +9,18 @@ module
 
 public import LeanPcs.Protocol.OpenPruned
 public import LeanPcs.Protocol.Compile.Prog
-public import Spec.LeanPcs.Prover
+public import LeanPCS.Spec.LeanPcs.Prover
 public import LeanPcs.WithHash
 import LeanPcs.Facts.Lanes
 import LeanPcs.Protocol.KeccakHash
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.List
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
 
 /-!
 # The pruned opening of leanPCS's tree
 
-leanPCS's Merkle tree of SHAKE256-320 digests (`Spec/LeanPcs/Verifier.lean`), read back over a
+leanPCS's Merkle tree of SHAKE256-320 digests (`LeanPCS/Spec/LeanPcs/Verifier.lean`), read back over a
 labelling `node level index` of the tree's nodes, consistent along the paths of the positions opened,
 which the levels of `buildTreeM` are (`levelsM_node`):
 
@@ -33,6 +33,8 @@ which the levels of `buildTreeM` are (`levelsM_node`):
   builds.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs
@@ -40,15 +42,15 @@ open Spec.LeanPcs
 namespace LeanPcs
 
 open Spec.Field Spec.Keccak LeanPcs.Protocol
-open Spec.Prover (sibling)
-open Spec.Keccak (littleEndianLane wordBytes)
+open LeanPCS.Spec.Prover (sibling)
+open LeanPCS.Spec.Keccak (littleEndianLane wordBytes)
 open LeanPcs.Protocol.KeccakHash (wordBytes_length)
 open LeanPcs.Facts (littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
 open LeanPcs.Protocol.Compile (RowShaped distinctPositions parentsOf leafRows readLeaves readLeaves_pruned
     find?_of_pairwise sibling_even sibling_odd mem_parentsOf distinctPositions_pairwise mem_distinctPositions
 takeBytesBack_append)
-open Spec.Prover (Word)
-open Spec.Verifier.Compile (Bytes)
+open LeanPCS.Spec.Prover (Word)
+open LeanPCS.Spec.Verifier.Compile (Bytes)
 
 /-! ## Bytes read back -/
 
@@ -126,21 +128,21 @@ private theorem foldl_siblings (node : ℕ → ℕ → Digest320) : ∀ (h l : �
 end LeanPcs
 end
 
-namespace Spec.LeanPcs
+namespace LeanPCS.Spec.LeanPcs
 
 @[expose] public section
 
 open _root_.LeanPcs
 open Spec.Field Spec.Keccak LeanPcs.Protocol
-open Spec.Prover (sibling)
-open Spec.Keccak (littleEndianLane wordBytes)
+open LeanPCS.Spec.Prover (sibling)
+open LeanPCS.Spec.Keccak (littleEndianLane wordBytes)
 open LeanPcs.Protocol.KeccakHash (wordBytes_length)
 open LeanPcs.Facts (littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
 open LeanPcs.Protocol.Compile (RowShaped distinctPositions parentsOf leafRows readLeaves readLeaves_pruned
     find?_of_pairwise sibling_even sibling_odd mem_parentsOf distinctPositions_pairwise mem_distinctPositions
 takeBytesBack_append)
-open Spec.Prover (Word)
-open Spec.Verifier.Compile (Bytes)
+open LeanPCS.Spec.Prover (Word)
+open LeanPCS.Spec.Verifier.Compile (Bytes)
 
 /-- **A tree's pruned opening's bytes** are `prunedBytes` of its levels and its word. -/
 theorem Prover.Tree.openingBytes_eq (t : Prover.Tree) (row : ℕ) (positions : List ℕ) :
@@ -154,21 +156,21 @@ theorem Prover.Tree.openingBytes_eq (t : Prover.Tree) (row : ℕ) (positions : L
   rfl
 
 end
-end Spec.LeanPcs
+end LeanPCS.Spec.LeanPcs
 
 @[expose] public section
 namespace LeanPcs
 
 open Spec.Field Spec.Keccak LeanPcs.Protocol
-open Spec.Prover (sibling)
-open Spec.Keccak (littleEndianLane wordBytes)
+open LeanPCS.Spec.Prover (sibling)
+open LeanPCS.Spec.Keccak (littleEndianLane wordBytes)
 open LeanPcs.Protocol.KeccakHash (wordBytes_length)
 open LeanPcs.Facts (littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
 open LeanPcs.Protocol.Compile (RowShaped distinctPositions parentsOf leafRows readLeaves readLeaves_pruned
     find?_of_pairwise sibling_even sibling_odd mem_parentsOf distinctPositions_pairwise mem_distinctPositions
     takeBytesBack_append)
-open Spec.Prover (Word)
-open Spec.Verifier.Compile (Bytes)
+open LeanPCS.Spec.Prover (Word)
+open LeanPCS.Spec.Verifier.Compile (Bytes)
 
 /-! ## One level -/
 

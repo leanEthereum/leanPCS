@@ -8,8 +8,8 @@
 
 module
 
-import Fast.Keccak
-public import Spec.Verifier.Keccak
+import LeanPCS.Fast.Keccak
+public import LeanPCS.Spec.Verifier.Keccak
 import Mathlib.Data.Nat.Notation
 import Mathlib.Tactic.SplitIfs
 
@@ -33,6 +33,8 @@ specification, §`keccak:perm`) speaks of a state as `1600` bits, position `j = 
   `Stage.iota`; `Keccak.round` is their composition by `rfl`) and the bits of each;
 * the rounds of a segment (`roundsFrom`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.KeccakGkr
 

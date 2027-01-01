@@ -4,7 +4,7 @@ module
 public import Mldsa.Link.Spec
 public import Mldsa.Circuit.ShakeSim
 public import Mldsa.Shake.Shake256
-public import Spec.Mldsa.Circuit.Verify
+public import LeanPCS.Spec.Mldsa.Circuit.Verify
 import Membership.F0.Chi.BridgeBuild
 
 /-!
@@ -27,6 +27,8 @@ rows (`SimG`, read through `gTr`). Here:
   messages (`c̃ = H(μ ‖ w1)`, the stream `H(c̃)`, `h40("mldsa87-msg", μ)`);
 - `bytes_ext`: byte strings of one length with the same bits are equal.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

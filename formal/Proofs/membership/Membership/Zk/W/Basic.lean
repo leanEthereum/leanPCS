@@ -17,6 +17,8 @@ The groups of lanes (`docs/membership.md` §6.4): `D = {0, 1, 2, 3}` (`partnerDe
 data lane (`a = 0`) and the partner lanes of `G`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.W

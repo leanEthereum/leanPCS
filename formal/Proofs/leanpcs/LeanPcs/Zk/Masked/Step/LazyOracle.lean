@@ -24,6 +24,8 @@ a forward call at.
   its end.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

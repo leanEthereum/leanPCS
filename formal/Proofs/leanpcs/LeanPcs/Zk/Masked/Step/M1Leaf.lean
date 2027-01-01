@@ -19,6 +19,8 @@ leaf are uniform. The strategy reads the masks only in the opening, after an ans
 does not open is hidden by shifts invisible to good challenges with that leaf.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -29,7 +31,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
-open Spec.Prover (Script stackWordFast stackCodes)
+open LeanPCS.Spec.Prover (Script stackWordFast stackCodes)
 open OracleComp OracleSpec
 open scoped ENNReal
 

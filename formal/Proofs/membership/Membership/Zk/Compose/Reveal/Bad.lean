@@ -26,6 +26,8 @@ fails; it depends on the points `t` alone (not on `s`, `α` or the witness). Wit
   (`prob_bad_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 -- Would need more than three `omit … in` (unused: `[Fintype ι]`, `[DecidableEq ι]`).

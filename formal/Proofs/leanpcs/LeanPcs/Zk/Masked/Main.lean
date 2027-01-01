@@ -28,6 +28,8 @@ leanPCS's own zero knowledge chains them at its layout (`LeanPcs.Zk.Main`), memb
 chained.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

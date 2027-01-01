@@ -15,6 +15,8 @@ capacity collision (`PcsUse.CapBad`) or a SHAKE256-320 collision among its evalu
 `Q · 2Q / 2^512 + Q · Q / 2^320 + 2 Q² / 2^508` (`statementCollision_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -23,7 +25,7 @@ namespace PcsUse
 
 open LeanPcs LeanPcs.Protocol LeanPcs.Field
 open LeanPcs.Protocol.Compile
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## `h40` runs and `pcs_statement` of their outputs -/
 

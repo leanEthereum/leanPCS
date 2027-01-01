@@ -19,6 +19,8 @@ honest proof, whose three claims have at most `834` bytes (`alwaysOk_proveAll`),
 (`frameS_cost`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

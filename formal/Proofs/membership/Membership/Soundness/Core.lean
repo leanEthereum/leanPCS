@@ -18,6 +18,8 @@ conic witness claim on a wrong revealed triple (`bad₃t`, at most two, `badT`) 
 accepts, so each state back to `State₁` holds, which is the relation on the extracted cells.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Soundness

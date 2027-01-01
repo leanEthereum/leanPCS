@@ -4,7 +4,7 @@
 module
 
 public import Plain.Claims.Setup
-public import Spec.Plain.Circuit
+public import LeanPCS.Spec.Plain.Circuit
 public import Membership.Claims.Read
 
 /-!
@@ -22,6 +22,8 @@ successors are `σ`'s (`hσ`):
   successors at the positions;
 * the extensions at the claims' points: `witness_mle`, `wiring_mle`, `copy_mle`.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

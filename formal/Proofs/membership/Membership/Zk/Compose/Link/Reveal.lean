@@ -17,6 +17,8 @@ words `3i`, `3i + 1`, `3i + 2`, `V = y + c + x c`).
   `y`-words, whatever the circuit's cells (`revealedUniform_lagrange`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open scoped ENNReal

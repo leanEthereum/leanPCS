@@ -40,6 +40,8 @@ and other words agree with the honest ones at the point with probability at most
 (Schwartz–Zippel, `card_multilinearEval_eq_le`, from leanPCS's `LeanPcs.ZkAlg.card_mle_eq_zero`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -50,7 +52,7 @@ open scoped ENNReal
 namespace PcsUse
 
 open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Field
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open LeanPcs.Complete (lazy_bind_le lazy_evalK ext_of_support Ext gOf gOf_agrees evalK
   evalK_commit evalK_proveLog evalK_verifyWith qc_simulate fwdOnly_simulate)
 

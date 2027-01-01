@@ -24,6 +24,8 @@ What the record of leanPCS's honest commitment (`Spec.LeanPcs.Prover.commit`) gi
   replay's chains have distinct capacities.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -31,9 +33,9 @@ open Security
 namespace Pi2.Sound
 
 open Spec LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Field
-open Spec.Prover (Word)
+open LeanPCS.Spec.Prover (Word)
 open PcsUse (leafBytes Always RunIn FwdIn SpSt CapBad FreshBad answersOf)
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open LeanPcs (pcsKit)
 
 /-! ## Option lookups -/

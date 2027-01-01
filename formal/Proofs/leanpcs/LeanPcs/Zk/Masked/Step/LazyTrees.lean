@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Zk.Masked.Step.LazyOracle
 public import LeanPcs.OpenPruned
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.List
 
 /-!
 # The trees of the Merkle-lazy run, in the cache of `H`
@@ -20,6 +20,8 @@ it.
   the nodes of a tree, the verifier's opening reads the tree's opening and returns its rows.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
@@ -28,7 +30,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (sibling)
+open LeanPCS.Spec.Prover (sibling)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 

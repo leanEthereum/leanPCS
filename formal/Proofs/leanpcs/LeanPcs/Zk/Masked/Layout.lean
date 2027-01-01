@@ -1,14 +1,14 @@
 module
 
-public import Security.LeanPcs
-public import Spec.LeanPcs.Prover
+public import LeanPCS.Security.LeanPcs
+public import LeanPCS.Spec.LeanPcs.Prover
 public import LeanPcs.Zk.AlgInterface
 public import LeanPcs.Zk.Hybrids
 
 /-!
 # Masked layouts
 
-leanPCS's zero-knowledge statement (`Security/LeanPcs.lean`, `Security.LeanPcs.ZeroKnowledge`) is about one
+leanPCS's zero-knowledge statement (`LeanPCS/Security/LeanPcs.lean`, `Security.LeanPcs.ZeroKnowledge`) is about one
 layout, `Spec.LeanPcs.Zk.table`: data of `2^n` words in a table of `2^(n+2)` words whose other words are
 uniform. Its proof (`LeanPcs.Zk`) reads that layout only through
 the facts `AlgFacts` and a few lemmas on the rows. This module states the same game for any
@@ -23,6 +23,8 @@ point is then simulated from that value, given the facts of `Facts.lean`, by the
 
 At `Spec.LeanPcs.Zk.table` the layout is the statement's (`Instance.lean`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

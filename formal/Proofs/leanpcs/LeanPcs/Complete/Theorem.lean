@@ -20,13 +20,15 @@ permutation) are made on the adversary's side and handed over (`Hints`), so
 the transfer for Keccak-256 and the duplex applies as it stands.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 open Security.LeanPcs LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec

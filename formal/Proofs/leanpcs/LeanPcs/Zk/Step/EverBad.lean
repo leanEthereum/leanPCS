@@ -10,6 +10,8 @@ public import LeanPcs.Zk.Step.RunIdeal
 likely. The bound on the bad histories and the tables' step from it are `LeanPcs.Zk.Masked.Step.EverBad`'s.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

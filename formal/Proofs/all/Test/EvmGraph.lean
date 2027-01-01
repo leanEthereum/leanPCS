@@ -1,6 +1,6 @@
 module
 
-public import Spec.Evm.Run
+public import LeanPCS.Spec.Evm.Run
 public import Test.Fast.Base
 public import Test.Hex
 public import Test.Common
@@ -10,7 +10,7 @@ public import Test.Common
 
 Checks `Spec.Evm.run` against a deployed contract's bytecode: `FILE` holds a recorded graph in `Spec.Evm`'s language
 and calldata with what the contract returns on each in the pure context (revm), written by the Rust
-(`crates/membership/evm/src/lean_evm.rs`, `crates/leanvm/rec/tests/lean_evm_graph.rs`). The run must return the same
+(`crates/membership/evm/src/lean_evm.rs`). The run must return the same
 40 bytes, or revert where the contract reverts. It prints each difference and exits with `1` if there is one.
 
 The file, a line each: `nodes N` and `N` nodes (`c c0 c1 c2`, `d offset len`, `+ a b`, `* a b`, `f a`, `s`,
@@ -19,6 +19,8 @@ The file, a line each: `nodes N` and `N` nodes (`c c0 c1 c2`, `d offset len`, `+
 and `C` lines `head tail value point…` of words (`n<node>`, `c<32 bytes>`, `d<offset>`); `seed <hex>`;
 `seedLen N`; `key k`; `msg m`; `inputLen N`; `cases M` and `M` lines `calldata output` (`-` for a revert).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

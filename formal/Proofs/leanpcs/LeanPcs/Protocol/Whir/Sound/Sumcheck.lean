@@ -10,7 +10,7 @@ module
 
 import LeanPcs.Protocol.ToArkLib.Whir.Counting
 public import LeanPcs.Field
-public import Spec.Verifier.Multilinear
+public import LeanPCS.Spec.Verifier.Multilinear
 import Cslib.Tactic.Membership
 import ToCslib.Data.Fin.Cases
 import Mathlib.Tactic.Ring
@@ -43,6 +43,8 @@ polynomial `h = [c₀, c₁, c₂]` satisfies `h(0) + h(1) = σ`, then at most `
 `H(0) + H(1) = claimSum Φ g` and `H(s) = claimSum Φ(s, ·) (foldRows s g)`, so it differs from `h`,
 and two distinct quadratics agree at at most two points.
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Whir.Sound
 

@@ -1,10 +1,10 @@
 module
 
-public import Spec.Membership.Prover
+public import LeanPCS.Spec.Membership.Prover
 public import Test.Fast.Membership
-public import Spec.Membership.Contract
-public import Spec.Membership.Data.Circuit
-public import Spec.Membership.Data.Layout
+public import LeanPCS.Spec.Membership.Contract
+public import LeanPCS.Spec.Membership.Data.Circuit
+public import LeanPCS.Spec.Membership.Data.Layout
 public import Std.Data.HashMap
 public import Test.Reduction
 public import Test.Common
@@ -32,6 +32,8 @@ v5z_statement_vectors -- VECTORS [--index] [--full]`) and checks the Lean's `Spe
 
 It prints the counts of each kind and fails if any line disagrees.
 -/
+
+open LeanPCS
 
 open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa
 

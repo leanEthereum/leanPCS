@@ -1,6 +1,6 @@
 module
 
-public import Spec.Pi2.Verifier
+public import LeanPCS.Spec.Pi2.Verifier
 public import LeanPcs.Common.FieldLaws
 public import Base.Heap.Cantor
 
@@ -17,6 +17,8 @@ The PIOP's polynomials live over `E` (`Spec.Field.E`, `Spec.Field`), a field of 
 `[0, 2^36)`, and the digits `w_l = S^l` send `ω_i` to `ω_(i >> l)`. The verifier's digits `w_l(t)` are `S^l(t)`
 (`digits_getD`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Protocol.Whir.Complete.Levels
 public import LeanPcs.Protocol.Whir.Complete.Opening
-public import Spec.LeanPcs.Prover
+public import LeanPCS.Spec.LeanPcs.Prover
 import LeanPcs.Protocol.Whir.Complete.Tables
 import LeanPcs.WhirProver.WhirTables
 import LeanPcs.WhirProver.Mle
@@ -22,6 +22,8 @@ WHIR's (`LeanPcs.Protocol.Whir.Complete`): the fold rounds with their grinds
 (`follows_groundFoldRounds`), the levels from the invariant `LevelInv` (`follows_levelsA`),
 and the invariant at level `0` from the claim (`follows_verifyWhir`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

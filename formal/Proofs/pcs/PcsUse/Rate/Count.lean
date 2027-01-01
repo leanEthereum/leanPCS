@@ -17,6 +17,8 @@ a rate block is its challenges and its other `136 − 24 count` bytes, and **`ca
 at most `Q · c · 2^(1088 − 192 count) / 2^1088 + Q²/2^508`, `Q · c / 2^(192 count)` up to the collision term.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 /- The enumerations of the byte vectors must never be unfolded by unification. -/

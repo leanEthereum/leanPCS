@@ -16,6 +16,8 @@ reads value nodes (`Replayable.closed`), a value node's word is below `2^192` (`
 The graph's facts are a `Replayable g L`, with `L` its nodes as a list: decided by evaluation (`Replayable.of_check`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Base.Evm

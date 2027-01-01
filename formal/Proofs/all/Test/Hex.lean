@@ -1,10 +1,12 @@
 module
 
-public import Spec.Bytes
+public import LeanPCS.Spec.Bytes
 
 /-!
 # Hexadecimal strings, for the runners' vectors
 -/
+
+open LeanPCS
 
 @[expose] public section
 

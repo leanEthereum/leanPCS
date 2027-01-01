@@ -19,6 +19,8 @@ state, the root and its answer (`chalData`, one call). The label's calls of `π`
 The challenge after it is a uniform coordinate (`alpha_chal_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

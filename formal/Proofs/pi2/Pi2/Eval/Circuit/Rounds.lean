@@ -1,15 +1,17 @@
 module
 
 public import Pi2.Eval.Circuit.Bits
-public import Spec.Keccak
-public import Spec.Field
+public import LeanPCS.Spec.Keccak
+public import LeanPCS.Spec.Field
 
 /-!
 # `Pi2.Circuit.Rounds`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.Rounds` that `pi2-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.Rounds` that `middle-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.Rounds`), so that the runner compiles no proof module.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

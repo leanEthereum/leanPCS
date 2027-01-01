@@ -18,6 +18,8 @@ oracles whose hash costs the blocks of its padded message and whose permutation 
 * the numbers at each valid shape (`checkShape_all`, `shape_budget`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Sound.Calls

@@ -16,6 +16,8 @@ its certificate (`pcsAnyProgram`, `pcsAnyCert`), the stock completion and the ev
 `Fail pcsRefs ℓ ∨ ¬ GoodLog R x ℓ`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open OracleComp OracleSpec MeasureTheory

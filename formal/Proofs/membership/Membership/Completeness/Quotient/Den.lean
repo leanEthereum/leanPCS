@@ -16,6 +16,8 @@ below `n'`: their coefficient `n'` is zero (`c4_eq_zero`, `c3_eq_zero`). The oth
 `bPoly` nonzero, so off its roots the denominator is not zero (`den_ne_zero`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial QuotientSecurity

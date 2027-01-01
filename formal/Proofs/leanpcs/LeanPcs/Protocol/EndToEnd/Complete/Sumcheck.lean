@@ -32,9 +32,11 @@ list (`coeffsOf`) of the next claim as a polynomial of degree below `count` (`Po
 the coefficient the verifier derives (`wire`).
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.EndToEnd.Complete
 
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 
 open Spec.Field LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
 open Polynomial

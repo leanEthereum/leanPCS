@@ -4,7 +4,7 @@ public import Pi2.Complete.Algebra.HPoly
 import Pi2.Sound.CircuitSetup
 public import Pi2.Piop.Setting
 import Pi2.Piop.Constants
-public import Spec.Pi2.Prover
+public import LeanPCS.Spec.Pi2.Prover
 import Base.Ntt.Novel
 
 /-!
@@ -14,6 +14,8 @@ import Base.Ntt.Novel
 pair's denominator `Ẑ_s(x) + z_p` is nonzero there (`pairDen_ne`, `Pi2.Piop.pairIndicator`). The prover's `Ẑ_s`
 (`zhats`, in `K`) is the verifier's `block_vanishing` (`zhats_getD`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

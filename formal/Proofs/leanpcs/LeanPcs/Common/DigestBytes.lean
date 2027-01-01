@@ -1,6 +1,6 @@
 module
 
-public import Spec.Keccak
+public import LeanPCS.Spec.Keccak
 
 @[expose] public section
 

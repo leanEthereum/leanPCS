@@ -22,6 +22,8 @@ whose pin `k` is row `k`:
   being the statement's `pinPoints` (`pinPos_eq`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial

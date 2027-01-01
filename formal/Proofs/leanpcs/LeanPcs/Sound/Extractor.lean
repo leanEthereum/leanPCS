@@ -8,7 +8,7 @@ public import LeanPcs.Protocol.Compile.Rom.Extract
 /-!
 # leanPCS's commit-time extractor
 
-The straight-line extractor of `Security.LeanPcs.Extraction` (`Security/LeanPcs.lean`) and the
+The straight-line extractor of `Security.LeanPcs.Extraction` (`LeanPCS/Security/LeanPcs.lean`) and the
 event outside which it is correct given the static condition (`Static`, `LeanPcs.Sound.Cert`).
 
 ## The extractor
@@ -37,6 +37,8 @@ under the root is the same at the commitment and at the end (`extract_of_static`
 extractor is correct given the static condition at the end; its probability is
 `LeanPcs.Sound.RootHit`'s.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -126,7 +128,7 @@ theorem extract_of_static {R : Rom.HashRefs kit} {shape : Shape} (hv : shape.Val
 end LeanPcs
 end
 
-namespace Spec.LeanPcs
+namespace LeanPCS.Spec.LeanPcs
 
 @[expose] public section
 
@@ -137,7 +139,7 @@ theorem Shape.Valid.n_lt {shape : Shape} (h : shape.Valid) : shape.n < 256 := by
   omega
 
 end
-end Spec.LeanPcs
+end LeanPCS.Spec.LeanPcs
 
 @[expose] public section
 

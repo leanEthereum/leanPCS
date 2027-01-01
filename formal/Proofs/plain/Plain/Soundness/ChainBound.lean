@@ -21,6 +21,8 @@ with `card_allBad_le` and `PcsUse.Rate.freshRate_le` with `card_wideBad_le`, on 
 `chainTerm Q + stateTerm Q` and some of `modelTerm Q`, at the bad sets' sizes.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -35,8 +37,8 @@ open Membership.Soundness (length_msg rootAt survOf rootAt_msg streamOf_msg answ
   commitQueries_prefix length_halvesRoot length_iv chainCountOf wideCountOf allBad wideBad ctxT card_allBad_le
   card_wideBad_le chain_born_order not_chalBad_of_born ctxA_born ctxS_born ctxT_born mem_survOf)
 open PcsUse (FreshBad answersOf)
-open Spec.LeanPcs (Digest320)
-open Security.Membership (badT badR)
+open LeanPCS.Spec.LeanPcs (Digest320)
+open LeanPCS.Security.Membership (badT badR)
 open Plain.Model (gameCalls badAlpha badS chainCount chainTerm stateTerm)
 
 /-! ## The statement a plain label names -/

@@ -10,6 +10,8 @@ reaches every value of `E` (`exists_data_eval`). With it, the algebra of the lay
 good challenges (`algFacts'`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

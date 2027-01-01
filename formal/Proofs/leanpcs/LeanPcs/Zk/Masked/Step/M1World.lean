@@ -19,6 +19,8 @@ the masks (`leafTail`). There the masks are a secret the environment never reads
   (`inRom_leafGame`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

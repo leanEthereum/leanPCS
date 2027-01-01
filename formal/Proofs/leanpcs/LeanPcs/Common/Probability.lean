@@ -1,6 +1,6 @@
 module
 
-public import Security.Rpm
+public import LeanPCS.Security.Rpm
 public import LeanPcs.Common.Sponge
 public import LeanPcs.Common.MonadMorphism
 public import VCVio.EvalDist.EvalDistEq
@@ -8,7 +8,7 @@ public import VCVio.EvalDist.EvalDistEq
 /-!
 # The statement's probabilities are VCVio's
 
-`Security/Rpm.lean` states the model in Lean alone: computations as trees of queries
+`LeanPCS/Security/Rpm.lean` states the model in Lean alone: computations as trees of queries
 (`Security.Rpm.Free`), the lazily sampled permutation (`Security.Rpm.lazyPermutation`), and the probability of an
 event in `Rat` (`Security.Rpm.Pr`). This module carries them to VCVio's, once for every computation:
 
@@ -33,9 +33,9 @@ open LeanPcs
 open OracleComp OracleSpec LeanPcs.Common
 open scoped ENNReal
 
-namespace Security.Rpm
+namespace LeanPCS.Security.Rpm
 
-open Spec.Keccak (KeccakState)
+open LeanPCS.Spec.Keccak (KeccakState)
 
 -- `stateCount` is `2^1600` and `allStates` that many states: never evaluated.
 attribute [local irreducible] stateCount allStates
@@ -524,4 +524,4 @@ theorem ofReal_bound (Q a b k l : ℕ) :
 
 end Bound
 
-end Security.Rpm
+end LeanPCS.Security.Rpm

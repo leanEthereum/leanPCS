@@ -22,6 +22,8 @@ the data's at `W`'s and `T`'s data points (`claims_good`, given the evaluated `w
 * `wValue_eq`, `tValue_eq`: the layouts' values at the claims' data points are the tables' at the claims' points.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

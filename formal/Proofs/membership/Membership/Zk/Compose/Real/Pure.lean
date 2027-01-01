@@ -12,6 +12,8 @@ the value of its run in `Id` (`commitH_pure`, `maskedCommitH_pure`, `zkProveStop
 by naturality from `Id`. Pieces of `ProverCoupling`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -20,7 +22,7 @@ namespace Membership.Zk.Compose
 
 open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.LeanPcs.Prover
   LeanPcs.Prover Spec.Membership
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
 

@@ -25,6 +25,8 @@ paths before (`SpongeKit.CacheInv`). Each of the `Q` steps costs `b / 2^320` (`p
 `prEvent_simRun_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

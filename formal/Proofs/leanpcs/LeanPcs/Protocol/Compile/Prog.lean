@@ -8,7 +8,7 @@
 
 module
 
-public import Spec.Prover.Script
+public import LeanPCS.Spec.Prover.Script
 public import Mathlib.Data.FinEnum
 public import Mathlib.Data.Fintype.Pi
 public import LeanPcs.Field
@@ -47,9 +47,11 @@ verifier.
   verifier's program the challenge after it is drawn by its own permutation.
 -/
 
+open LeanPCS
+
 open Spec.Prover Spec.Verifier.Compile
 
-namespace Spec.Verifier.Compile.VerifierProgram
+namespace LeanPCS.Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
@@ -76,12 +78,12 @@ theorem bind_assoc (p : VerifierProgram α) (f : α → VerifierProgram β) (g :
   | query i ps k ih => simp only [bind, ih]
 
 end
-end Spec.Verifier.Compile.VerifierProgram
+end LeanPCS.Spec.Verifier.Compile.VerifierProgram
 
 namespace LeanPcs.Protocol.Compile
 @[expose] public section
 
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 /-- Digests of `w` words are finite: the uniform distribution of the random oracle ranges over
 them. A proof object only: its element list has `2^(64 w)` entries, and compiled code would build
@@ -103,7 +105,7 @@ noncomputable instance instFintypeKState : Fintype Spec.Keccak.KeccakState :=
 /-! ## The interactive reading -/
 
 -- `Word`, a committed matrix (the row at each position), is the statement's
--- (`Spec/Prover/Script.lean`).
+-- (`LeanPCS/Spec/Prover/Script.lean`).
 
 /-- Every row of a word has `width` entries. -/
 def WellShaped (width : ℕ) (word : Word) : Prop := ∀ p, (word p).length = width
@@ -153,12 +155,12 @@ def answer (h : List Ev) (i : ℕ) (positions : List ℕ) : Option (List (List K
 end
 end LeanPcs.Protocol.Compile
 
-namespace Spec.Verifier.Compile.VerifierProgram
+namespace LeanPCS.Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 variable {α : Type}
 
@@ -188,12 +190,12 @@ inductive Reachable (P : VerifierProgram α) : List Ev → Prop where
       answer h i ps = some rows → Reachable P (h ++ [Ev.query rows])
 
 end
-end Spec.Verifier.Compile.VerifierProgram
+end LeanPCS.Spec.Verifier.Compile.VerifierProgram
 
 namespace LeanPcs.Protocol.Compile
 @[expose] public section
 
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 /-! ## Histories -/
 
@@ -206,12 +208,12 @@ theorem commits_append (h h' : List Ev) : commits (h ++ h') = commits h ++ commi
 end
 end LeanPcs.Protocol.Compile
 
-namespace Spec.Verifier.Compile
+namespace LeanPCS.Spec.Verifier.Compile
 
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 /-- Following a history in two pieces. -/
 theorem VerifierProgram.after_append {α : Type} :
@@ -232,12 +234,12 @@ theorem VerifierProgram.after_append_single {α : Type} {P p : VerifierProgram �
   rw [VerifierProgram.after_append, ha, Option.bind_some]
 
 end
-end Spec.Verifier.Compile
+end LeanPCS.Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 @[expose] public section
 
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 /-- Every commitment's rows fit its leaves: the proof carries at most `width` words of a leaf, so
 the leaf the compiled verifier rebuilds, `width - row` zeros then the row, has `width` words. -/

@@ -2,7 +2,7 @@
 module
 
 public import Base.Keccak.Bits
-public import Spec.Bytes
+public import LeanPCS.Spec.Bytes
 public import LeanPcs.Protocol.Rpm.Lanes
 public import Mathlib.Tactic.Ring
 
@@ -13,6 +13,8 @@ The state a sponge calls its permutation at (`absorbInput`), and a byte string's
 (`leLane_bit`), a padded last block's (`padBlock_bit`), a SHAKE256-320 digest's (`bitOf_digestBytes`), which the
 membership circuit's and π2's sponges read.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

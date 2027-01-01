@@ -15,6 +15,8 @@ openings', computed by the block; `always_experimentC`): `PcsUse.statementCollis
 capacity collisions and the transfer's.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

@@ -19,6 +19,8 @@ The claims of Annex D Definition `def:enc` on the definitions of `NovelBasis`, f
 polynomials' span (`NovelSpan`).
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir
 
 open Spec.Field Polynomial

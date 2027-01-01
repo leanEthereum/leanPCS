@@ -20,6 +20,8 @@ coordinates); the capped frame check at most `checkCalls` (`acceptsC_cost`: 64 o
 `pcs_statement`s' calls besides); the capped experiment at most `gameCalls Q` (`experimentC_cost`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -32,7 +34,7 @@ open Spec Spec.Membership Spec.Field Spec.Keccak LeanPcs.Protocol Spec.Plain
 open Membership.Soundness (chalsBody chainState_cost_le chainRate_cost_le always_chainState length_halvesRoot
   length_iv pcsStatement_cost pcsStatement_cost_max)
 open Plain.Model (gameCalls)
-open Security.Membership (checkCalls)
+open LeanPCS.Security.Membership (checkCalls)
 
 /-! ## The four hashes -/
 

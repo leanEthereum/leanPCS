@@ -17,6 +17,8 @@ a function of the answer (`stepW`: the simulator's bookkeeping `LeanPcs.Common.r
 * **`fInv_stepW`**: `F` stays queried at inputs with an edge only (`LeanPcs.Common.FDom`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open LeanPcs Security

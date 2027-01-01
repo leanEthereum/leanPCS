@@ -19,6 +19,8 @@ What leanPCS's extractor reads, and the random-oracle experiment its proof runs 
   prefix of the final one (`prefix_of_mem_support_loggedRO`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

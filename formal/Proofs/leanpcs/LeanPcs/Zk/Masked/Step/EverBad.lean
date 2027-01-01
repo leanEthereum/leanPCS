@@ -22,6 +22,8 @@ is completed by good ones with probability at least `1 - goodError`
 (`idealOpening_not_goodStop_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

@@ -16,6 +16,8 @@ finds no witness, so one of `FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad 
 up to `ksBound` (membership's `bounds_eq`); from `2^160` calls on, `ksBound` is at least one (`one_le_ksBound`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Plain.Soundness

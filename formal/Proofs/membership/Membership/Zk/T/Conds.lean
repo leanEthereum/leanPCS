@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.T.Kernel
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.List
 
 /-!
 # `T`'s conditions outside leanPCS's bad challenges
@@ -13,6 +13,8 @@ statements read `T`'s point. `tconds_of_not_bad`: for a point that hides the dat
 (`wHides`: two of its first six coordinates outside `K`, none `1`) and fold challenges with no
 coordinate in `K` that are not leanPCS's bad ones at the shuffled point, `T`'s conditions hold.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

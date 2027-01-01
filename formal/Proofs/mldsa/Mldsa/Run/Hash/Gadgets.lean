@@ -13,6 +13,8 @@ Horner's rows read the constant three, `x + 1`). With them the array facts the S
 `getD_extract`, `getD_map_range`, `getD_replicate`) and the congruences of `Mldsa.Ball`'s `gGt` and `gPackFrom`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Run

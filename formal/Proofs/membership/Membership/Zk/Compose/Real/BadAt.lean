@@ -21,6 +21,8 @@ values, `(2^24 + 7) · 2^128` digests of `2^320`), so a union over the game's ca
 * **`atBad_le`**: the second report of `deployedGameF2` within `atError N`, given `wiringCheck`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -29,10 +31,10 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always FwdAgree mem_commitQueries_append_left mem_commitQueries_append_right)
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
-open Spec.LeanPcs (Digest320 inK)
-open Spec.LeanPcs.Prover (Committed)
+open LeanPCS.Spec.LeanPcs (Digest320 inK)
+open LeanPCS.Spec.LeanPcs.Prover (Committed)
 open PcsUse.TranscriptChain (ChainRun chalOf)
 open Membership.Zk.W (wHides)
 

@@ -17,6 +17,8 @@ the random oracles (`callCost`), of the calls of the Merkle-lazy game:
   `2^height`, the commitment at most `2^30` on an admitted layout.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

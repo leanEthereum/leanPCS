@@ -9,6 +9,8 @@ The contract's entry checks (`Spec.Evm.entryOk`: the calldata's length, the clai
 `piop_key`) are the verifier's (`Spec.Pi2.publicInputOf` of the claim, and the stream read whole).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Contract

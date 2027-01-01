@@ -14,6 +14,8 @@ reads a word's limbs as `Ext3`'s coefficients and carries `E`'s sum, product and
 `LeanPcs.Common.FieldBridge` the ring isomorphism.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open CompPoly.Extension BF64
@@ -29,7 +31,7 @@ abbrev eIdx2 : Fin ext3Params.d := ⟨2, by decide⟩
 
 end LeanPcs.Common
 
-namespace Spec.Field
+namespace LeanPCS.Spec.Field
 
 open LeanPcs.Common
 
@@ -114,6 +116,6 @@ theorem E.eq_zero_or_eq_zero_of_mul_eq_zero {x y : E} (h : x * y = 0) : x = 0 �
   · exact E.toExt_injective (hx.trans E.toExt_zero.symm)
   · exact E.toExt_injective (hy.trans E.toExt_zero.symm)
 
-end Spec.Field
+end LeanPCS.Spec.Field
 
 end

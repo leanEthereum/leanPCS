@@ -35,6 +35,8 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
 * `liftZ_cost`, `cost_toRSpec`, `toModel`: the calls of a game of `ZSpec` and its reading in the model.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -43,7 +45,7 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 open LeanPcs.Natural (shake256_320With_natural)
 
@@ -56,7 +58,7 @@ open scoped ENNReal
 
 section Defs
 
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)

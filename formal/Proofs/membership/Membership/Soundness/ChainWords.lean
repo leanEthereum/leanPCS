@@ -17,6 +17,8 @@ On a transcript with no bad answer (`allBad`) and no capacity collision (`PcsUse
   candidate there, in one of the two readings (`mem_survOf`, `PcsUse.Words.mem_survOf`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Soundness
@@ -27,7 +29,7 @@ open PcsUse.TranscriptChain (stateBad)
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
-open Spec.LeanPcs (Digest320)
+open LeanPCS.Spec.LeanPcs (Digest320)
 
 /-! ## Off the bad answers -/
 

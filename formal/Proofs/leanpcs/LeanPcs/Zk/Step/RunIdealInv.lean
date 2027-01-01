@@ -21,6 +21,8 @@ fresh answer (`simInv_kept_proved`), a call at a time.
 * **A call** (`query_inv`), and the sum over the calls (`stepErr_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

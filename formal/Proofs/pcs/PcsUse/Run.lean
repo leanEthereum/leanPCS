@@ -13,6 +13,8 @@ sequence runs as its first computation, then the second from the edges the first
 (`Pr_runFrom_bind_mono`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security LeanPcs

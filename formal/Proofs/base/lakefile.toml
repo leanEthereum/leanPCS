@@ -1,6 +1,6 @@
 # Generic lemmas the proofs share: ports of leanerVM `mumbai`'s random-permutation lemmas that `LeanPcs.Common` lacks,
-# the Cantor and novel bases and the additive transform, multilinear and polynomial lemmas, `Spec.Field` and CompPoly,
-# and the bridges between `Security`'s `Rpm` experiments and VCVio's.
+# the Cantor and novel bases and the additive transform, multilinear and polynomial lemmas, `LeanPCS.Spec.Field` and
+# CompPoly, and the bridges between `Security`'s `Rpm` experiments and VCVio's.
 name = "eip-base"
 version = "0.1.0"
 defaultTargets = ["Base"]
@@ -22,14 +22,14 @@ linter.extra.unnecessarySeqFocus = true
 # Mathlib's flexible linter: `simp` without `only` (and other flexible tactics) only where it closes the goal.
 weak.linter.flexible = true
 
-# The statement (`Spec/`, `Security/`) and leanPCS's proofs (`leanpcs`).
+# The statement (`LeanPCS/Spec/`, `LeanPCS/Security/`) and leanPCS's proofs (`leanpcs`).
 [[require]]
-name = "spec"
-path = "../../Spec"
+name = "eip-spec"
+path = "../../LeanPCS/Spec"
 
 [[require]]
-name = "security"
-path = "../../Security"
+name = "eip-security"
+path = "../../LeanPCS/Security"
 
 [[require]]
 name = "leanpcs"

@@ -26,6 +26,8 @@ with the distinguisher as its environment (`envOf`, `IdealEq`): on an admitted s
 commitment is always made (`lazyGame_fake`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

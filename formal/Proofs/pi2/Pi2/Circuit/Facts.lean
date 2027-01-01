@@ -6,14 +6,16 @@ public import Pi2.Eval.Circuit.Facts
 /-!
 # π2's compiled circuit: the facts, at the deployed circuits
 
-`circuitCheck rows graph iv`, a part of `acceptsCheck` (evaluated by `lake exe pi2-witness-check` on the deployed
-circuits: π1-rec4's recorded graphs at 8 and 128 signatures, both widths), is the one check the facts below take: the
-flow of the compiler's run passes `Flow.ok`, and every Keccak-f instance of the run passes its width's instance check.
-On any witness satisfying the compiled circuit `Spec.Pi2.compileLayout rows graph iv`:
+`circuitCheck rows graph iv`, a part of `acceptsCheck` (evaluated by `lake exe middle-witness-check` on the deployed
+circuits: M's recorded verifier, both widths), is the one check the facts below take: the flow of the compiler's run
+passes `Flow.ok`, and every Keccak-f instance of the run passes its width's instance check. On any witness satisfying
+the compiled circuit `Spec.Pi2.compileLayout rows graph iv`:
 
 * every D8t instance (`keccak8_sound`) and every S32 instance (`keccak32_sound`) of the run pushes, at its last round's
   χ slots, `keccakF1600` of the state its first rows hold.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -21,7 +23,7 @@ namespace Pi2.Circuit
 
 open Spec.Field Spec.Keccak Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
-variable {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} {w : Nat → K}
+variable {rows : Rows} {graph : Spec.Record.Graph} {iv : Spec.Bytes} {w : Nat → K}
 
 /-- A circuit passing `circuitCheck` has a flow that passes `Flow.ok`. -/
 theorem circuitCheck_flow (h : circuitCheck rows graph iv = true) :
@@ -52,7 +54,7 @@ theorem keccak32_sound (h : circuitCheck .thirtyTwo graph iv = true)
   have h' := (Bool.and_eq_true _ _).mp h
   exact s32_inst_keccakF h'.1 hw (List.all_eq_true.mp h'.2 I hI) s hs
 
-/-! ## The end fact: the circuit computes π1's recorded graph (proved in `Pi2.Circuit.Accepts`) -/
+/-! ## The end fact: the circuit computes the recorded graph (proved in `Pi2.Circuit.Accepts`) -/
 
 /-- Port `J`'s limb `l`: the word role `l` of its row holds (`Ports::port` places the limbs at roles `0 .. L`). -/
 def portLimb (c : Layout.Circuit) (w : Nat → K) (J l : Nat) : K :=
@@ -63,13 +65,13 @@ def statementBytes (c : Layout.Circuit) (w : Nat → K) : Spec.Bytes :=
   (List.range 4).flatMap fun l ↦ Spec.beBytes 8 (portLimb c w (portOf c .statement) l).lane.toNat
 
 /-- **The fact the recursion's soundness takes of π2's circuit (`Pi2CircuitAccepts`)**: on a witness
-satisfying the compiled circuit whose zero and padding ports carry zeros (the public side gives them zero), π1's
+satisfying the compiled circuit whose zero and padding ports carry zeros (the public side gives them zero), the
 recorded graph, run on the public input the statement port spells and the stream the witness holds (`streamOf`, the
-plan's cell map: `Spec.Pi2.pi1StreamOf`'s), accepts; and the port of the `i`-th hashed claim carries
+plan's cell map: `Spec.Pi2.innerStreamOf`'s), accepts; and the port of the `i`-th hashed claim carries
 `h40("leanPCS-claim", ·)` of the claim it returns, limb `l` the big-endian word of bytes `8l .. 8l + 8`
 (`Source.claimHash`). Proved, with `streamOf` the stream the witness's free bits and free limbs spell
 (`Pi2.Circuit.streamOf`), from the evaluated `Pi2.Circuit.acceptsCheck` (`Pi2.Circuit.pi2CircuitAccepts_of_check`). -/
-def Pi2CircuitAccepts (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) (streamOf : (Nat → K) → Spec.Bytes) :
+def Pi2CircuitAccepts (rows : Rows) (graph : Spec.Record.Graph) (iv : Spec.Bytes) (streamOf : (Nat → K) → Spec.Bytes) :
     Prop :=
   let c := compileLayout rows graph iv
   ∀ w, Satisfied c w →

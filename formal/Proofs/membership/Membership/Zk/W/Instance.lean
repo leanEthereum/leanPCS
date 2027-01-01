@@ -17,6 +17,8 @@ the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`Sp
 `Deployed.lean` shows it is `W`'s deployed layout (`w_isWLayout`, `w_layoutReq`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.W

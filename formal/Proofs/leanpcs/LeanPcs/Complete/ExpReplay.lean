@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Common.RandomPermutation
-public import Spec.Keccak
+public import LeanPCS.Spec.Keccak
 public import LeanPcs.Common.Probability
 import LeanPcs.Common.QueryCost
 
@@ -12,6 +12,8 @@ The lazily sampled permutation only adds edges, and a new forward edge is outsid
 edge answered stays answered (`Ext`). So a computation that makes only forward calls returns, from
 any later edges, the value it returned before, and changes nothing (`replay`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

@@ -21,6 +21,8 @@ The half-domain `D ⊂ K` (`T'`), the columns `u, v : K → K` read on `D`, thei
   of an additive subgroup `D ∋ 1` (`lagrangeW`), every hypothesis on the weights discharged.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

@@ -15,6 +15,8 @@ What the split of the bad histories (`LeanPcs.Zk.Masked.Step.BadSplit`) reads of
 * `follows_of_mem_support_runTrace`: the run with its trace follows its transcript.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

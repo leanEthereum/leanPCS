@@ -1,7 +1,9 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Membership.Relation
+public import LeanPCS.Spec.Membership.Relation
+
+open LeanPCS
 
 @[expose] public section
 

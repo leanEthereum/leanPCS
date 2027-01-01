@@ -15,6 +15,8 @@ first output (`fst_atPerm_deployedGameF`), the first half of `DeployedCoupled`; 
 **`realClosePre_of_provers`**: `RealClosePre` from `ProverCoupling` and `DeployedBad`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -23,7 +25,7 @@ namespace Membership.Zk.Compose
 
 open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover
   Spec.Membership LeanPcs.Field
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
 

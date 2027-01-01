@@ -14,6 +14,8 @@ accepted run from a doomed boundary has potential at least one. In order:
 * the final inequality (`final_ineqGen`).
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile Spec.Verifier Spec.Prover
 
@@ -52,7 +54,7 @@ final inequality (below) uses.
 
 section
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Rom LeanPcs.Field
+open _root_.LeanPCS.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Rom LeanPcs.Field
 
 variable {X : Type} {σ : SeedsGen kit X} {P : VerifierProgram Bool}
 
@@ -587,7 +589,7 @@ factor is the proof of work's result on its third lane, `1`.
 
 section
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+open _root_.LeanPCS.Spec.Field Spec.Keccak Spec.LeanIsa
 open scoped ENNReal
 
 /- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/

@@ -1,0 +1,40 @@
+name = "eip-verifier-circuit"
+version = "0.1.0"
+packagesDir = "../../.packages"
+defaultTargets = ["VerifierCircuit", "VerifierCircuitSpec"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "eip-chain"
+path = "../chain"
+
+[[require]]
+name = "leanpcs"
+path = "../leanpcs"
+
+[[lean_lib]]
+name = "VerifierCircuit"
+# The package and its axiom audit (`VerifierCircuit/Axioms.lean`).
+roots = ["VerifierCircuit", "VerifierCircuit.Axioms"]
+
+[[lean_lib]]
+name = "VerifierCircuitSpec"
+srcDir = "../.."
+roots = ["LeanPCS.Spec.VerifierCircuit"]
+globs = ["LeanPCS.Spec.VerifierCircuit.+"]
+
+[[lean_exe]]
+name = "verifier-circuit-counts"
+root = "tools.Counts"
+
+[[lean_exe]]
+name = "verifier-circuit-replay"
+root = "tools.Replay"
+
+[[lean_exe]]
+name = "verifier-circuit-pool"
+root = "tools.Pool"

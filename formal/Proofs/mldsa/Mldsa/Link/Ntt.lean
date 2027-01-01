@@ -4,7 +4,7 @@ module
 public import Mldsa.Link.Exp
 public import Mldsa.Ntt.Bounds
 public import Mldsa.Ntt.Pointwise
-public import Spec.Mldsa.Circuit.Verify
+public import LeanPCS.Spec.Mldsa.Circuit.Verify
 import Base.Facts
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
@@ -26,6 +26,8 @@ check evaluates):
   integers `x0` there are integers `x` with `x 0 = x0`, `Mldsa.Ntt`'s `LazyNtt x` (so `LazyNtt.ntt_eq`: the output is
   `NTT(x0 mod q)`), and the outputs holding `x 8`.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

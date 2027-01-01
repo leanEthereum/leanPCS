@@ -20,6 +20,8 @@ random-permutation model (`flGame`, SHAKE256-320 over `π`) and in the transfer'
 * `atPerm_maskedFlRpm`: at a fixed permutation, `maskedFl` with its oracles functions.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -31,7 +33,7 @@ open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membershi
 open LeanPcs.Zk (ZSpec askZ callH callPi embedZ hashCost_zCost lazyImpl liftZ
   liftZ_bind_cost liftZ_liftCoins_bind_cost plainBase runRom toModel zCost)
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal

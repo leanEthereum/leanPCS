@@ -25,6 +25,8 @@ cell value and the static bounds. `x.Holds v` says the cell is `g^v` with `lo â‰
   `c` (the Rust's `c â‰¥ t.hi` only keeps the bounds nonnegative).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Exp

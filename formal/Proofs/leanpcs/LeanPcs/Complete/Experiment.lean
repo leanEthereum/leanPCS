@@ -24,18 +24,20 @@ opening makes (`verifyFoldsWith_prove`), and the honest side says false when it 
 `π⁻¹` (`queryCost_ticketOf`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.LeanPcs.Prover (Committed)
+open LeanPCS.Spec.LeanPcs.Prover (Committed)
 open LeanPcs.Natural
 open OracleComp OracleSpec
 open scoped ENNReal

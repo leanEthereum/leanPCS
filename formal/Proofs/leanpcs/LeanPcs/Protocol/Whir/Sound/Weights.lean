@@ -8,12 +8,12 @@ public import CompPoly.Multilinear.Basic
 import VCVio.OracleComp.Constructions.SampleableType
 public import LeanPcs.Protocol.Whir.ColumnWeight
 public import LeanPcs.Protocol.EndToEnd.Claims
-public import Spec.Verifier.Whir
-import Spec.Verifier.Transcript
+public import LeanPCS.Spec.Verifier.Whir
+import LeanPCS.Spec.Verifier.Transcript
 import LeanPcs.Protocol.Whir.SubspaceAt
 public import LeanPcs.Protocol.Whir.Sound.Sumcheck
 import Mathlib.Tactic
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.List
 
 /-!
 # The code of a level and the verifier's weights
@@ -24,6 +24,8 @@ In order:
 * the verifier's weights at the terminal point and what the round-by-round analysis needs of each
   (`sum_inducedWeight_mul`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Whir.Sound
 

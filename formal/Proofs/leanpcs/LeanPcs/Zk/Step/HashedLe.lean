@@ -17,13 +17,15 @@ What the count of the queries of `H` of the logged Merkle-lazy world (`hashed_le
 * `lazyCosts`, `DriverOk`, `StepOk`, `lazyProve_budget`: the costs of the Merkle-lazy opening's moves.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script grindTries)
+open LeanPCS.Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)

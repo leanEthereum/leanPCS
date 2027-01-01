@@ -23,6 +23,8 @@ the refused opening's) has probability at most leanPCS's `completenessBound (Qpr
 rejected.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

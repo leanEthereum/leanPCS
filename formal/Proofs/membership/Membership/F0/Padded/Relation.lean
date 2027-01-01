@@ -3,6 +3,8 @@ module
 
 public import Membership.F0.Padded.Padded
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

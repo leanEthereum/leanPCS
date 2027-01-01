@@ -2,20 +2,20 @@ module
 
 public import Test.Fast.Pi2Verifier
 public import Test.Fast.Membership
-public import Spec.Pi2.Prover
-public import Spec.Pi2.Data.Setup
-public import Spec.Recursion
+public import LeanPCS.Spec.Pi2.Prover
 public import Test.Fast.Packed
 public import Test.Fast.Transform
-import Fast.Copy
+import LeanPCS.Fast.Copy
 
 /-!
-# π2 and the recursion compiled with the fast forms
+# π2's prover compiled with the fast forms
 
-π2's prover and the recursion's deployments, copied after `Test/Fast/Pi2Verifier.lean` and
+π2's prover, copied after `Test/Fast/Pi2Verifier.lean` and
 `Test/Fast/Membership.lean` (`Test/Fast/Base.lean` says how); `h` and `q` on `V_m` and `D`, their entries computed by
 tasks (`Test/Fast/Par.lean`), copied by hand.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

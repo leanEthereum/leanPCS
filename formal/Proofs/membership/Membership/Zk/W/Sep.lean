@@ -21,6 +21,8 @@ function on the cube) in the subset, `κ_b = 1` on the coordinates the support l
 * `sepSupp_inG`: `G` holds `SepSupp 5`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.W

@@ -23,6 +23,8 @@ Three events bound everything (`Needs`, what the PCS layer `PcsUse` proves):
   after the revealed values), of at most `badAlpha`, `badS`, `badT` and `badR` elements.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -30,7 +32,7 @@ open Security
 namespace Membership.Soundness
 
 open Spec Spec.Membership Spec.Field
-open Security.Membership (Outcome proofCalls)
+open LeanPCS.Security.Membership (Outcome proofCalls)
 open Membership.Claims (Holds)
 
 /-! ## Shapes -/

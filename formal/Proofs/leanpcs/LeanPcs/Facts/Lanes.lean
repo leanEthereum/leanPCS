@@ -8,7 +8,7 @@
 module
 
 import LeanPcs.Protocol.Rpm.Lanes
-public import Spec.Keccak
+public import LeanPCS.Spec.Keccak
 public import Mathlib.Tactic.ToAdditive
 
 /-!
@@ -17,6 +17,8 @@ public import Mathlib.Tactic.ToAdditive
 Lane `i` of bytes is lane `0` of the bytes from `8 i` (`littleEndianLane_eq_drop`), and the lane
 of a word's bytes is the word (`littleEndianLane_wordBytes_append`).
 -/
+
+open LeanPCS
 
 
 open Spec.Keccak

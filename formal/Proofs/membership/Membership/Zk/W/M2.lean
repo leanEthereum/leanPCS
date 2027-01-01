@@ -15,13 +15,15 @@ data lane of group `v` adds `t v` times a basis polynomial to the lane (`laneAt_
 * `free_family_W`: `2^2048` masks of no data whose rows at a leaf are pairwise different.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.W
 
 open LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover LeanPcs LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Zk.M2
-open Spec.Prover (stackWordFast)
+open LeanPCS.Spec.Prover (stackWordFast)
 open OracleComp
 open scoped ENNReal
 

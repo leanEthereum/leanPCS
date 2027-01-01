@@ -7,7 +7,7 @@
 module
 
 import LeanPcs.Semantics.Lemmas
-public import Spec.Field
+public import LeanPCS.Spec.Field
 import LeanPcs.Field
 import Mathlib.Tactic.NormNum
 
@@ -19,6 +19,8 @@ proves the round trip of a digest through its two field elements
 (`digestOfScalars_digestScalars`; `digestFromHalves`, the inverse of `digestHalves`) and the
 lengths and injectivity of the byte encodings (`wordBytes_injective`, `digestBytes_injective`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol
 

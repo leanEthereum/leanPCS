@@ -16,6 +16,8 @@ and the table is zero on the lines `1 … 5` of the claim's point (`LeanPcs.Zk`'
 `viewVanishes_of_lines`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.T

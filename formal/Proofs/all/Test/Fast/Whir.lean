@@ -17,6 +17,8 @@ need it, and the tables are made once they are small (`LazySt.tables`); every va
 in the same order (`lazyRounds_eq`).
 -/
 
+open LeanPCS
+
 namespace Test.Fast
 
 open Spec.Field Spec.Prover Spec.Verifier

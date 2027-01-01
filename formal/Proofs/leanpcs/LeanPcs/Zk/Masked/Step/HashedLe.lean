@@ -23,6 +23,8 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 * `lazyGame_cost`: the game costs at most `Q + 2^82`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -33,7 +35,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script grindTries)
+open LeanPCS.Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)

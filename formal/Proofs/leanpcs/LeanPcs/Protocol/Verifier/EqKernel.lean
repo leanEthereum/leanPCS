@@ -7,15 +7,17 @@
 module
 
 import LeanPcs.Common.FieldLaws
-public import Spec.Verifier.Multilinear
+public import LeanPCS.Spec.Verifier.Multilinear
 public import Mathlib.Tactic.Ring
 
 /-!
 # The equality kernel
 
-`eqKernel` (`Spec/Verifier/Multilinear.lean`) doubles at each coordinate (`eqKernel_snoc`), so
+`eqKernel` (`LeanPCS/Spec/Verifier/Multilinear.lean`) doubles at each coordinate (`eqKernel_snoc`), so
 it has `2^|point|` entries (`eqKernel_length`).
 -/
+
+open LeanPCS
 
 
 open Spec.Verifier

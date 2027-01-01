@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanPcs.Verifier
+public import LeanPCS.Spec.LeanPcs.Verifier
 public import LeanPcs.Protocol.Whir.Sound.Spec
 
 /-!
@@ -20,6 +20,8 @@ challenge `α`. Their doom is WHIR's (`LeanPcs.Protocol.Whir.Sound.RoundInv`, An
 
 `foldRoundsSpecG`: the rounds keep `RoundInv` and return in it with all their challenges.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

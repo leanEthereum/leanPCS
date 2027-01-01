@@ -21,6 +21,8 @@ address (`gLog?_spec`, `gLog?_eq_none_iff`), and reading at the address of index
 `i` (`MemImage.read_gpow`).
 -/
 
+open LeanPCS
+
 namespace Lv42.Semantics
 
 open Spec.Field LeanPcs.Generator

@@ -4,6 +4,8 @@ module
 public import Membership.F0.Chi.Cells
 public import Membership.F0.Chi.Words
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

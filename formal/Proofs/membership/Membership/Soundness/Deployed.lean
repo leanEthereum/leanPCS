@@ -18,6 +18,8 @@ the input rows spell (`extractor`).
 `Security.Membership.KnowledgeSoundness extractor`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Soundness

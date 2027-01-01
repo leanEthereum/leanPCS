@@ -3,7 +3,7 @@ module
 public import Membership.Claims.Accepts
 public import Membership.F0.Deployed
 public import Membership.Completeness.Wiring
-public import Spec.Membership.Prover
+public import LeanPCS.Spec.Membership.Prover
 
 /-!
 # Completeness: the honest prover's arrays as F1's messages
@@ -29,6 +29,8 @@ The algebra's two halves, as propositions (proved in `Cells.lean` and `Quotient.
 * **`ConsistentHonest`**: given cells satisfying it, off `alphaBad` `T`'s data exists and the second message is
   consistent with the first (`Membership.F1.Consistent`: the identity holds as polynomials).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

@@ -18,6 +18,8 @@ the game as a strategy in an environment (`inRom_lazyGame`) applies to it.
   `LeanPcs.Zk.Masked.Step.M1Quiet`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

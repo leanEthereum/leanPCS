@@ -8,8 +8,8 @@ module
 
 public import LeanPcs.Protocol.Whir.Complete.Script
 public import LeanPcs.Protocol.Whir.Complete.Encoding
-public import Spec.Prover.Whir
-import Spec.Verifier.Parameters
+public import LeanPCS.Spec.Prover.Whir
+import LeanPCS.Spec.Verifier.Parameters
 
 /-!
 # The starting claim of the WHIR opening
@@ -22,6 +22,8 @@ from its table in the WHIR variable order (`basisTable`) and the stack's (`stack
 * `dot_values_eq_dot`: the batched value of claims that hold is the pairing of the two tables;
 * `multilinearEval_basisTable`: the batched weight at the rotated point is the extension of its table.
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Whir.Complete
 

@@ -7,7 +7,7 @@
 module
 
 public import LeanPcs.Protocol.OpenWithHash
-public import Spec.Prover.Run
+public import LeanPCS.Spec.Prover.Run
 import LeanPcs.Protocol.KeccakHash
 import LeanPcs.Field
 import LeanPcs.Facts.Lanes
@@ -31,14 +31,16 @@ The pieces of a pruned opening that do not depend on the tree's digests (leanPCS
 * `readLeaves_pruned`: the rows of the opened leaves (`leafRows`) are read back.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Facts LeanPcs.Field
-open Spec.Prover (sibling)
+open _root_.LeanPCS.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Facts LeanPcs.Field
+open LeanPCS.Spec.Prover (sibling)
 
 /-! ## Bytes read back -/
 

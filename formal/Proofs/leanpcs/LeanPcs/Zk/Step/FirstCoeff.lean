@@ -17,6 +17,8 @@ layout.
   first round polynomial of level `0`, then its coefficient of `X²`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -25,7 +27,7 @@ namespace LeanPcs.Zk
 
 open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (prodRound)
+open LeanPCS.Spec.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 

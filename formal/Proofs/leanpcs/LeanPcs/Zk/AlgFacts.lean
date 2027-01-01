@@ -15,6 +15,8 @@ One fact on the layout is not in the algebra yet and stays a hypothesis of `algF
 takes any value at a point that hides the data.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -23,7 +25,7 @@ namespace LeanPcs.Zk
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open LeanPCS.Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
 
 /-- **The good challenges** of an opening of data of `2^n` words at the point `p`: `p` hides the
 data, the fold challenges of level `0` are six, none in `K`, the opened positions are at most

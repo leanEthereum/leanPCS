@@ -5,7 +5,7 @@ public import Membership.Completeness.Natural
 public import Membership.Soundness.Bytes
 public import Base.Evm.Words
 public import LeanPcs.Complete.Deterministic
-public import Security.Membership
+public import LeanPCS.Security.Membership
 public import PcsUse.Honest
 
 /-!
@@ -17,6 +17,8 @@ public import PcsUse.Honest
 * **`verifyBytes_honest`**: leanPCS's verifier, over a function `g`, accepts the honest opening of an honest commitment
   over `g` at any point, on the bytes of the claim whose value is the words' extension there.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

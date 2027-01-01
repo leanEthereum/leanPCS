@@ -23,6 +23,8 @@ a guess of the bytes of a leaf. This module states what the bound on `M1` is mad
 * `leafProb` and `m1Bound`: the terms of the bound.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

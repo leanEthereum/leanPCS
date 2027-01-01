@@ -26,7 +26,7 @@ witness) of the sections "z: range, exponent", "h: weight" and "w: decompose, Us
 
 namespace Mldsa.Bits
 
-open Spec.Mldsa.Fips204 (decompose useHint)
+open LeanPCS.Spec.Mldsa.Fips204 (decompose useHint)
 
 variable {F : Type*} [Field F] [CharP F 2]
 

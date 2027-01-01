@@ -12,6 +12,8 @@ product it requires nonzero, and the claim after (`quotientPost`), on `E` (`quot
 replay simulates it (`Sim.quotientClaim`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Contract

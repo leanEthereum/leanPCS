@@ -16,6 +16,8 @@ as equations on cell values:
   `Mldsa.Bits.isBit_of_mul_self`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Exp

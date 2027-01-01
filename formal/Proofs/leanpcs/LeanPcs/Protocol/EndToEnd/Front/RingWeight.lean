@@ -23,6 +23,8 @@ program's weight is `Σ_k c_k eq(r^(2^k), ·)`; `eqEval_boolPoint_eqAt`: `eq_eva
 point is the equality weight. Read by the executable weight table (`LeanPcs.WhirProver.WeightTable`).
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.EndToEnd.Front
 
 open Spec.Field Spec.Verifier LeanPcs.Protocol.Ring LeanPcs.Protocol.KeccakGkr LeanPcs.Field

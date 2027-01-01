@@ -33,12 +33,14 @@ work, the commitments with their extracted words, and the rows the openings retu
   event (`rootsInv_append_commit`, …).
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field Spec.Keccak
+open _root_.LeanPCS.Spec.Field Spec.Keccak
 
 @[expose] public section
 

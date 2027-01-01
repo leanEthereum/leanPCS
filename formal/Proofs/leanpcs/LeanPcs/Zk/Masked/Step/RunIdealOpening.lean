@@ -40,6 +40,8 @@ work and the coincidences of capacities (`hybridErr`). The opening's case of it 
 which is absorbed with no call, and the program is within a budget of `2^81` calls.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -50,7 +52,7 @@ variable {L : ZkLayout}
 
 open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound grindTries)
+open LeanPCS.Spec.Prover (prodRound grindTries)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

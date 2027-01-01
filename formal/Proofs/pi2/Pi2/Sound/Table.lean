@@ -24,6 +24,8 @@ D8t's claim on `W` (`witnessByValues`, its point `witnessPoint_eq`) is the fold 
 (`valuesCells_eq`). The setup's claim is `σ(t)` (`setup_claim_eval`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Sound

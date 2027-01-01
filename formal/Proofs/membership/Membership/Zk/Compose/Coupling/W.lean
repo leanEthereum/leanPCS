@@ -18,6 +18,8 @@ so are the table's words at the runs' positions, which are distinct (the runs li
 `2^(inLane n − 1)` words) (`read_zUniformOn`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

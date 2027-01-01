@@ -3,7 +3,7 @@ module
 
 public import Mldsa.Fips.Lists
 public import Mldsa.Fips.Rounding
-public import Spec.Mldsa.Fips204.Verify
+public import LeanPCS.Spec.Mldsa.Fips204.Verify
 
 /-!
 # w1Encode as the bits the circuit hashes
@@ -14,6 +14,8 @@ at bit `(256 i + n) · 4 + b` (`bitOf_w1Encode`), 1024 bytes in all (`w1Encode_l
 UseHint bits (`Mldsa.Bits.circuit_useHint`: `bitsOf (UseHint(h, w)) 4`), the bit there is that output bit
 (`bitOf_w1Encode_w1Of`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

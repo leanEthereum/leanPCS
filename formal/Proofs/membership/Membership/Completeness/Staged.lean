@@ -17,6 +17,8 @@ commitment and its opening stand apart: `proveCellsWith = Except.toOption <$> (p
 `expT = IOut.forget <$> expI` (**`expT_eq_expI`**).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -26,7 +28,7 @@ namespace Membership.Completeness
 open PcsUse.Honest
 
 open LeanPcs Spec.Keccak
-open Spec.LeanPcs hiding elementBytes
+open LeanPCS.Spec.LeanPcs hiding elementBytes
 open Spec.Field Spec.LeanIsa Spec Spec.Membership
 
 /-- **Where the honest run stops.** -/

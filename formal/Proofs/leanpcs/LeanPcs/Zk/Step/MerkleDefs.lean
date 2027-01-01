@@ -17,6 +17,8 @@ The log that the bad events of the Merkle-lazy step read, and the events. The st
   those of all the planted trees have the same bytes.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

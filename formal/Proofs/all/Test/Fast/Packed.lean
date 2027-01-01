@@ -1,6 +1,8 @@
 module
 
-public import Spec.Field
+public import LeanPCS.Spec.Field
+
+open LeanPCS
 
 namespace Test.Fast
 

@@ -43,14 +43,16 @@ The sponge's steps, each followed by a continuation, against a total query bound
 `isTotalQueryBound_queryF_bind`.
 -/
 
+open LeanPCS
+
 open Spec.Verifier.Compile Spec.Verifier
 
-namespace Spec.Verifier.Compile.VerifierProgram
+namespace LeanPCS.Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field Spec.Keccak
+open _root_.LeanPCS.Spec.Field Spec.Keccak
 open LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 
@@ -194,12 +196,12 @@ theorem require (c : Prop) [Decidable c] {n : ℕ} :
 end Costs
 
 end
-end Spec.Verifier.Compile.VerifierProgram
+end LeanPCS.Spec.Verifier.Compile.VerifierProgram
 
 namespace LeanPcs.Protocol.Compile
 @[expose] public section
 
-open _root_.Spec.Field Spec.Keccak
+open _root_.LeanPCS.Spec.Field Spec.Keccak
 open LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 

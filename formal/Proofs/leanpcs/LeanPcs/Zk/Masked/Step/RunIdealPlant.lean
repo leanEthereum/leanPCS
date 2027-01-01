@@ -15,6 +15,8 @@ what `plant` leaves (`PlantPost`), plus `plantErr N`: the planted tree keeps the
 simulator but for a coincidence of a fresh answer.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

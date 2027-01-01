@@ -22,6 +22,8 @@ public import KeccakVmProofs.Lv42.Arithmetization.Tables.Jump
 public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
 public import KeccakVmProofs.Lv42.Arithmetization.Flat
 
+open LeanPCS
+
 namespace Lv42.Protocol
 open LeanPcs.Protocol
 

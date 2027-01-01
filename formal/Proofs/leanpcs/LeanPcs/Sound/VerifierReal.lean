@@ -12,6 +12,8 @@ statement's over the lazily sampled permutation (`pcsV_real`); and the statement
 verifier commutes with the reading of the statement's model in VCVio (`verifierReadsInVcv`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

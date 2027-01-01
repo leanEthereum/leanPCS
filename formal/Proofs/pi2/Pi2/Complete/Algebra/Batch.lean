@@ -8,6 +8,8 @@ public import Pi2.Complete.Iface
 `Spec.Pi2.batchInverse` (Montgomery's trick) gives the elementwise inverses when no entry is zero.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

@@ -22,6 +22,8 @@ themselves, the Merkle-lazy prover and the steps between them are `LeanPcs.Zk.Ma
 * **An error term**: `m2Error`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security Spec.LeanPcs.Zk
@@ -30,7 +32,7 @@ namespace LeanPcs.Zk
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Common
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script stackWordFast grindTries)
+open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec

@@ -18,6 +18,8 @@ So the six fold challenges of level `0` that `OpenCause` reads from the driver a
 * `heard_iopMoves`, `heard_gameStrategy`: the history of the driver at the end of a run of the strategy.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -26,7 +28,7 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier

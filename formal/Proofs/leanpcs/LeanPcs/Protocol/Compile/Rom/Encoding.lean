@@ -41,12 +41,14 @@ time. Both rest on facts about the encodings of `Spec.Verifier.Compile.run`, col
   `sum_powOk_mul_challengeOf_div_le`).
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field Spec.Keccak LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open _root_.LeanPCS.Spec.Field Spec.Keccak LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open scoped ENNReal
 
 @[expose] public section

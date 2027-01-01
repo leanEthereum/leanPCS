@@ -22,6 +22,8 @@ the claim's slot constants (`Kernel.lean`); its rows by `c2 y = Σ_f κ_f X_f(y)
 * `fold_tCells`: the lanes weighed by `eq(α, ·)`, cell by cell.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.T

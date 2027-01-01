@@ -24,6 +24,8 @@ multi-proof game. **`realClosePre_of`**: `RealClosePre` from `DeployedClose` and
 (`MaskedCost`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -35,7 +37,7 @@ open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (ZSpec askZ embedZ embedZ_bind embedZ_pure lazyImpl liftZ liftZ_bind_cost liftZ_cost plainBase
     runRom toModel zCost)
 open Membership.Zk.W (wZkLayout)
-open Security.Membership (PreDistinguisher ZkChoice proofCalls)
+open LeanPCS.Security.Membership (PreDistinguisher ZkChoice proofCalls)
 open scoped ENNReal
 
 /-! ## The games -/

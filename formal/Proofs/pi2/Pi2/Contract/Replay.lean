@@ -5,7 +5,8 @@
 module
 
 public import Base.Evm.Look
-public import Spec.Pi2.Contract
+public import LeanPCS.Spec.Pi2.Verifier
+public import LeanPCS.Spec.Evm.Run
 
 /-!
 # π2's verifier, replayed against its contract's graph
@@ -18,8 +19,10 @@ node (and for `α, γ` its `wide` node of index `1`), every operation on scalars
 differ (a product's coefficient multiplies the product, `c · (a · b)`; `ρ`'s squares stop at `ρ^(2^(r−1))`).
 
 The replay depends on no calldata: it either finds every node and gives the claims' words and the nodes required
-nonzero, or fails. The kernel evaluates it at the deployed graphs (`Pi2.Contract.D8t`, `Pi2.Contract.S32`).
+nonzero, or fails. The kernel evaluates it at the deployed graphs (`Pi2.Contract.Xmss`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -243,7 +246,8 @@ def quotientClaimR (w : Array Nat) (alpha t sigmaT den cDen : Nat)
 
 /-! ## The reduction -/
 
-/-- `reduce`'s reads of the public data: the scalars, and the positions of the claim hashes and of π1's roots. -/
+/-- `reduce`'s reads of the public data: the scalars, and the positions of the claim hashes and of the inner proof's
+roots. -/
 def readPublicR (reads : List Read) (statement : List Nat) : RecM (List Nat × List Nat × List Nat) :=
   reads.foldlM (fun (acc : List Nat × List Nat × List Nat) r ↦ match r with
     | .integer b => do return (acc.1 ++ [← inputR g b], acc.2)

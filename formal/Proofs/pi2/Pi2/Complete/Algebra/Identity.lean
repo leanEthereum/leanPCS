@@ -11,6 +11,8 @@ claim on `Q` with the true values (`qClaim_of_iPoly`, `Pi2.Piop.d8t_slots_iff`: 
 steps).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

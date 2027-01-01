@@ -12,6 +12,8 @@ public side, the claim on `Q` (`quotientPure`, behind its one check `valuesAll â
 and the setup's (`Ïƒ(t)` at `t`'s digits). The soundness proof reasons on this arithmetic (`valuesReduced`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

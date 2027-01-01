@@ -23,6 +23,8 @@ bounded whenever the choice leaves states of bounded size with the invariant of 
   states.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

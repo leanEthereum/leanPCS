@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Membership.Half
+public import LeanPCS.Spec.Membership.Half
 public import Membership.F1.Cantor
 public import LeanPcs.Common.FieldLaws
 public import Base.Ntt.Basis
@@ -17,6 +17,8 @@ kernel evaluation), so `point` is injective below `2^36` (`point_injOn`). On it:
 * **the rows' points** `R' = span(β₁ … β₂₂)` (`R'`, F1's `cantorR'`), row `r` at `point (2r)` (`rowE`); the cells
   `R' × Fin 4` by number, `(y, role) ↦ 4 · rowIdx y + role` (`idx`, `cellE`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

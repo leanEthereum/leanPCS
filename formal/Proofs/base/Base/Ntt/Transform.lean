@@ -1,7 +1,7 @@
 module
 
 public import Base.Ntt.Basis
-public import Spec.Membership.Half
+public import LeanPCS.Spec.Membership.Half
 public import LeanPcs.Common.FieldLaws
 public import Base.Chi.Cantor
 public import Base.Facts
@@ -17,6 +17,8 @@ butterfly layer per basis vector, and `coefficients` undoes it:
 * `values_getD_K` (and `_E`): entry `p < 2^m` of `values m offset c` is `Σ_j c_j X_j(offset + point p)`
   (`X_j = ∏_{bit t of j} w_t`, `w_t = S^t`), the basis being a Cantor basis.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

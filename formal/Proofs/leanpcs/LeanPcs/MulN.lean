@@ -9,7 +9,7 @@ module
 import LeanPcs.Field
 public import LeanPcs.MulNBits
 import LeanPcs.MulNPoly
-public import Spec.Field
+public import LeanPCS.Spec.Field
 public import LeanPcs.Common.FieldLaws
 import LeanPcs.Common.FieldBridgeK
 
@@ -24,6 +24,8 @@ column parities are then gathered back (`packN`); `reduceN` reduces it as `K.red
 Moving the bits takes a ladder of shifts and masks, each step halving the blocks (`SpreadInv`,
 `PackInv`). The proof reads the integers as polynomials over `ℕ` evaluated at `256`
 (`testBit_eval`), whose coefficients map to the carry-less product's over `ZMod 2`. -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -81,7 +83,7 @@ theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b 
   generalize hr' : clmulN a b = r at hr
   have hcl : BinaryField.carryLessMul (w := 128) (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) =
       BitVec.ofNat 128 r := by
-    apply BF64.bitVec_toPoly_injective
+    apply BF64.LeanPcs.bitVec_toPoly_injective
     rw [BinaryField.toPoly_carryLessMul _ _ (by norm_num), toPoly_ofNat, toPoly_ofNat, toPoly_ofNat,
       Nat.mod_eq_of_lt hr, ← hr', toPoly_clmulN, w64_eq]
   have hw : Fast.Field.wide (UInt64.ofNat (r >>> 64)) (UInt64.ofNat r) =
@@ -107,7 +109,7 @@ theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b 
   rw [hr', BF64.mul]
   congr 1
   show _ = BF64.reduce (BinaryField.carryLessMul (w := 128) (BitVec.ofNat 64 a) (BitVec.ofNat 64 b))
-  rw [hcl, ← hw, ← BF64.reduce_wide]
+  rw [hcl, ← hw, ← BF64.LeanPcs.reduce_wide]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, UInt64.toNat_toBitVec, reduce_toNat, hhi, hlo]
   exact Nat.mod_eq_of_lt (by rw [← hhi, ← hlo, ← reduce_toNat]; exact UInt64.toNat_lt _)

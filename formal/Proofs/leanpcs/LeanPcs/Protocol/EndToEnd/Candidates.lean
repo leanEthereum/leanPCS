@@ -10,7 +10,7 @@ module
 
 public import LeanPcs.Protocol.Whir.NovelBasis
 public import LeanPcs.Protocol.Field
-public import Spec.Prover.Script
+public import LeanPCS.Spec.Prover.Script
 
 /-!
 # The candidates of a commitment
@@ -35,6 +35,8 @@ Candidates are `K`-valued stacks by type: a polynomial over `E` of degree below 
 agrees with a `K`-valued word is over `K` (WHIR's soundness proves the list members are the
 encodings of candidates).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.EndToEnd
 

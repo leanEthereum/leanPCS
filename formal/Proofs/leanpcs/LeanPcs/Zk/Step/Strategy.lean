@@ -20,6 +20,8 @@ What the Merkle-lazy game as a strategy with a secret (`gameStrategy`, `gameEnv`
 * `plantedRoot`: the root of the planted levels of a tree of level `0`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -28,7 +30,7 @@ namespace LeanPcs.Zk
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier Spec.Keccak LeanPcs.Common
 open LeanPcs.Protocol.Compile Spec.Prover
-open Spec.Prover (Script stackWordFast grindTries)
+open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec

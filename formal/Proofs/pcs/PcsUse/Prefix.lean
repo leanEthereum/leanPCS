@@ -16,6 +16,8 @@ is known (`wordUnder_take_eq`). The commitments of a game's setup are extracted 
 setup's.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -27,7 +29,7 @@ namespace PcsUse
 
 open LeanPcs Spec.LeanPcs Spec.Field LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## Runs held by a transcript -/
 

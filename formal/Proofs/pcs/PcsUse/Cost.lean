@@ -23,6 +23,8 @@ scalars and `μ` sumcheck rounds. A grind of the prover is its whole search, `2 
   evaluation of the ladders.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security Spec.LeanPcs.Zk
@@ -34,7 +36,7 @@ open LeanPcs.Zk.Calls
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier
   LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script grindTries)
+open LeanPCS.Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 

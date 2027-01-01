@@ -11,7 +11,7 @@ public import LeanPcs.Zk.Masked.Step.LazyOracle
 public import LeanPcs.OpenPruned
 public import LeanPcs.Complete.Coupling
 public import LeanPcs.Complete.Moves
-public import LeanPcs.ToMathlib.List
+public import LeanVM.ToMathlib.List
 public import LeanPcs.Protocol.KeccakHash
 public import LeanPcs.Zk.Step.LazyWalk
 public import LeanPcs.Zk.Masked.Stop.IdealEvent
@@ -43,6 +43,8 @@ opening, the challenges of level `0` are six uniform fold challenges and positio
   one if more challenges make the event hold and zero otherwise (`endValue`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security Spec.LeanPcs.Zk
@@ -53,7 +55,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open Spec.Prover (Script stackWordFast)
+open LeanPCS.Spec.Prover (Script stackWordFast)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

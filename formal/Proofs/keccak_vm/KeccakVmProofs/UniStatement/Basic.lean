@@ -26,6 +26,8 @@ A `List` stands for a `Vec`; an out-of-range index reads `0` (`getD`), where the
 The verifier reads in range everywhere.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace KeccakVmProofs.UniStatement

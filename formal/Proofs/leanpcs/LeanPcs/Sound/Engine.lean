@@ -19,6 +19,8 @@ the final log fails (`Fail pcsRefs`) or is not good for the opening:
   history fails the static condition of every shape (`pcsAnyG`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open OracleComp OracleSpec

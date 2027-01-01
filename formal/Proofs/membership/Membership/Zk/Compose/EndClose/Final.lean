@@ -17,6 +17,8 @@ of the honest run, each proved rare: `α` degenerate (`alphaFresh`), `s` degener
   with a first phase and the evaluated `wiringCheck`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

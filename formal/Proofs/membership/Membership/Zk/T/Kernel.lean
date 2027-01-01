@@ -4,7 +4,7 @@ public import LeanPcs.WhirProver.Ntt
 public import Membership.Zk.T.Cancel
 public import Membership.Zk.T.Cells
 import Base.Ntt.Basis
-public import Spec.Membership.Verifier
+public import LeanPCS.Spec.Membership.Verifier
 import LeanPcs.Field
 
 /-!
@@ -22,6 +22,8 @@ over `K` (`Y³ = Y + 1`):
   their recursion; clearing the denominators leaves eight cases of `K` arithmetic, evaluated by the
   kernel (`decide +kernel`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

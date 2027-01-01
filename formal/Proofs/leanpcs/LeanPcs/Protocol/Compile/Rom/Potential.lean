@@ -13,6 +13,8 @@ and charges each record a term. In order:
 * the potential of a log (`pot`) and its terms' supermartingale step (`term_step_old`).
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile Spec.Prover
 
@@ -82,7 +84,7 @@ agreement with the compiled verifier's run is proved, under no failure, in
 
 section
 
-open _root_.Spec.Field Spec.Keccak LeanPcs.Protocol.Rom LeanPcs.Field
+open _root_.LeanPCS.Spec.Field Spec.Keccak LeanPcs.Protocol.Rom LeanPcs.Field
 
 /-! ### Histories -/
 
@@ -630,7 +632,7 @@ record's average and the failure terms are in `LeanPcs.Protocol.Compile.Rom.Step
 
 section
 
-open _root_.Spec.Field Spec.Keccak LeanPcs.Protocol.Rom LeanPcs.Field
+open _root_.LeanPCS.Spec.Field Spec.Keccak LeanPcs.Protocol.Rom LeanPcs.Field
 open scoped ENNReal
 
 /- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/

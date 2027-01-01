@@ -1,6 +1,6 @@
 module
 
-public import Fast.Field
+public import LeanPCS.Fast.Field
 
 /-!
 # `K`'s product by integer products of words with holes
@@ -17,6 +17,8 @@ factor and commutes with shifts. A product of words with holes has, at its class
 digits that never carry (at most eight pairs of bits meet in one): `clN`'s bits there (`nib_mul`, `clN_hole`). So
 `clmul32` is `clN` (`toNat_clmul32`), and Karatsuba's three products are its four (`wide_clmul64`).
 -/
+
+open LeanPCS
 
 namespace Test.Fast
 

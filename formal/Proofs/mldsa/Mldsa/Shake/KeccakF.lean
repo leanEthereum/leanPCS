@@ -4,6 +4,8 @@ module
 public import Mldsa.Shake.Semantics
 import Base.Facts
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

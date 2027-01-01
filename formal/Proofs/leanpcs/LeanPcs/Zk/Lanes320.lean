@@ -17,6 +17,8 @@ little-endian.
 * `toList_digest320`, `digestBytes_symm`: the bytes of a digest.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

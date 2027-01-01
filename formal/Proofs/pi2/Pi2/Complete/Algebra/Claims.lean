@@ -13,6 +13,8 @@ The prover's fold values (`Spec.Pi2.foldValues`) are the true ones of `W`'s comm
 hold on the committed words (`witness_claim_honest`, `setup_claim_honest`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

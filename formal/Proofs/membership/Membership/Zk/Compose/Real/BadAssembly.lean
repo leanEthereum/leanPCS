@@ -23,6 +23,8 @@ permutations, a report is within the second report's probability (`atBad_le`, a 
 * **`deployedBad_of_unif`**: `DeployedBad` from `UnifFlags`, given `wiringCheck`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -33,7 +35,7 @@ open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanP
   Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
 open LeanPcs.Zk (embedZ lazyImpl plainBase runRom)
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open scoped ENNReal
 
 /-! ## The second reporting prover at a fixed permutation -/

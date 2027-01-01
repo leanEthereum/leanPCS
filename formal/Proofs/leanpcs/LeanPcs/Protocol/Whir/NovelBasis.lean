@@ -49,6 +49,8 @@ of the statements here needs.
 * The domain is the subspace `U_{κ+R}` itself, not a coset of it and not a multiplicative group.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir
 
 open Spec.Field Polynomial LeanPcs.Field

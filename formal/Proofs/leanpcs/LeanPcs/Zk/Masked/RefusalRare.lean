@@ -15,6 +15,8 @@ refusals, the Merkle-lazy world on the honest table says `false` with probabilit
 `refusalErrorZk Q`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

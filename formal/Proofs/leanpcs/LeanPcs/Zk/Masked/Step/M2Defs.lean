@@ -14,6 +14,8 @@ table of the data and the masks. `plantedLeaves` is the bytes of these rows, and
 says that two of them are equal.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
@@ -21,7 +23,7 @@ namespace LeanPcs.Zk.Masked
 variable {L : ZkLayout}
 
 open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (stackWordFast)
+open LeanPCS.Spec.Prover (stackWordFast)
 
 variable (L) in
 /-- **The leaves a commitment plants**: the bytes of the `2^(n - 4 + logInvRate)` rows of level

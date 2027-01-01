@@ -2,7 +2,7 @@
 module
 
 public import LeanPcs.Zk.Masked.Simulator
-public import Security.Membership
+public import LeanPCS.Security.Membership
 
 /-!
 # Membership's simulator
@@ -22,6 +22,8 @@ statement alone (`fake`), it answers a call as leanPCS's does and makes a proof 
   run in the random-oracle model from the first state (`runRom`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security LeanPcs
@@ -30,7 +32,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked
 open LeanPcs.Zk (LSpec RomCache RomSim lazyImpl plainBase runRom)
-open Spec.Membership (Statement Proof)
+open LeanPCS.Spec.Membership (Statement Proof)
 
 /-- **The simulator's state**: the indifferentiability simulator's state and the cache of the two random oracles. -/
 structure MemWorld where

@@ -21,6 +21,8 @@ The value-level relations both of π2's Keccak-f gadgets give (D8t's rows of 8, 
 through leanVM's `KeccakGkr.sbit_round`), on the lanes of the last round's planes made.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit

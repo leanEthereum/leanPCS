@@ -16,6 +16,8 @@ The deployed tail requires `solve = t C_d B p₀ ≠ 0` and `quotient_claim`'s p
   (`p₀ = (1 + x) u₀(x)`), the tail returns a reduction (its `σ(t)` solved back to the true one, where the check holds).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

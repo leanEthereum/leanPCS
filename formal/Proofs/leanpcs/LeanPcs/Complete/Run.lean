@@ -21,13 +21,15 @@ In `Id`, `grindRun` on the roots of `runFromLog` says whether `runFromLog` made 
 (`grindRun_runFromLog`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Complete
 
 open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script grindTries)
+open LeanPCS.Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 
 /-- **What the honest opening hashes**: the digest of the claim's bytes and the roots of the trees

@@ -211,9 +211,9 @@ import LeanPcs.Sound.VerifierPack
 import LeanPcs.Sound.VerifierReal
 import LeanPcs.Sound.VerifierRun
 import LeanPcs.ToMathlib.Array
-import LeanPcs.ToMathlib.Finset
-import LeanPcs.ToMathlib.List
-import LeanPcs.ToMathlib.Nat
+import LeanVM.ToMathlib.Finset
+import LeanVM.ToMathlib.List
+import LeanVM.ToMathlib.Nat
 import LeanPcs.WhirProver.Keccak.Reduction
 import LeanPcs.WhirProver.Mle
 import LeanPcs.WhirProver.Ntt

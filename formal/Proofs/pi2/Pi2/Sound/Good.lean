@@ -22,6 +22,8 @@ hold, π2's relation with every public term holds (`SatAll`): `ρ` makes the fol
 `α, γ` make the relation (`satAll_of_identity`, shared with S32's chain).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Sound

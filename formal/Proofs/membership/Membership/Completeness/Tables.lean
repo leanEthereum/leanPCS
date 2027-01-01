@@ -17,6 +17,8 @@ On the deployed index (`2^22` rows, `T' = {B(j) : j < 2^23}`), for the prover's 
   data: the masks `μ κ`, `κ = (1, 0, 1, 1)`, weigh `1 + Y + Y³ = 0`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial

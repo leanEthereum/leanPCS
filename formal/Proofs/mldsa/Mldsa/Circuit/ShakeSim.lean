@@ -3,7 +3,9 @@ module
 
 public import Mldsa.Circuit.Sim
 public import Membership.F0.Chi.BridgeKeccak
-public import Spec.Mldsa.Circuit.Keccak
+public import LeanPCS.Spec.Mldsa.Circuit.Keccak
+
+open LeanPCS
 
 @[expose] public section
 
@@ -22,13 +24,13 @@ namespace Mldsa.Circuit
 
 open Membership.F0
 open Membership.F0.ChiBridge (srcTr Ow ow_init forIn_range getD_map_srcTr Sim sim_fill sim_forIn_foldlM)
-open Spec.Membership.Build (WireState)
-open Spec.Mldsa.Circuit (GbM)
+open LeanPCS.Spec.Membership.Build (WireState)
+open LeanPCS.Spec.Mldsa.Circuit (GbM)
 
 namespace QG
 
 open Spec.Membership
-open Spec.Mldsa.Circuit.Gb (xor require keccakF shakePad shakeRate)
+open LeanPCS.Spec.Mldsa.Circuit.Gb (xor require keccakF shakePad shakeRate)
 
 /-- One block absorbed: its `1088` bits XORed into the state in place. -/
 def absorbG (padded : Array Src) (k : Nat) (state : WireState) : GbM WireState :=

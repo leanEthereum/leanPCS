@@ -9,6 +9,8 @@ public import LeanPcs.Zk.Step.M1Quiet
 the strategy (`prEvent_m1_le_quiet`, `leafWorld`) is `LeanPcs.Zk.Masked.Step.M1World`'s.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

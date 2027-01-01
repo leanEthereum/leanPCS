@@ -20,6 +20,8 @@ That a call made twice is answered alike (`frozen`) is `LeanPcs.Zk.Masked.Step.L
 * `HPSpec`, `hpPerm`: the computations of calls of `H` and of forward calls of the permutation.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

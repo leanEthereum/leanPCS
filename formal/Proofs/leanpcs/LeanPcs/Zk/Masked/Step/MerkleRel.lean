@@ -28,6 +28,8 @@ run (`runL`, the same with the log of the bad events `M1` and `M2`).
   runs, until `H` is queried at a pending leaf, which is the bad event `M1`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

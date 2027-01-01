@@ -1,9 +1,9 @@
 module
 
 import LeanPcs.WhirProver.Mle
-public import Spec.Prover.Whir
+public import LeanPCS.Spec.Prover.Whir
 public import LeanPcs.Protocol.Whir.NovelBasis
-import LeanPcs.ToMathlib.Finset
+import LeanVM.ToMathlib.Finset
 import LeanPcs.Protocol.Whir.Complete.Tables
 
 /-!
@@ -14,6 +14,8 @@ A fold round folds the table of a level's polynomial, coefficient `c` of lane `l
 domain point is `(1 + α)` times lane `2l` plus `α` times lane `2l + 1` there (`laneVal_fold`),
 which is the verifier's fold of an opened row (`getD_foldPairs`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Whir.Complete
 

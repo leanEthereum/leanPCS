@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanPcs
+public import LeanPCS.Security.LeanPcs
 public import LeanPcs.Common.MonadMorphism
 public import LeanPcs.Natural
 
@@ -21,6 +21,8 @@ With `H = shake256_320With π` they are the statement's (`Zk.commit_eq_commitH`,
 `Zk.prove_eq_proveH`), and each commutes with a monad morphism (`Zk.commitH_natural`,
 `Zk.proveH_natural`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

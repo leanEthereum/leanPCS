@@ -16,6 +16,8 @@ cells 0–4 Θ's `b` pushes at the lanes ρπ sends there, Χ cell 7 a constant 
 witness (`d8_inst_keccakF`), the Χ rows of the last round push `keccakF1600` of the state the first Θ rows hold.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit

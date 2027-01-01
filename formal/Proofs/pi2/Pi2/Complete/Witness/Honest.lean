@@ -9,8 +9,10 @@ import Base.Facts
 On the honest witness (`hwOf`), which satisfies the compiled circuit (`satisfied`), the flow's word of a value
 (`Pi2.Circuit.Flow.val`) is the plan's word of it, for a value placed where the flow puts it or produced where it says
 (`placed_val`, `produced_val`). So the statement port spells the public input (`statementBytes_honest`) and the
-witness spells π1's stream (`streamOf_honest`), from the given words' checks.
+witness spells the stream (`streamOf_honest`), from the given words' checks.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -19,7 +21,7 @@ namespace Pi2.Complete
 open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
 
 /-- **The plan's checks**, read. -/
-structure PlanFacts (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) : Prop where
+structure PlanFacts (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Record.Graph) : Prop where
   rows : rowsOk p (rowsP p) (invRowP p) = true
   words : wordsOk p (givenMap p) = true
   slots : slotsOk p (rowsP p) (invRowP p) (endsP p) (givenMap p) = true
@@ -31,7 +33,8 @@ structure PlanFacts (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) 
   one : oneOk p (invRowP p) (endsP p) (givenMap p) = true
 
 /-- A plan passing `planCheck` has the plan's facts. -/
-theorem planFacts_of {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Graph} (h : planCheck p F tr graph = true) :
+theorem planFacts_of {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Record.Graph}
+    (h : planCheck p F tr graph = true) :
     PlanFacts p F tr graph := by
   unfold planCheck givensOk at h
   simp only [Bool.and_eq_true, and_assoc] at h
@@ -40,7 +43,7 @@ theorem planFacts_of {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Graph}
 
 section Honest
 
-variable {p : Plan} {P S : Bytes} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Graph}
+variable {p : Plan} {P S : Bytes} {F : Flow} {tr : Trace} {graph : Spec.Record.Graph}
 
 /-- **A placed value's flow word is its plan word.** -/
 theorem placed_val (hf : PlanFacts p F tr graph) (hok : F.ok p.layout = true) {u : Nat}
@@ -144,7 +147,7 @@ theorem statementBytes_honest (hf : PlanFacts p F tr graph) (hok : F.ok p.layout
   rw [bitWord_eq] at e
   exact (ofBool_injective e).symm
 
-/-- **The witness spells π1's stream**, a stream of the trace's length. -/
+/-- **The witness spells the stream**, a stream of the trace's length. -/
 theorem streamOf_honest (hf : PlanFacts p F tr graph) (hok : F.ok p.layout = true) (hlen : S.length = tr.hashed.size) :
     streamOf p.layout F tr (hwOf p P S) = S := by
   have hspec := givensStreamOk_spec hf.stream

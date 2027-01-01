@@ -28,6 +28,8 @@ the caches, or the log is bad with the leaves `e` planted. The rules:
   equal (`M2`) or a leaf was queried before (`M1`), which `CacheRel.plant_pre` reads off the log.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

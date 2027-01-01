@@ -13,6 +13,8 @@ a history.
 * `RowsBelow`: the history opens the matrix `0` at leaves of the tree of level `0` only.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

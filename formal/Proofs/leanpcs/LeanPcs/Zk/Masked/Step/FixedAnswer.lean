@@ -28,6 +28,8 @@ The Merkle-lazy game's strategies on the honest table and on the simulator's
   so the shift is chosen once the environment's point is known.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

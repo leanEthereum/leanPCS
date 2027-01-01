@@ -24,6 +24,8 @@ when a last part whose value is discarded is dropped (`Pr_run'_map_const`), whic
 be accepted is (`Pr_traced_capped`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -31,7 +33,7 @@ open Security
 namespace Membership.Se
 
 open Spec Spec.Membership Spec.Field Spec.LeanIsa
-open Security.Membership (Adversary Outcome BreaksKnowledgeSoundness ksBound knowledgeSoundnessExperiment)
+open LeanPCS.Security.Membership (Adversary Outcome BreaksKnowledgeSoundness ksBound knowledgeSoundnessExperiment)
 open Membership.Soundness (TraceOutcome experimentT experimentC acceptsT acceptsC checkWith capped)
 open LeanPcs.Zk.Masked Membership.Zk.Compose
 open LeanPcs.Zk (embedZ lazyImpl liftZ liftZ_cost plainBase runRom toModel)

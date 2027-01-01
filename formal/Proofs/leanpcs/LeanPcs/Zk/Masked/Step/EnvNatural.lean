@@ -14,6 +14,8 @@ goes to `envOps` (`toE_lazyCommit`, `toE_lazyProve`): a Merkle-lazy commitment o
 the game's calls in an environment is the game's, read as an environment's.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -27,7 +29,7 @@ variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 open LeanPcs.Protocol (findNonceBelow)
 open LeanPcs.Prover
 open LeanPcs.Natural (claimSeedWith_natural arrayMapM_natural absorb_natural

@@ -12,6 +12,8 @@ point of `F` the cache answers is an edge (`simOk_init`, `simOk_of_mem_support_r
 `F` at distinct points for distinct inputs (`simKey_injective`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

@@ -13,6 +13,8 @@ public import LeanPcs.Protocol.Rpm.Discipline
 import LeanPcs.Common.RomComm
 import VCVio.EvalDist.Monad.Basic
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

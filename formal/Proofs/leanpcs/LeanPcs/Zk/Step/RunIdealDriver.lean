@@ -29,13 +29,15 @@ every nonce of a search asks `π` at one input and the search fails as its first
   (`Silent`), and the arithmetic of the misses (`missProb_le_one`, `search_arith`, `herr_grind`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk
 
 open Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (prodRound grindTries)
+open LeanPCS.Spec.Prover (prodRound grindTries)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open LeanPcs.Zk.Calls (cost_bind cost_pure)
 open OracleComp OracleSpec

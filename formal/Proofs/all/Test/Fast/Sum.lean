@@ -2,7 +2,7 @@ module
 
 public import Test.Fast.Field
 public import Test.Fast.Par
-public import Spec.Prover.Mle
+public import LeanPCS.Spec.Prover.Mle
 
 /-!
 # Sums by tasks, proved equal to the loops
@@ -12,6 +12,8 @@ are loops over `0 … n − 1`. Both additions are associative with a neutral el
 over a range is the sum of the sums over its two halves: `sumTree` and `sumTreeE` compute the halves of a long
 range by tasks, recursively, and add them (`sumTree_eq`, `sumTreeE_eq`).
 -/
+
+open LeanPCS
 
 namespace Test.Fast
 

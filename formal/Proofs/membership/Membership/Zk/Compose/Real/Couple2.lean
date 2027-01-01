@@ -19,6 +19,8 @@ coupled so that a report is the second report or a flag (**`unifFlags_at`**), st
   gives none (`zkProveStopH_none_of_bad`), `ws` or `ts`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -28,7 +30,7 @@ namespace Membership.Zk.Compose
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
   Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 

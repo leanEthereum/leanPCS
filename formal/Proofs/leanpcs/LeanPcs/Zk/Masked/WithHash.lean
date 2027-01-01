@@ -16,6 +16,8 @@ In any masked layout (`ZkLayout`). The plain prover and verifier with a tree has
 * `maskedCommitH_natural`: the commitment commutes with a monad morphism.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -25,7 +27,7 @@ namespace LeanPcs.Zk.Masked
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 variable {L : ZkLayout}
 

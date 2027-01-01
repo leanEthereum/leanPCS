@@ -19,9 +19,11 @@ is not of the layout.
   point, and a `query` answered by the matrix `0` opens leaves of a tree of a height.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
-namespace Security.Rpm.Free
+namespace LeanPCS.Security.Rpm.Free
 
 open OracleComp
 
@@ -52,17 +54,17 @@ theorem forall_mem_transcript_of_mem_support (env : (q : Q) → StateT σ ProbCo
     · exact hP
     · exact ih z.1 z.2 hI y' hy' e he'
 
-end Security.Rpm.Free
+end LeanPCS.Security.Rpm.Free
 
 namespace LeanPcs.Zk
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script stackWordFast grindTries)
+open LeanPCS.Spec.Prover (Script stackWordFast grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open LeanPCS.Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## A point that hides the data -/

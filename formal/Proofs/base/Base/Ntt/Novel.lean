@@ -3,15 +3,15 @@ module
 public import LeanPcs.WhirProver.Ntt
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
-public import Spec.Membership.Prover
-public import Spec.Membership.Half
+public import LeanPCS.Spec.Membership.Prover
+public import LeanPCS.Spec.Membership.Half
 public import LeanPcs.Common.FieldLaws
 public import Base.Chi.Cantor
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
 public import LeanPcs.Field
 public import LeanPcs.Zk.Alg.Layout
-public import Spec.Membership.Verifier
+public import LeanPCS.Spec.Membership.Verifier
 
 /-!
 # The novel basis
@@ -24,6 +24,8 @@ The novel basis at level `s` over `k` digits: `X_j = Π_{bit i of j} w_{s+i}` (`
 (`nov_coefficients_K`, `_E`). An array's novel-basis polynomial over `E`, its entries in `E` or `K`: `novE`, `novK`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Base.Novel
@@ -32,7 +34,7 @@ namespace Base.Novel
 
 section
 open Finset Polynomial QuotientSecurity
-open Spec.Membership (lowBit mulX divX)
+open LeanPCS.Spec.Membership (lowBit mulX divX)
 open Base.Ntt (cubeIdx)
 theorem and_odd (y : ℕ) : (2 * y + 1) &&& (2 * y) = 2 * y := by
   apply Nat.eq_of_testBit_eq

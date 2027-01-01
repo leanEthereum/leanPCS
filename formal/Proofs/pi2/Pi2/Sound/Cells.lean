@@ -1,28 +1,29 @@
 module
 
 public import Pi2.Sound.Table
-public import Security.Recursion
+public import LeanPCS.Spec.Pi2.Prover
 import Base.Facts
 public import Pi2.Eval.Sound.Cells
 
 /-!
-# Where π2's witness holds π1's stream
+# Where π2's witness holds the inner proof's stream
 
-`streamCells`: the cells of π2's circuit's plan at a deployment and π1's setup commitment, read off the compiler's run
-(`Pi2.Circuit.runFlow`, `Pi2.Circuit.runTrace`) as `Pi2.Circuit.streamOf` reads the stream: a hashed byte's eight free
-bits' places (`placeOf` of the values `Trace.bitSelf`: their producers), a byte of a read never hashed its owner's
-limb's place (limb `2 − q/8`, byte `q % 8`; a free value's anchor). Where each of those values sits at its place (the
-evaluated `Pi2.Sound.streamOk`), these are the positions `streamOf` reads (`Pi2.Sound.streamOf_eq`). And `valueAt` (what
-`Pi2.Sound.Table` proves `W`'s polynomial takes on `V_m`) is `Spec.Pi2.positionValue` (`valueAt_eq_positionValue`), the
-positions' values π2's extractor reads.
+`cellsOf`: the cells of a compiler's run (`Pi2.Circuit.runFlow`, `Pi2.Circuit.runTrace`), read as `Pi2.Circuit.streamOf`
+reads the stream: a hashed byte's eight free bits' places (`placeOf` of the values `Trace.bitSelf`: their producers), a
+byte of a read never hashed its owner's limb's place (limb `2 − q/8`, byte `q % 8`; a free value's anchor). Where each
+of those values sits at its place (the evaluated `Pi2.Sound.streamOk`), these are the positions `streamOf` reads
+(`Pi2.Sound.streamOf_eq`). And `valueAt` (what `Pi2.Sound.Table` proves `W`'s polynomial takes on `V_m`) is
+`Spec.Pi2.positionValue` (`valueAt_eq_positionValue`), the positions' values π2's extractor reads.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
 namespace Pi2.Sound
 
 open Finset Spec.Field Spec.Pi2 Pi2.Circuit
-open Spec.Pi2.Compile (Trace)
+open LeanPCS.Spec.Pi2.Compile (Trace)
 
 /-- **The cells of a compiler's run**: per stream byte, its eight free bits' places, or its limb's place and index. -/
 def cellsOf (F : Flow) (tr : Trace) : List StreamCell :=
@@ -35,13 +36,6 @@ def cellsOf (F : Flow) (tr : Trace) : List StreamCell :=
       match tr.nodes.getD id default with
       | .input o _ => .limb (placeOf F ((limbsOf tr id).getD (2 - (i - o) / 8) 0)) ((i - o) % 8)
       | _ => .zero
-
-/-- **π2's stream cells** at a deployment and π1's setup commitment: those of the compiler's run on π1's recorded
-graph there. -/
-def streamCells : Security.Recursion.StreamCells := fun d s ↦
-  let graph := Spec.Pi1.record d.pi1Shape s
-  let iv := Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s
-  cellsOf (runFlow d.fold.rows graph iv) (runTrace d.fold.rows graph iv)
 
 /-! ## The positions' values -/
 

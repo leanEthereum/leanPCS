@@ -19,6 +19,8 @@ random oracles, `H` and `F` (`lazyImpl plainBase`).
   each call of the game.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

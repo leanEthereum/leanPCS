@@ -22,6 +22,8 @@ the last log has `M1On` for some leaves and at most `N` queries of `H`, then one
 The queries of each kind are cut at `N`, which loses none when the last log has at most `N`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -33,7 +35,7 @@ variable {L : ZkLayout}
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open LeanPCS.Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## Logs -/

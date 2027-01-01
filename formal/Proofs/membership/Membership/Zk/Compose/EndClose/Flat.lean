@@ -22,6 +22,8 @@ a continuation:
 * `ideal_pr`: `idealWith` outputs `true` as `gameLate (fun _ ↦ #[])` does.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -32,7 +34,7 @@ open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanP
   Spec.LeanIsa
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (History LSpec LazyCommitted lazyImpl plainBase runRom runS_bind)
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 

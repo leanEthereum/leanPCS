@@ -24,6 +24,8 @@ the forward calls of `π` and the coins, is `LeanPcs.Zk.Masked.Step.LazyRun`'s.
   answered by a uniform state, and the state after it is described.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

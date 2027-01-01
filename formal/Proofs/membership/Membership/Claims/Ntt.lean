@@ -21,6 +21,8 @@ polynomial to its values at `offset + point i`, one butterfly layer per basis ve
   `offset + point p`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.Field Spec.Membership QuotientSecurity Finset

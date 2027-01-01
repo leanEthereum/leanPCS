@@ -22,6 +22,8 @@ No `a (1 + a)⁻¹` is `1` (characteristic two), `ζ = z s` is not zero where th
 **`hides_of_claimsAt`**.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial QuotientSecurity
@@ -30,7 +32,7 @@ namespace Membership.Zk.Compose
 
 open Spec.Field Spec.Membership LeanPcs.Field
 open Membership.Zk.W (wHides)
-open Spec.LeanPcs (inK)
+open LeanPCS.Spec.LeanPcs (inK)
 
 attribute [local irreducible] Spec.Membership.deployedIndex
 

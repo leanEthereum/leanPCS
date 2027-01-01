@@ -12,6 +12,8 @@ Each block of the replay's arithmetic (`Pi2.Contract.Replay`) gives nodes that s
 the linear forms and formulas, the public side, the row's cells from the fold values, `W`'s claim.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Contract

@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Plain.Circuit
+public import LeanPCS.Spec.Plain.Circuit
 
 /-!
 # The permutation and the pole condition of a padded wiring, as compiled checks
@@ -13,12 +13,14 @@ proofs with Lean's core alone, so that a runner (`lake exe mldsa-soundness-check
 * **`poleCheck σ`**: `half::peel`'s peeling (`Spec.Membership.peel`) as a loop on a stack, every term resolved.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Plain
 
-open Spec.Membership (predOf)
-open Spec.Plain (plainLogRows)
+open LeanPCS.Spec.Membership (predOf)
+open LeanPCS.Spec.Plain (plainLogRows)
 
 /-! ## The permutation -/
 

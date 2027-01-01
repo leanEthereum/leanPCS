@@ -32,6 +32,8 @@ for `σ(t)`; `W`'s one claim folds `b` at `(ρ, ρ², …)`, at `t`'s digit `r �
 * `block_identity`: then the claim on `Q` is the identity at `t`, as D8t's.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

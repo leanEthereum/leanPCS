@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanPcs.Prover
+public import LeanPCS.Spec.LeanPcs.Prover
 public import Mathlib.Data.Nat.Notation
 
 /-!
@@ -12,6 +12,8 @@ level `0` at the queried positions. `ViewVanishes` says that all of them are zer
 the honest prover (`Spec.LeanPcs.Prover.proveWhir`, `groundFoldRounds`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -19,7 +21,7 @@ open Spec.LeanPcs.Zk
 namespace LeanPcs.Zk
 
 open Spec.Field Spec.Verifier
-open Spec.Prover (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
+open LeanPCS.Spec.Prover (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
 
 /-- A table after fold rounds at the challenges `αs`, each folding the low coordinate, as
 `Spec.Prover.prodFold` folds the weight and the folded polynomial. -/

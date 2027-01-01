@@ -39,6 +39,8 @@ equal sizes come, is the instance's to say, not this module's.
   extractor reads the blocks off whatever the prover committed.
 -/
 
+open LeanPCS
+
 namespace Lv42.Protocol
 open LeanPcs.Protocol
 

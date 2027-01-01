@@ -1,8 +1,8 @@
 module
 
 public import LeanPcs.Zk.Masked.Main
-public import Spec.Membership.Layout
-public import Spec.Membership.Verifier
+public import LeanPCS.Spec.Membership.Layout
+public import LeanPCS.Spec.Membership.Verifier
 
 /-!
 # What the membership proof's two masked layouts must satisfy
@@ -48,6 +48,8 @@ the first sponge block. The pruned `T` has 27 such lanes (one of them in the fir
 no hypothesis here, and neither `MASK_EMPTY_GROUPS` nor a hybrid from the second absorption is
 needed.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

@@ -17,6 +17,8 @@ import Base.Facts
 (`Pi2.Piop.pushPoly_eval_t`), so the entry is `num(x) / Z_V(x)`, `num = D h + w (α + σ) + P (α + X)` (`qValues_getD`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

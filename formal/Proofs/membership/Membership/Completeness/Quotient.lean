@@ -19,6 +19,8 @@ to every coefficient), `B₀ = mul_x(h)`, `B₁ = b` (`tableData_eq`). As polyno
 **`consistentHonest`**: `Membership.Completeness.ConsistentHonest`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial QuotientSecurity

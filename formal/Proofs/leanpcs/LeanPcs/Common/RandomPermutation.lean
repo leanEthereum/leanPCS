@@ -8,18 +8,20 @@ public import VCVio.EvalDist.ProbabilityBounds
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.WriterCost
 public import VCVio.EvalDist.Monad.UniformTable
-public import Spec.Keccak
+public import LeanPCS.Spec.Keccak
 public import LeanPcs.Common.MonadMorphism
 
 /-!
 # The random-permutation model in VCVio
 
 The model (namespace `Common`) in VCVio, over the state of Keccak-f[1600] (`KeccakState`,
-`Spec/Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded on every path, the model's
+`LeanPCS/Spec/Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded on every path, the model's
 oracles and a game's run, a computation's queries recorded, and Keccak-256 over `π` through a
-simulation (`simulateQ_keccak256With`). The statement's model is `Security/Rpm.lean`'s;
+simulation (`simulateQ_keccak256With`). The statement's model is `LeanPCS/Security/Rpm.lean`'s;
 `Common/Probability.lean` proves it this one.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

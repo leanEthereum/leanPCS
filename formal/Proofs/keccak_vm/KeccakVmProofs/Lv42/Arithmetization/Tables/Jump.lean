@@ -17,6 +17,8 @@ public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
 public import Mathlib.Algebra.CharP.Two
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

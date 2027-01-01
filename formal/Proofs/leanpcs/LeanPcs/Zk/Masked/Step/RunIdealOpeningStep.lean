@@ -13,6 +13,8 @@ oracles (`opening_run_le`), the driver's run is the ideal driver's but for `open
 ideal ones (`idealDriver_coins_le_proved`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk Security
@@ -23,7 +25,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound)
+open LeanPCS.Spec.Prover (prodRound)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

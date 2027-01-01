@@ -1,6 +1,6 @@
 module
 
-public import Spec.Pi2.Layout
+public import LeanPCS.Spec.Pi2.Layout
 public import LeanPcs.Common.FieldLaws
 public import Pi2.Eval.Circuit.Sem
 
@@ -15,6 +15,8 @@ inside equals the pull there. This is the copy argument's relation on the positi
 every pull inside equals the push meant for it), read on `K`, where every word of the witness and every non-port formula
 lives; what the ports' pushes equal (the public side) is the PIOP's.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

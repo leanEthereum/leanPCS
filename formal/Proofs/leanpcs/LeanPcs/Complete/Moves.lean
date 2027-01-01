@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Protocol.EndToEnd.Sound.Moves
-public import Spec.LeanPcs.Verifier
+public import LeanPCS.Spec.LeanPcs.Verifier
 
 /-!
 # The prover moves of leanPCS's verifier
@@ -11,6 +11,8 @@ for `B` at least the query grind and every fold grind of the levels, and is foll
 a challenge: a fold grind by its fold challenge, a query grind by the first query sample of a
 level that queries.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

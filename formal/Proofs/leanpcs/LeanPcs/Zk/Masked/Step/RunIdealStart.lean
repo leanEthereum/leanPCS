@@ -15,6 +15,8 @@ lanes and a scalar that no edge has in its lanes `4` to `6` is new and answered 
 opening starts fresh at that scalar (`freshStart_of_seedAt`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

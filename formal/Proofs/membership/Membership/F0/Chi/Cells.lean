@@ -5,6 +5,8 @@ public import Membership.F0.Chi.Pole
 public import Base.Chi.Protocol
 public import LeanPcs.Field
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

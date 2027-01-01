@@ -8,9 +8,9 @@
 module
 
 public import LeanPcs.Common.FieldLaws
-public import Spec.Verifier.Lib
+public import LeanPCS.Spec.Verifier.Lib
 public import LeanPcs.Protocol.HashKit
-public import Security.Rpm
+public import LeanPCS.Security.Rpm
 public import LeanPcs.Protocol.ExperimentVcv
 
 /-!
@@ -24,6 +24,8 @@ sponge over the lazily sampled permutation, Keccak-f[1600] the permutation), wit
 transcript of permutation queries (`PermutationTranscript`). The random-oracle steps of the proofs
 replace the answers to the two calls.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

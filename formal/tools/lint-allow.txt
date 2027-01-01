@@ -5,61 +5,103 @@
 #
 # Options for the whole file.
 *	linter.unusedSectionVars	where `omit … in` would be needed more than three times; the file's comment names the unused variables
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishFrontPorts.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishMerklePorts.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishPortActions.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishPortArithmetic.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishPorts.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishShuffleDestinations.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirPorts.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishPoolPorts.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUPortsBus.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUPortsKeccak.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUPortsTable.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUPortsTranscript.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUPortsWalk.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUPortsLast.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUPorts.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/PoolEmptyLevelPorts.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
+Proofs/verifier_circuit/VerifierCircuit/Proof/RingSwitchUFinish.lean	linter.concreteInstances	the lemmas take the builder invariant and the port actions as instance arguments, for each instance and not only the global one
 #
 # maxHeartbeats, each scoped to one declaration.
+Proofs/middle/Middle/Proof/RecordBus.lean	maxHeartbeats	`sim_bus`: `sauto` steps through the whole of `bus` in one proof
 #
 # maxRecDepth, each scoped to one declaration.
 Proofs/membership/Membership/F0/Chi/KeccakGadget.lean	maxRecDepth	elaborating the Keccak-f round's builder (1600 cells) and the 24 rounds'
-Proofs/pi1/Pi1/Complete/Phase/Facts.lean	maxRecDepth	`omega` on the shape's unfolded table sizes (`frontCost_holds`)
-Proofs/pi1/Pi1/Complete/Phase/Order.lean	maxRecDepth	`alwc_step` walking the prefix's program (`reduceCombined_out`)
-Proofs/pi1/Pi1/Hazard/Safe.lean	maxRecDepth	the normal form's bind chain (`nfRels_ends`)
-Proofs/pi2/Pi2/Contract/S32.lean	maxRecDepth	the kernel's evaluation of S32's contract facts (`s32_check`, `decide +kernel`)
 Proofs/pi2/Pi2/Piop/Basic.lean	maxRecDepth	`decide` on the 36 basis vectors in `K` (`cantorOK`)
 #
 # import all: core's private definitions, for the kernel to evaluate (`decide +kernel`) the tables' column names
 # (strings, `SHA3`'s built with `s!`) and `StateT`'s failure. Replacing the names by indices in `Spec` would remove them.
-Proofs/pi1/Pi1/Complete/Glue/Flushes.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
-Proofs/pi1/Pi1/Complete/Glue/Placed/Lin.lean	import all	the kernel evaluates the column names built with `s!` (`Nat.repr`)
-Proofs/pi1/Pi1/Complete/Phase/Count.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
-Proofs/pi1/Pi1/Ids/Bus/Cvec.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
-Proofs/pi1/Pi1/Ids/Checks/Nums.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
-Proofs/pi1/Pi1/Ids/Eval/Tables.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
-Proofs/pi1/Pi1/Sound/Code/ValuesCount.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
-Proofs/pi1/Pi1/Sound/Link/Shapes.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
 Proofs/pi2/Pi2/Piop/Tail.lean	import all	`StateT.failure` is not exposed: its unfolding gives `failure_bind`
+Proofs/stock/Stock/Model.lean	import all	the transport compares the bodies of the specification's definitions with the pinned upstream's
+Proofs/stock/Stock/Realization.lean	import all	the transport checks the pinned upstream proofs again on the specification's definitions
+# import all in the circuit's proof: the private lemmas of the modules before it, and the proofs of the lemmas that
+# `replay_with` and `finish_recording` specialize (a plain import does not load a theorem's proof).
+Proofs/verifier_circuit/VerifierCircuit/Proof/AsmUCheckedFront.lean	import all	reads private lemmas of `BusGridSize` (2)
+Proofs/verifier_circuit/VerifierCircuit/Proof/AsmUPublic.lean	import all	reads private lemmas of `RingSwitchU` (1)
+Proofs/verifier_circuit/VerifierCircuit/Proof/BusGkrURecords.lean	import all	a proof unfolds `StateT`'s failure, which `Init.Control.State` does not expose
+Proofs/verifier_circuit/VerifierCircuit/Proof/BusOffsetPolynomials.lean	import all	a `change` unfolds `StateT`'s failure, which `Init.Control.State` does not expose
+Proofs/verifier_circuit/VerifierCircuit/Proof/BusSidesURecords.lean	import all	reads private lemmas of `BusGridSize` (2)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishBitInputs.lean	import all	the proofs use the private lemmas and definitions of `FinishPack`
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishBusFrontReady.lean	import all	the proofs use the private lemmas and definitions of `FinishAnnouncedInputs`
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishCheckedReplay.lean	import all	`replay_with` reads the proofs of the imported lemmas
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishComputedPolynomial.lean	import all	a `change` unfolds `StateT`'s failure, which `Init.Control.State` does not expose
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishPoolOpenings.lean	import all	reads private lemmas of `FinishPoolTopology` (9)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishShuffleClasses.lean	import all	the proofs use the private lemmas and definitions of `FinishShuffleDestinations`
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUReadyBalance.lean	import all	reads private lemmas of `BusFormAllocation` (3); `replay_with` reads the proofs of the lemmas of `WalkStraight`
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUReadyChecked.lean	import all	`replay_with` reads the proofs of the lemmas of `RingSwitchBounds`; `replay_with` reads the proofs of the lemmas of `KeccakWindowBounds`
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishUReadyTable.lean	import all	`replay_with` reads the proofs of the lemmas of `WalkStraight`
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUClassesLast.lean	import all	reads private lemmas of `FinishComputedPolynomial` (6)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUFinal.lean	import all	reads private lemmas of `FinishWhirUFinalEval` (2)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUFinalEval.lean	import all	reads private lemmas of `FinishWhirUClassesReach` (1)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUFinalLive.lean	import all	reads private lemmas of `FinishLive` (5)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUFinalReaders.lean	import all	reads private lemmas of `FinishWhirUFinalRound` (3)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUFresh.lean	import all	reads private lemmas of `FinishWhirUFinalRound` (2)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUHeightProductsSelect.lean	import all	reads private lemmas of `FinishWhirUHeightsSelect` (4)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUHeights.lean	import all	reads private lemmas of `FinishPoolClasses` (9)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUHeightsLeaf.lean	import all	reads private lemmas of `FinishWhirUClassesReach` (2)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUHeightsRows.lean	import all	reads private lemmas of `FinishPathRead` (1)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUHeightsSelect.lean	import all	reads private lemmas of `FinishWhirUClassesReach` (2)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUPoolClasses.lean	import all	reads private lemmas of `FinishPoolClasses` (14)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUPoolClassesOpening.lean	import all	reads private lemmas of `FinishPoolClasses` (18)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUProductLive.lean	import all	reads private lemmas of `FinishLive` (8)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUResidualLadder.lean	import all	reads private lemmas of `WhirLadderUPins` (2)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUUnitsSwitch.lean	import all	reads private lemmas of `FinishWhirUClassesReach` (2)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUWeight.lean	import all	reads private lemmas of `FinishWhirUClassesReach` (1)
+Proofs/verifier_circuit/VerifierCircuit/Proof/FinishWhirUWeightWalkCells.lean	import all	reads private lemmas of `FinishWhirUUnitsSwitch` (1)
+Proofs/verifier_circuit/VerifierCircuit/Proof/KeccakURecordsFinish.lean	import all	`replay_with` reads the proofs of the lemmas of `FinishReplayPrimitives`; `replay_with` reads the proofs of the lemmas of `WalkReplay`; `replay_with` reads the proofs of the lemmas of `WalkFoldAllocation`; `replay_with` reads the proofs of the lemmas of `FinishAlloc`; `replay_with` reads the proofs of the lemmas of `KeccakURecordsPhase`; `replay_with` reads the proofs of the lemmas of `KeccakURecordsLayers`; `replay_with` reads the proofs of the lemmas of `KeccakUMask`; `replay_with` reads the proofs of the lemmas of `KeccakRecordLocal`; `replay_with` reads the proofs of the lemmas of `KeccakRecordFirst`; `replay_with` reads the proofs of the lemmas of `WalkRecordChecks`; `replay_with` reads the proofs of the lemmas of `WalkRoundWires`; `replay_with` reads the proofs of the lemmas of `WalkRoundAllocation`; `replay_with` reads the proofs of the lemmas of `KeccakWindowBounds`; `replay_with` reads the proofs of the lemmas of `BusOffsetPolynomials`; `replay_with` reads the proofs of the lemmas of `WalkHornerWires`; `replay_with` reads the proofs of the lemmas of `KeccakLayerBounds`; `replay_with` reads the proofs of the lemmas of `KeccakRowBounds`; `replay_with` reads the proofs of the lemmas of `WalkAllocation`; `replay_with` reads the proofs of the lemmas of `KeccakLayerLocal`; `replay_with` reads the proofs of the lemmas of `KeccakPoint`; `replay_with` reads the proofs of the lemmas of `KeccakCarry`; `replay_with` reads the proofs of the lemmas of `KeccakSliceBounds`; `replay_with` reads the proofs of the lemmas of `BusTablePhase`; `replay_with` reads the proofs of the lemmas of `BusSideAllocation`
+Proofs/verifier_circuit/VerifierCircuit/Proof/KeccakUSponge.lean	import all	a proof unfolds `StateT`'s failure, which `Init.Control.State` does not expose
+Proofs/verifier_circuit/VerifierCircuit/Proof/KeccakUWalk.lean	import all	a proof unfolds `StateT`'s failure, which `Init.Control.State` does not expose
+Proofs/verifier_circuit/VerifierCircuit/Proof/LeafClaimsUnits.lean	import all	a proof unfolds `StateT`'s failure, which `Init.Control.State` does not expose
+Proofs/verifier_circuit/VerifierCircuit/Proof/PoolEmptyLevelPorts.lean	import all	reads private lemmas of `PoolEmptyCursor` (3)
+Proofs/verifier_circuit/VerifierCircuit/Proof/PoolEmptyQueriesWindows.lean	import all	reads private lemmas of `WhirQueriesUWindows` (4)
+Proofs/verifier_circuit/VerifierCircuit/Proof/RingSwitchUWindow.lean	import all	reads private lemmas of `SwitchOneHot` (5)
+Proofs/verifier_circuit/VerifierCircuit/Proof/SizesUAnnouncedClaimsSpan.lean	import all	reads private lemmas of `WhirLevelULadderActive` (4); reads private lemmas of `WhirLevelULadderActiveStack` (5)
+Proofs/verifier_circuit/VerifierCircuit/Proof/SizesUAnnouncedHintsSim.lean	import all	reads private lemmas of `SizesUAnnouncedPlaceSim` (2)
+Proofs/verifier_circuit/VerifierCircuit/Proof/WhirLadderUPins.lean	import all	reads private lemmas of `WhirLevelULadderActive` (8)
 #
 # Lines over 120 columns: generated data, written by the tool its header names.
 Proofs/all/Test/Chacha/Data.lean	long lines	generated (`lean_chacha_vectors.rs`): the vectors' hex strings
 Proofs/all/Test/EipVectors/Data.lean	long lines	generated (`lean_eip_vectors.rs`): the vectors' hex strings
-Proofs/all/Test/Pi2Dropped.lean	long lines	generated (`lean_statement_keccak.rs`): the shape's data
-Proofs/pi2/Pi2/Contract/Data/D8tSpec.lean	long lines	generated (`pi2-contract-check print d8t`): the verifier view
-Proofs/pi2/Pi2/Contract/Data/S32Spec.lean	long lines	generated (`pi2-contract-check print s32`): the verifier view
-Spec/Membership/Data/Circuit.lean	long lines	generated: the circuit's data
-Spec/Membership/Data/Graph.lean	long lines	generated: the contract's graph
-Spec/Membership/Data/Index.lean	long lines	generated: the index's data
-Spec/Mldsa/Circuit/Index.lean	long lines	generated: ML-DSA-87's index commitment
-Spec/Pi1/Data/Graph.lean	long lines	generated: π1's recorded graph
-Spec/Pi1/Data/Graph8.lean	long lines	generated: π1's recorded graph at 8 signatures
-Spec/Pi1/Data/Shapes.lean	long lines	generated: the shapes' data
-Spec/Pi2/Data/D8tCircuit.lean	long lines	generated: D8t's circuit
-Spec/Pi2/Data/D8tGraph.lean	long lines	generated: D8t's graph
-Spec/Pi2/Data/S32Circuit.lean	long lines	generated: S32's circuit
-Spec/Pi2/Data/S32Graph.lean	long lines	generated: S32's graph
-Spec/Pi2/Data/Setup.lean	long lines	generated: the setups' data
+LeanPCS/Spec/Membership/Data/Circuit.lean	long lines	generated: the circuit's data
+LeanPCS/Spec/Membership/Data/Graph.lean	long lines	generated: the contract's graph
+LeanPCS/Spec/Membership/Data/Index.lean	long lines	generated: the index's data
+LeanPCS/Spec/Mldsa/Circuit/Index.lean	long lines	generated: ML-DSA-87's index commitment
 #
 Proofs/leanpcs/LeanPcs/MulNBits.lean	long lines	the ladders' masks: hexadecimal literals the kernel reads whole
+Proofs/verifier_circuit/VerifierCircuit/Proof/MerklePruned.lean	long lines	the link to the upstream file that the proof follows
 #
 # Lines over 120 columns, pending: files not yet wrapped (each a debt, like the options above).
-Security/Recursion.lean	long lines	pending: not wrapped yet (the end statements)
-Spec/Evm/Graph.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/Frame/Frame.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/KeccakVm/Machine.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/Membership/Half.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/Membership/Prover.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/Pi1/Prover/Trace.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/Pi2/Cantor.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/Pi2/Compile.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/Pi2/Compile/Builder.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/Pi2/Compile/Keccak.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/Pi2/Compile/Units.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
-Spec/Pi2/Verifier.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+LeanPCS/Spec/Frame/Frame.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+LeanPCS/Spec/KeccakVm/Machine.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+LeanPCS/Spec/Membership/Half.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+LeanPCS/Spec/Membership/Prover.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+LeanPCS/Spec/Pi2/Cantor.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+LeanPCS/Spec/Pi2/Compile.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+LeanPCS/Spec/Pi2/Compile/Builder.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+LeanPCS/Spec/Pi2/Compile/Keccak.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+LeanPCS/Spec/Pi2/Compile/Units.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+LeanPCS/Spec/Pi2/Verifier.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
+Proofs/pi2/Pi2/Contract/Xmss.lean	maxRecDepth	the kernel's evaluation of S32's contract facts (`s32_check`, `decide +kernel`)
+LeanPCS/Spec/Inner/Release/	long lines	generated (`crates/leanvm/rec/tests/lean_release_data.rs`): the contracts' graphs
+LeanPCS/Spec/Inner/Release.lean	long lines	generated (`crates/leanvm/rec/tests/lean_release_data.rs`): the contracts' graphs

@@ -21,6 +21,8 @@ level and its folds in `ladder`. From `pcsShapeOK_all`:
 * **`deployedOpeningSpec`**: leanPCS's opening from `OpeningPre` at level 0's threshold.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs

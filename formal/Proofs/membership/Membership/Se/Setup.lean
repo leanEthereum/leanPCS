@@ -15,6 +15,8 @@ calls of `π` only. Run in membership's simulator's world from its first state:
   the state unchanged, no coin flipped (**`allLeaves_setup`**).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security LeanPcs
@@ -22,7 +24,7 @@ open Security LeanPcs
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-- A logged query's step of the simulator's state: a call of `π`, `π⁻¹` stepped by its answer, a coin nothing. -/
 def logStep (w : MemWorld) : ((q : Rpm.Query) × q.Answer) → MemWorld

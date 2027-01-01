@@ -10,6 +10,8 @@ public import LeanPcs.Zk.Masked.Hybrids
 simulator (`lazyImpl plainBase`), is a uniform draw that leaves the state as it was.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open OracleComp OracleSpec

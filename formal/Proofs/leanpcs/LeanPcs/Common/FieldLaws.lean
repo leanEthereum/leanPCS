@@ -1,7 +1,7 @@
 module
 
-public import Fast.FieldCopy
-public import Spec.Field
+public import LeanPCS.Fast.FieldCopy
+public import LeanPCS.Spec.Field
 public import LeanPcs.Common.KBits
 public import Mathlib.Algebra.Algebra.Defs
 public import Mathlib.Algebra.CharP.Defs
@@ -27,9 +27,11 @@ imports CompPoly only privately: its importers see `K` and `E` alone. The bits o
 `LeanPcs.Common.KBits`'.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
-namespace Spec.Field
+namespace LeanPCS.Spec.Field
 
 /-- `K` enumerated through its bits. -/
 def K.equivFin : K ≃ Fin (2 ^ 64) where
@@ -38,7 +40,7 @@ def K.equivFin : K ≃ Fin (2 ^ 64) where
   left_inv _ := rfl
   right_inv _ := rfl
 
-end Spec.Field
+end LeanPCS.Spec.Field
 
 namespace LeanPcs.Common
 
@@ -105,7 +107,7 @@ theorem ofK_def (a : K) : ofK a = E.ofLimbs a 0 0 := by unfold ofK; rfl
 
 end LeanPcs.Common
 
-namespace Spec.Field
+namespace LeanPCS.Spec.Field
 
 open LeanPcs.Common
 
@@ -224,7 +226,7 @@ theorem E.mul_inv_cancel {x : E} (hx : x ≠ 0) : x * x⁻¹ = 1 := by
   apply E.toExt_injective
   rw [E.toExt_mul, E.toExt_mul, ← mul_assoc, ← E.toExt_mul, hxm, ← E.toExt_mul, hK]
 
-end Spec.Field
+end LeanPCS.Spec.Field
 
 namespace LeanPcs.Common
 
@@ -307,7 +309,7 @@ theorem algebraMap_eq_ofK : algebraMap K E = ofKHom := rfl
 
 end LeanPcs.Common
 
-namespace Spec.Field
+namespace LeanPCS.Spec.Field
 
 theorem K.card : Fintype.card K = 2 ^ 64 := by
   rw [Fintype.card_congr K.equivFin, Fintype.card_fin]
@@ -316,6 +318,6 @@ theorem E.card : Fintype.card E = 2 ^ 192 := by
   rw [Fintype.card_congr E.equivFn, Fintype.card_fun, K.card, Fintype.card_fin]
   norm_num
 
-end Spec.Field
+end LeanPCS.Spec.Field
 
 end

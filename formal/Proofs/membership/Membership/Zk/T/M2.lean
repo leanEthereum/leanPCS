@@ -11,6 +11,8 @@ As `LeanPcs.Zk.Step.M2Rows`, with the shifts on the free words of the slot
 probability at most `m2Error` (`t_m2`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.T
@@ -18,7 +20,7 @@ namespace Membership.Zk.T
 open LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open Base.Ntt (bitsOf)
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
-open Spec.Prover (stackWordFast)
+open LeanPCS.Spec.Prover (stackWordFast)
 open LeanPcs.Zk.Masked (tDataLen)
 open OracleComp
 open scoped ENNReal

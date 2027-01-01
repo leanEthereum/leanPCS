@@ -9,7 +9,7 @@ public import LeanPcs.Zk.Masked.Step.LazyOracle
 public import LeanPcs.OpenPruned
 public import LeanPcs.Complete.Coupling
 public import LeanPcs.Complete.Moves
-public import LeanPcs.ToMathlib.List
+public import LeanVM.ToMathlib.List
 public import LeanPcs.Protocol.KeccakHash
 public import LeanPcs.Zk.Step.LazyWalk
 public import LeanPcs.Zk.Masked.Instance
@@ -33,6 +33,8 @@ initial state by non-final blocks (`DuplexRooted`).
   digest part, `inK_challengeOf_iff`); **`card_foldBad_le`**: at most `2^192` of them.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -44,7 +46,7 @@ namespace PcsUse
 open LeanPcs Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## Duplex runs of a transcript -/
 

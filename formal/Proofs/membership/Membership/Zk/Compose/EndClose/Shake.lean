@@ -27,6 +27,8 @@ simulator:
   in a set as a uniform answer's does, but for `(|edges| + 1) / 2^512`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked

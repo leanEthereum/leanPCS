@@ -11,7 +11,7 @@ import VCVio.EvalDist.Monad.Basic
 /-!
 # leanPCS's extraction
 
-`extraction_holds : Security.LeanPcs.Extraction pcsExtractor` (`Security/LeanPcs.lean`), assembled:
+`extraction_holds : Security.LeanPcs.Extraction pcsExtractor` (`LeanPCS/Security/LeanPcs.lean`), assembled:
 
 1. the statement is VCVio's (`extraction_iff_vcv`), for the extractor on the commit log's
    permutation queries (`pcsTranscriptExtractor`, `pcsExtractor_transcriptOfVcv`);
@@ -23,6 +23,8 @@ import VCVio.EvalDist.Monad.Basic
    the unique-decoding regime, so the word under the root has at most one candidate;
 4. the bounds add up to the statement's (`linear_le`, `quadratic_le`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -103,7 +105,7 @@ theorem extraction_holds_vcv :
         add_le_add (linear_le (by omega)) (quadratic_le hV hcap)
   · exact (prEvent_le_one _).trans (one_le_extractionBoundVcv hcap)
 
-/-- **leanPCS's extraction** (`Security.LeanPcs.Extraction`, `Security/LeanPcs.lean`), for the
+/-- **leanPCS's extraction** (`Security.LeanPcs.Extraction`, `LeanPCS/Security/LeanPcs.lean`), for the
 commit-time extractor `pcsExtractor`. -/
 theorem extraction_holds : Extraction pcsExtractor := by
   rw [extraction_iff_vcv verifierReadsInVcv, show (fun shape commitment

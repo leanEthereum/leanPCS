@@ -8,7 +8,7 @@
 
 module
 
-public import Spec.Verifier.Layout
+public import LeanPCS.Spec.Verifier.Layout
 public import LeanPcs.Protocol.Field
 
 /-!
@@ -31,7 +31,9 @@ The front phases' bridges end on "no candidate of the commitment satisfies the c
 terms; the opening's bridge starts from it.
 -/
 
-namespace Spec.Verifier
+open LeanPCS
+
+namespace LeanPCS.Spec.Verifier
 
 @[expose] public section
 
@@ -41,7 +43,7 @@ def ColumnClaim.stackClaim (c : ColumnClaim) (layout : Layout) : StackClaim :=
   (fun x ↦ eqEval point x, c.value)
 
 end
-end Spec.Verifier
+end LeanPCS.Spec.Verifier
 
 namespace LeanPcs.Protocol.EndToEnd
 

@@ -26,6 +26,8 @@ verifier `W` over leanPCS's calls (`PcsVerifier`). The two phases together make 
 adversary's `Q` queries.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open OracleComp OracleSpec

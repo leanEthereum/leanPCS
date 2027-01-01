@@ -14,6 +14,8 @@ deployed prover's tables and the masked prover's tables read from a uniform tabl
 (`wTables_coupled`, `tTables_coupled`). Pieces of `ProverCoupling`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

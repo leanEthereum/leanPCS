@@ -17,6 +17,8 @@ asserted zero, and the exponent integer `int_from_bits(v, 2^k, q − ZMAX)`.
   `z : Vector Poly 7` with `|z[j][n]| < γ1 − β`, the form of `Mldsa.Fips.verifyMu_of_circuit`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Run

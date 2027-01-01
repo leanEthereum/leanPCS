@@ -14,6 +14,8 @@ gadget), so after the bytes (`spec_selectBytes`) the selected words read `(selPh
 asserted register bit 8 gives `Mldsa.Ball`'s first constraint, `(selPhase (S val)).i 8 = 1`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Run

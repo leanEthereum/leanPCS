@@ -17,6 +17,8 @@ values of no cell, off `FreshS`'s event and `badX ≤ 2^-126`), `ideal_pr` (the 
 the padding words drawn before or after it (`pr_preL_sInK`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

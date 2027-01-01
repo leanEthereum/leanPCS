@@ -14,11 +14,13 @@ reads that is not of the layout.
   before it is bad makes the history of the trace turn bad.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
 
-namespace Security.Rpm.Free
+namespace LeanPCS.Security.Rpm.Free
 
 open OracleComp
 
@@ -53,14 +55,14 @@ theorem any_or_inv_of_mem_support (env : (q : Q) → StateT σ ProbComp (A q))
       · exact .inl (.inr h')
       · exact .inr h'
 
-end Security.Rpm.Free
+end LeanPCS.Security.Rpm.Free
 
 namespace LeanPcs.Zk
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open LeanPCS.Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## Logs -/

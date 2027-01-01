@@ -7,7 +7,7 @@
 module
 
 public import LeanPcs.Protocol.Whir.Subspace
-public import Spec.Verifier.Whir
+public import LeanPCS.Spec.Verifier.Whir
 
 /-!
 # The verifier's subspace polynomials
@@ -20,6 +20,8 @@ public import Spec.Verifier.Whir
 * `verifier_subspaceRoots_eq`: `subspaceRoots n = [W_0(β_0), …, W_n(β_n)]`;
 * `subspaceAt_eq`: `subspaceAt n x = [Ŵ_0(x), …, Ŵ_n(x)]`.
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Whir
 

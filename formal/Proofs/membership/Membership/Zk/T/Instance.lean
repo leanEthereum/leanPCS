@@ -11,6 +11,8 @@ table `tTable` of the data and of masks read at their positions (`tTab`), the po
 shuffled point (`tShuffleN`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.T

@@ -1,8 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Keccak
-public import Fast.Keccak
+public import LeanPCS.Spec.Keccak
+public import LeanPCS.Fast.Keccak
 public import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -14,6 +14,8 @@ by the inverse lane map (`piInv`, `rho`), χ, ι. `round_bits`: it is `Spec.Kecc
 `i`; `keccakF_bits`: the `24` rounds are `keccakF1600`. `stAfter s j`: the state after the first `j` rounds
 (`stAfter_succ`, `stAfter_24`); `round_apply`: a round at lane `x + 5y`, written out.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

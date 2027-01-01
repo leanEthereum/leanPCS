@@ -6,7 +6,7 @@ import LeanPcs.Protocol.EndToEnd.Complete.Gkr
 import LeanPcs.WhirProver.Mle
 import LeanPcs.WhirProver.WhirTables
 import LeanPcs.WhirProver.WeightTable
-import LeanPcs.ToMathlib.Finset
+import LeanVM.ToMathlib.Finset
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
@@ -26,6 +26,8 @@ the data, masks give the coefficient any value (`exists_masks_firstMessage`).
 * `tableEval_one_lane`: the value of a table that lives on the half `h = 1` of one lane.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -34,7 +36,7 @@ namespace LeanPcs.Zk
 
 open Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd.Complete LeanPcs.ZkAlg
-open Spec.Prover (prodRound basisTableA stackTableA)
+open LeanPCS.Spec.Prover (prodRound basisTableA stackTableA)
 open Finset
 
 /-! ## The first round message is additive -/

@@ -16,6 +16,8 @@ import Membership.Completeness.Tables
   (`Membership.F1.sum_eq_A_add_Y3B` with no error terms), zero for cells satisfying the deployed instance.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial QuotientSecurity

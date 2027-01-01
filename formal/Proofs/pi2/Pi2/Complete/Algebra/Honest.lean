@@ -10,6 +10,8 @@ is its sum over `V_m`, `c(α)` by the copy argument), slots `1, 2` are `q`'s hal
 polynomial is zero (`iPoly_slots_honest`, given `h`'s top coefficient).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

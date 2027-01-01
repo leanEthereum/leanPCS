@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.RomCalls
-public import Security.LeanPcs
+public import LeanPCS.Security.LeanPcs
 public import LeanPcs.Protocol.EndToEnd.Front.StackAt
 public import LeanPcs.Protocol.Compile.Prog
 import LeanPcs.Protocol.Compile.Rom.Encoding
@@ -18,6 +18,8 @@ import LeanPcs.Protocol.KeccakHash
   the claim on the stack's words: what the extractor's words satisfy.
 * `eq_of_elementOfBytes`: an element's 24 bytes determine it, for the claim's bytes.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -45,7 +47,7 @@ theorem stackAt_eq_multilinearEval (q : Column μ) {z : List E} (hz : z.length =
 end LeanPcs
 end
 
-namespace Spec.LeanPcs
+namespace LeanPCS.Spec.LeanPcs
 
 @[expose] public section
 
@@ -63,7 +65,7 @@ theorem PcsClaim.holds_of_stackClaim {n : ℕ} {claim : PcsClaim n} {q : Column 
   exact h
 
 end
-end Spec.LeanPcs
+end LeanPCS.Spec.LeanPcs
 
 @[expose] public section
 namespace LeanPcs

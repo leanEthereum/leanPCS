@@ -16,6 +16,8 @@ polynomial of `2^h` coefficients `c` (`tablePoly`):
   polynomials.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial

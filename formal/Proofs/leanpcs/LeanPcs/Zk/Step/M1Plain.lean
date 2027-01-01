@@ -11,9 +11,11 @@ The log is written and never read: a run over `quietBase`, its log forgotten, is
 (`leafBadLe_of_plain`) is `LeanPcs.Zk.Masked.Step.M1Plain`'s.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
-namespace Security.Rpm.Free
+namespace LeanPCS.Security.Rpm.Free
 
 open OracleComp
 
@@ -43,7 +45,7 @@ theorem map_transcript_runTrace (env₁ : (q : Q) → StateT σ₁ ProbComp (A q
     refine bind_congr fun z ↦ ?_
     rw [comp_map, comp_map, ih]
 
-end Security.Rpm.Free
+end LeanPCS.Security.Rpm.Free
 
 namespace LeanPcs.Zk
 

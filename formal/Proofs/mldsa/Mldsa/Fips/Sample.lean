@@ -5,7 +5,7 @@ public import Mldsa.Ball.Fips
 public import Mldsa.Fips.Lists
 public import Mldsa.Fips.Shake
 public import Mldsa.Fips.NttZq
-public import Spec.Mldsa.Fips204.Sample
+public import LeanPCS.Spec.Mldsa.Fips204.Sample
 
 /-!
 # The circuit's SampleInBall is FIPS 204's
@@ -24,6 +24,8 @@ public import Spec.Mldsa.Fips204.Sample
   on the stream `Mldsa.Run.spec_stream` reads), then FIPS 204's `sampleInBall c̃` (which reads up to 221 bytes of
   `H(c̃)`) is `some` of the same `c`.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

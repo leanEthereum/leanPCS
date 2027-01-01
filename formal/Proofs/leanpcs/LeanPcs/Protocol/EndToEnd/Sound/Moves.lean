@@ -10,11 +10,11 @@
 module
 
 public import LeanPcs.Protocol.Compile.SpecRules.Grind
-import Spec.Verifier.Lib
-import Spec.Verifier.Layout
-public import Spec.Verifier.Keccak
+import LeanPCS.Spec.Verifier.Lib
+import LeanPCS.Spec.Verifier.Layout
+public import LeanPCS.Spec.Verifier.Keccak
 public import LeanPcs.Protocol.Compile.Spec
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.List
 public import LeanPcs.Common.FieldLaws
 
 /-!
@@ -40,6 +40,8 @@ commitment of `p` carries at most a leaf's width, so every run has `RowsFit` (`R
 which the random-oracle theorem's opening step reads; a program that reads no commitment has it
 (`Moves.rows`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.EndToEnd.Sound
 

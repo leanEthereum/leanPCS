@@ -21,6 +21,8 @@ push is zero.
   as polynomials in `γ`, `residueAllG`); off both, the state fails (`not_lcAll_of_good`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Sound

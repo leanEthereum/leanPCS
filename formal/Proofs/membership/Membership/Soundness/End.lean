@@ -13,11 +13,13 @@ finds no witness, so one of `FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad 
 up to `ksBound` (`bounds_eq`); from `2^160` calls on, `ksBound` is at least one (`one_le_ksBound`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Soundness
 
-open Security.Membership (gameCalls frameTerm openingsTerm indexTerm chainTerm stateTerm modelTerm ksBound)
+open LeanPCS.Security.Membership (gameCalls frameTerm openingsTerm indexTerm chainTerm stateTerm modelTerm ksBound)
 
 variable (ing : Ingredients) (pcsExt : Security.LeanPcs.CommitmentExtractor)
 

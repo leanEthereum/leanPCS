@@ -5,6 +5,8 @@ public import Membership.F0.Chi.BridgeLoops
 public import Membership.F0.Circ.Wiring
 import Base.Facts
 
+open LeanPCS
+
 @[expose] public section
 
 /-!
@@ -20,7 +22,7 @@ For membership: `sim_keccakF` and `sim_shake`, SHAKE256 of a one-block message.
 
 namespace Membership.F0.ChiBridge
 
-open Spec.Membership.Build (WireState)
+open LeanPCS.Spec.Membership.Build (WireState)
 
 /-! ## A statement builder's round, cut into its loops -/
 

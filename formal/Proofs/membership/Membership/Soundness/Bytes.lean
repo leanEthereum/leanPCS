@@ -11,6 +11,8 @@ import PcsUse.Claim
 element. (A claim's bytes decode to the claim by `PcsUse.decodeClaim_claimBytes`.)
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Soundness

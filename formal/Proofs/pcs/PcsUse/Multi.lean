@@ -23,6 +23,8 @@ is the game's log. So the openings bounded may be any `k` chosen from the game's
 (`openings_extracted_idx`), such as its last ones.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -33,7 +35,7 @@ open scoped ENNReal
 namespace PcsUse
 
 open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 
 /-! ## Claims and their words -/
 

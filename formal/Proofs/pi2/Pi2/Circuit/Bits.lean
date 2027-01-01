@@ -16,6 +16,8 @@ and `a + c + b·c` is χ's `a ⊕ (¬b ∧ c)` (`ofBool_xor`, `ofBool_chi`); a w
 (`crates/leanvm/rec/src/circuit/units.rs`, `Bools`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit

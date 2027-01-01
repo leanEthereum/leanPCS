@@ -6,6 +6,8 @@ public import Membership.F0.SigmaEq
 public import Membership.Statement
 import Base.Facts
 
+open LeanPCS
+
 @[expose] public section
 
 /-!

@@ -22,6 +22,8 @@ is proof-only, and a sampler built from it would enumerate `2^64` elements at in
 `K` sampler is only the building block of the `E` sampler; no challenge is drawn in `K`.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol
 
 open Spec.Field CompPoly OracleComp

@@ -14,6 +14,8 @@ event of a leanPCS environment's run: **`flag_sn_le`**, `s ∈ sNear` drawn afte
 the `T`-cut first phase (`preSn`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -22,7 +24,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal

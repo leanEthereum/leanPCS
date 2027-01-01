@@ -12,6 +12,8 @@ public import Mldsa.Run.Inputs.Gadgets
 `H(μ ‖ w1)` and the frame's message `h40("mldsa87-msg", μ)` read the same `μ`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Run

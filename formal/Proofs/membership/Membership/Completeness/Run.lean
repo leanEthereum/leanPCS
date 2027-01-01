@@ -16,6 +16,8 @@ read in `Id`), the honest frame (`frameOf`) and a first challenge `α` that is n
 `Accept.lean` applies `walk` to the frame check (`honest_accepts`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Completeness
@@ -23,7 +25,7 @@ namespace Membership.Completeness
 open PcsUse.Honest
 
 open LeanPcs Spec.Keccak
-open Spec.LeanPcs hiding elementBytes
+open LeanPCS.Spec.LeanPcs hiding elementBytes
 open Spec.Field Spec Spec.Membership LeanPcs.Field
 
 /-! ## Results satisfying a predicate -/

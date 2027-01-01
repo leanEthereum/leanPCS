@@ -2,7 +2,7 @@
 -- `Proofs/membership/Membership/Soundness/Trace.lean`, for v5p at `2^22` rows and any circuit.
 module
 
-public import Security.Plain
+public import LeanPCS.Security.Plain
 public import Membership.Soundness.Trace
 public import LeanPcs.Common.Probability
 public import PcsUse.Run
@@ -25,6 +25,8 @@ frame's verdict).
   experiment's (`Pr_experiment`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -32,7 +34,7 @@ open Security
 namespace Plain.Soundness
 
 open Spec Spec.Membership Spec.Field Spec.Keccak Spec.Plain
-open Security.Membership (Outcome)
+open LeanPCS.Security.Membership (Outcome)
 
 variable (sigma : Array Nat)
 

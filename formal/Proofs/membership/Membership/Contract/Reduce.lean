@@ -18,6 +18,8 @@ and `Z'(s) = s Π_{k < 23} (1 + w_k(s))`).
 `claims I`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Contract

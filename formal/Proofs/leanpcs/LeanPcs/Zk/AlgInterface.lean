@@ -21,6 +21,8 @@ stated on the specification's functions. `Masked/Instance.lean` reads them as th
   leaf among the opened positions (`AlgFacts.moveBlock`); and two facts on the layout.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk
@@ -29,7 +31,7 @@ namespace LeanPcs.Zk
 
 open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open LeanPCS.Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
 
 /-- **The challenges the view of level `0` depends on**: the fold challenges of level `0`, in
 order, and the opened positions of level `0`. -/

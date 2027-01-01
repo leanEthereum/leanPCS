@@ -15,7 +15,7 @@ of `Security.Rpm.Coins.toProbComp` (`Security.Rpm.Coins.toProbComp_ofProbComp`).
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace Security.Rpm
+namespace LeanPCS.Security.Rpm
 
 /-- **A computation of VCVio's coins as one of the statement's**: each uniform draw of
 `Fin (n + 1)` a coin of `n`, the inverse of `Coins.toProbComp`. -/
@@ -32,6 +32,6 @@ def Coins.ofProbComp {α : Type} : ProbComp α → Coins α
     simp only [ih]
     rfl
 
-end Security.Rpm
+end LeanPCS.Security.Rpm
 
 end

@@ -16,6 +16,8 @@ function over `π`, mapped by `φ`, is the function over `φ ∘ π` (and `φ �
 whose permutation is a function), and the model's interpretation at a function (`PcsUse.Honest.bridge`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Completeness

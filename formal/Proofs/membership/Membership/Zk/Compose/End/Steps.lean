@@ -37,6 +37,8 @@ hybrids of `Games.lean`:
   `Security.Membership.zkBound Q` (`errors_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -48,7 +50,7 @@ open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain lazyImpl plainBase runRom)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
-open Security.Membership (proofCalls)
+open LeanPCS.Security.Membership (proofCalls)
 open scoped ENNReal
 
 /-! ## leanPCS's steps in a membership layout -/

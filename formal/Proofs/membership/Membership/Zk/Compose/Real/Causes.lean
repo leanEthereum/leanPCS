@@ -16,6 +16,8 @@ in the masked prover's own run (`KFlags`, `Couple2.lean`).
 * `relTriple_proveCellsHFG2`: tables coupled equal give one law.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -25,7 +27,7 @@ namespace Membership.Zk.Compose
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
   Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 /-- **The second report of a claim**: a coordinate `1` in the witness claim's data point. -/
 def tOneOf (claims : Claims) : Bool := !((wPointOf claims.witness.point).toList.all (· != 1))

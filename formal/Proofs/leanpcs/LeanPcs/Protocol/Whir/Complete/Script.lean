@@ -8,12 +8,12 @@
 module
 
 public import LeanPcs.Protocol.Compile.Prover
-public import Spec.Prover.Script
+public import LeanPCS.Spec.Prover.Script
 
 /-!
 # Honest prover scripts
 
-A `Script` (`Spec/Prover/Script.lean`) is a prover written as a program of its own moves: it
+A `Script` (`LeanPCS/Spec/Prover/Script.lean`) is a prover written as a program of its own moves: it
 sends a scalar (`send`), receives a challenge (`sample`), passes a proof of work (`grind`),
 commits a word (`commit`) and receives opened rows (`query`), in the order the verifier reads
 them, carrying whatever state it needs in ordinary bindings.
@@ -35,7 +35,9 @@ them, carrying whatever state it needs in ordinary bindings.
 Nothing here is specific to WHIR: the module is generic over verifier programs.
 -/
 
-namespace Spec.Prover.Script
+open LeanPCS
+
+namespace LeanPCS.Spec.Prover.Script
 
 open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
@@ -43,7 +45,7 @@ open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 /-! ## Scripts
 
-The type `Script` and its moves are the statement's (`Spec/Prover/Script.lean`); the replay
+The type `Script` and its moves are the statement's (`LeanPCS/Spec/Prover/Script.lean`); the replay
 along a history and the simulation are proofs. -/
 
 variable {α β : Type}
@@ -77,7 +79,7 @@ theorem bind_assoc {γ : Type} (p : Script α) (f : α → Script β) (g : β �
 
 end
 
-end Spec.Prover.Script
+end LeanPCS.Spec.Prover.Script
 
 namespace LeanPcs.Protocol.Whir.Complete
 

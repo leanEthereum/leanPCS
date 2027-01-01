@@ -14,6 +14,8 @@ programmed, which the first experiment's win excludes. The recorded calls differ
 again, which the extractor ignores (**`se_le_ideal`**).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security LeanPcs
@@ -21,11 +23,11 @@ open Security LeanPcs
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose
-open Spec.Membership (Statement Proof)
-open Security.Membership (SeQuery SeAdversary SeState SeOutcome Simulable seModel seAnswer seExperiment
+open LeanPCS.Spec.Membership (Statement Proof)
+open LeanPCS.Security.Membership (SeQuery SeAdversary SeState SeOutcome Simulable seModel seAnswer seExperiment
   BreaksSimExtractability BreaksKnowledgeSoundness)
-open Security.Frame (recorded)
-open Security.Rpm.Free (AllLeaves AllQueries)
+open LeanPCS.Security.Frame (recorded)
+open LeanPCS.Security.Rpm.Free (AllLeaves AllQueries)
 
 /-! ## Paths -/
 

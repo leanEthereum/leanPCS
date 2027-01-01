@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Complete.ZkRefusal
 public import LeanPcs.Complete.ZkUnfold
-public import Security.LeanPcs
+public import LeanPCS.Security.LeanPcs
 
 /-!
 # The refusals of the honest prover, read in the zero-knowledge game
@@ -17,18 +17,20 @@ exactly when no commitment is made or no opening is given on a point that hides 
 distinguisher makes the adversary's calls and no other (`refusalDistinguisher_calls`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
   LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open Spec.LeanPcs.Prover (Committed)
+open LeanPCS.Spec.LeanPcs.Prover (Committed)
 open OracleComp OracleSpec
 open scoped ENNReal
 

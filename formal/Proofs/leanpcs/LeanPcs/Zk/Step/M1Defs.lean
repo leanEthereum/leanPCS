@@ -16,6 +16,8 @@ a guess of the bytes of a leaf. The bad histories (`LeafBad`) and the statements
 * `leafProb` and `m1Bound`: the terms of the bound.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

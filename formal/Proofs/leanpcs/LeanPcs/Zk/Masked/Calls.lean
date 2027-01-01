@@ -28,6 +28,8 @@ The bounds are generous: heights at most `54`, at most `7` levels, `2^32` scalar
 level.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked.Calls
@@ -38,7 +40,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script grindTries)
+open LeanPCS.Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
 
@@ -169,7 +171,7 @@ namespace LeanPcs.Zk.Masked
 variable {L : ZkLayout}
 
 open LeanPcs.Zk.Masked.Calls
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 
 end LeanPcs.Zk.Masked
 

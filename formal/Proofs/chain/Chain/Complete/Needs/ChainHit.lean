@@ -1,0 +1,145 @@
+module
+
+public import Chain.Complete.Needs.ChainBad
+import Pi2.Sound.ChainMain
+import PcsUse.Prefix
+public import Pi2.Sound.CommitFacts
+
+/-!
+# The honest chain's degenerate challenges at a target
+
+**`HitA`**: a label's answer, then the answer to its state and a 160-byte segment, whose challenge is a degenerate `α`.
+**`HitT`**: an answer of `α, γ`, then the answer to its state and a 40-byte segment, whose challenge is a degenerate `t`
+at its `α`. A degenerate challenge of the honest chain is a capacity collision or a fresh answer in `rBad` (`hit_bad`).
+-/
+
+open LeanPCS
+
+@[expose] public section
+
+namespace Chain.Complete
+
+section
+
+open Spec Spec.Pi2 LeanPcs.Protocol LeanPcs.Field
+open PcsUse (Evals BadSet FreshBad answersOf)
+open LeanPCS.Spec.LeanPcs (Digest320)
+open LeanPcs (PermutationTranscript)
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf stateBad length_stateOf)
+open PcsUse.Chain (Born)
+open PcsUse.Chain (born_of_answer not_bad_of_born)
+
+/-- **A degenerate `α`**: the label's answer, then the answer to its state and a 160-byte segment, its challenge in
+`alphaBad c`. -/
+def HitA (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
+  ∃ lab d0 seg e, ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ seg) e ∧ seg.length = 160 ∧
+    chalOf e ∈ Pi2.Complete.alphaBad c
+
+/-- **A degenerate `t`**: `α, γ`'s answer, then the answer to its state and a 40-byte segment, its challenge in
+`tBad c α` at its `α`. -/
+def HitT (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
+  ∃ xα dα seg dt, ChainRun T xα dα ∧ ChainRun T (stateOf dα ++ seg) dt ∧ seg.length = 40 ∧
+    chalOf dt ∈ Pi2.Complete.Alg.tBad c (chalOf dα)
+
+theorem HitA.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hA : HitA T c) : HitA T'
+    c :=
+  let ⟨lab, d0, seg, e, h0, h1, hl, hb⟩ := hA
+  ⟨lab, d0, seg, e, h0.mono h, h1.mono h, hl, hb⟩
+
+/-- The first `40` bytes of a tagged message are its state. -/
+theorem take_state_tagged (s seg : Bytes) (hs : s.length = 40) :
+    (s ++ seg ++ [LeanPcs.chainTag]).take 40 = s := by
+  rw [List.append_assoc, List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)]
+
+end
+
+open Spec Spec.Pi2 LeanPcs.Protocol LeanPcs.Field
+open PcsUse (Evals BadSet FreshBad answersOf)
+open LeanPCS.Spec.LeanPcs (Digest320)
+open LeanPcs (PermutationTranscript)
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf stateBad length_stateOf)
+open PcsUse.Chain (Born)
+open PcsUse.Chain (born_of_answer not_bad_of_born)
+
+variable (T : Target)
+
+/-- A state-bad answer is bad. -/
+theorem rBad_stateBad (H : Evals) (m : Bytes) (e : Digest320) (h : stateBad H m e) : rBad T H m e :=
+  Or.inr (Or.inr (Or.inr h))
+
+section Hit
+
+variable {T} {R Rc : LeanPcs.PermutationTranscript} {c1 : Spec.LeanPcs.Commitment}
+  (hfacts : Pi2.Sound.CommitFacts (T.shape) (T.words) c1 Rc)
+  (hpre : Rc <+: R) (hc : ¬ PcsUse.CapBad R) (hf : ¬ FreshBad (rBad T) R)
+include hfacts hpre hc hf
+
+/-- After the setup's record, the answers give the first setup's root. -/
+theorem c1At_of_born {k : ℕ} (hk : Rc.length ≤ k) :
+    c1At T (LeanPcs.pcsEvaluations (R.take k)) = some c1 := by
+  have hpk : Rc <+: R.take k := by
+    rw [List.prefix_iff_eq_take] at hpre ⊢
+    rw [List.take_take, Nat.min_eq_left hk]
+    exact hpre
+  exact hfacts.1 (R.take k) (rBad T) hpk (PcsUse.not_capBad_take hc k) (PcsUse.not_freshBad_take hf k)
+
+omit hf in
+/-- A chain message of at least 40 bytes that is born inside the setup's record begins a leaf. -/
+theorem leaf_of_born {x : Bytes} {e : Digest320} {k : ℕ} (hb : Born R (x ++ [LeanPcs.chainTag]) e k)
+    (hk : k < Rc.length) (hx : 40 ≤ x.length) :
+    x.take 40 ∈ Pi2.Sound.leafHeads (T.shape) (T.words) := by
+  have hcTc : ¬ PcsUse.CapBad Rc := Pi2.Sound.capBad_prefix' hpre hc
+  have heq : R.take (k + 1) = Rc.take (k + 1) := by
+    rw [List.prefix_iff_eq_take] at hpre
+    rw [hpre, List.take_take, Nat.min_eq_left (by omega)]
+  have hmem : (x ++ [LeanPcs.chainTag], e) ∈ LeanPcs.pcsEvaluations (Rc.take (k + 1)) := by
+    rw [← heq]
+    exact PcsUse.lookupEval_mem hb.after
+  have := hfacts.2 hcTc (k + 1) _ e hmem (by simp) (by simp; omega)
+  rwa [List.take_append_of_le_length hx] at this
+
+/-- A degenerate challenge of the honest chain is a capacity collision or a fresh bad answer. -/
+theorem hit_false (h : HitA R (T.circuitAt c1) ∨ HitT R (T.circuitAt c1)) :
+    False := by
+  have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun R y e → answersOf R (y ++ [LeanPcs.chainTag]) = some e :=
+    fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
+  -- A state beginning a leaf is a bad answer at its birth.
+  have leafAt : ∀ {y : Bytes} {e : Digest320}, ChainRun R y e →
+      stateOf e ∈ Pi2.Sound.leafHeads (T.shape) (T.words) →
+      False := fun hr hl ↦ by
+    obtain ⟨k, b⟩ := born_of_answer hf (ans hr)
+    exact not_bad_of_born hf b (Or.inr (Or.inr (Or.inl hl)))
+  rcases h with ⟨lab, d0, seg, e, h0, h1, hl, hb⟩ | ⟨xα, dα, seg, dt, hα, ht, hl, hb⟩
+  · obtain ⟨k, b⟩ := born_of_answer hf (ans h1)
+    have hx : 40 ≤ (stateOf d0 ++ seg).length := by rw [List.length_append, length_stateOf]; omega
+    rcases Nat.lt_or_ge k Rc.length with hk | hk
+    · have := leaf_of_born hfacts hpre hc b hk hx
+      rw [List.take_left' (length_stateOf d0)] at this
+      exact leafAt h0 this
+    · exact not_bad_of_born hf b (Or.inl ⟨c1, c1At_of_born hfacts hpre hc hf hk, hb⟩)
+  · obtain ⟨kt, bt⟩ := born_of_answer hf (ans ht)
+    have hx : 40 ≤ (stateOf dα ++ seg).length := by rw [List.length_append, length_stateOf]; omega
+    rcases Nat.lt_or_ge kt Rc.length with hk | hk
+    · have := leaf_of_born hfacts hpre hc bt hk hx
+      rw [List.take_left' (length_stateOf dα)] at this
+      exact leafAt hα this
+    · refine not_bad_of_born hf bt (Or.inr (Or.inl ⟨c1, c1At_of_born hfacts hpre hc hf hk, ?_⟩))
+      show chalOf dt ∈ Pi2.Complete.Alg.tBad _ (chalOfState ((stateOf dα ++ seg ++ [LeanPcs.chainTag]).take 40))
+      rw [take_state_tagged _ _ (length_stateOf dα)]
+      exact hb
+
+end Hit
+
+/-- A degenerate challenge of the honest chain is a capacity collision or a fresh bad answer. -/
+theorem hit_bad {R Rc : LeanPcs.PermutationTranscript} {c1 : Spec.LeanPcs.Commitment}
+    (hfacts : Pi2.Sound.CommitFacts (T.shape) (T.words) c1 Rc)
+    (hpre : Rc <+: R)
+    (h : HitA R (T.circuitAt c1) ∨ HitT R (T.circuitAt c1)) :
+    PcsUse.CapBad R ∨ FreshBad (rBad T) R := by
+  by_contra hno
+  rw [not_or] at hno
+  exact hit_false hfacts hpre hno.1 hno.2 h
+
+end Chain.Complete
+
+end

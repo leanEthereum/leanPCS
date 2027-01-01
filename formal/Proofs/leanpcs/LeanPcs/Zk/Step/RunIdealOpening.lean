@@ -26,6 +26,8 @@ What the opening from a fresh start (`opening_step_proved`, `LeanPcs.Zk.Masked.S
   reading of it.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -34,7 +36,7 @@ namespace LeanPcs.Zk
 
 open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound grindTries)
+open LeanPCS.Spec.Prover (prodRound grindTries)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

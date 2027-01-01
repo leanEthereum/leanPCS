@@ -16,6 +16,8 @@ report is not one of `α ∈ alphaBad` or `t = 1`, the masked prover's own run s
 `maskedFl` is the masked prover's run up to its openings, giving the flags.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -24,7 +26,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 

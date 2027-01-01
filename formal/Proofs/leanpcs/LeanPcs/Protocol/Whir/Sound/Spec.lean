@@ -10,13 +10,13 @@ import LeanPcs.Protocol.Field
 public import LeanPcs.Protocol.Whir.Sound.FoldRound
 public import LeanPcs.Protocol.Whir.Sound.Weights
 public import LeanPcs.Protocol.Whir.Sound.Tuple
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.List
 public import LeanPcs.Protocol.Compile.SpecRules.Leaves
 import LeanPcs.Protocol.Whir.NovelCode
 public import LeanPcs.Protocol.Whir.Sound.Novel
 public import LeanPcs.Protocol.Whir.Sound.Lanes
 public import LeanPcs.Protocol.Whir.NovelBasis
-public import Spec.Verifier.Lib
+public import LeanPCS.Spec.Verifier.Lib
 import LeanPcs.Protocol.Whir.SubspaceAt
 import Mathlib.Tactic.Polynomial.Basic
 import Mathlib.Tactic.Basify
@@ -44,6 +44,8 @@ opening's parts, in the order the verifier runs:
 * the ladder, the trace and the opening's starting relation (`LadderOK`, `traceGood`,
   `OpeningPre`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.Whir.Sound
 

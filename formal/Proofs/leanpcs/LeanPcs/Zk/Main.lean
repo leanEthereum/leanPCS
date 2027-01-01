@@ -25,6 +25,8 @@ the freshness of the oracles' answers, linear in the calls, and the bad challeng
 its second is the transfer's.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security.LeanPcs Security

@@ -7,7 +7,7 @@ public import LeanPcs.Sound.Rpm.Commit
 # leanPCS's extractor
 
 `pcsExtractor`, the straight-line extractor of `Security.LeanPcs.Extraction`
-(`Security/LeanPcs.lean`): the extractor on hash answers (`extractOn`,
+(`LeanPCS/Security/LeanPcs.lean`): the extractor on hash answers (`extractOn`,
 `LeanPcs.Sound.Extractor`) at the word under the root (`wordUnder`), on the hash evaluations of
 the commit log (`commitEvals`).
 
@@ -18,6 +18,8 @@ a commit log whose hash evaluations are the hash answers of the oracles' log at 
   commitment (`commitExperiment`) is `commitRun` at the opening phase followed by the verifier,
   and the probability of the extractor's event in it (`LeanPcs.Sound.RootHit`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

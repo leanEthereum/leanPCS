@@ -1,7 +1,6 @@
 module
 
 public import Pi2.Circuit.XSem
-public import Pi1.Graph.Basic
 public import Pi2.Circuit.Nodes
 public import LeanPcs.Common.FieldLaws
 public import Pi2.Eval.Circuit.Expand
@@ -9,7 +8,7 @@ public import Pi2.Eval.Circuit.Expand
 /-!
 # π2's compiler: the expansion keeps the graph's values
 
-`Spec.Pi2.Compile.expand` (`compile::expand`) replays π1's recorded graph on the recorder (`record::Sym`: hash-consing,
+`Spec.Pi2.Compile.expand` (`compile::expand`) replays the recorded graph on the recorder (`record::Sym`: hash-consing,
 constant folding, `x + 0`, `x · 1`, `x · 0`, `x + x`), each ring weight expanded into sums and products
 (`ring_tower::weight_at` on symbols, `symWeightAt`). On every public input and stream, each original node's value is
 its image's in the expanded graph (`expand_sound`), the recorder's nodes read only earlier ones.
@@ -17,13 +16,17 @@ its image's in the expanded graph (`expand_sound`), the recorder's nodes read on
 The recorder's state is read through its nodes' values (`Val`): every operation returns a node whose value is the
 operation's on its operands' (`symAdd_res`, `symMul_res`, …, `symWeightAt_res`, against `Spec.Pi1.Tower.ringWeightE`),
 and only appends nodes (`Ext`), so values already made stay.
+
+`ring_tower::weight_at` is the Rust function of commit `9c933c59a`. The present recorder makes no ring-weight node.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1 Spec.Pi2.Compile LeanPcs.Field
+open Spec.Field Spec.Pi1 Spec.Record Spec.Pi2.Compile LeanPcs.Field
 
 variable (iv P S : Spec.Bytes)
 
@@ -36,7 +39,7 @@ structure Good (r : Rec) : Prop where
   wf : ∀ k < r.nodes.size, ∀ a ∈ operandsOf r.nodes[k]!, a < k
 
 /-- `r'` appends nodes to `r`. -/
-def Ext (r r' : Rec) : Prop := ∃ C : Array Spec.Pi1.Node, r'.nodes = r.nodes ++ C
+def Ext (r r' : Rec) : Prop := ∃ C : Array Spec.Record.Node, r'.nodes = r.nodes ++ C
 
 theorem Ext.refl (r : Rec) : Ext r r := ⟨#[], by simp⟩
 
@@ -49,7 +52,7 @@ theorem Ext.size_le {r r' : Rec} (h : Ext r r') : r.nodes.size ≤ r'.nodes.size
   obtain ⟨C, h⟩ := h
   rw [h, Array.size_append]; omega
 
-theorem valuesOf_append (A C : Array Spec.Pi1.Node) {k : Nat} (hk : k < A.size) :
+theorem valuesOf_append (A C : Array Spec.Record.Node) {k : Nat} (hk : k < A.size) :
     (valuesOf default (A ++ C) iv P S)[k]! = (valuesOf default A iv P S)[k]! := by
   unfold valuesOf
   rw [← Array.foldl_toList, ← Array.foldl_toList, Array.toList_append, List.foldl_append,
@@ -72,7 +75,7 @@ theorem Val_eval {r : Rec} (hg : Good r) {k : Nat} (hk : k < r.nodes.size) :
   rw [getElem!_pos r.nodes k hk]
 
 /-- A node's evaluation reads only its operands' values. -/
-theorem eval_ext {r r' : Rec} (h : Ext r r') (n : Spec.Pi1.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size) :
+theorem eval_ext {r r' : Rec} (h : Ext r r') (n : Spec.Record.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size) :
     (n.evalWith Spec.keccakPerm default iv P S (valuesOf default r'.nodes iv P S) : Id Value) =
       n.evalWith Spec.keccakPerm default iv P S (valuesOf default r.nodes iv P S) := by
   apply evalWith_congr
@@ -82,7 +85,7 @@ theorem eval_ext {r r' : Rec} (h : Ext r r') (n : Spec.Pi1.Node) (hn : ∀ a ∈
 
 /-! ## `Sym::new` -/
 
-theorem symNew_run (n : Spec.Pi1.Node) (r : Rec) : (symNew n).run r =
+theorem symNew_run (n : Spec.Record.Node) (r : Rec) : (symNew n).run r =
     match r.index.get? n with
     | some i => (i, r)
     | none => (r.nodes.size, ⟨r.nodes.push n, r.index.insert n r.nodes.size⟩) := by
@@ -93,7 +96,7 @@ theorem symNew_run (n : Spec.Pi1.Node) (r : Rec) : (symNew n).run r =
   next _ h => rw [h]; rfl
 
 /-- **`Sym::new`**: a node equal to `n`, appended if new. -/
-theorem symNew_spec {r : Rec} (hg : Good r) (n : Spec.Pi1.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size) :
+theorem symNew_spec {r : Rec} (hg : Good r) (n : Spec.Record.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size) :
     Good ((symNew n).run r).2 ∧ Ext r ((symNew n).run r).2 ∧ ((symNew n).run r).1 < ((symNew n).run r).2.nodes.size ∧
       ((symNew n).run r).2.nodes[((symNew n).run r).1]! = n := by
   rw [symNew_run]
@@ -142,7 +145,7 @@ theorem Res.pure {r : Rec} (hg : Good r) {i : Nat} {x : E} (h : ValE iv P S r i 
     Res iv P S (Pure.pure i) r x := ⟨hg, Ext.refl r, h⟩
 
 /-- A new element node holds its evaluation. -/
-theorem symNew_res {r : Rec} (hg : Good r) (n : Spec.Pi1.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size) {x : E}
+theorem symNew_res {r : Rec} (hg : Good r) (n : Spec.Record.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size) {x : E}
     (hx : Id.run (n.evalWith Spec.keccakPerm default iv P S (valuesOf default r.nodes iv P S)) = .elem x) :
     Res iv P S (symNew n) r x := by
   obtain ⟨hg', hext, hlt, hnode⟩ := symNew_spec hg n hn
@@ -269,6 +272,14 @@ theorem symMul_res {r : Rec} (hg : Good r) {a b : Nat} {x y : E} (ha : ValE iv P
     rw [← hca cx rfl, ← hcb cy rfl]
     exact symConst_res iv P S hg _
 
+/-- `bits` reads at most `255` bits: a wider read is the same. -/
+theorem eBits_min (x : E) (shift width : Nat) : eBits x shift (min width 255) = eBits x shift width := by
+  unfold eBits
+  by_cases h : 64 ≤ width
+  · have h' : 64 ≤ min width 255 := Nat.le_min.mpr ⟨h, by omega⟩
+    simp only [ge_iff_le, h, h', ↓reduceIte]
+  · rw [Nat.min_eq_left (by omega)]
+
 /-- **`Sym::bits`.** -/
 theorem symBits_res {r : Rec} (hg : Good r) {v : Nat} {x : E} (hv : ValE iv P S r v x) (shift width : Nat) :
     Res iv P S (symBits v shift width) r (eBits x shift width) := by
@@ -286,7 +297,7 @@ theorem symBits_res {r : Rec} (hg : Good r) {v : Nat} {x : E} (hv : ValE iv P S 
     have := hv.1
     refine symNew_res iv P S hg _ (by simp [operandsOf]; omega) ?_
     show Value.elem (eBits ((valuesOf default r.nodes iv P S)[v]!).toE shift (min width 255)) = _
-    rw [show (valuesOf default r.nodes iv P S)[v]! = Val iv P S r v from rfl, hv.2, Pi1.Graph.eBits_min]
+    rw [show (valuesOf default r.nodes iv P S)[v]! = Val iv P S r v from rfl, hv.2, eBits_min]
     rfl
 
 /-- **Repeated squaring** (`Spec.Pi1.Tower.frob`). -/
@@ -675,12 +686,12 @@ theorem Spec'.foldList {α β : Type} (l : List α) (f : β → α → RM β) (I
             congr 1; omega) b' r' hI
   exact key l 0 (by simp) (fun i hi ↦ by simp) b r h0
 
-theorem eval_elem (g : Graph) (n : Spec.Pi1.Node) (hn : isHashNode n = false) (V : Array Value) :
+theorem eval_elem (g : Graph) (n : Spec.Record.Node) (hn : isHashNode n = false) (V : Array Value) :
     ∃ x, (Id.run (n.evalWith Spec.keccakPerm g iv P S V)) = .elem x := by
   cases n <;> simp [isHashNode, Node.evalWith] at hn ⊢
 
 /-- A new node holds its evaluation. -/
-theorem symNew_val {r : Rec} (hg : Good r) (n : Spec.Pi1.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size) :
+theorem symNew_val {r : Rec} (hg : Good r) (n : Spec.Record.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size) :
     Good ((symNew n).run r).2 ∧ Ext r ((symNew n).run r).2 ∧ ((symNew n).run r).1 < ((symNew n).run r).2.nodes.size ∧
       Val iv P S ((symNew n).run r).2 ((symNew n).run r).1 =
         Id.run (n.evalWith Spec.keccakPerm default iv P S (valuesOf default r.nodes iv P S)) := by
@@ -711,7 +722,7 @@ theorem ListE.drop {r : Rec} {ix : List Nat} {xs : List E} (h : ListE iv P S r i
   exact h.2 (n + k) (by omega)
 
 /-- One node of the expansion (`compile::expand`'s loop body, as `expand` writes it). -/
-def expandBody (g : Pi1Record) (map : Array Nat) (node : Spec.Pi1.Node) : RM (Array Nat) := do
+def expandBody (g : Recording) (map : Array Nat) (node : Spec.Record.Node) : RM (Array Nat) := do
     let m := fun (id : Nat) ↦ map.getD id 0
     let s ← match node with
       | .const a b c => symConst ⟨⟨a⟩, ⟨b⟩, ⟨c⟩⟩
@@ -728,9 +739,9 @@ def expandBody (g : Pi1Record) (map : Array Nat) (node : Spec.Pi1.Node) : RM (Ar
     return map.push s
 
 /-- The expansion's run. -/
-def expandRun (g : Pi1Record) : RM (Array Nat) := g.nodes.foldlM (init := #[]) (expandBody g)
+def expandRun (g : Recording) : RM (Array Nat) := g.nodes.foldlM (init := #[]) (expandBody g)
 
-theorem expand_eq (g : Pi1Record) :
+theorem expand_eq (g : Recording) :
     expand g = match (expandRun g).run Rec.empty with | (map, r) => (r.nodes, map) := rfl
 
 theorem typedOk_spec {g : Graph} (h : typedOk g = true) {i : Nat} (hi : i < g.nodes.size) :
@@ -802,19 +813,20 @@ theorem ExpandInv.res {V : Array Value} {i : Nat} {map : Array Nat} {r : Rec} (h
 variable {iv P S} in
 /-- A step adding a new node `n` whose value is node `i`'s keeps the invariant. -/
 theorem ExpandInv.new {V : Array Value} {i : Nat} {map : Array Nat} {r : Rec} (h : ExpandInv iv P S V i map r)
-    (n : Spec.Pi1.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size)
+    (n : Spec.Record.Node) (hn : ∀ a ∈ operandsOf n, a < r.nodes.size)
     (hx : Id.run (n.evalWith Spec.keccakPerm default iv P S (valuesOf default r.nodes iv P S)) = V[i]!) :
     Spec' (symNew n >>= fun s ↦ pure (map.push s)) r (ExpandInv iv P S V (i + 1)) := by
   apply Spec'.bind
   obtain ⟨hg', he', hlt, hv⟩ := symNew_val iv P S h.2.1 n hn
   exact Spec'.pure (h.push hg' he' hlt (by rw [hv, hx]))
 
-/-- **One node's expansion keeps the invariant**: node `i` of π1's typed graph expanded (`expandBody`) after the
+/-- **One node's expansion keeps the invariant**: node `i` of the typed graph expanded (`expandBody`) after the
 first `i` images, its image holds its value. -/
-theorem expand_step (graph : Graph) (pi1 : Pi1Record) (hker : pi1.kernels = graph.kernels)
+theorem expand_step (graph : Graph) (recording : Recording) (hker : recording.kernels = graph.kernels)
     (ht : typedOk graph = true) {i : Nat} (hi : i < graph.nodes.size) {map : Array Nat} {r : Rec}
     (h : ExpandInv iv P S (valuesOf graph graph.nodes iv P S) i map r) :
-    Spec' (expandBody pi1 map graph.nodes[i]) r (ExpandInv iv P S (valuesOf graph graph.nodes iv P S) (i + 1)) := by
+    Spec' (expandBody recording map graph.nodes[i]) r
+      (ExpandInv iv P S (valuesOf graph graph.nodes iv P S) (i + 1)) := by
   obtain ⟨hreads, htyp⟩ := typedOk_spec ht hi
   have hVi := valuesOf_typed iv P S ht hi
   have hop : ∀ j, j < i → isElemOf graph j = true →
@@ -856,7 +868,7 @@ theorem expand_step (graph : Graph) (pi1 : Pi1Record) (hker : pi1.kernels = grap
   | ringWeight k n =>
     obtain ⟨hklen, hkel⟩ := htyp
     have hkr : ∀ j ∈ graph.kernels[k]!, j < i := fun j hj ↦ hreads j (by simpa [nodeReads] using hj)
-    have hker' : pi1.kernels.getD k [] = graph.kernels[k]! := by
+    have hker' : recording.kernels.getD k [] = graph.kernels[k]! := by
       rw [hker, Array.getD_eq_getD_getElem?, getElem!_def]; cases graph.kernels[k]? <;> rfl
     have hops : ListE iv P S r ((graph.kernels[k]!).map fun j ↦ map.getD j 0)
         ((graph.kernels[k]!).map fun j ↦ ((valuesOf graph graph.nodes iv P S)[j]!).toE) :=
@@ -868,25 +880,28 @@ theorem expand_step (graph : Graph) (pi1 : Pi1Record) (hker : pi1.kernels = grap
     rw [hVi]
     rfl
 
-/-- **The expansion keeps every node's value** (`compile::expand`): node `i` of π1's typed graph and its image hold the
+/-- **The expansion keeps every node's value** (`compile::expand`): node `i` of the typed graph and its image hold the
 same value, on every IV, public input and stream. -/
-theorem expand_sound (graph : Graph) (pi1 : Pi1Record) (hnodes : pi1.nodes = graph.nodes)
-    (hker : pi1.kernels = graph.kernels) (ht : typedOk graph = true) :
-    ∀ i < graph.nodes.size, (expand pi1).2.getD i 0 < (expand pi1).1.size ∧
-      (valuesOf default (expand pi1).1 iv P S)[(expand pi1).2.getD i 0]! = (valuesOf graph graph.nodes iv P S)[i]! := by
-  have h := Spec'.foldList pi1.nodes.toList (expandBody pi1) (ExpandInv iv P S (valuesOf graph graph.nodes iv P S))
+theorem expand_sound (graph : Graph) (recording : Recording) (hnodes : recording.nodes = graph.nodes)
+    (hker : recording.kernels = graph.kernels) (ht : typedOk graph = true) :
+    ∀ i < graph.nodes.size, (expand recording).2.getD i 0 < (expand recording).1.size ∧
+      (valuesOf default (expand recording).1 iv P S)[(expand recording).2.getD i 0]! =
+        (valuesOf graph graph.nodes iv P S)[i]! := by
+  have h := Spec'.foldList recording.nodes.toList (expandBody recording)
+    (ExpandInv iv P S (valuesOf graph graph.nodes iv P S))
     (fun i hi map r hinv ↦ by
       have hi' : i < graph.nodes.size := by simpa [hnodes] using hi
-      rw [show pi1.nodes.toList[i] = graph.nodes[i] by simp [hnodes]]
-      exact expand_step iv P S graph pi1 hker ht hi' hinv)
+      rw [show recording.nodes.toList[i] = graph.nodes[i] by simp [hnodes]]
+      exact expand_step iv P S graph recording hker ht hi' hinv)
     #[] Rec.empty ⟨rfl, ⟨fun n i h ↦ by simp [Rec.empty] at h, fun k hk ↦ by simp [Rec.empty] at hk⟩,
       fun j hj ↦ absurd hj (by omega)⟩
   rw [expand_eq]
-  have e : (expandRun pi1).run Rec.empty = (pi1.nodes.toList.foldlM (expandBody pi1) #[]).run Rec.empty := by
+  have e : (expandRun recording).run Rec.empty =
+      (recording.nodes.toList.foldlM (expandBody recording) #[]).run Rec.empty := by
     unfold expandRun; rw [Array.foldlM_toList]
   rw [e]
   unfold Spec' at h
-  generalize (pi1.nodes.toList.foldlM (expandBody pi1) #[]).run Rec.empty = p at h
+  generalize (recording.nodes.toList.foldlM (expandBody recording) #[]).run Rec.empty = p at h
   obtain ⟨map, r⟩ := p
   obtain ⟨_, _, hall⟩ := h
   intro i hi

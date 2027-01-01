@@ -4,6 +4,8 @@ module
 public import Membership.F0.Circ.Shake320Spec
 import Base.Facts
 
+open LeanPCS
+
 @[expose] public section
 
 /-!
@@ -22,7 +24,7 @@ message (`bitOf_blockOf`, `padBit`: the message's bits, low bit first, then ones
 namespace Mldsa.Shake
 
 open Spec.Keccak Base.Keccak
-export Spec (bitOf)
+export LeanPCS.Spec (bitOf)
 
 /-- SHAKE256's state after the last block of `data`, at Keccak-f[1600]. -/
 def shakeState (data : Spec.Bytes) : KeccakState := Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm data)

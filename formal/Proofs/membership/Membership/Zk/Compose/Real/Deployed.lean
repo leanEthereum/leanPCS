@@ -26,6 +26,8 @@ With `deployedGameF` the deployed game reporting them:
   **`realClosePre_of_parts`**: `RealClosePre` from them.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -35,7 +37,7 @@ namespace Membership.Zk.Compose
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain)
-open Spec.Prover (grindTries)
+open LeanPCS.Spec.Prover (grindTries)
 open Membership.Zk.W (wHides)
 open scoped ENNReal
 

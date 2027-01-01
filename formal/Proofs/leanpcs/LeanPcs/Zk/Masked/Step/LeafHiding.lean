@@ -17,6 +17,8 @@ history, and the second by a point; a history that is bad when it ends so is bad
 on (`everBad_leafBad_none`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -28,7 +30,7 @@ variable {L : ZkLayout}
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open LeanPCS.Security.Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## The environment -/

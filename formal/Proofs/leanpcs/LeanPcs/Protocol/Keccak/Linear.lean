@@ -13,7 +13,7 @@ import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.List.GetD
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Tactic.Ring
-import LeanPcs.ToMathlib.Finset
+import LeanVM.ToMathlib.Finset
 public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
 import Mathlib.Tactic.Linarith
 import Mathlib.Algebra.BigOperators.Ring.Finset
@@ -24,6 +24,8 @@ import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 
 `bitE`: a bit as `0` or `1` of `E` (`bitE_true`, `bitE_false`).
 -/
+
+open LeanPCS
 
 namespace LeanPcs.Protocol.KeccakGkr
 

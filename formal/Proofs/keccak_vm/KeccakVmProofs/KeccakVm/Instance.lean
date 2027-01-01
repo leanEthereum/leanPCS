@@ -44,6 +44,8 @@ position, and on every executed `SHA3` row `t`, output lane `l` is block `t`'s o
 `l` its input port word `l`, plus `END_BIT` for `l = 16`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace KeccakVm

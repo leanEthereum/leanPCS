@@ -24,6 +24,8 @@ table (`Within`), up to the first fold challenge of level `0` in `K`, where the 
 * `tableMoves_add_invisible`: the result.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.LeanPcs.Zk Security
@@ -32,7 +34,7 @@ namespace LeanPcs.Zk
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script stackWordFast stackTableA basisTableA prodRound prodFold foldPairsA wire nttStage ntt
+open LeanPCS.Spec.Prover (Script stackWordFast stackTableA basisTableA prodRound prodFold foldPairsA wire nttStage ntt
     stackCodes)
 
 /-! ## Sums of arrays -/

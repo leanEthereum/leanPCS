@@ -16,6 +16,8 @@ pushes at the lanes ρπ sends there; the χ rows' cells round 23's pushes and �
 (`s32_inst_keccakF`), the χ rows push `keccakF1600` of the state the θ rows hold.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Circuit

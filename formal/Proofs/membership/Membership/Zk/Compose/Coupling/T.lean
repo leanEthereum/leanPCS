@@ -18,6 +18,8 @@ chunks uniform on the lists of their lengths and the table's words at the chunks
 `2^16`, likewise.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose

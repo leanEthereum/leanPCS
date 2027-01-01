@@ -17,6 +17,8 @@ computations of coins and forward calls (`setupF`, `honestF`, embedded by `embed
 adversary, then the honest prover and the frame check.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

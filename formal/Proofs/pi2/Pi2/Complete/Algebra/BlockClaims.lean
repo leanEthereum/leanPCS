@@ -16,6 +16,8 @@ import Mathlib.Tactic.LinearCombination
   values (`W`'s, `block_witness_claim_honest`; `Q`'s, `block_quotient_claim_honest`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Complete.Alg

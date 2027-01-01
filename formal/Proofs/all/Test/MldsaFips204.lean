@@ -1,6 +1,6 @@
 module
 
-public import Spec.Mldsa.Fips204
+public import LeanPCS.Spec.Mldsa.Fips204
 public import Test.Hex
 public import Test.Common
 
@@ -28,6 +28,8 @@ and checks `Spec.Mldsa.Fips204` against them:
 
 It prints the counts of each kind and fails if any disagrees or if a kind has no case.
 -/
+
+open LeanPCS
 
 open Spec Spec.Mldsa.Fips204
 

@@ -10,6 +10,8 @@ public import LeanPcs.Protocol.Rpm.Duplex
 lanes of the zero state or of an earlier answer (`LeanPcs.Protocol.Rpm.DuplexVm`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs

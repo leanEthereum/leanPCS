@@ -5,8 +5,8 @@ public import Base.QuotientSecurity.Tables
 public import LeanPcs.Field
 public import LeanPcs.Field
 public import LeanPcs.Zk.Alg.Layout
-public import Spec.Membership.Verifier
-public import Spec.Membership.Half
+public import LeanPCS.Spec.Membership.Verifier
+public import LeanPCS.Spec.Membership.Half
 public import LeanPcs.Common.FieldLaws
 public import Base.Chi.Cantor
 
@@ -19,6 +19,8 @@ vectors at `n`'s bits (`point_eq_cB`). `cubeIdx b = Σ_{b k} 2^k`, the number wh
 `bitsOf`; the sum over the cube as a sum over numbers (`sum_range_eq_sum_cube'`); a few facts on `digitPoly`, `ofK`
 and the statement's `Y` (`ey_cube`: `Y³ = Y + 1`, `1 + Y` and `1 + Y²` nonzero).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

@@ -19,6 +19,8 @@ What the transfer to the random-oracle model asks of it (`PcsVerifier`,
 `verifierCallBound = 2^15 - 2` permutation calls), and packed in `VerifierPack.lean`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs

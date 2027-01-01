@@ -11,6 +11,8 @@ The replay's `reduceBlockR` simulates `Spec.Pi2.reduceBlockWith` at Keccak-f[160
 `pushes_weighted` (`weightedR_is`, `pushesWeightedR_is`), `σ(t)` solved, and the claims (`Sim.reduceBlock`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Contract

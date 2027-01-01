@@ -5,8 +5,8 @@ public import Test.MldsaCircuitFast
 public import Test.Fast.Contracts
 public import Mldsa.Wire.Check
 public import Plain.Check
-public import Security.MldsaIndex
-import Fast.Copy
+public import LeanPCS.Security.MldsaIndex
+import LeanPCS.Fast.Copy
 
 /-!
 # The hypotheses of ML-DSA-87's end theorems, evaluated
@@ -39,6 +39,8 @@ key's by `Test/MldsaCircuitFast.lean`, leanPCS's prover and `keccakCommitment` b
 the index's words (`Spec.Plain.Circuit`) and the check (`Security.MldsaIndex`). It prints each check's time and exits
 `0` exactly when every check holds.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

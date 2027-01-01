@@ -21,6 +21,8 @@ table's polynomial as π2's verifier reads it takes `σ`'s points on `V_m`:
 * `sigmaPolyOf_eval_omega`: the setup's polynomial sends `ω_i` to `ω_(σ(i))`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Sound

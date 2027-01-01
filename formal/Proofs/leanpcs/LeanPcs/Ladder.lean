@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanPcs.Verifier
+public import LeanPCS.Spec.LeanPcs.Verifier
 
 /-!
 # The levels of a valid shape
@@ -8,6 +8,8 @@ public import Spec.LeanPcs.Verifier
 Facts about `Spec.LeanPcs.ladder` that the proofs of leanPCS share, checked once for the 68 valid shapes
 by the kernel (`ladder_facts`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

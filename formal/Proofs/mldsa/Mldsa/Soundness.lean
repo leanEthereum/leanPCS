@@ -4,7 +4,7 @@ module
 public import Mldsa.Run.Main.Run
 public import Mldsa.Fips.SigEncode
 public import Plain.Soundness.Holds
-public import Security.Mldsa
+public import LeanPCS.Security.Mldsa
 
 /-!
 # ML-DSA-87's v5p circuit is sound: an accepted frame's extracted cells spell a valid signature
@@ -38,12 +38,14 @@ The frame carries only `h40("mldsa87-msg", μ)`: that the `μ` the cells spell i
 collision resistance at the fixed Keccak-f[1600], which no theorem bounds.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Mldsa.Soundness
 
 open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link Mldsa.Run
-open Security.Membership (Adversary)
+open LeanPCS.Security.Membership (Adversary)
 
 /-! ## The deployed run -/
 

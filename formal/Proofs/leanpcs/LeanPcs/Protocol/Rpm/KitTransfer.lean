@@ -13,6 +13,8 @@ public import LeanPcs.Protocol.Errors
 import LeanPcs.Common.RomComm
 import VCVio.EvalDist.Monad.Basic
 
+open LeanPCS
+
 @[expose] public section
 
 -- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).

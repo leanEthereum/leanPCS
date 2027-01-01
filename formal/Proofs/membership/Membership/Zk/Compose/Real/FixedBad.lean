@@ -10,13 +10,15 @@ public import Membership.Soundness.ChainBad
 most `|S| · 2^128` digests (`card_fixedBad_le`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.Compose
 
 open Spec Spec.Field
 open PcsUse (Evals BadSet)
-open Spec.LeanPcs (Digest320)
+open LeanPCS.Spec.LeanPcs (Digest320)
 
 /-- **The answers whose chain challenge lies in a fixed set** `S`. -/
 def fixedBad (S : Finset E) : BadSet := fun _ _ d ↦ PcsUse.TranscriptChain.chalOf d ∈ S

@@ -27,6 +27,8 @@ own file (`RunIdealChoice.lean`, `RunIdealPlant.lean`, `RunIdealAnnounce.lean`, 
 (`RunIdealInv.lean`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
@@ -35,7 +37,7 @@ variable {L : ZkLayout}
 
 open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
-open Spec.Prover (prodRound)
+open LeanPCS.Spec.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 

@@ -2,18 +2,20 @@ module
 
 public import Pi2.Circuit.SpongeMath
 public import LeanPcs.Common.KBits
-public import Spec.Pi1.Record
-public import Spec.Pi2.Compile.Keccak
+public import LeanPCS.Spec.Record
+public import LeanPCS.Spec.Pi2.Compile.Keccak
 public import Pi2.Eval.Circuit.Pack
 
 /-!
 # Bits, bytes and words
 
 What the compiler's packings compute (`crates/leanvm/rec/src/circuit/units.rs`, `Packer::pack`: `Σ b x^e` over bits
-`b` at distinct exponents `e < 64`) read as `K` words (`sum_bits_eq`), and the byte encodings Spec's π1 reads and
-writes: a big-endian word of at most 8 bytes (`Spec.Pi1.beWord`, `beWord_bit`), the circuit's constant bits
-(`constantBits_getD`).
+`b` at distinct exponents `e < 64`) read as `K` words (`sum_bits_eq`), and the byte encodings the recorded graph
+reads and writes: a big-endian word of at most 8 bytes (`Spec.Chain.beWord`, `beWord_bit`), the circuit's constant
+bits (`constantBits_getD`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -114,12 +116,12 @@ theorem beWord_foldl_bit (B : Spec.Bytes) (acc : UInt64) {j : Nat} (hj : j < 64)
         simp [show ¬ j - 8 * B.length < 8 by omega, show 8 ≤ j - 8 * B.length by omega,
           show j - 8 * B.length - 8 = j - 8 * (B.length + 1) by omega]
 
-/-- **A big-endian word's bits** (`Spec.Pi1.beWord`, at most 8 bytes): bit `j` is bit `j mod 8` of byte
+/-- **A big-endian word's bits** (`Spec.Chain.beWord`, at most 8 bytes): bit `j` is bit `j mod 8` of byte
 `len − 1 − j / 8`. -/
 theorem beWord_bit (B : Spec.Bytes) {j : Nat} (hj : j < 64) :
-    (Spec.Pi1.beWord B).toBitVec.getLsbD j =
+    (Spec.Chain.beWord B).toBitVec.getLsbD j =
       (decide (j < 8 * B.length) && byteBit B (B.length - 1 - j / 8) (j % 8)) := by
-  unfold Spec.Pi1.beWord
+  unfold Spec.Chain.beWord
   rw [beWord_foldl_bit B 0 hj]
   by_cases h : j < 8 * B.length
   · simp [h]

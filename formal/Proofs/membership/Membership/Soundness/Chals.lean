@@ -17,6 +17,8 @@ challenges, then `pcs_statement` of claims of `26`, `24`, `28` coordinates); the
 most `gameCalls Q` (`experimentC_cost`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -27,7 +29,7 @@ open PcsUse.Chain (cost_bind cost_bind_always cost_mono cost_pure cost_map cost_
 open PcsUse.TranscriptChain (chalOf stateOf)
 
 open Spec Spec.Membership Spec.Field Spec.Keccak LeanPcs.Protocol
-open Security.Frame (recorded)
+open LeanPCS.Security.Frame (recorded)
 open PcsUse (Always)
 
 /-! ## The four hashes -/

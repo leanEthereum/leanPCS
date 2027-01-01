@@ -27,6 +27,8 @@ script of an opening, the challenges of level `0` are six uniform fold challenge
 * **The opening** (`coinsEvent`, `stopView_of_none`, `stopView_of_some`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security Spec.LeanPcs.Zk
@@ -36,7 +38,7 @@ namespace LeanPcs.Zk
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open Spec.Prover (Script stackWordFast)
+open LeanPCS.Spec.Prover (Script stackWordFast)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

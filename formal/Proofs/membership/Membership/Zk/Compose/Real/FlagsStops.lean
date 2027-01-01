@@ -28,6 +28,8 @@ hides the data (`countPoint`). `romFalse_le` bounds such a `false`.
   **`flag_ws_le`**, **`flag_ts_le`**.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -39,8 +41,8 @@ open LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec ZSpec RomCache RomSim plainBase runS runS_bind runS_pure runS_map runRom lazyImpl callH callPi
   liftZ embedZ embedZ_pure embedZ_bind)
 open LeanPcs.Zk.Calls (blocks cost_bind cost_pure)
-open Spec.Prover (grindTries)
-open Spec.Keccak (KeccakState)
+open LeanPCS.Spec.Prover (grindTries)
+open LeanPCS.Spec.Keccak (KeccakState)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 

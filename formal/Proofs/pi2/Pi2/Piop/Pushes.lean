@@ -20,6 +20,8 @@ verifier's: `P_v(t) = v_0 + w_m(t) · A/B` with `A/B` the pushes' fraction `redu
 (`pushPoly_eval_values`, D8t's grouping).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

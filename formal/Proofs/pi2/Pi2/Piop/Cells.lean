@@ -12,6 +12,8 @@ import Base.Facts
 verifier's view in `Pi2.Piop.SumPlan`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Piop

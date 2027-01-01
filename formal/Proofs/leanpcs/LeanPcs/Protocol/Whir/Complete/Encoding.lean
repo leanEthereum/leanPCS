@@ -46,6 +46,8 @@ What the verifier computes from an honest opening:
   extension of that table.
 -/
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir.Complete
 
 open Spec.Field Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field LeanPcs.Protocol.Compile Spec.Prover Finset

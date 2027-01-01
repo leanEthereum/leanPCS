@@ -1,4 +1,4 @@
-# The Keccak VM (leanVM `42422001` with a `SHA3` table): the arithmetization, the `SHA3` flushes, the Keccak-f block.
+# The parts of the Keccak VM's arithmetization (leanVM `42422001`) that the middle proof's package reads.
 name = "eip-keccak-vm"
 version = "0.1.0"
 defaultTargets = ["KeccakVmProofs"]
@@ -20,14 +20,14 @@ linter.extra.unnecessarySeqFocus = true
 # Mathlib's flexible linter: `simp` without `only` (and other flexible tactics) only where it closes the goal.
 weak.linter.flexible = true
 
-# The statement (`Spec/`, `Security/`) and leanPCS's proofs (`leanpcs`).
+# The statement (`LeanPCS/Spec/`, `LeanPCS/Security/`) and leanPCS's proofs (`leanpcs`).
 [[require]]
-name = "spec"
-path = "../../Spec"
+name = "eip-spec"
+path = "../../LeanPCS/Spec"
 
 [[require]]
-name = "security"
-path = "../../Security"
+name = "eip-security"
+path = "../../LeanPCS/Security"
 
 [[require]]
 name = "leanpcs"
@@ -75,9 +75,3 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 name = "KeccakVmProofs"
 # The package and its axiom audit (`KeccakVmProofs/Axioms.lean`, `Base.AxiomAudit`).
 roots = ["KeccakVmProofs", "KeccakVmProofs.Axioms"]
-
-# Evaluations of the Keccak-f block against the Rust (`crates/leanvm/statement/tests/lean_keccak_block.rs`) and of its
-# honest column: `#guard`s, checked when the library builds.
-[[lean_lib]]
-name = "KeccakVmProofsTest"
-globs = ["KeccakVmProofsTest.+"]

@@ -9,15 +9,17 @@ public import Pi2.Eval.Circuit.Expand
 and the compiler's trace:
 
 * the statement port's limbs are the statement limbs, each packing the public input's bytes (`stmtPortOk`);
-* each of π1's zero checks is a constant zero, or a zero port's limbs are its image's limbs (`zeroPortsOk`);
+* each of the graph's zero checks is a constant zero, or a zero port's limbs are its image's limbs (`zeroPortsOk`);
 * each hashed claim (`claimOk`): its message spells `tag32("leanPCS-claim") ‖ claim` (the claim's words as chunks:
   constant bytes, stream bytes, an element's 24 bytes, `claimChunks`; an element neither constant nor a hashed read
   spelled by free bits whose packings equal its limbs, by a zero port of their sums); SHAKE256-320's chain on it;
   its hash's five limbs packed into its port.
 
-The definitions alone, without the proofs about them, so that `pi2-witness-check` compiles no proof module;
+The definitions alone, without the proofs about them, so that `middle-witness-check` compiles no proof module;
 `Pi2.Circuit.Claims` joins them to the proofs.
 -/
+
+open LeanPCS
 
 @[expose] public section
 
@@ -34,14 +36,14 @@ inductive Chunk where
   deriving Inhabited
 
 /-- The words of a claim after its root (`compile_hashing`'s words `2 ..`). -/
-def restChunks (map : Array Nat) : List Spec.Pi1.Word → Option (List Chunk)
+def restChunks (map : Array Nat) : List Spec.Record.Word → Option (List Chunk)
   | [] => some []
   | .const x :: rest => (restChunks map rest).map (.bytes ((Spec.beBytes 32 x).drop 8) :: ·)
   | .node id :: rest => (restChunks map rest).map (.elem (map.getD id 0) :: ·)
   | .stream _ :: _ => none
 
 /-- **A claim's chunks**: the tag and header, the root (the stream's 40 bytes, or a constant root), the other words. -/
-def claimChunks (map : Array Nat) (words : List Spec.Pi1.Word) : Option (List Chunk) :=
+def claimChunks (map : Array Nat) (words : List Spec.Record.Word) : Option (List Chunk) :=
   let header := Chunk.bytes (Spec.Frame.tag32 Spec.Frame.claimTag ++ [1, (words.length - 3).toUInt8])
   match words with
   | .stream a :: .stream b :: rest =>
@@ -102,8 +104,8 @@ def stmtPortOk : Bool :=
     portLimbsOk c F J tr.statementLimb.toList &&
     (List.range 4).all fun k ↦ packEq c F (tr.statementLimb.getD k 0) (beBits (tr.publicSelf.getD · 0) (8 * k) 8)
 
-/-- **π1's zero checks**: each a constant zero, or a live element node whose limbs a zero port holds. -/
-def zeroPortsOk (graph : Spec.Pi1.Graph) : Bool :=
+/-- **The graph's zero checks**: each a constant zero, or a live element node whose limbs a zero port holds. -/
+def zeroPortsOk (graph : Spec.Record.Graph) : Bool :=
   graph.zero.all fun id ↦
     decide (id < graph.nodes.size) &&
     let x := tr.map.getD id 0
@@ -157,7 +159,7 @@ def hashOk (i : Nat) (cr : ClaimRec) : Bool :=
     (c.ports.getD J default).source == .claimHash i && portLimbsOk c F J cr.limbs.toList
 
 /-- **A hashed claim**: its message as its chunks' bits, its free elements, its hash. -/
-def claimOk (graph : Spec.Pi1.Graph) (i : Nat) (cr : ClaimRec) : Bool :=
+def claimOk (graph : Spec.Record.Graph) (i : Nat) (cr : ClaimRec) : Bool :=
   let words := graph.calls.getD cr.call []
   decide (3 ≤ words.length) && decide (words.length - 3 < 256) &&
   match claimChunks tr.map words with

@@ -18,6 +18,8 @@ uniform (`idealDraws`) and the opened positions follow any law.
 * `idealOpening_eq`: the ideal opening as its draws in order.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

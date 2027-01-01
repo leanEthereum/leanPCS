@@ -1,7 +1,7 @@
 module
 
-public import Spec.Field
-public import Fast.FieldCopy
+public import LeanPCS.Spec.Field
+public import LeanPCS.Fast.FieldCopy
 public import CompPoly.Fields.Binary.BF64
 import Mathlib.Tactic.Ring
 
@@ -17,7 +17,9 @@ the fold, and `reduce_wide` reads `K.reduce` on the words `(hi, lo)` as `BF64.re
 128-bit value. `LeanPcs.Common.FieldLaws` builds `K`'s `Field` from these laws.
 -/
 
-namespace BF64
+open LeanPCS
+
+namespace BF64.LeanPcs
 
 open BinaryField Polynomial Spec.Field Fast.Field
 
@@ -137,11 +139,11 @@ theorem clmulWide_eq_foldlFrom (a b : BitVec 64) (n i : ℕ) (hn : i + n = 64) (
 
 end
 
-end BF64
+end BF64.LeanPcs
 
 @[expose] public section
 
-open BinaryField BF64 Fast.Field
+open BinaryField BF64 BF64.LeanPcs Fast.Field
 
 namespace LeanPcs.Common
 
@@ -172,7 +174,7 @@ theorem powBySquaring_map {α β : Type} [Mul α] [Monoid β] (f : α → β)
 
 end LeanPcs.Common
 
-namespace Spec.Field
+namespace LeanPCS.Spec.Field
 
 open LeanPcs.Common
 
@@ -231,6 +233,6 @@ theorem K.toBF_powTwoPow (a : K) (k : ℕ) : (K.powTwoPow a k).toBF = BF64.powTw
 
 theorem K.toBF_ofBits (n : ℕ) : (K.ofBits n).toBF = BF64.ofBitVec (BitVec.ofNat 64 n) := rfl
 
-end Spec.Field
+end LeanPCS.Spec.Field
 
 end

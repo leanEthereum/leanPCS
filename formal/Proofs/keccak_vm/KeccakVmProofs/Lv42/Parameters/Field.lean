@@ -12,6 +12,8 @@ public import LeanPcs.Common.KBits
 `IsCanonical128 x`: the word's `y²` limb is zero (a cell of two lanes).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Lv42.Parameters

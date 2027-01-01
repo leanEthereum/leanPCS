@@ -1,6 +1,6 @@
 module
 
-public import Security.Membership
+public import LeanPCS.Security.Membership
 public import LeanPcs.Common.Probability
 public import PcsUse.Run
 
@@ -22,6 +22,8 @@ frame's verdict).
   experiment's (`Pr_experiment`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -29,7 +31,7 @@ open Security
 namespace Membership.Soundness
 
 open Spec Spec.Membership Spec.Field Spec.Keccak
-open Security.Membership (Outcome)
+open LeanPCS.Security.Membership (Outcome)
 
 /-! ## The PIOP: the challenges, then a function of them -/
 

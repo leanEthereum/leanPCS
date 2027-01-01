@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Params.Table
 public import LeanPcs.Protocol.Whir.Params.Cert
-public import Spec.LeanPcs.Verifier
+public import LeanPCS.Spec.LeanPcs.Verifier
 
 /-!
 # The check of the certificates
@@ -31,6 +31,8 @@ message's after its grind. `pcsShapeOK n ν_0` checks, in natural numbers:
 
 `pcsShapeOK_all`: every valid shape passes, by kernel evaluation.
 -/
+
+open LeanPCS
 
 namespace LeanPcs
 

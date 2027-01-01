@@ -16,6 +16,8 @@ limbs' tables (`QuotientSecurity.tablePoly`, the novel basis' digit products) on
 `2^m` (`natDegree_slotPoly_lt`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Pi2.Sound

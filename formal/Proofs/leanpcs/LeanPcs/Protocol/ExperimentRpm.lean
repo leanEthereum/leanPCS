@@ -15,6 +15,8 @@ entry by entry as the statement's transcript (`transcriptOfVcv`,
 `toOracleComp_run_interp_recordQuery`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

@@ -8,7 +8,7 @@
 module
 
 public import LeanPcs.Common.FieldLaws
-public import Spec.Verifier.Lib
+public import LeanPCS.Spec.Verifier.Lib
 
 /-!
 # The hash kit
@@ -26,13 +26,15 @@ verifier whose Merkle trees and seed are hashed by one hash with digests of `w` 
 * **The state of a run** (`RunState w`): the sponge, the bytes not yet read and the roots.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.Keccak
+open _root_.LeanPCS.Spec.Field Spec.Keccak
 
 /-- A digest of `w` 64-bit words: `Digest256` at `w = 4`. -/
 abbrev Digest (w : ℕ) : Type := Vector UInt64 w
@@ -168,23 +170,23 @@ structure RunState (w : ℕ) where
 end LeanPcs.Protocol.Compile
 end
 
-namespace Spec.Verifier.Compile
+namespace LeanPCS.Spec.Verifier.Compile
 
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 /-- A stock opening as an opening of the tree at any width. -/
 def Opening.wide (o : Opening) : Merkle.Opening 4 := ⟨o.leafIndex, o.leaf, o.path⟩
 
 end
-end Spec.Verifier.Compile
+end LeanPCS.Spec.Verifier.Compile
 
 @[expose] public section
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 /-- An opening of the tree of four-word digests as a stock opening. -/
 def Merkle.Opening.stock (o : Merkle.Opening 4) : Spec.Verifier.Compile.Opening :=
@@ -193,22 +195,22 @@ def Merkle.Opening.stock (o : Merkle.Opening 4) : Spec.Verifier.Compile.Opening 
 end LeanPcs.Protocol.Compile
 end
 
-namespace Spec.Verifier.Compile
+namespace LeanPCS.Spec.Verifier.Compile
 
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 @[simp] theorem Opening.stock_wide (o : Opening) : o.wide.stock = o := rfl
 
 end
-end Spec.Verifier.Compile
+end LeanPCS.Spec.Verifier.Compile
 
 @[expose] public section
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field
+open _root_.LeanPCS.Spec.Field
 
 @[simp] theorem Merkle.Opening.wide_stock (o : Merkle.Opening 4) : o.stock.wide = o := rfl
 

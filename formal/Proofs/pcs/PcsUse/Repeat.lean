@@ -15,6 +15,8 @@ by the indifferentiability simulator's bookkeeping (`LeanPcs.Common.replay`), wh
   of `L₁`'s (its answer aside), and `D`'s coins are anything.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

@@ -20,6 +20,8 @@ points are the data's points with coordinates inserted (`Cut`), at the coordinat
 `W` is read at the data point itself; plain `T` at membership's copy point without its `a = 0` coordinate.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Finset Polynomial

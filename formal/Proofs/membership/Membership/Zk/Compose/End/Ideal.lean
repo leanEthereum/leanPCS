@@ -20,6 +20,8 @@ No cell, no `T` data: it reads the statement alone. `simulator`: membership's si
 `memSimulator fakeProof` (`Sim.lean`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

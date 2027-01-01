@@ -12,6 +12,8 @@ calls it makes. This file counts them for the sponge's moves, SHAKE256-320 and K
 Merkle tree: `Calls X N` says `X` makes at most `N` calls.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Complete
@@ -20,7 +22,7 @@ open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol S
   LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open LeanPcs.Protocol (findNonceBelow)
-open Spec.Prover (searchM)
+open LeanPCS.Spec.Prover (searchM)
 open OracleComp OracleSpec
 
 /-- **A computation makes at most `N` permutation calls**: its weight, a call weighing one. -/

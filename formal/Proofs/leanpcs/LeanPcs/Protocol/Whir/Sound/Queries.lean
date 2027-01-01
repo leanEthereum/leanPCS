@@ -6,6 +6,8 @@ import LeanPcs.Protocol.ToArkLib.Whir.Counting
 import LeanPcs.Protocol.Field
 public import Mathlib.Algebra.BigOperators.Fin
 
+open LeanPCS
+
 namespace LeanPcs.Protocol.Whir.Sound
 
 @[expose] public section

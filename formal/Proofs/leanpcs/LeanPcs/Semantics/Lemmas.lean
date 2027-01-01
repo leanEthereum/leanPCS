@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.LeanIsa
+public import LeanPCS.Spec.LeanIsa
 import LeanPcs.Generator
 import LeanPcs.Field
 import Mathlib.Tactic.NormNum
@@ -19,6 +19,8 @@ import Mathlib.Tactic.FinCases
 `K.ofLane_lane`, `K.lane_ofLane`: a `K` word and its lane are each other's; `run_zero`: the
 execution loop (`run`) at zero steps returns its registers.
 -/
+
+open LeanPCS
 
 
 open Spec.LeanIsa

@@ -1,6 +1,6 @@
 module
 
-public import Spec.Evm.Run
+public import LeanPCS.Spec.Evm.Run
 
 /-!
 # Replaying a recorder against a recorded graph
@@ -16,6 +16,8 @@ so a graph's nodes `L` are searched through two binary search trees built from t
 node, and by a hash of the index. A tree only ever answers with an entry of `L` it was built from, whose node or
 index is compared with the one asked for (`Index.Sound`): the hashes need no property.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

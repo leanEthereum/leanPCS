@@ -25,6 +25,8 @@ any value. So, given that history and the environment's point, the coefficient i
   probability its budget over `|E|`.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security
@@ -35,7 +37,7 @@ variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (prodRound)
+open LeanPCS.Spec.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 

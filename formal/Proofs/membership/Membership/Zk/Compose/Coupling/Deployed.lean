@@ -15,6 +15,8 @@ words, as
   is `maskedCommitH`'s; `toWords_toArray`, `toWords_toArray_of_size`: `toWords` read back.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 open Security

@@ -16,6 +16,8 @@ The calculus bounds a commitment's rows by `64` words; leanPCS's later levels co
 (`RCosts.ofCosts` lifts `Costs` to it).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Complete

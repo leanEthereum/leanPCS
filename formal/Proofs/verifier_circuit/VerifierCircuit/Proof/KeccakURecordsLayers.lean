@@ -1,0 +1,156 @@
+module
+
+public import VerifierCircuit.Proof.KeccakUGrouped
+public import VerifierCircuit.Proof.KeccakUSwitched
+public import VerifierCircuit.Proof.KeccakRecordLocal
+
+open LeanPCS
+
+/-! # The records of the layers of the Keccak reduction at a height that is data
+
+The switched sumcheck of a layer starts after a sample and build steps, so its sponge has no pending value and no
+retained challenge (`RecordingStage.sample`, `RecordingStage.lift`). -/
+
+@[expose] public section
+namespace VerifierCircuit.Proof
+
+open Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.KeccakGkr
+open LeanPCS.Spec.VerifierCircuit.Universal.KeccakGkr (activeRounds)
+open LeanPCS.Spec.Verifier (productBits keccakLocalBits keccakSegmentBits keccakDepth)
+
+/-- A sample, then a walk that starts from a sponge with no pending value. -/
+theorem RecordingStage.sample {β : Type} {s : Builder} {t : Transcript} {g : Val → Walk β} {Q : β → Builder → Prop}
+    (hs : Allocated s) (ht : Ready t s)
+    (k : ∀ x u b, Allocated b → s.values.size≤b.values.size → Ready u b → u.sponge.pending = [] → ValBound x b →
+      RecordingStage b u (g x) Q) :
+    RecordingStage s t (Transcript.sample >>= g) Q := by
+  obtain ⟨⟨x,u⟩,b,run,hb,e,hu,hx⟩ := sample_stage hs ht.1
+  obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k x u b hb e.size hu (sample_pending.run run ht.2).1 hx
+  exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,run,last⟩,hd,e.size.trans bd,hv,hq⟩
+
+/-- A build step, then a walk from the same transcript. -/
+theorem RecordingStage.lift {α β : Type} {s : Builder} {t : Transcript} {f : Build α} {g : α → Walk β}
+    {P : α → Builder → Prop} {Q : β → Builder → Prop} (ht : Ready t s) (hf : Replay s f P)
+    (k : ∀ a b, Allocated b → s.values.size≤b.values.size → Ready t b → P a b → RecordingStage b t (g a) Q) :
+    RecordingStage s t (liftM f >>= g) Q := by
+  obtain ⟨a,b,run,hb,e,hp⟩ := hf
+  obtain ⟨z,v,d,last,hd,bd,hv,hq⟩ := k a b hb e.size (ht.lift e) hp
+  exact ⟨z,v,d,Option.bind_eq_some_iff.mpr ⟨_,Option.bind_eq_some_iff.mpr ⟨_,run,rfl⟩,last⟩,hd,e.size.trans bd,hv,hq⟩
+
+private theorem switchedRoundLayer_records (R : SwitchedRecords) {s : Builder} {t : Transcript} (hs : Allocated s)
+    (ht : Ready t s) (pending : t.sponge.pending = []) (height : OneHot) (c : Claim) (mu : List Val) (k start : Val)
+    (hh : ∀ x ∈ height.entries, ValBound x s) (entries : 0<height.entries.length)
+    (len : c.point.length ≤ height.high-4+keccakSegmentBits) (hc : ClaimBound c s) (hm : ListBound mu s)
+    (hk : ValBound k s) (hy : ValBound start s) :
+    RecordingStage s t (switchedRoundLayer height c mu k start)
+    (fun q b => ClaimBound q b ∧ q.point.length=c.point.length ∧ q.value.cells.isSome) := by
+  unfold switchedRoundLayer
+  apply RecordingStage.lift ht ((activeRounds_replay hs height 4 keccakSegmentBits hh).withResult
+    (activeRounds_length height 4 keccakSegmentBits entries))
+  rintro sels b hb sb hb' ⟨hsel,nsel⟩
+  have hr : ∀ r ∈ sels.zip (c.point.map some), ValBound r.1 b ∧ ∀ x ∈ r.2, ValBound x b := by
+    intro r hr'
+    obtain ⟨h1,h2⟩ := List.of_mem_zip hr'
+    refine ⟨hsel _ h1,fun x hx => ?_⟩
+    obtain ⟨y,hy',e⟩ := List.mem_map.mp h2
+    rw [← e] at hx
+    cases hx
+    exact valBound_grow (hc.2.2.1 _ hy') sb
+  apply (R.sumcheck start 3 _ hb hb' pending (valBound_grow hy sb) hr).bind
+  rintro ⟨pt,target⟩ u d hd bd hu ⟨hp,hy',npt⟩
+  have dim : WalkReturns (sumcheck target 4 (List.replicate keccakLocalBits none))
+      (fun p => p.1.length=keccakLocalBits) :=
+    ⟨fun {s b t u x} re => by obtain ⟨lp,y⟩ := x; simpa using sumcheck_length _ _ _ re⟩
+  apply ((plainSumcheck_wire_stage hd hu 4 keccakLocalBits (by decide) target hy').withResult dim).recording.bind
+  rintro ⟨lp,v⟩ z e he de hz ⟨⟨hl,hv,wire⟩,nl⟩
+  let se := (sb.trans bd).trans de
+  have point : pt.length=c.point.length := by simp only [npt,List.length_zip,List.length_map,nsel]; omega
+  exact (localLayer_records he hz _ mu pt lp k v (hc.2.2.2.grow se) (listBound_grow hm se) (listBound_grow hp de) hl
+    (valBound_grow hk se) hv (by rw [nl]; decide) wire).strengthen
+    (fun _ _ _ _ h => ⟨h.1,by rw [h.2.1,point],h.2.2⟩)
+
+theorem verifyLayerU_records (R : SwitchedRecords) {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s)
+    (height : OneHot) (n i : Nat) (c : Claim) (hh : ∀ x ∈ height.entries, ValBound x s)
+    (entries : 0<height.entries.length) (len : c.point.length ≤ height.high-4+keccakSegmentBits)
+    (hc : ClaimBound c s) (wire : c.value.cells.isSome) :
+    RecordingStage s t (Universal.KeccakGkr.verifyLayer height n i c)
+    (fun q b => ClaimBound q b ∧ q.point.length=c.point.length ∧ q.value.cells.isSome) := by
+  rw [verifyLayerU_grouped]
+  apply (nextScalars_stage hs ht productBits).recording.bind
+  intro prod u b hb sb hu hp
+  apply (Stage.liftBuild hu (layerHead_replay hb n i c prod (hc.grow sb) hp)).recording.bind
+  intro p v d hd bd hv hval
+  let sd := sb.trans bd
+  apply (assertEq_cells_records hd hv hval (valBound_grow hc.1 sd) (.inr wire)).bind
+  intro _ z e he de hz _
+  apply RecordingStage.sample he hz
+  intro ch x f hf ef hx pending hch
+  apply RecordingStage.lift hx (layerPoint_replay hf ch hch)
+  intro r a₁ ha₁ fa₁ ht₁ hr
+  apply RecordingStage.lift ht₁ (instanceWeights_replay ha₁ r hr)
+  intro mu a₂ ha₂ b₂ ht₂ hm
+  apply RecordingStage.lift ht₂ (sum_replay ha₂ mu hm)
+  intro k a₃ ha₃ b₃ ht₃ hk
+  let bto := ((((bd.trans de).trans ef).trans fa₁).trans b₂).trans b₃
+  let rto := b₂.trans b₃
+  apply RecordingStage.lift ht₃ (polyEval_replay ha₃ _ (listBound_grow hp bto) r (valBound_grow hr rto))
+  intro start a₄ ha₄ b₄ ht₄ hy
+  let sto := (sb.trans bto).trans b₄
+  exact switchedRoundLayer_records R ha₄ ht₄ pending height c mu k start (fun x h => valBound_grow (hh x h) sto)
+    entries len (hc.grow sto) (listBound_grow hm (b₃.trans b₄)) (valBound_grow hk b₄) hy
+
+theorem verifyLayersU_records (R : SwitchedRecords) {s : Builder} {t : Transcript} (hs : Allocated s)
+    (ht : Ready t s) (height : OneHot) (n : Nat) (steps : List Nat) (c : Claim)
+    (hh : ∀ x ∈ height.entries, ValBound x s) (entries : 0<height.entries.length)
+    (len : c.point.length ≤ height.high-4+keccakSegmentBits) (hc : ClaimBound c s) (wire : c.value.cells.isSome) :
+    RecordingStage s t (steps.foldlM (fun a i => Universal.KeccakGkr.verifyLayer height n i a) c)
+      (fun q b => ClaimBound q b ∧ q.point.length=c.point.length ∧ q.value.cells.isSome) := by
+  induction steps generalizing s t c with
+  | nil => exact (Stage.pure hs ht ⟨hc,rfl,wire⟩).recording
+  | cons i xs ih =>
+    apply (verifyLayerU_records R hs ht height n i c hh entries len hc wire).bind
+    intro q u b hb sb hu h
+    exact (ih hb hu q (fun x hx => valBound_grow (hh x hx) sb) (h.2.1 ▸ len) h.1 h.2.2).strengthen
+      (fun _ _ _ _ z => ⟨z.1,z.2.1.trans h.2.1,z.2.2⟩)
+
+private theorem instanceWeights_count (r : Val) :
+    WalkReturns (liftM (instanceWeights r) : Walk (List Val)) (fun xs => xs.length=16) :=
+  BuildReturns.liftWalk ⟨fun e => by
+    unfold instanceWeights at e
+    obtain ⟨⟨_,_⟩,_,raw⟩ := Option.bind_eq_some_iff.mp e
+    exact (buildMapM_length _ _ raw).trans (by rfl)⟩
+
+private theorem layerOutput_mu (mu pt ts lp le ze : List Val) (b : Val) :
+    WalkReturns (liftM (layerOutput mu pt ts lp le ze b) : Walk Claim) (fun q => q.mu=mu) :=
+  BuildReturns.liftWalk ⟨fun e => by
+    unfold layerOutput at e
+    iterate 2 (obtain ⟨⟨_,_⟩,_,e⟩ := Option.bind_eq_some_iff.mp e)
+    cases e
+    rfl⟩
+
+theorem verifyLayerU_mu_count (height : OneHot) (n i : Nat) (c : Claim) :
+    WalkReturns (Universal.KeccakGkr.verifyLayer height n i c) (fun q => q.mu.length=16) := by
+  rw [verifyLayerU_grouped]
+  unfold groupedLayerU switchedRoundLayer localLayerWalk
+  iterate 5 (apply WalkReturns.skip; intro v)
+  apply (instanceWeights_count _).bind
+  intro mu size
+  iterate 3 (apply WalkReturns.skip; intro v)
+  apply WalkReturns.skip; rintro ⟨pt,y⟩
+  apply WalkReturns.skip; rintro ⟨lp,z⟩
+  iterate 4 (apply WalkReturns.skip; intro v)
+  exact (layerOutput_mu ..).imp fun q h => h ▸ size
+
+theorem keccakLayersU_mu_count (height : OneHot) (n : Nat) (c : Claim) :
+    WalkReturns ((List.range keccakDepth).foldlM (fun a i => Universal.KeccakGkr.verifyLayer height n i a) c)
+    (fun q => q.mu.length=16) := by
+  have rest (steps : List Nat) : ∀ c : Claim, c.mu.length=16 →
+      WalkReturns (steps.foldlM (fun a i => Universal.KeccakGkr.verifyLayer height n i a) c)
+      (fun q => q.mu.length=16) := by
+    induction steps with
+    | nil => exact fun _ h => WalkReturns.pure h
+    | cons i xs ih => exact fun c _ => (verifyLayerU_mu_count height n i c).bind ih
+  change WalkReturns ((0 :: List.range' 1 11).foldlM _ c) _
+  exact (verifyLayerU_mu_count height n 0 c).bind (rest _)
+
+end VerifierCircuit.Proof

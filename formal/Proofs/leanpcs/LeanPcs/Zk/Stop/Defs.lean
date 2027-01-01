@@ -12,13 +12,15 @@ public import LeanPcs.Zk.WithHash
 With `n = 0` nothing changes (`stopInK_zero`, `stopScript_zero`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script)
+open LeanPCS.Spec.Prover (Script)
 
 
 /-! ## The stopped program and the stopped script -/

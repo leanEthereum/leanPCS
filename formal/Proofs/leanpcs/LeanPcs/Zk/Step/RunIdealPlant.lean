@@ -16,6 +16,8 @@ the simulator that is not of the layout.
   leaves its input answered.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace LeanPcs.Zk

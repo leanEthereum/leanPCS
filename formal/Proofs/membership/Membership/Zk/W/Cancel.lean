@@ -23,6 +23,8 @@ The two stages of leanPCS's construction (`LeanPcs.Zk.Alg.Cancel`), on the lanes
 of a row that is not opened.
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.W

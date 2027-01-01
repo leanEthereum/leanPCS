@@ -1,7 +1,7 @@
 module
 
-public import Spec.LeanPcs.Prover
-public import Spec.Chain
+public import LeanPCS.Spec.LeanPcs.Prover
+public import LeanPCS.Spec.Chain
 public import LeanPcs.Common.MonadMorphism
 public import LeanPcs.Protocol.WithHash
 
@@ -12,6 +12,8 @@ The specification's verifier and honest prover are written over a permutation `�
 A monad morphism `φ` commutes with each of them: the function over `π`, mapped by `φ`, is the
 function over `φ ∘ π`.
 -/
+
+open LeanPCS
 
 @[expose] public section
 

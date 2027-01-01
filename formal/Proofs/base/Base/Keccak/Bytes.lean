@@ -1,6 +1,6 @@
 module
 
-public import Spec.Bytes
+public import LeanPCS.Spec.Bytes
 public import LeanPcs.Sound.Seedings
 public import LeanPcs.Facts.Lanes
 public import LeanPcs.Sound.StackClaim
@@ -12,6 +12,8 @@ The membership transcript (`crates/membership/quotient/src/transcript.rs`, `Chai
 24 bytes (`pcs_claim::element_bytes`) and reads a challenge from 24 bytes (`pcs_claim::element_of`): an element and
 its 24 bytes determine each other (`elementOfBytes_elementBytes`, `elementBytes_elementOfBytes`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

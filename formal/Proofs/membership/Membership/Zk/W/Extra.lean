@@ -19,6 +19,8 @@ give the first round message of level `0` any coefficient of `X²` (`exists_mask
 of group `0` (no coordinate of the point is `1`).
 -/
 
+open LeanPCS
+
 @[expose] public section
 
 namespace Membership.Zk.W
@@ -26,7 +28,7 @@ namespace Membership.Zk.W
 open LeanPcs Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd.Complete LeanPcs LeanPcs.Zk
 open Spec.LeanPcs.Zk LeanPcs.ZkAlg
-open Spec.Prover (prodRound basisTableA stackTableA)
+open LeanPCS.Spec.Prover (prodRound basisTableA stackTableA)
 
 variable {e : ℕ}
 

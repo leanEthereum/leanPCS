@@ -3,7 +3,7 @@ module
 
 public import Membership.F0.Basis
 public import LeanPcs.Zk.Alg.Layout
-public import Spec.Membership.Verifier
+public import LeanPCS.Spec.Membership.Verifier
 public import Membership.Statement
 public import Base.Ntt.Basis
 
@@ -17,6 +17,8 @@ point of `n` coordinates that is Base's `QuotientSecurity.mle` of the table `b â
 (`mle_insertNth`); at the point `w_k(s) / (1 + w_k(s))` the extension of a table of novel-basis coefficients is its
 polynomial at `s`, scaled (`QuotientSecurity.mle_eq_tablePoly_eval`).
 -/
+
+open LeanPCS
 
 @[expose] public section
 

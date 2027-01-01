@@ -41,12 +41,14 @@ The proof (see `LeanPcs.Protocol.Compile.Rom.Potential` for the terms):
   (`sum_powOk_mul_challengeOf_div_le`), so the average is at most `2^-min(b, 64) · esc D h p`.
 -/
 
+open LeanPCS
+
 
 open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field Spec.Keccak
+open _root_.LeanPCS.Spec.Field Spec.Keccak
 open scoped ENNReal
 
 @[expose] public section

@@ -1,0 +1,14 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"type": "path",
+   "scope": "",
+   "name": "«eip-spec»",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "../Spec",
+   "copy": false,
+   "configFile": "lakefile.toml"}],
+ "name": "«eip-security»",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}
