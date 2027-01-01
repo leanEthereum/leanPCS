@@ -26,8 +26,8 @@
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
-files=$(find LeanPCS Proofs -name '*.lean' -not -path '*/.lake/*' |
-  sed 's|^\./||' | sort)
+files=$(find Spec Security Proofs -name '*.lean' -not -path '*/.lake/*') || exit 2
+files=$(printf '%s\n' "$files" | sort)
 
 # Each file without its comments and string literals (nested block comments, line comments), as `path:line:text`.
 strip() {

@@ -85,8 +85,8 @@ def layoutWords (l : Layout) : List Nat :=
   let block (b : Block) := [b.offset, b.vars] ++ list column b.value ++ column b.sigma ++ list column b.b ++
     list column b.q
   let r := l.records
-  [l.packs.log, l.packs.overflow.toNat, l.gateVars] ++ list (list column) l.operands ++ list column l.pack ++
-    list column l.masks ++
+  [l.packs.log, l.packs.overflow.toNat, l.packs.nested.toNat, l.gateVars] ++ list (list column) l.operands ++
+    list column l.pack ++ list column l.masks ++
     list column l.quotient ++ list column l.lanes ++ list column l.raw ++ list block l.blocks ++ [r.vars] ++
     column r.lev ++ list (list column) r.fields ++ column r.ord ++ [r.offset] ++ list column r.b ++
     list column r.q ++ [l.«public»] ++ list (fun k => [k.lane.toNat]) l.ports ++ column l.bytecode ++
@@ -167,6 +167,8 @@ def capacityCheck (ok : IO.Ref Bool) (dirs : List System.FilePath) : IO Unit := 
   let some (c, _) := VerifierCircuit.Universal.circuit code r | throw <| IO.userError "no circuit"
   IO.println s!"the capacity {capacity}: {c.gates.size} gates, {(← IO.monoMsNow) - start} ms"
   IO.println s!"  {c.permutations.size} Keccak-f calls"
+  check ok s!"the circuit has the {Test.Capacity.calls} Keccak-f calls of `Test.Capacity`"
+    (c.permutations.size == Test.Capacity.calls)
   setupCheck ok lanes code c data Test.Capacity.release
 
 /-- `Setup.new` on the sample against the Rust's setup. -/

@@ -89,7 +89,7 @@ def main():
             [(cls.name, [cls.resolve(), guest.resolve()]) for cls, guest in opts.guests]
         if replays:
             crates = {key: key for key in ("lean_vm_core", "verifier", "primitives", "isa",
-                                           "zkdsl_compiler", "leanvm_verifier_circuit")}
+                                           "leanvm_verifier_circuit")}
             crates["leanvm_verifier"] = "verifier"
             compile_runner(["cargo", "test", "--test", "rejects", "--no-run"], "replay.rs", directory / "replay", crates)
         for index, (name, args) in enumerate(replays):

@@ -1,17 +1,19 @@
 -- Written by `crates/leanvm/rec_2/tests/lean_release_data.rs` (`LEAN_RELEASE_OUT`) on any guest of the program.
 module
 
-public import LeanPCS.Spec.Evm.Graph
-public import LeanPCS.Spec.Pi2.Verifier
+public import Spec.Evm.Graph
+public import Spec.Pi2.Verifier
 
 @[expose] public section
 
-namespace LeanPCS.Spec.Inner.Release.Xmss
+namespace Spec.Inner.Release.Xmss
 
-open Spec.Field Spec.Evm
+open LeanVM.Parameters Spec.Evm
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- The program's Fiat-Shamir IV (`Bytecode::fiat_shamir_iv`). -/
-def programIv : Spec.Keccak.Digest256 := #v[0xd01d21db77feab7e, 0xcda0227697ebacde, 0x8ccec42f50b998c2, 0x0c9e52fdb08d6d4c]
+def programIv : LeanVM.Protocol.Digest256 := #v[0xd01d21db77feab7e, 0xcda0227697ebacde, 0x8ccec42f50b998c2, 0x0c9e52fdb08d6d4c]
 
 /-- d8t's nodes 0..512. -/
 def d8tNodes0 : Array Node := #[
@@ -3780,7 +3782,7 @@ def s32Graph : Graph where
   msgLen := 32
   inputLen := 746
 
-/-- π2's setup commitment on M in a fold, the root of `σ` (`Pi2Setup::setup`). -/
+/-- π2's setup commitment on π1 in a fold, the root of `σ` (`Pi2Setup::setup`). -/
 def sigma : Spec.Pi2.Fold → Spec.LeanPcs.Commitment
   | .values => ⟨Spec.LeanPcs.digestOfBytes [0x65, 0xbb, 0x28, 0xcc, 0xbc, 0x30, 0x4f, 0xfe, 0x6c, 0x11, 0x4c, 0x92,
       0xf1, 0x8a, 0xa5, 0x00, 0x78, 0x3a, 0xa7, 0x68, 0x39, 0x81, 0xc9, 0x3c, 0x98, 0xcd, 0x4b, 0xe9, 0xd9, 0xf8, 0x3c,
@@ -3789,11 +3791,11 @@ def sigma : Spec.Pi2.Fold → Spec.LeanPcs.Commitment
       0x80, 0x1d, 0x61, 0xe2, 0xe6, 0x6d, 0xaf, 0x01, 0xc3, 0xfd, 0xec, 0xf4, 0x74, 0x92, 0x5f, 0xa6, 0x27, 0x52, 0x8c,
       0x72, 0xe1, 0x32, 0xd1, 0xbd, 0xa2, 0x6b, 0xb7, 0x38]⟩
 
-/-- π2's contract graph on M in a fold. -/
+/-- π2's contract graph on π1 in a fold. -/
 def contract : Spec.Pi2.Fold → Graph
   | .values => d8tGraph
   | .block => s32Graph
 
-end LeanPCS.Spec.Inner.Release.Xmss
+end Spec.Inner.Release.Xmss
 
 end

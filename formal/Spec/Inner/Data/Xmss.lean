@@ -1,15 +1,17 @@
 -- Written by `crates/leanvm/rec_2/tests/lean_pi1_data.rs` (`LEAN_PI1_OUT`) on any guest of the program.
 module
 
-public import LeanPCS.Spec.Pi1.Layout
+public import Spec.Pi1.Layout
 
 @[expose] public section
 
-namespace LeanPCS.Spec.Inner.Data.Xmss
+namespace Spec.Inner.Data.Xmss
 
-open Spec.Field Spec.Pi1
+open LeanVM.Parameters Spec.Pi1
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
-/-- M's layout at the range of the capacity (`Pi1Setup::layout`). -/
+/-- π1's layout at the range of the capacity (`Pi1Setup::layout`). -/
 def layout : Layout := {
   packs := ⟨10, true, true⟩,
   gateVars := 18,
@@ -706,7 +708,7 @@ def shape : Bytes := [
   0x00,
   0x20]
 
-/-- Keccak-256 of the serialized verifier circuit, which M's IV binds. -/
+/-- Keccak-256 of the serialized verifier circuit, which π1's IV binds. -/
 def circuitDigest : Bytes := [
   0x53,
   0xd7,
@@ -741,7 +743,7 @@ def circuitDigest : Bytes := [
   0x2a,
   0xcd]
 
-/-- M's IV at `layout.fixed` (`Pi1Setup::iv`). -/
+/-- π1's IV at `layout.fixed` (`Pi1Setup::iv`). -/
 def iv : Bytes := [
   0xfb,
   0x9e,
@@ -784,6 +786,6 @@ def iv : Bytes := [
   0x4e,
   0x51]
 
-end LeanPCS.Spec.Inner.Data.Xmss
+end Spec.Inner.Data.Xmss
 
 end

@@ -5,12 +5,11 @@ public import VerifierCircuit.Proof.BusOffsetsRange
 
 /-! # Guards of the capacity statement
 
-At the deployed capacity `LeanVM.Parameters.Whir.maxLogStack`, `Statement.Admitted` holds for each program of `2^18`
-instructions, whose bytecode has `2^22` words (`admitted_deployed`). It rejects a capacity above
-`LeanVM.Parameters.Whir.maxLogStack` (`not_admitted_above`) and a capacity below the stack log 19 of the smallest class
-    of such
-a program (`not_admitted_below_floor`). `fits` rejects
-a proof that the stock verifier admits with a stack log above the capacity and accepts a small one (`fits_guard`).
+At the deployed capacity `LeanVM.Parameters.Whir.maxLogStack`, `Statement.Admitted` holds for each program of `2^19`
+instructions, whose bytecode has `2^23` words (`admitted_deployed`). It rejects a capacity above
+`LeanVM.Parameters.Whir.maxLogStack` (`not_admitted_above`) and a capacity below the stack log 20 of the smallest class
+of such a program (`not_admitted_below_floor`). `fits` rejects a proof that the stock verifier admits with a
+stack log above the capacity and accepts a small one (`fits_guard`).
 
 The kernel does not evaluate a stack log through `stackOffsets`, which sorts with `List.mergeSort`, so the stack logs
 come from the closed form of `placementsOf_stack`.
@@ -43,13 +42,13 @@ private theorem buildLayout_closed (code : List K) : buildLayout code = fun m ro
   | none => rfl
   | some L => exact congrArg some (by dsimp only; rw [← stackLog_closed built])
 
-/-- The smallest class of a program of `2^18` instructions has the stack log 19. -/
-private theorem floor_layout {p : LeanIsaProgram} (size : p.logSize = 18) :
-    ∃ L, buildLayout (bytecodeWords p) minLogMem (tableLogFloors.map (2 ^ ·)) = some L ∧ L.stackLog = 19 := by
-  have length : (bytecodeWords p).length = 2 ^ 22 := by
+/-- The smallest class of a program of `2^19` instructions has the stack log 20. -/
+private theorem floor_layout {p : LeanIsaProgram} (size : p.logSize = 19) :
+    ∃ L, buildLayout (bytecodeWords p) minLogMem (tableLogFloors.map (2 ^ ·)) = some L ∧ L.stackLog = 20 := by
+  have length : (bytecodeWords p).length = 2 ^ 23 := by
     simp only [bytecodeWords, List.length_flatMap, List.length_map, List.length_finRange, size]
     decide
-  have log : LeanVM.Protocol.Verifier.log2Strict (2 ^ 22) = some 22 := by decide +kernel
+  have log : LeanVM.Protocol.Verifier.log2Strict (2 ^ 23) = some 23 := by decide +kernel
   have exists_layout : ∃ L, buildLayout (bytecodeWords p) minLogMem (tableLogFloors.map (2 ^ ·)) = some L := by
     unfold buildLayout
     rw [length, log]
@@ -61,27 +60,28 @@ private theorem floor_layout {p : LeanIsaProgram} (size : p.logSize = 18) :
   rw [stackLog_closed built, memory, bytecode, heights, ← logLength]
   decide +kernel
 
-/-- At the deployed capacity `LeanVM.Parameters.Whir.maxLogStack`, each program of `2^18` instructions, a bytecode of `2^22`
-words, is admitted. -/
-theorem admitted_deployed (p : LeanIsaProgram) (size : p.logSize = 18) : Admitted p LeanVM.Parameters.Whir.maxLogStack
-    := by
+private theorem admitted_iff {p : LeanIsaProgram} (size : p.logSize = 19) (cap : Nat) :
+    Admitted p cap ↔ cap ≤ LeanVM.Parameters.Whir.maxLogStack ∧ 20 ≤ cap := by
   obtain ⟨L, built, stack⟩ := floor_layout size
-  refine ⟨Nat.le_refl _, ?_⟩
-  rw [built]
-  simp [stack, LeanVM.Parameters.Whir.maxLogStack]
+  simp [Admitted, built, stack]
+
+/-- The smallest class of a program of `2^19` instructions is admitted at capacity 20. -/
+theorem admitted_floor (p : LeanIsaProgram) (size : p.logSize = 19) : Admitted p 20 :=
+  (admitted_iff size 20).mpr (by decide)
+
+/-- At the deployed capacity each program of `2^19` instructions, a bytecode of `2^23` words, is admitted. -/
+theorem admitted_deployed (p : LeanIsaProgram) (size : p.logSize = 19) :
+    Admitted p LeanVM.Parameters.Whir.maxLogStack :=
+  (admitted_iff size _).mpr (by decide)
 
 /-- No program is admitted at a capacity above `LeanVM.Parameters.Whir.maxLogStack`. -/
 theorem not_admitted_above (p : LeanIsaProgram) :
     ¬ Admitted p (LeanVM.Parameters.Whir.maxLogStack + 1) :=
   fun admitted => absurd admitted.1 (by decide)
 
-/-- A program of `2^18` instructions is not admitted at a capacity below the stack log 19 of its smallest class. -/
-theorem not_admitted_below_floor (p : LeanIsaProgram) (size : p.logSize = 18) : ¬ Admitted p 18 := by
-  obtain ⟨L, built, stack⟩ := floor_layout size
-  intro admitted
-  have floor := admitted.2
-  rw [built] at floor
-  simp [stack] at floor
+/-- A program of `2^19` instructions is not admitted at a capacity below the stack log 20 of its smallest class. -/
+theorem not_admitted_below_floor (p : LeanIsaProgram) (size : p.logSize = 19) : ¬ Admitted p 19 :=
+  fun admitted => absurd ((admitted_iff size 19).mp admitted).2 (by decide)
 
 /-- The proof bytes that announce `sizes`. Each size is a scalar, its low word in eight little-endian bytes and then
 two zero words. -/

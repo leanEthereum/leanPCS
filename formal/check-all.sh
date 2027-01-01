@@ -95,7 +95,7 @@ vectors() {
     done
   )
   step "the verifier circuit at a small class and at the capacity, the replay and the rejected cases at 8 signatures"
-  python3 Proofs/verifier_circuit/tools/differential.py --capacity "$tmp/xmss8" 30 \
+  python3 Proofs/verifier_circuit/tools/differential.py --capacity "$tmp/xmss8" 32 \
     --replay --guest "$tmp/xmss8" ../target/bench/guests/xmss8.guest
   (
     cd tools

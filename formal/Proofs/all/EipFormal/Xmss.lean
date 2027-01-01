@@ -8,9 +8,8 @@ public import VerifierCircuit.Proof.ComposeUGuards
 /-!
 # The end theorems at the deployment of the benchmark program
 
-One deployment of M at the capacity `LeanVM.Parameters.Whir.maxLogStack` (`pipeline::CAPACITY`) replays each stock
-    proof of the
-program that the stock verifier accepts, at each size and rate.
+One deployment of π1 at the capacity `LeanVM.Parameters.Whir.maxLogStack` (`pipeline::CAPACITY`) replays each stock
+proof of the program that the stock verifier accepts, at each size and rate.
 -/
 
 @[expose] public section
@@ -28,10 +27,10 @@ def xmss : Class where
 
 -- π1's error bounds have powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
-/-- The deployment admits each program of `2^18` instructions, the size of the benchmark program, and no program at a
+/-- The deployment admits each program of `2^19` instructions, the size of the benchmark program, and no program at a
 capacity above its own. π1's soundness and completeness errors are below one at `2^128` calls. -/
 theorem Xmss.guard :
-    (∀ p : LeanVM.Semantics.LeanIsaProgram, p.logSize = 18 → VerifierCircuit.Statement.Admitted p xmss.capacity) ∧
+    (∀ p : LeanVM.Semantics.LeanIsaProgram, p.logSize = 19 → VerifierCircuit.Statement.Admitted p xmss.capacity) ∧
       (∀ p, ¬ VerifierCircuit.Statement.Admitted p (xmss.capacity + 1)) ∧
       Security.Pi1.ksBound (2 ^ 128) < 1 ∧ Security.Pi1.completenessBound (2 ^ 128) < 1 := by
   refine ⟨VerifierCircuit.Proof.ComposeU.admitted_deployed, VerifierCircuit.Proof.ComposeU.not_admitted_above, ?_, ?_⟩

@@ -22,11 +22,16 @@ namespace Test.Capacity
 open Spec.Inner
 
 /-- The largest stack log of a stock proof that the deployment proves (`pipeline::CAPACITY`). -/
-def capacity : Nat := 30
+def capacity : Nat := LeanVM.Parameters.Whir.maxLogStack
 
 /-- π1's data of the deployment: its layout, the bytes of the range of the capacity, the circuit's digest and π1's IV.
 -/
 def data : Data.Class := ⟨Data.Xmss.layout, Data.Xmss.shape, Data.Xmss.circuitDigest, Data.Xmss.iv⟩
+
+/-- The deployed bytecode has `2^23` words. The two 32-byte class bounds are followed by the capacity as four
+big-endian bytes. -/
+example : data.layout.bytecode.vars = 23 ∧ capacity = 32 ∧ data.shape.drop 64 = [0, 0, 0, capacity.toUInt8] := by
+  decide +kernel
 
 /-- π2's release on π1 of the deployment. -/
 def release : Release.Class := ⟨Release.Xmss.programIv, Release.Xmss.sigma, Release.Xmss.contract⟩
@@ -34,11 +39,15 @@ def release : Release.Class := ⟨Release.Xmss.programIv, Release.Xmss.sigma, Re
 /-- π2's verifier view on π1 of the deployment in each fold. -/
 def view : Spec.Pi2.Fold → Spec.Pi2.VerifierSpec := View.Xmss.view
 
+/-- The number of Keccak-f calls of the circuit of the capacity. `pi1-setup-diff` checks it on the circuit that it
+builds. -/
+def calls : Nat := 10292
+
 open Spec.Pi1 in
-/-- The deployed layout has the two tables of `B` and the nested packs of the overflow table. The circuit of the
-capacity has 10,292 Keccak-f calls, within the 10,368 calls of the tables. The overflow table has a page of at least 8
-packs (`3 ≤ log`). -/
-theorem layout_packs : data.layout.packs = ⟨10, true, true⟩ ∧ Keccak.Packs.forCalls 10292 = ⟨10, true, true⟩ ∧
+/-- The deployed layout has the two tables of `B` and the nested packs of the overflow table. The `calls` Keccak-f
+calls of the circuit of the capacity are within the 10,368 calls of the tables. In the overflow case `3 ≤ log` holds,
+which `Pi1.Proof.tablePacks_le_count` needs for `log - 3`. -/
+theorem layout_packs : data.layout.packs = ⟨10, true, true⟩ ∧ Keccak.Packs.forCalls calls = ⟨10, true, true⟩ ∧
     data.layout.packs.tableCalls = 10368 ∧ (data.layout.packs.overflow → 3 ≤ data.layout.packs.log) :=
   ⟨rfl, rfl, by decide, by decide⟩
 

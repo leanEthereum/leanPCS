@@ -118,7 +118,9 @@ def viewModule (name : String) (d8t s32 : VerifierSpec) : String :=
   let ns := s!"Spec.Inner.View.{name.capitalize}"
   s!"-- Written by `formal/tools/Pi2ReleaseCheck.lean` (`lake exe pi2-release-check print {name}`).\nmodule\n\n" ++
   s!"public import Spec.Pi2.VerifierSpec\n\n@[expose] public section\n\nnamespace {ns}\n\n" ++
-  "open Spec.Field Spec.Pi2\n\n" ++ viewDef "d8t" "D8t" d8t ++ "\n" ++ viewDef "s32" "S32" s32 ++
+  "open LeanVM.Parameters Spec.Pi2\nopen LeanVM.Protocol.KeccakHash (digestHalves)\n" ++
+  "open LeanVM.Protocol.Verifier (eOfNat gen)\n\n" ++
+  viewDef "d8t" "D8t" d8t ++ "\n" ++ viewDef "s32" "S32" s32 ++
   "\n/-- The verifier view of π2's circuit on π1 in a fold (`VerifierSpec.of`). -/\ndef view : Fold → VerifierSpec\n" ++
   s!"  | .values => d8t\n  | .block => s32\n\nend {ns}\n\nend\n"
 

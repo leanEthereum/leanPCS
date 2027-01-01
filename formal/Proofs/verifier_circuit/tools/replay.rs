@@ -1,7 +1,6 @@
 #[path = "../../../../crates/leanvm/verifier_circuit/tests/support/cases.rs"]
 mod cases;
-#[allow(dead_code)]
-#[path = "../../../../crates/upstream/prover/lean_vm_core/tests/verifiers/fixture.rs"]
+#[path = "../../../../crates/leanvm/verifier_circuit/tests/support/program.rs"]
 mod fixture;
 #[allow(dead_code)]
 #[path = "../../../../crates/leanvm/rec_2/src/guest.rs"]
@@ -33,15 +32,15 @@ fn shape_words(shape: &Shape) -> Vec<u8> {
 }
 
 /// The fixture, or the prepared guest proved at the class that `class` holds as `lean_pi1_data class` writes it.
-fn proved(args: &[String]) -> (isa::Program, [u8; 32], Vec<u8>) {
+fn proved(args: &[String]) -> (&'static isa::Program, [u8; 32], Vec<u8>) {
     let [class, file] = args else {
-        let (program, input) = fixture::chain(32);
-        let (proof, _) = prove(&program, &[], input, 2).expect("honest proof");
+        let (program, input) = (fixture::program(), fixture::input());
+        let (proof, _) = prove(program, &[], input, 2).expect("honest proof");
         return (program, public_input_bytes(&input), proof);
     };
     let (compiled, witness, input, _) =
         guest::read(&fs::read_to_string(file).expect("a prepared guest")).expect("a guest text");
-    let program = isa::Program::from(compiled);
+    let program: &'static _ = Box::leak(Box::new(isa::Program::from(compiled)));
     assert_eq!(
         program.stacked_bytecode(),
         read_words(&Path::new(class).join("code")),
@@ -61,7 +60,7 @@ fn proved(args: &[String]) -> (isa::Program, [u8; 32], Vec<u8>) {
         })
         .collect();
     let input = input.map(|e| field(&e));
-    let (proof, _) = prove(&program, &witness, input, log_inv_rate as usize).expect("the guest's execution");
+    let (proof, _) = prove(program, &witness, input, log_inv_rate as usize).expect("the guest's execution");
     (program, public_input_bytes(&input), proof)
 }
 
