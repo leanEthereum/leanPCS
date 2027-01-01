@@ -70,6 +70,16 @@ pub fn write(packs: Packs, inputs: &[[u64; LANES]], columns: &mut [F64], raw: &m
                 }
             });
         }
+        let mut words = vec![0u32; 5 * PACK_ROWS];
+        for e in 0..table.nested_packs() {
+            pack(
+                from_fn(|i| state(PACK * (table.nested.expect("nested packs") + e) + i)),
+                &mut words,
+            );
+            for (x, q) in (0..5).flat_map(|x| (0..USED_ROWS).map(move |q| (x, q))) {
+                columns[(x << table.row_vars()) + table.nested_word(e, q)] = F64(words[x * PACK_ROWS + q] as u64);
+            }
+        }
     }
 }
 

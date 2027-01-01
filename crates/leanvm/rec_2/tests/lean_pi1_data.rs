@@ -215,7 +215,10 @@ fn records(r: &Records) -> Term {
 
 fn layout(l: &Layout) -> Term {
     Term::Struct(vec![
-        ("packs", Term::Atom(format!("⟨{}, {}⟩", l.packs.log, l.packs.overflow))),
+        (
+            "packs",
+            Term::Atom(format!("⟨{}, {}, {}⟩", l.packs.log, l.packs.overflow, l.packs.nested)),
+        ),
         ("gateVars", nat(l.gate_vars)),
         ("operands", Term::List(l.operands.iter().map(|o| columns(o)).collect())),
         ("pack", columns(&l.pack)),

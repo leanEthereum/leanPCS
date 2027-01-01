@@ -172,7 +172,11 @@ fn sumcheck(
     clock.lap("shared rounds");
 
     // The joint sumcheck folds the rows, checks the cover of each table after its rows and folds the slots.
-    let first = sums.iter().map(|s| s.message(u, &factors)).fold([ZERO; 3], add);
+    let first = sums
+        .iter()
+        .map(|s| s.message(u, &factors))
+        .chain(cubics.iter().map(Cubic::nested_message))
+        .fold([ZERO; 3], add);
     let mut r = Vec::with_capacity(rows + slots);
     for _ in 0..rows {
         let [c0, c2, c3] = if r.is_empty() {

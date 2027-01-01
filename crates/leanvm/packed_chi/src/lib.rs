@@ -53,17 +53,27 @@ pub struct Packs {
     pub log: usize,
     /// A main table holds half the packs in four pages, and an overflow table one more page.
     pub overflow: bool,
+    /// The overflow table holds [`Table::nested_packs`] more packs in its last group.
+    pub nested: bool,
 }
 
 impl Packs {
-    /// The smallest power of two that holds all calls in packs of 16, with at least 16 packs for the prover's vector
-    /// width. Calls that fit in five eighths of the `2^log` packs take two tables where [`Packs::tables`] permits it.
+    /// The main table is the largest power of two of packs at or below the calls in packs of 16, with at least 16 packs
+    /// for the prover's vector width. The rest goes to a second table of a quarter of its packs, then to that table's
+    /// nested packs, else the main table is twice as large. The second table is one page of the main table because the
+    /// terminal is written for that shape.
     pub fn for_calls(calls: usize) -> Self {
         let packs = calls.div_ceil(PACK);
-        let log = packs.next_power_of_two().trailing_zeros().max(4) as usize;
-        Self {
-            log,
-            overflow: log >= 7 && packs <= 5 << (log - 3),
+        let main_log = packs.max(16).ilog2() as usize;
+        let main = 1 << main_log;
+        let rest = packs.saturating_sub(main);
+        let layout = |log, overflow, nested| Self { log, overflow, nested };
+        if rest == 0 {
+            layout(main_log, false, false)
+        } else if main_log >= 6 && rest <= main / 4 + main / 64 {
+            layout(main_log + 1, true, rest > main / 4)
+        } else {
+            layout(main_log + 1, false, false)
         }
     }
 
@@ -89,7 +99,8 @@ impl Packs {
         self.tables()[0].row_vars()
     }
 
-    /// The main table, then the overflow table. Their columns follow one another from word 0.
+    /// The main table, then the overflow table. Their columns follow one another from word 0. The nested packs of the
+    /// overflow table follow its packs.
     pub fn tables(self) -> Vec<Table> {
         if !self.overflow {
             return vec![Table {
@@ -97,6 +108,7 @@ impl Packs {
                 log: self.log,
                 page_log: self.log,
                 start: 0,
+                nested: None,
             }];
         }
         assert!(self.log >= 7, "an overflow page of at least 16 packs");
@@ -105,19 +117,25 @@ impl Packs {
             log: self.log - 1,
             page_log: self.log - 3,
             start: 0,
+            nested: None,
         };
         let overflow = Table {
             first: main.count(),
             log: main.page_log,
             page_log: main.page_log,
             start: 5 << main.row_vars(),
+            nested: self.nested.then_some(main.count() + (1 << main.page_log)),
         };
         vec![main, overflow]
     }
 
     /// The calls that the tables hold.
     pub fn table_calls(self) -> usize {
-        PACK * self.tables().iter().map(|t| t.count()).sum::<usize>()
+        PACK * self
+            .tables()
+            .iter()
+            .map(|t| t.count() + t.nested_packs())
+            .sum::<usize>()
     }
 
     /// Words of the columns of all tables. The raw lanes follow them.
@@ -135,6 +153,8 @@ pub struct Table {
     pub log: usize,
     pub page_log: usize,
     pub start: usize,
+    /// The last group, the planes from 120, holds [`Table::nested_packs`] packs from this pack.
+    pub nested: Option<usize>,
 }
 
 impl Table {
@@ -160,6 +180,20 @@ impl Table {
     /// The word of `B(x)` that holds bit `z` of lane row `y` in round `j` of the table's pack `p`.
     pub fn row(self, p: usize, j: usize, y: usize, z: usize) -> usize {
         self.word(p, z + 64 * plane(j, y))
+    }
+
+    /// One nested pack for each 16 packs of a table of one page.
+    pub fn nested_packs(self) -> usize {
+        self.nested.map_or(0, |_| {
+            assert_eq!(self.log, self.page_log, "nested packs in a table of one page");
+            self.count() / 16
+        })
+    }
+
+    /// The word in a column of nested pack `e` on pack row `q = z + 64 plane(j, y)`. Its group `g = y + 5 ⌊j / 8⌋` goes
+    /// to the last group of the table's pack `e + g 2^log / 16`, and `z` and `j mod 8` stay.
+    pub fn nested_word(self, e: usize, q: usize) -> usize {
+        self.word(e + q / 512 * self.nested_packs(), USED_ROWS + q % 512)
     }
 }
 
@@ -234,11 +268,20 @@ pub fn round_constants<S: Scalar>(packs: Packs, u: S, v: S) -> S {
         };
         sum += round[j + 1] * S::sum((0..64).filter(|&z| RC[j] >> z & 1 == 1).map(weight));
     }
-    let packs_sum = S::sum(packs.tables().into_iter().map(|t| {
-        let sum = (0..t.log)
+    let run = |first: usize, log: usize| {
+        let sum = (0..log)
             .fold((S::one(), u), |(sum, u), _| (sum * (S::one() + u), u.square()))
             .0;
-        u.pow(t.first as u64) * sum
+        u.pow(first as u64) * sum
+    };
+    let packs_sum = S::sum(packs.tables().into_iter().map(|t| {
+        let nested = t.nested_packs();
+        let packs = run(t.first, t.log);
+        if nested == 0 {
+            packs
+        } else {
+            packs + run(t.nested.expect("nested packs"), nested.ilog2() as usize)
+        }
     }));
     sum * packs_sum * S::constant(E::from(K(embed(u16::MAX))))
 }
@@ -319,9 +362,31 @@ impl<S: Scalar> Steps<S> {
 }
 
 /// The weights of `table` at its row point `r` use the fold factors `f`. At each conjugate the weights factor into
-/// the pack moment of `u` and moments of the lanes, bits and rounds of `v`.
+/// the pack moment of `u` and moments of the lanes, bits and rounds of `v`. The weights of the nested packs are those of
+/// a table of one page at the point of their pack, bit, low round and group coordinates, times `eq(group, 15)`.
 pub fn terminal<S: Scalar>(table: Table, u: S, v: S, factors: &[S], r: &[S]) -> Terminal<S> {
     assert_eq!(r.len(), table.row_vars(), "a point on the rows of the table");
+    if let Some(first) = table.nested {
+        let nested = Table {
+            first,
+            log: table.log - 4,
+            page_log: table.log - 4,
+            start: table.start,
+            nested: None,
+        };
+        let (pack, rows) = r.split_at(table.log);
+        let (nested_pack, group) = pack.split_at(nested.log);
+        let point = [nested_pack, &rows[..9], group].concat();
+        let (own, nested) = (
+            terminal(Table { nested: None, ..table }, u, v, factors, r),
+            terminal(nested, u, v, factors, &point),
+        );
+        let at = rows[10..13].iter().fold(rows[9], |at, &r| at * r);
+        return Terminal {
+            linear: from_fn(|x| own.linear[x] + at * nested.linear[x]),
+            product: from_fn(|x| own.product[x] + at * nested.product[x]),
+        };
+    }
     let (low_pack, rest) = r.split_at(table.page_log);
     let (bit, rest) = rest.split_at(6);
     let (low_round, rest) = rest.split_at(3);

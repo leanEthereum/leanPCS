@@ -47,12 +47,17 @@ pub struct Cubic<'a> {
     rows: Vec<Row>,
     /// The next round's message, made with the fold.
     next: Option<[E; 3]>,
+    /// The rows of the last group, the table's last four row variables at 1, and their next message. After the other
+    /// rounds they are one row, which takes the place of that group's row of `rows`.
+    nested: Vec<Row>,
+    nested_next: [E; 3],
 }
 
 impl<'a> Cubic<'a> {
     /// The rounds of `table`, its pack `p` weighed by `u^(first + p)`.
     pub fn new(table: Table, words: &'a [F64], weights: &'a Weights, u: E, factors: &[E]) -> Self {
         let offset = u.pow(table.first as u64);
+        let nested = nested_rows(table, words, weights, u, factors);
         Self {
             table,
             words,
@@ -70,7 +75,14 @@ impl<'a> Cubic<'a> {
             live: 0,
             rows: Vec::new(),
             next: None,
+            nested_next: pairs(&nested),
+            nested,
         }
+    }
+
+    /// The nested group's part of the first round's message, which [`crate::prover::fold::BitSums`] leaves out.
+    pub fn nested_message(&self) -> [E; 3] {
+        self.nested_next
     }
 
     fn streamed(&self) -> usize {
@@ -79,6 +91,10 @@ impl<'a> Cubic<'a> {
 
     /// The round's `c_0, c_2, c_3`.
     pub fn message(&mut self) -> [E; 3] {
+        add(self.table_message(), self.nested_next)
+    }
+
+    fn table_message(&mut self) -> [E; 3] {
         if let Some(message) = self.next.take() {
             return message;
         }
@@ -99,6 +115,23 @@ impl<'a> Cubic<'a> {
     /// Binding the variable to `r` folds the tiles or table and computes the next message from the resulting rows.
     pub fn bind(&mut self, r: E) {
         self.point.push(r);
+        if self.nested.len() > 1 {
+            self.nested_next = fold_rows(&mut self.nested, r);
+            self.nested.truncate(self.nested.len() / 2);
+        }
+        self.bind_table(r);
+        if self.nested.len() == 1 && self.point.len() == self.table.row_vars() - 4 {
+            let last = self.rows.last_mut().expect("the rows of the groups");
+            assert!(
+                last.b.iter().chain(&last.h).chain(&last.l).all(|&w| w == ZERO),
+                "an empty last group"
+            );
+            *last = self.nested.pop().expect("one nested row");
+            self.next = Some(pairs(&self.rows));
+        }
+    }
+
+    fn bind_table(&mut self, r: E) {
         if !self.rows.is_empty() {
             self.next = Some(fold_rows(&mut self.rows, r));
             self.rows.truncate(self.rows.len() / 2);
@@ -233,6 +266,42 @@ impl<'a> Cubic<'a> {
             at - (page << page_left),
         )
     }
+}
+
+/// The rows of the last group of a table of one page, `2^(log + 9)` words of each column. Row `p + 2^log q` holds the
+/// table's pack `p` on pack row `7680 + q`, which is row `q + 512 g` of nested pack `e` for `p = e + g 2^log / 16`.
+fn nested_rows(table: Table, words: &[F64], weights: &Weights, u: E, factors: &[E]) -> Vec<Row> {
+    let nested = table.nested_packs();
+    if nested == 0 {
+        return Vec::new();
+    }
+    let offset = u.pow(table.nested.expect("nested packs") as u64);
+    let up: Vec<E> = powers(u, nested).into_iter().map(|x| offset * x).collect();
+    let coefficients: Vec<E> = factors.iter().zip(dual().decode).map(|(&f, m)| f * m).collect();
+    let map = |a: E| {
+        coefficients
+            .iter()
+            .fold((ZERO, a), |(sum, a), &c| (sum + c * a, a.square()))
+            .0
+    };
+    parallel::map_collect(1 << (table.log + 9), |i| {
+        let (p, q) = (i % table.count(), i >> table.log);
+        let (e, g) = (p % nested, p / nested);
+        let b = from_fn(|x| E::new(words[table.column(x) + table.word(p, USED_ROWS + q)].0, 0, 0));
+        if g >= 15 {
+            return Row {
+                b,
+                h: [ZERO; 5],
+                l: [ZERO; 5],
+            };
+        }
+        let q = q + 512 * g;
+        Row {
+            b,
+            h: from_fn(|x| map(up[e] * weights.product[q][x])),
+            l: from_fn(|x| up[e] * weights.linear[q][x]),
+        }
+    })
 }
 
 /// The cubic sums and, for each column, the sums of `L`'s fold times `B` (`c_0` and `c_2`), unreduced.

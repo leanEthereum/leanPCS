@@ -12,20 +12,32 @@ use packed_chi::prover::fold::{BitSums, raw_terms};
 use packed_chi::prover::weights::Weights;
 use packed_chi::prover::witness;
 use packed_chi::{
-    LANES, PACK, Packs, ROUNDS, Table, USED_ROWS, decode, dual, embed, psi, raw_terminal, round_constants, terminal,
+    LANES, PACK, Packs, ROUNDS, Table, USED_ROWS, decode, dual, embed, plane, psi, raw_terminal, round_constants,
+    terminal,
 };
 use primitives::field::F64;
 use primitives::hash::RC;
 use rand::{RngCore, SeedableRng, rngs::StdRng};
 use std::array::from_fn;
 
-/// One table, and a main table of four pages with an overflow table of one page.
-const LAYOUTS: [Packs; 2] = [
+/// One table, a main table of four pages with an overflow table of one page, and the same with nested packs in the
+/// overflow table.
+const LAYOUTS: [Packs; 3] = [
     Packs {
         log: 4,
         overflow: false,
+        nested: false,
     },
-    Packs { log: 7, overflow: true },
+    Packs {
+        log: 7,
+        overflow: true,
+        nested: false,
+    },
+    Packs {
+        log: 7,
+        overflow: true,
+        nested: true,
+    },
 ];
 
 fn scalar(rng: &mut StdRng) -> E {
@@ -95,9 +107,25 @@ fn keccak_f_test_vector_passes_through_the_witness() {
     assert_eq!(chi, ZERO_STATE, "the packed last round");
 }
 
+/// The pack of the table's pack `p`, the nested packs after the others.
+fn global(table: Table, p: usize) -> usize {
+    match p.checked_sub(table.count()) {
+        Some(e) => table.nested.expect("nested packs") + e,
+        None => table.first + p,
+    }
+}
+
+/// The word in a column of the table's pack `p` on pack row `q`, the nested packs after the others.
+fn address(table: Table, p: usize, q: usize) -> usize {
+    match p.checked_sub(table.count()) {
+        Some(e) => table.nested_word(e, q),
+        None => table.word(p, q),
+    }
+}
+
 /// The word of `B(x)` of the table's pack `p` on pack row `q`.
 fn word(words: &[F64], table: Table, x: usize, p: usize, q: usize) -> u64 {
-    words[table.column(x % 5) + table.word(p, q)].0
+    words[table.column(x % 5) + address(table, p, q)].0
 }
 
 /// The round-constant contribution and the weighted sum cancel on the valid witness.
@@ -106,11 +134,11 @@ fn weighted_sum(packs: Packs, words: &[F64], weights: &Weights, u: E, v: E) -> E
     let mut sum = round_constants(packs, u, v);
     for table in packs.tables() {
         for q in 0..USED_ROWS {
-            for p in 0..table.count() {
+            for p in 0..table.count() + table.nested_packs() {
                 let b = |x: usize| word(words, table, x, p, q);
                 for x in 0..5 {
                     let product = decode((K(b(x + 1)) * K(b(x + 2))).0);
-                    sum += up[table.first + p] * (weights.linear[q][x] * K(b(x)) + weights.product[q][x] * K(product));
+                    sum += up[global(table, p)] * (weights.linear[q][x] * K(b(x)) + weights.product[q][x] * K(product));
                 }
             }
         }
@@ -160,8 +188,8 @@ fn the_weighted_sum_and_its_frobenius_form_vanish_on_honest_words_only() {
                 .for_each(|(t, term)| *t += term);
             for q in 0..USED_ROWS {
                 for x in 0..5 {
-                    for p in 0..table.count() {
-                        t[0] += up[table.first + p] * weights.linear[q][x] * K(word(&words, table, x, p, q));
+                    for p in 0..table.count() + table.nested_packs() {
+                        t[0] += up[global(table, p)] * weights.linear[q][x] * K(word(&words, table, x, p, q));
                     }
                 }
             }
@@ -171,10 +199,13 @@ fn the_weighted_sum_and_its_frobenius_form_vanish_on_honest_words_only() {
         let raw_output = packs.b_words() + LANES * packs.calls() + 7;
         let raw_past_the_tables =
             (packs.table_calls() < packs.calls()).then_some(packs.b_words() + packs.table_calls() + 3);
-        let packed = packs
-            .tables()
-            .into_iter()
-            .map(|t| t.column(3) + t.row(t.count() - 5, 11, 2, 40));
+        let packed = packs.tables().into_iter().flat_map(|t| {
+            let nested = (t.nested_packs() > 0).then(|| t.nested_word(t.nested_packs() - 1, 40 + 64 * plane(11, 2)));
+            [t.row(t.count() - 5, 11, 2, 40)]
+                .into_iter()
+                .chain(nested)
+                .map(move |w| t.column(3) + w)
+        });
         for at in [raw_output].into_iter().chain(raw_past_the_tables).chain(packed) {
             let mut changed = words.clone();
             changed[at].0 ^= 1 << 3;
@@ -205,8 +236,8 @@ fn the_terminal_is_the_dense_weights_at_the_point() {
             let eq = eq_kernel(&r[..table.row_vars()]);
             let (mut linear, mut product) = ([ZERO; 5], [ZERO; 5]);
             for q in 0..USED_ROWS {
-                for p in 0..table.count() {
-                    let (e, power) = (eq[table.word(p, q)], up[table.first + p]);
+                for p in 0..table.count() + table.nested_packs() {
+                    let (e, power) = (eq[address(table, p, q)], up[global(table, p)]);
                     for x in 0..5 {
                         linear[x] += e * power * weights.linear[q][x];
                         let mut h = power * weights.product[q][x];
@@ -224,5 +255,70 @@ fn the_terminal_is_the_dense_weights_at_the_point() {
         let raw = raw_weights(packs, &weights, u, &factors);
         let raw = raw.iter().zip(&eq_kernel(&r)).fold(ZERO, |sum, (&w, &e)| sum + w * e);
         assert_eq!(raw_terminal(packs, u, v, &factors, &r), raw);
+    }
+}
+
+/// Both sides of each cutoff of the greedy layout, as `(packs, log, overflow, nested)`.
+#[test]
+fn the_layout_takes_the_largest_main_table_then_a_second_table_then_its_nested_packs() {
+    for (packs, log, overflow, nested) in [
+        (16, 4, false, false),
+        (17, 5, false, false),
+        (32, 5, false, false),
+        (33, 6, false, false),
+        (63, 6, false, false),
+        (64, 6, false, false),
+        (65, 7, true, false),
+        (80, 7, true, false),
+        (81, 7, true, true),
+        (82, 7, false, false),
+        (128, 7, false, false),
+        (160, 8, true, false),
+        (161, 8, true, true),
+        (162, 8, true, true),
+        (163, 8, false, false),
+        (512, 9, false, false),
+        (513, 10, true, false),
+        (640, 10, true, false),
+        (641, 10, true, true),
+        (648, 10, true, true),
+        (649, 10, false, false),
+    ] {
+        let layout = Packs::for_calls(PACK * packs);
+        assert_eq!(layout, Packs { log, overflow, nested }, "{packs} packs");
+        assert!(layout.table_calls() >= PACK * packs && layout.table_calls() <= layout.calls());
+    }
+    // 10,301 calls: a main table of 512 packs and a second of 128 with its 8 nested packs from pack 640.
+    let [main, second] = Packs::for_calls(10_301).tables()[..] else {
+        panic!("two tables")
+    };
+    assert_eq!(
+        (main.count(), main.nested, second.count(), second.nested),
+        (512, None, 128, Some(640))
+    );
+    assert_eq!(second.nested_packs(), 8);
+}
+
+/// The nested words of every nested pack of a table of one page, up to 8, are distinct and lie in the last group, apart
+/// from the words of the packs.
+#[test]
+fn the_nested_words_are_distinct_and_apart_from_the_packs() {
+    for log in 4..=7 {
+        let table = Table {
+            first: 0,
+            log,
+            page_log: log,
+            start: 0,
+            nested: Some(1 << log),
+        };
+        let words: Vec<usize> = (0..table.nested_packs())
+            .flat_map(|e| (0..USED_ROWS).map(move |q| table.nested_word(e, q)))
+            .collect();
+        let distinct: std::collections::HashSet<_> = words.iter().collect();
+        assert_eq!(distinct.len(), words.len(), "log {log}");
+        let used: std::collections::HashSet<_> = (0..table.count())
+            .flat_map(|p| (0..USED_ROWS).map(move |q| table.word(p, q)))
+            .collect();
+        assert!(words.iter().all(|w| *w < 1 << table.row_vars() && !used.contains(w)));
     }
 }

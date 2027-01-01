@@ -453,7 +453,8 @@ fn write_prover_vector(sample: &Sample, variable: &str) {
     }
 }
 
-/// The sample with a chain of Keccak-f calls up to `2^10 + 1` calls, the smallest circuit with an overflow table.
+/// The sample with a chain of Keccak-f calls up to 81 packs, the smallest circuit with nested packs in the overflow
+/// table.
 fn two_tables() -> Sample {
     let sample = sample();
     let mut b = Build {
@@ -463,7 +464,7 @@ fn two_tables() -> Sample {
         rng: StdRng::seed_from_u64(8),
     };
     let mut state = b.circuit.permutations[2].output;
-    while b.circuit.permutations.len() <= 1 << 10 {
+    while b.circuit.permutations.len() <= 80 * PACK {
         state = b.keccak(state);
     }
     Sample {
@@ -499,6 +500,10 @@ fn two_tables_prove_in_each_profile_and_reject_a_wrong_row_of_each_table() {
         (
             "a word of the overflow table",
             overflow.column(4) + overflow.row(0, 3, 4, 5),
+        ),
+        (
+            "a nested word of the overflow table",
+            overflow.column(0) + overflow.nested_word(0, 7000),
         ),
         (
             "an input lane of the last call, in the overflow table",

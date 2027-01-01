@@ -25,6 +25,8 @@ pub struct BitSums {
     sum: [E; PRODUCT_BITS],
     /// `Σ u^(2m) L_x(q) s(x)` and `Σ u^(2m) L_x(q) (s + t)(x)`.
     linear: [E; 2],
+    /// `Σ u^p H_x(q) [bit b of B(x + 1) B(x + 2)]` over the nested packs `p`.
+    nested: [E; PRODUCT_BITS],
 }
 
 impl BitSums {
@@ -57,8 +59,9 @@ impl BitSums {
             odd: [ZERO; PRODUCT_BITS],
             sum: [ZERO; PRODUCT_BITS],
             linear: [ZERO; 2],
+            nested: [ZERO; PRODUCT_BITS],
         };
-        parallel::fold_reduce(
+        let sums = parallel::fold_reduce(
             USED_ROWS,
             zero,
             |total, q| {
@@ -111,12 +114,16 @@ impl BitSums {
                 a.linear = [a.linear[0] + b.linear[0], a.linear[1] + b.linear[1]];
                 a
             },
-        )
+        );
+        Self {
+            nested: nested_sums(table, words, weights, u),
+            ..sums
+        }
     }
 
     /// The products' terms of `t_k`, `m_k Σ φ^k(u^p H_x(q)) B(x + 1) B(x + 2)`, for each `k`.
     pub fn terms(&self, u: E) -> [E; 64] {
-        let sums = conjugate_sums(from_fn(|b| self.even[b] + u * self.odd[b]));
+        let sums = conjugate_sums(from_fn(|b| self.even[b] + u * self.odd[b] + self.nested[b]));
         from_fn(|k| sums[k] * dual().decode[k])
     }
 
@@ -136,6 +143,29 @@ impl BitSums {
             image(from_fn(|b| one_plus_u * self.sum[b])),
         ]
     }
+}
+
+/// The bit sums of the products of the nested packs of `table`, pack `p` weighed by `u^p`.
+fn nested_sums(table: Table, words: &[F64], weights: &Weights, u: E) -> [E; PRODUCT_BITS] {
+    let nested = table.nested_packs();
+    let offset = u.pow(table.nested.unwrap_or(0) as u64);
+    let up: Vec<E> = powers(u, nested).into_iter().map(|x| offset * x).collect();
+    parallel::fold_reduce(
+        USED_ROWS,
+        || [ZERO; PRODUCT_BITS],
+        |total, q| {
+            for (e, &up) in up.iter().enumerate() {
+                let word = |x: usize| words[table.column(x % 5) + table.nested_word(e, q)];
+                for x in 0..5 {
+                    let (product, h) = ((word(x + 1) * word(x + 2)).0, up * weights.product[q][x]);
+                    (0..PRODUCT_BITS)
+                        .filter(|b| product >> b & 1 == 1)
+                        .for_each(|b| total[b] += h);
+                }
+            }
+        },
+        |a, b| from_fn(|i| a[i] + b[i]),
+    )
 }
 
 /// An element of `E` in four words, for one vector add.
