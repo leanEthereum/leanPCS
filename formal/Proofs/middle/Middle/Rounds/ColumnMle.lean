@@ -2,7 +2,6 @@
 module
 
 public import Middle.Rounds.Rbr
-public import Middle.Rounds.FlockData
 public import LeanPcs.Protocol.Field
 
 open LeanPCS

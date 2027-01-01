@@ -2,7 +2,7 @@
 module
 
 public import Middle.Rounds.ColumnMle
-public import Base.Heap.Bus
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 open LeanPCS
 

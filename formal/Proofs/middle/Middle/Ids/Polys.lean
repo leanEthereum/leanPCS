@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Middle.Code.PureVerifier
+public import Middle.Code.Sumcheck
 public import Middle.Rounds.ColumnMle
 public import Base.QuotientSecurity.Cantor
 
@@ -35,28 +35,6 @@ theorem eval_digitP (l : ℕ) (t : E) : (digitP l).eval t = QuotientSecurity.sq^
   | succ l ih =>
     rw [Function.iterate_succ_apply', ← ih]
     simp [digitP, QuotientSecurity.sq]
-
-/-- `successors(first, next).take(count)`'s `l`-th: `next^l first`. -/
-theorem successorsTakeE_getD (first : E) (next : E → E) (count l : ℕ) (hl : l < count) :
-    (Pi1.Sound.Code.successorsTakeE first next count).getD l 0 = next^[l] first := by
-  have key : ∀ m, (List.range m).foldl (fun (acc : Array E × E) _ ↦ (acc.1.push acc.2, next acc.2))
-      ((#[] : Array E), first) = (((List.range m).map fun k ↦ next^[k] first).toArray, next^[m] first) := by
-    intro m
-    induction m with
-    | zero => rfl
-    | succ m ih =>
-      rw [List.range_succ, List.foldl_append, ih, List.foldl_cons, List.foldl_nil, List.map_append,
-        Function.iterate_succ_apply']
-      simp
-  unfold Pi1.Sound.Code.successorsTakeE
-  simp only [show count ≠ 0 by omega, ↓reduceIte, key, List.getD_eq_getElem?_getD]
-  simp [hl]
-
-/-- **The verifier's digits are the digit polynomials' values**: `(digitsE t n)[l] = w_l(t)`, `l < n`. -/
-theorem digitsE_getD (t : E) (n l : ℕ) (hl : l < n) :
-    (Pi1.Sound.Code.digitsE t n).getD l 0 = (digitP l).eval t := by
-  rw [eval_digitP]
-  exact successorsTakeE_getD _ _ _ _ hl
 
 /-- In characteristic two `w_l' = 1`. -/
 theorem derivative_digitP (l : ℕ) : derivative (digitP l) = 1 := by

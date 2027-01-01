@@ -2,8 +2,6 @@
 module
 
 public import Middle.Rounds.Prob
-public import Middle.Flock.Leanvm
-import Middle.Rounds.Facts
 
 open LeanPCS
 

@@ -1,6 +1,6 @@
 module
 
-public import Middle.Code.Prog
+public import Middle.Rounds.Rbr
 public import Middle.Code.PureHelpers
 
 /-!

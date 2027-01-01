@@ -1,6 +1,7 @@
 module
 
 public import Middle.Proof.WitnessFixed
+import Clean.Circuit.WitnessIRSugar
 
 /-!
 # The nodes of M's setup

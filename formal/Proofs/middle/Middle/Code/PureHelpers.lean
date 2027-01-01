@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Univariate.Verifier
+public import LeanPCS.Spec.Transcript
 public import KeccakVmProofs.UniStatement.FlockFacts
 public import KeccakVmProofs.UniStatement.FlockBase
 
@@ -172,11 +172,6 @@ theorem eqKernel_eq (point : List E) :
 /-- The default of `E` is `0`. -/
 theorem default_E : (default : E) = 0 := rfl
 
-theorem phi_eq (v : Nat) : Spec.Pi1.phi v = KeccakVmProofs.UniStatement.Flock.phi v := rfl
-
-theorem windowDenominator_eq (n : Nat) :
-    Spec.Pi1.windowDenominator n = KeccakVmProofs.UniStatement.Flock.windowDenominator n := rfl
-
 /-- The prefix and suffix products after `n` steps of `lagrange_weights`' loop. -/
 def preF (d : Nat → E) (n t : Nat) : E := if t ≤ n then ∏ j ∈ range t, d j else 1
 
@@ -237,34 +232,6 @@ theorem lagrange_loop (d : Nat → E) (count : Nat) (arr : Array E) (hd : ∀ j 
         · simp only [hc, dite_true, sufF, Option.some.injEq]
           split_ifs <;> first | rfl | omega
         · simp [hc]
-
-/-- `lagrangeWeights` is the pure `KeccakVmProofs.UniStatement.Flock.lagrangeWeights`. -/
-theorem lagrangeWeights_eq (count : Nat) (point : E) :
-    (lagrangeWeights count point : ChannelM m (List E)) =
-      pure (KeccakVmProofs.UniStatement.Flock.lagrangeWeights count point) := by
-  unfold lagrangeWeights
-  simp only [const_eq, add_eq, mul_eq, one_eq, pure_bind, Array.mapM_pure, List.forIn_pure_yield_eq_foldl,
-    List.mapM_pure]
-  rw [lagrange_loop (fun j ↦ point + phi j) count _ (fun j hj ↦ ?_) count le_rfl]
-  · refine congrArg pure
-      (List.ext_getElem (by simp [KeccakVmProofs.UniStatement.lagrangeWeights_length]) fun i h₁ h₂ ↦ ?_)
-    have hi : i < count := by simpa using h₁
-    have hg : (KeccakVmProofs.UniStatement.Flock.lagrangeWeights count point)[i] =
-        (KeccakVmProofs.UniStatement.Flock.lagrangeWeights count point).getD i 0 := by
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h₂, Option.getD_some]
-    rw [hg, KeccakVmProofs.UniStatement.tx_lagrangeWeights_getD hi]
-    simp only [List.getElem_map, List.getElem_range, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
-      Array.getElem?_ofFn, show i < count + 1 by omega, show i + 1 < count + 1 by omega, dite_true,
-      Option.getD_some, preF, sufF, show i ≤ count by omega, show count - count ≤ i + 1 by omega, ite_true,
-      windowDenominator_eq, phi_eq]
-    congr 2
-    rw [Finset.prod_Ico_eq_prod_range, ← Finset.prod_range_reflect, show count - (i + 1) = count - 1 - i by omega]
-    refine Finset.prod_congr rfl fun j hj ↦ ?_
-    rw [Finset.mem_range] at hj
-    congr 2
-    omega
-  · rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
-    simp [hj]
 
 end Pi1.Flock
 

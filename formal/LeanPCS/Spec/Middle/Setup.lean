@@ -3,7 +3,7 @@ module
 
 public import LeanPCS.Spec.Middle.Domain
 public import LeanPCS.Spec.Middle.Layout
-public import LeanPCS.Spec.Univariate.Setup
+public import LeanPCS.Spec.Membership.Domain
 public import LeanPCS.Spec.VerifierCircuit.Circuit
 
 /-!
@@ -30,6 +30,25 @@ The Rust stops at these places.
 -/
 
 @[expose] public section
+
+namespace LeanPCS.Spec.Pi1
+
+open Spec.Field
+
+/-- **Values to novel coefficients** (`Column::from_values`: `quotient::ntt::coefficients_from(values, novel, 0)`, the
+additive transform `domain::coefficients` at offset `0`, `Spec.Membership.coefficients`) of a column of `2^m` values at
+`ω_0 … ω_(2^m − 1)`. -/
+def novelCoefficients (m : Nat) (values : Array K) : Array K := Spec.Membership.coefficients m 0 values
+
+/-- **Novel to `B` coefficients** (`subset_sums_from`: `b_k = Σ_(j ⊆ k) a_j`), one variable `l` at a time. -/
+def subsetSums (m : Nat) (d : Array K) : Array K :=
+  (List.range m).foldl (fun a l ↦ Array.ofFn (n := a.size) fun k ↦
+    if k.val.testBit l then a.getD k.val 0 + a.getD (k.val - 2 ^ l) 0 else a.getD k.val 0) d
+
+/-- **A column's `B` coefficients** (`Column::from_values(values).b`) of `2^m` values. -/
+def bCoefficients (m : Nat) (values : Array K) : Array K := subsetSums m (novelCoefficients m values)
+
+end LeanPCS.Spec.Pi1
 
 namespace LeanPCS.Spec.Middle
 
