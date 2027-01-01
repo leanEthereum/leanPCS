@@ -79,7 +79,8 @@ opened once, [`membership.md`](membership.md) §6.)
 - Not used: leanPCS's own zero-knowledge layout (data in the even lanes' top halves, the
   rest uniform). The membership proof hides its witness by its own masked layouts
   ([`membership.md`](membership.md) §6); the recursion needs no zero knowledge.
-- `n ≥ 16`: the membership index needs `2^14` rows at least; the recursion's stacks are `2^23` words at least.
+- `n ≥ 16`: the membership index needs `2^14` rows at least; the recursion raises a smaller stack to `2^16` words (π1's
+  and π2's `stack_vars`).
 - leanPCS's tables: §2. leanPCS's own theorems (extraction, completeness, zero knowledge of its layout) are proved in `formal/Proofs/leanpcs`
   (`LeanPcs.theorems_hold`; the construction: [`leanpcs/zk_for_free.tex`](leanpcs/zk_for_free.tex)); `formal/` proves
   this repository's protocols on them ([`formal/README.md`](../formal/README.md)).

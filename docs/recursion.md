@@ -78,7 +78,8 @@ rate, a free bit at its state bit's own slot (`units::Bools::bit_fused`, 2 posit
 forwarded into the next call, its bytes `16 .. 40` packed into the challenge (`transcript::challenge_of`; a wide one
 reads lanes
 `2 + 3k … 4 + 3k` of the same output). **Claim hashes**: `Sponge::shake256_lanes` of `"leanPCS-claim"`'s word and the
-claim's encoding, one SHAKE256 sponge (padding `0x1F … 0x80`; 698, 674 and 650 bytes at 128 signatures: 16 Keccak-f),
+claim's encoding, one SHAKE256 sponge (padding `0x1F … 0x80`; 698, 674 and 674 bytes for π1's claims on 25, 24 and 24
+variables: 16 Keccak-f),
 its first five lanes into a five-limb port `ClaimHash(j)`. **Glue** (`units.rs`): packings by Horner windows of 7 bits
 and a top window of 3; `E` products and sums on `K`-limbs (`c₀ = a₀b₀ + a₁b₂ + a₂b₁`,
 `c₁ = a₀b₁ + a₁b₀ + a₁b₂ + a₂b₁ + a₂b₂`, `c₂ = a₀b₂ + a₁b₁ + a₂b₀ + a₂b₂`), an operand that cannot end at its unit
@@ -117,12 +118,18 @@ halves). S32's fill: above.
 
 The public inputs are π1's 32-byte public input (the frame's `msg`, a four-limb port) and each of π1's claim hashes
 (five limbs), which π2's transcript carries first (`Read::Hash`) and the contract puts in the statement. U's table
-heights are not public (π1's IV binds them). In a hashed claim, `C1`'s and `C2`'s roots are the stream's
-bits, `F`'s are constants, the coordinates, values and plain round's challenge free bits packed and checked equal to
-the elements. **Fallback**: as many claims are hashed as fit (`FIT_LOG_N`): the compiler starts from
+heights are not public (π1's IV binds their range). In a hashed claim, `C1`'s and `C2`'s roots are the stream's
+bits and `F`'s are constants. A coordinate that is a challenge takes the bits of the chain's output that give it, the
+state's bytes `16 .. 40` or, for challenge `k` of a wide draw, the rate's bytes `16 + 24k .. 40 + 24k`. A value that the
+stream sends takes the stream's bits where the chain hashes them. A constant element takes constant bits. Any other
+element takes free bits, packed and checked equal to the element. The coordinates of π1's claims are ordinary draws of
+its sumcheck rounds, so they take the state's bytes `16 .. 40`. The chain hashes none of the three claims' values, so
+the values take free bits. **Fallback**: as many claims are hashed as fit (`FIT_LOG_N`): the compiler starts from
 `compile::HASHED_CLAIMS = [0, 1, 2]` and, while the circuit does not fit, drops the last and compiles again; the
-fit depends on the recorded graph alone, and the contract, prover and stream read the circuit's own list
-(`Circuit::hashed`). A dropped claim's data (its root, distinct elements) go in π2's stream and the contract encodes and
+fit depends on the recording (its graph and IV) and the row width alone, not on the stream. The adapted circuit's reads
+start with one `Read::Hash` for each claim of
+`Circuit::hashed`, and the contract and the prover use these reads. A dropped claim's data (its root, distinct elements)
+go in π2's stream and the contract encodes and
 hashes it before π2's three (`F`'s dropped at 8 signatures: 1,058 B, 72,712 gas, `dropped_claim_end_to_end`). The real
 shapes hash all three.
 

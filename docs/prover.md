@@ -83,7 +83,7 @@ Measurements: [`mobile/aggregate/README.md`](../mobile/aggregate/README.md).
 ## One process: the recursion and its aggregation (`mobile/e2e`)
 
 A process that proves once pays two setups that the benchmarks leave out. Each is mostly one thread's work: the
-pipeline's per-class setup (π1's setup and recorded verifier, π2's compiler, witness plan and setup commitment)
+pipeline's per-deployment setup (π1's setup and recorded verifier, π2's compiler, witness plan and setup commitment)
 and the aggregation's setup (the parse of the guest that the build embeds). The pipeline reads the stock rate and the execution
 sizes from the prepared guest. At eight signatures the setup took 1.48 s in S32 and 1.37 s in D8t
 (i9-13900K, 8 threads, load 10.4–36.0, medians of three `per circuit` measurements).
@@ -107,8 +107,10 @@ took 2.548 s in D8t and 1.841 s in S32. With U's and π1's proofs after π2's se
 process peak was 1.86 GB and 1.75 GB, against 1.90 GB and 1.71 GB (i9-13900K, 8 threads, three interleaved cold runs
 each, medians, load 3.3–4.6).
 
-One process holds the pipeline's tables while it aggregates. Shipping the per-class artifacts (π1's setup, π2's plan,
-adapted circuit and `σ`'s commitment) would take the setups off the cold path. That is not done.
+Without `--once`, the process keeps the pipeline's tables while it aggregates. The pipeline builds its artifacts at each
+start (π1's setup, its recorded verifier and the cell of each witness word, π2's plan, adapted circuit, verifier
+specification, digest, IV and calls, `σ`'s words and their commitment). The aggregation parses its guest once in each
+process.
 
 ## Checks of the fast paths
 

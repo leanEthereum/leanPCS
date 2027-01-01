@@ -115,7 +115,7 @@ them in one leanVM node. On a phone: `BENCH=aggregate NDK=... sh mobile/android/
 --threads 8 --repeat 1 membership.pcs` (likewise `a.pcs`, `b.pcs`; `--memory low` on 4 GB phones); on the iPhone,
 `testAggregation` ([`mobile/ios`](../../mobile/ios/README.md)) with the files in `mobile/ios/pcs/`.
 
-The pipeline's figures are warm proofs, with its per-class setup and the aggregation's setup apart. A
+The pipeline's figures are warm proofs, with its per-deployment setup and the aggregation's setup apart. A
 process that proves once pays both (each mostly one thread's work); `mobile/e2e` runs the pipeline and the
 aggregation in one process and overlaps them ([`../prover.md`](../prover.md)): `BENCH=e2e NDK=... sh
 mobile/android/build.sh`, then `LEANVM_GUEST=xmss8.guest ./e2e_base --once` (`--memory low` on 4 GB phones). Not yet

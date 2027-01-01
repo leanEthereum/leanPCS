@@ -18,9 +18,9 @@ The circuit of the leanVM verifier is in [`verifier_circuit.md`](verifier_circui
 | symbol | meaning |
 |---|---|
 | `P` | the program, its stacked bytecode of `2^L` words |
-| `S` | the range of the setup, each height class `(log_memory, h_0 … h_5, log_inv_rate)` that the stock verifier admits with a stack of at most `2^30` words ([`verifier_circuit.md`](verifier_circuit.md) §4) |
+| `S` | the range of the setup, each height class `(log_memory, h_0 … h_5, log_inv_rate)` that the stock verifier admits with a stack of at most `2^32` words ([`verifier_circuit.md`](verifier_circuit.md) §4) |
 | `I` | the 32-byte public input, and `P_k`, `k < 4`, its bytes `8k .. 8k + 8` as a big-endian word |
-| `U` | a proof of the stock prover `crates/upstream` |
+| `U` | a proof of execution for leanVM's verifier at `179bd99f`, which the pipeline makes with `dispatch::TieredProver::prove` |
 | `p_bc, v_bc` | the bytecode point in `E^L` and its value, at the end of U's verification |
 
 The relation of one setup `(P, S)` is
@@ -29,7 +29,8 @@ The relation of one setup `(P, S)` is
 R(I) = { U : verify_execution(P, I, U) accepts and the class of U is in S }
 ```
 
-with `verify_execution` the checked entry point of `crates/upstream/verifier` (`lib.rs`). π1 is an argument of knowledge
+with `verify_execution` the checked entry point of leanVM's verifier at `179bd99f` (`leanvm_verifier`, `lib.rs`). π1 is
+an argument of knowledge
 for `R`. The extractor gives the bytes of U.
 
 The circuit has `4 + 3(L + 1)` public cells, in this order.
@@ -40,8 +41,9 @@ The circuit has `4 + 3(L + 1)` public cells, in this order.
 
 π1 has one public port for each `P_k` (a word port) and one for each coordinate of `p_bc` and for `v_bc` (an element
 port whose three cells form one element of `E`). This gives `4 + L + 1` ports. π1's stream sends `p_bc` and `v_bc`. The
-bytecode block of the fixed table `F` (§7) checks them. One setup holds each class of `S`. The leaf aggregation
-benchmark uses `log_inv_rate = 1` at 8, 128 and 400 signatures.
+bytecode block of the fixed table `F` (§7) checks them. One setup holds each class of `S`. The recursion benchmark
+proves leanVM's unified aggregation guest at `179bd99f`, a program of `2^19` instructions (`L = 23`), with
+`log_inv_rate = 1` at 8 signatures.
 
 ## 2. Fields, domains and encodings
 
@@ -156,16 +158,16 @@ with no node is a fixed point, `σ(P) = P`. The padding rows and the unused lane
 
 `S_c = 4 · 2^G + 50 · 2^h + 4 · 2^p + 2^κ + 2 · 2^(m+1)` is the number of positions of the copy
 blocks. The table gives the formulas for each commitment, with the occupied words and padded variable counts of the
-leaf aggregation guest.
+unified aggregation guest.
 
-| Stack | Occupied words | Words at capacity 30 | Variables |
+| Stack | Occupied words | Words at capacity 32 | Variables |
 |---|---|---:|---:|
 | `C1` | `Σ_t 5 · 2^(d_t)` (packed states) + `64 · 2^h` (raw slots) + `50 · 2^h` (lane columns) + `12 · 2^G + 3 · 2^p + 6 · 2^(m+1) + 2^m` | 31,834,112 | 25 |
 | `C2` | `6 S_c` (copy blocks) + `6 · 2^m` (shuffle) + `3 · 2^G` (gate quotient) | 15,636,480 | 24 |
-| `F` | `S_c` (wiring) + `3 · 2^κ` (constants) + `4 · 2^G` (masks) + `2^(m+1)` (shuffle numbers) + `2^L` (bytecode) | 7,737,344 | 23 |
+| `F` | `S_c` (wiring) + `3 · 2^κ` (constants) + `4 · 2^G` (masks) + `2^(m+1)` (shuffle numbers) + `2^L` (bytecode) | 11,931,648 | 24 |
 
-At capacity 30 the circuit of the leaf aggregation guest has 205,663 gates at 8, 128 and 400 signatures and at
-each rate. Its heights are `h = 14`, `G = 18`, `p = 17`, `κ = 10`, `m = 14` and `L = 22`.
+At capacity 32 the circuit of the unified aggregation guest has 10,292 Keccak-f calls. One circuit serves each
+run of the guest up to the capacity. Its heights are `h = 14`, `G = 18`, `p = 17`, `κ = 10`, `m = 14` and `L = 23`.
 [Verifier circuit counts](verifier_circuit.md#7-counts)
 
 The columns of `B` of the tables take the first `R` words of `C1` and `Raw` the next `64 · 2^h`, as in §5.2 (50
@@ -204,14 +206,16 @@ the gate and the masks on `β_G + V_G`, where `w_G` is 1, and the 50 lane relati
 |---|---|
 | `p < P = 2^(h−4)` | a pack of 16 rows, row `16p + i` is instance `i` of pack `p` |
 | `t = (f_t, P_t, Q_t)` | a table of `B`: the `P_t` packs from pack `f_t`, in pages of `Q_t` packs, `d_t = log2(P_t) + 13` row variables |
+| `f'_t` | the first of the `P_t/16` nested packs of a table `t` of one page that has them |
 | `e_0 … e_15`, `ε`, `Dec` | the embedding words `RMFE_EMBED`, `ε(b) = Σ b_i e_i`, `Dec(q) = Σ_i parity(q ∧ RMFE_PROJECT[i]) e_i` |
 | `φ`, `ψ` | `φ(a) = a^2` on `E` and `ψ = φ^191` its inverse |
 | `μ_z` | the trace-dual basis of `(1, g, …, g^63)`, so bit `z` of `q ∈ K` is `Tr(μ_z q)` |
 | `u, v` | the challenges of the transition test |
 
-The constants `RMFE_EMBED`, `RMFE_PROJECT` are those of the stock verifier at leanVM `6a633f64` (`crates/upstream/verifier/src/keccak.rs`).
+The constants `RMFE_EMBED`, `RMFE_PROJECT` are those of the stock verifier at leanVM `179bd99f`
+(`leanvm_verifier::keccak`).
 `Dec(ε(b) ε(b')) = ε(b ∧ b')` for all `b, b'`, and `ε` is injective. `RC`, `RHO` and `PI` are those of
-`crates/upstream/keccak256`. The crate `crates/leanvm/packed_chi` holds the argument, and π1 holds the place of its
+leanVM's `primitives::hash`. The crate `crates/leanvm/packed_chi` holds the argument, and π1 holds the place of its
 columns in `C1` and the rounds that it shares with the bus.
 
 #### Placement
@@ -219,15 +223,28 @@ columns in `C1` and the rounds that it shares with the bus.
 Lane `l = x + 5y`, bit `z < 64`, round `j = j_0 + 8 j_1` with `j_0 < 8`, `j_1 < 3`. The plane is
 `pl = j_0 + 8(y + 5 j_1) < 120`. Pack `p = f_t + p_l` of table `t`, `p_l = p' + Q_t g` with `p' < Q_t`, has
 `B_j[x, y, z]` at word `o_t + x 2^(d_t) + p' + Q_t (z + 64 pl) + 2^(d_t) g Q_t / P_t` of `C1`. The planes `120 … 127`
-have weight zero. The tables follow one another from word 0, `o_t = Σ_(t' < t) 5 · 2^(d_t')`, and `R` is the end of
+hold the nested packs of a table that has them, and have weight zero in the other tables. The tables follow one another
+from word 0, `o_t = Σ_(t' < t) 5 · 2^(d_t')`, and `R` is the end of
 the last. `Raw(l)` starts at `R + l · 2^h`, one word a row. `Raw(l)` is the input lane `l` for `l < 25` and the output
 lane `l − 25` otherwise. The ports `50 … 63` have weight zero.
 
-A circuit with `P < 128`, or whose packs do not fit in `P/2 + P/8`, has one table of `P` packs in one
-page. Another circuit has a main table of `P/2` packs in four pages and an overflow table of one page of
-`P/8` packs from pack `P/2`. The page number is then the top two row variables of the main table, and the overflow
-table has `d − 2` row variables. At 9,305 calls `P = 1,024`, `d = 22`, the overflow table starts at `5 · 2^22` and `R`
-is `25 · 2^20`.
+Let `M = 2^⌊log2 max(16, ⌈N_K/16⌉)⌋`, with `⌈N_K/16⌉` the packs of the calls (`Packs::for_calls`).
+A circuit whose packs fit in `M` has one table of `P = M` packs in one page. A circuit with `M ≥ 64` whose packs do
+not fit in `M` but fit in `M + M/4 + M/64` has `P = 2M`, a main table of `M` packs in four pages and an overflow table
+of one page of `M/4` packs from pack `M`. If its packs do not fit in `M + M/4`, the overflow table also holds `M/64`
+nested packs from pack `f'_t = M + M/4`. Another circuit has one table of `P = 2M` packs in one page. With two tables
+the page number is
+the top two row variables of the main table, and the overflow table has `d − 2` row variables.
+
+A table of one page uses the planes `0 … 119` of each pack. Nested pack `e < P_t/16` of table `t` keeps its bit `z`
+and its round `j_0`, and its plane group `g = y + 5 j_1 < 15` selects the pack of the table. Its `B_j[x, y, z]` is at
+word `o_t + x 2^(d_t) + (e + g P_t/16) + P_t (z + 64 (120 + j_0))` of `C1`, the planes `120 … 127` of the table's pack
+`e + g P_t/16`. The packs `15 P_t/16 … P_t − 1` of the table have no nested words there. A nested pack is constrained
+as any other pack, with the weight `u^(f'_t + e)` in the transition test.
+
+The unified aggregation guest has 10,292 calls, so 644 packs, `M = 512`, `P = 1,024`, `d = 22`, a main table of 512
+packs, an overflow table of 128 packs from pack 512 at word `5 · 2^22`, and 8 nested packs from pack 640. The tables
+hold 10,368 calls, and `R` is `25 · 2^20`.
 
 #### One Keccak-f
 
@@ -255,7 +272,7 @@ are committed. A pack that no table holds has only `res_0 = θ(A_(−1))` and `r
 | `B_j[x, y, z]` | `L_j[x, y, z] = H_j[x, y, z] + H_j[x − 2, y, z] + wt_j(l, z − rot_l, p)`, `l = π⁻¹(x, y)` |
 | `Dec(B_j[x+1] B_j[x+2])` at `(x, y, z)` | `H_j[x, y, z]` |
 | `A_(−1)[l, z]`, `O[l, z]` | `(θᵀ wt_0)[l, z]`, `wt_24[l, z]` |
-| the constant | `C_ι = ε(1^16) Σ_p Σ_(j<24) Σ_(z ∈ RC_j) H_j[0, 0, z, p]`, `p` over the packs of the tables |
+| the constant | `C_ι = ε(1^16) Σ_p Σ_(j<24) Σ_(z ∈ RC_j) H_j[0, 0, z, p]`, `p` over the packs of the tables and their nested packs |
 
 #### The Frobenius form
 
@@ -306,7 +323,20 @@ round factor        Σ_(j_0<8) eq_(j_0) J_k^(j_0) · Σ_(j_1<3) eq_(y + 5 j_1) J
 ```
 
 `μ_63 = 1/(g^2 + 1)`. For `W_port` the coordinates are 4 for `i`, `h − 4` for `p`, 6 for the port `l < 64`, and the
-others up to the first cover (§9, step 6) have the factor `Π (1 + r_i)`. Its lemmas in Lean are the embedding, the six folds and the round induction.
+others up to the first cover (§9, step 6) have the factor `Π (1 + r_i)`. For the fold factor `f_k` the verifier sums the
+lane
+moment `Σ_l eq(r_lane, l) φ^k(v)^(l mod 25)`, with `r_lane` the six lane coordinates, over aligned runs of lanes,
+`[0, 16)`, `[16, 24)`, `24` of the input and `25`, `[26, 28)`, `[28, 32)`, `[32, 48)`, `[48, 50)` of the output, each
+run one moment of `φ^k(v)` (`raw_terminal`). In Lean, `runTerminal_eq` and `terminalEq` show that these runs and
+products
+give the multilinear extensions of the dense weights.
+
+For a table with nested packs, write its row point as `r = (r_e, r_g, r_zj, r_pl)`, with `log2(P_t) − 4`, 4, 9 and 4
+coordinates. They are those of the nested pack `e`, of the group `g` in the pack `e + g P_t/16`, of the bit `z` and
+the round `j_0`, and of the plane group of the table, which is 15 at a nested word. Then `lin_x` and `edge_x` are the
+sum of two parts. The first is the table's own, as above.
+The second is that of a table of one page of the `P_t/16` nested packs from pack `f'_t` at the point `(r_e, r_zj, r_g)`,
+times `eq(r_pl, 15) = Π_(i<4) r_pl,i`.
 
 ## 6. The copy argument and the shuffle
 
@@ -374,8 +404,9 @@ the identities at `t` (§9, step 3) as one term.
 
 ## 7. The fixed table and the bytecode term
 
-`F` is committed once for `(P, S)`. Its root, `IV_π1` and the ports' tags `σ_j` are constants of π1's verifier and of
-π2's contract. A stock circuit records its program IV and the bytes of its range when the verifier circuit is built.
+`F` is committed once for `(P, S)`. Its root, `IV_π1` and the ports' tags `σ_j` are constants of π1's verifier. π2's
+circuit records that verifier, and π2's IV binds `IV_π1`. A stock circuit records its program IV and the bytes of its
+range when the verifier circuit is built.
 Before committing `F`, `Setup::new` checks the range bytes and compares the stock IV of the supplied bytecode
 with the recorded program IV. The committed words bind the bytecode. The digest of the wiring and the range
 bytes enter `IV_π1`. Trust in the deployed setup requires reproducing its fixed root, IV and port tags.
@@ -408,7 +439,7 @@ wide draw takes challenge `k` from the bytes `16 + 24k .. 40 + 24k` of the rate.
 | call | absorbs (bytes after the state) | Keccak-f | draws |
 |---|---|---:|---|
 | seed | `"leanVM-middle-v1"`, `IV_π1`, `I` (88) | 1 | none |
-| after `C1` | `C1`'s root, `p_bc`, `v_bc` (`40 + 24(L + 1)`, 592 at `L = 22`) | 5 | `α, ζ, γ, u, v` (wide) |
+| after `C1` | `C1`'s root, `p_bc`, `v_bc` (`40 + 24(L + 1)`, 616 at `L = 23`) | 5 | `α, ζ, γ, u, v` (wide) |
 | after `C2` | `C2`'s root (40) | 1 | `t, η` (wide) |
 | shared round `n = 32 … 1` | the bus round's `c_0, c_2` and `msg_n` (72) | 6 | `r_b,j`, `λ_n` (wide) |
 | left factors | `a_0, a_1` (48) | 1 | `ρ` |
@@ -417,8 +448,8 @@ wide draw takes challenge `k` from the bytes `16 + 24k .. 40 + 24k` of the rate.
 | slot round `k < s` | `c_0, c_2` (48) | `s` | `r_(d+k)` |
 | values | `C1(r)`, `C2(r)`, `F(r)` (72) | 0 | none, the claims bind them |
 
-At capacity 30 the leaf aggregation guest has `h = 14`, `L = 22`, `d = 22` and `s = 3`.
-π1 sends 3,056 bytes. Its 37 chain calls take 41 Keccak-f permutations. Hashing the three opening claims
+At capacity 32 the unified aggregation guest has `h = 14`, `L = 23`, `d = 22` and `s = 3`.
+π1 sends 3,080 bytes. Its 37 chain calls take 41 Keccak-f permutations. Hashing the three opening claims
 takes another 16 permutations, giving 57 in π2. A claim on `n` variables costs
 `1 + ⌊(98 + 24n)/136⌋` permutations.
 
@@ -492,7 +523,7 @@ The verifier is generic over the scalar, so that π2 records it (`verifier::veri
 
 The final check of step 7 is the only check. Each other step only updates the target. So the verdict means something
 only with the three openings. The recorder shares equal subexpressions in the packed terminal and in the
-reads of step 3. The recorded graph has 42,550 nodes at capacity 30.
+reads of step 3.
 The products of the other denominators give the coefficients of `I_glob` without division.
 
 ## 10. The prover
@@ -510,8 +541,12 @@ The products of the other denominators give the coefficients of `I_glob` without
 5. For each copy block it computes `b_X = V_X / (α + σ_X)` on the block by batch inversion, and `q_X` on
    `β_r + V_r`. It does the same for the shuffle. It builds `Q_W` (§5.1) and commits `C2`.
 6. It computes each read's tile sums and value, the pairs, the bit sums of `B` and the Frobenius form, and runs the six
-   shared rounds with the folds. The first row round's χ message comes from the bit sums, the next four read the
-   committed words, the later ones fold a table. The reads' part uses 128-word tiles, first on each read's tile for
+   shared rounds with the folds. The first row round's χ message comes from the bit sums and the nested packs' rows, the
+   next
+   `min(4, log2(Q_t) − 3)` read the committed words, the later ones fold a table. The nested packs of a table are rows
+   of their own, folded with the
+   table's rows. When only the four group variables of the table are left, they take the place of its last row
+   group, which Keccak-f leaves empty. The reads' part uses 128-word tiles, first on each read's tile for
    the first seven rounds, then on each stack's tiles folded once. The cover of each table follows its last row round.
    Then the slot rounds and the values.
 7. It makes one leanPCS opening for each claim.
@@ -526,20 +561,20 @@ Each challenge's error is a Schwartz–Zippel bound over the one table that each
 (the setup honest, [`pcs.md`](pcs.md) §3). A wide query is charged the sum of its challenges' errors.
 `|E| = 2^192`. The numerators are those of the Lean definition `Pi1.Statement.pi1Error`.
 
-| query | identity it tests | error numerator | capacity 30 |
+| query | identity it tests | error numerator | capacity 32 |
 |---|---|---|---:|
 | after `C1`, `ζ` | each residue as a polynomial in `ζ` | 3 | 3 |
-| `α` | `Σ_k res_k/(α + ω_k)`, cleared, and the poles, the tags and the values of `ord` | `2N − 1` | 4,982,837 |
+| `α` | `Σ_k res_k/(α + ω_k)`, cleared, and the poles, the tags and the values of `ord` | `2N − 1` | 4,982,839 |
 | `γ` | `Σ_k γ^k (w_G/w_(r_k)) M_k ≡ 0 mod w_G` | 58 | 58 |
 | `u, v` | the transition test, distinct monomials | `P − 1 + 39,999` | 41,022 |
-| | the call | | 5,023,920 |
+| | the call | | 5,023,922 |
 | after `C2`, `t, η` | `Σ_i η^i I_i(t) = 0` as a polynomial in `(t, η)` | `2^(max(G, m+1) + 2) + n_I − 1` | 1,048,639 |
 | shared round, 6 | the bus round, and the fold `δ + ψ^n(Δ) + λ_n Δ` | 3 each | 18 |
 | `ρ` | `δ + ρ(…) + ρ^2(…) + ρ^3(…) + ρ^4 (v_bc + Σ eq(p_bc, i) bc_i)` | 4 | 4 |
 | cubic round, `d` | the round polynomial | 3 each | 66 |
 | `ξ_t`, each table | `δ' + Σ_i ξ_t^(i+1) (B̂_2i + C1(o_t + 2i 2^(d_t) + r))` | 3 each | 6 |
 | slot round, `s` | the round polynomial | 2 each | 6 |
-| | all rounds, `pi1Error` | | 6,072,659 |
+| | all rounds, `pi1Error` | | 6,072,661 |
 
 `n_pos = S_c + L + 5` is the number of positions of the copy blocks and the ports, `N = n_pos + 2^(m+1)`, and
 `n_I = 64` is the number of identities at `t`. `pi1Error` counts the poles over all `2^(m+1)` rows of the record
@@ -572,7 +607,7 @@ The steps of the argument follow, each under its stated assumption.
 
 The Lean chain sum weighs the error of each round by the choices before it, at most two at each of the two
 commitments. So each call of the permutation is charged at most `4 · pi1Error`, which is about `2^24.53` at
-capacity 30. `SizesFit` requires `pi1Error ≤ 2^31`, so the rounds cost at most
+capacity 32. `SizesFit` requires `pi1Error ≤ 2^31`, so the rounds cost at most
 `2^33/2^192 = 2^-159` a call. With `T = Q + 2^41` for `Q` calls of the adversary and a margin for the calls of the
 verifier and of the setup, π1's bound `Security.Pi1.ksBound` has three terms.
 
@@ -589,8 +624,11 @@ commitment `F`, and the honest opening of `F`. The rounds and the four extractio
 
 This is the bound of π1 for the relation `R`, that the stock verifier accepts U. The knowledge soundness of the stock
 verifier for the fixed program, `(q + 2^14)/2^128 + (q + 2^14)^2/2^255`
-(`Security.Pi1.StockKnowledgeSoundness`), is a separate term. An upgrade of the stock verifier raises that
-term with no change to π1. That an accepted U gives the execution of the guest is not a theorem.
+(`Security.Pi1.StockKnowledgeSoundness`), is a separate term. A stronger stock bound improves that term. In the stock
+system's own model, with a random
+permutation in place of Keccak-f and an adversary of at most `q` calls of the permutation, the probability that U is
+accepted and the stock extractor gives no valid execution is at most that bound. With the real Keccak-f, that an
+accepted U gives the execution of the guest is not a theorem.
 [`formal/LIMITATIONS.md`](../formal/LIMITATIONS.md) states it as the key assumption "Recursion composes".
 
 ## 12. Zero knowledge
@@ -603,7 +641,7 @@ An honest prover with a U in `R(I)` fails only in these cases.
 
 | case | probability |
 |---|---|
-| `α` is a pole, `α ∈ {ω_k}`, `α + σ(P) = 0` or `α + ord(x) = 0`, so a `b_X` or the pull sum does not exist | at most `(n_pos + 2^m)/|E|` a call, `2^-170.8` at capacity 30 |
+| `α` is a pole, `α ∈ {ω_k}`, `α + σ(P) = 0` or `α + ord(x) = 0`, so a `b_X` or the pull sum does not exist | at most `(n_pos + 2^m)/|E|` a call, `2^-170.8` at capacity 32 |
 | a collision of the chain unbinds a challenge from the honest run | `(Q + 2^34)^2 / 2^316` |
 | a leanPCS opening fails | `3 · LeanPcs.completenessBound(Q + 2^33)` |
 | the class of U is outside the setup's range `S` | 1 for that input |
@@ -611,5 +649,5 @@ An honest prover with a U in `R(I)` fails only in these cases.
 The tables, the matching of the shuffles, the packed χ claims and the sumchecks are exact for the honest witness.
 `Pi1.Proof.completeness` proves the Lean's completeness bound of π1 (`Security.Pi1.Completeness`),
 `(Q + 2^34)/2^160 + (Q + 2^34)^2/2^316 + 3 · LeanPcs.completenessBound(Q + 2^33)`, for a U whose class is in `S`. Its
-hypotheses are `IsPi1`, `IsHonest`, `CircuitCorrect`, `SizesFit` and `GameSizes`. `Pi1.Proof.badBound` proves
+hypotheses are `IsPi1`, `IsHonest`, `Replays`, `SizesFit` and `GameSizes`. `Pi1.Proof.badBound` proves
 the bound of the poles from `IsPi1`, `SizesFit` and `GameSizes`, with at most `2^30` poles.

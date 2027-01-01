@@ -15,8 +15,8 @@ verifier on `claim ‖ transcript` and returns `pcs_statement` of π1's three cl
 transcript) and π2's three.
 
 One deployment of π1 proves each run of a guest program with a stack log of at most its capacity
-(`pipeline::CAPACITY`, 32), at each stock rate. On the prepared guests (`mobile/e2e/stock-guest`) at 8, 128 and 400
-signatures and at the rates 1/2 and 1/4, a proof frame has 522 B and 38,408 gas in D8t, 786 B and 58,584 gas in S32
+(`pipeline::CAPACITY`, 32), at each stock rate. On the prepared guest (`mobile/e2e/stock-guest`) of 8 signatures
+at the rate 1/2, a proof frame has 522 B and 38,408 gas in D8t, 786 B and 58,584 gas in S32
 ([`AGENTS.md`](../../../AGENTS.md), "Numbers"). Design: [`docs/recursion.md`](../../../docs/recursion.md) (π2, its
 circuit and PIOP), [`docs/pi1.md`](../../../docs/pi1.md) (π1) and [`docs/frame.md`](../../../docs/frame.md) (the
 proof frame).
@@ -40,5 +40,5 @@ every pass's proofs equal the first's. It runs in a low-memory mode by default (
 `PIPELINE_FILES=1` for file mappings). Build with `RUSTFLAGS="-C target-cpu=native"` for timings.
 
 The guest file includes the stock rate and the execution sizes, which give the height class of the run. The `guest`
-preparer takes the rate. `bench.sh` uses 1/4 at eight signatures and 1/2 at 128 and 400 signatures. A run above the
+preparer takes the rate. `bench.sh` uses 1/2. A run above the
 capacity fails before any proof work.
