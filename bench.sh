@@ -8,7 +8,7 @@
 #    witness to the recursive proof and its openings (U by the stock prover, π1, π2), then the
 #    contract's gas, in two variants of π2's circuit: recursion Slow-Prover/Low-Gas in D8t's rows of 8 and recursion
 #    Fast-Prover/High-Gas in S32's rows of 32 with the block fold (docs/recursion.md).
-#    The guest is prepared once, from leanVM at commit 9d50c92a3 (its frontend and signatures,
+#    The guest is prepared once, from leanVM at commit 179bd99f (its unified aggregation guest and signatures,
 #    mobile/e2e/stock-guest), and kept in $BENCH_DIR.
 # 3. ML-DSA-87 signature verification (FIPS 204) as a circuit proven by v5p, membership's protocol without zero
 #    knowledge (docs/mldsa.md): the prover's time on OpenSSL's signature, then the contract's gas.
@@ -42,7 +42,7 @@ set -eu
 root=$(cd "$(dirname "$0")" && pwd)
 work=${BENCH_DIR:-$root/target/bench}
 repo=${LEANVM_REPO:-https://github.com/leanEthereum/leanVM}
-commit=9d50c92a34aabb4df6b0c4502f056e1f07b26bab
+commit=179bd99feaee0950bfd694c710d404fdece4d9a2
 repeat=${REPEAT:-1}
 xmss=${XMSS:-8}
 pin=${BENCH_PIN:-}
