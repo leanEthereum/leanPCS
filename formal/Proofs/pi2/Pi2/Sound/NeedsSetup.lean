@@ -174,7 +174,7 @@ theorem Pr_logBad_le {fold : Fold} {d : Spec.Recursion.Deployment} (program : Sp
 /-! ## The setups' log -/
 
 /-- π2's setup's shape at a deployment whose circuits have `2^(foldLogN fold)` positions. -/
-def setupShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨foldLogN fold, Spec.Frame.logInvRate⟩
+def setupShape0 (fold : Fold) : Spec.LeanPcs.Shape := ⟨foldLogN fold⟩
 
 theorem setupShape_eq {fold : Fold} {C : Circuit} (hN : C.logN = foldLogN fold) : C.setupShape = setupShape0 fold := by
   simp only [Circuit.setupShape, stackVars, hN, minLogStack, setupShape0]

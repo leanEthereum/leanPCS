@@ -74,8 +74,8 @@ def claimCanon (root : Bytes) (point : List E) (value : E) : Bytes :=
 theorem claimOf_eq {root : Bytes} (h : root.length = 40) (point : List E) (value : E) :
     claimOf root point value = claimCanon root point value := by
   have hf : Spec.LeanPcs.elementBytes = scalarBytes := funext elementBytes_eq_scalarBytes
-  unfold claimOf Spec.LeanPcs.claimBytes Spec.LeanPcs.Commitment.bytes claimCanon
-  rw [Base.Evm.digestBytes_digestOfBytes h, hf]
+  unfold claimOf claimCanon
+  rw [LeanPcs.claimBytes_eq, Base.Evm.digestBytes_digestOfBytes h, hf]
   simp only [List.append_assoc]
   rfl
 

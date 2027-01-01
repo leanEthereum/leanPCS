@@ -52,14 +52,14 @@ theorem Mismatch.of_prefix {n : Nat} {data : Vector K (L.dataLen n)} {τ' τ : G
 
 variable (L) in
 /-- **Some good challenges complete the challenges `c` of a history.** -/
-def goodStop (n logInvRate : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
-  ∃ coins, Completes c coins ∧ L.good n logInvRate p coins
+def goodStop (n : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
+  ∃ coins, Completes c coins ∧ L.good n p coins
 
 /-- **A history of the game that turns bad** has a mismatch, or an opening whose
 challenges no good ones complete. -/
-theorem everBad_gBad {n logInvRate : Nat} {data : Vector K (L.dataLen n)} {τ : GHistory n}
-    (h : Rpm.Free.EverBad (GBad L logInvRate data) τ) :
-    Mismatch L data τ ∨ OpenedIn (fun p c ↦ ¬goodStop L n logInvRate p c) τ := by
+theorem everBad_gBad {n : Nat} {data : Vector K (L.dataLen n)} {τ : GHistory n}
+    (h : Rpm.Free.EverBad (GBad L data) τ) :
+    Mismatch L data τ ∨ OpenedIn (fun p c ↦ ¬goodStop L n p c) τ := by
   obtain ⟨τ', hp, p, v, hmem, h | h⟩ := h
   · exact .inl (Mismatch.of_prefix hp ⟨p, v, hmem, h⟩)
   · refine .inr ⟨p, v, hp.subset hmem, fun ⟨coins, hc, hg⟩ ↦ h ⟨coins, hg, ?_⟩⟩

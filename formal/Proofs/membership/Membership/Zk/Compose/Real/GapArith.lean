@@ -73,7 +73,7 @@ theorem refusalErrorZk_le (Q : Nat) :
 decision: the second report's union, the three flags' bounds in the random-oracle model, and three transfers. -/
 noncomputable def gapSum (N : Nat) : ℝ≥0∞ :=
   ENNReal.ofReal (atError N) +
-    (commitBoundF (tDataVars - 4 + Spec.Frame.logInvRate) (tCutCalls N) +
+    (commitBoundF (tDataVars - 4 + logInvRate) (tCutCalls N) +
       (((tCutCalls N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) +
         ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2))) +
     ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + (lazyError wZkLayout (N + envCalls) : ℝ)) +
@@ -111,7 +111,7 @@ theorem gapSum_le (N : Nat) : gapSum N ≤ ENNReal.ofReal (gapError N) := by
   have lt := lz Membership.Zk.T.t_layoutReq.2.2.2.2
   have rz : ∀ Q : Nat, (0 : ℝ) ≤ (refusalErrorZk Q : ℝ) := fun Q ↦ by exact_mod_cast refusalErrorZk_nonneg Q
   have az : (0 : ℝ) ≤ (atError N : ℝ) := by unfold atError; positivity
-  have c6 := commitBoundF_le (h := tDataVars - 4 + Spec.Frame.logInvRate) (.inr rfl) (tCutCalls N)
+  have c6 := commitBoundF_le (h := tDataVars - 4 + logInvRate) (.inr rfl) (tCutCalls N)
   have c7 : ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) = ENNReal.ofReal (2 ^ 67 / 2 ^ 192) := by
     rw [mul_one_div, natCast_div_two_pow]
     norm_num

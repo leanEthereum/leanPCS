@@ -4,7 +4,7 @@ public import LeanPcs.OpenPruned
 public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
 public import LeanPcs.Protocol.Compile.Rom.Prover
-public import Spec.LeanPcs.Prover
+public import LeanPcs.Verifier
 public import LeanPcs.Protocol.Compile.SpecRules.Grind
 public import LeanPcs.Protocol.Compile.Prover
 public import LeanPcs.Protocol.Compile.Prog

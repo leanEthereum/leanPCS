@@ -55,11 +55,11 @@ variable (L) in
 /-- **The challenges of a history that stops, that leave a leaf not hidden**: no good challenges
 complete them, or some do and, for a leaf of the tree of level `0`, are no more good with the leaf
 added to their other opened leaves. -/
-def LeafOpen (n logInvRate : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
-  ¬goodStop L n logInvRate p c ∨
-    ∃ coins, Completes c coins ∧ L.good n logInvRate p coins ∧
+def LeafOpen (n : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
+  ¬goodStop L n p c ∨
+    ∃ coins, Completes c coins ∧ L.good n p coins ∧
       ∃ leaf < 2 ^ (n - 4 + logInvRate),
-        ¬L.good n logInvRate p
+        ¬L.good n p
           { coins with queries := leaf :: otherRows (n - 4 + logInvRate) leaf coins.queries }
 
 /-- **The challenges of a masked layout are good but rarely**, at every admitted shape, for an
@@ -67,40 +67,40 @@ opening at points that hide the data and at most `2^9 - 3` opened positions: no 
 complete a view of the challenges of the ideal opening with probability at most `goodError`, and
 a view is in `LeafOpen` with probability at most `goodError`. -/
 class ZkLayoutRare (L : ZkLayout) : Prop where
-  notGoodStop_le : ∀ {n logInvRate : Nat}, L.Valid n logInvRate →
+  notGoodStop_le : ∀ {n : Nat}, L.Valid n →
     ∀ p : Vector E n, L.hides p = true →
     ∀ queries : ProbComp (List Nat), (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
     Pr{let b ← idealOpening
-        (fun p coins ↦ ∃ c, StopView coins c ∧ ¬goodStop L n logInvRate p c) p
+        (fun p coins ↦ ∃ c, StopView coins c ∧ ¬goodStop L n p c) p
         queries}[b] ≤ ENNReal.ofReal (goodError L)
-  leafOpen_le : ∀ {n logInvRate : Nat}, L.Valid n logInvRate →
+  leafOpen_le : ∀ {n : Nat}, L.Valid n →
     ∀ p : Vector E n, L.hides p = true →
     ∀ queries : ProbComp (List Nat), (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
     Pr{let b ← idealOpening
-        (fun p coins ↦ ∃ c, StopView coins c ∧ LeafOpen L n logInvRate p c) p
+        (fun p coins ↦ ∃ c, StopView coins c ∧ LeafOpen L n p c) p
         queries}[b] ≤ ENNReal.ofReal (goodError L)
 
 /-- **No good challenges complete a view of the challenges of the ideal opening** with
 probability at most `goodError`. -/
-theorem idealOpening_not_goodStop_le [ZkLayoutRare L] {n logInvRate : Nat}
-    (hvalid : L.Valid n logInvRate)
+theorem idealOpening_not_goodStop_le [ZkLayoutRare L] {n : Nat}
+    (hvalid : L.Valid n)
     (p : Vector E n) (hp : L.hides p = true)
     (queries : ProbComp (List Nat))
     (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
     Pr{let b ← idealOpening
-        (fun p coins ↦ ∃ c, StopView coins c ∧ ¬goodStop L n logInvRate p c) p
+        (fun p coins ↦ ∃ c, StopView coins c ∧ ¬goodStop L n p c) p
         queries}[b] ≤ ENNReal.ofReal (goodError L) :=
   ZkLayoutRare.notGoodStop_le hvalid p hp queries hqueries
 
 /-- **A view of the challenges of the ideal opening leaves a leaf not hidden** with probability
 at most `goodError`. -/
-theorem idealOpening_leafOpen_le [ZkLayoutRare L] {n logInvRate : Nat}
-    (hvalid : L.Valid n logInvRate)
+theorem idealOpening_leafOpen_le [ZkLayoutRare L] {n : Nat}
+    (hvalid : L.Valid n)
     (p : Vector E n) (hp : L.hides p = true)
     (queries : ProbComp (List Nat))
     (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
     Pr{let b ← idealOpening
-        (fun p coins ↦ ∃ c, StopView coins c ∧ LeafOpen L n logInvRate p c) p
+        (fun p coins ↦ ∃ c, StopView coins c ∧ LeafOpen L n p c) p
         queries}[b] ≤ ENNReal.ofReal (goodError L) :=
   ZkLayoutRare.leafOpen_le hvalid p hp queries hqueries
 

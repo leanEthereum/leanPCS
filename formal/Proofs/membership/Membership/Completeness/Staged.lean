@@ -128,12 +128,12 @@ abbrev proofAt (icom wcom tcom : Spec.LeanPcs.Commitment) (rev : List E) (commit
 
 /-- **The honest prover, staged**: `proveCellsWith`, each stop thrown with its name. -/
 def proveAll (index : Index) (statement : Statement) (cells : Array K) : ExceptT ε m Proof := do
-  let ic ← commitS π err ⟨index.vars, Frame.logInvRate⟩ (toWords index.vars index.table) .commit
+  let ic ← commitS π err ⟨index.vars⟩ (toWords index.vars index.table) .commit
   let d ← (drawsW draw index : m _)
-  let wc ← commitS π err ⟨index.vars + 2, Frame.logInvRate⟩
+  let wc ← commitS π err ⟨index.vars + 2⟩
     (toWords (index.vars + 2) (wTableOf index cells d.1 d.2.1 d.2.2)) .commit
   let a ← stageA π draw err index statement cells ic.commitment d.1 wc.commitment
-  let tc ← commitS π err ⟨index.vars + 4, Frame.logInvRate⟩
+  let tc ← commitS π err ⟨index.vars + 4⟩
     (toWords (index.vars + 4) (tTable index.vars a.2.1 (tMaskOf index a.2.2))) .commit
   let v ← stageS π err index statement cells d.1 ic.commitment wc.commitment a.1 tc.commitment
   let ow ← proveS π err wc (toPoint (index.vars + 2) v.2.2.witness.point) .wProve

@@ -86,7 +86,7 @@ def acceptsF (fold : Fold) (deployment : Spec.Recursion.Deployment) (setup : Set
     | some reduced =>
       if statementOf (instanceAt deployment setup) reduced = statement then do
         let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-          Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+          Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation claim proof
         pure (some ⟨chain, some reduced, some verdicts⟩)
       else pure (some ⟨chain, some reduced, none⟩)
   | _, _ => pure none

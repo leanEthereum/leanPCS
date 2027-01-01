@@ -22,10 +22,10 @@ open PcsUse (leafBytes)
 /-- The tree's height and level-`0` word of the honest commitment of `words` (`Spec.LeanPcs.Prover.commit`); none if the
 shape has no levels. -/
 def treeOf (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option (Nat × Word) :=
-  match Spec.LeanPcs.ladder shape.n shape.logInvRate with
+  match Spec.LeanPcs.ladder shape.n with
   | some (first :: _) =>
     some (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir,
-      LeanVM.Prover.stackWordFast shape.n shape.logInvRate shape.lanes words.toArray)
+      LeanVM.Prover.stackWordFast shape.n LeanPcs.logInvRate shape.lanes words.toArray)
   | _ => none
 
 /-- **The leaves' first `40` bytes** of the honest commitment of `words`. -/

@@ -48,7 +48,7 @@ the hinted digest, then the prover's run with the hinted roots (`grindRun`) besi
 program. Whether every proof-of-work search found a nonce
 below `fuel`; true on a shape with no levels. -/
 def honestWith (fuel : ℕ) (t : Ticket) : M Bool :=
-  match Spec.LeanPcs.ladder t.shape.n t.shape.logInvRate with
+  match Spec.LeanPcs.ladder t.shape.n with
   | some (first :: rest) => do
     let seed ← seedOf F t.hints.digest
     grindRun F fuel
@@ -100,8 +100,8 @@ theorem honestWith_proveLog (π : KeccakState → Id KeccakState) {shape : Shape
 /-! ## The calls of the honest side -/
 
 /-- A shape with levels is valid. -/
-theorem valid_of_ladder {n logInvRate : ℕ} {levels : List Level}
-    (h : Spec.LeanPcs.ladder n logInvRate = some levels) : Shape.Valid ⟨n, logInvRate⟩ := by
+theorem valid_of_ladder {n : ℕ} {levels : List Level}
+    (h : Spec.LeanPcs.ladder n = some levels) : Shape.Valid ⟨n⟩ := by
   unfold Spec.LeanPcs.ladder at h
   split at h
   · assumption

@@ -55,7 +55,7 @@ theorem pcsV_look (ℓ : LeanPcs.Protocol.Compile.Rom.Log 5) (a : ExtractionInpu
 
 /-- The tree of the first level of a shape has `rootHeight` levels. -/
 theorem levelHeight_first {shape : Spec.LeanPcs.Shape} {first : Level} {rest : List Level}
-    (hl : Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest)) :
+    (hl : Spec.LeanPcs.ladder shape.n = some (first :: rest)) :
     levelHeight shape.n first.whir = rootHeight shape := by
   obtain ⟨levels, hl', hf⟩ := ladder_facts (shape := shape) (valid_of_ladder hl)
   obtain rfl := Option.some.inj (hl'.symm.trans hl)
@@ -71,7 +71,7 @@ theorem accepts_of_verifyWithHash {S : Bytes → Option Digest320}
     {claim : PcsClaim shape.n} {proof : Proof}
     (h : verifyWithHash (m := Option) S F shape commitment claim proof = some true) :
     ∃ (first : Level) (rest : List Level) (seed : KeccakState) (folds : List E) (s : RunState 5),
-      Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest) ∧
+      Spec.LeanPcs.ladder shape.n = some (first :: rest) ∧
       claimSeedWithHash (m := Option) S F shape commitment claim = some seed ∧
       runWithHashC (m := Option) kit Completion.stock S F
         (Spec.LeanPcs.verifyWhir (first :: rest) shape.n claim.point.toList claim.value)
@@ -82,7 +82,7 @@ theorem accepts_of_verifyWithHash {S : Bytes → Option Digest320}
   obtain ⟨r, hr, hsome⟩ := Option.bind_eq_some_iff.mp h
   have hr' : r.isSome = true := Option.some.inj hsome
   unfold verifyFoldsWithHash at hr
-  rcases hl : Spec.LeanPcs.ladder shape.n shape.logInvRate with _ | _ | ⟨first, rest⟩
+  rcases hl : Spec.LeanPcs.ladder shape.n with _ | _ | ⟨first, rest⟩
   · simp only [hl] at hr
     obtain rfl : none = r := Option.some.inj hr
     exact absurd hr' (by decide)

@@ -41,7 +41,7 @@ abbrev tree0 (shape : Shape) (first : Level) (words : Vector K (2 ^ shape.n)) : 
 
 /-- **The commitment on a shape with levels**: the tree of the level-`0` word and its root. -/
 theorem commit_eq {shape : Shape} {first : Level} {rest : List Level}
-    (hl : Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest))
+    (hl : Spec.LeanPcs.ladder shape.n = some (first :: rest))
     (words : Vector K (2 ^ shape.n)) :
     Prover.commit (M := Id) π shape words =
       some ⟨words, ⟨(tree0 π shape first words).root⟩, tree0 π shape first words⟩ := by
@@ -52,7 +52,7 @@ theorem commit_eq {shape : Shape} {first : Level} {rest : List Level}
 /-- The level-`0` word has the commitment's leaf width, `2^ℓ_0` words. -/
 theorem wellShaped_word0 {shape : Shape} (hs : shape.Valid) (words : Vector K (2 ^ shape.n)) :
     WellShaped (2 ^ laneBits) (word0 shape words) := by
-  have hn64 : shape.n ≤ 64 := le_trans hs.2.1 (by decide)
+  have hn64 : shape.n ≤ 64 := le_trans hs.2 (by decide)
   rw [word0, show stackWordFast shape.n shape.logInvRate 64 words.toArray =
     stackWord shape.n shape.logInvRate 64 (columnOf words) from
       Enc.stackWordFast_eq hn64 shape.logInvRate 64 (columnOf words)]
@@ -81,7 +81,7 @@ theorem verifyFoldsWith_prove {shape : Shape} (hs : shape.Valid) (words : Vector
     fun c hc ↦ by
       obtain rfl := List.mem_singleton.1 hc
       exact wellShaped_word0 hs words
-  unfold Prover.prove at hp
+  rw [prove_eq] at hp
   simp only [hl] at hp
   obtain ⟨res, s', hrun, hs', -⟩ := run_runFrom π _ _ _ _ proof {} hfollow hmoves hrows
     (.inl rfl) hp

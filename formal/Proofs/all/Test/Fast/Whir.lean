@@ -689,10 +689,10 @@ variable {M : Type → Type} [Monad M] (π : LeanVM.Semantics.KeccakState → M 
 /-- `Spec.LeanPcs.Prover.prove`, compiled after `proveWhir_eq`. -/
 def provePar {shape : Spec.LeanPcs.Shape} (committed : Spec.LeanPcs.Prover.Committed shape) (point : Vector E shape.n) :
     M (Option LeanVM.Protocol.Compile.Proof) := do
-  let some levels := Spec.LeanPcs.ladder shape.n shape.logInvRate | pure none
+  let some levels := Spec.LeanPcs.ladder shape.n | pure none
   let claim := committed.claimAt point
-  let seed ← Spec.LeanPcs.claimSeedWith π shape committed.commitment claim
-  let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
+  let seed ← LeanPcs.claimSeedWith π ⟨committed.commitment, point.toList, claim.value⟩
+  let verifier := LeanPcs.verifyWhir levels shape.n point.toList claim.value
   let prover := Spec.LeanPcs.Prover.proveWhir levels shape.n committed.words.toArray point.toList
   Spec.LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩ [committed.tree]
 

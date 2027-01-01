@@ -342,7 +342,7 @@ theorem always_recorded_commit_facts (shape : Spec.LeanPcs.Shape) (words : Vecto
     simp only [Option.some.injEq] at hcm
     subst hcm
     have htree : treeOf shape words = some (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir,
-        LeanVM.Prover.stackWordFast shape.n shape.logInvRate shape.lanes words.toArray) := by
+        LeanVM.Prover.stackWordFast shape.n LeanPcs.logInvRate shape.lanes words.toArray) := by
       simp [treeOf, hl]
     refine ⟨fun A hA ↦ ?_, _, _, htree, ?_⟩
     · simp only [List.append_nil] at hA
@@ -535,27 +535,24 @@ theorem length_leafHeads_le (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ 
       obtain ⟨rfl, -⟩ := hl
       rw [List.length_map, List.length_range]
       refine Nat.pow_le_pow_right (by norm_num) ?_
-      have hfr : first.whir.logInvRate = shape.logInvRate ∧ shape.Valid := by
-        unfold Spec.LeanPcs.ladder at hlad
+      have hfr : first.whir.logInvRate = LeanPcs.logInvRate ∧ shape.Valid := by
+        unfold _root_.LeanPcs.ladder at hlad
         split_ifs at hlad with hv
         refine ⟨?_, hv⟩
         revert hlad
-        generalize (Spec.LeanPcs.queryTable.getD (shape.logInvRate - 1) []).getD (shape.n - Spec.LeanPcs.minVariables)
-          [] = qs
-        generalize (Spec.LeanPcs.foldGrindingTable.getD (shape.logInvRate - 1) []).getD
-          (shape.n - Spec.LeanPcs.minVariables) [] = gs
+        generalize _root_.LeanPcs.queryTable.getD (shape.n - Spec.LeanPcs.minVariables) [] = qs
+        generalize _root_.LeanPcs.foldGrindingTable.getD (shape.n - Spec.LeanPcs.minVariables) [] = gs
         intro hlad
         rcases qs with _ | ⟨q, qs⟩ <;> rcases gs with _ | ⟨g, gs⟩ <;>
-          simp only [Spec.LeanPcs.ladderShape, List.length_cons, List.length_nil, Nat.add_eq_zero_iff,
+          simp only [_root_.LeanPcs.ladderShape, List.length_cons, List.length_nil, Nat.add_eq_zero_iff,
             List.length_eq_zero_iff, one_ne_zero, and_false, and_self, false_and, Nat.add_right_cancel_iff,
             List.zip_cons_cons, List.zipWith_cons_cons, Option.ite_none_right_eq_some, Option.some.injEq,
             List.cons.injEq, ↓reduceIte, reduceCtorEq] at hlad
         obtain ⟨-, rfl, -⟩ := hlad
         rfl
       obtain ⟨hr, hv⟩ := hfr
-      have := hv.2.1
-      have := hv.2.2.2
-      simp only [LeanVM.Protocol.Verifier.levelHeight, hr]
+      have := hv.2
+      simp only [LeanVM.Protocol.Verifier.levelHeight, hr, LeanPcs.logInvRate]
       unfold Spec.LeanPcs.maxVariables at *
       omega
     · cases hl

@@ -175,7 +175,7 @@ theorem alwaysOk_proveAll_three (pcs : KeccakState → Rpm.Comp KeccakState) (sh
 /-- **An opening accepted at `g`**: its claim well-formed and accepted by leanPCS's verifier at `g`. -/
 def GoodAt (g : KeccakState → KeccakState) (o : Bytes × Bytes) : Prop :=
   Frame.wellFormed o.1 = true ∧
-    Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate o.1 o.2) = true
+    Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) o.1 o.2) = true
 
 /-- `π` at `g`, in the model: no call. -/
 abbrev pcsAt (g : KeccakState → KeccakState) : KeccakState → Rpm.Comp KeccakState := fun x ↦ pure (g x)
@@ -198,9 +198,9 @@ theorem commitS_at (g : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape
     exact alwaysOk_pure ho.symm
   · exact alwaysOk_throw _ _
 
-/-- **An honest opening at `g`** of an honest commitment at `g`, at a valid shape of leanPCS's rate, is accepted. -/
+/-- **An honest opening at `g`** of an honest commitment at `g`, at a valid shape, is accepted. -/
 theorem openingWith_at (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
-    (hr : shape.logInvRate = Frame.logInvRate) {w : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Prover.Committed shape}
+    {w : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Prover.Committed shape}
     (hc : Spec.LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape w = some c) (point : List E) :
     Always (openingWith (pcsAt g) c point) fun o ↦ ∀ a, o = some a → GoodAt g a := by
   have e : openingWith (pcsAt g) c point = liftI (openingWith (fun x ↦ (pure (g x) : Id KeccakState)) c point) :=
@@ -217,17 +217,12 @@ theorem openingWith_at (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.S
     cases ha
     refine ⟨PcsUse.Honest.wellFormed_claimBytes hv _ _, ?_⟩
     obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove (fun x ↦ pure (g x)) hv w hc _ hp
-    show Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate
+    show Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x))
       (Spec.LeanPcs.claimBytes shape c.commitment (c.claimAt (pointVector point shape.n))) prf) = true
-    rw [← hr, PcsUse.verifyBytesWith_claimBytes (fun x ↦ (pure (g x) : Id KeccakState)) hv]
+    rw [PcsUse.verifyBytesWith_claimBytes (fun x ↦ (pure (g x) : Id KeccakState)) hv]
     simp only [Spec.LeanPcs.verifyWith]
     rw [hf]
     rfl
-
-/-- The commitments' shapes are at leanPCS's rate. -/
-theorem c1Shape_rate (shape : Shape) : (c1Shape shape).logInvRate = Frame.logInvRate := rfl
-theorem c2Shape_rate (shape : Shape) (c2 : C2Data) : (c2Shape shape c2).logInvRate = Frame.logInvRate := rfl
-theorem setupShape_rate (shape : Shape) : (setupShape shape).logInvRate = Frame.logInvRate := rfl
 
 /-- **At a reference shape, every opening of a proof is accepted at `g`**, with Keccak-f[1600] as the Fiat–Shamir
 and the commitments and openings at `g`. -/
@@ -256,9 +251,9 @@ theorem alwaysOk_proveAll_good (g : KeccakState → KeccakState) (shape : Shape)
       have ho := hr' order point hrp
       subst ho
       have hv1' : (c1Shape trace.shape).Valid := by rw [hts]; exact hv1
-      refine alwaysOk_bind (alwaysOk_lift _ (openingWith_at g hv1' (c1Shape_rate _) hc1 point)) fun o1 h1 ↦
-        alwaysOk_bind (alwaysOk_lift _ (openingWith_at g hv2 (c2Shape_rate _ _) hc2 point)) fun o2 h2 ↦
-        alwaysOk_bind (alwaysOk_lift _ (openingWith_at g hvf (setupShape_rate _) hf point)) fun o3 h3 ↦ ?_
+      refine alwaysOk_bind (alwaysOk_lift _ (openingWith_at g hv1' hc1 point)) fun o1 h1 ↦
+        alwaysOk_bind (alwaysOk_lift _ (openingWith_at g hv2 hc2 point)) fun o2 h2 ↦
+        alwaysOk_bind (alwaysOk_lift _ (openingWith_at g hvf hf point)) fun o3 h3 ↦ ?_
       split
       next a1 a2 a3 =>
         refine alwaysOk_pure fun o ho ↦ ?_

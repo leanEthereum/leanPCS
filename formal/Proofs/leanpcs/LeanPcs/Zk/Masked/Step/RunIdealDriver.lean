@@ -763,8 +763,8 @@ theorem driverLeIdeal : DriverLeIdeal :=
 verification on the zero-knowledge ladder, ended at the first fold challenge of level `0` in `K`,
 grinds within `queryGrindingBits` and costs at most the levels' costs; the ladder is crude
 (`Calls.Crude`). -/
-theorem opening_moves_cost {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
-    {first : Level} {rest' : List Level} (hl : Spec.LeanPcs.ladder (n + 2) logInvRate = some (first :: rest'))
+theorem opening_moves_cost {n : Nat} (hvalid : L.Valid n)
+    {first : Level} {rest' : List Level} (hl : Spec.LeanPcs.ladder (n + 2) = some (first :: rest'))
     (pt : List E) (v : E) :
     EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True (fun _ ↦ True)
         (fun _ ↦ False)
@@ -787,7 +787,7 @@ theorem opening_moves_cost {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
     rw [e]
     exact hcr3
   have hn : n + 2 ≤ 32 := by
-    have := hvalid.zk.1.2.1
+    have := hvalid.zk.1.2
     unfold Spec.LeanPcs.maxVariables at this
     exact this
   refine ⟨moves_stopInK _ 0 LeanVM.Parameters.Whir.initialFold
@@ -807,15 +807,15 @@ theorem opening_moves_cost {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
 round message's two scalars, and the driver holds the planted tree, the sponge on the seed and
 no history. -/
 theorem openDriver_read_read {choice : EnvChoice L} {first : Level} {rest' : List Level}
-    (hl' : zkLevels choice.n choice.logInvRate = first :: rest')
+    (hl' : zkLevels choice.n = first :: rest')
     (hfold : first.whir.fold = LeanVM.Parameters.Whir.initialFold) (levels : Array (Array Digest320))
     (p : Vector E choice.n) (v : E) (seed : KeccakState) (c0 : E) :
     ∃ (k₁ k₂ : E → VerifierProgram (List E)),
       stopInK 0 LeanVM.Parameters.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest')
         (choice.n + 2) (L.point p).toList v) = .read k₁ ∧ k₁ c0 = .read k₂ ∧
-      openDriver L choice.n choice.logInvRate levels p v seed =
+      openDriver L choice.n levels p v seed =
         ⟨.read k₁, ⟨seed, [], none⟩,
-          [⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩],
+          [⟨zkHeight choice.n, fun _ ↦ [], levels⟩],
           [], [], [], false, false, false⟩ := by
   unfold openDriver
   rw [hl']
@@ -841,29 +841,28 @@ challenge of level `0` in `K`, keeps its moves and its budget. The script first 
 round message's two scalars, absorbed with no call; the sponge then holds the second, at which
 the start is fresh. -/
 theorem opening_le_idealDriver {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
+    (hvalid : L.Valid choice.n) {N : Nat} (s : RomSim) (cch : RomCache)
     (levels : Array (Array Digest320)) (p : Vector E choice.n) (v : E) (seed : KeccakState)
     (table : Vector K (2 ^ (choice.n + 2))) (hs : Sized3 N s cch)
     (hfresh : FreshStartAt s cch seed
       ((prodRound (level0Fold (L.point p).toList table [])).getD 2 0))
     (Ev : History → Prop) :
-    Pr{let w ← runS (((tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-          choice.logInvRate (L.point p).toList table).interp
+    Pr{let w ← runS (((tableMoves (zkLevels choice.n) (choice.n + 2) (L.point p).toList table).interp
             (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
-          (openDriver L choice.n choice.logInvRate levels p v seed)) s cch}[
+          (openDriver L choice.n levels p v seed)) s cch}[
         Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
-      Pr{let w ← ((tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-          choice.logInvRate (L.point p).toList table).interp (driveIdeal fun _ ↦ (0, []))).run
-          (openDriver L choice.n choice.logInvRate levels p v seed)}[Ev w.2.heard] +
+      Pr{let w ← ((tableMoves (zkLevels choice.n) (choice.n + 2) (L.point p).toList table).interp
+          (driveIdeal fun _ ↦ (0, []))).run
+          (openDriver L choice.n levels p v seed)}[Ev w.2.heard] +
         ENNReal.ofReal (openErr N) + ENNReal.ofReal grindError := by
   obtain ⟨first, rest', hl, hfold, -⟩ := ladder_zkValid hvalid.zk
-  have hl' : zkLevels choice.n choice.logInvRate = first :: rest' := by
+  have hl' : zkLevels choice.n = first :: rest' := by
     simp only [zkLevels, hl, Option.getD_some]
   obtain ⟨hM, hC, hcr⟩ := opening_moves_cost hvalid hl (L.point p).toList v
   set c0 := (prodRound (level0Fold (L.point p).toList table [])).headD 0 with hc0
   set c2 := (prodRound (level0Fold (L.point p).toList table [])).getD 2 0 with hc2
   -- the script and the program: two scalars sent, two scalars read
-  obtain ⟨k, hk⟩ := tableMoves_eq_send_send (logInvRate := choice.logInvRate) first rest'
+  obtain ⟨k, hk⟩ := tableMoves_eq_send_send first rest'
     hfold (L.point p).toList table
   rw [← hc0, ← hc2] at hk
   obtain ⟨k₁, k₂, hV, hR, hshape⟩ := openDriver_read_read hl' hfold levels p v seed c0
@@ -889,11 +888,11 @@ theorem opening_le_idealDriver {choice : EnvChoice L}
   rw [hR, driveLazy_send_second, pure_bind, driveIdeal_send_first, pure_bind]
   have h := driverLeIdeal N (2 ^ 81) (k ())
     (LazyDriver.hear ⟨k₂ c2, ⟨seed, [(c0, dsObserve), (c2, dsObserve)], none⟩,
-      [⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩],
+      [⟨zkHeight choice.n, fun _ ↦ [], levels⟩],
       [] ++ c0.toBytes ++ c2.toBytes, [], [] ++ [⟨.send c0, ()⟩], false, false, false⟩
       (.send c2) ())
     (LazyDriver.hear ⟨k₂ c2, ⟨seed, [], none⟩,
-      [⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩],
+      [⟨zkHeight choice.n, fun _ ↦ [], levels⟩],
       [], [], [] ++ [⟨.send c0, ()⟩], false, false, false⟩ (.send c2) ())
     s cch Ev ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl
     (Nat.le_of_ble_eq_true rfl) hs hfresh (Or.inr hM3)

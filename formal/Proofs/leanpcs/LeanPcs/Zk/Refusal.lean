@@ -78,8 +78,8 @@ theorem refusalChoice_decides (ch : ZkCompletenessChoice) (commitment : Commitme
       y.1.1.2 = (fun proof ↦ pure (!(Zk.hides y.1.1.1 && proof.isNone))) ∨
         y.1.1.2 = fun _ ↦ pure true := by
   have key : ∀ choice : ZeroKnowledgeChoice,
-      (choice = ⟨ch.n, ch.logInvRate, ch.data, Complete.refusalPoint ch⟩ ∨
-        choice = ⟨16, 1, Vector.replicate _ 0, Complete.countPoint 16⟩) →
+      (choice = ⟨ch.n, ch.data, Complete.refusalPoint ch⟩ ∨
+        choice = ⟨16, Vector.replicate _ 0, Complete.countPoint 16⟩) →
       ∀ y ∈ support (runS (lazyOps.lift (choice.choosePoint commitment)) σ c),
         y.1.1.2 = (fun proof ↦ pure (!(Zk.hides y.1.1.1 && proof.isNone))) ∨
           y.1.1.2 = fun _ ↦ pure true := by
@@ -105,8 +105,7 @@ theorem refusal_counts (adversary : ZkCompletenessAdversary) (s : RomSim × RomC
       CountsRefusals c.1 := by
   intro c hc
   have hc' : ((c.1, c.2.1), c.2.2) ∈ support (runS ((fun ch : ZkCompletenessChoice ↦
-      (⟨(Complete.refusalChoice ch).n, (Complete.refusalChoice ch).logInvRate,
-        (Complete.refusalChoice ch).data, fun commitment ↦
+      (⟨(Complete.refusalChoice ch).n, (Complete.refusalChoice ch).data, fun commitment ↦
         (fun pd ↦ (pd.1, fun proof ↦ liftE (pd.2 proof))) <$>
           liftE ((Complete.refusalChoice ch).choosePoint commitment)⟩ : EnvChoice leanPcsLayout)) <$>
       lazyOps.lift adversary) s.1 s.2) := by

@@ -44,7 +44,7 @@ def logPerm (g : KeccakState → KeccakState) (x : KeccakState) : StateM (List K
 the commitment. -/
 def treeCalls (g : KeccakState → KeccakState) (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
     List KeccakState :=
-  match ladder shape.n shape.logInvRate with
+  match ladder shape.n with
   | some (first :: _) =>
     ((Spec.LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g)
       (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir)

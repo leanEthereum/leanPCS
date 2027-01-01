@@ -136,6 +136,15 @@ theorem toOracleComp_verifyWith (shape : Shape) (commitment : Commitment)
     verifyWith_natural (fun x ↦ simulateQ LeanVM.keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
+/-- Upstream's verifier in the random-permutation model is the simulated verifier. -/
+theorem toOracleComp_verifyReadWith (claim : Claim) (proof : Proof) :
+    Rpm.toOracleComp (verifyReadWith Rpm.queryPermutation claim proof) =
+      simulateQ LeanVM.keccakCallsOverQueryPermutation (verifyReadWith LeanVM.callKeccakF1600 claim proof) := by
+  rw [verifyReadWith_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
+    (fun x f ↦ Rpm.toOracleComp_bind x f),
+    verifyReadWith_natural (fun x ↦ simulateQ LeanVM.keccakCallsOverQueryPermutation x)
+      (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
+
 /-! ## The cut -/
 
 /-- The ticket of a choice whose commitment was not made, which a valid shape never meets. -/
@@ -203,7 +212,12 @@ theorem toOracleComp_experiment (adversary : CompletenessAdversary) :
     refine bind_congr fun point ↦ bind_congr fun r ↦ ?_
     rcases r with ⟨_ | proof, hints⟩
     · rfl
-    · simp [toOracleComp_free_pure, toOracleComp_free_bind, toOracleComp_verifyWith]
+    · have h : verifyWith (M := OracleComp LeanVM.KeccakCalls) LeanVM.callKeccakF1600 choice.shape
+          committed.commitment (committed.claimAt point) proof =
+          (do pure (← verifyReadWith LeanVM.callKeccakF1600 ⟨committed.commitment,
+            (committed.claimAt point).point.toList, (committed.claimAt point).value⟩ proof).isSome) :=
+        verifyWith_eq _ _ _ _
+      simp [toOracleComp_free_pure, toOracleComp_free_bind, toOracleComp_verifyReadWith, h]
 
 /-- **The cut experiment, read in VCVio**: the choice, then `innerC`. -/
 theorem ticket_eq (adversary : CompletenessAdversary) :

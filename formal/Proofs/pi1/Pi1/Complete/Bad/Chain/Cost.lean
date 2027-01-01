@@ -63,7 +63,7 @@ theorem acceptsG_cost (deployment : Deployment) (hd : deployment.shape ∈ shape
   · exact trivial
   · rw [← Nat.add_zero (attempt.openings.length * _)]
     exact PcsUse.Chain.cost_bind (PcsUse.Chain.cost_mapM _ _ fun op _ ↦
-      PcsUse.verifyBytesWith_cost _ _ _) fun _ ↦ trivial
+      PcsUse.verifyBytesWith_cost _ _) fun _ ↦ trivial
 
 /-- After `C1`'s opening: at most `2^31` calls for each of `C2`'s and the setup's openings and `2^8 + 2 + 3 ·
 verifierCallBound` for the check. -/

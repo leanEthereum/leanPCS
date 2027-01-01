@@ -58,14 +58,14 @@ with its opening: the verifier accepts an opening whose claim does not hold of t
 extractor reads off the log's prefix at the commitment, with probability at most
 `N · 2^-160 + N (N + 1) / 2^319 + N / 2^320`, `N = Q + verifierCallBound`. It is the engine's
 event or a root hit. -/
-theorem prEvent_break_le (logInvRate : ℕ) {Q : ℕ} (A₁ : OracleComp PcsCalls (RomCommit Q))
-    (hA : (A₁ >>= romOpening logInvRate).IsTotalQueryBound Q) :
-    Pr{let z ← commitExperiment A₁ (romOpening logInvRate) pcsV}[
+theorem prEvent_break_le {Q : ℕ} (A₁ : OracleComp PcsCalls (RomCommit Q))
+    (hA : (A₁ >>= romOpening).IsTotalQueryBound Q) :
+    Pr{let z ← commitExperiment A₁ romOpening pcsV}[
         BreaksDet pcsTranscriptExtractor (z.1.2.1, z.1.2.2) ∧ CommitPrefix z.1.1 z.2.1 z.2.2] ≤
       ((Q + verifierCallBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 160 +
         (((Q + verifierCallBound) * (Q + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 +
         ((Q + verifierCallBound : ℕ) : ℝ≥0∞) / 2 ^ 320 :=
-  prEvent_breaksDet_le logInvRate A₁ hA
+  prEvent_breaksDet_le A₁ hA
 
 /-! ## Extraction -/
 
@@ -82,19 +82,19 @@ log's permutation queries. -/
 theorem extraction_holds_vcv :
     ExtractionVcv fun shape commitment log ↦
       pcsTranscriptExtractor shape commitment (LeanVM.permutationQueriesVcv log) := by
-  intro logInvRate adversary Q hQ
+  intro adversary Q hQ
   have hV : verifierCallBound + 2 ≤ 2 ^ 15 := by decide
   rcases le_or_gt Q (2 ^ 160) with hcap | hcap
   · obtain ⟨A, hA, hle⟩ :=
-      extractionExperimentVcv_le_det pcsVerifier logInvRate pcsTranscriptExtractor hQ
-    obtain ⟨A₁, hA₁, hle'⟩ := detRun_le_commitExperiment pcsVerifier logInvRate hA
+      extractionExperimentVcv_le_det pcsVerifier pcsTranscriptExtractor hQ
+    obtain ⟨A₁, hA₁, hle'⟩ := detRun_le_commitExperiment pcsVerifier hA
       (BreaksDet pcsTranscriptExtractor)
     calc _ ≤ _ := hle.trans hle'
       _ ≤ ((Q + verifierCallBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 160 +
             (((Q + verifierCallBound) * (Q + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 +
             ((Q + verifierCallBound : ℕ) : ℝ≥0∞) / 2 ^ 320 +
           LeanVM.rpmError (Q + verifierCallBound) :=
-        add_le_add (prEvent_break_le logInvRate A₁ hA₁) le_rfl
+        add_le_add (prEvent_break_le A₁ hA₁) le_rfl
       _ = ((Q + verifierCallBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 160 +
           ((((Q + verifierCallBound) * (Q + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 +
             LeanVM.rpmError (Q + verifierCallBound) +

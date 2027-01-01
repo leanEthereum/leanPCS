@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanPcs.Verifier
+public import LeanPcs.Verifier
 public import LeanPcs.Protocol.Whir.Sound.Spec
 
 /-!

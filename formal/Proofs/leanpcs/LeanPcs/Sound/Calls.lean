@@ -512,42 +512,40 @@ end Verify
 
 /-- The bound on the heights of the commitments of a shape: level `0`'s, `n - ℓ_0 + ν_0`, at most
 `n + ν_0`. -/
-def heightBound (n logInvRate : Nat) : Nat := n + logInvRate
+def heightBound (n : Nat) : Nat := n + logInvRate
 
 /-- **The calls of the verifier at `levels`**, at most: the seed and the run. -/
-def totalCalls (n logInvRate : Nat) (levels : List Level) : Nat :=
-  (blocks (66 + 24 * n) + 1) + whirCost (heightBound n logInvRate) 96 n 0 levels
+def totalCalls (n : Nat) (levels : List Level) : Nat :=
+  (blocks (66 + 24 * n) + 1) + whirCost (heightBound n) 96 n 0 levels
 
-/-- Whether the levels of the shape `(n, logInvRate)` have commitments of heights at most
+/-- Whether the levels of the shape `n` have commitments of heights at most
 `heightBound`, later commitments of at most `96` words a leaf, and the verifier at most `2^15 - 2`
 calls. -/
-def checkCalls (n logInvRate : Nat) : Bool :=
-  match Spec.LeanPcs.ladder n logInvRate with
-  | some levels => heightsOk (heightBound n logInvRate) n 0 levels &&
-      (levels.take 1).all (fun l ↦ decide (levelHeight n l.whir ≤ heightBound n logInvRate)) &&
+def checkCalls (n : Nat) : Bool :=
+  match Spec.LeanPcs.ladder n with
+  | some levels => heightsOk (heightBound n) n 0 levels &&
+      (levels.take 1).all (fun l ↦ decide (levelHeight n l.whir ≤ heightBound n)) &&
       levels.tail.all (fun l ↦ decide (3 * 2 ^ l.whir.fold ≤ 96)) &&
-      decide (totalCalls n logInvRate levels ≤ 2 ^ 15 - 2)
+      decide (totalCalls n levels ≤ 2 ^ 15 - 2)
   | none => false
 
-theorem checkCalls_all :
-    (List.range' 16 17).all (fun n ↦ (List.range' 1 4).all (checkCalls n)) = true := by
+theorem checkCalls_all : (List.range' 16 17).all checkCalls = true := by
   decide +kernel
 
 /-- **The levels of a valid shape**: commitments of heights at most `heightBound`, later
 commitments of at most `96` words a leaf, and at most `2^15 - 2` calls. -/
 theorem calls_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) {levels : List Level}
-    (hl : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) :
-    heightsOk (heightBound shape.n shape.logInvRate) shape.n 0 levels = true ∧
-      (∀ l ∈ levels.take 1, levelHeight shape.n l.whir ≤ heightBound shape.n shape.logInvRate) ∧
+    (hl : Spec.LeanPcs.ladder shape.n = some levels) :
+    heightsOk (heightBound shape.n) shape.n 0 levels = true ∧
+      (∀ l ∈ levels.take 1, levelHeight shape.n l.whir ≤ heightBound shape.n) ∧
       (∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 96) ∧
-      totalCalls shape.n shape.logInvRate levels ≤ 2 ^ 15 - 2 := by
-  obtain ⟨n, r⟩ := shape
-  obtain ⟨h1, h2, h3, h4⟩ := hv
-  dsimp only at h1 h2 h3 h4 hl ⊢
+      totalCalls shape.n levels ≤ 2 ^ 15 - 2 := by
+  obtain ⟨n⟩ := shape
+  obtain ⟨h1, h2⟩ := hv
+  dsimp only at h1 h2 hl ⊢
   unfold minVariables at h1
   unfold maxVariables at h2
   have hc := List.all_eq_true.1 checkCalls_all n (List.mem_range'_1.2 (by omega))
-  have hc := List.all_eq_true.1 hc r (List.mem_range'_1.2 (by omega))
   unfold checkCalls at hc
   rw [hl] at hc
   simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hc
@@ -568,11 +566,11 @@ theorem verifyFoldsWithHash_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : 
     unfold totalCalls at ht
     unfold verifierCallBound
     refine cost_bind (a := blocks (66 + 24 * shape.n) + 1)
-      (b := whirCost (heightBound shape.n shape.logInvRate) 96 shape.n 0 (first :: rest))
+      (b := whirCost (heightBound shape.n) 96 shape.n 0 (first :: rest))
       (claimSeedWithHash_cost hc shape commitment claim) (fun seed ↦ ?_) (by omega)
-    refine cost_bind (a := whirCost (heightBound shape.n shape.logInvRate) 96 shape.n 0
+    refine cost_bind (a := whirCost (heightBound shape.n) 96 shape.n 0
       (first :: rest)) (b := 0) (runWithHashC_cost hc (by norm_num) LeanPcs.kit
-      (heightBound shape.n shape.logInvRate) 96 (fun _ ↦ True) _ _ _ _
+      (heightBound shape.n) 96 (fun _ ↦ True) _ _ _ _
       (verifyWhir_cost _ _ _ _ _ hh hw) ?_) (fun r ↦ ?_) (by omega)
     · intro r hr
       obtain rfl := List.mem_singleton.1 hr

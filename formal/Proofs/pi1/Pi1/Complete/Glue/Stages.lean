@@ -47,7 +47,7 @@ theorem setupShape_valid (hD : deployment.shape ∈ shapes) : (setupShape deploy
 
 /-- A deployed shape's `C2` shape is valid. -/
 theorem c2Vars_valid (hD : deployment.shape ∈ shapes) :
-    (⟨c2Vars deployment.shape, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by
+    (⟨c2Vars deployment.shape⟩ : Spec.LeanPcs.Shape).Valid := by
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   rcases hD with h | h <;> rw [h]
   · rw [Pi1.Sound.Link.c2Vars_reference]; decide
@@ -65,7 +65,7 @@ theorem c2_layout_vars (P : CorePieces) (hD : deployment.shape ∈ shapes) {trac
     (hlm : trace.shape.logMemory = deployment.shape.logMemory)
     (hlb : trace.shape.logBytecode = deployment.shape.logBytecode)
     (hh : trace.shape.heights = deployment.shape.heights) :
-    (c2Shape deployment.shape c2) = ⟨c2Vars deployment.shape, Spec.Frame.logInvRate⟩ := by
+    (c2Shape deployment.shape c2) = ⟨c2Vars deployment.shape⟩ := by
   obtain ⟨h1, h2⟩ := P.c2Layout _ hD trace hlm hlb hh program z alphas beta gamma c2 hc2
   have hheap : trace.shape.heap = deployment.shape.heap := Pi1.heap_congr hlm hlb hh
   have hcv : constraintCount trace.shape = constraintCount deployment.shape := Pi1.constraintCount_congr hlm hh

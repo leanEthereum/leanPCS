@@ -37,20 +37,20 @@ variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakS
 
 variable (L) in
 /-- The honest commitment in the layout, with the tree's digests `H`. -/
-def maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
-    (masks : Vector K (2 ^ (n + 2))) : M (Option (Committed ⟨n + 2, logInvRate⟩)) := do
+def maskedCommitH {n : Nat} (data : Vector K (L.dataLen n))
+    (masks : Vector K (2 ^ (n + 2))) : M (Option (Committed ⟨n + 2⟩)) := do
   if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
-  LeanPcs.Prover.commitH H ⟨n + 2, logInvRate⟩ (L.table data masks)
+  LeanPcs.Prover.commitH H ⟨n + 2⟩ (L.table data masks)
 
 variable (L) in
 /-- The honest opening in the layout with the Merkle digests `H`, of the prover's trees and of the verifier's
 run. -/
-def maskedProveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩)
+def maskedProveH {n : Nat} (committed : Committed ⟨n + 2⟩)
     (p : Vector E n) (fuel : Nat) : M (Option Proof) := do
   if !L.hides p then return none
   let point := L.point p
   let some proof ← LeanPcs.Prover.proveH H π committed point fuel | pure none
-  let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
+  let some folds ← verifyFoldsH H π ⟨n + 2⟩ committed.commitment
     (committed.claimAt point) proof | pure none
   return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
@@ -68,10 +68,10 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 include hpure hbind
 
 /-- **A monad morphism commutes with the commitment in the layout.** -/
-theorem maskedCommitH_natural {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
+theorem maskedCommitH_natural {n : Nat} (data : Vector K (L.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) :
-    φ (maskedCommitH L H logInvRate data masks) =
-      maskedCommitH L (fun x ↦ φ (H x)) logInvRate data masks := by
+    φ (maskedCommitH L H data masks) =
+      maskedCommitH L (fun x ↦ φ (H x)) data masks := by
   simp only [maskedCommitH]
   split
   · exact hpure _

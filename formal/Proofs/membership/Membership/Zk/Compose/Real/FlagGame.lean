@@ -65,7 +65,7 @@ theorem prefixG_natural (cells : Array K) :
       prefixG (fun x ↦ φ (H x)) (fun c ↦ φ (lift c)) index cells := by
   simp only [prefixG, hbind, hpure, LeanPcs.Prover.commitH_natural φ hpure hbind]
 
-theorem indexOpenG_natural (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩))
+theorem indexOpenG_natural (idx : Option (Prover.Committed ⟨index.vars⟩))
     (r : Option (Commitments × Claims)) :
     φ (indexOpenG H π index idx r) = indexOpenG (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) index idx r := by
   unfold indexOpenG
@@ -77,17 +77,17 @@ theorem indexOpenG_natural (idx : Option (Prover.Committed ⟨index.vars, Spec.F
 theorem maskedFl_natural (statement : Statement) (cells : Array K) :
     φ (maskedFl H π lift index statement cells) =
       maskedFl (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c)) index statement cells := by
-  have hW : ∀ data masks, φ (maskedCommitH wZkLayout H (n := wDataVars) Spec.Frame.logInvRate data masks) =
-      maskedCommitH wZkLayout (fun x ↦ φ (H x)) (n := wDataVars) Spec.Frame.logInvRate data masks :=
-    fun data masks ↦ maskedCommitH_natural (L := wZkLayout) φ hpure hbind H _ data masks
-  have hT : ∀ data masks, φ (maskedCommitH tZkLayout H (n := tDataVars) Spec.Frame.logInvRate data masks) =
-      maskedCommitH tZkLayout (fun x ↦ φ (H x)) (n := tDataVars) Spec.Frame.logInvRate data masks :=
-    fun data masks ↦ maskedCommitH_natural (L := tZkLayout) φ hpure hbind H _ data masks
-  have hWo : ∀ (c : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) p,
+  have hW : ∀ data masks, φ (maskedCommitH wZkLayout H (n := wDataVars) data masks) =
+      maskedCommitH wZkLayout (fun x ↦ φ (H x)) (n := wDataVars) data masks :=
+    fun data masks ↦ maskedCommitH_natural (L := wZkLayout) φ hpure hbind H data masks
+  have hT : ∀ data masks, φ (maskedCommitH tZkLayout H (n := tDataVars) data masks) =
+      maskedCommitH tZkLayout (fun x ↦ φ (H x)) (n := tDataVars) data masks :=
+    fun data masks ↦ maskedCommitH_natural (L := tZkLayout) φ hpure hbind H data masks
+  have hWo : ∀ (c : Prover.Committed ⟨wDataVars + 2⟩) p,
       φ (zkProveStopH wZkLayout H π c p grindTries) =
         zkProveStopH wZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
     fun c p ↦ zkProveStopH_natural (L := wZkLayout) φ hpure hbind H π c p _
-  have hTo : ∀ (c : Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) p,
+  have hTo : ∀ (c : Prover.Committed ⟨tDataVars + 2⟩) p,
       φ (zkProveStopH tZkLayout H π c p grindTries) =
         zkProveStopH tZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
     fun c p ↦ zkProveStopH_natural (L := tZkLayout) φ hpure hbind H π c p _
@@ -184,8 +184,8 @@ theorem flOwn_le : commitCalls + (commitCalls + ((labelCalls + 1) + (commitCalls
 /-- **The index's commitment and the padding** at an index of a valid shape, then a continuation, in the transfer's
 oracles. -/
 theorem prefixGZ_bind_cost {β : Type} (index : Index)
-    (hv : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) (cells : Array K)
-    (f : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩) × Columns → OracleComp ZSpec β)
+    (hv : (⟨index.vars⟩ : Spec.LeanPcs.Shape).Valid) (cells : Array K)
+    (f : Option (Prover.Committed ⟨index.vars⟩) × Columns → OracleComp ZSpec β)
     (E : Nat) (hf : ∀ x, Common.QueryCostAtMost (f x) zCost E) :
     Common.QueryCostAtMost (prefixG callH liftZ index cells >>= f) zCost (commitCalls + E) := by
   unfold prefixG
@@ -222,7 +222,7 @@ theorem flTail_cost {B₁ B₂ B₃ : Nat}
 
 /-- **The masked prover's flagged run at an index of a valid shape makes at most `2^90` calls** in the transfer's
 oracles, for a statement of at most `2^80` bytes. -/
-theorem maskedFlG_cost (index : Index) (hv : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
+theorem maskedFlG_cost (index : Index) (hv : (⟨index.vars⟩ : Spec.LeanPcs.Shape).Valid)
     (st : Statement) (cells : Array K) (hst : st.resolvedClaim.bytes.length ≤ 2 ^ 80) :
     Common.QueryCostAtMost (maskedFl callH callPi liftZ index st cells) zCost (2 ^ 90) := by
   have hl : ∀ index, blocks (label index st).length ≤ labelCalls := blocks_label_le hst

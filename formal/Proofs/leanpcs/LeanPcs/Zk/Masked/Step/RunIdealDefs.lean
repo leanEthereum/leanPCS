@@ -55,11 +55,11 @@ own last state. Never on another layout. -/
 noncomputable def runHas (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (event : (choice : EnvChoice L) → GHistory choice.n → GameState choice.n → Prop)
     (c : EnvChoice L × (RomSim × RomCache)) : ProbComp Prop :=
-  if L.Valid c.1.n c.1.logInvRate then
+  if L.Valid c.1.n then
     masksLaw (c.1.n + 2) >>= fun masks ↦
       (fun y ↦ event c.1 y.1.transcript
           (Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1) <$>
-        (gameStrategy L (pick c.1.n c.1.data) c.1.logInvRate masks).runTrace
+        (gameStrategy L (pick c.1.n c.1.data) masks).runTrace
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
   else pure False
 

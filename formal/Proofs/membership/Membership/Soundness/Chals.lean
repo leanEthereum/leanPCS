@@ -254,7 +254,7 @@ theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Fram
           refine cost_bind (pcsStatement_cost claims (by omega) hl3) fun returned ↦ ?_
           split
           · refine cost_bind ?_ fun _ ↦ ?_
-            · refine cost_mono (cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _ _) ?_
+            · refine cost_mono (cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _) ?_
               have h64 : attempt.openings.length ≤ 64 := by
                 simpa [Spec.Frame.maxPcsClaimsPerStatement] using hk
               exact Nat.mul_le_mul_right _ h64

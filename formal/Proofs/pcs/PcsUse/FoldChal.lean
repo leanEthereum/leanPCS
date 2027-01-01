@@ -369,7 +369,7 @@ theorem always_recorded_claimSeedWith (shape : Spec.LeanPcs.Shape) (commitment :
     (claim : PcsClaim shape.n) :
     Always (recorded (claimSeedWith Rpm.queryPermutation shape commitment claim)) fun p ↦
       DuplexRooted (commitQueries p.2) p.1 := by
-  unfold claimSeedWith
+  unfold Spec.LeanPcs.claimSeedWith
   refine always_recorded_bind (always_true _) fun q _ ↦ ?_
   refine (always_recorded_perm_zero _ (seedInput_zero _ _)).mono fun r hr ↦ ?_
   rw [commitQueries_append]

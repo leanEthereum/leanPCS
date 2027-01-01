@@ -42,15 +42,15 @@ def pcsEps : ENNReal := 2⁻¹ ^ securityBits
 
 /-! ### The codes -/
 
-/-- The certificate of level `i` of the shape `(n, R)`. -/
-def pcsCertOf (n R i : ℕ) : Params.Cert := (pcsCertsOf n R).getD i Params.junkCert
+/-- The certificate of level `i` of `2^n` words. -/
+def pcsCertOf (n i : ℕ) : Params.Cert := (pcsCertsOf n).getD i Params.junkCert
 
-/-- The folds of level `i` of the shape `(n, R)` (`0` off its ladder). -/
-def pcsFoldOf (n R i : ℕ) : ℕ := (((Spec.LeanPcs.ladder n R).getD []).map (·.whir.fold)).getD i 0
+/-- The folds of level `i` of `2^n` words (`0` off its ladder). -/
+def pcsFoldOf (n i : ℕ) : ℕ := (((Spec.LeanPcs.ladder n).getD []).map (·.whir.fold)).getD i 0
 
 /-- The codes of a shape's levels. -/
 def pcsCodes (shape : Shape) (i : ℕ) : LevelCode :=
-  mkCode (pcsCertOf shape.n shape.logInvRate i) (pcsFoldOf shape.n shape.logInvRate i)
+  mkCode (pcsCertOf shape.n i) (pcsFoldOf shape.n i)
 
 /-- Level 0's threshold. -/
 def thr0 (shape : Shape) : ℕ := (pcsCodes shape 0).A
@@ -228,12 +228,12 @@ theorem chain_levelFacts : ∀ (cs : List Params.Cert) (levels : List Level) (κ
 /-! ### The shapes -/
 
 /-- What `pcsShapeOK` checks. -/
-theorem shapeOK_facts {n R : ℕ} (hok : pcsShapeOK n R = true) :
-    ∃ levels c rest, Spec.LeanPcs.ladder n R = some levels ∧ pcsCertsOf n R = c :: rest ∧
-      chainChecks n (c :: rest) levels = true ∧ c.R = R ∧
+theorem shapeOK_facts {n : ℕ} (hok : pcsShapeOK n = true) :
+    ∃ levels c rest, Spec.LeanPcs.ladder n = some levels ∧ pcsCertsOf n = c :: rest ∧
+      chainChecks n (c :: rest) levels = true ∧ c.R = logInvRate ∧
       levels.head?.map (·.whir.fold) = some LeanVM.Parameters.Whir.initialFold ∧ c.list = 1 := by
   unfold pcsShapeOK at hok
-  rcases hc : Spec.LeanPcs.ladder n R with _ | levels <;> rcases hl : pcsCertsOf n R with _ | ⟨c, rest⟩ <;>
+  rcases hc : Spec.LeanPcs.ladder n with _ | levels <;> rcases hl : pcsCertsOf n with _ | ⟨c, rest⟩ <;>
     rw [hc, hl] at hok <;> simp only [Bool.false_eq_true] at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hok
@@ -241,22 +241,22 @@ theorem shapeOK_facts {n R : ℕ} (hok : pcsShapeOK n R = true) :
 
 /-- A level of the ladder reads its certificate and its ladder level. -/
 theorem pcsCodes_eq {shape : Shape} {levels : List Level}
-    (hc : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) (i : ℕ)
-    (hi : i < (pcsCertsOf shape.n shape.logInvRate).length) (hi' : i < levels.length) :
-    pcsCodes shape i = mkCode (pcsCertsOf shape.n shape.logInvRate)[i] levels[i].whir.fold := by
+    (hc : Spec.LeanPcs.ladder shape.n = some levels) (i : ℕ)
+    (hi : i < (pcsCertsOf shape.n).length) (hi' : i < levels.length) :
+    pcsCodes shape i = mkCode (pcsCertsOf shape.n)[i] levels[i].whir.fold := by
   simp [pcsCodes, pcsCertOf, pcsFoldOf, hc, List.getElem?_eq_getElem hi, List.getElem?_map,
     List.getElem?_eq_getElem hi']
 
 /-- Every level of a list from level `i` of a shape passes its checks and reads its fold. -/
 def LevelsGood (shape : Shape) (i : ℕ) (levels : List Level) : Prop :=
   ∀ j (hj : j < levels.length),
-    (∃ κ, LevelFacts κ (pcsCertOf shape.n shape.logInvRate (i + j)) levels[j]) ∧
-      pcsFoldOf shape.n shape.logInvRate (i + j) = levels[j].whir.fold
+    (∃ κ, LevelFacts κ (pcsCertOf shape.n (i + j)) levels[j]) ∧
+      pcsFoldOf shape.n (i + j) = levels[j].whir.fold
 
 theorem LevelsGood.head {shape : Shape} {i : ℕ} {level : Level} {rest : List Level}
     (h : LevelsGood shape i (level :: rest)) :
-    (∃ κ, LevelFacts κ (pcsCertOf shape.n shape.logInvRate i) level) ∧
-      pcsFoldOf shape.n shape.logInvRate i = level.whir.fold := by
+    (∃ κ, LevelFacts κ (pcsCertOf shape.n i) level) ∧
+      pcsFoldOf shape.n i = level.whir.fold := by
   exact h 0 (by simp)
 
 theorem LevelsGood.tail {shape : Shape} {i : ℕ} {level : Level} {rest : List Level}
@@ -267,15 +267,15 @@ theorem LevelsGood.tail {shape : Shape} {i : ℕ} {level : Level} {rest : List L
 
 /-- The levels of a valid shape's ladder are good from level `0`. -/
 theorem levelsGood {shape : Shape} (h : shape.Valid) {levels : List Level}
-    (hc : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) : LevelsGood shape 0 levels := by
+    (hc : Spec.LeanPcs.ladder shape.n = some levels) : LevelsGood shape 0 levels := by
   obtain ⟨levels', c, rest, hc', hl, hch, -⟩ :=
-    shapeOK_facts (pcsShapeOK_all shape.n shape.logInvRate h)
+    shapeOK_facts (pcsShapeOK_all shape.n h)
   obtain rfl : levels' = levels := Option.some.inj (hc'.symm.trans hc)
-  have hch' : chainChecks shape.n (pcsCertsOf shape.n shape.logInvRate) levels' = true := by
+  have hch' : chainChecks shape.n (pcsCertsOf shape.n) levels' = true := by
     rw [hl]; exact hch
   obtain ⟨hlen, hF⟩ := chain_levelFacts _ levels' shape.n hch'
   intro j hj
-  have hj1 : j < (pcsCertsOf shape.n shape.logInvRate).length := by omega
+  have hj1 : j < (pcsCertsOf shape.n).length := by omega
   refine ⟨?_, ?_⟩
   · obtain ⟨κ, F⟩ := hF j hj1 hj
     refine ⟨κ, ?_⟩
@@ -288,13 +288,13 @@ noncomputable def pcsRoundsFrom (shape : Shape) :
       PRounds (pcsCodes shape) pcsEps i levels
   | [], _, _ => PUnit.unit
   | level :: rest, i, h =>
-    (roundBoundsMk (c := pcsCertOf shape.n shape.logInvRate i)
+    (roundBoundsMk (c := pcsCertOf shape.n i)
       (by rw [pcsCodes, h.head.2]) h.head.1.choose_spec,
       pcsRoundsFrom shape rest (i + 1) h.tail)
 
 /-- **The fold rounds' bounds of every level** of a valid shape, each after its own grind. -/
 noncomputable def pcsRounds {shape : Shape} (h : shape.Valid) {levels : List Level}
-    (hc : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) :
+    (hc : Spec.LeanPcs.ladder shape.n = some levels) :
     PRounds (pcsCodes shape) pcsEps 0 levels :=
   pcsRoundsFrom shape levels 0 (levelsGood h hc)
 
@@ -303,7 +303,7 @@ noncomputable def pcsRounds {shape : Shape} (h : shape.Valid) {levels : List Lev
 /-- Level 0 of a valid shape: its code reads the shape, its threshold exceeds the degree with the
 gap of its list, and its list is one (the unique-decoding regime). -/
 structure Level0Facts (shape : Shape) (level : Level) (rest : List Level) : Prop where
-  hc : Spec.LeanPcs.ladder shape.n shape.logInvRate = some (level :: rest)
+  hc : Spec.LeanPcs.ladder shape.n = some (level :: rest)
   hℓ : level.whir.fold = laneBits
   hμ : laneBits ≤ shape.n
   hκ₀ : (pcsCodes shape 0).κ = shape.n - laneBits
@@ -320,7 +320,8 @@ structure Level0Facts (shape : Shape) (level : Level) (rest : List Level) : Prop
 theorem level0Facts {shape : Shape} (h : shape.Valid) :
     ∃ level rest, Level0Facts shape level rest := by
   obtain ⟨levels, c, rest, hc, hl, hch, hR, hf, hL1⟩ :=
-    shapeOK_facts (pcsShapeOK_all shape.n shape.logInvRate h)
+    shapeOK_facts (pcsShapeOK_all shape.n h)
+  replace hR : c.R = shape.logInvRate := hR
   obtain ⟨level, crest, rfl⟩ : ∃ level crest, levels = level :: crest := by
     rcases levels with _ | ⟨level, crest⟩
     · rcases rest <;> simp [chainChecks] at hch
@@ -383,7 +384,7 @@ theorem traceGood_cands {shape : Shape} (h : shape.Valid) (Bad : Column shape.n 
 /-- **The deployed opening's specification**: every group within `pcsEps = 2^-160` after its
 grind. -/
 noncomputable def deployedOpeningSpec {shape : Shape} (h : shape.Valid) {levels : List Level}
-    (hc : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) (point : List E) (value : E)
+    (hc : Spec.LeanPcs.ladder shape.n = some levels) (point : List E) (value : E)
     (hpoint : point.length = shape.n) (Bad : Column shape.n → Prop) :
     Compile.Spec (verifyWhirG levels shape.n point value)
       (fun h ↦ OpeningPre shape.n shape.logInvRate (thr0 shape) (eqEval point, value) Bad

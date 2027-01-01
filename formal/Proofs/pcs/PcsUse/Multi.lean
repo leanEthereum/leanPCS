@@ -38,53 +38,33 @@ open Security.Frame (recorded)
 /-! ## Claims and their words -/
 
 /-- **A claim's bytes hold of the words extracted from a log**: if the bytes are a claim on a
-commitment at leanPCS's rate (`Spec.LeanPcs.decodeClaim`), the extractor reads words under the
-commitment from `log`, and the claim holds of them. -/
+commitment (`Spec.LeanPcs.decodeClaim`), the extractor reads words under the commitment from `log`,
+and the claim holds of them. -/
 def ClaimExtracted (extractor : Security.LeanPcs.CommitmentExtractor) (log : Rpm.Log) (claim : List UInt8) :
     Prop :=
-  ∀ d ∈ Spec.LeanPcs.decodeClaim Spec.Frame.logInvRate claim,
+  ∀ d ∈ Spec.LeanPcs.decodeClaim claim,
     ∃ words, extractor d.1 d.2.1 log = some words ∧ d.2.2.Holds words
 
-/-- A decoded claim's shape has the rate it was decoded at. -/
-theorem decodeClaim_logInvRate {r : ℕ} {bytes : List UInt8}
-    {d : (shape : Spec.LeanPcs.Shape) × Spec.LeanPcs.Commitment × Spec.LeanPcs.PcsClaim shape.n}
-    (h : Spec.LeanPcs.decodeClaim r bytes = some d) : d.1.logInvRate = r := by
-  unfold Spec.LeanPcs.decodeClaim at h
-  split at h
-  · simp only [bind, Option.bind_eq_some_iff] at h
-    obtain ⟨_, -, h⟩ := h
-    simp only [guard] at h
-    split at h
-    · obtain ⟨_, -, h⟩ := h
-      injection h with h
-      subst h
-      rfl
-    · obtain ⟨_, h, -⟩ := h
-      exact absurd h (by intro h; cases h)
-  · cases h
-
 /-- **The verifier on bytes**, at a decoded claim, is the verifier on the claim. -/
-theorem verifyBytesWith_of_decode {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
-    {r : ℕ} {bytes proof : List UInt8}
+theorem verifyBytesWith_of_decode {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
+    {bytes proof : List UInt8}
     {d : (shape : Spec.LeanPcs.Shape) × Spec.LeanPcs.Commitment × Spec.LeanPcs.PcsClaim shape.n}
-    (h : Spec.LeanPcs.decodeClaim r bytes = some d) :
-    Spec.LeanPcs.verifyBytesWith π r bytes proof = Spec.LeanPcs.verifyWith π d.1 d.2.1 d.2.2 proof := by
-  unfold Spec.LeanPcs.verifyBytesWith
-  rw [h]
+    (h : Spec.LeanPcs.decodeClaim bytes = some d) :
+    Spec.LeanPcs.verifyBytesWith π bytes proof = Spec.LeanPcs.verifyWith π d.1 d.2.1 d.2.2 proof := by
+  rw [Spec.LeanPcs.verifyBytesWith_eq, h]
 
 /-- The verifier on bytes rejects bytes that are no claim. -/
-theorem verifyBytesWith_of_decode_none {m : Type → Type} [Monad m]
-    (π : KeccakState → m KeccakState) {r : ℕ} {bytes proof : List UInt8}
-    (h : Spec.LeanPcs.decodeClaim r bytes = none) :
-    Spec.LeanPcs.verifyBytesWith π r bytes proof = pure false := by
-  unfold Spec.LeanPcs.verifyBytesWith
-  rw [h]
+theorem verifyBytesWith_of_decode_none {m : Type → Type} [Monad m] [LawfulMonad m]
+    (π : KeccakState → m KeccakState) {bytes proof : List UInt8}
+    (h : Spec.LeanPcs.decodeClaim bytes = none) :
+    Spec.LeanPcs.verifyBytesWith π bytes proof = pure false := by
+  rw [Spec.LeanPcs.verifyBytesWith_eq, h]
 
 /-! ## The game -/
 
 /-- An opening verified by leanPCS's verifier over the model's `π`. -/
 def verifyOpening (opening : List UInt8 × List UInt8) : Rpm.Comp Bool :=
-  Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate opening.1 opening.2
+  Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation opening.1 opening.2
 
 /-- **What a game with openings outputs**: the game's value and log, the check's value, the
 verdicts of the openings, and the rest. -/
@@ -128,7 +108,7 @@ def openingPhaseAt (i : ℕ) (a : α) {n : ℕ} (claim : Spec.LeanPcs.PcsClaim n
 def commitAt (i : ℕ) (a : α) : Security.LeanPcs.CommitmentAndOpening :=
   match (openings a)[i]? with
   | some o =>
-    match Spec.LeanPcs.decodeClaim Spec.Frame.logInvRate o.1 with
+    match Spec.LeanPcs.decodeClaim o.1 with
     | some ⟨shape, commitment, claim⟩ =>
       ⟨shape.n, commitment, openingPhaseAt pre gate openings i a claim o.2⟩
     | none => ⟨0, default, pure (⟨#v[], 0⟩, [])⟩
@@ -149,9 +129,9 @@ def restOpen (a : α) (log : Rpm.Log) : Rpm.Comp (OpeningOutcome α β γ) :=
 /-- What follows the game in the extraction experiment of `adversaryAt`. -/
 def restExtract (i : ℕ) (a : α) (log : Rpm.Log) : Rpm.Comp Security.LeanPcs.ExtractionOutcome :=
   (commitAt pre gate openings i a).opening >>= fun r ↦
-    Spec.LeanPcs.verifyWith Rpm.queryPermutation ⟨(commitAt pre gate openings i a).n, Spec.Frame.logInvRate⟩
+    Spec.LeanPcs.verifyWith Rpm.queryPermutation ⟨(commitAt pre gate openings i a).n⟩
       (commitAt pre gate openings i a).commitment r.1 r.2 >>= fun accepted ↦
-        pure ⟨⟨(commitAt pre gate openings i a).n, Spec.Frame.logInvRate⟩,
+        pure ⟨⟨(commitAt pre gate openings i a).n⟩,
           (commitAt pre gate openings i a).commitment, log, r.1, r.2, accepted⟩
 
 /-- `openingExperiment` is the recorded game followed by `restOpen`. -/
@@ -161,9 +141,10 @@ theorem openingExperiment_eq :
 
 /-- **The extraction experiment of `adversaryAt`** is the game, then `restExtract`. -/
 theorem extractionExperiment_adversaryAt (idx : α → ℕ) :
-    Security.LeanPcs.extractionExperiment Spec.Frame.logInvRate (adversaryAt game pre gate openings idx) =
+    Security.LeanPcs.extractionExperiment (adversaryAt game pre gate openings idx) =
       recorded game >>= fun p ↦ restExtract pre gate openings (idx p.1) p.1 p.2 := by
-  unfold Security.LeanPcs.extractionExperiment adversaryAt
+  rw [LeanPcs.extractionExperiment_eq_verifyWith]
+  unfold adversaryAt
   rw [show (((fun a ↦ commitAt pre gate openings (idx a) a) <$> game).interp Rpm.recordQuery).run [] =
     recorded ((fun a ↦ commitAt pre gate openings (idx a) a) <$> game) from rfl, recorded_map, bind_map_left]
   rfl
@@ -225,7 +206,7 @@ variable {α β γ : Type} (game : Rpm.Comp α) (pre : α → Rpm.Comp β) (gate
 /-- `commitAt` at a claim that decodes. -/
 theorem commitAt_eq {i : ℕ} {a : α} {o : List UInt8 × List UInt8} (ho : (openings a)[i]? = some o)
     {shape : Spec.LeanPcs.Shape} {commitment : Spec.LeanPcs.Commitment} {claim : Spec.LeanPcs.PcsClaim shape.n}
-    (hd : Spec.LeanPcs.decodeClaim Spec.Frame.logInvRate o.1 = some ⟨shape, commitment, claim⟩) :
+    (hd : Spec.LeanPcs.decodeClaim o.1 = some ⟨shape, commitment, claim⟩) :
     commitAt pre gate openings i a =
       ⟨shape.n, commitment, openingPhaseAt pre gate openings i a claim o.2⟩ := by
   unfold commitAt
@@ -241,7 +222,7 @@ theorem commitAt_of_none {i : ℕ} {a : α} (ho : (openings a)[i]? = none) :
 
 /-- `commitAt` at an opening that is no claim. -/
 theorem commitAt_of_decode_none {i : ℕ} {a : α} {o : List UInt8 × List UInt8}
-    (ho : (openings a)[i]? = some o) (hd : Spec.LeanPcs.decodeClaim Spec.Frame.logInvRate o.1 = none) :
+    (ho : (openings a)[i]? = some o) (hd : Spec.LeanPcs.decodeClaim o.1 = none) :
     commitAt pre gate openings i a = ⟨0, default, pure (⟨#v[], 0⟩, [])⟩ := by
   unfold commitAt
   rw [ho]
@@ -260,7 +241,7 @@ theorem Pr_restOpen_le (extractor : Security.LeanPcs.CommitmentExtractor) (idx :
     refine Pr_runFrom_bind_eq_zero _ _ _ (fun vs E ↦ ?_) E
     refine Pr_runFrom_bind_eq_zero _ _ _ (fun c E ↦ ?_) E
     exact Pr_runFrom_pure_of_not E fun ⟨_, _, h, _⟩ ↦ by simp [ho] at h
-  rcases hd : Spec.LeanPcs.decodeClaim Spec.Frame.logInvRate o.1 with _ | ⟨shape, commitment, claim⟩
+  rcases hd : Spec.LeanPcs.decodeClaim o.1 with _ | ⟨shape, commitment, claim⟩
   · -- the opening at `idx a` is no claim: it is rejected
     refine le_of_eq_of_le (Pr_runFrom_bind_eq_zero _ _ _ (fun b E ↦ ?_) E) zero_le
     by_cases hg : gate a b = true
@@ -277,10 +258,7 @@ theorem Pr_restOpen_le (extractor : Security.LeanPcs.CommitmentExtractor) (idx :
       refine Pr_runFrom_bind_eq_zero _ _ _ (fun c E ↦ ?_) E
       exact Pr_runFrom_pure_of_not E fun ⟨_, h, _⟩ ↦ by simp at h
   · -- the opening at `idx a` is a claim: the adversary opens it
-    have hr := decodeClaim_logInvRate hd
-    obtain ⟨n, r⟩ := shape
-    dsimp only at hr
-    subst hr
+    obtain ⟨n⟩ := shape
     unfold restExtract
     rw [commitAt_eq pre gate openings ho hd]
     simp only [openingPhaseAt, restOpen, bind_assoc, pure_bind]
@@ -288,11 +266,11 @@ theorem Pr_restOpen_le (extractor : Security.LeanPcs.CommitmentExtractor) (idx :
     by_cases hg : gate a b = true
     · simp only [hg, ite_true, mapM_split verifyOpening ho, bind_assoc, pure_bind]
       refine Pr_runFrom_bind_mono _ _ _ _ _ (fun xs E ↦ ?_) E
-      rw [show verifyOpening o = Spec.LeanPcs.verifyWith Rpm.queryPermutation ⟨n, Spec.Frame.logInvRate⟩
+      rw [show verifyOpening o = Spec.LeanPcs.verifyWith Rpm.queryPermutation ⟨n⟩
         commitment claim o.2 from verifyBytesWith_of_decode _ hd]
       refine Pr_runFrom_bind_mono _ _ _ _ _ (fun x E ↦ ?_) E
       by_cases hb : Security.LeanPcs.BreaksExtraction extractor
-          ⟨⟨n, Spec.Frame.logInvRate⟩, commitment, log, claim, o.2, x⟩
+          ⟨⟨n⟩, commitment, log, claim, o.2, x⟩
       · rw [Pr_runFrom_pure_of E hb]
         exact prEvent_le_one _
       · refine le_of_eq_of_le (Pr_runFrom_bind_eq_zero _ _ _ (fun ys E ↦ ?_) E) zero_le
@@ -335,7 +313,7 @@ theorem adversaryAt_callsAtMost (idx : α → ℕ) {Q Qpre m : ℕ} (hidx : ∀ 
   rcases ho : (openings a)[idx a]? with _ | o
   · rw [commitAt_of_none pre gate openings ho]
     exact LeanPcs.Sound.Calls.cost_pure _ _
-  rcases hd : Spec.LeanPcs.decodeClaim Spec.Frame.logInvRate o.1 with _ | ⟨shape, commitment, claim⟩
+  rcases hd : Spec.LeanPcs.decodeClaim o.1 with _ | ⟨shape, commitment, claim⟩
   · rw [commitAt_of_decode_none pre gate openings ho hd]
     exact LeanPcs.Sound.Calls.cost_pure _ _
   rw [commitAt_eq pre gate openings ho hd]
@@ -350,7 +328,7 @@ theorem adversaryAt_callsAtMost (idx : α → ℕ) {Q Qpre m : ℕ} (hidx : ∀ 
   · rw [HashSig.OverPermutation.mapM_natural (fun {_} ↦ Rpm.toOracleComp)
       (fun _ ↦ Rpm.toOracleComp_pure _) (fun _ _ ↦ Rpm.toOracleComp_bind _ _)]
     refine (LeanPcs.Sound.Calls.mapM_cost _ LeanPcs.verifierCallBound _ fun o _ ↦
-      cost_vcv (verifyBytesWith_cost _ _ _)).mono ?_
+      cost_vcv (verifyBytesWith_cost _ _)).mono ?_
     exact Nat.mul_le_mul_right _ ((List.length_take_le _ _).trans (hidx a))
   · exact LeanPcs.Sound.Calls.cost_pure _ _
 
@@ -359,7 +337,7 @@ theorem adversaryAt_callsAtMost (idx : α → ℕ) {Q Qpre m : ℕ} (hidx : ∀ 
 theorem Pr_brokenAt_le (extractor : Security.LeanPcs.CommitmentExtractor) (idx : α → ℕ) :
     Rpm.Pr (Rpm.run (openingExperiment game pre gate openings post))
         (fun z ↦ BrokenAt openings extractor (idx z.value) z) ≤
-      Rpm.Pr (Rpm.run (Security.LeanPcs.extractionExperiment Spec.Frame.logInvRate
+      Rpm.Pr (Rpm.run (Security.LeanPcs.extractionExperiment
         (adversaryAt game pre gate openings idx))) (Security.LeanPcs.BreaksExtraction extractor) := by
   refine Pr_run_le_of_runFrom _ _ _ _ ?_
   rw [openingExperiment_eq, extractionExperiment_adversaryAt]
@@ -400,7 +378,7 @@ theorem openings_extracted_idx (extractor : Security.LeanPcs.CommitmentExtractor
     _ ≤ ∑ _j ∈ Finset.range k,
           Security.LeanPcs.extractionBound (Q + (Qpre + m * LeanPcs.verifierCallBound)) :=
         Finset.sum_le_sum fun j hj ↦ (Pr_brokenAt_le game pre gate openings post extractor
-          (idx j)).trans (hext _ _ _ (adversaryAt_callsAtMost game pre gate openings (idx j)
+          (idx j)).trans (hext _ _ (adversaryAt_callsAtMost game pre gate openings (idx j)
             (hidx j (Finset.mem_range.mp hj)) hgame hpre))
     _ = _ := by rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
 

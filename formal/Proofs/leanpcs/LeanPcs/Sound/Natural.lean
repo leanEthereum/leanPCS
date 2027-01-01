@@ -3,7 +3,7 @@ module
 public import LeanPcs.Protocol.Compile.Rom.RunC
 public import LeanPcs.Protocol.OpenWithHashC
 public import Common.MonadMorphism
-public import Spec.LeanPcs.Verifier
+public import LeanPcs.Verifier
 
 /-!
 # leanPCS's hashes and the compiled run, through a monad morphism

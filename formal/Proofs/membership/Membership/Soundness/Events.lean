@@ -36,10 +36,10 @@ open Membership.Claims (Holds)
 /-! ## Shapes -/
 
 /-- `W`'s shape: `2^26` words at leanPCS's rate. -/
-def shapeW : Spec.LeanPcs.Shape := ⟨logRows + 4, Spec.Frame.logInvRate⟩
+def shapeW : Spec.LeanPcs.Shape := ⟨logRows + 4⟩
 
 /-- `T`'s shape: `2^28` words. -/
-def shapeT : Spec.LeanPcs.Shape := ⟨logRows + 6, Spec.Frame.logInvRate⟩
+def shapeT : Spec.LeanPcs.Shape := ⟨logRows + 6⟩
 
 /-! ## The view of a traced outcome -/
 

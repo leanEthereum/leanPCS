@@ -121,7 +121,7 @@ theorem commit_words {shape : Spec.LeanPcs.Shape} {W : Vector K (2 ^ shape.n)} {
 the fold's tail. -/
 theorem streamOf_some {inst : Instance} {claim reads : Bytes} {w : Array K} {stream : Bytes}
     {wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape}
-    {qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩}
+    {qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩}
     (h : streamOf g inst claim reads w = some (stream, wCom, qCom)) :
     let st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
     let r1 := rg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
@@ -181,7 +181,7 @@ theorem values_honestClaims {inst : Instance} (hF : Facts inst) (hr : inst.spec.
     (hsat : SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) (scalarsOf inst.spec publicInput reads)
       (wPoly inst.circuit.logN w))
     {wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape}
-    {qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩} {α γ t : E}
+    {qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩} {α γ t : E}
     (hwW : wCom.words = stackOf _ (wWordsOf inst.circuit w))
     (hqW : qCom.words = stackOf _ (qWordsOf inst.circuit w α γ)) (hα : α ∉ alphaBad inst.circuit)
     (hall : valuesAll inst.spec (honestHead publicInput reads wCom.commitment qCom.commitment α γ t)

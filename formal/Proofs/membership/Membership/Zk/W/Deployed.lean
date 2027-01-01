@@ -173,7 +173,7 @@ section Req
 
 /-- **`wZkLayout` is `W`'s deployed layout.** -/
 theorem w_isWLayout : IsWLayout wZkLayout where
-  valid _ _ := Iff.rfl
+  valid _ := Iff.rfl
   dataLen := rfl
   table data masks := w_table data masks
   point p := w_point p

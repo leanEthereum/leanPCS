@@ -140,14 +140,14 @@ theorem card_dataShifts : Fintype.card ((Fin 5 → Bool) → K) = 2 ^ (64 * 2 ^ 
 
 /-- **Two planted leaves of `W`'s tables are equal rarely**: the leanPCS layout's planted leaves
 of `W`'s pruned masks, with probability at most `m2Error` over the masks. -/
-theorem plantedCollide_le_W (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e + 1 + R ≤ 30)
+theorem plantedCollide_le_W (he : e + 7 ≤ 64) (he0 : 0 < e) (hR : e + 1 + logInvRate ≤ 30)
     (data : Vector K (2 ^ (e + 5))) :
-    Pr{let masks ← masksLaw (e + 5 + 2)}[PlantedCollide (e + 5) R data (pruneW masks)] ≤
+    Pr{let masks ← masksLaw (e + 5 + 2)}[PlantedCollide (e + 5) data (pruneW masks)] ≤
       ENNReal.ofReal m2Error := by
-  have hN : e + 5 - 4 + R = e + 1 + R := by omega
+  have hN : e + 5 - 4 + logInvRate = e + 1 + logInvRate := by omega
   refine (prEvent_mono _ _ (fun masks ↦
-    ∃ g ∈ M2.pairs (2 ^ (e + 5 - 4 + R)), g.1 ≠ g.2 ∧ CollideW R data g.1 g.2 masks)
-    fun masks hc ↦ M2.exists_collide R data (pruneW masks) hc).trans ?_
+    ∃ g ∈ M2.pairs (2 ^ (e + 5 - 4 + logInvRate)), g.1 ≠ g.2 ∧ CollideW logInvRate data g.1 g.2 masks)
+    fun masks hc ↦ M2.exists_collide data (pruneW masks) hc).trans ?_
   refine (Common.Interactive.prEvent_exists_mem_list_le _ _ _
     (ε := ((Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞))⁻¹) fun g hg ↦ ?_).trans ?_
   · by_cases hne : g.1 = g.2
@@ -156,12 +156,12 @@ theorem plantedCollide_le_W (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e 
       simp only [M2.pairs, List.mem_product, List.mem_range, hN] at hg
       exact (prEvent_mono _ _ _ fun masks h ↦ h.2).trans
         (collide_pair_le_W he he0 (by omega) data hg.1 hg.2 hne)
-  · have hlen : (M2.pairs (2 ^ (e + 5 - 4 + R))).length * 2 ^ 200 ≤
+  · have hlen : (M2.pairs (2 ^ (e + 5 - 4 + logInvRate))).length * 2 ^ 200 ≤
         Fintype.card ((Fin 5 → Bool) → K) := by
-      have hp : 2 ^ (e + 5 - 4 + R) ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) (by omega)
+      have hp : 2 ^ (e + 5 - 4 + logInvRate) ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) (by omega)
       rw [card_dataShifts]
       simp only [M2.pairs, List.length_product, List.length_range]
-      calc 2 ^ (e + 5 - 4 + R) * 2 ^ (e + 5 - 4 + R) * 2 ^ 200
+      calc 2 ^ (e + 5 - 4 + logInvRate) * 2 ^ (e + 5 - 4 + logInvRate) * 2 ^ 200
           ≤ 2 ^ 30 * 2 ^ 30 * 2 ^ 200 := by gcongr
         _ = 2 ^ (30 + 30 + 200) := by rw [← pow_add, ← pow_add]
         _ ≤ 2 ^ (64 * 2 ^ 5) := pow_le_pow_right₀ (by norm_num) (by norm_num)
@@ -171,9 +171,9 @@ theorem plantedCollide_le_W (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e 
         ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
         ENNReal.ofReal_ofNat]
     rw [hm, ENNReal.le_inv_iff_mul_le]
-    calc ((M2.pairs (2 ^ (e + 5 - 4 + R))).length : ℝ≥0∞) *
+    calc ((M2.pairs (2 ^ (e + 5 - 4 + logInvRate))).length : ℝ≥0∞) *
           (Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞)⁻¹ * 2 ^ 200
-        = (((M2.pairs (2 ^ (e + 5 - 4 + R))).length * 2 ^ 200 : ℕ) : ℝ≥0∞) *
+        = (((M2.pairs (2 ^ (e + 5 - 4 + logInvRate))).length * 2 ^ 200 : ℕ) : ℝ≥0∞) *
             (Fintype.card ((Fin 5 → Bool) → K) : ℝ≥0∞)⁻¹ := by
           push_cast
           ring

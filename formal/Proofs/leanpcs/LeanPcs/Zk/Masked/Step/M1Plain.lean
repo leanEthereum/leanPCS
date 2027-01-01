@@ -49,10 +49,10 @@ the environment's choice and the state it leaves: `turnsBad` on the honest table
 histories of `M1`. -/
 noncomputable def turnsLeafBadPlain (c : EnvChoice L × (RomSim × RomCache)) :
     ProbComp Prop :=
-  if L.Valid c.1.n c.1.logInvRate then
+  if L.Valid c.1.n then
     masksLaw (c.1.n + 2) >>= fun masks ↦
-      (fun y ↦ Rpm.Free.EverBad (LeafBad L c.1.logInvRate c.1.data) y.1.transcript) <$>
-        (gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate masks).runTrace
+      (fun y ↦ Rpm.Free.EverBad (LeafBad L c.1.data) y.1.transcript) <$>
+        (gameStrategy L (realPick L c.1.n c.1.data) masks).runTrace
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
   else pure False
 
@@ -70,14 +70,14 @@ def LeafBadPlainLe (ε : Nat → ℝ≥0∞) : Prop :=
 state without its log. -/
 theorem turnsLeafBad_eq (c : EnvChoice L × (RomSim × QState)) :
     turnsLeafBad c = turnsLeafBadPlain (c.1, plainState c.2) := by
-  by_cases hvalid : L.Valid c.1.n c.1.logInvRate
+  by_cases hvalid : L.Valid c.1.n
   · simp only [turnsLeafBad, turnsLeafBadPlain, hvalid, ↓reduceIte]
     refine bind_congr fun masks ↦ ?_
     have h := Rpm.Free.map_transcript_runTrace (gameEnv quietBase c.1) (gameEnv plainBase c.1)
       (fun s ↦ (s.1, plainState s.2)) (plain_gameEnv c.1)
-      (gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate masks) (GameState.start c.1.n, c.2)
+      (gameStrategy L (realPick L c.1.n c.1.data) masks) (GameState.start c.1.n, c.2)
     have h' := congrArg (fun m ↦ (fun p : GHistory c.1.n × Unit ↦
-      Rpm.Free.EverBad (LeafBad L c.1.logInvRate c.1.data) p.1) <$> m) h
+      Rpm.Free.EverBad (LeafBad L c.1.data) p.1) <$> m) h
     simpa only [Functor.map_map] using h'
   · simp only [turnsLeafBad, turnsLeafBadPlain, hvalid, ↓reduceIte]
 

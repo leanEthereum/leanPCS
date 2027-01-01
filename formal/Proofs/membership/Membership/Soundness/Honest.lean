@@ -76,7 +76,7 @@ theorem honest_extracted_at (hv : shape.Valid) {Qpre Qcont : ℕ}
           (honestOpening_accepted shape pre words (midOf shape cont) _ _ hv hpre hmid
             (Qpost := 0) (fun _ _ _ ↦ trivial) (by omega))
       · exact (Pr_checkBroken_le shape pre words cont).trans
-          (LeanPcs.extraction_holds _ _ _ (honestAdversary_callsAtMost_at shape pre words cont hv hpre hcont))
+          (LeanPcs.extraction_holds _ _ (honestAdversary_callsAtMost_at shape pre words cont hv hpre hcont))
 
 end Membership.Soundness
 

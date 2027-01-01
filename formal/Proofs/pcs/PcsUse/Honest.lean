@@ -94,13 +94,13 @@ theorem forIn_natural {α β : Type} (f : α → β → m (ForInStep β)) :
     | yield b' => exact forIn_natural f l b'
 
 /-- **leanPCS's verifier on bytes.** -/
-theorem verifyBytesWith_natural (logInvRate : ℕ) (bytes proof : Bytes) :
-    φ (Spec.LeanPcs.verifyBytesWith π logInvRate bytes proof) =
-      Spec.LeanPcs.verifyBytesWith (fun y ↦ φ (π y)) logInvRate bytes proof := by
+theorem verifyBytesWith_natural (bytes proof : Bytes) :
+    φ (Spec.LeanPcs.verifyBytesWith π bytes proof) =
+      Spec.LeanPcs.verifyBytesWith (fun y ↦ φ (π y)) bytes proof := by
   unfold Spec.LeanPcs.verifyBytesWith
   split
   · exact hpure _
-  · exact LeanPcs.Natural.verifyWith_natural φ hpure hbind π _ _ _ _
+  · simp only [hbind, hpure, LeanPcs.Natural.verifyReadWith_natural φ hpure hbind]
 
 /-- **What the block proves.** -/
 theorem blockProvesWith_natural (pcsStatementOf : List Bytes → m Bytes) (statement : Bytes)
@@ -144,13 +144,13 @@ theorem toPoint_eq (point : List E) : toPoint point.length point = ⟨point.toAr
 /-- **A claim's bytes at a valid shape are well-formed.** -/
 theorem wellFormed_claimBytes {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.LeanPcs.Commitment)
     (cl : Spec.LeanPcs.PcsClaim shape.n) : Frame.wellFormed (Spec.LeanPcs.claimBytes shape c cl) = true := by
-  obtain ⟨n, r⟩ := shape
+  obtain ⟨n⟩ := shape
   have hn : n.toUInt8.toNat = n := by
-    have : n ≤ 32 := hv.2.1
+    have : n ≤ 32 := hv.2
     interval_cases n <;> rfl
   have h16 : 16 ≤ n := hv.1
-  have h32 : n ≤ 32 := hv.2.1
-  simp only [Spec.LeanPcs.claimBytes, Spec.LeanPcs.Commitment.bytes, List.cons_append, List.nil_append,
+  have h32 : n ≤ 32 := hv.2
+  simp only [LeanPcs.claimBytes_eq, List.cons_append, List.nil_append,
     Frame.wellFormed,
     hn, LeanPcs.digestBytes_length, Frame.claimLen, Frame.rootLen, Frame.elementLen,
     List.length_cons, List.length_append, List.length_flatMap, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]

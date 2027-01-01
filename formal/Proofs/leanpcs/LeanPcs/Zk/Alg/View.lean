@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanPcs.Prover
+public import LeanPcs.Verifier
 public import Mathlib.Data.Nat.Notation
 
 /-!

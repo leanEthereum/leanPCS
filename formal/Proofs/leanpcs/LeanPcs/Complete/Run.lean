@@ -83,7 +83,7 @@ def seedOf (digest : Digest320) : M KeccakState :=
 /-- `Prover.prove` with what it hashes. -/
 def proveLog {shape : Shape} (committed : Prover.Committed shape) (point : Vector E shape.n)
     (fuel : Nat) : M (Option Proof × Hints) :=
-  match Spec.LeanPcs.ladder shape.n shape.logInvRate with
+  match Spec.LeanPcs.ladder shape.n with
   | none => pure (none, ⟨default, []⟩)
   | some levels => do
     let claim := committed.claimAt point
@@ -167,8 +167,9 @@ theorem fst_runFromLog {A B : Type} (P : VerifierProgram A) :
 theorem fst_proveLog {shape : Shape} (committed : Prover.Committed shape)
     (point : Vector E shape.n) :
     Prod.fst <$> proveLog π committed point grindTries = Prover.prove π committed point := by
-  unfold proveLog Prover.prove
-  cases Spec.LeanPcs.ladder shape.n shape.logInvRate with
+  rw [prove_eq]
+  unfold proveLog
+  cases Spec.LeanPcs.ladder shape.n with
   | none => simp
   | some levels =>
     simp only [Spec.LeanPcs.claimSeedWith, seedOf, ← fst_runFromLog, map_bind, bind_assoc, bind_pure_comp,

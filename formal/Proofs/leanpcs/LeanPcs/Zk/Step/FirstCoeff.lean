@@ -100,11 +100,11 @@ theorem wire_prodRound (st : Array E × Array E) :
 
 /-- **The prover's first two moves on a table**: it sends the constant coefficient of the first
 round polynomial of level `0`, then its coefficient of `X²`. -/
-theorem tableMoves_eq_send_send {m logInvRate : Nat} (first : Spec.LeanPcs.Level)
+theorem tableMoves_eq_send_send {m : Nat} (first : Spec.LeanPcs.Level)
     (rest : List Spec.LeanPcs.Level) (hfold : first.whir.fold = LeanVM.Parameters.Whir.initialFold)
     (point : List E) (table : Vector K (2 ^ m)) :
     ∃ k : Unit → Rpm.Free (Move Word) Move.Answer Unit,
-      tableMoves (first :: rest) m logInvRate point table =
+      tableMoves (first :: rest) m point table =
         .query (.send ((prodRound (level0Fold point table [])).headD 0)) fun (_ : Unit) ↦
           .query (.send ((prodRound (level0Fold point table [])).getD 2 0)) k := by
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first

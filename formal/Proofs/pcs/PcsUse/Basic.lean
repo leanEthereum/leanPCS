@@ -212,10 +212,10 @@ theorem hashCost :
 
 /-- **leanPCS's verifier on bytes makes at most `verifierCallBound` calls**, over the model's
 `π`. -/
-theorem verifyBytesWith_cost (logInvRate : ℕ) (bytes proof : List UInt8) :
-    (Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation logInvRate bytes proof).QueryCostAtMost
+theorem verifyBytesWith_cost (bytes proof : List UInt8) :
+    (Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation bytes proof).QueryCostAtMost
       Rpm.permutationCallCost LeanPcs.verifierCallBound := by
-  unfold Spec.LeanPcs.verifyBytesWith
+  rw [Spec.LeanPcs.verifyBytesWith_eq]
   split
   · exact trivial
   · rw [Rpm.queryCostAtMost_permutationCallCost_iff, LeanPcs.verifierReadsInVcv,

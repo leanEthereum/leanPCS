@@ -140,7 +140,7 @@ theorem acceptsG_natural (π : KeccakState → m KeccakState) (deployment : Depl
   rcases o with _ | claims
   · exact hpure _
   · rw [hbind, mapM_natural' φ hpure hbind _ _ (fun _ ↦
-      PcsUse.Honest.verifyBytesWith_natural φ hpure hbind π _ _ _)]
+      PcsUse.Honest.verifyBytesWith_natural φ hpure hbind π _ _)]
     exact bind_congr fun _ ↦ hpure _
 
 end Pi1.Complete

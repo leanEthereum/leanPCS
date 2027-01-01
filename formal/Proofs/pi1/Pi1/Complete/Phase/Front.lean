@@ -76,12 +76,11 @@ def proverC2Vars (S : Shape) : Nat :=
 /-- **`C2`'s shape is the shape's.** -/
 theorem c2Shape_of_c2Of {shape : Shape} {publicInput : Bytes} {trace : Trace} (ht : TraceIn shape publicInput trace)
     {program : Spec.KeccakVm.Program} {z : Array K} {alphas : List E} {beta gamma : E} {c2 : C2Data}
-    (h : c2Of trace program z alphas beta gamma = some c2) : c2Shape shape c2 = ⟨proverC2Vars shape, 1⟩ := by
+    (h : c2Of trace program z alphas beta gamma = some c2) : c2Shape shape c2 = ⟨proverC2Vars shape⟩ := by
   obtain ⟨h1, h2⟩ := c2Of_chunks h
   obtain ⟨e1, e2, e3, -⟩ := ht
   unfold c2Shape C2Data.layout proverC2Vars
   rw [h1, h2, constraintCount_congr e1 e3, proverLeafChunks_congr e1 e2 e3]
-  rfl
 
 theorem proverC2Vars_reference : proverC2Vars Data.reference = 26 := by
   unfold proverC2Vars proverLeafChunks leafCount
@@ -93,16 +92,16 @@ theorem proverC2Vars_bench8 : proverC2Vars Data.bench8 = 23 := by
   rw [Pi1.Sound.Link.heap_bench8, Pi1.Sound.vars_new, Pi1.Sound.Link.constraintCount_bench8]
   decide +kernel
 
-theorem valid_26 : (⟨26, 1⟩ : Spec.LeanPcs.Shape).Valid := by decide
+theorem valid_26 : (⟨26⟩ : Spec.LeanPcs.Shape).Valid := by decide
 
-theorem commitCost_26 : commitCost ⟨26, 1⟩ ≤ 2 ^ 25 := by decide +kernel
+theorem commitCost_26 : commitCost ⟨26⟩ ≤ 2 ^ 25 := by decide +kernel
 
-theorem openCost_26 : openCost LeanVM.Prover.grindTries ⟨26, 1⟩ ≤ 2 ^ 31 := by decide +kernel
+theorem openCost_26 : openCost LeanVM.Prover.grindTries ⟨26⟩ ≤ 2 ^ 31 := by decide +kernel
 
 /-- **`C2`'s shape at the reference shapes**: valid, its commitment and opening within `2^31` calls. -/
 theorem c2Shape_facts (shape : Shape) (hs : shape ∈ shapes) :
-    (⟨proverC2Vars shape, 1⟩ : Spec.LeanPcs.Shape).Valid ∧ commitCost ⟨proverC2Vars shape, 1⟩ ≤ 2 ^ 31 ∧
-      openCost LeanVM.Prover.grindTries ⟨proverC2Vars shape, 1⟩ ≤ 2 ^ 31 := by
+    (⟨proverC2Vars shape⟩ : Spec.LeanPcs.Shape).Valid ∧ commitCost ⟨proverC2Vars shape⟩ ≤ 2 ^ 31 ∧
+      openCost LeanVM.Prover.grindTries ⟨proverC2Vars shape⟩ ≤ 2 ^ 31 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl
   · rw [proverC2Vars_reference]

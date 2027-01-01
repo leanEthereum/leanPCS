@@ -101,12 +101,11 @@ def tEmbedPoint (q : List E) : List E :=
   let xb := kernelBits tKernel
   q.take xb ++ [limbCoordinates.1.1, limbCoordinates.1.2, 0] ++ (q.drop xb).take (25 - xb)
 
-/-- **A `ZkLayout` is `W`'s deployed layout** (`masked_witness`): it admits `W`'s shape only, at
-leanPCS's rate; its data are `2^24` words; its table is `wTable` of the data and of the masks read
-at their own positions; its point is the witness claim's (`embedPoint`). -/
+/-- **A `ZkLayout` is `W`'s deployed layout** (`masked_witness`): it admits `W`'s shape only; its data
+are `2^24` words; its table is `wTable` of the data and of the masks read at their own positions; its
+point is the witness claim's (`embedPoint`). -/
 structure IsWLayout (L : ZkLayout) : Prop where
-  valid : ∀ n logInvRate,
-    L.Valid n logInvRate ↔ n = wDataVars ∧ logInvRate = Spec.Frame.logInvRate
+  valid : ∀ n, L.Valid n ↔ n = wDataVars
   dataLen : L.dataLen wDataVars = 2 ^ wDataVars
   table : ∀ (data : Vector K (L.dataLen wDataVars))
     (masks : Vector K (2 ^ (wDataVars + 2))),
@@ -115,12 +114,11 @@ structure IsWLayout (L : ZkLayout) : Prop where
   point : ∀ p : Vector E wDataVars, (L.point p).toList = embedPoint p.toList
 
 /-- **A `ZkLayout` is `T`'s deployed layout** (`data_columns`, `put_b1`, `kernel_masks`): it admits
-`T`'s shape only, at leanPCS's rate; its data are `TData`'s `tDataLen` words; its table is `tTable`
+`T`'s shape only; its data are `TData`'s `tDataLen` words; its table is `tTable`
 of the data and of the masks read at distinct positions; its point is the copy claim's
 (`tEmbedPoint`, which reads `25` coordinates of the data point). -/
 structure IsTLayout (L : ZkLayout) : Prop where
-  valid : ∀ n logInvRate,
-    L.Valid n logInvRate ↔ n = tDataVars ∧ logInvRate = Spec.Frame.logInvRate
+  valid : ∀ n, L.Valid n ↔ n = tDataVars
   dataLen : L.dataLen tDataVars = tDataLen
   table : ∀ (data : Vector K (L.dataLen tDataVars))
     (masks : Vector K (2 ^ (tDataVars + 2))),

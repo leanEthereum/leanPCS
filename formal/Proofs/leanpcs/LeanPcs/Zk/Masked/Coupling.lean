@@ -42,7 +42,7 @@ theorem table_add {n : Nat} (data data' : Vector K (L.dataLen n)) (masks masks' 
   L.table_add data data' masks masks'
 
 /-- **The value of the data is additive**, at an admitted shape. -/
-theorem value_add [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
+theorem value_add [ZkLayoutFacts L] {n : Nat} (hvalid : L.Valid n)
     (a b : Vector K (L.dataLen n)) (p : Vector E n) :
     L.value (addWords a b) p = L.value a p + L.value b p := by
   rw [← ZkLayoutFacts.layoutEval hvalid (addWords a b) (Vector.replicate _ 0) p,
@@ -75,7 +75,7 @@ theorem fake_opened_eq {n : Nat} (data : Vector K (L.dataLen n)) (p : Vector E n
   rw [← table_add, ← addWords_assoc, addWords_self, zero_addWords]
 
 /-- **The simulator's data takes the claimed value** at a point that hides the data. -/
-theorem evalWords_fakeData [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
+theorem evalWords_fakeData [ZkLayoutFacts L] {n : Nat} (hvalid : L.Valid n)
     (p : Vector E n) (hides : L.hides p = true) (value : E) :
     L.value (fakeData L p value) p = value := by
   have h := ZkLayoutFacts.existsData hvalid p hides value

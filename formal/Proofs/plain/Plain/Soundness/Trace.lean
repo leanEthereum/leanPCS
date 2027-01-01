@@ -144,7 +144,7 @@ def acceptsT (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt
         let returned ← Security.Frame.idealPcsStatement claims
         if returned = statement then do
           let verdicts ← attempt.openings.mapM fun (claim, proof) ↦
-            Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof
+            Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation claim proof
           let computed ← Security.Frame.idealPcsStatement (attempt.openings.map Prod.fst)
           pure (some ⟨chals, returned, some (verdicts, computed)⟩)
         else pure (some ⟨chals, returned, none⟩)

@@ -64,8 +64,8 @@ variable (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState)
 /-- **For every tree hash and every permutation, the honest prover and the stopped one give the
 same proof**, on an admitted layout: where no fold challenge of level `0` is in `K` the two runs
 are one, and where one is both give none. -/
-theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : L.Valid n logInvRate)
-    (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : ℕ) :
+theorem zkProveH_eq_stop {n : ℕ} (hvalid : L.Valid n)
+    (committed : Committed ⟨n + 2⟩) (p : Vector E n) (fuel : ℕ) :
     maskedProveH L (M := Id) H π committed p fuel =
       zkProveStopH L (M := Id) H π committed p fuel := by
   obtain ⟨first, rest, hl, hfold, -, -, -⟩ := ladder_zkValid hvalid.zk
@@ -90,7 +90,7 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : L.Valid n logInvRate)
       have e := endOf_none H π (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (L.point p).toList
         (committed.claimAt (L.point p)).value) hT
         ⟨seed, [], none⟩
-        [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2, logInvRate⟩)]
+        [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2⟩)]
         front (fun back roots ↦ hb back roots {})
       have e0 := e []
       rw [List.append_nil] at e0

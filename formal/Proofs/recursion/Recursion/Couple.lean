@@ -67,10 +67,10 @@ theorem atPerm_verifyWith (inst : Spec.Pi2.Instance) (claim stream : Bytes) :
     (fun _ _ ↦ by simp) (idPerm σ) inst claim stream).symm
 
 /-- **leanPCS's verifier with `π` fixed** is its value at `σ`. -/
-theorem atPerm_verifyBytesWith (r : Nat) (bytes proof : Bytes) :
-    atPerm σ (Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation r bytes proof) =
-      pure (Id.run (Spec.LeanPcs.verifyBytesWith (idPerm σ) r bytes proof)) := by
-  unfold Spec.LeanPcs.verifyBytesWith
+theorem atPerm_verifyBytesWith (bytes proof : Bytes) :
+    atPerm σ (Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation bytes proof) =
+      pure (Id.run (Spec.LeanPcs.verifyBytesWith (idPerm σ) bytes proof)) := by
+  rw [Spec.LeanPcs.verifyBytesWith_eq, Spec.LeanPcs.verifyBytesWith_eq]
   split
   · exact atPerm_pure σ _
   · rw [LeanPcs.Natural.verifyWith_natural (atPerm σ) (atPerm_pure σ) (atPerm_bind σ)]
@@ -88,14 +88,14 @@ theorem atPerm_mapM {α β : Type} (f : α → Rpm.Comp β) (g : α → β) (h :
 
 /-- **An opening's verdict at `σ`.** -/
 def verifyAt (o : Bytes × Bytes) : Bool :=
-  Id.run (Spec.LeanPcs.verifyBytesWith (idPerm σ) Spec.Frame.logInvRate o.1 o.2)
+  Id.run (Spec.LeanPcs.verifyBytesWith (idPerm σ) o.1 o.2)
 
 /-- At a fixed `σ`, the openings' verdicts are the values `verifyAt σ`. -/
 theorem atPerm_verdicts (openings : List (Bytes × Bytes)) :
     atPerm σ (openings.mapM fun (claim, proof) ↦
-        Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation Spec.Frame.logInvRate claim proof) =
+        Spec.LeanPcs.verifyBytesWith Rpm.queryPermutation claim proof) =
       pure (openings.map (verifyAt σ)) :=
-  atPerm_mapM σ _ _ (fun _ ↦ atPerm_verifyBytesWith σ _ _ _) openings
+  atPerm_mapM σ _ _ (fun _ ↦ atPerm_verifyBytesWith σ _ _) openings
 
 /-! ## Eager sampling -/
 

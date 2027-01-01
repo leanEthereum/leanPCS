@@ -469,10 +469,10 @@ theorem runS_plantLevels (height : Nat) (s : RomSim) (c : RomCache) :
 
 /-- **The Merkle-lazy commitment, after its levels**: on an admitted layout with `n - 4 + logInvRate = k + 1`, the
 run of the commitment plants levels of height `k + 1` and commits the masks with their root. -/
-theorem runS_lazyCommit {n logInvRate k : Nat} (hv : L.Valid n logInvRate)
+theorem runS_lazyCommit {n k : Nat} (hv : L.Valid n)
     (hk : n - 4 + logInvRate = k + 1) (pick : Pick n) (m : Vector K (2 ^ (n + 2))) (s : RomSim)
     (c : RomCache) :
-    runS (lazyCommit lazyOps pick logInvRate m) s c =
+    runS (lazyCommit lazyOps pick m) s c =
       (fun t ↦ ((some ⟨m, t.1.toArray, ⟨rootAt (k + 1) t.1⟩⟩, s), t.2)) <$>
         (((List.range (2 ^ (k + 1))).mapM fun _ ↦ uniformDigest.toProbComp) >>= fun leaves ↦
           levelsRun (k + 1) leaves.toArray c) := by

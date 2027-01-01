@@ -209,9 +209,9 @@ def uniformTable (m : Nat) : Rpm.Coins (Vector K (2 ^ m)) :=
   (fun words ↦ Vector.ofFn fun i ↦ words.getD i.val 0) <$> draws (2 ^ m) uniformWord
 
 /-- **The data size admits the zero-knowledge layout**: the table of `2^(n+2)` words has a valid
-shape and the data has at least `2^minVariables` words. -/
+shape and at least `2^Zk.minVariables` words. -/
 def ZkValid (n : Nat) : Prop :=
-  Shape.Valid ⟨n + 2⟩ ∧ minVariables ≤ n
+  Shape.Valid ⟨n + 2⟩ ∧ Zk.minVariables ≤ n + 2
 
 instance {n : Nat} : Decidable (ZkValid n) :=
   inferInstanceAs (Decidable (_ ∧ _))

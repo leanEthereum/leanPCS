@@ -99,6 +99,15 @@ theorem length_extRow (m : ℕ) : ∀ (l : List K), l.length = 3 * m → (extRow
   | [c0], h => by simp at h; omega
   | [], h => by simp only [List.length_nil, zero_eq_mul, OfNat.ofNat_ne_zero, false_or] at h; subst h; rfl
 
+/-- Upstream's lanes of a leaf of `wdOf i ℓ` words are `lanesOf`'s: a level-`0` leaf needs no zero lane. -/
+theorem lanesOf_upstream {i ℓ : ℕ} {row : List K} (h : row.length = wdOf i ℓ) :
+    LeanVM.Protocol.Verifier.lanesOf i ℓ row = lanesOf i row := by
+  unfold LeanVM.Protocol.Verifier.lanesOf lanesOf
+  unfold wdOf at h
+  split_ifs at h ⊢
+  · simp [h]
+  · rfl
+
 /-- The lanes of a well-shaped leaf: `2^ℓ` of them. -/
 theorem length_lanesOf {i ℓ : ℕ} (row : List K) (h : row.length = wdOf i ℓ) :
     (lanesOf i row).length = 2 ^ ℓ := by
@@ -215,8 +224,8 @@ noncomputable def cOf (P : LevelCode) (i : ℕ) (cs : List (ℕ × ℕ × Word))
 
 /-- The verifier's batch of the opened rows (`batched` in `whirLevels`). -/
 def batchedOf (index : ℕ) (alphas queryWeights : List E) (words : List (List K)) : E :=
-  sumE (List.zipWith (fun row queryWeight ↦ queryWeight * foldRow (lanesOf index row) alphas)
-    words queryWeights)
+  sumE (List.zipWith (fun row queryWeight ↦
+    queryWeight * foldRow (LeanVM.Protocol.Verifier.lanesOf index alphas.length row) alphas) words queryWeights)
 
 /-- **The verifier's batch** is `Σ_k λ^k c'(q_k)` with `c' = cOf`. -/
 theorem batchedOf_eq (P : LevelCode) (i : ℕ) (cs : List (ℕ × ℕ × Word)) (hS : ShapeOK i P cs)
@@ -225,13 +234,15 @@ theorem batchedOf_eq (P : LevelCode) (i : ℕ) (cs : List (ℕ × ℕ × Word)) 
       ∑ k : Fin qs.length, lam ^ (k : ℕ) * cOf P i cs alphas qs[k] := by
   rw [← sum_zip_powers]
   unfold batchedOf
-  rw [sumE_zipWith_map (fun row ↦ foldRow (lanesOf i row) alphas) (Sound.wordOf cs i) qs _
-    (length_powers _ _)]
+  rw [sumE_zipWith_map (fun row ↦ foldRow (LeanVM.Protocol.Verifier.lanesOf i alphas.length row) alphas)
+    (Sound.wordOf cs i) qs _ (length_powers _ _)]
   refine congrArg List.sum (List.map_congr_left fun wq hwq ↦ ?_)
   have hlt := hq _ (List.of_mem_zip hwq).2
   obtain ⟨W, hW, hlen⟩ := hS
-  have hrow : (lanesOf i (Sound.wordOf cs i wq.2)).length = 2 ^ alphas.length := by
-    rw [hr]; exact length_lanesOf _ (by rw [wordOf_eq hW]; exact hlen _)
+  have hwd : (Sound.wordOf cs i wq.2).length = wdOf i alphas.length := by
+    rw [hr, wordOf_eq hW]; exact hlen _
+  have hrow : (lanesOf i (Sound.wordOf cs i wq.2)).length = 2 ^ alphas.length := length_lanesOf _ hwd
+  rw [lanesOf_upstream hwd]
   simp only [cOf, hlt, ↓reduceDIte]
   rw [foldRow_eq alphas _ hrow]
   rfl
@@ -646,7 +657,7 @@ def finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level :
   (sampleQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
     queryOpenings index qs >>= fun words ↦
     VerifierProgram.require ((List.zip qs words).all fun (qq, row) ↦
-      foldRow (lanesOf index row) alphas =
+      foldRow (LeanVM.Protocol.Verifier.lanesOf index alphas.length row) alphas =
         novelEval folded (subspaceAt (logN - s.alphas.length) (K.ofBits qq)))) >>= fun _ ↦
   sumcheck s.claim 3 (List.replicate (logN - s.alphas.length) none) >>= fun r ↦
   VerifierProgram.require (s.glued.foldl
@@ -695,8 +706,9 @@ theorem finalQueries_escRet_le {εmax : ENNReal} (level : LeanVM.Parameters.Whir
     escRet (fun qs h ↦ checkThen (fun cs ↦
         TailInv (runW w ℓ₀ s) folded [] (μ - s.alphas.length) s.claim ∨
           FinGood i P B rounds folded cs) i
-        (fun qs words ↦ ((qs.zip words).all fun (qq, row) ↦ decide (foldRow (lanesOf i row) rounds =
-          novelEval folded (subspaceAt (μ - s.alphas.length) (K.ofBits qq)))) = true) qs (commits h))
+        (fun qs words ↦ ((qs.zip words).all fun (qq, row) ↦
+          decide (foldRow (LeanVM.Protocol.Verifier.lanesOf i rounds.length row) rounds =
+            novelEval folded (subspaceAt (μ - s.alphas.length) (K.ofBits qq)))) = true) qs (commits h))
       h₀ [] (sampleQueries (μ - s.alphas.length + level.logInvRate) level.queries) ≤
       eQuery P level.queries := by
   obtain ⟨hfl, ⟨⟨-, -, -, -, h5⟩, ⟨W, hW, hWl⟩, hlen⟩, hr⟩ := hp
@@ -738,9 +750,9 @@ theorem finalQueries_escRet_le {εmax : ENNReal} (level : LeanVM.Parameters.Whir
       refine Finset.sum_congr rfl fun u _ ↦ ?_
       simp only [List.nil_append, tailMsg, foldsN, List.foldl_nil, resO]
     · have hrow := (List.all_eq_true.mp hch) (q, W q) (mem_zip_map_self W hq)
-      have hlanes : (lanesOf i (W q)).length = 2 ^ rounds.length := by
-        rw [hr]; exact length_lanesOf _ (hWl q)
-      simp only [decide_eq_true_eq] at hrow
+      have hwd : (W q).length = wdOf i rounds.length := by rw [hr]; exact hWl q
+      have hlanes : (lanesOf i (W q)).length = 2 ^ rounds.length := length_lanesOf _ hwd
+      simp only [decide_eq_true_eq, lanesOf_upstream hwd] at hrow
       rw [foldRow_eq rounds _ hlanes, novelEval_eq P.κ_lt folded (by
         rw [hfl, hκ, pow_succ]; omega)] at hrow
       show (polyOf folded).eval (ofK (K.ofBits q)) = C ⟨q, hqs q hq⟩

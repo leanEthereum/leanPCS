@@ -37,10 +37,10 @@ theorem alphaFamily_rootFamily : RootFamily alphaFamily where
 set as a uniform coordinate does, but for `commitBoundG`, `(blocks) (N + 2^33 + 1) / 2^512` and
 `(N + 2^33 + blocks + 1) / 2^512`. -/
 theorem commit_alpha_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c) (hok : SimOk s c)
-    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n) (m : Vector K (2 ^ (n + 2)))
+    {n : Nat} (hv : L.Valid n) (pick : Pick n) (m : Vector K (2 ^ (n + 2)))
     (lbl : Spec.Bytes) (Bad : E → Prop) {δ : ℝ≥0∞}
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] ≤ δ) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate m >>= fun made ↦
+    Pr{let w ← runS (lazyCommit lazyOps pick m >>= fun made ↦
         Spec.Membership.Chain.initWith lazyOps.perm lbl >>= fun ch ↦
           (ch.absorb (Spec.LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).sampleWith
             lazyOps.perm) s c}[Bad w.1.1.1] ≤

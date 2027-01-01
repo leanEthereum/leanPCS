@@ -69,7 +69,7 @@ theorem prEvent_zkExperiment_le {adversary : ZkCompletenessAdversary} {Q : ℕ}
   refine lazy_bind_le_add _ _ _ _ _ _ _ [] fun r hr ↦ ?_
   obtain ⟨rest, hnext, hlen, -⟩ := lazy_within _ Q h [] (by simp; omega) r hr
   rw [pr_lazy_map, pr_lazy_map]
-  by_cases hV : ZkValid r.1.n r.1.logInvRate
+  by_cases hV : ZkValid r.1.n
   · simp only [ZkEvent, hV, decide_true, true_and]
     exact zk_inner_le r.1 hV rest hnext r.2 (by simpa using hlen) hQ
   · simp [ZkEvent, hV]

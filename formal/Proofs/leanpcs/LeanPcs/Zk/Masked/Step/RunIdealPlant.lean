@@ -36,7 +36,7 @@ open scoped ENNReal
 simulator, an event computed after `plant` is at most `R` plus `plantErr N`, if it is at most `R`
 at each answer of `plant` with what `plant` leaves (`PlantPost`). -/
 theorem plant_step_proved {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate)
+    (hvalid : L.Valid choice.n)
     {N : Nat} (st : GState choice.n) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (K : Unit × GState choice.n → ProbComp Prop) (R : ℝ≥0∞)
     (h : ∀ w ∈ support ((gameEnv plainBase choice .plant).run st), PlantPost choice N st w →

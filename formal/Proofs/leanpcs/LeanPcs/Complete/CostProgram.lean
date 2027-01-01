@@ -253,20 +253,20 @@ end Whir
 
 /-! ## The levels of a valid shape -/
 
-/-- Whether the levels of `(n, logInvRate)` are admitted at height `36` and cost at most `2^20`
+/-- Whether the levels of `2^n` words are admitted at height `36` and cost at most `2^20`
 quarters. -/
-def pcsCheck (n logInvRate : ℕ) : Bool :=
-  match Spec.LeanPcs.ladder n logInvRate with
+def pcsCheck (n : ℕ) : Bool :=
+  match Spec.LeanPcs.ladder n with
   | some levels =>
     pcsHeightsLE 36 n levels && pcsDepthsLE n levels && decide (pcsCost 36 n levels ≤ 2 ^ 20)
   | none => false
 
 /-- **The levels of every valid shape are admitted and cost at most `2^20`.** -/
 theorem pcsCheck_of_valid {shape : Shape} (h : shape.Valid) :
-    pcsCheck shape.n shape.logInvRate = true := by
-  have key : ∀ n < maxVariables + 1, ∀ r < 5, Shape.Valid ⟨n, r⟩ → pcsCheck n r = true := by
+    pcsCheck shape.n = true := by
+  have key : ∀ n < maxVariables + 1, Shape.Valid ⟨n⟩ → pcsCheck n = true := by
     decide +kernel
-  exact key shape.n (Nat.lt_succ_of_le h.2.1) shape.logInvRate (Nat.lt_succ_of_le h.2.2.2) h
+  exact key shape.n (Nat.lt_succ_of_le h.2) h
 
 end LeanPcs.Complete
 

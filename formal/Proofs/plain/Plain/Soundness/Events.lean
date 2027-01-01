@@ -41,11 +41,11 @@ variable (sigma : Array Nat)
 
 /-! ## Shapes -/
 
-/-- Plain `W`'s shape: `2^24` words at leanPCS's rate. -/
-def shapeW : Spec.LeanPcs.Shape := ⟨plainLogRows + 2, Spec.Frame.logInvRate⟩
+/-- Plain `W`'s shape: `2^24` words. -/
+def shapeW : Spec.LeanPcs.Shape := ⟨plainLogRows + 2⟩
 
-/-- Plain `T`'s shape: `2^27` words at leanPCS's rate. -/
-def shapeT : Spec.LeanPcs.Shape := ⟨plainLogRows + 5, Spec.Frame.logInvRate⟩
+/-- Plain `T`'s shape: `2^27` words. -/
+def shapeT : Spec.LeanPcs.Shape := ⟨plainLogRows + 5⟩
 
 /-! ## The view of a traced outcome -/
 

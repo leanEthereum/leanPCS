@@ -135,20 +135,20 @@ noncomputable def sampleRun {α : Type} : VerifierProgram α → ProbComp (Optio
 /-- **The law of the opened positions of level `0` when every challenge is fresh**: the
 verifier's sampling of the queries of the first level on uniform challenges, in the tree of
 level `0`. -/
-noncomputable def zkQueries (n logInvRate : Nat) : ProbComp (List Nat) :=
-  match (zkLevels n logInvRate).head? with
+noncomputable def zkQueries (n : Nat) : ProbComp (List Nat) :=
+  match (zkLevels n).head? with
   | none => pure []
   | some first =>
-    (fun r : Option (List Nat) ↦ (r.getD []).map (· % 2 ^ zkHeight n logInvRate)) <$>
+    (fun r : Option (List Nat) ↦ (r.getD []).map (· % 2 ^ zkHeight n)) <$>
       sampleRun (sampleQueries (n + 2 - first.whir.fold + first.whir.logInvRate)
         first.whir.queries)
 
 /-- **The ideal challenges of level `0`** at a point `p`: whether six uniform fold challenges and
 positions of the law `zkQueries` are in `B`. -/
-noncomputable def idealCoins {n : Nat} (logInvRate : Nat) (B : Vector E n → Level0Coins → Prop)
+noncomputable def idealCoins {n : Nat} (B : Vector E n → Level0Coins → Prop)
     (p : Vector E n) : ProbComp Prop :=
   ($ᵗ (Fin LeanVM.Parameters.Whir.initialFold → E)) >>= fun a ↦
-    zkQueries n logInvRate >>= fun positions ↦ pure (B p ⟨List.ofFn a, positions⟩)
+    zkQueries n >>= fun positions ↦ pure (B p ⟨List.ofFn a, positions⟩)
 
 /-! ## The events of the strategy's histories -/
 

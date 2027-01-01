@@ -151,8 +151,11 @@ theorem completenessExperiment_adversaryD :
             Spec.LeanPcs.verifyWith Rpm.queryPermutation (shape b) commitment claim proof >>= fun acc ↦
               pure (decide (shape b).Valid, acc) := by
   simp only [Security.LeanPcs.completenessExperiment, completenessAdversaryD, bind_assoc, pure_bind]
-  refine bind_congr fun _ ↦ bind_congr fun o ↦ ?_
-  rcases o with _ | ⟨_, _, _⟩ <;> rfl
+  refine bind_congr fun b ↦ bind_congr fun o ↦ ?_
+  rcases o with _ | ⟨commitment, claim, proof⟩
+  · rfl
+  · exact Spec.LeanPcs.verifyReadWith_bind_verifyWith Rpm.queryPermutation commitment claim proof
+      fun acc ↦ pure (decide (shape b).Valid, acc)
 
 /-- **The honest proof verifies**: under a permutation `g` that committed `words` and made the opening at `pt`,
 `verifyWith`'s folds succeed. -/
@@ -653,10 +656,11 @@ noncomputable def honestAdversary : Security.LeanPcs.ExtractionAdversary :=
 /-- **The check's break is a break of extraction by `honestAdversary`.** -/
 theorem Pr_checkBroken_le :
     Rpm.Pr (Rpm.run (checkGame shape pre words cont)) (CheckBroken shape words) ≤
-      Rpm.Pr (Rpm.run (Security.LeanPcs.extractionExperiment shape.logInvRate
+      Rpm.Pr (Rpm.run (Security.LeanPcs.extractionExperiment
         (honestAdversary shape pre words cont))) (Security.LeanPcs.BreaksExtraction LeanPcs.pcsExtractor) := by
   refine Pr_run_le_of_runFrom _ _ _ _ ?_
-  unfold Security.LeanPcs.extractionExperiment honestAdversary checkGame
+  rw [LeanPcs.extractionExperiment_eq_verifyWith]
+  unfold honestAdversary checkGame
   rw [show ((commitAtEnd shape words <$> committedGame shape pre words cont).interp
     Rpm.recordQuery).run [] = recorded (commitAtEnd shape words <$> committedGame shape pre words
       cont) from rfl, recorded_map, bind_map_left]
@@ -675,7 +679,7 @@ theorem Pr_checkBroken_le :
     refine Pr_runFrom_bind_mono _ _ _ _ _ (fun pf E ↦ ?_) E
     refine Pr_runFrom_bind_mono _ _ _ _ _ (fun v E ↦ ?_) E
     by_cases hb : Security.LeanPcs.BreaksExtraction LeanPcs.pcsExtractor
-        ⟨⟨shape.n, shape.logInvRate⟩, c.commitment, p.2, claimOf shape words p.1.1 z, pf.getD [], v⟩
+        ⟨⟨shape.n⟩, c.commitment, p.2, claimOf shape words p.1.1 z, pf.getD [], v⟩
     · rw [Pr_runFrom_pure_of E hb]
       exact prEvent_le_one _
     · refine le_of_eq_of_le (Pr_runFrom_pure_of_not E ?_) zero_le
@@ -802,7 +806,7 @@ theorem honest_extracted_of (hv : shape.Valid) {Qpre Qcont Ccommit Copen : ℕ}
           (honestOpening_accepted shape pre words (midOf shape cont) _ _ hv hpre hmid
             (Qpost := 0) (fun _ _ _ ↦ trivial) (by omega))
       · exact (Pr_checkBroken_le shape pre words cont).trans
-          (LeanPcs.extraction_holds _ _ _
+          (LeanPcs.extraction_holds _ _
             (honestAdversary_callsAtMost_of shape pre words cont hpre hcont hcommit hprove))
 
 /-- **An honest commitment extracts to its words** (`honest_extracted_of` at the commitment's `2^40` calls and the

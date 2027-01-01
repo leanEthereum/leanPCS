@@ -254,7 +254,7 @@ theorem exists_masks_firstCoeff (p : Vector E (e + 5)) (hp : hides p = true) (c 
 /-- **Masks set the first round message**: at a point that hides the data, every `c` is the
 coefficient of `X²` of the first round polynomial of level `0` of the table of zero data and some
 masks. -/
-theorem exists_masks_firstMessage {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+theorem exists_masks_firstMessage {n : Nat} (hvalid : ZkValid n)
     (p : Vector E n) (hp : Zk.hides p = true) (c : E) :
     ∃ masks : Vector K (2 ^ (n + 2)),
       (prodRound (level0Fold (Zk.point p).toList (Zk.table (Vector.replicate _ 0) masks)

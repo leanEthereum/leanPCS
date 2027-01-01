@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanPcs.Verifier
+public import LeanPcs.Verifier
 public import Spec.Chain
 public import LeanPcs.Protocol.WithHash
 public import LeanVM.Protocol.LeanPcs.Claim
@@ -57,12 +57,18 @@ theorem length_digestBytes (d : Digest320) : (Spec.LeanPcs.digestBytes d).length
   match l, hl with
   | [_, _, _, _, _], _ => rfl
 
+/-- **A claim's bytes**: the header `[version, n]`, the commitment, the point and the value. -/
+theorem claimBytes_eq (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+    claimBytes shape commitment claim = [version.toUInt8, shape.n.toUInt8] ++ digestBytes commitment.root ++
+      claim.point.toList.flatMap elementBytes ++ elementBytes claim.value := by
+  simp only [claimBytes, Claim.encode, Vector.length_toList, List.flatMap_append, List.flatMap_cons,
+    List.flatMap_nil, List.append_nil, List.append_assoc]
+
 /-- **A claim's bytes are `66 + 24 n`**: the header, the commitment, the point and the value. -/
 theorem length_claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     (claimBytes shape commitment claim).length = 66 + 24 * shape.n := by
-  simp only [claimBytes, Commitment.bytes, List.length_append, length_flatMap_elementBytes,
-    Vector.length_toList, length_digestBytes, length_elementBytes, List.length_cons,
-    List.length_nil]
+  simp only [claimBytes_eq, List.length_append, length_flatMap_elementBytes, Vector.length_toList,
+    length_digestBytes, length_elementBytes, List.length_cons, List.length_nil]
   omega
 
 end LeanPcs

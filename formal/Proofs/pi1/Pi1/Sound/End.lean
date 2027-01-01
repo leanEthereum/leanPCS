@@ -117,12 +117,12 @@ theorem setupShape_valid : ∀ shape ∈ shapes, (Spec.Pi1.setupShape shape).Val
   unfold Spec.Pi1.setupShape
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;>
-  · show Spec.LeanPcs.minVariables ≤ _ ∧ _ ≤ Spec.LeanPcs.maxVariables ∧ _ ∧ _
+  · show Spec.LeanPcs.minVariables ≤ _ ∧ _ ≤ Spec.LeanPcs.maxVariables
     rw [vars_new]
     decide
 
-/-- The setup's shape at the reference shapes: `⟨23, 1⟩`. -/
-theorem setupShape_23 : ∀ shape ∈ shapes, Spec.Pi1.setupShape shape = ⟨23, 1⟩ := by
+/-- The setup's shape at the reference shapes: `⟨23⟩`. -/
+theorem setupShape_23 : ∀ shape ∈ shapes, Spec.Pi1.setupShape shape = ⟨23⟩ := by
   intro shape hs
   unfold Spec.Pi1.setupShape
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
@@ -130,11 +130,11 @@ theorem setupShape_23 : ∀ shape ∈ shapes, Spec.Pi1.setupShape shape = ⟨23,
   · rw [vars_new]
     decide
 
-/-- Committing at `⟨23, 1⟩` costs at most `2^21`. -/
-theorem commitCost_23 : LeanPcs.Zk.Masked.Calls.commitCost ⟨23, 1⟩ ≤ 2 ^ 21 := by decide +kernel
+/-- Committing at `⟨23⟩` costs at most `2^21`. -/
+theorem commitCost_23 : LeanPcs.Zk.Masked.Calls.commitCost ⟨23⟩ ≤ 2 ^ 21 := by decide +kernel
 
-/-- Opening at `⟨23, 1⟩` costs at most `2^31`. -/
-theorem openCost_23 : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries ⟨23, 1⟩ ≤ 2 ^ 31 := by decide +kernel
+/-- Opening at `⟨23⟩` costs at most `2^31`. -/
+theorem openCost_23 : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries ⟨23⟩ ≤ 2 ^ 31 := by decide +kernel
 
 /-- **The setup's commitment and honest opening** at the reference shapes: at most `2^21` and `2^31` calls. -/
 theorem setupCosts : ∀ shape ∈ shapes,

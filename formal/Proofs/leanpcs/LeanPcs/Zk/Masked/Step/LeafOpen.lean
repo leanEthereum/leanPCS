@@ -37,15 +37,15 @@ open scoped ENNReal
 /-- **An opening with no good challenges for some leaf that a prefix of the history does not
 open** has its challenges in `LeafOpen`, in a history that opens the matrix `0` at leaves
 only. -/
-theorem opened_of_leafClause {n logInvRate : Nat} {τ' τ : GHistory n} (hp : τ' <+: τ)
+theorem opened_of_leafClause {n : Nat} {τ' τ : GHistory n} (hp : τ' <+: τ)
     (hrows : RowsBelow (n - 4 + logInvRate) τ) {p : Vector E n} {v : E}
     (hmem : (⟨.announce, some (p, v)⟩ : (q : GMove n) × q.Answer) ∈ τ') {leaf : Nat}
     (hleaf : leaf < 2 ^ (n - 4 + logInvRate)) (hop : ¬OpenedAt (iopPart τ') leaf)
     (hno : ¬∃ coins : Level0Coins,
-      L.good n logInvRate p { coins with queries := leaf :: coins.queries } ∧
+      L.good n p { coins with queries := leaf :: coins.queries } ∧
         Within coins (iopPart τ') ∧
           ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf) :
-    OpenedIn (LeafOpen L n logInvRate) τ := by
+    OpenedIn (LeafOpen L n) τ := by
   refine ⟨p, v, hp.subset hmem, ?_⟩
   by_contra hB
   rw [LeafOpen, not_or, not_not] at hB
@@ -63,10 +63,10 @@ theorem opened_of_leafClause {n logInvRate : Nat} {τ' τ : GHistory n} (hp : τ
 
 /-- **A history of the game that turns bad for a leaf** (`LeafBad`) has a mismatch
 or an opening whose challenges are in `LeafOpen`, if it opens the matrix `0` at leaves only. -/
-theorem everBad_leafBad {n logInvRate : Nat} {data : Vector K (L.dataLen n)} {τ : GHistory n}
+theorem everBad_leafBad {n : Nat} {data : Vector K (L.dataLen n)} {τ : GHistory n}
     (hrows : RowsBelow (n - 4 + logInvRate) τ)
-    (h : Rpm.Free.EverBad (LeafBad L logInvRate data) τ) :
-    Mismatch L data τ ∨ OpenedIn (LeafOpen L n logInvRate) τ := by
+    (h : Rpm.Free.EverBad (LeafBad L data) τ) :
+    Mismatch L data τ ∨ OpenedIn (LeafOpen L n) τ := by
   obtain ⟨τ', hp, hbad | ⟨p, v, hmem, leaf, hleaf, hop, hno⟩⟩ := h
   · rcases everBad_gBad ⟨τ', hp, hbad⟩ with h | ⟨p, v, hmem, h⟩
     · exact .inl h

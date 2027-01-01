@@ -82,12 +82,12 @@ theorem within_of_completes {history : History} {coins : Level0Coins}
     exact hw.2 ps hmem x hx
 
 /-- **Some good challenges complete the challenges `c` of a history.** -/
-def goodStop (n logInvRate : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
-  ∃ coins, Completes c coins ∧ good n logInvRate p coins
+def goodStop (n : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
+  ∃ coins, Completes c coins ∧ good n p coins
 
 /-- Good challenges are good as challenges of a history. -/
-theorem good.goodStop {n logInvRate : Nat} {p : Vector E n} {c : Level0Coins}
-    (h : good n logInvRate p c) : goodStop n logInvRate p c :=
+theorem good.goodStop {n : Nat} {p : Vector E n} {c : Level0Coins}
+    (h : good n p c) : goodStop n p c :=
   ⟨c, Completes.refl c, h⟩
 
 /-- **The challenges of the opening of a history are in `B`**: an answer to `announce` gives a

@@ -57,21 +57,19 @@ theorem openingWith_fst {sh : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Commi
     rw [← Option.some.inj e]
 
 /-- **The verifier's claim on a commitment is the opening's**, its root bytes `rb` naming the commitment's root. -/
-theorem claimOf_eq {sh : Spec.LeanPcs.Shape} (hr : sh.logInvRate = 1) (c : Spec.LeanPcs.Prover.Committed sh) (point :
-    List E)
+theorem claimOf_eq {sh : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed sh) (point : List E)
     (hlen : sh.n ≤ point.length) (rb : Bytes) (hrb : Spec.LeanPcs.digestOfBytes rb = c.commitment.root) :
     claimOf rb (point.take sh.n)
         (LeanVM.Protocol.Verifier.multilinearEval (c.words.toArray.toList.map ofK) (point.take sh.n)) =
       Spec.LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)) := by
-  obtain ⟨n, r⟩ := sh
-  simp only at hr hlen
-  subst hr
+  obtain ⟨n⟩ := sh
+  simp only at hlen
   have hp := toList_pointVector point hlen
   have hc : (⟨Spec.LeanPcs.digestOfBytes rb⟩ : Spec.LeanPcs.Commitment) = c.commitment := by
     rw [hrb]
   unfold claimOf Spec.LeanPcs.claimBytes Spec.LeanPcs.Prover.Committed.claimAt
   rw [hc]
-  simp only [hp, List.length_take, Nat.min_eq_left hlen, Vector.toList_mk, Vector.toList_toArray]
+  simp only [hp, Vector.toList_mk, Vector.toList_toArray]
 
 theorem rootBytes_rootScalarsOf (d : Spec.LeanPcs.Digest320) :
     rootBytes (rootScalarsOf (Spec.LeanPcs.digestBytes d)).1 (rootScalarsOf (Spec.LeanPcs.digestBytes d)).2 =
@@ -87,7 +85,7 @@ theorem commit_words {sh : Spec.LeanPcs.Shape} {w : Vector K (2 ^ sh.n)} {c : Sp
     (h : Spec.LeanPcs.Prover.commit (permOf g) sh w = pure (some c)) : c.words = w := by
   unfold Spec.LeanPcs.Prover.commit at h
   revert h
-  generalize Spec.LeanPcs.ladder sh.n sh.logInvRate = l
+  generalize Spec.LeanPcs.ladder sh.n = l
   rcases l with _ | ⟨_ | ⟨first, tail⟩⟩
   · intro h; cases h
   · intro h; cases h
@@ -153,16 +151,16 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   simp only [claims, List.map_cons, List.map_nil, v1, v2, v3]
   rw [openingWith_fst s.c1 point h1, openingWith_fst s.c2c point h2, openingWith_fst s.f point h3]
   refine List.cons_eq_cons.mpr ⟨?_, List.cons_eq_cons.mpr ⟨?_, List.cons_eq_cons.mpr ⟨?_, rfl⟩⟩⟩
-  · exact claimOf_eq rfl s.c1 point l1 _ (by
+  · exact claimOf_eq s.c1 point l1 _ (by
       show Spec.LeanPcs.digestOfBytes (rootBytes (rootScalarsOf (Spec.LeanPcs.digestBytes s.c1.commitment.root)).1
         (rootScalarsOf (Spec.LeanPcs.digestBytes s.c1.commitment.root)).2) = _
       rw [rootBytes_rootScalarsOf, LeanPcs.digestOfBytes_digestBytes])
   · rw [show (s.stacks .c2).toList = s.c2c.words.toArray.toList from (c2c_words P hD hV s).symm]
-    exact claimOf_eq rfl s.c2c point l2 _ (by
+    exact claimOf_eq s.c2c point l2 _ (by
       show Spec.LeanPcs.digestOfBytes (rootBytes (rootScalarsOf (Spec.LeanPcs.digestBytes s.c2c.commitment.root)).1
         (rootScalarsOf (Spec.LeanPcs.digestBytes s.c2c.commitment.root)).2) = _
       rw [rootBytes_rootScalarsOf, LeanPcs.digestOfBytes_digestBytes])
-  · exact claimOf_eq rfl s.f point l3 _ (LeanPcs.digestOfBytes_digestBytes _)
+  · exact claimOf_eq s.f point l3 _ (LeanPcs.digestOfBytes_digestBytes _)
 
 /-! ## The core -/
 

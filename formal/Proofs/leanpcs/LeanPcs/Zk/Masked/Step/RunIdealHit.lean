@@ -62,17 +62,18 @@ theorem sized_gameEnv {choice : EnvChoice L} (q : GMove choice.n) (st : GState c
 
 /-- **`plant` costs at most `plantCost`** on an admitted layout. -/
 theorem plantMove_cost {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate) (g : GameState choice.n) :
+    (hvalid : L.Valid choice.n) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice .plant).run g) callCost plantCost := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hvalid.zk
-  have hh : zkHeight choice.n choice.logInvRate = choice.n - 4 + choice.logInvRate := by
+  have hh : zkHeight choice.n = choice.n - 4 + logInvRate := by
     simp only [zkHeight, zkLevels, hl, Option.getD_some, List.head?_cons, Option.map_some]
     exact levelHeight_first hvalid.zk hl
-  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hvalid.zk
-  dsimp only at h2 h4
+  obtain ⟨⟨-, h2⟩, -⟩ := hvalid.zk
+  dsimp only at h2
   unfold Spec.LeanPcs.maxVariables at h2
   have hn : choice.n + 2 ≤ 32 := h2
-  have hp : 2 ^ zkHeight choice.n choice.logInvRate ≤ 2 ^ 30 := by
+  have hr : logInvRate = 1 := rfl
+  have hp : 2 ^ zkHeight choice.n ≤ 2 ^ 30 := by
     rw [hh]
     exact Nat.pow_le_pow_right (by norm_num) (by omega)
   rw [gameMove_plant_run]
@@ -83,7 +84,7 @@ theorem plantMove_cost {choice : EnvChoice L}
 /-- **`announce` costs at most the environment's calls and `openCost`** on an admitted
 layout. -/
 theorem announceMove_cost {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate) {Q₂ : Nat}
+    (hvalid : L.Valid choice.n) {Q₂ : Nat}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
     (g : GameState choice.n) :
@@ -146,20 +147,20 @@ announcement gives is guessed by one of the edges, each with probability `1 / |E
 (`firstCoeffHit_le`); after a history not before the announcement, the masks give no first
 coefficient. -/
 theorem prEvent_hit_le_cost [ZkLayoutFacts L] {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate)
+    (hvalid : L.Valid choice.n)
     (τ : GHistory choice.n) (q : GMove choice.n) (st : GState choice.n) (r : q.Answer)
     (st' : GState choice.n) :
     Pr{let l ← masksLaw (choice.n + 2)}[
-      (gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l).Reaches τ q ∧
+      (gameStrategy L (realPick L choice.n choice.data) l).Reaches τ q ∧
         Hit L choice.data l τ q st r st'] ≤
       hitCost τ q st r st' * Pr{let l ← masksLaw (choice.n + 2)}[
-        (gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l).Reaches τ q] := by
+        (gameStrategy L (realPick L choice.n choice.data) l).Reaches τ q] := by
   classical
   by_cases hcond : PreOpen τ ∧ (announceOf q r).isSome = true
   · rw [hitCost, ite_eq_left hcond]
     obtain ⟨pv, hpv⟩ := Option.isSome_iff_exists.mp hcond.2
     refine (prEvent_mono _ _ (fun l ↦ ∃ guess ∈ st'.2.1.edges.map (fun e ↦ (pv, secondOf e.1)),
-      (gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l).Reaches τ q ∧
+      (gameStrategy L (realPick L choice.n choice.data) l).Reaches τ q ∧
         FirstCoeffHit L choice.data l τ q guess) fun l hl ↦ ?_).trans ?_
     · obtain ⟨hr, pv', hpv', e, he, hfc⟩ := hl
       obtain rfl : pv' = pv := Option.some.inj (hpv'.symm.trans hpv)
@@ -176,7 +177,7 @@ theorem prEvent_hit_le_cost [ZkLayoutFacts L] {choice : EnvChoice L}
 potential before it. Before the announcement, `plant` keeps the size (`sized_gameEnv`), and the
 announcement costs the edges after it, at most the size, over `|E|`, which is `hitErr`. -/
 theorem hitPotential_step {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate) {N Q₂ : Nat}
+    (hvalid : L.Valid choice.n) {N Q₂ : Nat}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
     (τ : GHistory choice.n) (q : GMove choice.n) (st : GState choice.n)
@@ -235,17 +236,17 @@ the run of the strategy of the honest table has a step with `Hit` with probabili
 `hitErr N Q₂`: a potential argument (`prEvent_any_le_potential`) with `hitCost` and
 `hitPotential`. -/
 theorem hit_le_proved [ZkLayoutFacts L] {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (s : RomSim) (c : RomCache)
+    (hvalid : L.Valid choice.n) {N Q₂ : Nat} (s : RomSim) (c : RomCache)
     (hs : Sized3 N s c)
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂) :
     Pr{let b ← masksLaw (choice.n + 2) >>= fun l ↦
         (fun y ↦ Rpm.Free.Trace.Any (Hit L choice.data l) (GameState.start choice.n, (s, c)) y.1) <$>
-          (gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l).runTrace
+          (gameStrategy L (realPick L choice.n choice.data) l).runTrace
             (gameEnv plainBase choice) (GameState.start choice.n, (s, c))}[b] ≤
       ENNReal.ofReal (hitErr N Q₂) := by
   have h := Common.Interactive.prEvent_any_le_potential (masksLaw (choice.n + 2))
-    (fun l ↦ gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l)
+    (fun l ↦ gameStrategy L (realPick L choice.n choice.data) l)
     (gameEnv plainBase choice) (fun l ↦ Hit L choice.data l) hitCost (hitPotential N Q₂)
     (prEvent_hit_le_cost hvalid) (hitPotential_step hvalid hcalls)
     (GameState.start choice.n, (s, c))

@@ -244,13 +244,13 @@ theorem logs_rows (fuel : Nat) (opened : List (List K)) (d : LazyDriver (List E)
     exact absurd hprog' (hne _ _ _ hstop hawait)
 
 /-- Planting a tree appends queries of `H` only. -/
-theorem hashOnly_plantStep (n logInvRate : Nat) : HashOnly (plantStep n logInvRate) := by
+theorem hashOnly_plantStep (n : Nat) : HashOnly (plantStep n) := by
   unfold plantStep
   exact hashOnly_plantLevels _
 
 /-- Starting an opening appends queries of `H` only. -/
-theorem hashOnly_openStep (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n)
-    (value : E) : HashOnly (openStep L n logInvRate commitment p value) := by
+theorem hashOnly_openStep (n : Nat) (commitment : Commitment) (p : Vector E n)
+    (value : E) : HashOnly (openStep L n commitment p value) := by
   unfold openStep
   exact hashOnly_claimSeedWith _ _ _
 
@@ -272,22 +272,22 @@ theorem logs_gameMove (choice : EnvChoice L) (q : GMove choice.n)
   cases q with
   | plant =>
     rw [gameMove_plant_run]
-    exact ((hashOnly_plantStep _ _).bind fun _ ↦ hashOnly_pure _).mono fun _ _ _ ↦ trivial
+    exact ((hashOnly_plantStep _).bind fun _ ↦ hashOnly_pure _).mono fun _ _ _ ↦ trivial
   | announce =>
     rw [gameMove_announce_run]
     refine Logs.bind (logs_env _) (S := fun _ _ _ ↦ True) (fun pd ↦ ?_)
       fun _ _ _ _ _ _ ↦ trivial
     split
-    · exact ((hashOnly_openStep _ _ _ _ _).bind fun _ ↦ hashOnly_pure _).mono
+    · exact ((hashOnly_openStep _ _ _ _).bind fun _ ↦ hashOnly_pure _).mono
         fun _ _ _ ↦ trivial
     · exact (hashOnly_pure _).mono fun _ _ _ ↦ trivial
   | iop mv =>
     exact (logs_gameMove_iop choice mv g (hashOnly_driveLazy _ _ mv (fun h ↦ hq (congrArg _ h))
       (fun opened h ↦ hrows opened (congrArg _ h)) g.driver)).mono fun _ _ _ ↦ trivial
 
-theorem hashOnly_lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n)
+theorem hashOnly_lazyEnd (n : Nat) (commitment : Commitment) (p : Vector E n)
     (value : E) (driver : LazyDriver (List E)) :
-    HashOnly (lazyEnd L n logInvRate commitment p value driver) := by
+    HashOnly (lazyEnd L n commitment p value driver) := by
   unfold lazyEnd
   split
   · exact hashOnly_pure _
@@ -303,7 +303,7 @@ theorem logs_gameEnd (choice : EnvChoice L) (g : GameState choice.n) :
   · exact (logs_pure _).mono fun _ _ _ ↦ trivial
   · split
     · exact logs_env _
-    · exact Logs.bind (hashOnly_lazyEnd _ _ _ _ _ _) (fun _ ↦ logs_env _)
+    · exact Logs.bind (hashOnly_lazyEnd _ _ _ _ _) (fun _ ↦ logs_env _)
         fun _ _ _ _ _ _ ↦ trivial
 
 /-! ## The environment -/

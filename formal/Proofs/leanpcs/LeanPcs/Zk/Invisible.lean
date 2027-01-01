@@ -464,7 +464,7 @@ def Within (coins : Level0Coins) (history : History) : Prop :=
 
 /-- **The prover's moves on a table, stopped**: `tableMoves` of the script that returns at the
 first fold challenge of level `0` in `K`. -/
-def tableMoves (levels : List Spec.LeanPcs.Level) (m logInvRate : Nat) (point : List E)
+def tableMoves (levels : List Spec.LeanPcs.Level) (m : Nat) (point : List E)
     (table : Vector K (2 ^ m)) : Rpm.Free (Move Word) Move.Answer Unit :=
   (stopScript 0 LeanVM.Parameters.Whir.initialFold
     (Spec.LeanPcs.Prover.proveWhir levels m table.toArray point)).moves id
@@ -500,19 +500,19 @@ theorem exists_levelsA_tail (mu : Nat) (level : LeanVM.Parameters.Whir.Level) (b
 
 /-- **Adding an invisible table keeps the stopped moves** along every history within the
 challenges up to its first fold challenge of level `0` in `K`. -/
-theorem tableMoves_add_invisible {m logInvRate : Nat} (first : Spec.LeanPcs.Level)
+theorem tableMoves_add_invisible {m : Nat} (first : Spec.LeanPcs.Level)
     (rest : List Spec.LeanPcs.Level) (hfold : first.whir.fold = LeanVM.Parameters.Whir.initialFold)
     (point : List E) (coins : Level0Coins) (table delta : Vector K (2 ^ m))
-    (hinv : Invisible m logInvRate point coins delta) (history : History)
+    (hinv : Invisible m point coins delta) (history : History)
     (hwithin : Within coins history) :
-    Same (tableMoves (first :: rest) m logInvRate point table)
-      (tableMoves (first :: rest) m logInvRate point (addWords table delta))
+    Same (tableMoves (first :: rest) m point table)
+      (tableMoves (first :: rest) m point (addWords table delta))
       history := by
   obtain ⟨level, bits⟩ := first
   obtain ⟨cont, hK⟩ := exists_levelsA_tail m level bits rest
   have hfold' : level.fold = LeanVM.Parameters.Whir.initialFold := hfold
   have hmoves : ∀ t : Vector K (2 ^ m),
-      tableMoves (⟨level, bits⟩ :: rest) m logInvRate point t =
+      tableMoves (⟨level, bits⟩ :: rest) m point t =
         (stopScript 0 LeanVM.Parameters.Whir.initialFold
           ((Spec.LeanPcs.Prover.groundFoldRounds bits LeanVM.Parameters.Whir.initialFold
             (LeanVM.Prover.basisTableA m [1] [.ood point 0])

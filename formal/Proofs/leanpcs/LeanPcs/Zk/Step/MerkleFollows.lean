@@ -305,7 +305,7 @@ theorem wf_levels (μ lf : ℕ) (B : List E → E) :
 valid shape, for the claims at points of `n` coordinates, whether their values hold of the table
 or not. The matrix committed is the first word of the table. -/
 theorem proveWhir_weakFollows {shape : Shape} (hvalid : shape.Valid) {first : Level}
-    {rest : List Level} (hl : Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest))
+    {rest : List Level} (hl : Spec.LeanPcs.ladder shape.n = some (first :: rest))
     (words : Vector K (2 ^ shape.n)) (point : List E) (_hp : point.length = shape.n) (value : E) :
     WeakFollows (proveWhir (first :: rest) shape.n words.toArray point)
       (Spec.LeanPcs.verifyWhir (first :: rest) shape.n point value)

@@ -150,7 +150,8 @@ commitment's bytes, the root tail's low 24 bytes replaced by the first coordinat
 theorem claimBytes_eq {d : Bytes} (c : Evm.Claim) (pts : List Nat) (v : Nat) (hp : c.point = pts.map .node)
     (hv : c.value = .node v) (hw : ∀ i ∈ v :: pts, isWord nodesL i = true) (on : Spec.LeanPcs.Commitment)
     (hroot : ∀ x : E, wordBytes (wordValue d (vals Data.graph d) c.rootHead) ++
-      wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) ||| ofE x) = on.bytes ++ elementBytes x)
+      wordBytes ((wordValue d (vals Data.graph d) c.rootTail >>> 192 <<< 192) ||| ofE x) =
+        Spec.LeanPcs.digestBytes on.root ++ elementBytes x)
     (cl : Spec.Membership.Claim) (hcp : pts.map (V d) = cl.point) (hcv : V d v = cl.value) :
     claimBytes d (vals Data.graph d) c = cl.bytes on := by
   obtain ⟨clp, clv⟩ := cl
@@ -176,20 +177,22 @@ theorem claimBytes_eq {d : Bytes} (c : Evm.Claim) (pts : List Nat) (v : Nat) (hp
   simp only [claimBytes, Spec.Membership.Claim.bytes, Spec.LeanPcs.claimBytes, hp, hv, List.length_map]
   rw [hes, hhead, htail, List.append_assoc, List.append_assoc, ← List.append_assoc (wordBytes _), hroot,
     List.append_assoc, ← List.flatMap_cons (f := elementBytes), ← List.map_cons (f := V d), ← hes', hflat]
-  simp only [Spec.LeanPcs.Commitment.bytes, List.append_assoc]
+  simp only [LeanPcs.Claim.encode, Vector.length_toList, List.length_map, List.flatMap_append, List.flatMap_cons,
+    List.flatMap_nil, List.append_nil, List.append_assoc]
   rfl
 
 /-- The index root's tail word's 32 bytes: its last 8 bytes, then zeros. -/
-def idxTailBytes : Bytes := (Data.indexCommitment.bytes.drop 32) ++ List.replicate 24 0
+def idxTailBytes : Bytes := ((Spec.LeanPcs.digestBytes Data.indexCommitment.root).drop 32) ++ List.replicate 24 0
 
 /-- The index commitment's root, as the contract holds it: two words, its first 32 bytes big-endian, then the second
 (`idxTail`) its last 8 bytes then zeros. `graph_claims` checks them against the contract graph's constants. -/
-def idxHead : Nat := beNat (Data.indexCommitment.bytes.take 32)
+def idxHead : Nat := beNat ((Spec.LeanPcs.digestBytes Data.indexCommitment.root).take 32)
 
 /-- The index root's second word in the contract (`idxHead`). -/
 def idxTail : Nat := beNat idxTailBytes
 
-theorem idx_words : wordBytes (idxHead % wordModulus) ++ idxTailBytes.take 8 = Data.indexCommitment.bytes ∧
+theorem idx_words :
+    wordBytes (idxHead % wordModulus) ++ idxTailBytes.take 8 = Spec.LeanPcs.digestBytes Data.indexCommitment.root ∧
     idxTail % wordModulus = beNat idxTailBytes ∧ idxTailBytes.length = 32 := by
   decide +kernel
 
@@ -199,7 +202,7 @@ theorem wordValue_const (d : Bytes) (vs : Array Value) (w : Nat) : wordValue d v
 /-- The index claim's root words are the index commitment's bytes, the first coordinate's after them. -/
 theorem idx_bytes (d : Bytes) (vs : Array Value) (x : E) : wordBytes (wordValue d vs (.const idxHead)) ++
     wordBytes ((wordValue d vs (.const idxTail) >>> 192 <<< 192) ||| ofE x) =
-      Data.indexCommitment.bytes ++ elementBytes x := by
+      Spec.LeanPcs.digestBytes Data.indexCommitment.root ++ elementBytes x := by
   obtain ⟨h1, h2, h3⟩ := idx_words
   rw [wordValue_const, wordValue_const, h2, wordBytes_tail h3, ← List.append_assoc, h1]
 
@@ -240,8 +243,8 @@ theorem reduceIds_some : ∃ o, reduceIds = some o ∧ outClaims o = Data.graph.
 theorem root_words {d : Bytes} (hlen : d.length = 274) {o : Nat} (ho : o + 64 ≤ 274) (x : E) :
     wordBytes (wordValue d (vals Data.graph d) (.calldata o)) ++
       wordBytes ((wordValue d (vals Data.graph d) (.calldata (o + 32)) >>> 192 <<< 192) ||| ofE x) =
-        (⟨Spec.LeanPcs.digestOfBytes ((d.drop o).take 40)⟩ : Spec.LeanPcs.Commitment).bytes ++ elementBytes x := by
-  simp only [wordValue, Spec.LeanPcs.Commitment.bytes]
+        Spec.LeanPcs.digestBytes (Spec.LeanPcs.digestOfBytes ((d.drop o).take 40)) ++ elementBytes x := by
+  simp only [wordValue]
   rw [wordBytes_beNat (length_bytesAt _ _ _), wordBytes_tail (length_bytesAt _ _ _),
     digestBytes_digestOfBytes (by simp [hlen]; omega), bytesAt_eq (by omega), bytesAt_eq (by omega),
     ← List.append_assoc]

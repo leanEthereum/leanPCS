@@ -64,7 +64,7 @@ theorem streamWith_natural (inst : Instance) (claim reads : Bytes) (w : Array K)
   refine bind_congr fun seed ↦ ?_
   rw [run_chanMap φ]
   refine congrArg (fun (x : ChanM n (Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩)) ↦
+      Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩)) ↦
     OptionT.run (StateT.run x (Chan.init seed [])) >>= fun a ↦
       pure (Option.map (fun y ↦ (y.2.data, y.1.1, y.1.2)) a)) ?_
   simp only [chanMap_bind φ hpure hbind, chanMap_send φ hpure, chanMap_liftChan φ hpure hbind,

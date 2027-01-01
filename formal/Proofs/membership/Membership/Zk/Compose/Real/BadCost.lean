@@ -106,13 +106,13 @@ theorem deployedTTbl_cost (mv : Nat) (data : TData) :
 /-- **The reporting prover's budget** at `2^n` index words: the three commitments, the chain (`1 + 1 + 1`), the
 reduction (`5`), the three openings and the verifier's runs on two of them. -/
 def reportBudget (n : Nat) : Nat :=
-  commitCost ⟨n, Spec.Frame.logInvRate⟩ + commitCost ⟨n + 2, Spec.Frame.logInvRate⟩ + 1 + 1 +
-    commitCost ⟨n + 4, Spec.Frame.logInvRate⟩ + 1 + 5 +
-    LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨n + 2, Spec.Frame.logInvRate⟩ +
-    foldsCost ⟨n + 2, Spec.Frame.logInvRate⟩ +
-    LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨n, Spec.Frame.logInvRate⟩ +
-    LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨n + 4, Spec.Frame.logInvRate⟩ +
-    foldsCost ⟨n + 4, Spec.Frame.logInvRate⟩
+  commitCost ⟨n⟩ + commitCost ⟨n + 2⟩ + 1 + 1 +
+    commitCost ⟨n + 4⟩ + 1 + 5 +
+    LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨n + 2⟩ +
+    foldsCost ⟨n + 2⟩ +
+    LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨n⟩ +
+    LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨n + 4⟩ +
+    foldsCost ⟨n + 4⟩
 
 /-- **The reporting prover's calls** at an index of `2^24` words and the deployed rows, for a well-formed
 statement. -/
@@ -121,9 +121,9 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
     (cells : Array K) :
     (proveCellsHFAt shakeR Rpm.queryPermutation Security.Membership.uniformDraw index.vars index st
       cells).QueryCostAtMost Rpm.permutationCallCost (reportBudget index.vars) := by
-  have hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
-  have hv2 : (⟨index.vars + 2, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
-  have hv4 : (⟨index.vars + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
+  have hv0 : (⟨index.vars⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
+  have hv2 : (⟨index.vars + 2⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
+  have hv4 : (⟨index.vars + 4⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
   have hb2 : LeanPcs.Sound.Calls.blocks 128 = 1 := by decide
   have hb1 : LeanPcs.Sound.Calls.blocks 104 = 1 := by decide
   unfold proveCellsHFAt proveCellsHFG openingsHFG reportBudget
@@ -180,9 +180,8 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
 
 /-- The budget at the deployed index's `2^24` words: about `2^32.37`. -/
 theorem reportBudget_le : reportBudget 24 ≤ proofCalls := by
-  have e0 : (⟨24, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = ⟨24, 1⟩ := rfl
-  have e2 : (⟨24 + 2, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = ⟨26, 1⟩ := rfl
-  have e4 : (⟨24 + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = ⟨28, 1⟩ := rfl
+  have e2 : (⟨24 + 2⟩ : Spec.LeanPcs.Shape) = ⟨26⟩ := rfl
+  have e4 : (⟨24 + 4⟩ : Spec.LeanPcs.Shape) = ⟨28⟩ := rfl
   have := Calls.commitCost_24
   have := Calls.commitCost_26
   have := Calls.commitCost_28
@@ -192,7 +191,7 @@ theorem reportBudget_le : reportBudget 24 ≤ proofCalls := by
   have := Calls.foldsCost_26
   have := Calls.foldsCost_28
   unfold reportBudget proofCalls
-  rw [e0, e2, e4]
+  rw [e2, e4]
   omega
 
 /-- **The deployed prover reporting its degenerate runs makes at most `2^33` calls of `π`, `π⁻¹`** for a

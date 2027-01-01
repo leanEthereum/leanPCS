@@ -2,7 +2,7 @@
 module
 
 public import Spec.Mldsa.Fips204.Shake
-public import Spec.LeanPcs.Verifier
+public import LeanPcs.Verifier
 public import Mldsa.Shake.Sponge
 public import Base.Keccak.Sponge
 

@@ -173,8 +173,8 @@ theorem exists_masks_cells (S : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool 
     simp only [Bool.true_eq_false, ↓reduceIte, hA0, mul_zero, add_zero, hW, hu']
 
 /-- An admitted shape is `T`'s: `2^(20 + 6)` data words. -/
-theorem valid_eq {n logInvRate : Nat} (hv : tZkLayout.Valid n logInvRate) :
-    n = 20 + 6 ∧ logInvRate = 1 := hv
+theorem valid_eq {n : Nat} (hv : tZkLayout.Valid n) :
+    n = 20 + 6 := hv
 
 /-- **The claim reads the data alone** (C1). -/
 theorem t_layoutEval (data : Vector K tDataLen) (masks : Vector K (2 ^ (20 + 1 + 5 + 2)))
@@ -191,10 +191,10 @@ theorem c2_inRange (Q : List ℕ) : ∀ y ∈ rowPoints (inRange (2 ^ (20 + 1 + 
 
 /-- **Lemma 6′'s cancelling masks in `T`'s layout.** -/
 theorem t_cancel (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins)
-    (hgood : tZkLayout.good (20 + 6) 1 p coins) (data : Vector K tDataLen)
+    (hgood : tZkLayout.good (20 + 6) p coins) (data : Vector K tDataLen)
     (hdata : tZkLayout.value data p = 0) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (tZkLayout.point p).toList coins (tZkLayout.table data masks) := by
+      LeanPcs.Zk.Invisible (20 + 6 + 2) (tZkLayout.point p).toList coins (tZkLayout.table data masks) := by
   obtain ⟨⟨-, hα, hαK, hQ, hbad⟩, hw⟩ := hgood
   have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas := by
     have := hbad 21 rfl
@@ -215,12 +215,12 @@ theorem t_cancel (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins)
 
 /-- **Lemma 6′'s row-moving masks in `T`'s layout.** -/
 theorem t_moveBlock (p : Vector E (20 + 6)) (coins : LeanPcs.Zk.Level0Coins) (leaf : Nat)
-    (hgood : tZkLayout.good (20 + 6) 1 p { coins with queries := leaf :: coins.queries })
+    (hgood : tZkLayout.good (20 + 6) p { coins with queries := leaf :: coins.queries })
     (hleaf : leaf < 2 ^ (20 + 6 - 4 + 1))
     (hq : ∀ q ∈ coins.queries, q < 2 ^ (20 + 6 - 4 + 1) ∧ q ≠ leaf)
     (block : List K) (hblock : block.length = 17) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (tZkLayout.point p).toList coins
+      LeanPcs.Zk.Invisible (20 + 6 + 2) (tZkLayout.point p).toList coins
         (tZkLayout.table (Vector.replicate _ 0) masks) ∧
       tZkLayout.rowBlock (LeanVM.Prover.stackWordFast (20 + 6 + 2) 1 64
         (tZkLayout.table (Vector.replicate _ 0) masks).toArray leaf) = block := by

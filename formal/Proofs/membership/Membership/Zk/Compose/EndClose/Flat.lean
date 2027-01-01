@@ -74,19 +74,19 @@ abbrev WProve : Type :=
 
 /-- `W`'s commitment run by the game. -/
 noncomputable def wCommitLazy : WCommit := fun masks ↦
-  lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks
+  lazyCommit lazyOps (fakePick wZkLayout wDataVars) masks
 
 /-- `W`'s commitment run as an environment's (`envTWith`). -/
 noncomputable def wCommitEnv : WCommit := fun masks ↦
-  embedE (lazyCommit envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks)
+  embedE (lazyCommit envOps (fakePick wZkLayout wDataVars) masks)
 
 /-- `W`'s opening run by the game. -/
 noncomputable def wProveLazy : WProve := fun committed p value ↦
-  lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate committed p value
+  lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) committed p value
 
 /-- `W`'s opening run as an environment's (`envTWith`). -/
 noncomputable def wProveEnv : WProve := fun committed p value ↦
-  embedE (lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate committed p value)
+  embedE (lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars) committed p value)
 
 /-- The index committed with the tree hash `H`. -/
 noncomputable def indexL : OracleComp LSpec (Option (Prover.Committed indexShapeD)) :=
@@ -110,7 +110,7 @@ noncomputable def midWith (wc : WCommit) (statement : Statement) (index : Option
   let wC := (← wc wMasks).getD (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let ac ← embedE (alphaE statement (indexComOf index) wC.commitment)
   let tMasks ← lazyOps.lift (Rpm.liftCoins (uniformTable (tDataVars + 2)))
-  let tC := (← lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
+  let tC := (← lazyCommit lazyOps (fakePick tZkLayout tDataVars) tMasks).getD
     (LeanPcs.Zk.LazyCommitted.none tDataVars)
   let sc ← embedE ((ac.2.absorb (digestBytes tC.commitment.root)).sampleWith
     envOps.perm)
@@ -160,7 +160,7 @@ point with the value `tv`, and the decision on the proof made with `T`'s data `d
 noncomputable def endWith (wp : WProve) (x : Run) (wv tv : E) (data : Option TData) : OracleComp LSpec Bool := do
   let wO ← wp x.m.wC (wPointR x.r) wv
   let iO ← embedE (indexOpenE x.index x.r)
-  let tO ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
+  let tO ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) x.m.tC
     (tPointR x.r) tv
   embedE (x.g.1.2.2 (proofOfAll x.index data x.m.wC.commitment x.m.tC.commitment x.revealed x.r wO.1 iO tO.1))
 
@@ -237,7 +237,7 @@ section T
 theorem lazyGame_envT (start : OracleComp ESpec GoodStart) :
     lazyGame (fun n _ ↦ fakePick tZkLayout n) (envTWith (Subtype.val <$> start)) =
       gameAWith wCommitEnv wProveEnv start := by
-  have hv : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hv : tZkLayout.Valid tDataVars := rfl
   obtain ⟨first, rest, hl, -⟩ := LeanPcs.Zk.ladder_zkValid hv.zk
   have hmin : ¬ tDataVars + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
   simp only [lazyGame, lazyWorldWith, lazyOps_env, envTWith, embedE_bind', embedE_pure', bind_assoc, pure_bind,
@@ -257,7 +257,7 @@ theorem preA_req (start : OracleComp ESpec GoodStart) :
   refine REq.bind (REq.refl _) fun g ↦ REq.bind (REq.refl _) fun index ↦ REq.bind (REq.refl _) fun padding ↦ ?_
   simp only [bind_assoc]
   refine REq.bind (REq.refl _) fun masks ↦ REq.bind ?_ fun made ↦ REq.refl _
-  show REq (embedE (lazyCommit envOps _ _ masks)) (lazyCommit lazyOps _ _ masks)
+  show REq (embedE (lazyCommit envOps _ masks)) (lazyCommit lazyOps _ masks)
   rw [← toE_lazyCommit]
   exact REq.toE _
 
@@ -265,7 +265,7 @@ theorem preA_req (start : OracleComp ESpec GoodStart) :
 theorem contA_req (x : Run) : REq (contA wProveEnv x) (contA wProveLazy x) := by
   unfold contA endWith
   refine REq.bind ?_ fun _ ↦ REq.refl _
-  show REq (embedE (lazyProve wZkLayout envOps _ _ _ _ _)) (lazyProve wZkLayout lazyOps _ _ _ _ _)
+  show REq (embedE (lazyProve wZkLayout envOps _ _ _ _)) (lazyProve wZkLayout lazyOps _ _ _ _)
   rw [← toE_lazyProve (L := wZkLayout)]
   exact REq.toE _
 

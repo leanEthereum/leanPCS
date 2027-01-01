@@ -3,7 +3,7 @@
 module
 
 public import Spec.Chain
-public import Spec.LeanPcs.Verifier
+public import LeanPcs.Verifier
 import Base.Evm.Words
 import LeanPcs.Protocol.Rpm.Lanes
 

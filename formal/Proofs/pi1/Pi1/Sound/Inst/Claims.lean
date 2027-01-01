@@ -30,7 +30,7 @@ namespace Pi1.Sound.Inst
 open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
 /-- `C2`'s commitment's shape. -/
-def c2Shape (shape : Shape) : Spec.LeanPcs.Shape := ⟨c2Vars shape, Spec.Frame.logInvRate⟩
+def c2Shape (shape : Shape) : Spec.LeanPcs.Shape := ⟨c2Vars shape⟩
 
 /-- **The commitments' shapes by round**: `C1`'s at round `0`, `C2`'s at `c2Round`. -/
 def shapesOf (shape : Shape) (k : ℕ) : Option Spec.LeanPcs.Shape :=
@@ -50,9 +50,9 @@ theorem words_of_claim {L : Layout} {j : ℕ} {s : RoundSpec} (hr : s.root = tru
     (h1 : s.nv - L.ints j - L.pre j = 0) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
     (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E}
     (hroot : (parseRound L j s chunk).1 = some roots)
-    {log : Rpm.Log} {pt : List E} {v : E} (hv : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
+    {log : Rpm.Log} {pt : List E} {v : E} (hv : (⟨pt.length⟩ : Spec.LeanPcs.Shape).Valid)
     (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf (rootBytes roots.1 roots.2) pt v)) :
-    ∃ W, LeanPcs.pcsExtractor ⟨pt.length, Spec.Frame.logInvRate⟩ (chunkCommitment L j chunk) log = some W ∧
+    ∃ W, LeanPcs.pcsExtractor ⟨pt.length⟩ (chunkCommitment L j chunk) log = some W ∧
       (⟨⟨pt.toArray, rfl⟩, v⟩ : Spec.LeanPcs.PcsClaim pt.length).Holds W := by
   obtain ⟨hd, tl, h1', h2⟩ := parseRound_commitment L j s hr h1 chunk hb hfit
   rw [hroot] at h1'
@@ -78,9 +78,9 @@ theorem setup_of_claim {log : Rpm.Log} {shape : Shape} {program : Spec.KeccakVm.
     (hext : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log
       (claimOf (Spec.LeanPcs.digestBytes setup.root) pt v)) :
     Pi1.Ids.HoldsW ⟨(setupShape shape).n, setupWords program shape⟩ pt v := by
-  have hsh : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape) = setupShape shape := by
-    rw [hpt]; rfl
-  have hv' : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hsh]; exact hv
+  have hsh : (⟨pt.length⟩ : Spec.LeanPcs.Shape) = setupShape shape := by
+    rw [hpt]
+  have hv' : (⟨pt.length⟩ : Spec.LeanPcs.Shape).Valid := by rw [hsh]; exact hv
   obtain ⟨W, hW, hH⟩ := claimExtracted_claimOf hv' hext
   rw [LeanPcs.digestOfBytes_digestBytes] at hW
   rw [← words_eq hsh hW hs]

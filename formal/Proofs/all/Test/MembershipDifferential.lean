@@ -110,7 +110,7 @@ def checkP (t : Array String) : Bool :=
     | none => false
     | some (cs, claims) =>
       ((claims.pcsClaims index cs).zip openings).all fun (claim, opening) ↦
-        Id.run (Spec.LeanPcs.verifyBytesWith perm Frame.logInvRate claim opening)
+        Id.run (Spec.LeanPcs.verifyBytesWith perm claim opening)
   t.getD (at_ + 6) "" == (if accepts then "ACCEPT" else "REJECT")
 
 /-- An `I` line. -/

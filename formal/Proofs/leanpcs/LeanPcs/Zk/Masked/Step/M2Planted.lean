@@ -377,9 +377,9 @@ theorem quiet_interp {Q σ : Type} {Ans : Q → Type}
     exact (henv q s).bind fun r ↦ quiet_interp env henv (k r.1) r.2
 
 /-- The Merkle-lazy opening plants nothing. -/
-theorem quiet_lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat)
+theorem quiet_lazyProve {n : Nat} (pick : Pick n)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
-    Quiet (lazyProve L lazyOps pick logInvRate committed p value) := by
+    Quiet (lazyProve L lazyOps pick committed p value) := by
   unfold lazyProve
   split
   · exact quiet_pure _
@@ -402,9 +402,9 @@ theorem Quiet.prefix {x : OracleComp LSpec α} (hx : Quiet x) (l : List Bytes) :
   hx.mono fun _ _ hw ↦ hw ▸ List.nil_prefix
 
 /-- **The commitment plants the leaves of its masks.** -/
-theorem plants_lazyCommit {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
+theorem plants_lazyCommit {n : Nat} (hv : L.Valid n) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
-    Plants (lazyCommit lazyOps pick logInvRate m) fun _ w ↦
+    Plants (lazyCommit lazyOps pick m) fun _ w ↦
       w <+: leafContents (n - 4 + logInvRate)
         (stackWordFast (n + 2) logInvRate 64 (pick.committed m).toArray) := by
   obtain ⟨first, tail, hl, -⟩ := ladder_zkValid hv.zk
@@ -426,37 +426,37 @@ theorem plants_lazyCommit {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick
 environment's bit. -/
 def afterMasks (choice : EnvChoice L) (masks : Vector K (2 ^ (choice.n + 2))) :
     OracleComp LSpec Bool := do
-  let made ← lazyCommit lazyOps (realPick L choice.n choice.data) choice.logInvRate masks
+  let made ← lazyCommit lazyOps (realPick L choice.n choice.data) masks
   match made with
   | none => pure false
   | some committed =>
     let (p, decide) ← lazyOps.env (choice.choosePoint committed.commitment)
     let value := L.value choice.data p
     let (proof, _) ←
-      lazyProve L lazyOps (realPick L choice.n choice.data) choice.logInvRate committed p value
+      lazyProve L lazyOps (realPick L choice.n choice.data) committed p value
     lazyOps.env (decide proof)
 
 /-- The Merkle-lazy game on the honest table: the choice, the masks, and the game after them. -/
 theorem lazyGame_eq (env : Environment L) :
     lazyGame (realPick L) env = (do
       let choice ← lazyOps.env env
-      if L.Valid choice.n choice.logInvRate then
+      if L.Valid choice.n then
         lazyOps.lift (Rpm.liftCoins (uniformTable (choice.n + 2))) >>= afterMasks choice
       else pure false) :=
   rfl
 
 /-- **The game after the masks plants the leaves of its masks.** -/
 theorem plants_afterMasks (choice : EnvChoice L)
-    (hv : L.Valid choice.n choice.logInvRate) (masks : Vector K (2 ^ (choice.n + 2))) :
+    (hv : L.Valid choice.n) (masks : Vector K (2 ^ (choice.n + 2))) :
     Plants (afterMasks choice masks) fun _ w ↦
-      w <+: plantedLeaves L choice.n choice.logInvRate choice.data masks := by
+      w <+: plantedLeaves L choice.n choice.data masks := by
   unfold afterMasks
   refine Plants.bind (plants_lazyCommit hv _ masks) (S := fun _ _ w ↦ w = []) (fun made ↦ ?_)
     (fun _ w₁ _ w₂ h₁ h₂ ↦ by subst h₂; rw [List.append_nil]; exact h₁)
   split
   · exact quiet_pure _
   · exact (quiet_env _).bind fun ⟨p, decide⟩ ↦
-      (quiet_lazyProve _ _ _ _ _).bind fun ⟨proof, _⟩ ↦ quiet_env _
+      (quiet_lazyProve _ _ _ _).bind fun ⟨proof, _⟩ ↦ quiet_env _
 
 end LeanPcs.Zk.Masked.M2
 
@@ -475,8 +475,8 @@ open scoped ENNReal
 /-- **`M2` from the masks**: a bound on the probability that two leaves of the masks are equal, at
 every shape of the layout, bounds the probability of `M2`. -/
 theorem prEvent_m2_le {ε : ℝ≥0∞}
-    (h : ∀ (n logInvRate : Nat) (data : Vector K (L.dataLen n)), L.Valid n logInvRate →
-      Pr{let masks ← masksLaw (n + 2)}[PlantedCollide L n logInvRate data masks] ≤ ε)
+    (h : ∀ (n : Nat) (data : Vector K (L.dataLen n)), L.Valid n →
+      Pr{let masks ← masksLaw (n + 2)}[PlantedCollide L n data masks] ≤ ε)
     (env : Environment L) :
     Pr{let z ← lazyWorldLogged env}[M2 z.2] ≤ ε := by
   have hrun : lazyWorldLogged env = (fun z ↦ (z.1.1, z.2.2)) <$>
@@ -487,10 +487,10 @@ theorem prEvent_m2_le {ε : ℝ≥0∞}
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun z₁ hz₁ ↦ ?_
   obtain ⟨w₁, hw₁, rfl⟩ := M2.quiet_env env _ _ z₁ hz₁
   have h₁ : M2.planted z₁.2.2 = [] := hw₁
-  by_cases hv : L.Valid z₁.1.1.n z₁.1.1.logInvRate
+  by_cases hv : L.Valid z₁.1.1.n
   · simp only [hv, ↓reduceIte, M2.run_bind]
     refine (prEvent_bind_le_prEvent_of_support _ _
-      (fun z₂ ↦ PlantedCollide L z₁.1.1.n z₁.1.1.logInvRate z₁.1.1.data z₂.1.1) _
+      (fun z₂ ↦ PlantedCollide L z₁.1.1.n z₁.1.1.data z₂.1.1) _
       fun z₂ hz₂ hnd ↦ ?_).trans ?_
     · refine prEvent_eq_zero_of_forall_mem_support _ _ fun z₃ hz₃ hM ↦ hM ?_
       obtain ⟨w₂, hw₂, rfl⟩ := M2.quiet_lift _ _ _ z₂ hz₂
@@ -499,7 +499,7 @@ theorem prEvent_m2_le {ε : ℝ≥0∞}
       rw [hw₃, hw₂, h₁, List.append_nil, List.nil_append]
       exact (not_not.1 hnd).sublist hpre.sublist
     · have hm := M2.map_run_liftCoins (uniformTable (z₁.1.1.n + 2)) z₁.1.2 z₁.2
-      have hε := h z₁.1.1.n z₁.1.1.logInvRate z₁.1.1.data hv
+      have hε := h z₁.1.1.n z₁.1.1.data hv
       rw [masksLaw, ← hm, prEvent_map] at hε
       exact hε
   · simp only [hv, ↓reduceIte, M2.run_pure]

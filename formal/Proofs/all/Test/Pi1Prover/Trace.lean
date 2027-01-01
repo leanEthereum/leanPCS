@@ -93,7 +93,8 @@ def check (d : Dump) : IO Bool := do
   | none => IO.println "FAIL trace: no setup commitment"; ok := false
   | some committed =>
     IO.println s!"     trace: the setup committed in {← since t4} ms"
-    ok := (← report "trace: the setup's commitment" committed.commitment.bytes d.setup.bytes) && ok
+    ok := (← report "trace: the setup's commitment" (Spec.LeanPcs.digestBytes committed.commitment.root)
+      (Spec.LeanPcs.digestBytes d.setup.root)) && ok
   pure ok
 
 end Pi1Prover.TracePhase

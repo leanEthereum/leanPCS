@@ -278,6 +278,9 @@ def inK (x : E) : Bool := decide (x.c1 = 0 ∧ x.c2 = 0)
 
 namespace Zk
 
+/-- The smallest number of variables of a table in the layout. -/
+def minVariables : Nat := 18
+
 /-- **Where a table of `2^(n+2)` words holds the data**: at index `i`, cell `x` of lane `s`, the
 word `x - 2^(n-5) + 2^(n-5) (s / 2)` of the data if `s` is even and `x ≥ 2^(n-5)`, and none
 otherwise. -/
@@ -322,11 +325,11 @@ def Prover.Zk.firstFolds (claim : Claim) (proof : Proof) : M (Option (List E)) :
   | _ => pure none
 
 /-- **The honest commitment to data in the zero-knowledge layout**, over `π`, with the prover's coins `masks`, a table
-of uniform words: the commitment to the table of the data and the masks (`Zk.table`). It is none if the data has
-fewer than `2^minVariables` words or if the shape has no levels. -/
+of uniform words: the commitment to the table of the data and the masks (`Zk.table`). It is none if the table has
+fewer than `2^Zk.minVariables` words or if the shape has no levels. -/
 def Prover.Zk.commit {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
     M (Option (Committed ⟨n + 2⟩)) := do
-  if n < minVariables then return none
+  if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
   Spec.LeanPcs.Prover.commit π ⟨n + 2⟩ (Spec.LeanPcs.Zk.table data masks)
 
 /-- **Whether an opening proof of `claim` is good**, over `π`: none if the verifier rejects it (`verifyReadWith`) or if

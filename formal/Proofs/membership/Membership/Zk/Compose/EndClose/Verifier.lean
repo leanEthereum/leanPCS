@@ -120,8 +120,8 @@ theorem plantLevels_fwd (height : Nat) :
     fImpl_liftCoins, fImpl_hash]
 
 /-- **The Merkle-lazy commitment makes no inverse call.** -/
-theorem lazyCommit_fwd {k : Nat} (pick : Pick k) (logInvRate : Nat) (masks : Vector K (2 ^ (k + 2))) :
-    simulateQ fImpl (lazyCommit fOps pick logInvRate masks) = lazyCommit lazyOps pick logInvRate masks := by
+theorem lazyCommit_fwd {k : Nat} (pick : Pick k) (masks : Vector K (2 ^ (k + 2))) :
+    simulateQ fImpl (lazyCommit fOps pick masks) = lazyCommit lazyOps pick masks := by
   simp only [lazyCommit]
   split
   · exact fImpl_pure _

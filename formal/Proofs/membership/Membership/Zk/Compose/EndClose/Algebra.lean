@@ -173,7 +173,7 @@ theorem wValue_eq (cols : Columns) (hu : cols.uC = coefficients 23 0 cols.u) (hv
       evalWords (Membership.Completeness.wWords cols.u cols.v
         (wMaskLow (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray)
         (wMaskHigh (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray)) (embedPoint q) := by
-  have h := ZkLayoutFacts.layoutEval (L := wZkLayout) (n := wDataVars) (logInvRate := Spec.Frame.logInvRate) ⟨rfl, rfl⟩
+  have h := ZkLayoutFacts.layoutEval (L := wZkLayout) (n := wDataVars) rfl
     (wDataOf cols) (Vector.replicate _ 0) (wPointOf (embedPoint q))
   rw [← h, wTable_zero cols hu hv hus hvs, Membership.Zk.W.w_isWLayout.point,
     wPointOf_embedPoint hq]

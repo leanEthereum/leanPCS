@@ -87,7 +87,7 @@ def alphaBad (c : Circuit) : Finset E :=
 the reads' hashes, and its three claims hold on the committed words: `W`'s and `Q`'s (`Committed.claimAt`) and the
 setup's words (`setupWords`, their multilinear extension at the point). -/
 def HonestClaims (inst : Instance) (reads : Bytes) (wCom : Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape)
-    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Spec.Frame.logInvRate⟩) (reduced :
+    (qCom : Spec.LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1⟩) (reduced :
       Reduced) :
     Prop :=
   reduced.witnessRoot = Spec.LeanPcs.digestBytes wCom.commitment.root ∧

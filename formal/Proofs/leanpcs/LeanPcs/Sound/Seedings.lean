@@ -12,7 +12,7 @@ public import LeanVM.Facts.LanesOf
 
 The random-oracle engine (`romSound_logGen_lintegral`, `LeanPcs.Protocol.Compile.Rom.SoundG`) reads
 the verifier's start as a family of seedings at a hash kit (`SeedsGen kit`), one per statement.
-For leanPCS at a rate exponent, at leanPCS's kit (`LeanPcs.kit`):
+For leanPCS, at leanPCS's kit (`LeanPcs.kit`):
 
 * `pcsRefs`: leanPCS's reading of the hash oracle's inputs (`HashRefs`). An input of 81 bytes
   holds earlier answers at `0` and `40` (a Merkle node and its suffix byte), any other at `2` (the
@@ -24,7 +24,7 @@ For leanPCS at a rate exponent, at leanPCS's kit (`LeanPcs.kit`):
   statement (`claimBytes_inj`).
 * `pcsAnyRoot`: the root history of a statement: the scalar of its `n` (`nScalar`), then the root
   history (`rootHistory`) of the word under the commitment's root and the claim.
-* `pcsSeeds R`: the family. The statement gives the commitment's root, a tree of `rootHeight`
+* `pcsSeeds`: the family. The statement gives the commitment's root, a tree of `rootHeight`
   levels with leaves and rows of `2^6` words, at a valid shape, and no root otherwise.
 -/
 
@@ -73,7 +73,7 @@ theorem failBound_pcsRefs (N : ℕ) :
 
 /-! ## The statement and its bytes -/
 
-/-- **The statement of an opening** at a rate exponent: `n`, the commitment and the claim. -/
+/-- **The statement of an opening**: `n`, the commitment and the claim. -/
 structure PcsStatement where
   n : ℕ
   commitment : Commitment
@@ -88,10 +88,10 @@ theorem elementBytes_injective : Function.Injective elementBytes := by
   obtain ⟨h0, h1⟩ := List.append_inj h01 (by simp only [kBytes_length])
   rw [Rom.kBytes_injective h0, Rom.kBytes_injective h1, Rom.kBytes_injective h2]
 
-/-- **The claim's bytes name the statement**, at a rate exponent. -/
-theorem claimBytes_inj (R : ℕ) {x x' : PcsStatement}
-    (h : claimBytes ⟨x.n, R⟩ x.commitment x.claim =
-      claimBytes ⟨x'.n, R⟩ x'.commitment x'.claim) : x = x' := by
+/-- **The claim's bytes name the statement**. -/
+theorem claimBytes_inj {x x' : PcsStatement}
+    (h : claimBytes ⟨x.n⟩ x.commitment x.claim =
+      claimBytes ⟨x'.n⟩ x'.commitment x'.claim) : x = x' := by
   obtain ⟨n, ⟨root⟩, ⟨point, value⟩⟩ := x
   obtain ⟨n', ⟨root'⟩, ⟨point', value'⟩⟩ := x'
   have hn : n = n' := by
@@ -100,7 +100,7 @@ theorem claimBytes_inj (R : ℕ) {x x' : PcsStatement}
     dsimp only at this
     omega
   subst hn
-  simp only [claimBytes, Commitment.bytes] at h
+  simp only [claimBytes_eq] at h
   obtain ⟨h, hvalue⟩ := List.append_inj' h (by simp only [length_elementBytes])
   obtain ⟨h, hpoint⟩ := List.append_inj' h (by
     simp only [length_flatMap_elementBytes, Vector.length_toList])
@@ -113,7 +113,7 @@ theorem claimBytes_inj (R : ℕ) {x x' : PcsStatement}
 theorem chunkAt_claimBytes (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     chunkAt 5 2 (claimBytes shape commitment claim ++ kit.tag) =
       Merkle.digestBytes commitment.root := by
-  simp only [chunkAt, claimBytes, Commitment.bytes, List.append_assoc, List.cons_append,
+  simp only [chunkAt, claimBytes_eq, List.append_assoc, List.cons_append,
     List.nil_append, List.drop_succ_cons, List.drop_zero]
   exact List.take_left' (length_digestBytes _)
 
@@ -145,43 +145,43 @@ theorem laneDigest_seedOf (digest : Digest320) : laneDigest (seedOf digest) = di
 
 /-- **The seeding of an opening**: the hash of the claim's bytes, then the permutation of the seed
 input of its answer (`claimSeedWithHash`). -/
-def pcsSeed (R : ℕ) (x : PcsStatement) : Seed 5 where
-  hs := [fun _ ↦ claimBytes ⟨x.n, R⟩ x.commitment x.claim]
+def pcsSeed (x : PcsStatement) : Seed 5 where
+  hs := [fun _ ↦ claimBytes ⟨x.n⟩ x.commitment x.claim]
   fin ds := seedOf (ds.getD 0 (Vector.replicate 5 0))
 
 /-- The seeding computes the verifier's seed. -/
 theorem pcsSeed_run {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest320)
-    (F : KeccakState → m KeccakState) (R : ℕ) (x : PcsStatement) :
-    (pcsSeed R x).run H F = claimSeedWithHash H F ⟨x.n, R⟩ x.commitment x.claim := by
+    (F : KeccakState → m KeccakState) (x : PcsStatement) :
+    (pcsSeed x).run H F = claimSeedWithHash H F ⟨x.n⟩ x.commitment x.claim := by
   simp only [Seed.run, pcsSeed, Seed.hsRun, List.nil_append, bind_assoc, pure_bind,
     claimSeedWithHash, List.getD_cons_zero, seedOf]
 
 /-! ## The root histories -/
 
-/-- **The root history of a statement's claim** at the rate exponent `R`, for the word `W₀` under
+/-- **The root history of a statement's claim**, for the word `W₀` under
 the commitment's root: the claim's point and value. -/
-def pcsRootOf (R : ℕ) (x : PcsStatement) (W₀ : Word) : List Ev :=
-  rootHistory ⟨x.n, R⟩ W₀ x.claim.point.toList x.claim.value
+def pcsRootOf (x : PcsStatement) (W₀ : Word) : List Ev :=
+  rootHistory ⟨x.n⟩ W₀ x.claim.point.toList x.claim.value
 
-/-- **The root history of a statement** at the rate exponent `R`: the scalar of its `n`, then the
+/-- **The root history of a statement**: the scalar of its `n`, then the
 root history of its claim on the word given for the commitment's root. A statement that gives no
 root gets no word, and its root history is the scalar. -/
-def pcsAnyRoot (R : ℕ) (x : PcsStatement) : List Word → List Ev
-  | W₀ :: _ => Ev.read (nScalar x.n) :: pcsRootOf R x W₀
+def pcsAnyRoot (x : PcsStatement) : List Word → List Ev
+  | W₀ :: _ => Ev.read (nScalar x.n) :: pcsRootOf x W₀
   | [] => [Ev.read (nScalar x.n)]
 
 /-! ## The family -/
 
-/-- **The seedings of leanPCS's openings** at a rate exponent: `pcsRefs`' reading of the hash
+/-- **The seedings of leanPCS's openings**: `pcsRefs`' reading of the hash
 inputs, the seeding `pcsSeed`, the commitment's root given by the statement at a valid shape, a
 tree of `rootHeight` levels with leaves of `2^6` words, and the root histories
 `pcsAnyRoot`. -/
-def pcsSeeds (R : ℕ) : SeedsGen kit PcsStatement where
+def pcsSeeds : SeedsGen kit PcsStatement where
   toHashRefs := pcsRefs
-  seed := pcsSeed R
-  pre x := if Shape.Valid ⟨x.n, R⟩ then
-    [(x.commitment.root, rootHeight ⟨x.n, R⟩, 2 ^ laneBits)] else []
-  root := pcsAnyRoot R
+  seed := pcsSeed
+  pre x := if Shape.Valid ⟨x.n⟩ then
+    [(x.commitment.root, rootHeight ⟨x.n⟩, 2 ^ laneBits)] else []
+  root := pcsAnyRoot
   refs x ds hds i hi := by
     have hl : ds.length = 1 := hds
     have hd0 : ds.getD 0 (Vector.replicate 5 0) = ds[0] := by
@@ -192,7 +192,7 @@ def pcsSeeds (R : ℕ) : SeedsGen kit PcsStatement where
     show laneDigest (seedOf (ds.getD 0 _)) = ds[0]
     rw [laneDigest_seedOf, hd0]
   preRefs x ds _ r hr := by
-    by_cases hv : Shape.Valid ⟨x.n, R⟩
+    by_cases hv : Shape.Valid ⟨x.n⟩
     · rw [ite_eq_left hv, List.mem_singleton] at hr
       subst hr
       exact ⟨0, _, rfl, 2, by rw [offsOf_claimBytes]; exact List.mem_singleton_self 2,
@@ -213,7 +213,7 @@ def pcsSeeds (R : ℕ) : SeedsGen kit PcsStatement where
     have e0 : ds[0] = ds'[0] := by
       simpa [List.getD_eq_getElem?_getD, hl, hl'] using hiv
     rw [e0] at hH0
-    exact claimBytes_inj R (hH _ _ _ hH0 hH0')
+    exact claimBytes_inj (hH _ _ _ hH0 hH0')
 
 end LeanPcs
 

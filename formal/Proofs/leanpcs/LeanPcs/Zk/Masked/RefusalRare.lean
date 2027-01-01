@@ -40,7 +40,7 @@ it leaves: on an admitted layout the masks are drawn and the strategy runs in th
 Never on another layout. -/
 noncomputable def causeRun (E : CauseEvent L) (c : EnvChoice L × (RomSim × RomCache)) :
     ProbComp Prop :=
-  if L.Valid c.1.n c.1.logInvRate then
+  if L.Valid c.1.n then
     masksLaw (c.1.n + 2) >>= fun masks ↦ E c masks <$> strategyEndRun c masks
   else pure False
 
@@ -111,13 +111,13 @@ theorem choice_mono (mx : ProbComp (EnvChoice L × (RomSim × RomCache)))
 /-- **Two leaves of the committed tables have the same bytes** with probability at most
 `m2Error`. -/
 theorem collide_le [ZkLayoutM2 L] (mx : ProbComp (EnvChoice L × (RomSim × RomCache))) :
-    Pr{let x ← mx >>= causeRun fun c m _ ↦ PlantedCollide L c.1.n c.1.logInvRate c.1.data m}[x] ≤
+    Pr{let x ← mx >>= causeRun fun c m _ ↦ PlantedCollide L c.1.n c.1.data m}[x] ≤
       ENNReal.ofReal m2Error := by
   refine pr_bind_le _ _ fun c _ ↦ ?_
   unfold causeRun
   split_ifs with hv
   · refine (pr_bind_le_prEvent _ _
-      (fun m ↦ PlantedCollide L c.1.n c.1.logInvRate c.1.data m) fun m _ hm ↦ ?_).trans
+      (fun m ↦ PlantedCollide L c.1.n c.1.data m) fun m _ hm ↦ ?_).trans
       (ZkLayoutM2.plantedCollide hv c.1.data)
     rw [prEvent_map_prop]
     exact prEvent_eq_zero_of_forall_not _ _ fun _ h ↦ hm h
@@ -152,9 +152,9 @@ theorem FoldInK.ne_nil {history : History} (h : FoldInK history) : history ≠ [
 
 /-- **A history of the strategy with a move of the script has an opening**: the script's moves
 come after an answer to `announce` that gives a point. -/
-theorem announce_mem_of_follows {n : Nat} (pick : Pick n) (logInvRate : Nat)
+theorem announce_mem_of_follows {n : Nat} (pick : Pick n)
     (masks : Vector K (2 ^ (n + 2))) (τ : GHistory n) (a : Unit)
-    (hf : (gameStrategy L pick logInvRate masks).Follows τ a) (hne : iopPart τ ≠ []) :
+    (hf : (gameStrategy L pick masks).Follows τ a) (hne : iopPart τ ≠ []) :
     ∃ (p : Vector E n) (v : E), (⟨.announce, some (p, v)⟩ : (q : GMove n) × q.Answer) ∈ τ := by
   rw [gameStrategy] at hf
   cases τ with
@@ -225,10 +225,10 @@ theorem foldInK_or_grindFails_le [ZkLayoutFacts L] {env : Environment L} {Q : Na
         runHas (realPick L) fun _ τ g ↦ FoldInK (iopPart τ) ∨ g.driver.failed = true}[b] ≤
       ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
   refine (prEvent_runHas_mono (realPick L) (fun choice masks τ g hf h ↦ ?_) _).trans
-    (run_le_ideal hD (fun _ _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) _
-      fun n logInvRate _ p _ queries _ ↦ idealOpening_view_foldInK_le p queries)
+    (run_le_ideal hD (fun _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) _
+      fun n _ p _ queries _ ↦ idealOpening_view_foldInK_le p queries)
   rcases h with hfold | h
-  · obtain ⟨p, v, hmem⟩ := announce_mem_of_follows _ _ masks τ () hf hfold.ne_nil
+  · obtain ⟨p, v, hmem⟩ := announce_mem_of_follows _ masks τ () hf hfold.ne_nil
     exact .inr (.inl (opened_of_foldInK hmem hfold))
   · exact .inr (.inr h)
 
@@ -267,7 +267,7 @@ theorem foldOrGrind_le_runHas (c : EnvChoice L × (RomSim × RomCache)) :
     rw [prEvent_map_prop, strategyEndRun, Rpm.Free.interp_run_eq_map_runTrace, prEvent_map,
       prEvent_map_prop]
     refine prEvent_mono_of_support _ _ _ fun y hy hfold ↦ ?_
-    have hh := heard_gameStrategy (realPick L c.1.n c.1.data) c.1.logInvRate masks
+    have hh := heard_gameStrategy (realPick L c.1.n c.1.data) masks
       (GameState.start c.1.n, c.2) rfl y hy
     rcases hfold with hf | ⟨x, hx, hK⟩
     · exact .inr hf
@@ -302,7 +302,7 @@ theorem refusalErrorZk_nonneg (Q : Nat) : 0 ≤ refusalErrorZk Q := by
 variable (L) in
 /-- The two causes of a refusal. -/
 def twoCauses : CauseEvent L := fun c m z ↦
-  foldOrGrind L c m z ∨ PlantedCollide L c.1.n c.1.logInvRate c.1.data m
+  foldOrGrind L c m z ∨ PlantedCollide L c.1.n c.1.data m
 
 /-- A refusal is a cause among the two. -/
 theorem refusalCause_imp (c : EnvChoice L × (RomSim × RomCache)) (m z) :

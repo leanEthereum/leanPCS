@@ -75,17 +75,17 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
 include hc
 
 /-- **The commitment in the layout** costs at most `5 · 2^54` calls. -/
-theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
+theorem zkCommitH_cost {n : Nat} (hv : ZkValid n)
     (data : Vector K (L.dataLen n)) (masks : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (maskedCommitH L H logInvRate data masks) w (2 ^ 54 * 5) := by
+    Common.QueryCostAtMost (maskedCommitH L H data masks) w (2 ^ 54 * 5) := by
   unfold maskedCommitH
   split
   · exact cost_pure _ _
   · exact commitH_cost hc hv.1 _
 
 /-- **The stopped opening in the layout** costs at most the opening's and the verifier's run's. -/
-theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
-    (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
+theorem zkProveStopH_cost' {n : Nat} (hv : ZkValid n)
+    (committed : Prover.Committed ⟨n + 2⟩) (p : Vector E n) (fuel : Nat) :
     Common.QueryCostAtMost (zkProveStopH L H F committed p fuel) w
       ((8 + 7 * levelCost (proverCosts fuel 192 54 192)) +
         (8 + 7 * levelCost (verifierCosts 54 192))) := by

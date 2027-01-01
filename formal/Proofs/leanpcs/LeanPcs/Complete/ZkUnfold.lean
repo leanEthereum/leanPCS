@@ -46,19 +46,18 @@ section Unfold
 
 variable {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
 
-/-- **The honest opening of the layout** as the opening of the table with its log, then the
-fold challenges and the refusal. -/
-theorem zkProve_unfold {n logInvRate : ℕ} (c : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) :
+/-- **The honest opening of the layout** as the opening of the table with its log, then whether
+it is good. -/
+theorem zkProve_unfold {n : ℕ} (c : Committed ⟨n + 2⟩) (p : Vector E n) :
     Prover.Zk.prove π c p =
       if Zk.hides p then
         proveLog π c (Zk.point p) grindTries >>= fun r ↦
           match r.1 with
           | none => pure none
           | some proof =>
-            verifyFoldsWith π ⟨n + 2, logInvRate⟩ c.commitment (c.claimAt (Zk.point p)) proof >>=
-              fun fo ↦ pure (match fo with
-                | none => none
-                | some folds => if foldsOk folds then some proof else none)
+            Prover.Zk.goodOpening π ⟨c.commitment, (c.claimAt (Zk.point p)).point.toList,
+              (c.claimAt (Zk.point p)).value⟩ proof >>= fun good ↦
+                pure (if good = some true then some proof else none)
       else pure none := by
   unfold Prover.Zk.prove
   by_cases h : Zk.hides p
@@ -66,12 +65,7 @@ theorem zkProve_unfold {n logInvRate : ℕ} (c : Committed ⟨n + 2, logInvRate�
     rw [← fst_proveLog]
     simp only [bind_map_left]
     refine bind_congr fun r ↦ ?_
-    rcases r.1 with _ | proof
-    · rfl
-    · refine bind_congr fun fo ↦ ?_
-      rcases fo with _ | folds
-      · rfl
-      · rfl
+    rcases r.1 with _ | proof <;> rfl
   · simp [h]
 
 end Unfold
@@ -80,7 +74,7 @@ end Unfold
 theorem toOracleComp_zkExperiment (adversary : ZkCompletenessAdversary) :
     Rpm.toOracleComp (zkCompletenessExperiment adversary) =
       Rpm.toOracleComp adversary >>= fun choice ↦
-        (fun x : Bool × Bool × Bool ↦ (⟨decide (ZkValid choice.n choice.logInvRate), x.1, x.2.1,
+        (fun x : Bool × Bool × Bool ↦ (⟨decide (ZkValid choice.n), x.1, x.2.1,
           x.2.2⟩ : ZkCompletenessOutcome)) <$> zkInnerS choice := by
   unfold zkCompletenessExperiment zkInnerS
   simp only [Rpm.toOracleComp_bind, toOracleComp_zkCommit, map_bind]
@@ -95,21 +89,19 @@ theorem toOracleComp_zkExperiment (adversary : ZkCompletenessAdversary) :
       refine bind_congr fun r ↦ ?_
       rcases hr : r.1 with _ | proof
       · simp [sTail, claimsData, toOracleComp_free_pure]
-      · simp only [sTail, Rpm.toOracleComp_bind, bind_assoc, toOracleComp_verifyFoldsWith]
-        refine bind_congr fun fo ↦ ?_
-        rcases fo with _ | folds
-        · simp [claimsData, toOracleComp_free_pure]
-        · by_cases hf : foldsOk folds = true
-          · simp [hf, claimsData, toOracleComp_free_bind, toOracleComp_free_pure,
-              toOracleComp_verifyWith]
-          · simp [hf, claimsData, toOracleComp_free_pure]
+      · simp only [sTail, Rpm.toOracleComp_bind, bind_assoc, toOracleComp_goodOpening]
+        refine bind_congr fun good ↦ ?_
+        by_cases hg : good = some true
+        · simp [hg, claimsData, toOracleComp_free_bind, toOracleComp_free_pure, toOracleComp_verifyReadWith,
+            verifyWith_eq]
+        · simp [hg, claimsData, toOracleComp_free_pure]
     · simp [h, toOracleComp_free_pure, claimsData]
 
 /-- **The refusal experiment, read in VCVio**: the choice, then `zkInnerR`. -/
 theorem toOracleComp_zkRefusal (adversary : ZkCompletenessAdversary) :
     Rpm.toOracleComp (zkRefusalExperiment adversary) =
       Rpm.toOracleComp adversary >>= fun choice ↦
-        (fun x : Bool × Bool ↦ (decide (ZkValid choice.n choice.logInvRate), x.1, x.2)) <$>
+        (fun x : Bool × Bool ↦ (decide (ZkValid choice.n), x.1, x.2)) <$>
           zkInnerR choice := by
   unfold zkRefusalExperiment zkInnerR
   simp only [Rpm.toOracleComp_bind, toOracleComp_zkCommit, map_bind]
@@ -124,9 +116,9 @@ theorem toOracleComp_zkRefusal (adversary : ZkCompletenessAdversary) :
       refine bind_congr fun r ↦ ?_
       rcases hr : r.1 with _ | proof
       · simp [rTail, toOracleComp_free_pure]
-      · simp only [rTail, Rpm.toOracleComp_bind, toOracleComp_verifyFoldsWith, bind_assoc]
-        refine bind_congr fun fo ↦ ?_
-        rcases fo with _ | folds <;> simp [toOracleComp_free_pure]
+      · simp only [rTail, Rpm.toOracleComp_bind, toOracleComp_goodOpening, bind_assoc]
+        refine bind_congr fun good ↦ ?_
+        simp [toOracleComp_free_pure]
     · simp [h, toOracleComp_free_pure]
 
 /-- **The cut experiment, read in VCVio**: the choice, then `zkInnerC`. -/
@@ -154,10 +146,10 @@ theorem queryCost_zkTicketOf {adversary : ZkCompletenessAdversary} {Q : Nat}
   unfold zkTicketOf
   refine free_within_bind _ h fun choice rest hnext ↦ ?_
   refine liftCoins_bind_of_allOut _ (fun _ ↦ rfl) _ _ (allOut_true _) _ fun masks _ ↦ ?_
-  have hcommit : (Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data
+  have hcommit : (Prover.Zk.commit Rpm.queryPermutation choice.data
       masks).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) := by
     rw [Rpm.queryCostAtMost_permutationCallCost_iff, toOracleComp_zkCommit]
-    exact qc_simulate (qc_zkCommit _ _ _)
+    exact qc_simulate (qc_zkCommit _ _)
   rw [Nat.add_left_comm]
   refine free_bind _ hcommit fun o ↦ ?_
   rcases o with _ | committed

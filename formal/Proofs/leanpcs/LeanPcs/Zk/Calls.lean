@@ -260,7 +260,7 @@ end Generic
 
 /-- The claim's seed at a valid shape: at most `8` calls. -/
 theorem claimSeed_le {shape : Shape} (hv : shape.Valid) : blocks (66 + 24 * shape.n) + 1 ≤ 8 := by
-  have hn := hv.2.1
+  have hn := hv.2
   unfold Spec.LeanPcs.maxVariables at hn
   unfold blocks
   omega
@@ -980,29 +980,26 @@ def Crude (levels : List Level) : Prop :=
 instance (levels : List Level) : Decidable (Crude levels) :=
   inferInstanceAs (Decidable (_ ∧ _))
 
-/-- Whether the ladder of the shape `(n, logInvRate)` is `some` levels, the first among them, that
-are `Crude`. -/
-def checkCrude (n logInvRate : Nat) : Bool :=
-  match Spec.LeanPcs.ladder n logInvRate with
+/-- Whether the ladder of `2^n` words is `some` levels, the first among them, that are `Crude`. -/
+def checkCrude (n : Nat) : Bool :=
+  match Spec.LeanPcs.ladder n with
   | some (first :: rest) => decide (Crude (first :: rest))
   | _ => false
 
-/-- The ladder is crude at each of the 68 valid shapes, by one kernel check. -/
-theorem checkCrude_all :
-    (List.range' 16 17).all (fun n ↦ (List.range' 1 4).all (checkCrude n)) = true := by
+/-- The ladder is crude at each of the 17 valid sizes, by one kernel check. -/
+theorem checkCrude_all : (List.range' 16 17).all checkCrude = true := by
   decide +kernel
 
 /-- **The levels of a valid shape**: a first level and the others, `Crude`. -/
 theorem ladder_crude {shape : Shape} (h : shape.Valid) :
-    ∃ (first : Level) (rest : List Level), Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest) ∧
+    ∃ (first : Level) (rest : List Level), Spec.LeanPcs.ladder shape.n = some (first :: rest) ∧
       Crude (first :: rest) := by
-  obtain ⟨n, r⟩ := shape
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  dsimp only at h1 h2 h3 h4 ⊢
+  obtain ⟨n⟩ := shape
+  obtain ⟨h1, h2⟩ := h
+  dsimp only at h1 h2 ⊢
   unfold Spec.LeanPcs.minVariables at h1
   unfold Spec.LeanPcs.maxVariables at h2
   have hc := List.all_eq_true.1 checkCrude_all n (List.mem_range'_1.2 (by omega))
-  have hc := List.all_eq_true.1 hc r (List.mem_range'_1.2 (by omega))
   unfold checkCrude at hc
   split at hc
   · rename_i first rest hl
@@ -1015,7 +1012,7 @@ theorem ladder_crude {shape : Shape} (h : shape.Valid) :
 theorem levelHeight_le {shape : Shape} (hv : shape.Valid) {first : Level} {rest : List Level}
     (hcr : Crude (first :: rest)) : levelHeight shape.n first.whir ≤ 54 := by
   have h1 := (hcr.2 first (by simp)).2.2
-  have h2 := hv.2.1
+  have h2 := hv.2
   unfold levelHeight
   unfold Spec.LeanPcs.maxVariables at h2
   omega
@@ -1097,9 +1094,9 @@ theorem commitH_cost {shape : Shape} (hv : shape.Valid) (words : Vector K (2 ^ s
   exact Nat.mul_le_mul_right 5 this
 
 /-- **The commitment in the layout** costs at most `5 · 2^54` calls. -/
-theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
+theorem zkCommitH_cost {n : Nat} (hv : ZkValid n)
     (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (Prover.Zk.commitH H logInvRate data masks) w (2 ^ 54 * 5) := by
+    Common.QueryCostAtMost (Prover.Zk.commitH H data masks) w (2 ^ 54 * 5) := by
   unfold Prover.Zk.commitH
   split
   · exact cost_pure _ _
@@ -1112,7 +1109,7 @@ theorem proveStopH_cost {shape : Shape} (hv : shape.Valid) (committed : Prover.C
       (8 + 7 * levelCost (proverCosts fuel 192 54 192)) := by
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
   simp only [proveStopH, hl]
-  have hn := hv.2.1
+  have hn := hv.2
   unfold Spec.LeanPcs.maxVariables at hn
   have hcb := hcr.2
   refine cost_bind (a := 8) (b := 7 * levelCost (proverCosts fuel 192 54 192))
@@ -1142,7 +1139,7 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
       (8 + 7 * levelCost (verifierCosts 54 192)) := by
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
   simp only [verifyFoldsH, hl]
-  have hn := hv.2.1
+  have hn := hv.2
   unfold Spec.LeanPcs.maxVariables at hn
   have hcb := hcr.2
   refine cost_bind (a := 8) (b := 7 * levelCost (verifierCosts 54 192))
@@ -1168,8 +1165,8 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
     · exact cost_pure _ _
 
 /-- **The stopped opening in the layout** costs at most the opening's and the verifier's run's. -/
-theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
-    (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
+theorem zkProveStopH_cost' {n : Nat} (hv : ZkValid n)
+    (committed : Prover.Committed ⟨n + 2⟩) (p : Vector E n) (fuel : Nat) :
     Common.QueryCostAtMost (zkProveStopH H F committed p fuel) w
       ((8 + 7 * levelCost (proverCosts fuel 192 54 192)) +
         (8 + 7 * levelCost (verifierCosts 54 192))) := by
@@ -1208,9 +1205,9 @@ theorem hashCost_zCost : HashCost zCost callH callPi where
 permutation calls, `prove` the stopped opening, a call of SHAKE256-320 counted by the blocks of its
 padded message. -/
 theorem honestCalls : HonestCalls where
-  commit n logInvRate hv data masks :=
-    (zkCommitH_cost hashCost_zCost logInvRate hv data masks).mono (by norm_num)
-  prove n logInvRate hv committed p := by
+  commit n hv data masks :=
+    (zkCommitH_cost hashCost_zCost hv data masks).mono (by norm_num)
+  prove n hv committed p := by
     refine (zkProveStopH_cost' hashCost_zCost hv committed p grindTries).mono ?_
     unfold grindTries
     simp only [levelCost, proverCosts, verifierCosts, blocks]

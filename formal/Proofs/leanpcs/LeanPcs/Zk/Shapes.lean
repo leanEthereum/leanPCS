@@ -5,9 +5,8 @@ public import LeanPcs.Zk.Hybrids
 /-!
 # The levels of the shapes of the layout
 
-At each of the `15 * 4` shapes the layout admits (`ZkValid`), the table's ladder has a first level
-that folds the six lane variables, at the table's rate, and later levels. One kernel check decides
-them all.
+At each of the `15` sizes the layout admits (`ZkValid`), the table's ladder has a first level that
+folds the six lane variables, at the rate, and later levels. One kernel check decides them all.
 -/
 
 @[expose] public section
@@ -19,32 +18,30 @@ open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Ari
   LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile
 
-/-- Whether the ladder of the table of `2^(n + 2)` words at a rate exponent has a first level that
-folds the lane variables at that rate, opens at most `2^9 - 3` positions, and has later levels. -/
-def checkFirst (n logInvRate : Nat) : Bool :=
-  match Spec.LeanPcs.ladder (n + 2) logInvRate with
+/-- Whether the ladder of the table of `2^(n + 2)` words has a first level that folds the lane
+variables at the rate, opens at most `2^9 - 3` positions, and has later levels. -/
+def checkFirst (n : Nat) : Bool :=
+  match Spec.LeanPcs.ladder (n + 2) with
   | some (first :: rest) =>
     first.whir.fold == LeanVM.Parameters.Whir.initialFold && first.whir.logInvRate == logInvRate &&
       decide (first.whir.queries + 3 ≤ 2 ^ 9) && !rest.isEmpty
   | _ => false
 
-/-- The ladder has such a first level at each of the `60` shapes, by one kernel check. -/
-theorem checkFirst_all :
-    (List.range' 16 15).all (fun n ↦ (List.range' 1 4).all (checkFirst n)) = true := by
+/-- The ladder has such a first level at each of the `15` sizes, by one kernel check. -/
+theorem checkFirst_all : (List.range' 16 15).all checkFirst = true := by
   decide +kernel
 
 /-- **A shape of the layout has levels**, the first folding the six lane variables. -/
-theorem ladder_zkValid {n logInvRate : Nat} (h : ZkValid n logInvRate) :
-    ∃ first rest, Spec.LeanPcs.ladder (n + 2) logInvRate = some (first :: rest) ∧
+theorem ladder_zkValid {n : Nat} (h : ZkValid n) :
+    ∃ first rest, Spec.LeanPcs.ladder (n + 2) = some (first :: rest) ∧
       first.whir.fold = LeanVM.Parameters.Whir.initialFold ∧ first.whir.logInvRate = logInvRate ∧
       first.whir.queries + 3 ≤ 2 ^ 9 ∧ rest ≠ [] := by
-  obtain ⟨⟨h1, h2, h3, h4⟩, h5⟩ := h
-  dsimp only at h1 h2 h3 h4
-  unfold Spec.LeanPcs.minVariables at h1
-  unfold Spec.LeanPcs.maxVariables at h2
+  obtain ⟨⟨h1, h2⟩, h5⟩ := h
+  dsimp only at h1 h2
+  unfold LeanPcs.minVariables at h1
+  unfold LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
   have hc := List.all_eq_true.1 checkFirst_all n (List.mem_range'_1.2 (by omega))
-  have hc := List.all_eq_true.1 hc logInvRate (List.mem_range'_1.2 (by omega))
   unfold checkFirst at hc
   split at hc
   · rename_i first rest hl
@@ -54,8 +51,8 @@ theorem ladder_zkValid {n logInvRate : Nat} (h : ZkValid n logInvRate) :
   · exact absurd hc (by simp)
 
 /-- **The height of the tree of level `0`.** -/
-theorem levelHeight_first {n logInvRate : Nat} (h : ZkValid n logInvRate) {first : Spec.LeanPcs.Level}
-    {rest : List Spec.LeanPcs.Level} (hl : Spec.LeanPcs.ladder (n + 2) logInvRate = some (first :: rest)) :
+theorem levelHeight_first {n : Nat} (h : ZkValid n) {first : Spec.LeanPcs.Level}
+    {rest : List Spec.LeanPcs.Level} (hl : Spec.LeanPcs.ladder (n + 2) = some (first :: rest)) :
     levelHeight (n + 2) first.whir = n - 4 + logInvRate := by
   obtain ⟨f, r, hl', hf, hr, -⟩ := ladder_zkValid h
   rw [hl] at hl'

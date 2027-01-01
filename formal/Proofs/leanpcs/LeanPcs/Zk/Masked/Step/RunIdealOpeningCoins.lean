@@ -68,14 +68,14 @@ attribute [local irreducible] LeanVM.Prover.stackWordFast
 /-! ## The opening -/
 
 /-- The first state of the opening's run. -/
-theorem openDriver_eq (n logInvRate : Nat) (levels : Array (Array Digest320)) (p : Vector E n)
+theorem openDriver_eq (n : Nat) (levels : Array (Array Digest320)) (p : Vector E n)
     (v : E) (seed : KeccakState) :
-    openDriver L n logInvRate levels p v seed =
+    openDriver L n levels p v seed =
       ⟨stopInK 0 LeanVM.Parameters.Whir.initialFold
-          (Spec.LeanPcs.whirLevels (n + 2) (((zkLevels n logInvRate).head?.map (·.whir.fold)).getD 0)
-            (fun x ↦ eqEval (L.point p).toList x) 0 (zkLevels n logInvRate) ⟨v, [], []⟩),
+          (Spec.LeanPcs.whirLevels (n + 2) (((zkLevels n).head?.map (·.whir.fold)).getD 0)
+            (fun x ↦ eqEval (L.point p).toList x) 0 (zkLevels n) ⟨v, [], []⟩),
         ⟨seed, [], none⟩,
-        [⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩],
+        [⟨zkHeight n, fun _ ↦ [], levels⟩],
         [], [], [], false, false, false⟩ := rfl
 
 /-- **The challenges read are a view**: if the fold challenges `a` first meet `K` at `j`, the
@@ -109,21 +109,21 @@ theorem exists_stopView_of_read (B : Level0Coins → Prop)
 /-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view
 (`StopView`) of six uniform fold challenges and positions of the law `zkQueries`. -/
 theorem idealDriver_coins_le_proved {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate) (levels : Array (Array Digest320))
+    (hvalid : L.Valid choice.n) (levels : Array (Array Digest320))
     (p : Vector E choice.n) (v : E) (seed : KeccakState) (table : Vector K (2 ^ (choice.n + 2)))
     (B : Vector E choice.n → Level0Coins → Prop) :
-    Pr{let w ← ((tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-          choice.logInvRate (L.point p).toList table).interp (driveIdeal fun _ ↦ (0, []))).run
-        (openDriver L choice.n choice.logInvRate levels p v seed)}[B p (coinsOf w.2.heard)] ≤
-      Pr{let b ← idealCoins choice.logInvRate
+    Pr{let w ← ((tableMoves (zkLevels choice.n) (choice.n + 2) (L.point p).toList table).interp
+          (driveIdeal fun _ ↦ (0, []))).run
+        (openDriver L choice.n levels p v seed)}[B p (coinsOf w.2.heard)] ≤
+      Pr{let b ← idealCoins
           (fun p coins ↦ ∃ c, StopView coins c ∧ B p c) p}[b] := by
   obtain ⟨first, tail, hl, hfold, -, -, htail⟩ := ladder_zkValid hvalid.zk
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
   obtain rfl : fold = LeanVM.Parameters.Whir.initialFold := hfold
-  have hzl : zkLevels choice.n choice.logInvRate =
+  have hzl : zkLevels choice.n =
       ⟨⟨LeanVM.Parameters.Whir.initialFold, rate, queries⟩, bits⟩ :: tail := by
     simp only [zkLevels, hl, Option.getD_some]
-  have hheight : zkHeight choice.n choice.logInvRate =
+  have hheight : zkHeight choice.n =
       levelHeight (choice.n + 2) ⟨LeanVM.Parameters.Whir.initialFold, rate, queries⟩ := by
     simp only [zkHeight, hzl, List.head?_cons, Option.map_some, Option.getD_some]
   -- the script follows the program until it ends
@@ -135,23 +135,23 @@ theorem idealDriver_coins_le_proved {choice : EnvChoice L}
         (Spec.LeanPcs.verifyWhir (⟨⟨LeanVM.Parameters.Whir.initialFold, rate, queries⟩, bits⟩ :: tail)
           (choice.n + 2) (L.point p).toList v))
       [(levelHeight (choice.n + 2) ⟨LeanVM.Parameters.Whir.initialFold, rate, queries⟩,
-        stackWordFast (choice.n + 2) choice.logInvRate 64 table.toArray)] :=
+        stackWordFast (choice.n + 2) logInvRate 64 table.toArray)] :=
     weakFollows_stopScript _ _ _ _ _
-      (proveWhir_weakFollows (shape := ⟨choice.n + 2, choice.logInvRate⟩) hvalid.zk.1 hl table _
+      (proveWhir_weakFollows (shape := ⟨choice.n + 2⟩) hvalid.zk.1 hl table _
         (by simp) v)
   -- the run is within the bound of the levels
   have key := idealRun_le_walkBound (coinsEvent (B p)) (endValue (coinsEvent (B p)))
     (one_le_endValue _) _ _ _ seed [] _ [] [] [] false (pure none) hwf (.inl rfl)
     (show [(levelHeight (choice.n + 2) ⟨LeanVM.Parameters.Whir.initialFold, rate, queries⟩,
-        stackWordFast (choice.n + 2) choice.logInvRate 64 table.toArray)].map (·.1) =
-      [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩ : Tree)].map (·.height) by
+        stackWordFast (choice.n + 2) logInvRate 64 table.toArray)].map (·.1) =
+      [(⟨zkHeight choice.n, fun _ ↦ [], levels⟩ : Tree)].map (·.height) by
       simp [hheight])
   rw [pure_bind] at key
   rw [openDriver_eq, tableMoves, hzl]
   refine (key.trans (walkBound_stop_whirLevels_le _ _ _ _
     ⟨LeanVM.Parameters.Whir.initialFold, rate, queries⟩ _ _ htail _ rfl _ _)).trans ?_
   -- the positions are those of `zkQueries`, and the challenges read are a view
-  have hzq : zkQueries choice.n choice.logInvRate =
+  have hzq : zkQueries choice.n =
       (fun r : Option (List Nat) ↦ (r.getD []).map
           (· % 2 ^ levelHeight (choice.n + 2) ⟨LeanVM.Parameters.Whir.initialFold, rate, queries⟩)) <$>
         sampleRun (sampleQueries (choice.n + 2 - LeanVM.Parameters.Whir.initialFold + rate) queries) := by

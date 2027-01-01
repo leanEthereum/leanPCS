@@ -95,11 +95,10 @@ theorem back_order_at (g : KeccakState → KeccakState) (shape : Shape) (seed pu
 
 /-- **An honest opening at `g` is accepted at `g`**, at a valid shape. -/
 theorem openingWith_verifies (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
-    (hr : shape.logInvRate = Frame.logInvRate) {words : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Prover.Committed
-      shape}
+    {words : Vector K (2 ^ shape.n)} {c : Spec.LeanPcs.Prover.Committed shape}
     (hc : Spec.LeanPcs.Prover.commit (M := Id) (fun x ↦ pure (g x)) shape words = some c) (point : List E)
     {o : Bytes × Bytes} (ho : openingWith (m := Id) (fun x ↦ pure (g x)) c point = some o) :
-    Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate o.1 o.2) = true := by
+    Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) o.1 o.2) = true := by
   unfold openingWith at ho
   dsimp only at ho
   generalize hp : Spec.LeanPcs.Prover.prove (M := Id) (fun x ↦ pure (g x)) c (pointVector point shape.n) = op at ho
@@ -111,8 +110,8 @@ theorem openingWith_verifies (g : KeccakState → KeccakState) {shape : Spec.Lea
     have ho' := (Option.some.inj ho).symm
     subst ho'
     obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove (fun x ↦ pure (g x)) hv words hc _ hp
-    unfold Spec.LeanPcs.verifyBytesWith
-    rw [← hr, PcsUse.decodeClaim_claimBytes hv]
+    dsimp only
+    rw [PcsUse.verifyBytesWith_claimBytes (fun x ↦ (pure (g x) : Id KeccakState)) hv]
     simp only [Spec.LeanPcs.verifyWith]
     show (Spec.LeanPcs.verifyFoldsWith (M := Id) (fun x ↦ pure (g x)) shape c.commitment _ proof).isSome = true
     rw [hf]
@@ -159,7 +158,7 @@ theorem proveAll_openings (g : KeccakState → KeccakState) (deployment : Deploy
     OkIs (proveAll (m := Id) (fun x ↦ pure (g x)) (fun x ↦ pure (g x)) (failOut choice) deployment.shape
         deployment.programIv deployment.program choice.publicInput choice.witness)
       fun proof ↦ ∀ o ∈ proof.openings,
-        Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate o.1 o.2) = true := by
+        Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) o.1 o.2) = true := by
   obtain ⟨hv1, hvf, -, -, -⟩ := shapes_facts _ hd
   unfold proveAll
   split
@@ -190,9 +189,9 @@ theorem proveAll_openings (g : KeccakState → KeccakState) (deployment : Deploy
     refine okIs_pure fun o ho ↦ ?_
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
     rcases ho with rfl | rfl | rfl
-    · exact openingWith_verifies g hv1' rfl hc1 point ho1.symm
-    · exact openingWith_verifies g hv2 rfl hc2c point ho2.symm
-    · exact openingWith_verifies g hvf rfl hf point ho3.symm
+    · exact openingWith_verifies g hv1' hc1 point ho1.symm
+    · exact openingWith_verifies g hv2 hc2c point ho2.symm
+    · exact openingWith_verifies g hvf hf point ho3.symm
   next => exact okIs_throw _ _
 
 /-! ## The core, accepted -/
@@ -233,7 +232,7 @@ theorem coreAccepts_of_coreFacts {Bad : (KeccakState → KeccakState) → Deploy
     show (proof.openings.map Prod.fst == proof.openings.map Prod.fst &&
       (proof.openings.map Prod.fst).all Spec.Frame.wellFormed &&
       (Id.run (proof.openings.mapM fun (claim, pf) ↦
-        Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Spec.Frame.logInvRate claim pf)).all id) = true
+        Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) claim pf)).all id) = true
     rw [Base.idMapM_list, hwf]
     simp only [beq_self_eq_true, Bool.true_and, List.all_map, List.all_eq_true, Function.comp_apply, id_eq]
     intro o ho

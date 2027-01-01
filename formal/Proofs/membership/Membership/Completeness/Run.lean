@@ -138,19 +138,19 @@ abbrev wTableOf (padding : List K) (ml mh : Array (Array K)) : Array K :=
     coefficients (index.vars - 1) 0 (colsOf index cells padding).2) (fun x ↦ ml.getD x #[]) fun x ↦ mh.getD x #[]
 
 /-- The chain after `W`. -/
-abbrev chainW (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
-    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩) : Chain :=
+abbrev chainW (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars⟩)
+    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2⟩) : Chain :=
   (Id.run (Chain.initWith (m := Id) g (label ic.commitment st))).absorb
     (Spec.LeanPcs.digestBytes wc.commitment.root)
 
 /-- `α`. -/
-abbrev alphaOf (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
-    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩) : E :=
+abbrev alphaOf (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars⟩)
+    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2⟩) : E :=
   (Id.run ((chainW g index st ic wc).sampleWith (m := Id) g)).1
 
 /-- `T`'s data. -/
-abbrev tdOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
-    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩) : Option TData :=
+abbrev tdOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars⟩)
+    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2⟩) : Option TData :=
   let u := (colsOf index cells padding).1
   let v := (colsOf index cells padding).2
   let α := alphaOf g index st ic wc
@@ -165,32 +165,32 @@ abbrev tMaskOf (tm : Array (Array K)) : ℕ → ℕ → Array K :=
   fun lane c ↦ tm.getD (lane * (2 ^ kernelBits index.vars / maskChunk index.vars) + c) #[]
 
 /-- `s`. -/
-abbrev sOf (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
-    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩)
-    (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩) : E :=
+abbrev sOf (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars⟩)
+    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2⟩)
+    (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4⟩) : E :=
   (Id.run (((Id.run ((chainW g index st ic wc).sampleWith (m := Id) g)).2.absorb
     (Spec.LeanPcs.digestBytes tc.commitment.root)).sampleWith (m := Id) g)).1
 
 /-- The revealed values. -/
-abbrev revOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
-    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩)
-    (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩) : List E :=
+abbrev revOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars⟩)
+    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2⟩)
+    (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4⟩) : List E :=
   revealedAt index (coefficients (index.vars - 1) 0 (colsOf index cells padding).1)
     (coefficients (index.vars - 1) 0 (colsOf index cells padding).2) (sOf g index st ic wc tc)
 
 /-- The stream. -/
-abbrev streamOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
-    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩)
-    (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩) : List E :=
+abbrev streamOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars⟩)
+    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2⟩)
+    (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4⟩) : List E :=
   [(rootHalves (Spec.LeanPcs.digestBytes wc.commitment.root)).1, (rootHalves (Spec.LeanPcs.digestBytes
     wc.commitment.root)).2, (rootHalves (Spec.LeanPcs.digestBytes tc.commitment.root)).1,
     (rootHalves (Spec.LeanPcs.digestBytes tc.commitment.root)).2] ++
     revOf g index st cells padding ic wc tc
 
 /-- The proof. -/
-abbrev proofOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars, Frame.logInvRate⟩)
-    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2, Frame.logInvRate⟩)
-    (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4, Frame.logInvRate⟩) (commitments : Commitments)
+abbrev proofOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.vars⟩)
+    (wc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 2⟩)
+    (tc : Spec.LeanPcs.Prover.Committed ⟨index.vars + 4⟩) (commitments : Commitments)
     (claims : Claims) (ow oi ot : Bytes) : Proof :=
   ⟨Spec.LeanPcs.digestBytes wc.commitment.root ++
       Spec.LeanPcs.digestBytes tc.commitment.root ++
@@ -200,10 +200,10 @@ abbrev proofOf (padding : List K) (ic : Spec.LeanPcs.Prover.Committed ⟨index.v
 /-- **The honest prover's run at `g`**: a property of every proof it makes, from the values its run computes. -/
 theorem walk {m : Type → Type} [Monad m] [LawfulMonad m] (draw : UInt64 → ℕ → m (List K)) (P : Proof → Prop)
     (H : ∀ ic, Id.run (index.commitWith (m := Id) g) = some ic → ∀ padding ml mh wc,
-      Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨index.vars + 2, Frame.logInvRate⟩
+      Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨index.vars + 2⟩
         (toWords (index.vars + 2) (wTableOf index cells padding ml mh))) = some wc →
       ∀ data, tdOf g index st cells padding ic wc = some data → ∀ tm tc,
-      Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨index.vars + 4, Frame.logInvRate⟩
+      Id.run (Spec.LeanPcs.Prover.commit (M := Id) g ⟨index.vars + 4⟩
         (toWords (index.vars + 4) (tTable index.vars data (tMaskOf index tm)))) = some tc →
       ∀ commitments claims, Id.run (verifyWith (m := Id) g ic.commitment st (streamOf g index st cells padding ic wc tc)
         index.circuit.logRows) = some (commitments, claims) →

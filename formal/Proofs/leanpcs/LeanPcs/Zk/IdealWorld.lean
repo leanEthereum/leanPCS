@@ -60,20 +60,20 @@ noncomputable def SimWorld.run {α : Type} (world : SimWorld) (x : OracleComp LS
 
 /-- **The simulator's commitment** to data of `2^n` words: the masks, then the Merkle-lazy
 commitment to zero data, or the commitment that stands for none on a shape it does not admit. -/
-noncomputable def simCommit (n logInvRate : Nat) : OracleComp LSpec (LazyCommitted n) := do
+noncomputable def simCommit (n : Nat) : OracleComp LSpec (LazyCommitted n) := do
   let masks ← Masked.lazyOps.lift (Rpm.liftCoins (uniformTable (n + 2)))
-  let made ← Masked.lazyCommit Masked.lazyOps (Masked.fakePick leanPcsLayout n) logInvRate masks
+  let made ← Masked.lazyCommit Masked.lazyOps (Masked.fakePick leanPcsLayout n) masks
   pure (made.getD (LazyCommitted.none n))
 
 /-- **The simulator's opening** from the commitment it made: the Merkle-lazy opening on the
 simulator's table, which stops at the first fold challenge of level `0` in `K` and returns no
 proof there; none without a commitment to data of `2^n` words. -/
-noncomputable def simProve (made : Option ((n : Nat) × LazyCommitted n)) (n logInvRate : Nat)
+noncomputable def simProve (made : Option ((n : Nat) × LazyCommitted n)) (n : Nat)
     (p : Vector E n) (value : E) : OracleComp LSpec (Option Proof) :=
   match made with
   | some ⟨n', committed⟩ =>
     if h : n' = n then
-      Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout n) logInvRate
+      Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout n)
           (h ▸ committed) p value
     else pure none
   | none => pure none
@@ -85,11 +85,11 @@ of level `0` in `K` and returns no proof there (`simProve`). Reducible, so that 
   State := SimWorld
   start := SimWorld.start
   answer world q := Rpm.Coins.ofProbComp (world.run (Masked.askL (.permutation q)))
-  commit world n logInvRate := Rpm.Coins.ofProbComp
+  commit world n := Rpm.Coins.ofProbComp
     ((fun r ↦ (r.1.commitment, { r.2 with committed := some ⟨n, r.1⟩ })) <$>
-      world.run (simCommit n logInvRate))
-  prove world n logInvRate _ p value := Rpm.Coins.ofProbComp
-    (world.run (simProve world.committed n logInvRate p value))
+      world.run (simCommit n))
+  prove world n _ p value := Rpm.Coins.ofProbComp
+    (world.run (simProve world.committed n p value))
 
 /-- **The ideal world is the Merkle-lazy world on the simulator's table**: they output `true` with
 the same probability. -/
@@ -155,20 +155,20 @@ theorem liftState_interp_handle {α : Type} (c : Rpm.Comp α) :
 /-! ## The ideal world, its steps on the simulator's states -/
 
 /-- The simulator's commitment on its states. -/
-noncomputable def commitStep (n logInvRate : Nat) : StateT SimWorld ProbComp Commitment :=
+noncomputable def commitStep (n : Nat) : StateT SimWorld ProbComp Commitment :=
   fun world ↦ (fun r ↦ (r.1.commitment, r.2.withCommitted (some ⟨n, r.1⟩))) <$>
-    world.run (simCommit n logInvRate)
+    world.run (simCommit n)
 
 /-- The simulator's opening on its states. -/
-noncomputable def proveStep (n logInvRate : Nat) (p : Vector E n) (value : E) :
+noncomputable def proveStep (n : Nat) (p : Vector E n) (value : E) :
     StateT SimWorld ProbComp (Option Proof) :=
-  fun world ↦ world.run (simProve world.committed n logInvRate p value)
+  fun world ↦ world.run (simProve world.committed n p value)
 
 /-- What the ideal world does after the commitment, on the simulator's states. -/
 noncomputable def idealTail (choice : ZeroKnowledgeChoice) (commitment : Commitment) :
     StateT SimWorld ProbComp Bool := do
   let pd ← gameRun (Masked.lazyOps.lift (choice.choosePoint commitment))
-  let proof ← proveStep choice.n choice.logInvRate pd.1
+  let proof ← proveStep choice.n pd.1
     (multilinearEval (choice.data.toList.map ofK) pd.1.toList)
   gameRun (Masked.lazyOps.lift (pd.2 proof))
 
@@ -176,8 +176,8 @@ noncomputable def idealTail (choice : ZeroKnowledgeChoice) (commitment : Commitm
 noncomputable def idealSteps (distinguisher : ZeroKnowledgeDistinguisher) :
     StateT SimWorld ProbComp Bool := do
   let choice ← gameRun (Masked.lazyOps.lift distinguisher)
-  if ZkValid choice.n choice.logInvRate then
-    let commitment ← commitStep choice.n choice.logInvRate
+  if ZkValid choice.n then
+    let commitment ← commitStep choice.n
     idealTail choice commitment
   else pure false
 
@@ -194,7 +194,7 @@ theorem idealWorld_toProbComp (distinguisher : ZeroKnowledgeDistinguisher) :
   refine congrArg (fun z : StateT SimWorld ProbComp Bool ↦ Prod.fst <$> z.run SimWorld.start) ?_
   rw [Rpm.liftState_bind, liftState_interp_handle, idealSteps]
   refine bind_congr fun choice ↦ ?_
-  by_cases hvalid : ZkValid choice.n choice.logInvRate
+  by_cases hvalid : ZkValid choice.n
   · simp only [hvalid, ↓reduceIte]
     rw [Rpm.liftState_bind]
     refine congrArg₂ (· >>= ·) ?_ (funext fun commitment ↦ ?_)
@@ -217,7 +217,7 @@ noncomputable def gameTail (choice : ZeroKnowledgeChoice) (committed : LazyCommi
     OracleComp LSpec Bool := do
   let pd ← Masked.lazyOps.lift (choice.choosePoint committed.commitment)
   let proof ← Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout choice.n)
-      choice.logInvRate committed pd.1
+      committed pd.1
     (multilinearEval (choice.data.toList.map ofK) pd.1.toList)
   Masked.lazyOps.lift (pd.2 proof)
 
@@ -226,18 +226,18 @@ theorem lazyGame_fake (distinguisher : ZeroKnowledgeDistinguisher) :
     Masked.lazyGame (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher) =
       (do
         let choice ← Masked.lazyOps.lift distinguisher
-        if ZkValid choice.n choice.logInvRate then
-          let committed ← simCommit choice.n choice.logInvRate
+        if ZkValid choice.n then
+          let committed ← simCommit choice.n
           gameTail choice committed
         else pure false) := by
-  have hvalid_iff : ∀ n logInvRate, leanPcsLayout.Valid n logInvRate ↔ ZkValid n logInvRate :=
-    fun _ _ ↦ Iff.rfl
+  have hvalid_iff : ∀ n, leanPcsLayout.Valid n ↔ ZkValid n :=
+    fun _ ↦ Iff.rfl
   have hvalue : ∀ {n : Nat} (data : Vector K (leanPcsLayout.dataLen n)) (p : Vector E n),
       leanPcsLayout.value data p = multilinearEval (data.toList.map ofK) p.toList := fun _ _ ↦ rfl
   simp only [Masked.lazyGame, Masked.lazyWorldWith, envOf, Masked.lazyOps_env, Masked.embedE_map,
     Masked.embedE_liftE, bind_map_left, hvalid_iff, hvalue]
   refine bind_congr fun choice ↦ ?_
-  by_cases hvalid : ZkValid choice.n choice.logInvRate
+  by_cases hvalid : ZkValid choice.n
   · obtain ⟨first, rest, hl, -⟩ := ladder_zkValid hvalid
     have hmin : ¬(choice.n + 2 < Spec.LeanPcs.Zk.minVariables) := Nat.not_lt.mpr hvalid.2
     simp only [hvalid, ↓reduceIte, simCommit, gameTail, bind_assoc, pure_bind, bind_map_left,
@@ -253,13 +253,13 @@ theorem idealTail_run (choice : ZeroKnowledgeChoice) (committed : LazyCommitted 
       (fun r ↦ (r.1, r.2.withCommitted (some ⟨choice.n, committed⟩))) <$>
         world.run (gameTail choice committed) := by
   have hprove : ∀ (p : Vector E choice.n) (value : E) (w : SimWorld),
-      (proveStep choice.n choice.logInvRate p value).run
+      (proveStep choice.n p value).run
           (w.withCommitted (some ⟨choice.n, committed⟩)) =
         (fun r ↦ (r.1, r.2.withCommitted (some ⟨choice.n, committed⟩))) <$>
           w.run (Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout choice.n)
-              choice.logInvRate committed p
+              committed p
             value) := fun p value w ↦ by
-    show (w.withCommitted _).run (simProve (some ⟨choice.n, committed⟩) choice.n choice.logInvRate
+    show (w.withCommitted _).run (simProve (some ⟨choice.n, committed⟩) choice.n
       p value) = _
     rw [SimWorld.run_withCommitted]
     simp only [simProve, ↓reduceDIte]
@@ -278,11 +278,11 @@ theorem idealSteps_run (distinguisher : ZeroKnowledgeDistinguisher) (world : Sim
           (Masked.lazyGame (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher)) := by
   rw [lazyGame_fake, idealSteps, StateT.run_bind, SimWorld.run_bind, map_bind, map_bind]
   refine bind_congr fun r ↦ ?_
-  by_cases hvalid : ZkValid r.1.n r.1.logInvRate
+  by_cases hvalid : ZkValid r.1.n
   · simp only [hvalid, ↓reduceIte, StateT.run_bind, SimWorld.run_bind, map_bind]
-    rw [show (commitStep r.1.n r.1.logInvRate).run r.2 =
+    rw [show (commitStep r.1.n).run r.2 =
       (fun z ↦ (z.1.commitment, z.2.withCommitted (some ⟨r.1.n, z.1⟩))) <$>
-        r.2.run (simCommit r.1.n r.1.logInvRate) from rfl, bind_map_left]
+        r.2.run (simCommit r.1.n) from rfl, bind_map_left]
     refine bind_congr fun r' ↦ ?_
     rw [idealTail_run, Functor.map_map]
   · simp only [hvalid, ↓reduceIte, StateT.run_pure, SimWorld.run_pure, map_pure]

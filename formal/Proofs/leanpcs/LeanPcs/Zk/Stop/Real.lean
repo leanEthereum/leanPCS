@@ -10,8 +10,8 @@ public import LeanPcs.RandomPermutationEager
 # The real world with the stopped opening
 
 The honest prover of the layout, with the opening stopped at the first fold challenge of level
-`0` in `K` (`zkProveStopH`), gives the proof the honest prover gives, for every tree hash and
-every permutation fixed from the start (`zkProveH_eq_stop`): where a fold challenge is in `K`
+`0` in `K` (`zkProveStopH`), gives the proof the honest prover gives, for every permutation
+fixed from the start (`zkProveH_eq_stop`): where a fold challenge is in `K`
 both give none. So the real world (`realGame`) and the real world with the stopped opening
 (`zkGame`) have one law against the lazily sampled permutation (`zkGame_pr_eq_stop`), and the
 transfer starts from the stopped game (`real_close_rom`).
@@ -438,23 +438,24 @@ theorem endOf_none {p : ℕ → Prop} (V : VerifierProgram (List E))
     · simp only [id_bind_eq, id_pure_eq, hemp]
       rfl
 
-/-- **For every tree hash and every permutation, the honest prover and the stopped one give the
-same proof**, on an admitted layout: where no fold challenge of level `0` is in `K` the two runs
-are one, and where one is both give none. -/
-theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkValid n logInvRate)
-    (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : ℕ) :
-    Prover.Zk.proveH (M := Id) H π committed p fuel =
-      zkProveStopH (M := Id) H π committed p fuel := by
+/-- **For every permutation, the honest prover and the stopped one give the same proof**, at
+SHAKE256-320 over it, on an admitted layout: where no fold challenge of level `0` is in `K` the
+two runs are one, and where one is both give none. -/
+theorem zkProveH_eq_stop {n : ℕ} (hvalid : ZkValid n)
+    (committed : Committed ⟨n + 2⟩) (p : Vector E n) (fuel : ℕ) :
+    Prover.Zk.proveH (M := Id) (shake256_320With π) π committed p fuel =
+      zkProveStopH (M := Id) (shake256_320With π) π committed p fuel := by
   obtain ⟨first, rest, hl, hfold, -, -, -⟩ := ladder_zkValid hvalid
-  unfold Prover.Zk.proveH zkProveStopH
+  rw [Prover.Zk.proveH_id]
+  unfold zkProveStopH
   split
   · rfl
   · simp only [Prover.proveH, proveStopH, verifyFoldsH, hl, id_bind_eq]
     generalize Spec.LeanPcs.claimSeedWith π _ _ _ = seed
     have hT := tracks_verifyWhir (p := fun _ ↦ True) (fun _ ↦ trivial) first rest hfold (n + 2)
       (point p).toList (committed.claimAt (point p)).value
-    rcases runFromH_stop_cases H π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (point p).toList
-      (committed.claimAt (point p)).value) 0 LeanVM.Parameters.Whir.initialFold
+    rcases runFromH_stop_cases (shake256_320With π) π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2)
+      (point p).toList (committed.claimAt (point p)).value) 0 LeanVM.Parameters.Whir.initialFold
       (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (point p).toList))
       ⟨seed, [], none⟩ [committed.tree] with
       h | ⟨front, hf, hp, hb⟩
@@ -464,10 +465,10 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkValid n logInvRate)
     · simp only [Option.map_some] at hf hp
       rw [hf]
       dsimp only
-      have e := endOf_none H π (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (point p).toList
-        (committed.claimAt (point p)).value) hT
+      have e := endOf_none (shake256_320With π) π (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2)
+        (point p).toList (committed.claimAt (point p)).value) hT
         ⟨seed, [], none⟩
-        [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2, logInvRate⟩)]
+        [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2⟩)]
         front (fun back roots ↦ hb back roots {})
       have e0 := e []
       rw [List.append_nil] at e0
@@ -484,7 +485,7 @@ stopped one are, whatever the monad. -/
 theorem realWorldWith_eq_stop {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
     (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α)
     (distinguisher : ZeroKnowledgeDistinguisher)
-    (h : ∀ (n logInvRate : ℕ), ZkValid n logInvRate → ∀ (committed : Committed ⟨n + 2, logInvRate⟩)
+    (h : ∀ (n : ℕ), ZkValid n → ∀ (committed : Committed ⟨n + 2⟩)
       (p : Vector E n) (fuel : ℕ),
       Prover.Zk.proveH H π committed p fuel = zkProveStopH H π committed p fuel) :
     realWorldWith H π lift distinguisher = realWorldStopWith H π lift distinguisher := by
@@ -497,7 +498,7 @@ theorem realWorldWith_eq_stop {m : Type → Type} [Monad m] (H : Bytes → m Dig
     rcases c with _ | committed
     · rfl
     · refine bind_congr fun ⟨p, decide⟩ ↦ ?_
-      rw [h _ _ hv]
+      rw [h _ hv]
   · rfl
 
 /-- **The real game and the stopped real game are one computation for every permutation fixed
@@ -533,9 +534,9 @@ theorem simulateQ_fixedPerm_zkGame (σ : Equiv.Perm KeccakState)
   have e2 := realWorldStopWith_natural φ hp hb callH callPi liftZ distinguisher
   refine e1.trans (Eq.trans ?_ e2.symm)
   rw [hπ, hH]
-  refine realWorldWith_eq_stop _ _ _ _ fun n logInvRate hv committed p fuel ↦ ?_
+  refine realWorldWith_eq_stop _ _ _ _ fun n hv committed p fuel ↦ ?_
   rw [← Prover.Zk.proveH_natural φ0 hp0 hb0, ← zkProveStopH_natural φ0 hp0 hb0,
-    zkProveH_eq_stop _ _ hv]
+    zkProveH_eq_stop _ hv]
 
 /-- **The real world and the real world with the stopped opening output `true` with one
 probability**, against the lazily sampled permutation. -/

@@ -232,7 +232,7 @@ theorem checkTWith_cost (index : Spec.LeanPcs.Commitment) (att : Security.Frame.
           unfold Spec.Frame.blockProvesWith
           simp only []
           refine cost_bind ?_ fun _ ↦ ?_
-          · refine cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _ _) ?_
+          · refine cost_mono (PcsUse.Chain.cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _) ?_
             have h16 : att.openings.length ≤ 16 := by simpa using hk
             calc att.openings.length * LeanPcs.verifierCallBound
                 ≤ 16 * LeanPcs.verifierCallBound := Nat.mul_le_mul_right _ h16

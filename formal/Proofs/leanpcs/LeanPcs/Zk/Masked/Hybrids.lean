@@ -97,12 +97,10 @@ def envCost : ESpec.Domain → Nat
   | .inl (.inr _) => 1
   | .inr _ => 2
 
-/-- **An environment's choice**: the number of variables of the data, a rate exponent and the
-data; from the commitment, the data point and how to decide from the opening, as computations of
-the environment. -/
+/-- **An environment's choice**: the number of variables of the data and the data; from the
+commitment, the data point and how to decide from the opening, as computations of the environment. -/
 structure EnvChoice (L : ZkLayout) where
   n : Nat
-  logInvRate : Nat
   data : Vector K (L.dataLen n)
   choosePoint : Commitment → OracleComp ESpec (Vector E n × (Option Proof → OracleComp ESpec Bool))
 
@@ -183,10 +181,10 @@ def plantLevels (height : Nat) : M (Array (Array Digest320)) := do
 /-- **The Merkle-lazy commitment in the layout**, as `maskedCommitH` with the tree of level
 `0` planted: the leaves of the committed table are recorded, a tree is planted, and the commitment
 is its root. -/
-def lazyCommit {n : Nat} (pick : Pick n) (logInvRate : Nat) (masks : Vector K (2 ^ (n + 2))) :
+def lazyCommit {n : Nat} (pick : Pick n) (masks : Vector K (2 ^ (n + 2))) :
     M (Option (LazyCommitted n)) := do
   if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
-  let some (first :: _) := Spec.LeanPcs.ladder (n + 2) logInvRate | pure none
+  let some (first :: _) := Spec.LeanPcs.ladder (n + 2) | pure none
   let height := levelHeight (n + 2) first.whir
   ops.note (leafContents height (stackWordFast (n + 2) logInvRate 64 (pick.committed masks).toArray))
   let levels ← plantLevels ops height
@@ -265,12 +263,12 @@ the point of the table; then the prover's program on the table that `pick` opens
 first fold challenge of level `0` in `K` (`stopScript`, `stopInK`); then the verifier runs on the
 proof, and the proof is refused if a fold challenge of level `0` is in `K`. With the proof, the
 history of the prover's moves. -/
-def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyCommitted n)
+def lazyProve {n : Nat} (pick : Pick n) (committed : LazyCommitted n)
     (p : Vector E n) (value : E) : M (Option Proof × History) := do
   if !L.hides p then return (none, [])
-  let shape : Shape := ⟨n + 2, logInvRate⟩
+  let shape : Shape := ⟨n + 2⟩
   let point := L.point p
-  let some levels := Spec.LeanPcs.ladder shape.n shape.logInvRate | pure (none, [])
+  let some levels := Spec.LeanPcs.ladder shape.n | pure (none, [])
   let claim : PcsClaim shape.n := ⟨point, value⟩
   let seed ← Spec.LeanPcs.claimSeedWith ops.perm shape committed.commitment claim
   let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList value
@@ -298,14 +296,14 @@ the layout is not admitted, and if no commitment is made, which an admitted layo
 def lazyWorldWith (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (env : Environment L) : M Bool := do
   let choice ← ops.env env
-  if L.Valid choice.n choice.logInvRate then
+  if L.Valid choice.n then
     let masks ← ops.lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
-    match ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate masks with
+    match ← lazyCommit ops (pick choice.n choice.data) masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← ops.env (choice.choosePoint committed.commitment)
       let value := L.value choice.data p
-      let (proof, _) ← lazyProve L ops (pick choice.n choice.data) choice.logInvRate committed p value
+      let (proof, _) ← lazyProve L ops (pick choice.n choice.data) committed p value
       ops.env (decide proof)
   else
     pure false
@@ -439,9 +437,9 @@ admitted layout the masks, the honest commitment in the layout with SHAKE256-320
 challenge of level `0` in `K` (`zkProveStopH`), and the environment's bit. -/
 def realGameE (env : Environment L) : OracleComp LSpec Bool := do
   let choice ← lazyOps.env env
-  if L.Valid choice.n choice.logInvRate then
+  if L.Valid choice.n then
     let masks ← lazyOps.lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
-    match ← maskedCommitH L lazyOps.hash choice.logInvRate choice.data masks with
+    match ← maskedCommitH L lazyOps.hash choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lazyOps.env (choice.choosePoint committed.commitment)

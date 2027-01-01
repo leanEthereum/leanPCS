@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Zk.Alg.Steer
 public import LeanVM.Protocol.Whir.NovelBasis
-public import Spec.LeanPcs.Verifier
+public import LeanPcs.Verifier
 
 /-!
 # The conditions of the cancelling mask, and the bad challenges

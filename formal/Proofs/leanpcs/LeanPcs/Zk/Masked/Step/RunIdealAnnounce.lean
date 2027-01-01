@@ -64,7 +64,7 @@ open Announce
 environment that chooses its point in at most `Q₂` calls, `announce` leaves what `AnnouncePost`
 says but with probability `announceErr N Q₂`. -/
 theorem announce_step_proved {choice : EnvChoice L}
-    (hvalid : L.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (st : GState choice.n)
+    (hvalid : L.Valid choice.n) {N Q₂ : Nat} (st : GState choice.n)
     (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂) :

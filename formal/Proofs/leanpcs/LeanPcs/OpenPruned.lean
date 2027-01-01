@@ -20,7 +20,7 @@ public import Mathlib.Tactic.NormNum
 public import LeanVM.Protocol.OpenPruned
 public import LeanVM.Facts.LanesOf
 public import LeanPcs.Protocol.Compile.Prog
-public import Spec.LeanPcs.Prover
+public import LeanPcs.Verifier
 public import LeanPcs.WithHash
 import LeanVM.ToMathlib.List
 

@@ -133,7 +133,7 @@ namespace Spec.LeanPcs
 
 /-- A valid shape has fewer than `256` variables. -/
 theorem Shape.Valid.n_lt {shape : Shape} (h : shape.Valid) : shape.n < 256 := by
-  have := h.2.1
+  have := h.2
   simp only [maxVariables] at this
   omega
 

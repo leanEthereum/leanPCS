@@ -124,8 +124,8 @@ end Moves
 
 /-- A shape with no valid levels has none. -/
 theorem ladder_getD_of_not_valid {shape : Shape} (hv : ¬ shape.Valid) :
-    (Spec.LeanPcs.ladder shape.n shape.logInvRate).getD [] = [] := by
-  cases hl : Spec.LeanPcs.ladder shape.n shape.logInvRate with
+    (Spec.LeanPcs.ladder shape.n).getD [] = [] := by
+  cases hl : Spec.LeanPcs.ladder shape.n with
   | none => rfl
   | some levels => exact absurd (valid_of_ladder hl) hv
 
@@ -325,7 +325,7 @@ and points of `n` coordinates is doomed. -/
 theorem pcsCert_D_root (hv : shape.Valid) (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
     (point : List E) (value : E) (hpoint : point.length = shape.n) :
     (pcsCert shape hv).D (rootHistory shape W₀ point value) := by
-  have hr := reachable_rootHistory shape ((Spec.LeanPcs.ladder shape.n shape.logInvRate).getD []) W₀ hW point
+  have hr := reachable_rootHistory shape ((Spec.LeanPcs.ladder shape.n).getD []) W₀ hW point
     value hpoint
   refine certD_of_moves (pcsSpecF shape hv) ?_ hr (isMoveEv_rootHistory shape W₀ point value)
   have hD : (pcsSpecF shape hv).D = (pcsSpec0 shape hv).D := mono_D _ _ _ _ _ _
@@ -340,11 +340,11 @@ theorem rooted_rootHistory (W₀ : Word) (hW : WellShaped (2 ^ laneBits) W₀)
       Compile.Boundary (rootHistory shape W₀ point value) ∧
       grindBits (rootHistory shape W₀ point value) = 0 ∧
       (pcsProgramI shape).after (rootHistory shape W₀ point value) =
-        some ((verifyWhirG ((Spec.LeanPcs.ladder shape.n shape.logInvRate).getD []) shape.n point
+        some ((verifyWhirG ((Spec.LeanPcs.ladder shape.n).getD []) shape.n point
           value).bind fun _ ↦ VerifierProgram.ret true) := by
-  have hr := reachable_rootHistory shape ((Spec.LeanPcs.ladder shape.n shape.logInvRate).getD []) W₀ hW point
+  have hr := reachable_rootHistory shape ((Spec.LeanPcs.ladder shape.n).getD []) W₀ hW point
     value hpoint
-  have ha := after_rootHistory_append shape ((Spec.LeanPcs.ladder shape.n shape.logInvRate).getD []) W₀ point
+  have ha := after_rootHistory_append shape ((Spec.LeanPcs.ladder shape.n).getD []) W₀ point
     value hpoint []
   rw [List.append_nil, after_nil] at ha
   refine ⟨hr, ?_, ?_, ha⟩

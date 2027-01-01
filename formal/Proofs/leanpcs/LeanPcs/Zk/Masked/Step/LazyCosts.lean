@@ -76,15 +76,16 @@ theorem plantLevels_callCost (height : Nat) :
 
 /-- **The commitment costs at most `2^30` entries** on an admitted layout: the hashes of a planted
 tree of at most `2^30` leaves. -/
-theorem lazyCommit_callCost {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
+theorem lazyCommit_callCost {n : Nat} (hv : L.Valid n) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate m) callCost (2 ^ 30) := by
+    Common.QueryCostAtMost (lazyCommit lazyOps pick m) callCost (2 ^ 30) := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
   have hmin : ¬ n + 2 < Spec.LeanPcs.Zk.minVariables := not_lt.2 hv.zk.2
   have hh := levelHeight_first hv.zk hl
-  obtain ⟨⟨-, h2, -, h4⟩, h5⟩ := hv.zk
-  dsimp only at h2 h4
+  obtain ⟨⟨-, h2⟩, -⟩ := hv.zk
+  dsimp only at h2
   unfold Spec.LeanPcs.maxVariables at h2
+  have hr : logInvRate = 1 := rfl
   have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 30 := by
     rw [hh]
     exact Nat.pow_le_pow_right (by norm_num) (by omega)

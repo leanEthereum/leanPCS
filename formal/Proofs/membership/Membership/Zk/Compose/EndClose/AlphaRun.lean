@@ -52,7 +52,7 @@ theorem pr_wChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
         fun wMasks ↦ wCommitLazy wMasks >>= fun made ↦
           embedE (alphaE statement indexCom (made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment) >>=
             fun ac ↦ K' made ac) σ c}[Ev z] ≤
-      commitBoundG (wDataVars - 4 + Spec.Frame.logInvRate) N
+      commitBoundG (wDataVars - 4 + logInvRate) N
           (LeanPcs.Zk.Calls.blocks (label indexCom statement).length) +
         ((LeanPcs.Zk.Calls.blocks (label indexCom statement).length : ℕ) : ℝ≥0∞) *
           (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
@@ -86,7 +86,7 @@ theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let z ← runS (preAWith wCommitLazy start) (Common.SimState.init Common.KState320.zero) ∅}[
       ¬ IsConst z.1.1.g ∧ Bad z.1.1.m.alpha] ≤
-        commitBoundG (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelBlocks +
+        commitBoundG (wDataVars - 4 + logInvRate) (aCalls Q) labelBlocks +
           (labelBlocks : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
           (((aCalls Q + 2 ^ 33 + labelBlocks + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
   refine pr_preA_le_of_start start Q hQ _ (fun z he ↦ he.1) fun zg hzg hg hc hrel ↦ ?_
@@ -133,7 +133,7 @@ set_option exponentiation.threshold 600 in
 /-- **`α`'s bound in closed form**: `commitBoundG` at `W`'s shape, the label's term and a degenerate coordinate are
 within `halfError Q`. -/
 theorem alphaBound_le (Q : Nat) :
-    commitBoundG (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelBlocks +
+    commitBoundG (wDataVars - 4 + logInvRate) (aCalls Q) labelBlocks +
         (labelBlocks : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
         (((aCalls Q + 2 ^ 33 + labelBlocks + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 +
           ((2 ^ 24 + 6 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) ≤ ENNReal.ofReal (halfError Q) := by
@@ -147,7 +147,7 @@ theorem alphaBound_le (Q : Nat) :
   rw [hL]
   generalize aCalls Q = N at hN
   have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
-  have hc := commitBoundF_le (h := wDataVars - 4 + Spec.Frame.logInvRate) (.inl rfl) N
+  have hc := commitBoundF_le (h := wDataVars - 4 + logInvRate) (.inl rfl) N
   have e1 : ((1 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 320) = ENNReal.ofReal (1 / 2 ^ 320) := by
     rw [Nat.cast_one, one_mul, one_div_two_pow]
   have e2 : ((1 : ℕ) : ℝ≥0∞) * (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) =

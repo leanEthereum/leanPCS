@@ -39,15 +39,15 @@ theorem proveH_pure {shape : Spec.LeanPcs.Shape} (c : Committed shape) (point : 
     (fun x f ↦ idPure_bind x f) h p c point fuel).symm
 
 /-- With pure oracles, `maskedCommitH` is the value of its run in `Id`. -/
-theorem maskedCommitH_pure {L : ZkLayout} {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
+theorem maskedCommitH_pure {L : ZkLayout} {n : Nat} (data : Vector K (L.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) :
-    maskedCommitH L (M := m) (fun x ↦ pure (h x)) logInvRate data masks =
-      pure (maskedCommitH L (M := Id) h logInvRate data masks).run :=
+    maskedCommitH L (M := m) (fun x ↦ pure (h x)) data masks =
+      pure (maskedCommitH L (M := Id) h data masks).run :=
   (maskedCommitH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
-    (fun x f ↦ idPure_bind x f) h logInvRate data masks).symm
+    (fun x f ↦ idPure_bind x f) h data masks).symm
 
 /-- With pure oracles, `zkProveStopH` is the value of its run in `Id`. -/
-theorem zkProveStopH_pure {L : ZkLayout} {n logInvRate : Nat} (c : Committed ⟨n + 2, logInvRate⟩) (q : Vector E n)
+theorem zkProveStopH_pure {L : ZkLayout} {n : Nat} (c : Committed ⟨n + 2⟩) (q : Vector E n)
     (fuel : Nat) :
     zkProveStopH L (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c q fuel =
       pure (zkProveStopH L (M := Id) h p c q fuel).run :=

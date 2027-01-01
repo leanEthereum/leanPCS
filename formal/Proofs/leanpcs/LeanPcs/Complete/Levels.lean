@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Protocol.Whir.Complete.Levels
 public import LeanVM.Protocol.Whir.Complete.Opening
-public import Spec.LeanPcs.Prover
+public import LeanPcs.Verifier
 import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Prover.WhirTables
 import LeanVM.Prover.Mle
@@ -116,7 +116,7 @@ abbrev LevelsFollow (μ lf : ℕ) (B : List E → E) (levels : List Level) : Pro
       cs[index]? = some (mu - level.whir.fold + level.whir.logInvRate, width, word) ∧
       LevelInv μ lf B (mu - level.whir.fold) level.whir.fold
         (2 ^ (mu - level.whir.fold + level.whir.logInvRate))
-        (fun q ↦ lanesOfV index (word q)) sv w p) →
+        (fun q ↦ lanesOf index level.whir.fold (word q)) sv w p) →
     Follows (fun _ _ _ ↦ True) (Prover.levelsA mu levels w p)
       (Spec.LeanPcs.whirLevels μ lf B index levels sv) cs
 
@@ -130,7 +130,7 @@ theorem follows_lastLevel {lf : ℕ} {B : List E → E} {level : LeanVM.Paramete
       runW B lf { sv with claim := dot w'.toList p'.toList, alphas := sv.alphas ++ αs } x =
         multilinearEval w'.toList x)
     (hrow0 : ∀ q < 2 ^ (κ + level.logInvRate),
-      foldRow (lanesOfV index (word q)) αs = laneVal p' 0 0 (K.ofBits q)) :
+      foldRow (lanesOf index level.fold (word q)) αs = laneVal p' 0 0 (K.ofBits q)) :
     Follows (fun _ _ _ ↦ True)
       ((Script.sendList p'.toList).bind fun _ ↦
         (Script.grindBits LeanVM.Parameters.Whir.queryGrindingBits).bind fun _ ↦
@@ -141,7 +141,7 @@ theorem follows_lastLevel {lf : ℕ} {B : List E → E} {level : LeanVM.Paramete
         (sampleQueries (κ + level.logInvRate) level.queries).bind fun queries ↦
         (VerifierProgram.queryOpenings index queries).bind fun words ↦
         (VerifierProgram.require (((queries.zip words).all fun x ↦ decide
-            (foldRow (lanesOfV index x.2) αs = novelEval folded (subspaceAt κ (K.ofBits x.1)))) =
+            (foldRow (lanesOf index level.fold x.2) αs = novelEval folded (subspaceAt κ (K.ofBits x.1)))) =
               true)).bind fun _ ↦
         (sumcheck (dot w'.toList p'.toList) 3 (List.replicate κ none)).bind fun r ↦
         (VerifierProgram.require
@@ -194,7 +194,7 @@ theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : LeanVM.
       runW B lf { sv with claim := dot w'.toList p'.toList, alphas := sv.alphas ++ αs } x =
         multilinearEval w'.toList x)
     (hrow0 : ∀ q < 2 ^ (κ + level.logInvRate),
-      foldRow (lanesOfV index (word q)) αs = laneVal p' 0 0 (K.ofBits q))
+      foldRow (lanesOf index level.fold (word q)) αs = laneVal p' 0 0 (K.ofBits q))
     (hlen : (sv.alphas ++ αs).length + κ = μ)
     (ih : LevelsFollow μ lf B (⟨next, nextBits⟩ :: rest')) :
     Follows (fun _ _ _ ↦ True)
@@ -218,7 +218,7 @@ theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : LeanVM.
           (glueLevel { sv with claim := dot w'.toList p'.toList, alphas := sv.alphas ++ αs }
             lam κ oodPoint oodValue queries (powers lam queries.length)
             (sumE (List.zipWith (fun row queryWeight ↦
-              queryWeight * foldRow (lanesOfV index row) αs) words (powers lam queries.length)))))
+              queryWeight * foldRow (lanesOf index level.fold row) αs) words (powers lam queries.length)))))
       cs := by
   simp only [levelHeight]
   obtain ⟨hn1, -⟩ := ladderOK_cons hok'
@@ -253,10 +253,10 @@ theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : LeanVM.
   refine ⟨by rw [List.getElem?_append_right (by omega)]; simp [hcs], ?_⟩
   refine levelInv_next hn1 (Nat.le_trans (m := 30) (by omega) (by decide)) hp' hw' rfl hlen hW' z hz lam queries _ ?_
     _ ?_
-  · exact batched_eq (lanesOfV index) word αs p' hp' (by omega) queries _
+  · exact batched_eq (lanesOf index level.fold) word αs p' hp' (by omega) queries _
       fun q hq' ↦ hrow0 q (hq q hq')
   · intro q hq'
-    simp only [lanesOfV, Nat.add_one_ne_zero, ite_false]
+    simp only [lanesOf, Nat.add_one_ne_zero, ite_false]
     rw [hwf, extRow_levelWord _ _ _ _ hq']
 
 /-- **The honest levels follow the verifier's**, from the invariant of a level. -/
@@ -267,7 +267,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
         cs[index]? = some (mu - level.whir.fold + level.whir.logInvRate, width, word) ∧
         LevelInv μ lf B (mu - level.whir.fold) level.whir.fold
           (2 ^ (mu - level.whir.fold + level.whir.logInvRate))
-          (fun q ↦ lanesOfV index (word q)) sv w p) →
+          (fun q ↦ lanesOf index level.whir.fold (word q)) sv w p) →
       Follows (fun _ _ _ ↦ True) (Prover.levelsA mu levels w p)
         (Spec.LeanPcs.whirLevels μ lf B index levels sv) cs
   | [], _, _, _, _, _, _, _, _, hok, _, _ => by simp [ladderOK] at hok
@@ -297,7 +297,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       rw [runW_append, hW (αs ++ x) (by simp [hl, hx]; omega), multilinearEval_eq_foldAll,
         multilinearEval_eq_foldAll, foldAll_append, hw'def, toList_foldAllA]
     have hrow0 : ∀ q < 2 ^ (κ + level.logInvRate),
-        foldRow (lanesOfV index (word q)) αs = laneVal p' 0 0 (K.ofBits q) := by
+        foldRow (lanesOf index level.fold (word q)) αs = laneVal p' 0 0 (K.ofBits q) := by
       intro q hq
       obtain ⟨hl1, hv⟩ := hrows q hq
       exact foldRow_laneVal _ αs p _ (2 ^ κ) (by rw [hp, hl, mul_comm]) (by rw [hl1, hl])
@@ -323,8 +323,8 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
 /-- What the proofs read of the ladder of a shape: it starts with the lane fold at the shape's
 rate, the honest levels' arithmetic holds, every level queries, and no fold grind asks for more
 than `Whir.queryGrindingBits` bits. -/
-def ladderCheck (n logInvRate : ℕ) : Bool :=
-  match Spec.LeanPcs.ladder n logInvRate with
+def ladderCheck (n : ℕ) : Bool :=
+  match Spec.LeanPcs.ladder n with
   | some (first :: rest) =>
     decide (first.whir.fold = laneBits) && decide (first.whir.logInvRate = logInvRate) &&
       ladderOK n (first :: rest) &&
@@ -334,14 +334,14 @@ def ladderCheck (n logInvRate : ℕ) : Bool :=
 
 /-- **The ladder of every valid shape passes `ladderCheck`.** -/
 theorem ladderCheck_of_valid {shape : Shape} (h : shape.Valid) :
-    ladderCheck shape.n shape.logInvRate = true := by
-  have key : ∀ n < maxVariables + 1, ∀ r < 5, Shape.Valid ⟨n, r⟩ → ladderCheck n r = true := by
+    ladderCheck shape.n = true := by
+  have key : ∀ n < maxVariables + 1, Shape.Valid ⟨n⟩ → ladderCheck n = true := by
     decide +kernel
-  exact key shape.n (Nat.lt_succ_of_le h.2.1) shape.logInvRate (Nat.lt_succ_of_le h.2.2.2) h
+  exact key shape.n (Nat.lt_succ_of_le h.2) h
 
 /-- The levels of a valid shape, the first made explicit. -/
 theorem exists_ladder {shape : Shape} (h : shape.Valid) :
-    ∃ first rest, Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest) ∧
+    ∃ first rest, Spec.LeanPcs.ladder shape.n = some (first :: rest) ∧
       first.whir.fold = laneBits ∧ first.whir.logInvRate = shape.logInvRate ∧
       ladderOK shape.n (first :: rest) = true ∧
       ∀ level ∈ first :: rest,
@@ -378,7 +378,7 @@ theorem holds_columnOf {n : ℕ} (words : Vector K (2 ^ n)) (z : List E) (hz : z
 level `0` to the words, for the claim at `point`, the value of the words' multilinear
 extension. -/
 theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Level}
-    (hl : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) (words : Vector K (2 ^ shape.n))
+    (hl : Spec.LeanPcs.ladder shape.n = some levels) (words : Vector K (2 ^ shape.n))
     (point : List E) (hp : point.length = shape.n) :
     Follows (fun _ _ _ ↦ True)
       (Prover.proveWhir levels shape.n words.toArray point)
@@ -391,7 +391,7 @@ theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Lev
   dsimp only at hf hr
   subst hf hr
   have hμ6 : laneBits ≤ shape.n := le_trans (by decide) hs.1
-  have hn64 : shape.n ≤ 64 := le_trans hs.2.1 (by decide)
+  have hn64 : shape.n ≤ 64 := le_trans hs.2 (by decide)
   set q := columnOf words with hq
   set v := multilinearEval (words.toList.map ofK) point
   unfold Prover.proveWhir Spec.LeanPcs.verifyWhir
@@ -441,13 +441,11 @@ theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Lev
   · intro p hpp
     have h := laneCodes_eq (shape.n - laneBits) laneBits (stackTable shape.n q)
       (by simp [← pow_add, Nat.sub_add_cancel hμ6]) p
-    simp only [lanesOfV, ite_true]
+    dsimp only
     have hq0 : ∀ x, 2 ^ laneBits * 2 ^ (shape.n - laneBits) ≤ x → q.values.getD x 0 = 0 := fun x hx ↦ by
       rw [← pow_add, Nat.add_sub_cancel' hμ6] at hx
       simp [Vector.getD, hx]
     have hrow := readRow_stackWord (R := shape.logInvRate) (lanes := 64) hμ6 (by decide) q hq0 hpp
-    rw [lanesOf_zero, wellShaped_stackWord _ _ _ q p, show 2 ^ laneBits - 64 = 0 from rfl, List.replicate_zero,
-      List.append_nil] at hrow
     rw [hword, hrow]
     rw [← hstt, Array.toArray_toList, hstt] at h
     exact h

@@ -80,7 +80,7 @@ theorem openingGame_eq (zf : ∀ b, Γ b → Out)
   · exact pure_bind _ _
 
 /-- A valid shape for the comparison game's stopped runs. -/
-def shape0 : Spec.LeanPcs.Shape := ⟨16, 1⟩
+def shape0 : Spec.LeanPcs.Shape := ⟨16⟩
 
 theorem shape0_valid : shape0.Valid := by decide
 

@@ -25,7 +25,7 @@ open Spec Security.Pi1
 
 /-- **`C1`'s shape** at a shape: the stack of `c1_columns`, at leanPCS's rate. -/
 def c1Shape (shape : Spec.Pi1.Shape) : Spec.LeanPcs.Shape :=
-  ⟨(Spec.Pi1.StackLayout.new (Spec.Pi1.c1Columns shape)).vars, Spec.Frame.logInvRate⟩
+  ⟨(Spec.Pi1.StackLayout.new (Spec.Pi1.c1Columns shape)).vars⟩
 
 /-- **`C1`'s commitment a stream names**: its root, the bytes `24 … 64` (after the six 4-byte row counts; `next_root`
 reads them as two scalars, which `rootBytes` writes back). -/

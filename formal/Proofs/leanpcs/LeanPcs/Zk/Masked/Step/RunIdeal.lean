@@ -49,8 +49,8 @@ variable {n : Nat} {data : Vector K (L.dataLen n)} {B : Vector E n → Level0Coi
 
 /-- **A mismatch or an opening whose challenges are in `B`**, on a history that the
 strategy follows, is a bad history of the strategy (`EvTail`). -/
-theorem evTail_of_follows (pick : Pick n) (logInvRate : Nat) (masks : Vector K (2 ^ (n + 2)))
-    (τ : GHistory n) (a : Unit) (hf : (gameStrategy L pick logInvRate masks).Follows τ a)
+theorem evTail_of_follows (pick : Pick n) (masks : Vector K (2 ^ (n + 2)))
+    (τ : GHistory n) (a : Unit) (hf : (gameStrategy L pick masks).Follows τ a)
     (h : Mismatch L data τ ∨ OpenedIn B τ) : EvTail L data B τ := by
   rw [gameStrategy] at hf
   cases τ with
@@ -90,12 +90,12 @@ end Shape
 
 section Attempt
 
-variable {choice : EnvChoice L} (hvalid : L.Valid choice.n choice.logInvRate)
+variable {choice : EnvChoice L} (hvalid : L.Valid choice.n)
   (B : Vector E choice.n → Level0Coins → Prop) (δ : ℝ≥0∞) {N Q₂ : Nat}
   (hcalls : ∀ commitment,
     Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
   (hmax : ∀ p : Vector E choice.n, L.hides p = true →
-    Pr{let b ← idealCoins choice.logInvRate (fun p coins ↦ ∃ c, StopView coins c ∧ B p c) p}[b] ≤
+    Pr{let b ← idealCoins (fun p coins ↦ ∃ c, StopView coins c ∧ B p c) p}[b] ≤
       δ)
 
 include hvalid hcalls hmax in
@@ -110,7 +110,7 @@ theorem attempt_le (m : Vector K (2 ^ (choice.n + 2))) (st : GState choice.n)
     Pr{let b ← (fun y ↦ (EvAtt L choice.data B y.1.transcript ∨
           (Rpm.Free.Trace.finalState st y.1).1.driver.failed = true) ∧
           ¬Rpm.Free.Trace.Any (fun τ ↦ Hit L choice.data m (⟨.plant, ()⟩ :: τ)) st y.1) <$>
-        (attemptMoves L (realPick L choice.n choice.data) choice.logInvRate m).runTrace
+        (attemptMoves L (realPick L choice.n choice.data) m).runTrace
           (gameEnv plainBase choice) st}[b] ≤
       δ + attErr N Q₂ := by
   rw [attemptMoves, map_runTrace_query]
@@ -134,8 +134,8 @@ theorem attempt_le (m : Vector K (2 ^ (choice.n + 2))) (st : GState choice.n)
         exact absurd hev' (by simp)
     · -- the opening
       obtain ⟨rfl, hhide, seed, hdrv, hseed⟩ := hw1
-      show Pr{let b ← (fun y ↦ _) <$> (iopMoves (tableMoves (zkLevels choice.n choice.logInvRate)
-        (choice.n + 2) choice.logInvRate (L.point p).toList
+      show Pr{let b ← (fun y ↦ _) <$> (iopMoves (tableMoves (zkLevels choice.n)
+        (choice.n + 2) (L.point p).toList
         (L.table choice.data m))).runTrace (gameEnv plainBase choice) st'}[b] ≤ _
       by_cases hhit : ∃ e ∈ st'.2.1.edges,
           secondOf e.1 = openingCoeff L choice.data m (p, L.value choice.data p)
@@ -180,18 +180,18 @@ def RunBad {choice : EnvChoice L} (B : Vector E choice.n → Level0Coins → Pro
     ¬Rpm.Free.Trace.Any (Hit L choice.data masks) st y.1
 
 /-- **The strategy against the ideal challenges**: `plant`, then the opening. -/
-theorem strategy_le {choice : EnvChoice L} (hvalid : L.Valid choice.n choice.logInvRate)
+theorem strategy_le {choice : EnvChoice L} (hvalid : L.Valid choice.n)
     (B : Vector E choice.n → Level0Coins → Prop) (δ : ℝ≥0∞) {N Q₂ : Nat}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
     (hmax : ∀ p : Vector E choice.n, L.hides p = true →
-      Pr{let b ← idealCoins choice.logInvRate
+      Pr{let b ← idealCoins
           (fun p coins ↦ ∃ c, StopView coins c ∧ B p c) p}[b] ≤ δ)
     (m : Vector K (2 ^ (choice.n + 2))) (st : GState choice.n)
     (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (hfail : st.1.driver.failed = false) :
     Pr{let b ← RunBad B m st <$>
-        (gameStrategy L (realPick L choice.n choice.data) choice.logInvRate m).runTrace
+        (gameStrategy L (realPick L choice.n choice.data) m).runTrace
           (gameEnv plainBase choice) st}[b] ≤
       δ + attErr (N + plantCost) Q₂ + ENNReal.ofReal (plantErr N) := by
   rw [gameStrategy, map_runTrace_query]
@@ -213,61 +213,61 @@ theorem strategy_le {choice : EnvChoice L} (hvalid : L.Valid choice.n choice.log
 /-- **The run after the environment's choice against the ideal challenges**: the event of the
 opening is on the challenges of the history (`OpenedIn`), and `δ` bounds the views of the ideal
 challenges that are in `B`. -/
-theorem runHas_le [ZkLayoutFacts L] (B : (n : Nat) → Nat → Vector E n → Level0Coins → Prop)
-    (c : EnvChoice L × (RomSim × RomCache)) (hvalid : L.Valid c.1.n c.1.logInvRate)
+theorem runHas_le [ZkLayoutFacts L] (B : (n : Nat) → Vector E n → Level0Coins → Prop)
+    (c : EnvChoice L × (RomSim × RomCache)) (hvalid : L.Valid c.1.n)
     (δ : ℝ≥0∞) {Q₁ Q₂ : Nat}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (c.1.choosePoint commitment)) callCost Q₂)
     (hmax : ∀ p : Vector E c.1.n, L.hides p = true →
-      Pr{let b ← idealCoins c.1.logInvRate
-          (fun p coins ↦ ∃ c', StopView coins c' ∧ B c.1.n c.1.logInvRate p c') p}[b] ≤ δ)
+      Pr{let b ← idealCoins
+          (fun p coins ↦ ∃ c', StopView coins c' ∧ B c.1.n p c') p}[b] ≤ δ)
     (hs : Sized3 Q₁ c.2.1 c.2.2) (hinv : SimInv c.2.1 c.2.2) :
     Pr{let b ← runHas (realPick L) (fun choice τ g ↦
-        Mismatch L choice.data τ ∨ OpenedIn (B choice.n choice.logInvRate) τ ∨
+        Mismatch L choice.data τ ∨ OpenedIn (B choice.n) τ ∨
           g.driver.failed = true) c}[b] ≤
       δ + attErr (Q₁ + plantCost) Q₂ + ENNReal.ofReal (plantErr Q₁) +
         ENNReal.ofReal (hitErr Q₁ Q₂) := by
   rw [runHas, ite_eq_left hvalid]
   have key : ∀ l : Vector K (2 ^ (c.1.n + 2)),
       Pr{let b ← (fun y ↦ Mismatch L c.1.data y.1.transcript ∨
-          OpenedIn (B c.1.n c.1.logInvRate) y.1.transcript ∨
+          OpenedIn (B c.1.n) y.1.transcript ∨
             (Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1.driver.failed = true) <$>
-        (gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate l).runTrace
+        (gameStrategy L (realPick L c.1.n c.1.data) l).runTrace
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)}[b] ≤
       Pr{let b ← (fun y ↦ Rpm.Free.Trace.Any (Hit L c.1.data l) (GameState.start c.1.n, c.2) y.1) <$>
-        (gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate l).runTrace
+        (gameStrategy L (realPick L c.1.n c.1.data) l).runTrace
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)}[b] +
-      Pr{let b ← RunBad (B c.1.n c.1.logInvRate) l (GameState.start c.1.n, c.2) <$>
-        (gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate l).runTrace
+      Pr{let b ← RunBad (B c.1.n) l (GameState.start c.1.n, c.2) <$>
+        (gameStrategy L (realPick L c.1.n c.1.data) l).runTrace
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)}[b] := by
     intro l
     refine le_trans (prEvent_mono_of_support
-      ((gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate l).runTrace
+      ((gameStrategy L (realPick L c.1.n c.1.data) l).runTrace
         (gameEnv plainBase c.1) (GameState.start c.1.n, c.2))
       (fun y ↦ Mismatch L c.1.data y.1.transcript ∨
-        OpenedIn (B c.1.n c.1.logInvRate) y.1.transcript ∨
+        OpenedIn (B c.1.n) y.1.transcript ∨
           (Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1.driver.failed = true)
       (fun y ↦ Rpm.Free.Trace.Any (Hit L c.1.data l) (GameState.start c.1.n, c.2) y.1 ∨
-        RunBad (B c.1.n c.1.logInvRate) l (GameState.start c.1.n, c.2) y)
+        RunBad (B c.1.n) l (GameState.start c.1.n, c.2) y)
       fun y hy hev ↦ ?_) (prEvent_or_le _ _ _)
     by_cases hh : Rpm.Free.Trace.Any (Hit L c.1.data l) (GameState.start c.1.n, c.2) y.1
     · exact .inl hh
     · refine .inr ⟨?_, hh⟩
       have hf := follows_of_mem_support_runTrace _ _ _ y hy
       rcases hev with h | h | h
-      · exact .inl (evTail_of_follows _ _ l _ _ hf (.inl h))
-      · exact .inl (evTail_of_follows _ _ l _ _ hf (.inr h))
+      · exact .inl (evTail_of_follows _ l _ _ hf (.inl h))
+      · exact .inl (evTail_of_follows _ l _ _ hf (.inr h))
       · exact .inr h
   refine (prEvent_bind_le_add2 _ _ _ _ key).trans ?_
   have h1 := hit_le_proved hvalid c.2.1 c.2.2 hs hcalls
   have h2 :
       Pr{let b ← masksLaw (c.1.n + 2) >>= fun l ↦
-            RunBad (B c.1.n c.1.logInvRate) l (GameState.start c.1.n, c.2) <$>
-              (gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate l).runTrace
+            RunBad (B c.1.n) l (GameState.start c.1.n, c.2) <$>
+              (gameStrategy L (realPick L c.1.n c.1.data) l).runTrace
                 (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)}[b] ≤
         δ + attErr (Q₁ + plantCost) Q₂ + ENNReal.ofReal (plantErr Q₁) :=
     prEvent_bind_le _ _ fun l _ ↦
-      strategy_le hvalid (B c.1.n c.1.logInvRate) δ hcalls hmax l (GameState.start c.1.n, c.2)
+      strategy_le hvalid (B c.1.n) δ hcalls hmax l (GameState.start c.1.n, c.2)
         hs hinv rfl
   refine (add_le_add h1 h2).trans (le_of_eq ?_)
   ring
@@ -324,16 +324,16 @@ environment (`choice_step_proved`), then the run (`runHas_le`), the terms added 
 (`runTerms_le`). -/
 theorem run_le_ideal [ZkLayoutFacts L] {env : Environment L} {Q : Nat}
     (hD : env.CallsAtMost Q)
-    (B : (n : Nat) → Nat → Vector E n → Level0Coins → Prop) (δ : ℝ≥0∞)
-    (hB : ∀ (n logInvRate : Nat), L.Valid n logInvRate →
+    (B : (n : Nat) → Vector E n → Level0Coins → Prop) (δ : ℝ≥0∞)
+    (hB : ∀ (n : Nat), L.Valid n →
       ∀ p : Vector E n, L.hides p = true →
       ∀ queries : ProbComp (List Nat),
         (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
-        Pr{let b ← idealOpening (fun p coins ↦ ∃ c, StopView coins c ∧ B n logInvRate p c)
+        Pr{let b ← idealOpening (fun p coins ↦ ∃ c, StopView coins c ∧ B n p c)
             p queries}[b] ≤ δ) :
     Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         runHas (realPick L) fun choice τ g ↦
-          Mismatch L choice.data τ ∨ OpenedIn (B choice.n choice.logInvRate) τ ∨
+          Mismatch L choice.data τ ∨ OpenedIn (B choice.n) τ ∨
             g.driver.failed = true}[b] ≤
       δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
   by_cases hsmall : Q + 2 ^ 34 ≤ 2 ^ 191
@@ -347,15 +347,15 @@ theorem run_le_ideal [ZkLayoutFacts L] {env : Environment L} {Q : Nat}
   refine (choice_step_proved hD _
     (δ + ENNReal.ofReal grindError + ENNReal.ofReal (freshError Q - tail))
     fun c Q₁ Q₂ hQ hs hinv hcalls ↦ ?_).trans (le_of_eq ?_)
-  · by_cases hvalid : L.Valid c.1.n c.1.logInvRate
+  · by_cases hvalid : L.Valid c.1.n
     swap
     · rw [runHas, ite_eq_right hvalid]
       exact (prEvent_pure_of_not id).le.trans zero_le
     have hmax : ∀ p : Vector E c.1.n, L.hides p = true →
-        Pr{let b ← idealCoins c.1.logInvRate
-            (fun p coins ↦ ∃ c', StopView coins c' ∧ B c.1.n c.1.logInvRate p c') p}[b] ≤ δ :=
+        Pr{let b ← idealCoins
+            (fun p coins ↦ ∃ c', StopView coins c' ∧ B c.1.n p c') p}[b] ≤ δ :=
       fun p hp ↦ by
-        have h := hB c.1.n c.1.logInvRate hvalid p hp (zkQueries c.1.n c.1.logInvRate)
+        have h := hB c.1.n hvalid p hp (zkQueries c.1.n)
           (zkQueries_length_proved hvalid)
         rwa [idealOpening_eq] at h
     exact (runHas_le B c hvalid δ hcalls hmax hs hinv).trans

@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
-public import Spec.LeanPcs.Verifier
+public import LeanPcs.Verifier
 public import LeanPcs.Protocol.Compile.SpecRules.Grind
 public import LeanPcs.Protocol.Compile.Prog
 public import LeanVM.Protocol.Compile.Spec

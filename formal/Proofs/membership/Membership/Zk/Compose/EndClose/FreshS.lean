@@ -202,15 +202,15 @@ noncomputable def commitBoundG (h N Kl : Nat) : ℝ≥0∞ :=
 the commitment is not made, or makes one whose root's family is not all new or meets the list of the state after it,
 with probability at most `commitBoundG`. -/
 theorem commit_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n) (m : Vector K (2 ^ (n + 2)))
+    {n : Nat} (hv : L.Valid n) (pick : Pick n) (m : Vector K (2 ^ (n + 2)))
     {Fam : Digest320 → Common.KState320 → Prop} (hF : RootFamily Fam)
     (Lf : RomSim → List Common.KState320) {Kl : Nat} (hK : ∀ s, (Lf s).length ≤ Kl) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate m) s c}[
+    Pr{let w ← runS (lazyCommit lazyOps pick m) s c}[
         w.1.1 = none ∨ ∃ C, w.1.1 = some C ∧ ¬ (ReadyF w.1.2 w.2 (Fam C.commitment.root) ∧
           ∀ p ∈ Lf w.1.2, ¬ Fam C.commitment.root p)] ≤
       commitBoundG (n - 4 + logInvRate) N Kl := by
   obtain ⟨hs, L, hLN, hL⟩ := h
-  obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv.zk
+  obtain ⟨⟨-, h2⟩, h5⟩ := hv.zk
   dsimp only at h2
   unfold Spec.LeanPcs.maxVariables at h2
   unfold Zk.minVariables at h5
@@ -239,9 +239,9 @@ theorem commit_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
 /-- **A commitment gives one whose challenge's inputs are new**, from states of size at most `N`, except with
 probability `commitBoundF`. -/
 theorem commit_readyF_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
+    {n : Nat} (hv : L.Valid n) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) {st : Bytes} (hst : st.length = 40) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate m) s c}[
+    Pr{let w ← runS (lazyCommit lazyOps pick m) s c}[
         w.1.1 = none ∨ ∃ C, w.1.1 = some C ∧ ¬ ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)] ≤
       commitBoundF (n - 4 + logInvRate) N := by
   refine (prEvent_mono _ _ _ fun w hw ↦ ?_).trans ((commit_readyG_le h hv pick m

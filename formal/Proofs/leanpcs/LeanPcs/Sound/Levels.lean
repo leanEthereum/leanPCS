@@ -58,8 +58,11 @@ theorem whirLevels_final (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ
         LeanPcs.Protocol.Whir.Sound.finalTailG logN laneFolds eb index level.whir (roundsSt s r) r.1 >>= fun _ ↦
           VerifierProgram.ret (s.alphas ++ r.1) := by
   obtain ⟨level, bits⟩ := level
-  simp only [Spec.LeanPcs.whirLevels, LeanPcs.Protocol.Whir.Sound.finalTailG, bind_eq, VerifierProgram.bind_assoc,
-    VerifierProgram.ret_bind]
+  rw [Spec.LeanPcs.whirLevels]
+  refine bind_congr_returns (returns_foldRounds _ _ _) fun ⟨alphas, claim⟩ hr ↦ ?_
+  simp only at hr
+  simp only [LeanPcs.Protocol.Whir.Sound.finalTailG, bind_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind,
+    hr]
   rfl
 
 /-- A level of leanPCS's opening before the last, by its fold rounds and WHIR's level. -/
@@ -72,7 +75,10 @@ theorem whirLevels_mid (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
           (roundsSt s r) r.1 := by
   obtain ⟨level, bits⟩ := level
   obtain ⟨next, bits'⟩ := next
-  simp only [Spec.LeanPcs.whirLevels, LeanPcs.Protocol.Whir.Sound.midTailC, bind_eq]
+  rw [Spec.LeanPcs.whirLevels]
+  refine bind_congr_returns (returns_foldRounds _ _ _) fun ⟨alphas, claim⟩ hr ↦ ?_
+  simp only at hr
+  simp only [LeanPcs.Protocol.Whir.Sound.midTailC, LeanPcs.Protocol.Whir.Sound.batchedOf, bind_eq, hr]
   rfl
 
 /-- **The levels return the fold challenges of their trace**, after those of the state. -/

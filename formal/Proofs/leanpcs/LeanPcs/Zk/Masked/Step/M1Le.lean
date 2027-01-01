@@ -51,18 +51,18 @@ end Prob
 /-! ## A guess made before the masks are drawn -/
 
 /-- The empty history is not bad. -/
-theorem not_leafBad_nil {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) :
-    ¬LeafBad L logInvRate data ([] : GHistory n) := by
+theorem not_leafBad_nil {n : Nat} (data : Vector K (L.dataLen n)) :
+    ¬LeafBad L data ([] : GHistory n) := by
   rintro (⟨p, v, hmem, -⟩ | ⟨p, v, hmem, -⟩) <;> simp at hmem
 
 /-- **Fixed bytes are a leaf of the masks with probability at most `leafProb`.** -/
-theorem leaf_le [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Valid n logInvRate) (data : Vector K (L.dataLen n))
+theorem leaf_le [ZkLayoutFacts L] {n : Nat} (hvalid : L.Valid n) (data : Vector K (L.dataLen n))
     (g : Bytes) :
-    Pr{let ρ ← masksLaw (n + 2)}[g ∈ allLeaves L n logInvRate data ρ] ≤ leafProb := by
+    Pr{let ρ ← masksLaw (n + 2)}[g ∈ allLeaves L n data ρ] ≤ leafProb := by
   have hsent : ¬SentRowAt ([] : GHistory n) .plant g := by
     rintro (⟨before, after, ps, opened, row, h, -⟩ | ⟨τ₀, ps, opened, row, h, -⟩) <;> simp at h
   refine (prEvent_mono _ _ _ fun ρ hρ ↦ ?_).trans ((leaf_reaches_le hvalid data []
-    (not_leafBad_nil logInvRate data) .plant g hsent).trans
+    (not_leafBad_nil data) .plant g hsent).trans
       (mul_le_of_le_one_right' (prEvent_le_one _)))
   refine ⟨?_, hρ⟩
   rw [gameStrategy]
@@ -73,7 +73,7 @@ theorem leaf_le [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Valid n logIn
 /-- The honest table's strategy after a choice of the environment. -/
 def honestStrategy (c : EnvChoice L × (RomSim × QState)) :
     Vector K (2 ^ (c.1.n + 2)) → Rpm.Free (GMove c.1.n) GMove.Answer Unit :=
-  gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate
+  gameStrategy L (realPick L c.1.n c.1.data)
 
 /-- The first state of the strategy's run after a choice of the environment. -/
 def runStart (c : EnvChoice L × (RomSim × QState)) :
@@ -93,8 +93,8 @@ noncomputable def leafJoint (c : EnvChoice L × (RomSim × QState)) :
 
 /-- On an admitted layout, `leafTail` reads `leafJoint`. -/
 theorem leafTail_eq (c : EnvChoice L × (RomSim × QState))
-    (hvalid : L.Valid c.1.n c.1.logInvRate) :
-    leafTail c = (fun t ↦ ((t.2.2.1, allLeaves L c.1.n c.1.logInvRate c.1.data t.1), t.2.2.2)) <$>
+    (hvalid : L.Valid c.1.n) :
+    leafTail c = (fun t ↦ ((t.2.2.1, allLeaves L c.1.n c.1.data t.1), t.2.2.2)) <$>
       leafJoint c := by
   simp only [leafTail, hvalid, ↓reduceIte, leafJoint, honestStrategy, runStart,
     Rpm.Free.interp_run_eq_map_runTrace, map_bind, bind_map_left, map_pure]
@@ -124,23 +124,23 @@ abbrev LeafTrace := Trace (GMove c.1.n) GMove.Answer (GameState c.1.n × (RomSim
 /-- **A guess before the masks**: one of the first `N` hashes of the start is a leaf of the
 masks. -/
 def GuessBefore (ρ : Vector K (2 ^ (c.1.n + 2))) : Prop :=
-  ∃ g ∈ (hashedOf (logOf (runStart c))).take N, g ∈ allLeaves L c.1.n c.1.logInvRate c.1.data ρ
+  ∃ g ∈ (hashedOf (logOf (runStart c))).take N, g ∈ allLeaves L c.1.n c.1.data ρ
 
 /-- **A guess of a step**: a step of the run guesses a leaf of the masks (`leafHit`). -/
 def GuessStep (ρ : Vector K (2 ^ (c.1.n + 2))) (y : LeafTrace c) : Prop :=
   y.1.Any (fun τ q s _ s' ↦ ∃ g ∈ stepGuesses N s s',
-    leafHit L c.1.logInvRate c.1.data (allLeaves L c.1.n c.1.logInvRate c.1.data ρ) τ q g) (runStart c)
+    leafHit L c.1.data (allLeaves L c.1.n c.1.data ρ) τ q g) (runStart c)
 
 /-- **A guess of the end**: the end of the game guesses a leaf of the masks (`leafHitEnd`). -/
 def GuessEnd (ρ : Vector K (2 ^ (c.1.n + 2))) (y : LeafTrace c)
     (out : Bool × (RomSim × QState)) : Prop :=
   ∃ g ∈ endGuesses N (Trace.finalState (runStart c) y.1) out,
-    leafHitEnd L c.1.logInvRate c.1.data (allLeaves L c.1.n c.1.logInvRate c.1.data ρ)
+    leafHitEnd L c.1.data (allLeaves L c.1.n c.1.data ρ)
       (Trace.transcript y.1) g
 
 /-- **A bad history**: the run's history turns bad. -/
 def LeafTraceBad (y : LeafTrace c) : Prop :=
-  Rpm.Free.EverBad (LeafBad L c.1.logInvRate c.1.data) (Trace.transcript y.1)
+  Rpm.Free.EverBad (LeafBad L c.1.data) (Trace.transcript y.1)
 
 /-- `leafJoint` as the masks with the trace, then the end of the game. -/
 theorem leafJoint_eq_bind : leafJoint c = (masksLaw (c.1.n + 2) >>= fun ρ ↦ (fun y ↦ (ρ, y)) <$>
@@ -150,7 +150,7 @@ theorem leafJoint_eq_bind : leafJoint c = (masksLaw (c.1.n + 2) >>= fun ρ ↦ (
   simp only [leafJoint, bind_assoc, bind_map_left, bind_pure_comp]
 
 /-- **A guess before the masks** has probability at most `N leafProb`. -/
-theorem prEvent_guessBefore_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.logInvRate) :
+theorem prEvent_guessBefore_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n) :
     Pr{let t ← leafJoint c}[GuessBefore c N t.1] ≤ N * leafProb := by
   have h1 : Pr{let t ← leafJoint c}[GuessBefore c N t.1] ≤
       Pr{let ρ ← masksLaw (c.1.n + 2)}[GuessBefore c N ρ] := by
@@ -159,13 +159,13 @@ theorem prEvent_guessBefore_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.log
     obtain ⟨y, -, out, -, rfl⟩ := ht
     exact hA
   refine h1.trans ((Common.Interactive.prEvent_exists_mem_list_le _ _
-    (fun g ρ ↦ g ∈ allLeaves L c.1.n c.1.logInvRate c.1.data ρ)
+    (fun g ρ ↦ g ∈ allLeaves L c.1.n c.1.data ρ)
     fun g _ ↦ leaf_le hvalid c.1.data g).trans ?_)
   exact mul_le_mul' (by exact_mod_cast List.length_take_le _ _) le_rfl
 
 /-- **A guess of a step** has probability at most `N leafProb`: the masks stay unpredictable along
 the run (`secret_unpredictable`), at most `N` guesses in all. -/
-theorem prEvent_guessStep_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.logInvRate) :
+theorem prEvent_guessStep_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n) :
     Pr{let t ← leafJoint c}[GuessStep c N t.1 t.2.1] ≤ N * leafProb := by
   classical
   have h1 : Pr{let t ← leafJoint c}[GuessStep c N t.1 t.2.1] ≤
@@ -182,12 +182,12 @@ theorem prEvent_guessStep_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.logIn
   refine h1.trans ?_
   have h2 := Common.Interactive.secret_unpredictable (masksLaw (c.1.n + 2)) (honestStrategy c)
     (gameEnv quietBase c.1) (fun _ s _ s' ↦ stepGuesses N s s')
-    (fun ρ τ q g ↦ leafHit L c.1.logInvRate c.1.data (allLeaves L c.1.n c.1.logInvRate c.1.data ρ)
+    (fun ρ τ q g ↦ leafHit L c.1.data (allLeaves L c.1.n c.1.data ρ)
       τ q g) leafProb (fun τ q g ↦ ?_) (fun _ ↦ True)
     (fun s ↦ N - (hashedOf (logOf s)).length) (fun _ _ _ _ _ ↦ trivial)
     (fun q s' _ z hz ↦ ?_) (runStart c) trivial
   · exact h2.trans (mul_le_mul' (by exact_mod_cast Nat.sub_le _ _) le_rfl)
-  · by_cases hc : ¬LeafBad L c.1.logInvRate c.1.data τ ∧ ¬SentRowAt τ q g
+  · by_cases hc : ¬LeafBad L c.1.data τ ∧ ¬SentRowAt τ q g
     · exact (prEvent_mono _ _ _ fun ρ h ↦ ⟨h.1, h.2.2.1⟩).trans
         (leaf_reaches_le hvalid c.1.data τ hc.1 q g hc.2)
     · exact le_trans (le_of_eq (prEvent_eq_zero_of_forall_not _ _ fun ρ h ↦
@@ -198,7 +198,7 @@ theorem prEvent_guessStep_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.logIn
 
 /-- **A guess of the end** has probability at most `N leafProb`: the masks stay unpredictable
 given the run (`secret_unpredictable_end`), at most `N` guesses. -/
-theorem prEvent_guessEnd_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.logInvRate) :
+theorem prEvent_guessEnd_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n) :
     Pr{let t ← leafJoint c}[GuessEnd c N t.1 t.2.1 t.2.2] ≤ N * leafProb := by
   classical
   have h1 : Pr{let t ← leafJoint c}[GuessEnd c N t.1 t.2.1 t.2.2] =
@@ -214,12 +214,12 @@ theorem prEvent_guessEnd_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.logInv
   have hlist := Common.Interactive.prEvent_exists_mem_list_le (masksLaw (c.1.n + 2))
     (endGuesses N (Trace.finalState (runStart c) y.1) out)
     (fun g ρ ↦ (honestStrategy c ρ).Follows (Trace.transcript y.1) y.2 ∧
-      leafHitEnd L c.1.logInvRate c.1.data (allLeaves L c.1.n c.1.logInvRate c.1.data ρ)
+      leafHitEnd L c.1.data (allLeaves L c.1.n c.1.data ρ)
         (Trace.transcript y.1) g)
     (ε := leafProb * Pr{let ρ ← masksLaw (c.1.n + 2)}[
       (honestStrategy c ρ).Follows (Trace.transcript y.1) y.2])
     fun g _ ↦ by
-      by_cases hc : ¬LeafBad L c.1.logInvRate c.1.data (Trace.transcript y.1) ∧
+      by_cases hc : ¬LeafBad L c.1.data (Trace.transcript y.1) ∧
           ¬SentRow (Trace.transcript y.1) g
       · exact (prEvent_mono _ _ _ fun ρ h ↦ ⟨h.1, h.2.2.1⟩).trans
           (leaf_follows_le hvalid c.1.data _ hc.1 y.2 g hc.2)
@@ -233,7 +233,7 @@ theorem prEvent_guessEnd_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.logInv
     exact_mod_cast List.length_take_le _ _
 
 /-- **A bad history** has the probability that the history turns bad. -/
-theorem prEvent_leafTraceBad_le (hvalid : L.Valid c.1.n c.1.logInvRate) :
+theorem prEvent_leafTraceBad_le (hvalid : L.Valid c.1.n) :
     Pr{let t ← leafJoint c}[LeafTraceBad c t.2.1] ≤ Pr{let b ← turnsLeafBad c}[b] := by
   rw [leafJoint_eq_bind]
   refine (prEvent_bind_le_of_imp _ _ (fun p ↦ LeafTraceBad c p.2) _
@@ -250,7 +250,7 @@ needs a guess before the masks, of a step or of the end, or a bad history (`m1On
 theorem leafTail_le [ZkLayoutFacts L] :
     Pr{let z ← leafTail c}[M1On z.1.2 z.2.2.2 ∧ (hashedOf z.2.2.2).length ≤ N] ≤
       Pr{let b ← turnsLeafBad c}[b] + 3 * N * leafProb := by
-  by_cases hvalid : L.Valid c.1.n c.1.logInvRate
+  by_cases hvalid : L.Valid c.1.n
   swap
   · refine le_trans (le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz h ↦ ?_)) zero_le
     simp only [leafTail, hvalid, ↓reduceIte, support_pure, Set.mem_singleton_iff] at hz
@@ -261,7 +261,7 @@ theorem leafTail_le [ZkLayoutFacts L] :
   calc _ ≤ Pr{let t ← leafJoint c}[GuessBefore c N t.1 ∨ GuessStep c N t.1 t.2.1 ∨
           GuessEnd c N t.1 t.2.1 t.2.2 ∨ LeafTraceBad c t.2.1] :=
         prEvent_mono_of_support _ _ _ fun t ht h ↦
-          m1On_hits c.1 N (allLeaves L c.1.n c.1.logInvRate c.1.data t.1) (runStart c)
+          m1On_hits c.1 N (allLeaves L c.1.n c.1.data t.1) (runStart c)
             (honestStrategy c t.1) t.2.1 (mem_support_leafJoint ht).1 t.2.2
             (mem_support_leafJoint ht).2 h.1 h.2
     _ ≤ Pr{let t ← leafJoint c}[GuessBefore c N t.1] +

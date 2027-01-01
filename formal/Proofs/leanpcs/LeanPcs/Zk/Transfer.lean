@@ -12,8 +12,8 @@ public import Common.QueryCost
 The real world of `Security.LeanPcs.ZeroKnowledge` (`realWorld`) is a game of the two-oracle transfer of
 leanPCS's hash (`Common.transfer2_320`) whose adversary part is the whole game: the
 distinguisher's three phases and the honest prover in the zero-knowledge layout, with its Merkle
-hashing (the leaves and nodes of its trees and of the verifier's run inside `prove`) a call of
-SHAKE256-320 of its own (`Prover.Zk.commitH`, `Prover.Zk.proveH`), and every other call of `π`
+hashing (the leaves and nodes of its trees and of the verifier's run inside the opening) a call of
+SHAKE256-320 of its own (`Prover.Zk.commitH`, `zkProveStopH`), and every other call of `π`
 (the claim's seed, the duplex, the grinds, the distinguisher's) a call of
 `π`. The transfer's random oracle `H` takes an input with the suffix byte of its padding, so a
 call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SHAKE's suffix byte.
@@ -60,9 +60,9 @@ def realWorldWith {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
     (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α)
     (distinguisher : ZeroKnowledgeDistinguisher) : m Bool := do
   let choice ← lift distinguisher
-  if ZkValid choice.n choice.logInvRate then
+  if ZkValid choice.n then
     let masks ← lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
-    match ← Prover.Zk.commitH H choice.logInvRate choice.data masks with
+    match ← Prover.Zk.commitH H choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lift (choice.choosePoint committed.commitment)
@@ -88,7 +88,7 @@ variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakS
 end at the first fold challenge of level `0` in `K`. -/
 def proveStopH {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
     (fuel : Nat) : M (Option Proof) := do
-  let some levels := Spec.LeanPcs.ladder shape.n shape.logInvRate | pure none
+  let some levels := Spec.LeanPcs.ladder shape.n | pure none
   let claim := committed.claimAt point
   let seed ← Spec.LeanPcs.claimSeedWith π shape committed.commitment claim
   let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
@@ -99,12 +99,12 @@ def proveStopH {shape : Shape} (committed : Committed shape) (point : Vector E s
 
 /-- **`Prover.Zk.proveH` with the opening stopped** (`proveStopH`), and the same end: the
 verifier's run on the bytes, none if it rejects or if a fold challenge of level `0` is in `K`. -/
-def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
+def zkProveStopH {n : Nat} (committed : Committed ⟨n + 2⟩) (p : Vector E n)
     (fuel : Nat) : M (Option Proof) := do
   if !Spec.LeanPcs.Zk.hides p then return none
   let point := Spec.LeanPcs.Zk.point p
   let some proof ← proveStopH H π committed point fuel | pure none
-  let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
+  let some folds ← verifyFoldsH H π ⟨n + 2⟩ committed.commitment
     (committed.claimAt point) proof | pure none
   return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
@@ -113,9 +113,9 @@ def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRat
 def realWorldStopWith (lift : ∀ {α : Type}, Rpm.Comp α → M α)
     (distinguisher : ZeroKnowledgeDistinguisher) : M Bool := do
   let choice ← lift distinguisher
-  if ZkValid choice.n choice.logInvRate then
+  if ZkValid choice.n then
     let masks ← lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
-    match ← Prover.Zk.commitH H choice.logInvRate choice.data masks with
+    match ← Prover.Zk.commitH H choice.data masks with
     | none => pure false
     | some committed =>
       let (p, decide) ← lift (choice.choosePoint committed.commitment)
@@ -175,7 +175,7 @@ theorem proveStopH_natural {shape : Shape} (committed : Committed shape) (point 
   · exact hpure _
 
 /-- A monad morphism commutes with the stopped opening in the layout. -/
-theorem zkProveStopH_natural {n' logInvRate : Nat} (committed : Committed ⟨n' + 2, logInvRate⟩)
+theorem zkProveStopH_natural {n' : Nat} (committed : Committed ⟨n' + 2⟩)
     (p : Vector E n') (fuel : Nat) :
     φ (zkProveStopH H π committed p fuel) =
       zkProveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed p fuel := by
@@ -307,11 +307,11 @@ def zCost : ZSpec.Domain → Nat
 most `2^81` permutation calls, and so does `prove`, the stopped opening, a call of SHAKE256-320
 counted by the blocks of its padded message. -/
 structure HonestCalls : Prop where
-  commit : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (data : Vector K (2 ^ n))
+  commit : ∀ (n : Nat), ZkValid n → ∀ (data : Vector K (2 ^ n))
     (masks : Vector K (2 ^ (n + 2))),
-    Common.QueryCostAtMost (Prover.Zk.commitH callH logInvRate data masks) zCost (2 ^ 81)
-  prove : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
-    ∀ (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n),
+    Common.QueryCostAtMost (Prover.Zk.commitH callH data masks) zCost (2 ^ 81)
+  prove : ∀ (n : Nat), ZkValid n →
+    ∀ (committed : Prover.Committed ⟨n + 2⟩) (p : Vector E n),
     Common.QueryCostAtMost (zkProveStopH callH callPi committed p grindTries) zCost (2 ^ 81)
 
 /-! ## Costs through the pieces -/
@@ -398,12 +398,12 @@ theorem zkGame_cost (calls : HonestCalls) {distinguisher : ZeroKnowledgeDistingu
   · next hvalid =>
     refine liftZ_liftCoins_bind_cost _ _ _ fun masks _ ↦ ?_
     refine (cost_bind_of_support (b := rest + 2 ^ 81)
-      (calls.commit _ _ hvalid choice.data masks) fun c hc ↦ ?_).mono (by omega)
+      (calls.commit _ hvalid choice.data masks) fun c hc ↦ ?_).mono (by omega)
     rcases c with _ | committed
     · trivial
     · refine liftZ_bind_cost _ rest (2 ^ 81) _ (hrest committed.commitment) _
         fun ⟨p, decide⟩ left hleft ↦ ?_
-      refine ((calls.prove _ _ hvalid committed p).bind
+      refine ((calls.prove _ hvalid committed p).bind
         (b := left) fun proof ↦ liftZ_cost _ _ (hleft proof)).mono (by omega)
   · trivial
 

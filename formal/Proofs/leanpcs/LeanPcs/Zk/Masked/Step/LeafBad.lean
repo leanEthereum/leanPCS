@@ -50,11 +50,11 @@ mismatch or an opening whose challenges are in `LeafOpen`, from each state. -/
 theorem turnsLeafBadPlain_hiding_le [ZkLayoutFacts L] (c : EnvChoice L × (RomSim × RomCache)) :
     Pr{let b ← turnsLeafBadPlain (hidingChoice c.1, c.2)}[b] ≤
       Pr{let b ← runHas (realPick L) (fun choice τ g ↦
-        Mismatch L choice.data τ ∨ OpenedIn (LeafOpen L choice.n choice.logInvRate) τ ∨
+        Mismatch L choice.data τ ∨ OpenedIn (LeafOpen L choice.n) τ ∨
           g.driver.failed = true) (hidingChoice c.1, c.2)}[b] := by
   rw [turnsLeafBadPlain_hiding]
   unfold runHas
-  by_cases hvalid : L.Valid c.1.n c.1.logInvRate
+  by_cases hvalid : L.Valid c.1.n
   · simp only [hvalid, ↓reduceIte]
     refine prEvent_bind_mono _ _ _ fun masks ↦ ?_
     refine prEvent_mono_of_support _ _ _ fun y hy h ↦ ?_
@@ -71,9 +71,9 @@ theorem leafBad_le_proved [ZkLayoutFacts L] [ZkLayoutRare L] :
     LeafBadPlainLe L fun Q ↦ ENNReal.ofReal (leafBadError L Q) := by
   intro env Q hD
   have hideal := run_le_ideal (hidingEnv_callsAtMost hD)
-    (fun n logInvRate ↦ LeafOpen L n logInvRate)
+    (fun n ↦ LeafOpen L n)
     (ENNReal.ofReal (goodError L))
-    fun n logInvRate hvalid p hp queries hqueries ↦
+    fun n hvalid p hp queries hqueries ↦
       idealOpening_leafOpen_le hvalid p hp queries hqueries
   rw [choiceRun_hiding, bind_assoc] at hideal
   simp only [pure_bind] at hideal

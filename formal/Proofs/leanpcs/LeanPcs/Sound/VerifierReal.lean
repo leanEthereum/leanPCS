@@ -33,7 +33,7 @@ theorem verifyWith_eq_withHash {m : Type → Type} [Monad m] [LawfulMonad m]
   have hF : verifyFoldsWith π shape commitment claim proof =
       verifyFoldsWithHash (shake256_320With π) π shape commitment claim proof := by
     unfold verifyFoldsWith verifyFoldsWithHash
-    generalize Spec.LeanPcs.ladder shape.n shape.logInvRate = L
+    generalize Spec.LeanPcs.ladder shape.n = L
     rcases L with _ | _ | ⟨first, tail⟩
     · rfl
     · rfl

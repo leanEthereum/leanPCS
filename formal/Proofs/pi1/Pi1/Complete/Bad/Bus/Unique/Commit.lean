@@ -28,7 +28,7 @@ open LeanVM.Protocol.EndToEnd (laneBits)
 
 /-- **The calls of a commitment's tree are its tree's calls** (`treeCalls`). -/
 theorem treeLog_sub_treeCalls (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} {first : Level}
-    {rest : List Level} (hl : ladder shape.n shape.logInvRate = some (first :: rest)) (words : Vector K (2 ^ shape.n))
+    {rest : List Level} (hl : ladder shape.n = some (first :: rest)) (words : Vector K (2 ^ shape.n))
     {c : KeccakState}
     (hc : c ∈ treeLog g (levelHeight shape.n first.whir)
       (LeanVM.Prover.stackWordFast shape.n shape.logInvRate shape.lanes words.toArray)) :
@@ -71,9 +71,9 @@ theorem commit_unique {E : PermutationEdges KeccakState} {shape : Spec.LeanPcs.S
   · exact Or.inl hb
   · right
     have h6 : laneBits ≤ shape.n := le_trans (by decide) hv.1
-    have hn : shape.n ≤ 64 := le_trans hv.2.1 (by decide)
-    exact stackWordFast_inj h6 (by have := hv.2.1; have := hv.2.2.2; unfold maxVariables at *; omega) hn w w'
-      fun p hp ↦ hw p (by rw [hheight]; exact hp)
+    have hn : shape.n ≤ 64 := le_trans hv.2 (by decide)
+    exact stackWordFast_inj h6 (by have := hv.2; unfold maxVariables at *; show shape.n - laneBits + 1 ≤ 64; omega) hn
+      w w' fun p hp ↦ hw p (by rw [hheight]; exact hp)
 
 end Pi1.Complete.Bad
 

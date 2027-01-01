@@ -44,7 +44,7 @@ def claimSeedWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (cl
 statement's `verifyFoldsWith`). -/
 def verifyFoldsWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
     (proof : Proof) : m (Option (List E)) :=
-  match Spec.LeanPcs.ladder shape.n shape.logInvRate with
+  match Spec.LeanPcs.ladder shape.n with
   | some levels@(first :: _) => do
     let seed ← claimSeedWithHash S F shape commitment claim
     let program := Spec.LeanPcs.verifyWhir levels shape.n claim.point.toList claim.value
