@@ -3,7 +3,7 @@ module
 public import VerifierCircuit.Proof.WalkStack
 public import VerifierCircuit.Proof.FinishPorts
 import Batteries.Control.Lemmas
-public import VerifierCircuit.Proof.WalkPublic
+public import VerifierCircuit.Proof.WalkClaims
 public import VerifierCircuit.Proof.BusTablePhase
 
 @[expose] public section

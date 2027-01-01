@@ -137,17 +137,19 @@ theorem busBodyU_records {Inv : Placements → Builder → Prop} {s : Builder} (
     exact paddingWeight_replay hd pt bs hpt (listBound_grow (hr bs (List.of_mem_zip hit).1)
       ((sb.trans bc.size).trans cd.size)) (by unfold OneHot.high at row le; omega)
   have six : 6 ≤ v.weights.length := nw ▸ by decide
-  have fp {b : Builder} (hb : Allocated b) (sb : s.values.size ≤ b.values.size) (x y z : Val) (hx : ValBound x b)
-      (hy : ValBound y b) (hz : ValBound z b) :=
-    fingerprints_replay hb v.weights v.memory v.mi v.bi v.share x y z (listBound_grow bound.weights sb)
-      (listBound_grow bound.memory sb) (valBound_grow bound.mi sb) (valBound_grow bound.bi sb)
-      (valBound_grow bound.share sb) hx hy hz six bound.three
+  have fp {b : Builder} (hb : Allocated b) (sb : s.values.size ≤ b.values.size) (x i y z : Val) (hx : ValBound x b)
+      (hi : ValBound i b) (hy : ValBound y b) (hz : ValBound z b) :=
+    fingerprints_replay hb v.weights v.memory v.inputs v.mi v.bi v.ii v.value x i y z (listBound_grow bound.weights sb)
+      (listBound_grow bound.memory sb) (listBound_grow bound.inputs sb) (valBound_grow bound.mi sb)
+      (valBound_grow bound.bi sb) (valBound_grow bound.ii sb) (valBound_grow bound.value sb) hx hi hy hz six
+      bound.three bound.two
   unfold busBodyU
   refine (Replay.listMap (P := ValBound) _ hs (fun h e => h.lift e) pad).records.bind fun pads b hb sb hp => ?_
-  refine (fp hb sb _ _ _ (constant_bound 1 b) (constant_bound 1 b) (constant_bound 1 b)).records.bind
+  refine (fp hb sb _ _ _ _ (constant_bound 1 b) (constant_bound _ b) (constant_bound 1 b)
+    (constant_bound 1 b)).records.bind
     fun p c hc bc ⟨hpush, np⟩ => ?_
   have sc := sb.trans bc
-  refine (fp hc sc _ v.mf v.bf (constant_bound _ c) (valBound_grow bound.mf sc)
+  refine (fp hc sc _ _ v.mf v.bf (constant_bound _ c) (constant_bound 1 c) (valBound_grow bound.mf sc)
     (valBound_grow bound.bf sc)).records.bind fun q d hd cd ⟨hpull, nq⟩ => ?_
   have sd := sc.trans cd
   refine (sidesU_records selectors hd l placements v.point pads v.weights v.beta v.trees p q (selectors.grow hinv sd)
@@ -158,8 +160,9 @@ theorem busBodyU_records {Inv : Placements → Builder → Prop} {s : Builder} (
   have code : ListBound (v.point.take l.logBytecode) e := fun x hx =>
     valBound_grow (bound.point x (List.mem_of_mem_take hx)) se
   exact Records.pure he ⟨⟨framework_bound _ _ _ _ _ (listBound_grow hm se) code (listBound_grow bound.memory se)
-    (valBound_grow bound.mf se) (valBound_grow bound.bf se), listBound_grow bound.bytecodePoint se,
-    valBound_grow bound.bytecodeValue se, listBound_grow bound.point se, hg, ht⟩, nf, nt⟩
+    (valBound_grow bound.mf se) (valBound_grow bound.bf se),
+    fun x hx => (List.mem_append.mp hx).elim (code x) (listBound_grow bound.slotPoint se x),
+    valBound_grow bound.value se, listBound_grow bound.point se, hg, ht⟩, nf, nt⟩
 
 /-- The bus balance of a range records for any hints, with a row of three forms for each table and three totals. The
 reason for `selectors` and `hinv` is the selectors of each side. The reason for `depth` and `entry` is the slots of the
@@ -176,7 +179,7 @@ theorem verifyBusBalanceU_records {Inv : Placements → Builder → Prop} {s : B
     RecordingStage s t (Universal.verifyBusBalance l counts placements rows input) (fun b s =>
       BusBound b s ∧ b.forms.toList.map Array.size = List.replicate tables.length 3 ∧ b.totals.length = 3) := by
   rw [busU_split]
-  refine (busFrontU_records hs ht l counts depth entry memory).bind
+  refine (busFrontU_records hs ht l counts depth entry memory input hi).bind
     fun ⟨v, m⟩ u b hb sb hu ⟨bound, hm, nw, np⟩ => ?_
   exact (busBodyU_records hb l counts placements rows v m (np ▸ selectors) (selectors.grow hinv sb) bound hm nw
     (fun o h x hx => valBound_grow (heightBound o h x hx) sb) (np ▸ heights) (fun r h => listBound_grow (hr r h) sb)

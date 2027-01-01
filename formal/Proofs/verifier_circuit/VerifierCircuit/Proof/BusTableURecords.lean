@@ -21,39 +21,6 @@ open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM.Protocol.Verifier (Table tables)
 open Spec.VerifierCircuit.Universal (Counts switchedSumcheck Bus.masked)
 
-private theorem mask_first (o : OneHot) :
-    BuildReturns o.mask (fun m => 0 < o.low → m.getD 0 (.constant 0) = .constant 1) := by
-  unfold OneHot.mask
-  refine BuildReturns.skip _ fun ⟨above, _⟩ => BuildReturns.pure fun pos => ?_
-  obtain ⟨k, hk⟩ : ∃ k, o.low = k + 1 := ⟨o.low - 1, by omega⟩
-  simp [hk, List.replicate_succ]
-
-private theorem masks_first (os : List OneHot) : BuildReturns (os.mapM OneHot.mask)
-    (List.Forall₂ (fun o m => 0 < o.low → m.getD 0 (.constant 0) = .constant 1) os) := by
-  induction os with
-  | nil => exact BuildReturns.pure .nil
-  | cons o os ih =>
-    rw [List.mapM_cons]
-    exact (mask_first o).bind fun m hm => ih.bind fun ms hms => BuildReturns.pure (.cons hm hms)
-
-private theorem selectors_first (os : List OneHot) (count n : Nat) (hn : 0 < n) (fits : os.length = count)
-    (positive : ∃ o ∈ os, 0 < o.low) :
-    BuildReturns (tableSelectors os count n) (fun r => ∃ rest, r.2 = .constant 1 :: rest) := by
-  obtain ⟨o, ho, pos⟩ := positive
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ho
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  unfold tableSelectors
-  refine (masks_first os).bind fun below hb => ?_
-  have lt : i < below.length := hb.length_eq ▸ hi
-  have one : below[i]!.getD 0 (.constant 0) = .constant 1 := by
-    rw [getElem!_pos below i lt]
-    exact (List.forall₂_iff_get.mp hb).2 i hi lt pos
-  have yes : ((List.range count).map fun t => below[t]!.getD 0 (.constant 0)).contains (.constant 1) :=
-    List.contains_iff_mem.mpr (List.mem_map.mpr ⟨i, List.mem_range.mpr (fits ▸ hi), one⟩)
-  rw [List.range_succ_eq_map, List.mapM_cons]
-  simp only [activeCell, yes, ↓reduceIte, bind_assoc, pure_bind]
-  exact BuildReturns.skip _ fun rest => BuildReturns.pure ⟨rest, rfl⟩
-
 private theorem readRowsU_stage {s : Builder} {t : Transcript} (hs : Allocated s) (ht : Ready t s) (point : List Val)
     (hp : ListBound point s) (ts : List (Table × List Val)) (hm : ∀ x ∈ ts, ListBound x.2 s) :
     Stage s t (readRowsU point ts) (fun rs b => RowsBound rs b ∧ rs.length = ts.length) := by

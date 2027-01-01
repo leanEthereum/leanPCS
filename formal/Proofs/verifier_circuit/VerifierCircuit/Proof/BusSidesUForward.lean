@@ -115,17 +115,19 @@ theorem busBodyU_replay {Inv : Placements → Builder → Prop} {s : Builder} (h
     exact paddingWeight_replay hd pt bs hpt (listBound_grow (hr bs (List.of_mem_zip hit).1)
       ((sb.trans bc.size).trans cd.size)) (by unfold OneHot.high at row le; omega)
   have six : 6 ≤ v.weights.length := nw ▸ by decide
-  have fp {b : Builder} (hb : Allocated b) (sb : s.values.size ≤ b.values.size) (x y z : Val) (hx : ValBound x b)
-      (hy : ValBound y b) (hz : ValBound z b) :=
-    fingerprints_replay hb v.weights v.memory v.mi v.bi v.share x y z (listBound_grow bound.weights sb)
-      (listBound_grow bound.memory sb) (valBound_grow bound.mi sb) (valBound_grow bound.bi sb)
-      (valBound_grow bound.share sb) hx hy hz six bound.three
+  have fp {b : Builder} (hb : Allocated b) (sb : s.values.size ≤ b.values.size) (x i y z : Val) (hx : ValBound x b)
+      (hi : ValBound i b) (hy : ValBound y b) (hz : ValBound z b) :=
+    fingerprints_replay hb v.weights v.memory v.inputs v.mi v.bi v.ii v.value x i y z (listBound_grow bound.weights sb)
+      (listBound_grow bound.memory sb) (listBound_grow bound.inputs sb) (valBound_grow bound.mi sb)
+      (valBound_grow bound.bi sb) (valBound_grow bound.ii sb) (valBound_grow bound.value sb) hx hi hy hz six
+      bound.three bound.two
   unfold busBodyU
   refine (Replay.listMap (P := ValBound) _ hs (fun h e => h.lift e) pad).bind fun pads b hb sb hp => ?_
-  refine (fp hb sb.size _ _ _ (constant_bound 1 b) (constant_bound 1 b) (constant_bound 1 b)).bind
+  refine (fp hb sb.size _ _ _ _ (constant_bound 1 b) (constant_bound _ b) (constant_bound 1 b)
+    (constant_bound 1 b)).bind
     fun p c hc bc ⟨hpush, np⟩ => ?_
   have sc := sb.size.trans bc.size
-  refine (fp hc sc _ v.mf v.bf (constant_bound _ c) (valBound_grow bound.mf sc)
+  refine (fp hc sc _ _ v.mf v.bf (constant_bound _ c) (constant_bound 1 c) (valBound_grow bound.mf sc)
     (valBound_grow bound.bf sc)).bind fun q d hd cd ⟨hpull, nq⟩ => ?_
   have sd := sc.trans cd.size
   refine (sidesU_replay selectors hd l placements v.point pads v.weights v.beta v.trees p q (selectors.grow hinv sd)
@@ -136,8 +138,9 @@ theorem busBodyU_replay {Inv : Placements → Builder → Prop} {s : Builder} (h
   have code : ListBound (v.point.take l.logBytecode) e := fun x hx =>
     valBound_grow (bound.point x (List.mem_of_mem_take hx)) se
   exact Replay.pure he ⟨⟨framework_bound _ _ _ _ _ (listBound_grow hm se) code (listBound_grow bound.memory se)
-    (valBound_grow bound.mf se) (valBound_grow bound.bf se), listBound_grow bound.bytecodePoint se,
-    valBound_grow bound.bytecodeValue se, listBound_grow bound.point se, hg, ht⟩, nf, nt⟩
+    (valBound_grow bound.mf se) (valBound_grow bound.bf se),
+    fun x hx => (List.mem_append.mp hx).elim (code x) (listBound_grow bound.slotPoint se x),
+    valBound_grow bound.value se, listBound_grow bound.point se, hg, ht⟩, nf, nt⟩
 
 /-- The one-hots of the heights of a class have an entry. -/
 private theorem oneHots_entries {w : Word → UInt64} {os : List OneHot} {hs : List Nat}
@@ -204,8 +207,8 @@ theorem verifyBusBalanceU_forward {s : Builder} (t : Transcript) (reads : t.read
       BusMatchesU := by
   obtain ⟨-, -, -, known, bits⟩ := classes _ fun _ _ => rfl
   rw [busU_split, stockBus_split]
-  refine (busFrontU_forward t reads l lc counts depthBound memoryBound bytecode fun w hw =>
-    ⟨(classes w hw).1, (classes w hw).2.1⟩).bind fun ⟨v, m⟩ u b z pre ⟨bound, hm, nw, np⟩ named => ?_
+  refine (busFrontU_forward t reads l lc counts depthBound memoryBound bytecode (fun w hw =>
+    ⟨(classes w hw).1, (classes w hw).2.1⟩) input digest hi named).bind fun ⟨v, m⟩ u b z pre ⟨bound, hm, nw, np⟩ named => ?_
   have sb := pre.size
   have grownRows : ∀ r ∈ rows, ListBound r b := fun r hit => listBound_grow (hr r hit) sb
   have grownEntries : ∀ o ∈ counts.heights, ∀ x ∈ o.entries, ValBound x b := fun o ho x hx =>

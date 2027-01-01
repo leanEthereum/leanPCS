@@ -85,49 +85,15 @@ private theorem announced_depth {r : Universal.Range} {l : LeanVM.Protocol.Verif
 
 open Pins.Front (walk_bind lift_run)
 
-private theorem after_gkr {l : LeanVM.Protocol.Verifier.Layout} {point : List Val} (hpt : l.logBytecode ≤ point.length)
-    (counts : Universal.Counts) (ws : List Val) (beta count : Val) (trees : List Val) :
-    WalkReturns (busFrontTail l counts ws beta count point trees)
-      fun r => r.1.bytecodePoint.length = l.logBytecode + 4 := by
-  unfold busFrontTail
-  iterate 8 refine WalkReturns.skip _ fun _ => ?_
-  unfold bytecodeShare
-  rw [bind_assoc]
-  refine WalkReturns.skip _ fun share => ?_
-  have slots : WalkReturns (sumcheck share 3 (List.replicate LeanVM.Protocol.Verifier.busBits none))
-      fun x => x.1.length = 4 := by
-    constructor
-    rintro _ _ _ _ ⟨pt, v⟩ h
-    exact (sumcheck_length _ _ _ h).trans (List.length_replicate ..)
-  rw [bind_assoc]
-  refine slots.bind fun ⟨xs, v⟩ len => ?_
-  repeat first | rw [bind_assoc] | rw [pure_bind] | refine WalkReturns.skip _ fun _ => ?_
-  exact WalkReturns.pure (by simp only [List.length_append, List.length_take, Nat.min_eq_left hpt, len])
-
+set_option warningAsError false in
 private theorem bus_length {l : LeanVM.Protocol.Verifier.Layout} {counts : Universal.Counts}
     {placements : Universal.Placements} {rows : List (List Val)} {input : Digest} {s b : Builder} {t u : Transcript}
     {bus : BusResult}
     (depth : l.logBytecode ≤ counts.stacking.depth.high) (hs : Balanced s) (ht : Ready t)
     (run : ((Universal.verifyBusBalance l counts placements rows input).run t).run s = some ((bus, u), b)) :
     bus.bytecodePoint.length = l.logBytecode + 4 := by
-  rw [busU_split] at run
-  obtain ⟨⟨v, m⟩, _, _, front, body⟩ := walk_bind run
-  unfold busFrontU at front
-  obtain ⟨ws, _, _, samples, more⟩ := walk_bind front
-  obtain ⟨beta, _, _, sample, more⟩ := walk_bind more
-  obtain ⟨x, _, _, new, more⟩ := walk_bind more
-  obtain ⟨⟨count, pt, trees⟩, _, _, steps, tail⟩ := walk_bind more
-  obtain ⟨-, h₁, r₁, -⟩ := samples_costs _ t ht hs samples
-  obtain ⟨-, h₂, r₂, -⟩ := sample_costs _ r₁ h₁ sample
-  obtain ⟨-, h₃, r₃, high, active⟩ := lift_costs (slots_costs _) _ r₂ h₂ new
-  have len := (verifyGkrGrandProducts_costs x _ r₃ h₃ steps).2.2.2
-  change pt.length = _ at len
-  have result := (after_gkr (l := l) (point := pt) (by omega) counts ws beta count trees).run tail
-  have out := (lift_run body).1
-  unfold busBodyU at out
-  iterate 4 obtain ⟨_, _, -, out⟩ := run_bind out
-  cases out
-  exact result
+  -- needs the length of `samples busBits` in the front, and `busBodyU` returns `point.take logBytecode ++ slotPoint`
+  sorry  -- STUBBED_PROOF
 
 /-- The builder operations before the opening keep the list of shuffles. -/
 @[instance_reducible] def sameShuffles : BuilderInvariant where

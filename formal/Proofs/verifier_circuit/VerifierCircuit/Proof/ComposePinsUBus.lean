@@ -2,6 +2,7 @@ module
 
 public import VerifierCircuit.Proof.ComposePinsUCore
 public import VerifierCircuit.Proof.ComposePinsUQuietPlace
+public import VerifierCircuit.Proof.ComposePinsUSelectors
 import LeanPcs.Field
 import Batteries.Control.Lemmas
 
@@ -9,8 +10,8 @@ import Batteries.Control.Lemmas
 
 The children of a step read new alone words, so their first product is alone and the check against the claim keeps
 the reach. A layer runs the switched sumcheck, which performs no join, and then the children. The root and each slot
-of the GKR are switched steps whose selections keep a fenced state. The bus balance checks its share as `bus_steps`
-does and reads the bus selectors with no join, so it returns a fenced point.
+of the GKR are switched steps whose selections keep a fenced state. The bus balance reads the bus selectors with no
+join, so it returns a fenced point, fenced forms and fenced totals.
 -/
 
 @[expose] public section
@@ -193,11 +194,11 @@ theorem GkrState.switched {sel : Val} {keep : List Val × List Val} {step : Walk
       (fun _ _ => Mux.list_quiet (fun _ _ => Mux.val_quiet _ _ _) _ _) _ _)
     (Mux.state_marked (fenced_mark old _) (hs.fenced_grow le) ha ⟨hk.1.fenced_grow le,hk.2.2.fenced_grow le⟩)
 
-/-- The batched GKR of a range keeps the reach from `s₀` and gives a fenced point. -/
+/-- The batched GKR of a range keeps the reach from `s₀` and gives a fenced point and fenced tree values. -/
 theorem gkrU_steps {slots : GkrSlots} (he : Marked (Fenced old s₀.parent.size) s slots.even)
     (ha : Marks (Fenced old s₀.parent.size) s slots.active) :
     Steps old s₀ s tr (Universal.verifyGkrGrandProducts slots) fun t p =>
-      Marks (Fenced old s₀.parent.size) t p.2.1 := by
+      Marks (Fenced old s₀.parent.size) t p.2.1 ∧ Marks (Fenced old s₀.parent.size) t p.2.2 := by
   unfold Universal.verifyGkrGrandProducts
   have M := fenced_mark old s₀.parent.size
   refine Steps.bind (Steps.fence Transcript.nextScalar_quiet (nextScalar_marked M)) fun u1 tr1 shared le1 hsh => ?_
@@ -228,7 +229,7 @@ theorem gkrU_steps {slots : GkrSlots} (he : Marked (Fenced old s₀.parent.size)
     fun tr' _ => child 2 (by decide) le6 tr') fun u7 tr7 ⟨values,point⟩ le7 hst => ?_
   have hs7 := Nat.le_trans le14 (Nat.le_trans le5 (Nat.le_trans le6 le7))
   refine Steps.bind (Steps.loop (R := GkrState old s₀.parent.size) hst fun u tr' a p m le hp => ?_)
-    fun u8 tr8 final le8 hfinal => Steps.pure fun v mv => hfinal.2.2 v (List.mem_of_mem_take mv)
+    fun u8 tr8 final le8 hfinal => Steps.pure ⟨fun v mv => hfinal.2.2 v (List.mem_of_mem_take mv),hfinal.1⟩
   refine Steps.bind (GkrState.switched ((ha a m).fenced_grow (Nat.le_trans hs7 le))
     ⟨hp.1,hp.2.1,fun v mv => (List.mem_append.mp mv).elim (hp.2.2 v) fun mv => by
       simp only [List.mem_cons,List.not_mem_nil,or_false] at mv; rcases mv with rfl | rfl <;> exact Marked.constant 0⟩
@@ -236,39 +237,209 @@ theorem gkrU_steps {slots : GkrSlots} (he : Marked (Fenced old s₀.parent.size)
       ⟨h.1,fun e => hp.2.1 (List.length_eq_zero_iff.mp (h.2.1 ▸ e ▸ rfl)),h.2.2⟩) fun u9 tr9 ⟨v,q⟩ le9 h9 =>
     Steps.pure h9
 
-/-- The bus balance of a range keeps the reach from `s₀` and gives a fenced point. -/
-theorem busU_steps (l : LeanVM.Protocol.Verifier.Layout) (counts : Counts) (placements : Placements) (rows : List (List
-                                                                                                                    Val))
-    (input : Digest) (hd : Marks (Fenced old s₀.parent.size) s counts.stacking.depth.entries) :
-    Steps old s₀ s tr (Universal.verifyBusBalance l counts placements rows input) fun t bus =>
-      Marks (Fenced old s₀.parent.size) t bus.point := by
+end
+
+section
+variable {old : List Word} {s₀ : Builder}
+
+local notation "FV" => PV old s₀
+local notation "FL" => PL old s₀
+local notation "FP" => PlacementMarks (old := old) (s₀ := s₀)
+local notation "FF" => (fun f s => FormMarked (Fenced old s₀.parent.size) s f)
+local notation "FG" => (fun fs s => GridMarked (Fenced old s₀.parent.size) s fs)
+
+variable {s : Builder} {tr : Transcript}
+
+/-- The bus balance of a range keeps the reach from `s₀` and gives a fenced point, fenced forms and fenced totals. -/
+theorem busU_steps (l : Layout) (counts : Counts) (placements : Placements) (rows : List (List Val)) (input : Digest)
+    (hwIn : ∀ i : Fin 4, FV (Val.ofWord input[i]) s)
+    (hd : FL counts.stacking.depth.entries s) (hmem : FL counts.memory.entries s)
+    (hheights : ∀ o ∈ counts.heights, FL o.entries s)
+    (hP : FP placements s) (hr : ∀ r ∈ rows, FL r s) :
+    Steps old s₀ s tr (Universal.verifyBusBalance l counts placements rows input) (BusMarks old s₀.parent.size) := by
   unfold Universal.verifyBusBalance
   have M := fenced_mark old s₀.parent.size
   dsimp only
-  refine Steps.bind (Steps.calm (Calm.list fun _ => Calm.sample)) fun u1 tr1 slotPoint le1 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (eqKernel_quiet _))) fun u2 tr2 weights le2 _ => ?_
-  refine Steps.bind (Steps.calm Calm.sample) fun u3 tr3 beta le3 _ => ?_
+  refine Steps.bind (Steps.fence (Transcript.samples_quiet _) (samples_scaler M _)) fun u0 tr0 slots le0 hw0 => ?_
+  refine Steps.bind (Steps.lift (BSteps.fence (eqKernel_quiet _)
+    (eqKernel_marked M fun v m => (hw0 v m).2))) fun u1 tr1 weights le1 hw => ?_
+  refine Steps.bind (Steps.fence Transcript.sample_quiet (sample_scaler M)) fun u2 tr2 beta le2 hb2 => ?_
+  have hbeta := hb2.2
   refine Steps.bind (Steps.lift (BSteps.fence (GkrSlots.new_quiet _)
-    (GkrSlots.new_marked M (hd.fenced_grow (by omega))))) fun u4 tr4 slots le4 hs => ?_
-  refine Steps.bind (gkrU_steps hs.1 hs.2) fun u5 tr5 ⟨count,point,trees⟩ le5 hpt => ?_
-  dsimp only
-  refine Steps.bind (Steps.lift (BSteps.guarded (assertNonzero_guarded count))) fun u6 tr6 _ le6 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (OneHot.mask_quiet _))) fun u7 tr7 mask le7 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (Bus.masked_quiet _ _))) fun u8 tr8 m le8 _ => ?_
-  refine Steps.bind (Steps.calm (Calm.nextScalars _)) fun u9 tr9 memory le9 _ => ?_
-  refine Steps.bind (Steps.calm Calm.nextScalar) fun u10 tr10 mf le10 _ => ?_
-  refine Steps.bind (Steps.calm Calm.nextScalar) fun u11 tr11 bf le11 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (indexMle_quiet _))) fun u12 tr12 mi le12 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (indexMle_quiet _))) fun u13 tr13 bi le13 _ => ?_
-  refine Steps.bind (Steps.calm Calm.nextScalar) fun u14 tr14 value le14 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (by repeat quiet_step))) fun u15 tr15 inputs le15 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (indexMle_quiet _))) fun u16 tr16 ii le16 _ => ?_
-  refine Steps.bind (Steps.lift (BSteps.calm (by repeat quiet_step))) fun u17 tr17 pads le17 _ => ?_
-  refine Steps.bind (Steps.calm (by repeat calm_step)) fun u18 tr18 p le18 _ => ?_
-  refine Steps.bind (Steps.calm (by repeat calm_step)) fun u19 tr19 q le19 _ => ?_
-  refine Steps.bind (Steps.calm (by repeat (first | exact Placements.busSelectors_quiet _ _ _ | calm_step)))
-    fun u20 tr20 sides le20 _ => ?_
-  exact Steps.pure (hpt.fenced_grow (by omega))
+    (GkrSlots.new_marked M (hd.fenced_grow (by omega))))) fun u3 tr3 slots le3 hs => ?_
+  refine Steps.bind (gkrU_with_trees hs.1 hs.2) fun u4 tr4 ⟨count,point,trees⟩ le4 ⟨hpoint,htrees⟩ => ?_
+  dsimp only at hpoint htrees ⊢
+  refine Steps.bind (Steps.lift (BSteps.guarded (assertNonzero_guarded count))) fun u5 tr5 _ le5 _ => ?_
+  refine Steps.bind (Steps.lift (BSteps.fence (OneHot.mask_quiet _)
+    (OneHot.mask_marked M (hmem.fenced_grow (by omega))))) fun u6 tr6 mask le6 hmask => ?_
+  refine Steps.bind (Steps.lift (BSteps.fence (Bus.masked_quiet _ _)
+    (Bus.masked_marked M (hpoint.fenced_grow (by omega)) hmask))) fun u7 tr7 m le7 hm => ?_
+  refine Steps.bind (Steps.fence (Transcript.nextScalars_quiet _) (nextScalars_marked M _))
+    fun u8 tr8 memory le8 hmemory => ?_
+  refine Steps.bind (Steps.fence Transcript.nextScalar_quiet (nextScalar_marked M)) fun u9 tr9 mf le9 hmf => ?_
+  refine Steps.bind (Steps.fence Transcript.nextScalar_quiet (nextScalar_marked M)) fun u10 tr10 bf le10 hbf => ?_
+  apply (FW.liftBuild (indexMle_fenced (lg hm (by omega)))).bind
+  intro mi tr11 u11 le11 hmi
+  have hb : FL (point.take l.logBytecode) u11 := fun v m => vg (hpoint v (List.mem_of_mem_take m)) (by omega)
+  apply (FW.liftBuild (indexMle_fenced hb)).bind
+  intro bi tr12 u12 le12 hbi
+
+  refine Steps.bind (Steps.fence Transcript.nextScalar_quiet (nextScalar_marked M)) fun u13 tr13 value le13 hvalue => ?_
+  have hin : ∀ p ∈ [((input.map Val.ofWord)[0],(input.map Val.ofWord)[2]),
+      ((input.map Val.ofWord)[1],(input.map Val.ofWord)[3])], FV p.1 s ∧ FV p.2 s := by
+    simp only [Vector.getElem_map,List.forall_mem_cons,List.not_mem_nil,IsEmpty.forall_iff,implies_true,and_true]
+    exact ⟨⟨hwIn 0,hwIn 2⟩,⟨hwIn 1,hwIn 3⟩⟩
+  apply (FW.liftBuild (FB.mapList _ (P := FV) (fun h z => vg h z) fun p mp d zd => ?_)).bind
+  rotate_left
+  · obtain ⟨a,b⟩ := p
+    obtain ⟨ha,hb⟩ := hin _ mp
+    apply (fadd _ _ (cn _ _) (vg (hpoint.get 0) (by omega))).bind
+    intro e d1 z1 he
+    apply (fmul _ _ he (vg ha (by omega))).bind
+    intro left d2 z2 hl
+    apply (fmul _ _ (vg (hpoint.get 0) (by omega)) (vg hb (by omega))).bind
+    intro right d3 z3 hr'
+    exact fadd _ _ (vg hl z3) hr'
+  intro inputs tr14 u14 le14 hi
+  apply (FW.liftBuild (indexMle_fenced (pt := point.take 1) (fun v m =>
+    vg (hpoint v (List.mem_of_mem_take m)) (by omega)))).bind
+  intro ii tr19 u19 le19 hii
+  have fingerprints (pc ic mc bc : Val) {u : Transcript} {d : Builder} (zd : u19.parent.size ≤ d.parent.size)
+      (hpc : FV pc d) (hic : FV ic d) (hmc : FV mc d) (hbc : FV bc d) :
+      FW (old := old) (s₀ := s₀) d u (do
+        let a ← liftM (dot (List.take 3 weights) [Val.constant LeanVM.Protocol.Verifier.sepState, pc, Val.constant 1])
+        let j ← liftM (dot (List.take 5 weights) ([Val.constant LeanVM.Protocol.Verifier.sepMem, ii, ic] ++ inputs))
+        let m ← liftM (dot (List.take 6 weights) ([Val.constant LeanVM.Protocol.Verifier.sepMem, mi, mc] ++ memory))
+        let x ← liftM (dot (List.take 3 weights) [Val.constant LeanVM.Protocol.Verifier.sepBytecode, bi, bc])
+        let b ← liftM (x.add value)
+        pure [a, j, m, b] : Walk (List Val)) FL := by
+    have take (k : Nat) {c : Builder} (zc : d.parent.size ≤ c.parent.size) : FL (weights.take k) c :=
+      fun v mv => vg (hw v (List.mem_of_mem_take mv)) (by omega)
+    apply (FW.liftBuild (dot_fenced (take 3 le_rfl) fun v mv => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at mv
+      rcases mv with rfl | rfl | rfl
+      · exact cn _ _
+      · exact hpc
+      · exact cn _ _)).bind
+    intro a _ d₁ w₁ ha
+    apply (FW.liftBuild (dot_fenced (take 5 w₁) fun v mv => by
+      simp only [List.cons_append, List.mem_cons, List.nil_append] at mv
+      rcases mv with rfl | rfl | rfl | mv
+      · exact cn _ _
+      · exact vg hii (by omega)
+      · exact vg hic w₁
+      · exact vg (hi v mv) (by omega))).bind
+    intro j _ dj wj hj
+    apply (FW.liftBuild (dot_fenced (take 6 (w₁.trans wj)) fun v mv => by
+      simp only [List.cons_append, List.mem_cons, List.nil_append] at mv
+      rcases mv with rfl | rfl | rfl | mv
+      · exact cn _ _
+      · exact vg hmi (by omega)
+      · exact vg hmc (w₁.trans wj)
+      · exact vg (hmemory v mv) (by omega))).bind
+    intro mm _ d₂ w₂ hmm'
+    apply (FW.liftBuild (dot_fenced (take 3 ((w₁.trans wj).trans w₂)) fun v mv => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at mv
+      rcases mv with rfl | rfl | rfl
+      · exact cn _ _
+      · exact vg hbi (by omega)
+      · exact vg hbc (by omega))).bind
+    intro x _ d₃ w₃ hx
+    apply (FW.liftBuild (fadd _ _ hx (vg hvalue (by omega)))).bind; intro y _ d₄ w₄ hy
+    refine .pure fun v mv => ?_
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at mv
+    rcases mv with rfl | rfl | rfl | rfl
+    · exact vg ha (by omega)
+    · exact vg hj (by omega)
+    · exact vg hmm' (by omega)
+    · exact hy
+  apply (FW.liftBuild (FB.mapList _ (P := FV) (fun h z => vg h z)
+    fun x mx d zd => ?_)).bind
+  rotate_left
+  · obtain ⟨bs, h⟩ := x
+    have ⟨mbs, mh⟩ := List.of_mem_zip mx
+    exact (OneHot.mask_fenced (lg (hheights h mh) (by omega))).bind fun mk d₁ w₁ hmk =>
+      (Bus.masked_fenced (lg hpoint (by omega)) hmk).bind fun pt d₂ w₂ hpt =>
+        paddingWeight_fenced hpt (lg (hr bs mbs) (by omega))
+  intro pads u₂₀ b₂₀ z₂₀ hpads
+  apply (fingerprints _ _ _ _ (by omega) (cn _ _) (cn _ _) (cn _ _) (cn _ _)).bind
+  intro p u₂₁ b₂₁ z₂₁ hp
+  apply (fingerprints _ _ _ _ (by omega) (cn _ _) (cn _ _) (vg hmf (by omega))
+    (vg hbf (by omega))).bind
+  intro q u₂₂ b₂₂ z₂₂ hq
+  have grid0 : FG (Array.replicate LeanVM.Protocol.Verifier.tables.length (Array.replicate 3 (∅ : SymForm))) b₂₂ := by
+    intro row mrow f mf p mp
+    simp only [Array.toList_replicate, List.mem_replicate] at mrow
+    obtain ⟨_, rfl⟩ := mrow
+    simp only [Array.toList_replicate, List.mem_replicate] at mf
+    obtain ⟨_, rfl⟩ := mf
+    contradiction
+  apply (FW.forList _ _ _ (fun (st : Array Val × Array (Array SymForm) × Placements) d =>
+    FL st.1.toList d ∧ FG st.2.1 d ∧ FP st.2.2 d)
+    ⟨by simp [PL,Marks], grid0, hP.grow (by omega)⟩ ?_).bind
+  · rintro ⟨totals, forms, pl⟩ u₂₃ b₂₃ z₂₃ ⟨ht, hf, _⟩
+    exact .pure ⟨lg hpoint (by omega),hf,ht⟩
+  rintro ⟨⟨blocks, knownForms, ws, shift⟩, side⟩ msides ⟨totals, forms, pl⟩ c u z ⟨ht, hf, hpl⟩
+  have hside : FL knownForms c ∧ FL ws c ∧ FV shift c := by
+    have := List.fst_mem_of_mem_zipIdx msides
+    simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at this
+    rcases this with ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl⟩
+    · exact ⟨lg hp (by omega), lg hw (by omega), vg hbeta (by omega)⟩
+    · exact ⟨lg hq (by omega), lg hw (by omega), vg hbeta (by omega)⟩
+    · refine ⟨fun _ h => by simp at h, fun v h => ?_, cn _ _⟩
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      subst h; exact cn _ _
+  obtain ⟨hknown, hws, hshift⟩ := hside
+  apply (FW.liftBuild (Placements.busSelectors_fenced side hpl (lg hpoint (by omega)))).bind
+  rintro ⟨selectors, next⟩ u₁ c₁ w₁ ⟨hnext, hsel⟩
+  have hfs : FL selectors[0] c₁ := hsel _ (Vector.mem_toList_iff.mpr (Vector.getElem_mem (by omega)))
+  have hts : FL selectors[1] c₁ := hsel _ (Vector.mem_toList_iff.mpr (Vector.getElem_mem (by omega)))
+  apply (FW.liftBuild (FB.mapList _ (P := FV) (fun h z => vg h z) fun x mx d zd =>
+    fadd _ _ (vg hshift (by omega)) (vg (hknown x mx) (by omega)))).bind
+  intro ks u₂ c₂ w₂ hks
+  apply (FW.liftBuild (dot_fenced (lg hfs w₂) hks)).bind; intro known u₃ c₃ w₃ hkn
+  apply (FW.forList _ _ _ (fun (st : Array (Array SymForm) × Val) d => FG st.1 d ∧ FV st.2 d)
+    ⟨hf.grow (by omega), cn _ _⟩ ?_).bind
+  · rintro ⟨forms', pad⟩ u₄ c₄ w₄ ⟨hf', hpad⟩
+    apply (FW.liftBuild (sum_fenced _ fun v mv => (List.mem_append.mp mv).elim
+      (fun mv => vg (hfs v mv) (by omega)) (fun mv => vg (hts v mv) (by omega)))).bind
+    intro sm u₅ c₅ w₅ hsm
+    apply (FW.liftBuild (fadd _ _ hsm (cn _ _))).bind; intro ones u₆ c₆ w₆ hones
+    apply (FW.liftBuild (fadd _ _ (vg (Marks.get htrees _) (by omega))
+      (vg hkn (by omega)))).bind
+    intro y₁ u₇ c₇ w₇ hy₁
+    apply (FW.liftBuild (fadd _ _ hy₁ (vg hones w₇))).bind; intro y₂ u₈ c₈ w₈ hy₂
+    apply (FW.liftBuild (fadd _ _ hy₂ (vg hpad (by omega)))).bind; intro y₃ u₉ c₉ w₉ hy₃
+    refine .pure ⟨fun v mv => ?_, hf'.grow (by omega), hnext.grow (by omega)⟩
+    dsimp only [ForInStep.value] at mv
+    rw [Array.toList_push, List.mem_append, List.mem_singleton] at mv
+    exact mv.elim (fun mv => vg (ht v mv) (by omega)) (· ▸ hy₃)
+  rintro ⟨selector, block⟩ mb ⟨forms', pad⟩ d u' zd ⟨hf', hpad⟩
+  have hselector : FV selector d := vg (hts selector (List.of_mem_zip mb).1) (by omega)
+  apply (FW.forList _ _ _ FF (fInsert (by intro p hp; contradiction) [] _
+    (vg hshift (by omega))) ?_).bind
+  · intro form u₅ d₅ z₅ hform
+    apply (FW.liftBuild (SymForm.addTerms_fenced ((defaultFF (hf'.row _) _).grow z₅)
+      (fun p mp => hform p mp) (vg hselector z₅))).bind
+    intro f u₆ d₆ z₆ hfb
+    apply (FW.liftBuild (fmul _ _ (vg hselector (by omega))
+      (vg (Marks.get (xs := pads) hpads _) (by omega)))).bind
+    intro selected u₇ d₇ z₇ hselected
+    apply (FW.liftBuild (SymForm.evaluate_fenced (hform.grow (by omega)) fun v mv => by
+      obtain ⟨_, _, rfl⟩ := List.mem_map.mp mv; exact cn _ _)).bind
+    intro ev u₈ d₈ z₈ hev
+    apply (FW.liftBuild (fadd _ _ hev (cn _ _))).bind; intro e₁ u₉ d₉ z₉ he₁
+    apply (FW.liftBuild (fmul _ _ (vg hselected (by omega)) he₁)).bind
+    intro e₂ u₁₀ d₁₀ z₁₀ he₂
+    apply (FW.liftBuild (fadd _ _ (vg hpad (by omega)) he₂)).bind
+    intro e₃ u₁₁ d₁₁ z₁₁ he₃
+    exact .pure ⟨gridUpdate (hf'.grow (by omega)) _ _ f (hfb.grow (by omega)), he₃⟩
+  rintro ⟨coord, k⟩ _ form d' u'' zd' hform
+  apply (FW.liftBuild (SymForm.addTerms_fenced hform (fun p mp => by
+    obtain ⟨_, _, rfl⟩ := List.mem_map.mp mp; exact cn _ _) (vg (Marks.get hws k) (by omega)))).bind
+  intro form' _ _ _ hform'
+  exact .pure hform'
+
 
 end
 

@@ -37,6 +37,42 @@ def tableSelectors (heights : List OneHot) (count n : Nat) : Build (List (List V
   let active ← (List.range n).mapM (activeCell below count)
   return (below, active)
 
+/-- A mask of a positive low height starts with the constant one. -/
+theorem mask_first (o : OneHot) :
+    BuildReturns o.mask (fun m => 0 < o.low → m.getD 0 (.constant 0) = .constant 1) := by
+  unfold OneHot.mask
+  refine BuildReturns.skip _ fun ⟨above, _⟩ => BuildReturns.pure fun pos => ?_
+  obtain ⟨k, hk⟩ : ∃ k, o.low = k + 1 := ⟨o.low - 1, by omega⟩
+  simp [hk, List.replicate_succ]
+
+/-- Each mask of a positive low height starts with the constant one. -/
+theorem masks_first (os : List OneHot) : BuildReturns (os.mapM OneHot.mask)
+    (List.Forall₂ (fun o m => 0 < o.low → m.getD 0 (.constant 0) = .constant 1) os) := by
+  induction os with
+  | nil => exact BuildReturns.pure .nil
+  | cons o os ih =>
+    rw [List.mapM_cons]
+    exact (mask_first o).bind fun m hm => ih.bind fun ms hms => BuildReturns.pure (.cons hm hms)
+
+/-- With a positive low height the selector of the first round is the constant one. -/
+theorem selectors_first (os : List OneHot) (count n : Nat) (hn : 0 < n) (fits : os.length = count)
+    (positive : ∃ o ∈ os, 0 < o.low) :
+    BuildReturns (tableSelectors os count n) (fun r => ∃ rest, r.2 = .constant 1 :: rest) := by
+  obtain ⟨o, ho, pos⟩ := positive
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ho
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  unfold tableSelectors
+  refine (masks_first os).bind fun below hb => ?_
+  have lt : i < below.length := hb.length_eq ▸ hi
+  have one : below[i]!.getD 0 (.constant 0) = .constant 1 := by
+    rw [getElem!_pos below i lt]
+    exact (List.forall₂_iff_get.mp hb).2 i hi lt pos
+  have yes : ((List.range count).map fun t => below[t]!.getD 0 (.constant 0)).contains (.constant 1) :=
+    List.contains_iff_mem.mpr (List.mem_map.mpr ⟨i, List.mem_range.mpr (fits ▸ hi), one⟩)
+  rw [List.range_succ_eq_map, List.mapM_cons]
+  simp only [activeCell, yes, ↓reduceIte, bind_assoc, pure_bind]
+  exact BuildReturns.skip _ fun rest => BuildReturns.pure ⟨rest, rfl⟩
+
 /-- Multiplies the entries of a table's weights at round `k` by the selection of the equality factor and the outside
 factor. -/
 def weightRowU (below : List (List Val)) (count k : Nat) (equality outside : Val) (weights : Array Val) :

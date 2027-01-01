@@ -56,25 +56,36 @@ def fingerprints (ws memory inputs : List Val) (mi bi ii value pc ic mc bc : Val
   let b ← (← dot (ws.take 3) [.constant LeanVM.Protocol.Verifier.sepBytecode,bi,bc]).add value
   return [a,i,m,b]
 
+/-- The stock fingerprints of a side, in upstream's form with three input limbs. -/
 def fingerprintsValue (ws memory inputs : List E) (mi bi ii value pc ic mc bc : E) : List E :=
   [LeanVM.Protocol.Verifier.dot (ws.take 3) [LeanVM.Protocol.Verifier.sepState,pc,1],
-   LeanVM.Protocol.Verifier.dot (ws.take 5) ([LeanVM.Protocol.Verifier.sepMem,ii,ic] ++ inputs),
+   LeanVM.Protocol.Verifier.dot (ws.take 6) ([LeanVM.Protocol.Verifier.sepMem,ii,ic] ++ inputs),
    LeanVM.Protocol.Verifier.dot (ws.take 6) ([LeanVM.Protocol.Verifier.sepMem,mi,mc] ++ memory),
    LeanVM.Protocol.Verifier.dot (ws.take 3) [LeanVM.Protocol.Verifier.sepBytecode,bi,bc] + value]
 
+/-- A zero last limb drops its weight. -/
+theorem dot_zero_limb (ws : List E) (x y z a b : E) :
+    LeanVM.Protocol.Verifier.dot (ws.take 6) [x,y,z,a,b,0] = LeanVM.Protocol.Verifier.dot (ws.take 5) [x,y,z,a,b] := by
+  rcases ws with _ | ⟨w0,_ | ⟨w1,_ | ⟨w2,_ | ⟨w3,_ | ⟨w4,_ | ⟨w5,ws⟩⟩⟩⟩⟩⟩ <;>
+    simp [LeanVM.Protocol.Verifier.dot]
+
 theorem fingerprints_values (w : Word → UInt64) (h : BaseWords w) (ws memory inputs : List Val)
-    (mi bi ii value pc ic mc bc : Val) : Reads w (fingerprints ws memory inputs mi bi ii value pc ic mc bc)
+    (mi bi ii value pc ic mc bc : Val) (two : inputs.length = 2) :
+    Reads w (fingerprints ws memory inputs mi bi ii value pc ic mc bc)
       (fun vs => vs.map (eval w) = fingerprintsValue (ws.map (eval w)) (memory.map (eval w))
-        (inputs.map (eval w)) (eval w mi) (eval w bi) (eval w ii) (eval w value) (eval w pc) (eval w ic)
+        (inputs.map (eval w) ++ [0]) (eval w mi) (eval w bi) (eval w ii) (eval w value) (eval w pc) (eval w ic)
         (eval w mc) (eval w bc)) := by
+  obtain ⟨i0,i1,rfl⟩ : ∃ i0 i1, inputs = [i0,i1] := by
+    match inputs, two with
+    | [i0,i1], _ => exact ⟨i0,i1,rfl⟩
   let xa := [Val.constant LeanVM.Protocol.Verifier.sepState,pc,.constant 1]
-  let xi := [Val.constant LeanVM.Protocol.Verifier.sepMem,ii,ic] ++ inputs
+  let xi := [Val.constant LeanVM.Protocol.Verifier.sepMem,ii,ic] ++ [i0,i1]
   let xm := [Val.constant LeanVM.Protocol.Verifier.sepMem,mi,mc] ++ memory
   let xb := [Val.constant LeanVM.Protocol.Verifier.sepBytecode,bi,bc]
   let val := fun (n : Nat) (xs : List Val) => LeanVM.Protocol.Verifier.dot ((ws.take n).map (eval w)) (xs.map (eval w))
-  suffices hs : Reads w (fingerprints ws memory inputs mi bi ii value pc ic mc bc) (fun vs => vs.map (eval w) =
+  suffices hs : Reads w (fingerprints ws memory [i0,i1] mi bi ii value pc ic mc bc) (fun vs => vs.map (eval w) =
       [val 3 xa,val 5 xi,val 6 xm,val 3 xb + eval w value]) by
-    simpa [val,xa,xi,xm,xb,fingerprintsValue] using hs
+    simpa [val,xa,xi,xm,xb,fingerprintsValue,dot_zero_limb] using hs
   apply Reads.calc (v := eval w) (fun a => [a,val 5 xi,val 6 xm,val 3 xb + eval w value])
     (dot_reads w h (ws.take 3) xa)
   intro a

@@ -9,17 +9,18 @@ public import VerifierCircuit.Proof.BusTableUWalk
 public import VerifierCircuit.Proof.BusTableUClaims
 public import VerifierCircuit.Proof.BusTablePadded
 public import VerifierCircuit.Proof.BusTableUWidths
-public import VerifierCircuit.Proof.StackUPublic
+public import VerifierCircuit.Proof.WalkOodUForward
+public import VerifierCircuit.Proof.WalkForwardMiddle
 public import VerifierCircuit.Proof.StackUClaimsCount
 public import VerifierCircuit.Proof.ComposePinsFrontRead
 import VerifierCircuit.Proof.WhirFrontBasisDimensions
 import VerifierCircuit.Proof.BusGridSize
 
-/-! # The extract direction of the bus, the table sumcheck and the public claims of the walk of a range
+/-! # The extract direction of the bus, the table sumcheck and their claims of the walk of a range
 
-The first part of the walk after the out-of-domain sample: the bus balance, the challenges and the table sumcheck, and
-the three public memory claims. At a satisfying assignment that reads a class of the range, it runs as the stock bus
-balance, table phase and public phase of the stock layout of the class.
+The first part of the walk after the out-of-domain sample: the bus balance, the challenges and the table sumcheck. At a
+satisfying assignment that reads a class of the range, it runs as the stock bus balance and table phase of the stock
+layout of the class.
 -/
 
 @[expose] public section
@@ -102,18 +103,6 @@ private theorem bus_class {r : Universal.Range} {code : List K} {l : Layout} (hr
   change high.logBytecode = lc.logBytecode
   rw [byte₁, byte₂, same]
 
-/-- A built layout places `memory0` at the memory log-size, which is at least one. -/
-private theorem built_memory {code : List K} {m : Nat} {rows : List Nat} {lc : Layout}
-    (built : LeanVM.Protocol.Verifier.buildLayout code m rows = some lc) :
-    (lc.placement LeanVM.Protocol.Verifier.memory0).variableCount = m ∧ 1 ≤ m := by
-  obtain ⟨-, -, -, -, low, -, -, -, -, -, -, -, -⟩ := buildLayout_parts built
-  let kappas := LeanVM.Protocol.Verifier.columnKappas m lc.logBytecode lc.tableLogHeights
-  obtain ⟨p, hp⟩ := placed_some kappas (c := 0) (by simp [kappas, LeanVM.Protocol.Verifier.columnKappas]) (by decide)
-    (by decide)
-  rw [← stock_placements built] at hp
-  rw [placement_eq (c := LeanVM.Protocol.Verifier.memory0) hp, (placed_size kappas ((stock_placements built) ▸ hp)).2.1]
-  exact ⟨rfl, low⟩
-
 /-- Each side keeps the widths of the rows of its grid. -/
 private theorem accumulateWith_size (fs : FormGrid) (side : Nat) (blocks : List LeanVM.Protocol.Verifier.BusBlock)
     (sels ts knownForms ws : List Val) (shift : Val) (pads : List Val) (tree : Val) :
@@ -166,7 +155,7 @@ private theorem busU_extract {s b : Builder} {t u : Transcript} (hs : Allocated 
   obtain ⟨⟨v, m⟩, z, d, frontRun, bodyRun⟩ := Pins.Front.walk_bind run
   obtain ⟨body, rfl⟩ := Pins.Front.lift_run bodyRun
   have front := fun {w : Word → UInt64} (base : BaseWords w) (lc : Layout) (byte : l.logBytecode = lc.logBytecode) =>
-    (busFrontU_at base hs ht l lc counts hc.2.2.2.2.2.1 hc.1 byte).check frontRun
+    (busFrontU_at base hs ht l lc counts hc.2.2.2.2.2.1 hc.1 byte input (input.map w) rfl).check frontRun
   obtain ⟨w₀, base₀⟩ : ∃ w, BaseWords w := ⟨fun i => if i = 1 then 1 else 0, rfl, rfl⟩
   obtain ⟨hd, sd, hz, ⟨hv, hm, plen⟩, -⟩ := front base₀ high (bus_class hr highBuilt).2.2.2.2.1
   have bodyAt {m' : Nat} {ns' : List Nat} {lc : Layout} (built : LeanVM.Protocol.Verifier.buildLayout code m' ns' =
@@ -277,15 +266,12 @@ theorem frontClaimsU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s)
               d.point.length = p.variableCount) ∧
             FrontRunU w t u (stockFrontClaims (withRows lc ns) (input.map w))
               (stockBus, rowsAt w c.tableLogHeights ev, stockClaims) := by
-  obtain ⟨-, -, -, -, high, highBuilt, hl⟩ := range_layout_facts hr
   unfold frontClaimsU at run
   obtain ⟨bus₁, t1, s1, busRun, run⟩ := Pins.Front.walk_bind run
   obtain ⟨x, t2, s2, sampleRun, run⟩ := Pins.Front.walk_bind run
-  obtain ⟨xi, t3, s3, powersRun, run⟩ := Pins.Front.walk_bind run
-  rw [List.splitAt_eq] at run
+  obtain ⟨fp, t3, s3, powersRun, run⟩ := Pins.Front.walk_bind run
   obtain ⟨target, t4, s4, dotRun, run⟩ := Pins.Front.walk_bind run
   obtain ⟨ev₁, t5, s5, tableRun, run⟩ := Pins.Front.walk_bind run
-  obtain ⟨claims₁, t6, s6, publicRun, run⟩ := Pins.Front.walk_bind run
   cases run
   obtain ⟨-, rfl⟩ := Pins.Front.lift_run powersRun
   obtain ⟨-, rfl⟩ := Pins.Front.lift_run dotRun
@@ -294,10 +280,8 @@ theorem frontClaimsU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s)
   -- The challenge, its powers and the target of the table sumcheck.
   obtain ⟨a2, g2, r2, hx, sampleLaw⟩ :=
     (CheckedWalk.ofStage (sample_stage a1 r1.1) fun w h => sample_stock w h.zero h.one).check sampleRun
-  obtain ⟨a3, g3, r3, hxi, powersLaw⟩ :=
+  obtain ⟨a3, g3, r3, hfp, powersLaw⟩ :=
     (CheckedWalk.liftValue r2 (powers_replay a2 x hx _) fun w h => powers_reads w h x _).check powersRun
-  have hcp : ListBound (xi.take (tables.map (·.nConstraints)).sum) s3 := fun a ha => hxi a (List.mem_of_mem_take ha)
-  have hfp : ListBound (xi.drop (tables.map (·.nConstraints)).sum) s3 := fun a ha => hxi a (List.mem_of_mem_drop ha)
   have g13 := g2.trans g3
   obtain ⟨a4, g4, r4, hv, dotLaw⟩ := ((dot_partial a3 _ bus.totals hfp (listBound_grow busBound.totals g13)).checked
     r3 fun w h => dot_reads w h _ _).check dotRun
@@ -307,78 +291,51 @@ theorem frontClaimsU_stock {s b : Builder} {t u : Transcript} (hs : Allocated s)
       (matchGrid : GridMatches w bus.forms gs) :=
     (tableSumcheckU_at a4 r4 w base counts bus.forms _ bus.point target heights gs matchGrid count forms
       (fun o ho x hx => valBound_grow (hc.2.1 o ho x hx) (g1.trans g14)) (busBound.forms.grow g14)
-      (listBound_grow busBound.point g14) (listBound_grow hcp g4) (listBound_grow hfp g4) hv).check tableRun
+      (listBound_grow busBound.point g14) (listBound_grow hfp g4) hv).check tableRun
   obtain ⟨w₀, base₀⟩ : ∃ w, BaseWords w := ⟨fun i => if i = 1 then 1 else 0, rfl, rfl⟩
   obtain ⟨a5, g5, r5, hev, -⟩ := table w₀ base₀ [] _ (grid_model w₀ bus.forms).choose_spec
   have widths := (tableSumcheckU_widths counts bus.forms _ bus.point target count).run tableRun
   have g15 := g14.trans g5
-  have before : ColumnsBound (bus.claims ++ tableColumns ev) s5 := fun d hd => (List.mem_append.mp hd).elim
+  have claimsBound : ColumnsBound (bus.claims ++ tableColumns ev) s5 := fun d hd => (List.mem_append.mp hd).elim
     (fun h => ⟨listBound_grow (busBound.claims d h).1 g15, valBound_grow (busBound.claims d h).2 g15⟩)
     (tableColumns_bound ev hev d)
-  obtain ⟨a6, g6, r6, hclaims, publicLaw⟩ :=
-    (publicColumns_checked a5 r5 l input _ (fun i hit => (hi i hit).trans_le (g1.trans g15)) before).check publicRun
-  refine ⟨a6, g1.trans (g15.trans g6), r6, busBound.grow (g15.trans g6), hev.grow g6, hclaims,
-    (verifyBusBalanceU_count l counts placements rows input).run busRun, widths,
-    (publicColumns_count l input _).run publicRun, fun w base holds => ?_⟩
+  refine ⟨a5, g1.trans g15, r5, busBound.grow g15, hev, claimsBound,
+    (verifyBusBalanceU_count l counts placements rows input).run busRun, widths, rfl, fun w base holds => ?_⟩
   -- At a satisfying assignment, each step reads back to the start.
-  obtain ⟨holds5, -⟩ := publicLaw w base holds
-  obtain ⟨holds4, -⟩ := (table w base [] _ (grid_model w bus.forms).choose_spec).2.2.2.2 holds5
+  obtain ⟨holds4, -⟩ := (table w base [] _ (grid_model w bus.forms).choose_spec).2.2.2.2 holds
   obtain ⟨holds3, dotFront⟩ := dotLaw w base holds4
   obtain ⟨holds2, powersFront⟩ := powersLaw w base holds3
   obtain ⟨holds1, sampleFront⟩ := sampleLaw w base holds2
   obtain ⟨holds0, busRead⟩ := busLaw w base holds1
-  refine ⟨holds0, fun c lc ns value has fixed len classes reads placed bits => ?_⟩
+  refine ⟨holds0, fun c lc ns value _ fixed len classes reads placed bits => ?_⟩
   obtain ⟨stockBus, matchBus, busFit, busFront⟩ := busRead c lc ns value fixed len classes reads placed bits
   have heightsAt : List.Forall₂ (OneHotAt w) counts.heights c.tableLogHeights :=
     (forall₂_oneHotReads_iff_oneHotAt ..).mp reads.2.1
   obtain ⟨padded, tableFront⟩ :=
-    ((table w base c.tableLogHeights stockBus.forms matchBus.forms).2.2.2.2 holds5).2 heightsAt
+    ((table w base c.tableLogHeights stockBus.forms matchBus.forms).2.2.2.2 holds).2 heightsAt
   have heightsEq : (withRows lc ns).tableLogHeights = c.tableLogHeights := (fixed_facts fixed).2.1
   -- The stock table phase reads the class point, which the bus point continues by zeros.
-  rw [← FrontRun.pure_eq dotFront, List.map_take, List.map_drop, ← FrontRun.pure_eq powersFront,
-    matchBus.totals, matchBus.point.2, tableSumcheck_padded] at tableFront
+  rw [← FrontRun.pure_eq dotFront, ← FrontRun.pure_eq powersFront, matchBus.totals, matchBus.point.2,
+    tableSumcheck_padded] at tableFront
   have tablePhase : FrontRunU w t1 t5 (LeanVM.Protocol.Verifier.tablePhase (withRows lc ns) stockBus)
       (rowsAt w c.tableLogHeights ev) := by
     simp only [LeanVM.Protocol.Verifier.tablePhase]
     refine (sampleFront.toU (KeepsUnits.sample.run sampleRun).1).bind ?_
     rw [heightsEq]
     exact tableFront
-  -- The public claims at the memory placement of the class, which has fewer variables than that of the range.
-  have built := layout_of_row_classes fixed ns len classes
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, classLog, -, -⟩ := buildLayout_parts built
-  obtain ⟨classMemory, one⟩ := built_memory built
-  obtain ⟨highMemory, -⟩ := built_memory highBuilt
-  have window : c.logMemory ≤ r.high.logMemory := (class_window hr has (fixed_rows_valid fixed).2.1).2.2.2.2.1
-  have size : (l.placement LeanVM.Protocol.Verifier.memory0).variableCount = ((withRows lc ns).placement
-                                                                               LeanVM.Protocol.Verifier.memory0).variableCount + (r.high.logMemory - c.logMemory) := by
-    rw [hl]
-    change (high.placement LeanVM.Protocol.Verifier.memory0).variableCount = _
-    rw [highMemory, classMemory]
-    omega
-  let stock := stockBus.claims ++ LeanVM.Protocol.Verifier.tableColumnClaims (rowsAt w c.tableLogHeights ev)
-  have rel : List.Forall₂ (ClaimReads w) (bus.claims ++ tableColumns ev) stock :=
-    List.rel_append matchBus.claims (tableClaims_reads padded)
-  obtain ⟨-, all, publicFront, claimsRead⟩ := (publicColumnsU_stock w base l (withRows lc ns) _ size
-    (by rw [classMemory]; exact one) input _ stock rel t5).read publicRun holds.1
-  obtain ⟨pub, rfl, pubFront⟩ := FrontRunU.unmap (fun _ _ h => List.append_cancel_left h) publicFront
   -- The points of the stock claims have the log-sizes of their columns.
   have tableFit : StockFit (withRows lc ns) (LeanVM.Protocol.Verifier.tableColumnClaims (rowsAt w c.tableLogHeights
                                                                                           ev)) := by
     intro d hd
     rw [tableClaims_fit _ _ padded heightsAt widths d hd, heightsEq]
-  have publicFit : StockFit (withRows lc ns) pub := by
-    obtain ⟨cells, units, scalars, -, -, -, front⟩ := pubFront
-    exact publicInputPhase_fit (front [] [] {}) (classMemory.trans classLog.symm) (by rw [classLog]; exact one)
-  refine ⟨stockBus, stockBus.claims ++ LeanVM.Protocol.Verifier.tableColumnClaims (rowsAt w c.tableLogHeights ev) ++
-           pub,
-    matchBus, padded, claimsRead, fun d hd p hp => ?_, ?_⟩
-  · have fit := (List.mem_append.mp hd).elim (fun h => (List.mem_append.mp h).elim (busFit d) (tableFit d))
-      (publicFit d)
+  refine ⟨stockBus, stockBus.claims ++ LeanVM.Protocol.Verifier.tableColumnClaims (rowsAt w c.tableLogHeights ev),
+    matchBus, padded, List.rel_append matchBus.claims (tableClaims_reads padded), fun d hd p hp => ?_, ?_⟩
+  · have fit := (List.mem_append.mp hd).elim (busFit d) (tableFit d)
     refine fit.trans (fixed_placed fixed ?_).1.symm
     change (withRows lc ns).placements[d.column]?.join = some p
     rw [hp]
     rfl
   · unfold stockFrontClaims
-    exact busFront.bind (tablePhase.bind (pubFront.bind (FrontRunU.pure _ _ _)))
+    exact busFront.bind (tablePhase.bind (FrontRunU.pure _ _ _))
 
 end VerifierCircuit.Proof

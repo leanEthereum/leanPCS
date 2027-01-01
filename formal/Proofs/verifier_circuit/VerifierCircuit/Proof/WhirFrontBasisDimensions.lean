@@ -2,7 +2,7 @@ module
 
 public import VerifierCircuit.Proof.ComposeRowLayout
 public import VerifierCircuit.Proof.BusGeometry
-public import VerifierCircuit.Proof.WalkPublic
+public import VerifierCircuit.Proof.WalkClaims
 
 @[expose] public section
 

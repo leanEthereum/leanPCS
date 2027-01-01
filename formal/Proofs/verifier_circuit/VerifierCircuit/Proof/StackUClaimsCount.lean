@@ -1,7 +1,7 @@
 module
 
 public import VerifierCircuit.Proof.WalkOodU
-public import VerifierCircuit.Proof.WalkPublic
+public import VerifierCircuit.Proof.WalkClaims
 
 /-! # The count of the stacked claims of a range
 

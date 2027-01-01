@@ -260,17 +260,20 @@ theorem busBodyU_checked {s : Builder} (hs : Allocated s) {Inv : Placements → 
       Reads.cond (maskedPads_raw w base v.point rows counts.heights) fun heights =>
         Reads.cond (maskedPads_raw w base v.point rows counts.heights) fun bits =>
           maskedPads_reads w base v.point heights bits fits
-  have fp {b : Builder} (hb : Allocated b) (sb : s.values.size ≤ b.values.size) (pc mc bc : Val)
-      (hc : ValBound pc b) (hd : ValBound mc b) (he : ValBound bc b) :=
-    checked_ofPartial (fingerprints_partial hb v.weights v.memory v.mi v.bi v.share pc mc bc
-      (listBound_grow bound.weights sb) (listBound_grow bound.memory sb) (valBound_grow bound.mi sb)
-      (valBound_grow bound.bi sb) (valBound_grow bound.share sb) hc hd he)
-      fun w base => fingerprints_values w base v.weights v.memory v.mi v.bi v.share pc mc bc
+  have fp {b : Builder} (hb : Allocated b) (sb : s.values.size ≤ b.values.size) (pc ic mc bc : Val)
+      (hc : ValBound pc b) (hi : ValBound ic b) (hd : ValBound mc b) (he : ValBound bc b) :=
+    checked_ofPartial (fingerprints_partial hb v.weights v.memory v.inputs v.mi v.bi v.ii v.value pc ic mc bc
+      (listBound_grow bound.weights sb) (listBound_grow bound.memory sb) (listBound_grow bound.inputs sb)
+      (valBound_grow bound.mi sb) (valBound_grow bound.bi sb) (valBound_grow bound.ii sb)
+      (valBound_grow bound.value sb) hc hi hd he)
+      fun w base => fingerprints_values w base v.weights v.memory v.inputs v.mi v.bi v.ii v.value pc ic mc bc
+        bound.two
   unfold busBodyU
   refine Checked.seq pads fun pads t₁ h₁ e₁ hpads => ?_
-  refine Checked.seq (fp h₁ e₁ _ _ _ (constant 1) (constant 1) (constant 1)) fun p t₂ h₂ e₂ hp => ?_
+  refine Checked.seq (fp h₁ e₁ _ _ _ _ (constant 1) (constant _) (constant 1) (constant 1)) fun p t₂ h₂ e₂ hp => ?_
   have e₁₂ := e₁.trans e₂
-  refine Checked.seq (fp h₂ e₁₂ _ _ _ (constant _) (valBound_grow bound.mf e₁₂) (valBound_grow bound.bf e₁₂))
+  refine Checked.seq (fp h₂ e₁₂ _ _ _ _ (constant _) (constant 1) (valBound_grow bound.mf e₁₂)
+    (valBound_grow bound.bf e₁₂))
     fun q t₃ h₃ e₃ hq => ?_
   have e₂₃ := e₂.trans e₃
   have e₁₃ := e₁.trans e₂₃
@@ -282,8 +285,9 @@ theorem busBodyU_checked {s : Builder} (hs : Allocated s) {Inv : Placements → 
   have code : ListBound (v.point.take l.logBytecode) t₄ := fun x hx =>
     valBound_grow (bound.point x (List.mem_of_mem_take hx)) e₀₄
   refine Checked.pure h₄ ⟨framework_bound _ _ _ _ _ (listBound_grow hm e₀₄) code (listBound_grow bound.memory e₀₄)
-    (valBound_grow bound.mf e₀₄) (valBound_grow bound.bf e₀₄), listBound_grow bound.bytecodePoint e₀₄,
-    valBound_grow bound.bytecodeValue e₀₄, listBound_grow bound.point e₀₄, hforms, htotals⟩
+    (valBound_grow bound.mf e₀₄) (valBound_grow bound.bf e₀₄),
+    fun x hx => (List.mem_append.mp hx).elim (code x) (listBound_grow bound.slotPoint e₀₄ x),
+    valBound_grow bound.value e₀₄, listBound_grow bound.point e₀₄, hforms, htotals⟩
     fun w _ sides fq fp readPads rp heights bits long zeros masked => ?_
   let d := busDepth lc
   have cutLength : ((v.point.map (eval w)).take d).length = d := by simp only [List.length_take, List.length_map]; omega
@@ -313,7 +317,10 @@ theorem busBodyU_checked {s : Builder} (hs : Allocated s) {Inv : Placements → 
     exact ⟨by simp, by simp⟩
   have point : PointReads w v.point ((v.point.map (eval w)).take d) :=
     ⟨by rw [cutLength]; exact long, by rw [cutLength]; exact whole⟩
-  exact ⟨frameworkClaims_reads w m _ v.memory v.mf v.bf _ _ bound.three memoryPoint codePoint, rfl, rfl, point, grid,
-    sums⟩
+  have codeValues : (v.point.take l.logBytecode ++ v.slotPoint).map (eval w) =
+      ((v.point.map (eval w)).take d).take lc.logBytecode ++ v.slotPoint.map (eval w) := by
+    rw [List.map_append, List.take_take, Nat.min_eq_left bytecodeLe, ← bytecode, List.map_take]
+  exact ⟨frameworkClaims_reads w m _ v.memory v.mf v.bf _ _ bound.three memoryPoint codePoint, codeValues, rfl, point,
+    grid, sums⟩
 
 end VerifierCircuit.Proof

@@ -18,9 +18,9 @@ def stockBusBody (l : Layout) (v : BusFront E) : LeanVM.Protocol.Verifier.BusRes
   let claims := List.zipWith (fun i x => (⟨i,m,x⟩ : LeanVM.Protocol.Verifier.ColumnClaim))
     [LeanVM.Protocol.Verifier.memory0,LeanVM.Protocol.Verifier.memory1,LeanVM.Protocol.Verifier.memory2] v.memory ++
     [⟨LeanVM.Protocol.Verifier.memoryFinalCounters,m,v.mf⟩,⟨LeanVM.Protocol.Verifier.bytecodeFinalCounters,b,v.bf⟩]
-  let fp := fingerprintsValue v.weights v.memory v.mi v.bi v.share
-  let (g,ys) := stockThree l v.point v.weights v.beta v.trees (fp 1 1 1)
-    (fp (LeanVM.Protocol.Verifier.gpow (2^l.logBytecode-1)) v.mf v.bf)
-  ⟨claims,v.bytecodePoint,v.bytecodeValue,v.point,g,ys⟩
+  let fp := fingerprintsValue v.weights v.memory v.inputs v.mi v.bi v.ii v.value
+  let (g,ys) := stockThree l v.point v.weights v.beta v.trees (fp 1 (LeanVM.Protocol.Verifier.gpow 1) 1 1)
+    (fp (LeanVM.Protocol.Verifier.gpow (2^l.logBytecode-1)) 1 v.mf v.bf)
+  ⟨claims,b ++ v.slotPoint,v.value,v.point,g,ys⟩
 
 end VerifierCircuit.Proof

@@ -17,7 +17,7 @@ def grid0 : FormGrid := Array.replicate tables.length (Array.replicate 3 ({} : S
 def stockGrid0 : StockGrid := tables.map (fun _ => [{},{},{}])
 
 def stockThree (l : Layout) (pt ws : List E) (beta : E) (trees push pull : List E) : StockGrid × List E :=
-  let front := [0,l.logMemory,l.logBytecode]
+  let front := [0,1,l.logMemory,l.logBytecode]
   let (a,x) := LeanVM.Protocol.Verifier.accumulateSide stockGrid0 0 l.push (busLayout front l.push) push ws beta pt
                 (trees.getD 0
       0)
