@@ -90,37 +90,49 @@ pub fn write(program: &CompiledProgram, witness: &Witness, input: [E; 2], class:
     out + &program.export_hints(witness)
 }
 
-/// The program, the witness, the public input and the class of a text that [`write`] wrote. Panics on another text.
-pub fn read(text: &str) -> (CompiledProgram, Witness, [E; 2], Class) {
+/// The program, the witness, the public input and the class of a text that [`write`] wrote, or why another text is
+/// not one.
+pub fn read(text: &str) -> Result<(CompiledProgram, Witness, [E; 2], Class), String> {
     let mut t = Tokens(text.split_ascii_whitespace());
-    t.expect("leanvm-guest");
-    assert_eq!(t.next(), "1", "run the guest preparer to update this file");
-    t.expect("class");
-    let class = (t.int().into(), t.int().into(), std::array::from_fn(|_| t.int().into()));
-    t.expect("input");
-    let input = [t.word(), t.word()];
-    t.expect("ops");
-    let prog = (0..t.int()).map(|_| t.op()).collect();
-    t.expect("leanvm-advice");
-    t.expect("1");
-    t.expect("main_frame");
-    let main_frame = t.int();
-    t.expect("hints");
-    let hints = (0..t.int())
+    t.expect("leanvm-guest")?;
+    if t.next()? != "1" {
+        return Err("a guest file of another version: run the guest preparer to update it".into());
+    }
+    t.expect("class")?;
+    let (log_inv_rate, memory) = (t.int()?.into(), t.int()?.into());
+    let mut rows = [0; leanvm_verifier::layout::N_TABLES];
+    for row in &mut rows {
+        *row = t.int()?.into();
+    }
+    let class = (log_inv_rate, memory, rows);
+    t.expect("input")?;
+    let input = [t.word()?, t.word()?];
+    t.expect("ops")?;
+    let prog = (0..t.int()?).map(|_| t.op()).collect::<Result<_, _>>()?;
+    t.expect("leanvm-advice")?;
+    t.expect("1")?;
+    t.expect("main_frame")?;
+    let main_frame = t.int()?;
+    t.expect("hints")?;
+    let hints = (0..t.int()?)
         .map(|_| {
-            let pc = t.int();
-            (pc, (0..t.int()).map(|_| t.hint()).collect())
+            let pc = t.int()?;
+            Ok((pc, (0..t.int()?).map(|_| t.hint()).collect::<Result<_, _>>()?))
         })
-        .collect();
-    t.expect("streams");
-    let witness = (0..t.int())
+        .collect::<Result<_, String>>()?;
+    t.expect("streams")?;
+    let witness = (0..t.int()?)
         .map(|_| {
-            let name = t.next().to_string();
-            let entries = (0..t.int()).map(|_| (0..t.int()).map(|_| t.word()).collect()).collect();
-            (name, entries)
+            let name = t.next()?.to_string();
+            let entries = (0..t.int()?)
+                .map(|_| (0..t.int()?).map(|_| t.word()).collect())
+                .collect::<Result<_, String>>()?;
+            Ok((name, entries))
         })
-        .collect();
-    assert!(t.0.next().is_none(), "the guest's text ends");
+        .collect::<Result<_, String>>()?;
+    if t.0.next().is_some() {
+        return Err("the guest's text goes on past its streams".into());
+    }
     let program = CompiledProgram {
         prog,
         hints,
@@ -128,179 +140,184 @@ pub fn read(text: &str) -> (CompiledProgram, Witness, [E; 2], Class) {
         fn_ranges: Vec::new(),
         src_lines: Vec::new(),
     };
-    (program, witness, input, class)
+    Ok((program, witness, input, class))
 }
 
 struct Tokens<'a>(std::str::SplitAsciiWhitespace<'a>);
 
 impl<'a> Tokens<'a> {
-    fn next(&mut self) -> &'a str {
-        self.0.next().expect("the guest's text goes on")
+    fn next(&mut self) -> Result<&'a str, String> {
+        self.0.next().ok_or_else(|| "the guest's text ends early".into())
     }
 
-    fn expect(&mut self, token: &str) {
-        assert_eq!(self.next(), token, "the guest's text");
-    }
-
-    fn int(&mut self) -> u32 {
-        self.next().parse().expect("a number")
-    }
-
-    fn hex(&mut self) -> u64 {
-        u64::from_str_radix(self.next(), 16).expect("a hex number")
-    }
-
-    fn word(&mut self) -> E {
-        E::new(self.hex(), self.hex(), self.hex())
-    }
-
-    fn dest(&mut self) -> BitsDest {
-        match self.next() {
-            "s" => BitsDest::Stack(self.int()),
-            "h" => BitsDest::Heap(self.int()),
-            other => panic!("a destination, not {other}"),
+    fn expect(&mut self, token: &str) -> Result<(), String> {
+        match self.next()? {
+            next if next == token => Ok(()),
+            other => Err(format!("{token} in the guest's text, not {other}")),
         }
     }
 
-    fn op(&mut self) -> Op {
-        match self.next() {
+    fn int(&mut self) -> Result<u32, String> {
+        let token = self.next()?;
+        token.parse().map_err(|_| format!("a number, not {token}"))
+    }
+
+    fn hex(&mut self) -> Result<u64, String> {
+        let token = self.next()?;
+        u64::from_str_radix(token, 16).map_err(|_| format!("a hex number, not {token}"))
+    }
+
+    fn word(&mut self) -> Result<E, String> {
+        Ok(E::new(self.hex()?, self.hex()?, self.hex()?))
+    }
+
+    fn dest(&mut self) -> Result<BitsDest, String> {
+        Ok(match self.next()? {
+            "s" => BitsDest::Stack(self.int()?),
+            "h" => BitsDest::Heap(self.int()?),
+            other => return Err(format!("a destination, not {other}")),
+        })
+    }
+
+    fn op(&mut self) -> Result<Op, String> {
+        Ok(match self.next()? {
             "x" => Op::Xor {
-                a: self.int(),
-                b: self.int(),
-                c: self.int(),
+                a: self.int()?,
+                b: self.int()?,
+                c: self.int()?,
             },
             "m" => Op::Mul {
-                a: self.int(),
-                b: self.int(),
-                c: self.int(),
+                a: self.int()?,
+                b: self.int()?,
+                c: self.int()?,
             },
             "s" => Op::Set {
-                o: self.int(),
-                k: self.word(),
+                o: self.int()?,
+                k: self.word()?,
             },
             "d" => Op::Deref {
-                o1: self.int(),
-                o2: self.int(),
-                o3: self.int(),
-                mode: match self.next() {
+                o1: self.int()?,
+                o2: self.int()?,
+                o3: self.int()?,
+                mode: match self.next()? {
                     "c" => DerefMode::Cell,
                     "p" => DerefMode::Pc,
                     "f" => DerefMode::Fp,
-                    other => panic!("a mode, not {other}"),
+                    other => return Err(format!("a mode, not {other}")),
                 },
             },
             "j" => Op::Jump {
-                oc: self.int(),
-                od: self.int(),
-                of: self.int(),
+                oc: self.int()?,
+                od: self.int()?,
+                of: self.int()?,
             },
             "k" => Op::Keccak {
-                m: [self.int(), self.int(), self.int(), self.int()],
-                tail: self.int(),
-                b8: self.int(),
-                cap: self.int(),
-                out: self.int(),
-                x: [self.int(), self.int()],
+                m: [self.int()?, self.int()?, self.int()?, self.int()?],
+                tail: self.int()?,
+                b8: self.int()?,
+                cap: self.int()?,
+                out: self.int()?,
+                x: [self.int()?, self.int()?],
                 flags: KeccakFlags {
-                    in_odd: self.int() == 1,
-                    out_odd: self.int() == 1,
-                    val: self.int() == 1,
-                    state: self.int() == 1,
-                    two: self.int() == 1,
-                    place: match self.next() {
+                    in_odd: self.int()? == 1,
+                    out_odd: self.int()? == 1,
+                    val: self.int()? == 1,
+                    state: self.int()? == 1,
+                    two: self.int()? == 1,
+                    place: match self.next()? {
                         "-" => None,
-                        o => Some(o.parse().expect("a place")),
+                        o => Some(o.parse().map_err(|_| format!("a place, not {o}"))?),
                     },
                 },
             },
-            other => panic!("an instruction, not {other}"),
-        }
+            other => return Err(format!("an instruction, not {other}")),
+        })
     }
 
-    fn hint(&mut self) -> RHint {
-        match self.next() {
-            "fa" => RHint::FrameAddress { offset: self.int() },
+    fn hint(&mut self) -> Result<RHint, String> {
+        Ok(match self.next()? {
+            "fa" => RHint::FrameAddress { offset: self.int()? },
             "af" => RHint::AllocFrames {
-                ptr: self.int(),
-                size: self.int(),
-                end: self.int(),
-                start_inverse: K(self.hex()),
-                tail: self.int(),
+                ptr: self.int()?,
+                size: self.int()?,
+                end: self.int()?,
+                start_inverse: K(self.hex()?),
+                tail: self.int()?,
             },
             "al" => RHint::Alloc {
-                ptr: self.int(),
-                size: self.int(),
+                ptr: self.int()?,
+                size: self.int()?,
             },
             "ad" => RHint::AllocDyn {
-                ptr: self.int(),
-                size: self.int(),
+                ptr: self.int()?,
+                size: self.int()?,
             },
             "aa" => RHint::AllocArm {
-                ptr: self.int(),
-                sel: self.int(),
-                sizes: (0..self.int()).map(|_| self.int()).collect(),
+                ptr: self.int()?,
+                sel: self.int()?,
+                sizes: (0..self.int()?).map(|_| self.int()).collect::<Result<_, _>>()?,
             },
             "ca" => RHint::CellAddress {
-                ptr: self.int(),
-                cell: self.int(),
+                ptr: self.int()?,
+                cell: self.int()?,
             },
             "ws" => RHint::WitnessStack {
-                name: self.next().to_string(),
-                base: self.int(),
-                len: self.int(),
+                name: self.next()?.to_string(),
+                base: self.int()?,
+                len: self.int()?,
             },
             "wh" => RHint::WitnessHeap {
-                name: self.next().to_string(),
-                ptr: self.int(),
-                lo: self.int(),
-                len: self.int(),
+                name: self.next()?.to_string(),
+                ptr: self.int()?,
+                lo: self.int()?,
+                len: self.int()?,
             },
             "lc" => RHint::Log2Ceil {
-                bits: self.dest(),
-                dst: self.int(),
-                nbits: self.int(),
-                floor: self.int(),
+                bits: self.dest()?,
+                dst: self.int()?,
+                nbits: self.int()?,
+                floor: self.int()?,
             },
             "bd" => RHint::BitDecompose {
-                value: self.int(),
-                bits: self.dest(),
-                nbits: self.int(),
+                value: self.int()?,
+                bits: self.dest()?,
+                nbits: self.int()?,
             },
             "be" => RHint::BitDecomposeExp {
-                value: self.int(),
-                bits: self.dest(),
-                nbits: self.int(),
+                value: self.int()?,
+                bits: self.dest()?,
+                nbits: self.int()?,
             },
             "dd" => RHint::DigitDecomposeExp {
-                value: self.int(),
-                dst: self.dest(),
-                nbits: self.int(),
-                ndigits: self.int(),
-                digit_bits: self.int(),
-                start: self.int(),
-                start_cell: match self.next() {
+                value: self.int()?,
+                dst: self.dest()?,
+                nbits: self.int()?,
+                ndigits: self.int()?,
+                digit_bits: self.int()?,
+                start: self.int()?,
+                start_cell: match self.next()? {
                     "-" => None,
-                    c => Some(c.parse().expect("a cell")),
+                    c => Some(c.parse().map_err(|_| format!("a cell, not {c}"))?),
                 },
             },
             "we" => RHint::WindowsExp {
-                value: self.int(),
-                dest: self.dest(),
-                at: self.int(),
-                start: self.int(),
-                width: self.int(),
-                count: self.int(),
+                value: self.int()?,
+                dest: self.dest()?,
+                at: self.int()?,
+                start: self.int()?,
+                width: self.int()?,
+                count: self.int()?,
             },
             "fl" => RHint::FieldLimbs {
-                value: self.int(),
-                base: self.int(),
-                len: self.int(),
+                value: self.int()?,
+                base: self.int()?,
+                len: self.int()?,
             },
             "iv" => RHint::Inverse {
-                value: self.int(),
-                dst: self.int(),
+                value: self.int()?,
+                dst: self.int()?,
             },
-            other => panic!("a hint, not {other}"),
-        }
+            other => return Err(format!("a hint, not {other}")),
+        })
     }
 }

@@ -39,7 +39,8 @@ fn proved(args: &[String]) -> (isa::Program, [u8; 32], Vec<u8>) {
         let (proof, _) = prove(&program, &[], input, 2).expect("honest proof");
         return (program, public_input_bytes(&input), proof);
     };
-    let (compiled, witness, input, _) = guest::read(&fs::read_to_string(file).expect("a prepared guest"));
+    let (compiled, witness, input, _) =
+        guest::read(&fs::read_to_string(file).expect("a prepared guest")).expect("a guest text");
     let program = isa::Program::from(compiled);
     assert_eq!(
         program.stacked_bytecode(),

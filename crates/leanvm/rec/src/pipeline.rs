@@ -79,7 +79,10 @@ pub struct Guest {
 
 impl Guest {
     pub fn load(file: &Path) -> io::Result<Self> {
-        let (program, witness, input, class) = guest::read(&fs::read_to_string(file)?);
+        let (program, witness, input, class) = guest::read(&fs::read_to_string(file)?).map_err(io::Error::other)?;
+        if input.iter().any(|word| word.c2 != 0) {
+            return Err(io::Error::other("a public input word of two limbs"));
+        }
         Ok(Self {
             program: Program::from(program),
             witness,
@@ -133,6 +136,9 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Execution {
 
 /// The classes that the stock verifier admits for `program` with a stack log at most `capacity`.
 fn capacity_range(program: &Program, capacity: usize) -> io::Result<Range> {
+    if program.stacked_bytecode().len() > 1 << 31 {
+        return Err(io::Error::other("a program of at most 2^27 instructions"));
+    }
     Range::capacity(program.bytecode(), capacity)
         .map_err(|e| io::Error::other(format!("the capacity {capacity}: {e:?}")))
 }
@@ -140,11 +146,9 @@ fn capacity_range(program: &Program, capacity: usize) -> io::Result<Range> {
 /// The class of the prepared run of `bytecode`'s program, if the stock verifier admits it with a stack log at most
 /// `range`'s capacity.
 fn class_in(bytecode: &Bytecode, range: &Range, guest: &Guest) -> io::Result<Shape> {
-    assert_eq!(
-        bytecode.fiat_shamir_iv(),
-        guest.program.bytecode().fiat_shamir_iv(),
-        "the deployment's program"
-    );
+    if bytecode.fiat_shamir_iv() != guest.program.bytecode().fiat_shamir_iv() {
+        return Err(io::Error::other("a guest of another program than the deployment's"));
+    }
     let class = guest.class();
     let layout = class
         .layout(bytecode)
@@ -160,7 +164,7 @@ fn class_in(bytecode: &Bytecode, range: &Range, guest: &Guest) -> io::Result<Sha
 }
 
 /// Proves the prepared run at the rate of its class and checks that the proof has that class.
-fn prove_stock(class: &Shape, memory: Memory, guest: &Guest) -> (Vec<u8>, f64) {
+fn prove_stock(class: &Shape, memory: Memory, guest: &Guest) -> io::Result<(Vec<u8>, f64)> {
     TieredProver::set_memory(if memory == Memory::Fast {
         dispatch::Memory::Full
     } else {
@@ -171,21 +175,30 @@ fn prove_stock(class: &Shape, memory: Memory, guest: &Guest) -> (Vec<u8>, f64) {
     let (proof, stats) = tracing::subscriber::with_default(subscriber, || {
         TieredProver::prove(&guest.program, &guest.witness, guest.input, class.log_inv_rate as usize)
     })
-    .expect("the guest's execution");
+    .map_err(|e| io::Error::other(format!("the guest's execution: {e:?}")))?;
     let proved = Shape {
         log_memory: u64::from(stats.memory_used.next_power_of_two().ilog2()),
         table_log_heights: table_log_heights(&stats.table_heights.map(|n| n as u64)),
         log_inv_rate: class.log_inv_rate,
     };
-    assert_eq!(&proved, class, "the class of the prepared run");
+    if &proved != class {
+        return Err(io::Error::other(format!(
+            "the prepared run has the class {class:?}, its execution {proved:?}"
+        )));
+    }
     let seconds = execution.0.lock().expect("the execution's time").1;
-    (proof, seconds)
+    Ok((proof, seconds))
 }
 
 /// U, the stock prover's proof of the prepared run, with its laps.
-fn stock(class: &Shape, memory: Memory, guest: &Guest, mark: &(dyn Fn(&'static str) + Sync)) -> (Vec<u8>, Laps) {
+fn stock(
+    class: &Shape,
+    memory: Memory,
+    guest: &Guest,
+    mark: &(dyn Fn(&'static str) + Sync),
+) -> io::Result<(Vec<u8>, Laps)> {
     let started = Instant::now();
-    let (u, execution) = prove_stock(class, memory, guest);
+    let (u, execution) = prove_stock(class, memory, guest)?;
     let stock = started.elapsed().as_secs_f64();
     mark("U");
     let laps = Laps {
@@ -193,7 +206,7 @@ fn stock(class: &Shape, memory: Memory, guest: &Guest, mark: &(dyn Fn(&'static s
         execution,
         ..Laps::default()
     };
-    (u, laps)
+    Ok((u, laps))
 }
 
 /// M's witness tables from the circuit's `cells` on U for `public`, with `release` returning the freed pages before M
@@ -407,11 +420,11 @@ impl Pipeline {
         let mark = &|_| {};
         let range = capacity_range(&guest.program, capacity)?;
         let class = class_in(guest.program.bytecode(), &range, guest)?;
-        let (pipeline, (public, (proof, phases), mut laps)) =
-            Self::new_with(&guest.program, range, options, |range, cells, setup| {
+        let (pipeline, proved) =
+            Self::new_with(&guest.program, range, options, |range, cells, setup| -> io::Result<_> {
                 let files = setup.memory == Memory::Files;
                 let public = guest.public();
-                let (u, mut laps) = stock(&class, setup.memory, guest, mark);
+                let (u, mut laps) = stock(&class, setup.memory, guest, mark)?;
                 let (tables, circuit) =
                     middle_tables(guest.program.bytecode(), range, cells, setup, &public, u, files, mark)
                         .expect("U of a class of the range");
@@ -420,8 +433,9 @@ impl Pipeline {
                 let middle =
                     leanvm_middle::prover::prove(setup, tables, |_| laps.middle = clock.elapsed().as_secs_f64());
                 laps.middle_openings = clock.elapsed().as_secs_f64() - laps.middle;
-                (public, middle, laps)
+                Ok((public, middle, laps))
             })?;
+        let (public, (proof, phases), mut laps) = proved?;
         let clock = Instant::now();
         let inputs = Inputs {
             public,
@@ -482,14 +496,14 @@ impl Pipeline {
     /// Proves the prepared run, if its class is within the capacity.
     pub fn prove_stock(&self, guest: &Guest) -> io::Result<(Vec<u8>, f64)> {
         let class = class_in(&self.bytecode, &self.range, guest)?;
-        Ok(prove_stock(&class, self.middle.memory, guest))
+        prove_stock(&class, self.middle.memory, guest)
     }
 
     /// Proves U, M and π2 if the run's class is within the capacity. Each worker calls `mark` after its steps.
     pub fn prove(&self, guest: &Guest, keep_witness: bool, mark: &(dyn Fn(&'static str) + Sync)) -> io::Result<Pass> {
         let started = Instant::now();
         let class = class_in(&self.bytecode, &self.range, guest)?;
-        let (u, laps) = stock(&class, self.middle.memory, guest, mark);
+        let (u, laps) = stock(&class, self.middle.memory, guest, mark)?;
         let pass = self.prove_recursive(started, &class, guest.public(), u, keep_witness, mark, laps);
         Ok(pass.expect("U of a class of the range"))
     }

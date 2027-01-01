@@ -19,7 +19,7 @@ fn main() {
     let (program, mut witness, input) = fixture::leaf(0..count);
     let class = guest::class(log_inv_rate, &program, &witness, input).expect("the prepared execution");
     let text = guest::write(&program, &witness, input, class);
-    let (read, read_witness, read_input, read_class) = guest::read(&text);
+    let (read, read_witness, read_input, read_class) = guest::read(&text).expect("a guest text");
     assert_eq!(read_class, class);
     assert_eq!(Program::from(read).stacked_bytecode(), program.stacked_bytecode());
     witness.sort_by(|a, b| a.0.cmp(&b.0));
