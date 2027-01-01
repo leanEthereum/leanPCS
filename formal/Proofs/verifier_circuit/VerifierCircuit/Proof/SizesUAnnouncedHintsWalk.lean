@@ -134,8 +134,8 @@ theorem walkU_hintValues {code : List K} {cap : Nat} {r : Universal.Range} {l : 
   rw [ladder, ((readAnnouncedU_ladder l r).run sizes).lanes]
   exact ⟨lanes, heights⟩
 
-/-- At the end of each run of the walk of a range, the ladder reads as the class of the stack log and the
-rate hints at the hints (`HintsRead`), the premise of `poolClose_empty`. -/
+/-- At the end of each run of the walk, the ladder reads as the class of the stack log and rate hints,
+and the level-0 lanes read at their own value (`HintsRead`). -/
 theorem walkU_hintsRead {code : List K} {cap : Nat} {r : Universal.Range} {l : Layout}
     (_ : Universal.Range.ofCapacity code cap = some r) (hr : r.layout code = some l) {s b : Builder}
     {t u : Transcript} {input : Digest} {res : Universal.WalkResult} (hs : Allocated s) (ht : Ready t s)
@@ -143,10 +143,13 @@ theorem walkU_hintsRead {code : List K} {cap : Nat} {r : Universal.Range} {l : L
     (run : ((Universal.walk l r input).run t).run s = some ((res, u), b)) :
     ∃ c, HintsRead res.opening.ladder b c := by
   obtain ⟨counts, rows, t₁, b₁, sizes, ladder, keeps⟩ := walkU_sizes run
-  obtain ⟨stack, -, -, -, levels, stock, at', reads⟩ := readAnnouncedU_hints hr hs ht sizes (hints b) keeps.hints
+  obtain ⟨stack, -, lanes, -, levels, stock, at', reads⟩ := readAnnouncedU_hints hr hs ht sizes (hints b) keeps.hints
   have facts := (readAnnouncedU_ladder l r).run sizes
+  have row : OneHotReads (hints b) counts.ladder.lanes counts.ladder.lanes.value := by
+    rw [facts.lanes]
+    exact lanes
   rw [ladder]
-  exact ⟨_, configAt_mem at', reads, fun i slot hslot hi =>
+  exact ⟨_, configAt_mem at', reads, row, fun i slot hslot hi =>
     facts.heights stack.1 levels stock i slot hslot (by simpa [Config.folds] using hi)⟩
 
 end VerifierCircuit.Proof

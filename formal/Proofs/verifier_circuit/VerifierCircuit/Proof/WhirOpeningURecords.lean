@@ -69,7 +69,7 @@ private theorem levels_from (queries : QueriesRecords) (merkle : OpenRecords) (g
     (facts : ∀ k slot, ladder.levels[k]? = some slot → SlotFacts slot k)
     (oods : ∀ k slot, ladder.levels[k]? = some slot → slot.next ≠ .constant 0 → slot.ood.length = classMu top k)
     (logN : top.logN = high)
-    (fits : ∀ f ∈ top.folds.head?, 0 < ladder.lanes.high ∧ ladder.lanes.high ≤ 2 ^ f ∧ ladder.lanes.value ≤ 2 ^ f) :
+    (fits : ∀ f ∈ top.folds.head?, 0 < ladder.lanes.high ∧ ladder.lanes.high ≤ 2 ^ f ∧ ladder.lanes.entries ≠ []) :
     ∀ n m {s : Builder} {t : Transcript} (state : FoldState) (pool : Universal.Merkle.Pool),
       m + n = ladder.levels.length → Allocated s → Ready t s → t.sponge.pending = [] →
       s.constants[(0 : UInt64)]? = some 0 → LadderCells ladder s → StateRecords mu high state s →
@@ -117,7 +117,7 @@ theorem levelsAndLast_records (merkle : OpenRecords) (grind : GrindRecords)
     (htarget : ValBound opening.target s) (hroot : Bounded opening.root s) (cells : LadderCells opening.ladder s)
     (shape : LadderShape opening.ladder) (nonempty : opening.ladder.levels ≠ [])
     (lanes : 0 < opening.ladder.lanes.high ∧ opening.ladder.lanes.high ≤ 2 ^ initialFold ∧
-      opening.ladder.lanes.value ≤ 2 ^ initialFold)
+      opening.ladder.lanes.entries ≠ [])
     (active : ∀ slot ∈ opening.ladder.levels, slot.active ≠ .constant 0)
     (inK : ∀ slot ∈ opening.ladder.levels, LeafClaims.InK slot.active ∧ ∀ x ∈ slot.height.entries, LeafClaims.InK x)
     (stackHint : opening.ladder.stack.low ≤ opening.ladder.stack.value ∧
@@ -156,12 +156,13 @@ theorem levelsAndLast_records (merkle : OpenRecords) (grind : GrindRecords)
     · unfold OneHot.high at hint
       omega
   have fits : ∀ f ∈ top.folds.head?, 0 < opening.ladder.lanes.high ∧ opening.ladder.lanes.high ≤ 2 ^ f ∧
-      opening.ladder.lanes.value ≤ 2 ^ f :=
+      opening.ladder.lanes.entries ≠ [] :=
     fun f hf => by
       have fold := shape.top_fold htop
       rw [List.head?_eq_getElem?] at hf
       rw [List.getElem!_eq_getElem?_getD, Option.mem_def.mp hf, Option.getD_some] at fold
-      exact fold ▸ lanes
+      rw [fold]
+      exact lanes
   have zeros (n : Nat) : ∀ x ∈ List.replicate n (Val.constant 0), ValBound x s ∧ x.offset = 0 := fun x hx => by
     rw [List.eq_of_mem_replicate hx]
     exact ⟨(fun _ e => nomatch e), rfl⟩

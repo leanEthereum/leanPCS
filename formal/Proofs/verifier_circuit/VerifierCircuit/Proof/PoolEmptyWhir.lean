@@ -25,11 +25,12 @@ open Spec.VerifierCircuit.Universal (Range)
 open Spec.VerifierCircuit.Universal.Whir (Config Ladder FoldState)
 open Security.Pi1 (Input)
 
-/-- The ladder reads as the class `c` of the range at the hints of `b`, and the height hint of each level of `c` is the
-height of the level. -/
+/-- At the hints of `b` the ladder reads as the class `c` and the level-0 lanes read at their value.
+The height hint of each level of `c` is the height of the level. -/
 structure HintsRead (ladder : Ladder) (b : Builder) (c : Config) : Prop where
   config : c ∈ ladder.configs.flatten
   reads : LadderReads (hints b) ladder c
+  lanes : OneHotReads (hints b) ladder.lanes ladder.lanes.value
   heights : ∀ i slot, ladder.levels[i]? = some slot → i < c.folds.length → slot.height.value = classHeight c i
 
 /-- The empty pool holds no tree. -/
@@ -45,8 +46,7 @@ theorem EmptyPool.default (c : Config) (levels : List Universal.Whir.Level) (b :
 proof. -/
 private theorem levels_empty {s₀ : Builder} {opening : Universal.Opening} (shape : LadderShape opening.ladder)
     (cells : LadderBound opening.ladder s₀) (nonzero : ∀ slot ∈ opening.ladder.levels, slot.active ≠ .constant 0)
-    {c : Config} (read : HintsRead opening.ladder s₀ c)
-    (lanes : ∀ top, opening.ladder.top = some top → opening.ladder.lanes.value ≤ 2 ^ top.folds[0]!) :
+    {c : Config} (read : HintsRead opening.ladder s₀ c) :
     ∀ (n k : ℕ) {state : FoldState} {pool : Universal.Merkle.Pool} {s : Builder} {t : Transcript},
       FinishReady s → SpongeBound t.sponge s → FoldBoundU state s → PoolBound pool s → Keeps s₀ s →
       EmptyCursor s t → EmptyPool c opening.ladder.levels k pool s →
@@ -69,8 +69,8 @@ private theorem levels_empty {s₀ : Builder} {opening : Universal.Opening} (sha
       fold bound (cells.grow size)).run ready sponge step
     obtain ⟨keepsD, -, cursorD, poolD⟩ :=
       level_empty ready.allocated cursor keeps shape cells nonzero read.config read.reads
-      read.heights lanes fold.root hpool step
-    have tail := levels_empty shape cells nonzero read lanes n (k + 1) readyD spongeD foldD boundD (keeps.trans keepsD)
+        read.heights read.lanes fold.root hpool step
+    have tail := levels_empty shape cells nonzero read n (k + 1) readyD spongeD foldD boundD (keeps.trans keepsD)
       cursorD poolD rest
     rwa [Nat.add_right_comm, Nat.add_assoc] at tail
 
@@ -80,18 +80,15 @@ theorem levelsAndLast_close {s : Builder} {t : Transcript} (ready : FinishReady 
     (cursor : EmptyCursor s t) {opening : Universal.Opening} (root : Bounded opening.root s)
     (target : ValBound opening.target s) (cells : LadderBound opening.ladder s) (shape : LadderShape opening.ladder)
     (nonzero : ∀ slot ∈ opening.ladder.levels, slot.active ≠ .constant 0)
-    (lanes : opening.ladder.lanes.value ≤ 2 ^ LeanVM.Parameters.Whir.initialFold)
     (basis : ∀ (pt : List Val) (b : Builder), s.values.size ≤ b.values.size → ListBound pt b →
       ReadyStep b (opening.basis pt) ValBound)
     (basisKept : ∀ pt, @KeepsPorts allocatedKept _ (opening.basis pt))
-      {c : Config} (read : HintsRead opening.ladder s c)
+    {c : Config} (read : HintsRead opening.ladder s c)
     {fold : FoldState} {pool : Universal.Merkle.Pool} {v : Transcript} {b : Builder}
     (run : ((levelsAndLast opening).run t).run s = some (((fold, pool), v), b)) :
     ∃ sizes, opening.ladder.pool = some sizes ∧ Records b (pool.close sizes) (HashPool.Closed pool sizes) := by
   obtain ⟨sizes, hsizes⟩ := Option.isSome_iff_exists.mp shape.pool
   refine ⟨sizes, hsizes, ?_⟩
-  have lanes' : ∀ top, opening.ladder.top = some top → opening.ladder.lanes.value ≤ 2 ^ top.folds[0]! :=
-    fun top htop => (shape.top_fold htop) ▸ lanes
   unfold levelsAndLast at run
   obtain ⟨⟨state, pool'⟩, u, d, loop, rest⟩ := seqWalk run
   obtain ⟨_, w, e, last, done⟩ := seqWalk rest
@@ -100,7 +97,7 @@ theorem levelsAndLast_close {s : Builder} {t : Transcript} (ready : FinishReady 
   have hb : e = b := congrArg (fun x => x.2) eq
   rw [← hpool, ← hb]
   rw [List.range_eq_range'] at loop
-  obtain ⟨readyD, spongeD, foldD, -, keepsD, poolD⟩ := levels_empty shape cells nonzero read lanes' _ 0 ready sponge
+  obtain ⟨readyD, spongeD, foldD, -, keepsD, poolD⟩ := levels_empty shape cells nonzero read _ 0 ready sponge
     (FoldBoundU.new opening target root) (PoolBound.empty s) (Keeps.refl s) cursor (EmptyPool.default _ _ s) loop
   have keepsLast : Keeps d e := (@KeepsPorts.eq allocatedKept _ _
     ((lastU_effect (inv := allocatedKept) (act := instPortActionsWalk (inv := allocatedKept)) state opening
@@ -125,7 +122,6 @@ theorem poolClose_empty {code : List K} {r : Range} {l : LeanVM.Protocol.Verifie
     {f : FrontTraceU} (front : recordedFrontU l r code (Vector.replicate 32 0) [] f)
     (shape : LadderShape f.result.opening.ladder)
     (nonzero : ∀ slot ∈ f.result.opening.ladder.levels, slot.active ≠ .constant 0)
-    (lanes : f.result.opening.ladder.lanes.value ≤ 2 ^ LeanVM.Parameters.Whir.initialFold)
     {c : Config} (read : HintsRead f.result.opening.ladder f.builder c)
     {fold : FoldState} {pool : Universal.Merkle.Pool} {v : Transcript} {b : Builder}
     (run : ((levelsAndLast f.result.opening).run f.transcript).run f.builder = some (((fold, pool), v), b)) :
@@ -139,8 +135,8 @@ theorem poolClose_empty {code : List K} {r : Range} {l : LeanVM.Protocol.Verifie
   have cursor : EmptyCursor f.builder f.transcript :=
     (@walkU_effect (preserving EmptyCursor) emptyCursorRules l r ws).run (seed_emptyCursor seed) walk
   obtain ⟨sizes, hsizes, q, d, close, -⟩ :=
-    levelsAndLast_close ready sponge cursor root target cells shape nonzero lanes
-    basis (fun pt => walkU_basis_ports (inv := allocatedKept) walk pt) read run
+    levelsAndLast_close ready sponge cursor root target cells shape nonzero basis
+      (fun pt => walkU_basis_ports (inv := allocatedKept) walk pt) read run
   exact ⟨sizes, hsizes, q, d, close⟩
 
 end VerifierCircuit.Proof

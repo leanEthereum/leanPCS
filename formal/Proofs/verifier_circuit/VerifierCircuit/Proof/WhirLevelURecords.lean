@@ -222,7 +222,7 @@ theorem levelU_records (queries : QueriesRecords) (merkle : OpenRecords) (grind 
     (htop : ladder.top = some top) (hslot : ladder.levels[k]? = some slot) (hcount : top.folds[k]? = some count)
     (positive : 0 < count) (facts : SlotFacts slot k) (cells : SlotBound slot s)
     (hlanes : OneHotBound ladder.lanes s)
-    (fits : k = 0 → 0 < ladder.lanes.high ∧ ladder.lanes.high ≤ 2 ^ count ∧ ladder.lanes.value ≤ 2 ^ count)
+    (fits : k = 0 → 0 < ladder.lanes.high ∧ ladder.lanes.high ≤ 2 ^ count ∧ ladder.lanes.entries ≠ [])
     {mu high : Nat} {state : FoldState} (hstate : StateRecords mu high state s)
     (offset : slot.active = .constant 1 ∨ state.claim.offset = 0)
     (oods : slot.next ≠ .constant 0 → slot.ood.length = high - (state.folds.length + count))
@@ -274,15 +274,13 @@ theorem levelU_records (queries : QueriesRecords) (merkle : OpenRecords) (grind 
       (if k = 0 then ladder.lanes else ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩ : OneHot).entries ≠ [] := by
     by_cases k0 : k = 0
     · simp only [k0, ↓reduceIte, leafWords]
-      obtain ⟨pos, cap, value⟩ := fits k0
-      refine ⟨fun x hx => valBound_grow (hlanes x hx) s₄, pos, cap, ?_⟩
-      intro emptyEntries
-      simp only [OneHot.high, emptyEntries, List.length_nil, Nat.add_zero] at pos cap
+      exact ⟨hlanes.grow s₄, fits k0⟩
     · simp only [k0, ↓reduceIte, leafWords, OneHot.high]
       refine ⟨fun x hx => ?_, by simp, by simp, by simp⟩
       obtain rfl := List.mem_singleton.mp hx
       exact fun _ e => nomatch e
-  generalize choice : (if k = 0 then ladder.lanes else ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩ : OneHot) = rowWords at rowFacts ⊢
+  generalize choice : (if k = 0 then ladder.lanes else
+    ⟨3 * 2 ^ count, 3 * 2 ^ count, [.constant 1]⟩ : OneHot) = rowWords at rowFacts ⊢
   have dropLen : (List.drop state.folds.length rounds.2).length = count := by simp [hl₁]
   refine (CleanStage.lift ((eqKernel_replay hb₄ _ fun x hx => valBound_grow (hf₁ x (List.mem_of_mem_drop hx))
     (sb₂.trans (sb₃.trans sb₄))).records.withRun fun _ _ run => eqKernel_size _ run) (eqKernel_ports _) hu₄ eu₄

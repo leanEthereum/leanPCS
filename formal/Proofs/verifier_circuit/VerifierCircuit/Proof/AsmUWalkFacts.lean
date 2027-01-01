@@ -26,12 +26,16 @@ theorem recordedOpeningU_empty {code : List K} {cap : Nat} {r : Universal.Range}
     {f : FrontTraceU} (front : recordedFrontU l r code (Vector.replicate 32 0) [] f) : ∃ o, recordedOpeningU f o := by
   obtain ⟨hs,ht,empty,zero,htarget,hroot,cells,shape,nonempty,lanes,active,inK,stackHint,rateHint,basis⟩ :=
     recordedFrontU_state hc hr front
+  obtain ⟨config,read⟩ := recordedFrontU_hintsRead hc hr front
+  have entries : f.result.opening.ladder.lanes.entries ≠ [] := by
+    have low := read.lanes.1
+    have high := read.lanes.2.1
+    exact List.ne_nil_of_length_pos (by omega)
   have grind : GrindRecords := ⟨grindSampleIf_records⟩
   obtain ⟨⟨fold,pool⟩,v,c,levels,-,-,-,-⟩ := levelsAndLast_records openRecords grind hs ht empty zero
-    f.result.opening htarget hroot cells shape nonempty lanes active inK stackHint rateHint
+    f.result.opening htarget hroot cells shape nonempty ⟨lanes.1, lanes.2.1, entries⟩ active inK stackHint rateHint
     fun q pt hq zq hpt len => (basis q pt hq zq hpt len).records
-  obtain ⟨config,read⟩ := recordedFrontU_hintsRead hc hr front
-  obtain ⟨sizes,hsizes,q,d,closed⟩ := poolClose_empty hr front shape active lanes.2.2 read levels
+  obtain ⟨sizes,hsizes,q,d,closed⟩ := poolClose_empty hr front shape active read levels
   refine ⟨⟨fold.folds,q,v,d⟩,?_⟩
   unfold recordedOpeningU
   rw [verifyWhir_split]

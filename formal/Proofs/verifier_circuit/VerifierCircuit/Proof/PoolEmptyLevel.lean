@@ -57,7 +57,7 @@ theorem level_empty {s₀ s : Builder} {t : Transcript} (hs : Allocated s) (curs
     (nonzero : ∀ slot ∈ ladder.levels, slot.active ≠ .constant 0)
     {c : Config} (hc : c ∈ ladder.configs.flatten) (reads : LadderReads (hints s₀) ladder c)
     (values : ∀ i slot, ladder.levels[i]? = some slot → i < c.folds.length → slot.height.value = classHeight c i)
-    (lanes : ∀ top, ladder.top = some top → ladder.lanes.value ≤ 2 ^ top.folds[0]!)
+    (lanes : OneHotReads (hints s₀) ladder.lanes ladder.lanes.value)
     {k : ℕ} {state : FoldState} (hroot : Bounded state.root s) {pool : Universal.Merkle.Pool}
     (hpool : EmptyPool c ladder.levels k pool s) :
     ∀ {r : FoldState × Universal.Merkle.Pool} {u : Transcript} {b : Builder},
@@ -67,10 +67,12 @@ theorem level_empty {s₀ s : Builder} {t : Transcript} (hs : Allocated s) (curs
   obtain ⟨top, htop, length, -⟩ := shape.top
   obtain ⟨slot, hslot⟩ := level_slot run
   have hk : k < ladder.levels.length := (List.getElem?_eq_some_iff.mp hslot).1
+  have hkt : k < top.folds.length := length ▸ hk
+  have hcount : top.folds[k]? = some top.folds[k] := List.getElem?_eq_getElem hkt
   have hmem := List.mem_of_getElem? hslot
   obtain ⟨hactive, -, -, hheight, hsamples, hqueries, -, -⟩ := cells.2.2.2.1 slot hmem
   have at₀ := reads.levels k slot hslot
-  rw [level_eq htop hslot (List.getElem?_eq_getElem (length ▸ hk)), levelWalk_head] at run
+  rw [level_eq htop hslot hcount, levelWalk_head] at run
   obtain ⟨h, u₁, b₁, head, rest⟩ := seqWalk run
   obtain ⟨factors, uw, bw, weights, afterWeights⟩ := seqWalk rest
   obtain ⟨opened, u₂, b₂, rows, last⟩ := seqWalk afterWeights
@@ -118,11 +120,10 @@ theorem level_empty {s₀ s : Builder} {t : Transcript} (hs : Allocated s) (curs
   have rowAt : OneHotReads (hints bw) rowWords rowWords.value := by
     unfold rowWords
     split
-    · refine OneHotReads.agrees cells.2.2.1 ?_ s₀₁.hints
-      specialize lanes top htop
-      unfold OneHotReads
+    · exact lanes.agrees cells.2.2.1 s₀₁.hints
     · simp [OneHotReads, indicator, eval_constant]
-  obtain ⟨k₄, hb₂, c₄, pool₂⟩ := rows_emptyPool hbw cw hslot (hpool.keep s₁) rfl
+  obtain ⟨k₄, hb₂, c₄, pool₂⟩ := rows_emptyPool (tree := ⟨k, state.root, slot.height, slot.active⟩)
+    hbw cw hslot (hpool.keep s₁) rfl
     (by have := shape.numbers; omega) (hroot.grow s₁.size) (valBound_grow hactive s₀₁.size) (nonzero slot hmem)
     (fun x hx => valBound_grow (hheight x hx) s₀₁.size)
     (by rw [eval_agrees hactive s₀₁.hints]; exact at₀.active) (hreads.agrees hheight s₀₁.hints) deep
@@ -133,7 +134,7 @@ theorem level_empty {s₀ s : Builder} {t : Transcript} (hs : Allocated s) (curs
     (fun hkc p hp q hq => by
       rw [same p (List.mem_of_mem_drop hp), same q (List.mem_of_mem_head? hq)]
       exact copies₃ p (by simpa [hkc] using hp) q hq)
-    bound rowAt (fun ws => rowFold_kept (inv := allocatedKept) k _ ws) rows
+    bound rowAt (rowFold_kept (inv := allocatedKept) k factors) rows
   -- The end returns the pool.
   obtain ⟨k₅, hb, cb⟩ := levelEnd_empty _ _ _ _ _ _ _ _ _ _ _ _ _ hb₂ c₄ last
   have pool_eq := (levelEnd_pool _ _ _ _ _ _ _ _ _ _ _ _ _).run last
