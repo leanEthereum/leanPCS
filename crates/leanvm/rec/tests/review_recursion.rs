@@ -1,5 +1,4 @@
-// Part of this repository (from the adversarial review of the recursion benchmark as deployed, 2026-12-19: π1-rec4 →
-// π2v8, `main-speed`). MIT OR Apache-2.0; see AGENTS.md.
+// Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! Attack tests of the recursion end to end, on M's real proof of the prepared guest in `LEANVM_GUEST`.
 //!
 //! - `the_graph_is_the_rust_verifier_on_any_stream`: π2's circuit is compiled from M's *recorded* verifier, and the

@@ -1,4 +1,4 @@
-// Part of this repository (from the adversarial review of the leanPCS switch). MIT OR Apache-2.0; see AGENTS.md.
+// Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! An audit of π2's compiled circuit from its description alone (`spec::Circuit`: regions, blocks, σ, κ, ports),
 //! without the layout framework, on M's real proof of a prepared guest (`LEANVM_GUEST`): it would catch
 //! an under-constrained value that the compiler's own checks (`Circuit::check` on the honest witness) cannot see.
@@ -291,7 +291,7 @@ fn audit_middle() {
     support::deep(|| audit("M", 24, LOG_WIDTH));
 }
 
-/// π2v8's constants on a real circuit (from the adversarial review of π2v8, `docs/recursion.md`), from its
+/// π2v8's constants on a real circuit (`docs/recursion.md`), from its
 /// description alone: no setup constant `κ`; the `one` region is one block without a padding row, its every role the
 /// constant 1, and no other formula has a constant; every live Χ row's cell 7 (ι's bit, read by role 0) holds the push
 /// of a `one` slot or of the row's own role 6 (formula 0), the ones 86 a permutation; a one feeding ι made zero and a

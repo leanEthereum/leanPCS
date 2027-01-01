@@ -182,38 +182,43 @@ fn prove_stock(class: &Shape, memory: Memory, guest: &Guest) -> (Vec<u8>, f64) {
     (proof, seconds)
 }
 
-/// U, then M's witness tables from the circuit's `cells`, with `release` returning the freed pages before M allocates.
-fn stock(
-    range: &Range,
-    class: &Shape,
-    cells: &[Cell],
-    middle: &MiddleSetup,
-    guest: &Guest,
-    release: bool,
-    mark: &(dyn Fn(&'static str) + Sync),
-) -> ([u8; 32], Tables, Laps) {
+/// U, the stock prover's proof of the prepared run, with its laps.
+fn stock(class: &Shape, memory: Memory, guest: &Guest, mark: &(dyn Fn(&'static str) + Sync)) -> (Vec<u8>, Laps) {
     let started = Instant::now();
-    let (u, execution) = prove_stock(class, middle.memory, guest);
+    let (u, execution) = prove_stock(class, memory, guest);
     let stock = started.elapsed().as_secs_f64();
     mark("U");
+    let laps = Laps {
+        stock,
+        execution,
+        ..Laps::default()
+    };
+    (u, laps)
+}
+
+/// M's witness tables from the circuit's `cells` on U for `public`, with `release` returning the freed pages before M
+/// allocates, and the seconds they take.
+fn middle_tables(
+    bytecode: &Bytecode,
+    range: &Range,
+    cells: &[Cell],
+    middle: &MiddleSetup,
+    public: &[u8; 32],
+    u: Vec<u8>,
+    release: bool,
+    mark: &(dyn Fn(&'static str) + Sync),
+) -> Result<(Tables, f64), VerifierError> {
     let clock = Instant::now();
-    let public = guest.public();
-    let witness = witness(guest.program.bytecode(), range, &public, &u, cells).expect("U of a class of the range");
+    let witness = witness(bytecode, range, public, &u, cells)?;
     drop(u);
     let tables = Tables::new(middle, &witness);
     drop(witness);
     if release {
         prover_alloc::release();
     }
-    let circuit = clock.elapsed().as_secs_f64();
+    let seconds = clock.elapsed().as_secs_f64();
     mark("M's circuit and witness");
-    let laps = Laps {
-        stock,
-        execution,
-        circuit,
-        ..Laps::default()
-    };
-    (public, tables, laps)
+    Ok((tables, seconds))
 }
 
 /// Times the setup phases in seconds. The π2 total includes the time to build its circuit and witness plan.
@@ -405,7 +410,12 @@ impl Pipeline {
         let (pipeline, (public, (proof, phases), mut laps)) =
             Self::new_with(&guest.program, range, options, |range, cells, setup| {
                 let files = setup.memory == Memory::Files;
-                let (public, tables, mut laps) = stock(range, &class, cells, setup, guest, files, mark);
+                let public = guest.public();
+                let (u, mut laps) = stock(&class, setup.memory, guest, mark);
+                let (tables, circuit) =
+                    middle_tables(guest.program.bytecode(), range, cells, setup, &public, u, files, mark)
+                        .expect("U of a class of the range");
+                laps.circuit = circuit;
                 let clock = Instant::now();
                 let middle =
                     leanvm_middle::prover::prove(setup, tables, |_| laps.middle = clock.elapsed().as_secs_f64());
@@ -479,10 +489,53 @@ impl Pipeline {
     pub fn prove(&self, guest: &Guest, keep_witness: bool, mark: &(dyn Fn(&'static str) + Sync)) -> io::Result<Pass> {
         let started = Instant::now();
         let class = class_in(&self.bytecode, &self.range, guest)?;
+        let (u, laps) = stock(&class, self.middle.memory, guest, mark);
+        let pass = self.prove_recursive(started, &class, guest.public(), u, keep_witness, mark, laps);
+        Ok(pass.expect("U of a class of the range"))
+    }
+
+    /// Proves M and π2 on a U made elsewhere, if the stock verifier accepts it for `public` and its class is within the
+    /// capacity.
+    pub fn prove_from_stock(
+        &self,
+        public: [u8; 32],
+        u: Vec<u8>,
+        keep_witness: bool,
+        mark: &(dyn Fn(&'static str) + Sync),
+    ) -> io::Result<Pass> {
+        let started = Instant::now();
+        let summary = leanvm_verifier::verify_execution(&self.bytecode, &public, &u)
+            .map_err(|e| io::Error::other(format!("U: {e:?}")))?;
+        let class = Shape::of(&summary);
+        self.prove_recursive(started, &class, public, u, keep_witness, mark, Laps::default())
+            .map_err(|e| io::Error::other(format!("U of the class {class:?}: {e:?}")))
+    }
+
+    /// M's witness tables from U of `class`, then M's and π2's proofs, with the laps of U.
+    fn prove_recursive(
+        &self,
+        started: Instant,
+        class: &Shape,
+        public: [u8; 32],
+        u: Vec<u8>,
+        keep_witness: bool,
+        mark: &(dyn Fn(&'static str) + Sync),
+        mut laps: Laps,
+    ) -> Result<Pass, VerifierError> {
         // When the stock trace reaches the size of π2, return its freed scratch before M and π2 allocate.
         let large_stock_trace = class.log_memory >= self.pi2.circuit.log_n as u64;
         let release = self.pi2.setup.has_files() || (self.middle.memory == Memory::Low && large_stock_trace);
-        let (public, tables, mut laps) = stock(&self.range, &class, &self.cells, &self.middle, guest, release, mark);
+        let (tables, circuit) = middle_tables(
+            &self.bytecode,
+            &self.range,
+            &self.cells,
+            &self.middle,
+            &public,
+            u,
+            release,
+            mark,
+        )?;
+        laps.circuit = circuit;
         let middle = self.prove_middle(&public, tables, mark, &mut laps);
         Ok(self.prove_pi2(started, public, middle, keep_witness, mark, laps))
     }

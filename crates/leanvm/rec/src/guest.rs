@@ -1,11 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! A prepared guest file contains the height class, compiled program, witness streams and public input. The
-//! preparation writes it (`mobile/e2e/stock-guest`, which includes this file), the pipeline reads it and proves U.
+//! preparation writes it (`mobile/e2e/stock-guest`, which includes this file, or `examples/zkdsl_guest.rs` for a
+//! zkDSL program), the pipeline reads it and proves U.
 //!
 //! The text is the instructions, one per line, then the hints and the streams as `isa::CompiledProgram::export_hints`
 //! writes them. The debug prints, the function ranges and the source lines are left out.
 
-use isa::{BitsDest, CompiledProgram, DerefMode, KeccakFlags, Op, RHint};
+use isa::{BitsDest, CompiledProgram, DerefMode, KeccakFlags, Op, Program, RHint};
+use lean_vm_core::cpu::{execute, from_scalar};
 use leanvm_verifier::{E, K};
 use std::fmt::Write;
 
@@ -14,6 +16,25 @@ pub type Witness = Vec<(String, Vec<Vec<E>>)>;
 
 /// The stock prover's rate (its log inverse), then the memory log and the six table row counts from the stock executor.
 pub type Class = (u64, u64, [u64; leanvm_verifier::layout::N_TABLES]);
+
+/// The class of the execution of `program` on `witness` and `input` at the stock rate 2^-`log_inv_rate`.
+pub fn class(log_inv_rate: u64, program: &Program, witness: &Witness, input: [E; 2]) -> Result<Class, String> {
+    let streams: Vec<_> = witness
+        .iter()
+        .map(|(name, entries)| {
+            let entries = entries
+                .iter()
+                .map(|entry| entry.iter().copied().map(from_scalar).collect())
+                .collect();
+            (name.clone(), entries)
+        })
+        .collect();
+    let run = execute(program, &streams, input.map(from_scalar)).map_err(|e| format!("the execution: {e:?}"))?;
+    if !run.unconstrained_reads.is_empty() {
+        return Err("unconstrained reads in the guest".into());
+    }
+    Ok((log_inv_rate, run.mem.len().ilog2().into(), run.rows().map(|n| n as u64)))
+}
 
 pub fn write(program: &CompiledProgram, witness: &Witness, input: [E; 2], class: Class) -> String {
     let (log_inv_rate, memory, rows) = class;

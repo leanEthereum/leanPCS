@@ -379,7 +379,7 @@ fn block_fold_rejects_a_false_theta() {
     }
 }
 
-/// The block fold's identity (from its independent review): `P(0) + P(1) = Θ` on random fold values (no witness), the row's cells by the cube formula
+/// The block fold's identity: `P(0) + P(1) = Θ` on random fold values (no witness), the row's cells by the cube formula
 /// (`cell c = Σ_κ a_κ eq(κ, y(c))`, `y_l(c) = w_l + ω_{c >> l}`), not by the verifier's tree.
 #[test]
 fn block_identity_on_random_values() {
@@ -483,7 +483,7 @@ fn block_fold_refuses_products_across_the_halves() {
     let _ = built_with(&synth::small_d16v(11), Fold::Block);
 }
 
-/// The block fold's identity (from its independent review) on a spec whose products are given constants in their factors, several cells a factor
+/// The block fold's identity on a spec whose products are given constants in their factors, several cells a factor
 /// (of one half), γ coefficients and a coefficient: `formula_weighted`'s branches, against `formula`.
 #[test]
 fn block_identity_on_formulas_with_constants() {

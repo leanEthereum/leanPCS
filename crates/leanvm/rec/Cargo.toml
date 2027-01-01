@@ -24,6 +24,8 @@ leanvm_middle.workspace = true
 dispatch.workspace = true
 isa.workspace = true
 leanvm_verifier_circuit.workspace = true
+# The class of a prepared guest from its execution (`guest::class`).
+lean_vm_core.workspace = true
 # The stock prover's execution timed by its span (the pipeline).
 tracing-subscriber.workspace = true
 # The verifying contract's creation code (its deployment's gas).
@@ -40,6 +42,8 @@ tracing.workspace = true
 prover_alloc.workspace = true
 
 [dev-dependencies]
+# The compiler of the zkDSL guest preparer (`examples/zkdsl_guest.rs`).
+zkdsl_compiler.workspace = true
 # This crate with its tests' cheating prover (`test-support`), for the integration tests.
 leanvm_rec = { path = ".", features = ["test-support"] }
 # The allocator of the proving runs: jemalloc, freed pages kept (leanVM's `allocator`).

@@ -1932,6 +1932,7 @@ dependencies = [
  "dispatch",
  "evm_link",
  "isa",
+ "lean_vm_core",
  "leanvm_middle",
  "leanvm_rec",
  "leanvm_statement",
@@ -1944,6 +1945,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber 0.3.23",
  "verifier",
+ "zkdsl_compiler",
 ]
 
 [[package]]
