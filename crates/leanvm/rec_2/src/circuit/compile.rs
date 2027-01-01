@@ -694,6 +694,18 @@ fn compile_hashing(
                                     forwarded(&mut message, &mut b, stream_bit(i));
                                 }
                             }
+                            // A challenge's 24 bytes are its state's bytes 16 .. 40, the bits its limbs pack.
+                            Node::Low(h) => {
+                                for &bit in &digests[&h][8 * 16..8 * 40] {
+                                    forwarded(&mut message, &mut b, bit);
+                                }
+                            }
+                            Node::Wide(h, k) => {
+                                let at = 24 * k as usize;
+                                for &bit in &rates[&h][8 * (16 + at)..8 * (40 + at)] {
+                                    forwarded(&mut message, &mut b, bit);
+                                }
+                            }
                             _ => {
                                 // Free bits of the element's big-endian bytes (`c2`, `c1`, `c0`), packed into limbs
                                 // checked equal to the element's.
