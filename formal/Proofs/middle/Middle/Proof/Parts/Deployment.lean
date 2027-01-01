@@ -51,12 +51,12 @@ structure IsMiddle (m : Protocol) (c : Circuit) (bytecode : List UInt64) (shape 
     Spec.Chain.chainStateWith Rpm.queryPermutation (ivInput c shape root)
 
 /-- **The sizes that the error bound takes.** M has at most `64` rounds, the bytecode's point at most `36`
-coordinates, the soundness error's numerator is at most `2^27`, each stack is a valid shape for leanPCS, and the
+coordinates, the soundness error's numerator is at most `2^31`, each stack is a valid shape for leanPCS, and the
 shape's bytes are at most `2^16`. -/
 structure SizesFit (s : Setup) (shape : Bytes) : Prop where
   rounds : 10 + s.layout.rows + s.layout.slots ≤ 64
   bytecode : s.layout.bytecode.vars ≤ 36
-  numerator : middleError s ≤ 2 ^ 27
+  numerator : middleError s ≤ 2 ^ 31
   valid : ∀ g < 3, (stackShape s.layout g).Valid
   shape : shape.length ≤ 2 ^ 16
 

@@ -572,17 +572,19 @@ The steps of the argument follow, each under its stated assumption.
 
 The Lean chain sum weighs the error of each round by the choices before it, at most two at each of the two
 commitments. So each call of the permutation is charged at most `4 · middleError`, which is about `2^24.53` at
-capacity 30. `SizesFit` requires `middleError ≤ 2^27`, so each call costs at
-most `2^29/2^192 = 2^-163`. With `T = Q + 2^41` for `Q` calls of the adversary and a margin for the calls of the
+capacity 30. `SizesFit` requires `middleError ≤ 2^31`, so the rounds cost at most
+`2^33/2^192 = 2^-159` a call. With `T = Q + 2^41` for `Q` calls of the adversary and a margin for the calls of the
 verifier and of the setup, M's bound `LeanPCS.Security.Middle.ksBound` has three terms.
 
 ```
 ε_M(T) = T/2^163 + T/2^157 + T^2/2^313          155.99 bits
 ```
 
-The first term is the rounds of M. The second is the extraction by leanPCS of the three claims and of the setup
-commitment `F`. The third is the collisions of the chain's 40-byte state, of the 40-byte tree hashes of leanPCS and of
-the permutation. `Middle.Proof.Knowledge.knowledgeSoundness` proves this bound for M's verifier, and
+The two linear terms together cover the rounds of M, the extraction by leanPCS of the three claims and of the setup
+commitment `F`, and the honest opening of `F`. The rounds and the four extractions charge at most
+`2^-159 + 4 · 2^-160 = 6 · 2^-160` a call. The quadratic term covers collisions of the chain's 40-byte state, of the
+40-byte tree hashes of leanPCS and of the permutation.
+`Middle.Proof.Knowledge.knowledgeSoundness` proves this bound for M's verifier, and
 `Middle.Proof.Knowledge.recordedKnowledgeSoundness` proves the same bound for the graph that π2 records.
 
 This is the bound of M for the relation `R`, that the stock verifier accepts U. The knowledge soundness of the stock
@@ -610,4 +612,4 @@ The tables, the matching of the shuffles, the packed χ claims and the sumchecks
 `Middle.Proof.completeness` proves the Lean's completeness bound of M (`LeanPCS.Security.Middle.Completeness`),
 `(Q + 2^34)/2^160 + (Q + 2^34)^2/2^316 + 3 · LeanPcs.completenessBound(Q + 2^33)`, for a U whose class is in `S`. Its
 hypotheses are `IsMiddle`, `IsHonest`, `CircuitCorrect`, `SizesFit` and `GameSizes`. `Middle.Proof.badBound` proves
-the bound of the poles from `IsMiddle`, `SizesFit` and `GameSizes`, with at most `2^26` poles.
+the bound of the poles from `IsMiddle`, `SizesFit` and `GameSizes`, with at most `2^30` poles.

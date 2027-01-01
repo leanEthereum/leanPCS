@@ -67,6 +67,8 @@ variable (c : Circuit) (bytecode : List UInt64) (shape : Bytes)
 /-- The setup at the root `root` of `F`. -/
 def setupAt (root : Root) : Setup := setupOf c bytecode shape (Spec.LeanPcs.digestBytes root.root)
 
+/- Unification must not unfold the copy blocks, which are the same in the two layouts. -/
+attribute [local irreducible] copyLists in
 /-- The setup at another root differs only in the layout's root. -/
 theorem setupAt_layout (root root' : Root) : (setupAt c bytecode shape root').layout =
     { (setupAt c bytecode shape root).layout with fixed := Spec.LeanPcs.digestBytes root'.root } := by

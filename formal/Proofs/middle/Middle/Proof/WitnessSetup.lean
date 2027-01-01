@@ -2,6 +2,7 @@ module
 
 public import Middle.Proof.Parts.Witness
 public import Middle.Proof.Parts.Decode
+public import Middle.Proof.PagesLayout
 
 /-!
 # The parts of M's setup
@@ -147,17 +148,20 @@ def setupOf (shape root : Spec.Bytes) : Setup :=
     fixed := fixedOf c bytecode, packed := packedOf c, records := recordsOf c
     levels := halfLevels c ++ halfLevels c, sigma := sigmaValues c bytecode }
 
-/-- **A setup of `c` is made of its parts.** -/
-theorem setup_new {shape root : Spec.Bytes} {s : Setup} (h : Setup.new c bytecode shape root = some s) :
-    bytecode.length = 2 ^ bits bytecode.length ∧ c.ports.size = inputPorts + 3 * (bits bytecode.length + 1) ∧
-      (c.shuffles.all fun s ↦ s.src.length = s.dst.length) ∧ s = setupOf c bytecode shape root := by
-  have hnew : Setup.new c bytecode shape root =
+/-- `Setup.new` checks the bytecode's length, the ports and the shuffles, then gives `setupOf`. -/
+theorem setup_new_eq (shape root : Spec.Bytes) :
+    Setup.new c bytecode shape root =
       (do
         guard (bytecode.length = 2 ^ bits bytecode.length)
         guard (c.ports.size = inputPorts + 3 * (bits bytecode.length + 1))
         guard (c.shuffles.all fun s ↦ s.src.length = s.dst.length)
         pure (setupOf c bytecode shape root)) := rfl
-  rw [hnew] at h
+
+/-- **A setup of `c` is made of its parts.** -/
+theorem setup_new {shape root : Spec.Bytes} {s : Setup} (h : Setup.new c bytecode shape root = some s) :
+    bytecode.length = 2 ^ bits bytecode.length ∧ c.ports.size = inputPorts + 3 * (bits bytecode.length + 1) ∧
+      (c.shuffles.all fun s ↦ s.src.length = s.dst.length) ∧ s = setupOf c bytecode shape root := by
+  rw [setup_new_eq] at h
   by_cases h1 : bytecode.length = 2 ^ bits bytecode.length
   · by_cases h2 : c.ports.size = inputPorts + 3 * (bits bytecode.length + 1)
     · by_cases h3 : (c.shuffles.all fun s ↦ s.src.length = s.dst.length) = true
@@ -297,10 +301,58 @@ def nodeAt (b i : ℕ) : Option Node :=
   else if b = 61 then none
   else (portNodes c)[i]?
 
+/-- The gates fit the least height of the gate table. -/
+theorem gates_le_gateFloor : c.gates.size ≤ 2 ^ gateFloorOf c :=
+  (le_two_pow_bits _).trans (Nat.pow_le_pow_right two_pos (le_max_left _ _))
+
+/-- The gate table is at least as high as its least height. -/
+theorem gateFloor_le_gateVars : gateFloorOf c ≤ gateVarsOf c := le_max_of_le_left (le_max_left _ _)
+
+/-- The pack table is not higher than the gate table. -/
+theorem packVars_le_gateVars : packVars c ≤ gateVarsOf c := le_max_of_le_left (le_max_right _ _)
+
+/-- The constants' block is not higher than the gate table. -/
+theorem constantVars_le_gateVars : constantVars c ≤ gateVarsOf c := le_max_right _ _
+
+/-- Empty rows pad a block of `2^a` rows to `2^b` rows if its rows from `2^a` on are empty. -/
+theorem rowsOf_rightpad {a b : ℕ} (hab : a ≤ b) {node : ℕ → Option Node} (hnode : ∀ i, 2 ^ a ≤ i → node i = none) :
+    (rowsOf a node).2.rightpad (2 ^ b) none = (rowsOf b node).2 := by
+  have hpow : 2 ^ a ≤ 2 ^ b := Nat.pow_le_pow_right two_pos hab
+  refine List.ext_getElem (by simp [rowsOf, hpow]) fun i h1 h2 ↦ ?_
+  simp only [rowsOf, List.rightpad, List.getElem_append, List.length_map, List.length_range, List.getElem_map,
+    List.getElem_range, List.getElem_replicate]
+  split_ifs with h
+  · rfl
+  · exact (hnode i (by omega)).symm
+
+theorem nodeLists_length : (nodeLists c).length = 58 := by
+  simp [nodeLists, Spec.Middle.ports]
+
 theorem copyLists_length : (copyLists c).length = 61 := by
-  simp only [copyLists, nodeLists, Spec.Middle.ports, Nat.reduceMul, List.append_assoc, List.cons_append,
-    List.nil_append, recordLists, List.getD_eq_getElem?_getD, List.length_append, List.length_map, List.length_range,
-    List.length_cons, Nat.reduceAdd]
+  simp [copyLists, nodeLists_length, recordLists]
+
+/-- The blocks of the gate operands have the rows of the gates at the height of the gate table. -/
+theorem copyLists_getElem?_gate {x : ℕ} (hx : x < 4) :
+    (copyLists c)[x]? = some (rowsOf (gateVarsOf c) (nodeAt c x)) := by
+  have hnode : (nodeLists c)[x]? = some (rowsOf (gateFloorOf c) (nodeAt c x)) := by
+    simp [nodeLists, List.getElem?_append, hx, nodeAt, rowsOf]
+  have hpad := rowsOf_rightpad (gateFloor_le_gateVars c) (node := nodeAt c x) fun i hi ↦ by
+    have := gates_le_gateFloor c
+    simp only [nodeAt, hx, ↓reduceIte, getElem?_neg c.gates i (by omega), Option.map_none]
+  rw [copyLists, List.append_assoc, List.append_assoc,
+    List.getElem?_append_left (by simp only [List.length_map, List.length_take, nodeLists_length]; omega),
+    List.getElem?_map, List.getElem?_take_of_lt hx, hnode, Option.map_some]
+  exact congrArg some (Prod.ext rfl hpad)
+
+/-- Past the blocks of the gate operands, the copy blocks are those of `nodeLists`, the constants' block and the
+record table's blocks. -/
+theorem copyLists_getElem?_of_le {b : ℕ} (hb : 4 ≤ b) (R : List (ℕ × List (Option Node))) : (copyLists c ++ R)[b]? =
+    (nodeLists c ++ [rowsOf (constantVars c) fun r ↦ (constantsOf c)[r]?.map .constant] ++ recordLists c ++ R)[b]? := by
+  have h4 : ((nodeLists c).take 4).length = 4 := by simp [nodeLists_length]
+  conv_rhs => rw [← List.take_append_drop 4 (nodeLists c)]
+  simp only [copyLists, List.append_assoc]
+  rw [List.getElem?_append_right (by rw [List.length_map, h4]; exact hb), List.length_map]
+  conv_rhs => rw [List.getElem?_append_right (by rw [h4]; exact hb)]
 
 theorem allLists_length : (allLists c).length = 63 := by
   simp only [allLists, List.length_append, copyLists_length, List.length_cons, List.length_nil, zero_add, Nat.reduceAdd]
@@ -308,14 +360,15 @@ theorem allLists_length : (allLists c).length = 63 := by
 /-- **Block `b`** has `2^varsAt b` rows with the nodes `nodeAt b`. -/
 theorem allLists_getElem? {b : ℕ} (hb : b < 63) :
     (allLists c)[b]? = some (rowsOf (varsAt c b) (nodeAt c b)) := by
-  simp only [allLists, copyLists, nodeLists, recordLists, List.getElem?_append, List.length_append, List.length_map,
+  rcases lt_or_ge b 4 with h | h
+  · rw [allLists, List.getElem?_append_left (by rw [copyLists_length]; omega),
+      copyLists_getElem?_gate c h]
+    simp only [varsAt, h, ↓reduceIte]
+  rw [allLists, copyLists_getElem?_of_le c h]
+  simp only [nodeLists, recordLists, List.getElem?_append, List.length_append, List.length_map,
     List.length_range, List.length_cons, List.length_nil, Spec.Middle.ports]
-  rcases (show b < 4 ∨ (4 ≤ b ∧ b < 54) ∨ (54 ≤ b ∧ b < 57) ∨ b = 57 ∨ b = 58 ∨ (59 ≤ b ∧ b < 61) ∨ b = 61 ∨
-    b = 62 by omega) with h | ⟨h1, h2⟩ | ⟨h1, h2⟩ | rfl | rfl | ⟨h1, h2⟩ | rfl | rfl
-  · simp only [Nat.reduceMul, Nat.reduceAdd, zero_add, show b < 61 by omega, ↓reduceIte, show b < 59 by omega,
-      show b < 58 by omega, show b < 57 by omega, show b < 54 by omega, h, rowsOf, List.length_map, List.length_range,
-      getElem?_pos, List.getElem_map, List.getElem_range, varsAt, Option.some.injEq, Prod.mk.injEq, List.map_inj_left,
-      List.mem_range, nodeAt, implies_true, and_self]
+  rcases (show (4 ≤ b ∧ b < 54) ∨ (54 ≤ b ∧ b < 57) ∨ b = 57 ∨ b = 58 ∨ (59 ≤ b ∧ b < 61) ∨ b = 61 ∨
+    b = 62 by omega) with ⟨h1, h2⟩ | ⟨h1, h2⟩ | rfl | rfl | ⟨h1, h2⟩ | rfl | rfl
   · obtain ⟨l, rfl⟩ : ∃ l, b = 4 + l := ⟨b - 4, by omega⟩
     simp only [Nat.reduceMul, Nat.reduceAdd, zero_add, show 4 + l < 61 by omega, ↓reduceIte, show 4 + l < 59 by omega,
       show 4 + l < 58 by omega, show 4 + l < 57 by omega, h2, add_lt_iff_neg_left, not_lt_zero, rowsOf,

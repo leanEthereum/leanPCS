@@ -8,8 +8,8 @@ public import Middle.Proof.FiatShamir.Cost
 
 Round `0` of M hashes at most eight blocks and each later round at most two, so a verifier of at most `65` rounds makes
 at most `2^9` calls in its rounds (`roundsCost_roundsOf`). Round `j` turns a lost state into a won one at most at
-`roundError j · 2^896` rate answers (`counts_le`), and with a soundness error's numerator of at most `2^27` the chain's
-sum over rounds is at most `2^925` (`chainSum_roundError`).
+`roundError j · 2^896` rate answers (`counts_le`), and with a soundness error's numerator of at most `2^31` the chain's
+sum over rounds is at most `2^929` (`chainSum_roundError`).
 -/
 
 open LeanPCS
@@ -70,15 +70,15 @@ theorem counts_le {c : Circuit} {s : Setup} (hF : Fits c s) {j : ℕ} (hj : j < 
   simp only [hdraw]
   exact ncard_turn_le (by split_ifs <;> omega) (by split_ifs <;> omega) _ hs
 
-/-- **The chain's sum over rounds** is at most `2^925`. -/
-theorem chainSum_roundError (s : Setup) (hme : middleError s ≤ 2 ^ 27) :
+/-- **The chain's sum over rounds** is at most `2^929`. -/
+theorem chainSum_roundError (s : Setup) (hme : middleError s ≤ 2 ^ 31) :
     chainSum listsOf (fun j ↦ roundError s j * 2 ^ 896) (9 + s.layout.rows +
       s.layout.packs.tables.length + s.layout.slots) ≤
-      2 ^ 925 := by
+      2 ^ 929 := by
   refine (chainSum_le _ _).trans ?_
   rw [← sum_mul, sum_roundError]
-  calc 4 * (middleError s * 2 ^ 896) ≤ 4 * (2 ^ 27 * 2 ^ 896) := by gcongr
-    _ = 2 ^ 925 := by rw [← pow_add, show 4 = 2 ^ 2 from rfl, ← pow_add]
+  calc 4 * (middleError s * 2 ^ 896) ≤ 4 * (2 ^ 31 * 2 ^ 896) := by gcongr
+    _ = 2 ^ 929 := by rw [← pow_add, show 4 = 2 ^ 2 from rfl, ← pow_add]
 
 end Middle.Proof.Knowledge
 

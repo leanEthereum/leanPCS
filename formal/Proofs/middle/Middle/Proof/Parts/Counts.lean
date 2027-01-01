@@ -21,17 +21,17 @@ open LeanPCS.Spec.VerifierCircuit (Circuit)
 
 /-- **The sizes of a circuit that M's setup takes**, with `L` the variables of the bytecode. The circuit has the public
 cells of the input and of the bytecode's point and value, the two sides of each shuffle have one length, and the circuit
-is well formed. It has at most `2^16` Keccak-f calls, `2^20` gates and `2^19` shuffle records, and the pack table and
-the constants' block are not higher than the gate table. -/
+is well formed. It has at most `2^16` Keccak-f calls, `2^26` gates, `2^19` shuffle records, `2^26` packed elements and
+`2^26` constants. -/
 structure Counts (c : Circuit) (L : ℕ) : Prop where
   ports : c.ports.size = inputPorts + 3 * (L + 1)
   shuffles : (c.shuffles.all fun s ↦ s.src.length = s.dst.length) = true
   wellFormed : WellFormed c
   calls : c.permutations.size ≤ 2 ^ 16
-  gates : c.gates.size ≤ 2 ^ 20
+  gates : c.gates.size ≤ 2 ^ 26
   records : (c.shuffles.toList.map (·.src.length)).sum ≤ 2 ^ 19
-  packed : (packedOf c).length ≤ 2 ^ gateVarsOf c
-  constants : (constantsOf c).length ≤ 2 ^ gateVarsOf c
+  packed : (packedOf c).length ≤ 2 ^ 26
+  constants : (constantsOf c).length ≤ 2 ^ 26
 
 end Middle.Statement
 

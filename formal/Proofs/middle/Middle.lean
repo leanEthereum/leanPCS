@@ -31,6 +31,7 @@ public import Middle.Proof.Witness
 public import Middle.Proof.End
 public import Middle.Proof.SetupFits
 public import Middle.Proof.Parts.Counts
+public import Middle.Proof.CountsUniversal
 public import Middle.Proof.SetupSizes
 public import Middle.Proof.Knowledge
 public import Middle.Proof.HonestEnd

@@ -5,7 +5,7 @@ public import Middle.Proof.FiatShamir.End
 /-!
 # M's bound's arithmetic
 
-With a chain sum of at most `2^925` over at most `65` rounds, the chain's bound is at most `errChain` of the game's
+With a chain sum of at most `2^929` over at most `65` rounds, the chain's bound is at most `errChain` of the game's
 calls (`chainBound_le`). With a verifier of at most `2^20` calls, and at most `2^30` calls to commit to `F` and `2^32`
 to open it, the four terms are within `ksBound` (`arith_le`).
 -/
@@ -18,23 +18,23 @@ namespace Middle.Proof.Knowledge
 
 open Security Security.Middle Middle.Proof.FiatShamir
 
-/-- The chain's bound at a sum over rounds of `2^925` and `65` rounds. -/
+/-- The chain's bound at a sum over rounds of `2^929` and `65` rounds. -/
 def errChain (Q : ℕ) : ℚ :=
-  (Q : ℚ) * (2 ^ 925 + (2 * Q + 1) * 2 ^ 768 + (Q + 1) * 65 * 2 ^ 768) / 2 ^ 1088 + (Q : ℚ) * (3 * Q) / 2 ^ 320 +
+  (Q : ℚ) * (2 ^ 929 + (2 * Q + 1) * 2 ^ 768 + (Q + 1) * 65 * 2 ^ 768) / 2 ^ 1088 + (Q : ℚ) * (3 * Q) / 2 ^ 320 +
     2 * ((Q : ℚ) ^ 2 / 2 ^ 508)
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
-/-- With a chain sum of at most `2^925` over at most `65` rounds, `chainBound` is at most `errChain Q`. -/
-theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : Pi2.Chain.chainSum L B n ≤ 2 ^ 925) (hn : n ≤ 65) (Q : ℕ) :
+/-- With a chain sum of at most `2^929` over at most `65` rounds, `chainBound` is at most `errChain Q`. -/
+theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : Pi2.Chain.chainSum L B n ≤ 2 ^ 929) (hn : n ≤ 65) (Q : ℕ) :
     chainBound L B n Q ≤ errChain Q := by
   unfold chainBound errChain
-  have hc : (Pi2.Chain.chainSum L B n : ℚ) ≤ 2 ^ 925 := by exact_mod_cast hcs
+  have hc : (Pi2.Chain.chainSum L B n : ℚ) ≤ 2 ^ 929 := by exact_mod_cast hcs
   have hn' : (n : ℚ) ≤ 65 := by exact_mod_cast hn
   have hQ : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
   push_cast
   have key : (Q : ℚ) * (Pi2.Chain.chainSum L B n + (2 * Q + 1) * 2 ^ 768 + (Q + 1) * n * 2 ^ 768) ≤
-      (Q : ℚ) * (2 ^ 925 + (2 * Q + 1) * 2 ^ 768 + (Q + 1) * 65 * 2 ^ 768) :=
+      (Q : ℚ) * (2 ^ 929 + (2 * Q + 1) * 2 ^ 768 + (Q + 1) * 65 * 2 ^ 768) :=
     mul_le_mul_of_nonneg_left (by nlinarith) hQ
   linarith [div_le_div_of_nonneg_right key (by positivity : (0 : ℚ) ≤ 2 ^ 1088)]
 

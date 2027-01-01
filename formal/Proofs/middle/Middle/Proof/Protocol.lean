@@ -118,6 +118,8 @@ variable {p : LeanIsaProgram} {cap : Security.Middle.Capacity}
   {serialize : Array UInt64 → Option (Bytes × Spec.Verifier.BytecodeClaim)}
   {prove : Perm → Perm → Bytes → Root → Input → Bytes → Rpm.Comp (Option Security.Middle.Proof)}
 
+/- Unification must not unfold the copy blocks, which are the same in the layouts at two roots. -/
+attribute [local irreducible] copyLists in
 /-- **The protocol is a deployment of M** if the circuit is well formed, the bytecode is the program's, and at each
 root the setup exists and fits M's argument. -/
 theorem isMiddle (hwf : WellFormed c) (hprogram : bytecode.map K.ofLane = bytecodeWords p)

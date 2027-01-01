@@ -101,9 +101,6 @@ theorem sum_range_le_sum {n : ℕ} {f g : ℕ → ℕ} (h : ∀ k < n, f k ≤ g
 
 /-! ## The counts of the layout -/
 
-theorem one_le_gateVars (c : Circuit) : 1 ≤ gateVarsOf c := le_max_of_le_right (Nat.le_add_left 1 _)
-
-
 theorem bWords_le (s : Keccak.Packs) : s.bWords ≤ 10 * 2 ^ (s.log + 13) := by
   have h1 : 2 ^ (s.log - 1 + 13) ≤ 2 ^ (s.log + 13) := Nat.pow_le_pow_right (by norm_num) (by omega)
   have h2 : 2 ^ (s.log - 3 + 13) ≤ 2 ^ (s.log + 13) := Nat.pow_le_pow_right (by norm_num) (by omega)
@@ -161,6 +158,14 @@ theorem callVars_lt (c : Circuit) : (packsOf c).log + 4 < gateVarsOf c := by
     exact Nat.mul_le_mul_right _ (by omega)
   exact (Nat.pow_lt_pow_iff_right (by norm_num)).mp (h2.trans_lt h)
 
+/-- Each copy block fits the digits of the bus. -/
+theorem varsAt_le_max (c : Circuit) {x : ℕ} (hx : x < 61) : varsAt c x ≤ max (gateVarsOf c) (recordVars c + 1) := by
+  have hh := callVars_lt c
+  have hp := packVars_le_gateVars c
+  have hk := constantVars_le_gateVars c
+  unfold varsAt
+  split_ifs <;> omega
+
 end Middle.Proof
 
 namespace Middle.Statement.Counts
@@ -178,7 +183,7 @@ theorem log_le : (packsOf c).log ≤ 12 := by
     omega
   exact max_le (bits_le hpacks) (by norm_num)
 
-theorem gateVars_le : gateVarsOf c ≤ 20 := by
+theorem gateVars_le : gateVarsOf c ≤ 26 := by
   have hlog := hc.log_le
   have hdeg : ((packsOf c).log + 4 - 2) <<< ((packsOf c).log + 4 - 1) < 2 ^ 19 := by
     rw [Nat.shiftLeft_eq, show (packsOf c).log + 4 - 2 = (packsOf c).log + 2 by omega,
@@ -189,45 +194,40 @@ theorem gateVars_le : gateVarsOf c ≤ 20 := by
   have hne : ((packsOf c).log + 4 - 2) <<< ((packsOf c).log + 4 - 1) ≠ 0 := by
     rw [Nat.shiftLeft_eq]
     exact Nat.mul_ne_zero (by omega) (Nat.two_pow_pos _).ne'
-  exact max_le (bits_le hc.gates) (by have := (Nat.log2_lt hne).mpr hdeg; omega)
+  have hfloor : gateFloorOf c ≤ 26 := max_le (bits_le hc.gates) (by have := (Nat.log2_lt hne).mpr hdeg; omega)
+  exact max_le (max_le hfloor (max_le (bits_le hc.packed) (by norm_num))) (max_le (bits_le hc.constants) (by norm_num))
 
 theorem recordVars_le : recordVars c ≤ 19 := max_le (bits_le hc.records) (by norm_num)
 
 theorem portNodes_length : (portNodes c).length = inputPorts + (L + 1) := Middle.Proof.portNodes_length hc.ports
 
-/-- Each copy block fits the digits of the bus. -/
-theorem varsAt_le_max {x : ℕ} (hx : x < 61) : varsAt c x ≤ max (gateVarsOf c) (recordVars c + 1) := by
-  have hh := callVars_lt c
-  have hp : packVars c ≤ gateVarsOf c := max_le (bits_le hc.packed) (one_le_gateVars c)
-  have hk : constantVars c ≤ gateVarsOf c := max_le (bits_le hc.constants) (one_le_gateVars c)
-  unfold varsAt
-  split_ifs <;> omega
-
-theorem varsAt_le (hL : L ≤ 31) {x : ℕ} (hx : x < 63) : varsAt c x ≤ 20 := by
+theorem varsAt_le (hL : L ≤ 31) {x : ℕ} (hx : x < 63) : varsAt c x ≤ 26 := by
   have hG := hc.gateVars_le
   have hm := hc.recordVars_le
   have hports : bits (portNodes c).length ≤ 6 := bits_le (by rw [hc.portNodes_length, inputPorts]; omega)
   rcases (show x < 61 ∨ x = 61 ∨ x = 62 by omega) with h | rfl | rfl
-  · have := hc.varsAt_le_max h
+  · have := varsAt_le_max c h
     omega
   · rw [show varsAt c 61 = recordVars c by simp [varsAt]]
     omega
   · rw [varsAt_public]
     omega
 
+private def blockBits (x : ℕ) : ℕ := if 4 ≤ x ∧ x < 54 then 16 else 26
 
+private theorem varsAt_le_blockBits (hL : L ≤ 31) {x : ℕ} (hx : x < 61) : varsAt c x ≤ blockBits x := by
+  unfold blockBits
+  split_ifs with h
+  · have := hc.log_le
+    simp only [varsAt, show ¬ x < 4 by omega, h.2, ite_true, ite_false]
+    omega
+  · exact hc.varsAt_le hL (by omega)
 
 /-- **The circuit passes the guards of `Setup.new`** with a bytecode of `2^L` words. -/
 theorem setup_new (hb : bytecode.length = 2 ^ L) (shape root : Spec.Bytes) :
     Setup.new c bytecode shape root = some (setupOf c bytecode shape root) := by
-  have hnew : Setup.new c bytecode shape root =
-      (do
-        guard (bytecode.length = 2 ^ bits bytecode.length)
-        guard (c.ports.size = inputPorts + 3 * (bits bytecode.length + 1))
-        guard (c.shuffles.all fun s ↦ s.src.length = s.dst.length)
-        pure (setupOf c bytecode shape root)) := rfl
   have hbits : bits bytecode.length = L := by rw [hb, bits_two_pow]
-  rw [hnew, hbits]
+  rw [setup_new_eq, hbits]
   simp only [guard, ite_eq_left hb, ite_eq_left hc.ports, ite_eq_left hc.shuffles]
   rfl
 
@@ -235,15 +235,17 @@ theorem c1_end_le : (c1Placed c).2 ≤ 2 ^ 32 := by
   have hend := place_end_le Spec.Middle.c1 ((packsOf c).bWords + (1 <<< ((packsOf c).log + 4 + 6))) (c1Sizes c)
   have hG := hc.gateVars_le
   have hm := hc.recordVars_le
-  have hh := callVars_lt c
-  have hp : packVars c ≤ gateVarsOf c := max_le (bits_le hc.packed) (one_le_gateVars c)
-  have hsum : ((List.range (c1Sizes c).length).map fun k ↦ 2 * 2 ^ (c1Sizes c)[k]!).sum ≤ 72 * (2 * 2 ^ 20) := by
+  have hlog := hc.log_le
+  have hp := packVars_le_gateVars c
+  have hsum : ((List.range (c1Sizes c).length).map fun k ↦ 2 * 2 ^ (c1Sizes c)[k]!).sum ≤
+      2 * (50 * 2 ^ 16 + 22 * 2 ^ 26) := by
     rw [c1Sizes_length]
-    refine sum_range_le fun k hk ↦ Nat.mul_le_mul_left 2 (Nat.pow_le_pow_right (by norm_num) ?_)
+    refine (sum_range_le_sum (g := fun k ↦ 2 * 2 ^ (if k < 50 then 16 else 26)) fun k hk ↦ ?_).trans
+      (by decide +kernel)
+    refine Nat.mul_le_mul_left 2 (Nat.pow_le_pow_right two_pos ?_)
     rw [c1Sizes_getElem! c hk]
     split_ifs <;> omega
   have hb := bWords_le (packsOf c)
-  have hlog := hc.log_le
   have h1 : 2 ^ ((packsOf c).log + 13) ≤ 2 ^ 25 := Nat.pow_le_pow_right (by norm_num) (by omega)
   have h2 : 1 <<< ((packsOf c).log + 4 + 6) ≤ 2 ^ 22 := by
     rw [Nat.one_shiftLeft]
@@ -252,42 +254,35 @@ theorem c1_end_le : (c1Placed c).2 ≤ 2 ^ 32 := by
   omega
 
 theorem c2_end_le (hL : L ≤ 31) : (c2Placed c).2 ≤ 2 ^ 32 := by
-  have hend := place_end_le Spec.Middle.c2 0 (c2Sizes c)
-  have hG := hc.gateVars_le
   have hm := hc.recordVars_le
-  have hsum : ((List.range (c2Sizes c).length).map fun k ↦ 2 * 2 ^ (c2Sizes c)[k]!).sum ≤ 375 * (2 * 2 ^ 20) := by
-    rw [c2Sizes_length]
-    refine sum_range_le fun k hk ↦ Nat.mul_le_mul_left 2 (Nat.pow_le_pow_right (by norm_num) ?_)
-    rw [c2Sizes_getElem! c hk]
-    split_ifs
-    · exact hc.varsAt_le hL (by omega)
-    · omega
-    · omega
   unfold c2Placed
-  omega
+  rw [place_end_zero, c2Sizes_length]
+  refine (sum_range_le_sum (g := fun k ↦ 2 ^ (if k < 366 then
+    if k / 6 < 59 then blockBits (k / 6) else 20
+    else if k < 372 then 20 else 26)) fun k hk ↦ ?_).trans (by decide +kernel)
+  refine Nat.pow_le_pow_right two_pos ?_
+  rw [c2Sizes_getElem! c hk]
+  split_ifs
+  · exact hc.varsAt_le_blockBits hL (by omega)
+  · unfold varsAt
+    split_ifs <;> omega
+  · omega
+  · exact hc.gateVars_le
 
 theorem f_end_le (hb : bytecode.length = 2 ^ L) (hL : L ≤ 31) : (fPlaced c bytecode).2 ≤ 2 ^ 32 := by
   have hG := hc.gateVars_le
   have hm := hc.recordVars_le
-  have hk : constantVars c ≤ gateVarsOf c := max_le (bits_le hc.constants) (one_le_gateVars c)
+  have hcst := constantVars_le_gateVars c
   have hbits : bits bytecode.length = L := by rw [hb, bits_two_pow]
-  have hsum : ((List.range 70).map fun k ↦ 2 ^ (fSizes c bytecode)[k]!).sum ≤
-      ((List.range 70).map fun k ↦ if k = 69 then 2 ^ 31 else 2 ^ 20).sum := by
-    refine sum_range_le_sum fun k hk ↦ ?_
-    rcases (show k < 69 ∨ k = 69 by omega) with h | rfl
-    · rw [ite_eq_right (by omega : k ≠ 69)]
-      refine Nat.pow_le_pow_right (by norm_num) ?_
-      rw [fSizes_getElem! c bytecode hk]
-      split_ifs
-      · exact hc.varsAt_le hL (by omega)
-      all_goals omega
-    · rw [fSizes_getElem! c bytecode hk]
-      simp only [show ¬ (69 < 61) by omega, show ¬ (69 < 64) by omega, show ¬ (69 < 68) by omega,
-        show (69 : ℕ) ≠ 68 by omega, ite_false, ite_true, hbits]
-      exact Nat.pow_le_pow_right (by norm_num) hL
   unfold fPlaced
   rw [place_end_zero, fSizes_length]
-  exact hsum.trans (by decide)
+  refine (sum_range_le_sum (g := fun k ↦ 2 ^ (if k < 61 then blockBits k else if k = 69 then 31 else 26))
+    fun k hk ↦ ?_).trans (by decide +kernel)
+  refine Nat.pow_le_pow_right two_pos ?_
+  rw [fSizes_getElem! c bytecode hk]
+  split_ifs
+  · exact hc.varsAt_le_blockBits hL (by omega)
+  all_goals omega
 
 /-- The stacks have at most `32` variables. -/
 theorem stacks_le (hb : bytecode.length = 2 ^ L) (hL : L ≤ 31) (root : Spec.Bytes) :
@@ -311,7 +306,7 @@ theorem ranges_le (hL : L ≤ 31) (root : Spec.Bytes) : ∀ a ∈ ranges (layout
   have hend : (placed c).2 ≤ 2 ^ 36 := by
     have h := place_end_le 0 0 ((allLists c).map (·.1))
     have hsum : ((List.range ((allLists c).map (·.1)).length).map
-        fun k ↦ 2 * 2 ^ ((allLists c).map (·.1))[k]!).sum ≤ 63 * (2 * 2 ^ 20) := by
+        fun k ↦ 2 * 2 ^ ((allLists c).map (·.1))[k]!).sum ≤ 63 * (2 * 2 ^ 26) := by
       rw [List.length_map, allLists_length]
       refine sum_range_le fun k hk ↦ Nat.mul_le_mul_left 2 (Nat.pow_le_pow_right (by norm_num) ?_)
       rw [placed_sizes c hk]
@@ -345,24 +340,18 @@ theorem slots_le (hb : bytecode.length = 2 ^ L) (hL : L ≤ 31) (root : Spec.Byt
   simp only [List.foldl_cons, List.foldl_nil]
   omega
 
-/-- **The error's numerator** of a setup of bounded size is at most `2^27`. -/
+/-- **The error's numerator** of a setup of bounded size is at most `2^31`. -/
 theorem errorBound_le (hb : bytecode.length = 2 ^ L) (hL : L ≤ 31) (root : Spec.Bytes) :
-    errorBound (layoutOf c bytecode root) ≤ 2 ^ 27 := by
+    errorBound (layoutOf c bytecode root) ≤ 2 ^ 31 := by
   have hG := hc.gateVars_le
   have hm := hc.recordVars_le
   have hlog := hc.log_le
-  have hh := callVars_lt c
   have hblocks :
-      ((layoutOf c bytecode root).blocks.map fun block ↦ 2 ^ block.vars).sum ≤ 11 * 2 ^ 20 + 50 * 2 ^ 16 := by
+      ((layoutOf c bytecode root).blocks.map fun block ↦ 2 ^ block.vars).sum ≤ 11 * 2 ^ 26 + 50 * 2 ^ 16 := by
     rw [layoutOf_blocks, blocksOf_eq, List.map_map]
-    refine (sum_range_le_sum (g := fun x ↦ if 4 ≤ x ∧ x < 54 then 2 ^ 16 else 2 ^ 20) fun x hx ↦ ?_).trans
-      (by decide)
+    refine (sum_range_le_sum (g := fun x ↦ 2 ^ blockBits x) fun x hx ↦ ?_).trans (by decide +kernel)
     simp only [Function.comp_apply, blockAt_vars c bytecode hx]
-    split_ifs with h
-    · refine Nat.pow_le_pow_right (by norm_num) ?_
-      simp only [varsAt, show ¬ x < 4 by omega, h.2, ite_true, ite_false]
-      omega
-    · exact Nat.pow_le_pow_right (by norm_num) (hc.varsAt_le hL (by omega))
+    exact Nat.pow_le_pow_right two_pos (hc.varsAt_le_blockBits hL hx)
   have hports : (layoutOf c bytecode root).ports.length ≤ 36 := by
     rw [layoutOf_ports_length, hc.portNodes_length, inputPorts]
     omega
@@ -370,7 +359,7 @@ theorem errorBound_le (hb : bytecode.length = 2 ^ L) (hL : L ≤ 31) (root : Spe
     rw [layoutOf_records_vars]
     exact Nat.pow_le_pow_right (by norm_num) (by omega)
   have hmax : 2 ^ (max (layoutOf c bytecode root).gateVars ((layoutOf c bytecode root).records.vars + 1) + 2) ≤
-      2 ^ 22 := by
+      2 ^ 28 := by
     rw [layoutOf_records_vars, layoutOf_gateVars]
     exact Nat.pow_le_pow_right (by norm_num) (by omega)
   have hcount : (layoutOf c bytecode root).packs.count ≤ 2 ^ 12 := by
@@ -411,7 +400,7 @@ theorem setup_fits (hb : bytecode.length = 2 ^ L) (hL : L ≤ 31) {shape : Spec.
       rw [layoutOf_blocks] at hblock
       obtain ⟨x, hx, rfl⟩ := (mem_blocksOf c bytecode).mp hblock
       rw [blockAt_vars c bytecode hx, layoutOf_gateVars, layoutOf_records_vars]
-      exact hc.varsAt_le_max hx
+      exact varsAt_le_max c hx
     · rw [layoutOf_records_vars]
       omega
     · rw [layoutOf_gateVars]

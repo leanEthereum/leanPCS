@@ -71,8 +71,8 @@ def recordsOf : List (Option Record) :=
   (c.shuffles.toList.flatMap (·.src.map some)).rightpad (2 ^ recordVars c) none ++
     (c.shuffles.toList.flatMap (·.dst.map some)).rightpad (2 ^ recordVars c) none
 
-/-- The variables of the gate table. -/
-def gateVarsOf : ℕ :=
+/-- The least variables of the gate table, those of the gates and of the lanes' degree. -/
+def gateFloorOf : ℕ :=
   max (bits c.gates.size) (Nat.log2 (((packsOf c).log + 4 - 2) <<< ((packsOf c).log + 4 - 1)) + 1)
 
 /-- Operand `x` of a gate. -/
@@ -108,9 +108,9 @@ def rowsOf (vars : ℕ) (node : ℕ → Option Node) : ℕ × List (Option Node)
 /-- Lane `l` of a call, its input lanes and then its output lanes. -/
 def laneOf (call : Permutation) (l : ℕ) : ℕ := if l < 25 then call.input[l]! else call.output[l - 25]!
 
-/-- The blocks of the gate operands, the lanes and the pack table. -/
+/-- The blocks of the gate operands at the least height of the gate table, the lanes and the pack table. -/
 def nodeLists : List (ℕ × List (Option Node)) :=
-  (List.range 4).map (fun x ↦ rowsOf (gateVarsOf c) fun i ↦
+  (List.range 4).map (fun x ↦ rowsOf (gateFloorOf c) fun i ↦
       c.gates[i]?.map fun g ↦ (nodesOf c).node (operandOf g x) true) ++
     (List.range Spec.Middle.ports).map (fun l ↦ rowsOf ((packsOf c).log + 4) fun i ↦
       c.permutations[i]?.map fun call ↦ (nodesOf c).word (laneOf call l)) ++
@@ -136,9 +136,13 @@ def constantsOf : List (Vector UInt64 3) :=
 /-- The variables of the constants' block. -/
 def constantVars : ℕ := max (bits (constantsOf c).length) 1
 
-/-- The copy blocks. -/
+/-- The variables of the gate table, at least those of the pack table and of the constants' block. -/
+def gateVarsOf : ℕ := max (max (gateFloorOf c) (packVars c)) (constantVars c)
+
+/-- The copy blocks, the blocks of the gate operands with empty rows to the height of the gate table. -/
 def copyLists : List (ℕ × List (Option Node)) :=
-  nodeLists c ++ [rowsOf (constantVars c) fun r ↦ (constantsOf c)[r]?.map .constant] ++ recordLists c
+  ((nodeLists c).take 4).map (fun (_, nodes) ↦ (gateVarsOf c, nodes.rightpad (2 ^ gateVarsOf c) none)) ++
+    (nodeLists c).drop 4 ++ [rowsOf (constantVars c) fun r ↦ (constantsOf c)[r]?.map .constant] ++ recordLists c
 
 /-- The copy blocks, the shuffle's tags and the public ports. -/
 def allLists : List (ℕ × List (Option Node)) :=

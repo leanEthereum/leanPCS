@@ -172,7 +172,7 @@ def Setup.new (circuit : Circuit) (bytecode : List UInt64) (shape root : Bytes) 
   let levels := levels ++ levels
 
   -- The least `g` with `(h - 2) 2^(h - 1) < 2^g`, at least the variables of the gates.
-  let gateVars := max (bits circuit.gates.size) (Nat.log2 packs.laneDegree + 1)
+  let gateFloor := max (bits circuit.gates.size) (Nat.log2 packs.laneDegree + 1)
 
   -- The nodes, and the packed elements, those with a cell that has another use.
   let operand (g : Gate) (x : Nat) : Ext := [g.a, g.b, g.c, g.d][x]!
@@ -194,7 +194,7 @@ def Setup.new (circuit : Circuit) (bytecode : List UInt64) (shape root : Bytes) 
   let rows (vars : Nat) (node : Nat → Option Node) : Nat × List (Option Node) :=
     (vars, (List.range (2 ^ vars)).map node)
   let lane (call : Permutation) (l : Nat) : Nat := if l < 25 then call.input[l]! else call.output[l - 25]!
-  let lists := (List.range 4).map (fun x ↦ rows gateVars fun i ↦
+  let lists := (List.range 4).map (fun x ↦ rows gateFloor fun i ↦
       circuit.gates[i]?.map fun g ↦ nodes.node (operand g x) true) ++
     (List.range Middle.ports).map (fun l ↦ rows h fun i ↦
       circuit.permutations[i]?.map fun call ↦ nodes.word (lane call l)) ++
@@ -208,7 +208,10 @@ def Setup.new (circuit : Circuit) (bytecode : List UInt64) (shape root : Bytes) 
     | .constant value => if constants.contains value then constants else constants ++ [value]
     | _ => constants) []
   let kappa := max (bits constants.length) 1
-  let lists := lists ++ [rows kappa fun r ↦ constants[r]?.map .constant] ++ recordLists
+  -- The gate table is at least as high as the pack table and the constants' block. Empty rows fill it past the gates.
+  let gateVars := max (max gateFloor p) kappa
+  let lists := (lists.take 4).map (fun (_, nodes) ↦ (gateVars, nodes.rightpad (2 ^ gateVars) none)) ++
+    lists.drop 4 ++ [rows kappa fun r ↦ constants[r]?.map .constant] ++ recordLists
   let copyBlocks := lists.length
   let lists := lists ++ [(m, List.replicate half none), rows (bits ports.length) fun j ↦ ports[j]?]
   let publicBlock := copyBlocks + 1

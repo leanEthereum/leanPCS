@@ -26,7 +26,7 @@ theorem operand_some {y : Ext} {gate : Bool} {nodes : Nodes} (hy : HasNode y gat
   simp only [hn, Nodes.node, Option.getD_some]
 
 theorem gate_row {c : Circuit} {i : ℕ} (hi : i < c.gates.size) : i < 2 ^ gateVarsOf c :=
-  lt_of_lt_of_le hi ((le_two_pow_bits _).trans (Nat.pow_le_pow_right two_pos (le_max_left _ _)))
+  lt_of_lt_of_le hi ((gates_le_gateFloor c).trans (Nat.pow_le_pow_right two_pos (gateFloor_le_gateVars c)))
 
 theorem nodeAt_gate {c : Circuit} {i : ℕ} (hi : i < c.gates.size) {x : ℕ} (hx : x < 4) :
     nodeAt c x i = some ((nodesOf c).node (operandOf c.gates[i] x) true) := by

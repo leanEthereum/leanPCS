@@ -485,8 +485,13 @@ theorem nodeAt_constant {b i : ℕ} (hb : b < 63) (hi : i < 2 ^ varsAt c b) {v :
   generalize rowsOf (varsAt c b) (nodeAt c b) = entry at hrow hmem
   simp only [allLists, copyLists, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hmem
   rcases hmem with ((hn | rfl) | hr) | rfl | rfl
-  · exact constants_foldl _ [] (Or.inr (List.mem_append_left _ (List.mem_flatMap.mpr
-      ⟨entry, List.mem_append_left _ hn, List.mem_filterMap.mpr ⟨_, hrow, rfl⟩⟩)))
+  · obtain ⟨e, he, hrow⟩ : ∃ e ∈ nodeLists c, some (Node.constant v) ∈ e.2 := by
+      rcases hn with hn | hn
+      · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hn
+        exact ⟨e, List.mem_of_mem_take he, by simpa [List.rightpad] using hrow⟩
+      · exact ⟨entry, List.mem_of_mem_drop hn, hrow⟩
+    exact constants_foldl _ [] (Or.inr (List.mem_append_left _ (List.mem_flatMap.mpr
+      ⟨e, List.mem_append_left _ he, List.mem_filterMap.mpr ⟨_, hrow, rfl⟩⟩)))
   · obtain ⟨r, -, hr⟩ := List.mem_map.mp hrow
     obtain ⟨_, h2, h3⟩ := Option.map_eq_some_iff.mp hr
     cases h3

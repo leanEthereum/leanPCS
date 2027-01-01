@@ -16,8 +16,8 @@ of the final edges with fewer than `Q + 2^31` older edges (`bridge_at`). The old
 setup's commitment, of the adversary, of the IV and of the front (`expI_tail_len`, `length_fwdLog_iv`,
 `length_fwdLog_front`). The last output's first challenge is a pole, so the edges hold a bad edge of `ChalBad` with
 fewer than `Q + 2^31` older edges (**`someBad_of_pole`**). The poles do not depend on the root (`poles_eq`), and there
-are at most `2^26` of them (`card_poles_le`). A run ends with such a bad edge with probability at most
-`(Q + 2^31) (2^1434 + (Q + 2^31 + 1) 2^1088) / 2^1599` (`Pr_someBad_le`), which is in the bound (**`badBound`**).
+are at most `2^30` of them (`card_poles_le`). A run ends with such a bad edge with probability at most
+`(Q + 2^31) (2^1438 + (Q + 2^31 + 1) 2^1088) / 2^1599` (`Pr_someBad_le`), which is in the bound (**`badBound`**).
 -/
 
 open LeanPCS
@@ -47,8 +47,8 @@ theorem poles_eq {c : Circuit} {bytecode : List UInt64} {shape root : Bytes} {s 
   rw [(setup_new c bytecode hs).2.2.2]
   rfl
 
-/-- **There are at most `2^26` poles** at a setup that fits the sizes. -/
-theorem card_poles_le {s : Setup} {shape : Bytes} (hsz : SizesFit s shape) : (poles s.layout).card ≤ 2 ^ 26 := by
+/-- **There are at most `2^30` poles** at a setup that fits the sizes. -/
+theorem card_poles_le {s : Setup} {shape : Bytes} (hsz : SizesFit s shape) : (poles s.layout).card ≤ 2 ^ 30 := by
   have h := hsz.numerator
   dsimp only [middleError] at h
   have h1 : (poles s.layout).card ≤ (positions s.layout).card + 2 ^ s.layout.records.vars := by
@@ -298,14 +298,14 @@ open scoped ENNReal
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
 /-- The bad edges' bound is within the bound of the poles. -/
-theorem someBad_le_bound (Q k : ℕ) (hk : k ≤ 2 ^ 26) :
+theorem someBad_le_bound (Q k : ℕ) (hk : k ≤ 2 ^ 30) :
     ((Q + 2 ^ 31 - 0 : ℕ) : ℝ≥0∞) * (((k * 2 ^ 1408 + (Q + 2 ^ 31 + 1) * 2 ^ 1088 : ℕ) : ℝ≥0∞) / 2 ^ 1599) ≤
       ENNReal.ofReal (((Q : ℚ) + 2 ^ 34) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 316) := by
   have key : (Q + 2 ^ 31 - 0) * (k * 2 ^ 1408 + (Q + 2 ^ 31 + 1) * 2 ^ 1088) ≤
       (Q + 2 ^ 34) * 2 ^ 1439 + (Q + 2 ^ 34) ^ 2 * 2 ^ 1283 := by
     rw [Nat.sub_zero, mul_add]
     refine Nat.add_le_add ?_ ?_
-    · calc (Q + 2 ^ 31) * (k * 2 ^ 1408) ≤ (Q + 2 ^ 34) * (2 ^ 26 * 2 ^ 1408) :=
+    · calc (Q + 2 ^ 31) * (k * 2 ^ 1408) ≤ (Q + 2 ^ 34) * (2 ^ 30 * 2 ^ 1408) :=
             Nat.mul_le_mul (by omega) (Nat.mul_le_mul_right _ hk)
         _ ≤ (Q + 2 ^ 34) * 2 ^ 1439 := Nat.mul_le_mul_left _ (by norm_num)
     · calc (Q + 2 ^ 31) * ((Q + 2 ^ 31 + 1) * 2 ^ 1088) ≤ (Q + 2 ^ 34) * ((Q + 2 ^ 34) * 2 ^ 1283) :=
@@ -331,7 +331,7 @@ theorem badBound {m : Protocol} {c : Circuit} {bytecode : List UInt64} {shape : 
       GameSizes s) : BadBound m c bytecode shape wit := by
   intro a Q hQ hQs
   obtain ⟨s₀, hs₀, -⟩ := hm.setup default
-  have hP : (Bad.polesOf c bytecode).card ≤ 2 ^ 26 := Bad.poles_eq hs₀ ▸ Bad.card_poles_le (hsizes _ _ hs₀)
+  have hP : (Bad.polesOf c bytecode).card ≤ 2 ^ 30 := Bad.poles_eq hs₀ ▸ Bad.card_poles_le (hsizes _ _ hs₀)
   refine (prEvent_mono_of_support _ _ _ fun r hr h ↦
     Bad.someBad_of_pole hm hsizes hgame a Q hQ hQs r hr h.2).trans ?_
   refine (Bad.Pr_someBad_le (Bad.sparseLen_chalBad _) (fun L L' h ↦ Nat.add_le_add_left

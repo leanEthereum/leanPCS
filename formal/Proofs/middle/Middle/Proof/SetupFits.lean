@@ -170,7 +170,7 @@ theorem lanes_lt : ((packsOf c).log + 2) * 2 ^ ((packsOf c).log + 3) < 2 ^ gateV
     rw [Nat.shiftLeft_eq, show (packsOf c).log + 4 - 2 = (packsOf c).log + 2 by omega,
       show (packsOf c).log + 4 - 1 = (packsOf c).log + 3 by omega]
   rw [← h]
-  exact Nat.lt_log2_self.trans_le (Nat.pow_le_pow_right two_pos (le_max_right _ _))
+  exact Nat.lt_log2_self.trans_le (Nat.pow_le_pow_right two_pos ((le_max_right _ _).trans (gateFloor_le_gateVars c)))
 
 theorem lanes_le_gateVars : (packsOf c).log + 4 ≤ gateVarsOf c := by
   have h := lanes_lt c
