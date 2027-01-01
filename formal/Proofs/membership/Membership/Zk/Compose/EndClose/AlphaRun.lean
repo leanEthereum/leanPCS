@@ -19,8 +19,11 @@ states of the size the run's calls before it give (the first phase's `Q`, the in
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Field
+open LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs hiding Statement
 open LeanPcs.Zk (LSpec LazyCommitted RomCache RomSim Sized callCost chain lazyImpl natCast_div_two_pow plainBase
     runRom runS runS_bind sized_of_mem_support_runS)
 open Membership.Zk.W (wZkLayout)
@@ -45,7 +48,7 @@ theorem pr_wChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     (Ev : (γ × RomSim) × RomCache → Prop) (P : E → Prop) {δ : ℝ≥0∞}
     (hK : ∀ made ac σ' c', ∀ z ∈ support (runS (K' made ac) σ' c'), Ev z → P ac.1)
     (hB : Pr{let y ← $ᵗ Common.KState320}[P (shakeCoord (state320Equiv.symm y))] ≤ δ) :
-    Pr{let z ← runS (lazyOps.lift (Security.Rpm.liftCoins (uniformTable (wDataVars + 2))) >>=
+    Pr{let z ← runS (lazyOps.lift (Rpm.liftCoins (uniformTable (wDataVars + 2))) >>=
         fun wMasks ↦ wCommitLazy wMasks >>= fun made ↦
           embedE (alphaE statement indexCom (made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment) >>=
             fun ac ↦ K' made ac) σ c}[Ev z] ≤

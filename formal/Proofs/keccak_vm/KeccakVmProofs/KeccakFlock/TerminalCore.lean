@@ -25,7 +25,7 @@ it.
 
 namespace KeccakFlock.Core
 
-open Spec.Field Finset KeccakFlock.Terminal LeanPcs.Field
+open LeanVM.Parameters Finset KeccakFlock.Terminal LeanPcs.Field
 open Base.Keccak
 
 /-! ## The walked form -/

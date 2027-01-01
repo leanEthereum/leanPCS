@@ -30,18 +30,19 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile (Word)
+open LeanVM.Prover (grindTries)
+open LeanVM.Prover (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## A point that hides the data -/
 
-open Classical in
 variable (L) in
 /-- A point that hides the data, if there is one (`ZkLayoutFacts.existsHiding`). -/
 noncomputable def hidingPoint (n : Nat) : Vector E n :=

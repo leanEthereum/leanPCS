@@ -18,12 +18,15 @@ membership circuit's and π2's sponges read.
 
 namespace Base.Keccak
 
-open Spec.Keccak
+open LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 /-- **The state a sponge calls its permutation at** to absorb a block (`absorbBlockWith`'s input): the block's lanes
 XORed into the rate. -/
 def absorbInput (s : KeccakState) (block : List UInt8) : KeccakState :=
-  Vector.ofFn fun i ↦ if i.val < 17 then F1600.lane s i ^^^ littleEndianLane block i else F1600.lane s i
+  Vector.ofFn fun i ↦
+    if i.val < 17 then LeanVM.Semantics.Keccak.lane s i ^^^ littleEndianLane block i
+    else LeanVM.Semantics.Keccak.lane s i
 
 /-- Bit `j` of a byte `x ^^^ y`. -/
 theorem testBit_xor8 (x y : UInt8) (j : Nat) :
@@ -63,16 +66,16 @@ theorem leLane_bit (bs : List UInt8) (i : Nat) {z : Nat} (hz : z < 64) :
     (littleEndianLane bs i).toBitVec.getLsbD z = Spec.bitOf bs (64 * i + z) := by
   have e := wordBytes_bit (littleEndianLane bs i) (k := z / 8) (t := z % 8) (by omega) (by omega)
   rw [show 8 * (z / 8) + z % 8 = z by omega,
-    LeanPcs.Protocol.Rpm.wordBytes_leLane_getD _ _ _ (by omega)] at e
+    LeanVM.RpmVcv.wordBytes_leLane_getD _ _ _ (by omega)] at e
   rw [← e]
   unfold Spec.bitOf
   rw [show (64 * i + z) / 8 = 8 * i + z / 8 by omega, show (64 * i + z) % 8 = z % 8 by omega]
 
 /-- Byte `q` of the padded last block of `0` to `135` bytes, its suffix byte `t`. -/
 theorem padBlock_getD (t : UInt8) (rest : List UInt8) (hr : rest.length < 136) (q : Nat) (hq : q < 136) :
-    (LeanPcs.Protocol.Rpm.padBlockWith t rest).getD q 0 = if q < rest.length then rest.getD q 0
+    (padBlockWith t rest).getD q 0 = if q < rest.length then rest.getD q 0
       else (if q = rest.length then t else 0) ^^^ (if q = 135 then (0x80 : UInt8) else 0) := by
-  simp only [LeanPcs.Protocol.Rpm.padBlockWith, rate, padLast, List.getD_eq_getElem?_getD,
+  simp only [padBlockWith, rate, padLast, List.getD_eq_getElem?_getD,
     List.getElem?_modify, List.getElem?_append, List.getElem?_replicate]
   generalize rest.length = r at hr ⊢
   by_cases hqr : q < r
@@ -93,7 +96,7 @@ theorem padBlock_getD (t : UInt8) (rest : List UInt8) (hr : rest.length < 136) (
 /-- **Bit `t` of byte `q` of the padded last block**, the suffix byte's top bit clear. -/
 theorem padBlock_bit (s : UInt8) (hs : s.toNat < 128) (rest : List UInt8) (hr : rest.length < 136) (q t : Nat)
     (hq : q < 136) (ht : t < 8) :
-    ((LeanPcs.Protocol.Rpm.padBlockWith s rest).getD q 0).toNat.testBit t =
+    ((padBlockWith s rest).getD q 0).toNat.testBit t =
       if q < rest.length then (rest.getD q 0).toNat.testBit t
       else ((decide (q = rest.length) && s.toNat.testBit t) || (decide (q = 135) && decide (t = 7))) := by
   rw [padBlock_getD s rest hr q hq]
@@ -118,7 +121,7 @@ theorem padBlock_bit (s : UInt8) (hs : s.toNat < 128) (rest : List UInt8) (hr : 
 theorem bitOf_digestBytes (s : KeccakState) {p : Nat} (hp : p < 320) :
     Spec.bitOf (Spec.LeanPcs.digestBytes (Spec.LeanPcs.digest320Of s)) p = laneBits s (p / 64) (p % 64) := by
   have e : Spec.LeanPcs.digestBytes (Spec.LeanPcs.digest320Of s) =
-      (List.range 5).flatMap fun i ↦ wordBytes (F1600.lane s i) := rfl
+      (List.range 5).flatMap fun i ↦ wordBytes (LeanVM.Semantics.Keccak.lane s i) := rfl
   rw [e]
   unfold Spec.bitOf laneBits
   rw [flatMap_chunk_getD _ (fun _ ↦ rfl) 5 _ (by omega), wordBytes_bit _ (by omega) (Nat.mod_lt _ (by decide)),

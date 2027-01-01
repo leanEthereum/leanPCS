@@ -28,7 +28,7 @@ namespace Plain.Soundness
 
 open PcsUse.Chain (cost_bind cost_map always_true)
 
-open Spec Spec.Membership LeanPcs.Protocol Spec.Plain
+open Spec Spec.Membership LeanPcs.Protocol Spec.Plain LeanVM.Protocol
 open Membership.Soundness (OpeningsBroken claimExtracted_bytes honest_extracted_at)
 open Security.Frame (recorded)
 open Plain.Model (setupCalls openingsTerm indexTerm)

@@ -25,19 +25,20 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open LeanPcs
+open Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 open Spec.LeanPcs hiding verifyWith
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol Spec Spec.Membership LeanVM.Protocol
 open PcsUse (Always BadSet FreshBad answersOf)
 open Security.Frame (recorded)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320 inK)
 open PcsUse.TranscriptChain (ChainRun)
 
 /-! ## A challenge in a fixed set -/
 
 /-- **A chain run whose challenge lies in `S`** is a capacity collision or a fresh answer in `fixedBad S`. -/
-theorem sRun_bad {S : Finset E} {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : ChainRun T x d)
+theorem sRun_bad {S : Finset E} {T : LeanVM.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : ChainRun T x d)
     (hS : PcsUse.TranscriptChain.chalOf d ∈ S) : PcsUse.CapBad T ∨ FreshBad (fixedBad S) T := by
   by_contra hno
   rw [not_or] at hno
@@ -53,7 +54,7 @@ theorem sRun_bad {S : Finset E} {T : LeanPcs.PermutationTranscript} {x : Bytes} 
 /-! ## Records -/
 
 /-- **A list computed element by element**: each element a property of the transcript, kept by more queries. -/
-theorem always_recorded_mapM {α β : Type} (R : β → LeanPcs.PermutationTranscript → Prop)
+theorem always_recorded_mapM {α β : Type} (R : β → LeanVM.PermutationTranscript → Prop)
     (hR : ∀ b T T', (∀ e ∈ T, e ∈ T') → R b T → R b T') (f : α → Rpm.Comp β)
     (hf : ∀ a, Always (recorded (f a)) fun p ↦ R p.1 (LeanPcs.commitQueries p.2)) :
     ∀ l : List α, Always (recorded (l.mapM f)) fun p ↦ ∀ b ∈ p.1, R b (LeanPcs.commitQueries p.2)

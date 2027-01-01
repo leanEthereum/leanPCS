@@ -28,8 +28,9 @@ shapes (**`prefixFacts_of_ok`**, `PrefixFacts`):
 
 namespace Pi1.Hazard
 
-open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Flock Pi1.Ids LeanPcs.Field
-  Pi1.Complete.Glue.Placed Pi1.Complete.Core
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Flock Pi1.Ids
+  LeanPcs.Field Pi1.Complete.Glue.Placed Pi1.Complete.Core
+open LeanVM.Semantics (KeccakState)
 
 /-! ## Runs that end well -/
 

@@ -23,7 +23,8 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
 open LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec LazyCommitted Pick RomCache RomSim Sized callCost runS runS_bind runS_pure sized_init
   sized_of_mem_support_runS)

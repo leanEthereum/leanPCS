@@ -6,7 +6,7 @@ public import Plain.Soundness.Trace
 public import Membership.Soundness.Events
 public import Membership.F1.Cantor
 public import Membership.Statement
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 
 /-!
 # Knowledge soundness: the extractor, the events, what the PCS layer must bound
@@ -32,7 +32,7 @@ open Security
 
 namespace Plain.Soundness
 
-open Spec Spec.Membership Spec.Field Spec.Plain
+open Spec Spec.Membership LeanVM.Parameters Spec.Plain
 open Security.Membership (badT badR)
 open Membership.Claims (Holds)
 open Plain.Model (gameCalls badAlpha badS chainTerm stateTerm frameTerm openingsTerm indexTerm)

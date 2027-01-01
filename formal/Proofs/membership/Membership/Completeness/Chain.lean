@@ -34,10 +34,10 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 
 namespace Membership.Completeness
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open Spec.LeanPcs (Digest320)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Membership.Soundness (length_msg take_msg take_msg_tagged WideRun chalAtRate_zero)
 open PcsUse.Rate (RateAns chalAtRate)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad born_before prevOf_eq length_stateOf
@@ -107,12 +107,12 @@ theorem cBad_of_state : ∀ H m d, stateBad H m d → cBad H m d :=
 /-! ## The honest chain's degenerate challenges -/
 
 /-- **A degenerate first challenge in the transcript**: a chain run whose challenge is in `alphaBadC`. -/
-def HitA (T : LeanPcs.PermutationTranscript) : Prop := ∃ x d, ChainRun T x d ∧ chalOf d ∈ alphaBadC
+def HitA (T : LeanVM.PermutationTranscript) : Prop := ∃ x d, ChainRun T x d ∧ chalOf d ∈ alphaBadC
 
 /-- **The verifier refusing the honest stream in the transcript**: the prover's chain (`d0, dα, ds`) and the
 verifier's (`d0', dα', ds'`, then the wide step `a'`) on the same label and bytes, the stream's `next_u, next_v` the
 prover's `σ_u(s), σ_v(s)`, and the reduction refusing the verifier's challenges. -/
-def HitV (T : LeanPcs.PermutationTranscript) : Prop :=
+def HitV (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ (lab wB tB : Bytes) (x c sum : E) (d0 dα ds d0' dα' ds' : Digest320) (a' : RateAns) (words : List K),
     ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ wB) dα ∧ ChainRun T (stateOf dα ++ tB) ds ∧
     ChainRun T lab d0' ∧ ChainRun T (stateOf d0' ++ wB) dα' ∧ ChainRun T (stateOf dα' ++ tB) ds' ∧
@@ -121,17 +121,17 @@ def HitV (T : LeanPcs.PermutationTranscript) : Prop :=
     claimsAt logRows words (chalOf dα') (chalOf ds') (chalAtRate a' 0) (chalAtRate a' 1) x c sum
       (sigmaUE.eval (chalOf ds)) (sigmaVE.eval (chalOf ds)) = none
 
-theorem HitA.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hA : HitA T) : HitA T' :=
+theorem HitA.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hA : HitA T) : HitA T' :=
   let ⟨x, d, hr, hb⟩ := hA
   ⟨x, d, hr.mono h, hb⟩
 
-theorem HitV.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hV : HitV T) : HitV T' :=
+theorem HitV.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hV : HitV T) : HitV T' :=
   let ⟨lab, wB, tB, x, c, sum, d0, dα, ds, d0', dα', ds', a', words, h1, h2, h3, h4, h5, h6, h7, h8⟩ := hV
   ⟨lab, wB, tB, x, c, sum, d0, dα, ds, d0', dα', ds', a', words, h1.mono h, h2.mono h, h3.mono h, h4.mono h,
     h5.mono h, h6.mono h, h7.mono h, h8⟩
 
 /-- **A degenerate challenge of the honest chain is a capacity collision or a fresh bad answer.** -/
-theorem hit_bad {T : LeanPcs.PermutationTranscript} (h : HitA T ∨ HitV T) : PcsUse.CapBad T ∨ FreshBad cBad T := by
+theorem hit_bad {T : LeanVM.PermutationTranscript} (h : HitA T ∨ HitV T) : PcsUse.CapBad T ∨ FreshBad cBad T := by
   by_contra hno
   rw [not_or] at hno
   obtain ⟨hc, hf⟩ := hno

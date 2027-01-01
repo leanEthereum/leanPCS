@@ -29,9 +29,10 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.LeanPcs LeanPcs.Protocol.Rpm LeanPcs.Protocol
+open Spec.LeanPcs LeanPcs.Protocol.Rpm LeanPcs.Protocol LeanVM.Protocol
   LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
+  LeanVM.Protocol.Rom
 
 /-! ## The opening phase -/
 
@@ -82,14 +83,14 @@ theorem logExperiment_atRate (logInvRate : ℕ) {Q : ℕ} (A₁ : OracleComp Pcs
 
 /-- The probability of an event is the expectation of its indicator. -/
 theorem prEvent_eq_lintegral_ind {α : Type} [MeasurableSpace α] [DiscreteMeasurableSpace α]
-    (mx : ProbComp α) (p : α → Prop) : Pr{let z ← mx}[p z] = ∫⁻ z, ind (p z) ∂𝒟[mx] := by
+    (mx : ProbComp α) (p : α → Prop) : Pr{let z ← mx}[p z] = ∫⁻ z, Rom.ind (p z) ∂𝒟[mx] := by
   classical
   rw [prEvent_eq_evalDist_of_discrete _ p, ← lintegral_indicator_one MeasurableSet.of_discrete]
   refine lintegral_congr fun z ↦ ?_
   by_cases h : p z
-  · rw [ind_of h, Set.indicator_of_mem (show z ∈ {z | p z} from h)]
+  · rw [Rom.ind_of h, Set.indicator_of_mem (show z ∈ {z | p z} from h)]
     rfl
-  · rw [ind_of_not h, Set.indicator_of_notMem (show z ∉ {z | p z} from h)]
+  · rw [Rom.ind_of_not h, Set.indicator_of_notMem (show z ∉ {z | p z} from h)]
 
 /-- **The engine's bound in the commit experiment**: the probability that the verifier accepts
 while the final log fails or is not good for the opening is at most
@@ -99,7 +100,7 @@ theorem lintegral_engine_commitExperiment_le (logInvRate : ℕ) {Q : ℕ}
     (hA : (A₁ >>= romOpening logInvRate).IsTotalQueryBound Q)
     [MeasurableSpace ((RomCommit Q × ExtractionInput × Bool) × ℕ × PcsLog)]
     [DiscreteMeasurableSpace ((RomCommit Q × ExtractionInput × Bool) × ℕ × PcsLog)] :
-    ∫⁻ z, ind (z.1.2.2 = true ∧
+    ∫⁻ z, Rom.ind (z.1.2.2 = true ∧
             (Fail pcsRefs z.2.2 ∨ ¬ GoodLog logInvRate z.1.2.1.statement.1 z.2.2))
         ∂𝒟[commitExperiment A₁ (romOpening logInvRate) pcsV] ≤
       ((Q + verifierCallBound : ℕ) : ℝ≥0∞) * pcsEps +
@@ -107,7 +108,7 @@ theorem lintegral_engine_commitExperiment_le (logInvRate : ℕ) {Q : ℕ}
   let _ : MeasurableSpace ((ExtractionInput × Bool) × PcsLog) := ⊤
   have e := lintegral_evalDist_map_of_discrete
     (commitExperiment A₁ (romOpening logInvRate) pcsV) (fun z ↦ ((z.1.2.1, z.1.2.2), z.2.2))
-    (fun y ↦ ind (y.1.2 = true ∧
+    (fun y ↦ Rom.ind (y.1.2 = true ∧
         (Fail pcsRefs y.2 ∨ ¬ GoodLog logInvRate y.1.1.statement.1 y.2)))
   rw [map_commitExperiment, logExperiment_atRate] at e
   exact e.symm.trans_le

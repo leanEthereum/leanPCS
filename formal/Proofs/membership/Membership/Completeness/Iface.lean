@@ -36,7 +36,7 @@ open Finset Polynomial
 
 namespace Membership.Completeness
 
-open Spec.Field Spec.Membership QuotientSecurity
+open LeanVM.Parameters Spec.Membership QuotientSecurity
 open Base.Ntt (cubeIdx)
 
 /-! ## The padded cells -/

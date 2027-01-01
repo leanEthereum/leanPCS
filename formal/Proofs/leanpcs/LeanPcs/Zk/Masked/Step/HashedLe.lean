@@ -31,10 +31,11 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Prover (grindTries)
+open LeanVM.Prover (findNonceBelow)
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)
 open OracleComp OracleSpec
@@ -140,7 +141,7 @@ theorem lazyCommit_cost_of (hnote : ∀ l, Common.QueryCostAtMost (ops.note l) w
   split
   · exact cost_pure _ _
   · obtain ⟨first, rest', hl, hcr⟩ := Calls.ladder_crude hv.zk.1
-    have hl' : ladder (n + 2) logInvRate = some (first :: rest') := hl
+    have hl' : Spec.LeanPcs.ladder (n + 2) logInvRate = some (first :: rest') := hl
     have hh : levelHeight (n + 2) first.whir ≤ 54 := Calls.levelHeight_le hv.zk.1 hcr
     have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 54 :=
       Nat.pow_le_pow_right (by norm_num) hh
@@ -150,11 +151,6 @@ theorem lazyCommit_cost_of (hnote : ∀ l, Common.QueryCostAtMost (ops.note l) w
       (fun _ ↦ cost_pure _ _) (by omega)
 
 end Generic
-
-/-- A planted tree of `2^height` leaves costs at most `2^height` queries of `H`. -/
-theorem plantLevels_cost (height : Nat) :
-    Common.QueryCostAtMost (plantLevels lazyOps height) askCost (2 ^ height) :=
-  plantLevels_cost_of lazyOps hashCost_lazyOps liftL_liftCoins_cost height
 
 /-! ## The commitment -/
 
@@ -318,7 +314,7 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Vali
   split
   · exact cost_pure _ _
   · obtain ⟨first, rest, hl, hcr⟩ := Calls.ladder_crude hv.zk.1
-    have hl' : ladder (n + 2) logInvRate = some (first :: rest) := hl
+    have hl' : Spec.LeanPcs.ladder (n + 2) logInvRate = some (first :: rest) := hl
     have hn : n + 2 ≤ 32 := by
       have := hv.zk.1.2.1
       unfold Spec.LeanPcs.maxVariables at this
@@ -332,7 +328,7 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Vali
     refine cost_bind (a := 7 * Calls.levelCost lazyCosts)
       (b := 8 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))
       (interp_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · refine (Calls.pCost_stopInK _ 0 Spec.Verifier.Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
+    · refine (Calls.pCost_stopInK _ 0 LeanVM.Parameters.Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
         (fun _ _ _ ↦ le_rfl) le_rfl (first :: rest) _ _ _ hn
         (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_))).mono (fun _ h ↦ h) ?_
       · intro a b hab

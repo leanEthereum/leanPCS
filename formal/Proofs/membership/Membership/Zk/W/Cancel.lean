@@ -27,8 +27,9 @@ of a row that is not opened.
 
 namespace Membership.Zk.W
 
-open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg
+open LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Field LeanVM.Protocol LeanVM.Protocol.EndToEnd
+open LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg LeanVM.Protocol.Whir
+  LeanVM.Protocol.Whir.Complete
 
 noncomputable section
 
@@ -417,7 +418,7 @@ are the table's lanes `idx k` at the row's point. -/
 theorem block_stackWordFast {m : ℕ} (he : m + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (m + 7)))
     {π : ℕ} (hπ : π < 2 ^ (m + 1 + R)) (idx : ℕ → ℕ) (hidx : ∀ k < 17, idx k < 64) (f : Fin 17 → K)
     (h : ∀ k : Fin 17, laneAt t (fun b : Fin 6 ↦ (idx k).testBit b) (K.ofBits π) = f k) :
-    (List.range 17).map (fun k ↦ (Spec.Prover.stackWordFast (m + 7) R t.toArray π).getD (idx k) 0) =
+    (List.range 17).map (fun k ↦ (LeanVM.Prover.stackWordFast (m + 7) R 64 t.toArray π).getD (idx k) 0) =
       List.ofFn f := by
   rw [stackWordFast_eq_laneAt he]
   refine List.ext_getElem (by simp) fun k h₁ h₂ ↦ ?_
@@ -460,7 +461,7 @@ theorem rowTarget_of_inL_false (τ : Fin 17 → K) {u : Fin 6 → Bool} (hu : in
 theorem wBlock_of_rowTarget {m : ℕ} (he : m + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (m + 7))) {π : ℕ}
     (hπ : π < 2 ^ (m + 1 + R)) (τ : Fin 17 → K)
     (h : ∀ u : Fin 6 → Bool, u 0 = false → laneAt t u (K.ofBits π) = rowTarget τ u) :
-    wBlock (Spec.Prover.stackWordFast (m + 7) R t.toArray π) = List.ofFn τ := by
+    wBlock (LeanVM.Prover.stackWordFast (m + 7) R 64 t.toArray π) = List.ofFn τ := by
   refine block_stackWordFast he R t hπ (30 + 2 * ·) (fun k _ ↦ by omega) τ fun ⟨k, hk⟩ ↦ ?_
   have hnat : bitsToNat (fun b : Fin 6 ↦ (30 + 2 * k).testBit b) = 30 + 2 * k :=
     nat_bits_lt64 _ (by omega)
@@ -486,7 +487,7 @@ theorem exists_masks_moving_row_of_wconds {R : ℕ} (he : e + 7 ≤ 64) (hR : e 
     ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
       ViewVanishes (e + 5 + 2) R (point p).toList (List.ofFn α) Q
           (table (Vector.replicate _ 0) (pruneW ρ)) ∧
-        wBlock (Spec.Prover.stackWordFast (e + 5 + 2) R
+        wBlock (LeanVM.Prover.stackWordFast (e + 5 + 2) R 64
           (table (Vector.replicate _ 0) (pruneW ρ)).toArray π) = List.ofFn τ := by
   classical
   have hyπ := ofBits_ne_of_ne hR hπ hQπ

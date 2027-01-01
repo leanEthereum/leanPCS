@@ -20,7 +20,8 @@ and the table is zero on the lines `1 … 5` of the claim's point (`LeanPcs.Zk`'
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field LeanVM.Protocol
+  LeanVM.Protocol.Whir
 open LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
 
 variable {d : ℕ}

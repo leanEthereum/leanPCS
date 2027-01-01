@@ -20,7 +20,8 @@ kept (`evalAt_commit`, `evalAt_seedOf`, `evalAt_front`), so **the point draw's f
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Spec.LeanIsa Spec.Keccak Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
+open OracleComp OracleSpec LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.KeccakHash Spec
+  Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId liftId_pure
   liftId_bind)
 

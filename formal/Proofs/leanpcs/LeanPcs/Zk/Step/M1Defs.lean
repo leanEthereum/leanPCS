@@ -20,8 +20,9 @@ a guess of the bytes of a leaf. The bad histories (`LeafBad`) and the statements
 
 namespace LeanPcs.Zk
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

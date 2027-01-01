@@ -23,7 +23,7 @@ lemmas apply; the Rust's value-free assertions (`check`'s `2^62` bounds, `scale`
 
 namespace Mldsa.Link
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit
 
 /-- The builder's exponent integer read under `val`: `Mldsa.Exp`'s exponent integer. -/
 def toE (val : Src → K) (i : ExpInt) : Mldsa.Exp.ExpInt := ⟨val i.cell, i.lo, i.hi⟩

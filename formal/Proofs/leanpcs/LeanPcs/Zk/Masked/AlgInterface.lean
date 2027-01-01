@@ -32,9 +32,10 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (stackWordFast prodRound)
 
 /-- **The algebra of a masked layout**: the facts of linear algebra over `K` and `E` on the layout
 that the proof takes, at every admitted shape. In leanPCS's own layout they are `AlgFacts`
@@ -73,14 +74,14 @@ class ZkLayoutFacts (L : ZkLayout) : Prop where
     ∃ masks : Vector K (2 ^ (n + 2)),
       Invisible (n + 2) logInvRate (L.point p).toList coins
         (L.table (Vector.replicate _ 0) masks) ∧
-      L.rowBlock (stackWordFast (n + 2) logInvRate
+      L.rowBlock (stackWordFast (n + 2) logInvRate 64
         (L.table (Vector.replicate _ 0) masks).toArray leaf) = block
   /-- At a leaf, `2^1088` masks of no data whose rows there are pairwise different. -/
   freeRows : ∀ {n logInvRate : Nat}, L.Valid n logInvRate → ∀ x : Nat,
     x < 2 ^ (n - 4 + logInvRate) →
     ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (n + 2))), 2 ^ 1088 ≤ Fintype.card T ∧
-      ∀ t t', stackWordFast (n + 2) logInvRate (L.table (Vector.replicate _ 0) (κ t)).toArray x =
-        stackWordFast (n + 2) logInvRate (L.table (Vector.replicate _ 0) (κ t')).toArray x →
+      ∀ t t', stackWordFast (n + 2) logInvRate 64 (L.table (Vector.replicate _ 0) (κ t)).toArray x =
+        stackWordFast (n + 2) logInvRate 64 (L.table (Vector.replicate _ 0) (κ t')).toArray x →
           t = t'
   /-- At a point that hides the data, masks alone give the first round message of level `0` any
   coefficient of `X²`, the second scalar the prover sends. -/

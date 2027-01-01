@@ -19,7 +19,7 @@ the power of `γ` (`tableNext`, `lineNext`):
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open Spec.Field Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code LeanPcs.Field
+open LeanVM.Parameters Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code LeanPcs.Field
 
 /-! ## A fold by its increments -/
 

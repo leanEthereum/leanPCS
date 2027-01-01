@@ -40,12 +40,14 @@ expectation at a fresh answer (`step_ineqH`, `step_ineqF`). On a final log witho
 acceptance gives the run, and `final_ineqGen` gives potential at least one.
 -/
 
-
-open Spec.Verifier.Compile
+open LeanVM.Protocol.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
+open LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Rom
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol.Rom
+  LeanVM.Protocol.Rom
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -66,7 +68,7 @@ statement's seeding computes a seed, and the run of `P` from its root node, on t
 roots and from its root history, its opened leaves completed by `cmp`, returns `true`. -/
 def AcceptsGen (z : X × Proof) : Prop :=
   ∃ seed s hist, (σ.seed z.1).run H F = some seed ∧
-    xrunC kit cmp H F (nodeAt P (σ.rootH z.1 H)) ⟨⟨seed, [], none⟩, z.2, σ.pre z.1⟩
+    xrunC kit cmp H F (Rom.nodeAt P (σ.rootH z.1 H)) ⟨⟨seed, [], none⟩, z.2, σ.pre z.1⟩
       (σ.rootH z.1 H) = some (true, s, hist)
 
 /-- **The extracted history** of the seeded run of the statement and proof `z` under the answers
@@ -75,7 +77,7 @@ def AcceptsGen (z : X × Proof) : Prop :=
 noncomputable def extractedGen (z : X × Proof) : List Ev :=
   match (σ.seed z.1).run H F with
   | some seed =>
-    match xrunC kit cmp H F (nodeAt P (σ.rootH z.1 H)) ⟨⟨seed, [], none⟩, z.2, σ.pre z.1⟩
+    match xrunC kit cmp H F (Rom.nodeAt P (σ.rootH z.1 H)) ⟨⟨seed, [], none⟩, z.2, σ.pre z.1⟩
       (σ.rootH z.1 H) with
     | some (_, _, hist) => hist
     | none => []
@@ -86,7 +88,7 @@ variable {cmp σ P H F}
 /-- An accepting seeded run ends with the extracted history. -/
 theorem AcceptsGen.xrunC_eq {z : X × Proof} (h : AcceptsGen cmp σ P H F z) :
     ∃ seed s, (σ.seed z.1).run H F = some seed ∧
-      xrunC kit cmp H F (nodeAt P (σ.rootH z.1 H)) ⟨⟨seed, [], none⟩, z.2, σ.pre z.1⟩
+      xrunC kit cmp H F (Rom.nodeAt P (σ.rootH z.1 H)) ⟨⟨seed, [], none⟩, z.2, σ.pre z.1⟩
         (σ.rootH z.1 H) = some (true, s, extractedGen cmp σ P H F z) := by
   obtain ⟨seed, s, hist, hseed, hx⟩ := h
   refine ⟨seed, s, hseed, ?_⟩
@@ -150,7 +152,7 @@ theorem romSound_logGen_lintegral {X : Type} (P : VerifierProgram Bool) {G : Lis
           ¬ G (extractedGen cmp σ P (kit.hashAt ℓ) (lookF ℓ) z))
     [MeasurableSpace (((X × Proof) × Bool) × Log dw)]
     [DiscreteMeasurableSpace (((X × Proof) × Bool) × Log dw)] :
-    ∫⁻ z, ind (z.1.2 = true ∧ bad z.1.1 z.2) ∂𝒟[logExperiment A V] ≤
+    ∫⁻ z, Rom.ind (z.1.2 = true ∧ bad z.1.1 z.2) ∂𝒟[logExperiment A V] ≤
       (QA + QV : ℕ) * εmax + failBound σ.toHashRefs (QA + QV) := by
   have hε1 : ∀ h, grindBits h = 0 → C.ε h < 1 := fun h hg ↦ by
     have := hε h
@@ -158,7 +160,7 @@ theorem romSound_logGen_lintegral {X : Type} (P : VerifierProgram Bool) {G : Lis
     exact this.trans_lt hlt
   rw [← sum_step]
   have h := lintegral_logExperiment_le_of_stepAt (pot_logStepAt C σ hε) A V QA QV hA hV
-    (fun z ↦ ind (z.1.2 = true ∧ bad z.1.1 z.2)) ?_
+    (fun z ↦ Rom.ind (z.1.2 = true ∧ bad z.1.1 z.2)) ?_
   · simpa only [pot_nil, zero_add] using h
   · intro z hz
     by_cases hev : z.1.2 = true ∧ bad z.1.1 z.2

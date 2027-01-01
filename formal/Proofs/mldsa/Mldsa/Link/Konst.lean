@@ -26,7 +26,7 @@ the word `w` (`ofBits_eq_sum_g`: `K.ofBits_eq_sum` with `x^j = g^j`, `g_pow_eq_o
 
 namespace Mldsa.Link
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit
 
 /-! ## Words as polynomials in `g` -/
 

@@ -15,10 +15,10 @@ calls on every proof at every shape, a hash costing the blocks of its padded mes
 
 namespace LeanPcs
 
-open LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rpm
+open LeanPcs.Protocol LeanVM.Protocol
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
-open LeanPcs.Common (lazyRandomPermutationOracles)
+open Common (lazyRandomPermutationOracles)
 
 /-- **leanPCS's verifier makes at most `verifierCallBound` permutation calls**, a hash costing the
 blocks of its padded message. -/

@@ -25,9 +25,10 @@ open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
-open Security.LeanPcs LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
+open Security.LeanPcs LeanPcs.Protocol.Rpm LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
+  LeanVM.Protocol
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -48,9 +49,9 @@ theorem prEvent_zkExperiment_le {adversary : ZkCompletenessAdversary} {Q : ℕ}
       Pr{let o ← Common.runWithRandomPermutation
             (Rpm.toOracleComp (zkRefusalExperiment adversary))}[
           o.1 = true ∧ o.2.1 = true ∧ o.2.2 = true] +
-      Pr{let z ← runAdversaryThen (Rpm.toOracleComp (zkTicketOf adversary)) honestV}[
+      Pr{let z ← LeanVM.RpmVcv.runAdversaryThen (Rpm.toOracleComp (zkTicketOf adversary)) honestV}[
         z.1.1.shape.Valid ∧ z.1.2 = false] := by
-  have hR : Pr{let z ← runAdversaryThen (Rpm.toOracleComp (zkTicketOf adversary)) honestV}[
+  have hR : Pr{let z ← LeanVM.RpmVcv.runAdversaryThen (Rpm.toOracleComp (zkTicketOf adversary)) honestV}[
         z.1.1.shape.Valid ∧ z.1.2 = false] =
       Pr{let a ← Common.runWithRandomPermutation (Rpm.toOracleComp adversary >>= fun choice ↦
         zkInnerC choice)}[a.1.Valid ∧ a.2 = false] := by
@@ -93,20 +94,20 @@ theorem zkRefusalBound_nonneg (Q : ℕ) : 0 ≤ zkRefusalBound Q := by
 /-- **The errors of the cut fit `zkGrindBound`.** -/
 theorem zk_errors_le (Q : Nat) :
     ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
-        missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries +
-      rpmError (Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77) ≤
+        Compile.Rom.missProb Whir.queryGrindingBits ^ grindTries +
+      LeanVM.rpmError (Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77) ≤
     ENNReal.ofReal (zkGrindBound Q : ℝ) := by
-  have hb : Spec.Verifier.Whir.queryGrindingBits = 17 := by decide
+  have hb : LeanVM.Parameters.Whir.queryGrindingBits = 17 := by decide
   have hf : grindTries = 2 ^ 17 * 4 * 64 := by decide
-  have hm : missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
-    hb ▸ hf ▸ missProb_pow_four_le 17 64
+  have hm : Compile.Rom.missProb Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
+    hb ▸ hf ▸ Compile.Rom.missProb_pow_four_le 17 64
   have hq : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) ≤ Q + 2 ^ 62 := by
     exact_mod_cast (by omega :
       Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 ≤ Q + 2 ^ 62)
   have hp : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77 : Nat) : ℝ≥0∞) ≤ Q + 2 ^ 82 := by
     exact_mod_cast (by omega :
       Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77 ≤ Q + 2 ^ 82)
-  rw [zkGrindBound, Rpm.ofReal_bound Q 62 82 320 508, rpmError, ENNReal.div_eq_inv_mul,
+  rw [zkGrindBound, Rpm.ofReal_bound Q 62 82 320 508, LeanVM.rpmError, ENNReal.div_eq_inv_mul,
     ENNReal.inv_pow, mul_comm _ (_ ^ 2)]
   refine add_le_add (mul_le_mul' hq hm) ?_
   exact mul_le_mul' (pow_le_pow_left₀ bot_le hp 2) le_rfl
@@ -171,7 +172,7 @@ theorem zkCompleteness_of_refusal {ρ : ℕ → ℚ} (hρ : ∀ Q, 0 ≤ ρ Q) (
   have href' := (Rpm.Pr_run_le_iff _ _ (hρ Q)).1 (href adversary Q hQ)
   refine (prEvent_zkExperiment_le hQ (by omega)).trans ?_
   let E : Ticket × Bool → Prop := fun z ↦ z.1.shape.Valid ∧ z.2 = false
-  obtain ⟨A, hA, h1⟩ := rpmRun_le_det (queryCost_zkTicketOf hQ) honestV E
+  obtain ⟨A, hA, h1⟩ := LeanVM.RpmVcv.rpmRun_le_det (queryCost_zkTicketOf hQ) honestV E
   obtain ⟨A', hA', h2⟩ := detRun_le_rom A honestV (fun t ↦ duplexVm_honestV t) hA
     (fun t ↦ hashBlocks_honestV t) E
   have h3 := prEvent_romExperiment_le A' hA'

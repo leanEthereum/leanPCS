@@ -43,7 +43,7 @@ own stream) are `none`.
 
 namespace Spec.Pi2
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier
 
 /-- **Novel to `B` coefficients** (`ntt::subset_sums` on `2^m` words): `b_k = Σ_(j ⊆ k) a_j`, one variable at a time. -/
 def subsetSums (m : Nat) (a : Array K) : Array K :=

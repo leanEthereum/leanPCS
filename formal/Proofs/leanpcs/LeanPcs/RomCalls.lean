@@ -3,6 +3,7 @@ module
 public import Spec.LeanPcs.Verifier
 public import Spec.Chain
 public import LeanPcs.Protocol.WithHash
+public import LeanVM.Protocol.LeanPcs.Claim
 
 /-!
 # The calls of leanPCS in the random-oracle model
@@ -22,8 +23,9 @@ different suffix bytes. And the length of a claim's bytes, the seed's input (`le
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
 open OracleComp OracleSpec
 
 /-- The suffix byte of SHAKE256's padding, the last byte of a SHAKE256-320 input of the hash
@@ -47,22 +49,10 @@ def callShake (x : Bytes) : OracleComp PcsCalls Digest320 := callHash (x ++ [sha
 /-- A call to the chain's hash, read to 320 bits (its state is the answer's 40 bytes). -/
 def callChain (x : Bytes) : OracleComp PcsCalls Digest320 := callHash (x ++ [chainTag])
 
-/-- The chain's suffix byte is its domain byte. -/
-theorem chainTag_eq : chainTag = Spec.Chain.chainDomain := rfl
-
 /-! ## The bytes of a claim -/
 
 /-- An element of `E` is `24` bytes. -/
-theorem length_elementBytes (x : Spec.Field.E) : (elementBytes x).length = 24 := rfl
-
-/-- The bytes of `l` elements of `E` are `24` an element. -/
-theorem length_flatMap_elementBytes (l : List Spec.Field.E) :
-    (l.flatMap elementBytes).length = 24 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    rw [List.flatMap_cons, List.length_append, ih, length_elementBytes, List.length_cons]
-    omega
+theorem length_elementBytes (x : LeanVM.Parameters.E) : (elementBytes x).length = 24 := rfl
 
 /-- A SHAKE256-320 digest has 40 bytes. -/
 theorem length_digestBytes (d : Digest320) : (Spec.LeanPcs.digestBytes d).length = 40 := by

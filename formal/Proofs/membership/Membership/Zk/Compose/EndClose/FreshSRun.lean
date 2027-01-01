@@ -22,8 +22,11 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (LSpec LazyCommitted Pick RomCache RomSim Sized callCost chain exists_ext natCast_div_two_pow runS
     runS_bind runS_pure sized_init sized_of_mem_support_runS)
 open Membership.Zk.W (wZkLayout)
@@ -86,7 +89,7 @@ theorem mem_support_runS_fst {α : Type} {A : OracleComp LSpec α} {σ : RomSim}
     exact ⟨w.1.1, by simp, ih w.1.1 hz⟩
 
 /-- A chain draw over a function leaves a 40-byte state. -/
-theorem sampleWith_id_length (π : Spec.Keccak.KeccakState → Id Spec.Keccak.KeccakState) (ch : Chain) :
+theorem sampleWith_id_length (π : LeanVM.Semantics.KeccakState → Id LeanVM.Semantics.KeccakState) (ch : Chain) :
     (Id.run (ch.sampleWith π)).2.state.length = 40 := by
   rw [sampleWith_chain]
   exact LeanPcs.digestBytes_length _

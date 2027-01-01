@@ -18,7 +18,7 @@ open Security
 
 namespace Membership.Soundness
 
-open Spec LeanPcs.Protocol
+open Spec LeanPcs.Protocol LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 open Security.Membership (proofCalls)

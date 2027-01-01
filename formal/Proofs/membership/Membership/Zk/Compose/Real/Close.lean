@@ -30,8 +30,11 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Field Security.LeanPcs
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (ZSpec askZ embedZ embedZ_bind embedZ_pure lazyImpl liftZ liftZ_bind_cost liftZ_cost plainBase
     runRom toModel zCost)
 open Membership.Zk.W (wZkLayout)

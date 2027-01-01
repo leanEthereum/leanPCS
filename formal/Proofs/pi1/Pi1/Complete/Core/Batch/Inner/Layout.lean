@@ -17,7 +17,7 @@ sorted by size, largest first, stably (`List.sublist_mergeSort`), and laid out o
 
 namespace Pi1.Complete
 
-open Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Ids LeanPcs.Field
+open Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Ids LeanPcs.Field LeanVM.Parameters
 
 /-- A column's pieces: its limbs, each with its variables. -/
 def piecesOne (x : Column × ℕ × Bool) : List (Column × ℕ × ℕ) :=

@@ -21,10 +21,12 @@ namespace LeanPcs.Zk
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural findNonceBelow_natural)
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+  Common LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (Script)
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 
@@ -93,8 +95,9 @@ theorem lookup_zip_map {β : Type} (f : ℕ → β) : ∀ (xs : List ℕ) (x : �
 /-- The opening of a tree reads its matrix at the opened rows only. -/
 theorem openingBytes_congr (height : ℕ) (levels : Array (Array Digest320)) (word word' : Word)
     (ps : List ℕ) (hw : ∀ q ∈ ps, word (q % 2 ^ height) = word' (q % 2 ^ height)) :
-    Tree.openingBytes ⟨height, word, levels⟩ ps = Tree.openingBytes ⟨height, word', levels⟩ ps := by
-  simp only [Tree.openingBytes]
+    Spec.LeanPcs.Prover.Tree.openingBytes ⟨height, word, levels⟩ ps =
+      Spec.LeanPcs.Prover.Tree.openingBytes ⟨height, word', levels⟩ ps := by
+  simp only [Spec.LeanPcs.Prover.Tree.openingBytes]
   congr 3
   refine List.map_congr_left fun q hq ↦ ?_
   have hq' : q ∈ ps := by

@@ -22,7 +22,7 @@ each other are counted in `Pi1.Rounds.BusSq`. Zero fingerprints need no exclusio
 
 namespace Pi1.Heap
 
-open Spec.Field LeanPcs.Protocol.Eq4 Finset OracleComp
+open LeanVM.Parameters LeanPcs.Protocol.Eq4 Finset OracleComp
 open scoped ENNReal
 
 /-- **The bus fingerprint** (`docs/pi1.md` §5): `β + Σ_s eq(α, s)·τ_s`. -/

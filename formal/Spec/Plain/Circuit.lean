@@ -24,7 +24,7 @@ the statement's five words, then `0, 1, 3` (`anchorValues`). Nothing else of the
 
 namespace Spec.Plain
 
-open Spec.Field
+open LeanVM.Parameters
 open Spec.Membership (sigmaValues toWords coefficients publicRows anchorValues gateK)
 
 /-- **The index's committed table** of a padded wiring of `2^logRows` rows: `σ_u`'s then `σ_v`'s coefficients in the

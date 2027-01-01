@@ -18,7 +18,7 @@ folds in `Id` (`Base.ite_pure_yield`, `List.forIn_pure_yield_eq_foldl`); a fold 
 
 namespace Pi1.Complete.Core.Flock.Skip
 
-open Spec.Field Spec Spec.Pi1.FlockProver Finset
+open LeanVM.Parameters Spec Spec.Pi1.FlockProver Finset
 
 /-! ## Folds of `set!` -/
 

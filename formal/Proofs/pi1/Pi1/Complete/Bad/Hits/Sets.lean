@@ -31,7 +31,8 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
 open Spec.Pi1 Spec.Pi1.Prover PcsUse.Rate
 
 /-! ## One block -/
@@ -40,8 +41,9 @@ open Spec.Pi1 Spec.Pi1.Prover PcsUse.Rate
 block). -/
 def blockOf (data : Spec.Bytes) : KeccakState :=
   Vector.ofFn fun i ↦ if i.val < 17 then
-    F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (Spec.Chain.spongePadBlock Spec.Chain.chainDomain data) i
-  else F1600.lane (Vector.replicate 25 0) i
+    LeanVM.Semantics.Keccak.lane (Vector.replicate 25 0) i ^^^
+      littleEndianLane (Spec.Chain.spongePadBlock Spec.Chain.chainDomain data) i
+  else LeanVM.Semantics.Keccak.lane (Vector.replicate 25 0) i
 
 /-- **A message of one block is hashed by one call**, on its block. -/
 theorem spongeStateWith_single {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (data : Spec.Bytes)
@@ -84,7 +86,7 @@ theorem card_betaPairs (trace : Trace) (program : Spec.KeccakVm.Program) :
     refine Finset.card_biUnion_le.trans ?_
     refine (Finset.sum_le_card_nsmul _ _ (2 ^ 30) fun c _ ↦ ?_).trans ?_
     · exact Finset.card_image_le.trans ((Core.badBeta_card trace program _).trans h)
-    · rw [Finset.card_univ, Spec.Field.E.card, smul_eq_mul]
+    · rw [Finset.card_univ, LeanVM.Parameters.E.card, smul_eq_mul]
   · simp
 
 /-- A degenerate `β` makes a degenerate pair. -/

@@ -78,7 +78,7 @@ theorem knowledgeSoundness_of_needs (h : Needs pcsExt) :
   by_cases hQ' : Q < 2 ^ 160
   · rw [Pr_experiment adversary, ← bounds_eq (gameCalls Q) (frameTerm Q) (openingsTerm Q) (indexTerm Q) (chainTerm Q)
       (stateTerm Q) (modelTerm Q) (ksBound Q) rfl rfl]
-    refine (Security.Rpm.Pr_mono _ fun o hb ↦ break_imp ing pcsExt hb).trans ?_
+    refine (Rpm.Pr_mono _ fun o hb ↦ break_imp ing pcsExt hb).trans ?_
     refine (PcsUse.Pr_or_le _ _ _).trans ((add_le_add le_rfl (PcsUse.Pr_or_le _ _ _)).trans ?_)
     exact add_le_add (h.frame adversary Q hQ) (add_le_add (h.pcs adversary Q hQ (by omega))
       (h.chain _ _ _ _ (card_bad₁ ing) (card_bad₂ ing) (card_bad₃t ing) (card_bad₃r ing) adversary Q hQ))

@@ -1,17 +1,17 @@
 module
 
 public import Recursion.Natural
-public import LeanPcs.Common.RandomPermutationEager
+public import LeanPcs.RandomPermutationEager
 public import Spec.Pi2.Verifier
 public import PcsUse.Basic
 public import LeanPcs.Natural
-public import LeanPcs.Common.Probability
+public import Common.Probability
 
 /-!
 # Games compared with the permutation fixed
 
 The model's permutation is lazily sampled; a game's event has the average, over every permutation `σ` fixed from the
-start, of its probability when `π` is `σ` (`LeanPcs.Common.prEvent_runWithRandomPermutation_eq_avg`).
+start, of its probability when `π` is `σ` (`Common.prEvent_runWithRandomPermutation_eq_avg`).
 With `σ` fixed (`atPerm σ`) a computation keeps only its coins, and the verifiers, which flip none, are values:
 π2's verifier (`atPerm_verifyWith`, by `Recursion.Natural.verifyWith_natural` twice: into the run at `σ`, then out of
 `Id`) and leanPCS's (`atPerm_verifyBytesWith`, by `LeanPcs.Natural.verifyWith_natural`). So games that share their
@@ -25,7 +25,8 @@ open Security LeanPcs
 
 namespace Recursion.Couple
 
-open OracleComp OracleSpec Spec Spec.Field Spec.Keccak
+open OracleComp OracleSpec Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open scoped ENNReal
 
 /-- **A computation with `π` fixed to `σ`**: coins only. -/

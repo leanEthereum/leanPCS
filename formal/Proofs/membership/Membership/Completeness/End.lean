@@ -39,7 +39,8 @@ namespace Membership.Completeness
 open PcsUse.Honest
 
 open OracleComp OracleSpec
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Membership
+  LeanPcs.Field
 open Security.Membership (proofCalls)
 
 /-! ## The parts at a function -/

@@ -1,13 +1,16 @@
 module
 
 public import LeanPcs.Protocol.Whir.Complete.Levels
-public import LeanPcs.Protocol.Whir.Complete.Opening
+public import LeanVM.Protocol.Whir.Complete.Opening
 public import Spec.LeanPcs.Prover
-import LeanPcs.Protocol.Whir.Complete.Tables
-import LeanPcs.WhirProver.WhirTables
-import LeanPcs.WhirProver.Mle
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Prover.WhirTables
+import LeanVM.Prover.Mle
+import LeanVM.Facts.LanesOf
 import LeanPcs.WhirProver.Ntt
 import LeanPcs.WhirProver.WeightTable
+public import LeanPcs.Protocol.Compile.Prover
+public import LeanPcs.Protocol.Compile.Prog
 
 /-!
 # The honest opening follows the verifier's program
@@ -27,9 +30,10 @@ and the invariant at level `0` from the claim (`follows_verifyWhir`).
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-  LeanPcs.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd LeanPcs.WhirProver
-  LeanPcs.WhirProver.Enc Finset
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile LeanVM.Protocol
+  LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete
+  LeanPcs.WhirProver LeanPcs.WhirProver.Enc Finset Whir
+  LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd
 
 /-! ## The fold rounds -/
 
@@ -46,7 +50,7 @@ theorem follows_groundFoldRounds (bits : ℕ) (cs : Commits) : ∀ (n M : ℕ) (
     simp [Prover.groundFoldRounds, foldRounds, Follows, foldAllA]
   | n + 1, M, w, g, hw, hg => by
     unfold Prover.groundFoldRounds foldRounds
-    rw [prodRound_eq w g (by rw [hw, hg])]
+    rw [Enc.prodRound_eq w g (by rw [hw, hg])]
     have hgrind : Follows (fun cs' (_ : Unit) (_ : Unit) ↦ cs' = cs) (Script.grindBits bits)
         (VerifierProgram.grindProofOfWork bits) cs := Follows.grindBits_grindP bits cs
     simp only [wire, List.headD_cons, List.drop_succ_cons, List.drop_zero,
@@ -118,7 +122,7 @@ abbrev LevelsFollow (μ lf : ℕ) (B : List E → E) (levels : List Level) : Pro
 
 /-- **The last level follows the verifier's** after its fold rounds: the folded table sent, the
 queries answered by the committed word, the final sumcheck and its check. -/
-theorem follows_lastLevel {lf : ℕ} {B : List E → E} {level : Spec.Verifier.Whir.Level}
+theorem follows_lastLevel {lf : ℕ} {B : List E → E} {level : LeanVM.Parameters.Whir.Level}
     {index κ width : ℕ} {w' p' : Array E} {sv : WhirState} {αs : List E} {cs : Commits}
     {word : Word} (hcsi : cs[index]? = some (κ + level.logInvRate, width, word)) (h30 : κ ≤ 30)
     (hw' : w'.size = 2 ^ κ) (hp' : p'.size = 2 ^ κ)
@@ -129,11 +133,11 @@ theorem follows_lastLevel {lf : ℕ} {B : List E → E} {level : Spec.Verifier.W
       foldRow (lanesOfV index (word q)) αs = laneVal p' 0 0 (K.ofBits q)) :
     Follows (fun _ _ _ ↦ True)
       ((Script.sendList p'.toList).bind fun _ ↦
-        (Script.grindBits Spec.Verifier.Whir.queryGrindingBits).bind fun _ ↦
+        (Script.grindBits LeanVM.Parameters.Whir.queryGrindingBits).bind fun _ ↦
         (Script.follow (sampleQueries (κ + level.logInvRate) level.queries)).bind fun _ ↦
         Script.queryS.bind fun _ ↦ (foldRoundsA κ w' p').bind fun _ ↦ Script.ret ())
       ((VerifierProgram.readScalars (2 ^ κ)).bind fun folded ↦
-        (VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits).bind fun _ ↦
+        (VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits).bind fun _ ↦
         (sampleQueries (κ + level.logInvRate) level.queries).bind fun queries ↦
         (VerifierProgram.queryOpenings index queries).bind fun words ↦
         (VerifierProgram.require (((queries.zip words).all fun x ↦ decide
@@ -180,7 +184,7 @@ theorem follows_lastLevel {lf : ℕ} {B : List E → E} {level : Spec.Verifier.W
 /-- **A level before the last follows the verifier's** after its fold rounds, given that the
 next levels do: the next commitment, its out-of-domain answer, the queries answered, and the
 next level's invariant from the glued claims. -/
-theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : Spec.Verifier.Whir.Level}
+theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : LeanVM.Parameters.Whir.Level}
     {nextBits : ℕ} {rest' : List Level} {index κ width : ℕ} {w' p' : Array E} {sv : WhirState}
     {αs : List E} {cs : Commits} {word : Word} (hcs : cs.length = index + 1)
     (hcsi : cs[index]? = some (κ + level.logInvRate, width, word)) (h30 : κ ≤ 30)
@@ -197,7 +201,7 @@ theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : Spec.Ve
       ((Script.commitS (levelWordFast (κ - next.fold) next.fold next.logInvRate p')).bind fun _ ↦
         (Script.sampleN κ).bind fun z ↦
         (Script.sendE (dotA p' (eqTable z))).bind fun _ ↦
-        (Script.grindBits Spec.Verifier.Whir.queryGrindingBits).bind fun _ ↦
+        (Script.grindBits LeanVM.Parameters.Whir.queryGrindingBits).bind fun _ ↦
         (Script.follow (sampleQueries (κ + level.logInvRate) level.queries)).bind fun queries ↦
         Script.sampleE.bind fun lam ↦
         Script.queryS.bind fun _ ↦
@@ -206,7 +210,7 @@ theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : Spec.Ve
       ((VerifierProgram.readCommitment (levelHeight κ next) (3 * 2 ^ next.fold)).bind fun _ ↦
         (VerifierProgram.sampleChallenges κ).bind fun oodPoint ↦
         VerifierProgram.readScalar.bind fun oodValue ↦
-        (VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits).bind fun _ ↦
+        (VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits).bind fun _ ↦
         (sampleQueries (κ + level.logInvRate) level.queries).bind fun queries ↦
         VerifierProgram.sampleChallenge.bind fun lam ↦
         (VerifierProgram.queryOpenings index queries).bind fun words ↦
@@ -219,7 +223,7 @@ theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : Spec.Ve
   simp only [levelHeight]
   obtain ⟨hn1, -⟩ := ladderOK_cons hok'
   dsimp only at hn1
-  have hwf := levelWordFast_eq (κ := κ - next.fold) (by omega) next.fold next.logInvRate p'
+  have hwf := Enc.levelWordFast_eq (κ := κ - next.fold) (by omega) next.fold next.logInvRate p'
   refine Follows.bind (fun cs₂ _ _ h ↦ ?_) _ _ _
     (Follows.commitS_commitP (by rw [hwf]; exact wellShaped_levelWord _ _ _ _) cs)
   subst h
@@ -247,7 +251,8 @@ theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : Spec.Ve
   simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hl'
   subst hl'
   refine ⟨by rw [List.getElem?_append_right (by omega)]; simp [hcs], ?_⟩
-  refine levelInv_next hn1 (by omega) hp' hw' rfl hlen hW' z hz lam queries _ ?_ _ ?_
+  refine levelInv_next hn1 (Nat.le_trans (m := 30) (by omega) (by decide)) hp' hw' rfl hlen hW' z hz lam queries _ ?_
+    _ ?_
   · exact batched_eq (lanesOfV index) word αs p' hp' (by omega) queries _
       fun q hq' ↦ hrow0 q (hq q hq')
   · intro q hq'
@@ -319,12 +324,12 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
 rate, the honest levels' arithmetic holds, every level queries, and no fold grind asks for more
 than `Whir.queryGrindingBits` bits. -/
 def ladderCheck (n logInvRate : ℕ) : Bool :=
-  match ladder n logInvRate with
+  match Spec.LeanPcs.ladder n logInvRate with
   | some (first :: rest) =>
     decide (first.whir.fold = laneBits) && decide (first.whir.logInvRate = logInvRate) &&
       ladderOK n (first :: rest) &&
       (first :: rest).all fun level ↦ decide (level.whir.queries ≠ 0) &&
-        decide (level.foldGrindingBits ≤ Spec.Verifier.Whir.queryGrindingBits)
+        decide (level.foldGrindingBits ≤ LeanVM.Parameters.Whir.queryGrindingBits)
   | _ => false
 
 /-- **The ladder of every valid shape passes `ladderCheck`.** -/
@@ -336,11 +341,11 @@ theorem ladderCheck_of_valid {shape : Shape} (h : shape.Valid) :
 
 /-- The levels of a valid shape, the first made explicit. -/
 theorem exists_ladder {shape : Shape} (h : shape.Valid) :
-    ∃ first rest, ladder shape.n shape.logInvRate = some (first :: rest) ∧
+    ∃ first rest, Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest) ∧
       first.whir.fold = laneBits ∧ first.whir.logInvRate = shape.logInvRate ∧
       ladderOK shape.n (first :: rest) = true ∧
       ∀ level ∈ first :: rest,
-        level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ Spec.Verifier.Whir.queryGrindingBits := by
+        level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ LeanVM.Parameters.Whir.queryGrindingBits := by
   have hc := ladderCheck_of_valid h
   unfold ladderCheck at hc
   split at hc
@@ -373,13 +378,13 @@ theorem holds_columnOf {n : ℕ} (words : Vector K (2 ^ n)) (z : List E) (hz : z
 level `0` to the words, for the claim at `point`, the value of the words' multilinear
 extension. -/
 theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Level}
-    (hl : ladder shape.n shape.logInvRate = some levels) (words : Vector K (2 ^ shape.n))
+    (hl : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) (words : Vector K (2 ^ shape.n))
     (point : List E) (hp : point.length = shape.n) :
     Follows (fun _ _ _ ↦ True)
       (Prover.proveWhir levels shape.n words.toArray point)
       (Spec.LeanPcs.verifyWhir levels shape.n point (multilinearEval (words.toList.map ofK) point))
       [(shape.n - laneBits + shape.logInvRate, 2 ^ laneBits,
-        stackWordFast shape.n shape.logInvRate words.toArray)] := by
+        stackWordFast shape.n shape.logInvRate 64 words.toArray)] := by
   obtain ⟨first, rest, hl', hf, hr, hok, -⟩ := exists_ladder hs
   obtain rfl : levels = first :: rest := Option.some.inj (hl.symm.trans hl')
   obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
@@ -407,7 +412,7 @@ theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Lev
     rw [toList_basisTableA]
     simp [basisTable, batchedBasis, hclaims, ClaimDesc.denote]
   have hstt : (stackTableA shape.n words.toArray).toList = stackTable shape.n q :=
-    toList_stackTableA q
+    Enc.toList_stackTableA q
   have hst : (stackTableA shape.n words.toArray).size =
       2 ^ laneBits * 2 ^ (shape.n - laneBits) := by
     rw [← Array.length_toList, hstt]
@@ -416,11 +421,11 @@ theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Lev
       2 ^ laneBits * 2 ^ (shape.n - laneBits) := by
     rw [← Array.length_toList, hbt]
     simp [basisTable, ← pow_add, Nat.add_sub_cancel' hμ6]
-  have hword : stackWordFast shape.n shape.logInvRate words.toArray =
-      stackWord shape.n shape.logInvRate q := stackWordFast_eq hn64 shape.logInvRate q
+  have hword : stackWordFast shape.n shape.logInvRate 64 words.toArray =
+      stackWord shape.n shape.logInvRate 64 q := Enc.stackWordFast_eq hn64 shape.logInvRate 64 q
   refine follows_levelsA shape.n laneBits _
     (⟨⟨laneBits, shape.logInvRate, queries⟩, bits⟩ :: rest) 0 shape.n _ _ _ _
-    (stackWordFast shape.n shape.logInvRate words.toArray) (2 ^ laneBits) hok rfl ?_
+    (stackWordFast shape.n shape.logInvRate 64 words.toArray) (2 ^ laneBits) hok rfl ?_
   intro level hlv
   simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hlv
   subst hlv
@@ -437,7 +442,13 @@ theorem follows_verifyWhir {shape : Shape} (hs : shape.Valid) {levels : List Lev
     have h := laneCodes_eq (shape.n - laneBits) laneBits (stackTable shape.n q)
       (by simp [← pow_add, Nat.sub_add_cancel hμ6]) p
     simp only [lanesOfV, ite_true]
-    rw [hword, readRow_stackWord hμ6 q hpp]
+    have hq0 : ∀ x, 2 ^ laneBits * 2 ^ (shape.n - laneBits) ≤ x → q.values.getD x 0 = 0 := fun x hx ↦ by
+      rw [← pow_add, Nat.add_sub_cancel' hμ6] at hx
+      simp [Vector.getD, hx]
+    have hrow := readRow_stackWord (R := shape.logInvRate) (lanes := 64) hμ6 (by decide) q hq0 hpp
+    rw [lanesOf_zero, wellShaped_stackWord _ _ _ q p, show 2 ^ laneBits - 64 = 0 from rfl, List.replicate_zero,
+      List.append_nil] at hrow
+    rw [hword, hrow]
     rw [← hstt, Array.toArray_toList, hstt] at h
     exact h
 

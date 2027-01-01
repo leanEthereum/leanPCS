@@ -7,13 +7,14 @@
 
 module
 
-public import LeanPcs.Protocol.Keccak.Multilinear
-public import LeanPcs.Protocol.Keccak.Linear
-public import LeanPcs.Protocol.RingVerifier
-public import LeanPcs.Protocol.EndToEnd.Claims
-import LeanPcs.Protocol.Whir.Complete.Tables
+public import LeanVM.Protocol.Keccak.Multilinear
+public import LeanVM.Protocol.Keccak.Linear
+public import LeanVM.Protocol.RingVerifier
+public import LeanVM.Protocol.EndToEnd.Claims
+import LeanVM.Protocol.Whir.Complete.Tables
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
+public import LeanPcs.Protocol.Compile.Prover
 
 /-!
 # The Frobenius and the ring-switching weight
@@ -24,8 +25,10 @@ point is the equality weight. Read by the executable weight table (`LeanPcs.Whir
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Front
+open LeanVM.Protocol LeanVM.Protocol.EndToEnd
 
-open Spec.Field Spec.Verifier LeanPcs.Protocol.Ring LeanPcs.Protocol.KeccakGkr LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr LeanVM.Protocol.Ring
+  LeanVM.Protocol.KeccakGkr
 
 @[expose] public section
 

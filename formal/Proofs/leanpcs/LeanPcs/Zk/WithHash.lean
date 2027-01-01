@@ -1,8 +1,9 @@
 module
 
 public import Security.LeanPcs
-public import LeanPcs.Common.MonadMorphism
+public import Common.MonadMorphism
 public import LeanPcs.Natural
+public import LeanVM.Protocol.LeanPcs.OpenWithHash
 
 /-!
 # The honest prover of leanPCS with a tree hash of its own
@@ -13,13 +14,13 @@ the permutation `π`, which still computes the claim's seed (SHAKE256-320 of the
 then one permutation), runs the duplex and grinds.
 
 * `levelsH`, `buildTreeH`, `runFromH`: the prover's trees and its run.
-* `climbLevelsH`, `openH`, `runH`, `verifyFoldsH`: the verifier's run.
+* `verifyFoldsH`: the verifier's run, upstream's `runWithHash` of the program.
 * `commitH`, `proveH`, `Zk.commitH`, `Zk.proveH`: the commitment and the opening, plain and in the
   zero-knowledge layout.
 
-With `H = shake256_320With π` they are the statement's (`Zk.commit_eq_commitH`,
-`Zk.prove_eq_proveH`), and each commutes with a monad morphism (`Zk.commitH_natural`,
-`Zk.proveH_natural`).
+With `H = shake256_320With π` they are the statement's (`verifyFoldsWith_eq_verifyFoldsH`,
+`Zk.commit_eq_commitH`, `Zk.prove_eq_proveH`), and each commutes with a monad morphism
+(`Zk.commitH_natural`, `Zk.proveH_natural`).
 -/
 
 @[expose] public section
@@ -31,8 +32,10 @@ namespace LeanPcs
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural)
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
 
 /-! ## The definitions -/
 
@@ -47,75 +50,15 @@ def hashLeafH (leaf : List K) : M Digest320 := H (leaf.flatMap K.toBytes)
 def hashPairH (left right : Digest320) : M Digest320 := H (Spec.LeanPcs.digestBytes left ++ Spec.LeanPcs.digestBytes
     right)
 
-/-- `climbLevels` with the node digests `H`. -/
-def climbLevelsH : Nat → List (Nat × Digest320) → Bytes →
-    M (Option (List (Nat × Digest320) × Bytes))
-  | 0, nodes, bytes => pure (some (nodes, bytes))
-  | height + 1, nodes, bytes => match Spec.LeanPcs.pairUp nodes bytes with
-    | none => pure none
-    | some (pairs, bytes) => do
-      let parents ← pairs.mapM fun (i, left, right) ↦ do pure (i, ← hashPairH H left right)
-      climbLevelsH height parents bytes
-
-/-- `openWith` with the leaf and node digests `H`. -/
-def openH (root : Digest320) (height width : Nat) (positions : List Nat) (bytes : Bytes) :
-    M (Option (List (List K) × Bytes)) := do
-  let distinct := positions.eraseDups.mergeSort (· ≤ ·)
-  let leaves? := distinct.foldlM (m := Option) (init := (([] : List (Nat × List K)), bytes))
-    fun (acc, bytes) q ↦
-    (takeRowBack width bytes).map fun (words, bytes) ↦ (acc ++ [(q, words)], bytes)
-  match leaves? with
-  | none => pure none
-  | some (leaves, bytes) => do
-    let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← hashLeafH H leaf)
-    match ← climbLevelsH H height nodes bytes with
-    | none => pure none
-    | some (top, bytes) =>
-      if top.all (·.2 = root) then
-        pure (some (positions.map (fun q ↦ ((leaves.find? (·.1 = q)).map (·.2)).getD []), bytes))
-      else pure none
-
-/-- `run` with the Merkle digests `H` and the duplex over `π`. -/
-def runH {A : Type} : VerifierProgram A → PcsState → M (Option (A × PcsState))
-  | .ret a, s => pure (some (a, s))
-  | .fail, _ => pure none
-  | .read k, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x, rest), none => do
-      let sponge ← absorb π s.sponge x dsObserve
-      runH (k x) { s with sponge := sponge, proof := rest }
-    | _, _ => pure none
-  | .sample k, s => do
-    let (c, sponge) ← squeeze π s.sponge
-    runH (k c) { s with sponge := sponge }
-  | .grind bits k, s => match takeScalar s.proof, s.sponge.ground with
-    | some (n, rest), none => do
-      let (pow, sponge) ← absorbNonce π s.sponge n
-      if powOk bits pow then runH k { s with sponge := sponge, proof := rest }
-      else pure none
-    | _, _ => pure none
-  | .commit height width k, s => match takeRoot s.proof, s.sponge.ground with
-    | some (root, low, high, rest), none => do
-      let sponge ← absorb π s.sponge low dsObserve
-      let sponge ← absorb π sponge high dsObserve
-      let roots := s.roots ++ [(root, height, width)]
-      runH k { s with sponge := sponge, proof := rest, roots := roots }
-    | _, _ => pure none
-  | .query i ps k, s => match s.roots[i]? with
-    | some (root, height, width) => do
-      match ← openH H root height width ps s.proof with
-      | some (leaves, rest) => runH (k leaves) { s with proof := rest }
-      | none => pure none
-    | none => pure none
-
 /-- `verifyFoldsWith` with the Merkle digests `H`. -/
 def verifyFoldsH (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
     (proof : Proof) : M (Option (List E)) :=
-  match ladder shape.n shape.logInvRate with
+  match Spec.LeanPcs.ladder shape.n shape.logInvRate with
   | some levels@(first :: _) => do
-    let seed ← claimSeedWith π shape commitment claim
+    let seed ← Spec.LeanPcs.claimSeedWith π shape commitment claim
     let program := Spec.LeanPcs.verifyWhir levels shape.n claim.point.toList claim.value
     let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes)]
-    match ← runH H π program ⟨⟨seed, [], none⟩, proof, roots⟩ with
+    match ← runWithHash H π program ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
     | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
     | none => pure none
   | _ => pure none
@@ -158,7 +101,7 @@ def runFromH (fuel : Nat) {A B : Type} :
       pure (rest.map (n.toBytes ++ ·))
   | .commit ht _ k, S, sp, cs => do
     let tree ← buildTreeH H ht (Script.wordOf S)
-    let (low, high) := rootScalars tree.root
+    let (low, high) := Spec.LeanPcs.rootScalars tree.root
     let sp0 ← absorb π sp low dsObserve
     let sp1 ← absorb π sp0 high dsObserve
     let rest ← runFromH fuel k (Script.afterCommit S) sp1 (cs ++ [tree])
@@ -172,17 +115,17 @@ def runFromH (fuel : Nat) {A B : Type} :
 
 /-- `Prover.commit` with the tree's digests `H`. -/
 def commitH (shape : Shape) (words : Vector K (2 ^ shape.n)) : M (Option (Committed shape)) := do
-  let some (first :: _) := ladder shape.n shape.logInvRate | pure none
+  let some (first :: _) := Spec.LeanPcs.ladder shape.n shape.logInvRate | pure none
   let tree ← buildTreeH H (levelHeight shape.n first.whir)
-    (stackWordFast shape.n shape.logInvRate words.toArray)
+    (stackWordFast shape.n shape.logInvRate 64 words.toArray)
   return some ⟨words, ⟨tree.root⟩, tree⟩
 
 /-- `Prover.prove` with the Merkle digests `H`. -/
 def proveH {shape : Shape} (committed : Committed shape) (point : Vector E shape.n) (fuel : Nat) :
     M (Option Proof) := do
-  let some levels := ladder shape.n shape.logInvRate | pure none
+  let some levels := Spec.LeanPcs.ladder shape.n shape.logInvRate | pure none
   let claim := committed.claimAt point
-  let seed ← claimSeedWith π shape committed.commitment claim
+  let seed ← Spec.LeanPcs.claimSeedWith π shape committed.commitment claim
   let verifier := Spec.LeanPcs.verifyWhir levels shape.n point.toList claim.value
   let prover := proveWhir levels shape.n committed.words.toArray point.toList
   runFromH H π fuel verifier (some prover) ⟨seed, [], none⟩ [committed.tree]
@@ -202,7 +145,7 @@ def Zk.proveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate�
   let some proof ← Prover.proveH H π committed point fuel | pure none
   let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
-  return if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Prover
 
@@ -220,43 +163,12 @@ theorem hashLeafWith_eq_hashLeafH : hashLeafWith π = hashLeafH (shake256_320Wit
 /-- The statement's node hash is `hashPairH` at SHAKE256-320 over `π`. -/
 theorem hashPairWith_eq_hashPairH : hashPairWith π = hashPairH (shake256_320With π) := rfl
 
-/-- The statement's `climbLevels` is `climbLevelsH` at SHAKE256-320 over `π`. -/
-theorem climbLevels_eq_climbLevelsH (height : Nat) : ∀ (nodes : List (Nat × Digest320))
-    (bytes : Bytes), Spec.LeanPcs.climbLevels π height nodes bytes =
-      climbLevelsH (shake256_320With π) height nodes bytes := by
-  induction height with
-  | zero => intro nodes bytes; rfl
-  | succ height ih =>
-    intro nodes bytes
-    simp only [Spec.LeanPcs.climbLevels, climbLevelsH, hashPairWith_eq_hashPairH, ih]
-    rfl
-
-/-- The statement's `openWith` is `openH` at SHAKE256-320 over `π`. -/
-theorem openWith_eq_openH (root : Digest320) (height width : Nat) (positions : List Nat)
-    (bytes : Bytes) :
-    Spec.LeanPcs.openWith π root height width positions bytes =
-      openH (shake256_320With π) root height width positions bytes := by
-  simp only [Spec.LeanPcs.openWith, openH, climbLevels_eq_climbLevelsH, hashLeafWith_eq_hashLeafH]
-  rfl
-
-/-- The statement's `run` is `runH` at SHAKE256-320 over `π`. -/
-theorem run_eq_runH {A : Type} (P : VerifierProgram A) : ∀ s : PcsState,
-    Spec.LeanPcs.run π P s = runH (shake256_320With π) π P s := by
-  induction P with
-  | ret a => intro s; rfl
-  | fail => intro s; rfl
-  | read k ih => intro s; simp only [Spec.LeanPcs.run, runH, ih]; rfl
-  | sample k ih => intro s; simp only [Spec.LeanPcs.run, runH, ih]
-  | grind bits k ih => intro s; simp only [Spec.LeanPcs.run, runH, ih]; rfl
-  | commit height width k ih => intro s; simp only [Spec.LeanPcs.run, runH, ih]; rfl
-  | query i ps k ih => intro s; simp only [Spec.LeanPcs.run, runH, openWith_eq_openH, ih]; rfl
-
 /-- The statement's `verifyFoldsWith` is `verifyFoldsH` at SHAKE256-320 over `π`. -/
 theorem verifyFoldsWith_eq_verifyFoldsH (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
     verifyFoldsWith π shape commitment claim proof =
       verifyFoldsH (shake256_320With π) π shape commitment claim proof := by
-  simp only [verifyFoldsWith, verifyFoldsH, run_eq_runH]
+  simp only [verifyFoldsWith, verifyFoldsH, run_eq_withHash]
   rfl
 
 namespace Prover
@@ -333,51 +245,24 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 
 include hpure hbind
 
-/-- A monad morphism commutes with the climb of the levels. -/
-theorem climbLevelsH_natural : ∀ (height : Nat) (nodes : List (Nat × Digest320)) (bytes : Bytes),
-    φ (climbLevelsH H height nodes bytes) = climbLevelsH (fun x ↦ φ (H x)) height nodes bytes
-  | 0, nodes, bytes => hpure _
-  | height + 1, nodes, bytes => by
-    simp only [climbLevelsH]
-    split
-    · exact hpure _
-    · simp only [hbind, hpure, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind,
-        hashPairH, climbLevelsH_natural height]
-
-/-- A monad morphism commutes with an opening. -/
-theorem openH_natural (root : Digest320) (height width : Nat) (positions : List Nat)
-    (bytes : Bytes) :
-    φ (openH H root height width positions bytes) =
-      openH (fun x ↦ φ (H x)) root height width positions bytes := by
-  unfold openH
-  dsimp only
-  split
-  · exact hpure _
-  · simp only [hbind, hpure, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind,
-      hashLeafH, climbLevelsH_natural φ hpure hbind]
-    refine bind_congr fun nodes ↦ bind_congr fun r ↦ ?_
-    split
-    · exact hpure _
-    · split <;> exact hpure _
-
 /-- A monad morphism commutes with the verifier's run. -/
-theorem runH_natural {A : Type} (P : VerifierProgram A) : ∀ s : PcsState,
-    φ (runH H π P s) = runH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) P s := by
+theorem runWithHash_natural {A : Type} (P : VerifierProgram A) : ∀ s : LeanPcsState,
+    φ (runWithHash H π P s) = runWithHash (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) P s := by
   induction P with
   | ret a => intro s; exact hpure _
   | fail => intro s; exact hpure _
   | read k ih =>
     intro s
-    simp only [runH]
+    simp only [runWithHash]
     split
     · simp only [hbind, absorb_natural φ hpure hbind, ih]
     · exact hpure _
   | sample k ih =>
     intro s
-    simp only [runH, hbind, squeeze_natural φ hpure hbind, ih]
+    simp only [runWithHash, hbind, squeeze_natural φ hpure hbind, ih]
   | grind bits k ih =>
     intro s
-    simp only [runH]
+    simp only [runWithHash]
     split
     · simp only [hbind, absorbNonce_natural φ hpure hbind]
       refine bind_congr fun r ↦ ?_
@@ -387,15 +272,15 @@ theorem runH_natural {A : Type} (P : VerifierProgram A) : ∀ s : PcsState,
     · exact hpure _
   | commit height width k ih =>
     intro s
-    simp only [runH]
+    simp only [runWithHash]
     split
     · simp only [hbind, absorb_natural φ hpure hbind, ih]
     · exact hpure _
   | query i ps k ih =>
     intro s
-    simp only [runH]
+    simp only [runWithHash]
     split
-    · simp only [hbind, openH_natural φ hpure hbind]
+    · simp only [hbind, openWithHash_natural φ hpure hbind]
       refine bind_congr fun r ↦ ?_
       split
       · exact ih _ _
@@ -409,7 +294,7 @@ theorem verifyFoldsH_natural (shape : Shape) (commitment : Commitment) (claim : 
       verifyFoldsH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) shape commitment claim proof := by
   unfold verifyFoldsH
   split
-  · simp only [hbind, claimSeedWith_natural φ hpure hbind, runH_natural φ hpure hbind]
+  · simp only [hbind, claimSeedWith_natural φ hpure hbind, runWithHash_natural φ hpure hbind]
     refine bind_congr fun _ ↦ bind_congr fun r ↦ ?_
     split <;> exact hpure _
   · exact hpure _

@@ -22,10 +22,13 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (ZSpec askZ callH callPi chain embedZ embedZ_bind embedZ_pure liftZ toModel)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 

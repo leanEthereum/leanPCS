@@ -21,7 +21,7 @@ open Security
 
 namespace PcsUse
 
-open LeanPcs Spec.Field Spec.LeanIsa
+open LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Security.Frame (recorded)
 
 /-! ## Calls -/

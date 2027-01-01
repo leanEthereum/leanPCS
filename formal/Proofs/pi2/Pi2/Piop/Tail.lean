@@ -18,7 +18,7 @@ numerator `w_m c_h C_n B + Θ` of the block fold's claim on `Q` is D8t's.
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2
+open LeanVM.Parameters Spec.Pi2
 
 /-! ## The channel's failures -/
 

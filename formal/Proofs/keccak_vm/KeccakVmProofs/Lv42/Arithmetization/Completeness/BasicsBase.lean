@@ -44,7 +44,7 @@ The row-generic facts of the tables' rows.
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
+open LeanVM.Parameters
 open Lv42.Parameters Lv42.Semantics
 open Air.Flat (Component)
 open Lv42.Flat (EnsembleWitness component)

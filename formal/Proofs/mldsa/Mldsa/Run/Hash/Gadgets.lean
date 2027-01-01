@@ -17,7 +17,7 @@ Horner's rows read the constant three, `x + 1`). With them the array facts the S
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-! ## Arrays -/
 

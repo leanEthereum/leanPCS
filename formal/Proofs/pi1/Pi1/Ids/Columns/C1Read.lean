@@ -20,7 +20,7 @@ public import Pi1.Ids.Columns.OneLimb
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
 
 /-! ## `C1`'s columns listed once -/
 
@@ -156,7 +156,7 @@ theorem fp_expand (ch : List E) (t : Vector K 16) :
   have e : (KeccakVmProofs.UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList.getD s 0 =
       (KeccakVmProofs.UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).getD s 0 := by
     rw [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, Array.getElem?_toList]
-  rw [LeanPcs.Protocol.lagrangeBasis_getElem_nat _ (lt_of_lt_of_eq s.isLt (by norm_num)), weightsOf,
+  rw [LeanVM.Protocol.lagrangeBasis_getElem_nat _ (lt_of_lt_of_eq s.isLt (by norm_num)), weightsOf,
     e, Pi1.Flock.Uni.eqKernel_getD _ (by rw [hl]; exact s.isLt), hl, cubeEq,
     ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun b _ ↦ ?_

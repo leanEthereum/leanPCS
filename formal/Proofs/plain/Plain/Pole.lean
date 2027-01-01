@@ -29,7 +29,7 @@ open Finset
 
 namespace Plain
 
-open Spec.Field Spec.Membership Base.Ntt
+open LeanVM.Parameters Spec.Membership Base.Ntt
 open Membership.F1 (Wiring Cell Term pinCount)
 
 /-! ## The permutation -/

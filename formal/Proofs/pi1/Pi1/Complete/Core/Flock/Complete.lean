@@ -23,8 +23,8 @@ zerocheck's rounds, `v_a`, `v_b`, `α`, the lincheck's rounds, the slices, the r
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset Pi1.Rounds
-  LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1
+  Spec.Pi1.FlockProver Spec.Pi1.Prover Finset Pi1.Rounds LeanPcs.Field
 
 variable (g : KeccakState → KeccakState)
 
@@ -324,7 +324,8 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
         s.W.1.2.1 * s.W.1.2.2.1) + Pi1.Sound.Code.powE s.p5.1 3 = linSum s.U s.V := by
     rw [s.hU, s.hV, hL s.p2.1 s.p5.1 s.W.1.1 hchi, ← s.hA, ← s.hB, ← hvA, ← hvB, ← hvC]
     dsimp only
-    linear_combination Pi1.Sound.Code.powE s.p5.1 2 * (s.W.1.2.1 * s.W.1.2.2.1) * LeanPcs.Field.two_eq_zero_E
+    linear_combination Pi1.Sound.Code.powE s.p5.1 2 * (s.W.1.2.1 * s.W.1.2.2.1) *
+      LeanVM.Protocol.Whir.Complete.two_eq_zero_E
   obtain ⟨new2, hrs, hvs, hv6⟩ := lin_rounds g 6 (Keccak.logSize - packing) [] s.U s.V s.p5.2 S Zs #[] _ w5
     (by rw [← s.hL]; exact pre6) hUs hVs hclaim
   rw [← s.hL] at hrs hvs hv6

@@ -23,8 +23,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -127,7 +128,7 @@ theorem collide_le [ZkLayoutM2 L] (mx : ProbComp (EnvChoice L × (RomSim × RomC
 /-- **A fold challenge of level `0` of a history of the script's moves is in `K`**: one of the
 first six challenges. -/
 def FoldInK (history : History) : Prop :=
-  ∃ (j : Nat) (c : E), j < Spec.Verifier.Whir.initialFold ∧ (challengesOf history)[j]? = some c ∧
+  ∃ (j : Nat) (c : E), j < LeanVM.Parameters.Whir.initialFold ∧ (challengesOf history)[j]? = some c ∧
     inK c = true
 
 /-- **An opening with a fold challenge of level `0` in `K`** has its own challenges with a fold
@@ -138,7 +139,7 @@ theorem opened_of_foldInK {n : Nat} {τ : GHistory n} {p : Vector E n} {v : E}
     OpenedIn (fun _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) τ := by
   obtain ⟨j, c, hj, hc, hK⟩ := h
   have hα : (coinsOf (iopPart τ)).alphas[j]? = some c := by
-    show ((challengesOf (iopPart τ)).take Spec.Verifier.Whir.initialFold)[j]? = some c
+    show ((challengesOf (iopPart τ)).take LeanVM.Parameters.Whir.initialFold)[j]? = some c
     rw [List.getElem?_take_of_lt hj]
     exact hc
   exact ⟨p, v, hmem, c, List.mem_of_getElem? hα, hK⟩
@@ -188,9 +189,9 @@ theorem idealOpening_foldInK_le {n : Nat} (p : Vector E n) (queries : ProbComp (
     exact congrArg (fun P : Prop ↦ prEvent (pure P : ProbComp Prop))
       (propext (by simp [List.mem_ofFn]))
   · rw [bind_pure_comp]
-    refine (prEvent_uniform_exists_inK_le Spec.Verifier.Whir.initialFold).trans
+    refine (prEvent_uniform_exists_inK_le LeanVM.Parameters.Whir.initialFold).trans
       (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
-    simp [foldError, Spec.Verifier.Whir.initialFold]
+    simp [foldError, LeanVM.Parameters.Whir.initialFold]
 
 /-- **A view of challenges has a fold challenge in `K` exactly when they have one.** -/
 theorem StopView.exists_inK_iff {coins c : Level0Coins} (hv : StopView coins c) :
@@ -236,11 +237,11 @@ variable (L) in
 from the driver's last state. -/
 def foldOrGrind : CauseEvent L := fun _ _ z ↦
   z.2.1.driver.failed = true ∨
-    ∃ x ∈ (challengesOf z.2.1.driver.heard).take Spec.Verifier.Whir.initialFold, inK x = true
+    ∃ x ∈ (challengesOf z.2.1.driver.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true
 
 /-- The challenges of the driver's history that are in `K` are those of the game's history. -/
 theorem foldInK_of_mem {history : History} {x : E}
-    (hx : x ∈ (challengesOf history).take Spec.Verifier.Whir.initialFold) (hK : inK x = true) :
+    (hx : x ∈ (challengesOf history).take LeanVM.Parameters.Whir.initialFold) (hK : inK x = true) :
     FoldInK history := by
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hx
   rw [List.getElem?_take] at hj

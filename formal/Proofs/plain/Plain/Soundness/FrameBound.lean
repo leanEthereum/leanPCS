@@ -21,7 +21,7 @@ open Security
 
 namespace Plain.Soundness
 
-open Spec LeanPcs.Protocol
+open Spec LeanPcs.Protocol LeanVM.Protocol
 open Plain.Model (gameCalls frameTerm)
 
 /-- The PIOP's claims, as the contract returned them. -/

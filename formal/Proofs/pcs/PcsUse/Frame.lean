@@ -1,6 +1,6 @@
 module
 
-public import LeanPcs.Protocol.KeccakHash
+public import LeanVM.Protocol.KeccakHash
 public import PcsUse.Multi
 public import LeanPcs.OpenPruned
 
@@ -28,15 +28,10 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Field Spec
+open LeanPcs LeanVM.Parameters Spec
 open Security.Frame (recorded)
 
 /-! ## `pcs_statement` at Keccak-f[1600] -/
-
-/-- Keccak-256 has 32 bytes. -/
-theorem length_keccak256 (x : Bytes) : (keccak256 x).length = 32 := by
-  show (Spec.Keccak.digestBytes _).length = 32
-  simp [Spec.Keccak.digestBytes, List.length_flatMap, LeanPcs.Protocol.KeccakHash.wordBytes_length]
 
 /-- `h40` has 40 bytes. -/
 theorem length_h40 (tag x : Bytes) : (Frame.h40 tag x).length = 40 := by

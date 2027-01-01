@@ -17,7 +17,7 @@ Each world is the environment's choice, then the masks, the game's strategy in t
 and the end (`lazyWorld_eq_strategyWorld`). The strategies of the two tables, cut at the first bad
 history, are fixed-answer equivalent (`gameStrategy_fixedAnswerEquiv`), so the two worlds are
 within the probability that the history of the run turns bad
-(`LeanPcs.Common.Interactive.adaptive_equiv_untilBad`), which is the same on the two tables. The step follows from a
+(`Common.Interactive.adaptive_equiv_untilBad`), which is the same on the two tables. The step follows from a
 bound on
 that probability (`EverBadLe`, `lazy_close_fake_of`).
 -/
@@ -28,8 +28,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -40,7 +41,7 @@ noncomputable def turnsBad (pick : (n : Nat) → Vector K (L.dataLen n) → Pick
     (c : EnvChoice L × (RomSim × RomCache)) : ProbComp Prop :=
   if L.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦
-      (fun y ↦ Security.Rpm.Free.EverBad (GBad L c.1.logInvRate c.1.data) y.1.transcript) <$>
+      (fun y ↦ Rpm.Free.EverBad (GBad L c.1.logInvRate c.1.data) y.1.transcript) <$>
         (gameStrategy L (pick c.1.n c.1.data) c.1.logInvRate masks).runTrace
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
   else pure False

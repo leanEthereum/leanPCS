@@ -1,10 +1,10 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `mul_conj` is
--- `LeanPcs.Common.FieldLaws`' (private there).
+-- `Common.FieldLaws`' (private there).
 module
 
 public import Base.Evm.Look
 public import Base.Evm.Eval
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import LeanPcs.Field
 public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.Algebra.CharP.Two
@@ -24,7 +24,7 @@ Frobenius), every result a value node (`isWord`). A sum and a product mean the s
 
 namespace Base.Evm
 
-open Spec Spec.Evm Spec.Field LeanPcs.Field LeanPcs.Common
+open Spec Spec.Evm LeanVM.Parameters LeanPcs.Field Common
 
 /-! ## Statements about a program -/
 

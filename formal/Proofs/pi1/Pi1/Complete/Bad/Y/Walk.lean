@@ -20,7 +20,8 @@ output's (**`CapOutColl`**, sparse with `(L + 1) · 2^1088` on either end): **`c
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak LeanPcs.Common
+open LeanPcs LeanVM.Protocol.KeccakHash Common
+open LeanVM.Semantics (KeccakState)
 
 open Classical in
 /-- **The first input of the sponge chain ending at `x`**, walked back through the edges `E` (newest first): `x` if

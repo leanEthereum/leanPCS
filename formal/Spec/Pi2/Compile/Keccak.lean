@@ -20,7 +20,8 @@ rate. The round constants, rotations and lane permutation are Keccak's (`keccakR
 
 namespace Spec.Pi2.Compile
 
-open Spec.Keccak Builder
+open LeanVM.Protocol.KeccakHash Builder
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
 
 /-- One input bit of a sponge call (`keccak::Bit`). -/
 inductive Bit where

@@ -1,7 +1,7 @@
 module
 
 public import Security.Membership
-public import LeanPcs.Common.Probability
+public import Common.Probability
 public import PcsUse.Run
 
 /-!
@@ -28,7 +28,8 @@ open Security
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field Spec.Keccak
+open Spec Spec.Membership LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open Security.Membership (Outcome)
 
 /-! ## The PIOP: the challenges, then a function of them -/

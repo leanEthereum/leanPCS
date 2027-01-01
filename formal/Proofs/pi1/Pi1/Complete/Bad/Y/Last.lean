@@ -15,7 +15,8 @@ of the channel's state after Flock (`challengeOf`), a `40`-byte state (**`flockP
 
 namespace Pi1.Complete.Bad
 
-open Spec.LeanIsa Spec.Keccak Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockProver
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Spec.Pi1.Prover
+  Spec.Pi1.FlockProver
 
 variable (g : KeccakState → KeccakState)
 

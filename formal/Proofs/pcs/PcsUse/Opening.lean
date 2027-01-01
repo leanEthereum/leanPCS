@@ -30,7 +30,7 @@ open Security
 namespace PcsUse.Opening
 
 open OracleComp OracleSpec
-open LeanPcs Spec.Field Spec.LeanIsa
+open LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open PcsUse.Honest (AlwaysE mergeE someOr run_someOr_bind always_and Pr_runFrom_bind_mono_always
   Pr_runFrom_eq_zero_of_always)
 

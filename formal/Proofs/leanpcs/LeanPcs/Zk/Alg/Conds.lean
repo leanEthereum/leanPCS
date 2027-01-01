@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Zk.Alg.Steer
-public import LeanPcs.Protocol.Whir.NovelBasis
+public import LeanVM.Protocol.Whir.NovelBasis
 public import Spec.LeanPcs.Verifier
 
 /-!
@@ -23,7 +23,7 @@ coordinates.
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg LeanPcs.Field
+open LeanVM.Parameters LeanPcs.ZkAlg LeanPcs.Field LeanVM.Protocol.Whir
 
 /-! ## The coordinates -/
 

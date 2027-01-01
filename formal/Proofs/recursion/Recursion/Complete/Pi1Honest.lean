@@ -35,7 +35,8 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover PcsUse Pi1.Complete LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover
+  PcsUse Pi1.Complete LeanPcs.Field
 open PcsUse.Honest (AlwaysOk alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw alwaysOk_true CostE costE_bind
   costE_lift costE_pure costE_throw costE_mono costE_bind_always)
 
@@ -102,7 +103,7 @@ theorem front_c2Valid_k (shape : Shape) (hs : shape ∈ Security.Pi1.shapes) (pr
     Always ((front Frame.keccakPermutation shape program trace z c1).run ch) fun r ↦ ∀ c2 alphas beta,
       r.1 = some (c2, alphas, beta) →
         (c2Shape shape c2).Valid ∧ LeanPcs.Zk.Masked.Calls.commitCost (c2Shape shape c2) ≤ 2 ^ 31 ∧
-          LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (c2Shape shape c2) ≤ 2 ^ 31 := by
+          LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (c2Shape shape c2) ≤ 2 ^ 31 := by
   have e1 : (front Frame.keccakPermutation shape program trace z c1).run ch =
       liftI ((front keccakPerm shape program trace z c1).run ch) :=
     (front_natural (n := Rpm.Comp) (fun {_} x ↦ liftI x) liftI_pure liftI_bind keccakPerm shape program trace z c1

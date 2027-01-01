@@ -25,7 +25,8 @@ Rust interpolates it from four plain rounds: the same polynomial, so the same co
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 /-- A table bound at its low variable: `t[2i] + r (t[2i] + t[2i + 1])`; one word is its own pair with zero. -/
 def foldLow (t : Array E) (r : E) : Array E :=

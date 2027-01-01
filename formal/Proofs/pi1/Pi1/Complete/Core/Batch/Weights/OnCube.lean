@@ -18,7 +18,7 @@ public import Pi1.Complete.Core.Batch.Weights.Layout
 
 namespace Pi1.Complete.Core.Batch.Weights
 
-open Spec.Field Spec Spec.Pi1 Finset Pi1.Ids Pi1.Rounds Pi1.Sound.Code
+open LeanVM.Parameters Spec Spec.Pi1 Finset Pi1.Ids Pi1.Rounds Pi1.Sound.Code
 
 section Batch
 

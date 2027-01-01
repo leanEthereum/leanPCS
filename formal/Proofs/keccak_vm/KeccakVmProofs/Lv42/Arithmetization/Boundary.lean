@@ -83,7 +83,7 @@ honest-prover premise is `Spec` itself.
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
+open LeanVM.Parameters
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## The public input of the constraint system -/

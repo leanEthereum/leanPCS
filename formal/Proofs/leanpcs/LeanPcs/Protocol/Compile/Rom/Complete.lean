@@ -12,6 +12,7 @@ public import LeanPcs.Protocol.Compile.Rom.Final
 import Mathlib.Analysis.Complex.Exponential
 import Mathlib.Analysis.Complex.ExponentialBounds
 public import LeanPcs.Protocol.WithHash
+public import LeanVM.Protocol.Compile.Rom.Complete
 
 /-!
 # The proof-of-work potential
@@ -21,14 +22,16 @@ scalars `ps` (all of tag `1`, at most three) fix the inputs of the nonces,
 `nonceInput c ps n`, and whose `fuel` nonces all fail. A potential on the log (`powPot`) sums,
 over the positions `(c, ps)` some of whose nonce inputs below `fuel` the log holds (`keys`), the
 probability `missProb bits ^ untried` that the nonces not yet in the log all fail `passK` (a
-`bits`-bit proof of work), or `0` once one passed (`powTerm`); a nonce that fails the prover's
-search, of a narrower grind, fails `passK` too (`powOk_of_passK`). A fresh permutation query keeps
-a position's term a martingale (a nonce fails with probability exactly `missProb bits`,
-`avg_missProb_eq`, `powTerm_step`), and a position new to the log starts with its first nonce,
-its term averaging to `missProb bits ^ fuel` (`powPot_stepF`); hash queries change nothing
-(`powPot_append_inl`). The potential engine of `LeanPcs.Protocol.ToVCVio.Rom.Potential` turns
-this into the bound. No collision term is needed: a position's term counts the nonce inputs in
-the log, whoever queried them.
+`bits`-bit proof of work), or `0` once one passed (`powTerm`). Here `missProb` and `passK` are
+upstream's `LeanVM.Protocol.Compile.Rom.missProb` and `LeanVM.Protocol.Compile.Rom.passK`. A nonce
+that fails the prover's search, of a narrower grind, fails `passK` too (upstream's
+`LeanVM.Protocol.Compile.Rom.powOk_of_passK`). A fresh permutation query keeps a position's term a
+martingale (`powTerm_step`), because a nonce fails with probability exactly `missProb bits`
+(upstream's `LeanVM.Protocol.Compile.Rom.avg_missProb_eq`), and a position new to the log starts
+with its first nonce, its term averaging to `missProb bits ^ fuel` (`powPot_stepF`); hash queries
+change nothing (`powPot_append_inl`). The potential engine of
+`LeanPcs.Protocol.ToVCVio.Rom.Potential` turns this into the bound. No collision term is needed:
+a position's term counts the nonce inputs in the log, whoever queried them.
 
 ## Main results
 
@@ -36,19 +39,21 @@ the log, whoever queried them.
   of `Q` queries together, where every log on which `A`'s output meets an event `E` and `V`
   rejects has potential at least `1`, `V` rejects with `E` with probability at most
   `Q · (1 - 2^-bits (1 - 2^-64))^fuel`.
-* `searchM_eq_some_none`, `findNonceBelow_eq_some_none`: where the honest prover's search fails;
-  `ProverSp`: the honest prover's sponge between its moves.
+* `searchM_eq_some_none`, `findNonceBelow_eq_some_none`: where the honest prover's search fails.
 -/
 
-
-open Spec.Verifier.Compile
+open LeanVM.Protocol.Compile
 
 namespace LeanPcs.Protocol.Compile.Rom
+open LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier LeanPcs.Field
-open LeanPcs.Protocol.Rom OracleComp OracleSpec
-open Spec.Prover (nonceOf searchM)
-open LeanPcs.Protocol (findNonceBelow)
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier
+  LeanPcs.Field
+open LeanVM.Protocol (Digest256)
+open LeanPcs.Protocol.Rom OracleComp OracleSpec LeanVM.Protocol.Rom
+open LeanVM.Prover (nonceOf searchM)
+open LeanVM.Prover (findNonceBelow)
 open scoped ENNReal
 
 @[expose] public section
@@ -56,121 +61,33 @@ open scoped ENNReal
 /- The enumerations of `Digest256` and `KeccakState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-! ## The proof-of-work predicate, exactly -/
-
-/-- The probability that one nonce fails a proof of work of `b` bits: `1 - 2^-b`. -/
-noncomputable def missProb (b : ℕ) : ℝ≥0∞ := 1 - 2⁻¹ ^ b
-
-/-- A nonce's permutation answer passes a `bits`-bit proof of work. -/
-def passK (bits : ℕ) (u : KeccakState) : Bool := powOk bits (F1600.lane u 3)
-
-/-- **A nonce fails `passK` with probability exactly `1 - 2^-b`.** -/
-theorem avg_missProb_eq {b : ℕ} (hb : b ≤ 64) :
-    (∑ u : KeccakState, ind (passK b u = false)) / Fintype.card KeccakState = missProb b := by
-  have hc : (Fintype.card KeccakState : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
-  have hct : (Fintype.card KeccakState : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  have hcE : (Fintype.card E : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
-  have hcEt : (Fintype.card E : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  have hpass : (∑ u : KeccakState, ind (passK b u = true)) / Fintype.card KeccakState =
-      2⁻¹ ^ b := by
-    have h := sum_powOk_mul_challengeOf_div b fun _ ↦ 1
-    rw [sum_powOk_lane_div_eq hb] at h
-    simp only [mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
-      ENNReal.div_self hcE hcEt] at h
-    simpa [passK] using h
-  have hadd : (∑ u : KeccakState, ind (passK b u = false)) +
-      (∑ u : KeccakState, ind (passK b u = true)) = Fintype.card KeccakState := by
-    rw [← Finset.sum_add_distrib]
-    calc ∑ u : KeccakState, (ind (passK b u = false) + ind (passK b u = true))
-        = ∑ _u : KeccakState, (1 : ℝ≥0∞) := Finset.sum_congr rfl fun u _ ↦ by
-          cases passK b u <;> simp [ind]
-      _ = _ := by rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
-  have hdiv := congrArg (· / (Fintype.card KeccakState : ℝ≥0∞)) hadd
-  simp only [ENNReal.add_div, ENNReal.div_self hc hct, hpass] at hdiv
-  exact ENNReal.eq_sub_of_add_eq (ENNReal.pow_ne_top (ENNReal.inv_ne_top.2 two_ne_zero)) hdiv
-
-theorem missProb_eq_ofReal (b : ℕ) : missProb b = ENNReal.ofReal (1 - (1 / 2 : ℝ) ^ b) := by
-  rw [ENNReal.ofReal_sub _ (by positivity), ENNReal.ofReal_one, ENNReal.ofReal_pow (by norm_num)]
-  rw [missProb, one_div, ENNReal.ofReal_inv_of_pos (by norm_num)]
-  norm_num
-
-/-- `(1 - 2^-b)^(2^b) ≤ e^-1 < 3/8`, over the reals. -/
-theorem one_sub_pow_le_three_eighths (b : ℕ) : (1 - (1 / 2 : ℝ) ^ b) ^ (2 ^ b) ≤ 3 / 8 := by
-  have hy0 : 0 ≤ 1 - (1 / 2 : ℝ) ^ b := by
-    have : (1 / 2 : ℝ) ^ b ≤ 1 := pow_le_one₀ (by norm_num) (by norm_num)
-    linarith
-  have he : Real.exp (-1) < 3 / 8 := by
-    have h := Real.exp_one_gt_d9
-    rw [Real.exp_neg, inv_lt_comm₀ (Real.exp_pos 1) (by norm_num)]
-    linarith
-  calc (1 - (1 / 2 : ℝ) ^ b) ^ (2 ^ b) ≤ (Real.exp (-(1 / 2 : ℝ) ^ b)) ^ (2 ^ b) :=
-        pow_le_pow_left₀ hy0 (by have := Real.add_one_le_exp (-(1 / 2 : ℝ) ^ b); linarith) _
-    _ = Real.exp (-1) := by
-        rw [← Real.exp_nat_mul]; congr 1
-        push_cast
-        rw [mul_neg, ← mul_pow]; norm_num
-    _ ≤ 3 / 8 := he.le
-
-/-- **`2^b · 4k` failed nonces are as unlikely as `5k` fair coins all landing tails**:
-`(1 - 2^-b)^(2^b · 4k) ≤ e^-4k < 2^-5k`, as `(3/8)^4 < 2^-5`. -/
-theorem missProb_pow_four_le (b k : ℕ) : missProb b ^ (2 ^ b * 4 * k) ≤ 2⁻¹ ^ (5 * k) := by
-  rw [pow_mul, pow_mul, pow_mul]
-  refine pow_le_pow_left₀ bot_le ?_ k
-  have hy : 0 ≤ 1 - (1 / 2 : ℝ) ^ b := by
-    have : (1 / 2 : ℝ) ^ b ≤ 1 := pow_le_one₀ (by norm_num) (by norm_num)
-    linarith
-  rw [missProb_eq_ofReal, ← ENNReal.ofReal_pow hy, ← ENNReal.ofReal_pow (pow_nonneg hy _)]
-  calc ENNReal.ofReal (((1 - (1 / 2 : ℝ) ^ b) ^ (2 ^ b)) ^ 4) ≤ ENNReal.ofReal ((1 / 2) ^ 5) :=
-        ENNReal.ofReal_le_ofReal ((pow_le_pow_left₀ (pow_nonneg hy _)
-          (one_sub_pow_le_three_eighths b) 4).trans (by norm_num))
-    _ = 2⁻¹ ^ 5 := by
-        rw [ENNReal.ofReal_pow (by norm_num), one_div, ENNReal.ofReal_inv_of_pos (by norm_num)]
-        norm_num
-
-/-- A proof of work of `B` bits passes one of `b ≤ B` bits. -/
-theorem powOk_mono {b B : ℕ} (hbB : b ≤ B) {w : UInt64} (h : powOk B w = true) :
-    powOk b w = true := by
-  simp only [powOk, decide_eq_true_eq] at h ⊢
-  exact Nat.mod_eq_zero_of_dvd ((Nat.pow_dvd_pow 2 hbB).trans (Nat.dvd_of_mod_eq_zero h))
-
-/-- A nonce that passes `passK` at `bits` passes a proof of work of `b ≤ bits` bits. -/
-theorem powOk_of_passK {b bits : ℕ} (hb : b ≤ bits) {u : KeccakState} (h : passK bits u = true) :
-    powOk b (F1600.lane u 3) = true :=
-  powOk_mono hb h
-
 /-! ## Proof-of-work positions -/
 
 /-- The permutation input of the nonce `n` at the capacity `c` with the waiting scalars `ps`: the
 nonce absorbed with tag `4` after them, then the permutation (`absorbNonce`). -/
 def nonceInput (c : Fin 9 → UInt64) (ps : List (E × ℕ)) (n : ℕ) : KeccakState :=
-  duplexOf c (ps ++ [(nonceOf n, dsPowNonce)])
-
-/-- A position of a proof-of-work search: the capacity and the waiting scalars. -/
-abbrev PowKey : Type := (Fin 9 → UInt64) × List (E × ℕ)
-
-/-- A position as the honest prover reaches it: at most three scalars waiting, each of tag `1`. -/
-def KeyOk (κ : PowKey) : Prop := κ.2.length ≤ 3 ∧ ∀ e ∈ κ.2, e.2 = 1
+  duplexOf c (ps ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)])
 
 theorem nonceOf_inj {n n' : ℕ} (hn : n < 2 ^ 64) (hn' : n' < 2 ^ 64)
-    (h : nonceOf n = nonceOf n') : n = n' := by
+    (h : LeanVM.Prover.nonceOf n = LeanVM.Prover.nonceOf n') : n = n' := by
   have h0 := congrArg (fun x : E ↦ (x.limb 0).toBitVec.toNat) h
-  simp only [nonceOf, limb_ofLimbs, K.ofBits] at h0
+  simp only [LeanVM.Prover.nonceOf, limb_ofLimbs, K.ofBits] at h0
   change (BitVec.ofNat 64 n).toNat = (BitVec.ofNat 64 n').toNat at h0
   simp only [BitVec.toNat_ofNat] at h0
   rwa [Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt hn'] at h0
 
-theorem validPending_key {κ : PowKey} (hκ : KeyOk κ) (n : ℕ) :
-    ValidPending (κ.2 ++ [(nonceOf n, dsPowNonce)]) := by
+theorem validPending_key {κ : PowKey} (hκ : Rom.KeyOk κ) (n : ℕ) :
+    ValidPending (κ.2 ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)]) := by
   refine ⟨by simp; have := hκ.1; omega, fun e he ↦ ?_⟩
   rcases List.mem_append.mp he with he | he
   · exact Or.inl (hκ.2 e he)
   · rw [List.mem_singleton] at he; subst he; exact Or.inr rfl
 
 /-- Nonce inputs name their position and nonce. -/
-theorem nonceInput_inj {κ κ' : PowKey} (hκ : KeyOk κ) (hκ' : KeyOk κ') {n n' : ℕ}
+theorem nonceInput_inj {κ κ' : PowKey} (hκ : Rom.KeyOk κ) (hκ' : Rom.KeyOk κ') {n n' : ℕ}
     (hn : n < 2 ^ 64) (hn' : n' < 2 ^ 64)
     (h : nonceInput κ.1 κ.2 n = nonceInput κ'.1 κ'.2 n') : κ = κ' ∧ n = n' := by
-  have hc := congrArg capOf h
+  have hc := congrArg Rom.capOf h
   simp only [nonceInput, capOf_duplexOf] at hc
   have hp := congrArg parsePending h
   simp only [nonceInput, parsePending_duplexOf _ (validPending_key hκ n),
@@ -186,7 +103,7 @@ variable (bits fuel : ℕ)
 open Classical in
 /-- The position of a nonce input below `fuel`, if the input is one. -/
 noncomputable def keyOf (t : KeccakState) : Option PowKey :=
-  if h : ∃ κ : PowKey, ∃ n, KeyOk κ ∧ n < fuel ∧ t = nonceInput κ.1 κ.2 n then some h.choose
+  if h : ∃ κ : PowKey, ∃ n, Rom.KeyOk κ ∧ n < fuel ∧ t = nonceInput κ.1 κ.2 n then some h.choose
   else none
 
 open Classical in
@@ -224,7 +141,7 @@ section Step
 variable {bits fuel : ℕ}
 
 theorem keyOf_spec {t : KeccakState} {κ : PowKey} (h : keyOf fuel t = some κ) :
-    ∃ n, KeyOk κ ∧ n < fuel ∧ t = nonceInput κ.1 κ.2 n := by
+    ∃ n, Rom.KeyOk κ ∧ n < fuel ∧ t = nonceInput κ.1 κ.2 n := by
   unfold keyOf at h
   split at h
   next hex =>
@@ -232,9 +149,9 @@ theorem keyOf_spec {t : KeccakState} {κ : PowKey} (h : keyOf fuel t = some κ) 
     exact hex.choose_spec
   · cases h
 
-theorem keyOf_nonceInput (hfuel : fuel ≤ 2 ^ 64) {κ : PowKey} (hκ : KeyOk κ) {n : ℕ}
+theorem keyOf_nonceInput (hfuel : fuel ≤ 2 ^ 64) {κ : PowKey} (hκ : Rom.KeyOk κ) {n : ℕ}
     (hn : n < fuel) : keyOf fuel (nonceInput κ.1 κ.2 n) = some κ := by
-  have hex : ∃ κ' : PowKey, ∃ n', KeyOk κ' ∧ n' < fuel ∧
+  have hex : ∃ κ' : PowKey, ∃ n', Rom.KeyOk κ' ∧ n' < fuel ∧
       nonceInput κ.1 κ.2 n = nonceInput κ'.1 κ'.2 n' := ⟨κ, n, hκ, hn, rfl⟩
   unfold keyOf
   split
@@ -262,7 +179,7 @@ theorem powTerm_append_of_ne {ℓ : Log 4} {e : Entry 4} {κ : PowKey}
 
 /-- **A position's term is a martingale** at a fresh nonce input of it. -/
 theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log 4}
-    {κ : PowKey} (hκ : KeyOk κ) {n0 : ℕ} (hn0 : n0 < fuel)
+    {κ : PowKey} (hκ : Rom.KeyOk κ) {n0 : ℕ} (hn0 : n0 < fuel)
     (ht : lookF ℓ (nonceInput κ.1 κ.2 n0) = none) :
     (∑ u, powTerm bits fuel (ℓ ++ [.inr (nonceInput κ.1 κ.2 n0, u)]) κ) / Fintype.card KeccakState ≤
       powTerm bits fuel ℓ κ := by
@@ -302,7 +219,7 @@ theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log 4}
       rw [Finset.card_insert_of_notMem hn0T, Finset.card_range] at this
       omega
     have hpt : ∀ u, powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ =
-        ind (passK bits u = false) *
+        Rom.ind (passK bits u = false) *
           missProb bits ^ (fuel - ((tried fuel ℓ κ).card + 1)) := by
       intro u
       have hS : Solved bits fuel (ℓ ++ [.inr (t, u)]) κ ↔ passK bits u = true := by
@@ -318,9 +235,9 @@ theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log 4}
       unfold powTerm
       rw [hT u, Finset.card_insert_of_notMem hn0T]
       by_cases hp : passK bits u = true
-      · simp [hS.mpr hp, hp, ind]
+      · simp [hS.mpr hp, hp, Rom.ind]
       · have hf : passK bits u = false := by simpa using hp
-        simp [mt hS.mp hp, hf, ind]
+        simp [mt hS.mp hp, hf, Rom.ind]
     simp only [hpt]
     rw [← Finset.sum_mul, ENNReal.div_eq_inv_mul, ← mul_assoc, ← ENNReal.div_eq_inv_mul,
       avg_missProb_eq hb]
@@ -428,32 +345,32 @@ variable {F : KeccakState → Option KeccakState}
 /-- A proof-of-work step's fourth lane, in `Option`, is the answer's at the position's nonce
 input. -/
 theorem absorbNonce_option' {sp : Sponge} {n : ℕ} {r : UInt64 × Sponge}
-    (h : absorbNonce F sp (nonceOf n) = some r) :
-    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = F1600.lane u 3 ∧ r.2.state = u ∧
+    (h : absorbNonce F sp (LeanVM.Prover.nonceOf n) = some r) :
+    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = LeanVM.Semantics.Keccak.lane u 3 ∧ r.2.state = u ∧
       r.2.pending = [] ∧
-      (if sp.pending.length = 4 then ps = [] ∧ ∃ v, F (duplexInput sp) = some v ∧ c = capOf v
-        else ps = sp.pending ∧ c = capOf sp.state) := by
+      (if sp.pending.length = 4 then ps = [] ∧ ∃ v, F (duplexInput sp) = some v ∧ c = Rom.capOf v
+        else ps = sp.pending ∧ c = Rom.capOf sp.state) := by
   obtain ⟨sp', ha, u, hu, rfl⟩ := (absorbNonce_option _ _ _ _).mp h
   rw [absorb_option] at ha
   split at ha
   next h4 =>
     obtain ⟨v, hv, rfl⟩ := ha
-    refine ⟨capOf v, [], u, ?_, rfl, rfl, rfl, by simp [h4, hv]⟩
+    refine ⟨Rom.capOf v, [], u, ?_, rfl, rfl, rfl, by simp [h4, hv]⟩
     rw [duplexInput_eq] at hu
     exact hu
   next h4 =>
     subst ha
-    refine ⟨capOf sp.state, sp.pending, u, ?_, rfl, rfl, rfl, by simp [h4]⟩
+    refine ⟨Rom.capOf sp.state, sp.pending, u, ?_, rfl, rfl, rfl, by simp [h4]⟩
     rw [duplexInput_eq] at hu
     exact hu
 
 theorem searchM_eq_some_none {bits : ℕ} {sp : Sponge} :
     ∀ (count n : ℕ), searchM F bits sp n count = some none →
       ∀ j, n ≤ j → j < n + count →
-        ∃ r, absorbNonce F sp (nonceOf j) = some r ∧ powOk bits r.1 = false
+        ∃ r, absorbNonce F sp (LeanVM.Prover.nonceOf j) = some r ∧ powOk bits r.1 = false
   | 0, _, _ => fun _ h1 h2 ↦ by omega
   | count + 1, n, h => by
-    change (absorbNonce F sp (Spec.Prover.nonceOf n)).bind _ = _ at h
+    change (absorbNonce F sp (LeanVM.Prover.nonceOf n)).bind _ = _ at h
     obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
     · cases h
@@ -464,37 +381,10 @@ theorem searchM_eq_some_none {bits : ℕ} {sp : Sponge} :
       · exact searchM_eq_some_none count (n + 1) h j hlt (by omega)
 
 theorem findNonceBelow_eq_some_none {bits : ℕ} {sp : Sponge} {fuel : ℕ}
-    (h : findNonceBelow F bits sp fuel = some none) :
-    ∀ n < fuel, ∃ r, absorbNonce F sp (nonceOf n) = some r ∧ powOk bits r.1 = false := by
-  unfold findNonceBelow at h
+    (h : LeanVM.Prover.findNonceBelow F bits sp fuel = some none) :
+    ∀ n < fuel, ∃ r, absorbNonce F sp (LeanVM.Prover.nonceOf n) = some r ∧ powOk bits r.1 = false := by
+  unfold LeanVM.Prover.findNonceBelow at h
   exact fun n hn ↦ searchM_eq_some_none fuel 0 h n (Nat.zero_le n) (by omega)
-
-/-- The honest prover's sponge between its moves: at most four scalars waiting, each of tag
-`1`. -/
-def ProverSp (sp : Sponge) : Prop := sp.pending.length ≤ 4 ∧ ∀ e ∈ sp.pending, e.2 = 1
-
-/-- A squeeze keeps the honest prover's sponge. -/
-theorem proverSp_squeeze {sp : Sponge} (hsp : ProverSp sp) {r : E × Sponge}
-    (hr : squeeze F sp = some r) : ProverSp r.2 := by
-  rcases hg : sp.ground with _ | c
-  · obtain ⟨u, -, rfl⟩ := (squeeze_option _ hg _).mp hr
-    exact ⟨by simp, by simp⟩
-  · rw [squeeze_ground _ hg] at hr
-    cases hr
-    exact hsp
-
-theorem proverSp_absorb {sp sp' : Sponge} (hsp : ProverSp sp) {x : E}
-    (ha : Compile.absorb (m := Option) F sp x dsObserve = some sp') : ProverSp sp' := by
-  rw [absorb_option] at ha
-  split at ha
-  · obtain ⟨v, -, rfl⟩ := ha
-    exact ⟨by simp, by simp [dsObserve]⟩
-  next h4 =>
-    subst ha
-    refine ⟨by simp; have := hsp.1; omega, fun e he ↦ ?_⟩
-    rcases List.mem_append.mp he with he | he
-    · exact hsp.2 e he
-    · rw [List.mem_singleton] at he; subst he; rfl
 
 end Failure
 
@@ -503,8 +393,8 @@ end Failure
 /-- A run of an adversary then a computation against the logged oracles, from any log: with every
 query answered from the final log, the adversary outputs its output and the computation its
 verdict. -/
-private theorem look_of_mem_support {α : Type} {A : OracleComp KeccakCalls α}
-    {V : α → OracleComp KeccakCalls Bool} {ℓ₀ : Log 4} {z : (α × Bool) × Log 4}
+private theorem look_of_mem_support {α : Type} {A : OracleComp LeanVM.KeccakCalls α}
+    {V : α → OracleComp LeanVM.KeccakCalls Bool} {ℓ₀ : Log 4} {z : (α × Bool) × Log 4}
     (hz : z ∈ support ((simulateQ loggedRO (A >>= fun a ↦ (a, ·) <$> V a)).run ℓ₀)) :
     simulateQ (lookImpl z.2) A = some z.1.1 ∧ simulateQ (lookImpl z.2) (V z.1.1) = some z.1.2 := by
   have h := (simulateQ_look_of_mem_support _ ℓ₀ z hz).2 z.2 (List.prefix_refl _)
@@ -521,7 +411,7 @@ outputs `a` with `E a` and the computation `V a` rejects, the potential is at le
 rejects with `E` of `A`'s output with probability at most `Q · (1 - 2^-bits (1 - 2^-64))^fuel`,
 `Q` the queries of `A` and `V` together. -/
 theorem prEvent_romExperiment_le_powPot {α : Type} {bits fuel : ℕ} (hb : bits ≤ 64)
-    (hfuel : fuel ≤ 2 ^ 64) (A : OracleComp KeccakCalls α) (V : α → OracleComp KeccakCalls Bool)
+    (hfuel : fuel ≤ 2 ^ 64) (A : OracleComp LeanVM.KeccakCalls α) (V : α → OracleComp LeanVM.KeccakCalls Bool)
     {QA QV : ℕ} (hA : IsTotalQueryBound A QA) (hV : ∀ a, IsTotalQueryBound (V a) QV)
     (E : α → Prop)
     (hE : ∀ ℓ a, E a → simulateQ (lookImpl ℓ) A = some a →

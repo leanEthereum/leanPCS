@@ -1,9 +1,9 @@
 module
 
-public import LeanPcs.Common.RandomPermutation
+public import Common.RandomPermutation
 public import Spec.Keccak
-public import LeanPcs.Common.Probability
-import LeanPcs.Common.QueryCost
+public import Common.Probability
+import Common.QueryCost
 
 /-!
 # A forward-only computation replays against the lazy permutation
@@ -15,11 +15,10 @@ any later edges, the value it returned before, and changes nothing (`replay`).
 
 @[expose] public section
 
-open Security
-
 namespace LeanPcs.Complete
 
-open Spec.Keccak OracleComp OracleSpec LeanPcs.Common
+open LeanVM.Protocol.KeccakHash OracleComp OracleSpec Common
+open LeanVM.Semantics (KeccakState)
 
 /-- **`F` keeps the answers of `E`**: every point `E` answers forward, `F` answers the same. -/
 def Ext (E F : PermutationEdges KeccakState) : Prop :=
@@ -270,18 +269,18 @@ theorem fwdOnly_queryPermutation (x : KeccakState) :
 
 /-- Absorbing is forward only. -/
 theorem fwdOnly_absorbWith : ∀ (k : ℕ) (state : KeccakState) (data : List UInt8),
-    FwdOnly (Spec.Keccak.absorbWith queryPermutation k state data)
+    FwdOnly (LeanVM.Protocol.KeccakHash.absorbWith queryPermutation k state data)
   | 0, state, data => by
-    simp only [Spec.Keccak.absorbWith, Spec.Keccak.absorbBlockWith]
+    simp only [LeanVM.Protocol.KeccakHash.absorbWith, LeanVM.Protocol.KeccakHash.absorbBlockWith]
     exact fwdOnly_queryPermutation _
   | k + 1, state, data => by
-    simp only [Spec.Keccak.absorbWith, Spec.Keccak.absorbBlockWith]
+    simp only [LeanVM.Protocol.KeccakHash.absorbWith, LeanVM.Protocol.KeccakHash.absorbBlockWith]
     exact fwdOnly_bind (fwdOnly_queryPermutation _) fun _ ↦ fwdOnly_absorbWith k _ _
 
 /-- The Keccak hash is forward only. -/
 theorem fwdOnly_keccak256With (data : List UInt8) :
-    FwdOnly (Spec.Keccak.keccak256With queryPermutation data) := by
-  unfold Spec.Keccak.keccak256With
+    FwdOnly (LeanVM.Protocol.KeccakHash.keccak256With queryPermutation data) := by
+  unfold LeanVM.Protocol.KeccakHash.keccak256With
   exact fwdOnly_bind (fwdOnly_absorbWith _ _ _) fun _ ↦ fwdOnly_pure _
 
 end LeanPcs.Complete

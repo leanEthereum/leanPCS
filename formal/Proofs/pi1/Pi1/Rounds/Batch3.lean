@@ -16,7 +16,7 @@ plain round, each challenge the hash's) as `Piop3.lean`'s `PairBatch np`: its st
 
 namespace Pi1.Rounds
 
-open Spec.Field
+open LeanVM.Parameters
 open scoped ENNReal
 
 /-- **π1-rec3's batch** as the PIOP's `PairBatch`. -/

@@ -21,7 +21,7 @@ open Security
 
 namespace Pi1.Hazard
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link PcsUse.Rate Pi1.Sound.Chain
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link PcsUse.Rate Pi1.Sound.Chain
 open PcsUse (Always always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
 

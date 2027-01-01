@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.W.Cancel
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.List
 import Membership.Zk.W.Sep
 public import LeanPcs.Zk.Step.LeafEnv
 import LeanPcs.Zk.Alg.BadConds
@@ -24,7 +24,8 @@ on `2^6` cells, (N2)) and no coordinate `1` (the separating products' `eq(t_b, 0
 
 namespace Membership.Zk.W
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs Spec.LeanPcs LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field
+open LeanVM.Parameters LeanPcs Spec.LeanPcs LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field
+  LeanVM.Protocol.Whir
 
 /-- **A data point hides the data in `W`'s layout**: two of its first six coordinates are outside
 `K`, and none of its coordinates is `1`. -/

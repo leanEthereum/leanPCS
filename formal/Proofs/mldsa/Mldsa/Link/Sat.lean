@@ -31,7 +31,7 @@ valuation satisfying every row and asserted equality of the builder's last state
 
 namespace Mldsa.Link
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit
 
 /-- The gate's value `V = Y + C + X·C` of a row under `val`. -/
 def gateV (val : Src → K) (r : Row) : K := Mldsa.Bits.gate (val r.x) (val r.y) (val r.c)

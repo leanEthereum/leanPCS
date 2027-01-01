@@ -2,7 +2,8 @@ module
 
 public import LeanPcs.Zk.Transfer
 import LeanPcs.Protocol.OpenWithHash
-import LeanPcs.Protocol.KeccakHash
+import LeanVM.Protocol.KeccakHash
+public import LeanVM.Protocol.LeanPcs.OpenPruned
 
 /-!
 # The calls of leanPCS's honest prover in the layout
@@ -15,7 +16,7 @@ message and whose permutation costs one (`HashCost`).
   tree, an opening;
 * `PCost`: a worst-case budget of a program of the verifier's language for given costs of its
   moves (`Costs`), and the budget of `verifyWhir` (`levelCost` a level);
-* the verifier's run (`runH_cost`) and the prover's run (`runFromH_cost`, for a script whose
+* the verifier's run (`runWithHash_cost`) and the prover's run (`runFromH_cost`, for a script whose
   committed leaves are short, `WordsLe`) within such a budget;
 * the numbers at each valid shape (`ladder_crude`), the commitment and the opening in the layout
   (`zkCommitH_cost`, `proveStopH_cost`, `zkProveStopH_cost'`), and `honestCalls`.
@@ -30,11 +31,11 @@ open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk.Calls
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
-  LeanPcs.Protocol.KeccakHash LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanVM.Protocol.Verifier Common LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol
+open LeanVM.Prover (Script grindTries)
+open LeanVM.Prover (findNonceBelow)
 open OracleComp OracleSpec
 
 /-- The blocks of the padded message of `len` bytes. -/
@@ -50,7 +51,6 @@ theorem shakePad_length (msg : List UInt8) :
     (Common.padding320.pad (hKey msg)).length = blocks msg.length := by
   rw [Common.padding320_pad_length, hKey, Common.tagSplit_concat (t := shakeTag) (by decide)]
   rfl
-
 
 /-- The bytes of `l` words are `8` a word. -/
 theorem flatMap_toBytes_length (l : List K) : (l.flatMap K.toBytes).length = 8 * l.length := by
@@ -94,12 +94,6 @@ theorem foldlM_leaves (bound : Nat)
       · obtain rfl := List.mem_singleton.1 hp
         exact Or.inr hxl
     · exact Or.inr hp
-
-/-- A digest of SHAKE256-320 is `40` bytes. -/
-theorem digestBytes_length (d : Digest320) : (Spec.LeanPcs.digestBytes d).length = 40 := by
-  obtain ⟨⟨l⟩, hl⟩ := d
-  match l, hl with
-  | [_, _, _, _, _], _ => rfl
 
 section Generic
 
@@ -180,8 +174,8 @@ theorem duplex_cost (sp : Sponge) : Common.QueryCostAtMost (duplex F sp) w 1 :=
 
 /-- An absorption costs at most one call. -/
 theorem absorb_cost (sp : Sponge) (x : E) (t : Nat) :
-    Common.QueryCostAtMost (Compile.absorb F sp x t) w 1 := by
-  unfold Compile.absorb
+    Common.QueryCostAtMost (LeanVM.Protocol.Compile.absorb F sp x t) w 1 := by
+  unfold LeanVM.Protocol.Compile.absorb
   split
   · exact cost_bind (duplex_cost hc sp) (fun _ ↦ cost_pure _ 0) le_rfl
   · exact cost_bind (cost_pure _ 0) (fun _ ↦ cost_pure _ 0) (Nat.zero_le _)
@@ -201,7 +195,7 @@ theorem absorbNonce_cost (sp : Sponge) (x : E) :
 
 /-- A nonce search costs at most two calls a nonce. -/
 theorem searchM_cost (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
-    Common.QueryCostAtMost (Spec.Prover.searchM F bits sp start count) w (2 * count)
+    Common.QueryCostAtMost (LeanVM.Prover.searchM F bits sp start count) w (2 * count)
   | _, 0 => cost_pure _ _
   | start, count + 1 => by
     refine cost_bind (absorbNonce_cost hc sp _) (fun r ↦ ?_) (b := 2 * count) (by omega)
@@ -240,7 +234,7 @@ theorem levelsH_cost : ∀ (k : Nat) (level : Array Digest320),
 
 /-- **A Merkle tree of `2^height` leaves of at most `L` words** costs at most
 `2^height (blocks (8 L) + 1)`. -/
-theorem buildTreeH_cost (height L : Nat) (word : Spec.Prover.Word)
+theorem buildTreeH_cost (height L : Nat) (word : LeanVM.Protocol.Compile.Word)
     (hword : ∀ i, (word i).length ≤ L) :
     Common.QueryCostAtMost (Prover.buildTreeH H height word) w
       (2 ^ height * (blocks (8 * L) + 1)) := by
@@ -254,11 +248,9 @@ theorem buildTreeH_cost (height L : Nat) (word : Spec.Prover.Word)
   rw [Array.size_range] at h
   exact h
 
-
-
 /-- **The claim's seed** costs the blocks of the claim's bytes and one call. -/
 theorem claimSeedWith_cost (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    Common.QueryCostAtMost (claimSeedWith F shape commitment claim) w
+    Common.QueryCostAtMost (Spec.LeanPcs.claimSeedWith F shape commitment claim) w
       (blocks (66 + 24 * shape.n) + 1) :=
   cost_bind (by
     have := shake256_320With_cost hc (claimBytes shape commitment claim)
@@ -314,31 +306,32 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
 include hc
 
 /-- Climbing `height` levels from `nodes` costs at most `height` calls a node. -/
-theorem climbLevelsH_cost : ∀ (height : Nat) (nodes : List (Nat × Digest320))
-    (bytes : Bytes), Common.QueryCostAtMost (climbLevelsH H height nodes bytes) w
+theorem climbLevelsWithHash_cost : ∀ (height : Nat) (nodes : List (Nat × Digest320))
+    (bytes : Bytes), Common.QueryCostAtMost (climbLevelsWithHash H height nodes bytes) w
       (height * nodes.length)
   | 0, _, _ => cost_pure _ _
   | height + 1, nodes, bytes => by
-    unfold climbLevelsH
+    unfold climbLevelsWithHash
     split
     · exact cost_pure _ _
     · next pairs bytes' hp =>
-      have hl := pairUp_length nodes bytes hp
+      have hl := pairUp_length nodes bytes ((pairUp_eq_merkle nodes bytes).trans hp)
       refine (cost_bind_of_support (b := height * pairs.length) (mapM_cost _ 1 pairs
-        fun ⟨i, l, r⟩ _ ↦ cost_bind ((hc.hash _).mono (by simp [blocks, digestBytes_length]))
-          (fun _ ↦ cost_pure _ 0) le_rfl) fun up hup ↦ ?_).mono ?_
+        fun ⟨i, l, r⟩ _ ↦ cost_bind ((hc.hash _).mono (by simp [blocks, ← digestBytes_eq_merkle,
+          digestBytes_length])) (fun _ ↦ cost_pure _ 0) le_rfl) fun up hup ↦ ?_).mono ?_
       · rw [← length_of_mem_support_mapM _ _ hup]
-        exact climbLevelsH_cost height up bytes'
+        refine cost_bind (b := 0) (climbLevelsWithHash_cost height up bytes') (fun r ↦ ?_) (by omega)
+        split <;> exact cost_pure _ _
       · rw [Nat.succ_mul, Nat.mul_one]
         have := Nat.mul_le_mul_left height hl
         omega
 
 /-- **An opening of leaves of `width` words** costs at most `blocks (8 width) + height` for each
 position. -/
-theorem openH_cost (root : Digest320) (height width : Nat) (ps : List Nat) (bytes : Bytes) :
-    Common.QueryCostAtMost (openH H root height width ps bytes) w
+theorem openWithHash_cost (root : Digest320) (height width : Nat) (ps : List Nat) (bytes : Bytes) :
+    Common.QueryCostAtMost (openWithHash H root height width ps bytes) w
       (ps.length * (blocks (8 * width) + height)) := by
-  dsimp only [openH]
+  dsimp only [openWithHash]
   split
   · exact cost_pure _ _
   · next leaves bytes' hleaves =>
@@ -360,7 +353,7 @@ theorem openH_cost (root : Digest320) (height width : Nat) (ps : List Nat) (byte
       · simp at h
       · exact Nat.mul_le_mul_left 8 h
     · rw [← length_of_mem_support_mapM _ _ hnodes]
-      refine cost_bind (b := 0) (climbLevelsH_cost hc height nodes bytes') (fun r ↦ ?_)
+      refine cost_bind (b := 0) (climbLevelsWithHash_cost hc height nodes bytes') (fun r ↦ ?_)
         (by omega)
       split
       · exact cost_pure _ _
@@ -369,7 +362,6 @@ theorem openH_cost (root : Digest320) (height width : Nat) (ps : List Nat) (byte
       exact Nat.add_le_add (Nat.mul_le_mul_right _ hd) (Nat.mul_le_mul_right _ hd)
 
 end Generic2
-
 
 /-! ## A budget for a program -/
 
@@ -538,7 +530,6 @@ theorem sampleQueries_cost (depth count : Nat) :
 
 end Pieces
 
-
 /-! ## The verifier's program -/
 
 /-- **The moves of one level** of `whirLevels`, at most: its fold rounds, the commitment of the
@@ -679,11 +670,11 @@ include hc
 
 /-- **The verifier's run within its program's budget**, from roots of heights at most `height`
 and widths at most `width`. -/
-theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
-    ∀ (P : VerifierProgram α) (s : PcsState) (b : Nat),
+theorem runWithHash_cost (height width : Nat) {α : Type} {post : α → Prop} :
+    ∀ (P : VerifierProgram α) (s : LeanPcsState) (b : Nat),
       PCost (verifierCosts height width) post P b →
       (∀ r ∈ s.roots, r.2.1 ≤ height ∧ r.2.2 ≤ width) →
-      Common.QueryCostAtMost (runH H F P s) w b := by
+      Common.QueryCostAtMost (runWithHash H F P s) w b := by
   intro P
   induction P with
   | ret a => intro s b _ _; exact cost_pure _ _
@@ -691,7 +682,7 @@ theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
   | read k ih =>
     intro s b hP hr
     obtain ⟨h1, h2⟩ := hP
-    unfold runH
+    unfold runWithHash
     split
     · exact cost_bind (absorb_cost hc _ _ _) (fun _ ↦ ih _ _ _ (h2 _) hr) (by
         simp only [verifierCosts] at h1 ⊢; omega)
@@ -699,13 +690,13 @@ theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
   | sample k ih =>
     intro s b hP hr
     obtain ⟨h1, h2⟩ := hP
-    unfold runH
+    unfold runWithHash
     exact cost_bind (squeeze_cost hc _) (fun ⟨_, _⟩ ↦ ih _ _ _ (h2 _) hr) (by
       simp only [verifierCosts] at h1 ⊢; omega)
   | grind bits k ih =>
     intro s b hP hr
     obtain ⟨h1, h2⟩ := hP
-    unfold runH
+    unfold runWithHash
     split
     · refine cost_bind (absorbNonce_cost hc _ _) (fun ⟨_, _⟩ ↦ ?_) (b := b - 2) (by
         simp only [verifierCosts] at h1 ⊢; omega)
@@ -717,7 +708,7 @@ theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
   | commit ht wd k ih =>
     intro s b hP hr
     obtain ⟨h0, h0', h1, h2⟩ := hP
-    unfold runH
+    unfold runWithHash
     split
     · refine cost_bind (absorb_cost hc _ _ _) (fun _ ↦ cost_bind (absorb_cost hc _ _ _)
         (fun _ ↦ ih _ _ h2 ?_) le_rfl) (by simp only [verifierCosts] at h1 ⊢; omega)
@@ -730,12 +721,12 @@ theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
   | query i ps k ih =>
     intro s b hP hr
     obtain ⟨h1, h2⟩ := hP
-    unfold runH
+    unfold runWithHash
     split
     · next root ht wd hroot =>
       obtain ⟨hh, hwd⟩ := hr _ (List.mem_of_getElem? hroot)
       dsimp only at hh hwd
-      refine cost_bind (openH_cost hc root ht wd ps s.proof)
+      refine cost_bind (openWithHash_cost hc root ht wd ps s.proof)
         (fun r ↦ ?_) (b := b - (verifierCosts height width).query ps.length) ?_
       · split
         · exact ih _ _ _ (h2 _) hr
@@ -747,7 +738,6 @@ theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
     · exact cost_pure _ _
 
 end Runs
-
 
 /-! ## The prover's committed leaves -/
 
@@ -807,13 +797,13 @@ theorem follow {α : Type} [Inhabited α] : ∀ V : VerifierProgram α, WordsLe 
 
 /-- A sumcheck prover commits nothing. -/
 theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
-    ∀ (modes : List (Option E)) (st : σ), WordsLe L (Spec.Prover.sumcheckBy round fold modes st)
+    ∀ (modes : List (Option E)) (st : σ), WordsLe L (LeanVM.Prover.sumcheckBy round fold modes st)
   | [], _ => trivial
   | _ :: modes, _ => bind (sendList _) fun _ ↦ bind (fun _ ↦ trivial) fun _ ↦
       bind (sumcheckBy round fold modes _) fun _ ↦ trivial
 
 /-- The fold rounds commit nothing. -/
-theorem foldRoundsA (k : Nat) (wt p : Array E) : WordsLe L (Spec.Prover.foldRoundsA k wt p) :=
+theorem foldRoundsA (k : Nat) (wt p : Array E) : WordsLe L (LeanVM.Prover.foldRoundsA k wt p) :=
   bind (sumcheckBy _ _ _ _) fun _ ↦ trivial
 
 /-- The fold rounds with grinds commit nothing. -/
@@ -838,10 +828,9 @@ theorem length_flatMap_triple (f g h : Nat → K) (l : List Nat) :
 
 /-- The words of a later level's leaf are `3 · 2^k`. -/
 theorem levelWordFast_length (κ k R : Nat) (g : Array E) (x : Nat) :
-    (Spec.Prover.levelWordFast κ k R g x).length = 3 * 2 ^ k := by
-  unfold Spec.Prover.levelWordFast Spec.Prover.levelWordFast.levelWordOf
+    (LeanVM.Prover.levelWordFast κ k R g x).length = 3 * 2 ^ k := by
+  unfold LeanVM.Prover.levelWordFast LeanVM.Prover.levelWordFast.levelWordOf
   rw [length_flatMap_triple, List.length_range]
-
 
 /-- **The prover's levels** commit leaves of at most `L` words, `L` bounding `3 · 2^(ℓ_i)` on
 every level after the first. -/
@@ -916,7 +905,6 @@ theorem wordOf (h : OWordsLe L S) (i : Nat) : (Script.wordOf S i).length ≤ L :
 
 end OWordsLe
 
-
 section Runs2
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
@@ -981,7 +969,6 @@ theorem runFromH_cost (fuel L height width : Nat) {α β : Type} {post : α → 
 
 end Runs2
 
-
 /-! ## The levels of a valid shape -/
 
 /-- **What the cost needs of the levels**: at most `7`, each folding at most `6` variables, opening
@@ -996,7 +983,7 @@ instance (levels : List Level) : Decidable (Crude levels) :=
 /-- Whether the ladder of the shape `(n, logInvRate)` is `some` levels, the first among them, that
 are `Crude`. -/
 def checkCrude (n logInvRate : Nat) : Bool :=
-  match ladder n logInvRate with
+  match Spec.LeanPcs.ladder n logInvRate with
   | some (first :: rest) => decide (Crude (first :: rest))
   | _ => false
 
@@ -1007,7 +994,7 @@ theorem checkCrude_all :
 
 /-- **The levels of a valid shape**: a first level and the others, `Crude`. -/
 theorem ladder_crude {shape : Shape} (h : shape.Valid) :
-    ∃ (first : Level) (rest : List Level), ladder shape.n shape.logInvRate = some (first :: rest) ∧
+    ∃ (first : Level) (rest : List Level), Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest) ∧
       Crude (first :: rest) := by
   obtain ⟨n, r⟩ := shape
   obtain ⟨h1, h2, h3, h4⟩ := h
@@ -1022,7 +1009,6 @@ theorem ladder_crude {shape : Shape} (h : shape.Valid) :
     exact ⟨first, rest, hl, of_decide_eq_true hc⟩
   · exact absurd hc (by simp)
 
-
 /-! ## The commitment and the opening -/
 
 /-- The first level's tree is at most `2^54` leaves. -/
@@ -1034,11 +1020,11 @@ theorem levelHeight_le {shape : Shape} (hv : shape.Valid) {first : Level} {rest 
   unfold Spec.LeanPcs.maxVariables at h2
   omega
 
-/-- A leaf of the first level has `64` words. -/
-theorem stackWordFast_length (μ R : Nat) (stack : Array K) (x : Nat) :
-    (Spec.Prover.stackWordFast μ R stack x).length = 64 := by
-  unfold Spec.Prover.stackWordFast Spec.Prover.stackWordFast.stackWordOf
-  simp
+/-- A leaf of the first level has one word for each lane. -/
+theorem stackWordFast_length (μ R lanes : Nat) (stack : Array K) (x : Nat) :
+    (LeanVM.Prover.stackWordFast μ R lanes stack x).length = lanes := by
+  simp only [LeanVM.Prover.stackWordFast, LeanVM.Prover.stackWordFast.stackWordOf, LeanVM.Prover.stackCodes,
+    List.length_map, Array.length_toList, Array.size_ofFn]
 
 section Stopped
 
@@ -1104,7 +1090,7 @@ theorem commitH_cost {shape : Shape} (hv : shape.Valid) (words : Vector K (2 ^ s
   simp only [Prover.commitH, hl]
   have hh := levelHeight_le hv hcr
   refine cost_bind (a := 2 ^ 54 * 5) (b := 0) ((buildTreeH_cost hc _ 64 _
-    (fun x ↦ (stackWordFast_length _ _ _ _).le)).mono ?_) (fun _ ↦ cost_pure _ 0) le_rfl
+    (fun x ↦ (stackWordFast_length _ _ _ _ _).le)).mono ?_) (fun _ ↦ cost_pure _ 0) le_rfl
   have : 2 ^ levelHeight shape.n first.whir ≤ 2 ^ 54 := Nat.pow_le_pow_right (by norm_num) hh
   have h5 : blocks (8 * 64) + 1 = 5 := by decide
   rw [h5]
@@ -1162,7 +1148,7 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
   refine cost_bind (a := 8) (b := 7 * levelCost (verifierCosts 54 192))
     ((claimSeedWith_cost hc _ _ _).mono (claimSeed_le hv)) (fun _ ↦ ?_) le_rfl
   refine cost_bind (a := 7 * levelCost (verifierCosts 54 192)) (b := 0)
-    (runH_cost hc 54 192 (post := fun _ ↦ True) _ _ _ ?_ ?_) (fun r ↦ ?_) (by omega)
+    (runWithHash_cost hc 54 192 (post := fun _ ↦ True) _ _ _ ?_ ?_) (fun r ↦ ?_) (by omega)
   · refine (verifyWhir_cost (c := verifierCosts 54 192) ?_ ?_ (by decide) (first :: rest) _ _ _
       hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_)).mono (fun _ h ↦ h) ?_
     · intro a b hab; exact le_rfl
@@ -1175,12 +1161,11 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
   · intro r hr
     obtain rfl := List.mem_singleton.1 hr
     refine ⟨levelHeight_le hv hcr, ?_⟩
-    unfold Shape.lanes Spec.Verifier.Whir.initialFold
+    unfold Shape.lanes LeanPcs.lanes LeanVM.Parameters.Whir.initialFold
     norm_num
   · split
     · exact cost_pure _ _
     · exact cost_pure _ _
-
 
 /-- **The stopped opening in the layout** costs at most the opening's and the verifier's run's. -/
 theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
@@ -1208,7 +1193,7 @@ end LeanPcs.Zk.Calls
 namespace LeanPcs.Zk
 
 open LeanPcs.Zk.Calls
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
 /-- **The costs of `ZSpec`'s oracles**: the tree hash costs the blocks of its padded message, a
 permutation call one. -/

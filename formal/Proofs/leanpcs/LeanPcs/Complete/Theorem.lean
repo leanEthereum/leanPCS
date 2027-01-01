@@ -8,10 +8,10 @@ public import LeanPcs.Protocol.Rpm.Generic
 # Completeness of leanPCS
 
 `completeness_holds : Security.LeanPcs.Completeness`. The statement's experiment is read in VCVio
-(`Security.Rpm.Pr_run_le_iff`) and cut into the adversary's side and the honest side
+(`Rpm.Pr_run_le_iff`) and cut into the adversary's side and the honest side
 (`prEvent_experiment_le`); the adversary's coins do not help (`rpmRun_le_det`);
 `detRun_le_rom` moves the experiment to the two random oracles at a cost of
-`rpmError (Q + 2^40 + 2^60 + 2^77)`; there the honest side says false with probability at most
+`LeanVM.rpmError (Q + 2^40 + 2^60 + 2^77)`; there the honest side says false with probability at most
 `(Q + 2^40 + 2^60 + 2^47) (1 - 2^-17)^(2^25)` (`prEvent_romExperiment_le`). Both fit
 `completenessBound Q` (`errors_le`).
 
@@ -26,22 +26,23 @@ open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
-open Security.LeanPcs LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
+open Security.LeanPcs LeanPcs.Protocol.Rpm LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
+  LeanVM.Protocol
 open OracleComp OracleSpec
 open scoped ENNReal
 
 /-- **The errors fit the bound.** -/
 theorem errors_le (Q : Nat) :
     ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
-        missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries +
-      rpmError (Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77) ≤
+        Compile.Rom.missProb Whir.queryGrindingBits ^ grindTries +
+      LeanVM.rpmError (Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77) ≤
     ENNReal.ofReal (completenessBound Q : ℝ) := by
-  have hb : Spec.Verifier.Whir.queryGrindingBits = 17 := by decide
+  have hb : LeanVM.Parameters.Whir.queryGrindingBits = 17 := by decide
   have hf : grindTries = 2 ^ 17 * 4 * 64 := by decide
-  have hm : missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
-    hb ▸ hf ▸ missProb_pow_four_le 17 64
+  have hm : Compile.Rom.missProb Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
+    hb ▸ hf ▸ Compile.Rom.missProb_pow_four_le 17 64
   have hq : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) ≤ 2 ^ 9 * (Q + 2 ^ 52) := by
     exact_mod_cast (by omega : Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 ≤ 2 ^ 9 * (Q + 2 ^ 52))
   have h29 : (2 : ℝ≥0∞) ^ 9 * (2 : ℝ≥0∞)⁻¹ ^ 320 ≤ (2 : ℝ≥0∞)⁻¹ ^ 188 := by
@@ -49,13 +50,13 @@ theorem errors_le (Q : Nat) :
       ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow, one_mul]
     exact pow_le_pow_of_le_one bot_le (ENNReal.inv_le_one.2 one_le_two) (by norm_num)
   have hs : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
-      missProb Spec.Verifier.Whir.queryGrindingBits ^ grindTries ≤ (Q + 2 ^ 52) * (2 : ℝ≥0∞)⁻¹ ^ 188 := by
+      Compile.Rom.missProb Whir.queryGrindingBits ^ grindTries ≤ (Q + 2 ^ 52) * (2 : ℝ≥0∞)⁻¹ ^ 188 := by
     calc _ ≤ (2 ^ 9 * ((Q : ℝ≥0∞) + 2 ^ 52)) * (2 : ℝ≥0∞)⁻¹ ^ 320 := mul_le_mul' hq hm
       _ = ((Q : ℝ≥0∞) + 2 ^ 52) * (2 ^ 9 * (2 : ℝ≥0∞)⁻¹ ^ 320) := by ring
       _ ≤ _ := mul_le_mul' le_rfl h29
   have hp : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77 : Nat) : ℝ≥0∞) ≤ Q + 2 ^ 82 := by
     exact_mod_cast (by omega : Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77 ≤ Q + 2 ^ 82)
-  rw [completenessBound, Rpm.ofReal_bound Q 52 82 188 508, rpmError, ENNReal.div_eq_inv_mul,
+  rw [completenessBound, Rpm.ofReal_bound Q 52 82 188 508, LeanVM.rpmError, ENNReal.div_eq_inv_mul,
     ENNReal.inv_pow, mul_comm _ (_ ^ 2)]
   refine add_le_add hs ?_
   exact mul_le_mul' (pow_le_pow_left₀ bot_le hp 2) le_rfl
@@ -89,7 +90,7 @@ theorem completeness_holds : Security.LeanPcs.Completeness := by
     exact_mod_cast one_le_completenessBound hbig
   refine (prEvent_experiment_le hQ (by omega)).trans ?_
   let E : Ticket × Bool → Prop := fun z ↦ z.1.shape.Valid ∧ z.2 = false
-  obtain ⟨A, hA, h1⟩ := rpmRun_le_det (queryCost_ticketOf hQ) honestV E
+  obtain ⟨A, hA, h1⟩ := LeanVM.RpmVcv.rpmRun_le_det (queryCost_ticketOf hQ) honestV E
   obtain ⟨A', hA', h2⟩ := detRun_le_rom A honestV (fun t ↦ duplexVm_honestV t) hA
     (fun t ↦ hashBlocks_honestV t) E
   have h3 := prEvent_romExperiment_le A' hA'

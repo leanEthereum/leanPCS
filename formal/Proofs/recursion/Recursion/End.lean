@@ -22,7 +22,7 @@ execution.
 
 namespace Recursion.Reduce
 
-open OracleComp Spec Spec.Keccak Spec.LeanIsa LeanPcs.Field
+open OracleComp Spec LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 open Security.Recursion Pi2.Sound Recursion.Couple
 
 /-! ## Lists of claims and their hashes -/
@@ -139,7 +139,7 @@ theorem publicInput_length {st : Setup} {a : Security.Frame.Attempt} {input : By
     rw [he, hl]
 
 /-- **The collision adversary's pairs of an accepted frame** are the `h40` inputs of its statement and claims. -/
-theorem collisionAt_some {st : Setup} {a : Security.Frame.Attempt} {log : Security.Rpm.Log} {input : Bytes}
+theorem collisionAt_some {st : Setup} {a : Security.Frame.Attempt} {log : Rpm.Log} {input : Bytes}
     {reduced : Spec.Pi2.Reduced} (h1 : Spec.Frame.piopInput a.data = some input)
     (h3 : reduceAt deployment σ st input = some reduced) :
     collisionAt cells pcsExtractor deployment σ (some (st, a, log)) =

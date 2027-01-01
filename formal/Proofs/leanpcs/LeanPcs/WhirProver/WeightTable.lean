@@ -3,20 +3,22 @@ module
 public import Spec.Prover.Whir
 public import Spec.Prover.Script
 public import Spec.Prover.Run
-public import LeanPcs.Protocol.EndToEnd.Complete.Sumcheck
+public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 public import LeanPcs.Protocol.WithHash
-public import LeanPcs.Protocol.Whir.Complete.Opening
-import LeanPcs.WhirProver.Mle
+public import LeanVM.Protocol.Whir.Complete.Opening
+import LeanVM.Prover.Mle
 import LeanPcs.WhirProver.Ntt
-import LeanPcs.WhirProver.WhirTables
+import LeanVM.Prover.WhirTables
 import LeanPcs.WhirProver.Keccak.Reduction
-import LeanPcs.Protocol.RingVerifier
+import LeanVM.Protocol.RingVerifier
 import LeanPcs.Protocol.EndToEnd.Front.RingWeight
-import LeanPcs.Protocol.EndToEnd.Complete.Gkr
-import LeanPcs.Protocol.EndToEnd.Front.LayoutStack
-import LeanPcs.Protocol.EndToEnd.Front.LayoutArith
-import LeanPcs.Facts.Verifier
-import LeanPcs.ToMathlib.Array
+import LeanVM.Protocol.EndToEnd.Complete.Gkr
+import LeanVM.Protocol.EndToEnd.Front.LayoutStack
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import LeanVM.Facts.Verifier
+import LeanVM.ToMathlib.Array
+public import LeanPcs.Protocol.Compile.Prover
+public import LeanPcs.Protocol.Compile.Prog
 
 /-!
 # The executable weight table is the specification's
@@ -26,9 +28,10 @@ leanPCS's completeness and zero knowledge read it (`LeanPcs.Complete.Levels`, `L
 -/
 
 
-open Spec.Prover
+open LeanVM.Prover
 
 namespace LeanPcs.WhirProver
+open LeanVM.Prover
 
 @[expose] public section
 
@@ -47,8 +50,10 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 
 namespace Enc
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol Spec.Verifier LeanPcs.Field
-open LeanPcs.Protocol.EndToEnd Finset
+open LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol
+  LeanPcs.Field
+open LeanPcs.Protocol.EndToEnd Finset LeanVM.Protocol.EndToEnd
 
 /-! ### Scatter -/
 
@@ -245,7 +250,7 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
         show (fun x ↦ eqEval ((layout.placement c.column).stackPoint c.point layout.stackLog) x,
           c.value).1 (boolPoint μ y) = (c.stackClaim layout).1 (boolPoint μ y) from rfl,
         onStack_boolPoint hlen hv hμ hy,
-        size_eqTable, hlen, mul_ite, mul_zero, getD_eqTable_eqKernel]
+        size_eqTable, hlen, mul_ite, mul_zero, Enc.getD_eqTable_eqKernel]
     · obtain ⟨h1, h2⟩ := addFull_spec μ (ClaimDesc.column layout c).denote.1 s acc
       exact ⟨by rw [h1, hs], fun y hy ↦ h2 y (by rw [hs]; exact hy)⟩
   | ring layout target point f g =>
@@ -261,7 +266,7 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
         ringSwitchClaim_boolPoint hlen hv hf hg hy, Array.size_map, size_eqTable, hlen,
         mul_ite, mul_zero]
       split_ifs with hb
-      · rw [getD_map_of_lt _ _ _ 0 _ (by rw [size_eqTable, hlen]; omega), getD_eqTable_eqKernel]
+      · rw [Enc.getD_map_of_lt _ _ _ 0 _ (by rw [size_eqTable, hlen]; omega), Enc.getD_eqTable_eqKernel]
       · rfl
     · obtain ⟨h1, h2⟩ := addFull_spec μ (ClaimDesc.ring layout target point f g).denote.1 s acc
       exact ⟨by rw [h1, hs], fun y hy ↦ h2 y (by rw [hs]; exact hy)⟩
@@ -273,7 +278,7 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
       refine ⟨by rw [h1, hs], fun y hy ↦ ?_⟩
       have hy' : y < (eqTable z).size := by rw [size_eqTable, hz]; exact hy
       rw [h2 y (by rw [hs]; exact hy), ite_T ⟨Nat.zero_le _, by omega⟩, Nat.sub_zero,
-        getD_eqTable_eqKernel, Complete.getD_eqKernel _ _ (by rw [hz]; exact hy), hz]
+        Enc.getD_eqTable_eqKernel, Complete.getD_eqKernel _ _ (by rw [hz]; exact hy), hz]
       simp only [ClaimDesc.denote]
       rw [eqEval_comm]
     · obtain ⟨h1, h2⟩ := addFull_spec μ (ClaimDesc.ood z value).denote.1 s acc
@@ -312,9 +317,9 @@ theorem toList_basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc
     (basisTableA μ scales claims).toList = basisTable μ scales (claims.map ClaimDesc.denote) := by
   have hsz : (basisTableA μ scales claims).size = 2 ^ μ := by
     unfold basisTableA; split <;> simp
-  refine list_ext_getD (by simp [hsz, basisTable]) fun i hi ↦ ?_
+  refine Enc.list_ext_getD (by simp [hsz, basisTable]) fun i hi ↦ ?_
   have hi' : i < 2 ^ μ := by simpa [hsz] using hi
-  rw [toList_getD_E, basisTable, getD_tableOf _ _ _ hi', basisTableA]
+  rw [Enc.toList_getD_E, basisTable, getD_tableOf _ _ _ hi', basisTableA]
   split
   next h6 =>
     rw [Array.getD_ofFn _ hi']

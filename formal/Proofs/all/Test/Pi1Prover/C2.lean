@@ -16,7 +16,8 @@ over Keccak-f[1600]: its root in the stream after Flock), then the values at `t`
 
 namespace Pi1Prover.C2Phase
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.Pi1.Prover
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Prover
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-- **The placed trace from the dump**: the tables (table by table, column by column, `2^height` words each), the
 memory's limbs and final counts, the bytecode's final counts, the public input. -/

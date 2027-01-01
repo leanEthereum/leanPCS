@@ -25,7 +25,7 @@ namespace Membership.Soundness
 
 open PcsUse.Chain (cost_bind cost_map always_true)
 
-open Spec Spec.Membership LeanPcs.Protocol
+open Spec Spec.Membership LeanPcs.Protocol LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 open Membership.Claims (Holds)

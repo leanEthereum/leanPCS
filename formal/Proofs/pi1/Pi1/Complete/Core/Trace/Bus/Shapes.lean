@@ -15,7 +15,8 @@ setup is its bus entry (`btT_eq`).
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open Spec.Field Spec.KeccakVm Spec.Pi1.Prover
+open LeanVM.Parameters Spec.KeccakVm Spec.Pi1.Prover
+open LeanVM.Protocol.Verifier (gen)
 open KeccakVmProofs.Tables (SP spEval spNorm monoVal)
 
 /-- The evaluation at a row. -/

@@ -1,22 +1,30 @@
 module
 
 import Spec.Prover.Script
-import LeanPcs.Protocol.EndToEnd.Complete.Sumcheck
-import LeanPcs.WhirProver.Mle
+import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
+import LeanVM.Prover.Mle
 public import Spec.Prover.Mle
 public import Spec.Prover.Witness
-public import LeanPcs.MulN
-public import LeanPcs.Protocol.Keccak.Linear
+public import LeanVM.Parameters.MulN
+public import LeanVM.Protocol.Keccak.Linear
 public import Mathlib.Algebra.Polynomial.Degree.Defs
 public import Mathlib.Algebra.Polynomial.Eval.Defs
-public import LeanPcs.Protocol.Keccak.Multilinear
-public import LeanPcs.Protocol.Compile.SpecRules.Leaves
-public import LeanPcs.Protocol.FieldOracle
+public import LeanVM.Protocol.Keccak.Multilinear
+public import LeanPcs.Protocol.Compile.Prog
+public import LeanVM.Protocol.Compile.Spec
+public import LeanVM.Protocol.Compile.SpecRules.Basic
+public import Mathlib.Tactic.GCongr
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import LeanVM.Protocol.Compile.SpecRules.Bind
+public import Mathlib.Algebra.BigOperators.Ring.Finset
+public import LeanVM.Protocol.Compile.SpecRules.Leaves
+public import LeanVM.Protocol.FieldOracle
 public import Spec.Verifier.Keccak
-import LeanPcs.ToMathlib.Finset
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.Finset
+import LeanVM.ToMathlib.List
 public import Spec.Prover.Run
 public import LeanPcs.Protocol.WithHash
+public import LeanPcs.Protocol.Compile.Prover
 
 /-!
 # The equality table at a point of the cube
@@ -25,12 +33,13 @@ public import LeanPcs.Protocol.WithHash
 -/
 
 namespace LeanPcs.WhirProver.KeccakGkr
+open LeanVM.Prover
 
 @[expose] public section
 
 section
 
-open Spec.Field Spec.Verifier LeanPcs.Protocol.KeccakGkr Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 variable {P : ℕ} {col' col : ℕ → K}
 

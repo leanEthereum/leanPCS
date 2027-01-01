@@ -20,7 +20,7 @@ batch's point cut to each stack), on the roots rounds `0` and `c2Round` read.
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds LeanPcs.Field
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds LeanPcs.Field
 
 /-! ## One claim a commitment -/
 

@@ -16,7 +16,8 @@ against the dump's.
 
 namespace Pi1Prover.TracePhase
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.Pi1.Prover
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Prover
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-- Keccak-f[1600] in `Id`. -/
 def perm (s : KeccakState) : Id KeccakState := pure (keccakF1600 s)

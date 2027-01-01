@@ -34,7 +34,7 @@ open Spec.LeanPcs
 
 namespace LeanPcs.ZkAlg
 
-open Polynomial Spec.Field LeanPcs.Field LeanPcs.Common
+open Polynomial LeanVM.Parameters LeanPcs.Field
 
 /-! ## The degree, and membership in `K` -/
 

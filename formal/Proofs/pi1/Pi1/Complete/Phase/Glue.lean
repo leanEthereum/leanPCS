@@ -26,7 +26,8 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover
+  Security.Pi1 LeanPcs.Field
 open PcsUse (Always always_bind always_pure)
 open PcsUse.Honest (mergeE)
 

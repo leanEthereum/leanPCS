@@ -15,7 +15,8 @@ shuffled point (`tShuffleN`).
 
 namespace Membership.Zk.T
 
-open LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir
+open LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Whir LeanVM.Protocol
+  LeanVM.Protocol.Whir
 open LeanPcs LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
 open LeanPcs.Zk (evalWords)
 open OracleComp OracleSpec

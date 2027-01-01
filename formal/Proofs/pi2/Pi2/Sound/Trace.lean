@@ -24,7 +24,7 @@ open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.LeanIsa
+open Spec LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Security.Recursion
 
 /-! ## The frame check: what it reads, then its verdict -/

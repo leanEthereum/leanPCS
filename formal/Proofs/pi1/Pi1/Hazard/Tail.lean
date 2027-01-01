@@ -24,7 +24,7 @@ by value on `E`) and batches the claims (`tailOf`).
 
 namespace Pi1.Hazard
 
-open Spec.Field Spec Spec.Pi1 Pi1.Sound.Code Pi1.Ids Pi1.Graph
+open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code Pi1.Ids Pi1.Graph
 
 variable {env : Env}
 

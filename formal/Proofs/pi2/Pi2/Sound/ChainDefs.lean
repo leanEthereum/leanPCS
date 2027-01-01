@@ -28,7 +28,7 @@ setup commitment (fixed by the program). **`allBad2`**: those, and π1's chain's
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2
+open Spec LeanVM.Parameters Spec.Pi2
 open Pi1.Sound.Chain PcsUse.Rate
 open Security.Recursion (Setup instanceAt)
 

@@ -18,7 +18,7 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open PcsUse (Always always_bind)

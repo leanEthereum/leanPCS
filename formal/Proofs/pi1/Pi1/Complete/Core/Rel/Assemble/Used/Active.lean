@@ -24,7 +24,7 @@ open QuotientSecurity (digitPoly digitPoly_eval)
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Rel.Quot LeanPcs.Field
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Rel.Quot LeanPcs.Field
 
 /-! ## The points -/
 

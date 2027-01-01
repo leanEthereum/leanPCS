@@ -29,9 +29,9 @@ open PcsUse.Chain (Born born_of_answer not_bad_of_born)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf born_before prevOf_eq)
 open PcsUse.Rate (chalAtRate)
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 open Security.Membership (proofCalls listW listT)
 
@@ -150,7 +150,7 @@ theorem commitQueries_prefix (L Lv : Rpm.Log) :
 section Ctx
 
 variable {kit : ChainKit} {bad₁ : Statement → kit.WWords → E → Prop}
-  {bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop} {T : LeanPcs.PermutationTranscript}
+  {bad₂ : Statement → kit.WWords → E → kit.TWords → E → Prop} {T : LeanVM.PermutationTranscript}
   (hf : ¬ FreshBad (allBad kit bad₁ bad₂) T)
 include hf
 

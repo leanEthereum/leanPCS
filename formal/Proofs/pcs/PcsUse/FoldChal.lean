@@ -9,8 +9,8 @@ public import LeanPcs.Zk.Masked.Step.LazyOracle
 public import LeanPcs.OpenPruned
 public import LeanPcs.Complete.Coupling
 public import LeanPcs.Complete.Moves
-public import LeanPcs.ToMathlib.List
-public import LeanPcs.Protocol.KeccakHash
+public import LeanVM.ToMathlib.List
+public import LeanVM.Protocol.KeccakHash
 public import LeanPcs.Zk.Step.LazyWalk
 public import LeanPcs.Zk.Masked.Instance
 
@@ -18,7 +18,7 @@ public import LeanPcs.Zk.Masked.Instance
 # The fold challenges of an opening are duplex challenges of the transcript
 
 leanPCS's verifier (`LeanPcs.verifyFoldsH`) draws its challenges from a duplex sponge over `π`
-(`Spec.Verifier.Compile.duplex`, `squeeze`, `absorbNonce`), seeded by `π` of `seedInput`, whose
+(`LeanVM.Protocol.Compile.duplex`, `squeeze`, `absorbNonce`), seeded by `π` of `seedInput`, whose
 lanes `8..24` are zero. Every permutation input of the duplex keeps lanes `16..24` of the state
 before it, so on states with a digest part of 40 bytes (`LeanPcs.pcsKit`) it is that state with a
 non-final block absorbed (`pcsKit_laws.keep`): the duplex is a sponge run of the transcript from the
@@ -41,10 +41,14 @@ open OracleComp OracleSpec
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol
-  LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+  LeanPcs.Field Security.LeanPcs
+open _root_.LeanPcs hiding claimSeedWith
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Protocol (Digest256)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
 open Security.Frame (recorded)
+open LeanVM (PermutationTranscript)
 
 /-! ## Duplex runs of a transcript -/
 
@@ -95,7 +99,7 @@ theorem append_commitQueries (T0 : PermutationTranscript) (L L' : Rpm.Log) :
 /-- A recorded forward query is a pair of the transcript. -/
 theorem fwdIn_query (x y : KeccakState) :
     FwdIn (commitQueries [⟨Rpm.Query.permutation (.forward x), y⟩]) (pcsKit.state x, pcsKit.state y) := by
-  simp [FwdIn, commitQueries, SpongeKit.entryTo, mapQ]
+  simp [FwdIn, commitQueries, SpongeKit.entryTo, LeanVM.RpmVcv.mapQ]
 
 /-- **A call of `π` at a state that keeps lanes `16..24` of a state of a duplex run** answers a
 state of a duplex run. -/
@@ -139,7 +143,7 @@ theorem duplexInput_keep (sp : Sponge) :
   simp only [duplexInput, Fin.getElem_fin, Vector.getElem_ofFn]
   split_ifs with h
   · omega
-  · exact lane_eq_getElem _ _ i.isLt
+  · exact LeanVM.RpmVcv.lane_eq_getElem _ _ i.isLt
 
 /-- The seed's input has lanes `8..24` zero. -/
 theorem seedInput_zero (iv pub : Digest256) :
@@ -167,9 +171,9 @@ theorem always_recorded_duplex {T0 : PermutationTranscript} (sp : Sponge) (hr : 
 
 theorem always_recorded_absorb {T0 : PermutationTranscript} (sp : Sponge) (x : E) (tag : Nat)
     (hr : DuplexRooted T0 sp.state) :
-    Always (recorded (Spec.Verifier.Compile.absorb Rpm.queryPermutation sp x tag)) fun p ↦
+    Always (recorded (LeanVM.Protocol.Compile.absorb Rpm.queryPermutation sp x tag)) fun p ↦
       DuplexRooted (T0 ++ commitQueries p.2) p.1.state ∧ p.1.ground = sp.ground := by
-  unfold Spec.Verifier.Compile.absorb
+  unfold LeanVM.Protocol.Compile.absorb
   split
   · refine always_recorded_bind (always_recorded_duplex sp hr) fun p hp ↦ ?_
     rw [recorded_pure]
@@ -220,7 +224,7 @@ theorem always_none {α : Type} {Q : α → Prop} :
 of the transcript `T0 ++ commitQueries L` and the run's queries are reported with challenges of
 duplex runs of `T0` and the queries `L ++` the run's. -/
 theorem reported_append {A : Type} {Q : List E → A → Prop} {T0 : PermutationTranscript}
-    {L : Rpm.Log} {r : Option (A × PcsState) × Rpm.Log}
+    {L : Rpm.Log} {r : Option (A × LeanPcsState) × Rpm.Log}
     (hr : ∀ as, r.1 = some as → ∃ cs', Q cs' as.1 ∧
       ∀ c ∈ cs', DuplexChal (T0 ++ commitQueries L ++ commitQueries r.2) c) :
     ∀ as, r.1 = some as → ∃ cs', Q cs' as.1 ∧
@@ -228,14 +232,14 @@ theorem reported_append {A : Type} {Q : List E → A → Prop} {T0 : Permutation
   obtain ⟨cs', hQ, hall⟩ := hr as h
   exact ⟨cs', hQ, fun c hc ↦ by rw [← append_commitQueries]; exact hall c hc⟩
 
-/-- **`always_recorded_runH` at a program**: from a sponge of a duplex run and challenges `cs` of
+/-- **`always_recorded_runWithHash` at a program**: from a sponge of a duplex run and challenges `cs` of
 duplex runs, if the program reports its challenges (`Tracks`) after `cs`, every value its run
 returns is reported with challenges of duplex runs of the transcript. -/
 def RunReports (H : Bytes → Rpm.Comp Digest320) {A : Type} (p : ℕ → Prop)
     (Q : List E → A → Prop) (P : VerifierProgram A) : Prop :=
-  ∀ (cs : List E) (s : PcsState) (T0 : PermutationTranscript),
+  ∀ (cs : List E) (s : LeanPcsState) (T0 : PermutationTranscript),
     LeanPcs.Zk.Tracks p Q cs P → SpOK T0 s.sponge → (∀ c ∈ cs, DuplexChal T0 c) →
-    Always (recorded (runH H Rpm.queryPermutation P s)) fun r ↦ ∀ as, r.1 = some as →
+    Always (recorded (LeanPcs.runWithHash H Rpm.queryPermutation P s)) fun r ↦ ∀ as, r.1 = some as →
       ∃ cs', Q cs' as.1 ∧ ∀ c ∈ cs', DuplexChal (T0 ++ commitQueries r.2) c
 
 /-- A read: the scalar absorbed, a duplex run of the transcript, then the program after it. -/
@@ -244,13 +248,15 @@ theorem runReports_read (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ �
     (ih : ∀ x, RunReports H p Q (k x)) : RunReports H p Q (.read k) := by
   intro cs s T0 hT hs hcs
   rcases htk : takeScalar s.proof with _ | ⟨x, rest⟩
-  · simp only [runH, htk]; exact always_none
+  · simp only [LeanPcs.runWithHash, htk]; exact always_none
   rcases hg : s.sponge.ground with _ | g
   swap
-  · simp only [runH, htk, hg]; exact always_none
-  simp only [runH, htk, hg]
+  · simp only [LeanPcs.runWithHash, htk, hg]; exact always_none
+  simp only [LeanPcs.runWithHash, htk, hg]
   refine always_recorded_bind (always_recorded_absorb s.sponge x _ hs.1) fun q hq ↦ ?_
-  refine (ih x cs { s with sponge := q.1, proof := rest } (T0 ++ commitQueries q.2) (hT x)
+  refine (ih x cs
+    { s with sponge := q.1, proof := rest, read := { s.read with scalars := s.read.scalars ++ [x] } }
+    (T0 ++ commitQueries q.2) (hT x)
     ⟨hq.1, fun c hc ↦ ?_⟩
     fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
     fun r hr ↦ reported_append hr
@@ -262,7 +268,7 @@ theorem runReports_sample (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ
     {Q : List E → A → Prop} {k : E → VerifierProgram A}
     (ih : ∀ c, RunReports H p Q (k c)) : RunReports H p Q (.sample k) := by
   intro cs s T0 hT hs hcs
-  simp only [runH]
+  simp only [LeanPcs.runWithHash]
   refine always_recorded_bind (always_recorded_squeeze s.sponge hs) fun q hq ↦ ?_
   obtain ⟨⟨c, sponge⟩, L⟩ := q
   dsimp only at hq ⊢
@@ -278,16 +284,18 @@ theorem runReports_grind (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ 
     (ih : RunReports H p Q k) : RunReports H p Q (.grind bits k) := by
   intro cs s T0 hT hs hcs
   rcases htk : takeScalar s.proof with _ | ⟨n, rest⟩
-  · simp only [runH, htk]; exact always_none
+  · simp only [LeanPcs.runWithHash, htk]; exact always_none
   rcases hg : s.sponge.ground with _ | g
   swap
-  · simp only [runH, htk, hg]; exact always_none
-  simp only [runH, htk, hg]
+  · simp only [LeanPcs.runWithHash, htk, hg]; exact always_none
+  simp only [LeanPcs.runWithHash, htk, hg]
   refine always_recorded_bind (always_recorded_absorbNonce s.sponge n hs.1) fun q hq ↦ ?_
   obtain ⟨⟨pow, sponge⟩, L⟩ := q
   dsimp only at hq ⊢
   split
-  · refine (ih cs { s with sponge := sponge, proof := rest } (T0 ++ commitQueries L) hT hq
+  · refine (ih cs
+      { s with sponge := sponge, proof := rest, read := { s.read with scalars := s.read.scalars ++ [n] } }
+      (T0 ++ commitQueries L) hT hq
       fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
       fun r hr ↦ reported_append hr
   · exact always_none
@@ -298,14 +306,14 @@ theorem runReports_commit (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ
     (ih : RunReports H p Q k) : RunReports H p Q (.commit ht w k) := by
   intro cs s T0 hT hs hcs
   rcases htk : takeRoot s.proof with _ | ⟨root, low, high, rest⟩
-  · simp only [runH, htk]; exact always_none
+  · simp only [LeanPcs.runWithHash, htk]; exact always_none
   rcases hg : s.sponge.ground with _ | g
   swap
-  · simp only [runH, htk, hg]; exact always_none
-  simp only [runH, htk, hg]
+  · simp only [LeanPcs.runWithHash, htk, hg]; exact always_none
+  simp only [LeanPcs.runWithHash, htk, hg]
   refine always_recorded_bind (always_recorded_absorb s.sponge low _ hs.1) fun q hq ↦ ?_
   refine always_recorded_bind (always_recorded_absorb q.1 high _ hq.1) fun q' hq' ↦ ?_
-  refine (ih cs { s with sponge := q'.1, proof := rest, roots := s.roots ++ [(root, ht, w)] }
+  refine (ih cs { s with sponge := q'.1, proof := rest, roots := s.roots ++ [(root, ht, w)], read := _ }
     (T0 ++ commitQueries q.2 ++ commitQueries q'.2) hT.2 ⟨hq'.1, fun c hc ↦ ?_⟩
     fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ (List.mem_append_left _ he)).mono
       fun r hr ↦ reported_append (r := (r.1, q'.2 ++ r.2)) (reported_append hr)
@@ -318,14 +326,16 @@ theorem runReports_query (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ 
     (ih : ∀ leaves, RunReports H p Q (k leaves)) : RunReports H p Q (.query i ps k) := by
   intro cs s T0 hT hs hcs
   rcases hroot : s.roots[i]? with _ | ⟨root, height, width⟩
-  · simp only [runH, hroot]; exact always_none
-  simp only [runH, hroot]
+  · simp only [LeanPcs.runWithHash, hroot]; exact always_none
+  simp only [LeanPcs.runWithHash, hroot]
   refine always_recorded_bind (always_true _) fun q _ ↦ ?_
   obtain ⟨o, L⟩ := q
-  rcases o with _ | ⟨leaves, rest⟩
+  rcases o with _ | ⟨openings, rest⟩
   · exact always_none
   · dsimp only
-    refine (ih leaves cs { s with proof := rest } (T0 ++ commitQueries L) (hT leaves)
+    refine (ih (openings.map LeanPcs.Opening.leaf) cs
+      { s with proof := rest, read := { s.read with openings := s.read.openings ++ [openings] } }
+      (T0 ++ commitQueries L) (hT _)
       (hs.mono fun e he ↦ List.mem_append_left _ he)
       fun c hc ↦ (hcs c hc).mono fun e he ↦ List.mem_append_left _ he).mono
       fun r hr ↦ reported_append hr
@@ -333,11 +343,11 @@ theorem runReports_query (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ 
 /-- **The run of a program that reports its challenges (`Tracks`)**, from a sponge of a duplex run
 and challenges of duplex runs: every value it returns is reported with challenges of duplex runs of
 the transcript. -/
-theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ → Prop}
+theorem always_recorded_runWithHash (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ → Prop}
     {Q : List E → A → Prop} (P : VerifierProgram A) :
-    ∀ (cs : List E) (s : PcsState) (T0 : PermutationTranscript),
+    ∀ (cs : List E) (s : LeanPcsState) (T0 : PermutationTranscript),
       LeanPcs.Zk.Tracks p Q cs P → SpOK T0 s.sponge → (∀ c ∈ cs, DuplexChal T0 c) →
-      Always (recorded (runH H Rpm.queryPermutation P s)) fun r ↦ ∀ as, r.1 = some as →
+      Always (recorded (LeanPcs.runWithHash H Rpm.queryPermutation P s)) fun r ↦ ∀ as, r.1 = some as →
         ∃ cs', Q cs' as.1 ∧ ∀ c ∈ cs', DuplexChal (T0 ++ commitQueries r.2) c := by
   induction P with
   | ret a =>
@@ -371,15 +381,15 @@ theorem always_recorded_verifyFoldsH {shape : Spec.LeanPcs.Shape} (hs : shape.Va
     (claim : PcsClaim shape.n) (proof : Proof) :
     Always (recorded (LeanPcs.verifyFoldsH (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation
         shape commitment claim proof))
-      fun p ↦ ∀ folds, p.1 = some folds → ∀ c ∈ folds.take Spec.Verifier.Whir.initialFold,
+      fun p ↦ ∀ folds, p.1 = some folds → ∀ c ∈ folds.take LeanVM.Parameters.Whir.initialFold,
         DuplexChal (commitQueries p.2) c := by
   obtain ⟨first, rest, hl, hf, -, -, -⟩ := LeanPcs.Complete.exists_ladder hs
-  have hfold : first.whir.fold = Spec.Verifier.Whir.initialFold := hf.trans (by decide)
+  have hfold : first.whir.fold = LeanVM.Parameters.Whir.initialFold := hf.trans (by decide)
   have htr := @LeanPcs.Zk.tracks_verifyWhir (fun _ ↦ True) (fun _ ↦ trivial) first rest hfold
   unfold LeanPcs.verifyFoldsH
   simp only [hl]
   refine always_recorded_bind (always_recorded_claimSeedWith shape commitment claim) fun q1 hq1 ↦ ?_
-  refine always_recorded_bind (always_recorded_runH _ _ [] _ (commitQueries q1.2) (htr _ _ _)
+  refine always_recorded_bind (always_recorded_runWithHash _ _ [] _ (commitQueries q1.2) (htr _ _ _)
     ⟨hq1, fun c hc ↦ by cases hc⟩ fun c hc ↦ by cases hc) fun q2 hq2 ↦ ?_
   obtain ⟨o, L⟩ := q2
   rcases o with _ | ⟨folds, st⟩
@@ -419,8 +429,8 @@ theorem getElem_eq_of_digest {v v' : KeccakState}
 /-- **The challenge is read off the digest part.** -/
 theorem challengeOf_eq_of_digest {v v' : KeccakState}
     (h : (state320Equiv v).1.1 = (state320Equiv v').1.1) : challengeOf v = challengeOf v' := by
-  have e : ∀ i, i < 4 → F1600.lane v i = F1600.lane v' i := fun i hi ↦ by
-    rw [lane_eq_getElem v i (by omega), lane_eq_getElem v' i (by omega),
+  have e : ∀ i, i < 4 → LeanVM.Semantics.Keccak.lane v i = LeanVM.Semantics.Keccak.lane v' i := fun i hi ↦ by
+    rw [LeanVM.RpmVcv.lane_eq_getElem v i (by omega), LeanVM.RpmVcv.lane_eq_getElem v' i (by omega),
       getElem_eq_of_digest h i (by omega)]
   simp only [challengeOf, e 0 (by omega), e 1 (by omega), e 2 (by omega), e 3 (by omega)]
 
@@ -442,7 +452,7 @@ theorem inK_challengeOf_iff (t : SpSt) :
 
 /-- At most `2^64` elements of `E` lie in `K`. -/
 theorem card_inK_le : Fintype.card {c : E // inK c = true} ≤ 2 ^ 64 := by
-  rw [← Spec.Field.K.card]
+  rw [← LeanVM.Parameters.K.card]
   refine Fintype.card_le_of_injective (fun c ↦ c.1.c0) fun c c' h ↦ Subtype.ext ?_
   have h1 : c.1.c1 = 0 ∧ c.1.c2 = 0 := of_decide_eq_true c.2
   have h2 : c'.1.c1 = 0 ∧ c'.1.c2 = 0 := of_decide_eq_true c'.2
@@ -452,7 +462,8 @@ theorem card_inK_le : Fintype.card {c : E // inK c = true} ≤ 2 ^ 64 := by
 theorem card_states_inK_le :
     Fintype.card {u : KeccakState // inK (challengeOf u) = true} ≤ 2 ^ 64 * (2 ^ 64 * (2 ^ 64) ^ 21) := by
   rw [Fintype.card_congr ((Rom.challengeEquiv.subtypeEquiv fun u ↦ by
-      rw [Rom.challengeEquiv_fst]).trans (Equiv.prodSubtypeFstEquivSubtypeProd (p := fun c ↦ inK c = true))),
+      rw [Rom.challengeEquiv_fst]).trans
+        (Equiv.prodSubtypeFstEquivSubtypeProd (p := fun c ↦ inK c = true))),
     Fintype.card_prod, Fintype.card_prod, Fintype.card_fun, Rom.card_uint64, Fintype.card_fin]
   exact Nat.mul_le_mul_right _ card_inK_le
 

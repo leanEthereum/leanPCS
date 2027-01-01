@@ -18,7 +18,7 @@ The facts an instance of `Parts.link` reads off its hypotheses:
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code PcsUse.Rate
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code PcsUse.Rate
 
 theorem doneFits_iff : ∀ (rs : List RoundSpec) (done : Done),
     DoneFits rs done ↔ done.length = rs.length ∧ ∀ k (hk : k < done.length) (hk' : k < rs.length),
@@ -68,7 +68,7 @@ theorem doneFits_of (L : Layout) (rounds : List RoundSpec) (hfit : L.Fits rounds
 
 /-- **An extracted claim of `claimOf`** holds of the words leanPCS's extractor reads under the root and answer it
 names, at a valid shape. -/
-theorem claimExtracted_claimOf {log : Security.Rpm.Log} {root : Bytes} {pt : List E} {v : E}
+theorem claimExtracted_claimOf {log : Rpm.Log} {root : Bytes} {pt : List E} {v : E}
     (hv : (⟨pt.length, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)
     (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimOf root pt v)) :
     ∃ words, LeanPcs.pcsExtractor ⟨pt.length, Spec.Frame.logInvRate⟩ ⟨Spec.LeanPcs.digestOfBytes root⟩ log =

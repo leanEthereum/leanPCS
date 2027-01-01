@@ -28,9 +28,10 @@ open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
 
 /-- **The challenges the view of level `0` depends on**: the fold challenges of level `0`, in
 order, and the opened positions of level `0`. -/
@@ -52,11 +53,11 @@ of its six round messages of level `0` is zero, its table folded by the six chal
 its rows at the opened positions are zero. -/
 structure Invisible (m logInvRate : Nat) (point : List E) (coins : Level0Coins)
     (table : Vector K (2 ^ m)) : Prop where
-  rounds : ∀ i < Spec.Verifier.Whir.initialFold, ∀ x ∈ wire none (prodRound
+  rounds : ∀ i < LeanVM.Parameters.Whir.initialFold, ∀ x ∈ wire none (prodRound
     (level0Fold point table (coins.alphas.take i))), x = 0
   folded : ∀ x ∈ (level0Fold point table
-    (coins.alphas.take Spec.Verifier.Whir.initialFold)).2.toList, x = 0
-  rows : ∀ q ∈ coins.queries, ∀ x ∈ stackWordFast m logInvRate table.toArray q, x = 0
+    (coins.alphas.take LeanVM.Parameters.Whir.initialFold)).2.toList, x = 0
+  rows : ∀ q ∈ coins.queries, ∀ x ∈ stackWordFast m logInvRate 64 table.toArray q, x = 0
 
 /-- **The algebra of the layout**, for a set `good` of data points and challenges. -/
 structure AlgFacts (good : (n logInvRate : Nat) → Vector E n → Level0Coins → Prop) :
@@ -87,7 +88,7 @@ structure AlgFacts (good : (n logInvRate : Nat) → Vector E n → Level0Coins �
     ∃ masks : Vector K (2 ^ (n + 2)),
       Invisible (n + 2) logInvRate (Zk.point p).toList coins
         (Zk.table (Vector.replicate _ 0) masks) ∧
-      (stackWordFast (n + 2) logInvRate (Zk.table (Vector.replicate _ 0) masks).toArray
+      (stackWordFast (n + 2) logInvRate 64 (Zk.table (Vector.replicate _ 0) masks).toArray
         leaf).drop 47 = block
 
 end LeanPcs.Zk

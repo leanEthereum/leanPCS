@@ -17,7 +17,8 @@ coefficients and the half row at `x`); its challenges are the chain's (`streamWi
 
 namespace Pi2.Complete.Alg
 
-open Spec.Field Spec.Keccak Spec.Verifier Spec Spec.Pi2 Pi2.Sound LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound LeanPcs.Field
+open LeanVM.Semantics (KeccakState)
 
 section Send
 
@@ -55,9 +56,6 @@ theorem slice_all (a : Bytes) (n : Nat) (h : n = a.length) : slice a 0 n = a := 
 
 /-- The slice from `0` to the length is the whole string. -/
 theorem slice_zero_length (a : Bytes) : slice a 0 a.length = a := slice_all _ _ rfl
-
-/-- An empty range slices to nothing. -/
-theorem slice_same (d : Bytes) (n : Nat) : slice d n n = [] := by simp [slice]
 
 /-- Slicing `a ++ b` past `a`, over `b`'s length, gives `b`. -/
 theorem slice_append_right (a b : Bytes) : slice (a ++ b) a.length (a.length + b.length) = b := by

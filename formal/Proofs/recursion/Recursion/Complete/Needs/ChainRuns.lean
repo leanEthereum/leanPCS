@@ -19,10 +19,11 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open PcsUse (Always)
 open Security.Frame (recorded)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
@@ -39,17 +40,17 @@ theorem always_recorded_schain (x : Bytes) :
     ⟨_, ⟨t, ht, rfl⟩, by rw [he, PcsUse.Rate.stateOfA_eq, stateOf, Pi1.Complete.Bad.digestBytes_symm]⟩
 
 /-- **A chain run with its rate**: the sponge run of `x` with the chain's suffix byte, `r` its final state's rate. -/
-def RChain (T : LeanPcs.PermutationTranscript) (x r : Bytes) : Prop :=
+def RChain (T : LeanVM.PermutationTranscript) (x r : Bytes) : Prop :=
   ∃ t, PcsUse.RunIn (PcsUse.FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.chainTag])) t ∧
     r = PcsUse.Rate.rateOf t.1
 
-theorem RChain.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x r : Bytes} (hr : RChain T x r) :
+theorem RChain.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x r : Bytes} (hr : RChain T x r) :
     RChain T' x r :=
   let ⟨t, ht, he⟩ := hr
   ⟨t, ht.mono fun _ hp ↦ PcsUse.FwdIn.mono h hp, he⟩
 
 /-- **A rate run is a chain run of its state**: the rate's first `40` bytes are the answer's state. -/
-theorem RChain.chainRun {T : LeanPcs.PermutationTranscript} {x r : Bytes} (h : RChain T x r) :
+theorem RChain.chainRun {T : LeanVM.PermutationTranscript} {x r : Bytes} (h : RChain T x r) :
     ∃ d, ChainRun T x d ∧ r.take Spec.Pi1.stateBytes = stateOf d := by
   obtain ⟨t, ht, rfl⟩ := h
   refine ⟨_, ⟨t, ht, rfl⟩, ?_⟩
@@ -57,7 +58,7 @@ theorem RChain.chainRun {T : LeanPcs.PermutationTranscript} {x r : Bytes} (h : R
   rw [PcsUse.Rate.stateOfA_eq, stateOf, Pi1.Complete.Bad.digestBytes_symm]
 
 /-- **A message's rate is unique** in a capacity-clean transcript. -/
-theorem RChain.uniq {T : LeanPcs.PermutationTranscript} (hc : ¬ PcsUse.CapBad T) {x r r' : Bytes} (h : RChain T x r)
+theorem RChain.uniq {T : LeanVM.PermutationTranscript} (hc : ¬ PcsUse.CapBad T) {x r r' : Bytes} (h : RChain T x r)
     (h' : RChain T x r') : r = r' := by
   obtain ⟨t, ht, rfl⟩ := h
   obtain ⟨t', ht', rfl⟩ := h'
@@ -127,12 +128,12 @@ end Draws
 
 /-- **A chain's runs**: each rate the run of the state before (the start, then the rate's first `40` bytes) with its
 segment. -/
-def KChain (T : LeanPcs.PermutationTranscript) : Bytes → List Bytes → List Bytes → Prop
+def KChain (T : LeanVM.PermutationTranscript) : Bytes → List Bytes → List Bytes → Prop
   | _, [], sts => sts = []
   | st, seg :: segs, sts =>
     ∃ r rest, RChain T (st ++ seg) r ∧ sts = r :: rest ∧ KChain T (r.take Spec.Pi1.stateBytes) segs rest
 
-theorem KChain.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') :
+theorem KChain.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') :
     ∀ {st : Bytes} {segs sts : List Bytes}, KChain T st segs sts → KChain T' st segs sts
   | _, [], _, hc => hc
   | _, _ :: _, _, ⟨r, rest, hr, he, hc⟩ => ⟨r, rest, hr.mono h, he, KChain.mono h hc⟩

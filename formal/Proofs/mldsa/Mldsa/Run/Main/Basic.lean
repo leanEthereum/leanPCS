@@ -28,7 +28,7 @@ modulo `q`. Here:
 
 namespace Mldsa.Run
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Mldsa.Link
 
 /-! ## Integers modulo `q` -/
 

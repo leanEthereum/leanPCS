@@ -22,7 +22,7 @@ spells the `t`-th accepted byte.
 
 namespace Mldsa.Ball
 
-open Spec.Field Mldsa.Bits
+open LeanVM.Parameters Mldsa.Bits
 
 /-- FIPS's picks are the scan's, all 60 of them, when the scan accepts 60 bytes. -/
 theorem picks_of_scan (s : Nat → Bool) (h60 : ((streamBytes s).foldl scanStep []).length = 60) :

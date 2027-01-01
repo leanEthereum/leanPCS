@@ -30,8 +30,9 @@ through the stop.
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec LeanPcs.ZkAlg
 open scoped ENNReal
 
@@ -119,7 +120,7 @@ theorem exists_alphas_completion (αs : List E) (j : Nat) (y : Nat → E) (hα :
 /-- **What the ideal opening draws**: six fold challenges, and positions drawn by `queries`. -/
 theorem idealDraws_support {queries : ProbComp (List Nat)} {c : Level0Coins}
     (hc : c ∈ support (idealDraws queries)) :
-    c.alphas.length = Spec.Verifier.Whir.initialFold ∧ c.queries ∈ support queries := by
+    c.alphas.length = LeanVM.Parameters.Whir.initialFold ∧ c.queries ∈ support queries := by
   simp only [idealDraws, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hc
   obtain ⟨a, -, positions, hpos, rfl⟩ := hc
   exact ⟨List.length_ofFn, hpos⟩

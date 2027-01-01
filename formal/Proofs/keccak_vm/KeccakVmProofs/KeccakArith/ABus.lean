@@ -18,9 +18,10 @@ tuples the witness flushes (`tuples_perm`).
 
 namespace KeccakArith
 
-open Spec.Field
+open LeanVM.Parameters
 open Lv42.Arithmetization KeccakVm KeccakVm.KeccakIsa
-open LeanPcs.Protocol (Column M3Table flushTuple tupleMsg powersTable)
+open LeanVM.Protocol (Column powersTable)
+open LeanPcs.Protocol (M3Table flushTuple tupleMsg)
 open Lv42.Protocol (M3Instance Side BoundaryBlock Coord idxColumn)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)
 open Lv42.Semantics (Regs MemImage PublicInput)

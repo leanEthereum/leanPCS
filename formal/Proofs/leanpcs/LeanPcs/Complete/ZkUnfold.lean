@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Complete.ZkExperiment
-import LeanPcs.Common.QueryCost
+import Common.QueryCost
 
 /-!
 # The experiments of the zero-knowledge layout, read in VCVio
@@ -19,10 +19,12 @@ open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Prover LeanPcs.Protocol.Rpm
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Rpm
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
 open Spec.LeanPcs.Prover (Committed)
 open OracleComp OracleSpec
 open scoped ENNReal

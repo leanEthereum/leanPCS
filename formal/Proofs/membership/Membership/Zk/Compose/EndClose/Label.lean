@@ -25,8 +25,10 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+  LeanPcs.Protocol.Rpm LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open Base.Keccak (absorbInput)
 open scoped ENNReal
@@ -260,7 +262,7 @@ theorem alpha_chal_le {N : Nat} {s : RomSim} {c : RomCache} (hok : SimOk s c) (h
           w hws⟩).trans
           (absorb_readyF_pre (alphaFamily_cap root) hok hready _ _ _ hpre)) le_rfl)
   obtain ⟨hrw, -, hsz'⟩ := not_not.mp hw
-  have hst : (Spec.LeanPcs.digestBytes (digest320Of w.1.1)).length = 40 := Calls.digestBytes_length _
+  have hst : (Spec.LeanPcs.digestBytes (digest320Of w.1.1)).length = 40 := LeanPcs.digestBytes_length _
   refine (prEvent_chal_le hst root (fun x hx ↦ hrw x ⟨_, hst, hx⟩) Bad).trans (add_le_add ?_ hB)
   exact ENNReal.div_le_div_right (by exact_mod_cast Nat.add_le_add_right hsz'.1 1) _
 

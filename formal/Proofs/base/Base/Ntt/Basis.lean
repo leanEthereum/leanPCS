@@ -3,11 +3,10 @@ module
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
 public import LeanPcs.Field
-public import LeanPcs.Field
 public import LeanPcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 public import Spec.Membership.Half
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import Base.Chi.Cantor
 
 /-!
@@ -41,7 +40,9 @@ end
 
 section
 open Finset Polynomial
-open Spec.Membership Spec.Field
+open Spec.Membership LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 /-- `beta` is a Cantor basis: `β₀ = 1` and `S(β_{k+1}) = β_k`. -/
 def IsCantorBasis : Prop :=
   betaAt 0 = 1 ∧ ∀ k : Fin (basisSize - 1), sMap (betaAt (k.val + 1)) = betaAt k.val
@@ -194,7 +195,9 @@ end
 
 section
 open Finset
-open Spec.Field
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open QuotientSecurity
 /-- A sum over the first `2^m` numbers is a sum over the cube. -/
 theorem sum_range_eq_sum_cube' {M : Type*} [AddCommMonoid M] {m : ℕ} (f : ℕ → M) :
@@ -211,7 +214,9 @@ end
 
 section
 open Finset Polynomial
-open Spec.Field Spec.Membership QuotientSecurity
+open LeanVM.Parameters Spec.Membership QuotientSecurity
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 /-- `digitPoly k` over `K`, mapped into `E`, is `digitPoly k` over `E`. -/
 theorem map_digitPoly (k : ℕ) : (digitPoly k : K[X]).map (algebraMap K E) = digitPoly k := by
   induction k with

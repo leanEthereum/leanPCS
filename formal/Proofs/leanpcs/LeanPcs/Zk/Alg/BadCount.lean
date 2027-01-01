@@ -14,7 +14,7 @@ has one coordinate fixed to one of `15` values, a conjugate of a lane coordinate
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg Finset LeanPcs.Field
+open LeanVM.Parameters LeanPcs.ZkAlg Finset LeanPcs.Field LeanVM.Protocol.Whir
 
 private theorem getD_ofFn {n : ℕ} (f : Fin n → E) (i : ℕ) (h : i < n) :
     (List.ofFn f).getD i 0 = f ⟨i, h⟩ := by

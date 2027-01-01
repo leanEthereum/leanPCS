@@ -15,7 +15,8 @@ nested form the verifier's reads consume (`Pi1.Complete.Glue.Prefix.Steps`).
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover
+  Pi1.Sound.Code
 
 variable (g : KeccakState → KeccakState)
 

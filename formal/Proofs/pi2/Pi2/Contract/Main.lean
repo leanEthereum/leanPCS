@@ -18,7 +18,7 @@ verifier view and seed, `Deployed`), the contract returns, on every calldata, wh
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
+open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
 
 /-! ## The claims the replay packs -/
 

@@ -23,7 +23,8 @@ counts and `C1`'s root (`40 + 24 + 40 = 104` bytes), below the sponge's `136`-by
 
 namespace Pi1.Complete.Bad
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover
+  Spec.KeccakVm Security.Pi1
 
 /-- The honest trace of a choice at a deployment. -/
 def traceAt (deployment : Deployment) (choice : CompletenessChoice) : Option Trace :=

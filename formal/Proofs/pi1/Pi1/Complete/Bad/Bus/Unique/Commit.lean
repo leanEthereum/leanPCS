@@ -19,17 +19,19 @@ namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit
 
-open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier
-  LeanPcs.Protocol.KeccakHash
+open Common Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol
+open LeanPcs hiding ladder
+open LeanVM.Semantics (KeccakState)
 open LeanPcs.Complete
-open LeanPcs.Protocol.EndToEnd (laneBits)
+open LeanVM.Protocol.EndToEnd (laneBits)
 
 /-- **The calls of a commitment's tree are its tree's calls** (`treeCalls`). -/
 theorem treeLog_sub_treeCalls (g : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} {first : Level}
     {rest : List Level} (hl : ladder shape.n shape.logInvRate = some (first :: rest)) (words : Vector K (2 ^ shape.n))
     {c : KeccakState}
-    (hc : c ∈ treeLog g (levelHeight shape.n first.whir) (Spec.Prover.stackWordFast shape.n shape.logInvRate
-      words.toArray)) :
+    (hc : c ∈ treeLog g (levelHeight shape.n first.whir)
+      (LeanVM.Prover.stackWordFast shape.n shape.logInvRate shape.lanes words.toArray)) :
     c ∈ treeCalls g shape words := by
   unfold treeCalls
   simp only [hl]
@@ -57,9 +59,9 @@ theorem commit_unique {E : PermutationEdges KeccakState} {shape : Spec.LeanPcs.S
   have hheight : height = shape.n - laneBits + shape.logInvRate := by
     simp only [height, levelHeight, hfold, hrate]
   have hroot : (Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf (gOf E)) height
-      (Spec.Prover.stackWordFast shape.n shape.logInvRate w.toArray))).root =
+      (LeanVM.Prover.stackWordFast shape.n shape.logInvRate shape.lanes w.toArray))).root =
       (Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf (gOf E)) height
-        (Spec.Prover.stackWordFast shape.n shape.logInvRate w'.toArray))).root := hr
+        (LeanVM.Prover.stackWordFast shape.n shape.logInvRate shape.lanes w'.toArray))).root := hr
   rcases tree_unique height _ _ (fun x _ ↦ by rw [LeanPcs.Zk.Calls.stackWordFast_length,
       LeanPcs.Zk.Calls.stackWordFast_length])
     (fun z hz ↦ hrec z (by

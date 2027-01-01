@@ -15,7 +15,7 @@ leanPCS's prover (`openingWith`): the claims and the proofs, byte for byte.
 
 namespace Pi1Prover.BatchPhase
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi1.Prover
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec.Pi1.Prover
 
 /-- Keccak-f[1600] in `Id`. -/
 def perm (s : KeccakState) : Id KeccakState := pure (keccakF1600 s)

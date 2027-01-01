@@ -28,15 +28,17 @@ open OracleComp OracleSpec
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier
-open LeanPcs.Protocol.Rpm LeanPcs.Protocol.EndToEnd
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Rpm LeanPcs.Protocol.EndToEnd LeanVM.Protocol.EndToEnd
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
+  LeanVM.Protocol.Rom
 
 /-! ## The verifier under a log -/
 
 /-- **The verifier with every query answered by a log** is the verifier with the log's
 SHAKE256-320 answers on messages and its permutation answers. -/
-theorem pcsV_look (ℓ : Rom.Log 5) (a : ExtractionInput) :
+theorem pcsV_look (ℓ : LeanPcs.Protocol.Compile.Rom.Log 5) (a : ExtractionInput) :
     simulateQ (lookImpl ℓ) (pcsV a) =
       verifyWithHash (m := Option) (kit.hashAt ℓ) (lookF ℓ) a.shape a.commitment a.claim
         a.proof := by
@@ -53,7 +55,7 @@ theorem pcsV_look (ℓ : Rom.Log 5) (a : ExtractionInput) :
 
 /-- The tree of the first level of a shape has `rootHeight` levels. -/
 theorem levelHeight_first {shape : Spec.LeanPcs.Shape} {first : Level} {rest : List Level}
-    (hl : ladder shape.n shape.logInvRate = some (first :: rest)) :
+    (hl : Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest)) :
     levelHeight shape.n first.whir = rootHeight shape := by
   obtain ⟨levels, hl', hf⟩ := ladder_facts (shape := shape) (valid_of_ladder hl)
   obtain rfl := Option.some.inj (hl'.symm.trans hl)
@@ -69,7 +71,7 @@ theorem accepts_of_verifyWithHash {S : Bytes → Option Digest320}
     {claim : PcsClaim shape.n} {proof : Proof}
     (h : verifyWithHash (m := Option) S F shape commitment claim proof = some true) :
     ∃ (first : Level) (rest : List Level) (seed : KeccakState) (folds : List E) (s : RunState 5),
-      ladder shape.n shape.logInvRate = some (first :: rest) ∧
+      Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest) ∧
       claimSeedWithHash (m := Option) S F shape commitment claim = some seed ∧
       runWithHashC (m := Option) kit Completion.stock S F
         (Spec.LeanPcs.verifyWhir (first :: rest) shape.n claim.point.toList claim.value)
@@ -80,7 +82,7 @@ theorem accepts_of_verifyWithHash {S : Bytes → Option Digest320}
   obtain ⟨r, hr, hsome⟩ := Option.bind_eq_some_iff.mp h
   have hr' : r.isSome = true := Option.some.inj hsome
   unfold verifyFoldsWithHash at hr
-  rcases hl : ladder shape.n shape.logInvRate with _ | _ | ⟨first, rest⟩
+  rcases hl : Spec.LeanPcs.ladder shape.n shape.logInvRate with _ | _ | ⟨first, rest⟩
   · simp only [hl] at hr
     obtain rfl : none = r := Option.some.inj hr
     exact absurd hr' (by decide)

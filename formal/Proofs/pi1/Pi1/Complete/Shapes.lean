@@ -45,13 +45,13 @@ theorem valid_27 : (⟨27, 1⟩ : Spec.LeanPcs.Shape).Valid := by decide
 
 theorem commitCost_27 : commitCost ⟨27, 1⟩ ≤ 2 ^ 25 := by decide +kernel
 
-theorem openCost_27 : openCost Spec.Prover.grindTries ⟨27, 1⟩ ≤ 2 ^ 31 := by decide +kernel
+theorem openCost_27 : openCost LeanVM.Prover.grindTries ⟨27, 1⟩ ≤ 2 ^ 31 := by decide +kernel
 
 /-- **At each reference shape**: `C1`'s and the setup's shapes valid, their commitments within `2^25` calls,
 `C1`'s opening within `2^31`. -/
 theorem shapes_facts (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
     (c1Shape s).Valid ∧ (setupShape s).Valid ∧ commitCost (setupShape s) ≤ 2 ^ 25 ∧
-      commitCost (c1Shape s) ≤ 2 ^ 25 ∧ openCost Spec.Prover.grindTries (c1Shape s) ≤ 2 ^ 31 := by
+      commitCost (c1Shape s) ≤ 2 ^ 25 ∧ openCost LeanVM.Prover.grindTries (c1Shape s) ≤ 2 ^ 31 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl
   · rw [c1Shape_reference, setupShape_reference]

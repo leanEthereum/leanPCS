@@ -24,8 +24,11 @@ coordinate (`chainTwoCalls_le`).
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
+open LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs hiding Statement
 open LeanPcs.Zk (EdgesLe FreshAt KeysWithin block320 prEvent_cap_eq simKey LSpec LazyCommitted RomCache RomSim Sized
     callCost chain
     forwardLookup_cons_of_ne forwardLookup_cons_self lazyImpl natCast_div_two_pow

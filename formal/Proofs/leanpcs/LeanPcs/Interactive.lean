@@ -1,12 +1,12 @@
 module
 
-public import LeanPcs.Common.Probability
+public import Common.Probability
 public import VCVio.OracleComp.EvalDist.Sum
 
 /-!
 # A strategy with a secret in a randomized environment
 
-A strategy `P : Ω → Security.Rpm.Free Q A α` holds a secret `ρ : Ω` drawn from `μ : ProbComp Ω`. Its
+A strategy `P : Ω → Rpm.Free Q A α` holds a secret `ρ : Ω` drawn from `μ : ProbComp Ω`. Its
 queries are its moves, and the answers come from an environment
 `env : (q : Q) → StateT σ ProbComp (A q)` that is randomized, keeps a state and never sees `ρ`.
 This module proves three facts on the run `do let ρ ← μ; ((P ρ).interp env).run s`, for every
@@ -45,7 +45,7 @@ with the weight of the trace if it follows the transcript to the result, and nev
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace Security.Rpm
+namespace Rpm
 
 namespace Free
 
@@ -643,11 +643,11 @@ end Run
 
 end Free
 
-end Security.Rpm
+end Rpm
 
-namespace LeanPcs.Common.Interactive
+namespace Common.Interactive
 
-open Security.Rpm Security.Rpm.Free
+open Rpm Rpm.Free
 
 variable {Q : Type} {A : Q → Type} {α β σ Ω Ω' G : Type}
 
@@ -1058,4 +1058,4 @@ theorem secret_unpredictable_end {γ : Type} (μ : ProbComp Ω) (P : Ω → Free
           _ = ε := by rw [ENNReal.tsum_mul_left, tsum_prEvent_eq_one, mul_one]
     _ = ε := by rw [ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
 
-end LeanPcs.Common.Interactive
+end Common.Interactive

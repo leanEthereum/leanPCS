@@ -26,7 +26,8 @@ namespace Membership.Soundness
 open PcsUse.Chain (cost_bind cost_bind_always cost_mono cost_pure cost_map cost_mapM always_true)
 open PcsUse.TranscriptChain (chalOf stateOf)
 
-open Spec Spec.Membership Spec.Field Spec.Keccak LeanPcs.Protocol
+open Spec Spec.Membership LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
 open Security.Frame (recorded)
 open PcsUse (Always)
 
@@ -91,8 +92,8 @@ end Body
 
 /-- The chain's sponge absorbing `n + 1` blocks makes `n + 1` calls. -/
 theorem spongeAbsorbWith_cost (domain : UInt8) : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
-    LeanPcs.Common.QueryCostAtMost (Spec.Chain.spongeAbsorbWith LeanPcs.Common.queryPermutation domain n s d)
-      LeanPcs.Common.permutationCallCost (n + 1)
+    Common.QueryCostAtMost (Spec.Chain.spongeAbsorbWith Common.queryPermutation domain n s d)
+      Common.permutationCallCost (n + 1)
   | 0, _, _ => PcsUse.queryPermutation_cost _
   | n + 1, _, _ => LeanPcs.Sound.Calls.cost_bind (a := 1) (b := n + 1) (PcsUse.queryPermutation_cost _)
       (fun _ ↦ spongeAbsorbWith_cost domain n _ _) (by omega)
@@ -107,7 +108,8 @@ theorem chainRate_cost (d : Bytes) :
   simp only [Rpm.toOracleComp_queryPermutation, Spec.Chain.chainRateWith, Spec.Chain.spongeStateWith,
     map_eq_bind_pure_comp]
   exact LeanPcs.Sound.Calls.cost_bind (b := 0) (spongeAbsorbWith_cost _ _ _ d)
-    (fun _ ↦ LeanPcs.Sound.Calls.cost_pure _ 0) (by unfold LeanPcs.Sound.Calls.blocks Spec.Keccak.rate; omega)
+    (fun _ ↦ LeanPcs.Sound.Calls.cost_pure _ 0)
+    (by unfold LeanPcs.Sound.Calls.blocks LeanVM.Protocol.KeccakHash.rate; omega)
 
 /-- The chain's hash of at most `n` bytes makes at most `blocks n` calls. -/
 theorem chainRate_cost_le (d : Bytes) {n : ℕ} (h : d.length ≤ n) :

@@ -15,7 +15,7 @@ The Merkle-lazy game's strategies on the honest table and on the simulator's
 (`gameStrategy (realPick n data)`, `gameStrategy (fakePick n)`), each cut at the first bad history
 (`GBad`), follow every transcript to every result with the same probability, the masks drawn by
 `masksLaw` (`gameStrategy_fixedAnswerEquiv`, the hypothesis of
-`LeanPcs.Common.Interactive.adaptive_equiv_untilBad`).
+`Common.Interactive.adaptive_equiv_untilBad`).
 
 * **The bad histories** (`GBad`). A history is bad if an answer to `announce` claims a value that
   is not the data's at the point, or is such that no good challenges (`good`) complete the script's
@@ -34,8 +34,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

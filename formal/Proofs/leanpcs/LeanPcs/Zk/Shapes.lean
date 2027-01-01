@@ -14,15 +14,17 @@ them all.
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier Spec.Keccak
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile
 
 /-- Whether the ladder of the table of `2^(n + 2)` words at a rate exponent has a first level that
 folds the lane variables at that rate, opens at most `2^9 - 3` positions, and has later levels. -/
 def checkFirst (n logInvRate : Nat) : Bool :=
-  match ladder (n + 2) logInvRate with
+  match Spec.LeanPcs.ladder (n + 2) logInvRate with
   | some (first :: rest) =>
-    first.whir.fold == Spec.Verifier.Whir.initialFold && first.whir.logInvRate == logInvRate &&
+    first.whir.fold == LeanVM.Parameters.Whir.initialFold && first.whir.logInvRate == logInvRate &&
       decide (first.whir.queries + 3 ≤ 2 ^ 9) && !rest.isEmpty
   | _ => false
 
@@ -33,8 +35,8 @@ theorem checkFirst_all :
 
 /-- **A shape of the layout has levels**, the first folding the six lane variables. -/
 theorem ladder_zkValid {n logInvRate : Nat} (h : ZkValid n logInvRate) :
-    ∃ first rest, ladder (n + 2) logInvRate = some (first :: rest) ∧
-      first.whir.fold = Spec.Verifier.Whir.initialFold ∧ first.whir.logInvRate = logInvRate ∧
+    ∃ first rest, Spec.LeanPcs.ladder (n + 2) logInvRate = some (first :: rest) ∧
+      first.whir.fold = LeanVM.Parameters.Whir.initialFold ∧ first.whir.logInvRate = logInvRate ∧
       first.whir.queries + 3 ≤ 2 ^ 9 ∧ rest ≠ [] := by
   obtain ⟨⟨h1, h2, h3, h4⟩, h5⟩ := h
   dsimp only at h1 h2 h3 h4
@@ -53,14 +55,14 @@ theorem ladder_zkValid {n logInvRate : Nat} (h : ZkValid n logInvRate) :
 
 /-- **The height of the tree of level `0`.** -/
 theorem levelHeight_first {n logInvRate : Nat} (h : ZkValid n logInvRate) {first : Spec.LeanPcs.Level}
-    {rest : List Spec.LeanPcs.Level} (hl : ladder (n + 2) logInvRate = some (first :: rest)) :
+    {rest : List Spec.LeanPcs.Level} (hl : Spec.LeanPcs.ladder (n + 2) logInvRate = some (first :: rest)) :
     levelHeight (n + 2) first.whir = n - 4 + logInvRate := by
   obtain ⟨f, r, hl', hf, hr, -⟩ := ladder_zkValid h
   rw [hl] at hl'
   obtain rfl : first = f := (List.cons.inj (Option.some.inj hl')).1
   unfold levelHeight
   rw [hf, hr]
-  simp only [Spec.Verifier.Whir.initialFold]
+  simp only [LeanVM.Parameters.Whir.initialFold]
   omega
 
 end LeanPcs.Zk

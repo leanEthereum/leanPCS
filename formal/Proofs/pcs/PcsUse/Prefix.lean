@@ -25,26 +25,27 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
+open LeanPcs Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+  LeanVM.Protocol
+  LeanVM.Prover LeanPcs.Protocol.Rpm
 open Security.Frame (recorded)
 
 /-! ## Runs held by a transcript -/
 
 /-- **A SHAKE256-320 result of a transcript**: a message's padding, with the suffix byte `0x1F`, runs through the
 transcript to a state whose digest part is `d`. -/
-def ShakeRun (T : PermutationTranscript) (d : Digest320) : Prop :=
+def ShakeRun (T : LeanVM.PermutationTranscript) (d : Digest320) : Prop :=
   ∃ x t, RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t ∧ d = pcsKit.digest.symm t.1.1
 
 /-- **What a commitment's record holds**: its root, a SHAKE256-320 result. -/
-def CommitKnown (c : Spec.LeanPcs.Commitment) (T : PermutationTranscript) : Prop := ShakeRun T c.root
+def CommitKnown (c : Spec.LeanPcs.Commitment) (T : LeanVM.PermutationTranscript) : Prop := ShakeRun T c.root
 
-theorem ShakeRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {d : Digest320}
+theorem ShakeRun.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {d : Digest320}
     (hd : ShakeRun T d) : ShakeRun T' d := by
   obtain ⟨x, t, hr, he⟩ := hd
   exact ⟨x, t, hr.mono fun _ hp ↦ FwdIn.mono h hp, he⟩
 
-theorem CommitKnown.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Spec.LeanPcs.Commitment}
+theorem CommitKnown.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Spec.LeanPcs.Commitment}
     (hc : CommitKnown c T) : CommitKnown c T' :=
   ShakeRun.mono h hc
 
@@ -52,7 +53,7 @@ theorem CommitKnown.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ 
 
 /-- **A list of computations, recorded**: what each computation's record gives of its input and value, on the whole
 record, for a property kept by more queries. -/
-theorem always_recorded_mapM {α β : Type} (f : α → Rpm.Comp β) (P : α → β → PermutationTranscript → Prop)
+theorem always_recorded_mapM {α β : Type} (f : α → Rpm.Comp β) (P : α → β → LeanVM.PermutationTranscript → Prop)
     (hP : ∀ a b T T', (∀ e ∈ T, e ∈ T') → P a b T → P a b T')
     (hf : ∀ a, Always (recorded (f a)) fun p ↦ P a p.1 (commitQueries p.2)) :
     ∀ l : List α, Always (recorded (l.mapM f)) fun p ↦ List.Forall₂ (fun a b ↦ P a b (commitQueries p.2)) l p.1
@@ -166,7 +167,7 @@ theorem always_honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector K (
 /-! ## The extractor on a prefix -/
 
 /-- A prefix of a capacity-fresh transcript is capacity-fresh. -/
-theorem not_capBad_take {T : PermutationTranscript} (h : ¬ CapBad T) (t : ℕ) : ¬ CapBad (T.take t) := by
+theorem not_capBad_take {T : LeanVM.PermutationTranscript} (h : ¬ CapBad T) (t : ℕ) : ¬ CapBad (T.take t) := by
   unfold CapBad at h ⊢
   rw [not_not] at h ⊢
   intro i hi
@@ -180,7 +181,7 @@ theorem not_capBad_take {T : PermutationTranscript} (h : ¬ CapBad T) (t : ℕ) 
   exact this
 
 /-- A prefix of a transcript with no fresh bad answer has none. -/
-theorem not_freshBad_take {Bad : BadSet} {T : PermutationTranscript} (h : ¬ FreshBad Bad T) (t : ℕ) :
+theorem not_freshBad_take {Bad : BadSet} {T : LeanVM.PermutationTranscript} (h : ¬ FreshBad Bad T) (t : ℕ) :
     ¬ FreshBad Bad (T.take t) := by
   rintro ⟨i, hi, m, d, h1, h2⟩
   rw [List.length_take] at hi
@@ -189,7 +190,7 @@ theorem not_freshBad_take {Bad : BadSet} {T : PermutationTranscript} (h : ¬ Fre
   exact h ⟨i, by omega, m, d, h1, h2⟩
 
 /-- **A SHAKE256-320 result of a clean transcript is its answer.** -/
-theorem shakeAt_of_run {T : PermutationTranscript} (hcap : ¬ CapBad T) (hf : ¬ FreshBad stableBad T)
+theorem shakeAt_of_run {T : LeanVM.PermutationTranscript} (hcap : ¬ CapBad T) (hf : ¬ FreshBad stableBad T)
     {d : Digest320} (h : ShakeRun T d) : ∃ x, shakeAt T x = some d := by
   obtain ⟨x, t, hr, rfl⟩ := h
   exact ⟨x, answersOf_of_run hcap hf hr⟩

@@ -18,7 +18,8 @@ public import Membership.Zk.T.M2
 
 namespace Membership.Zk.T
 
-open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
+open LeanPcs Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol
+  LeanPcs.Protocol.Whir LeanPcs.Field LeanVM.Protocol.Whir
 open LeanPcs LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
 open LeanPcs.Zk (Level0Coins idealDraws otherRows)
 open OracleComp OracleSpec

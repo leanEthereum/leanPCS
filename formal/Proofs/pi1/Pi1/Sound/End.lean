@@ -28,7 +28,7 @@ open Security
 
 namespace Pi1.Sound
 
-open Spec Security.Pi1 Spec.Field
+open Spec Security.Pi1 LeanVM.Parameters
 
 /-- The decoding of `C1`'s words into a witness, with the deployment (the shape and the program) and the stream's
 row counts. -/
@@ -76,7 +76,7 @@ theorem knowledgeSoundness_le {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode
     (hr : RoundsBound decode err) (hd : deployment.shape ∈ shapes) (hval : deployment.Valid)
     (hs : (Spec.Pi1.setupShape deployment.shape).Valid)
     (hc : LeanPcs.Zk.Masked.Calls.commitCost (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 21)
-    (ho : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 31)
+    (ho : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 31)
     (adversary : Adversary) {Q : ℕ}
     (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) (hQ : Q < 2 ^ 250) :
     Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment deployment adversary))
@@ -134,12 +134,12 @@ theorem setupShape_23 : ∀ shape ∈ shapes, Spec.Pi1.setupShape shape = ⟨23,
 theorem commitCost_23 : LeanPcs.Zk.Masked.Calls.commitCost ⟨23, 1⟩ ≤ 2 ^ 21 := by decide +kernel
 
 /-- Opening at `⟨23, 1⟩` costs at most `2^31`. -/
-theorem openCost_23 : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries ⟨23, 1⟩ ≤ 2 ^ 31 := by decide +kernel
+theorem openCost_23 : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries ⟨23, 1⟩ ≤ 2 ^ 31 := by decide +kernel
 
 /-- **The setup's commitment and honest opening** at the reference shapes: at most `2^21` and `2^31` calls. -/
 theorem setupCosts : ∀ shape ∈ shapes,
     LeanPcs.Zk.Masked.Calls.commitCost (Spec.Pi1.setupShape shape) ≤ 2 ^ 21 ∧
-      LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (Spec.Pi1.setupShape shape) ≤ 2 ^ 31 := by
+      LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (Spec.Pi1.setupShape shape) ≤ 2 ^ 31 := by
   intro shape hs
   rw [setupShape_23 shape hs]
   exact ⟨commitCost_23, openCost_23⟩

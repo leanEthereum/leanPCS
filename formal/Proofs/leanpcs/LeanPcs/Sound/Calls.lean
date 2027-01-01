@@ -3,7 +3,7 @@ module
 public import LeanPcs.Sound.Verifier
 public import LeanPcs.Ladder
 public import LeanPcs.Protocol.OpenWithHashC
-public import LeanPcs.Common.QueryCost
+public import Common.QueryCost
 
 /-!
 # The permutation calls of leanPCS's verifier: the counting
@@ -22,9 +22,10 @@ oracles whose hash costs the blocks of its padded message and whose permutation 
 
 namespace LeanPcs.Sound.Calls
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol
+ 
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Field LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 
 /-- The blocks of the padded message of `len` bytes, the permutation calls of its hash. -/
@@ -151,7 +152,7 @@ theorem openWithHashC_cost (hS : ∀ data : Bytes, Common.QueryCostAtMost (S dat
       have hp2 : p.2.length = width := by rw [he, hw]
       exact (hS _).mono (blocks_mono (by rw [flatMap_toBytes_length, hp2]))
     · refine cost_bind (a := height * leaves.length) (b := 0) ?_ (fun r ↦ ?_) (by omega)
-      · exact Merkle.climbLevels_induction S (fun {_} x n ↦ Common.QueryCostAtMost x w n)
+      · exact climbLevelsWithHash_induction S (fun {_} x n ↦ Common.QueryCostAtMost x w n)
           (fun a ↦ cost_pure a 0) (fun x f a b hx hf ↦ cost_bind hx hf le_rfl)
           (fun x a b hab h ↦ h.mono hab)
           (fun l r ↦ (hS _).mono (by
@@ -521,7 +522,7 @@ def totalCalls (n logInvRate : Nat) (levels : List Level) : Nat :=
 `heightBound`, later commitments of at most `96` words a leaf, and the verifier at most `2^15 - 2`
 calls. -/
 def checkCalls (n logInvRate : Nat) : Bool :=
-  match ladder n logInvRate with
+  match Spec.LeanPcs.ladder n logInvRate with
   | some levels => heightsOk (heightBound n logInvRate) n 0 levels &&
       (levels.take 1).all (fun l ↦ decide (levelHeight n l.whir ≤ heightBound n logInvRate)) &&
       levels.tail.all (fun l ↦ decide (3 * 2 ^ l.whir.fold ≤ 96)) &&
@@ -535,7 +536,7 @@ theorem checkCalls_all :
 /-- **The levels of a valid shape**: commitments of heights at most `heightBound`, later
 commitments of at most `96` words a leaf, and at most `2^15 - 2` calls. -/
 theorem calls_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) {levels : List Level}
-    (hl : ladder shape.n shape.logInvRate = some levels) :
+    (hl : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) :
     heightsOk (heightBound shape.n shape.logInvRate) shape.n 0 levels = true ∧
       (∀ l ∈ levels.take 1, levelHeight shape.n l.whir ≤ heightBound shape.n shape.logInvRate) ∧
       (∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 96) ∧
@@ -575,7 +576,7 @@ theorem verifyFoldsWithHash_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : 
       (verifyWhir_cost _ _ _ _ _ hh hw) ?_) (fun r ↦ ?_) (by omega)
     · intro r hr
       obtain rfl := List.mem_singleton.1 hr
-      exact ⟨hf first (by simp), by simp [Shape.lanes, Spec.Verifier.Whir.initialFold]⟩
+      exact ⟨hf first (by simp), by simp [Shape.lanes, LeanPcs.lanes, LeanVM.Parameters.Whir.initialFold]⟩
     · rcases r with _ | ⟨⟨folds, s⟩⟩ <;> exact cost_pure _ _
   · exact cost_pure _ _
 

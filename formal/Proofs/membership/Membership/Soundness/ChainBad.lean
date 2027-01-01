@@ -43,7 +43,7 @@ namespace Membership.Soundness
 open PcsUse.Chain (card_filter_mono card_filter_or card_filter_false card_exists_le)
 open PcsUse.TranscriptChain (stateOf chalOf prevOf stateBad card_chalOf_mem_le card_stateBad_le)
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 open PcsUse (Evals BadSet)
 open Spec.LeanPcs (Digest320)
 
@@ -269,7 +269,7 @@ theorem card_wideBad_le (L : PcsUse.Rate.RateEvals) (m : Bytes) :
   have hi1 : (St.image fun c ↦ [c]).card ≤ listW * (listT * b₃) := Finset.card_image_le.trans hSt
   have hi2 : ((Finset.univ ×ˢ Sr).image fun p : E × E ↦ [p.1, p.2]).card ≤ 2 ^ 192 * (listW * (listT * b₄)) := by
     refine Finset.card_image_le.trans ?_
-    rw [Finset.card_product, Finset.card_univ, Spec.Field.E.card]
+    rw [Finset.card_product, Finset.card_univ, LeanVM.Parameters.E.card]
     exact Nat.mul_le_mul_left _ hSr
   refine (card_filter_mono (q := fun a ↦ PcsUse.Rate.chalsOf 1 a ∈ St.image (fun c ↦ [c]) ∨
       PcsUse.Rate.chalsOf 2 a ∈ (Finset.univ ×ˢ Sr).image fun p : E × E ↦ [p.1, p.2])

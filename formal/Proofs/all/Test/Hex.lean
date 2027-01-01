@@ -28,11 +28,11 @@ def unhex (s : String) : Spec.Bytes :=
 def hexNat (s : String) : Nat := s.foldl (fun acc c ↦ 16 * acc + hexDigit c) 0
 
 /-- An element `c0:c1:c2` of `E` in hex (`0` if malformed). -/
-def hexE (s : String) : Spec.Field.E :=
+def hexE (s : String) : LeanVM.Parameters.E :=
   match s.splitOn ":" with
   | [a, b, c] =>
-    let k (x : String) : Spec.Field.K := Spec.Field.K.ofLane (hexNat x).toUInt64
-    Spec.Field.E.ofLimbs (k a) (k b) (k c)
+    let k (x : String) : LeanVM.Parameters.K := LeanVM.Parameters.K.ofLane (hexNat x).toUInt64
+    LeanVM.Parameters.E.ofLimbs (k a) (k b) (k c)
   | _ => 0
 
 end Test

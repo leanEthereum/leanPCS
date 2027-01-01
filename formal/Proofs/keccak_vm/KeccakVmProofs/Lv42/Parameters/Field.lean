@@ -4,7 +4,7 @@ module
 
 public import LeanPcs.Field
 public import KeccakVmProofs.Prelude
-public import LeanPcs.Common.KBits
+public import Common.KBits
 
 /-!
 # The words `Lv42` reads
@@ -16,7 +16,7 @@ public import LeanPcs.Common.KBits
 
 namespace Lv42.Parameters
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- A canonical 128-bit word: the `y²` limb zero. -/
 def IsCanonical128 (x : E) : Prop := x.limb 2 = 0

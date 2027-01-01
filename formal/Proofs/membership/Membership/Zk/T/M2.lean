@@ -15,17 +15,19 @@ probability at most `m2Error` (`t_m2`).
 
 namespace Membership.Zk.T
 
-open LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
+open LeanPcs Security.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Whir
+  LeanVM.Protocol LeanVM.Protocol.Whir
+  LeanPcs.Field
 open Base.Ntt (bitsOf)
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
-open Spec.Prover (stackWordFast)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
+open LeanVM.Prover (stackWordFast)
 open LeanPcs.Zk.Masked (tDataLen)
 open OracleComp
 open scoped ENNReal
 
 /-- The bytes of the row of `T`'s table at a position. -/
 def leafAtT (δ : Vector K tDataLen) (ρ : Vector K (2 ^ (20 + 6 + 2))) (π : ℕ) : Bytes :=
-  (stackWordFast (20 + 6 + 2) 1 (tTab (n := 20 + 6) δ ρ).toArray π).flatMap K.toBytes
+  (stackWordFast (20 + 6 + 2) 1 64 (tTab (n := 20 + 6) δ ρ).toArray π).flatMap K.toBytes
 
 /-- `T`'s leaves `π` and `π'` of the masks are equal. -/
 def CollideT (δ : Vector K tDataLen) (π π' : ℕ) (masks : Vector K (2 ^ (20 + 6 + 2))) : Prop :=

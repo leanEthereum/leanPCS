@@ -30,12 +30,14 @@ open PcsUse.Honest
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
-open LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol Spec Spec.Membership Security.LeanPcs
+  LeanVM.Protocol
+open _root_.LeanPcs hiding Statement
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open PcsUse.Opening (openingGame openingGame_le)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Security.Membership (proofCalls)
 
 /-! ## The guarded experiment -/

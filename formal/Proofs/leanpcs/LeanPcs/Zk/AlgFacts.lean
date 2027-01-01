@@ -21,9 +21,10 @@ open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (prodFold wire)
 
 /-- **The good challenges** of an opening of data of `2^n` words at the point `p`: `p` hides the
 data, the fold challenges of level `0` are six, none in `K`, the opened positions are at most

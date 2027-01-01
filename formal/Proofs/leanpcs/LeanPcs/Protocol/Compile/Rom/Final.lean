@@ -2,7 +2,8 @@ module
 
 public import LeanPcs.Protocol.Compile.Rom.Potential
 public import LeanPcs.Protocol.Compile.Rom.History
-public import LeanPcs.Protocol.KeccakHash
+public import LeanVM.Protocol.KeccakHash
+public import LeanVM.Protocol.Compile.Rom.Final
 
 /-!
 # The final inequality
@@ -14,10 +15,11 @@ accepted run from a doomed boundary has potential at least one. In order:
 * the final inequality (`final_ineqGen`).
 -/
 
-
-open Spec.Verifier.Compile Spec.Verifier Spec.Prover
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
 
 namespace LeanPcs.Protocol.Compile.Rom
+open LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol
 
 @[expose] public section
 
@@ -32,9 +34,10 @@ final inequality (below) uses.
 
 * `Known σ P ℓ c inf`: the capacity `c` is the capacity of the output of a permutation entry of
   `ℓ`, and every prefix of `ℓ` past that entry decodes it as `inf`; if `inf` is in the middle of
-  a commitment, the entry's input ends with the root's first scalar (`HalfOk`). Once a capacity is
-  decoded its decoding is fixed (`known_of_set`): only an entry whose output has that capacity
-  could change it, and the capacities of outputs are distinct.
+  a commitment, the entry's input ends with the root's first scalar (upstream's
+  `LeanVM.Protocol.Compile.Rom.HalfOk`). Once a capacity is decoded its decoding is fixed
+  (`known_of_set`): only an entry whose output has that capacity could change it, and the
+  capacities of outputs are distinct.
 * `duplex_read`: if the state's capacity `c` is `Known` and the log answers the permutation input
   `duplexOf c ps` of the waiting scalars `ps`, the decoder reads that entry with `c`'s decoding,
   consuming `ps`: its record is among the log's records, and the output's decoding is `Known`.
@@ -52,21 +55,16 @@ final inequality (below) uses.
 
 section
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Rom LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol.Rom
+  LeanVM.Protocol.Rom
+  LeanPcs.Field
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
 
 variable {X : Type} {σ : SeedsGen kit X} {P : VerifierProgram Bool}
 
 /-! ### Recording decodings -/
-
-theorem setInfo_of_ne {f : (Fin 9 → UInt64) → Option Info} {c c' : Fin 9 → UInt64}
-    (o : Option Info) (h : c' ≠ c) : setInfo f c o c' = f c' := by
-  rcases o with _ | j
-  · rfl
-  · simp [setInfo, h]
-
-theorem setInfo_self (f : (Fin 9 → UInt64) → Option Info) (c : Fin 9 → UInt64) {i : Info} :
-    setInfo f c (some i) c = some i := by
-  simp [setInfo]
 
 theorem decode_take_succ (σ : SeedsGen kit X) (P : VerifierProgram Bool) (ℓ : Log dw) {j : ℕ} (hj : j <
     ℓ.length) :
@@ -87,7 +85,7 @@ theorem kinds_prefix (σ : SeedsGen kit X) (P : VerifierProgram Bool) (l r : Log
       exact ih.trans (List.prefix_append _ _)
 
 theorem kinds_mem_of_take (σ : SeedsGen kit X) (P : VerifierProgram Bool) (ℓ : Log dw) (j : ℕ)
-    {κ : Shape × KeccakState} (h : κ ∈ (decode σ P (ℓ.take j)).kinds) :
+    {κ : Rom.Shape × KeccakState} (h : κ ∈ (decode σ P (ℓ.take j)).kinds) :
     κ ∈ (decode σ P ℓ).kinds := by
   have := kinds_prefix σ P (ℓ.take j) (ℓ.drop j)
   rw [List.take_append_drop] at this
@@ -95,23 +93,18 @@ theorem kinds_mem_of_take (σ : SeedsGen kit X) (P : VerifierProgram Bool) (ℓ 
 
 /-! ### Known states -/
 
-/-- A decoding in the middle of a commitment was set by an entry whose input ends with the
-root's first scalar. -/
-def HalfOk (s : KeccakState) (inf : Info) : Prop :=
-  ∀ ht w k x₀, inf.2 = .half ht w k x₀ → slotE s 3 = x₀ ∧ slotTag s 3 = 1
-
 /-- The capacity `c` is the capacity of the output of the permutation entry `m` of `ℓ`, and every
 prefix of `ℓ` past that entry decodes it as `inf`. -/
-def Known (σ : SeedsGen kit X) (P : VerifierProgram Bool) (ℓ : Log dw) (c : Fin 9 → UInt64) (inf : Info) :
+def Known (σ : SeedsGen kit X) (P : VerifierProgram Bool) (ℓ : Log dw) (c : Fin 9 → UInt64) (inf : Rom.Info) :
     Prop :=
-  ∃ (m : ℕ) (hm : m < ℓ.length) (s u : KeccakState), ℓ[m] = .inr (s, u) ∧ capOf u = c ∧
+  ∃ (m : ℕ) (hm : m < ℓ.length) (s u : KeccakState), ℓ[m] = .inr (s, u) ∧ Rom.capOf u = c ∧
     HalfOk s inf ∧ ∀ j, m < j → j ≤ ℓ.length → (decode σ P (ℓ.take j)).info c = some inf
 
 /-- **Decodings are stable without failure.** -/
 theorem known_of_set {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {m : ℕ} (hm : m < ℓ.length) {s u : KeccakState}
-    (hem : ℓ[m] = .inr (s, u)) {inf : Info} (hh : HalfOk s inf)
-    (h : (decode σ P (ℓ.take (m + 1))).info (capOf u) = some inf) :
-    Known σ P ℓ (capOf u) inf := by
+    (hem : ℓ[m] = .inr (s, u)) {inf : Rom.Info} (hh : HalfOk s inf)
+    (h : (decode σ P (ℓ.take (m + 1))).info (Rom.capOf u) = some inf) :
+    Known σ P ℓ (Rom.capOf u) inf := by
   refine ⟨m, hm, s, u, hem, rfl, hh, fun j hj hjl ↦ ?_⟩
   induction j, hj using Nat.le_induction with
   | base => exact h
@@ -120,27 +113,15 @@ theorem known_of_set {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {m : ℕ} (
     rw [decode_take_succ σ P ℓ hjl']
     rcases hej : ℓ[j] with p | ⟨t', u'⟩
     · exact ih (by omega)
-    · show setInfo _ (capOf u') _ (capOf u) = some inf
+    · show setInfo _ (Rom.capOf u') _ (Rom.capOf u) = some inf
       rw [setInfo_of_ne _ (fCap_ne hf hm hjl' (by omega) hem hej), ih (by omega)]
 
 /-! ### The waiting scalars of a permutation input -/
 
-/-- The slots of a permutation input up to its first zero tag are its parsed scalars. -/
-theorem slot_of_parsePending {t : KeccakState} {i : ℕ} (hi : i < (parsePending t).length) :
-    slotE t i = ((parsePending t)[i]).1 ∧ (slotTag t i).toNat = ((parsePending t)[i]).2 := by
-  have hi' : i < ((List.range 4).takeWhile fun i ↦ slotTag t i ≠ 0).length := by
-    simpa [parsePending] using hi
-  have hti : ((List.range 4).takeWhile fun i ↦ slotTag t i ≠ 0)[i] = i := by
-    have hpre := List.takeWhile_prefix (fun i ↦ decide (slotTag t i ≠ 0)) (l := List.range 4)
-    rw [List.IsPrefix.getElem hpre hi', List.getElem_range]
-  simp only [parsePending, List.getElem_map]
-  rw [hti]
-  exact ⟨rfl, rfl⟩
-
 /-- A consumption that ends in the middle of a commitment ended with the root's first scalar, of
 tag `1`, unless nothing was consumed. -/
 theorem consume_done_half {W : Digest dw → ℕ → ℕ → Word} :
-    ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos) {h' : List Ev} {ht w : ℕ} {k :
+    ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Rom.Pos) {h' : List Ev} {ht w : ℕ} {k :
         VerifierProgram Bool}
       {x₀ : E}, consume kit W h pos ps = .done h' (.half ht w k x₀) →
         ps = [] ∨ ps.getLast? = some (x₀, 1)
@@ -183,7 +164,7 @@ theorem consume_done_half {W : Digest dw → ℕ → ℕ → Word} :
 
 /-- Every decoding in the middle of a commitment comes from an input whose last slot is the
 root's first scalar. -/
-theorem halfOk_stepF (ℓ : Log dw) (δ : Dec) (t u : KeccakState) {inf : Info}
+theorem halfOk_stepF (ℓ : Log dw) (δ : Dec) (t u : KeccakState) {inf : Rom.Info}
     (h : (stepF σ P ℓ δ t).2 u = some inf) : HalfOk t inf := by
   intro ht w k x₀ hinf
   obtain ⟨hh, hpos⟩ := inf
@@ -200,9 +181,9 @@ theorem halfOk_stepF (ℓ : Log dw) (δ : Dec) (t u : KeccakState) {inf : Info}
       · simp only [decodeAt] at h
         split at h
         · simp at h
-        · simp only [forced] at h; split at h <;> simp at h
-        · simp only [forced] at h; split at h <;> simp at h
-        · simp only [forced] at h; split at h <;> simp at h
+        · simp only [Rom.forced] at h; split at h <;> simp at h
+        · simp only [Rom.forced] at h; split at h <;> simp at h
+        · simp only [Rom.forced] at h; split at h <;> simp at h
         · simp at h
       · simp only [decodeAt] at h
         split at h
@@ -229,11 +210,6 @@ theorem halfOk_stepF (ℓ : Log dw) (δ : Dec) (t u : KeccakState) {inf : Info}
 
 /-! ### Commitments read stable words -/
 
-/-- The scalar before the waiting ones, at a position in the middle of a commitment. -/
-def prePos : Pos → List (E × ℕ)
-  | .node _ => []
-  | .half _ _ _ x₀ => [(x₀, 1)]
-
 /-- The roots adjacent scalars of tag `1` encode. -/
 def rootsList (kit : HashKit dw) (l : List (E × ℕ)) : List (Digest dw) :=
   (l.zip l.tail).filterMap fun ab ↦
@@ -256,7 +232,7 @@ theorem rootsList_subset_cons (a : E × ℕ) (l : List (E × ℕ)) :
 
 /-- **Consumption reads only the words of the roots it completes.** -/
 theorem consume_congr {W W' : Digest dw → ℕ → ℕ → Word} :
-    ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos),
+    ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Rom.Pos),
       (∀ r ∈ rootsList kit (prePos pos ++ ps), ∀ ht w, W r ht w = W' r ht w) →
         consume kit W h pos ps = consume kit W' h pos ps
   | [], _, _, _ => rfl
@@ -313,7 +289,7 @@ theorem mem_rootsList {l : List (E × ℕ)} {r : Digest dw} (hr : r ∈ rootsLis
 scalars, and, in the middle of a commitment, the first scalar in the last slot of the input that
 produced the state. -/
 theorem rootOf_of_mem_rootsList {ℓ' : Log dw} {c : Fin 9 → UInt64} {ps : List (E × ℕ)}
-    (hv : ValidPending ps) {pos : Pos}
+    (hv : ValidPending ps) {pos : Rom.Pos}
     (hpre : ∀ ht w k x₀, pos = .half ht w k x₀ → ∃ s', predIn ℓ' (duplexOf c ps) = some s' ∧
       slotE s' 3 = x₀ ∧ slotTag s' 3 = 1)
     {r : Digest dw} (hr : r ∈ rootsList kit (prePos pos ++ ps)) : RootOf kit ℓ' (duplexOf c ps) r := by
@@ -352,7 +328,7 @@ theorem rootOf_of_mem_rootsList {ℓ' : Log dw} {c : Fin 9 → UInt64} {ps : Lis
 
 /-- The predecessor of a permutation input is the input of the entry that produced its state. -/
 theorem predIn_take {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {m j : ℕ} (hm : m < ℓ.length) (hmj : m < j)
-    {s u t : KeccakState} (hem : ℓ[m] = .inr (s, u)) (hc : capOf t = capOf u) :
+    {s u t : KeccakState} (hem : ℓ[m] = .inr (s, u)) (hc : Rom.capOf t = Rom.capOf u) :
     predIn (ℓ.take j) t = some s := by
   unfold predIn
   refine Option.map_eq_some_iff.mpr ⟨(s, u), ?_, rfl⟩
@@ -362,7 +338,7 @@ theorem predIn_take {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {m j : ℕ} 
     congr 1; omega
   rw [hsplit, rightOf_append, rightOf_append, hem, rightOf_inr, List.find?_append,
     List.find?_append]
-  have hnone : (rightOf (ℓ.take m)).find? (fun e ↦ decide (capOf e.2 = capOf t)) = none := by
+  have hnone : (rightOf (ℓ.take m)).find? (fun e ↦ decide (Rom.capOf e.2 = Rom.capOf t)) = none := by
     rw [List.find?_eq_none]
     intro e he hce
     obtain ⟨i, hi, hei⟩ : ∃ (i : ℕ) (hi : i < (ℓ.take m).length), (ℓ.take m)[i] = .inr e := by
@@ -380,12 +356,12 @@ theorem predIn_take {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {m j : ℕ} 
 known at `(h₀, pos₀)` and the log answers the permutation input of the valid waiting scalars
 `ps`, the entry is read by consuming `ps` from `(h₀, pos₀)`, with the words of the whole log:
 its record is among the log's records, and the output's decoding is known. -/
-theorem duplex_read {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {c : Fin 9 → UInt64} {h₀ : List Ev} {pos₀ : Pos}
+theorem duplex_read {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {c : Fin 9 → UInt64} {h₀ : List Ev} {pos₀ : Rom.Pos}
     (hk : Known σ P ℓ c (h₀, pos₀)) {ps : List (E × ℕ)} (hv : ValidPending ps) {v : KeccakState}
     (hl : lookF ℓ (duplexOf c ps) = some v) :
     ((decodeAt (consume kit (extract (kit.hashAt ℓ)) h₀ pos₀ ps) ps).1, v) ∈ (decode σ P ℓ).kinds ∧
       ∀ inf, (decodeAt (consume kit (extract (kit.hashAt ℓ)) h₀ pos₀ ps) ps).2 v = some inf →
-        Known σ P ℓ (capOf v) inf := by
+        Known σ P ℓ (Rom.capOf v) inf := by
   obtain ⟨m, hm, s, u, hem, hcu, hhalf, hall⟩ := hk
   obtain ⟨j, hj, hej, hn⟩ := (lookF_eq_some_iff ℓ _ v).mp hl
   have hmj : m < j := lt_of_cap hf hm hj hem hej (by rw [capOf_duplexOf, hcu])
@@ -402,7 +378,7 @@ theorem duplex_read {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {c : Fin 9 �
       rw [hfin, capOf_duplexOf] at h0
       exact fCap_ne_zero hf hm hem (hcu.trans h0)
     · rfl
-  have hcap0 : capOf (duplexOf c ps) ≠ 0 := by
+  have hcap0 : Rom.capOf (duplexOf c ps) ≠ 0 := by
     rw [capOf_duplexOf, ← hcu]
     exact fCap_ne_zero hf hm hem
   -- the words the entry's commitments read are the whole log's
@@ -432,7 +408,7 @@ theorem duplex_read {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {c : Fin 9 �
       rw [hstep]; exact hi
     refine known_of_set hf hj hej (halfOk_stepF _ _ _ _ hi') ?_
     rw [hdec]
-    show setInfo _ (capOf v) ((stepF σ P _ _ (duplexOf c ps)).2 v) (capOf v) = some inf
+    show setInfo _ (Rom.capOf v) ((stepF σ P _ _ (duplexOf c ps)).2 v) (Rom.capOf v) = some inf
     rw [hi', setInfo_self]
 
 /-! ### The seed -/
@@ -507,9 +483,9 @@ its root history under them is a root of the program, the record `st` of `s₀` 
 among the log's records and `s₀`'s decoding is known. -/
 theorem seed_known {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {x : X} {s₀ : KeccakState}
     (hs : (σ.seed x).run (kit.hashAt ℓ) (lookF ℓ) = some s₀) (hr : Rooted P (σ.rootH x (kit.hashAt ℓ))) :
-    (Shape.st (σ.rootH x (kit.hashAt ℓ)) (nodeAt P (σ.rootH x (kit.hashAt ℓ))) none, s₀) ∈
+    (Shape.st (σ.rootH x (kit.hashAt ℓ)) (Rom.nodeAt P (σ.rootH x (kit.hashAt ℓ))) none, s₀) ∈
         (decode σ P ℓ).kinds ∧
-      Known σ P ℓ (capOf s₀) (σ.rootH x (kit.hashAt ℓ), .node (nodeAt P (σ.rootH x (kit.hashAt ℓ)))) := by
+      Known σ P ℓ (Rom.capOf s₀) (σ.rootH x (kit.hashAt ℓ), .node (Rom.nodeAt P (σ.rootH x (kit.hashAt ℓ)))) := by
   obtain ⟨ds, hans, hF⟩ := seedRun_option hs
   obtain ⟨j, hj, hej, -⟩ := (lookF_eq_some_iff ℓ _ s₀).mp hF
   have hans' := seed_order hf hans hj hej
@@ -522,8 +498,8 @@ theorem seed_known {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {x : X} {s₀
     obtain ⟨ds', hans'', hfin⟩ := hex.choose_spec
     rw [σ.inj _ (answersInj_hashAt hfj) _ _ _ _ hans'' hans' hfin]
   have hstep : stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) ((σ.seed x).fin ds) =
-      (.st (σ.rootH x (kit.hashAt ℓ)) (nodeAt P (σ.rootH x (kit.hashAt ℓ))) none,
-        fun _ ↦ some (σ.rootH x (kit.hashAt ℓ), .node (nodeAt P (σ.rootH x (kit.hashAt ℓ))))) := by
+      (.st (σ.rootH x (kit.hashAt ℓ)) (Rom.nodeAt P (σ.rootH x (kit.hashAt ℓ))) none,
+        fun _ ↦ some (σ.rootH x (kit.hashAt ℓ), .node (Rom.nodeAt P (σ.rootH x (kit.hashAt ℓ))))) := by
     unfold stepF
     rw [hroot]
     simp only [SeedsGen.rootH, preWords_take hf hans hj hej]
@@ -540,7 +516,7 @@ theorem seed_known {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {x : X} {s₀
     exact List.mem_append_right _ (List.mem_singleton_self _)
   · refine known_of_set hf hj hej (fun _ _ _ _ h ↦ by cases h) ?_
     rw [hdec]
-    show setInfo _ (capOf s₀) ((stepF σ P _ _ ((σ.seed x).fin ds)).2 s₀) (capOf s₀) = _
+    show setInfo _ (Rom.capOf s₀) ((stepF σ P _ _ ((σ.seed x).fin ds)).2 s₀) (Rom.capOf s₀) = _
     rw [hstep, setInfo_self]
 
 end
@@ -587,7 +563,10 @@ factor is the proof of work's result on its third lane, `1`.
 
 section
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
 open scoped ENNReal
 
 /- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/
@@ -595,143 +574,7 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 
 variable {X : Type} {σ : SeedsGen kit X} {P : VerifierProgram Bool} {cmp : Completion}
 
-/-! ### The sponge in `Option` -/
-
-theorem absorb_option (F : KeccakState → Option KeccakState) (sp : Sponge) (x : E) (tag : ℕ)
-    (sp' : Sponge) :
-    Compile.absorb (m := Option) F sp x tag = some sp' ↔
-      if sp.pending.length = 4 then ∃ u, F (duplexInput sp) = some u ∧ sp' = ⟨u, [(x, tag)], sp.ground⟩
-      else sp' = { sp with pending := sp.pending ++ [(x, tag)] } := by
-  unfold Compile.absorb duplex
-  split
-  next h4 =>
-    simp only [rateScalars] at h4
-    simp only [h4, ↓reduceIte, bind, pure, Option.bind_eq_some_iff, Option.some.injEq]
-    constructor
-    · rintro ⟨sp1, ⟨u, hu, rfl⟩, rfl⟩; exact ⟨u, hu, rfl⟩
-    · rintro ⟨u, hu, rfl⟩; exact ⟨⟨u, [], sp.ground⟩, ⟨u, hu, rfl⟩, rfl⟩
-  next h4 =>
-    simp only [rateScalars] at h4
-    simp [h4, pure, eq_comm]
-
-theorem squeeze_option (F : KeccakState → Option KeccakState) {sp : Sponge}
-    (hg : sp.ground = none) (r : E × Sponge) :
-    squeeze (m := Option) F sp = some r ↔
-      ∃ u, F (duplexInput sp) = some u ∧ r = (challengeOf u, ⟨u, [], none⟩) := by
-  unfold squeeze duplex
-  rw [hg]
-  simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq]
-  constructor
-  · rintro ⟨sp1, ⟨u, hu, rfl⟩, rfl⟩; exact ⟨u, hu, rfl⟩
-  · rintro ⟨u, hu, rfl⟩; exact ⟨⟨u, [], none⟩, ⟨u, hu, rfl⟩, rfl⟩
-
-/-- A squeeze returns the challenge a grind drew, permuting nothing. -/
-theorem squeeze_ground (F : KeccakState → Option KeccakState) {sp : Sponge} {c : E}
-    (hg : sp.ground = some c) :
-    squeeze (m := Option) F sp = some (c, { sp with ground := none }) := by
-  unfold squeeze
-  rw [hg]
-  rfl
-
-/-- A grind's nonce: absorbed, then a permutation, whose third lane is the proof of work and whose
-first two lanes the challenge kept for the next squeeze. -/
-theorem absorbNonce_option (F : KeccakState → Option KeccakState) (sp : Sponge) (n : E)
-    (r : UInt64 × Sponge) :
-    absorbNonce (m := Option) F sp n = some r ↔
-      ∃ sp1, Compile.absorb (m := Option) F sp n dsPowNonce = some sp1 ∧
-        ∃ u, F (duplexInput sp1) = some u ∧
-          r = (F1600.lane u 3, ⟨u, [], some (challengeOf u)⟩) := by
-  unfold absorbNonce duplex
-  simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq]
-  constructor
-  · rintro ⟨sp1, h1, sp2, ⟨u, hu, rfl⟩, rfl⟩; exact ⟨sp1, h1, u, hu, rfl⟩
-  · rintro ⟨sp1, h1, u, hu, rfl⟩; exact ⟨sp1, h1, _, ⟨u, hu, rfl⟩, rfl⟩
-
-/-! ### Histories without boundaries -/
-
-/-- No prefix of `h'` strictly longer than `h` is a boundary. -/
-def NoBnd (h h' : List Ev) : Prop :=
-  ∀ n, h.length < n → n ≤ h'.length → ¬ Boundary (h'.take n)
-
-theorem noBnd_refl (h : List Ev) : NoBnd h h := fun _ h1 h2 ↦ absurd h1 (by omega)
-
-theorem noBnd_append_single {h : List Ev} {e : Ev} (he : ¬ Boundary (h ++ [e])) :
-    NoBnd h (h ++ [e]) := by
-  intro n h1 h2
-  have : n = h.length + 1 := by simp at h2; omega
-  subst this
-  rw [List.take_of_length_le (by simp)]
-  exact he
-
-theorem noBnd_trans {h h₁ h₂ : List Ev} (h01 : NoBnd h h₁) (h12 : NoBnd h₁ h₂)
-    (hp : h₁ <+: h₂) : NoBnd h h₂ := by
-  intro n hn hn2
-  by_cases hn1 : n ≤ h₁.length
-  · obtain ⟨r, rfl⟩ := hp
-    rw [List.take_append_of_le_length hn1]
-    exact h01 n hn hn1
-  · exact h12 n (by omega) hn2
-
-/-- A prover move or the accepting verdict: where a group of challenges ends. -/
-def Move : VerifierProgram Bool → Prop
-  | .ret true => True
-  | .read _ => True
-  | .grind _ _ => True
-  | .commit _ _ _ => True
-  | _ => False
-
-theorem esc_move {D : List Ev → Prop} {h : List Ev} {p : VerifierProgram Bool} (hm : Move p)
-    (hD : ¬ D h) : esc D h p = 1 := by
-  cases p with
-  | ret a => cases a <;> simp_all [Move, esc]
-  | read _ => simp [esc, hD]
-  | grind _ _ => simp [esc, hD]
-  | commit _ _ _ => simp [esc, hD]
-  | sample _ => exact absurd hm id
-  | query _ _ _ => exact absurd hm id
-  | fail => exact absurd hm id
-
-theorem not_query_of_move {p : VerifierProgram Bool} (hm : Move p) : ∀ i ps k, p ≠ .query i ps
-    k := by
-  rintro i ps k rfl; exact hm
-
 /-! ### Openings between absorptions -/
-
-/-- The run goes from `(h, p)` to `(h', p')` through openings only, each answered from the
-history's words. -/
-inductive QSteps : List Ev → VerifierProgram Bool → List Ev → VerifierProgram Bool → Prop where
-  | refl (h : List Ev) (p : VerifierProgram Bool) : QSteps h p h p
-  | step {h : List Ev} {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram Bool}
-      {rows : List (List K)} {h' : List Ev} {p' : VerifierProgram Bool} :
-      answer h i ps = some rows → QSteps (h ++ [Ev.query rows]) (k rows) h' p' →
-      QSteps h (.query i ps k) h' p'
-
-theorem QSteps.snoc {h₁ h : List Ev} {p₁ : VerifierProgram Bool} {i : ℕ} {ps : List ℕ}
-    {k : List (List K) → VerifierProgram Bool} {rows : List (List K)}
-    (hq : QSteps h₁ p₁ h (.query i ps k)) (ha : answer h i ps = some rows) :
-    QSteps h₁ p₁ (h ++ [Ev.query rows]) (k rows) := by
-  generalize hp : (VerifierProgram.query i ps k : VerifierProgram Bool) = q at hq
-  induction hq with
-  | refl => subst hp; exact .step ha (.refl _ _)
-  | step ha' _ ih => exact .step ha' (ih ha hp)
-
-theorem settle_eq_of_qsteps {h₁ h : List Ev} {p₁ p : VerifierProgram Bool} (hq : QSteps h₁ p₁ h p) :
-    settle h₁ p₁ = settle h p := by
-  induction hq with
-  | refl => rfl
-  | step ha _ ih => simp only [settle, ha]; exact ih
-
-theorem settle_self {h : List Ev} {q : VerifierProgram Bool} (hq : ∀ i ps k, q ≠ .query i ps k) :
-    settle h q = some (h, q) := by
-  cases q with
-  | query i ps k => exact absurd rfl (hq i ps k)
-  | _ => rfl
-
-theorem esc_eq_of_qsteps (D : List Ev → Prop) {h h' : List Ev} {p p' : VerifierProgram Bool}
-    (hq : QSteps h p h' p') : esc D h p = esc D h' p' := by
-  induction hq with
-  | refl => rfl
-  | step ha _ ih => rw [esc_query, ha]; exact ih
 
 theorem gv1_eq_of_qsteps (D : List Ev → Prop) (ℓ : Log dw) (u : KeccakState) {h h' : List Ev}
     {p : VerifierProgram Bool} {k : E → VerifierProgram Bool} (hq : QSteps h p h' (.sample k)) :
@@ -751,7 +594,7 @@ theorem gv1_eq_of_qsteps' (D : List Ev → Prop) (ℓ : Log dw) (u : KeccakState
 
 /-- Consuming more scalars continues from where the first ones left. -/
 theorem consume_append_done {W : Digest dw → ℕ → ℕ → Word} :
-    ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos) {h' : List Ev} {pos' : Pos}
+    ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Rom.Pos) {h' : List Ev} {pos' : Rom.Pos}
       (qs : List (E × ℕ)), consume kit W h pos ps = .done h' pos' →
         consume kit W h pos (ps ++ qs) = consume kit W h' pos' qs
   | [], h, pos, h', pos', qs, hc => by
@@ -781,13 +624,6 @@ theorem consume_append_done {W : Digest dw → ℕ → ℕ → Word} :
     · simp only [htag, ↓reduceIte] at hc
       cases hc
 
-/-- A node at which the program absorbs a scalar. -/
-def Absorbs : VerifierProgram Bool → Prop
-  | .read _ => True
-  | .grind _ _ => True
-  | .commit _ _ _ => True
-  | _ => False
-
 /-! ### The sponge's invariant -/
 
 /-- **The sponge at a point of the run.** Its waiting scalars are as the verifier keeps them; its
@@ -796,7 +632,7 @@ whole log's words, reaches `(h₁, p₁)`, from which openings reach the run's `
 def SpInv (σ : SeedsGen kit X) (P : VerifierProgram Bool) (ℓ : Log dw) (sp : Sponge) (h : List Ev) (p :
     VerifierProgram Bool) :
     Prop :=
-  ValidPending sp.pending ∧ sp.ground = none ∧ ∃ h₀ pos₀ h₁ p₁, Known σ P ℓ (capOf sp.state) (h₀, pos₀) ∧
+  ValidPending sp.pending ∧ sp.ground = none ∧ ∃ h₀ pos₀ h₁ p₁, Known σ P ℓ (Rom.capOf sp.state) (h₀, pos₀) ∧
     consume kit (extract (kit.hashAt ℓ)) h₀ pos₀ sp.pending = .done h₁ (.node p₁) ∧ QSteps h₁ p₁ h p
 
 theorem SpInv.snoc {ℓ : Log dw} {sp : Sponge} {h : List Ev} {i : ℕ} {ps : List ℕ}
@@ -809,14 +645,14 @@ theorem SpInv.snoc {ℓ : Log dw} {sp : Sponge} {h : List Ev} {i : ℕ} {ps : Li
 /-- **An absorption under the invariant.** Absorbing one scalar, when the program absorbs next,
 keeps the state known, a forced permutation being read by the decoder, and the waiting scalars
 consume as before, then the new one. -/
-theorem absorb_step {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {sp : Sponge} {h₀ h₁ : List Ev} {pos₀ pos₁ : Pos}
-    (hk : Known σ P ℓ (capOf sp.state) (h₀, pos₀)) (hv : ValidPending sp.pending)
+theorem absorb_step {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {sp : Sponge} {h₀ h₁ : List Ev} {pos₀ pos₁ : Rom.Pos}
+    (hk : Known σ P ℓ (Rom.capOf sp.state) (h₀, pos₀)) (hv : ValidPending sp.pending)
     (hc : consume kit (extract (kit.hashAt ℓ)) h₀ pos₀ sp.pending = .done h₁ pos₁)
     (habs : ∀ p₁, pos₁ = .node p₁ → ∃ h' q, settle h₁ p₁ = some (h', q) ∧ Absorbs q)
     {x : E} {tag : ℕ} (htag : tag = 1 ∨ tag = 4) {sp' : Sponge}
-    (ha : Compile.absorb (m := Option) (lookF ℓ) sp x tag = some sp') :
+    (ha : LeanVM.Protocol.Compile.absorb (m := Option) (lookF ℓ) sp x tag = some sp') :
     ValidPending sp'.pending ∧ sp'.pending ≠ [] ∧ sp'.ground = sp.ground ∧
-      ∃ h₀' pos₀', Known σ P ℓ (capOf sp'.state) (h₀', pos₀') ∧
+      ∃ h₀' pos₀', Known σ P ℓ (Rom.capOf sp'.state) (h₀', pos₀') ∧
         consume kit (extract (kit.hashAt ℓ)) h₀' pos₀' sp'.pending =
           consume kit (extract (kit.hashAt ℓ)) h₁ pos₁ [(x, tag)] := by
   rw [absorb_option] at ha
@@ -836,13 +672,13 @@ theorem absorb_step {ℓ : Log dw} (hf : ¬ Fail σ.toHashRefs ℓ) {sp : Sponge
       cases q with
       | read k =>
         refine ⟨h', .node (.read k), hkn _ ?_, hcons⟩
-        simp [decodeAt, hs, forced, h4]
+        simp [decodeAt, hs, Rom.forced, h4]
       | commit ht w k =>
         refine ⟨h', .node (.commit ht w k), hkn _ ?_, hcons⟩
-        simp [decodeAt, hs, forced, h4]
+        simp [decodeAt, hs, Rom.forced, h4]
       | grind b k =>
         refine ⟨h', .node (.grind b k), hkn _ ?_, hcons⟩
-        simp [decodeAt, hs, forced, h4]
+        simp [decodeAt, hs, Rom.forced, h4]
       | _ => exact absurd habq id
     · exact ⟨h₁, .half ht w k x₀, hkn _ (by simp [decodeAt, h4]), rfl⟩
   next h4 =>
@@ -859,7 +695,7 @@ waiting: after the openings, at the squeeze that returns that challenge. -/
 def GroundKnown (σ : SeedsGen kit X) (P : VerifierProgram Bool) (ℓ : Log dw) (u : KeccakState)
     (h : List Ev) (p : VerifierProgram Bool) : Prop :=
   ∀ h₁ k, settle h p = some (h₁, .sample k) →
-    Known σ P ℓ (capOf u) (h₁ ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u)))
+    Known σ P ℓ (Rom.capOf u) (h₁ ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u)))
 
 /-! ### Following a group -/
 
@@ -879,7 +715,7 @@ theorem follow (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) :
         gv C.D ℓ s.sponge.state h p = esc C.D h_e p_e ∧
         xrunC kit cmp (kit.hashAt ℓ) (lookF ℓ) p_e s_e h_e = some (true, s_f, hist) ∧
         RootsInv (kit.hashAt ℓ) s_e.roots h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
-        SpInv σ P ℓ s_e.sponge h_e p_e ∧ Move p_e ∧ h <+: h_e ∧ NoBnd h h_e ∧
+        SpInv σ P ℓ s_e.sponge h_e p_e ∧ Rom.Move p_e ∧ h <+: h_e ∧ NoBnd h h_e ∧
         s_e.proof.length ≤ s.proof.length
   | .ret true, s, h, _, _, hR, hr, ha, _, hsp, hx =>
     ⟨.ret true, s, h, rfl, hx, hR, hr, ha, hsp, trivial, List.prefix_refl _, noBnd_refl h, le_rfl⟩
@@ -905,7 +741,7 @@ theorem follow (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) :
     have hsq : settle h₀ p₁ = some (h, .sample k) := by
       rw [settle_eq_of_qsteps hq]; rfl
     obtain ⟨-, hkn⟩ := duplex_read hf hk (ps := []) ⟨by simp, by simp⟩ hu
-    have hk' : Known σ P ℓ (capOf u)
+    have hk' : Known σ P ℓ (Rom.capOf u)
         (h ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u))) :=
       hkn _ (by simp [consume, decodeAt, hsq])
     have hr' := VerifierProgram.Reachable.sample (challengeOf u) hr ha
@@ -916,7 +752,7 @@ theorem follow (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) :
         ⟨⟨by simp, by simp⟩, rfl, _, _, _, _, hk', rfl, .refl _ _⟩ hx
     refine ⟨p_e, s_e, h_e, ?_, hx', hR', hre, hae, hse, hm,
       (List.prefix_append _ _).trans hp, ?_, hst⟩
-    · have hsqIn : sqIn s.sponge.state = duplexOf (capOf s.sponge.state) [] := rfl
+    · have hsqIn : sqIn s.sponge.state = duplexOf (Rom.capOf s.sponge.state) [] := rfl
       simp only [gv, hsqIn, hu]
       exact hg
     · exact noBnd_trans (noBnd_append_single (not_boundary_append_sample h _)) hnb hp
@@ -948,10 +784,10 @@ permutation of the waiting scalars decoded as the record `sq h p`, and the rest 
 to a prover move or the verdict with no squeeze at all. -/
 theorem walk (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) {h : List Ev} {p : VerifierProgram Bool}
     {h₀ : List Ev} {pos₀
-    : Pos} :
+    : Rom.Pos} :
     ∀ (p' : VerifierProgram Bool) (s : RunState dw) (h' : List Ev) {s_f :
         RunState dw} {hist : List Ev},
-      Known σ P ℓ (capOf s.sponge.state) (h₀, pos₀) → ValidPending s.sponge.pending →
+      Known σ P ℓ (Rom.capOf s.sponge.state) (h₀, pos₀) → ValidPending s.sponge.pending →
       s.sponge.ground = none → s.sponge.pending ≠ [] →
       consume kit (extract (kit.hashAt ℓ)) h₀ pos₀ s.sponge.pending = .done h (.node p) →
       QSteps h p h' p' →
@@ -960,9 +796,9 @@ theorem walk (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) {h : List Ev} 
       ∃ (p_e : VerifierProgram Bool) (s_e : RunState dw) (h_e : List Ev),
         xrunC kit cmp (kit.hashAt ℓ) (lookF ℓ) p_e s_e h_e = some (true, s_f, hist) ∧
         RootsInv (kit.hashAt ℓ) s_e.roots h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
-        (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Move p_e ∧ h' <+: h_e ∧
+        (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Rom.Move p_e ∧ h' <+: h_e ∧
         NoBnd h' h_e ∧ s_e.proof.length ≤ s.proof.length ∧
-        ((∃ κ ∈ (decode σ P ℓ).kinds, ind (C.D h) * esc C.D h_e p_e ≤ term C.D ℓ κ) ∨
+        ((∃ κ ∈ (decode σ P ℓ).kinds, Rom.ind (C.D h) * esc C.D h_e p_e ≤ term C.D ℓ κ) ∨
           esc C.D h p = esc C.D h_e p_e)
   | .sample k, s, h', s_f, hist, hk, hv, hg0, hne, hc, hq, hR, hr, ha, hx => by
     simp only [xrunC, Option.bind_eq_some_iff] at hx
@@ -1038,10 +874,10 @@ theorem followGround (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) {h : L
         gv1 C.D ℓ s.sponge.state h p = esc C.D h_e p_e ∧
         xrunC kit cmp (kit.hashAt ℓ) (lookF ℓ) p_e s_e h_e = some (true, s_f, hist) ∧
         RootsInv (kit.hashAt ℓ) s_e.roots h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
-        (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Move p_e ∧ h' <+: h_e ∧
+        (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Rom.Move p_e ∧ h' <+: h_e ∧
         NoBnd h' h_e ∧ s_e.proof.length ≤ s.proof.length
   | .sample k, s, h', s_f, hist, hpe, hg, hgk, hq, hR, hr, ha, hx => by
-    simp only [xrunC, squeeze_ground _ hg, Option.bind_some] at hx
+    simp only [xrunC, Rom.squeeze_ground _ hg, Option.bind_some] at hx
     have hsq : settle h p = some (h', .sample k) := by
       rw [settle_eq_of_qsteps hq]; rfl
     have hk' := hgk _ _ hsq
@@ -1099,7 +935,7 @@ by the record of the group's first squeeze. -/
 def Carried {G : List Ev → Prop} (C : CertG P G) (ℓ : Log dw) (s : RunState dw) (h : List Ev) (p : VerifierProgram
     Bool) : Prop :=
   (s.sponge.pending = [] ∧ ∃ κ ∈ (decode σ P ℓ).kinds,
-    ind (C.D h) * gv C.D ℓ s.sponge.state h p ≤ term C.D ℓ κ) ∨
+    Rom.ind (C.D h) * gv C.D ℓ s.sponge.state h p ≤ term C.D ℓ κ) ∨
   (s.sponge.pending ≠ [] ∧ grindBits h = 0)
 
 /-- **The run at a boundary.** Either no challenge waits, the sponge's state is known at a
@@ -1109,12 +945,12 @@ grind's record. -/
 def BInv {G : List Ev → Prop} (C : CertG P G) (ℓ : Log dw) (s : RunState dw) (h : List Ev)
     (p : VerifierProgram Bool) : Prop :=
   (s.sponge.ground = none ∧ ValidPending s.sponge.pending ∧
-    (∃ h₀ pos₀, Known σ P ℓ (capOf s.sponge.state) (h₀, pos₀) ∧
+    (∃ h₀ pos₀, Known σ P ℓ (Rom.capOf s.sponge.state) (h₀, pos₀) ∧
       consume kit (extract (kit.hashAt ℓ)) h₀ pos₀ s.sponge.pending = .done h (.node p)) ∧
     Carried (σ := σ) C ℓ s h p) ∨
   (s.sponge.pending = [] ∧ s.sponge.ground = some (challengeOf s.sponge.state) ∧
     GroundKnown σ P ℓ s.sponge.state h p ∧
-    ∃ κ ∈ (decode σ P ℓ).kinds, ind (C.D h) * gv1 C.D ℓ s.sponge.state h p ≤ term C.D ℓ κ)
+    ∃ κ ∈ (decode σ P ℓ).kinds, Rom.ind (C.D h) * gv1 C.D ℓ s.sponge.state h p ≤ term C.D ℓ κ)
 
 /-- **A group.** From a boundary whose group is carried, the run reaches the next prover move or
 the verdict; either a record bounds `[D h]` times the escape probability there, or the group has
@@ -1128,9 +964,9 @@ theorem group (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) {p : Verifier
     ∃ (p_e : VerifierProgram Bool) (s_e : RunState dw) (h_e : List Ev),
       xrunC kit cmp (kit.hashAt ℓ) (lookF ℓ) p_e s_e h_e = some (true, s_f, hist) ∧
       RootsInv (kit.hashAt ℓ) s_e.roots h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
-      (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Move p_e ∧ h <+: h_e ∧
+      (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Rom.Move p_e ∧ h <+: h_e ∧
       NoBnd h h_e ∧ s_e.proof.length ≤ s.proof.length ∧
-      ((∃ κ ∈ (decode σ P ℓ).kinds, ind (C.D h) * esc C.D h_e p_e ≤ term C.D ℓ κ) ∨
+      ((∃ κ ∈ (decode σ P ℓ).kinds, Rom.ind (C.D h) * esc C.D h_e p_e ≤ term C.D ℓ κ) ∨
         (esc C.D h p = esc C.D h_e p_e ∧ grindBits h = 0)) := by
   rcases hB with ⟨hg0, hv, ⟨h₀, pos₀, hk, hc⟩, hcar⟩ | ⟨hpe, hg, hgk, κ, hκ, hterm⟩
   · rcases hcar with ⟨hpe, κ, hκ, hterm⟩ | ⟨hne, hg⟩
@@ -1194,7 +1030,7 @@ theorem move_grind (hf : ¬ Fail σ.toHashRefs ℓ) {b : ℕ} {k : VerifierProgr
         h ++ [Ev.grind b], k, length_lt_of_takeScalar hs, rootsInv_append_grind hR b, hr',
         boundary_append_grind h b, ha', Or.inr ⟨rfl, rfl, hgk, _, hkind, ?_⟩, hx,
         fun hD ↦ C.grind hr ha hD, List.prefix_append _ _, by simp⟩
-      simp only [term, powF, stGv, ind_of hpow, one_mul, le_refl]
+      simp only [term, Rom.powF, stGv, ind_of hpow, one_mul, le_refl]
     · simp at hx
 
 /-- `move` at a commitment: the root's two scalars are absorbed. -/
@@ -1241,7 +1077,7 @@ theorem move_commit (hf : ¬ Fail σ.toHashRefs ℓ) {ht w : ℕ} {k : VerifierP
 /-- **A prover move.** From the run at a prover move, with the sponge's invariant, the run
 reaches the next boundary, where the run's invariant holds and the group is carried; doom is
 kept. -/
-theorem move (hf : ¬ Fail σ.toHashRefs ℓ) {p : VerifierProgram Bool} (hm : Move p)
+theorem move (hf : ¬ Fail σ.toHashRefs ℓ) {p : VerifierProgram Bool} (hm : Rom.Move p)
     (hp : ∀ a, p ≠ .ret a) {s : RunState dw}
     {h : List Ev} {s_f : RunState dw} {hist : List Ev} (hR : RootsInv (kit.hashAt ℓ) s.roots h)
     (hr : P.Reachable h) (ha : P.after h = some p) (hsp : SpInv σ P ℓ s.sponge h p)
@@ -1286,11 +1122,7 @@ section Final
 
 variable {G : List Ev → Prop} (C : CertG P G) {ℓ : Log dw}
 
-theorem eq_take_of_prefix {h₀ h₁ hist : List Ev} (h0 : h₀ <+: hist) (h1 : h₁ <+: hist)
-    (hl : h₀.length ≤ h₁.length) : h₀ = h₁.take h₀.length :=
-  List.prefix_iff_eq_take.mp (List.prefix_of_prefix_length_le h0 h1 hl)
-
-theorem term_le_termSum {κ : Shape × KeccakState} (hκ : κ ∈ (decode σ P ℓ).kinds) :
+theorem term_le_termSum {κ : Rom.Shape × KeccakState} (hκ : κ ∈ (decode σ P ℓ).kinds) :
     term C.D ℓ κ ≤ termSum C.D σ P ℓ :=
   List.single_le_sum (fun _ _ ↦ bot_le) _ (List.mem_map_of_mem hκ)
 
@@ -1315,7 +1147,7 @@ theorem from_boundary (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P)
     by_cases hesc : C.D h ∧ ¬ C.D h_e
     · -- the group leaves doom
       rcases hres with ⟨κ, hκ, hterm⟩ | ⟨heq, hg⟩
-      · calc (1 : ℝ≥0∞) = ind (C.D h) * esc C.D h_e p_e := by
+      · calc (1 : ℝ≥0∞) = Rom.ind (C.D h) * esc C.D h_e p_e := by
               rw [ind_of hesc.1, one_mul, esc_move hm hesc.2]
           _ ≤ term C.D ℓ κ := hterm
           _ ≤ termSum C.D σ P ℓ := term_le_termSum C hκ
@@ -1376,7 +1208,7 @@ theorem final_ineqGen (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P)
     (hR : RootsInv (kit.hashAt ℓ) (σ.pre x) (σ.rootH x (kit.hashAt ℓ)))
     {seed : KeccakState} {s : RunState dw} {hist : List Ev}
     (hseed : (σ.seed x).run (kit.hashAt ℓ) (lookF ℓ) = some seed)
-    (hx : xrunC kit cmp (kit.hashAt ℓ) (lookF ℓ) (nodeAt P (σ.rootH x (kit.hashAt ℓ)))
+    (hx : xrunC kit cmp (kit.hashAt ℓ) (lookF ℓ) (Rom.nodeAt P (σ.rootH x (kit.hashAt ℓ)))
       ⟨⟨seed, [], none⟩, π, σ.pre x⟩ (σ.rootH x (kit.hashAt ℓ)) = some (true, s, hist))
     (hG : ¬ G hist)
     (hbad : ∃ h₀, h₀ <+: hist ∧ (σ.rootH x (kit.hashAt ℓ)).length ≤ h₀.length ∧ Boundary h₀ ∧
@@ -1386,10 +1218,10 @@ theorem final_ineqGen (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P)
   have hS : 1 ≤ termSum C.D σ P ℓ := by
     refine from_boundary C hf hcmp hε1 hG (π.length + 1)
       ⟨⟨seed, [], none⟩, π, σ.pre x⟩ (σ.rootH x (kit.hashAt ℓ))
-      (nodeAt P (σ.rootH x (kit.hashAt ℓ)))
+      (Rom.nodeAt P (σ.rootH x (kit.hashAt ℓ)))
       (Nat.lt_succ_self _) hR hroot.1 (after_nodeAt hroot) hroot.2.1
       (Or.inl ⟨rfl, ⟨by simp, by simp⟩, ⟨_, _, hknown, rfl⟩, Or.inl ⟨rfl, _, hkind, ?_⟩⟩) hx hbad
-    simp only [term, powF, stGv, one_mul, le_refl]
+    simp only [term, Rom.powF, stGv, one_mul, le_refl]
   simp only [pot, hf, ↓reduceIte]
   exact le_min le_rfl hS
 

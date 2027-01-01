@@ -23,7 +23,7 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always always_bind always_pure)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always chainStateWith_calls always_chainStateWith_length)
 

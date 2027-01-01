@@ -30,7 +30,7 @@ statement() {
 
 proofs() {
   step "Proofs/all"
-  (cd Proofs/all && lake build Spec Security Fast LeanPcs Base PcsUse KeccakVmProofs KeccakVmProofsTest Membership \
+  (cd Proofs/all && lake build Spec @leanpcs-security/Security Fast LeanPcs Base PcsUse KeccakVmProofs KeccakVmProofsTest Membership \
     Pi1 Pi2 Recursion EipFormal Plain Mldsa Test)
 }
 

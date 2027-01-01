@@ -30,10 +30,12 @@ variable {L : ZkLayout}
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural)
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+  LeanVM.Protocol.Verifier
+open LeanVM.Prover (grindTries)
+open LeanVM.Prover (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -138,7 +140,7 @@ theorem hashOnly_buildTreeH (height : Nat) (word : Word) :
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH height word)
 
 theorem hashOnly_claimSeedWith (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) : HashOnly (claimSeedWith lazyOps.perm shape commitment claim) :=
+    (claim : PcsClaim shape.n) : HashOnly (Spec.LeanPcs.claimSeedWith lazyOps.perm shape commitment claim) :=
   HashComp.hashOnly _ (claimSeedWith_natural (m := HashComp) (n := OracleComp LSpec)
     HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH shape commitment claim)
 

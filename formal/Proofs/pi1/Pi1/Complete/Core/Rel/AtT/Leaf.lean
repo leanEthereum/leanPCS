@@ -26,7 +26,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open Spec.Field Spec Spec.Pi1 Pi1.Complete.Core.Rel.Values
+open LeanVM.Parameters Spec Spec.Pi1 Pi1.Complete.Core.Rel.Values
 open Base.Novel (nov)
 
 /-! ## The root -/

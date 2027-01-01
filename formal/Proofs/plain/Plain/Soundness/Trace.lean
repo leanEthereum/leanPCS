@@ -4,7 +4,7 @@ module
 
 public import Security.Plain
 public import Membership.Soundness.Trace
-public import LeanPcs.Common.Probability
+public import Common.Probability
 public import PcsUse.Run
 
 /-!
@@ -31,7 +31,8 @@ open Security
 
 namespace Plain.Soundness
 
-open Spec Spec.Membership Spec.Field Spec.Keccak Spec.Plain
+open Spec Spec.Membership LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Plain
+open LeanVM.Semantics (KeccakState)
 open Security.Membership (Outcome)
 
 variable (sigma : Array Nat)

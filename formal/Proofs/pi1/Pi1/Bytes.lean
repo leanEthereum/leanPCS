@@ -25,9 +25,10 @@ export PcsUse.ChainBytes (beNat_append_singleton beBytes_zero beBytes_succ beByt
   toNat_foldl_beWord toNat_beWord wordBe_eq wordBe_beWord take_drop_eq scalarBytes_scalarOfBytes wordBe_eq_reverse
   elementBytes_eq_scalarBytes)
 
-open Spec.Keccak LeanPcs.Protocol.Rpm
+open LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm
+open LeanVM.Semantics (KeccakState)
 open LeanPcs hiding rootBytes
-open Spec Spec.Pi1 Spec.Field LeanPcs.Protocol
+open Spec Spec.Pi1 LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 
 /-- **A root's 40 bytes read back** from its head (16 bytes) and tail (24). -/
 theorem rootBytes_of_bytes {h t : Bytes} (hh : h.length = 16) (ht : t.length = 24) :
@@ -61,7 +62,7 @@ theorem take_bytesAt (d : Bytes) (o : Nat) {k l : Nat} (h : k ≤ l) : (bytesAt 
 theorem length_digestBytes (d : Spec.LeanPcs.Digest320) : (Spec.LeanPcs.digestBytes d).length = 40 := by
   unfold Spec.LeanPcs.digestBytes
   rw [List.length_flatMap]
-  simp [wordBytes_len]
+  simp [LeanVM.RpmVcv.wordBytes_len]
 
 /-- A scalar of `E` is `24` bytes. -/
 theorem length_scalarBytes (x : E) : (scalarBytes x).length = 24 := by

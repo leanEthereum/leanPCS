@@ -14,7 +14,7 @@ most `|S| · 2^128` digests (`card_fixedBad_le`).
 
 namespace Membership.Zk.Compose
 
-open Spec Spec.Field
+open Spec LeanVM.Parameters
 open PcsUse (Evals BadSet)
 open Spec.LeanPcs (Digest320)
 

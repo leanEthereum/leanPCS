@@ -28,8 +28,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 
 /-! ## The two parts -/
@@ -57,7 +58,7 @@ def goodStop (n logInvRate : Nat) (p : Vector E n) (c : Level0Coins) : Prop :=
 /-- **A history of the game that turns bad** has a mismatch, or an opening whose
 challenges no good ones complete. -/
 theorem everBad_gBad {n logInvRate : Nat} {data : Vector K (L.dataLen n)} {τ : GHistory n}
-    (h : Security.Rpm.Free.EverBad (GBad L logInvRate data) τ) :
+    (h : Rpm.Free.EverBad (GBad L logInvRate data) τ) :
     Mismatch L data τ ∨ OpenedIn (fun p c ↦ ¬goodStop L n logInvRate p c) τ := by
   obtain ⟨τ', hp, p, v, hmem, h | h⟩ := h
   · exact .inl (Mismatch.of_prefix hp ⟨p, v, hmem, h⟩)

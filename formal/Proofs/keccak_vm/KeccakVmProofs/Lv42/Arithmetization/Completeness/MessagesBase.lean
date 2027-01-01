@@ -47,7 +47,7 @@ local witness `b`, which is the slot after the row's twelve columns.
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
+open LeanVM.Parameters hiding Opcode
 open Lv42.Parameters Lv42.Semantics
 open Air.Flat (Component)
 open Lv42.Flat (component)

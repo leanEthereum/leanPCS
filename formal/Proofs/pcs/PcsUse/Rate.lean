@@ -16,7 +16,7 @@ from the sponge's rate after its last permutation, bytes `16 + 24 k` to `40 + 24
 `PcsUse.fresh_le` covers. In the
 random-permutation model the whole rate of a fresh path end is fresh: the two-oracle simulator answers the query
 completing a message's path with the random oracle's digest and uniform bits for the rest
-(`LeanPcs.Common.rootedAnswer2`).
+(`Common.rootedAnswer2`).
 
 * `Rate.Defs`: a transcript's rate evaluations and answers (`rateEvals`, `rateAnswersOf`: the rate block of each
   rooted path's end, a digest part of 40 bytes and 96 more), their digests `PcsUse`'s (`answersOf_eq_map`); the

@@ -27,7 +27,11 @@ byte of the packed tables).
 
 namespace Spec.Pi1.FlockProver
 
-open Spec.Field Spec.Keccak Spec.Pi1.Keccak Spec.Pi1.Prover
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi1.Keccak Spec.Pi1.Prover
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- `eq_table(point)`: `eq(point, i)` at every `i < 2^len`, bit `k` of `i` for `point[k]` (`eqKernel`'s stages). -/
 def eqTable (point : List E) : Array E :=
@@ -228,7 +232,11 @@ end Spec.Pi1.FlockProver
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-- **Flock's prover** (`flock::prove`) at `logN = 17 + h_SHA3` variables, over `π`, from the zerocheck's first eq
 coordinate `eqFirst` (drawn before), on `q_flock`'s words (`qflockOf`): the zerocheck, the lincheck, the slices,

@@ -24,8 +24,9 @@ badBound Q + (Q + 2^34)² · k / 2^1599` (**`fresh_le_badBoundCol`**).
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanPcs.Common Spec.Keccak LeanPcs.Complete
-open Spec.Field Spec Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
+open OracleComp OracleSpec Common LeanVM.Protocol.KeccakHash LeanPcs.Complete
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Parameters Spec Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
 open scoped ENNReal
 
 /-- **An edge in the edges**, with the edges older than it, is bad if it is in the set. -/

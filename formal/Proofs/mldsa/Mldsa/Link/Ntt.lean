@@ -31,7 +31,7 @@ check evaluates):
 
 namespace Mldsa.Link
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit
 open Mldsa.Ntt (zIdx len)
 open Base (getD_set!_ne getD_set!_eq)
 

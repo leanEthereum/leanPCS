@@ -23,7 +23,7 @@ SHAKE256 of `c̃`; SampleInBall; `c`'s exponent integers; the NTTs of `z`, `c`, 
 
 namespace Spec.Mldsa.Circuit
 
-open Spec.Field Spec.Membership
+open LeanVM.Parameters Spec.Membership
 
 /-! ## Constants
 

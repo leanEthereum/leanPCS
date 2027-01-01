@@ -22,7 +22,7 @@ attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
 open Security.Recursion

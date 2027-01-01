@@ -25,8 +25,10 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak
-open Spec.Field Spec Spec.Membership LeanPcs.Field
+open LeanVM.Protocol.KeccakHash
+open LeanPcs hiding Statement elementBytes elementOfBytes
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Parameters Spec Spec.Membership LeanPcs.Field
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.membership
 
@@ -34,22 +36,6 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.
 
 theorem toWords_toList (n : ℕ) (A : Array K) : (toWords n A).toList = (List.range (2 ^ n)).map fun i ↦ A.getD i 0 := by
   apply List.ext_getElem <;> simp [toWords]
-
-/-- `pair a b` is `40` bytes long. -/
-theorem pair_length (a b : Bytes) : (Spec.Membership.pair a b).length = 40 := PcsUse.length_h40 _ _
-
-theorem foldl_pair_length {α : Type} (f : Bytes → α → Bytes) (hf : ∀ n a, (f n a).length = 40) :
-    ∀ (l : List α) (init : Bytes), init.length = 40 → (l.foldl f init).length = 40
-  | [], _, h => h
-  | a :: l, _, _ => foldl_pair_length f hf l _ (hf _ a)
-
-/-- A witness' Merkle root is `40` bytes long. -/
-theorem root_length (w : Witness) : w.root.length = 40 := by
-  unfold Witness.root
-  refine foldl_pair_length _ (fun n a ↦ ?_) _ _ (by rw [leafOf_eq]; exact PcsUse.length_h40 _ _)
-  obtain ⟨sib, i⟩ := a
-  dsimp only
-  split <;> exact pair_length _ _
 
 /-- A window of a list: the part after `P`, of `X`'s length. -/
 theorem window_of {input P X R : Bytes} (h : input = P ++ X ++ R) {i n : ℕ} (hi : P.length = i) (hn : X.length = n) :

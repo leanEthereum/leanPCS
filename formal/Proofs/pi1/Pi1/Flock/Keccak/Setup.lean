@@ -25,7 +25,7 @@ Keccak-f block's R1CS and constant position, this is **`kSetup F κ`**, the setu
 
 namespace Pi1.Flock.Keccak
 
-open Finset Spec.Field LeanPcs.Protocol Lv42.Protocol LeanPcs.Field
+open Finset LeanVM.Parameters Lv42.Protocol LeanPcs.Field LeanVM.Protocol
 
 /-! ## The constants at `m` slot bits -/
 

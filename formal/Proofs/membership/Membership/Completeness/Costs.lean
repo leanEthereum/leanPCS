@@ -27,8 +27,10 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs LeanPcs.Protocol Spec.Keccak
-open Spec.Field Spec Spec.Membership
+open LeanPcs.Protocol LeanVM.Protocol.KeccakHash Security.LeanPcs LeanVM.Protocol
+open _root_.LeanPcs hiding Claim Statement elementBytes elementOfBytes
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Parameters Spec Spec.Membership
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind0)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
@@ -272,7 +274,7 @@ theorem commitS_cost (shape : Spec.LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (
 /-- An opening at a valid shape costs at most `openCost`. -/
 theorem proveS_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.LeanPcs.Prover.Committed shape)
     (z : Vector E shape.n) (f : Fail) :
-    CostE (proveS Rpm.queryPermutation err c z f) (openCost Spec.Prover.grindTries shape) :=
+    CostE (proveS Rpm.queryPermutation err c z f) (openCost LeanVM.Prover.grindTries shape) :=
   costE_someOr (PcsUse.prove_cost' hv c z) _
 
 /-- `stageA` costs at most `2` on a well-formed statement. -/

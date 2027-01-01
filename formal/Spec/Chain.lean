@@ -27,7 +27,8 @@ permutation in the model.
 
 namespace Spec.Chain
 
-open Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 /-! ## Scalars as bytes -/
 

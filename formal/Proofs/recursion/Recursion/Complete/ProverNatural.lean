@@ -17,7 +17,8 @@ commitments lifted into it, `sampleWith`). A monad morphism `φ` commutes with i
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa Recursion.Natural LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
+  Recursion.Natural LeanPcs.Field
 
 section Morphism
 

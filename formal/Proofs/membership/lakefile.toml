@@ -23,11 +23,11 @@ weak.linter.flexible = true
 
 # The statement (`Spec/`, `Security/`) and leanPCS's proofs (`leanpcs`).
 [[require]]
-name = "spec"
+name = "leanpcs-spec"
 path = "../../Spec"
 
 [[require]]
-name = "security"
+name = "leanpcs-security"
 path = "../../Security"
 
 [[require]]

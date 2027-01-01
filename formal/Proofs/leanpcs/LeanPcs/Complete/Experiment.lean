@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Complete.Honest
 public import LeanPcs.Complete.ExpTools
-import LeanPcs.Common.QueryCost
+import Common.QueryCost
 
 /-!
 # The completeness experiment as an adversary then an honest computation
@@ -30,11 +30,12 @@ open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
-  LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Protocol
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
 open Spec.LeanPcs.Prover (Committed)
 open LeanPcs.Natural
 open OracleComp OracleSpec
@@ -43,52 +44,52 @@ open scoped ENNReal
 /-! ## A computation over the permutation call, three ways -/
 
 /-- A computation over the two calls, at the function `g` for the permutation, in `Id`. -/
-def evalK (g : KeccakState → KeccakState) {α : Type} (Y : OracleComp KeccakCalls α) : Id α :=
-  simulateQ (idImpl g) (simulateQ keccakCallsOverQueryPermutation Y)
+def evalK (g : KeccakState → KeccakState) {α : Type} (Y : OracleComp LeanVM.KeccakCalls α) : Id α :=
+  simulateQ (idImpl g) (simulateQ LeanVM.keccakCallsOverQueryPermutation Y)
 
 /-- Evaluating a pure computation gives it back. -/
 theorem evalK_pure (g : KeccakState → KeccakState) {α : Type} (a : α) :
-    evalK g (pure a : OracleComp KeccakCalls α) = pure a := by
+    evalK g (pure a : OracleComp LeanVM.KeccakCalls α) = pure a := by
   simp [evalK]
 
 /-- Evaluating a bind is the bind of the evaluations. -/
-theorem evalK_bind (g : KeccakState → KeccakState) {α β : Type} (x : OracleComp KeccakCalls α)
-    (f : α → OracleComp KeccakCalls β) : evalK g (x >>= f) = evalK g x >>= fun a ↦ evalK g (f a) := by
+theorem evalK_bind (g : KeccakState → KeccakState) {α β : Type} (x : OracleComp LeanVM.KeccakCalls α)
+    (f : α → OracleComp LeanVM.KeccakCalls β) : evalK g (x >>= f) = evalK g x >>= fun a ↦ evalK g (f a) := by
   simp [evalK]
 
 /-- Evaluating a Keccak call applies the function. -/
 theorem evalK_F (g : KeccakState → KeccakState) :
-    (fun x ↦ evalK g (callKeccakF1600 x)) = fun x ↦ (pure (g x) : Id KeccakState) := by
+    (fun x ↦ evalK g (LeanVM.callKeccakF1600 x)) = fun x ↦ (pure (g x) : Id KeccakState) := by
   funext x
-  simp [evalK, callKeccakF1600, keccakCallsOverQueryPermutation, Common.queryPermutation, idImpl]
+  simp [evalK, LeanVM.callKeccakF1600, LeanVM.keccakCallsOverQueryPermutation, Common.queryPermutation, idImpl]
 
 /-- **A run over `π` against the lazy permutation is the run in `Id`** at any function that
 agrees with its final edges. -/
-theorem lazy_evalK {α : Type} (Y : OracleComp KeccakCalls α) (g : KeccakState → KeccakState)
+theorem lazy_evalK {α : Type} (Y : OracleComp LeanVM.KeccakCalls α) (g : KeccakState → KeccakState)
     (E : Common.PermutationEdges KeccakState) (r : α × Common.PermutationEdges KeccakState)
     (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
-      (simulateQ keccakCallsOverQueryPermutation Y)).run E))
+      (simulateQ LeanVM.keccakCallsOverQueryPermutation Y)).run E))
     (hg : ∀ x y, Common.forwardLookup r.2 x = some y → g x = y) : evalK g Y = r.1 :=
   fwdOnly_eval (fwdOnly_simulate Y) g E r hr hg
 
 /-- Evaluating the commitment with a function is the commitment with that function. -/
 theorem evalK_commit (g : KeccakState → KeccakState) (shape : Shape)
     (words : Vector K (2 ^ shape.n)) :
-    evalK g (Prover.commit callKeccakF1600 shape words) = Prover.commit (M := Id) g shape words := by
+    evalK g (Prover.commit LeanVM.callKeccakF1600 shape words) = Prover.commit (M := Id) g shape words := by
   rw [commit_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
 /-- Evaluating the logarithmic-fuel proof with a function is the proof with that function. -/
 theorem evalK_proveLog (g : KeccakState → KeccakState) {shape : Shape} (c : Committed shape)
     (point : Vector E shape.n) (fuel : ℕ) :
-    evalK g (proveLog callKeccakF1600 c point fuel) = proveLog (M := Id) g c point fuel := by
+    evalK g (proveLog LeanVM.callKeccakF1600 c point fuel) = proveLog (M := Id) g c point fuel := by
   rw [proveLog_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
 /-- Evaluating the verifier with a function is the verifier with that function. -/
 theorem evalK_verifyWith (g : KeccakState → KeccakState) (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
-    evalK g (verifyWith callKeccakF1600 shape commitment claim proof) =
+    evalK g (verifyWith LeanVM.callKeccakF1600 shape commitment claim proof) =
       verifyWith (M := Id) g shape commitment claim proof := by
   rw [verifyWith_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
@@ -101,38 +102,38 @@ theorem evalK_honestV (g : KeccakState → KeccakState) (t : Ticket) :
 
 /-- The model's permutation call, read in VCVio, is the permutation call over `π`. -/
 theorem toOracleComp_F : (fun x ↦ Rpm.toOracleComp (Rpm.queryPermutation x)) =
-    fun x ↦ simulateQ keccakCallsOverQueryPermutation (callKeccakF1600 x) := by
+    fun x ↦ simulateQ LeanVM.keccakCallsOverQueryPermutation (LeanVM.callKeccakF1600 x) := by
   funext x
-  simp [callKeccakF1600, keccakCallsOverQueryPermutation]
+  simp [LeanVM.callKeccakF1600, LeanVM.keccakCallsOverQueryPermutation]
 
 /-- The commitment in the random-permutation model is the simulated commitment. -/
 theorem toOracleComp_commit (shape : Shape) (words : Vector K (2 ^ shape.n)) :
     Rpm.toOracleComp (Prover.commit Rpm.queryPermutation shape words) =
-      simulateQ keccakCallsOverQueryPermutation (Prover.commit callKeccakF1600 shape words) := by
+      simulateQ LeanVM.keccakCallsOverQueryPermutation (Prover.commit LeanVM.callKeccakF1600 shape words) := by
   rw [commit_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
     (fun x f ↦ Rpm.toOracleComp_bind x f),
-    commit_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
+    commit_natural (fun x ↦ simulateQ LeanVM.keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
 /-- The logarithmic-fuel proof in the random-permutation model is the simulated proof. -/
 theorem toOracleComp_proveLog {shape : Shape} (c : Committed shape) (point : Vector E shape.n)
     (fuel : ℕ) :
     Rpm.toOracleComp (proveLog Rpm.queryPermutation c point fuel) =
-      simulateQ keccakCallsOverQueryPermutation (proveLog callKeccakF1600 c point fuel) := by
+      simulateQ LeanVM.keccakCallsOverQueryPermutation (proveLog LeanVM.callKeccakF1600 c point fuel) := by
   rw [proveLog_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
     (fun x f ↦ Rpm.toOracleComp_bind x f),
-    proveLog_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
+    proveLog_natural (fun x ↦ simulateQ LeanVM.keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
 /-- The verifier in the random-permutation model is the simulated verifier. -/
 theorem toOracleComp_verifyWith (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
     Rpm.toOracleComp (verifyWith Rpm.queryPermutation shape commitment claim proof) =
-      simulateQ keccakCallsOverQueryPermutation
-        (verifyWith callKeccakF1600 shape commitment claim proof) := by
+      simulateQ LeanVM.keccakCallsOverQueryPermutation
+        (verifyWith LeanVM.callKeccakF1600 shape commitment claim proof) := by
   rw [verifyWith_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
     (fun x f ↦ Rpm.toOracleComp_bind x f),
-    verifyWith_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
+    verifyWith_natural (fun x ↦ simulateQ LeanVM.keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
 /-! ## The cut -/
@@ -154,37 +155,37 @@ def ticketOf (adversary : CompletenessAdversary) : Rpm.Comp Ticket := do
 
 /-- The honest side's verdict on a ticket, over the model. -/
 noncomputable abbrev honestM (t : Ticket) : OracleComp Common.RandomPermutationOracles Bool :=
-  simulateQ keccakCallsOverQueryPermutation (honestV t)
+  simulateQ LeanVM.keccakCallsOverQueryPermutation (honestV t)
 
 /-- The rest of the statement's experiment after the choice: the verdict, false if no proof. -/
 noncomputable def innerE (choice : CompletenessChoice) :
     OracleComp Common.RandomPermutationOracles Bool :=
-  simulateQ keccakCallsOverQueryPermutation
-    (Prover.commit callKeccakF1600 choice.shape choice.words) >>= fun o ↦
+  simulateQ LeanVM.keccakCallsOverQueryPermutation
+    (Prover.commit LeanVM.callKeccakF1600 choice.shape choice.words) >>= fun o ↦
   match o with
   | none => pure false
   | some committed =>
     Rpm.toOracleComp (choice.choosePoint committed.commitment) >>= fun point ↦
-    simulateQ keccakCallsOverQueryPermutation
-      (proveLog callKeccakF1600 committed point grindTries) >>= fun r ↦
+    simulateQ LeanVM.keccakCallsOverQueryPermutation
+      (proveLog LeanVM.callKeccakF1600 committed point grindTries) >>= fun r ↦
     match r.1 with
     | none => pure false
     | some proof =>
-      simulateQ keccakCallsOverQueryPermutation
-        (verifyWith callKeccakF1600 choice.shape committed.commitment
+      simulateQ LeanVM.keccakCallsOverQueryPermutation
+        (verifyWith LeanVM.callKeccakF1600 choice.shape committed.commitment
           (committed.claimAt point) proof)
 
 /-- The rest of the cut experiment after the choice: the honest side's verdict on the ticket. -/
 noncomputable def innerC (choice : CompletenessChoice) :
     OracleComp Common.RandomPermutationOracles Bool :=
-  simulateQ keccakCallsOverQueryPermutation
-    (Prover.commit callKeccakF1600 choice.shape choice.words) >>= fun o ↦
+  simulateQ LeanVM.keccakCallsOverQueryPermutation
+    (Prover.commit LeanVM.callKeccakF1600 choice.shape choice.words) >>= fun o ↦
   match o with
   | none => honestM (noTicket choice)
   | some committed =>
     Rpm.toOracleComp (choice.choosePoint committed.commitment) >>= fun point ↦
-    simulateQ keccakCallsOverQueryPermutation
-      (proveLog callKeccakF1600 committed point grindTries) >>= fun r ↦
+    simulateQ LeanVM.keccakCallsOverQueryPermutation
+      (proveLog LeanVM.callKeccakF1600 committed point grindTries) >>= fun r ↦
     honestM ⟨choice.shape, choice.words, point, r.2⟩
 
 /-- **The statement's experiment, read in VCVio**: the choice, then `innerE`. -/
@@ -311,9 +312,9 @@ theorem prEvent_experiment_le {adversary : CompletenessAdversary} {Q : Nat}
     (h : adversary.CallsAtMost Q) (hQ : Q < 2 ^ 254) :
     Pr{let a ← Common.runWithRandomPermutation
         (Rpm.toOracleComp (completenessExperiment adversary))}[a.1 = true ∧ a.2 = false] ≤
-      Pr{let z ← runAdversaryThen (Rpm.toOracleComp (ticketOf adversary)) honestV}[
+      Pr{let z ← LeanVM.RpmVcv.runAdversaryThen (Rpm.toOracleComp (ticketOf adversary)) honestV}[
         z.1.1.shape.Valid ∧ z.1.2 = false] := by
-  have hR : Pr{let z ← runAdversaryThen (Rpm.toOracleComp (ticketOf adversary)) honestV}[
+  have hR : Pr{let z ← LeanVM.RpmVcv.runAdversaryThen (Rpm.toOracleComp (ticketOf adversary)) honestV}[
         z.1.1.shape.Valid ∧ z.1.2 = false] =
       Pr{let a ← Common.runWithRandomPermutation (Rpm.toOracleComp adversary >>= fun choice ↦
         (fun b ↦ (choice.shape, b)) <$> innerC choice)}[a.1.Valid ∧ a.2 = false] := by

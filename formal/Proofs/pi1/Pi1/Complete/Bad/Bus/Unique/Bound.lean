@@ -25,7 +25,8 @@ memory and bytecode sizes equal, `C1`'s shape valid, the sizes of at most `31` v
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs.Common LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
+open Common LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
 open Spec.Pi1 Spec.Pi1.Prover LeanPcs.Complete Pi1.Complete.Glue
 
 /-! ## The row counts -/

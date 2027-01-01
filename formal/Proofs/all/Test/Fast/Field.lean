@@ -13,12 +13,12 @@ after it see its copies), on `K`'s product by integer products (`mulK`,
 ones in force where this module is imported. `E`'s product takes six products of `K` by Karatsuba (`E.mulW`); the
 rest are the statement's definitions, compiled here. Karatsuba's identities need of `K` only
 that `+` is `xor` and that the product distributes over it and commutes (`K.mul_add`, `K.mul_comm'`, from
-`Fast.Field`'s `clmulWide`).
+`LeanVM.Fast.Field`'s `clmulWide`).
 -/
 
 namespace Test.Fast
 
-open Spec.Field Fast.Field
+open LeanVM.Parameters LeanVM.Fast.Field
 
 @[expose] public section
 

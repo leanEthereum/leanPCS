@@ -2,7 +2,7 @@ module
 
 public import LeanPcs.Zk.Step.MerkleWalk
 public import LeanPcs.Complete.Levels
-import LeanPcs.WhirProver.Mle
+import LeanVM.Prover.Mle
 
 /-!
 # The honest prover's script follows the verifier's program until the program ends
@@ -18,12 +18,15 @@ open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script stackWordFast)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (Script stackWordFast)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 
-open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.WhirProver
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanVM.Protocol.Whir
+  LeanVM.Protocol.Whir.Complete LeanVM.Prover
 
 /-! ## A weak simulation that carries its results -/
 
@@ -302,11 +305,11 @@ theorem wf_levels (μ lf : ℕ) (B : List E → E) :
 valid shape, for the claims at points of `n` coordinates, whether their values hold of the table
 or not. The matrix committed is the first word of the table. -/
 theorem proveWhir_weakFollows {shape : Shape} (hvalid : shape.Valid) {first : Level}
-    {rest : List Level} (hl : ladder shape.n shape.logInvRate = some (first :: rest))
+    {rest : List Level} (hl : Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest))
     (words : Vector K (2 ^ shape.n)) (point : List E) (_hp : point.length = shape.n) (value : E) :
     WeakFollows (proveWhir (first :: rest) shape.n words.toArray point)
       (Spec.LeanPcs.verifyWhir (first :: rest) shape.n point value)
-      [(levelHeight shape.n first.whir, stackWordFast shape.n shape.logInvRate words.toArray)] := by
+      [(levelHeight shape.n first.whir, stackWordFast shape.n shape.logInvRate 64 words.toArray)] := by
   obtain ⟨first', rest', hl', -, -, hok, -⟩ := LeanPcs.Complete.exists_ladder hvalid
   obtain ⟨rfl, rfl⟩ := List.cons.inj (Option.some.inj (hl.symm.trans hl'))
   refine WF.weak _ _ _ (R := fun _ _ ↦ True) ?_

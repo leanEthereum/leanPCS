@@ -31,7 +31,7 @@ attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Pi2.Sound (quotientShape)
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)

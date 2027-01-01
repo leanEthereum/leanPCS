@@ -32,7 +32,7 @@ rows (`SimG`, read through `gTr`). Here:
 
 namespace Mldsa.Link
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit
 open Membership.F0
 open Membership.F0.ChiBridge (srcTr srcOf rowTr)
 

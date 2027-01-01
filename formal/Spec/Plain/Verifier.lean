@@ -27,7 +27,8 @@ same `274`-byte input as membership's (`Spec.Membership.parseInput`). The deploy
 
 namespace Spec.Plain
 
-open Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 open Spec.Membership (Statement Claims Commitments Reduced claimsAtWith reduceBy verifyBy verifyFrameBy minLogRows iv)
 
 /-- The plain variant's transcript name (`Variant::Plain.name()`). -/

@@ -30,7 +30,7 @@ graph evaluates every node, and its four chain hashes are the verifier's chain's
 
 namespace Membership.Contract
 
-open Spec Spec.Evm Spec.Membership Spec.Field LeanPcs.Protocol Base.Evm Program Formula
+open Spec Spec.Evm Spec.Membership LeanVM.Parameters LeanPcs.Protocol Base.Evm Program Formula LeanVM.Protocol
 
 local notation "W" => Base.Evm.W Spec.Membership.Data.graph
 attribute [local irreducible] Base.Evm.W

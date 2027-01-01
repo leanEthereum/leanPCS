@@ -4,7 +4,7 @@ public import LeanPcs.Sound.Seedings
 public import LeanPcs.Protocol.OpenWithHash
 public import PcsUse.Multi
 public import LeanPcs.OpenPruned
-import LeanPcs.Facts.Lanes
+import LeanVM.Facts.Lanes
 
 /-!
 # A claim's bytes decode to the claim
@@ -21,9 +21,11 @@ bytes are extracted (`ClaimExtracted`) exactly when the claim holds of the extra
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-  LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+ 
+open LeanPcs hiding verifyBytesWith
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
 
 /-- **An element is read back off its 24 bytes.** -/
 theorem elementOfBytes_elementBytes (x : E) : elementOfBytes (elementBytes x) = x := by
@@ -97,7 +99,7 @@ theorem verifyBytesWith_claimBytes {m : Type → Type} [Monad m] (π : KeccakSta
 
 /-- **A claim's bytes are extracted exactly when the claim holds of the extracted words**, at a
 valid shape of leanPCS's rate. -/
-theorem claimExtracted_claimBytes_iff (extractor : CommitmentExtractor) (log : Security.Rpm.Log)
+theorem claimExtracted_claimBytes_iff (extractor : CommitmentExtractor) (log : Rpm.Log)
     {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (hr : shape.logInvRate = Spec.Frame.logInvRate)
     (c : Commitment) (claim : PcsClaim shape.n) :
     ClaimExtracted extractor log (claimBytes shape c claim) ↔

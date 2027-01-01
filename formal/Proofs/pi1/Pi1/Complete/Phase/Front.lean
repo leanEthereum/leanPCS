@@ -23,7 +23,7 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always always_bind always_pure)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 /-! ## `C2`'s shape -/
@@ -97,12 +97,12 @@ theorem valid_26 : (⟨26, 1⟩ : Spec.LeanPcs.Shape).Valid := by decide
 
 theorem commitCost_26 : commitCost ⟨26, 1⟩ ≤ 2 ^ 25 := by decide +kernel
 
-theorem openCost_26 : openCost Spec.Prover.grindTries ⟨26, 1⟩ ≤ 2 ^ 31 := by decide +kernel
+theorem openCost_26 : openCost LeanVM.Prover.grindTries ⟨26, 1⟩ ≤ 2 ^ 31 := by decide +kernel
 
 /-- **`C2`'s shape at the reference shapes**: valid, its commitment and opening within `2^31` calls. -/
 theorem c2Shape_facts (shape : Shape) (hs : shape ∈ shapes) :
     (⟨proverC2Vars shape, 1⟩ : Spec.LeanPcs.Shape).Valid ∧ commitCost ⟨proverC2Vars shape, 1⟩ ≤ 2 ^ 31 ∧
-      openCost Spec.Prover.grindTries ⟨proverC2Vars shape, 1⟩ ≤ 2 ^ 31 := by
+      openCost LeanVM.Prover.grindTries ⟨proverC2Vars shape, 1⟩ ≤ 2 ^ 31 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl
   · rw [proverC2Vars_reference]
@@ -136,7 +136,7 @@ theorem front_c2Valid (shape : Shape) (hs : shape ∈ shapes) (program : Spec.Ke
     Always ((front Rpm.queryPermutation shape program trace z c1).run ch) fun r ↦ ∀ c2 alphas beta,
       r.1 = some (c2, alphas, beta) →
         (c2Shape shape c2).Valid ∧ commitCost (c2Shape shape c2) ≤ 2 ^ 31 ∧
-          openCost Spec.Prover.grindTries (c2Shape shape c2) ≤ 2 ^ 31 :=
+          openCost LeanVM.Prover.grindTries (c2Shape shape c2) ≤ 2 ^ 31 :=
   PcsUse.Always.mono (fun r hr c2 alphas beta h ↦ by
     obtain ⟨a, b, g, hc⟩ := hr c2 alphas beta h
     rw [c2Shape_of_c2Of ht hc]

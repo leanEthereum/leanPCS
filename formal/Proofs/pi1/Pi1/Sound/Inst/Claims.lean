@@ -27,7 +27,7 @@ open Security
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
 /-- `C2`'s commitment's shape. -/
 def c2Shape (shape : Shape) : Spec.LeanPcs.Shape := ⟨c2Vars shape, Spec.Frame.logInvRate⟩

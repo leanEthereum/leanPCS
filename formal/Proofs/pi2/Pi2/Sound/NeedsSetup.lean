@@ -37,7 +37,7 @@ open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2
+open Spec LeanVM.Parameters Spec.Pi2
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)
 open PcsUse (Always CommitKnown)
@@ -277,7 +277,7 @@ theorem Pr_setupLogNotExtracted_le_setup (fold : Fold) (d : Spec.Recursion.Deplo
 or `2^24` words at leanPCS's rate). -/
 theorem setupCosts (fold : Fold) :
     LeanPcs.Zk.Masked.Calls.commitCost (setupShape0 fold) ≤ 2 ^ 22 ∧
-      LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (setupShape0 fold) ≤ 2 ^ 31 := by
+      LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (setupShape0 fold) ≤ 2 ^ 31 := by
   cases fold <;> decide +kernel
 
 -- The bound's constants are powers of two past the default exponent threshold (256).

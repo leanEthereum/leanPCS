@@ -28,8 +28,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -38,7 +39,7 @@ open scoped ENNReal
 /-- Whether the history turns bad is an event of the run. -/
 theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n) :
     turnsBad pick = runHas pick fun choice τ _ ↦
-      Security.Rpm.Free.EverBad (GBad L choice.logInvRate choice.data) τ :=
+      Rpm.Free.EverBad (GBad L choice.logInvRate choice.data) τ :=
   rfl
 
 /-- An event of the run that implies another on the histories the strategy follows is at most

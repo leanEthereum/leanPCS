@@ -29,7 +29,7 @@ cell value and the static bounds. `x.Holds v` says the cell is `g^v` with `lo â‰
 
 namespace Mldsa.Exp
 
-open Spec.Field LeanPcs.Common
+open LeanVM.Parameters
 open Mldsa.Bits (gate)
 
 /-- `INT_BOUND = 2^62` (`gadgets.rs`): every checked exponent integer lies in `(âˆ’2^62, 2^62)`. -/

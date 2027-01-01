@@ -30,7 +30,7 @@ namespace Plain.Soundness
 open PcsUse.Chain (Born born_of_answer not_bad_of_born)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf born_before prevOf_eq)
 
-open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field Spec.Plain
+open Spec Spec.Membership LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field Spec.Plain LeanVM.Protocol
 open Membership.Soundness (length_msg rootAt survOf rootAt_msg streamOf_msg answersOf_of_chainRun
   commitQueries_prefix length_halvesRoot length_iv chainCountOf wideCountOf allBad wideBad ctxT card_allBad_le
   card_wideBad_le chain_born_order not_chalBad_of_born ctxA_born ctxS_born ctxT_born mem_survOf)

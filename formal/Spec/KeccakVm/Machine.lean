@@ -15,7 +15,7 @@ last bytecode slot, where a valid execution has `fp = 1` (`HaltOutsideMain`).
 
 namespace Spec.KeccakVm
 
-open Spec.Field Spec.LeanIsa
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 
 /-! ## Memory -/
 

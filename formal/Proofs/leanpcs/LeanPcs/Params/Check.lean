@@ -3,12 +3,13 @@ module
 public import LeanPcs.Params.Table
 public import LeanPcs.Protocol.Whir.Params.Cert
 public import Spec.LeanPcs.Verifier
+public import LeanVM.Protocol.Whir.Params.Deployed
 
 /-!
 # The check of the certificates
 
 leanPCS's opening is a WHIR opening, so a level's code is WHIR's and its certificate is
-WHIR's `Cert` (`LeanPcs.Protocol.Whir.Params.Cert`). For each valid shape `(n, ν_0)`,
+WHIR's `Cert` (`LeanVM.Protocol.Whir.Params.Cert`). For each valid shape `(n, ν_0)`,
 `pcsCertTable` (written by the Rust parameter search's `write_lean_cert_table`, untrusted) gives
 one certificate per level of `ladder n ν_0`. Level `i` is analysed at the degree `D_i = 2^(κ_i) − 1`,
 `κ_i` the variables left after its folds, on `n_i = 2^(κ_i + ν_i)` points, at the threshold
@@ -34,39 +35,36 @@ message's after its grind. `pcsShapeOK n ν_0` checks, in natural numbers:
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field
-open LeanPcs.Protocol.Whir.Params (Cert)
+open Spec.LeanPcs LeanVM.Parameters
+open LeanVM.Protocol.Whir.Params (Cert)
 
 @[expose] public section
 
 noncomputable section
 
-/-- The fallback certificate, never read at a valid shape. -/
-def junkCert : Cert := ⟨1, 1, 2 ^ 20, 2 ^ 39⟩
-
 /-- The certificates of the levels of the shape `(n, logInvRate)`. -/
-def pcsCertsOf (n logInvRate : ℕ) : List Cert :=
+def pcsCertsOf (n logInvRate : ℕ) : List LeanVM.Protocol.Whir.Params.Cert :=
   ((pcsCertTable.getD (logInvRate - 1) []).getD (n - minVariables) []).map
     fun c ↦ ⟨c.1, c.2.1, c.2.2.1, c.2.2.2⟩
 
 /-- One level's checks against its ladder level, `κprev` the variables before its folds. -/
-def levelChecks (κprev : ℕ) (c : Cert) (level : Level) : Bool :=
+def levelChecks (κprev : ℕ) (c : LeanVM.Protocol.Whir.Params.Cert) (level : Level) : Bool :=
   decide c.Valid && decide (c.κ + level.whir.fold = κprev) &&
     decide (level.whir.logInvRate = c.R) && decide (c.κ + c.R ≤ 64) &&
     decide (1 ≤ level.whir.fold) && decide (c.n * c.D < c.A * c.A) &&
     decide (level.foldGrindingBits ≤ 16) &&
     decide ((2 * c.list + c.exc) * 2 ^ (securityBits - level.foldGrindingBits) ≤ 2 ^ 192) &&
-    decide ((c.A - 1) ^ level.whir.queries * 2 ^ (securityBits - Spec.Verifier.Whir.queryGrindingBits) ≤
+    decide ((c.A - 1) ^ level.whir.queries * 2 ^ (securityBits - LeanVM.Parameters.Whir.queryGrindingBits) ≤
       c.n ^ level.whir.queries)
 
 /-- The levels' checks, and between consecutive levels the query message with the next batching
 and the out-of-domain point. -/
-def chainChecks : ℕ → List Cert → List Level → Bool
+def chainChecks : ℕ → List LeanVM.Protocol.Whir.Params.Cert → List Level → Bool
   | κprev, [c], [level] => levelChecks κprev c level
   | κprev, c :: c' :: rest, level :: level' :: levels =>
     levelChecks κprev c level &&
       decide (((c.A - 1) ^ level.whir.queries * 2 ^ 192 + (level.whir.queries + 1) *
-          c'.list * c.n ^ level.whir.queries) * 2 ^ (securityBits - Spec.Verifier.Whir.queryGrindingBits) ≤
+          c'.list * c.n ^ level.whir.queries) * 2 ^ (securityBits - LeanVM.Parameters.Whir.queryGrindingBits) ≤
         c.n ^ level.whir.queries * 2 ^ 192) &&
       decide (c'.list.choose 2 * c.κ * 2 ^ securityBits ≤ 2 ^ 192) &&
       decide (1 ≤ c.κ) && chainChecks c.κ (c' :: rest) (level' :: levels)
@@ -74,10 +72,10 @@ def chainChecks : ℕ → List Cert → List Level → Bool
 
 /-- **The check of a shape.** -/
 def pcsShapeOK (n logInvRate : ℕ) : Bool :=
-  match ladder n logInvRate, pcsCertsOf n logInvRate with
+  match Spec.LeanPcs.ladder n logInvRate, pcsCertsOf n logInvRate with
   | some levels, c :: rest =>
     chainChecks n (c :: rest) levels && decide (c.R = logInvRate) &&
-      decide (levels.head?.map (·.whir.fold) = some Spec.Verifier.Whir.initialFold) &&
+      decide (levels.head?.map (·.whir.fold) = some LeanVM.Parameters.Whir.initialFold) &&
       decide (c.list = 1)
   | _, _ => false
 

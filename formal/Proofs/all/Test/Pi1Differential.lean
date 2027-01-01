@@ -19,7 +19,7 @@ The terminal vectors check the Keccak-f block's structured and walked terminals.
 benchmark shapes must be the Rust's recorded graphs (`Data/Graph.lean`, `Data/Graph8.lean`), node for node.
 -/
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1
 
 namespace Pi1Differential
 

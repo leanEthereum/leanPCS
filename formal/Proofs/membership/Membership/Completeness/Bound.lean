@@ -25,7 +25,7 @@ open PcsUse.Honest
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
-open LeanPcs Spec.Field Spec.LeanIsa Spec Spec.Membership
+open LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Membership
 open Security.Membership (proofCalls)
 
 /-! ## The stops that never happen -/

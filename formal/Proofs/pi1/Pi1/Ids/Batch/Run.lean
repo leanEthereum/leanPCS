@@ -18,7 +18,7 @@ plain round of two) leaves the point and the last claim that the batch's state r
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Pi1.Sound.Code LeanPcs.Field
+open LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code LeanPcs.Field
 
 /-- Horner's rule from the top is the fold from the right. -/
 theorem polyEvalE_eq (c : List E) (p : E) : polyEvalE c p = KeccakVmProofs.UniStatement.polyEval c p := by

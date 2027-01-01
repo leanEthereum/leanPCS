@@ -18,7 +18,8 @@ first block XORed into the zero state (**`firstIn`**, `absorbBlockWith`), the fi
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
 open Spec.Pi1 PcsUse.Rate
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 
@@ -26,8 +27,8 @@ open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 into the zero state's rate. -/
 def firstIn (data : Spec.Bytes) : KeccakState :=
   Vector.ofFn fun i ↦ if i.val < 17 then
-    F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (data.take rate) i
-  else F1600.lane (Vector.replicate 25 0) i
+    LeanVM.Semantics.Keccak.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (data.take rate) i
+  else LeanVM.Semantics.Keccak.lane (Vector.replicate 25 0) i
 
 /-- **The first forward input** of the chain's sponge over at least a block is `firstIn`. -/
 theorem fwdLog_sponge_head (g : KeccakState → KeccakState) (data : Spec.Bytes) (hd : 136 ≤ data.length)
@@ -42,8 +43,8 @@ theorem fwdLog_sponge_head (g : KeccakState → KeccakState) (data : Spec.Bytes)
   rfl
 
 theorem lane_firstIn (data : Spec.Bytes) (i : ℕ) (hi : i < 17) :
-    F1600.lane (firstIn data) i = littleEndianLane (data.take rate) i := by
-  unfold firstIn F1600.lane
+    LeanVM.Semantics.Keccak.lane (firstIn data) i = littleEndianLane (data.take rate) i := by
+  unfold firstIn LeanVM.Semantics.Keccak.lane
   generalize data.take rate = pb
   simp [hi, show i < 25 by omega]
 
@@ -54,16 +55,16 @@ theorem rateBytes_firstIn {data : Spec.Bytes} (hd : 136 ≤ data.length) :
     rw [List.length_take]
     have : rate = 136 := rfl
     omega
-  have h1 : (List.range 17).map (F1600.lane (firstIn data)) =
+  have h1 : (List.range 17).map (LeanVM.Semantics.Keccak.lane (firstIn data)) =
       List.ofFn fun i : Fin 17 ↦ littleEndianLane (data.take rate) i := by
     refine List.ext_getElem (by simp) fun i h1 _ ↦ ?_
     simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn]
     exact lane_firstIn data i (by simpa using h1)
   have h2 : Spec.rateBytes (firstIn data) =
-      LeanPcs.Protocol.Rpm.lanesBytes ((List.range 17).map (F1600.lane (firstIn data))) := by
-    unfold Spec.rateBytes LeanPcs.Protocol.Rpm.lanesBytes
+      LeanVM.RpmVcv.lanesBytes ((List.range 17).map (LeanVM.Semantics.Keccak.lane (firstIn data))) := by
+    unfold Spec.rateBytes LeanVM.RpmVcv.lanesBytes
     rw [List.flatMap_map]
-  rw [h2, h1, LeanPcs.Protocol.Rpm.lanesBytes_ofFn_leLane _ _ hlen]
+  rw [h2, h1, LeanVM.RpmVcv.lanesBytes_ofFn_leLane _ _ hlen]
   rfl
 
 /-- **The first input's first challenge**: the message's bytes `16 … 40`, read as a scalar. -/

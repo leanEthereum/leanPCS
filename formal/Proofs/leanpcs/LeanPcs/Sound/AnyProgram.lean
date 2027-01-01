@@ -21,11 +21,13 @@ glued over `n`:
 
 @[expose] public section
 
-open Spec.Verifier.Compile LeanPcs.Protocol.Compile
+open LeanVM.Protocol.Compile LeanPcs.Protocol.Compile
 
 namespace LeanPcs.Sound
 
-open _root_.Spec.Field
+open LeanVM.Parameters
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 
 /-- A run of the node a read leads to, after the read, is a run of the read node. -/
 theorem reachable_read_cons {α : Type} {k : E → VerifierProgram α} {e : E} {h : List Ev}
@@ -50,9 +52,12 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol
-open Spec.Prover LeanPcs.Protocol.Compile.Rom LeanPcs.Sound
-  LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Prover LeanPcs.Protocol.Compile.Rom LeanPcs.Sound
+open LeanVM.Protocol.Compile (Word)
+open LeanPcs.Protocol.EndToEnd LeanVM.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Sound (wordE kNat limb_wordE kNat_ofBits reachable_drop esc_drop
   boundary_drop)
 

@@ -17,7 +17,7 @@ phase, the combined claims) and the proof (the stream, the three claims and open
 
 namespace Pi1Prover
 
-open Spec Spec.Pi1 Spec.Field
+open Spec Spec.Pi1 LeanVM.Parameters
 open Test (hexE)
 
 /-- A line of `meta.txt`: its key and its words. -/

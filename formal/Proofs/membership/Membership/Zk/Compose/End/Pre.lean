@@ -21,7 +21,8 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field Spec.LeanIsa
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec lazyImpl plainBase runRom)
 open Membership.Zk.W (wZkLayout)

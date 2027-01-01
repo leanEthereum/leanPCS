@@ -4,7 +4,7 @@ public import LeanPcs.Zk.Stop.Program
 public import LeanPcs.Zk.Step.LazyWalk
 public import LeanPcs.Zk.Calls
 public import LeanPcs.Zk.Shapes
-public import LeanPcs.Common.RandomPermutationEager
+public import LeanPcs.RandomPermutationEager
 
 /-!
 # The real world with the stopped opening
@@ -19,11 +19,11 @@ transfer starts from the stopped game (`real_close_rom`).
 * `runFromH_stop_cases`: the prover's run on the stopped program and script is the run on the
   program and script, or its bytes start every proof of that run and the verifier's run of the
   stopped program rejects whatever follows them.
-* `runH_stopInK_of_tracks`: where the verifier's run of a program returns a value whose reported
+* `runWithHash_stopInK_of_tracks`: where the verifier's run of a program returns a value whose reported
   challenges (`Tracks`) are outside `K`, its run of the stopped program returns the same.
 * `simulateQ_fixedPerm_zkGame`: for every permutation fixed from the start, the real game and the
   stopped one are one computation, so they have one law against the lazily sampled permutation
-  (`LeanPcs.Common.prEvent_runWithRandomPermutation_congr`).
+  (`Common.prEvent_runWithRandomPermutation_congr`).
 * `real_close_rom`: the real world and `romWorld` are within `(Q + 2^82)² / 2^508`.
 -/
 
@@ -33,10 +33,11 @@ open Spec.LeanPcs.Zk Security
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
-  LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Protocol
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (Script)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -153,7 +154,7 @@ theorem runFromH_sample_eq (k : E → VerifierProgram A) (S : Option (Script B))
 theorem runFromH_grind_eq (bits : ℕ) (k : VerifierProgram A) (S : Option (Script B)) (sp : Sponge)
     (cs : List Tree) :
     runFromH (M := Id) H π fuel (.grind bits k) S sp cs =
-      match LeanPcs.Protocol.findNonceBelow π bits sp fuel with
+      match findNonceBelow π bits sp fuel with
       | none => none
       | some n => (runFromH (M := Id) H π fuel k (Script.afterGrind S)
           (absorbNonce π sp n).2 cs).map (n.toBytes ++ ·) := rfl
@@ -162,15 +163,15 @@ theorem runFromH_commit_eq (ht w : ℕ) (k : VerifierProgram A) (S : Option (Scr
     (sp : Sponge) (cs : List Tree) :
     runFromH (M := Id) H π fuel (.commit ht w k) S sp cs =
       (runFromH (M := Id) H π fuel k (Script.afterCommit S)
-        (absorb π (absorb π sp (rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).1 dsObserve)
-          (rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).2 dsObserve)
+        (absorb π (absorb π sp (Spec.LeanPcs.rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).1 dsObserve)
+          (Spec.LeanPcs.rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).2 dsObserve)
         (cs ++ [show Tree from buildTreeH H ht (Script.wordOf S)])).map
-        ((rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).1.toBytes ++
-          (rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).2.toBytes ++ ·) := rfl
+        ((Spec.LeanPcs.rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).1.toBytes ++
+          (Spec.LeanPcs.rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).2.toBytes ++ ·) := rfl
 
-theorem runH_sample_eq (k : E → VerifierProgram A) (s : PcsState) :
-    runH (M := Id) H π (.sample k) s =
-      runH (M := Id) H π (k (squeeze π s.sponge).1) { s with sponge := (squeeze π s.sponge).2 } :=
+theorem runWithHash_sample_eq (k : E → VerifierProgram A) (s : LeanPcsState) :
+    runWithHash (m := Id) H π (.sample k) s =
+      runWithHash (m := Id) H π (k (squeeze π s.sponge).1) { s with sponge := (squeeze π s.sponge).2 } :=
   rfl
 
 /-- **The two runs, as a dichotomy**: they are equal, or the first returns bytes that start every
@@ -210,8 +211,8 @@ theorem runFromH_stop_cases (fuel : ℕ) {A B : Type} [Inhabited B] (P : Verifie
             some front ∧
           (∀ proof, runFromH (M := Id) H π fuel P S sp cs = some proof →
             ∃ back, proof = front ++ back) ∧
-          ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ)),
-            runH (M := Id) H π (stopInK s n P) ⟨sp, front ++ back, roots⟩ = none := by
+          ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ)) (read : Read),
+            runWithHash (m := Id) H π (stopInK s n P) ⟨sp, front ++ back, roots, read⟩ = none := by
   induction P with
   | ret a => intro s n S sp cs; exact Or.inl rfl
   | fail => intro s n S sp cs; exact Or.inl rfl
@@ -221,12 +222,12 @@ theorem runFromH_stop_cases (fuel : ℕ) {A B : Type} [Inhabited B] (P : Verifie
     have h := ih (Script.msgOf S) s n (Script.afterSend S)
       (absorb π sp (Script.msgOf S) dsObserve) cs
     simp only [stopInK, runFromH_read_eq, msgOf_map_stopScript, afterSend_map_stopScript]
-    refine StopDich.prepend _ h fun front hf back roots ↦ ?_
+    refine StopDich.prepend _ h fun front hf back roots read ↦ ?_
     rw [List.append_assoc]
     rcases hg : sp.ground with _ | g
-    · simp only [runH, takeScalar_toBytes_append, hg]
-      exact hf back roots
-    · simp only [runH, takeScalar_toBytes_append, hg]
+    · simp only [runWithHash, takeScalar_toBytes_append, hg]
+      exact hf back roots _
+    · simp only [runWithHash, takeScalar_toBytes_append, hg]
       rfl
   | sample k ih =>
     intro s n S sp cs
@@ -236,53 +237,53 @@ theorem runFromH_stop_cases (fuel : ℕ) {A B : Type} [Inhabited B] (P : Verifie
       · exact Or.inl (by rw [stopInK_zero, show Option.map (stopScript 0 0) S = S by
           cases S <;> simp [stopScript_zero]])
       · by_cases hc : inK (squeeze π sp).1 = true
-        · refine Or.inr ⟨[], ?_, fun proof _ ↦ ⟨proof, rfl⟩, fun back roots ↦ ?_⟩
+        · refine Or.inr ⟨[], ?_, fun proof _ ↦ ⟨proof, rfl⟩, fun back roots read ↦ ?_⟩
           · simp only [stopInK, runFromH_sample_eq, hc, ↓reduceIte]
             rfl
-          · simp only [stopInK, runH_sample_eq, hc, ↓reduceIte]
+          · simp only [stopInK, runWithHash_sample_eq, hc, ↓reduceIte]
             rfl
         · have hc' : inK (squeeze π sp).1 = false := by simpa using hc
           have h := ih (squeeze π sp).1 0 n (Script.afterSample (squeeze π sp).1 S)
             (squeeze π sp).2 cs
           simp only [stopInK, runFromH_sample_eq, hc', afterSample_map_stopScript_zero n _ hc',
             Bool.false_eq_true, ↓reduceIte]
-          refine StopDich.mono h fun front hf back roots ↦ ?_
-          simp only [runH_sample_eq, hc']
-          exact hf back roots
+          refine StopDich.mono h fun front hf back roots read ↦ ?_
+          simp only [runWithHash_sample_eq, hc']
+          exact hf back roots _
     · have h := ih (squeeze π sp).1 s n (Script.afterSample (squeeze π sp).1 S) (squeeze π sp).2 cs
       simp only [stopInK, runFromH_sample_eq, afterSample_map_stopScript_succ]
-      refine StopDich.mono h fun front hf back roots ↦ ?_
-      simp only [runH_sample_eq]
-      exact hf back roots
+      refine StopDich.mono h fun front hf back roots read ↦ ?_
+      simp only [runWithHash_sample_eq]
+      exact hf back roots _
   | grind bits k ih =>
     intro s n S sp cs
     show StopDich _ _ _
     simp only [stopInK, runFromH_grind_eq]
-    rcases hn : LeanPcs.Protocol.findNonceBelow π bits sp fuel with _ | nonce
+    rcases hn : findNonceBelow π bits sp fuel with _ | nonce
     · exact Or.inl rfl
     · simp only [afterGrind_map_stopScript]
       refine StopDich.prepend _ (ih s n (Script.afterGrind S) (absorbNonce π sp nonce).2 cs)
-        fun front hf back roots ↦ ?_
+        fun front hf back roots read ↦ ?_
       rw [List.append_assoc]
       rcases hg : sp.ground with _ | g
-      · simp only [runH, takeScalar_toBytes_append, hg]
+      · simp only [runWithHash, takeScalar_toBytes_append, hg]
         by_cases hp : powOk bits (absorbNonce π sp nonce).1 = true
         · simp only [bind, hp, ↓reduceIte]
-          exact hf back roots
+          exact hf back roots _
         · simp only [bind, hp]
           rfl
-      · simp only [runH, takeScalar_toBytes_append, hg]
+      · simp only [runWithHash, takeScalar_toBytes_append, hg]
         rfl
   | commit ht w k ih =>
     intro s n S sp cs
     show StopDich _ _ _
     simp only [stopInK, runFromH_commit_eq, afterCommit_map_stopScript, wordOf_map_stopScript]
-    refine StopDich.prepend _ (ih s n (Script.afterCommit S) _ _) fun front hf back roots ↦ ?_
+    refine StopDich.prepend _ (ih s n (Script.afterCommit S) _ _) fun front hf back roots read ↦ ?_
     rw [List.append_assoc]
     rcases hg : sp.ground with _ | g
-    · simp only [runH, LeanPcs.Complete.takeRoot_rootScalars, hg]
-      exact hf back _
-    · simp only [runH, LeanPcs.Complete.takeRoot_rootScalars, hg]
+    · simp only [runWithHash, LeanPcs.Complete.takeRoot_rootScalars, hg]
+      exact hf back _ _
+    · simp only [runWithHash, LeanPcs.Complete.takeRoot_rootScalars, hg]
       rfl
   | query i ps k ih =>
     intro s n S sp cs
@@ -293,33 +294,33 @@ theorem runFromH_stop_cases (fuel : ℕ) {A B : Type} [Inhabited B] (P : Verifie
 `K`.** If a program reports its challenges in its values (`Tracks`) and its run returns `a`, some
 challenges `cs'` after `cs` are reported with `a`, and if those the stopped program checks are
 outside `K` its run returns the same. -/
-theorem runH_stopInK_of_tracks {A : Type} {p : ℕ → Prop} {Q : List E → A → Prop}
+theorem runWithHash_stopInK_of_tracks {A : Type} {p : ℕ → Prop} {Q : List E → A → Prop}
     (P : VerifierProgram A) :
-    ∀ (s n : ℕ) (cs : List E) (st : PcsState) (a : A) (st' : PcsState),
-      Tracks p Q cs P → runH (M := Id) H π P st = some (a, st') →
+    ∀ (s n : ℕ) (cs : List E) (st : LeanPcsState) (a : A) (st' : LeanPcsState),
+      Tracks p Q cs P → runWithHash (m := Id) H π P st = some (a, st') →
       ∃ cs', Q (cs ++ cs') a ∧ ((∀ x ∈ (cs'.drop s).take n, inK x = false) →
-        runH (M := Id) H π (stopInK s n P) st = some (a, st')) := by
+        runWithHash (m := Id) H π (stopInK s n P) st = some (a, st')) := by
   induction P with
   | ret a =>
     intro s n cs st a' st' hT hr
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
     exact ⟨[], by rw [List.append_nil]; exact hT, fun _ ↦ hr⟩
-  | fail => intro s n cs st a' st' hT hr; exact absurd hr (by simp [runH])
+  | fail => intro s n cs st a' st' hT hr; exact absurd hr (by simp [runWithHash])
   | read k ih =>
     intro s n cs st a' st' hT hr
     rcases htk : takeScalar st.proof with _ | ⟨x, rest⟩
-    · simp [runH, htk] at hr
+    · simp [runWithHash, htk] at hr
     rcases hg : st.sponge.ground with _ | g
     swap
-    · simp [runH, htk, hg] at hr
-    simp only [runH, htk, hg] at hr
+    · simp [runWithHash, htk, hg] at hr
+    simp only [runWithHash, htk, hg] at hr
     obtain ⟨cs', hQ, himp⟩ := ih x s n cs _ a' st' (hT x) hr
     refine ⟨cs', hQ, fun hall ↦ ?_⟩
-    simp only [stopInK, runH, htk, hg]
+    simp only [stopInK, runWithHash, htk, hg]
     exact himp hall
   | sample k ih =>
     intro s n cs st a' st' hT hr0
-    have hr : runH (M := Id) H π (k (squeeze π st.sponge).1)
+    have hr : runWithHash (m := Id) H π (k (squeeze π st.sponge).1)
         { st with sponge := (squeeze π st.sponge).2 } = some (a', st') := hr0
     rcases s with _ | s
     · rcases n with _ | n
@@ -330,68 +331,71 @@ theorem runH_stopInK_of_tracks {A : Type} {p : ℕ → Prop} {Q : List E → A �
           (cs ++ [(squeeze π st.sponge).1]) _ a' st' (hT _) hr
         refine ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun hall ↦ ?_⟩
         have hc : inK (squeeze π st.sponge).1 = false := hall _ (by simp)
-        simp only [stopInK, runH_sample_eq, hc]
+        simp only [stopInK, runWithHash_sample_eq, hc]
         exact himp (fun x hx ↦ hall x (by simpa using Or.inr hx))
     · obtain ⟨cs', hQ, himp⟩ := ih (squeeze π st.sponge).1 s n (cs ++ [(squeeze π st.sponge).1])
         _ a' st' (hT _) hr
       refine ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun hall ↦ ?_⟩
-      simp only [stopInK, runH_sample_eq]
+      simp only [stopInK, runWithHash_sample_eq]
       exact himp (by simpa using hall)
   | grind bits k ih =>
     intro s n cs st a' st' hT hr
     rcases htk : takeScalar st.proof with _ | ⟨x, rest⟩
-    · simp [runH, htk] at hr
+    · simp [runWithHash, htk] at hr
     rcases hg : st.sponge.ground with _ | g
     swap
-    · simp [runH, htk, hg] at hr
-    simp only [runH, htk, hg] at hr
+    · simp [runWithHash, htk, hg] at hr
+    simp only [runWithHash, htk, hg] at hr
     by_cases hp : powOk bits (absorbNonce π st.sponge x).1 = true
     · simp only [bind, hp, ↓reduceIte] at hr
       obtain ⟨cs', hQ, himp⟩ := ih s n cs _ a' st' hT hr
       refine ⟨cs', hQ, fun hall ↦ ?_⟩
-      simp only [stopInK, runH, htk, hg]
+      simp only [stopInK, runWithHash, htk, hg]
       simp only [bind, hp, ↓reduceIte]
       exact himp hall
     · simp [bind, hp] at hr
   | commit ht w k ih =>
     intro s n cs st a' st' hT hr0
     rcases htk : takeRoot st.proof with _ | ⟨root, low, high, rest⟩
-    · simp [runH, htk] at hr0
+    · simp [runWithHash, htk] at hr0
     rcases hg : st.sponge.ground with _ | g
     swap
-    · simp [runH, htk, hg] at hr0
-    have hr : runH (M := Id) H π k
+    · simp [runWithHash, htk, hg] at hr0
+    have hr : runWithHash (m := Id) H π k
         { sponge := absorb π (absorb π st.sponge low dsObserve) high dsObserve, proof := rest,
-          roots := st.roots ++ [(root, ht, w)] } = some (a', st') := by
-      simp only [runH, htk, hg] at hr0
+          roots := st.roots ++ [(root, ht, w)],
+          read := { st.read with scalars := st.read.scalars ++ [low, high] } } = some (a', st') := by
+      simp only [runWithHash, htk, hg] at hr0
       exact hr0
     obtain ⟨cs', hQ, himp⟩ := ih s n cs _ a' st' hT.2 hr
     refine ⟨cs', hQ, fun hall ↦ ?_⟩
-    simp only [stopInK, runH, htk, hg]
+    simp only [stopInK, runWithHash, htk, hg]
     exact himp hall
   | query i ps k ih =>
     intro s n cs st a' st' hT hr0
     rcases hroot : st.roots[i]? with _ | ⟨root, height, width⟩
-    · simp [runH, hroot] at hr0
-    rcases hop : openH H root height width ps st.proof with _ | ⟨leaves, rest⟩
-    · simp [runH, hroot, hop] at hr0
-    have hr : runH (M := Id) H π (k leaves) { st with proof := rest } = some (a', st') := by
-      simp only [runH, hroot, hop] at hr0
+    · simp [runWithHash, hroot] at hr0
+    rcases hop : openWithHash H root height width ps st.proof with _ | ⟨openings, rest⟩
+    · simp [runWithHash, hroot, hop] at hr0
+    have hr : runWithHash (m := Id) H π (k (openings.map (·.leaf)))
+        { st with proof := rest, read := { st.read with openings := st.read.openings ++ [openings] } } =
+          some (a', st') := by
+      simp only [runWithHash, hroot, hop] at hr0
       exact hr0
-    obtain ⟨cs', hQ, -⟩ := ih leaves s n cs _ a' st' (hT leaves) hr
+    obtain ⟨cs', hQ, -⟩ := ih _ s n cs _ a' st' (hT _) hr
     exact ⟨cs', hQ, fun _ ↦ hr0⟩
 
 /-- **A proof the stopped verifier rejects is not accepted with folds outside `K`.** If the
 verifier's run of the program accepts bytes with the folds its reported challenges give, outside
 `K`, the stopped program's run accepts them. -/
 theorem not_accept_of_stopped {p : ℕ → Prop} (V : VerifierProgram (List E))
-    (hT : Tracks p (fun cs a ↦ a.take Spec.Verifier.Whir.initialFold = cs.take Spec.Verifier.Whir.initialFold)
+    (hT : Tracks p (fun cs a ↦ a.take LeanVM.Parameters.Whir.initialFold = cs.take LeanVM.Parameters.Whir.initialFold)
       [] V)
-    (st : PcsState) (folds : List E) (s : PcsState)
-    (hb : runH (M := Id) H π (stopInK 0 Spec.Verifier.Whir.initialFold V) st = none)
-    (hrun : runH (M := Id) H π V st = some (folds, s))
-    (hall : (folds.take Spec.Verifier.Whir.initialFold).all (fun x ↦ !inK x) = true) : False := by
-  obtain ⟨cs', hQ, himp⟩ := runH_stopInK_of_tracks H π V 0 Spec.Verifier.Whir.initialFold [] st folds s hT hrun
+    (st : LeanPcsState) (folds : List E) (s : LeanPcsState)
+    (hb : runWithHash (m := Id) H π (stopInK 0 Whir.initialFold V) st = none)
+    (hrun : runWithHash (m := Id) H π V st = some (folds, s))
+    (hall : (folds.take LeanVM.Parameters.Whir.initialFold).all (fun x ↦ !inK x) = true) : False := by
+  obtain ⟨cs', hQ, himp⟩ := runWithHash_stopInK_of_tracks H π V 0 Whir.initialFold [] st folds s hT hrun
   rw [List.nil_append] at hQ
   have := himp (by
     rw [List.drop_zero, ← hQ]
@@ -409,25 +413,25 @@ and the check that its folds are outside `K`. -/
 def endOf (V : VerifierProgram (List E)) (sp : Sponge) (roots : List (Digest320 × ℕ × ℕ))
     (proof : Bytes) : Id (Option Bytes) := do
   let some folds ← (do
-      let r ← runH (M := Id) H π V ⟨sp, proof, roots⟩
+      let r ← runWithHash (m := Id) H π V ⟨sp, proof, roots, {}⟩
       match r with
       | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
       | none => pure none) | pure none
-  return if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 /-- **The end of the opening rejects the stopped run's bytes.** -/
 theorem endOf_none {p : ℕ → Prop} (V : VerifierProgram (List E))
-    (hT : Tracks p (fun cs a ↦ a.take Spec.Verifier.Whir.initialFold = cs.take Spec.Verifier.Whir.initialFold)
+    (hT : Tracks p (fun cs a ↦ a.take LeanVM.Parameters.Whir.initialFold = cs.take LeanVM.Parameters.Whir.initialFold)
       [] V)
     (sp : Sponge) (roots : List (Digest320 × ℕ × ℕ)) (front : Bytes)
     (hb : ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ)),
-      runH (M := Id) H π (stopInK 0 Spec.Verifier.Whir.initialFold V) ⟨sp, front ++ back, roots⟩ = none)
+      runWithHash (m := Id) H π (stopInK 0 Whir.initialFold V) ⟨sp, front ++ back, roots, {}⟩ = none)
     (back : Bytes) : endOf H π V sp roots (front ++ back) = pure none := by
   unfold endOf
-  rcases hrun : runH (M := Id) H π V ⟨sp, front ++ back, roots⟩ with _ | ⟨folds, s⟩
+  rcases hrun : runWithHash (m := Id) H π V ⟨sp, front ++ back, roots, {}⟩ with _ | ⟨folds, s⟩
   · simp only [id_bind_eq, id_pure_eq]
   · by_cases hemp : s.proof.isEmpty = true
-    · by_cases hall : (folds.take Spec.Verifier.Whir.initialFold).all (fun x ↦ !inK x) = true
+    · by_cases hall : (folds.take LeanVM.Parameters.Whir.initialFold).all (fun x ↦ !inK x) = true
       · exact (not_accept_of_stopped H π V hT _ folds s (hb back roots) hrun hall).elim
       · simp only [id_bind_eq, id_pure_eq, hemp, hall, ↓reduceIte]
         rfl
@@ -446,11 +450,11 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkValid n logInvRate)
   split
   · rfl
   · simp only [Prover.proveH, proveStopH, verifyFoldsH, hl, id_bind_eq]
-    generalize claimSeedWith π _ _ _ = seed
+    generalize Spec.LeanPcs.claimSeedWith π _ _ _ = seed
     have hT := tracks_verifyWhir (p := fun _ ↦ True) (fun _ ↦ trivial) first rest hfold (n + 2)
       (point p).toList (committed.claimAt (point p)).value
     rcases runFromH_stop_cases H π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (point p).toList
-      (committed.claimAt (point p)).value) 0 Spec.Verifier.Whir.initialFold
+      (committed.claimAt (point p)).value) 0 LeanVM.Parameters.Whir.initialFold
       (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (point p).toList))
       ⟨seed, [], none⟩ [committed.tree] with
       h | ⟨front, hf, hp, hb⟩
@@ -464,7 +468,7 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkValid n logInvRate)
         (committed.claimAt (point p)).value) hT
         ⟨seed, [], none⟩
         [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2, logInvRate⟩)]
-        front (fun back roots ↦ hb back roots)
+        front (fun back roots ↦ hb back roots {})
       have e0 := e []
       rw [List.append_nil] at e0
       split

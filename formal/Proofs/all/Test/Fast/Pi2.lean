@@ -24,7 +24,8 @@ fast_copy_modules Spec holding Spec.Pi2.setupWords Spec.Pi2.hValues Spec.Pi2.qVa
 
 namespace Test.Fast
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier Spec Spec.Pi2
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier Spec
+  Spec.Pi2
 
 /-- A linear form with its coefficients evaluated at `γ`'s powers. -/
 structure LinE where

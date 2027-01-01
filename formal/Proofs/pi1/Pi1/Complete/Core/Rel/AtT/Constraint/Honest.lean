@@ -4,7 +4,7 @@ module
 public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.AtT.Constraint.Parts
 public import Pi1.Complete.Core.Rel.Statement
-public import LeanPcs.ToMathlib.List
+public import LeanVM.ToMathlib.List
 
 /-!
 # The honest constraint relation
@@ -22,7 +22,7 @@ open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 open Base.Novel (nov)
 
 /-- The verifier's main relations at `t` on the honest values (`relationsWith`'s `m`). -/

@@ -27,7 +27,7 @@ whenever the written bytes are a prefix of `S`:
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1
 
 /-! ## Bytes -/
 

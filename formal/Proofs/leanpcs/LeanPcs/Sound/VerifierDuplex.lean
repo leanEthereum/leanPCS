@@ -14,11 +14,13 @@ lanes of the zero state or of an earlier answer (`LeanPcs.Protocol.Rpm.DuplexVm`
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol Spec.Verifier
-  LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.Verifier
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Field LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+  LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
-open LeanPcs.Common (lazyRandomPermutationOracles)
+open Common (lazyRandomPermutationOracles)
 
 /-! ## The sponge over leanPCS's calls -/
 
@@ -26,12 +28,12 @@ theorem duplexP_duplexPcs {h : List KeccakState} {sp : Sponge} (hs : sp.state �
     DuplexP (duplex (callPermutation (dw := 5)) sp) h fun sp' h' ↦ sp'.state ∈ h' := by
   simp only [duplex]
   exact (duplexP_query_bind (D := Digest320) (.inr _) _ _ _).mpr
-    ⟨admissibleVm_duplexInput hs, fun y ↦ List.mem_cons_self⟩
+    ⟨LeanVM.RpmVcv.admissibleVm_duplexInput hs, fun y ↦ List.mem_cons_self⟩
 
 theorem duplexP_absorbPcs {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) (x : E)
     (tag : ℕ) :
-    DuplexP (Compile.absorb (callPermutation (dw := 5)) sp x tag) h fun sp' h' ↦ sp'.state ∈ h' := by
-  simp only [Compile.absorb]
+    DuplexP (LeanVM.Protocol.Compile.absorb (callPermutation (dw := 5)) sp x tag) h fun sp' h' ↦ sp'.state ∈ h' := by
+  simp only [LeanVM.Protocol.Compile.absorb]
   split
   · exact (duplexP_duplexPcs hs).bind fun sp' h' hsp ↦ hsp
   · exact hs
@@ -71,7 +73,7 @@ theorem duplexP_claimSeedWithHash (shape : Spec.LeanPcs.Shape) (commitment : Com
   refine ((hOnly_callShake _).duplexP h).bind fun iv h' hh ↦ ?_
   subst hh
   exact (duplexP_query_bind (D := Digest320) (.inr _) _ _ _).mpr
-    ⟨admissibleVm_seedInput _ _ _, fun y ↦ List.mem_cons_self⟩
+    ⟨LeanVM.RpmVcv.admissibleVm_seedInput _ _ _, fun y ↦ List.mem_cons_self⟩
 
 /-- **The run keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem duplexP_runWithHashC {α : Type} (P : VerifierProgram α) :

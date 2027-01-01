@@ -25,7 +25,9 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak Spec.Field Spec Spec.Membership LeanPcs.Field
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters Spec Spec.Membership LeanPcs.Field Security.LeanPcs
+open _root_.LeanPcs hiding Statement
+open LeanVM.Semantics (KeccakState)
 
 /-! ## The frame check, traced -/
 

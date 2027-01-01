@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.T.Kernel
-import LeanPcs.ToMathlib.List
+import LeanVM.ToMathlib.List
 
 /-!
 # `T`'s conditions outside leanPCS's bad challenges
@@ -18,7 +18,8 @@ coordinate in `K` that are not leanPCS's bad ones at the shuffled point, `T`'s c
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs Spec.LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Protocol.Whir LeanPcs Spec.LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W LeanPcs.Field
+  LeanVM.Protocol.Whir
 
 variable {d : ℕ}
 

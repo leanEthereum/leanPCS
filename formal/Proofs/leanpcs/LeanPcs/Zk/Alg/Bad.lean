@@ -22,8 +22,8 @@ open Spec.LeanPcs.Zk Spec.LeanPcs
 
 namespace LeanPcs.Zk
 
-open Spec.Field Spec.Verifier LeanPcs.ZkAlg
-open Spec.Prover (stackWordFast)
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanPcs.ZkAlg
+open LeanVM.Prover (stackWordFast)
 
 /-- A list of `n` elements is the list of its entries. -/
 theorem ofFn_getD {n : ℕ} (l : List E) (h : l.length = n) :
@@ -62,7 +62,7 @@ theorem exists_masks_moving_row {e R : ℕ} (he : 11 ≤ e) (he' : e + 7 ≤ 64)
     ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
       (∀ i : Fin (2 ^ (e + 5 + 2)), (dataWord (e + 5) i).isSome → ρ[i] = 0) ∧
         ViewVanishes (e + 5 + 2) R (point p).toList αs Q (table (Vector.replicate _ 0) ρ) ∧
-        (stackWordFast (e + 5 + 2) R (table (Vector.replicate _ 0) ρ).toArray π).drop 47 =
+        (stackWordFast (e + 5 + 2) R 64 (table (Vector.replicate _ 0) ρ).toArray π).drop 47 =
           List.ofFn τ := by
   have hN := conds_of_not_bad he he' p hp αs hα hαK (π :: Q)
     (by rw [List.length_cons]; omega) hbad

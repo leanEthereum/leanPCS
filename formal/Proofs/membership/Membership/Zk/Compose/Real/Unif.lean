@@ -25,11 +25,13 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
-  Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash
+  LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (chain)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 
@@ -357,7 +359,7 @@ theorem zkProveStopH_some {n l : Nat} (hv : L.Valid n l) (c : Committed ⟨n + 2
   have hb' : (!wHides q || match (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (L.point q)) proof :
       Option (List E)) with
     | none => true
-    | some folds => !((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x)) = false := hb
+    | some folds => !((folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x)) = false := hb
   cases hf : (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (L.point q)) proof : Option (List E)) with
   | none =>
     rw [hf] at hb'

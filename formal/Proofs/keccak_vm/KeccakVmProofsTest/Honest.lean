@@ -13,7 +13,8 @@ import KeccakVmProofs.KeccakFlock.Complete
 Built as `lake build KeccakVmProofsTest` from `formal/Proofs/all`.
 -/
 
-open Spec.Field Spec.Keccak LeanPcs.Protocol Lv42.Protocol KeccakFlock CompPoly
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Lv42.Protocol KeccakFlock CompPoly LeanVM.Protocol
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 namespace KeccakFlockTest.Honest
 

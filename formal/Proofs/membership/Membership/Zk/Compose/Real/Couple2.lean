@@ -25,10 +25,12 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
-  Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open Spec.Prover (grindTries)
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash
+  LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 
@@ -46,7 +48,7 @@ theorem zkProveStopH_none_of_bad {n l : Nat} (hv : L.Valid n l) (c : Committed �
   have hb' : (!wHides q || match (verifyFoldsH h π ⟨n + 2, l⟩ c.commitment (c.claimAt (L.point q)) proof :
       Option (List E)) with
     | none => true
-    | some folds => !((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x)) = true := hb
+    | some folds => !((folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x)) = true := hb
   rw [hw] at hb'
   unfold maskedProveH
   rw [hh, hw]
@@ -88,13 +90,6 @@ theorem relTriple_all {x : ProbComp α} {y : ProbComp β} {R : α → β → Pro
 
 /-- The relation of the flags' coupling. -/
 def FlagRel (pb : (Option Proof × Bool) × Bool) (fl : KFlags) : Prop := pb.1.2 = true → fl.any = true ∨ pb.2 = true
-
-/-- A pure value on the right coupled with anything where the relation holds of it. -/
-theorem relTriple_pure_right_all {x : ProbComp α} {b : β} {R : α → β → Prop} (h : ∀ a, R a b) :
-    RelTriple x (pure b : ProbComp β) R := by
-  have := relTriple_bind (R := fun _ _ ↦ True) (relTriple_true x (pure () : ProbComp Unit))
-    (fun a _ _ ↦ relTriple_pure_pure (spec₁ := unifSpec) (spec₂ := unifSpec) (h a))
-  simpa only [pure_bind, bind_pure] using this
 
 /-- A raised flag answers every report. -/
 theorem flagRel_of_any {pb : (Option Proof × Bool) × Bool} {fl : KFlags} (h : fl.any = true) : FlagRel pb fl :=

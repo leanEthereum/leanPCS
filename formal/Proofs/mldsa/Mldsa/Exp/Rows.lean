@@ -20,7 +20,7 @@ as equations on cell values:
 
 namespace Mldsa.Exp
 
-open Spec.Field LeanPcs.Common
+open LeanVM.Parameters
 open Mldsa.Bits (gate)
 
 /-- `mul(a, b)`, the row `(a, b, b)`, outputs `a·b`. -/

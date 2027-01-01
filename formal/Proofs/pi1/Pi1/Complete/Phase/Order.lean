@@ -20,7 +20,8 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock LeanPcs.Field
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock
+  LeanPcs.Field
 open PcsUse (Always always_bind always_pure)
 
 -- A read of the channel is a step the prefix only names: elaboration never unfolds it.

@@ -19,7 +19,7 @@ round). `pairBatchRec3` (`Pi1.Rounds.Batch3`) instantiates it (`8 / |E|`, `2 / |
 
 namespace Pi1.Rounds
 
-open Spec.Field Finset
+open LeanVM.Parameters Finset
 open scoped ENNReal
 
 /-! ## The batch's rounds, abstractly -/

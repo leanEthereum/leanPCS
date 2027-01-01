@@ -30,7 +30,7 @@ namespace Membership.Claims
 
 open Base.Ntt
 
-open Spec.Field Spec.Membership QuotientSecurity
+open LeanVM.Parameters Spec.Membership QuotientSecurity
 open Membership.F0 (R' rowE rowIdx idx)
 open Base.Ntt (cB)
 open Membership.F1 (Wiring Cell)

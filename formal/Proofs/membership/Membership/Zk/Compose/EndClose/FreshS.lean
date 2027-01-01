@@ -27,9 +27,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile
+  LeanVM.Protocol.Compile LeanVM.Protocol LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -101,7 +101,8 @@ theorem chalState_data {st st' : Bytes} (hst : st.length = 40) (hst' : st'.lengt
     refine List.ext_getElem (by simp [length_chainPad hd, hd]) fun i h1 h2 ↦ ?_
     have hi : i < 80 := by simp [length_chainPad hd] at h1; omega
     simp only [chainPad, Spec.Chain.spongePadBlock, List.getElem_take, List.getElem_modify, hd]
-    simp [show 80 ≠ i by omega, show Spec.Keccak.rate - 1 ≠ i by unfold Spec.Keccak.rate; omega,
+    simp [show 80 ≠ i by omega,
+      show LeanVM.Protocol.KeccakHash.rate - 1 ≠ i by unfold LeanVM.Protocol.KeccakHash.rate; omega,
       List.getElem_append_left (by omega : i < d.length)]
   rwa [ht _ (chalData_length hst r), ht _ (chalData_length hst' r')] at e
 

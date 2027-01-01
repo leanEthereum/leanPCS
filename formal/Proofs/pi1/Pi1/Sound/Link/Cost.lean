@@ -20,7 +20,8 @@ open Security
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Pi1.Rounds Pi1.Sound.Code
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash Pi1.Rounds Pi1.Sound.Code
+open LeanVM.Semantics (KeccakState)
 open PcsUse (Always always_bind always_pure always_map)
 open Security.Frame (recorded)
 

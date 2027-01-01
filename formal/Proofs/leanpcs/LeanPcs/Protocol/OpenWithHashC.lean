@@ -8,7 +8,7 @@
 module
 
 public import LeanPcs.Protocol.OpenWithHash
-import LeanPcs.Common.MonadMorphism
+import Common.MonadMorphism
 
 /-!
 # An opening with completed leaves
@@ -29,11 +29,12 @@ a completion applied to each leaf before it is hashed, its pieces named by `open
 
 @[expose] public section
 
-open Spec.Verifier.Compile
+open LeanVM.Protocol.Compile
 
 namespace LeanPcs.Protocol.Compile
+open LeanVM.Protocol
 
-open _root_.Spec.Field
+open LeanVM.Parameters
 
 /-- Open a commitment at `positions` from the back of the proof's bytes, in the tree of digests of
 `w` words, as the statement's `openWith` does, with `complete q` applied to the leaf at the
@@ -50,7 +51,7 @@ def openWithHashC {m : Type → Type} [Monad m] {w : ℕ} (H : Bytes → m (Dige
   | none => pure none
   | some (leaves, bytes) => do
     let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))
-    match ← Merkle.climbLevels H height nodes bytes with
+    match ← climbLevelsWithHash H height nodes bytes with
     | none => pure none
     | some (levels, top, bytes) =>
       if top.all (·.2 = root) then
@@ -100,12 +101,12 @@ theorem openWithHashC_eq {m : Type → Type} [Monad m] {w : ℕ} (H : Bytes → 
       | none => pure none
       | some (leaves, bytes) => do
         let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))
-        match ← Merkle.climbLevels H height nodes bytes with
+        match ← climbLevelsWithHash H height nodes bytes with
         | none => pure none
         | some (levels, top, bytes) =>
           if top.all (·.2 = root) then
             pure (some (ps.map (fun q ↦
-              ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], Merkle.siblingsOf levels q⟩), bytes))
+              ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩), bytes))
           else pure none) :=
   rfl
 
@@ -145,7 +146,7 @@ theorem openWithHashC_some {root : Digest w} {height width : ℕ}
   subst hnew
   obtain ⟨hidx, hleaf⟩ := leafNodes_eq_some H hnodes
   have hasc : (leaves.map (·.1)).Pairwise (· < ·) := hpos ▸ distinctPositions_pairwise ps
-  obtain ⟨hlen, ⟨p1, rfl⟩, hclimb⟩ := Merkle.climbLevels_some H height (hidx ▸ hasc) hr
+  obtain ⟨hlen, ⟨p1, rfl⟩, hclimb⟩ := climbLevelsWithHash_some H height (hidx ▸ hasc) hr
   refine ⟨⟨_, _, rfl⟩, ⟨p1 ++ p0, by simp⟩, fun o ho ↦ ?_⟩
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ho
   obtain ⟨⟨q', leaf⟩, hmem, rfl⟩ : ∃ p ∈ leaves, p.1 = q :=
@@ -157,7 +158,7 @@ theorem openWithHashC_some {root : Digest w} {height width : ℕ}
   simp only [show leaves.find? (·.1 = q') = some (q', leaf) from find?_of_pairwise hasc hmem,
     Option.map_some, Option.getD_some]
   refine ⟨hq, ⟨words, hwords, hleafEq⟩, ?_⟩
-  simp only [Merkle.openOne, Merkle.length_siblingsOf, hlen, and_self, ↓reduceIte, bind, hd,
+  simp only [Merkle.openOne, length_siblingsOf, hlen, and_self, ↓reduceIte, bind, hd,
     Option.bind_some, hc, htr, pure, decide_true]
 
 end Partial
@@ -179,8 +180,8 @@ theorem openWithHashC_natural (root : Digest w) (height width : ℕ)
   simp only [openWithHashC_eq]
   split
   · exact hpure _
-  · simp only [hbind, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, hpure,
-      Merkle.climbLevels_natural φ hpure hbind]
+  · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
+      climbLevelsWithHash_natural φ hpure hbind]
     refine bind_congr fun nodes ↦ bind_congr fun r ↦ ?_
     split
     · exact hpure _
@@ -229,7 +230,7 @@ theorem openWithHashC_induction (root : Digest w) (height width : ℕ)
           rw [he]
           exact hleaf _ (mem_distinctPositions.mp (hpos ▸ List.mem_map_of_mem hp)) words hw)
         fun ds ↦
-        hbind _ _ _ _ (Merkle.climbLevels_induction H P hpure hbind hmono hnode ps.length height
+        hbind _ _ _ _ (climbLevelsWithHash_induction H P hpure hbind hmono hnode ps.length height
           _ b0 (by simp only [List.length_zip, List.length_map]; omega)) fun r ↦ ?_)
     split
     · exact hpure _

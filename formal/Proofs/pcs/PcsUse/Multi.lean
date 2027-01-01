@@ -32,7 +32,7 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open Security.Frame (recorded)
 
 /-! ## Claims and their words -/
@@ -347,7 +347,7 @@ theorem adversaryAt_callsAtMost (idx : α → ℕ) {Q Qpre m : ℕ} (hidx : ∀ 
   refine LeanPcs.Sound.Calls.cost_bind (b := 0) ?_ (fun _ ↦ LeanPcs.Sound.Calls.cost_pure _ 0)
     (Nat.add_zero _).le
   split
-  · rw [LeanPcs.Common.OverPermutation.mapM_natural (fun {_} ↦ Rpm.toOracleComp)
+  · rw [HashSig.OverPermutation.mapM_natural (fun {_} ↦ Rpm.toOracleComp)
       (fun _ ↦ Rpm.toOracleComp_pure _) (fun _ _ ↦ Rpm.toOracleComp_bind _ _)]
     refine (LeanPcs.Sound.Calls.mapM_cost _ LeanPcs.verifierCallBound _ fun o _ ↦
       cost_vcv (verifyBytesWith_cost _ _ _)).mono ?_

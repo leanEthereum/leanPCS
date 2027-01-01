@@ -29,8 +29,8 @@ four boolean coordinates and the digits of `ω_i`, is slot `s` of instruction `i
 
 namespace Pi1.Stack
 
-open Spec.Field Finset LeanPcs.Field
-open LeanPcs.WhirProver.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
+open LeanVM.Parameters Finset LeanPcs.Field
+open LeanVM.Prover.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
 
 /-! ## The two bases agree (`beta_agree`, `Pi1.Stack.BetaAgree`) -/
 
@@ -92,8 +92,8 @@ theorem mleK_eq : ∀ (pts : List K) (c : Array K), c.size = 2 ^ pts.length →
       simp [foldK, Array.getD_eq_getD_getElem?, hc, pow_succ, hi']
     have h0 : (2 * i).testBit 0 = false := by simp [Nat.testBit_zero]
     have h1 : (2 * i + 1).testBit 0 = true := by simp [Nat.testBit_zero]
-    simp only [testBit_two_mul_succ, testBit_two_mul_add_one_succ, h0, h1, List.getD_cons_succ,
-      List.getD_cons_zero, hg]
+    simp only [LeanVM.Prover.Enc.testBit_two_mul_succ, LeanVM.Prover.Enc.testBit_two_mul_add_one_succ, h0, h1,
+      List.getD_cons_succ, List.getD_cons_zero, hg]
     simp only [Bool.false_eq_true, ↓reduceIte]
     ring
 

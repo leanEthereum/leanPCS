@@ -3,7 +3,7 @@
 -- weight lemma only.
 module
 
-public import LeanPcs.Common.RomComm
+public import Common.RomComm
 
 @[expose] public section
 
@@ -16,7 +16,7 @@ A prefix of a computation weighs at most the computation (`QueryCostAtMost.of_bi
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace LeanPcs.Common
+namespace Common
 
 /-- **A prefix weighs at most the computation.** -/
 theorem QueryCostAtMost.of_bind {ι' : Type} {spec : OracleSpec.{0, 0} ι'} {α β : Type}
@@ -29,4 +29,4 @@ theorem QueryCostAtMost.of_bind {ι' : Type} {spec : OracleSpec.{0, 0} ι'} {α 
     rw [isWeightBound_query_bind_iff]
     exact ⟨h.1, fun u ↦ ih u (h.2 u)⟩
 
-end LeanPcs.Common
+end Common

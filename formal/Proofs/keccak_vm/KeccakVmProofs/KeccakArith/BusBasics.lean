@@ -17,7 +17,7 @@ shape (`sendsOf`) sends on each of the six channels. They are about messages onl
 
 namespace KeccakArith
 
-open Spec.Field
+open LeanVM.Parameters
 open Lv42.Arithmetization
 open Lv42.Semantics (Regs)
 

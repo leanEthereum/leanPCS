@@ -22,8 +22,8 @@ one of them (`SpongeIn`, `Bus.Coll`).
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs.Common LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-  LeanPcs.Field
+open Common LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
 open LeanPcs.Complete
 
 /-- **An input with an edge.** -/

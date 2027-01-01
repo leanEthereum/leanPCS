@@ -1,35 +1,23 @@
 module
 
-public import Spec.Verifier.Whir
+public import Spec.Schemes.LeanPcsVerifier
 
 /-!
 # The leanPCS verifier
 
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
-`E^n`. The commitment is a Merkle root alone: the opening's level `0` is analysed in the
-unique-decoding regime, so the root binds at most one polynomial. The opening is the WHIR opening
-of `Verifier/Whir.lean` of the claim, for `securityBits` bits of security, with four differences:
+`E^n`. Its verifier at the rate `1/2` is upstream's (`Spec/Schemes/LeanPcsVerifier.lean`, namespace
+`LeanPcs`). This file takes from there the ladder's constants, the hash, the tree of SHAKE256-320,
+the run and the fold rounds, and adds four things that upstream does not have.
 
-* the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
-  (`rootScalars`);
-* the ladder is leanPCS's own (`ladderShape`): after level `0` the domain shrinks by `4` bits
-  (`Whir.initialReduction` is `3`), and every later level folds `5` variables (`Whir`'s `4`);
-* the query counts are leanPCS's own (`queryTable`);
-* each fold challenge follows a proof of work (`foldGrindingTable`).
-
-It is not zero knowledge: an opening reveals linear functions of the words. The zero-knowledge
-layout (`Zk`, at the end) commits data inside a table four times larger whose other words are
-uniform, and a claim on the data is a claim on the table.
-
-## The protocol, in order
-
-* **The levels** (`ladder`), from `n` and the rate exponent: leanPCS's ladder shape
-  (`ladderShape`) with leanPCS's query counts and fold grinds.
-* **The claim.** A commitment is the Merkle root of level `0`, every lane committed. The transcript
-  starts from the hash of the claim's bytes (`claimSeedWith`).
-* **The target.** The claimed value, and the weight `eq(point, ·)`.
-* **The levels' rounds** (`whirLevels`): the stock `whirLevels` with a grind before each fold
-  challenge (`foldRounds`).
+* The shape (`Shape`) holds the rate exponent `ν_0`, from `1` to `4`, and the query counts and the
+  fold grinds have one table for each `ν_0`. At `ν_0 = 1` the ladder is upstream's
+  (`ladder_logInvRate`).
+* The levels (`whirLevels`) return the fold challenges, which the zero-knowledge prover checks.
+* A claim (`PcsClaim`) has a point of `n` coordinates. Its bytes and its seed are upstream's
+  (`claimBytes_eq_encode`, `claimSeedWith_eq`).
+* The zero-knowledge layout (`Zk`, at the end) commits data inside a table four times larger whose
+  other words are uniform, and a claim on the data is a claim on the table.
 
 The verifier is a program of the stock language (`VerifierProgram`), read in the tree of
 SHAKE256-320 (`openWith`, `run`). It accepts only if every check passes and it reads every byte of
@@ -40,21 +28,15 @@ the proof.
 
 namespace Spec.LeanPcs
 
-open Spec.Keccak Spec.Field Spec.LeanIsa Spec.Verifier
-open Spec.Verifier.Compile
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier
+  LeanVM.Protocol.Compile
+
+export _root_.LeanPcs (minVariables maxVariables securityBits initialReduction subsequentFold
+  levelsFrom Level Digest320 digestOfBytes digestBytes shakePadBlock shakeAbsorbWith
+  shake256_320With hashLeafWith hashPairWith LeanPcsState takeDigestBack takeRoot beside pairUp
+  climbLevels openWith run foldRounds version Commitment elementBytes elementOfBytes)
 
 /-! ## The public shape -/
-
-/-- The smallest number of variables `n`. -/
-def minVariables : Nat := 16
-
-/-- The largest number of variables `n`. -/
-def maxVariables : Nat := 32
-
-/-- The security target in bits. The round-by-round error of each verifier message is at most
-`2^-securityBits`, that of a ground message after its grind, and a collision of the hash
-(`shake256_320With`) costs `2^securityBits` hashes. -/
-def securityBits : Nat := 160
 
 /-- The public shape of a commitment: `2^n` words, and `2^(ν_0)` domain points for each cell of a
 lane of level `0`. -/
@@ -66,7 +48,7 @@ structure Shape where
   deriving DecidableEq, Repr
 
 /-- `2^(ℓ_0)`, the number of lanes of level `0`. -/
-def Shape.lanes (_ : Shape) : Nat := 2 ^ Spec.Verifier.Whir.initialFold
+def Shape.lanes (_ : Shape) : Nat := _root_.LeanPcs.lanes
 
 /-- **A valid shape**: `16 ≤ n ≤ 32` and `1 ≤ ν_0 ≤ 4`. -/
 def Shape.Valid (shape : Shape) : Prop :=
@@ -75,37 +57,13 @@ def Shape.Valid (shape : Shape) : Prop :=
 instance {shape : Shape} : Decidable shape.Valid :=
   inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
 
-/-! ## The ladder
-
-`Whir.ladderShape` but for two of its constants: level `0` folds the
-`2^Whir.initialFold` lanes, as `Whir`'s, the domain then shrinks by `initialReduction` bits, every
-later level folds `subsequentFold` variables and shrinks the domain by `Whir.subsequentReduction`,
-until at most `Whir.residualMaxLog` variables remain. -/
-
-/-- Bits the Reed-Solomon domain shrinks by after level `0` (`Whir.initialReduction` is `3`). -/
-def initialReduction : Nat := 4
-
-/-- Variables folded at every later level (`Whir.subsequentFold` is `4`). -/
-def subsequentFold : Nat := 5
-
-/-- The levels after the first, as pairs (fold, rate exponent), as `Whir.levelsFrom` with
-`subsequentFold`: while more than `Whir.residualMaxLog` variables remain, fold `subsequentFold` of
-them (or all that remain) at the rate exponent the previous level's fold and the pending domain
-reduction give. -/
-def levelsFrom : (fuel remaining prevFold prevRate reduction : Nat) → List (Nat × Nat)
-  | 0, _, _, _, _ => []
-  | fuel + 1, remaining, prevFold, prevRate, reduction =>
-    if remaining ≤ Spec.Verifier.Whir.residualMaxLog then []
-    else
-      let rate := prevRate + prevFold - reduction
-      let fold := min subsequentFold remaining
-      (fold, rate) :: levelsFrom fuel (remaining - fold) fold rate Spec.Verifier.Whir.subsequentReduction
+/-! ## The ladder -/
 
 /-- **leanPCS's ladder geometry**, a pair (fold, rate exponent) per level, for `2^n` words at the
 rate exponent `logInvRate`. -/
 def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
-  (Spec.Verifier.Whir.initialFold, logInvRate) ::
-    levelsFrom n (n - Spec.Verifier.Whir.initialFold) Spec.Verifier.Whir.initialFold logInvRate initialReduction
+  (LeanVM.Parameters.Whir.initialFold, logInvRate) ::
+    levelsFrom n (n - LeanVM.Parameters.Whir.initialFold) LeanVM.Parameters.Whir.initialFold logInvRate initialReduction
 
 /-! ## The query counts and the levels -/
 
@@ -114,12 +72,9 @@ def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
 parameter search with the round-by-round analysis of WHIR (`thm:rbr`), level `0` in the
 unique-decoding regime and the later levels at the Johnson bound, for an error of at most
 `2^-securityBits` for each verifier message, with a query grind of `Whir.queryGrindingBits` bits
-and the fold grinds of `foldGrindingTable`. -/
+and the fold grinds of `foldGrindingTable`. The list of `ν_0 = 1` is upstream's. -/
 def queryTable : List (List (List Nat)) :=
-  [[[345, 94], [345, 95, 36], [345, 95, 39], [345, 96, 40], [345, 96, 41], [345, 96, 41],
-   [345, 96, 41, 24], [345, 96, 41, 26], [345, 96, 41, 26], [345, 96, 41, 26], [345, 96, 41, 26],
-   [345, 96, 41, 26, 18], [345, 96, 41, 27, 19], [345, 96, 41, 27, 19], [345, 96, 41, 27, 20],
-   [345, 96, 41, 27, 20], [345, 96, 42, 27, 20, 15]],
+  [_root_.LeanPcs.queryTable,
   [[211, 71], [211, 72, 32], [211, 72, 34], [211, 72, 35], [211, 72, 36], [211, 72, 36],
    [211, 72, 36, 22], [211, 72, 36, 24], [211, 72, 36, 24], [211, 72, 36, 24], [211, 72, 36, 24],
    [211, 72, 36, 24, 17], [211, 72, 36, 24, 18], [211, 72, 36, 24, 18], [211, 72, 36, 24, 18],
@@ -135,11 +90,9 @@ def queryTable : List (List (List Nat)) :=
 
 /-- The bits of the proof of work before each fold challenge `α` of a level, indexed as
 `queryTable`, one count for each level. They are tabulated, not derived, by the same parameter
-search. -/
+search. The list of `ν_0 = 1` is upstream's. -/
 def foldGrindingTable : List (List (List Nat)) :=
-  [[[0, 0], [0, 0, 0], [0, 9, 0], [0, 0, 1], [0, 2, 0], [0, 3, 1], [0, 5, 4, 5], [0, 6, 6, 0],
-   [0, 7, 8, 3], [0, 8, 9, 7], [0, 9, 10, 11], [0, 10, 12, 15, 12], [0, 11, 13, 4, 8],
-   [0, 12, 14, 5, 13], [0, 13, 15, 6, 8], [0, 14, 16, 7, 9], [0, 15, 8, 8, 10, 14]],
+  [_root_.LeanPcs.foldGrindingTable,
   [[0, 0], [0, 0, 0], [0, 0, 4], [0, 2, 5], [0, 3, 0], [0, 4, 2], [0, 5, 4, 15], [0, 6, 5, 1],
    [0, 7, 7, 3], [0, 8, 8, 6], [0, 9, 9, 8], [0, 10, 10, 10, 12], [0, 11, 11, 12, 8],
    [0, 12, 12, 13, 11], [0, 13, 13, 14, 14], [0, 14, 14, 15, 16], [0, 15, 15, 16, 12, 16]],
@@ -149,14 +102,6 @@ def foldGrindingTable : List (List (List Nat)) :=
   [[0, 0], [0, 1, 6], [0, 2, 0], [0, 4, 0], [0, 5, 1], [0, 6, 3], [0, 7, 5, 4], [0, 9, 6, 10],
    [0, 10, 7, 5], [0, 11, 8, 6], [0, 12, 9, 8], [0, 13, 10, 9, 12], [0, 14, 11, 10, 12],
    [0, 15, 12, 11, 15], [0, 16, 13, 12, 14], [0, 11, 14, 13, 15], [0, 12, 15, 14, 16, 16]]]
-
-/-- One level of the opening: a level of `Whir`'s opening, and its fold grind. -/
-structure Level where
-  /-- `ℓ_i`, `ν_i` and `ω_i`: the fold rounds, the rate exponent and the queries. -/
-  whir : Spec.Verifier.Whir.Level
-  /-- The bits of the proof of work before each of its fold challenges. -/
-  foldGrindingBits : Nat
-  deriving DecidableEq
 
 /-- **The levels of `2^n` words** at the rate exponent `logInvRate`: leanPCS's ladder shape
 (`ladderShape`) with the tabulated query counts and fold grinds. `none` outside the valid
@@ -174,21 +119,16 @@ def ladder (n logInvRate : Nat) : Option (List Level) :=
     else none
   else none
 
-/-! ## The hash
+/-- At the rate `1/2` the ladder is upstream's. -/
+theorem ladder_logInvRate (n : Nat) :
+    ladder n _root_.LeanPcs.logInvRate = _root_.LeanPcs.ladder n := by
+  have hValid : Shape.Valid ⟨n, _root_.LeanPcs.logInvRate⟩ ↔ _root_.LeanPcs.ValidSize n := by
+    simp [Shape.Valid, _root_.LeanPcs.ValidSize, _root_.LeanPcs.logInvRate]
+  unfold ladder _root_.LeanPcs.ladder
+  simp only [hValid]
+  rfl
 
-leanPCS hashes with SHAKE256 (FIPS 202) read to 320 bits: the leaves and the nodes of its Merkle
-trees and the seed of the transcript. A collision among the 320-bit digests costs `2^securityBits`
-hashes, which the sponge's capacity of 512 bits does not lower. -/
-
-/-- A SHAKE256-320 digest: its `40` bytes as five little-endian 64-bit words, the first five lanes
-of the last state. -/
-abbrev Digest320 := Vector UInt64 5
-
-/-- The digest of `40` bytes, five little-endian words. -/
-def digestOfBytes (bytes : Bytes) : Digest320 := Vector.ofFn fun i ↦ littleEndianLane bytes i
-
-/-- The `40` bytes of a digest. -/
-def digestBytes (digest : Digest320) : Bytes := digest.toList.flatMap wordBytes
+/-! ## The hash -/
 
 /-- **A root as the two scalars it travels in**: its first three words, then its last two and a
 zero word. -/
@@ -200,180 +140,25 @@ section Hash
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-/-- The last block of SHAKE256: the remaining `0` to `135` bytes, `0x1F` after them, zeros, and
-`padLast` XORed into the last byte of the block. -/
-def shakePadBlock (remainingBytes : Bytes) : Bytes :=
-  ((remainingBytes ++ List.replicate (rate - remainingBytes.length) 0).modify
-      remainingBytes.length (· ^^^ 0x1F)).modify (rate - 1) (· ^^^ padLast)
-
-/-- Absorb `data` into `state` with `π`: `wholeBlockCount` whole blocks of `136` bytes, then the
-padded last block (`shakePadBlock`), which holds the remaining `0` to `135` bytes. -/
-def shakeAbsorbWith : (wholeBlockCount : Nat) → KeccakState → Bytes → M KeccakState
-  | 0, state, data => absorbBlockWith π state (shakePadBlock data)
-  | wholeBlockCount + 1, state, data => do
-    let state ← absorbBlockWith π state (data.take rate)
-    shakeAbsorbWith wholeBlockCount state (data.drop rate)
-
 /-- SHAKE256's state after the last block of `data`: its first bytes are SHAKE256's output. -/
 def shakeStateWith (data : Bytes) : M KeccakState :=
   shakeAbsorbWith π (data.length / rate) (Vector.replicate 25 0) data
 
 /-- SHAKE256-320's digest of a sponge's state: its first five lanes. -/
 abbrev digest320Of (state : KeccakState) : Digest320 :=
-  #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3, F1600.lane state 4]
+  #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3, Keccak.lane state 4]
 
-/-- **SHAKE256-320** over `π`: SHAKE256 (FIPS 202) of `data`, read to 320 bits, the first five
-lanes of the state after the last block. -/
-def shake256_320With (data : Bytes) : M Digest320 := do
-  let state ← shakeStateWith π data
-  pure (digest320Of state)
-
-/-- A leaf of the Merkle tree: the hash of its words, little-endian. -/
-def hashLeafWith (leaf : List K) : M Digest320 := shake256_320With π (leaf.flatMap K.toBytes)
-
-/-- A node of the Merkle tree: the hash of its two children, left then right. -/
-def hashPairWith (left right : Digest320) : M Digest320 :=
-  shake256_320With π (digestBytes left ++ digestBytes right)
+/-- SHAKE256-320 is the digest of SHAKE256's state. -/
+theorem shake256_320With_eq (data : Bytes) :
+    shake256_320With π data = (do let state ← shakeStateWith π data; pure (digest320Of state)) :=
+  rfl
 
 end Hash
 
-/-! ## The tree of SHAKE256-320
-
-A program of the stock language is read in the tree of SHAKE256-320: `run` is the stock
-`Compile.run` with the roots and the openings of this tree, and it records nothing. -/
-
-/-- The state of a run: the sponge, the bytes not yet read, and the roots read so far, each with
-the height of its tree and the width of its leaves. -/
-structure PcsState where
-  sponge : Sponge
-  /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
-  proof : Bytes
-  roots : List (Digest320 × Nat × Nat)
-
-/-- A digest from the back: the last `40` bytes. -/
-def takeDigestBack (bytes : Bytes) : Option (Digest320 × Bytes) :=
-  (takeBytesBack 40 bytes).map fun (digest, rest) ↦ (digestOfBytes digest, rest)
-
-/-- A root from the front, as its two scalars (`rootScalars`): the root, the scalars and the bytes
-left, if the last word of the second scalar is zero. -/
-def takeRoot (bytes : Bytes) : Option (Digest320 × E × E × Bytes) := do
-  let (low, bytes) ← takeScalar bytes
-  let (high, bytes) ← takeScalar bytes
-  guard (high.c2 = 0)
-  pure (#v[low.c0.lane, low.c1.lane, low.c2.lane, high.c0.lane, high.c1.lane], low, high, bytes)
-
-/-- Node `i` beside its sibling: the index of the parent, the left node and the right one. -/
-def beside (i : Nat) (node sibling : Digest320) : Nat × Digest320 × Digest320 :=
-  if i % 2 = 0 then (i / 2, node, sibling) else (i / 2, sibling, node)
-
-/-- One level of the nodes of an opening, ascending, each beside its sibling: the next node where
-it is the sibling, else a digest read from the back. -/
-def pairUp : List (Nat × Digest320) → Bytes → Option (List (Nat × Digest320 × Digest320) × Bytes)
-  | [], bytes => some ([], bytes)
-  | [(i, node)], bytes =>
-    (takeDigestBack bytes).map fun (sibling, bytes) ↦ ([beside i node sibling], bytes)
-  | (i, node) :: (j, next) :: rest, bytes =>
-    if i % 2 = 0 ∧ j = i + 1 then
-      (pairUp rest bytes).map fun (pairs, bytes) ↦ ((i / 2, node, next) :: pairs, bytes)
-    else do
-      let (sibling, bytes) ← takeDigestBack bytes
-      let (pairs, bytes) ← pairUp ((j, next) :: rest) bytes
-      pure (beside i node sibling :: pairs, bytes)
-termination_by nodes => nodes.length
-
-section Run
-
-variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
-
-/-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling that no node
-gives: the nodes reached and the bytes left before those read. -/
-def climbLevels : Nat → List (Nat × Digest320) → Bytes →
-    M (Option (List (Nat × Digest320) × Bytes))
-  | 0, nodes, bytes => pure (some (nodes, bytes))
-  | height + 1, nodes, bytes => match pairUp nodes bytes with
-    | none => pure none
-    | some (pairs, bytes) => do
-      let parents ← pairs.mapM fun (i, left, right) ↦ do pure (i, ← hashPairWith π left right)
-      climbLevels height parents bytes
-
-/-- **Open a commitment** at `positions` from the back of the proof's bytes, a token at a time, as
-the stock `Compile.openWith` in the tree of SHAKE256-320: the leaves at the distinct positions,
-ascending, each the `width` words read; then, a level at a time from the leaves up, each node
-beside its sibling, a digest read where no other node gives it. It rejects on a missing byte or
-unless every node reached at the top is `root`, and otherwise gives the leaves in query order and
-the bytes left before those read. -/
-def openWith (root : Digest320) (height width : Nat) (positions : List Nat) (bytes : Bytes) :
-    M (Option (List (List K) × Bytes)) := do
-  let distinct := positions.eraseDups.mergeSort (· ≤ ·)
-  let leaves? := distinct.foldlM (m := Option) (init := (([] : List (Nat × List K)), bytes))
-    fun (acc, bytes) q ↦
-    (takeRowBack width bytes).map fun (words, bytes) ↦ (acc ++ [(q, words)], bytes)
-  match leaves? with
-  | none => pure none
-  | some (leaves, bytes) => do
-    let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← hashLeafWith π leaf)
-    match ← climbLevels π height nodes bytes with
-    | none => pure none
-    | some (top, bytes) =>
-      if top.all (·.2 = root) then
-        pure (some (positions.map (fun q ↦ ((leaves.find? (·.1 = q)).map (·.2)).getD []), bytes))
-      else pure none
-
-/-- **The compiled reading of a program**, as the stock `Compile.run`, in the tree of SHAKE256-320
-(`openWith`): run it on the state, every challenge squeezed out of the sponge and every opening
-authenticated; `none` on rejection, the bytes running out included. A commitment reads the two
-scalars of its root, absorbs them, and rejects unless the last word of the second is zero
-(`takeRoot`). -/
-def run {A : Type} : VerifierProgram A → PcsState → M (Option (A × PcsState))
-  | .ret a, s => pure (some (a, s))
-  | .fail, _ => pure none
-  | .read k, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x, rest), none => do
-      let sponge ← absorb π s.sponge x dsObserve
-      run (k x) { s with sponge := sponge, proof := rest }
-    | _, _ => pure none
-  | .sample k, s => do
-    let (c, sponge) ← squeeze π s.sponge
-    run (k c) { s with sponge := sponge }
-  | .grind bits k, s => match takeScalar s.proof, s.sponge.ground with
-    | some (n, rest), none => do
-      let (pow, sponge) ← absorbNonce π s.sponge n
-      if powOk bits pow then run k { s with sponge := sponge, proof := rest }
-      else pure none
-    | _, _ => pure none
-  | .commit height width k, s => match takeRoot s.proof, s.sponge.ground with
-    | some (root, low, high, rest), none => do
-      let sponge ← absorb π s.sponge low dsObserve
-      let sponge ← absorb π sponge high dsObserve
-      let roots := s.roots ++ [(root, height, width)]
-      run k { s with sponge := sponge, proof := rest, roots := roots }
-    | _, _ => pure none
-  | .query i ps k, s => match s.roots[i]? with
-    | some (root, height, width) => do
-      match ← openWith π root height width ps s.proof with
-      | some (leaves, rest) => run (k leaves) { s with proof := rest }
-      | none => pure none
-    | none => pure none
-
-end Run
-
 /-! ## The levels -/
 
-/-- `rounds` fold rounds from `claim`, as the stock `sumcheck` in plain mode at degree two, the
-challenge of each round after a grind of `bits` bits: the challenges in order, and the final
-claim. -/
-def foldRounds (bits : Nat) : Nat → E → VerifierProgram (List E × E)
-  | 0, claim => return ([], claim)
-  | rounds + 1, claim => do
-    let message ← sumcheckRoundPoly 3 claim none
-    VerifierProgram.grindProofOfWork bits
-    let challenge ← VerifierProgram.sampleChallenge
-    let (point, final) ← foldRounds bits rounds (polyEval message challenge)
-    return (challenge :: point, final)
-
-/-- **One level of the opening and every level after it**: the stock `whirLevels`, with a grind
-before each fold challenge of a level (`foldRounds`). It returns the fold challenges, those of
-level `0` first. -/
+/-- **One level of the opening and every level after it**: upstream's `whirLevels`, which also
+returns the fold challenges, those of level `0` first. -/
 def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     Nat → List Level → WhirState → VerifierProgram (List E)
   | _, [], _ => VerifierProgram.fail
@@ -390,7 +175,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     | [] => do
       -- The final level.
       let folded ← VerifierProgram.readScalars (2 ^ mu)
-      VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
+      VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
@@ -408,7 +193,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
       VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
-      VerifierProgram.grindProofOfWork Spec.Verifier.Whir.queryGrindingBits
+      VerifierProgram.grindProofOfWork LeanVM.Parameters.Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let lam ← VerifierProgram.sampleChallenge
       let queryWeights := powers lam queries.length
@@ -428,42 +213,30 @@ def verifyWhir (levels : List Level) (n : Nat) (point : List E) (value : E) :
 
 /-! ## The claim and its bytes -/
 
-/-- The version of the claim's bytes. -/
-def version : Nat := 1
-
-/-- **A commitment** to `2^n` words with the multilinear extension `f`: the Merkle root of level
-`0`. The opening's level `0` is analysed in the unique-decoding regime, so except with a
-probability that the extraction bound counts, the root binds at most one polynomial, near the
-committed oracle. -/
-structure Commitment where
-  root : Digest320
-
 /-- **A claim** on `2^n` committed words: their multilinear extension takes `value` at `point`. The
 commitment is given separately. -/
 structure PcsClaim (n : Nat) where
   point : Vector E n
   value : E
 
-/-- **The 24 bytes of an element** `c_0 + c_1 y + c_2 y²` of `E`: the integer
-`c_0 + c_1 2^64 + c_2 2^128`, big-endian, as the EVM holds an integer. They are the little-endian
-bytes `E.toBytes` in reverse order. -/
-def elementBytes (x : E) : Bytes := x.toBytes.reverse
-
-/-- The element of `E` whose `elementBytes` are the last 24 bytes of `bytes`, with zeros on the left
-if `bytes` is shorter. `decodeClaim` rejects a claim of the wrong length. -/
-def elementOfBytes (bytes : Bytes) : E :=
-  let limb := fun index ↦ K.ofLane (littleEndianLane bytes.reverse index)
-  E.ofLimbs (limb 0) (limb 1) (limb 2)
-
 /-- The bytes of a commitment: the root. -/
-def Commitment.bytes (commitment : Commitment) : Bytes :=
+def _root_.LeanPcs.Commitment.bytes (commitment : Commitment) : Bytes :=
   digestBytes commitment.root
+
+export _root_.LeanPcs (Commitment.bytes)
 
 /-- **The bytes of a claim**: the header `[version, n]` of one byte each, then the commitment, the
 point and the value, `66 + 24 n` bytes. -/
 def claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) : Bytes :=
   [version.toUInt8, shape.n.toUInt8] ++ commitment.bytes ++
     claim.point.toList.flatMap elementBytes ++ elementBytes claim.value
+
+/-- The bytes of a claim are upstream's. -/
+theorem claimBytes_eq_encode (shape : Shape) (commitment : Commitment)
+    (claim : PcsClaim shape.n) :
+    claimBytes shape commitment claim =
+      (⟨commitment, claim.point.toList, claim.value⟩ : _root_.LeanPcs.Claim).encode := by
+  simp [claimBytes, _root_.LeanPcs.Claim.encode, Commitment.bytes]
 
 /-- **The claim that `bytes` encode** at the rate exponent `logInvRate`: the valid shape, the
 commitment and the claim whose `claimBytes` are `bytes`, if there are any. -/
@@ -492,6 +265,13 @@ def claimSeedWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim sh
   let digest ← shake256_320With π (claimBytes shape commitment claim)
   π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
+/-- The seed of an opening is upstream's. -/
+theorem claimSeedWith_eq (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+    claimSeedWith π shape commitment claim =
+      _root_.LeanPcs.claimSeedWith π ⟨commitment, claim.point.toList, claim.value⟩ := by
+  rw [claimSeedWith, claimBytes_eq_encode]
+  rfl
+
 /-- **The fold challenges of an accepted opening** of `claim` on `commitment` at a shape, over
 `π`, those of level `0` first, or none if the opening is rejected. It rejects a shape with no
 levels, and otherwise runs `verifyWhir` from `claimSeedWith`, the root of level `0` as commitment
@@ -503,7 +283,7 @@ def verifyFoldsWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim 
     let seed ← claimSeedWith π shape commitment claim
     let program := verifyWhir levels shape.n claim.point.toList claim.value
     let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes)]
-    match ← run π program ⟨⟨seed, [], none⟩, proof, roots⟩ with
+    match ← run π program ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
     | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
     | none => pure none
   | _ => pure none

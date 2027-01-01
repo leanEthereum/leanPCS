@@ -34,13 +34,15 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Field
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec ZSpec RomCache RomSim plainBase runS runS_bind runS_pure runS_map runRom lazyImpl callH callPi
   liftZ embedZ embedZ_pure embedZ_bind)
 open LeanPcs.Zk.Calls (blocks cost_bind cost_pure)
-open Spec.Prover (grindTries)
-open Spec.Keccak (KeccakState)
+open LeanVM.Prover (grindTries)
+open LeanVM.Semantics (KeccakState)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 
@@ -52,7 +54,7 @@ attribute [local irreducible] deployedIndex
 /-- **A point and the decision that counts the refusals**: none decides `true` whatever the opening; a point `p`
 decides `false` exactly at no opening, `p` hiding the data. -/
 def countPoint (L : ZkLayout) {n : Nat} :
-    Option (Vector E n) → Vector E n × (Option Spec.Verifier.Compile.Proof → OracleComp ESpec Bool)
+    Option (Vector E n) → Vector E n × (Option LeanVM.Protocol.Compile.Proof → OracleComp ESpec Bool)
   | none => (default, fun _ ↦ pure true)
   | some p => (p, fun proof ↦ pure (!(L.hides p && proof.isNone)))
 
@@ -270,7 +272,7 @@ def cpTCalls : Nat := (labelBlocks + 5) + (wOpenCallsD + indexOpenCalls)
 
 /-- The counting decision makes no call. -/
 theorem countPoint_cost (L : ZkLayout) {n : Nat} (o : Option (Vector E n))
-    (proof : Option Spec.Verifier.Compile.Proof) :
+    (proof : Option LeanVM.Protocol.Compile.Proof) :
     Common.QueryCostAtMost ((countPoint L o).2 proof) envCost 0 := by
   rcases o with _ | p <;> exact cost_pure _ _
 

@@ -23,11 +23,12 @@ open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Field LeanVM.Parameters LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Rpm
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
 open Spec.LeanPcs.Prover (Committed)
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -157,7 +158,7 @@ noncomputable def oTail {n logInvRate : ℕ} (c : Committed ⟨n + 2, logInvRate
   match o with
   | none => pure false
   | some proof =>
-    simulateQ keccakCallsOverQueryPermutation (verifyFoldsWith callKeccakF1600
+    simulateQ LeanVM.keccakCallsOverQueryPermutation (verifyFoldsWith LeanVM.callKeccakF1600
       ⟨n + 2, logInvRate⟩ c.commitment (c.claimAt (Zk.point p)) proof) >>= fun fo ↦
     pure (match fo with
       | none => false
@@ -171,15 +172,15 @@ theorem toOracleComp_realAfter_refusal (choice : ZkCompletenessChoice)
     Rpm.toOracleComp (realAfter (refusalChoice choice)) =
       Rpm.toOracleComp (Rpm.liftCoins (uniformTable (choice.n + 2))) >>=
         fun masks ↦
-      simulateQ keccakCallsOverQueryPermutation
-        (Prover.Zk.commit callKeccakF1600 choice.logInvRate choice.data masks) >>= fun o ↦
+      simulateQ LeanVM.keccakCallsOverQueryPermutation
+        (Prover.Zk.commit LeanVM.callKeccakF1600 choice.logInvRate choice.data masks) >>= fun o ↦
       match o with
       | none => pure false
       | some c =>
         Rpm.toOracleComp (choice.choosePoint c.commitment) >>= fun p ↦
           if Zk.hides p then
-            simulateQ keccakCallsOverQueryPermutation
-              (proveLog callKeccakF1600 c (Zk.point p) grindTries) >>= fun r ↦ oTail c p r.1
+            simulateQ LeanVM.keccakCallsOverQueryPermutation
+              (proveLog LeanVM.callKeccakF1600 c (Zk.point p) grindTries) >>= fun r ↦ oTail c p r.1
           else pure true := by
   simp only [refusalChoice, hV, ↓reduceIte]
   unfold realAfter refusalPoint
@@ -189,7 +190,7 @@ theorem toOracleComp_realAfter_refusal (choice : ZkCompletenessChoice)
   · rfl
   · simp only [Rpm.toOracleComp_bind, bind_map_left]
     refine bind_congr fun p ↦ ?_
-    rw [toOracleComp_zkProve c p, zkProve_unfold callKeccakF1600 c p]
+    rw [toOracleComp_zkProve c p, zkProve_unfold LeanVM.callKeccakF1600 c p]
     by_cases hh : Zk.hides p = true
     · simp only [hh, ↓reduceIte, simulateQ_bind, bind_assoc]
       refine bind_congr fun r ↦ ?_

@@ -31,9 +31,9 @@ open Base.Novel (novK)
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code LeanPcs.Field
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code LeanPcs.Field
 open Pi1.Complete.Core.Rel.Quot (colP partNum jumpNum counterNum Yl Ypoly cubePoly rowsTableOf copiesNum sha3Num)
-open LeanPcs.WhirProver.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
+open LeanVM.Prover.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
 
 /-! ## The coordinates at `t` -/
 
@@ -119,8 +119,8 @@ theorem sum_weights : ∀ (r : ℕ) (pt : ℕ → E),
     rw [Finset.prod_range_succ', Finset.prod_range_succ']
     have h0 : (2 * i).testBit 0 = false := by simp [Nat.testBit_zero]
     have h1 : (2 * i + 1).testBit 0 = true := by simp [Nat.testBit_zero]
-    simp only [testBit_two_mul_succ, testBit_two_mul_add_one_succ, h0, h1, Bool.false_eq_true,
-      ↓reduceIte]
+    simp only [LeanVM.Prover.Enc.testBit_two_mul_succ, LeanVM.Prover.Enc.testBit_two_mul_add_one_succ, h0, h1,
+      Bool.false_eq_true, ↓reduceIte]
     linear_combination (∏ l ∈ range r, if i.testBit l then pt (l + 1) else 1 + pt (l + 1)) * pt 0 * h2
 
 theorem mleE_add (r : ℕ) (pt : ℕ → E) (u v : ℕ → E) :

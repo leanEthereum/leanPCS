@@ -28,7 +28,8 @@ Generic over the scalar (`Channel S M`, `Scalar.lean`): on `E` it is the verifie
 
 namespace Spec.Pi1
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.KeccakVm
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec.KeccakVm
+open LeanVM (log2Ceil)
 
 /-! ## The shape -/
 

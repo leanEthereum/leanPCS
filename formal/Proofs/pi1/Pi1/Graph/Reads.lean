@@ -19,7 +19,8 @@ draw's `k`-th its bytes `16 + 24k ..`.
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
 
 variable {env : Env} {w : Val}
 

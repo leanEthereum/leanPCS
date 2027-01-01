@@ -3,7 +3,7 @@ module
 public import LeanPcs.Zk.Transfer
 public import LeanPcs.Zk.Stop.Defs
 public import LeanPcs.Zk.Moves
-public import LeanPcs.Common.Interactive
+public import LeanPcs.Interactive
 
 /-!
 # The hybrids of leanPCS's zero knowledge: what reads no layout
@@ -28,10 +28,11 @@ open Security Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier Common LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

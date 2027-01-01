@@ -19,7 +19,7 @@ layer per basis vector, in the Rust's order (its fused and parallel passes compu
 
 namespace Spec.Membership
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- `S(x) = x² + x` (`s`). -/
 def sMap (x : K) : K := x * x + x

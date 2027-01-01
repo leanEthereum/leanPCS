@@ -30,7 +30,8 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover
+  Security.Pi1
 open PcsUse (Always)
 open PcsUse.Opening (openingGameD openingGameD_le)
 open PcsUse.Honest (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE someOr
@@ -60,7 +61,7 @@ structure PhaseFacts (Cfront Cback Cseed Cc2 : Nat) : Prop where
     Always ((front Rpm.queryPermutation shape program trace z c1).run ch) fun r ↦ ∀ c2 alphas beta,
       r.1 = some (c2, alphas, beta) →
         (c2Shape shape c2).Valid ∧ LeanPcs.Zk.Masked.Calls.commitCost (c2Shape shape c2) ≤ Cc2 ∧
-          LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (c2Shape shape c2) ≤ Cc2
+          LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (c2Shape shape c2) ≤ Cc2
   /-- The writer's calls before `C2`'s commitment, from a seed of 40 bytes. -/
   frontCost : ∀ shape ∈ shapes, ∀ program publicInput trace z c1 (seed : Bytes), TraceIn shape publicInput trace →
     seed.length = stateBytes →
@@ -541,7 +542,7 @@ theorem always_rest3 (deployment : Deployment) (x : B3) (f : Spec.LeanPcs.Prover
 theorem openingWith_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.LeanPcs.Prover.Committed shape)
     (point : List E) :
     (openingWith Rpm.queryPermutation c point).QueryCostAtMost Rpm.permutationCallCost
-      (openCost Spec.Prover.grindTries shape) := by
+      (openCost LeanVM.Prover.grindTries shape) := by
   unfold openingWith
   rw [← Nat.add_zero (openCost _ _)]
   refine PcsUse.Chain.cost_bind (PcsUse.prove_cost' hv c _) fun o ↦ ?_
@@ -564,7 +565,7 @@ theorem mid3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
     (hx : c1Shape x.trace.shape = c1Shape deployment.shape ∧ TraceIn deployment.shape x.choice.publicInput x.trace)
     (fcom : Spec.LeanPcs.Commitment) (fw : Array K) :
     CostE (mid3 deployment x fcom fw)
-      (Cs + (Cf + (Cc + (Cb + (openCost Spec.Prover.grindTries (c1Shape deployment.shape) + (Cc + 0)))))) := by
+      (Cs + (Cf + (Cc + (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + (Cc + 0)))))) := by
   unfold mid3
   refine costE_bind_always (costE_lift (hF.seedCost _ hd _ _ _ (programIv_length _) hx.2.2.2.2))
     (alwaysOk_lift _ (seedOf_length _ _ _ _)) fun seed hseed ↦ ?_
@@ -584,8 +585,8 @@ theorem mid3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
   refine costE_bind (costE_lift ?_) fun _ ↦ costE_bind (costE_lift (PcsUse.Chain.cost_mono
     (openingWith_cost h2.1 _ _) h2.2.2)) fun _ ↦ costE_pure _ _
   have := openingWith_cost hv1' x.c1 point
-  have e : openCost Spec.Prover.grindTries (c1Shape x.trace.shape) =
-      openCost Spec.Prover.grindTries (c1Shape deployment.shape) := by rw [hx.1]
+  have e : openCost LeanVM.Prover.grindTries (c1Shape x.trace.shape) =
+      openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) := by rw [hx.1]
   rwa [e] at this
 
 theorem alwaysOk_pre3 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
@@ -608,13 +609,13 @@ theorem Pr_refused2_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
     (hvf : (setupShape deployment.shape).Valid) (adversary : CompletenessAdversary) (Q : Nat)
     (hQ : Within adversary Q)
     (hQs : commitCost (setupShape deployment.shape) + Q + (commitCost (c1Shape deployment.shape) + 0) +
-      (Cs + (Cf + (Cc + (Cb + (openCost Spec.Prover.grindTries (c1Shape deployment.shape) + (Cc + 0)))))) <
+      (Cs + (Cf + (Cc + (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + (Cc + 0)))))) <
         2 ^ 250) :
     Rpm.Pr (Rpm.run (expI deployment adversary)) (Refused 2) ≤
       Security.LeanPcs.completenessBound (commitCost (setupShape deployment.shape) + Q +
         (commitCost (c1Shape deployment.shape) + 0) +
         (Cs +
-            (Cf + (Cc + (Cb + (openCost Spec.Prover.grindTries (c1Shape deployment.shape) + (Cc + 0))))))) := by
+            (Cf + (Cc + (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + (Cc + 0))))))) := by
   unfold expI
   rw [expS_eq3 hF]
   exact openingGameD_le (fun _ ↦ setupShape deployment.shape) (pre3 deployment adversary)
@@ -815,7 +816,7 @@ theorem mid2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
       x.ch.state.length = stateBytes ∧
       x.ch.cursor - x.ch.absorbed ≤ 2 ^ 12) (c2com : Spec.LeanPcs.Commitment) :
     CostE (mid2 deployment x c2com)
-      (Cb + (openCost Spec.Prover.grindTries (c1Shape deployment.shape) + 0)) := by
+      (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + 0)) := by
   unfold mid2
   refine costE_bind (costE_lift (hF.backCost _ hd _ _ _ _ _ _ _ _ _ _ hx.2.1 hx.2.2.1 hx.2.2.2)) fun r' ↦ ?_
   rcases r' with ⟨_ | ⟨order, point⟩, ch'⟩
@@ -823,8 +824,8 @@ theorem mid2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
   dsimp only
   have hv1' : (c1Shape x.trace.shape).Valid := by rw [hx.1]; exact hv1
   have := openingWith_cost hv1' x.c1 point
-  have e : openCost Spec.Prover.grindTries (c1Shape x.trace.shape) =
-      openCost Spec.Prover.grindTries (c1Shape deployment.shape) := by rw [hx.1]
+  have e : openCost LeanVM.Prover.grindTries (c1Shape x.trace.shape) =
+      openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) := by rw [hx.1]
   rw [e] at this
   exact costE_bind (costE_lift this) fun _ ↦ costE_pure _ _
 
@@ -835,11 +836,11 @@ theorem Pr_refused1_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
     (Q : Nat) (hQ : Within adversary Q)
     (hQs : commitCost (setupShape deployment.shape) + Q + (commitCost (c1Shape deployment.shape) +
         (commitCost (setupShape deployment.shape) + (Cs + (Cf + 0)))) +
-      (Cb + (openCost Spec.Prover.grindTries (c1Shape deployment.shape) + 0)) < 2 ^ 250) :
+      (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + 0)) < 2 ^ 250) :
     Rpm.Pr (Rpm.run (expI deployment adversary)) (Refused 1) ≤
       Security.LeanPcs.completenessBound (commitCost (setupShape deployment.shape) + Q +
         (commitCost (c1Shape deployment.shape) + (commitCost (setupShape deployment.shape) + (Cs + (Cf + 0)))) +
-        (Cb + (openCost Spec.Prover.grindTries (c1Shape deployment.shape) + 0))) := by
+        (Cb + (openCost LeanVM.Prover.grindTries (c1Shape deployment.shape) + 0))) := by
   unfold expI
   rw [expS_eq2 hF]
   exact openingGameD_le (fun x : B2 deployment.shape ↦ c2Shape deployment.shape x.c2) (pre2 deployment adversary)

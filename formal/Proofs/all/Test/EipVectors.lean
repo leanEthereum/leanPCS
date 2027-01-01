@@ -23,7 +23,7 @@ also checks that the EVM's word of an element (`Evm.ofE`) is its 24 bytes as a n
 
 namespace Test.EipVectors
 
-open Spec Spec.Field
+open Spec LeanVM.Parameters
 
 /-- An element of `E` from its limbs. -/
 def element (c0 c1 c2 : UInt64) : E := ⟨K.ofLane c0, K.ofLane c1, K.ofLane c2⟩

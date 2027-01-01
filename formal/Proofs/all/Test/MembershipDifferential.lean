@@ -33,7 +33,7 @@ v5z_statement_vectors -- VECTORS [--index] [--full]`) and checks the Lean's `Spe
 It prints the counts of each kind and fails if any line disagrees.
 -/
 
-open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa
+open Spec Spec.Membership LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
 
 namespace MembershipDifferential
 

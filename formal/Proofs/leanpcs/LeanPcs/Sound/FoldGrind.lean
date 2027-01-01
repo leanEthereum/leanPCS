@@ -25,8 +25,9 @@ challenge `α`. Their doom is WHIR's (`LeanPcs.Protocol.Whir.Sound.RoundInv`, An
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPcs.Protocol.Whir.Sound Spec.Verifier.Compile.VerifierProgram Finset
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile LeanVM.Protocol
+  LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.Protocol.Whir.Sound LeanVM.Protocol.Compile.VerifierProgram Finset
+  LeanVM.Protocol.Whir.Sound
 
 /-! ## The program -/
 
@@ -50,7 +51,7 @@ theorem foldRounds_zero (bits : ℕ) (claim : E) :
 /-- A fold round's escape, the code interleaved: `(2 L + mca)/|E|`, `L` the level's list bound
 and `mca` the exceptional challenges of one pair of words. -/
 noncomputable def eFoldI (P : LevelCode) (mca : ℕ) : ENNReal :=
-  ((2 * P.listMax + mca : ℕ) : ENNReal) / Fintype.card E
+  ((2 * Protocol.Whir.Sound.LevelCode.listMax P + mca : ℕ) : ENNReal) / Fintype.card E
 
 /-- **The fold-round lemma's hypotheses at a level** that grinds `bits` bits before a fold
 challenge: exact line agreement of its code at its threshold over every finite field, with `mca`
@@ -78,20 +79,21 @@ leaves at most `2 L + mca` challenges after which the invariant fails with one m
 theorem card_foldEsc_round_leI {εmax : ENNReal} (RB : RoundBoundsI P bits εmax)
     (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ) (s : WhirState) (alphas : List E)
     (hj : alphas.length < P.ℓ) (cs : List (ℕ × ℕ × Word))
-    (hI : RoundInv μ ℓ₀ w i P pre B s alphas cs) {quad : List E} (hq : QuadOK quad s.claim) :
+    (hI : LeanPcs.Protocol.Whir.Sound.RoundInv μ ℓ₀ w i P pre B s alphas cs) {quad : List E} (hq : QuadOK quad
+      s.claim) :
     (foldEsc P.κ P.dom (rowsOf (P.ℓ - (alphas.length + 1) + 1)
-      (foldsA alphas (laneO i cs P.n))) (runW w ℓ₀ s) P.A P.deg
-      (roundPred i P B alphas cs (P.ℓ - (alphas.length + 1) + 1)) quad).card ≤
-      2 * P.listMax + RB.mca := by
+      (foldsA alphas (LeanPcs.Protocol.Whir.Sound.laneO i cs P.n))) (runW w ℓ₀ s) P.A P.deg
+      (LeanPcs.Protocol.Whir.Sound.roundPred i P B alphas cs (P.ℓ - (alphas.length + 1) + 1)) quad).card ≤
+      2 * Protocol.Whir.Sound.LevelCode.listMax P + RB.mca := by
   obtain ⟨hlen, -, hκ, hg, hv⟩ := hI
   set m := P.ℓ - (alphas.length + 1) with hm
   have h1 : 1 ≤ P.ℓ := by omega
   have hma : IsMultiaffine (m + 1 + P.κ) (runW w ℓ₀ s) := by
     have := isMultiaffine_runW hw hℓ₀ s (by omega) hg
     rwa [show μ - s.alphas.length = m + 1 + P.κ by omega] at this
-  have hv' : TViol P.κ P.dom (rowsOf (m + 1) (foldsA alphas (laneO i cs P.n)))
-      (runW w ℓ₀ s) s.claim P.A P.deg (roundPred i P B alphas cs (m + 1)) := by
-    rw [← tviol_rowsOf_congr (B := roundPred i P B alphas cs)
+  have hv' : TViol P.κ P.dom (rowsOf (m + 1) (foldsA alphas (LeanPcs.Protocol.Whir.Sound.laneO i cs P.n)))
+      (runW w ℓ₀ s) s.claim P.A P.deg (LeanPcs.Protocol.Whir.Sound.roundPred i P B alphas cs (m + 1)) := by
+    rw [← tviol_rowsOf_congr (B := LeanPcs.Protocol.Whir.Sound.roundPred i P B alphas cs)
       (show P.ℓ - alphas.length = m + 1 by omega)]
     exact hv
   have hline : ∀ (F' : Type) [Field F'] [Finite F'] [DecidableEq F'] (dom' : Fin P.n ↪ F'),
@@ -117,14 +119,14 @@ and return it with their `α`s appended, each round's `α` escaping at most `eFo
 noncomputable def foldRoundsSpecG {εmax : ENNReal} (X : CInv) (hw : IsMultiaffine μ w)
     (hℓ₀ : ℓ₀ ≤ μ) (RB : RoundBoundsI P bits εmax) :
     (n : ℕ) → (s : WhirState) → (alphas : List E) → alphas.length + n = P.ℓ →
-      Spec (foldRounds bits n s.claim)
-        (fun h ↦ RoundInv μ ℓ₀ w i P pre B s alphas (commits h) ∧ X (commits h))
-        (fun r h ↦ (RoundInv μ ℓ₀ w i P pre B (roundsSt s r) (alphas ++ r.1) (commits h) ∧
+      Compile.Spec (foldRounds bits n s.claim)
+        (fun h ↦ LeanPcs.Protocol.Whir.Sound.RoundInv μ ℓ₀ w i P pre B s alphas (commits h) ∧ X (commits h))
+        (fun r h ↦ (LeanPcs.Protocol.Whir.Sound.RoundInv μ ℓ₀ w i P pre B (roundsSt s r) (alphas ++ r.1) (commits h) ∧
           X (commits h)) ∧ r.1.length = n) εmax 0 0
   | 0, s, alphas, _ => (Spec.ret ([], s.claim)).mono
       (fun _ h ↦ ⟨by simpa [roundsSt] using h, rfl⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   | n + 1, s, alphas, hn =>
-    let I : CInv := fun cs ↦ RoundInv μ ℓ₀ w i P pre B s alphas cs ∧ X cs
+    let I : CInv := fun cs ↦ LeanPcs.Protocol.Whir.Sound.RoundInv μ ℓ₀ w i P pre B s alphas cs ∧ X cs
     have h1 : 1 ≤ P.ℓ := by omega
     have hF : (2 : ENNReal)⁻¹ ^ bits * (eFoldI P RB.mca + 0) ≤ εmax := by
       simpa using RB.eF h1
@@ -137,7 +139,7 @@ noncomputable def foldRoundsSpecG {εmax : ENNReal} (X : CInv) (hw : IsMultiaffi
         (Post := fun _ h ↦ QuadOK quad s.claim ∧ I (commits h)) bits
         (fun h₀ hp ↦ by rwa [commits_append_grindEvs]) hF).bind' fun _ ↦
     (Spec.sampleE (Pre := fun h ↦ QuadOK quad s.claim ∧ I (commits h))
-        (Post := fun α h ↦ RoundInv μ ℓ₀ w i P pre B (stepSt s α (polyEval quad α))
+        (Post := fun α h ↦ LeanPcs.Protocol.Whir.Sound.RoundInv μ ℓ₀ w i P pre B (stepSt s α (polyEval quad α))
           (alphas ++ [α]) (commits h) ∧ X (commits h)) (εmax := εmax) (T := 0) (eFoldI P RB.mca)
         fun h₀ hp ↦ by
           rw [eFoldI, ENNReal.div_eq_inv_mul]
@@ -146,7 +148,8 @@ noncomputable def foldRoundsSpecG {εmax : ENNReal} (X : CInv) (hw : IsMultiaffi
           obtain ⟨hq, ⟨hlen, -, hκ, hg, -⟩, hX⟩ := hp
           simp only [mem_filter, mem_univ, true_and, commits_append_sample] at hα
           by_contra hT
-          exact hα ⟨roundInv_step s alphas quad α _ hlen (by omega) hκ hg hT, hX⟩).bind' fun α ↦
+          exact hα ⟨LeanPcs.Protocol.Whir.Sound.roundInv_step s alphas quad α _ hlen (by omega) hκ hg hT, hX⟩).bind'
+            fun α ↦
     ((foldRoundsSpecG X hw hℓ₀ RB n (stepSt s α (polyEval quad α)) (alphas ++ [α])
         (by simp; omega)).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun r ↦
       (Spec.ret (α :: r.1, r.2)).mono

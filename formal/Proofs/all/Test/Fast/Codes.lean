@@ -15,7 +15,8 @@ tables written by `fillW`), and the codewords stay packed (`stackWordP`): each r
 
 namespace Test.Fast
 
-open Spec.Field Spec.Keccak Spec.Prover Spec.Verifier
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Semantics (KeccakState)
 open Spec.LeanPcs
 
 @[expose] public section
@@ -110,7 +111,8 @@ theorem getD_ofFn_any {α : Type} {n : Nat} (f : Fin n → α) (i : Nat) (d : α
   split <;> rfl
 
 theorem kAt_stackCodesP (μ R : Nat) (stack : Array K) (u : Nat) (hu : u < 64) (p : Nat) :
-    kAt ((stackCodesP μ R (packK stack)).getD u ByteArray.empty) p = ((stackCodes μ R stack).getD u #[]).getD p 0 := by
+    kAt ((stackCodesP μ R (packK stack)).getD u ByteArray.empty) p =
+      ((stackCodes μ R 64 stack).getD u #[]).getD p 0 := by
   simp only [stackCodesP_eq, laneCodeP, stackCodes, ntt, getD_ofFn_any, hu, dite_true]
   apply kAt_nttGoP
   intro j
@@ -122,10 +124,15 @@ def stackWordP (codes : Array ByteArray) (p : Nat) : List K :=
   (List.range 64).map fun u ↦ kAt (codes.getD u ByteArray.empty) p
 
 theorem stackWordP_eq (μ R : Nat) (stack : Array K) :
-    stackWordP (stackCodesP μ R (packK stack)) = stackWordFast μ R stack := by
+    stackWordP (stackCodesP μ R (packK stack)) = stackWordFast μ R 64 stack := by
   funext p
-  show (List.range 64).map _ = (List.range 64).map fun u ↦ ((stackCodes μ R stack).getD u #[]).getD p 0
-  rw [List.map_congr_left (fun u hu ↦ kAt_stackCodesP μ R stack u (List.mem_range.mp hu) p)]
+  have hs : (stackCodes μ R 64 stack).size = 64 := by simp only [stackCodes, Array.size_ofFn]
+  simp only [stackWordP, stackWordFast, stackWordFast.stackWordOf]
+  refine List.ext_getElem (by simp [hs]) fun u h _ ↦ ?_
+  have hu : u < 64 := by simpa using h
+  simp only [List.getElem_map, List.getElem_range]
+  rw [kAt_stackCodesP μ R stack u hu p]
+  simp [Array.getD_eq_getD_getElem?, hs, hu]
 
 /-- `Spec.LeanPcs.Prover.commit` on packed codewords (`stackWordP`). -/
 def commitP {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (shape : Spec.LeanPcs.Shape)

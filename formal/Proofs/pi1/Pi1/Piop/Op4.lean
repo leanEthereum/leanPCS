@@ -20,7 +20,7 @@ parameter (`6` in `Spec.Pi1`: the six row counts).
 
 namespace Pi1.Piop
 
-open Spec.Field Pi1.Rounds Pi1.Flock Finset
+open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
 
 /-- **Flock's rounds between round `0`'s draw and `C2`'s**. -/
 def kRoundsMid (κ : ℕ) : List RoundSpec :=

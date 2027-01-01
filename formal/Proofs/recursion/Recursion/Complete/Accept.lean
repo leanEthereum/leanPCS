@@ -26,7 +26,7 @@ claims and π2's three, and each opening is accepted (π1's by `Pi1Honest`, π2'
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Field
 open Security.Recursion
 
 /-! ## The frame's bytes -/
@@ -195,7 +195,7 @@ theorem eq_of_flatten_eq {k : ℕ} (hk : 0 < k) :
 theorem claimAt_value {n : ℕ} (c : Spec.LeanPcs.Prover.Committed ⟨n, Frame.logInvRate⟩) (pt : List E)
     (h : pt.length = n) :
     (c.claimAt (Membership.toPoint n pt)).value =
-      Spec.Verifier.multilinearEval (c.words.toList.map ofK) pt := by
+      LeanVM.Protocol.Verifier.multilinearEval (c.words.toList.map ofK) pt := by
   subst h
   unfold Spec.LeanPcs.Prover.Committed.claimAt
   rw [PcsUse.Honest.toPoint_eq]

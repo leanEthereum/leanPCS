@@ -1,23 +1,23 @@
 module
 
 public import Security.Frame
-public import LeanPcs.Common.Probability
+public import Common.Probability
 public import LeanPcs.Sound.Main
-public import LeanPcs.Common.RandomPermutation
-public import LeanPcs.Common.QueryCost
+public import Common.RandomPermutation
+public import Common.QueryCost
 public import LeanPcs.Natural
 public import Spec.Pi1.Transcript
 
 /-!
 # Recorded computations, probabilities and the verifier's calls
 
-The tools the rest of `PcsUse` and the protocol proofs share, in the statement's model (`Security.Rpm.Comp`):
+The tools the rest of `PcsUse` and the protocol proofs share, in the statement's model (`Rpm.Comp`):
 
 * `recorded` (`Security.Frame.recorded`) composes: recording from a log `l` is recording from the
   empty log with `l` in front (`run_interp_recordQuery`), a sequence's record is the two records
   (`recorded_bind`), recording a record records the same queries (`recorded_recorded`), and the
   record's value is the computation's (`fst_recorded`);
-* `Security.Rpm.Pr` of a game's event is VCVio's, so it is monotone, subadditive and invariant under maps
+* `Rpm.Pr` of a game's event is VCVio's, so it is monotone, subadditive and invariant under maps
   (`Pr_run_mono`, `Pr_run_or_le`, `Pr_run_exists_lt_le`, `Pr_run_map`);
 * leanPCS's verifier on bytes over the model's `π` makes at most `verifierCallBound` calls
   (`verifyBytesWith_cost`).
@@ -32,7 +32,8 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
 open Security.Frame (recorded)
 
 /-! ## Recorded computations -/
@@ -184,7 +185,7 @@ theorem Pr_run_exists_lt_le (game : Rpm.Comp α) (k : ℕ) (p : ℕ → α → P
 end Pr
 
 /-- A leanPCS leaf's bytes: its words, little-endian (`Spec.LeanPcs.hashLeafWith` hashes them). -/
-def leafBytes (word : Spec.Prover.Word) (x : ℕ) : Spec.Bytes := (word x).flatMap K.toBytes
+def leafBytes (word : LeanVM.Protocol.Compile.Word) (x : ℕ) : Spec.Bytes := (word x).flatMap K.toBytes
 
 /-! ## The calls of leanPCS's verifier -/
 
@@ -233,8 +234,8 @@ theorem frameAccepts_none (pso : List Spec.Bytes → Rpm.Comp Spec.Bytes) (data 
   · rfl
 
 /-- A state's rate has 136 bytes. -/
-theorem length_rateBytes (s : Spec.Keccak.KeccakState) : (Spec.rateBytes s).length = 136 := by
-  simp [Spec.rateBytes, List.range_succ, Spec.Keccak.wordBytes]
+theorem length_rateBytes (s : LeanVM.Semantics.KeccakState) : (Spec.rateBytes s).length = 136 := by
+  simp [Spec.rateBytes, List.range_succ, LeanVM.Protocol.KeccakHash.wordBytes]
 
 /-- The chain's state at Keccak-f[1600] has `Spec.Pi1.stateBytes` bytes. -/
 theorem length_chainState (d : Spec.Bytes) :
@@ -247,19 +248,19 @@ theorem length_chainState (d : Spec.Bytes) :
 theorem chainRateWith_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
     (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
     (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
-    (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) (d : Spec.Bytes) :
+    (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) (d : Spec.Bytes) :
     φ (Spec.Pi1.chainRateWith π d) = Spec.Pi1.chainRateWith (fun x ↦ φ (π x)) d := by
   simp only [Spec.Pi1.chainRateWith, Spec.Chain.spongeStateWith,
-    LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+    HashSig.OverPermutation.map_natural φ hpure hbind,
     LeanPcs.Natural.spongeAbsorbWith_natural φ hbind]
 
 /-- A monad morphism `φ` commutes with the chain's state (`Spec.Pi1.chainStateWith`). -/
 theorem chainStateWith_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
     (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
     (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
-    (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) (d : Spec.Bytes) :
+    (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) (d : Spec.Bytes) :
     φ (Spec.Pi1.chainStateWith π d) = Spec.Pi1.chainStateWith (fun x ↦ φ (π x)) d := by
-  simp only [Spec.Pi1.chainStateWith, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+  simp only [Spec.Pi1.chainStateWith, HashSig.OverPermutation.map_natural φ hpure hbind,
     chainRateWith_natural φ hpure hbind]
 
 end PcsUse

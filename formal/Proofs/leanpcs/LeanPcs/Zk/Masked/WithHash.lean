@@ -23,9 +23,9 @@ open Spec.LeanPcs.Zk
 namespace LeanPcs.Zk.Masked
 
 open Spec.LeanPcs.Prover LeanPcs.Prover
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
-open Spec.Prover (grindTries)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 variable {L : ZkLayout}
 
@@ -52,7 +52,7 @@ def maskedProveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRat
   let some proof ← LeanPcs.Prover.proveH H π committed point fuel | pure none
   let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
-  return if (folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Defs
 

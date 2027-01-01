@@ -16,7 +16,8 @@ fold, S32: `blockBlocks`, `coreBlock`).
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Keccak Spec.Pi2 Pi2.Piop LeanPcs.Field
+open Spec LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec.Pi2 Pi2.Piop LeanPcs.Field
+open LeanVM.Semantics (KeccakState)
 
 /-! ## What the reads give -/
 

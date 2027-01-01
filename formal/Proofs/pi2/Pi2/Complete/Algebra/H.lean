@@ -14,7 +14,7 @@ public import Pi2.Complete.Algebra.Poly
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop LeanPcs.Field
+open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop LeanPcs.Field
 
 /-! ## The pair covering a position -/
 

@@ -41,13 +41,13 @@ def hex (bytes : List UInt8) : String :=
     if s.length = 1 then "0" ++ s else s)
 
 /-- The digest of `count` items, item `i`'s words `item i`: the Keccak-256 of the Keccak-256 digests of runs of
-`2^12` items, each word four little-endian bytes (Keccak-256 compiled as `Fast.Keccak`'s). -/
+`2^12` items, each word four little-endian bytes (Keccak-256 compiled as `LeanVM.Fast.Keccak`'s). -/
 def digest (count : Nat) (item : Nat → List Nat) : String :=
   let run := 2 ^ 12
   let runs := (List.range ((count + run - 1) / run)).flatMap fun k ↦
-    Keccak.digestBytes (Keccak.keccak256
+    LeanVM.Protocol.KeccakHash.digestBytes (LeanVM.Protocol.KeccakHash.keccak256
       ((List.range' (k * run) (min run (count - k * run))).flatMap fun i ↦ (item i).flatMap le4))
-  hex (Keccak.digestBytes (Keccak.keccak256 runs))
+  hex (LeanVM.Protocol.KeccakHash.digestBytes (LeanVM.Protocol.KeccakHash.keccak256 runs))
 
 /-- Prints a check and returns it. -/
 def check (name : String) (ok : Bool) (detail : String) : IO Bool := do

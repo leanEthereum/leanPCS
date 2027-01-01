@@ -2,9 +2,8 @@
 module
 
 public import LeanPcs.Field
-public import LeanPcs.Field
-public import LeanPcs.Common.FieldLaws
-public import Security.Rpm
+public import Common.FieldLaws
+public import Security.Model
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Control.Lawful
@@ -20,7 +19,7 @@ stated once here (none mentions a definition of the proofs' packages); the field
 
 namespace Base
 
-open Spec.Field Finset LeanPcs.Field
+open LeanVM.Parameters Finset LeanPcs.Field
 
 /-- Left folds agree when the step functions agree on the list's members. -/
 theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :

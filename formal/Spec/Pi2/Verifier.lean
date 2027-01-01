@@ -25,7 +25,7 @@ claims (their hashes from the stream; any other encoded from π1's calls) and π
 
 namespace Spec.Pi2
 
-open Spec.Field Spec.Keccak Spec.LeanIsa
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
 
 /-- The transcript's name with the fold values (`NAME`). -/
 def name : Bytes := ascii "leanvm-rec-pi2v13"

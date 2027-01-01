@@ -1,12 +1,12 @@
 module
 
 public import Spec.LeanPcs.Prover
-public import Security.Rpm
+public import Security.Model
 
 /-!
 # leanPCS
 
-Everything that is proved of leanPCS, in the random-permutation model (`Security/Rpm.lean`): the end
+Everything that is proved of leanPCS, in the random-permutation model (`Security.Probability`): the end
 statements are the fields of `Security.LeanPcsTheorems`, at the end of the file.
 
 * **Extraction** (`Security.LeanPcs.Extraction`), on the verifier (`Spec/LeanPcs/Verifier.lean`): the
@@ -24,8 +24,10 @@ namespace Spec.LeanPcs
 
 @[expose] public section
 
-open Spec.Keccak Spec.Field Spec.LeanIsa Spec.Verifier
-open Spec.Verifier.Compile
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile
 
 /-! ## Extraction
 
@@ -48,8 +50,11 @@ end Spec.LeanPcs
 @[expose] public section
 namespace Security.LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec.Verifier
-open Spec.Verifier.Compile
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanVM.Protocol.Verifier
+open LeanVM (decEqFinFunction bitLength log2Ceil bytecodeWords)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Compile
 
 /-- **An adversary's commitment**: the number of variables `n` and a commitment, and its opening
 phase, a computation of the model that outputs a claim on the commitment and a proof. -/
@@ -63,7 +68,7 @@ commits, its output the commitment and the opening phase. -/
 abbrev ExtractionAdversary : Type := Rpm.Comp CommitmentAndOpening
 
 /-- **An extraction adversary makes at most `Q` calls of `π` and `π⁻¹` on every path**, before and
-after it commits together (`Security.Rpm.Free.QueryCostWithin`). -/
+after it commits together (`Rpm.Free.QueryCostWithin`). -/
 def ExtractionAdversary.CallsAtMost (adversary : ExtractionAdversary) (Q : Nat) : Prop :=
   adversary.QueryCostWithin Rpm.permutationCallCost Q fun output rest ↦
     output.opening.QueryCostAtMost Rpm.permutationCallCost rest
@@ -73,7 +78,7 @@ committing, the claim, the proof and the verdict. -/
 structure ExtractionOutcome where
   shape : Shape
   commitment : Commitment
-  /-- The queries the adversary asked before it committed, and their answers (`Security.Rpm.Log`). -/
+  /-- The queries the adversary asked before it committed, and their answers (`Rpm.Log`). -/
   commitLog : Rpm.Log
   claim : PcsClaim shape.n
   proof : Proof
@@ -81,8 +86,8 @@ structure ExtractionOutcome where
   accepted : Bool
 
 /-- **The extraction experiment** at the rate exponent `logInvRate`: the adversary until it commits,
-each of its queries recorded (`Security.Rpm.recordQuery`) from an empty log; then its opening phase; then
-the verifier over `π` (`Security.Rpm.queryPermutation`) on the opening, at the shape of the adversary's `n`
+each of its queries recorded (`Rpm.recordQuery`) from an empty log; then its opening phase; then
+the verifier over `π` (`Rpm.queryPermutation`) on the opening, at the shape of the adversary's `n`
 and `logInvRate`. -/
 def extractionExperiment (logInvRate : Nat) (adversary : ExtractionAdversary) :
     Rpm.Comp ExtractionOutcome := do
@@ -93,7 +98,7 @@ def extractionExperiment (logInvRate : Nat) (adversary : ExtractionAdversary) :
   return ⟨shape, output.commitment, commitLog, claim, proof, accepted⟩
 
 /-- **A straight-line extractor**: from a shape, a commitment and the queries asked before it was
-output (`Security.Rpm.Log`), the `2^n` committed words, or none. It reads neither the claim nor the proof,
+output (`Rpm.Log`), the `2^n` committed words, or none. It reads neither the claim nor the proof,
 and neither queries `π` nor runs the adversary again. -/
 abbrev CommitmentExtractor : Type :=
   (shape : Shape) → Commitment → Rpm.Log → Option (Vector K (2 ^ shape.n))
@@ -156,7 +161,7 @@ outputs its choice. -/
 abbrev CompletenessAdversary : Type := Rpm.Comp CompletenessChoice
 
 /-- **A completeness adversary makes at most `Q` calls of `π` and `π⁻¹` on every path**, in its
-choice and in its choice of the point together (`Security.Rpm.Free.QueryCostWithin`). -/
+choice and in its choice of the point together (`Rpm.Free.QueryCostWithin`). -/
 def CompletenessAdversary.CallsAtMost (adversary : CompletenessAdversary) (Q : Nat) : Prop :=
   adversary.QueryCostWithin Rpm.permutationCallCost Q fun choice rest ↦
     ∀ commitment, (choice.choosePoint commitment).QueryCostAtMost Rpm.permutationCallCost rest
@@ -319,7 +324,7 @@ def ZeroKnowledgeDistinguisher.CallsAtMost (distinguisher : ZeroKnowledgeDisting
 /-- **The real world**: the distinguisher's choice; if the layout is admitted (`ZkValid`), the
 honest commitment to the data with a fresh uniform table (`Prover.Zk.commit`), the distinguisher's
 point, the honest opening there (`Prover.Zk.prove`), and the distinguisher's bit, all over `π`
-(`Security.Rpm.queryPermutation`). False if the layout is not admitted or no commitment is made. -/
+(`Rpm.queryPermutation`). False if the layout is not admitted or no commitment is made. -/
 def realWorld (distinguisher : ZeroKnowledgeDistinguisher) : Rpm.Comp Bool := do
   let choice ← distinguisher
   if ZkValid choice.n choice.logInvRate then

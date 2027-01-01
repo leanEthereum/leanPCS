@@ -18,14 +18,15 @@ there)`, the batch's terminal required zero being `0`.
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Spec.Pi1.Prover
+  Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 
 /-- **The honest openings**: each combined claim's commitment, the point cut to its stack's variables, and its
 stack's multilinear extension there. -/
 def honestOpenings (out : CombinedOut E) (stk : Commitment → Array K) (point : List E) :
     List (Commitment × List E × E) :=
   out.combined.map fun x ↦ (x.1, point.take (layoutOf out.layouts x.1).vars,
-    Spec.Verifier.multilinearEval ((stk x.1).toList.map ofK) (point.take (layoutOf out.layouts x.1).vars))
+    LeanVM.Protocol.Verifier.multilinearEval ((stk x.1).toList.map ofK) (point.take (layoutOf out.layouts x.1).vars))
 
 /-- **The verifier's end on the honest proof.** -/
 theorem finish_honest (g : KeccakState → KeccakState) (c : KeccakChannel) (hc : Written c) (out : CombinedOut E)

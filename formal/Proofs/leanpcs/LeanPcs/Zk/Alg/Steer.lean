@@ -20,7 +20,7 @@ The two systems that the construction of a cancelling mask solves.
 
 namespace LeanPcs.ZkAlg
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Field
 
 /-! ## Independent forms have every pairing -/
 

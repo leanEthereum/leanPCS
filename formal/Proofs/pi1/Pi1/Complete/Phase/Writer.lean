@@ -10,7 +10,7 @@ import Base.Evm.Words
 /-!
 # The writer's calls
 
-A writer program over the random permutation (`WriterM Security.Rpm.Comp`) calls the permutation only at its challenges,
+A writer program over the random permutation (`WriterM Rpm.Comp`) calls the permutation only at its challenges,
 one
 the chain's hash of the state and of the bytes written since the last challenge (`pending`). **`WCost p S W C`**: from
 every channel whose state is a digest and with at most `u` bytes pending, `p` draws at most `S` challenges, writes at
@@ -25,7 +25,7 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Field Spec Spec.Pi1
+open LeanVM.Parameters Spec Spec.Pi1
 open PcsUse (Always always_bind always_pure always_map)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always chainStateWith_calls chainRateWith_calls
   always_chainStateWith_length)

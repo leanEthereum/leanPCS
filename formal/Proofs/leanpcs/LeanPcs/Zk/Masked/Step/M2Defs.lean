@@ -20,8 +20,8 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Prover (stackWordFast)
+open LeanVM.Parameters LeanPcs.Protocol LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol
+open LeanVM.Prover (stackWordFast)
 
 variable (L) in
 /-- **The leaves a commitment plants**: the bytes of the `2^(n - 4 + logInvRate)` rows of level
@@ -29,7 +29,7 @@ variable (L) in
 def plantedLeaves (n logInvRate : Nat) (data : Vector K (L.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) : List Bytes :=
   leafContents (n - 4 + logInvRate)
-    (stackWordFast (n + 2) logInvRate (L.table data masks).toArray)
+    (stackWordFast (n + 2) logInvRate 64 (L.table data masks).toArray)
 
 variable (L) in
 /-- **Two planted leaves are equal.** -/

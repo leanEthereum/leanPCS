@@ -23,10 +23,11 @@ What the transfer to the random-oracle model asks of it (`PcsVerifier`,
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rpm
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
-open LeanPcs.Common (lazyRandomPermutationOracles)
+open Common (lazyRandomPermutationOracles)
 
 section Run
 
@@ -43,7 +44,7 @@ def claimSeedWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (cl
 statement's `verifyFoldsWith`). -/
 def verifyFoldsWithHash (shape : Spec.LeanPcs.Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
     (proof : Proof) : m (Option (List E)) :=
-  match ladder shape.n shape.logInvRate with
+  match Spec.LeanPcs.ladder shape.n shape.logInvRate with
   | some levels@(first :: _) => do
     let seed ← claimSeedWithHash S F shape commitment claim
     let program := Spec.LeanPcs.verifyWhir levels shape.n claim.point.toList claim.value

@@ -21,8 +21,8 @@ The logged world is the strategy's run over `quietBase`, the masks its secret
 (`prEvent_m1_le_quiet`). There `M1` is a guess that hits a hidden leaf or a bad history
 (`m1On_hits`), and each kind of guess hits with probability at most `leafProb` a guess: those made
 before the masks are drawn (`leaf_le`), those of the steps
-(`LeanPcs.Common.Interactive.secret_unpredictable` with `leaf_reaches_le`) and those of the end
-(`LeanPcs.Common.Interactive.secret_unpredictable_end` with `leaf_follows_le`).
+(`Common.Interactive.secret_unpredictable` with `leaf_reaches_le`) and those of the end
+(`Common.Interactive.secret_unpredictable_end` with `leaf_follows_le`).
 -/
 
 @[expose] public section
@@ -33,10 +33,11 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
-open Security.Rpm.Free (Trace)
+open Rpm.Free (Trace)
 open scoped ENNReal
 
 /-! ## Events after a draw -/

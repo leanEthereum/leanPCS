@@ -8,7 +8,7 @@ public import Spec.Pi1.Data.Shapes
 /-!
 # π1-rec4's security statements
 
-In the random-permutation model (`Security/Rpm.lean`), π1-rec4 on its own: its setup committed by leanPCS over the
+In the random-permutation model (`Security.Probability`), π1-rec4 on its own: its setup committed by leanPCS over the
 permutation, its verifier's Fiat–Shamir over the permutation, and its three claims proven by the block, each opening
 accepted by leanPCS's verifier (`acceptsWith`).
 
@@ -30,7 +30,8 @@ accepted by leanPCS's verifier (`acceptsWith`).
 
 namespace Security.Pi1
 
-open Spec Spec.Keccak
+open Spec LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 /-- **What π1 is deployed with**: its shape and the Keccak VM's program. -/
 structure Deployment where

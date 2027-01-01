@@ -23,9 +23,9 @@ public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
 public import KeccakVmProofs.Lv42.Arithmetization.Flat
 
 namespace Lv42.Protocol
-open LeanPcs.Protocol
+open LeanPcs.Protocol LeanVM.Protocol
 
-open Spec.Field
+open LeanVM.Parameters
 open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization CompPoly CPoly
 open Air.Flat (Component)
 open Lv42.Flat (component)

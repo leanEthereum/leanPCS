@@ -3,7 +3,9 @@ module
 public import LeanPcs.Zk.Stop.Defs
 public import LeanPcs.Zk.Step.MerkleWalk
 public import LeanPcs.Protocol.Compile.SpecRules.Grind
-public import LeanPcs.Protocol.EndToEnd.Sound.Moves
+public import LeanVM.Protocol.EndToEnd.Sound.Moves
+public import LeanPcs.Protocol.Compile.Prog
+public import LeanVM.Protocol.Compile.Spec
 
 /-!
 # The opening stopped at the first fold challenge of level `0` in `K`
@@ -28,10 +30,11 @@ it until it ends (`weakFollows_fail`, `weakFollows_stopScript`). Its budget (`pC
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open LeanPcs.Protocol.EndToEnd.Sound (Moves)
-open Spec.Prover (Script)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Sound (Moves)
+open LeanVM.Prover (Script)
 
 section Program
 
@@ -52,7 +55,7 @@ theorem startsSample_stopInK {R : A → Prop} (s n : Nat) :
 /-- **The stopped program keeps its moves**: every move allowed, every proof of work followed by
 a challenge. -/
 theorem moves_stopInK {g : ℕ → Prop} {c : Prop} {Q G : A → Prop} (P : VerifierProgram A) :
-    ∀ s n : Nat, Moves g c Q G P → Moves g c Q G (stopInK s n P) := by
+    ∀ s n : Nat, EndToEnd.Sound.Moves g c Q G P → EndToEnd.Sound.Moves g c Q G (stopInK s n P) := by
   induction P with
   | ret a => intro s n h; exact h
   | fail => intro s n _; trivial
@@ -63,7 +66,7 @@ theorem moves_stopInK {g : ℕ → Prop} {c : Prop} {Q G : A → Prop} (P : Veri
     · rcases n with _ | n
       · exact h
       · intro x
-        show Moves g c Q G (if inK x then .fail else stopInK 0 n (k x))
+        show EndToEnd.Sound.Moves g c Q G (if inK x then .fail else stopInK 0 n (k x))
         split
         · trivial
         · exact ih x 0 n (h x)

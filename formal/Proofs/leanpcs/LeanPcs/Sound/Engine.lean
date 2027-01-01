@@ -25,19 +25,19 @@ open OracleComp OracleSpec
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol
-open LeanPcs.Protocol.Rpm LeanPcs.Protocol.EndToEnd
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Compile.Rom LeanPcs.Sound
-  LeanPcs.Protocol.Rom
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanPcs.Protocol.Rpm LeanPcs.Protocol.EndToEnd LeanVM.Protocol.EndToEnd
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.Protocol.Compile.Rom LeanPcs.Sound
+  LeanPcs.Protocol.Rom LeanVM.Protocol.Rom
 
 /-! ## The event -/
 
 /-- **The final log is good for a statement** at the rate exponent `R`: the shape is valid, and
 some candidate of the word under the root satisfies the claim (`Static`). -/
-def GoodLog (R : ℕ) (x : PcsStatement) (ℓ : Rom.Log 5) : Prop :=
+def GoodLog (R : ℕ) (x : PcsStatement) (ℓ : LeanPcs.Protocol.Compile.Rom.Log 5) : Prop :=
   Shape.Valid ⟨x.n, R⟩ ∧
     Static ⟨x.n, R⟩
-      (Rom.extract (kit.hashAt ℓ) x.commitment.root (rootHeight ⟨x.n, R⟩) (2 ^ laneBits))
+      (LeanPcs.Protocol.Compile.Rom.extract (kit.hashAt ℓ) x.commitment.root (rootHeight ⟨x.n, R⟩) (2 ^ laneBits))
       x.claim.point.toList x.claim.value
 
 /-- **The opening a statement and a proof make** at a rate exponent, with no commit transcript:
@@ -87,7 +87,7 @@ theorem rootH_pcsSeeds_of_not_valid (hv : ¬ Shape.Valid ⟨x.n, R⟩) :
 statement's claim on the levels of the shape. -/
 theorem after_rootH_pcsSeeds (hv : Shape.Valid ⟨x.n, R⟩) :
     (pcsAnyProgram R).after ((pcsSeeds R).rootH x H) =
-      some ((verifyWhirG ((ladder x.n R).getD []) x.n x.claim.point.toList x.claim.value).bind
+      some ((verifyWhirG ((Spec.LeanPcs.ladder x.n R).getD []) x.n x.claim.point.toList x.claim.value).bind
         fun _ ↦ VerifierProgram.ret true) := by
   rw [rootH_pcsSeeds R x H hv]
   show (pcsProgramI (shapeOf R (nScalar x.n))).after _ = _
@@ -111,9 +111,9 @@ theorem rootOkGen_pcs : RootOkGen (pcsAnyProgram R) (pcsSeeds R) := by
       rw [shapeOf_nScalar R (n_lt_of_valid hv)]
       exact hR.1
     · rw [pcsRootOf, rootHistory_eq_concat]
-      exact boundary_append_read (Ev.read (nScalar x.n) :: _) _
+      exact Rom.boundary_append_read (Ev.read (nScalar x.n) :: _) _
     · rw [pcsRootOf, rootHistory_eq_concat]
-      exact grindBits_append_read (Ev.read (nScalar x.n) :: _) _
+      exact Rom.grindBits_append_read (Ev.read (nScalar x.n) :: _) _
     · exact commits_rootHistory ..
   · obtain ⟨hroot, hpre⟩ := rootH_pcsSeeds_of_not_valid R x H hv
     rw [hroot, hpre]
@@ -125,7 +125,7 @@ end Roots
 
 section Verifier
 
-variable (R : ℕ) {ℓ : Rom.Log 5} {x : PcsStatement} {π : Proof}
+variable (R : ℕ) {ℓ : LeanPcs.Protocol.Compile.Rom.Log 5} {x : PcsStatement} {π : Proof}
 
 /-- **An accepted opening is an accepting run of the program** from the statement's root
 history. -/
@@ -139,10 +139,10 @@ theorem acceptsGen_pcs
   obtain ⟨hist, hx⟩ := xrunC_of_verifyWhir hrun ((pcsSeeds R).rootH x (kit.hashAt ℓ))
   refine ⟨seed, s, (pcsSeeds R).rootH x (kit.hashAt ℓ) ++ hist,
     (pcsSeed_run _ _ R x).trans hseed, ?_⟩
-  have hlev : (ladder x.n R).getD [] = first :: rest := by
-    rw [show ladder x.n R = some (first :: rest) from hl]
+  have hlev : (Spec.LeanPcs.ladder x.n R).getD [] = first :: rest := by
+    rw [show Spec.LeanPcs.ladder x.n R = some (first :: rest) from hl]
     rfl
-  rw [nodeAt, after_rootH_pcsSeeds R x _ hv, Option.getD_some, pre_pcsSeeds R x hv, hlev]
+  rw [Rom.nodeAt, after_rootH_pcsSeeds R x _ hv, Option.getD_some, pre_pcsSeeds R x hv, hlev]
   exact hx
 
 /-- **An accepted opening under a log that is not good is doomed, and its run fails the static

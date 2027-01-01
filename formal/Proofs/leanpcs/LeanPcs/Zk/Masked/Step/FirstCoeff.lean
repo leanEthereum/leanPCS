@@ -21,7 +21,7 @@ any value. So, given that history and the environment's point, the coefficient i
   and value the answer to `announce` gives.
 * `openingCoeff_shift`: the shift of the masks.
 * `firstCoeff_uniform`: the result. `firstCoeffHit_le` is its form for
-  `LeanPcs.Common.Interactive.secret_unpredictable`: no guess of an environment hits the coefficient but with
+  `Common.Interactive.secret_unpredictable`: no guess of an environment hits the coefficient but with
   probability its budget over `|E|`.
 -/
 
@@ -33,9 +33,10 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (prodRound)
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 

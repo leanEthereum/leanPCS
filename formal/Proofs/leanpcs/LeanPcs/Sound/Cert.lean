@@ -2,7 +2,13 @@ module
 
 public import LeanPcs.Params.Deployed
 public import LeanPcs.Ladder
-public import LeanPcs.Protocol.Compile.SpecRules.Cert
+public import LeanPcs.Protocol.Compile.Prog
+public import LeanVM.Protocol.Compile.Spec
+public import LeanVM.Protocol.Compile.SpecRules.Basic
+public import Mathlib.Tactic.GCongr
+public import LeanVM.Protocol.Compile.SpecRules.Bind
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import LeanVM.Protocol.Compile.SpecRules.Cert
 
 /-!
 # The doom certificate of leanPCS's verifier
@@ -28,8 +34,9 @@ program of the certificate reads the statement first.
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd Spec.Verifier.Compile.VerifierProgram
+open Spec.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile LeanVM.Protocol
+  LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.Protocol.Whir.Sound
+  LeanVM.Protocol.Compile.VerifierProgram LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd
 
 @[expose] public section
 
@@ -56,7 +63,7 @@ def pcsProgramOn (levels : List Level) : VerifierProgram Bool :=
 
 /-- **The program of an opening at a shape**, on the levels of its ladder. -/
 def pcsProgramI : VerifierProgram Bool :=
-  pcsProgramOn shape ((ladder shape.n shape.logInvRate).getD [])
+  pcsProgramOn shape ((Spec.LeanPcs.ladder shape.n shape.logInvRate).getD [])
 
 /-- **The root history of a statement**: the commitment of the word `W₀`, then the statement's
 scalars. -/
@@ -119,12 +126,12 @@ theorem staticG_append (h l : List Ev) (hs : StaticG shape h) : StaticG shape (h
 
 /-- A scalar, the history recorded. -/
 noncomputable def readTrack {εmax T : ENNReal} (I : List Ev → Prop) (hT : T ≤ εmax) :
-    Spec readScalar I (fun x h ↦ ∃ h', I h' ∧ h = h' ++ [Ev.read x]) εmax 0 T :=
+    Compile.Spec readScalar I (fun x h ↦ ∃ h', I h' ∧ h = h' ++ [Ev.read x]) εmax 0 T :=
   Spec.readE (fun h₀ _ hI ↦ ⟨h₀, hI, rfl⟩) hT
 
 /-- `n` scalars, the history recorded. -/
 noncomputable def readNTrack {εmax : ENNReal} (I : List Ev → Prop) :
-    (n : ℕ) → Spec (readScalars n) I
+    (n : ℕ) → Compile.Spec (readScalars n) I
       (fun xs h ↦ xs.length = n ∧ ∃ h', I h' ∧ h = h' ++ xs.map Ev.read) εmax 0 0
   | 0 => (Spec.ret (Post := fun xs h ↦ xs.length = 0 ∧ ∃ h', I h' ∧ h = h' ++ xs.map Ev.read)
       (T := 0) []).mono (fun h hI ↦ ⟨rfl, h, hI, by simp⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
@@ -147,7 +154,7 @@ def RootAt (r : List E × E) (h : List Ev) : Prop :=
 well-shaped word and the scalars it returns; its last scalar may be followed by a group of lead
 `T`. -/
 noncomputable def rootReadsSpec {εmax T : ENNReal} (hT : T ≤ εmax) :
-    Spec (rootReads shape) (fun h ↦ h = []) (fun r h ↦ RootAt shape r h) εmax 0 T :=
+    Compile.Spec (rootReads shape) (fun h ↦ h = []) (fun r h ↦ RootAt shape r h) εmax 0 T :=
   (Spec.commitP (Pre := fun h ↦ h = [])
     (Post := fun _ h ↦ ∃ W₀ : Word, WellShaped (2 ^ laneBits) W₀ ∧
       h = [Ev.commit (rootHeight shape) (2 ^ laneBits) W₀]) _ _
@@ -180,12 +187,11 @@ theorem openingPre_of_root (r : List E × E) {h : List Ev} (hr : RootAt shape r 
   rw [wordOf_eq (i := 0) rfl] at hq
   exact ⟨q, hq, hc⟩
 
-open Classical in
 variable (shape) in
 /-- **The opening after the statement**: it returns only where the static condition holds. -/
 noncomputable def bodySpec (hv : shape.Valid) {levels : List Level}
-    (hc : ladder shape.n shape.logInvRate = some levels) (r : List E × E) :
-    Spec (verifyWhirG levels shape.n r.1 r.2) (fun h ↦ RootAt shape r h)
+    (hc : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) (r : List E × E) :
+    Compile.Spec (verifyWhirG levels shape.n r.1 r.2) (fun h ↦ RootAt shape r h)
       (fun _ h ↦ False ∨ StaticG shape h) pcsEps 0 0 :=
   if hl : r.1.length = shape.n then
     (orInvSpec ((deployedOpeningSpec hv hc r.1 r.2 hl fun _ ↦ True).mono
@@ -212,8 +218,8 @@ variable (shape) in
 every group at most `pcsEps` after its grind, and an accepting return satisfies the static
 condition. -/
 noncomputable def pcsSpecOn (hv : shape.Valid) {levels : List Level}
-    (hc : ladder shape.n shape.logInvRate = some levels) :
-    Spec (pcsProgramOn shape levels) (fun h ↦ h = [])
+    (hc : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) :
+    Compile.Spec (pcsProgramOn shape levels) (fun h ↦ h = [])
       (fun b h ↦ b = false ∨ StaticG shape h) pcsEps 0 0 :=
   (rootReadsSpec shape zero_le).bind fun r ↦
   (bodySpec shape hv hc r).bind fun _ ↦
@@ -222,7 +228,7 @@ noncomputable def pcsSpecOn (hv : shape.Valid) {levels : List Level}
 
 /-- The program of a valid shape is the program on its levels. -/
 theorem pcsProgramI_eq {levels : List Level}
-    (hc : ladder shape.n shape.logInvRate = some levels) :
+    (hc : Spec.LeanPcs.ladder shape.n shape.logInvRate = some levels) :
     pcsProgramOn shape levels = pcsProgramI shape := by
   rw [pcsProgramI, hc]
   rfl
@@ -230,21 +236,21 @@ theorem pcsProgramI_eq {levels : List Level}
 variable (shape) in
 /-- **The specification of the program of a valid shape** from the empty history. -/
 noncomputable def pcsSpec0 (hv : shape.Valid) :
-    Spec (pcsProgramI shape) (fun h ↦ h = []) (fun b h ↦ b = false ∨ StaticG shape h)
+    Compile.Spec (pcsProgramI shape) (fun h ↦ h = []) (fun b h ↦ b = false ∨ StaticG shape h)
       pcsEps 0 0 :=
   Spec.congr (pcsProgramI_eq (ladder_facts hv).choose_spec.1)
     (pcsSpecOn shape hv (ladder_facts hv).choose_spec.1)
 
 /-- A specification from the empty history, read from no history: its potential is the same. -/
 theorem monoFalse_V {P : VerifierProgram Bool} {Post : Bool → List Ev → Prop} {εmax : ENNReal}
-    (S : Spec P (fun h ↦ h = []) Post εmax 0 0) (h₀ l : List Ev) :
+    (S : Compile.Spec P (fun h ↦ h = []) Post εmax 0 0) (h₀ l : List Ev) :
     (S.mono (Pre' := fun _ ↦ False) (fun _ h ↦ h.elim) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).V
       h₀ l = S.V h₀ l := rfl
 
 variable (shape) in
 /-- The specification of the program of a valid shape, as a certificate reads it. -/
 noncomputable def pcsSpecF (hv : shape.Valid) :
-    Spec (pcsProgramI shape) (fun _ ↦ False) (fun b h ↦ b = false ∨ StaticG shape h)
+    Compile.Spec (pcsProgramI shape) (fun _ ↦ False) (fun b h ↦ b = false ∨ StaticG shape h)
       pcsEps 0 0 :=
   (pcsSpec0 shape hv).mono (fun _ h ↦ h.elim) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 

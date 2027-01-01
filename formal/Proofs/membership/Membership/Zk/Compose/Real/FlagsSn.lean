@@ -20,9 +20,12 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
-open Spec.Prover (grindTries)
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
@@ -114,17 +117,6 @@ noncomputable def flL {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Stat
     | none => pure false
     | some (st, w) => i <$> maskedFl lazyOps.hash lazyOps.perm lazyOps.lift (deployedIndex ()) st
         (cells (deployedIndex ()).circuit w)
-
-/-- **A bit decided by the first step**: an event of the bit after a step and a continuation that keeps it. -/
-theorem pr_runS_const {α : Type} (A : OracleComp LSpec α) (X : α → OracleComp LSpec KFlags) (g : α → Bool)
-    (σ : RomSim) (c : RomCache) :
-    Pr{let z ← runS (A >>= fun r ↦ (fun _ ↦ g r) <$> X r) σ c}[z.1.1 = true] =
-      Pr{let z ← runS A σ c}[g z.1.1 = true] := by
-  rw [runS_bind]
-  refine pr_bind_eq_of_support _ _ _ _ fun z b hb ↦ ?_
-  rw [runS_map, support_map] at hb
-  obtain ⟨y, -, rfl⟩ := hb
-  exact Iff.rfl
 
 /-- A layout's honest commitment as an environment's, in the game. -/
 theorem embedE_maskedCommitH_any {L : ZkLayout} {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))

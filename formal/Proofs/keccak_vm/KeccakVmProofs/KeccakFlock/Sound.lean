@@ -24,8 +24,9 @@ so the output port holds the state after 24 rounds, `KeccakBits.keccakF` of the 
 
 namespace KeccakFlock
 
-open Spec.Field Spec.Keccak LeanPcs.Field
-open LeanPcs.Protocol Lv42.Protocol CompPoly
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Field
+open LeanVM.Semantics (KeccakState keccakF1600)
+open Lv42.Protocol CompPoly LeanVM.Protocol
 open Base.Keccak
 open ProductCircuit (ofBool ofBool_and ofBool_injective)
 
@@ -198,8 +199,8 @@ theorem batchBlock_bitTable {κ : ℕ} (c : Column (KeccakVm.kWords + κ)) (t : 
   rfl
 
 /-- Lane `l < 25` of a Keccak state is its entry `l`. -/
-theorem lane_eq_getElem (a : KeccakState) {l : ℕ} (hl : l < 25) : F1600.lane a l = a[l] := by
-  simp [F1600.lane, Array.getD_eq_getD_getElem?, hl]
+theorem lane_eq_getElem (a : KeccakState) {l : ℕ} (hl : l < 25) : LeanVM.Semantics.Keccak.lane a l = a[l] := by
+  simp [LeanVM.Semantics.Keccak.lane, Array.getD_eq_getD_getElem?, hl]
 
 /-- **Soundness**: every block of a column satisfying the predicate holds Keccak-f[1600] of its input port at its
 output port. -/

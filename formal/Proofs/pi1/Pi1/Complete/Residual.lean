@@ -32,7 +32,8 @@ open Security
 namespace Pi1.Complete
 
 open OracleComp OracleSpec
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Security.Pi1 LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Pi1 Security.Pi1
+  LeanPcs.Field
 open PcsUse.Honest (FComp embed fwdF evalAt bridge mergeE embed_pure embed_bind embed_fwdF evalAt_bind
   evalAt_fwdF liftId liftId_pure liftId_bind)
 
@@ -55,7 +56,7 @@ theorem tailG_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] 
     (choice : CompletenessChoice) :
     φ (tailG fs deployment commitment choice) = tailG (fun x ↦ φ (fs x)) deployment commitment choice := by
   unfold tailG
-  rw [LeanPcs.Common.OverPermutation.map_natural φ hpure hbind]
+  rw [HashSig.OverPermutation.map_natural φ hpure hbind]
   congr 1
   show NatE @φ _ _
   refine natE_bind @φ hpure hbind (proveAll_natural φ hpure hbind fs fs (failOut choice) _ _ _ _ _) fun proof ↦ ?_
@@ -179,7 +180,7 @@ def setupF (deployment : Deployment) : FComp (Option Spec.LeanPcs.Commitment) :=
 /-- `embed` of `setupF` is `Sound.setupC`. -/
 theorem embed_setupF (deployment : Deployment) : embed (setupF deployment) = Sound.setupC deployment := by
   unfold setupF Sound.setupC
-  rw [LeanPcs.Common.OverPermutation.map_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a) (fun x f ↦ embed_bind x
+  rw [HashSig.OverPermutation.map_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a) (fun x f ↦ embed_bind x
     f),
     LeanPcs.Natural.commit_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a) (fun x f ↦ embed_bind x f)]
   have h : (fun x ↦ embed (fwdF x)) = Rpm.queryPermutation := funext embed_fwdF
@@ -190,7 +191,7 @@ theorem evalAt_setupF (g : KeccakState → KeccakState) (deployment : Deployment
     evalAt g (setupF deployment) = pure ((Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
       (setupWords deployment.program deployment.shape))).map (·.commitment)) := by
   unfold setupF
-  rw [LeanPcs.Common.OverPermutation.map_natural (fun {_} x ↦ evalAt g x) (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g
+  rw [HashSig.OverPermutation.map_natural (fun {_} x ↦ evalAt g x) (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g
     a)
     (fun x f ↦ evalAt_bind g x f), LeanPcs.Natural.commit_natural (fun {_} x ↦ evalAt g x)
     (fun a ↦ PcsUse.Honest.evalAt_morphism_pure g a) (fun x f ↦ evalAt_bind g x f)]
@@ -232,9 +233,9 @@ theorem tailG_choice (fs : KeccakState → Id KeccakState) (deployment : Deploym
 /-- A simulated bind's outcome comes from an outcome of `c`, then one of `f`. -/
 theorem mem_support_sim_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {E : PcsUse.Edges}
     {r : β × PcsUse.Edges}
-    (h : r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles (Rpm.toOracleComp (c >>= f))).run E)) :
-    ∃ p ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E),
-      r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles (Rpm.toOracleComp (f p.1))).run p.2) := by
+    (h : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (c >>= f))).run E)) :
+    ∃ p ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp c)).run E),
+      r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (f p.1))).run p.2) := by
   simp only [Rpm.toOracleComp_bind, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at h
   exact h
 
@@ -243,12 +244,12 @@ some `cs`, and the outcome is an outcome of the honest tail (`tailG fwdF`, embed
 choice, run from some edges. -/
 theorem expI_tail (deployment : Deployment) (hd : deployment.shape ∈ shapes) (adversary : CompletenessAdversary)
     (Q : Nat) (hQ : Within adversary Q) (hQs : Q < 2 ^ 200) (r : IOut × PcsUse.Edges)
-    (hr : r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (expI deployment adversary))).run [])) :
     ∃ (cs : Spec.LeanPcs.Prover.Committed (setupShape deployment.shape)) (q : CompletenessChoice × PcsUse.Edges),
       Id.run (Spec.LeanPcs.Prover.commit (M := Id) (LeanPcs.Complete.gOf r.2) (setupShape deployment.shape)
         (setupWords deployment.program deployment.shape)) = some cs ∧
-      r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+      r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (embed (tailG fwdF deployment cs.commitment q.1)))).run q.2) := by
   rw [expI_eq] at hr
   obtain ⟨p, hp, hr⟩ := mem_support_sim_bind hr
@@ -257,7 +258,7 @@ theorem expI_tail (deployment : Deployment) (hd : deployment.shape ∈ shapes) (
       have := (shapes_facts _ hd).2.2.1
       simp only [List.length_nil, zero_add]; omega) p hp
   set g := LeanPcs.Complete.gOf r.2
-  have hg : ∀ x y, LeanPcs.Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
+  have hg : ∀ x y, Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
   obtain ⟨cs, hcs⟩ := commit_some_id (shapes_facts _ hd).2.1 g (setupWords deployment.program deployment.shape)
   rw [← embed_setupF] at hp
   obtain ⟨-, hsev⟩ := bridge g (setupF deployment) [] p hp
@@ -298,7 +299,7 @@ theorem bad_of_rejected {Bad : (KeccakState → KeccakState) → Deployment → 
     (hC : CoreAccepts Bad) (deployment : Deployment) (hd : deployment.shape ∈ shapes)
     (adversary : CompletenessAdversary) (Q : Nat) (hQ : Within adversary Q) (hQs : Q < 2 ^ 200)
     (r : IOut × PcsUse.Edges)
-    (hr : r ∈ support ((simulateQ LeanPcs.Common.lazyRandomPermutationOracles
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
         (Rpm.toOracleComp (expI deployment adversary))).run []))
     (hv : r.1.choice.Valid deployment) (hf : r.1.verdict = false) (hn : ∀ k, ¬ Refused k r.1) :
     Bad (LeanPcs.Complete.gOf r.2) deployment r.1.choice := by
@@ -320,7 +321,7 @@ theorem bad_of_rejected {Bad : (KeccakState → KeccakState) → Deployment → 
 /-- The staged experiment's run against the lazily sampled permutation, its final edges kept. -/
 noncomputable def simI (deployment : Deployment) (adversary : CompletenessAdversary) :
     ProbComp (IOut × PcsUse.Edges) :=
-  (simulateQ LeanPcs.Common.lazyRandomPermutationOracles (Rpm.toOracleComp (expI deployment adversary))).run []
+  (simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (expI deployment adversary))).run []
 
 /-- **The residual from the deterministic core** and the degenerate challenges' bound. -/
 theorem residual_of_core {Bad : (KeccakState → KeccakState) → Deployment → CompletenessChoice → Prop}

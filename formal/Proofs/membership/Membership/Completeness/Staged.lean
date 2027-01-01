@@ -25,9 +25,11 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak
+open LeanVM.Protocol.KeccakHash Security.LeanPcs
+open _root_.LeanPcs hiding Statement verify elementBytes
+open LeanVM.Semantics (KeccakState)
 open Spec.LeanPcs hiding elementBytes
-open Spec.Field Spec.LeanIsa Spec Spec.Membership
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization Spec Spec.Membership
 
 /-- **Where the honest run stops.** -/
 inductive Fail where

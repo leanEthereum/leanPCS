@@ -23,7 +23,7 @@ past the last it yields; the recorded graph holds those operations, so `digits` 
 
 namespace Spec.Pi1
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- `BASIS`: basis vectors computed. -/
 def basisSize : Nat := 32

@@ -41,8 +41,8 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Sound.Chain
 
-open Spec LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds
-open LeanPcs (PermutationTranscript)
+open Spec LeanPcs.Protocol LeanPcs Spec.LeanPcs PcsUse.Rate Pi1.Rounds LeanVM.Protocol
+open LeanVM (PermutationTranscript)
 open PcsUse (FreshBad answersOf)
 open PcsUse.Chain (ncard_mono ncard_or_le ncard_exists_mem_le)
 
@@ -116,7 +116,7 @@ theorem ncard_allBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
 
 /-- **A transcript holds a chain lost at the start and won at the end**, read with the words extracted from a log of
 a prefix of it. -/
-def LostWonIn (T : LeanPcs.PermutationTranscript) : Prop :=
+def LostWonIn (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ (lab : Spec.Bytes) (msgs : List (Spec.Bytes × RateAns)) (s : St) (log : Rpm.Log) (tc : ℕ)
     (ws : List (Option Words)), ChainIn T lab msgs ∧ msgs.length ≤ S.rounds.length ∧ S.label lab = some s ∧
       LeanPcs.commitQueries log = T.take tc ∧ tc ≤ T.length ∧

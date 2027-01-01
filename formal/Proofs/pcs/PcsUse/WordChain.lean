@@ -23,20 +23,20 @@ before its tree) are the chain's choices at `j`.
 
 namespace PcsUse.Words
 
-open Spec Spec.Field LeanPcs.Protocol
+open Spec LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
 open PcsUse (BadSet FreshBad answersOf)
 open PcsUse.Chain (Born)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 
 /-! ## The chain's words -/
 
 /-- A shape's candidates of a word, at level `0`'s threshold. -/
-noncomputable abbrev candsW (sh : Spec.LeanPcs.Shape) (W : Spec.Prover.Word) : Set (Column sh.n) :=
+noncomputable abbrev candsW (sh : Spec.LeanPcs.Shape) (W : LeanVM.Protocol.Compile.Word) : Set (Column sh.n) :=
   EndToEnd.Candidates sh.n sh.logInvRate (LeanPcs.thr0 sh) W
 
 /-- **The sole candidate's words**: the words of the one candidate of `W`, if there is exactly one. -/
-def soleOf (shape : Spec.LeanPcs.Shape) (W : Spec.Prover.Word) : Set (Vector K (2 ^ shape.n)) :=
+def soleOf (shape : Spec.LeanPcs.Shape) (W : LeanVM.Protocol.Compile.Word) : Set (Vector K (2 ^ shape.n)) :=
   {w | ∃ q, candsW shape W = {q} ∧ q.values = w}
 
 /-- **The words the extractor may read under a root**, as far as `A` answers: the sole candidate's of the word under
@@ -46,7 +46,8 @@ noncomputable def survOf (shape : Spec.LeanPcs.Shape) (A : Bytes → Option Dige
   soleOf shape (LeanPcs.wordUnder A shape r) ∪ soleOf shape (LeanPcs.wordUnder (fun _ ↦ none) shape r)
 
 /-- A sole candidate's words are at most one. -/
-theorem soleOf_subsingleton (shape : Spec.LeanPcs.Shape) (W : Spec.Prover.Word) : (soleOf shape W).Subsingleton := by
+theorem soleOf_subsingleton (shape : Spec.LeanPcs.Shape) (W : LeanVM.Protocol.Compile.Word) :
+    (soleOf shape W).Subsingleton := by
   rintro w ⟨q, hq, rfl⟩ w' ⟨q', hq', rfl⟩
   rw [hq] at hq'
   rw [Set.singleton_eq_singleton_iff.mp hq']
@@ -64,7 +65,7 @@ theorem survOf_facts (shape : Spec.LeanPcs.Shape) (A : Bytes → Option Digest32
 
 /-- **The extractor's words are the sole candidate's** of the word under the commitment's root, read from the log's
 answers. -/
-theorem extract_sole {sh : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment} {log : Security.Rpm.Log}
+theorem extract_sole {sh : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment} {log : Rpm.Log}
     {W : Vector K (2 ^ sh.n)} (hW : LeanPcs.pcsExtractor sh cm log = some W) :
     W ∈ soleOf sh (LeanPcs.wordUnder (Rpm.lookupEval (LeanPcs.commitEvals log)) sh cm.root) := by
   unfold LeanPcs.pcsExtractor LeanPcs.extractOn LeanPcs.extractAt at hW
@@ -99,7 +100,7 @@ is known from `j` on (`hend`) and the words under known roots never change. -/
 theorem mem_survOf (hs : ¬ FreshBad PcsUse.stableBad T) {sh : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment}
     {j : ℕ} (hjT : j ≤ T.length)
     (hend : ∀ z, PcsUse.shakeAt T z = some cm.root → PcsUse.shakeAt (T.take j) z = some cm.root)
-    {log : Security.Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
+    {log : Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
     {W : Vector K (2 ^ sh.n)} (hW : LeanPcs.pcsExtractor sh cm log = some W) :
     W ∈ survOf sh (answersOf (T.take j)) cm.root := by
   have hw : Rpm.lookupEval (LeanPcs.commitEvals log) = answersOf (T.take tc) := by

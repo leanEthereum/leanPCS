@@ -25,7 +25,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `RecursionHypotheses`: if `WitnessUniform` failed at some commitment, the recursion's part would say nothing, the
   others would stand.
 - **The model.** Every bound is at an adversary of `Q` calls of the permutation `π`, `π⁻¹` (Keccak-f[1600] as a random
-  permutation, `Security/Rpm.lean`): the transcripts' Fiat–Shamir, leanPCS's trees, the setups' commitments and
+  permutation, `Security.Probability`): the transcripts' Fiat–Shamir, leanPCS's trees, the setups' commitments and
   membership's frame's `pcs_statement` are calls of it. The relations (membership's `x`'s hash, SHAKE256 with the tag
   `membership-x` read to 80 bytes, and its Merkle path and message of `h40`, SHAKE256-320 with the tags
   `membership-node`, `membership-msg`; π1's `KvHolds`),
@@ -33,7 +33,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   membership's tree is a SHAKE256-320 of the same padding as leanPCS's, but evaluated outside the games (the relation,
   the circuit, the honest prover's cells), it makes no call of `π` and no bound charges it. In the random-oracle steps
   the two sponges over `π` are one hash oracle on a message and its suffix byte (`LeanPcs.RomCalls`,
-  `LeanPcs.Common.Sponge320`): SHAKE256's `0x1F` (leanPCS's trees and claim seeds, `h40`) and the transcripts' chain's
+  `LeanPcs.Sponge320`): SHAKE256's `0x1F` (leanPCS's trees and claim seeds, `h40`) and the transcripts' chain's
   `0x02` (`Spec.Chain`, `LeanPcs.chainTag`; any other input is padded with `0x06`). A chain call is never a SHAKE256
   call, whatever their lengths (`LeanPcs.pcsHashWith_chain`). No game calls Keccak-256 over `π`: it is computed at the
   fixed Keccak-f[1600] only (the circuits' digests, the membership prover's key derivation).
@@ -208,19 +208,25 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
 Definitions transcribed from the Rust in `Spec/`, games and end statements in `Security/`, proofs in `Proofs/`, one Lake
 package each, dependencies one way (Spec ← Security ← Proofs).
 
-**Provenance.** leanPCS's Lean (its specification in `Spec/{Field,Keccak,LeanIsa}.lean` and `Spec/{Verifier,Prover,
-LeanPcs}/`, `Security/{Rpm,LeanPcs}.lean`, the proofs `Proofs/leanpcs` and `Proofs/fast`) is derived from
-leanVM `3f48028f` (<https://github.com/leanEthereum/leanVM>, `formal/`; Copyright (c) 2026 leanEthereum, MIT OR
-Apache-2.0, [`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE)), cut to what this repository's theorems
-and runners use; it is this repository's code, maintained here. The construction it proves is explained in
+**Provenance.** leanVM's specification (the modules `Spec.Field`, `Spec.Keccak`, `Spec.LeanIsa`, `Spec.Verifier.*`,
+`Spec.Prover.*` and `Spec.Schemes.LeanPcsVerifier`, in the namespaces `LeanVM.*` and `LeanPcs`) is not copied: the
+package `Spec/` requires leanVM's package `spec` by git at `179bd99f` (`formal/Spec` of
+<https://github.com/leanEthereum/leanVM>). The package `Proofs/leanpcs` requires leanVM's package `lean-vm`
+(`formal/Proofs/lean_vm`) at the same commit. It brings leanVM's `security` (the random-permutation model,
+`Security.Probability`), its `fast` (library `Fast`, namespace `LeanVM.Fast`, the proved fast forms of Keccak and `K`'s
+product and the copier the runners use, `Fast.Copy`) and its `common` (the random permutation, the sponges and the
+fields' laws, namespaces `Common`, `LeanVM.Parameters`, `HashSig`). The package `Security/` requires leanVM's `security`
+at the same commit. leanPCS's Lean (`Spec/LeanPcs/`, `Security/{Model,LeanPcs}.lean`, the proofs `Proofs/leanpcs`) is
+derived from leanVM `3f48028f` (<https://github.com/leanEthereum/leanVM>, `formal/`; Copyright (c) 2026 leanEthereum,
+MIT OR Apache-2.0, [`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE)), cut to what this repository's
+theorems and runners use; it is this repository's code, maintained here. The construction it proves is explained in
 [`docs/leanpcs/zk_for_free.tex`](../docs/leanpcs/zk_for_free.tex).
 
 | Directory | Lake package | Library | Contents |
 |---|---|---|---|
-| `Spec/` | `spec` | `Spec` | computable definitions, Lean core and `Std` only: the fields (`Spec.Field`: `K`, `E`), Keccak, the ISA (`Spec.LeanIsa`), leanPCS's verifier and prover (`Spec/{Verifier,Prover}`, `Spec.LeanPcs`), `Spec.Bytes`, `Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `Spec.Chacha`, `Spec.Evm.*` (recorded graphs, `run`), `Spec.Membership.*`, `Spec.KeccakVm.*`, `Spec.Pi1.*`, `Spec.Pi2.*`, `Spec.Recursion`, `Spec.Plain.*`, `Spec.Mldsa.*` |
-| `Security/` | `security` | `Security` | the random-permutation model (`Security.Rpm`), leanPCS's statements (`Security.LeanPcs`), and `Security.{Frame,Membership,Pi1,Recursion,Contracts,EipTheorems}`; the ML-DSA-87 benchmark's (`Security.Plain`, `Security.Mldsa`, `Security.MldsaIndex`) |
-| `Proofs/fast` | `fast` | `Fast` | the proved fast forms of the specification's Keccak and `K`'s product, swapped in for compilation (`@[csimp]`), and the copier the runners use (`Fast.Copy`) |
-| `Proofs/leanpcs` | `leanpcs` | `LeanPcs` | leanPCS's proofs and `LeanPcs.theorems_hold`: extraction (`LeanPcs.Sound`), completeness (`LeanPcs.Complete`), zero knowledge (`LeanPcs.Zk`: the chain in any masked layout and environment, `LeanPcs.Zk.Masked`, at leanPCS's own layout), on WHIR's (`LeanPcs.Protocol.Whir`), the random permutation and the sponges (`LeanPcs.Common`), the fields' facts (`LeanPcs.Field`, …), the honest prover's (`LeanPcs.WhirProver`, on `Spec.Prover`); the axiom audit (`LeanPcs.AxiomAudit`) |
+| `Spec/` | `leanpcs-spec` | `Spec` | computable definitions, Lean core, `Std` and leanVM's `spec` only (the fields `K`, `E` in `LeanVM.Parameters`, Keccak, the ISA, leanVM's verifier and prover, leanPCS's verifier in `LeanPcs`): leanPCS's verifier at each rate, its prover and its zero knowledge layouts (`Spec.LeanPcs`), `Spec.Bytes`, `Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `Spec.Chacha`, `Spec.Evm.*` (recorded graphs, `run`), `Spec.Membership.*`, `Spec.KeccakVm.*`, `Spec.Pi1.*`, `Spec.Pi2.*`, `Spec.Recursion`, `Spec.Plain.*`, `Spec.Mldsa.*` |
+| `Security/` | `leanpcs-security` | `Security` | the additions to leanVM's random-permutation model (`Security.Model`), leanPCS's statements (`Security.LeanPcs`), and `Security.{Frame,Membership,Pi1,Recursion,Contracts,EipTheorems}`; the ML-DSA-87 benchmark's (`Security.Plain`, `Security.Mldsa`, `Security.MldsaIndex`) |
+| `Proofs/leanpcs` | `leanpcs` | `LeanPcs` | leanPCS's proofs and `LeanPcs.theorems_hold`: extraction (`LeanPcs.Sound`), completeness (`LeanPcs.Complete`), zero knowledge (`LeanPcs.Zk`: the chain in any masked layout and environment, `LeanPcs.Zk.Masked`, at leanPCS's own layout), on WHIR's (`LeanPcs.Protocol.Whir`, over leanVM's `LeanVM.Protocol.Whir`), the SHAKE256-320 sponge (`LeanPcs.Sponge320`), the fields' facts (`LeanPcs.Field`, …), the honest prover's (`LeanPcs.WhirProver`, on `Spec.Prover`); the axiom audit (`LeanPcs.AxiomAudit`) |
 | `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the Rust primitives' field and the kernel's product (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
 | `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, the transcripts' Fiat–Shamir chain (`PcsUse.TranscriptChain`, `Spec.Chain`; costs, counts and births, `PcsUse.Chain`), the words under a commitment along a chain (`PcsUse.WordChain`), honest runs and staged games (`PcsUse.Honest`), membership's masked layouts' requirements (`PcsUse.Zk.Layouts`) |
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
@@ -232,14 +238,16 @@ and runners use; it is this repository's code, maintained here. The construction
 | `Proofs/mldsa` | `eip-mldsa` | `Mldsa` | ML-DSA-87 verification as a v5p circuit |
 | `Proofs/all` | `eip-formal` | `EipFormal`, `Test` | the build root: every package, `EipFormal.theorems_hold`; the runners |
 
-Proof packages depend as `fast ← leanpcs ← base ← pcs ← membership` and `base ← pcs, keccak_vm ← pi1 ← pi2 ← recursion`
-(the ML-DSA-87 benchmark: `membership ← plain ← mldsa`).
+Proof packages depend as `lean-vm ← leanpcs ← base ← pcs ← membership` and
+`base ← pcs, keccak_vm ← pi1 ← pi2 ← recursion` (the ML-DSA-87 benchmark: `membership ← plain ← mldsa`).
 Every package has `warningAsError = true` and `autoImplicit = false`, and the module style `module`, `public import`,
 `@[expose] public section`. Every git dependency is pinned at one revision (Lean and Mathlib `v4.36.0`, CompPoly
 `afb9b136`, ArkLib `608f550b`, VCVio `de1c84d6`, PolyFun `7f64d8b2`, Clean `b41c196b`) and cloned once into
 `formal/.packages`. No `sorry`, no `native_decide`, no axiom beyond `propext`, `Classical.choice`, `Quot.sound`: each
 proof package's library has a second root, `<Package>/Axioms.lean`, which checks every declaration of the package
-(`#audit_axioms`), so the build below runs the audits.
+(`#audit_axioms`), so the build below runs the audits. leanVM's `spec`, `security` and `lean-vm` are pinned at
+`179bd99f` in `Spec/lakefile.toml`, `Security/lakefile.toml` and `Proofs/leanpcs/lakefile.toml`. Keep the three pins
+equal.
 
 ## Build
 
@@ -257,8 +265,8 @@ systemd-run --scope -p MemoryMax=56G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above without `Plain
-Mldsa` is 12,170 jobs (12,344 with them, 12,574 with every executable of `Test/` besides), about 3 min (187 s for all
-12,574) on 32 threads of an AMD EPYC 9355P (its critical path, through `Pi1.Ids` and `Pi1.Complete`, about 160 s). A
+Mldsa` is 12,314 jobs (12,488 with them, 12,720 with every executable of `Test/` besides), about 3 min (187 s for all
+12,720) on 32 threads of an AMD EPYC 9355P (its critical path, through `Pi1.Ids` and `Pi1.Complete`, about 160 s). A
 module is rebuilt when the public part of one it imports changes: an edit to a comment rebuilds its module alone; a
 new statement in a low module (`Base.Facts`) rebuilds the 649 modules above it, about 2 min (110 s). Build from
 `Proofs/all` only: Lake reads `packagesDir` of the root package alone.
@@ -316,8 +324,8 @@ none of whose imports fail. The common breakages are local by construction:
   `Security` and `Fast`. No other `#print axioms`, except the runners' (`Test/Fast/`).
 - One home for each fact: a computation the kernel checks once (`Membership.Claims.Tau`, `Pi1.Ids.Functionals.Data`) is
   imported, not checked again. A lemma is stated once, in the lowest module its users import (a generic one in
-  `Base.Facts`, one on the fields `K` and `E` in `LeanPcs.Field`, or in `Spec.Field.K` and `Spec.Field.E` for dot
-  notation), not copied.
+  `Base.Facts`, one on the fields `K` and `E` in `LeanPcs.Field`, or in `LeanVM.Parameters.K` and `LeanVM.Parameters.E`
+  for dot notation), not copied.
 - Spec's definitions are read through lemmas stated once, not unfolded at each use: for π1, `Pi1.Api.Columns` (the
   stacks' column lists, entry by entry), `Pi1.Api.Constants` (the protocol's constants by value; `pi1_omega` is `omega`
   with them replaced) and `Pi1.Basic` (a valid shape, what the shape's numbers depend on, a stack's blocks, the
@@ -342,7 +350,8 @@ none of whose imports fail. The common breakages are local by construction:
   interactive work (`exact?`, `simp?`, `#exit`, …); no `maxHeartbeats` or `maxRecDepth` override, option for the whole
   file, `import all` or line over 120 columns that `tools/lint-allow.txt` does not list (long lines: generated data
   only, and the files not wrapped yet); a reason beside every `set_option`; no `#print axioms` outside the audits; and
-  each proof package's audit present, a root of its library, importing every module of the package.
+  each proof package's audit present, a root of its library, importing every module of the package; and one `rev` of
+  leanVM in `Cargo.toml` and the lakefiles.
 
 ## Differential runners
 
@@ -367,14 +376,14 @@ result is below the table.
 
 **Compiled with the fast forms.** The statement is compiled as written: `K`'s product bit by bit, the Keccak round as
 loops, the prover's maps one entry at a time. Every runner compiles the statement's definitions again
-(`fast_copy_modules`, `Proofs/fast/Fast/Copy.lean`), in a module of `Test/Fast/` it imports or, for
-`mldsa-fips204-diff` (FIPS 204's SHAKE on `Fast/Keccak.lean`), in its own: each copy has the definition's value,
+(`fast_copy_modules`, `Fast.Copy`), in a module of `Test/Fast/` it imports or, for
+`mldsa-fips204-diff` (FIPS 204's SHAKE on `Fast.Keccak`), in its own: each copy has the definition's value,
 the kernel checks the equation, and a `@[csimp]` lemma compiles the definition as the copy. Under them, proved forms:
 `K`'s product by integer products of words with holes, three by Karatsuba on halves (`Test/Fast/KMul.lean`, against the
 statement's loop on naturals with `xor` for the sum: a product of words with holes holds, at its class's bits, the
 parities of nibble digits that never carry), `E`'s by Karatsuba and with a factor in `K` by three
 (`Test/Fast/Field.lean`, from `K`'s product distributing over `xor` and commuting), Keccak's
-(`Proofs/fast/Fast/Keccak.lean`), and the prover's long loops by tasks, each proved equal to its loop
+(`Fast.Keccak`), and the prover's long loops by tasks, each proved equal to its loop
 (`Test/Fast/Par.lean`, `Sum.lean`, `Mle.lean`; the copies by hand in `Test/Fast/Base.lean` and `Test/Fast/Pi2.lean`: the
 transforms' layers, the codewords' lanes, the Merkle trees, the sumchecks' rounds and folds, WHIR's tables, the
 multilinear extensions, π2's `h` and `q`). The long loops read and write words packed in a `ByteArray`, eight bytes a
@@ -390,7 +399,7 @@ checks that no runner's `main` reaches the statement's slow definitions (from `f
 `python3 -I tools/fast_check.py . Proofs/all/.lake/build/ir/Test/*.c`: `0 slow leaves reached` for each runner).
 These proofs use no Mathlib, and the checks `pi2-witness-check` and `eip-check-wiring` evaluate are defined apart from
 their proofs (`Pi2.Eval`, `Membership.Completeness.Wiring`; `membership-differential`'s witness decoding,
-`Membership.F0.Circ.Defs`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/`, those modules and, for
+`Membership.F0.Circ.Defs`), so a runner compiles only `Spec`, `Fast`, `Test/`, those modules and, for
 `membership-data-check`, `pi1-setup-check` and `pi2-setup-check`, `Security.Contracts` with what it imports (`Security`
 imports no Mathlib; `Test/Fast/Contracts.lean` copies it with the fast forms): no other proof module and no Mathlib. The
 statement's costly constants (membership's deployed index, its words and its circuit's padded wiring, π2's four deployed
@@ -519,15 +528,15 @@ the verifier's points and values). The chain, its errors summing to at most `zkB
 | `envCost_holds` | | | proved: the environments make at most `2^33` calls besides the distinguisher's, for statements of at most `74` bytes (`Compose/End/Cost.lean`, the deployed shapes' counts; the label one block) |
 
 **The Merkle hybrid** (`layout_close`, leanPCS's `rom_close_lazy`) runs after `RealClose`'s indifferentiability transfer
-of SHAKE256-320 (`transferZ`, from `LeanPcs.Common.transfer2_320`; `gapError`'s quadratic term), in the random-oracle
+of SHAKE256-320 (`transferZ`, from `Common.transfer2_320`; `gapError`'s quadratic term), in the random-oracle
 model where a leaf's digest is `H` of its whole row's bytes: an unopened leaf of a planted tree is hit only if `H` is
 asked at those bytes, and the words `ZkLayout.rowBlock` of its row, 17 lanes `a = 0` (`W`: the data lanes `30, 32, …,
 62`, `wBlock`; `T`: lanes `0, 2, …, 32`, `tBlock`), are uniform given the view (`moveBlock`: Lemmas 3′ and 6′'s stage 2
 with the leaf as one more query, the basis lanes the partner lanes of `D`, `1, 3, 5, 7`): `2^31 / 2^1088` a call
 (`leafProb`), within `m1Error`'s `(Q + 2^82) / 2^1000`, inside each layout's `(Q + 2^35) / 2^189`. No sponge block is
 used, so the leaf's order of its lanes enters only through which word of the row a lane is
-(`Spec.Prover.stackWordFast`); the argument of [`docs/membership.md`](../docs/membership.md) §6.5 from the leaf's first
-sponge block (`2^-896` a call) is not the one proved.
+(`LeanVM.Prover.stackWordFast`); the argument of [`docs/membership.md`](../docs/membership.md) §6.5 from the leaf's
+first sponge block (`2^-896` a call) is not the one proved.
 
 The well-formed statements in the relation have resolved claims of `74` bytes (`resolvedClaim_length`,
 `claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.

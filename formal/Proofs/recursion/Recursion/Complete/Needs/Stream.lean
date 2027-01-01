@@ -17,7 +17,8 @@ commits to `Q`'s words (`qWordsOf`, of `α, γ`), then sends `Q`'s root, draws `
 
 namespace Recursion.Complete
 
-open Spec Spec.Verifier Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa
+open Spec LeanVM.Protocol.Verifier Spec.Pi2 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics
+  LeanVM.Arithmetization
 open Pi2.Sound (quotientShape)
 open Pi2.Complete.Alg (wWordsOf comBytes)
 

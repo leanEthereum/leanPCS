@@ -15,8 +15,8 @@ commitment from hash answers `A` (a transcript's, `PcsUse.answersOf`): the leave
 
 namespace Pi2.Sound
 
-open Spec Spec.Verifier Spec.Field LeanPcs.Protocol
-open Spec.Prover (Word)
+open Spec LeanVM.Protocol.Verifier LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Protocol.Compile (Word)
 open PcsUse (leafBytes)
 
 /-- The tree's height and level-`0` word of the honest commitment of `words` (`Spec.LeanPcs.Prover.commit`); none if the
@@ -24,8 +24,8 @@ shape has no levels. -/
 def treeOf (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option (Nat × Word) :=
   match Spec.LeanPcs.ladder shape.n shape.logInvRate with
   | some (first :: _) =>
-    some (Spec.Verifier.levelHeight shape.n first.whir,
-      Spec.Prover.stackWordFast shape.n shape.logInvRate words.toArray)
+    some (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir,
+      LeanVM.Prover.stackWordFast shape.n shape.logInvRate shape.lanes words.toArray)
   | _ => none
 
 /-- **The leaves' first `40` bytes** of the honest commitment of `words`. -/

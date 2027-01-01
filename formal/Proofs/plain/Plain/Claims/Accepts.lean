@@ -26,7 +26,7 @@ open Finset Polynomial
 
 namespace Plain.Claims
 
-open Spec.Field Spec.Membership QuotientSecurity LeanPcs.Field
+open LeanVM.Parameters Spec.Membership QuotientSecurity LeanPcs.Field
 open Plain (R' rowE idx)
 open Membership.Claims (Holds holds_iff_mle take_ofFn_insert drop_ofFn_insert ofFn_insertNth ofFn_snoc' one_add_div_self
   one_add_div_add mle_cons one_add_e0 one_add_e1 scale_eq copy_final pinnedAt map_tablePoly mle_add mle_smul

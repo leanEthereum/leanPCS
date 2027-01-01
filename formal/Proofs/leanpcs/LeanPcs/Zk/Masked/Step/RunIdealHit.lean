@@ -21,7 +21,7 @@ with probability at most `hitErr N Q₂`.
 * **The histories before the announcement** (`PreOpen`): no move of the script, at most one
   answer to `plant` and none to `announce`. The masks give a first coefficient on such histories
   only (`preOpen_of_firstCoeff`).
-* The bound, by `LeanPcs.Common.Interactive.prEvent_any_le_potential`: the guesses are the edges after
+* The bound, by `Common.Interactive.prEvent_any_le_potential`: the guesses are the edges after
   the announcement, each a hit with probability `1 / |E|` (`firstCoeffHit_le`), and they are at most
   the size of the states then.
 -/
@@ -32,10 +32,11 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Prover (grindTries)
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+  LeanPcs.Protocol.Rpm
 open LeanPcs.Zk.Calls (HashCost cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -239,7 +240,7 @@ theorem hit_le_proved [ZkLayoutFacts L] {choice : EnvChoice L}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂) :
     Pr{let b ← masksLaw (choice.n + 2) >>= fun l ↦
-        (fun y ↦ Security.Rpm.Free.Trace.Any (Hit L choice.data l) (GameState.start choice.n, (s, c)) y.1) <$>
+        (fun y ↦ Rpm.Free.Trace.Any (Hit L choice.data l) (GameState.start choice.n, (s, c)) y.1) <$>
           (gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l).runTrace
             (gameEnv plainBase choice) (GameState.start choice.n, (s, c))}[b] ≤
       ENNReal.ofReal (hitErr N Q₂) := by

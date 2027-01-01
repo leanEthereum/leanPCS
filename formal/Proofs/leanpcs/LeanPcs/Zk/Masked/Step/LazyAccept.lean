@@ -40,14 +40,17 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPcs.Protocol.EndToEnd (laneBits)
-open Spec.Prover (Script stackWordFast grindTries)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Protocol.EndToEnd (laneBits)
+open LeanVM.Prover (stackWordFast grindTries)
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
+
+attribute [local irreducible] LeanVM.Prover.stackWordFast
 
 /-! ## The opening -/
 
@@ -61,7 +64,7 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
     (levels : Array (Array Digest320)) (p : Vector E n) (seed : KeccakState) (σ : RomSim)
     (c : RomCache)
     (hseed : ∀ π : KeccakState → Id KeccakState, PermExt σ π →
-      claimSeedWith (M := Id) π ⟨n + 2, r⟩ ⟨plantedRoot n r levels⟩ ⟨L.point p, L.value data p⟩ =
+      Spec.LeanPcs.claimSeedWith (M := Id) π ⟨n + 2, r⟩ ⟨plantedRoot n r levels⟩ ⟨L.point p, L.value data p⟩ =
         seed)
     (hnodes : NodesIn c (zkHeight n r) levels)
     (hnd : (plantedLeaves L n r data masks).Nodup) :
@@ -69,12 +72,12 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
         (L.table data masks)).interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
         (openDriver L n r levels p (L.value data p) seed)) σ c),
       z.1.1.2.failed = true ∨
-        (∃ x ∈ (challengesOf z.1.1.2.heard).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
+        (∃ x ∈ (challengesOf z.1.1.2.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true) ∨
         ∃ proof, z.1.1.2.proof = some proof ∧
           ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩
               ⟨plantedRoot n r levels⟩ ⟨L.point p, L.value data p⟩ proof) z.1.2 z.2),
-            ∃ folds, w.1.1 = some folds ∧ folds.take Spec.Verifier.Whir.initialFold =
-              (challengesOf z.1.1.2.heard).take Spec.Verifier.Whir.initialFold := by
+            ∃ folds, w.1.1 = some folds ∧ folds.take LeanVM.Parameters.Whir.initialFold =
+              (challengesOf z.1.1.2.heard).take LeanVM.Parameters.Whir.initialFold := by
   intro z hz
   obtain ⟨first, rest, hl, -, -, -, hq⟩ := LeanPcs.Complete.exists_ladder hvalid.zk.1
   obtain ⟨first', rest', hl', hfold, -⟩ := ladder_zkValid hvalid.zk
@@ -87,58 +90,58 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
     have := hvalid.zk.2
     simp only [Zk.minVariables] at this
     omega
-  have hshape : WellShaped (2 ^ laneBits) (stackWordFast (n + 2) r (L.table data masks).toArray) :=
+  have hshape : WellShaped (2 ^ laneBits) (stackWordFast (n + 2) r 64 (L.table data masks).toArray) :=
     LeanPcs.Complete.wellShaped_word0 (shape := ⟨n + 2, r⟩) hvalid.zk.1 (L.table data masks)
   have hlen : ∀ x, (leafBytesOf ⟨zkHeight n r,
-      stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩ x).length = 512 := by
+      stackWordFast (n + 2) r 64 (L.table data masks).toArray, levels⟩ x).length = 512 := by
     intro x
-    show ((stackWordFast (n + 2) r (L.table data masks).toArray x).flatMap K.toBytes).length = 512
+    show ((stackWordFast (n + 2) r 64 (L.table data masks).toArray x).flatMap K.toBytes).length = 512
     rw [length_flatMap_toBytes, hshape x]
     rfl
   have hclash : ∀ x < 2 ^ zkHeight n r, ∀ x' < 2 ^ zkHeight n r,
-      leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩ x =
-        leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+      leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r 64 (L.table data masks).toArray, levels⟩ x =
+        leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r 64 (L.table data masks).toArray, levels⟩
           x' →
-      leafDigestOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+      leafDigestOf ⟨zkHeight n r, stackWordFast (n + 2) r 64 (L.table data masks).toArray, levels⟩
           x =
-        leafDigestOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+        leafDigestOf ⟨zkHeight n r, stackWordFast (n + 2) r 64 (L.table data masks).toArray, levels⟩
           x' := by
     intro x hx x' hx' he
     rw [hheight] at hx hx'
     have hinj := List.inj_on_of_nodup_map (f := fun x ↦
-      (stackWordFast (n + 2) r (L.table data masks).toArray x).flatMap K.toBytes)
+      (stackWordFast (n + 2) r 64 (L.table data masks).toArray x).flatMap K.toBytes)
       (l := List.range (2 ^ (n - 4 + r))) hnd
     rw [hinj (List.mem_range.mpr hx) (List.mem_range.mpr hx') he]
-  have hF : LeanPcs.Protocol.Whir.Complete.Follows (fun _ _ _ ↦ True)
+  have hF : Whir.Complete.Follows (fun _ _ _ ↦ True)
       (proveWhir (first' :: rest') (n + 2) (L.table data masks).toArray (L.point p).toList)
       (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (L.point p).toList (L.value data p))
-      (cmts ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+      (cmts ⟨zkHeight n r, stackWordFast (n + 2) r 64 (L.table data masks).toArray, levels⟩
         (2 ^ laneBits) []) := by
     have h := LeanPcs.Complete.follows_verifyWhir (shape := ⟨n + 2, r⟩) hvalid.zk.1 hl'
       (L.table data masks) (L.point p).toList (by simp)
-    have hcm : cmts ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+    have hcm : cmts ⟨zkHeight n r, stackWordFast (n + 2) r 64 (L.table data masks).toArray, levels⟩
         (2 ^ laneBits) [] =
         [(n + 2 - laneBits + r, 2 ^ laneBits,
-          stackWordFast (n + 2) r (L.table data masks).toArray)] := by
-      show [(zkHeight n r, 2 ^ laneBits, stackWordFast (n + 2) r (L.table data masks).toArray)] = _
+          stackWordFast (n + 2) r 64 (L.table data masks).toArray)] := by
+      show [(zkHeight n r, 2 ^ laneBits, stackWordFast (n + 2) r 64 (L.table data masks).toArray)] = _
       rw [hheight, show n - 4 + r = n + 2 - laneBits + r by show n - 4 + r = n + 2 - 6 + r; omega]
     rw [show multilinearEval ((L.table data masks).toList.map ofK) (L.point p).toList =
       L.value data p from ZkLayoutFacts.layoutEval hvalid data masks p] at h
     rw [hcm]
     exact h
-  have hM := LeanPcs.Complete.moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl
+  have hM := LeanPcs.Complete.moves_verifyWhir (B := LeanVM.Parameters.Whir.queryGrindingBits) le_rfl
     (first' :: rest') hq (n + 2) (L.point p).toList (L.value data p)
   have hT := tracks_verifyWhir (p := fun w ↦ 8 * w ≠ 512)
     (fun f ↦ by show 8 * (3 * 2 ^ f) ≠ 512; omega) first' rest' hfold (n + 2)
     (L.point p).toList (L.value data p)
   unfold tableMoves openDriver at hz
   rw [hzl] at hz
-  rcases lazyWalkStop grindTries (fun _ ↦ (0, [])) 0 Spec.Verifier.Whir.initialFold
-      ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
+  rcases lazyWalkStop grindTries (fun _ ↦ (0, [])) 0 LeanVM.Parameters.Whir.initialFold (read := {})
+      ⟨zkHeight n r, stackWordFast (n + 2) r 64 (L.table data masks).toArray, levels⟩
       (2 ^ laneBits) 512 hshape hlen (by norm_num) hclash
       (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (L.point p).toList (L.value data p))
       (proveWhir (first' :: rest') (n + 2) (L.table data masks).toArray (L.point p).toList) 0
-      Spec.Verifier.Whir.initialFold ⟨seed, [], none⟩ [] [] [] [] σ c (by simp [challengesOf])
+      LeanVM.Parameters.Whir.initialFold ⟨seed, [], none⟩ [] [] [] [] σ c (by simp [challengesOf])
       (by simp [challengesOf]) (by simp [challengesOf]) hF hM hT (.inl rfl) hnodes
       (fun b hb ↦ absurd hb List.not_mem_nil) z hz with
     hfail | hK | ⟨he, -, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
@@ -153,7 +156,7 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
       obtain ⟨H, π, hH, hπ⟩ := exists_ext w.1.2 w.2
       have hπσ : PermExt σ π := (hπ.mono he').mono he
       have hrun' := hrun H π (hH.mono hc') (hπ.mono he')
-      have hroots : vRoots ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray,
+      have hroots : vRoots ⟨zkHeight n r, stackWordFast (n + 2) r 64 (L.table data masks).toArray,
           levels⟩ (2 ^ laneBits) [] =
           [(plantedRoot n r levels, levelHeight (n + 2) first'.whir, (⟨n + 2, r⟩ : Shape).lanes)] := by
         show [(plantedRoot n r levels, zkHeight n r, (⟨n + 2, r⟩ : Shape).lanes)] = _
@@ -163,7 +166,7 @@ theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r)
       rw [← hfz H π hH hπ]
       unfold verifyFoldsH
       simp only [hl']
-      have key : ∀ o : Option (List E × PcsState), o = some (a, st) →
+      have key : ∀ o : Option (List E × LeanPcsState), o = some (a, st) →
           (match o with
             | some (folds, s) => if s.proof.isEmpty then some folds else none
             | none => none) = some a := by
@@ -177,7 +180,7 @@ theorem mem_support_runS_openStep {n r : ℕ} {commitment : Commitment} {p : Vec
     {σ : RomSim} {c : RomCache} {y : (KeccakState × RomSim) × RomCache}
     (hy : y ∈ support (runS (openStep L n r commitment p value) σ c)) :
     c ≤ y.2 ∧ ∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
-      claimSeedWith (M := Id) π ⟨n + 2, r⟩ commitment ⟨L.point p, value⟩ = y.1.1 := by
+      Spec.LeanPcs.claimSeedWith (M := Id) π ⟨n + 2, r⟩ commitment ⟨L.point p, value⟩ = y.1.1 := by
   obtain ⟨-, hc, hf⟩ := (isHP_claimSeed ⟨n + 2, r⟩ commitment ⟨L.point p, value⟩).frozen_perm σ c
     y hy
   exact ⟨hc, hf⟩
@@ -190,15 +193,15 @@ six challenges is in `K`. -/
 theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
     {driver : LazyDriver (List E)} {σ : RomSim} {c : RomCache}
     (hacc : driver.failed = true ∨
-      (∃ x ∈ (challengesOf driver.heard).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
+      (∃ x ∈ (challengesOf driver.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true) ∨
       ∃ proof, driver.proof = some proof ∧
       ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ commitment
           ⟨L.point p, value⟩ proof) σ c),
-        ∃ folds, w.1.1 = some folds ∧ folds.take Spec.Verifier.Whir.initialFold =
-          (challengesOf driver.heard).take Spec.Verifier.Whir.initialFold) :
+        ∃ folds, w.1.1 = some folds ∧ folds.take LeanVM.Parameters.Whir.initialFold =
+          (challengesOf driver.heard).take LeanVM.Parameters.Whir.initialFold) :
     ∀ u ∈ support (runS (lazyEnd L n r commitment p value driver) σ c), u.1.1 = none →
       driver.failed = true ∨
-        ∃ x ∈ (challengesOf driver.heard).take Spec.Verifier.Whir.initialFold, inK x = true := by
+        ∃ x ∈ (challengesOf driver.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true := by
   intro u hu hnone
   rcases hacc with hfail | hK | ⟨proof, hproof, hacc⟩
   · exact Or.inl hfail
@@ -210,7 +213,7 @@ theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {val
     rw [hfolds] at hu
     simp only [runS_pure, support_pure, Set.mem_singleton_iff] at hu
     rw [hu] at hnone
-    by_cases hall : ((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x) = true
+    by_cases hall : ((folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x) = true
     · simp [hall] at hnone
     · rw [List.all_eq_true] at hall
       push Not at hall
@@ -224,7 +227,7 @@ grind found no nonce; one of the six fold challenges of level `0`, the first six
 history, is in `K`; or `collide`, two leaves of the committed table with the same bytes. -/
 def OpenCause (driver : LazyDriver (List E)) (collide : Prop) : Prop :=
   driver.failed = true ∨
-    (∃ x ∈ (challengesOf driver.heard).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
+    (∃ x ∈ (challengesOf driver.heard).take LeanVM.Parameters.Whir.initialFold, inK x = true) ∨
     collide
 
 /-- **The commitment announced and opened, then the end.** From a state of the game that holds

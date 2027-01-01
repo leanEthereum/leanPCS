@@ -20,7 +20,7 @@ From the trace of a chain program's rounds (`RoundsTrace`), run from a channel w
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code PcsUse.Rate
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code PcsUse.Rate
 open PcsUse (SpSt)
 
 /-- Folding `pushZero` over `zs` appends `zs` to the channel's zeros. -/
@@ -34,7 +34,7 @@ theorem zeros_foldl_pushZero (zs : List E) (c : KeccakChannel) :
 theorem length_rateOf_take (a : RateAns) : ((rateOf a).take stateBytes).length = stateBytes := by
   simp [length_rateOf, stateBytes]
 
-variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Security.Rpm.Log)
+variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Rpm.Log)
 
 /-- The messages of a trace with their positions: round `done.length + k`'s message bytes after the state. -/
 def doneOf (done : Done) (rs : List RoundSpec) (xs : List (Bytes × SpSt)) : Done :=

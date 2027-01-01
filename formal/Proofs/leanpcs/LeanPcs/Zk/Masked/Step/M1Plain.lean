@@ -15,7 +15,7 @@ of the bound of the tables' step (`EverBadLe`).
 
 The log is written and never read: a run over `quietBase`, its log forgotten, is the run over
 `plainBase` (`plain_run`), so the two runs of a strategy give its history one law
-(`Security.Rpm.Free.map_transcript_runTrace`).
+(`Rpm.Free.map_transcript_runTrace`).
 -/
 
 @[expose] public section
@@ -26,8 +26,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

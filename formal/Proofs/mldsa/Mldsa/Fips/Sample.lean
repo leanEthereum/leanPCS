@@ -33,7 +33,8 @@ open Spec.Mldsa.Fips204
 
 section Prefix
 
-open Spec Spec.Keccak
+open Spec LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState keccakF1600)
 
 /-! ## The XOF's stream -/
 

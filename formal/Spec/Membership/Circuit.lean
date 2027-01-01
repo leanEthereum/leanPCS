@@ -27,7 +27,7 @@ in cell order; a free cell is its own cycle.
 
 namespace Spec.Membership
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- The deployed circuit's rows, as a power of two (`LOG_ROWS`). -/
 def logRows : Nat := 22
@@ -181,9 +181,9 @@ def round (a : WireState) (rc : UInt64) : m WireState := do
       a := a.set! (64 * i + z) (← G.xor (a.at i z) (d.getD (64 * (i % 5) + z) .zero))
   let mut b : WireState := Array.replicate 1600 .zero
   for i in [0:25] do
-    let r := Spec.Keccak.keccakRho.getD i 0
+    let r := LeanVM.Parameters.keccakRho.getD i 0
     for z in [0:64] do
-      b := b.set! (64 * Spec.Keccak.keccakPi i + (z + r) % 64) (a.at i z)
+      b := b.set! (64 * LeanVM.Parameters.keccakPi i + (z + r) % 64) (a.at i z)
   for y in [0:5] do
     for x in [0:5] do
       for z in [0:64] do
@@ -196,7 +196,7 @@ def round (a : WireState) (rc : UInt64) : m WireState := do
 
 /-- **Keccak-f[1600]** on wires: the `24` rounds (`keccak_f`). -/
 def keccakF (a : WireState) : m WireState :=
-  Spec.Keccak.keccakRC.foldlM G.round a
+  LeanVM.Parameters.keccakRC.foldlM G.round a
 
 end Gates
 

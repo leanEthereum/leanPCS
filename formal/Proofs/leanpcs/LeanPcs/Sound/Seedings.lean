@@ -5,6 +5,7 @@ public import LeanPcs.Sound.Extractor
 public import LeanPcs.Sound.Verifier
 public import LeanPcs.Protocol.Compile.Rom.SoundG
 import LeanPcs.Protocol.Compile.Rom.Encoding
+public import LeanVM.Facts.LanesOf
 
 /-!
 # The seedings of leanPCS's openings
@@ -33,19 +34,13 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.EndToEnd
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Compile.Rom
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field
+open LeanPcs.Protocol.EndToEnd LeanVM.Protocol.EndToEnd
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.Protocol.Compile.Rom
 
 /-! ## Lengths -/
-
-/-- The bytes of `l` words are `8` a word. -/
-theorem length_flatMap_toBytes (l : List K) : (l.flatMap K.toBytes).length = 8 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    rw [List.flatMap_cons, List.length_append, ih, kBytes_length, List.length_cons]
-    omega
 
 /-- A Merkle node's input in the hash oracle has `81` bytes. -/
 theorem length_nodeInput (a b : Digest320) : (nodeBytes a b ++ kit.tag).length = 81 := by
@@ -91,7 +86,7 @@ theorem elementBytes_injective : Function.Injective elementBytes := by
       K.toBytes b0 ++ K.toBytes b1 ++ K.toBytes b2 := List.reverse_injective h
   obtain ⟨h01, h2⟩ := List.append_inj h' (by simp only [List.length_append, kBytes_length])
   obtain ⟨h0, h1⟩ := List.append_inj h01 (by simp only [kBytes_length])
-  rw [kBytes_injective h0, kBytes_injective h1, kBytes_injective h2]
+  rw [Rom.kBytes_injective h0, Rom.kBytes_injective h1, Rom.kBytes_injective h2]
 
 /-- **The claim's bytes name the statement**, at a rate exponent. -/
 theorem claimBytes_inj (R : ℕ) {x x' : PcsStatement}
@@ -110,7 +105,7 @@ theorem claimBytes_inj (R : ℕ) {x x' : PcsStatement}
   obtain ⟨h, hpoint⟩ := List.append_inj' h (by
     simp only [length_flatMap_elementBytes, Vector.length_toList])
   have hroot := List.append_cancel_left h
-  have hp : point = point' := Vector.toList_inj.mp (flatMap_inj_of_length length_elementBytes
+  have hp : point = point' := Vector.toList_inj.mp (Rom.flatMap_inj_of_length length_elementBytes
     elementBytes_injective (by simp only [Vector.length_toList]) hpoint)
   rw [digestBytes_injective hroot, hp, elementBytes_injective hvalue]
 
@@ -204,7 +199,7 @@ def pcsSeeds (R : ℕ) : SeedsGen kit PcsStatement where
         chunkAt_claimBytes _ _ _⟩
     · rw [ite_eq_right hv] at hr
       exact absurd hr List.not_mem_nil
-  cap0 x ds := capOf_seedInput _ _
+  cap0 x ds := Rom.capOf_seedInput _ _
   inj H hH x x' ds ds' ha ha' he := by
     have hl : ds.length = 1 := ha.1
     have hl' : ds'.length = 1 := ha'.1

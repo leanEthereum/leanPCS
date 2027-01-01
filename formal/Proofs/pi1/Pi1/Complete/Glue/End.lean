@@ -26,8 +26,9 @@ at `g` (`verifyWith_honest`): **`coreFacts_of_pieces`**, `CorePieces → CoreFac
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Core
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Core
   Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
+open LeanVM.Semantics (KeccakState)
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
@@ -60,7 +61,7 @@ theorem claimOf_eq {sh : Spec.LeanPcs.Shape} (hr : sh.logInvRate = 1) (c : Spec.
     List E)
     (hlen : sh.n ≤ point.length) (rb : Bytes) (hrb : Spec.LeanPcs.digestOfBytes rb = c.commitment.root) :
     claimOf rb (point.take sh.n)
-        (Spec.Verifier.multilinearEval (c.words.toArray.toList.map ofK) (point.take sh.n)) =
+        (LeanVM.Protocol.Verifier.multilinearEval (c.words.toArray.toList.map ofK) (point.take sh.n)) =
       Spec.LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)) := by
   obtain ⟨n, r⟩ := sh
   simp only at hr hlen
@@ -124,7 +125,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   have hord := P.order g deployment hD choice hV s
   have ho : honestOpenings s.out s.stacks point = [.c1, .c2, .setup].map fun c ↦
       (c, point.take (Sound.Code.layoutOf s.out.layouts c).vars,
-        Spec.Verifier.multilinearEval ((s.stacks c).toList.map ofK)
+        LeanVM.Protocol.Verifier.multilinearEval ((s.stacks c).toList.map ofK)
           (point.take (Sound.Code.layoutOf s.out.layouts c).vars)) := by
     rw [← hord, List.map_map]
     rfl

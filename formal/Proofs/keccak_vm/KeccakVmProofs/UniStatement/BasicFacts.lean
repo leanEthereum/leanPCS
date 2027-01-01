@@ -16,7 +16,7 @@ verifier's soundness and the Keccak-f block's terminal (`KeccakVmProofs.KeccakFl
 
 namespace KeccakVmProofs.UniStatement
 
-open Spec.Field Finset LeanPcs.Field
+open LeanVM.Parameters Finset LeanPcs.Field
 
 /-! ## `eqKernel` is the fingerprint's weights -/
 

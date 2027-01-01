@@ -22,10 +22,11 @@ represents a valid execution (`constraintSoundness`).
 
 namespace KeccakArith
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters hiding maxLogMem
+open LeanPcs.Field
 open Lv42.Arithmetization KeccakVm KeccakVm.KeccakIsa
-open LeanPcs.Protocol (Column M3Table flushTuple tupleMsg powersTable CountsAreVariables countVar toM3_constraints_iff
-    mem_toM3_count_iff)
+open LeanVM.Protocol (Column powersTable)
+open LeanPcs.Protocol (M3Table flushTuple tupleMsg CountsAreVariables countVar toM3_constraints_iff mem_toM3_count_iff)
 open Lv42.Protocol (M3Instance Side BoundaryBlock Coord idxColumn)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)
 open Lv42.Semantics (Regs MemImage PublicInput)

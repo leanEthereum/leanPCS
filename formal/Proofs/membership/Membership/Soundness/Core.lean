@@ -22,7 +22,7 @@ accepts, so each state back to `State₁` holds, which is the relation on the ex
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field
+open Spec Spec.Membership LeanVM.Parameters
 open Membership.F1 (Params Cell Msg₁ Msg₂ Index State₁ State₂ State₃ State₄)
 open Membership.Claims (Holds)
 

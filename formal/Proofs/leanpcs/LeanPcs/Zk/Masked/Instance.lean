@@ -27,7 +27,10 @@ A distinguisher of the statement is an environment (`envOf`, `envOf_callsAtMost`
 
 namespace LeanPcs.Zk.Masked
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -50,6 +53,8 @@ noncomputable def leanPcsLayout : ZkLayout where
 
 section Facts
 
+attribute [local irreducible] LeanVM.Prover.stackWordFast
+
 /-- **The algebra of leanPCS's layout**, from `LeanPcs.Zk`'s `algFacts'`, `free_family`,
 `exists_masks_firstMessage` and `hides_hidingPoint`. -/
 instance leanPcs_facts : ZkLayoutFacts leanPcsLayout where
@@ -71,10 +76,6 @@ instance leanPcs_facts : ZkLayoutFacts leanPcsLayout where
 /-- **Two planted leaves of leanPCS's layout are equal rarely** (`LeanPcs.Zk.plantedCollide_le`). -/
 instance leanPcs_m2 : ZkLayoutM2 leanPcsLayout where
   plantedCollide hv data := LeanPcs.Zk.plantedCollide_le hv data
-
-/-- `goodStop` of leanPCS's layout is leanPCS's. -/
-theorem goodStop_iff {n logInvRate : Nat} {p : Vector E n} {c : Level0Coins} :
-    goodStop leanPcsLayout n logInvRate p c ↔ LeanPcs.Zk.goodStop n logInvRate p c := Iff.rfl
 
 /-- **A view in the layout's `LeafOpen` is in leanPCS's**: good challenges that are no more good
 with a leaf among their positions have too many positions (`LeanPcs.Zk.good_queries`). -/
@@ -115,8 +116,12 @@ end Facts
 
 section Distinguisher
 
-open Spec.LeanIsa Spec.Keccak LeanPcs.Protocol.KeccakHash Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile
-  Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.KeccakHash
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM.Protocol.Verifier
 
 /-! ## A distinguisher as an environment -/
 
@@ -150,7 +155,7 @@ theorem romWorld_eq_romWorldE (distinguisher : ZeroKnowledgeDistinguisher) :
   have hh : ∀ data, embedZ (callH data) = lazyOps.hash data := fun data ↦
     (congrFun lazyOps_hash data).symm
   have hp : ∀ x, embedZ (callPi x) = lazyOps.perm x := fun x ↦ (congrFun lazyOps_perm x).symm
-  have hl : ∀ {α : Type} (c : Security.Rpm.Comp α), embedZ (liftZ c) = lazyOps.lift c := fun c ↦
+  have hl : ∀ {α : Type} (c : Rpm.Comp α), embedZ (liftZ c) = lazyOps.lift c := fun c ↦
     (lazyOps_lift c).symm
   rw [zkGame, realWorldStopWith_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind]
   simp only [hh, hp, hl, realWorldStopWith, realGameE, envOf, lazyOps_env, embedE_map, embedE_liftE,

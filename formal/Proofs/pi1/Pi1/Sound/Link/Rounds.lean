@@ -27,16 +27,11 @@ open Security
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Chain Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Chain Security.Pi1
 open PcsUse (Always SpSt always_bind always_map always_recorded_bind)
 open Security.Frame (recorded)
 
 /-! ## Probabilities on the paths -/
-
-theorem Pr_false {α : Type} (c : Rpm.Coins α) : Rpm.Pr c (fun _ ↦ False) = 0 := by
-  induction c with
-  | pure a => simp [Rpm.Pr_pure]
-  | query n k ih => simp [Rpm.Pr_query, ih]
 
 /-! ## π1's instance -/
 

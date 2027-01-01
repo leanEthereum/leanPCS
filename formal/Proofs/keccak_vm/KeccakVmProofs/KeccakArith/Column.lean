@@ -17,7 +17,7 @@ public import KeccakVmProofs.KeccakVm.Instance
 namespace KeccakArith
 
 open KeccakVm KeccakVm.KeccakIsa
-open LeanPcs.Protocol (Column boolVec boolIndex boolVec_cast)
+open LeanVM.Protocol (Column boolVec boolIndex boolVec_cast)
 open Lv42.Protocol (M3Instance)
 open Lv42.Protocol.LeanIsa (Sizes)
 

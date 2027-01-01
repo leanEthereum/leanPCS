@@ -51,8 +51,8 @@ characteristic two a row of the matrix applied to a vector is the sum of the lis
 
 namespace KeccakFlock
 
-open Spec.Field Spec.Keccak
-open LeanPcs.Protocol Lv42.Protocol CompPoly
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open Lv42.Protocol CompPoly LeanVM.Protocol
 open Base.Keccak
 
 /-! ## Positions -/

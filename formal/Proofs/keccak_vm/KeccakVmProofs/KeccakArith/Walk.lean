@@ -17,7 +17,7 @@ registers, each of whose steps is an edge. The proof is Lv42's, at the Keccak VM
 
 namespace KeccakArith
 
-open Spec.Field
+open LeanVM.Parameters
 open Lv42.Semantics KeccakVm
 
 /-- Away from the sentinel, a run takes a step. -/

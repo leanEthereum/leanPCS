@@ -32,7 +32,7 @@ nonzero, a challenge the verifier rejects) are `none`.
 
 namespace Spec.Membership
 
-open Spec.Field Spec.Keccak Spec.LeanIsa
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization
 
 /-- **A proof**: the frame's transcript (the stream as sent: `W`'s root, `T`'s, five scalars), and each
 claim's bytes with its opening, in order `W`, index, `T`. -/

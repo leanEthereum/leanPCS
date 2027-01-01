@@ -1,6 +1,6 @@
 module
 
-public import LeanPcs.Protocol.Errors
+public import LeanVM.Protocol.Errors
 import Mathlib.Basic.ENNReal.Inv
 
 /-!
@@ -12,7 +12,7 @@ The statement's bound is `(Q + 2^15)/2^160 + (Q + 2^15)²/2^319` (`extractionBou
 
 * `linear_le`: the linear term `N · 2^-160` is at most the statement's;
 * `quadratic_le`: the engine's failure term at a digest of 320 bits, `N (N + 1)/2^319`, the
-  transfer's `rpmError N = N²/2^508` and the root hit's `N/2^320` are at most the statement's
+  transfer's `LeanVM.rpmError N = N²/2^508` and the root hit's `N/2^320` are at most the statement's
   quadratic term, for `V + 2 ≤ 2^15` and `Q ≤ 2^160`.
 -/
 
@@ -46,10 +46,10 @@ theorem div_add_div_le {x y w z : ℕ} (h : x * 2 ^ 189 + y + w * 2 ^ 188 ≤ z 
   exact ENNReal.div_le_div_right (Nat.cast_le.mpr h) _
 
 /-- **The quadratic terms fit**: the engine's failure term `N (N + 1) / 2^319`, the transfer's
-`rpmError N` and the root hit's `N / 2^320`, at `N = Q + V` with `V + 2 ≤ 2^15`, are at most the
+`LeanVM.rpmError N` and the root hit's `N / 2^320`, at `N = Q + V` with `V + 2 ≤ 2^15`, are at most the
 statement's `(Q + 2^15)² / 2^319` for `Q ≤ 2^160`. -/
 theorem quadratic_le {Q V : ℕ} (hV : V + 2 ≤ 2 ^ 15) (hQ : Q ≤ 2 ^ 160) :
-    (((Q + V) * (Q + V + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 + rpmError (Q + V) +
+    (((Q + V) * (Q + V + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 + LeanVM.rpmError (Q + V) +
         ((Q + V : ℕ) : ℝ≥0∞) / 2 ^ 320 ≤
       (Q + 2 ^ 15 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 319 := by
   set N := Q + V with hN
@@ -72,8 +72,8 @@ theorem quadratic_le {Q V : ℕ} (hV : V + 2 ≤ 2 ^ 15) (hQ : Q ≤ 2 ^ 160) :
           exact Nat.add_le_add (Nat.add_le_add_left h2 _) h3
       _ ≤ (N + 2) * (N + 2) * 2 ^ 189 := by nlinarith
       _ ≤ (Q + 2 ^ 15) ^ 2 * 2 ^ 189 := Nat.mul_le_mul_right _ h1
-  have hL : rpmError N = ((N ^ 2 : ℕ) : ℝ≥0∞) / 2 ^ 508 := by
-    unfold rpmError
+  have hL : LeanVM.rpmError N = ((N ^ 2 : ℕ) : ℝ≥0∞) / 2 ^ 508 := by
+    unfold LeanVM.rpmError
     rw [Nat.cast_pow]
   have hR : (Q + 2 ^ 15 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 319 =
       (((Q + 2 ^ 15) ^ 2 : ℕ) : ℝ≥0∞) / 2 ^ 319 := by

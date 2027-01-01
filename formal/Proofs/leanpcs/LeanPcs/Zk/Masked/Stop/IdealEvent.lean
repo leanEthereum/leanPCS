@@ -2,9 +2,9 @@ module
 
 public import LeanPcs.Zk.Masked.Step.BadSplit
 public import LeanPcs.Zk.Alg.BadCount
-public import LeanPcs.Protocol.FieldOracle
+public import LeanVM.Protocol.FieldOracle
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import LeanPcs.Common.FieldLaws
+public import Common.FieldLaws
 public import LeanPcs.Zk.Step.IdealOpening
 public import LeanPcs.Zk.Stop.IdealEvent
 
@@ -34,8 +34,9 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec LeanPcs.ZkAlg
 open scoped ENNReal
 

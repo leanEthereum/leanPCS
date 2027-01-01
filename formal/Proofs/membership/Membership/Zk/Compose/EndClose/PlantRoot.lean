@@ -28,8 +28,12 @@ open Security
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (bytecodeWords decEqFinFunction bitLength log2Ceil)
+open LeanVM.Protocol (Digest256)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanPcs.Protocol.Rpm
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -399,8 +403,12 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.KeccakHash
+  LeanVM.Protocol
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (bytecodeWords decEqFinFunction bitLength log2Ceil)
+open LeanVM.Protocol (Digest256)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanPcs.Protocol.Rpm
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

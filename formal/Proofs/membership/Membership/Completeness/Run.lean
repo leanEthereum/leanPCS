@@ -22,9 +22,11 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak
+open LeanVM.Protocol.KeccakHash
+open LeanPcs hiding Statement elementBytes
+open LeanVM.Semantics (KeccakState)
 open Spec.LeanPcs hiding elementBytes
-open Spec.Field Spec Spec.Membership LeanPcs.Field
+open LeanVM.Parameters Spec Spec.Membership LeanPcs.Field
 
 /-! ## Results satisfying a predicate -/
 

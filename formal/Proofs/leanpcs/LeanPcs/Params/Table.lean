@@ -8,7 +8,7 @@
 
 module
 
-meta import LeanPcs.Generated
+meta import LeanVM.Generated
 
 generated_module
 

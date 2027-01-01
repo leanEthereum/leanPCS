@@ -2,7 +2,7 @@ module
 
 public import Spec.LeanPcs.Prover
 public import Spec.Chain
-public import LeanPcs.Common.MonadMorphism
+public import Common.MonadMorphism
 public import LeanPcs.Protocol.WithHash
 
 /-!
@@ -17,9 +17,10 @@ function over `φ ∘ π`.
 
 namespace LeanPcs.Natural
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol Common LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Prover (findNonceBelow)
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -59,11 +60,11 @@ theorem absorbNonce_natural (sp : Sponge) (x : E) :
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with a nonce search. -/
 theorem searchM_natural (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
-    φ (Spec.Prover.searchM π bits sp start count) =
-      Spec.Prover.searchM (fun x ↦ φ (π x)) bits sp start count
+    φ (LeanVM.Prover.searchM π bits sp start count) =
+      LeanVM.Prover.searchM (fun x ↦ φ (π x)) bits sp start count
   | _, 0 => hpure _
   | start, count + 1 => by
-    simp only [Spec.Prover.searchM, hbind, absorbNonce_natural φ hpure hbind]
+    simp only [LeanVM.Prover.searchM, hbind, absorbNonce_natural φ hpure hbind]
     refine bind_congr fun r ↦ ?_
     split
     · exact hpure _
@@ -72,22 +73,23 @@ theorem searchM_natural (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with a proof-of-work search. -/
 theorem findNonceBelow_natural (bits : Nat) (sp : Sponge) (fuel : Nat) :
-    φ (findNonceBelow π bits sp fuel) = findNonceBelow (fun x ↦ φ (π x)) bits sp fuel :=
+    φ (findNonceBelow π bits sp fuel) = findNonceBelow (fun x ↦ φ (π x)) bits sp
+      fuel :=
   searchM_natural φ hpure hbind π bits sp 0 fuel
 
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with the specification's proof-of-work search. -/
 theorem findNonceM_natural (bits : Nat) (sp : Sponge) :
-    φ (Spec.Prover.findNonceM π bits sp) =
-      Spec.Prover.findNonceM (fun x ↦ φ (π x)) bits sp :=
-  findNonceBelow_natural φ hpure hbind π bits sp Spec.Prover.grindTries
+    φ (LeanVM.Prover.findNonceM π bits sp) =
+      LeanVM.Prover.findNonceM (fun x ↦ φ (π x)) bits sp :=
+  findNonceBelow_natural φ hpure hbind π bits sp LeanVM.Prover.grindTries
 
 /-- A monad morphism commutes with `Array.mapM`. -/
 theorem arrayMapM_natural {α β : Type} (f : α → m β) (arr : Array α) :
     φ (arr.mapM f) = arr.mapM fun a ↦ φ (f a) := by
   rw [Array.mapM_eq_mapM_toList, Array.mapM_eq_mapM_toList,
-    LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
-    LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind]
+    HashSig.OverPermutation.map_natural φ hpure hbind,
+    HashSig.OverPermutation.mapM_natural φ hpure hbind]
 
 /-! ## The hash -/
 
@@ -114,7 +116,7 @@ omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with SHAKE256-320. -/
 theorem shake256_320With_natural (data : Bytes) :
     φ (shake256_320With π data) = shake256_320With (fun x ↦ φ (π x)) data := by
-  simp only [shake256_320With, shakeStateWith, hbind, hpure, shakeAbsorbWith_natural φ hbind]
+  simp only [shake256_320With, hbind, hpure, shakeAbsorbWith_natural φ hbind]
 
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with the hash of a leaf. -/
@@ -138,8 +140,10 @@ theorem climbLevels_natural : ∀ (height : Nat) (nodes : List (Nat × Digest320
     simp only [Spec.LeanPcs.climbLevels]
     split
     · exact hpure _
-    · simp only [hbind, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, hpure,
+    · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
         hashPairWith_natural φ hpure hbind, climbLevels_natural height]
+      refine bind_congr fun _ ↦ bind_congr fun r ↦ ?_
+      split <;> exact hpure _
 
 /-- A monad morphism commutes with the opening of a commitment. -/
 theorem openWith_natural (root : Digest320) (height width : Nat) (positions : List Nat)
@@ -150,7 +154,7 @@ theorem openWith_natural (root : Digest320) (height width : Nat) (positions : Li
   dsimp only
   split
   · exact hpure _
-  · simp only [hbind, LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, hpure,
+  · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
       hashLeafWith_natural φ hpure hbind, climbLevels_natural φ hpure hbind]
     refine bind_congr fun nodes ↦ bind_congr fun r ↦ ?_
     split
@@ -158,7 +162,7 @@ theorem openWith_natural (root : Digest320) (height width : Nat) (positions : Li
     · split <;> exact hpure _
 
 /-- A monad morphism commutes with the verifier's run. -/
-theorem run_natural {A : Type} (P : VerifierProgram A) : ∀ s : PcsState,
+theorem run_natural {A : Type} (P : VerifierProgram A) : ∀ s : LeanPcsState,
     φ (Spec.LeanPcs.run π P s) = Spec.LeanPcs.run (fun x ↦ φ (π x)) P s := by
   induction P with
   | ret a => intro s; exact hpure _
@@ -203,9 +207,9 @@ omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with the sponge's seed of an opening. -/
 theorem claimSeedWith_natural (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) :
-    φ (claimSeedWith π shape commitment claim) =
-      claimSeedWith (fun x ↦ φ (π x)) shape commitment claim := by
-  simp only [claimSeedWith, hbind, shake256_320With_natural φ hpure hbind]
+    φ (Spec.LeanPcs.claimSeedWith π shape commitment claim) =
+      Spec.LeanPcs.claimSeedWith (fun x ↦ φ (π x)) shape commitment claim := by
+  simp only [Spec.LeanPcs.claimSeedWith, hbind, shake256_320With_natural φ hpure hbind]
 
 /-- A monad morphism commutes with the fold challenges of an opening. -/
 theorem verifyFoldsWith_natural (shape : Shape) (commitment : Commitment)
@@ -244,7 +248,7 @@ theorem buildTreeM_natural (height : Nat) (word : Word) :
 
 /-- A monad morphism commutes with the prover's run. -/
 theorem runFrom_natural {A B : Type} (P : VerifierProgram A) :
-    ∀ (S : Option (Spec.Prover.Script B)) (sp : Sponge) (cs : List Prover.Tree),
+    ∀ (S : Option (LeanVM.Prover.Script B)) (sp : Sponge) (cs : List Prover.Tree),
       φ (Prover.runFrom π P S sp cs) =
         Prover.runFrom (fun x ↦ φ (π x)) P S sp cs := by
   induction P with

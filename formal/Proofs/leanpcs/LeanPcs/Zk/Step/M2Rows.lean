@@ -28,9 +28,12 @@ open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk.M2
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.ZkAlg
-open Spec.Prover (stackWordFast)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol LeanVM.Protocol.Whir
+  LeanPcs.Field
+open LeanVM.Protocol.KeccakHash (digestHalves)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.ZkAlg
+open LeanVM.Prover (stackWordFast)
 open OracleComp
 open scoped ENNReal
 
@@ -160,8 +163,8 @@ theorem normVanishingAt_zero_injective : Function.Injective (normVanishingAt 0) 
 /-- **Rows with the same bytes have the same lanes.** -/
 theorem laneAt_eq_of_bytes_eq (he : e + 7 ≤ 64) (R : ℕ) (t t' : Vector K (2 ^ (e + 7)))
     {π π' : ℕ} (hπ : π < 2 ^ (e + 1 + R)) (hπ' : π' < 2 ^ (e + 1 + R))
-    (h : (stackWordFast (e + 7) R t.toArray π).flatMap K.toBytes =
-      (stackWordFast (e + 7) R t'.toArray π').flatMap K.toBytes) (u : Fin 6 → Bool) :
+    (h : (stackWordFast (e + 7) R 64 t.toArray π).flatMap K.toBytes =
+      (stackWordFast (e + 7) R 64 t'.toArray π').flatMap K.toBytes) (u : Fin 6 → Bool) :
     laneAt t u (K.ofBits π) = laneAt t' u (K.ofBits π') := by
   rw [stackWordFast_eq_laneAt he, stackWordFast_eq_laneAt he] at h
   simp only [hπ, hπ', ↓reduceIte] at h
@@ -173,7 +176,7 @@ theorem laneAt_eq_of_bytes_eq (he : e + 7 ≤ 64) (R : ℕ) (t t' : Vector K (2 
 /-- The bytes of the row of the table of data and masks at a position. -/
 def leafAt (R : ℕ) (δ : Vector K (2 ^ (e + 5))) (ρ : Vector K (2 ^ (e + 5 + 2))) (π : ℕ) :
     Bytes :=
-  (stackWordFast (e + 5 + 2) R (table δ ρ).toArray π).flatMap K.toBytes
+  (stackWordFast (e + 5 + 2) R 64 (table δ ρ).toArray π).flatMap K.toBytes
 
 /-- **The leaves `π` and `π'` of the masks are equal.** -/
 def Collide (R : ℕ) (δ : Vector K (2 ^ (e + 5))) (π π' : ℕ) (masks : Vector K (2 ^ (e + 5 + 2))) :
@@ -232,7 +235,8 @@ end LeanPcs.Zk.M2
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanPcs.Field LeanVM.Protocol
+open LeanVM.Protocol.KeccakHash (digestHalves)
 open OracleComp
 open scoped ENNReal
 

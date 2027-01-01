@@ -18,7 +18,7 @@ PIOP contract's key; the witness `x` (32 bytes), its siblings (40 bytes each) an
 
 namespace Spec.Membership
 
-open Spec.Field
+open LeanVM.Parameters
 
 /-- The tree's depth (`DEPTH`). -/
 def depth : Nat := 32
@@ -46,7 +46,7 @@ def xhBytes : Nat := 80
 
 section With
 
-variable {m : Type → Type} [Monad m] (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState)
+variable {m : Type → Type} [Monad m] (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
 
 /-- **`x`'s hash** over `π` (`statement::xh`): SHAKE256 (the sponge with SHAKE256's domain byte `0x1F`,
 `Spec.Chain.spongeStateWith`) of `tag32("membership-x") ‖ x`, read to `xhBytes` bytes: the rate's first 80 bytes after
@@ -67,7 +67,8 @@ def yOf (x : Bytes) : Bytes := (xhOf x).drop 40
 
 /-- The sponge with SHAKE256's domain byte `0x1F` is SHAKE256's (`Spec.LeanPcs.shakeAbsorbWith`). -/
 theorem spongeAbsorbWith_shake {m : Type → Type} [Monad m]
-    (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) : ∀ (n : Nat) (s : Spec.Keccak.KeccakState) (d : Bytes),
+    (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) :
+    ∀ (n : Nat) (s : LeanVM.Semantics.KeccakState) (d : Bytes),
       Chain.spongeAbsorbWith π 0x1F n s d = Spec.LeanPcs.shakeAbsorbWith π n s d
   | 0, _, _ => rfl
   | n + 1, s, d => by
@@ -78,10 +79,10 @@ theorem spongeAbsorbWith_shake {m : Type → Type} [Monad m]
 
 /-- **The leaf is `h40("membership-x", x)`**: the first 40 bytes of SHAKE256 of the same input. -/
 theorem leafOf_eq (x : Bytes) : leafOf x = Frame.h40 xTag x := by
-  have h : ∀ S : Spec.Keccak.KeccakState, ((rateBytes S).take xhBytes).take 40 =
+  have h : ∀ S : LeanVM.Semantics.KeccakState, ((rateBytes S).take xhBytes).take 40 =
       Spec.LeanPcs.digestBytes (Spec.LeanPcs.digest320Of S) := by
     intro S
-    simp [rateBytes, xhBytes, Spec.LeanPcs.digestBytes, List.range_succ, Spec.Keccak.wordBytes]
+    simp [rateBytes, xhBytes, Spec.LeanPcs.digestBytes, List.range_succ, LeanVM.Protocol.KeccakHash.wordBytes]
   show ((rateBytes (Id.run (Chain.spongeStateWith keccakPerm 0x1F (Frame.tag32 xTag ++ x)))).take xhBytes).take 40 =
     Spec.LeanPcs.digestBytes (Spec.LeanPcs.digest320Of
       (Id.run (Spec.LeanPcs.shakeStateWith keccakPerm (Frame.tag32 xTag ++ x))))

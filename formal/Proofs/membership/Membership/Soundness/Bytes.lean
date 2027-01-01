@@ -15,7 +15,7 @@ element. (A claim's bytes decode to the claim by `PcsUse.decodeClaim_claimBytes`
 
 namespace Membership.Soundness
 
-open Spec Spec.Field
+open Spec LeanVM.Parameters
 
 /-- The `k`-th element of elements' bytes. -/
 theorem element_flatMap (xs : List E) (k : Nat) (hk : k < xs.length) :

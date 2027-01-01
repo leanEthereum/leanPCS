@@ -41,12 +41,12 @@ to stand for `W`'s and for `T`'s layout (`WLayoutReq`, `TLayoutReq`); `Membershi
   distinctness conditions), `15 · 2^-192` (`MembershipErrors`).
 
 **The Merkle hybrid reads no sponge block.** The proof here, leanPCS's, runs its Merkle hybrid
-after an indifferentiability transfer (`LeanPcs.Common.transfer2_320`), in the random-oracle model
+after an indifferentiability transfer (`Common.transfer2_320`), in the random-oracle model
 where a leaf's digest is `H` of the bytes of the leaf's whole row. A planted leaf is hit when `H` is
 asked at those bytes, so what the hybrid needs is `moveBlock` for some 17 words of the row
 (`ZkLayout.rowBlock`, `17 · 64 = 1088` bits: `leafProb`), wherever they are in the leaf, not for its
 first sponge block (`docs/membership.md` §6.5 argues from the sponge blocks instead). The leaf's
-order enters only through the row's index of a lane (`Spec.Prover.stackWordFast`), which
+order enters only through the row's index of a lane (`LeanVM.Prover.stackWordFast`), which
 `rowBlock` reads.
 -/
 
@@ -54,7 +54,7 @@ order enters only through the row's index of a lane (`Spec.Prover.stackWordFast`
 
 namespace LeanPcs.Zk.Masked
 
-open Spec.Field
+open LeanVM.Parameters
 
 open Spec.Membership
 

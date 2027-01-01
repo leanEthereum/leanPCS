@@ -1,7 +1,8 @@
 module
 
-public import LeanPcs.Protocol.KeccakHash
+public import LeanVM.Protocol.KeccakHash
 public import LeanPcs.Protocol.Compile.Rom.Extract
+public import LeanVM.Protocol.Compile.Rom.Potential
 
 /-!
 # Decoding a log and the potential
@@ -13,10 +14,11 @@ and charges each record a term. In order:
 * the potential of a log (`pot`) and its terms' supermartingale step (`term_step_old`).
 -/
 
-
-open Spec.Verifier.Compile Spec.Prover
+open LeanVM.Protocol.Compile LeanVM.Prover
 
 namespace LeanPcs.Protocol.Compile.Rom
+open LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol
 
 @[expose] public section
 
@@ -28,7 +30,10 @@ variable {dw : ℕ} {kit : HashKit dw}
 The random-oracle theorem (`LeanPcs.Protocol.Compile.Rom.SoundG`) reads the log of the random
 oracles, entry by entry and in order, as moves of the verifier program `P` from the seed
 (`decode`). The reading is a fold: each entry is read with the entries before it (`decStep`).
-Only permutation entries are read; a hash entry leaves the decoder as it is.
+Only permutation entries are read; a hash entry leaves the decoder as it is. The decoder's state,
+positions and records (`LeanVM.Protocol.Compile.Rom.Dec`, `LeanVM.Protocol.Compile.Rom.Pos`,
+`LeanVM.Protocol.Compile.Rom.Shape`) and its steps `LeanVM.Protocol.Compile.Rom.settle`,
+`LeanVM.Protocol.Compile.Rom.decodeAt` and `LeanVM.Protocol.Compile.Rom.sqIn` are upstream's.
 
 ### What a permutation entry is
 
@@ -82,125 +87,20 @@ agreement with the compiled verifier's run is proved, under no failure, in
 
 section
 
-open _root_.Spec.Field Spec.Keccak LeanPcs.Protocol.Rom LeanPcs.Field
-
-/-! ### Histories -/
-
-theorem getLast?_append_single (h : List Ev) (e : Ev) : (h ++ [e]).getLast? = some e := by
-  simp
-
-theorem boundary_append_read (h : List Ev) (x : E) : Boundary (h ++ [Ev.read x]) := by
-  unfold Boundary; split
-  · simp_all
-  · rw [getLast?_append_single]; trivial
-
-theorem boundary_append_grind (h : List Ev) (b : ℕ) : Boundary (h ++ [Ev.grind b]) := by
-  unfold Boundary; split
-  · simp_all
-  · rw [getLast?_append_single]; trivial
-
-theorem boundary_append_commit (h : List Ev) (ht w : ℕ) (W : Word) :
-    Boundary (h ++ [Ev.commit ht w W]) := by
-  unfold Boundary; split
-  · simp_all
-  · rw [getLast?_append_single]; trivial
-
-theorem not_boundary_append_sample (h : List Ev) (c : E) : ¬ Boundary (h ++ [Ev.sample c]) := by
-  unfold Boundary; split
-  · simp_all
-  · rw [getLast?_append_single]; simp
-
-theorem not_boundary_append_query (h : List Ev) (rows : List (List K)) :
-    ¬ Boundary (h ++ [Ev.query rows]) := by
-  unfold Boundary; split
-  · simp_all
-  · rw [getLast?_append_single]; simp
-
-theorem grindBits_append_read (h : List Ev) (x : E) : grindBits (h ++ [Ev.read x]) = 0 := by
-  simp [grindBits]
-
-theorem grindBits_append_commit (h : List Ev) (ht w : ℕ) (W : Word) :
-    grindBits (h ++ [Ev.commit ht w W]) = 0 := by
-  simp [grindBits]
-
-theorem grindBits_append_grind (h : List Ev) (b : ℕ) : grindBits (h ++ [Ev.grind b]) = b := by
-  simp [grindBits]
-
-/-! ### Settling openings -/
-
-/-- Follow the openings at a node, each answered from the words of the history: the history and
-node at the next operation that is not an opening, `none` at an opening of a missing
-commitment. -/
-def settle : List Ev → VerifierProgram Bool → Option (List Ev × VerifierProgram Bool)
-  | h, .query i ps k => match answer h i ps with
-    | some rows => settle (h ++ [Ev.query rows]) (k rows)
-    | none => none
-  | h, p => some (h, p)
-
-/-- Settling keeps reachability. -/
-theorem settle_ok {P : VerifierProgram Bool} :
-    ∀ (p : VerifierProgram Bool) (h : List Ev) {h' : List Ev} {p' : VerifierProgram Bool},
-        P.Reachable h →
-      P.after h = some p → settle h p = some (h', p') → P.Reachable h' ∧ P.after h' = some p'
-  | .query i ps k, h, h', p', hr, ha, hs => by
-    simp only [settle] at hs
-    split at hs
-    next rows hrows =>
-      refine settle_ok (k rows) _ (VerifierProgram.Reachable.query hr ha hrows) ?_ hs
-      rw [VerifierProgram.after_append_single _ ha]
-      simp [VerifierProgram.after]
-    · simp at hs
-  | .ret _, h, _, _, hr, ha, hs => by
-    simp only [settle, Option.some.injEq, Prod.mk.injEq] at hs
-    obtain ⟨rfl, rfl⟩ := hs
-    exact ⟨hr, ha⟩
-  | .fail, h, _, _, hr, ha, hs => by
-    simp only [settle, Option.some.injEq, Prod.mk.injEq] at hs
-    obtain ⟨rfl, rfl⟩ := hs
-    exact ⟨hr, ha⟩
-  | .read _, h, _, _, hr, ha, hs => by
-    simp only [settle, Option.some.injEq, Prod.mk.injEq] at hs
-    obtain ⟨rfl, rfl⟩ := hs
-    exact ⟨hr, ha⟩
-  | .sample _, h, _, _, hr, ha, hs => by
-    simp only [settle, Option.some.injEq, Prod.mk.injEq] at hs
-    obtain ⟨rfl, rfl⟩ := hs
-    exact ⟨hr, ha⟩
-  | .grind _ _, h, _, _, hr, ha, hs => by
-    simp only [settle, Option.some.injEq, Prod.mk.injEq] at hs
-    obtain ⟨rfl, rfl⟩ := hs
-    exact ⟨hr, ha⟩
-  | .commit _ _ _, h, _, _, hr, ha, hs => by
-    simp only [settle, Option.some.injEq, Prod.mk.injEq] at hs
-    obtain ⟨rfl, rfl⟩ := hs
-    exact ⟨hr, ha⟩
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field LeanVM.Protocol.Rom
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 
 /-! ### Positions and the consumption of waiting scalars -/
-
-/-- Where the program is, between two absorptions: at a node, or in the middle of a commitment
-of `2^ht` leaves of `w` words, continuing with `k`, whose root's first
-half `x₀` has been absorbed. -/
-inductive Pos where
-  /-- At a node of the program. -/
-  | node (p : VerifierProgram Bool)
-  /-- In the middle of a commitment. -/
-  | half (ht w : ℕ) (k : VerifierProgram Bool) (x₀ : E)
-
-/-- The result of consuming waiting scalars. -/
-inductive Cons where
-  /-- All consumed, at a history and position. -/
-  | done (h : List Ev) (pos : Pos)
-  /-- The last one was the nonce `n` of a proof of work of `b` bits, at the history `h` before
-  it, continuing with `k`. -/
-  | grd (h : List Ev) (b : ℕ) (k : VerifierProgram Bool) (n : E)
-  /-- Not the verifier's. -/
-  | bad
 
 /-- Consume waiting scalars from a history and position, the commitments holding the words
 `W r ht w` for their roots, a root the one its two scalars encode at the kit: each scalar after the
 openings before it. -/
 def consume (kit : HashKit dw) (W : Digest dw → ℕ → ℕ → Word) :
-    List Ev → Pos → List (E × ℕ) → Cons
+    List Ev → Rom.Pos → List (E × ℕ) → Rom.Cons
   | h, pos, [] => .done h pos
   | h, .node p, (x, tag) :: rest => match settle h p with
     | some (h1, .read k) =>
@@ -215,67 +115,17 @@ def consume (kit : HashKit dw) (W : Digest dw → ℕ → ℕ → Word) :
 
 /-! ### The decoder -/
 
-/-- What a decoded state is: the history and position at which it is the sponge's state, with no
-scalar waiting. -/
-abbrev Info : Type := List Ev × Pos
-
-/-- What a permutation entry starts. -/
-inductive Shape where
-  /-- Nothing. -/
-  | none
-  /-- A state at a boundary, after the seed (`pw = none`) or after a proof of work of `b` bits
-  with the nonce `n` (`pw = some (b, n)`). -/
-  | st (h : List Ev) (p : VerifierProgram Bool) (pw : Option (ℕ × E))
-  /-- The first squeeze of the group starting at the boundary `h`, at node `p`. -/
-  | sq (h : List Ev) (p : VerifierProgram Bool)
-
-/-- The decoder's state. -/
-structure Dec where
-  /-- The decoded states, by capacity. -/
-  info : (Fin 9 → UInt64) → Option Info
-  /-- One record per permutation entry read, with the entry's output. -/
-  kinds : List (Shape × KeccakState)
-
-/-- The decoder before any entry. -/
-def Dec.init : Dec := ⟨fun _ ↦ none, []⟩
-
-/-- A permutation forced by an absorption: four scalars consumed and the program about to absorb
-one more. -/
-def forced (h : List Ev) (p : VerifierProgram Bool) (ps : List (E × ℕ)) : Shape × (KeccakState → Option Info) :=
-  if ps.length = 4 then (.none, fun _ ↦ some (h, .node p)) else (.none, fun _ ↦ none)
-
-/-- The record and the decoding of the output, once the waiting scalars are consumed. -/
-def decodeAt : Cons → List (E × ℕ) → Shape × (KeccakState → Option Info)
-  | .done h (.half ht w k x₀), ps =>
-    if ps.length = 4 then (.none, fun _ ↦ some (h, .half ht w k x₀)) else (.none, fun _ ↦ none)
-  | .done h (.node p), ps => match settle h p with
-    | some (h1, .sample k) =>
-      (if ps = [] then .none else .sq h p,
-        fun u ↦ some (h1 ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u))))
-    | some (h1, .read k) => forced h1 (.read k) ps
-    | some (h1, .commit ht w k) => forced h1 (.commit ht w k) ps
-    | some (h1, .grind b k) => forced h1 (.grind b k) ps
-    | _ => (.none, fun _ ↦ none)
-  | .grd h b k n, _ =>
-    (.st (h ++ [Ev.grind b]) k (some (b, n)), fun u ↦ match settle (h ++ [Ev.grind b]) k with
-      | some (h1, .sample k') => some (h1 ++ [Ev.sample (challengeOf u)], .node (k' (challengeOf u)))
-      | _ => none)
-  | .bad, _ => (.none, fun _ ↦ none)
-
 /-- A history at which a seed can put the program: reachable, a boundary without proof of work,
 at a node of the program. -/
 def Rooted (P : VerifierProgram Bool) (h : List Ev) : Prop :=
   P.Reachable h ∧ Boundary h ∧ grindBits h = 0 ∧ (P.after h).isSome
 
-/-- The node of the program at a history (`fail` off the program). -/
-def nodeAt (P : VerifierProgram Bool) (h : List Ev) : VerifierProgram Bool := (P.after h).getD .fail
-
 theorem after_nodeAt {P : VerifierProgram Bool} {h : List Ev} (hr : Rooted P h) :
-    P.after h = some (nodeAt P h) := by
+    P.after h = some (Rom.nodeAt P h) := by
   obtain ⟨-, -, -, hs⟩ := hr
   rcases ha : P.after h with _ | p
   · rw [ha] at hs; cases hs
-  · simp [nodeAt, ha]
+  · simp [Rom.nodeAt, ha]
 
 section Step
 
@@ -290,31 +140,25 @@ noncomputable def rootAt (ℓ : Log dw) (t : KeccakState) : Option X :=
 
 open Classical in
 /-- The seed of a statement: a state at its root history, if that history is a root. -/
-noncomputable def rootStep (h : List Ev) : Shape × (KeccakState → Option Info) :=
-  if Rooted P h then (.st h (nodeAt P h) none, fun _ ↦ some (h, .node (nodeAt P h)))
+noncomputable def rootStep (h : List Ev) : Rom.Shape × (KeccakState → Option Rom.Info) :=
+  if Rooted P h then (.st h (Rom.nodeAt P h) none, fun _ ↦ some (h, .node (Rom.nodeAt P h)))
   else (.none, fun _ ↦ none)
 
 /-- Reading a permutation entry with input `t` after the entries `ℓ`, decoded as `δ`: the
 record, and the decoding of the output as a function of the output. -/
-noncomputable def stepF (ℓ : Log dw) (δ : Dec) (t : KeccakState) : Shape × (KeccakState → Option Info) :=
+noncomputable def stepF (ℓ : Log dw) (δ : Dec) (t : KeccakState) : Rom.Shape × (KeccakState → Option Rom.Info) :=
   match rootAt σ ℓ t with
   | some x => rootStep P (σ.rootH x (kit.hashAt ℓ))
-  | none => match δ.info (capOf t) with
+  | none => match δ.info (Rom.capOf t) with
     | some (h, pos) =>
       decodeAt (consume kit (extract (kit.hashAt ℓ)) h pos (parsePending t)) (parsePending t)
     | none => (.none, fun _ ↦ none)
-
-/-- Record a decoding at the capacity `c`, if there is one. -/
-def setInfo (f : (Fin 9 → UInt64) → Option Info) (c : Fin 9 → UInt64) :
-    Option Info → (Fin 9 → UInt64) → Option Info
-  | some i => Function.update f c (some i)
-  | none => f
 
 /-- The decoder after an entry, read after the entries `ℓ`. -/
 noncomputable def decStep (ℓ : Log dw) (δ : Dec) : Entry dw → Dec
   | .inl _ => δ
   | .inr (t, u) =>
-    { info := setInfo δ.info (capOf u) ((stepF σ P ℓ δ t).2 u)
+    { info := setInfo δ.info (Rom.capOf u) ((stepF σ P ℓ δ t).2 u)
       kinds := δ.kinds ++ [((stepF σ P ℓ δ t).1, u)] }
 
 /-- The decoder with the log read so far. -/
@@ -353,7 +197,7 @@ theorem kinds_decode_append_inr (ℓ : Log dw) (t u : KeccakState) :
 
 theorem info_decode_append_inr (ℓ : Log dw) (t u : KeccakState) :
     (decode σ P (ℓ ++ [.inr (t, u)])).info =
-      setInfo (decode σ P ℓ).info (capOf u) ((stepF σ P ℓ (decode σ P ℓ) t).2 u) := by
+      setInfo (decode σ P ℓ).info (Rom.capOf u) ((stepF σ P ℓ (decode σ P ℓ) t).2 u) := by
   rw [decode_append]; rfl
 
 end Step
@@ -364,56 +208,9 @@ section Invariants
 
 variable {X : Type} {σ : SeedsGen kit X} {P : VerifierProgram Bool}
 
-/-- A decoded state is at a reachable history where the program is at the recorded position. -/
-def InfoOk (P : VerifierProgram Bool) : Info → Prop
-  | (h, .node p) => P.Reachable h ∧ P.after h = some p
-  | (h, .half ht w k _) => P.Reachable h ∧ P.after h = some (.commit ht w k)
-
-/-- A record is at a reachable boundary history where the program is at the recorded node, with
-the proof-of-work bits that precede it. -/
-def ShapeOk (P : VerifierProgram Bool) : Shape → Prop
-  | .none => True
-  | .st h p pw => P.Reachable h ∧ Boundary h ∧ P.after h = some p ∧
-      grindBits h = (pw.map Prod.fst).getD 0
-  | .sq h p => P.Reachable h ∧ Boundary h ∧ P.after h = some p ∧ grindBits h = 0
-
-/-- What a consumption guarantees: every position it ends at is reachable, a node reached after
-at least one scalar is a boundary without proof of work, and a nonce is read at a `grind`
-node. -/
-def ConsOk (P : VerifierProgram Bool) (ps : List (E × ℕ)) : Cons → Prop
-  | .done h pos => InfoOk P (h, pos) ∧
-      (ps ≠ [] → ∀ p, pos = .node p → Boundary h ∧ grindBits h = 0)
-  | .grd h b k _ => P.Reachable h ∧ P.after h = some (.grind b k)
-  | .bad => True
-
-theorem after_read_step {h : List Ev} {k : E → VerifierProgram Bool} (ha : P.after h = some
-    (.read k))
-    (x : E) : P.after (h ++ [Ev.read x]) = some (k x) := by
-  rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after]
-
-theorem after_sample_step {h : List Ev} {k : E → VerifierProgram Bool} (ha : P.after h = some
-    (.sample k))
-    (c : E) : P.after (h ++ [Ev.sample c]) = some (k c) := by
-  rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after]
-
-theorem after_grind_step {h : List Ev} {b : ℕ} {k : VerifierProgram Bool}
-    (ha : P.after h = some (.grind b k)) : P.after (h ++ [Ev.grind b]) = some k := by
-  rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after]
-
-theorem after_commit_step {h : List Ev} {ht w : ℕ} {k : VerifierProgram Bool}
-    (ha : P.after h = some (.commit ht w k)) (W : Word) :
-    P.after (h ++ [Ev.commit ht w W]) = some k := by
-  rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after]
-
-theorem after_query_step {h : List Ev} {i : ℕ} {ps : List ℕ} {k : List (List K) →
-    VerifierProgram Bool}
-    (ha : P.after h = some (.query i ps k)) (rows : List (List K)) :
-    P.after (h ++ [Ev.query rows]) = some (k rows) := by
-  rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after]
-
 /-- **Consumption keeps the invariants**, for well-shaped words. -/
 theorem consume_ok {W : Digest dw → ℕ → ℕ → Word} (hW : ∀ r ht w, WellShaped w (W r ht w)) :
-    ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos), InfoOk P (h, pos) →
+    ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Rom.Pos), Rom.InfoOk P (h, pos) →
       ConsOk P ps (consume kit W h pos ps)
   | [], h, pos, hi => ⟨hi, fun hne ↦ absurd rfl hne⟩
   | (x, tag) :: rest, h, .node p, hi => by
@@ -483,76 +280,10 @@ theorem consume_ok {W : Digest dw → ℕ → ℕ → Word} (hW : ∀ r ht w, We
         · trivial
     · trivial
 
-theorem forced_ok {h : List Ev} {p : VerifierProgram Bool} (hr : P.Reachable h) (ha : P.after h =
-    some p)
-    (ps : List (E × ℕ)) :
-    ShapeOk P (forced h p ps).1 ∧ ∀ u i, (forced h p ps).2 u = some i → InfoOk P i := by
-  unfold forced
-  split
-  · exact ⟨trivial, fun _ i hi ↦ by cases hi; exact ⟨hr, ha⟩⟩
-  · exact ⟨trivial, fun _ _ hi ↦ by simp at hi⟩
-
-/-- Reading the consumed scalars keeps the invariants. -/
-theorem decodeAt_ok {ps : List (E × ℕ)} {c : Cons} (hc : ConsOk P ps c) :
-    ShapeOk P (decodeAt c ps).1 ∧ ∀ u i, (decodeAt c ps).2 u = some i → InfoOk P i := by
-  rcases c with ⟨h, ⟨p⟩ | ⟨ht, w, k, x₀⟩⟩ | ⟨h, b, k, n⟩ | _
-  · obtain ⟨⟨hr, ha⟩, hb⟩ := hc
-    simp only [decodeAt]
-    split
-    next h1 k hs =>
-      obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
-      refine ⟨?_, fun u i hi ↦ ?_⟩
-      · split
-        · trivial
-        next hne =>
-          obtain ⟨hb1, hg⟩ := hb hne p rfl
-          exact ⟨hr, hb1, ha, hg⟩
-      · cases hi
-        exact ⟨VerifierProgram.Reachable.sample _ hr1 ha1, after_sample_step ha1 _⟩
-    next h1 k hs =>
-      obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
-      exact forced_ok hr1 ha1 ps
-    next h1 ht w k hs =>
-      obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
-      exact forced_ok hr1 ha1 ps
-    next h1 b k hs =>
-      obtain ⟨hr1, ha1⟩ := settle_ok p h hr ha hs
-      exact forced_ok hr1 ha1 ps
-    · exact ⟨trivial, fun _ _ hi ↦ by simp at hi⟩
-  · obtain ⟨⟨hr, ha⟩, -⟩ := hc
-    simp only [decodeAt]
-    split
-    · exact ⟨trivial, fun _ i hi ↦ by cases hi; exact ⟨hr, ha⟩⟩
-    · exact ⟨trivial, fun _ _ hi ↦ by simp at hi⟩
-  · obtain ⟨hr, ha⟩ := hc
-    simp only [decodeAt]
-    have hr' := VerifierProgram.Reachable.grind hr ha
-    have ha' := after_grind_step ha
-    refine ⟨⟨hr', boundary_append_grind h b, ha', by simp [grindBits_append_grind]⟩, ?_⟩
-    intro u i hi
-    split at hi
-    next h1 k' hs =>
-      obtain ⟨hr1, ha1⟩ := settle_ok k _ hr' ha' hs
-      cases hi
-      exact ⟨VerifierProgram.Reachable.sample _ hr1 ha1, after_sample_step ha1 _⟩
-    · simp at hi
-  · exact ⟨trivial, fun _ _ hi ↦ by simp [decodeAt] at hi⟩
-
-theorem setInfo_ok {f : (Fin 9 → UInt64) → Option Info} {c : Fin 9 → UInt64} {o : Option Info}
-    (hf : ∀ c i, f c = some i → InfoOk P i) (ho : ∀ i, o = some i → InfoOk P i) :
-    ∀ c' i, setInfo f c o c' = some i → InfoOk P i := by
-  intro c' i hi
-  rcases o with _ | j
-  · exact hf c' i hi
-  · simp only [setInfo, Function.update_apply] at hi
-    split at hi
-    · cases hi; exact ho _ rfl
-    · exact hf c' i hi
-
 /-- A permutation step from a decoder whose decoded states satisfy the invariant keeps it. -/
 theorem stepF_ok_of (ℓ : Log dw) (δ : Dec) (t : KeccakState)
-    (hδ : ∀ c i, δ.info c = some i → InfoOk P i) :
-    ShapeOk P (stepF σ P ℓ δ t).1 ∧ ∀ u i, (stepF σ P ℓ δ t).2 u = some i → InfoOk P i := by
+    (hδ : ∀ c i, δ.info c = some i → Rom.InfoOk P i) :
+    Rom.ShapeOk P (stepF σ P ℓ δ t).1 ∧ ∀ u i, (stepF σ P ℓ δ t).2 u = some i → Rom.InfoOk P i := by
   unfold stepF
   split
   next x _ =>
@@ -571,8 +302,8 @@ theorem stepF_ok_of (ℓ : Log dw) (δ : Dec) (t : KeccakState)
 /-- **The decoder's invariants**: every decoded state and every record is at a reachable history
 at which the program is at the recorded position. -/
 theorem decode_ok (ℓ : Log dw) :
-    (∀ c i, (decode σ P ℓ).info c = some i → InfoOk P i) ∧
-      ∀ k ∈ (decode σ P ℓ).kinds, ShapeOk P k.1 := by
+    (∀ c i, (decode σ P ℓ).info c = some i → Rom.InfoOk P i) ∧
+      ∀ k ∈ (decode σ P ℓ).kinds, Rom.ShapeOk P k.1 := by
   induction ℓ using List.reverseRecOn with
   | nil => exact ⟨fun _ _ h ↦ by simp [Dec.init] at h, fun _ h ↦ by simp [Dec.init] at h⟩
   | append_singleton ℓ e ih =>
@@ -591,7 +322,7 @@ theorem decode_ok (ℓ : Log dw) :
         exact hstep.1
 
 /-- The record of the next permutation entry satisfies the invariant. -/
-theorem stepF_shapeOk (ℓ : Log dw) (t : KeccakState) : ShapeOk P (stepF σ P ℓ (decode σ P ℓ) t).1 :=
+theorem stepF_shapeOk (ℓ : Log dw) (t : KeccakState) : Rom.ShapeOk P (stepF σ P ℓ (decode σ P ℓ) t).1 :=
   (stepF_ok_of ℓ (decode σ P ℓ) t (decode_ok ℓ).1).1
 
 end Invariants
@@ -630,7 +361,12 @@ record's average and the failure terms are in `LeanPcs.Protocol.Compile.Rom.Step
 
 section
 
-open _root_.Spec.Field Spec.Keccak LeanPcs.Protocol.Rom LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field LeanVM.Protocol.Rom
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Parameters (keccakRC keccakRho keccakPi)
+open LeanVM.Semantics (KeccakState keccakF1600)
+open LeanVM.Protocol (Digest256)
 open scoped ENNReal
 
 /- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/
@@ -638,12 +374,9 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ### Freshness -/
 
-/-- The input of a squeeze from the state `d` with no scalar waiting. -/
-def sqIn (d : KeccakState) : KeccakState := duplexOf (capOf d) []
-
 /-- The freshness of a permutation answer: no permutation input of the log carries its
 capacity. -/
-def Fresh (ℓ : Log dw) (u : KeccakState) : Prop := ∀ y ∈ fIns ℓ, capOf y ≠ capOf u
+def Fresh (ℓ : Log dw) (u : KeccakState) : Prop := ∀ y ∈ fIns ℓ, Rom.capOf y ≠ Rom.capOf u
 
 /-- A fresh state has no squeeze in the log. -/
 theorem lookF_sqIn_of_fresh {ℓ : Log dw} {u : KeccakState} (hu : Fresh ℓ u) : lookF ℓ (sqIn u) = none := by
@@ -665,53 +398,6 @@ theorem fresh_of_not_badF {ℓ : Log dw} {s u : KeccakState} (h : ¬ BadF ℓ s 
   rcases hy with hy | rfl
   · exact List.mem_cons_of_mem _ hy
   · exact List.mem_cons_self
-
-/-! ### Escape probabilities -/
-
-section Esc
-
-variable (D : List Ev → Prop)
-
-theorem esc_sample (h : List Ev) (k : E → VerifierProgram Bool) :
-    esc D h (.sample k) =
-      (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ c : E, esc D (h ++ [Ev.sample c]) (k c) := by
-  simp [esc]
-
-theorem esc_query (h : List Ev) (i : ℕ) (ps : List ℕ) (k : List (List K) → VerifierProgram Bool) :
-    esc D h (.query i ps k) = match answer h i ps with
-      | some rows => esc D (h ++ [Ev.query rows]) (k rows)
-      | none => 0 := by
-  simp only [esc]
-  rfl
-
-/-- At a doomed boundary, the escape probability is at most the certificate's bound. -/
-theorem esc_le_eps {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G) {h : List Ev}
-    {p : VerifierProgram Bool}
-    (hr : P.Reachable h) (hb : Boundary h) (ha : P.after h = some p) (hD : C.D h) :
-    esc C.D h p ≤ C.ε h := by
-  cases p with
-  | sample k => exact C.group hr hb ha (Or.inl ⟨k, rfl⟩) hD
-  | query i ps k => exact C.group hr hb ha (Or.inr ⟨i, ps, k, rfl⟩) hD
-  | ret a => cases a <;> simp [esc, hD]
-  | fail => simp [esc]
-  | read _ => simp [esc, hD]
-  | grind _ _ => simp [esc, hD]
-  | commit _ _ _ => simp [esc, hD]
-
-/-- The average of a constant times an indicator. -/
-theorem avg_ind_mul_const_le (F : KeccakState → Prop) (c : ℝ≥0∞) :
-    (∑ u, ind (F u) * c) / Fintype.card KeccakState ≤ c :=
-  avg_le_of_le fun _ ↦ (mul_le_mul_left (ind_le_one _) c).trans (one_mul c).le
-
-/-- **The challenge of a fresh squeeze is uniform**: the average over a state `u` of the escape
-probability after the challenge `challengeOf u` is the escape probability before it. -/
-theorem avg_esc_sample (h : List Ev) (k : E → VerifierProgram Bool) :
-    (∑ u : KeccakState, esc D (h ++ [Ev.sample (challengeOf u)]) (k (challengeOf u))) /
-        Fintype.card KeccakState = esc D h (.sample k) := by
-  rw [sum_challengeOf_div fun c ↦ esc D (h ++ [Ev.sample c]) (k c), esc_sample,
-    div_eq_mul_inv, mul_comm]
-
-end Esc
 
 /-! ### Group values -/
 
@@ -740,9 +426,9 @@ theorem gv_fresh {ℓ : Log dw} {d : KeccakState} (hd : Fresh ℓ d) :
   | h, .sample k => by simp only [gv, lookF_sqIn_of_fresh hd]
   | h, .query i ps k => by
     simp only [gv, esc_query]
-    split
-    · exact gv_fresh hd _ _
-    · rfl
+    cases answer h i ps with
+    | some rows => exact gv_fresh hd _ _
+    | none => rfl
   | _, .ret _ => rfl
   | _, .fail => rfl
   | _, .read _ => rfl
@@ -774,13 +460,13 @@ the answer `u` of the group value after the entry `(t, u)`, on the answers that 
 most the group value before it. -/
 theorem gv_step {ℓ : Log dw} {t : KeccakState} (ht : lookF ℓ t = none) :
     ∀ (d : KeccakState) (h : List Ev) (p : VerifierProgram Bool),
-      (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) * gv D (ℓ ++ [.inr (t, u)]) d h p) /
+      (∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) * gv D (ℓ ++ [.inr (t, u)]) d h p) /
           Fintype.card KeccakState ≤ gv D ℓ d h p
   | d, h, .sample k => by
     rcases hl : lookF ℓ (sqIn d) with _ | v
     · by_cases hx : sqIn d = t
       · -- the squeeze from the deepest state: a martingale step
-        have hval : ∀ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
+        have hval : ∀ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
             gv D (ℓ ++ [.inr (t, u)]) d h (.sample k) ≤
               esc D (h ++ [Ev.sample (challengeOf u)]) (k (challengeOf u)) := by
           intro u
@@ -791,7 +477,7 @@ theorem gv_step {ℓ : Log dw} {t : KeccakState} (ht : lookF ℓ t = none) :
           · rw [ind_of hf, one_mul, gv_fresh D hf]
           · rw [ind_of_not hf, zero_mul]; exact bot_le
         rw [show gv D ℓ d h (.sample k) = esc D h (.sample k) by simp only [gv, hl]]
-        calc (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
+        calc (∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
                 gv D (ℓ ++ [.inr (t, u)]) d h (.sample k)) / Fintype.card KeccakState
             ≤ (∑ u, esc D (h ++ [Ev.sample (challengeOf u)]) (k (challengeOf u)))
               / Fintype.card KeccakState := by gcongr with u; exact hval u
@@ -846,7 +532,7 @@ theorem gv1_append_inl (ℓ : Log dw) (e : Bytes × Digest dw) (u : KeccakState)
 /-- `gv1` is a supermartingale, as `gv` is. -/
 theorem gv1_step {ℓ : Log dw} {t : KeccakState} (ht : lookF ℓ t = none) (u : KeccakState) :
     ∀ (h : List Ev) (p : VerifierProgram Bool),
-      (∑ v, ind (Fresh (ℓ ++ [.inr (t, v)]) v) * gv1 D (ℓ ++ [.inr (t, v)]) u h p) /
+      (∑ v, Rom.ind (Fresh (ℓ ++ [.inr (t, v)]) v) * gv1 D (ℓ ++ [.inr (t, v)]) u h p) /
           Fintype.card KeccakState ≤ gv1 D ℓ u h p
   | h, .sample k => gv_step D ht _ _ _
   | h, .query i ps k => by
@@ -863,10 +549,10 @@ theorem gv1_step {ℓ : Log dw} {t : KeccakState} (ht : lookF ℓ t = none) (u :
 /-- **The first squeeze of a group, fresh, averages to the escape probability.** -/
 theorem gv1_new {ℓ : Log dw} {t : KeccakState} :
     ∀ (h : List Ev) (p : VerifierProgram Bool),
-      (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) * gv1 D (ℓ ++ [.inr (t, u)]) u h p) /
+      (∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) * gv1 D (ℓ ++ [.inr (t, u)]) u h p) /
           Fintype.card KeccakState ≤ esc D h p
   | h, .sample k => by
-    calc (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) * gv1 D (ℓ ++ [.inr (t, u)]) u h (.sample k)) /
+    calc (∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) * gv1 D (ℓ ++ [.inr (t, u)]) u h (.sample k)) /
             Fintype.card KeccakState
         ≤ (∑ u, esc D (h ++ [Ev.sample (challengeOf u)]) (k (challengeOf u))) /
             Fintype.card KeccakState := by
@@ -878,27 +564,14 @@ theorem gv1_new {ℓ : Log dw} {t : KeccakState} :
       _ = esc D h (.sample k) := avg_esc_sample D h k
   | h, .query i ps k => by
     simp only [gv1, esc_query]
-    split
-    · exact gv1_new _ _
-    · simp only [mul_zero, Finset.sum_const_zero, ENNReal.zero_div, le_refl]
+    cases answer h i ps with
+    | some rows => exact gv1_new _ _
+    | none => simp only [mul_zero, Finset.sum_const_zero, ENNReal.zero_div, le_refl]
   | h, .ret a => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .fail => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .read k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .grind b k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
   | h, .commit ht' w k => by simp only [gv1]; exact avg_ind_mul_const_le _ _
-
-/-- The escape probability of a group whose first challenge is `c`: follow the openings to the
-first squeeze, take the challenge `c`, then `esc`. -/
-noncomputable def escAt (c : E) : List Ev → VerifierProgram Bool → ℝ≥0∞
-  | h, .sample k => esc D (h ++ [Ev.sample c]) (k c)
-  | h, .query i ps k => match answer h i ps with
-    | some rows => escAt c (h ++ [Ev.query rows]) (k rows)
-    | none => 0
-  | h, .ret a => esc D h (.ret a)
-  | h, .fail => esc D h .fail
-  | h, .read k => esc D h (.read k)
-  | h, .grind b k => esc D h (.grind b k)
-  | h, .commit ht w k => esc D h (.commit ht w k)
 
 /-- From a fresh state, `gv1` is the escape probability after the state's challenge. -/
 theorem gv1_fresh {ℓ : Log dw} {u : KeccakState} (hu : Fresh ℓ u) :
@@ -906,51 +579,14 @@ theorem gv1_fresh {ℓ : Log dw} {u : KeccakState} (hu : Fresh ℓ u) :
   | h, .sample k => gv_fresh D hu _ _
   | h, .query i ps k => by
     simp only [gv1, escAt]
-    split
-    · exact gv1_fresh hu _ _
-    · rfl
+    cases answer h i ps with
+    | some rows => exact gv1_fresh hu _ _
+    | none => rfl
   | _, .ret _ => rfl
   | _, .fail => rfl
   | _, .read _ => rfl
   | _, .grind _ _ => rfl
   | _, .commit _ _ _ => rfl
-
-/-- Averaging the first challenge gives the escape probability. -/
-theorem avg_escAt : ∀ (h : List Ev) (p : VerifierProgram Bool),
-    (∑ c : E, escAt D c h p) / Fintype.card E = esc D h p
-  | h, .sample k => by
-    simp only [escAt, esc_sample]
-    rw [div_eq_mul_inv, mul_comm]
-  | h, .query i ps k => by
-    simp only [escAt, esc_query]
-    split
-    · exact avg_escAt _ _
-    · simp
-  | h, .ret a => by
-    simp only [escAt, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    rw [mul_comm]
-    exact ENNReal.mul_div_cancel_right (by exact_mod_cast Fintype.card_ne_zero)
-      (ENNReal.natCast_ne_top _)
-  | h, .fail => by
-    simp only [escAt, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    rw [mul_comm]
-    exact ENNReal.mul_div_cancel_right (by exact_mod_cast Fintype.card_ne_zero)
-      (ENNReal.natCast_ne_top _)
-  | h, .read k => by
-    simp only [escAt, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    rw [mul_comm]
-    exact ENNReal.mul_div_cancel_right (by exact_mod_cast Fintype.card_ne_zero)
-      (ENNReal.natCast_ne_top _)
-  | h, .grind b k => by
-    simp only [escAt, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    rw [mul_comm]
-    exact ENNReal.mul_div_cancel_right (by exact_mod_cast Fintype.card_ne_zero)
-      (ENNReal.natCast_ne_top _)
-  | h, .commit ht w k => by
-    simp only [escAt, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    rw [mul_comm]
-    exact ENNReal.mul_div_cancel_right (by exact_mod_cast Fintype.card_ne_zero)
-      (ENNReal.natCast_ne_top _)
 
 end Gv
 
@@ -960,12 +596,6 @@ section Terms
 
 variable (D : List Ev → Prop)
 
-/-- The proof-of-work factor of a state record: `1` after the seed, whether the proof of work
-of `b` bits passed on the permutation's third lane after a nonce. -/
-noncomputable def powF : Option (ℕ × E) → KeccakState → ℝ≥0∞
-  | none, _ => 1
-  | some (b, _), u => ind (powOk b (F1600.lane u 3) = true)
-
 /-- The group value of a state record: after the seed the group's first squeeze is a later
 permutation (`gv`); after a proof of work it is the state's own challenge (`gv1`). -/
 noncomputable def stGv (ℓ : Log dw) : Option (ℕ × E) → KeccakState → List Ev →
@@ -974,12 +604,12 @@ noncomputable def stGv (ℓ : Log dw) : Option (ℕ × E) → KeccakState → Li
   | some _, u, h, p => gv1 D ℓ u h p
 
 /-- The term of a record. -/
-noncomputable def term (ℓ : Log dw) : Shape × KeccakState → ℝ≥0∞
+noncomputable def term (ℓ : Log dw) : Rom.Shape × KeccakState → ℝ≥0∞
   | (.none, _) => 0
-  | (.st h p pw, u) => ind (D h) * (powF pw u * stGv D ℓ pw u h p)
-  | (.sq h p, u) => ind (D h) * gv1 D ℓ u h p
+  | (.st h p pw, u) => Rom.ind (D h) * (Rom.powF pw u * stGv D ℓ pw u h p)
+  | (.sq h p, u) => Rom.ind (D h) * gv1 D ℓ u h p
 
-theorem term_append_inl (ℓ : Log dw) (e : Bytes × Digest dw) (κ : Shape × KeccakState) :
+theorem term_append_inl (ℓ : Log dw) (e : Bytes × Digest dw) (κ : Rom.Shape × KeccakState) :
     term D (ℓ ++ [.inl e]) κ = term D ℓ κ := by
   obtain ⟨s, u⟩ := κ
   cases s with
@@ -1018,14 +648,14 @@ end Terms
 
 /-- **Old records are supermartingales** at a fresh permutation answer. -/
 theorem term_step_old (D : List Ev → Prop) {ℓ : Log dw} {t : KeccakState} (ht : lookF ℓ t = none)
-    (κ : Shape × KeccakState) :
-    (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) * term D (ℓ ++ [.inr (t, u)]) κ) /
+    (κ : Rom.Shape × KeccakState) :
+    (∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) * term D (ℓ ++ [.inr (t, u)]) κ) /
         Fintype.card KeccakState ≤ term D ℓ κ := by
   obtain ⟨s, d⟩ := κ
   -- pull a constant factor out of the average
   have hpull : ∀ (a : ℝ≥0∞) (f : KeccakState → ℝ≥0∞),
-      (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) * (a * f u)) / Fintype.card KeccakState =
-        a * ((∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) * f u) / Fintype.card KeccakState) := by
+      (∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) * (a * f u)) / Fintype.card KeccakState =
+        a * ((∑ u, Rom.ind (Fresh (ℓ ++ [.inr (t, u)]) u) * f u) / Fintype.card KeccakState) := by
     intro a f
     rw [← mul_div_assoc, Finset.mul_sum]
     congr 1

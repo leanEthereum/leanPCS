@@ -138,7 +138,7 @@ theorem Pr_setupNotExtracted_le (adversary : Adversary) {Q : ℕ}
     (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) (hQ : Q < 2 ^ 250)
     (hs : (Spec.Pi1.setupShape deployment.shape).Valid)
     (hc : LeanPcs.Zk.Masked.Calls.commitCost (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 21)
-    (ho : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 31) :
+    (ho : LeanPcs.Zk.Masked.Calls.openCost LeanVM.Prover.grindTries (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 31) :
     Rpm.Pr (Rpm.run (experimentO deployment (preC deployment) adversary)) (SetupNotExtracted deployment) ≤
       Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 21 + (Q + 2 ^ 31))) +
         ((Spec.Pi1.setupShape deployment.shape).n : ℚ) / 2 ^ 192 := by

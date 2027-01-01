@@ -24,7 +24,7 @@ and `C` lines `head tail value point…` of words (`n<node>`, `c<32 bytes>`, `d<
 
 namespace Test.EvmGraph
 
-open Spec Spec.Field
+open Spec LeanVM.Parameters
 
 /-- A line's words. -/
 def wordsOf (line : String) : List String := (line.splitOn " ").filter (· ≠ "")

@@ -2,7 +2,7 @@ module
 
 public import Spec.Bytes
 public import LeanPcs.Sound.Seedings
-public import LeanPcs.Facts.Lanes
+public import LeanVM.Facts.Lanes
 public import LeanPcs.Sound.StackClaim
 
 /-!
@@ -17,7 +17,7 @@ its 24 bytes determine each other (`elementOfBytes_elementBytes`, `elementBytes_
 
 namespace Base.Keccak
 
-open Spec.Field Spec.Keccak LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Facts
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol
 
 /-- An element of `E` has 24 bytes. -/
 @[simp] theorem length_elementBytes (x : E) : (Spec.elementBytes x).length = 24 :=

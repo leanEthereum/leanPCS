@@ -24,7 +24,9 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak Spec.Field Spec Spec.Membership
+open LeanVM.Protocol.KeccakHash LeanVM.Parameters Spec Spec.Membership
+open _root_.LeanPcs hiding Claim
+open LeanVM.Semantics (KeccakState)
 
 /-! ## The frame's bytes -/
 
@@ -76,7 +78,7 @@ theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Spe
     {words : Vector K (2 ^ n)} {c : Spec.LeanPcs.Prover.Committed ⟨n, Frame.logInvRate⟩}
     (hc : Spec.LeanPcs.Prover.commit (M := Id) g ⟨n, Frame.logInvRate⟩ words = some c)
     (point : List E) (hlen : point.length = n) (value : E)
-    (hval : Spec.Verifier.multilinearEval (words.toList.map ofK) point = value)
+    (hval : LeanVM.Protocol.Verifier.multilinearEval (words.toList.map ofK) point = value)
     {op : Bytes} (hp : Spec.LeanPcs.Prover.prove (M := Id) g c (toPoint n point) = some op) :
     Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate (Claim.bytes ⟨point, value⟩ c.commitment)
         op) = true := by

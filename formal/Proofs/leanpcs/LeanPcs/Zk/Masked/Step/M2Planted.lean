@@ -36,10 +36,14 @@ variable {L : ZkLayout}
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural)
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script stackWordFast)
-open LeanPcs.Protocol (findNonceBelow)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol Common LeanVM.Protocol
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
+open LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open LeanVM.Prover (stackWordFast)
+open LeanVM.Prover (findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -277,7 +281,7 @@ def hashQ (data : Bytes) : QuietComp Digest320 := ⟨lazyOps.hash data, quiet_ha
 def permQ (x : KeccakState) : QuietComp KeccakState := ⟨lazyOps.perm x, quiet_perm x⟩
 
 /-- An absorption plants nothing. -/
-theorem quiet_absorb (sp : Sponge) (x : E) (t : Nat) : Quiet (Compile.absorb lazyOps.perm sp x t) :=
+theorem quiet_absorb (sp : Sponge) (x : E) (t : Nat) : Quiet (LeanVM.Protocol.Compile.absorb lazyOps.perm sp x t) :=
   QuietComp.quiet _ (absorb_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp x t)
 
@@ -317,7 +321,7 @@ theorem quiet_buildTreeH (height : Nat) (word : Word) :
 
 /-- The claim's seed plants nothing. -/
 theorem quiet_claimSeedWith (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) : Quiet (claimSeedWith lazyOps.perm shape commitment claim) :=
+    (claim : PcsClaim shape.n) : Quiet (Spec.LeanPcs.claimSeedWith lazyOps.perm shape commitment claim) :=
   QuietComp.quiet _ (claimSeedWith_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ shape commitment claim)
 
@@ -402,7 +406,7 @@ theorem plants_lazyCommit {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick
     (m : Vector K (2 ^ (n + 2))) :
     Plants (lazyCommit lazyOps pick logInvRate m) fun _ w ↦
       w <+: leafContents (n - 4 + logInvRate)
-        (stackWordFast (n + 2) logInvRate (pick.committed m).toArray) := by
+        (stackWordFast (n + 2) logInvRate 64 (pick.committed m).toArray) := by
   obtain ⟨first, tail, hl, -⟩ := ladder_zkValid hv.zk
   have hh := levelHeight_first hv.zk hl
   unfold lazyCommit
@@ -460,7 +464,11 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Common
+open Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol Common LeanVM.Protocol
+open LeanVM (decEqFinFunction bitLength log2Ceil)
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Protocol.Verifier (eOfNat gen)
 open OracleComp
 open scoped ENNReal
 

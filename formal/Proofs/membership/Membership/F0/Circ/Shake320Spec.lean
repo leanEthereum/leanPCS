@@ -17,10 +17,10 @@ first five lanes, little-endian (`Base.Keccak.bitOf_digestBytes`). `h40 tag x` i
 (`Spec.Chain.spongeStateWith` at `0x1F`, as `x`'s hash `Spec.Membership.xhWith` reads it).
 -/
 
-
 namespace Membership.F0.PcsCircuit
 
-open Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState keccakF1600)
 open Base.Keccak
 
 -- Bit `q` of a byte string: `Spec.bitOf`.
@@ -48,7 +48,7 @@ theorem shake_eq (data : List UInt8) (h : data.length < 136) :
       Spec.LeanPcs.digest320Of
         (keccakF1600 (absorbInput (Vector.replicate 25 0) (Spec.LeanPcs.shakePadBlock data))) := by
   have h0 : data.length / rate = 0 := Nat.div_eq_of_lt (by simpa [rate] using h)
-  simp only [Spec.LeanPcs.shake256_320With, Spec.LeanPcs.shakeStateWith, h0]
+  simp only [Spec.LeanPcs.shake256_320With_eq, Spec.LeanPcs.shakeStateWith, h0]
   rfl
 
 /-- The state SHAKE256-320 of an `L`-byte message (`L ≤ 135`) starts Keccak-f[1600] from, as bits: the message's
@@ -69,7 +69,7 @@ theorem padBit_shake (data : List UInt8) (h : data.length ≤ 135) {j : Nat} (hj
     have := Nat.mod_lt j (show 8 > 0 by decide)
     generalize j % 8 = t at this ⊢
     interval_cases t <;> decide
-  show ((LeanPcs.Protocol.Rpm.padBlockWith 0x1F data).getD (j / 8) 0).toNat.testBit (j % 8) = _
+  show ((padBlockWith 0x1F data).getD (j / 8) 0).toNat.testBit (j % 8) = _
   rw [padBlock_bit 0x1F (by decide) data (by omega) _ _ (by omega) (Nat.mod_lt _ (by decide)), h1F]
   by_cases hl : j < 8 * data.length
   · rw [ite_eq_left (show j / 8 < data.length by omega), ite_eq_left hl]
@@ -92,7 +92,7 @@ theorem absorb_bits (data : List UInt8) (h : data.length ≤ 135) :
     BitsEq (laneBits (absorbInput (Vector.replicate 25 0) (Spec.LeanPcs.shakePadBlock data)))
       (ShakeBits.init data.length (bitOf data)) := by
   intro i hi z hz
-  simp only [laneBits, absorbInput, F1600.lane]
+  simp only [laneBits, absorbInput, LeanVM.Semantics.Keccak.lane]
   simp only [Vector.toArray_ofFn, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hi, dite_true,
     Option.getD_some, Vector.toArray_replicate, Array.getElem?_replicate, ite_true, UInt64.zero_xor]
   unfold ShakeBits.init

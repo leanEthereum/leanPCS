@@ -26,12 +26,15 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
-open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open OracleComp OracleSpec Spec.LeanPcs Security.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics
+  LeanVM.Arithmetization LeanPcs.Field
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membership
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (ZSpec askZ callH callPi embedZ hashCost_zCost lazyImpl liftZ
   liftZ_bind_cost liftZ_liftCoins_bind_cost plainBase runRom toModel zCost)
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
@@ -197,9 +200,9 @@ theorem prefixGZ_bind_cost {β : Type} (index : Index)
 
 /-- **The flagged run's openings** cost at most the three openings', for openings given as functions. -/
 theorem flTail_cost {B₁ B₂ B₃ : Nat}
-    (wOpen : Vector E wDataVars → OracleComp ZSpec (Option Spec.Verifier.Compile.Proof))
+    (wOpen : Vector E wDataVars → OracleComp ZSpec (Option LeanVM.Protocol.Compile.Proof))
     (iOpen : Option (Commitments × Claims) → OracleComp ZSpec (Option Spec.Bytes))
-    (tOpen : Vector E tDataVars → OracleComp ZSpec (Option Spec.Verifier.Compile.Proof))
+    (tOpen : Vector E tDataVars → OracleComp ZSpec (Option LeanVM.Protocol.Compile.Proof))
     (hw : ∀ p, Common.QueryCostAtMost (wOpen p) zCost B₁) (hi : ∀ r, Common.QueryCostAtMost (iOpen r) zCost B₂)
     (ht : ∀ p, Common.QueryCostAtMost (tOpen p) zCost B₃) (r : Option (Commitments × Claims)) :
     Common.QueryCostAtMost (match r with

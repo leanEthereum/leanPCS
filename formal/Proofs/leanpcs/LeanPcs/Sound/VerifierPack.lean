@@ -13,10 +13,10 @@ public import LeanPcs.Sound.VerifierCost
 
 namespace LeanPcs
 
-open LeanPcs.Protocol
+open LeanPcs.Protocol LeanVM.Protocol
 open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
-open LeanPcs.Common (lazyRandomPermutationOracles)
+open Common (lazyRandomPermutationOracles)
 
 /-- **leanPCS's verifier, as the transfer to the random-oracle model takes it.** -/
 def pcsVerifier : PcsVerifier verifierCallBound := ⟨pcsV, pcsV_real, pcsV_duplex, pcsV_cost⟩

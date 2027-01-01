@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Zk.Masked.AlgInterface
-import LeanPcs.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Whir.Complete.Tables
 import Mathlib.Algebra.CharP.Two
 public import LeanPcs.Zk.Coupling
 
@@ -30,7 +30,8 @@ namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol.Verifier
+  LeanVM.Protocol
 
 /-! ## Sums of tables in the layout -/
 

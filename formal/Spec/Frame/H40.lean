@@ -47,7 +47,7 @@ def statementInput (hashes : List Bytes) : Bytes := hashes.flatten ++ [hashes.le
 
 section With
 
-variable {m : Type → Type} [Monad m] (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState)
+variable {m : Type → Type} [Monad m] (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
 
 /-- `h40(tag, x)`, SHAKE256-320 of `tag32 ‖ x` as its 40 bytes, over `π` (`wire::h40`). -/
 def h40With (tag x : Bytes) : m Bytes :=

@@ -15,8 +15,9 @@ openings with a zero terminal; every value it requires zero is zero, so it accep
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec Spec.Pi1 Security.Pi1
-  Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Security.Pi1 Pi1.Sound.Code Pi1.Ids
+  Pi1.Complete.Core.Batch.Weights
+open LeanVM.Semantics (KeccakState)
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 

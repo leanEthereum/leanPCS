@@ -31,7 +31,7 @@ every copy of `σ`, the pins), the valuation `valOf cells` (`Spec.Mldsa.Circuit.
 
 namespace Mldsa.Wire
 
-open Spec.Field Spec.Membership Spec.Mldsa.Circuit LeanPcs.Common
+open LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit Common
 
 /-! ## Packed words -/
 

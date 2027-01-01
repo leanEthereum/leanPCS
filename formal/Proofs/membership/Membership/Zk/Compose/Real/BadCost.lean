@@ -26,10 +26,12 @@ namespace Membership.Zk.Compose
 
 open Security.Membership (proofCalls)
 
-open LeanPcs Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.Membership
+open Spec.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Zk.Masked Spec.Membership
+  Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (chain openCost)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always cost_bind_le cost_bind_always_le
   cost_bind0 queryCostWithin_bind)
 
@@ -55,7 +57,7 @@ theorem commitHR_cost (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.
 theorem proveHR_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Prover.Committed shape) (z : Vector E shape.n)
     :
     (LeanPcs.Prover.proveH shakeR Rpm.queryPermutation c z grindTries).QueryCostAtMost Rpm.permutationCallCost
-      (openCost grindTries shape) := by
+      (LeanPcs.Zk.Masked.Calls.openCost grindTries shape) := by
   rw [Rpm.queryCostAtMost_permutationCallCost_iff,
     LeanPcs.Prover.proveH_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
       (fun x f ↦ Rpm.toOracleComp_bind x f)]
@@ -106,8 +108,10 @@ reduction (`5`), the three openings and the verifier's runs on two of them. -/
 def reportBudget (n : Nat) : Nat :=
   commitCost ⟨n, Spec.Frame.logInvRate⟩ + commitCost ⟨n + 2, Spec.Frame.logInvRate⟩ + 1 + 1 +
     commitCost ⟨n + 4, Spec.Frame.logInvRate⟩ + 1 + 5 +
-    openCost grindTries ⟨n + 2, Spec.Frame.logInvRate⟩ + foldsCost ⟨n + 2, Spec.Frame.logInvRate⟩ +
-    openCost grindTries ⟨n, Spec.Frame.logInvRate⟩ + openCost grindTries ⟨n + 4, Spec.Frame.logInvRate⟩ +
+    LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨n + 2, Spec.Frame.logInvRate⟩ +
+    foldsCost ⟨n + 2, Spec.Frame.logInvRate⟩ +
+    LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨n, Spec.Frame.logInvRate⟩ +
+    LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨n + 4, Spec.Frame.logInvRate⟩ +
     foldsCost ⟨n + 4, Spec.Frame.logInvRate⟩
 
 /-- **The reporting prover's calls** at an index of `2^24` words and the deployed rows, for a well-formed

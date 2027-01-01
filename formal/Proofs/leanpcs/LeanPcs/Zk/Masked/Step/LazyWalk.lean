@@ -3,7 +3,8 @@ module
 public import LeanPcs.Zk.Step.LazyWalk
 public import LeanPcs.Zk.Masked.Step.LazyTrees
 public import LeanPcs.Zk.Masked.Step.MerkleWalk
-import LeanPcs.Protocol.KeccakHash
+import LeanVM.Protocol.KeccakHash
+public import LeanVM.Facts.LanesOf
 
 /-!
 # The Merkle-lazy run of a script that follows the verifier's program
@@ -30,13 +31,15 @@ variable {L : ZkLayout}
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural claimSeedWith_natural)
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open LeanPcs.Protocol.Whir.Complete (Follows Commits answerOf)
-open LeanPcs.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Protocol.Whir.Complete (Follows Commits answerOf)
+open LeanVM.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck
   moves_sampleQueriesAux)
-open Spec.Prover (Script)
-open LeanPcs.Protocol (findNonceBelow)
+open LeanVM.Prover (Script)
+open LeanVM.Prover (findNonceBelow)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 
@@ -136,9 +139,9 @@ theorem isHP_findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
 
 /-- The seed of an opening calls the permutation only. -/
 theorem isHP_claimSeed (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    IsHP (claimSeedWith lazyOps.perm shape commitment claim)
-      fun _ π ↦ claimSeedWith (M := Id) π shape commitment claim :=
-  ⟨claimSeedWith hpPerm shape commitment claim, by
+    IsHP (Spec.LeanPcs.claimSeedWith lazyOps.perm shape commitment claim)
+      fun _ π ↦ Spec.LeanPcs.claimSeedWith (M := Id) π shape commitment claim :=
+  ⟨Spec.LeanPcs.claimSeedWith hpPerm shape commitment claim, by
     rw [lazyOps_perm_hp]
     exact (claimSeedWith_natural (fun X ↦ hpGame X) hpGame_pure hpGame_bind hpPerm shape
       commitment claim).symm,
@@ -176,15 +179,6 @@ theorem ground_of_squeeze {sp : Sponge} {σ : RomSim} {c : RomCache}
   exact LeanPcs.Complete.squeeze_ground π sp
 
 /-! ## The trees of the walk -/
-
-/-- The bytes of `l` words are `8` a word. -/
-theorem length_flatMap_toBytes (l : List K) : (l.flatMap K.toBytes).length = 8 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    rw [List.flatMap_cons, List.length_append, ih, List.length_cons]
-    have : (K.toBytes a).length = 8 := wordBytes_length _
-    omega
 
 /-- The bytes of leaf `x` of a tree. -/
 def leafBytesOf (T : Tree) (x : ℕ) : Bytes := (T.word x).flatMap K.toBytes
@@ -224,7 +218,7 @@ def drvTrees (T : Tree) (rest : List (Tree × ℕ)) : List Tree :=
   eraseTrees T (rest.map (·.1))
 
 /-- The commitments of the trees, the planted tree's with its true matrix. -/
-def cmts (T : Tree) (width₀ : ℕ) (rest : List (Tree × ℕ)) : Commits :=
+def cmts (T : Tree) (width₀ : ℕ) (rest : List (Tree × ℕ)) : Whir.Complete.Commits :=
   (T.height, width₀, T.word) :: rest.map fun b ↦ (b.1.height, b.2, b.1.word)
 
 /-- The verifier's roots of the trees. -/
@@ -249,7 +243,7 @@ keep the forward calls and what the opening keeps of the cache of `H`, the drive
 at the front and `Bk` at the back, and over every hash and permutation that answer as the oracles
 do at the end, the verifier's run of the program on `F ++ Bk` returns, every byte read, a value
 that `Qc` relates to the challenges of the history. -/
-theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits → B → A → Prop}
+theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Whir.Complete.Commits → B → A → Prop}
     {Qc : List E → A → Prop} (T : Tree) (width₀ len : ℕ)
     (hshape : WellShaped width₀ T.word) (hlen : ∀ x, (leafBytesOf T x).length = len)
     (h80 : len ≠ 80)
@@ -257,8 +251,8 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       leafDigestOf T x = leafDigestOf T x')
     (P : VerifierProgram A) :
     ∀ (S : Script B) (sp : Sponge) (rest : List (Tree × ℕ)) (front back : Bytes)
-      (heard : History) (σ : RomSim) (c : RomCache),
-      Follows R S P (cmts T width₀ rest) → Moves g cP Qm (fun _ ↦ False) P →
+      (heard : History) (σ : RomSim) (c : RomCache) (read : Read),
+      Whir.Complete.Follows R S P (cmts T width₀ rest) → EndToEnd.Sound.Moves g cP Qm (fun _ ↦ False) P →
       Tracks (fun w ↦ 8 * w ≠ len) Qc (challengesOf heard) P →
       (sp.ground = none ∨ P.StartsSample fun _ ↦ False) →
       NodesIn c T.height T.levels → (∀ b ∈ rest, BuiltOK len c b) →
@@ -268,28 +262,28 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
         z.1.1.2.failed = true ∨
           (EdgesLe σ z.1.2 ∧
             CFrame len (leafBytesOf T) (leafDigestOf T) (2 ^ T.height) c z.2 ∧
-            ∃ (F Bk : Bytes) (a : A) (st : PcsState),
+            ∃ (F Bk : Bytes) (a : A) (st : LeanPcsState),
               z.1.1.2.failed = false ∧ z.1.1.2.front = front ++ F ∧
               z.1.1.2.back = Bk ++ back ∧ st.proof = [] ∧ Qc (challengesOf z.1.1.2.heard) a ∧
               ∀ (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState),
                 HashExt z.2 H → PermExt z.1.2 π →
-                runH (M := Id) H π P ⟨sp, F ++ Bk, vRoots T width₀ rest⟩ = some (a, st)) := by
+                runWithHash (m := Id) H π P ⟨sp, F ++ Bk, vRoots T width₀ rest, read⟩ = some (a, st)) := by
   induction P with
   | ret b =>
-    intro S sp rest front back heard σ c hF hM hT hg hN hB z hz
-    cases S <;> simp only [Follows] at hF
+    intro S sp rest front back heard σ c read hF hM hT hg hN hB z hz
+    cases S <;> simp only [Whir.Complete.Follows] at hF
     simp only [Script.moves, Rpm.Free.interp_pure, StateT.run_pure, runS_pure, support_pure,
       Set.mem_singleton_iff] at hz
     subst hz
     exact Or.inr ⟨EdgesLe.refl _, CFrame.refl _ _ _ _ _, [], [], b,
-      ⟨sp, [], vRoots T width₀ rest⟩, rfl, (List.append_nil _).symm, rfl, rfl, hT,
+      ⟨sp, [], vRoots T width₀ rest, read⟩, rfl, (List.append_nil _).symm, rfl, rfl, hT,
       fun H π _ _ ↦ rfl⟩
   | fail =>
-    intro S sp rest front back heard σ c hF
-    cases S <;> simp only [Follows] at hF
+    intro S sp rest front back heard σ c read hF
+    cases S <;> simp only [Whir.Complete.Follows] at hF
   | read k ih =>
-    intro S sp rest front back heard σ c hF hM hT hg hN hB z hz
-    cases S <;> simp only [Follows] at hF
+    intro S sp rest front back heard σ c read hF hM hT hg hN hB z hz
+    cases S <;> simp only [Whir.Complete.Follows] at hF
     rename_i x S
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
     simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, driveLazy_send, bind_assoc,
@@ -298,7 +292,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
     obtain ⟨y, hy, hz⟩ := hz
     obtain ⟨he₁, hc₁, hfz⟩ := (isHP_absorb sp x dsObserve).frozen_perm σ c y hy
     have hgr := ground_of_absorb hy
-    rcases ih x S y.1.1 rest (front ++ x.toBytes) back
+    rcases ih x (read := { read with scalars := read.scalars ++ [x] }) S y.1.1 rest (front ++ x.toBytes) back
         (heard ++ [(⟨.send x, ()⟩ : (q : Move Word) × q.Answer)]) y.1.2 y.2 hF
         (hM x) (by rw [challengesOf_snoc_send]; exact hT x) (.inl (hgr.trans hg0))
         (fun l hl j hj ↦ hc₁ (hN l hl j hj)) (fun b hb ↦ (hB b hb).mono hc₁) z hz with
@@ -309,11 +303,11 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       have h := hrun H π hH hπ
       rw [← hfz π (hπ.mono he)] at h
       rw [List.append_assoc]
-      simp only [runH, takeScalar_toBytes_append, hg0]
+      simp only [runWithHash, takeScalar_toBytes_append, hg0]
       exact h
   | sample k ih =>
-    intro S sp rest front back heard σ c hF hM hT hg hN hB z hz
-    cases S <;> simp only [Follows] at hF
+    intro S sp rest front back heard σ c read hF hM hT hg hN hB z hz
+    cases S <;> simp only [Whir.Complete.Follows] at hF
     rename_i S
     simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, driveLazy_sample, bind_assoc,
       pure_bind] at hz
@@ -321,7 +315,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
     obtain ⟨y, hy, hz⟩ := hz
     obtain ⟨he₁, hc₁, hfz⟩ := (isHP_squeeze sp).frozen_perm σ c y hy
     have hgr := ground_of_squeeze hy
-    rcases ih y.1.1.1 (S y.1.1.1) y.1.1.2 rest front back
+    rcases ih y.1.1.1 (read := read) (S y.1.1.1) y.1.1.2 rest front back
         (heard ++ [(⟨.sample, y.1.1.1⟩ : (q : Move Word) × q.Answer)]) y.1.2
         y.2 (hF _) (hM _) (by rw [challengesOf_snoc_sample]; exact hT _) (.inl hgr)
         (fun l hl j hj ↦ hc₁ (hN l hl j hj)) (fun b hb ↦ (hB b hb).mono hc₁) z hz with
@@ -331,11 +325,11 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
         hback, hst, hQ, fun H π hH hπ ↦ ?_⟩
       have h := hrun H π hH hπ
       rw [← hfz π (hπ.mono he)] at h
-      simp only [runH]
+      simp only [runWithHash]
       exact h
   | grind bits k ih =>
-    intro S sp rest front back heard σ c hF hM hT hg hN hB z hz
-    cases S <;> simp only [Follows] at hF
+    intro S sp rest front back heard σ c read hF hM hT hg hN hB z hz
+    cases S <;> simp only [Whir.Complete.Follows] at hF
     rename_i S
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
     simp only [Script.moves, Rpm.Free.interp_query, StateT.run_bind, driveLazy_grind,
@@ -359,7 +353,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       obtain ⟨y', hy', hz⟩ := hz
       obtain ⟨he₂, hc₂, hfz'⟩ := (isHP_absorbNonce sp n).frozen_perm y.1.2 y.2 y' hy'
       have hc₁₂ : c ≤ y'.2 := hc₁.trans hc₂
-      rcases ih S y'.1.1.2 rest (front ++ n.toBytes) back
+      rcases ih (read := { read with scalars := read.scalars ++ [n] }) S y'.1.1.2 rest (front ++ n.toBytes) back
           (heard ++ [(⟨.grind, ()⟩ : (q : Move Word) × q.Answer)]) y'.1.2 y'.2 hF
           hM.2.2 (by rw [challengesOf_snoc_grind]; exact hT) (.inr hM.2.1)
           (fun l hl j hj ↦ hc₁₂ (hN l hl j hj)) (fun b hb ↦ (hB b hb).mono hc₁₂) z hz with
@@ -368,19 +362,19 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       · refine Or.inr ⟨(he₁.trans he₂).trans he, (CFrame.of_le hc₁₂).trans hcf, n.toBytes ++ F,
           Bk, a, st, hnf, by rw [hfront, List.append_assoc], hback, hst, hQ, fun H π hH hπ ↦ ?_⟩
         have hfind := hfz π (hπ.mono (he₂.trans he))
-        rw [hn, findNonceBelow_id] at hfind
-        have hpow := powOk_of_findNonce π hfind
+        rw [hn, Protocol.Compile.findNonceBelow_id] at hfind
+        have hpow := LeanPcs.Protocol.Compile.powOk_of_findNonce π hfind
         have h := hrun H π hH hπ
         rw [← hfz' π (hπ.mono he)] at h
         rw [List.append_assoc]
-        simp only [runH, takeScalar_toBytes_append, hg0]
+        simp only [runWithHash, takeScalar_toBytes_append, hg0]
         change (if powOk bits (absorbNonce (m := Id) π sp n).1 = true then _ else _) = _
         simp only [powStep, Id.run] at hpow
         simp only [hpow, ↓reduceIte]
         exact h
   | commit ht w k ih =>
-    intro S sp rest front back heard σ c hF hM hT hg hN hB z hz
-    cases S <;> simp only [Follows] at hF
+    intro S sp rest front back heard σ c read hF hM hT hg hN hB z hz
+    cases S <;> simp only [Whir.Complete.Follows] at hF
     rename_i W S
     obtain ⟨hW, hF⟩ := hF
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
@@ -391,11 +385,11 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
     obtain ⟨hs₁, hc₁, hht, hwd, hLv, hNd⟩ := mem_support_runS_buildTreeH ht W hy₁
     rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨y₂, hy₂, hz⟩ := hz
-    obtain ⟨he₂, hc₂, hfz₂⟩ := (isHP_absorb sp (rootScalars y₁.1.1.root).1 dsObserve).frozen_perm
+    obtain ⟨he₂, hc₂, hfz₂⟩ := (isHP_absorb sp (Spec.LeanPcs.rootScalars y₁.1.1.root).1 dsObserve).frozen_perm
       y₁.1.2 y₁.2 y₂ hy₂
     rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨y₃, hy₃, hz⟩ := hz
-    obtain ⟨he₃, hc₃, hfz₃⟩ := (isHP_absorb y₂.1.1 (rootScalars y₁.1.1.root).2
+    obtain ⟨he₃, hc₃, hfz₃⟩ := (isHP_absorb y₂.1.1 (Spec.LeanPcs.rootScalars y₁.1.1.root).2
       dsObserve).frozen_perm y₂.1.2 y₂.2 y₃ hy₃
     rw [hs₁] at he₂
     have hgr : y₃.1.1.ground = none :=
@@ -427,8 +421,11 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
         · show WellShaped w y₁.1.1.word
           rw [hwd]
           exact hW
-    rcases ih S y₃.1.1 (rest ++ [(y₁.1.1, w)])
-        (front ++ ((rootScalars y₁.1.1.root).1.toBytes ++ (rootScalars y₁.1.1.root).2.toBytes))
+    rcases ih (read := { read with scalars := read.scalars ++
+          [(Spec.LeanPcs.rootScalars y₁.1.1.root).1, (Spec.LeanPcs.rootScalars y₁.1.1.root).2] })
+        S y₃.1.1 (rest ++ [(y₁.1.1, w)])
+        (front ++ ((Spec.LeanPcs.rootScalars y₁.1.1.root).1.toBytes ++
+          (Spec.LeanPcs.rootScalars y₁.1.1.root).2.toBytes))
         back (heard ++ [(⟨.commit W, ()⟩ : (q : Move Word) × q.Answer)]) y₃.1.2 y₃.2
         (by rw [hcm]; exact hF) hM.2
         (by rw [challengesOf_snoc_commit]; exact hT.2) (.inl hgr)
@@ -436,21 +433,22 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       hfail | ⟨he, hcf, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
     · exact Or.inl hfail
     · refine Or.inr ⟨(he₂.trans he₃).trans he, (CFrame.of_le hc₁₃).trans hcf,
-        ((rootScalars y₁.1.1.root).1.toBytes ++ (rootScalars y₁.1.1.root).2.toBytes) ++ F, Bk, a,
+        ((Spec.LeanPcs.rootScalars y₁.1.1.root).1.toBytes ++
+          (Spec.LeanPcs.rootScalars y₁.1.1.root).2.toBytes) ++ F, Bk, a,
         st, hnf, by rw [hfront, List.append_assoc], hback, hst, hQ, fun H π hH hπ ↦ ?_⟩
       have h := hrun H π hH hπ
       rw [hroots, ← hfz₃ π (hπ.mono he), ← hfz₂ π (hπ.mono (he₃.trans he))] at h
-      rw [List.append_assoc ((rootScalars y₁.1.1.root).1.toBytes ++
-        (rootScalars y₁.1.1.root).2.toBytes) F Bk]
-      simp only [runH, LeanPcs.Complete.takeRoot_rootScalars, hg0]
+      rw [List.append_assoc ((Spec.LeanPcs.rootScalars y₁.1.1.root).1.toBytes ++
+        (Spec.LeanPcs.rootScalars y₁.1.1.root).2.toBytes) F Bk]
+      simp only [runWithHash, LeanPcs.Complete.takeRoot_rootScalars, hg0]
       exact h
   | query i ps k ih =>
-    intro S sp rest front back heard σ c hF hM hT hg hN hB z hz
-    cases S <;> simp only [Follows] at hF
+    intro S sp rest front back heard σ c read hF hM hT hg hN hB z hz
+    cases S <;> simp only [Whir.Complete.Follows] at hF
     rename_i S
     obtain ⟨rows, hans, hlt, hF⟩ := hF
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
-    rw [answerOf] at hans
+    rw [Whir.Complete.answerOf] at hans
     obtain ⟨C, hC, rfl⟩ := Option.map_eq_some_iff.mp hans
     have hlt' := hlt C hC
     obtain ⟨tr, wd, tl, hCeq, hdrv, hroot, hword, hth, htl, hsh, hcases⟩ :
@@ -512,11 +510,11 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
         rw [length_flatMap_toBytes, hsh q]
         exact hb'.2.2.2
     obtain ⟨hσ, hcf₁, hkeep⟩ := key
-    have hob : Tree.openingBytes { tl with word := fun x ↦
+    have hob : Spec.LeanPcs.Prover.Tree.openingBytes { tl with word := fun x ↦
         ((((ps.map (· % 2 ^ tl.height)).zip ((ps.map (· % 2 ^ tl.height)).map tr.word)).lookup
           x).getD []) } ps = tr.openingBytes ps := by
-      show Tree.openingBytes ⟨tl.height, _, tl.levels⟩ ps =
-        Tree.openingBytes ⟨tr.height, tr.word, tr.levels⟩ ps
+      show Spec.LeanPcs.Prover.Tree.openingBytes ⟨tl.height, _, tl.levels⟩ ps =
+        Spec.LeanPcs.Prover.Tree.openingBytes ⟨tr.height, tr.word, tr.levels⟩ ps
       rw [htl]
       simp only [hth]
       refine openingBytes_congr tr.height tr.levels _ tr.word ps fun q hq ↦ ?_
@@ -524,6 +522,8 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
         (List.mem_map.mpr ⟨q, hq, rfl⟩)]
       rfl
     rcases ih ((ps.map (· % 2 ^ tl.height)).map tr.word)
+        (read := { read with openings := read.openings ++ [ps.map fun q ↦ ⟨q, tr.word (q % 2 ^ tr.height),
+          pathAt (fun l i ↦ (tr.levels.getD l #[]).getD i default) tr.height q⟩] })
         (S ((ps.map (· % 2 ^ tl.height)).map tr.word)) sp rest front _ _ y.1.2 y.2
         (by rw [hrows]; exact hF) (hM _)
         (by rw [challengesOf_snoc_rows, challengesOf_snoc_query]; exact hT _) (.inl hg0)
@@ -535,18 +535,21 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
         (hback.trans (congrArg (fun t ↦ Bk ++ (t ++ back)) hob)).trans
           (List.append_assoc _ _ _).symm, hst, hQ, fun H π hH hπ ↦ ?_⟩
       obtain ⟨hleaf, hnode⟩ := hkeep z.2 hcf
-      have hopen := openH_openingBytes H tr hsh ps hlt'
+      have hopen := openWithHash_openingBytes H tr hsh ps hlt'
         (fun q hq ↦ hashExt_eq_of_holds hH (hleaf q hq))
         (fun l hl j hj ↦ hashExt_eq_of_holds hH (hnode l hl j hj)) (F ++ Bk)
       have h := hrun H π hH hπ
       rw [hrows] at h
-      simp only [runH, hroot]
-      change (match openH (M := Id) H tr.root tr.height wd ps
+      simp only [runWithHash, hroot]
+      change (match openWithHash (m := Id) H tr.root tr.height wd ps
           (F ++ (Bk ++ tr.openingBytes ps)) with
-        | some (leaves, rem) =>
-          runH (M := Id) H π (k leaves) ⟨sp, rem, vRoots T width₀ rest⟩
+        | some (openings, rem) =>
+          runWithHash (m := Id) H π (k (openings.map LeanPcs.Opening.leaf))
+            ⟨sp, rem, vRoots T width₀ rest, { read with openings := read.openings ++ [openings] }⟩
         | none => none) = _
       rw [← List.append_assoc, hopen]
+      dsimp only
+      rw [List.map_map]
       exact h
 
 end Walk

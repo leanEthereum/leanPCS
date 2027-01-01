@@ -3,6 +3,7 @@ module
 public import LeanPcs.Zk.Step.M1Defs
 public import LeanPcs.Zk.Step.M2Rows
 import LeanPcs.Protocol.Compile.Rom.Encoding
+import LeanPcs.WhirProver.Ntt
 
 /-!
 # Shifts that hide a leaf, and the rows a script sends
@@ -24,9 +25,11 @@ open Security
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
-open Spec.Prover (Script stackWordFast stackCodes)
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Prover
+  LeanVM.Protocol.Verifier
+open LeanVM.Prover (Script stackWordFast)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -73,17 +76,17 @@ theorem prEvent_shift_cond_le {α T : Type} [Fintype T] (law : ProbComp α) (f :
 
 /-- The row of level `0` of a table of `2^(n + 2)` words at a position. -/
 def rowAt (n logInvRate : Nat) (t : Vector K (2 ^ (n + 2))) (x : Nat) : List K :=
-  stackWordFast (n + 2) logInvRate t.toArray x
+  stackWordFast (n + 2) logInvRate 64 t.toArray x
 
 theorem rowAt_length (n logInvRate : Nat) (t : Vector K (2 ^ (n + 2))) (x : Nat) :
     (rowAt n logInvRate t x).length = 64 := by
-  simp [rowAt, stackWordFast, stackWordFast.stackWordOf]
+  simp [rowAt, LeanPcs.WhirProver.Enc.stackWordFast_eq_range]
 
 /-- Rows of two sums with one first table are equal only if the rows of the second tables are. -/
 theorem rowAt_add_cancel {n logInvRate : Nat} (a b b' : Vector K (2 ^ (n + 2))) (x : Nat)
     (h : rowAt n logInvRate (addWords a b) x = rowAt n logInvRate (addWords a b') x) :
     rowAt n logInvRate b x = rowAt n logInvRate b' x := by
-  simp only [rowAt, stackWordFast, stackWordFast.stackWordOf] at h ⊢
+  simp only [rowAt, LeanPcs.WhirProver.Enc.stackWordFast_eq_range] at h ⊢
   refine List.map_congr_left fun u hu ↦ ?_
   have hu' : u < 64 := by simpa using hu
   have h' := List.map_inj_left.1 h u hu

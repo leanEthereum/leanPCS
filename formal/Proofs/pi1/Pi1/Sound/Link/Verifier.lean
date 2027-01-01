@@ -22,7 +22,8 @@ open Security
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Pi1.Rounds Pi1.Sound.Code PcsUse.Rate
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.Semantics LeanVM.Arithmetization Pi1.Rounds
+  Pi1.Sound.Code PcsUse.Rate
 open PcsUse (Always SpSt always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
 

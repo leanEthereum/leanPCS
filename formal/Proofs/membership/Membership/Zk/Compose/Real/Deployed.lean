@@ -22,7 +22,7 @@ With `deployedGameF` the deployed game reporting them:
   and the reporting game and the masked game (`maskedGame`) are coupled with the same bit off the reported runs;
 * **`DeployedBad`**: the reported runs have probability at most `gapError N` in the random-permutation model;
 * **`deployedClose_of`**: `DeployedClose` from them (eager sampling of the permutation,
-  `LeanPcs.Common.prEvent_runWithRandomPermutation_eq_avg`, and the coupling's bounds, `prEvent_le_of_relTriple`);
+  `Common.prEvent_runWithRandomPermutation_eq_avg`, and the coupling's bounds, `prEvent_le_of_relTriple`);
   **`realClosePre_of_parts`**: `RealClosePre` from them.
 -/
 
@@ -32,10 +32,13 @@ open Security
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa
-open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters
+  LeanVM.Semantics LeanVM.Arithmetization Security.LeanPcs
+open _root_.LeanPcs hiding Statement
+open LeanPcs.Zk.Masked Spec.Membership Security.LeanPcs
+open _root_.LeanPcs hiding Statement
 open LeanPcs.Zk (chain)
-open Spec.Prover (grindTries)
+open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wHides)
 open scoped ENNReal
 
@@ -51,7 +54,7 @@ def openBad {shape : Spec.LeanPcs.Shape} {k : Nat} (committed : Prover.Committed
   let folds ← verifyFoldsH H π shape committed.commitment (committed.claimAt point) proof
   return !wHides dataPoint || match folds with
     | none => true
-    | some folds => !((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x)
+    | some folds => !((folds.take LeanVM.Parameters.Whir.initialFold).all fun x ↦ !inK x)
 
 /-- **The reporting prover's openings** (`proveCellsHFG`'s last step): `W`'s, the index's and `T`'s at the verifier's
 claims, with the transcript into the proof; `true` where `openBad` holds of `W`'s or `T`'s opening. -/

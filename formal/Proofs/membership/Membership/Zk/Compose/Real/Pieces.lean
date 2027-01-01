@@ -21,7 +21,8 @@ Pieces of `DeployedCoupled`.
 
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover
+open LeanPcs Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover
 
 variable {L : ZkLayout} (H : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
 
@@ -39,7 +40,7 @@ theorem zkProveStopH_eq_proveH {n logInvRate : Nat} (hv : L.Valid n logInvRate)
     (hproof : proveH (M := Id) H π c (L.point p) fuel = some proof) {folds : List E}
     (hfolds : verifyFoldsH (M := Id) H π ⟨n + 2, logInvRate⟩ c.commitment (c.claimAt (L.point p)) proof =
       some folds)
-    (hk : (folds.take Spec.Verifier.Whir.initialFold).all (fun x ↦ !inK x) = true) :
+    (hk : (folds.take LeanVM.Parameters.Whir.initialFold).all (fun x ↦ !inK x) = true) :
     zkProveStopH L (M := Id) H π c p fuel = some proof := by
   rw [← zkProveH_eq_stop H π hv c p fuel]
   simp only [maskedProveH, hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte]

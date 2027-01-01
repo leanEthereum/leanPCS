@@ -24,7 +24,7 @@ A wire's bit is `1` when its value is `1`; bytes are FIPS 204's BitsToBytes of t
 
 namespace Spec.Mldsa.Circuit
 
-open Spec.Field Spec.Membership
+open LeanVM.Parameters Spec.Membership
 
 /-- **The sources' values in numbered cells**: row `r` its `V` cell `cells (4 r + 3)`, the constants `0`, `1`, `3`
 themselves, wire `i` the first cell reading it, a free source `0`. -/

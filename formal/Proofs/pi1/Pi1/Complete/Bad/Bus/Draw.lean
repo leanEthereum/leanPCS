@@ -18,7 +18,8 @@ The message's bytes `64 … 104` are `C1`'s root (`busRoot_busMsg`).
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
 open Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Glue
 
 /-- **The bus draw's message**: the seed, the row counts, `C1`'s root. -/

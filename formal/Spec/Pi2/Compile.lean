@@ -21,7 +21,7 @@ transcribed (`plan.rs` replays it for the prover).
 
 namespace Spec.Pi2.Compile
 
-open Spec.Field Spec.Pi2.Layout Builder
+open LeanVM.Parameters Spec.Pi2.Layout Builder
 
 /-- The positions π2's circuit must fit (`FIT_LOG_N`). -/
 def fitLogN : Nat := 24

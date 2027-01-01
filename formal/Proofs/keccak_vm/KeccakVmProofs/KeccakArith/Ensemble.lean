@@ -25,7 +25,7 @@ represents the Keccak VM trace `t`.
 
 namespace KeccakArith
 
-open Spec.Field
+open LeanVM.Parameters hiding minLogMem maxLogMem maxLogRows
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)

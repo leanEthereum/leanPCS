@@ -39,7 +39,8 @@ the stream as sent: `W`'s root (40 bytes), `T`'s, the five revealed values) it r
 
 namespace Spec.Membership
 
-open Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 /-- The transcript's name (`v5z::NAME`). -/
 def name : Bytes := ascii "membership-v5g"

@@ -32,7 +32,6 @@ import Pi1.Ids.Bus.Cvec
 import Pi1.Ids.Checks.Degrees
 import Pi1.Basic
 import LeanPcs.Field
-import LeanPcs.Field
 
 /-!
 # The deterministic core's pieces, filled
@@ -61,8 +60,9 @@ the batch's reading of their terms (`TermsRead`, from `TermsPlaced` in `Terms.le
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 LeanPcs.Field
   Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
+open LeanVM.Semantics (KeccakState)
 
 /-! ## The `SHA3` lanes' slots -/
 

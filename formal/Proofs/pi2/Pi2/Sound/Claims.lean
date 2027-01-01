@@ -20,7 +20,7 @@ holds of words of its stack (`extracted_of`).
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Pi2 Pi2.Piop
+open Spec LeanVM.Parameters Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup deployments instanceAt)
 
 /-- **π2's claim bytes are leanPCS's**, on the commitment of the root's `40` bytes. -/
@@ -35,7 +35,7 @@ theorem claimBytesOf_eq {root : Bytes} (hr : root.length = 40) (c : Spec.Pi2.Cla
 
 /-- **A claim's bytes extracted**, its point of a valid stack's variables: words of the stack of which it holds. -/
 theorem extracted_of {root : Bytes} (hr : root.length = 40) {c : Spec.Pi2.Claim} {n : Nat}
-    (hn : c.1.length = n) (hv : (⟨n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) {log : Security.Rpm.Log}
+    (hn : c.1.length = n) (hv : (⟨n, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) {log : Rpm.Log}
     (h : PcsUse.ClaimExtracted LeanPcs.pcsExtractor log (claimBytesOf root c)) :
     ∃ words, LeanPcs.pcsExtractor ⟨n, Spec.Frame.logInvRate⟩ ⟨Spec.LeanPcs.digestOfBytes root⟩ log = some words ∧
       Holds words c := by

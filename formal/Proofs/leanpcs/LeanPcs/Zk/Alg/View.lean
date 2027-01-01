@@ -18,11 +18,11 @@ open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.Field Spec.Verifier
-open Spec.Prover (prodRound foldPairsA basisTableA stackTableA stackWordFast ClaimDesc)
+open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Prover (prodRound foldPairsA basisTableA stackTableA stackWordFast)
 
 /-- A table after fold rounds at the challenges `αs`, each folding the low coordinate, as
-`Spec.Prover.prodFold` folds the weight and the folded polynomial. -/
+`LeanVM.Prover.prodFold` folds the weight and the folded polynomial. -/
 def foldedTable (αs : List E) (table : Array E) : Array E :=
   αs.foldl (fun table α ↦ foldPairsA α table) table
 
@@ -44,7 +44,7 @@ structure ViewVanishes (N R : ℕ) (P αs : List E) (Q : List ℕ) (words : Vect
   /-- The folded table. -/
   folded : foldedTable αs (stackTableA N words.toArray) = Array.replicate (2 ^ (N - αs.length)) 0
   /-- The opened rows. -/
-  rows : ∀ q ∈ Q, stackWordFast N R words.toArray q = List.replicate 64 0
+  rows : ∀ q ∈ Q, stackWordFast N R 64 words.toArray q = List.replicate 64 0
 
 end LeanPcs.Zk
 

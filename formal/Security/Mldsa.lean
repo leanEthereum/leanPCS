@@ -38,7 +38,7 @@ contract computing `verifyFrame` (tested, not proved).
 
 namespace Security.Mldsa
 
-open Spec Spec.Field Spec.Membership Spec.Mldsa.Circuit
+open Spec LeanVM.Parameters Spec.Membership Spec.Mldsa.Circuit
 open Security.Membership (Outcome statementOf)
 
 /-- **The cells spell a valid signature at `words`**: the `64` bytes `μ` read off them, the signature read off them

@@ -28,7 +28,8 @@ namespace Plain.Soundness
 
 open PcsUse.Chain (cost_bind cost_bind_always cost_mono cost_pure cost_map cost_mapM)
 
-open Spec Spec.Membership Spec.Field Spec.Keccak LeanPcs.Protocol Spec.Plain
+open Spec Spec.Membership LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanPcs.Protocol Spec.Plain LeanVM.Protocol
+open LeanVM.Semantics (KeccakState)
 open Membership.Soundness (chalsBody chainState_cost_le chainRate_cost_le always_chainState length_halvesRoot
   length_iv pcsStatement_cost pcsStatement_cost_max)
 open Plain.Model (gameCalls)

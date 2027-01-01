@@ -30,8 +30,8 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Rpm LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+  LeanPcs.Protocol LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile LeanVM.Protocol
 open Security.Frame (recorded)
 
 /-! ## The bad steps -/
@@ -44,7 +44,7 @@ def RawStep (Bad : Common.DigestBytes320 → Prop) (σ : SimSt) (e : SpQuery × 
 
 /-- **A fresh forward query from a rooted state, by a non-final block, answered with a digest part in `Bad`**, at some
 step of the transcript. -/
-def RawFreshBad (Bad : Common.DigestBytes320 → Prop) (T : PermutationTranscript) : Prop :=
+def RawFreshBad (Bad : Common.DigestBytes320 → Prop) (T : LeanVM.PermutationTranscript) : Prop :=
   ∃ k, ∃ hk : k < T.length,
     RawStep Bad (Common.replay pcsKit.iv ((T.take k).map pcsKit.entryTo)) (pcsKit.entryTo T[k])
 
@@ -127,7 +127,7 @@ theorem prEvent_simRun_rawStep_le (Bad : Common.DigestBytes320 → Prop) [Decida
     obtain ⟨hQ, hk⟩ := hA
     rw [simRun_query_bind]
     refine (prEvent_bind_le_prEvent_add_of_support _ _
-      (fun v ↦ RawStep Bad s.1.1 (mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) *
+      (fun v ↦ RawStep Bad s.1.1 (LeanVM.RpmVcv.mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) *
         ((b : ℝ≥0∞) / 2 ^ 320)) fun v hv hnot ↦ ?_).trans ?_
     · have hs' := simInv_step hs _ hv
       refine (prEvent_mono_of_support _ _ _ fun w hw hbad ↦ ?_).trans
@@ -135,7 +135,7 @@ theorem prEvent_simRun_rawStep_le (Bad : Common.DigestBytes320 → Prop) [Decida
       obtain ⟨t, ht, h, hbad⟩ := exists_step_after _ hs.1 hnot
         (by obtain ⟨L, hL⟩ := log_prefix_simRun _ _ w hw; exact ⟨L, by rw [← hL]; simp⟩) hbad
       exact ⟨t, by simpa using ht, h, hbad⟩
-    · have h1 := prEvent_rawStep_le Bad hb (mapQ pcsKit.state q) s.1.1 s.2 hF
+    · have h1 := prEvent_rawStep_le Bad hb (LeanVM.RpmVcv.mapQ pcsKit.state q) s.1.1 s.2 hF
       calc _ ≤ (b : ℝ≥0∞) / 2 ^ 320 + ((Q - 1 : ℕ) : ℝ≥0∞) * ((b : ℝ≥0∞) / 2 ^ 320) :=
             add_le_add h1 le_rfl
         _ = _ := add_mul_pred_eq hQ _
@@ -234,7 +234,7 @@ theorem chain_born : ∀ (L : SimLog), ∀ c ∈ (Common.replay pcsKit.iv L).cha
 
 /-- **The end of a run from the initial state by non-final blocks, with its digest part in `Bad`, is a bad raw step
 of the transcript**, unless the transcript has a bad capacity step. -/
-theorem rawFreshBad_of_run {Bad : Common.DigestBytes320 → Prop} {T : PermutationTranscript} (hc : ¬ CapBad T)
+theorem rawFreshBad_of_run {Bad : Common.DigestBytes320 → Prop} {T : LeanVM.PermutationTranscript} (hc : ¬ CapBad T)
     {bs : List (Common.DigestBytes320 × Common.KRest320)} {t : SpSt} (hr : RunIn (FwdIn T) pcsKit.iv bs t)
     (hne : bs ≠ []) (hnf : ∀ B ∈ bs, pcsKit.NF B) (hb : Bad t.1.1) : RawFreshBad Bad T := by
   have hfree : CapFree (T.map pcsKit.entryTo) := not_not.mp hc

@@ -21,7 +21,8 @@ public import Pi1.Hazard.Tail
 
 namespace Pi1.Hazard
 
-open Spec.Field Spec.Keccak Spec Spec.Pi1 Pi1.Graph LeanPcs.Field
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash Spec Spec.Pi1 Pi1.Graph LeanPcs.Field
+open LeanVM.Semantics (KeccakState)
 
 /-- **The recorder's prefix** after the seed: the public input's four nodes, then `reduceRels`. -/
 def prefixR (shape : Shape) : RecordM (RelsOut Nat) :=

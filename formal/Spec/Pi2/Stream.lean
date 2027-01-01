@@ -21,7 +21,8 @@ rejects at once).
 
 namespace Spec.Pi2
 
-open Spec.Field Spec.Keccak
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Semantics (KeccakState)
 
 
 /-- **The channel**'s state (`ChainChannel`): the stream, the bytes read and absorbed, the 40-byte state. -/

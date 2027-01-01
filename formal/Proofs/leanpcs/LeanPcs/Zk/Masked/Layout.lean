@@ -30,8 +30,8 @@ open Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk.Masked
 
-open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
-open LeanPcs.Protocol.Compile Spec.Verifier
+open Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol LeanVM.Protocol
+  LeanVM.Protocol.KeccakHash LeanPcs.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-- **A masked layout.** For data of `dataLen n` words, at a rate exponent the layout admits (`Valid`,
 which implies leanPCS's `ZkValid`), the committed table of `2^(n+2)` words is `table data masks`,

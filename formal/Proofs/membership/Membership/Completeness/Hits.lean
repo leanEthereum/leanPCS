@@ -28,18 +28,20 @@ open PcsUse.Honest
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
-open LeanPcs Spec.Keccak
+open LeanVM.Protocol.KeccakHash Security.LeanPcs
+open _root_.LeanPcs hiding Statement elementBytes
+open LeanVM.Semantics (KeccakState)
 open Spec.LeanPcs hiding verifyWith elementBytes
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol Spec Spec.Membership LeanVM.Protocol
 open PcsUse (Always)
 open Security.Frame (recorded)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf)
 open Security.Membership (proofCalls)
 
 /-- A transcript's part is in the transcript. -/
-theorem sub_right (T T' : LeanPcs.PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' := fun _ h ↦ List.mem_append_right _ h
+theorem sub_right (T T' : LeanVM.PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' := fun _ h ↦ List.mem_append_right _ h
 
 /-! ## The chain's draws -/
 
@@ -196,9 +198,9 @@ theorem alwaysR_stageS {ε : Type} (err : Fail → ε) (index : Index) (hl : ind
 /-! ## The honest prover's degenerate stops -/
 
 /-- A hit of the honest chain. -/
-def Hit (T : LeanPcs.PermutationTranscript) : Prop := HitA T ∨ HitV T
+def Hit (T : LeanVM.PermutationTranscript) : Prop := HitA T ∨ HitV T
 
-theorem Hit.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') : Hit T → Hit T'
+theorem Hit.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') : Hit T → Hit T'
   | .inl hA => .inl (hA.mono h)
   | .inr hV => .inr (hV.mono h)
 
@@ -237,14 +239,14 @@ theorem tdAt_some (hW : wiringCheck = true) {choice : Security.Membership.Comple
   simp
 
 /-- What a stop of the honest prover leaves, for `alwaysR_proveOf`. -/
-def StopHit {α : Type} (r : Except IOut α) (T : LeanPcs.PermutationTranscript) : Prop :=
+def StopHit {α : Type} (r : Except IOut α) (T : LeanVM.PermutationTranscript) : Prop :=
   ∀ e, r = .error e → e.fail = some .tData ∨ e.fail = some .verify → Hit T
 
-theorem StopHit.up {α : Type} {r : Except IOut α} {T T' : LeanPcs.PermutationTranscript} (h : ∀ x ∈ T', x ∈ T)
+theorem StopHit.up {α : Type} {r : Except IOut α} {T T' : LeanVM.PermutationTranscript} (h : ∀ x ∈ T', x ∈ T)
     (hs : StopHit r T') : StopHit r T :=
   fun e he hf ↦ (hs e he hf).mono h
 
-theorem StopHit.cast {α β : Type} {e : IOut} {T : LeanPcs.PermutationTranscript} (h : StopHit (.error e : Except IOut α)
+theorem StopHit.cast {α β : Type} {e : IOut} {T : LeanVM.PermutationTranscript} (h : StopHit (.error e : Except IOut α)
     T) :
     StopHit (.error e : Except IOut β) T :=
   fun e' he' hf ↦ by cases he'; exact h e rfl hf
@@ -371,7 +373,7 @@ theorem alwaysR_of_always {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P : Excep
   rw [← PcsUse.fst_recorded x.run] at h
   exact PcsUse.always_of_map h
 
-theorem alwaysR_and {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → LeanPcs.PermutationTranscript → Prop}
+theorem alwaysR_and {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P Q : Except ε α → LeanVM.PermutationTranscript → Prop}
     (h1 : AlwaysR x P) (h2 : AlwaysR x Q) : AlwaysR x fun r T ↦ P r T ∧ Q r T :=
   always_and h1 h2
 

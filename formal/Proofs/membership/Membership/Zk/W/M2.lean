@@ -19,9 +19,10 @@ data lane of group `v` adds `t v` times a basis polynomial to the lane (`laneAt_
 
 namespace Membership.Zk.W
 
-open LeanPcs Security.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Prover LeanPcs LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Zk.M2
-open Spec.Prover (stackWordFast)
+open LeanPcs Security.LeanPcs LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanPcs.Protocol.Whir
+  LeanVM.Protocol LeanVM.Protocol.Whir
+  LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Prover LeanPcs.Zk Spec.LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Zk.M2
+open LeanVM.Prover (stackWordFast)
 open OracleComp
 open scoped ENNReal
 
@@ -189,9 +190,9 @@ which have tables of no data with one row at a given leaf. -/
 theorem free_family_W (he : e + 7 ≤ 64) {R : ℕ} (x : ℕ) (hx : x < 2 ^ (e + 1 + R)) :
     ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (e + 5 + 2))),
       2 ^ 1088 ≤ Fintype.card T ∧
-        ∀ t t', stackWordFast (e + 5 + 2) R
+        ∀ t t', stackWordFast (e + 5 + 2) R 64
             (table (Vector.replicate _ 0) (pruneW (κ t))).toArray x =
-          stackWordFast (e + 5 + 2) R (table (Vector.replicate _ 0) (pruneW (κ t'))).toArray x →
+          stackWordFast (e + 5 + 2) R 64 (table (Vector.replicate _ 0) (pruneW (κ t'))).toArray x →
             t = t' := by
   refine ⟨(Fin 5 → Bool) → K, inferInstance, fun t ↦ bump (fun _ ↦ false) (dataShift t), ?_,
     fun t t' h ↦ ?_⟩

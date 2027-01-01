@@ -20,7 +20,7 @@ The graph's facts are a `Replayable g L`, with `L` its nodes as a list: decided 
 
 namespace Base.Evm
 
-open Spec Spec.Evm Spec.Field Spec.LeanIsa
+open Spec Spec.Evm LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 
 /-! ## Any graph -/
 

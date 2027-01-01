@@ -10,7 +10,7 @@ public import KeccakVmProofs.Prelude
 /-!
 # Field helpers
 
-The verifier computes on `E = GF(2^192)` (`Spec.Field.E`, CompPoly's `BF64.Ext3`,
+The verifier computes on `E = GF(2^192)` (`LeanVM.Parameters.E`, CompPoly's `BF64.Ext3`,
 compiled on machine words). This file holds the few helpers of
 `leanvm_statement` the verifier calls, each on `E` (the Rust is generic over a `Scalar`, which on the
 native verifier is `E`; constants are elements of `E`):
@@ -30,7 +30,8 @@ The verifier reads in range everywhere.
 
 namespace KeccakVmProofs.UniStatement
 
-open Spec.Field LeanPcs.Field
+open LeanVM.Parameters LeanPcs.Field
+open LeanVM.Protocol.Verifier (gen)
 
 /-- `E::new(c0, c1, c2)`: the element `c0 + c1·y + c2·y²` of three 64-bit words. -/
 def eNew (c0 c1 c2 : UInt64) : E := E.ofLimbs (K.ofLane c0) (K.ofLane c1) (K.ofLane c2)

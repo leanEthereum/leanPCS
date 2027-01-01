@@ -21,7 +21,7 @@ commitment it made: the masks and the levels of the planted tree of level `0`.
   prover's script and the verifier's program end there (`stopScript`, `stopInK`).
 
 Each step is a computation of VCVio's coins, read as one of the statement's coins
-(`Security.Rpm.Coins.ofProbComp`). The ideal world is the Merkle-lazy world on the simulator's table,
+(`Rpm.Coins.ofProbComp`). The ideal world is the Merkle-lazy world on the simulator's table,
 with the distinguisher as its environment (`envOf`, `IdealEq`): on an admitted shape the
 commitment is always made (`lazyGame_fake`).
 -/
@@ -35,8 +35,9 @@ open scoped ENNReal
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open Spec.LeanPcs Security.LeanPcs LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
 open Masked (ZkLayout leanPcsLayout envOf)
 
 /-- **The simulator's state**: the indifferentiability simulator's state, the cache of the two

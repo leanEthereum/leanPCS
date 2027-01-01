@@ -10,7 +10,7 @@ What a proof frame proves (`eip-draft_leanPCS.md`, `crates/evm_link/src/frame.rs
 `claim ‖ statement ‖ transcript`; the PIOP contract, run on `claim ‖ transcript`, returns `S`; `S` is the frame's
 statement; and the block proves `S`: each claim it is given is well-formed and its opening accepted by leanPCS's
 verifier, and `pcs_statement` of the claims is `S` (`frameAccepts`). Everything runs in the model of
-`Security/Rpm.lean`: leanPCS's verifier over the random permutation, and `pcs_statement` as the protocol's model says
+`Security.Probability`: leanPCS's verifier over the random permutation, and `pcs_statement` as the protocol's model says
 (over the permutation for membership, Keccak-f[1600] itself in the recursion, where π2's circuit hashes π1's claims).
 
 The games of `Security.Membership`, `Security.Pi1` and `Security.Recursion` are built on these, with the adversaries'
@@ -21,17 +21,17 @@ calls recorded (`recorded`) and honest commitments made in the model (`honestCom
 
 namespace Security.Frame
 
-open Spec Spec.LeanIsa
+open Spec LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 
 instance Rpm.Comp.instInhabited {α : Type} [Inhabited α] : Inhabited (Rpm.Comp α) := ⟨.pure default⟩
 
 /-- **A computation run with its calls recorded**: its value and every query it asked with its answer, oldest first
-(`Security.Rpm.recordQuery`). -/
+(`Rpm.recordQuery`). -/
 def recorded {α : Type} (c : Rpm.Comp α) : Rpm.Comp (α × Rpm.Log) := (c.interp Rpm.recordQuery).run []
 
 /-- **An honest commitment in the model**: leanPCS's commitment of `words` at `shape` over the random permutation
 (`Spec.LeanPcs.Prover.commit`), with the calls it made; `none` if the shape has no commitment. -/
-def honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector Spec.Field.K (2 ^ shape.n)) :
+def honestCommitment (shape : Spec.LeanPcs.Shape) (words : Vector LeanVM.Parameters.K (2 ^ shape.n)) :
     Rpm.Comp (Option Spec.LeanPcs.Commitment × Rpm.Log) :=
   recorded ((·.map (·.commitment)) <$> Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape words)
 

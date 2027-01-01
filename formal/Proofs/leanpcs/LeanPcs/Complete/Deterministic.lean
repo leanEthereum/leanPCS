@@ -21,15 +21,19 @@ So `prove` fails only at a proof-of-work search that finds no nonce below `grind
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile
-  Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd
-  LeanPcs.WhirProver LeanPcs.WhirProver.Enc
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol
+  LeanPcs.Protocol.Compile
+open LeanVM.Semantics (KeccakState)
+open LeanVM.Protocol.Compile LeanVM.Prover LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanVM.Protocol.Whir
+  LeanVM.Protocol.Whir.Complete
+
+  LeanPcs.WhirProver LeanPcs.WhirProver.Enc LeanVM.Protocol.EndToEnd
 
 variable (π : KeccakState → Id KeccakState)
 
 /-- The level-`0` word of the words. -/
 abbrev word0 (shape : Shape) (words : Vector K (2 ^ shape.n)) : Word :=
-  stackWordFast shape.n shape.logInvRate words.toArray
+  stackWordFast shape.n shape.logInvRate 64 words.toArray
 
 /-- The tree of level `0` over `π`. -/
 abbrev tree0 (shape : Shape) (first : Level) (words : Vector K (2 ^ shape.n)) : Prover.Tree :=
@@ -37,7 +41,7 @@ abbrev tree0 (shape : Shape) (first : Level) (words : Vector K (2 ^ shape.n)) : 
 
 /-- **The commitment on a shape with levels**: the tree of the level-`0` word and its root. -/
 theorem commit_eq {shape : Shape} {first : Level} {rest : List Level}
-    (hl : ladder shape.n shape.logInvRate = some (first :: rest))
+    (hl : Spec.LeanPcs.ladder shape.n shape.logInvRate = some (first :: rest))
     (words : Vector K (2 ^ shape.n)) :
     Prover.commit (M := Id) π shape words =
       some ⟨words, ⟨(tree0 π shape first words).root⟩, tree0 π shape first words⟩ := by
@@ -49,11 +53,12 @@ theorem commit_eq {shape : Shape} {first : Level} {rest : List Level}
 theorem wellShaped_word0 {shape : Shape} (hs : shape.Valid) (words : Vector K (2 ^ shape.n)) :
     WellShaped (2 ^ laneBits) (word0 shape words) := by
   have hn64 : shape.n ≤ 64 := le_trans hs.2.1 (by decide)
-  rw [word0, show stackWordFast shape.n shape.logInvRate words.toArray =
-    stackWord shape.n shape.logInvRate (columnOf words) from
-      stackWordFast_eq hn64 shape.logInvRate (columnOf words)]
-  exact wellShaped_stackWord _ _ _
+  rw [word0, show stackWordFast shape.n shape.logInvRate 64 words.toArray =
+    stackWord shape.n shape.logInvRate 64 (columnOf words) from
+      Enc.stackWordFast_eq hn64 shape.logInvRate 64 (columnOf words)]
+  exact wellShaped_stackWord _ _ _ _
 
+attribute [local irreducible] LeanVM.Prover.stackWordFast in
 /-- **The verifier accepts every proof the honest prover returns**: on a valid shape, for the
 commitment `commit` makes over `π` and every point, a proof of `prove` over `π` is accepted by
 `verifyFoldsWith` over `π`, every byte read. -/
@@ -70,7 +75,7 @@ theorem verifyFoldsWith_prove {shape : Shape} (hs : shape.Valid) (words : Vector
   dsimp only at hf hr
   subst hf hr
   have hfollow := follows_verifyWhir hs hl words point.toList (by simp)
-  have hmoves := moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl _ hq shape.n point.toList
+  have hmoves := moves_verifyWhir (B := LeanVM.Parameters.Whir.queryGrindingBits) le_rfl _ hq shape.n point.toList
     (multilinearEval (words.toList.map ofK) point.toList)
   have hrows : WordsOK [(shape.n - laneBits + shape.logInvRate, 2 ^ laneBits, word0 shape words)] :=
     fun c hc ↦ by
@@ -78,12 +83,12 @@ theorem verifyFoldsWith_prove {shape : Shape} (hs : shape.Valid) (words : Vector
       exact wellShaped_word0 hs words
   unfold Prover.prove at hp
   simp only [hl] at hp
-  obtain ⟨res, s', hrun, hs', -⟩ := run_runFrom π _ _ _ _ proof hfollow hmoves hrows
+  obtain ⟨res, s', hrun, hs', -⟩ := run_runFrom π _ _ _ _ proof {} hfollow hmoves hrows
     (.inl rfl) hp
   refine ⟨res, ?_⟩
   unfold verifyFoldsWith
   simp only [hl]
-  have key : ∀ o : Option (List E × PcsState), o = some (res, s') →
+  have key : ∀ o : Option (List E × LeanPcsState), o = some (res, s') →
       (match o with
         | some (folds, s) => if s.proof.isEmpty then some folds else none
         | none => none) = some res := by

@@ -33,10 +33,12 @@ open Security Spec.LeanPcs.Zk
 
 namespace LeanPcs.Zk
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
-open Spec.Prover (Script stackWordFast)
+open Spec.LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanPcs.Protocol
+  LeanVM.Protocol
+  LeanVM.Protocol.Verifier LeanPcs.Field LeanPcs.Protocol.Compile LeanVM.Protocol.Compile
+  LeanPcs.Protocol.Rpm
+open LeanVM.Prover hiding Tree Tree.root Tree.openingBytes levelsM buildTreeM runFrom
+open LeanVM.Prover (Script)
 open Spec.LeanPcs.Prover LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -856,7 +858,7 @@ most as likely as that more challenges make it hold after the fold challenges of
 uniformly, read up to the first in `K`: at the positions of the query sampling if none is, and
 with no position after the first that is. -/
 theorem walkBound_stop_whirLevels_le (Ev : List E → List Nat → Prop) (logN lf : Nat)
-    (basis : List E → E) (level : Spec.Verifier.Whir.Level) (bits : Nat) (rest : List Level)
+    (basis : List E → E) (level : LeanVM.Parameters.Whir.Level) (bits : Nat) (rest : List Level)
     (hrest : rest ≠ []) (s : WhirState) (hs : s.alphas = []) (h0 : Nat) (cs : List E) :
     walkBound (endValue Ev) (fun _ _ cs qs ↦ endValue Ev cs qs)
         (stopInK 0 level.fold (Spec.LeanPcs.whirLevels logN lf basis 0 (⟨level, bits⟩ :: rest) s))
@@ -904,15 +906,15 @@ theorem walkBound_stop_whirLevels_le (Ev : List E → List Nat → Prop) (logN l
 /-- **An event of the challenges of level `0`, as an event of the challenges and of the positions
 opened in the committed matrix `0`**: the first six challenges and the positions. -/
 def coinsEvent (B : Level0Coins → Prop) (cs : List E) (qs : List Nat) : Prop :=
-  B ⟨cs.take Spec.Verifier.Whir.initialFold, qs⟩
+  B ⟨cs.take LeanVM.Parameters.Whir.initialFold, qs⟩
 
 /-- The event at challenges that start with the fold challenges of the first level. -/
-theorem coinsEvent_append (B : Level0Coins → Prop) (a : Fin Spec.Verifier.Whir.initialFold → E)
+theorem coinsEvent_append (B : Level0Coins → Prop) (a : Fin LeanVM.Parameters.Whir.initialFold → E)
     (t : List E) (qs : List Nat) :
     coinsEvent B (List.ofFn a ++ t) qs = B ⟨List.ofFn a, qs⟩ := by
-  have h : (List.ofFn a ++ t).take Spec.Verifier.Whir.initialFold = List.ofFn a :=
+  have h : (List.ofFn a ++ t).take LeanVM.Parameters.Whir.initialFold = List.ofFn a :=
     List.take_left' (by simp)
-  show B ⟨(List.ofFn a ++ t).take Spec.Verifier.Whir.initialFold, qs⟩ = _
+  show B ⟨(List.ofFn a ++ t).take LeanVM.Parameters.Whir.initialFold, qs⟩ = _
   rw [h]
 
 /-- **The view of fresh challenges with no fold challenge in `K`** is the challenges. -/

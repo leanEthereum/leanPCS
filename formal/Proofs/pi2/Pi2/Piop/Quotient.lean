@@ -28,7 +28,7 @@ fold's `w_m c_h C_n B + Θ` is the same once `Θ = X v_0 + Y A`).
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2
+open LeanVM.Parameters Spec.Pi2
 
 /-! ## The pure arithmetic of `quotient_claim` -/
 

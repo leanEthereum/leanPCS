@@ -21,7 +21,8 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol.Compile PcsUse.Rate LeanPcs.Field
+open LeanPcs LeanVM.Protocol.KeccakHash LeanVM.Parameters LeanPcs.Protocol.Compile PcsUse.Rate LeanPcs.Field
+open LeanVM.Semantics (KeccakState)
 
 /-- **The challenges of a wide draw of `count`** read off an output of the permutation. -/
 def chalsOfState (count : ℕ) (y : KeccakState) : List E :=

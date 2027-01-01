@@ -15,9 +15,9 @@ reduction refused at a degenerate `α` or `t` (`verifyCore_refused`): a hit `Hit
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Field
+open Spec Spec.Pi2 LeanVM.Parameters LeanPcs.Field
 open PcsUse (FreshBad answersOf)
-open LeanPcs (PermutationTranscript)
+open LeanVM (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf)
 open Pi2.Complete.Alg (comBytes comBytes_length)
@@ -33,7 +33,7 @@ def honestStream (c : Circuit) (reads : Bytes) (wc qc : Spec.LeanPcs.Commitment)
   reads ++ comBytes wc ++ comBytes qc ++ Pi2.Complete.Alg.tailBytes (Pi2.Complete.Alg.foldInputsOf c w t)
 
 /-- **The prover's verifier refusing its own stream, in a transcript.** -/
-def HitV (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
+def HitV (T : LeanVM.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (lab publicInput reads : Bytes) (wc qc : Spec.LeanPcs.Commitment) (w : Array K) (d0 : Digest320) (r1 : Bytes)
     (d3 d0' : Digest320) (sts : List Bytes), reads.length = 120 ∧
     ChainRun T lab d0 ∧ RChain T (stateOf d0 ++ (reads ++ comBytes wc)) r1 ∧
@@ -51,7 +51,7 @@ theorem tailBytes_length {c : Circuit} (hl3 : c.logRow = 3) (w : Array K) (t : E
 
 /-- **Off collisions and fresh bad answers, the prover's verifier refuses its stream only at a degenerate `α` or
 `t`.** -/
-theorem hitV_hit {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {T : LeanPcs.PermutationTranscript}
+theorem hitV_hit {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {T : LeanVM.PermutationTranscript}
     {c : Circuit} (S : Pi2.Piop.Shape c) (h16 : minLogStack ≤ c.logN) (h24 : c.logN ≤ 24) (hl3 : c.logRow = 3)
     (hc : ¬ PcsUse.CapBad T) (hf : ¬ FreshBad (rBad d program) T) (h : HitV T c) : HitA T c ∨ HitT T c := by
   obtain ⟨lab, P, reads, wc, qc, w, d0, r1, d3, d0', sts, hreads, h0, h1, h3, h0', hch, hv⟩ := h
