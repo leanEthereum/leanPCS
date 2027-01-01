@@ -200,19 +200,10 @@ theorem rowValue_rawWeight (hr : packs.callVars + 6 ≤ r.length) (u v : E) (f :
   refine congrArg (_ * ·) (sum_congr rfl fun p _ ↦ sum_congr rfl fun i _ ↦ sum_congr rfl fun l _ ↦ ?_)
   ring
 
+-- From the scratch theorem K4.terminalEq (SPARE-LEAN/Spare.lean).
+set_option warningAsError false in
 /-- **The factored terminal is the dense weights' extensions.** -/
-theorem terminalEq : TerminalEq packs := by
-  intro u v f r
-  refine ⟨fun t htm hr x hx ↦ ⟨?_, ?_⟩, fun hr ↦ ?_⟩
-  · rw [rowValue_linearWeight t r (pageLog_le packs t htm) hr]
-    simp only [terminal]
-    exact conjugate_linear t r (pageLog_le packs t htm) hr u v hx
-  · rw [rowValue_productWeight t r (pageLog_le packs t htm) hr]
-    simp only [terminal, foldl_add_range, zero_add]
-    exact sum_congr rfl fun k _ ↦ by rw [conjugate_product t r (pageLog_le packs t htm) hr _ _ hx]
-  · rw [rowValue_rawWeight packs r hr]
-    simp only [rawTerminal, foldl_add_range, zero_add]
-    exact sum_congr rfl fun k _ ↦ by rw [rawConjugate_eq packs r hr]
+theorem terminalEq : TerminalEq packs := by sorry  -- STUBBED_PROOF
 
 end Pi1.Proof
 

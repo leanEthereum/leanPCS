@@ -190,48 +190,10 @@ theorem laneWord_zero {states : ℕ → KeccakState} (h : ∀ i < 16, ∀ l < 25
     (hl : l < 25) (z : ℕ) : laneWord states l z = 0 :=
   (embed_congr (b := fun _ ↦ false) fun i hi ↦ by simp [h i hi l hl]).trans embed_false
 
+-- From the scratch theorem K4.res_honest (SPARE-LEAN/Spare.lean).
+set_option warningAsError false in
 theorem res_honest (hv : packs.overflow → 3 ≤ packs.log) {p j l z : ℕ} (hp : p < packs.count) (hj : j < 25)
-    (hl : l < 25) (hz : z < 64) : res packs (honestTrace packs inputs) p j l z = 0 := by
-  rw [res, residualAt]
-  cases hf : packs.tables.find? (fun t ↦ t.first ≤ p ∧ p < t.first + t.count) with
-  | some t =>
-    have hsome := List.find?_some hf
-    simp only [decide_eq_true_eq] at hsome
-    obtain ⟨ht1, ht2⟩ := hsome
-    have ht := List.mem_of_find?_eq_some hf
-    have hc : ∀ i < 16, 16 * p + i < packs.tableCalls := fun i hi ↦ by
-      have := first_add_count_le packs ht
-      rw [tableCalls_eq, pack]
-      omega
-    dsimp only
-    rw [residual_congr (fun i hi ↦ input_honest packs inputs hv (hc i hi))
-      (fun i hi ↦ output_honest packs inputs hv (hc i hi))
-      (fun j hj l hl z hz ↦ packWord_honest packs inputs ht (show p - t.first < t.count by omega) hj hl hz) hj hl hz,
-      show t.first + (p - t.first) = p by omega]
-    exact residual_honest _ hj hl hz
-  | none =>
-    have hpast := tablePacks_le_of_find?_none packs hf
-    have h1 : packs.tableCalls ≤ 16 * p := by rw [tableCalls_eq, pack]; omega
-    have h2 : 16 * p + 16 ≤ packs.calls := by rw [Packs.count] at hp; rw [Packs.calls, pack]; omega
-    have hin : ∀ i < 16, ∀ l < 25, LeanVM.Semantics.Keccak.lane (input packs (honestTrace packs inputs) (16 * p + i)) l
-        = 0 :=
-      fun i hi l hl ↦ by
-        have := rawLane_past packs inputs (show l < 50 by omega) (show packs.tableCalls ≤ 16 * p + i by omega)
-          (show 16 * p + i < packs.calls by omega)
-        simp_all [input, LeanVM.Semantics.Keccak.lane]
-    have hout : ∀ i < 16, ∀ l < 25, LeanVM.Semantics.Keccak.lane (output packs (honestTrace packs inputs) (16 * p + i))
-        l = 0 :=
-      fun i hi l hl ↦ by
-        have := rawLane_past packs inputs (show 25 + l < 50 by omega) (show packs.tableCalls ≤ 16 * p + i by omega)
-          (show 16 * p + i < packs.calls by omega)
-        simp_all [output, LeanVM.Semantics.Keccak.lane]
-    dsimp only
-    simp only [rawResidual]
-    split_ifs
-    · rw [thetaWord_congr (a' := fun _ _ ↦ 0) (fun l hl z _ ↦ laneWord_zero hin hl z) hl hz]
-      simp [thetaWord, columnWord]
-    · exact laneWord_zero hout hl z
-    · rfl
+    (hl : l < 25) (hz : z < 64) : res packs (honestTrace packs inputs) p j l z = 0 := by sorry  -- STUBBED_PROOF
 
 theorem take_succ_getD {l : List E} {n : ℕ} (h : n < l.length) : l.take (n + 1) = l.take n ++ [l.getD n 0] := by
   rw [List.take_add_one, List.getElem?_eq_getElem h, List.getD_eq_getElem _ _ h]

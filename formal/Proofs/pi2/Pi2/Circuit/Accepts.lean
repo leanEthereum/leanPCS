@@ -59,7 +59,7 @@ theorem claimPort_ok {c : Layout.Circuit} {F : Flow} {w : Nat → K} {tr : Trace
     (hbits : bitsCheck c F tr = true) (hcalls : callsOk graph = true) (hhashed : c.hashed = tr.claims.map (·.call))
     (hclaims : ∀ x ∈ tr.claims.zipIdx, claimOk c F tr insts stop graph x.2 x.1 = true) (hzp : ZeroPorts c w)
     {P S : Spec.Bytes} {X V : Array Spec.Record.Value} (hS : streamOf c F tr w = S)
-    (hXc : ∀ x < tr.nodes.size, operandsOf (tr.nodes.getD x default) = [] →
+    (hXc : ∀ x < tr.nodes.size, (∀ j ∈ operandsOf (tr.nodes.getD x default), j < x) →
       X[x]! = Id.run ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P S X))
     (hNode : ∀ id < tr.nodes.size, tr.live.getD id false = true → NodeOk (F.val c w) tr X id)
     (hexp : ∀ i < graph.nodes.size, tr.map.getD i 0 < tr.nodes.size ∧ X[tr.map.getD i 0]! = V[i]!)
@@ -142,14 +142,15 @@ theorem pi2CircuitAccepts_of_check (h : acceptsCheck rows graph iv = true) :
   have hNode := nodes_ok hok hw hI hbits hP hnodes'
   rw [hSd] at hNode
   generalize hXd : valuesOf default tr.nodes (graph.name ++ iv) P S = X at hNode
-  have hXc : ∀ x < tr.nodes.size, operandsOf (tr.nodes.getD x default) = [] →
+  have hXc : ∀ x < tr.nodes.size, (∀ j ∈ operandsOf (tr.nodes.getD x default), j < x) →
       X[x]! = Id.run ((tr.nodes.getD x default).evalWith Spec.keccakPerm default (graph.name ++ iv) P S X) :=
-    fun x hx hops ↦ by rw [← hXd]; exact valuesOf_getD hx fun j hj ↦ by rw [hops] at hj; cases hj
+    fun x hx hops ↦ by rw [← hXd]; exact valuesOf_getD hx hops
   -- The expansion.
   have hexp := expand_sound (graph.name ++ iv) P S graph (Recording.ofGraph graph iv) rfl rfl hty
   rw [← htn, ← htm, hXd] at hexp
   generalize hVd : valuesOf graph graph.nodes (graph.name ++ iv) P S = V at hexp
-  have hzs := zeroPorts_sound hok hw hzero hzp hXc hNode
+  have hzs := zeroPorts_sound hok hw hzero hzp
+    (fun x hx h ↦ hXc x hx fun j hj ↦ by rw [h] at hj; cases hj) hNode
   have hzV : ∀ i ∈ graph.zero, (V[i]!).toE = 0 := by
     intro i hi
     have hi' : i < graph.nodes.size := by

@@ -35,19 +35,19 @@ def release : Release.Class := ⟨Release.Xmss.programIv, Release.Xmss.sigma, Re
 def view : Spec.Pi2.Fold → Spec.Pi2.VerifierSpec := View.Xmss.view
 
 open Spec.Pi1 in
-/-- The deployed layout has the two tables of `B`. The circuit of the capacity has 9,305 Keccak-f calls
-(`pi1-setup-diff capacity` counts them), within the 10,240 calls of the tables. The overflow table
-has a page of at least 8 packs (`3 ≤ log`). -/
-theorem layout_packs : data.layout.packs = ⟨10, true⟩ ∧ Keccak.Packs.forCalls 9305 = ⟨10, true⟩ ∧
-    data.layout.packs.tableCalls = 10240 ∧ (data.layout.packs.overflow → 3 ≤ data.layout.packs.log) :=
+/-- The deployed layout has the two tables of `B` and the nested packs of the overflow table. The circuit of the
+capacity has 10,292 Keccak-f calls, within the 10,368 calls of the tables. The overflow table has a page of at least 8
+packs (`3 ≤ log`). -/
+theorem layout_packs : data.layout.packs = ⟨10, true, true⟩ ∧ Keccak.Packs.forCalls 10292 = ⟨10, true, true⟩ ∧
+    data.layout.packs.tableCalls = 10368 ∧ (data.layout.packs.overflow → 3 ≤ data.layout.packs.log) :=
   ⟨rfl, rfl, by decide, by decide⟩
 
 open Spec.Pi1 in
-/-- The rule gives the two tables at 1,025 calls. It rejects them at 640 calls (an overflow page of 8 packs) and at
-10,241 calls (more than 640 packs). -/
-example : Keccak.Packs.forCalls 1025 = ⟨7, true⟩ ∧ (Keccak.Packs.forCalls 640).overflow = false ∧
-    (Keccak.Packs.forCalls 10241).overflow = false :=
-  ⟨rfl, by decide, by decide⟩
+/-- The rule gives the two tables at 1,025 calls and their smallest nested part, one pack, at 1,296 calls. It rejects
+the two tables at 640 calls (an overflow page of 8 packs) and at 10,369 calls (more than 648 packs). -/
+example : Keccak.Packs.forCalls 1025 = ⟨7, true, false⟩ ∧ Keccak.Packs.forCalls 1296 = ⟨7, true, true⟩ ∧
+    (Keccak.Packs.forCalls 640).overflow = false ∧ (Keccak.Packs.forCalls 10369).overflow = false :=
+  ⟨rfl, rfl, by decide, by decide⟩
 
 end Test.Capacity
 

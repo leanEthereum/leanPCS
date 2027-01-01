@@ -42,19 +42,22 @@ def plane (j y : Nat) : Nat := j % 8 + 8 * (y + 5 * (j / 8))
 
 /-- The argument groups the calls into `2^log` packs, the rows of the raw lanes. The tables of `B` hold the first
 `Packs.tableCalls` of them, the rows past are zero. With `overflow`, a main table holds half the packs in four pages,
-and an overflow table one more page. -/
+and an overflow table one more page, and with `nested` the overflow table holds its nested packs. -/
 structure Packs where
   log : Nat
   overflow : Bool
+  nested : Bool
 
 /-- A table of `B` holds `2^log` packs from pack `first`, in pages of `2^pageLog` packs. Its column `x` starts at word
 `start + x 2^rowVars`, and in it page `g` holds word `p + 2^pageLog (z + 64 plane)` of its pack `p` from
-`g 2^(pageLog + 13)` (`Table`). -/
+`g 2^(pageLog + 13)` (`Table`). With `nested`, the last group, the planes from 120, of a table of one page holds
+`nestedPacks` more packs from pack `first + count`. -/
 structure Table where
   first : Nat
   log : Nat
   pageLog : Nat
   start : Nat
+  nested : Bool
   deriving Inhabited
 
 namespace Table
@@ -71,6 +74,28 @@ def word (t : Table) (p q : Nat) : Nat :=
 
 /-- The word of `B(x)` that holds bit `z` of lane row `y` in round `j` of the table's pack `p`. -/
 def row (t : Table) (p j y z : Nat) : Nat := t.word p (z + 64 * plane j y)
+
+/-- One nested pack for each 16 packs of the table (`Table::nested_packs`). -/
+def nestedPacks (t : Table) : Nat := if t.nested then t.count / 16 else 0
+
+/-- The word in a column of nested pack `e` on pack row `q = z + 64 plane(j, y)`. Its group `g = y + 5 ⌊j / 8⌋` goes
+to the last group of the table's pack `e + g 2^log / 16`, and `z` and `j mod 8` stay (`Table::nested_word`). -/
+def nestedWord (t : Table) (e q : Nat) : Nat := t.word (e + q / 512 * t.nestedPacks) (7680 + q % 512)
+
+/-- The packs of the table and its nested packs, from pack `first`. -/
+def capacity (t : Table) : Nat := t.count + t.nestedPacks
+
+/-- The word in a column of the table's pack `p < capacity` on pack row `q`, the nested packs past `count`. -/
+def address (t : Table) (p q : Nat) : Nat := if p < t.count then t.word p q else t.nestedWord (p - t.count) q
+
+/-- The table of one page of the nested packs, which `terminal` reads at `point`. -/
+def nestedTable (t : Table) : Table := ⟨t.first + t.count, t.log - 4, t.log - 4, t.start, false⟩
+
+/-- The row point of `nestedTable` in the row point `r` of a table of one page, the pack coordinates of a nested pack,
+the bit and low round coordinates, then the four high pack coordinates, which are the group. -/
+def point {α : Type} (t : Table) (r : List α) : List α :=
+  let packs := r.take t.log
+  packs.take (t.log - 4) ++ (r.drop t.log).take 9 ++ packs.drop (t.log - 4)
 
 end Table
 
@@ -91,16 +116,16 @@ def laneDegree (s : Packs) : Nat := (s.callVars - 2) <<< (s.callVars - 1)
 
 /-- The main table, then the overflow table. Their columns follow one another from word 0 (`Packs::tables`). -/
 def tables (s : Packs) : List Table :=
-  if !s.overflow then [⟨0, s.log, s.log, 0⟩]
+  if !s.overflow then [⟨0, s.log, s.log, 0, false⟩]
   else
-    let main : Table := ⟨0, s.log - 1, s.log - 3, 0⟩
-    [main, ⟨main.count, main.pageLog, main.pageLog, 5 * 2 ^ main.rowVars⟩]
+    let main : Table := ⟨0, s.log - 1, s.log - 3, 0, false⟩
+    [main, ⟨main.count, main.pageLog, main.pageLog, 5 * 2 ^ main.rowVars, s.nested⟩]
 
 /-- Variables of a column of the main table, the row variables of the joint sumcheck. -/
 def rowVars (s : Packs) : Nat := s.tables.headD default |>.rowVars
 
 /-- The calls that the tables hold (`Packs::table_calls`). -/
-def tableCalls (s : Packs) : Nat := pack * (s.tables.map Table.count).sum
+def tableCalls (s : Packs) : Nat := pack * (s.tables.map Table.capacity).sum
 
 /-- Words of the columns of all tables. The raw lanes follow them (`Packs::b_words`). -/
 def bWords (s : Packs) : Nat := (s.tables.map fun t ↦ 5 * 2 ^ t.rowVars).sum
@@ -202,8 +227,9 @@ def roundConstants (packs : Packs) (u v : E) : E :=
   let weight (j z : Nat) : E := if j = 23 then bit ^ z else here * bit ^ z + next * bit ^ ((z + 1) % 64)
   let rounds := sum 24 fun j ↦
     (bit ^ 64) ^ (j + 1) * sum 64 fun z ↦ if (keccakRC.getD j 0).toNat.testBit z then weight j z else 0
+  let run (first log : Nat) : E := u ^ first * (List.range log).foldl (fun acc i ↦ acc * (1 + u ^ 2 ^ i)) 1
   let packsSum := (packs.tables.map fun t ↦
-    u ^ t.first * (List.range t.log).foldl (fun acc i ↦ acc * (1 + u ^ 2 ^ i)) 1).sum
+    if t.nestedPacks = 0 then run t.first t.log else run t.first t.log + run (t.first + t.count) t.nestedPacks.log2).sum
   rounds * packsSum * ofK (embed fun _ ↦ true)
 
 /-- **`factors`** are the multipliers `f_k` of the `64` twists after the folds, from the challenges in draw order.
@@ -271,14 +297,27 @@ def conjugate (table : Table) (r : List E) (u v : E) : Conjugate :=
     if keccakPi l % 5 = x then packsMoment * lanes l * all (keccakPi l / 5) * rotated (keccakRho.getD l 0) else 0
   { product, linear }
 
-/-- **`terminal`** gives the weights of `table` at its row point `r` from the folds' factors `f`. It reads no witness
+/-- The weights of the own packs of `table` at its row point `r` from the folds' factors `f`. It reads no witness
 word and no dense weight. Each weight is a product of the pack moment of `u` and of moments of the lanes, bits and
 rounds of `v`, at each conjugate `k`. -/
-def terminal (table : Table) (u v : E) (f : List E) (r : List E) : Terminal :=
+def ownTerminal (table : Table) (u v : E) (f : List E) (r : List E) : Terminal :=
   let part (k : Nat) := conjugate table r (phi u k) (phi v k)
   { linear := (part 0).linear
     product := fun x ↦
       (List.range f.length).foldl (fun acc k ↦ acc + f.getD k 0 * ofK (dualDecode k) * (part k).product x) 0 }
+
+/-- `eq(group, 15)`, the four high group coordinates of the row point `r` of a table of one page. -/
+def selector (t : Table) (r : List E) : E := eqAt ((r.drop t.log).drop 9) 15
+
+/-- **`terminal`** gives the weights of `table` at its row point `r` from the folds' factors `f`. The weights of the
+nested packs are those of `nestedTable` at `point`, times `eq(group, 15)`. -/
+def terminal (table : Table) (u v : E) (f : List E) (r : List E) : Terminal :=
+  let own := ownTerminal table u v f r
+  if 0 < table.nestedPacks then
+    let inner := ownTerminal table.nestedTable u v f (table.point r)
+    let sel := selector table r
+    ⟨fun x ↦ own.linear x + sel * inner.linear x, fun x ↦ own.product x + sel * inner.product x⟩
+  else own
 
 /-- One conjugate's part of `rawTerminal`, at `u, v` already raised to `2^k` and the embedding `e`. -/
 def rawConjugate (packs : Packs) (r : List E) (u v : E) (e : Nat → K) : E :=
@@ -347,6 +386,12 @@ def phi (a : S) (n : Nat) : M S := squareN a n
 /-- `ψ^n(a)`, `φ^(192 - n)(a)`, the inverse of `φ^n` on `E` (`psi`). -/
 def psi (a : S) (n : Nat) : M S := if n = 0 then pure a else phi a (192 - n)
 
+/-- `u^first Π_(i < log) (1 + u^(2^i))`, the pack powers of an aligned run (`run` of `round_constants`). -/
+def run (u : S) (first log : Nat) : M S := do
+  let (sum, _) ← (List.range log).foldlM (fun (sum, u) _ ↦ do
+    pure (← mul sum (← add (← one) u), ← square u)) (← one, u)
+  mul (← pow u first) sum
+
 /-- `C_ι`, the term of the round constants in the weighted sum (`round_constants`). -/
 def roundConstants (packs : Packs) (u v : S) : M S := do
   let lane ← powers v 5
@@ -360,9 +405,8 @@ def roundConstants (packs : Packs) (u v : S) : M S := do
     let set := (List.range 64).filter fun z ↦ (keccakRC.getD j 0).toNat.testBit z
     add sum (← mul round[j + 1]! (← sumMap set weight))) (← zero)
   let packsSum ← sumMap packs.tables fun t ↦ do
-    let (sum, _) ← (List.range t.log).foldlM (fun (sum, u) _ ↦ do
-      pure (← mul sum (← add (← one) u), ← square u)) (← one, u)
-    mul (← pow u t.first) sum
+    let own ← run u t.first t.log
+    if t.nestedPacks = 0 then pure own else add own (← run u (t.first + t.count) t.nestedPacks.log2)
   mul (← mul sum packsSum) (← const (ofK (embed fun _ ↦ true)))
 
 /-- The factors `f_k` of the folds (`factors`). `f_0 = 1` and `f_(k + n) = f_k φ^k(λ_n)` for `k < n`, with `λ_n`
@@ -420,8 +464,9 @@ def Steps.bit (steps : Steps S) : S := steps.lanes[25]!
 /-- `Steps::column`. -/
 def Steps.column (steps : Steps S) (x : Nat) : M S := mul steps.lanes[x % 5]! steps.columnSum
 
-/-- The weights of `table` at its row point `r`, from the factors `f` of the folds (`terminal`). -/
-def terminal (table : Table) (u v : S) (factors r : List S) : M (Terminal S) := do
+/-- The weights of the own packs of `table` at its row point `r`, from the factors `f` of the folds (`terminal` of a
+table without nested packs). -/
+def ownTerminal (table : Table) (u v : S) (factors r : List S) : M (Terminal S) := do
   let (lowPack, rest) := (r.take table.pageLog, r.drop table.pageLog)
   let (bit, rest) := (rest.take 6, rest.drop 6)
   let (lowRound, rest) := (rest.take 3, rest.drop 3)
@@ -469,6 +514,29 @@ def terminal (table : Table) (u v : S) (factors r : List S) : M (Terminal S) := 
     pure (out, ← square u, ← square v)) (out, u, v)
   pure out
 
+/-- The weights of `table` at its row point `r`, from the factors `f` of the folds (`terminal`). The weights of the
+nested packs are those of `nestedTable` at `point`, times `eq(group, 15)`. -/
+def terminal (t : Table) (u v : S) (f r : List S) : M (Terminal S) := do
+  let own ← ownTerminal t u v f r
+  if 0 < t.nestedPacks then
+    let inner ← ownTerminal t.nestedTable u v f (t.point r)
+    let rest := r.drop t.log
+    let sel ← (rest.drop 10).foldlM mul rest[9]!
+    let combine (a b : List S) := (List.range 5).mapM fun x ↦ do add a[x]! (← mul sel b[x]!)
+    pure ⟨← combine own.linear inner.linear, ← combine own.product inner.product⟩
+  else pure own
+
+/-- `eq` of the lane coordinates from `m` on at the aligned run of `2^m` lanes from `a`, times `outside`. -/
+def high (lane : List S) (outside : S) (a m : Nat) : M S :=
+  ((List.range 6).drop m).foldlM (fun acc i ↦ do
+    let b ← if a.testBit i then pure lane[i]! else add (← one) lane[i]!
+    mul acc b) outside
+
+/-- `Σ_l eq(r, l) v^(l - base)` over the aligned runs `[a, a + 2^m)`, each a moment of `v`. -/
+def runs (lane : List S) (outside v : S) (lanes : List S) (rs : List (Nat × Nat)) (base : Nat) : M S :=
+  sumMap rs fun (a, m) ↦ do
+    mul (← mul (← high lane outside a m) lanes[a - base]!) (← moment (lane.take m) v)
+
 /-- `W̃(r)`, the weight of the raw lanes at a point `r` past their variables, with the factors `f` of the folds
 (`raw_terminal`). Its coordinates are 4 for the call in a pack, `log` for the pack and 6 for the lane, and the others
 are zero. -/
@@ -487,13 +555,14 @@ def rawTerminal (packs : Packs) (u v : S) (factors r : List S) : M S := do
     let lanes := steps.lanes
     let (momentZ, momentShifted) ← rawMoments steps.bit
     let calls ← sumMap (List.range 16) fun i ↦ do mul eqCall[i]! (← const (ofK embedding[i]!))
-    let (input, inputShifted, output) ← (List.range 5).foldlM (fun (input, inputShifted, output) x ↦ do
+    let input ← runs lane outside v lanes [(0, 4), (16, 3), (24, 0)] 0
+    let inputShifted ← zero
+    let output ← runs lane outside v lanes [(25, 0), (26, 1), (28, 2), (32, 4), (48, 1)] 25
+    let (input, inputShifted) ← (List.range 5).foldlM (fun (input, inputShifted) x ↦ do
       let rowSum ← sumMap (List.range 5) fun y ↦ pure eqLane[x + 5 * y]!
-      let input ← add input (← add (← sumMap (List.range 5) fun y ↦ mul eqLane[x + 5 * y]! lanes[x + 5 * y]!)
-        (← mul rowSum (← steps.column (x + 1))))
+      let input ← add input (← mul rowSum (← steps.column (x + 1)))
       let inputShifted ← add inputShifted (← mul rowSum (← steps.column (x + 4)))
-      let output ← add output (← sumMap (List.range 5) fun y ↦ mul eqLane[25 + x + 5 * y]! lanes[x + 5 * y]!)
-      pure (input, inputShifted, output)) (← zero, ← zero, ← zero)
+      pure (input, inputShifted)) (input, inputShifted)
     let raw ← add raw (← mul (← mul (← mul factor (← moment rawPack u)) calls)
       (← add (← mul momentZ (← add input (← mul steps.groups[3]! output))) (← mul momentShifted inputShifted)))
     pure (raw, embedding.map (fun e ↦ e * e), ← square u, ← square v)) (raw, embedding, u, v)

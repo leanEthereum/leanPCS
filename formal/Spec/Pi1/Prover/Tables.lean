@@ -79,18 +79,21 @@ def rounds (input : KeccakState) : Array KeccakState × KeccakState :=
 
 /-- **The trace** of the calls `inputs` (`witness::write`), the columns `B(0) … B(4)` of each table then the raw lanes.
 `B(x)` of table `t` at its word `t.row p j y z` embeds bit `z` of lane `x + 5y` of `θρπ` of round `j` of the sixteen
-calls of its pack `p`. The raw lanes at row `l · calls + c` hold lane `l` of call `c`'s input for `l < 25`, of its
+calls of its pack `p`, and its word `t.nestedWord e q` holds the same of its nested pack `e`. The raw lanes at row `l · calls + c` hold lane `l` of call `c`'s input for `l < 25`, of its
 output past it, and zero for a call past the tables. -/
 def trace (packs : Packs) (inputs : Nat → KeccakState) : Array K :=
   let calls := Array.ofFn (n := packs.tableCalls) fun c ↦ rounds (inputs c.val)
-  let word (t : Table) (x w : Nat) : K :=
-    let p := t.first + w % 2 ^ t.pageLog + w / 2 ^ (t.pageLog + 13) * 2 ^ t.pageLog
-    let q := w / 2 ^ t.pageLog % 2 ^ 13
+  let bit (x p q : Nat) : K :=
     let j := q / 64 % 8 + 8 * (q / 64 / 8 / 5)
     if j < 24 then
       embed fun i ↦ (LeanVM.Semantics.Keccak.lane ((calls.getD (16 * p + i) default).1.getD j default)
         (x + 5 * (q / 64 / 8 % 5))).toNat.testBit (q % 64)
     else 0
+  let word (t : Table) (x w : Nat) : K :=
+    let p := w % 2 ^ t.pageLog + w / 2 ^ (t.pageLog + 13) * 2 ^ t.pageLog
+    let q := w / 2 ^ t.pageLog % 2 ^ 13
+    if q < 7680 ∨ t.nestedPacks = 0 then bit x (t.first + p) q
+    else bit x (t.first + t.count + p % t.nestedPacks) (p / t.nestedPacks * 512 + q % 512)
   let raw (row : Nat) : K :=
     let (l, c) := (row / packs.calls, row % packs.calls)
     if c < packs.tableCalls then

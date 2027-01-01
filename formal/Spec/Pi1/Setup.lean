@@ -59,12 +59,17 @@ open Spec.VerifierCircuit (Circuit Ext Record Gate Permutation)
 open Spec.Pi1 (bCoefficients)
 open Spec.Scalar (log2Ceil)
 
-/-- The fewest packs for `calls` calls, a power of two and at least 16. Calls that fit in half of it and one eighth
-more take the two tables when an overflow page holds at least 16 packs (`Packs::for_calls` of `packed_chi`). -/
+/-- The main table is the largest power of two of packs at or below the calls in packs of 16, with at least 16 packs.
+The rest goes to a second table of a quarter of its packs, then to that table's nested packs, else the main table is
+twice as large (`Packs::for_calls` of `packed_chi`). -/
 def Keccak.Packs.forCalls (calls : Nat) : Keccak.Packs :=
   let packs := (calls + Keccak.pack - 1) / Keccak.pack
-  let log := max (log2Ceil packs) 4
-  ⟨log, decide (log ≥ 7 ∧ packs ≤ 5 <<< (log - 3))⟩
+  let mainLog := Nat.log2 (max packs 16)
+  let main := 2 ^ mainLog
+  let rest := packs - main
+  if rest = 0 then ⟨mainLog, false, false⟩
+  else if mainLog ≥ 6 ∧ rest ≤ main / 4 + main / 64 then ⟨mainLog + 1, true, decide (rest > main / 4)⟩
+  else ⟨mainLog + 1, false, false⟩
 
 /-- The variables of a table of `count` rows (`bits`). -/
 def bits (count : Nat) : Nat := log2Ceil count

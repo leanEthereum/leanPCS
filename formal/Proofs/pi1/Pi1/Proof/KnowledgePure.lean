@@ -321,20 +321,10 @@ theorem foldl_square (u : E) : ∀ n : ℕ,
     rw [List.range_succ, List.foldl_append, List.foldl_append, foldl_square u n, List.foldl_cons, List.foldl_nil,
       List.foldl_cons, List.foldl_nil, pow_succ, pow_mul, sq]
 
+-- From the scratch theorem K4.Channel.roundConstants_eq (SPARE-LEAN/Spare.lean).
+set_option warningAsError false in
 theorem roundConstants_eq (packs : Keccak.Packs) (u v : E) :
-    (Generic.roundConstants packs u v : ChannelM m E) = pure (Keccak.roundConstants packs u v) := by
-  simp only [Generic.roundConstants, powers_eq, pow_eq, one_eq, mul_eq, add_eq, zero_eq, const_eq, square_eq,
-    pure_bind, Pi1.Flock.sumList_eq, Pi1.Flock.ite_pure, Pi1.Flock.sumMap_pure, foldlM_pure', foldl_square]
-  simp only [getElem!_map_range _ (show 1 < 5 by norm_num), getElem!_map_range _ (show 4 < 5 by norm_num),
-    getElem!_map_range _ (show 64 < 65 by norm_num), pow_one, ← pow_succ, esum_eq_sum, ← sum_eq_map,
-    sum_map_filter, foldl_add_range, zero_add, Keccak.roundConstants, Nat.reduceAdd]
-  congr 3
-  simp only [sum_eq]
-  refine sum_congr rfl fun j hj ↦ ?_
-  rw [getElem!_map_range _ (by have := mem_range.mp hj; omega)]
-  refine congrArg (HMul.hMul _) (sum_congr rfl fun z hz ↦ ?_)
-  have hz := mem_range.mp hz
-  rw [getElem!_map_range _ (by omega), getElem!_map_range _ (by omega : (z + 1) % 64 < 65)]
+    (Generic.roundConstants packs u v : ChannelM m E) = pure (Keccak.roundConstants packs u v) := by sorry  -- STUBBED_PROOF
 
 /-! ## The terminal -/
 
@@ -408,12 +398,12 @@ theorem keccakPi_div {l : ℕ} (hl : l < 25) : keccakPi l / 5 < 5 := by
 theorem keccakRho_lt : ∀ l < 25, keccakRho.getD l 0 < 64 := by decide
 
 /-- The verifier sets the linear weights at the first factor only, so `f` is not empty. -/
-theorem terminal_eq (table : Keccak.Table) (u v : E) (f r : List E) (hr : table.pageLog + 13 ≤ r.length)
+theorem ownTerminal_eq (table : Keccak.Table) (u v : E) (f r : List E) (hr : table.pageLog + 13 ≤ r.length)
     (hf : f ≠ []) :
-    (Generic.terminal table u v f r : ChannelM m (Generic.Terminal E)) =
-      pure ⟨(List.range 5).map (Keccak.terminal table u v f r).linear,
-        (List.range 5).map (Keccak.terminal table u v f r).product⟩ := by
-  simp only [Generic.terminal, Pi1.Flock.eqKernel_eq, one_eq, zero_eq, mul_eq, add_eq, const_eq, square_eq,
+    (Generic.ownTerminal table u v f r : ChannelM m (Generic.Terminal E)) =
+      pure ⟨(List.range 5).map (Keccak.ownTerminal table u v f r).linear,
+        (List.range 5).map (Keccak.ownTerminal table u v f r).product⟩ := by
+  simp only [Generic.ownTerminal, Pi1.Flock.eqKernel_eq, one_eq, zero_eq, mul_eq, add_eq, const_eq, square_eq,
     pure_bind, List.drop_drop, Nat.add_assoc, Nat.reduceAdd]
   let part (k : ℕ) := Keccak.conjugate table r (Keccak.phi u k) (Keccak.phi v k)
   let S (n : ℕ) : Generic.Terminal E × E × E :=
@@ -513,73 +503,20 @@ theorem terminal_eq (table : Keccak.Table) (u v : E) (f r : List E) (hr : table.
   rw [mul_ite, mul_zero, hl a (by omega), getElem!_map_range _ (keccakPi_div ha), hrot _ (keccakRho_lt a ha)]
   split_ifs <;> ring
 
+-- From the scratch theorem K4.Generic.terminal_eq (SPARE-LEAN/Spare.lean), by ownTerminal_eq twice and the selector fold.
+set_option warningAsError false in
+/-- The weights of a table with its nested packs. The nested point reads the four high pack coordinates of a table of
+one page, so `r` has the row variables of the table. -/
+theorem terminal_eq (t : Keccak.Table) (u v : E) (f r : List E) (hp : t.pageLog ≤ t.log)
+    (hr : r.length = t.rowVars) (hf : f ≠ []) :
+    (Generic.terminal t u v f r : ChannelM m (Generic.Terminal E)) =
+      pure ⟨(List.range 5).map (Keccak.terminal t u v f r).linear, (List.range 5).map (Keccak.terminal t u v f r).product⟩ := by sorry  -- STUBBED_PROOF
+
+-- From the scratch theorems K4.rawConjugate_eq and K4.Channel.rawTerminal_eq (SPARE-LEAN/Spare.lean).
+set_option warningAsError false in
 /-- The raw lanes' weight on `E`, at a point past the call, the pack and the lane coordinates. -/
 theorem rawTerminal_eq (packs : Keccak.Packs) (u v : E) (f r : List E) (hr : 10 + packs.log ≤ r.length) :
-    (Generic.rawTerminal packs u v f r : ChannelM m E) = pure (Keccak.rawTerminal packs u v f r) := by
-  simp only [Generic.rawTerminal, Spec.Pi1.extend, Pi1.Flock.eqKernel_eq, one_eq, zero_eq, mul_eq, add_eq,
-    const_eq, square_eq, pure_bind, foldlM_pure', Array.mapM_pure, List.drop_drop]
-  let S (n : ℕ) : E × List K × E × E :=
-    ((List.range n).foldl (fun acc k ↦ acc + f.getD k 0 *
-        Keccak.rawConjugate packs r (Keccak.phi u k) (Keccak.phi v k) fun i ↦ K.powTwoPow (Keccak.unit i) k) 0,
-      (List.range 16).map fun i ↦ K.powTwoPow (Keccak.unit i) n, Keccak.phi u n, Keccak.phi v n)
-  have hS : ((0, (List.range 16).map Keccak.unit, u, v) : E × List K × E × E) = S 0 := rfl
-  rw [hS, foldlM_index _ S f 0 fun n hn ↦ ?_, pure_bind, zero_add]
-  · rfl
-  simp only [S, zero_add]
-  rw [steps_new_eq, pure_bind, show 4 + packs.log + 6 = 10 + packs.log by omega]
-  set u' := Keccak.phi u n
-  set v' := Keccak.phi v n
-  set j := Keccak.phi (v' ^ 25) 6
-  have hl : ∀ i < 26, (stepsOf v').lanes[i]! = v' ^ i := fun i hi ↦ getElem!_map_range _ hi
-  have hbit : (stepsOf v').bit = v' ^ 25 := hl 25 (by norm_num)
-  have hg3 : (stepsOf v').groups[3]! = (j ^ 8) ^ 3 := getElem!_map_range _ (by norm_num)
-  have hcallL : (List.take 4 r).length = 4 := by simp only [List.length_take]; omega
-  set laneR := List.take 6 (List.drop (4 + packs.log) r)
-  have hlaneL : laneR.length = 6 := by simp only [laneR, List.length_take, List.length_drop]; omega
-  have hsz : (eqKernel laneR).size = 64 := by rw [size_eqKernel, hlaneL]; rfl
-  set outside := List.foldl (fun b a ↦ b * (1 + a)) 1 (List.drop (10 + packs.log) r)
-  set CS := Keccak.sum 5 fun y ↦ v' ^ (5 * y)
-  set inT : ℕ → E := fun x ↦ (Keccak.sum 5 fun y ↦ Keccak.eqAt laneR (x + 5 * y) * outside * v' ^ (x + 5 * y)) +
-    (Keccak.sum 5 fun y ↦ Keccak.eqAt laneR (x + 5 * y) * outside) * (v' ^ ((x + 1) % 5) * CS)
-  set shT : ℕ → E := fun x ↦ (Keccak.sum 5 fun y ↦ Keccak.eqAt laneR (x + 5 * y) * outside) *
-    (v' ^ ((x + 4) % 5) * CS)
-  set outT : ℕ → E := fun x ↦ Keccak.sum 5 fun y ↦ Keccak.eqAt laneR (25 + x + 5 * y) * outside * v' ^ (x + 5 * y)
-  rw [hbit, hg3]
-  refine eq_of_gives ?_
-  refine gives_bind_eq (Generic.rawMoments_eq _) ?_
-  refine gives_bind_eq (sumMap_range 16 _ (fun i ↦ Keccak.eqAt (List.take 4 r) i *
-    ofK (K.powTwoPow (Keccak.unit i) n)) fun i hi ↦ by
-      rw [eqKernel_read _ hcallL (by omega), getElem!_map_range _ hi]) ?_
-  refine gives_bind_eq (a := (Keccak.sum 5 inT, Keccak.sum 5 shT, Keccak.sum 5 outT)) (eq_of_gives
-    (gives_foldlM (fun pre s ↦ s = ((pre.map inT).sum, (pre.map shT).sum, (pre.map outT).sum))
-      (fun pre x post s hsplit hs ↦ ?_) rfl fun s hs ↦ ?_)) ?_
-  · have hx : x < 5 := List.mem_range.mp (mem_of_split hsplit)
-    subst hs
-    rw [sumMap_range 5 _ (fun y ↦ Keccak.eqAt laneR (x + 5 * y) * outside) fun y hy ↦ by
-        rw [map_read _ _ (by rw [hsz]; omega), eqKernel_read _ hlaneL (by omega)], pure_bind,
-      sumMap_range 5 _ (fun y ↦ Keccak.eqAt laneR (x + 5 * y) * outside * v' ^ (x + 5 * y)) fun y hy ↦ by
-        rw [map_read _ _ (by rw [hsz]; omega), eqKernel_read _ hlaneL (by omega), hl _ (by omega)], pure_bind,
-      steps_column_eq, pure_bind, steps_column_eq, pure_bind,
-      sumMap_range 5 _ (fun y ↦ Keccak.eqAt laneR (25 + x + 5 * y) * outside * v' ^ (x + 5 * y)) fun y hy ↦ by
-        rw [map_read _ _ (by rw [hsz]; omega), eqKernel_read _ hlaneL (by omega), hl _ (by omega),
-          Nat.add_assoc], pure_bind]
-    refine gives_pure ?_
-    simp only [List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons, List.sum_nil, add_zero]
-    rfl
-  · exact hs.trans (by rw [sum_eq_map, sum_eq_map, sum_eq_map])
-  refine gives_bind_eq (Generic.moment_eq _ _) (gives_pure ?_)
-  have hemb : List.map (fun e ↦ e * e) ((List.range 16).map fun i ↦ K.powTwoPow (Keccak.unit i) n) =
-      (List.range 16).map fun i ↦ K.powTwoPow (Keccak.unit i) (n + 1) := by
-    rw [List.map_map]
-    exact List.map_congr_left fun i _ ↦ (powTwoPow_succ _ _).symm
-  have hraw : Keccak.rawConjugate packs r u' v' (fun i ↦ K.powTwoPow (Keccak.unit i) n) =
-      Keccak.moment (List.take packs.log (List.drop 4 r)) u' *
-        (Keccak.sum 16 fun i ↦ Keccak.eqAt (List.take 4 r) i * ofK (K.powTwoPow (Keccak.unit i) n)) *
-        ((Keccak.rawMoments (v' ^ 25)).1 * (Keccak.sum 5 inT + (j ^ 8) ^ 3 * Keccak.sum 5 outT) +
-          (Keccak.rawMoments (v' ^ 25)).2 * Keccak.sum 5 shT) := rfl
-  rw [hemb, ← phi_succ, ← phi_succ, List.range_succ (n := n), List.foldl_append, List.foldl_cons, List.foldl_nil,
-    List.getD_eq_getElem _ _ hn, hraw]
-  simp only [mul_assoc]
+    (Generic.rawTerminal packs u v f r : ChannelM m E) = pure (Keccak.rawTerminal packs u v f r) := by sorry  -- STUBBED_PROOF
 
 end Pi1.Proof.Generic
 

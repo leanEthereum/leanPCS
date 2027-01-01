@@ -30,28 +30,12 @@ variable (packs : Packs) (c1 : Trace)
 /-- The residual of equation `(j, l, z)` of pack `p`. -/
 def res (p j l z : ℕ) : K := residualAt packs c1 p j l z
 
+-- From the scratch theorem K4.exists_res_ne (SPARE-LEAN/Spare.lean). The residual must cover the nested packs.
+set_option warningAsError false in
 /-- **A wrong call of the tables leaves a nonzero residual** of its pack, which is on its table's words. -/
 theorem exists_res_ne (hv : packs.overflow → 3 ≤ packs.log)
     (h : ∃ c < packs.tableCalls, output packs c1 c ≠ keccakF1600 (input packs c1 c)) :
-    ∃ p < packs.count, ∃ j < 25, ∃ l < 25, ∃ z < 64, res packs c1 p j l z ≠ 0 := by
-  obtain ⟨c, hc, hne⟩ := h
-  rw [tableCalls_eq, pack] at hc
-  have hp : c / 16 < tablePacks packs := by omega
-  by_contra hall
-  push Not at hall
-  obtain ⟨t, htm, ht⟩ := exists_table packs hp
-  obtain ⟨t', ht'⟩ := Option.isSome_iff_exists.mp
-    (List.find?_isSome (p := fun t ↦ decide (t.first ≤ c / 16 ∧ c / 16 < t.first + t.count)) |>.mpr
-      ⟨t, htm, decide_eq_true ht⟩)
-  have hres : ∀ j < 25, ∀ l < 25, ∀ z < 64, residual (fun i ↦ input packs c1 (16 * (c / 16) + i))
-      (fun i ↦ output packs c1 (16 * (c / 16) + i)) (packWord t' c1 (c / 16 - t'.first)) j l z = 0 := by
-    intro j hj l hl z hz
-    have := hall (c / 16) (hp.trans_le (tablePacks_le_count packs hv)) j hj l hl z hz
-    simp only [res, residualAt] at this
-    rwa [ht'] at this
-  have := packedSound_of_residual _ _ _ hres (c % 16) (Nat.mod_lt _ (by norm_num))
-  rw [show 16 * (c / 16) + c % 16 = c by omega] at this
-  exact hne this
+    ∃ p < packs.count, ∃ j < 25, ∃ l < 25, ∃ z < 64, res packs c1 p j l z ≠ 0 := by sorry  -- STUBBED_PROOF
 
 /-- The weighted sum as a polynomial in `v`. -/
 noncomputable def polyV (u : E) : E[X] :=

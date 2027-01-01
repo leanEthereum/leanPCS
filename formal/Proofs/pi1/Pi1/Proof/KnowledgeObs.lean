@@ -227,7 +227,7 @@ theorem verify_obsEq {m : Type → Type} [Monad m] [LawfulMonad m] {s : Setup} (
         simp [plainRead]
       have hr1 : (r ++ [p.2]).length = i + 1 := by simp [hr]
       have hterm := Generic.terminal_eq (m := m) tb drawn[3]! drawn[4]! (Keccak.factors bf.2.2.2) (r ++ [p.2])
-        (by have := pageLog_le _ tb htb; rw [hr1, ← hrv, Keccak.Table.rowVars]; omega) (factors_ne_nil _)
+        (pageLog_le _ tb htb) (by rw [hr1, hrv]) (factors_ne_nil _)
       have hraw := Generic.rawTerminal_eq (m := m) s.layout.packs drawn[3]! drawn[4]! (Keccak.factors bf.2.2.2)
         (r ++ [p.2])
       split_ifs with hc hc'

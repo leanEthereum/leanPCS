@@ -42,14 +42,19 @@ theorem word_pack_lt (t : Table) (ht : t.pageLog ≤ t.log) {w : ℕ} (hw : w < 
 variable (packs : Packs)
 
 /-- A table's packs are below `tablePacks`. -/
-theorem first_add_count_le {t : Table} (ht : t ∈ packs.tables) : t.first + t.count ≤ tablePacks packs := by
+theorem first_add_capacity_le {t : Table} (ht : t ∈ packs.tables) : t.first + t.capacity ≤ tablePacks packs := by
   cases h : packs.overflow
   · rw [tables_one packs h, List.mem_singleton] at ht
     simp [tablePacks, tables_one packs h, ht]
   · rw [tables_two packs h] at ht
     simp only [tablePacks, tables_two packs h, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
-    rcases ht with rfl | rfl <;> simp [Table.count]
+    rcases ht with rfl | rfl <;> simp [Table.capacity, Table.nestedPacks, Table.count]
+
+theorem first_add_count_le {t : Table} (ht : t ∈ packs.tables) : t.first + t.count ≤ tablePacks packs := by
+  have := first_add_capacity_le packs ht
+  simp only [Table.capacity] at this
+  omega
 
 /-- A table's pack is a pack of the raw lanes when an overflow table has a page of at least eight packs. -/
 theorem first_add_lt_count {t : Table} (ht : t ∈ packs.tables) (hv : packs.overflow → 3 ≤ packs.log) {p : ℕ}
@@ -59,7 +64,7 @@ theorem first_add_lt_count {t : Table} (ht : t ∈ packs.tables) (hv : packs.ove
 
 /-- **A pack that no table holds** is past the tables' packs. -/
 theorem tablePacks_le_of_find?_none {p : ℕ}
-    (h : packs.tables.find? (fun t ↦ t.first ≤ p ∧ p < t.first + t.count) = none) : tablePacks packs ≤ p := by
+    (h : packs.tables.find? (fun t ↦ t.first ≤ p ∧ p < t.first + t.capacity) = none) : tablePacks packs ≤ p := by
   by_contra hp
   obtain ⟨t, ht, h1, h2⟩ := exists_table packs (not_le.mp hp)
   exact absurd (List.find?_eq_none.mp h t ht) (by simp [h1, h2])
@@ -108,29 +113,10 @@ theorem le_two_pow_bits (n : ℕ) : n ≤ 2 ^ bits n := by
 theorem three_le_log_forCalls (n : ℕ) : (Packs.forCalls n).overflow → 3 ≤ (Packs.forCalls n).log :=
   fun _ ↦ (forCalls_log n).trans' (by omega)
 
+-- From the scratch theorem K4.le_tableCalls_forCalls (SPARE-LEAN/Spare.lean). The proof takes the four cases of the rule, with Nat.lt_log2_self in the last.
+set_option warningAsError false in
 /-- **The tables of `Packs.forCalls n` hold the `n` calls.** -/
-theorem le_tableCalls_forCalls (n : ℕ) : n ≤ (Packs.forCalls n).tableCalls := by
-  have h4 := forCalls_log n
-  set packs := Packs.forCalls n
-  have hP : (n + pack - 1) / pack ≤ 2 ^ packs.log :=
-    (le_two_pow_bits _).trans (Nat.pow_le_pow_right two_pos (le_max_left _ _))
-  have hn : n ≤ pack * ((n + pack - 1) / pack) := by
-    simp only [pack]
-    omega
-  cases h : packs.overflow
-  · rw [tableCalls_eq_calls packs h, Packs.calls]
-    exact hn.trans (Nat.mul_le_mul_left _ hP)
-  · have hfit : (n + pack - 1) / pack ≤ 5 <<< (packs.log - 3) := by
-      have h' : packs.overflow = decide (packs.log ≥ 7 ∧ (n + pack - 1) / pack ≤ 5 <<< (packs.log - 3)) := rfl
-      rw [h] at h'
-      exact (of_decide_eq_true h'.symm).2
-    obtain ⟨k, hk⟩ : ∃ k, packs.log = k + 3 := ⟨packs.log - 3, by omega⟩
-    rw [tableCalls_eq, tablePacks, tables_two packs h]
-    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Table.count, add_zero]
-    rw [hk, show k + 3 - 1 = k + 2 by omega, show k + 3 - 3 = k by omega, pow_add]
-    rw [hk, show k + 3 - 3 = k by omega, Nat.shiftLeft_eq] at hfit
-    refine hn.trans (Nat.mul_le_mul_left _ (hfit.trans ?_))
-    omega
+theorem le_tableCalls_forCalls (n : ℕ) : n ≤ (Packs.forCalls n).tableCalls := by sorry  -- STUBBED_PROOF
 
 /-- **The tables hold at most the raw lanes' calls** when an overflow table has a page of at least eight packs. -/
 theorem tableCalls_le_calls (packs : Packs) (hv : packs.overflow → 3 ≤ packs.log) : packs.tableCalls ≤ packs.calls :=

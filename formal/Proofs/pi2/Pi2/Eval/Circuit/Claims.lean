@@ -11,9 +11,10 @@ and the compiler's trace:
 * the statement port's limbs are the statement limbs, each packing the public input's bytes (`stmtPortOk`);
 * each of the graph's zero checks is a constant zero, or a zero port's limbs are its image's limbs (`zeroPortsOk`);
 * each hashed claim (`claimOk`): its message spells `tag32("leanPCS-claim") ‖ claim` (the claim's words as chunks:
-  constant bytes, stream bytes, an element's 24 bytes, `claimChunks`; an element neither constant nor a hashed read
-  spelled by free bits whose packings equal its limbs, by a zero port of their sums); SHAKE256-320's chain on it;
-  its hash's five limbs packed into its port.
+  constant bytes, stream bytes, an element's 24 bytes, `claimChunks`; a challenge spelled by its hash's bits, from a
+  live hash before it (`sourceOk`); another element neither constant nor a hashed read spelled by free bits whose
+  packings equal its limbs, by a zero port of their sums); SHAKE256-320's chain on it; its hash's five limbs packed
+  into its port.
 
 The definitions alone, without the proofs about them, so that `pi1-witness-check` compiles no proof module;
 `Pi2.Circuit.Claims` joins them to the proofs.
@@ -50,11 +51,12 @@ def claimChunks (map : Array Nat) (words : List Spec.Record.Word) : Option (List
     (restChunks map rest).map (header :: .bytes (Spec.beBytes 32 x ++ (Spec.beBytes 32 y).take 8) :: ·)
   | _ => none
 
-/-- **A message bit's source**: a constant, the stream's bit `k`, bit `q` of free element `e`. -/
+/-- **A message bit's source**: a constant, the stream's bit `k`, bit `q` of free element `e`, the chain's bit `id`. -/
 inductive MBit where
   | const (b : Bool)
   | stream (k : Nat)
   | free (e q : Nat)
+  | forward (id : Nat)
   deriving Inhabited
 
 /-- The bits of constant bytes. -/
@@ -63,8 +65,17 @@ def constMBits (b : Spec.Bytes) : List MBit := (List.range (8 * b.length)).map f
 /-- The bits of stream bytes `at .. at + len`. -/
 def streamMBits (at_ len : Nat) : List MBit := (List.range (8 * len)).map fun k ↦ .stream (8 * at_ + k)
 
+/-- The bits `8 (16 + 24k) .. 8 (40 + 24k)` of a state or a rate, the bytes of its challenge `k`. -/
+def challengeSlice (src : Array Nat) (k : Nat) : Array Nat :=
+  src.extract (8 * (16 + 24 * k)) (8 * (40 + 24 * k))
+
+/-- The chain's bits of challenge `k` of a state or a rate. -/
+def forwardedBits (src : Array Nat) (k : Nat) : List MBit :=
+  (challengeSlice src k).toList.map .forward
+
 /-- A chunk's bits (`compile_hashing`'s cases), `e` the free elements before it; and the free elements' nodes it adds:
-a constant node's element is constant bits, a hashed 24-byte read's its stream bits, any other element free bits. -/
+a constant node's element is constant bits, a hashed 24-byte read's its stream bits, a challenge the chain's bits, any
+other element free bits. -/
 def chunkBits (tr : Trace) (e : Nat) : Chunk → List MBit × List Nat
   | .bytes b => (constMBits b, [])
   | .stream a len => (streamMBits a len, [])
@@ -74,6 +85,8 @@ def chunkBits (tr : Trace) (e : Nat) : Chunk → List MBit × List Nat
     | .input o 24 =>
       if (List.range 24).all fun i ↦ tr.hashed.getD (o + i) false then (streamMBits o 24, [])
       else ((List.range 192).map (.free e ·), [x])
+    | .low h => (forwardedBits (tr.digests.getD h #[]) 0, [])
+    | .wide h k => (forwardedBits (tr.rates.getD h #[]) k, [])
     | _ => ((List.range 192).map (.free e ·), [x])
 
 /-- The chunks' bits and the free elements' nodes, in order. -/
@@ -83,6 +96,14 @@ def chunksBits (tr : Trace) : List Chunk → Nat → List MBit × List Nat
     let (b, f) := chunkBits tr e ch
     let (b', f') := chunksBits tr rest (e + f.length)
     (b ++ b', f ++ f')
+
+/-- A challenge's source is a live hash before it, and a wide challenge `1 ≤ k ≤ 4` has its rate's bits. -/
+def sourceOk (tr : Trace) (x : Nat) : Bool :=
+  let valid (h : Nat) := decide (h < x) && tr.live.getD h false && isHashNode (tr.nodes.getD h default)
+  match tr.nodes.getD x default with
+  | .low h => valid h
+  | .wide h k => valid h && decide (1 ≤ k ∧ k ≤ 4 ∧ 8 * (40 + 24 * k) ≤ (tr.rates.getD h #[]).size)
+  | _ => true
 
 section Checks
 
@@ -123,6 +144,10 @@ def mbitOk (cr : ClaimRec) (m : Bit) : MBit → Bool
   | .free e q =>
     match m with
     | .v u => linEq (linAll c F u) (.atom ((cr.free.getD e default).bits.getD q 0))
+    | _ => false
+  | .forward id =>
+    match m with
+    | .v u => linEq (linAll c F u) (.atom id)
     | _ => false
 
 /-- The exponent of free bit `q` (byte `q / 8`, bit `q mod 8`) in its limb `2 − q / 64`. -/
@@ -168,7 +193,7 @@ def claimOk (graph : Spec.Record.Graph) (i : Nat) (cr : ClaimRec) : Bool :=
       bits.zipIdx.all (fun (b, j) ↦ mbitOk c F tr cr (cr.message.getD j .zero) b) &&
       (cr.free.zip frees).all (fun (fe, x) ↦ freeOk c F tr stop fe x) &&
       chunks.all (fun ch ↦ match ch with
-        | .elem x => decide (x < tr.nodes.size)
+        | .elem x => decide (x < tr.nodes.size) && sourceOk tr x
         | _ => true) &&
       hashOk c F insts i cr
 

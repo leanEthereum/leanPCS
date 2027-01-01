@@ -79,22 +79,23 @@ section Tables
 
 variable (packs : Packs) (u : E) (w : Weights)
 
-/-- **The linear weights** `L_x` of table `t` on each row of its `B(x)`, for `x < 5`. Equation `j` reads `B_j` through
-`ρπ`, and `A_j` reads `B_j[x]` and `B_j[x − 2]`. -/
+/-- **The linear weights** `L_x` of table `t` on each row of its `B(x)`, for `x < 5`, over its packs and its nested
+packs. Equation `j` reads `B_j` through `ρπ`, and `A_j` reads `B_j[x]` and `B_j[x − 2]`. -/
 def linearTables (t : Table) : Array (Array E) :=
   let up := powersOf u packs.count
   let add (table : Array (Array E)) (x row : Nat) (a : E) := table.modify x (·.modify row (· + a))
-  (List.range t.count).foldl (fun table p ↦ (List.range 24).foldl (fun table j ↦
+  let row (p j y z : Nat) : Nat := t.address p (z + 64 * plane j y)
+  (List.range t.capacity).foldl (fun table p ↦ (List.range 24).foldl (fun table j ↦
     let table := (List.range 25).foldl (fun table l ↦ (List.range 64).foldl (fun table z ↦
-      add table (keccakPi l % 5) (t.row p j (keccakPi l / 5) ((z + keccakRho.getD l 0) % 64))
+      add table (keccakPi l % 5) (row p j (keccakPi l / 5) ((z + keccakRho.getD l 0) % 64))
         (up.getD (t.first + p) 0 * w.wt j l z)) table) table
     (List.range 5).foldl (fun table y ↦ (List.range 64).foldl (fun table z ↦ (List.range 5).foldl (fun table x ↦
-      add table x (t.row p j y z)
+      add table x (row p j y z)
         (up.getD (t.first + p) 0 * (w.chiAt j (x + 5 * y) z + w.chiAt j ((x + 3) % 5 + 5 * y) z)))
       table) table) table) table) (Array.replicate 5 (Array.replicate (2 ^ t.rowVars) 0))
 
 /-- **The product weights** `H'_x = Σ_k f_k m_k φ^k(u^p H)` of table `t` on each row of its `B(x)`, for `x < 5`,
-after the folds' factors `f`. -/
+after the folds' factors `f`, over its packs and its nested packs. -/
 def productTables (t : Table) (f : List E) : Array (Array E) :=
   let up := powersOf u packs.count
   let coefficient := Array.ofFn (n := packs.count) fun p ↦
@@ -102,10 +103,10 @@ def productTables (t : Table) (f : List E) : Array (Array E) :=
     Array.ofFn (n := f.length) fun k ↦ f.getD k 0 * ofK (dualDecode k) * c.getD k 0
   (List.range 24).foldl (fun table j ↦ (List.range 25).foldl (fun table l ↦ (List.range 64).foldl (fun table z ↦
     let c := conjugates (w.chiAt j l z) f.length
-    (List.range t.count).foldl (fun table p ↦
+    (List.range t.capacity).foldl (fun table p ↦
       let a := (List.range f.length).foldl (fun acc k ↦
         acc + (coefficient.getD (t.first + p) #[]).getD k 0 * c.getD k 0) 0
-      table.modify (l % 5) (·.modify (t.row p j (l / 5) z) (· + a))) table) table) table)
+      table.modify (l % 5) (·.modify (t.address p (z + 64 * plane j (l / 5))) (· + a))) table) table) table)
     (Array.replicate 5 (Array.replicate (2 ^ t.rowVars) 0))
 
 /-- **The raw weights** `Σ_k f_k φ^k(u^p) W_(l, k) φ^k(e_i)` at raw row `l · calls + 16 p + i` of all packs, in a
@@ -142,8 +143,8 @@ def terms (W1 : Array K) (linear : List (Array (Array E))) : Array E :=
     let product := (List.range 24).foldl (fun acc j ↦ (List.range 25).foldl (fun acc l ↦ (List.range 64).foldl
       (fun acc z ↦
         let c := conjugates (w.chiAt j l z) 64
-        let pairs := (List.range t.count).map fun p ↦
-          let row := t.row p j (l / 5) z
+        let pairs := (List.range t.capacity).map fun p ↦
+          let row := t.address p (z + 64 * plane j (l / 5))
           word ((l % 5 + 1) % 5) row * word ((l % 5 + 2) % 5) row
         Array.ofFn (n := 64) fun k ↦ acc.getD k 0 + c.getD k 0 *
           (pairs.zipIdx.foldl (fun q (b, p) ↦ q + scale b ((uc.getD (t.first + p) #[]).getD k 0)) 0)) acc) acc)

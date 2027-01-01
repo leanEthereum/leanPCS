@@ -40,7 +40,7 @@ theorem sim_psi {w : Val} {a : Nat} {a' : E} (h : Rel.R w a a') (n : Nat) :
 theorem sim_roundConstants {w : Val} (packs : Keccak.Packs) {u v : Nat} {u' v' : E} (hu : Rel.R w u u')
     (hv : Rel.R w v v') :
     SimAt env w (roundConstants (M := RecordM) packs u v) (roundConstants (M := ChannelM Id) packs u' v') := by
-  unfold roundConstants
+  unfold roundConstants run
   sauto
 
 theorem sim_factors {w : Val} {lambdas : List Nat} {lambdas' : List E} (h : Rel.R w lambdas lambdas') :
@@ -76,17 +76,24 @@ theorem sim_column {w : Val} {s : Steps Nat} {s' : Steps E} (h : Rel.R w s s') (
   unfold Steps.column
   sauto
 
+theorem sim_ownTerminal {w : Val} (table : Keccak.Table) {u v : Nat} {u' v' : E} (hu : Rel.R w u u')
+    (hv : Rel.R w v v') {fs r : List Nat} {fs' r' : List E} (hf : Rel.R w fs fs') (hr : Rel.R w r r') :
+    SimAt env w (ownTerminal (M := RecordM) table u v fs r) (ownTerminal (M := ChannelM Id) table u' v' fs' r') := by
+  unfold ownTerminal Steps.bit
+  dsimp only
+  sauto
+
 theorem sim_terminal {w : Val} (table : Keccak.Table) {u v : Nat} {u' v' : E} (hu : Rel.R w u u')
     (hv : Rel.R w v v') {fs r : List Nat} {fs' r' : List E} (hf : Rel.R w fs fs') (hr : Rel.R w r r') :
     SimAt env w (terminal (M := RecordM) table u v fs r) (terminal (M := ChannelM Id) table u' v' fs' r') := by
-  unfold terminal Steps.bit
+  unfold terminal ownTerminal Keccak.Table.point Steps.bit
   dsimp only
   sauto
 
 theorem sim_rawTerminal {w : Val} (packs : Keccak.Packs) {u v : Nat} {u' v' : E} (hu : Rel.R w u u')
     (hv : Rel.R w v v') {fs r : List Nat} {fs' r' : List E} (hf : Rel.R w fs fs') (hr : Rel.R w r r') :
     SimAt env w (rawTerminal (M := RecordM) packs u v fs r) (rawTerminal (M := ChannelM Id) packs u' v' fs' r') := by
-  unfold rawTerminal Steps.bit
+  unfold rawTerminal runs high Steps.bit
   dsimp only
   sauto
 

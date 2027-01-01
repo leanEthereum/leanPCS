@@ -13,9 +13,9 @@ the template's rows; the stream's hashed bytes and the public input are free bit
 slot of their own after it); reads, challenges (a state's bytes `16 .. 40`, a wide draw's `16 + 24k ..`), the
 statement and bit fields are packings of their bits into `K` limbs; sums and products are `E` units; constants are
 zeros and packings of ones (no `κ`); the claims that fit are hashed by `h40("leanPCS-claim", ·)` (SHAKE256-320 of the
-tagged claim) into five-limb ports; the zero checks, the statement, the roots and the calls' elements are ports.
-The circuit depends on the graph, its claims and the width only, not on a proof's stream: the witness is not
-transcribed (`plan.rs` replays it for the prover).
+tagged claim) into five-limb ports, a challenge in such a claim by the chain's bits of it; the zero checks, the
+statement, the roots and the calls' elements are ports. The circuit depends on the graph, its claims and the width
+only, not on a proof's stream: the witness is not transcribed (`plan.rs` replays it for the prover).
 -/
 
 @[expose] public section
@@ -329,6 +329,15 @@ def compileSteps (recording : Recording) (hashedClaims : List Nat) : BM Trace :=
             message := m
             frees := frees.push fe
             given := given ++ gs
+        -- A challenge's 24 bytes are its state's bytes `16 .. 40`, the bits its limbs pack.
+        | .low h =>
+          for bit in (digests.getD h #[]).extract (8 * 16) (8 * 40) do
+            let bit ← if message.size < rateBits then copy bit else pure bit
+            message := message.push (.v bit)
+        | .wide h k =>
+          for bit in (rates.getD h #[]).extract (8 * (16 + 24 * k)) (8 * (40 + 24 * k)) do
+            let bit ← if message.size < rateBits then copy bit else pure bit
+            message := message.push (.v bit)
         | _ =>
           let (m, fe, gs) ← freeElementBits message (limbs.getD id #[])
           message := m
