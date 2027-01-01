@@ -14,7 +14,7 @@ runner ([`mobile/ios`](../../mobile/ios/README.md)).
 | Benchmark | What it proves | In the transaction (calldata) | Gas (the proof frame's; without the 21,000 base and the per-frame costs) |
 |---|---|---|---|
 | **Membership** | a value is a leaf of a SHAKE256-320 Merkle tree of depth 32, without revealing which | 314 B | 25,096 |
-| **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (U), by recursion: M verifies U, π2 in D8t's rows of 8 proves M's verifier | 522 B | 38,408 |
+| **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (U), by recursion: π1 verifies U, π2 in D8t's rows of 8 proves π1's verifier | 522 B | 38,408 |
 | **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 786 B | 58,892 |
 
 Fast-Prover/High-Gas is the block fold (`docs/recursion.md` §6: six claims, as Slow-Prover/Low-Gas).
@@ -34,7 +34,7 @@ openings are not sent: the leanVM proof that aggregates them (318–333 KB) goes
 | Pixel 3a | 2019 | 4 GB | 50.9 s |
 | Galaxy A15 5G | 2023 | 4 GB | 62.0 s |
 
-The recursion's chain (U, M and π2, then the aggregation of its six openings) has no phone measurement. Its x86
+The recursion's chain (U, π1 and π2, then the aggregation of its six openings) has no phone measurement. Its x86
 figures: `AGENTS.md`, "Numbers".
 
 The aggregation of membership's 3 openings runs in its `full` mode (the default) on the Androids of 8 GB or more (peak
@@ -51,7 +51,7 @@ load average of 28 with 1.4–1.5 GB available.
 **What bounds the phones.** The encode and the trees' SHAKE256 dominate the profiles (NEON reductions by table lookup,
 a NEON + scalar Keccak hybrid without SHA3, SHA3's `BCAX` with it). The phones throttle within one configuration (the
 S21 from 37 °C to 66 °C in 80 s): compare interleaved runs only. On Android the recursion's pipeline runs the fast
-provers when 6 GiB are available, the low-memory ones otherwise, and puts M's and π2's big tables in files below 3 GiB
+provers when 6 GiB are available, the low-memory ones otherwise, and puts π1's and π2's big tables in files below 3 GiB
 available (`PIPELINE_FILES`; [`../prover.md`](../prover.md)).
 
 ## Reproduce
@@ -89,7 +89,7 @@ APP=any.apk JOB=mobile/android/leanvm_job.sh BIN=leanvm_sha3 CONFIGS="PI2_ROWS=8
   leanvm_sha3 xmss8.guest
 # x86, Slow-Prover/Low-Gas; PI2_ROWS=32: Fast-Prover/High-Gas
 LEANVM_GUEST=$PWD/xmss8.guest LEANVM_NUM_THREADS=8 RUSTFLAGS="-C target-cpu=native" taskset -c 0-7 \
-  cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture
+  cargo test --release -p leanvm_rec_2 --test pipeline -- --ignored --nocapture
 ```
 
 The openings aggregated by leanVM (one proof that every opening of the benchmarks' statements is valid):

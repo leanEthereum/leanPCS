@@ -7,6 +7,6 @@ public import Pi2.Eval.Complete.Witness.Check
 /-!
 # π2's honest witness: the evaluated check
 
-The definitions are `Pi2.Eval.Complete.Witness.Check`'s (no proofs, for `middle-witness-check`); this module joins
+The definitions are `Pi2.Eval.Complete.Witness.Check`'s (no proofs, for `pi1-witness-check`); this module joins
 them to the proofs it imports.
 -/

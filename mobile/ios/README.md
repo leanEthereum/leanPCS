@@ -17,7 +17,7 @@ The membership prover's benchmark (`quotient`'s `examples/v5z_bench.rs`, as the 
   logs.
 - On the host, the same benchmark: `REPEAT=3 cargo run --release -p ios_bench --example run` (same digests as
   `v5z_bench`).
-- The recursion (`testRecursionS32`, `testRecursionD8t`; skipped without a guest): `leanvm_rec::pipeline` (U, M and
+- The recursion (`testRecursionS32`, `testRecursionD8t`; skipped without a guest): `leanvm_rec_2::pipeline` (U, π1 and
   π2, π2 in S32's rows of 32 or D8t's of 8, low memory) on a prepared guest of 8 signatures (`bench.sh`'s
   `$BENCH_DIR/guests/xmss8.guest`, from `mobile/e2e/stock-guest`) copied to `guests/xmss8.guest` (git-ignored; the test
   bundle carries it): one cold proof and three warm, each step's footprint. D8t keeps π2's big tables in files

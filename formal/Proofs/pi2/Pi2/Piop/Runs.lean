@@ -6,7 +6,7 @@ public import Base.Facts
 /-!
 # The groups' indicator sums by runs (the block fold)
 
-`crates/leanvm/rec/src/pi2/verifier.rs` (`indicator_runs`, `at_t`). A group's indicator sum at `t` is
+`crates/leanvm/rec_2/src/pi2/verifier.rs` (`indicator_runs`, `at_t`). A group's indicator sum at `t` is
 `Σ_(p ∈ g) 1/d_p`, `d_p = Ẑ_s(t) + z_p` the pair's denominator (`specDen`; `pairDen_eq`: `Ẑ_s(t + ω_base)`).
 `indicator_runs` splits each block's pairs into cosets `k ⊕ span(basis)` of roles, greedily (`blockRuns`): the bases
 from `subspaces` are in reduced echelon form, so their spans have distinct points (`subspaces_spec`), and a coset is

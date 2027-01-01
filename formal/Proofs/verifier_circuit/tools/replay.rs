@@ -4,7 +4,7 @@ mod cases;
 #[path = "../../../../crates/upstream/prover/lean_vm_core/tests/verifiers/fixture.rs"]
 mod fixture;
 #[allow(dead_code)]
-#[path = "../../../../crates/leanvm/rec/src/guest.rs"]
+#[path = "../../../../crates/leanvm/rec_2/src/guest.rs"]
 mod guest;
 
 use lean_vm_core::cpu::{prove, public_input_bytes};
@@ -32,7 +32,7 @@ fn shape_words(shape: &Shape) -> Vec<u8> {
     words(&ns)
 }
 
-/// The fixture, or the prepared guest proved at the class that `class` holds as `lean_middle_data class` writes it.
+/// The fixture, or the prepared guest proved at the class that `class` holds as `lean_pi1_data class` writes it.
 fn proved(args: &[String]) -> (isa::Program, [u8; 32], Vec<u8>) {
     let [class, file] = args else {
         let (program, input) = fixture::chain(32);

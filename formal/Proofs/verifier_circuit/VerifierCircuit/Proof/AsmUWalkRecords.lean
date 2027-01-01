@@ -31,7 +31,7 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open Spec.VerifierCircuit.Universal (Range)
 open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Middle (Input)
+open LeanPCS.Security.Pi1 (Input)
 
 /-- The open facts that the records of the universal circuit take. -/
 structure PendingRecords : Prop where

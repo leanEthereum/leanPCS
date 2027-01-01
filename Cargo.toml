@@ -94,8 +94,8 @@ pcs_claim = { path = "crates/pcs_claim" }
 prover_alloc = { path = "crates/prover_alloc" }
 quotient = { path = "crates/membership/quotient" }
 leanvm_statement = { path = "crates/leanvm/statement" }
-leanvm_rec = { path = "crates/leanvm/rec" }
-leanvm_middle = { path = "crates/leanvm/middle" }
+leanvm_rec_2 = { path = "crates/leanvm/rec_2" }
+leanvm_rec_1 = { path = "crates/leanvm/rec_1" }
 packed_chi = { path = "crates/leanvm/packed_chi" }
 leanvm_verifier_circuit = { path = "crates/leanvm/verifier_circuit" }
 gf2_linear = { path = "crates/leanvm/gf2_linear" }

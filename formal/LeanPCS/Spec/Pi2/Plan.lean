@@ -5,7 +5,7 @@ public import LeanPCS.Spec.Pi2.Compile
 /-!
 # π2: the honest witness
 
-`crates/leanvm/rec/src/circuit/compile.rs` (`Given`, `compile_hashing`'s `given`) and `layout.rs` (`Builder::finish`:
+`crates/leanvm/rec_2/src/circuit/compile.rs` (`Given`, `compile_hashing`'s `given`) and `layout.rs` (`Builder::finish`:
 the words in value order, the witness), which `plan.rs` replays word for word on a proof's inputs (the inner proof's
 public input and stream):
 

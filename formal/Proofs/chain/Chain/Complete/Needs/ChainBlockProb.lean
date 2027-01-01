@@ -27,7 +27,7 @@ variable (T : Target)
 theorem wOf_size (b : B0) : (wOf T b).size = 2 ^ (instOf T b).circuit.logN :=
   Pi2.Complete.witness_size _ _
 
-/-- The block fold's chain after M's proof. A chain event is a
+/-- The block fold's chain after π1's proof. A chain event is a
 capacity collision or a fresh bad answer of the record. -/
 theorem alwaysR_after0_chain_block (hF : T.fold = .block) (hd : Deployed T) (hnz : WitnessNonzero T) (b : B0)
     (R : LeanPcs.PermutationTranscript) (hb : PreR T (.ok b) R) :

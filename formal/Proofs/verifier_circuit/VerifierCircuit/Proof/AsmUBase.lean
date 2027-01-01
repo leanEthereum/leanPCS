@@ -16,7 +16,7 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Middle (Input digest)
+open LeanPCS.Security.Pi1 (Input digest)
 
 /-- The result, the transcript and the builder after the walk of a range. -/
 structure FrontTraceU where
@@ -48,7 +48,7 @@ def encodedU (f : FrontTraceU) (o : OpeningTraceU) : Universal.PoolEncoding :=
   ⟨⟨⟨o.builder.finishWithWires.wires,o.transcript.front,#[],f.result.bytecodePoint,f.result.bytecodeValue⟩,
     o.transcript.units⟩,o.pool⟩
 
-/-- The text of `Security.Middle.fits`. `SizesUAnnouncedHonestForward` reads this name; the gate merges the
+/-- The text of `Security.Pi1.fits`. `SizesUAnnouncedHonestForward` reads this name; the gate merges the
 two. -/
 def fitsCapacity (p : LeanIsaProgram) (cap : Nat) (u : Bytes) : Bool :=
   match Spec.Verifier.announcedLayoutAndRate (bytecodeWords p) u with

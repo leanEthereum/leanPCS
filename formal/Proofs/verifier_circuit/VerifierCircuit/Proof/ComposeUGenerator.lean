@@ -22,9 +22,9 @@ capacity. -/
 theorem buildReplays
     (facts : ∀ p cap, Statement.Admitted p cap → ∀ r l, Universal.Range.ofCapacity (bytecodeWords p) cap = some r →
       r.layout (bytecodeWords p) = some l → ∃ entry, WalkFacts p cap r l entry)
-    (p : Spec.LeanIsa.LeanIsaProgram) (cap : Security.Middle.Capacity) (admitted : Statement.Admitted p cap) :
+    (p : Spec.LeanIsa.LeanIsaProgram) (cap : Security.Pi1.Capacity) (admitted : Statement.Admitted p cap) :
     ∃ c e, Statement.circuit (bytecodeWords p) cap = some (c, e) ∧
-      ∀ i u, Security.Middle.acceptsU p i u = true → Security.Middle.fits p cap u = true →
+      ∀ i u, Security.Pi1.acceptsU p i u = true → Security.Pi1.fits p cap u = true →
         ∃ w, (do Universal.build (bytecodeWords p) (← Universal.Range.ofCapacity (bytecodeWords p) cap) i u) =
             some (c, w) ∧
           Statement.satisfied p c i w := by

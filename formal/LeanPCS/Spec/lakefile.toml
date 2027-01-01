@@ -20,14 +20,14 @@ srcDir = "../.."
 globs = ["LeanPCS.Spec.Keccak", "LeanPCS.Spec.Field", "LeanPCS.Spec.LeanIsa",
   "LeanPCS.Spec.Verifier.+", "LeanPCS.Spec.Prover.+", "LeanPCS.Spec.LeanPcs.+",
   # The deployed protocols: the bytes, the PIOPs' Fiat–Shamir chain, the EIP proof frame, ChaCha12,
-  # the EVM graphs, the membership proof, the recorded verifier, π2 and M's recording, and the Keccak VM's and the
-  # tower's definitions that M's specification reads.
+  # the EVM graphs, the membership proof, the recorded verifier, π2 and π1's recording, and the Keccak VM's and the
+  # tower's definitions that π1's specification reads.
   "LeanPCS.Spec.Bytes", "LeanPCS.Spec.Chain", "LeanPCS.Spec.Chacha", "LeanPCS.Spec.Record",
   "LeanPCS.Spec.Frame.+", "LeanPCS.Spec.Evm.+", "LeanPCS.Spec.Membership.+", "LeanPCS.Spec.KeccakVm.+",
   "LeanPCS.Spec.Cantor", "LeanPCS.Spec.RingTower", "LeanPCS.Spec.Scalar",
   "LeanPCS.Spec.Transcript", "LeanPCS.Spec.Pi2.+",
   "LeanPCS.Spec.Inner", "LeanPCS.Spec.Inner.+",
-  "LeanPCS.Spec.Middle.Layout", "LeanPCS.Spec.Middle.Domain", "LeanPCS.Spec.Middle.Keccak", "LeanPCS.Spec.Middle.Bus",
-  "LeanPCS.Spec.Middle.Verifier",
+  "LeanPCS.Spec.Pi1.Layout", "LeanPCS.Spec.Pi1.Domain", "LeanPCS.Spec.Pi1.Keccak", "LeanPCS.Spec.Pi1.Bus",
+  "LeanPCS.Spec.Pi1.Verifier",
   # The ML-DSA-87 benchmark's: v5z without zero knowledge (v5p), and ML-DSA-87 verification (FIPS 204) with its circuit.
   "LeanPCS.Spec.Plain.+", "LeanPCS.Spec.Mldsa.+"]

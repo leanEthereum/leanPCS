@@ -10,7 +10,7 @@ import PcsUse.Frame
 
 The chain's game and the traced experiment share their first part, the setups and the adversary with its calls
 recorded (`pre`, `chainGame_eq`, `experimentT_eq`). With the permutation fixed (`Chain.Couple`), each last part
-is a value of the first part's outcome (`gameAt`, `traceAt`). For M's recorded reading this needs `RecordedPure`.
+is a value of the first part's outcome (`gameAt`, `traceAt`). For π1's recorded reading this needs `RecordedPure`.
 -/
 
 open LeanPCS
@@ -20,7 +20,7 @@ open LeanPCS
 namespace Chain
 
 open OracleComp Spec Spec.Keccak
-open Security Security.Middle Chain.Couple
+open Security Security.Pi1 Chain.Couple
 open Pi2.Sound (Reads TraceOutcome blockOk)
 
 /-! ## The first part, shared -/
@@ -61,10 +61,10 @@ def gameSuffix : Pre → Rpm.Comp Outcome
     let collisions := (reduced.map fun r ↦ Recursion.h40Inputs inst r (attempt.openings.map Prod.fst)
       ((claims.map Vector.toList).getD [])).getD []
     let some stream := stream | return { frame, collisions }
-    let middle ← match middleAttempt i stream attempt.openings with
+    let pi1 ← match pi1Attempt i stream attempt.openings with
       | some m => checked d.toProtocol .recorded Spec.Frame.keccakPermutation s.fixed m
       | none => pure false
-    return ⟨frame, middle, collisions⟩
+    return ⟨frame, pi1, collisions⟩
 
 theorem experimentT_eq (a : FrameAdversary) : experimentT d fold a = pre d fold a >>= traceSuffix d fold := by
   unfold experimentT pre
@@ -173,7 +173,7 @@ theorem atPerm_frameAccepts (d : Deployment) (inst : Spec.Pi2.Instance) (a : Fra
     simp only [Option.isNone_some, Bool.false_eq_true, ↓reduceIte, Option.isSome_some, Bool.true_and]
     rw [frameAccepts_eq, atPerm_map, atPerm_acceptsT, map_pure]
 
-/-- M's check by its recorded reading at `σ`. -/
+/-- π1's check by its recorded reading at `σ`. -/
 def checkedAt (m : Protocol) (root : Root) (att : Attempt) : Bool :=
   match Id.run (m.claimsWith .recorded Spec.keccakPerm root att.input att.stream) with
   | none => false
@@ -229,10 +229,10 @@ def gameAt : Pre → Outcome
       match stream with
       | none => { frame, collisions }
       | some stream =>
-        let middle := match middleAttempt i stream attempt.openings with
+        let pi1 := match pi1Attempt i stream attempt.openings with
           | some m => checkedAt σ d.toProtocol s.fixed m
           | none => false
-        ⟨frame, middle, collisions⟩
+        ⟨frame, pi1, collisions⟩
 
 theorem atPerm_gameSuffix (h : RecordedPure d.toProtocol) (x : Pre) :
     atPerm σ (gameSuffix d fold pcs x) = pure (gameAt σ d fold pcs x) := by
@@ -244,7 +244,7 @@ theorem atPerm_gameSuffix (h : RecordedPure d.toProtocol) (x : Pre) :
   · rcases hp : Spec.Frame.piopInput attempt.data with _ | input <;>
       simp only [gameSuffix, gameAt, hi, he, hp, atPerm_bind, atPerm_frameAccepts, atPerm_reduceFrame, pure_bind,
         atPerm_pure]
-  · rcases hm : middleAttempt i stream attempt.openings with _ | m <;>
+  · rcases hm : pi1Attempt i stream attempt.openings with _ | m <;>
       rcases hp : Spec.Frame.piopInput attempt.data with _ | input <;>
       simp only [gameSuffix, gameAt, hi, he, hp, hm, atPerm_bind, atPerm_frameAccepts, atPerm_reduceFrame,
         atPerm_checked σ h, pure_bind, atPerm_pure]

@@ -1,4 +1,4 @@
-# The three-layer chain: π2 on the middle proof M, M on the stock leanVM proof U.
+# The three-layer chain: π2 on π1, π1 on the stock leanVM proof U.
 name = "eip-chain"
 version = "0.1.0"
 defaultTargets = ["Chain"]

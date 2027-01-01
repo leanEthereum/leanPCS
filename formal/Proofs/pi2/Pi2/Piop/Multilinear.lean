@@ -6,7 +6,7 @@ public import Pi2.Piop.Fold
 /-!
 # π2's PIOP: the row's cells as multilinear evaluations
 
-`crates/leanvm/rec/src/pi2/verifier.rs`: `W`'s claims evaluate the multilinear extension of `W`'s table; the row's
+`crates/leanvm/rec_2/src/pi2/verifier.rs`: `W`'s claims evaluate the multilinear extension of `W`'s table; the row's
 fold values are its cube `a_k = ĝ(k)` in the low `r` variables. Here `eqW r x k = Π_(l<r) (x_l if bit `l` of `k`,
 else `1 + x_l`)` and `mleAt r a x = Σ_(k<2^r) eqW r x k · a_k`; and the verifier's three folds:
 

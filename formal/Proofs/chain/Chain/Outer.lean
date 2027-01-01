@@ -7,9 +7,9 @@ import PcsUse.Frame
 /-!
 # The chain's outer reduction
 
-At a fixed permutation, an accepted frame whose M check by the recorded reading fails is π2 failing or an `h40`
-collision of the game (`break_cases`). Otherwise π2's part gives M's three claims as the frame's first three, each
-opening is accepted, and M's check passes. `outerReduction_of` gives `Security.Middle.OuterReduction` from
+At a fixed permutation, an accepted frame whose π1 check by the recorded reading fails is π2 failing or an `h40`
+collision of the game (`break_cases`). Otherwise π2's part gives π1's three claims as the frame's first three, each
+opening is accepted, and π1's check passes. `outerReduction_of` gives `Security.Pi1.OuterReduction` from
 `OuterSound`.
 -/
 
@@ -20,7 +20,7 @@ open LeanPCS
 namespace Chain
 
 open OracleComp Spec Spec.Keccak
-open Security Security.Middle Chain.Couple
+open Security Security.Pi1 Chain.Couple
 open Pi2.Sound (Reads TraceOutcome blockOk)
 
 variable (σ : Equiv.Perm KeccakState)
@@ -42,19 +42,19 @@ theorem accepted_facts {inst : Spec.Pi2.Instance} {a : Frame.Attempt} (h : verdi
     exact ⟨input, statement, reduced, rfl, rfl, h3, hs, h⟩
   · simp only [h1, h2, h3, hs, ↓reduceIte, verdict, Bool.false_eq_true] at h
 
-/-- M's attempt from the frame's first three openings. -/
-theorem middleAttempt_of {i : Input} {stream : Bytes} {openings : List Opening} (h : (openings.take 3).length = 3) :
-    ∃ m, middleAttempt i stream openings = some m ∧ m.input = i ∧ m.stream = stream ∧
+/-- π1's attempt from the frame's first three openings. -/
+theorem pi1Attempt_of {i : Input} {stream : Bytes} {openings : List Opening} (h : (openings.take 3).length = 3) :
+    ∃ m, pi1Attempt i stream openings = some m ∧ m.input = i ∧ m.stream = stream ∧
       m.openings.toList = openings.take 3 := by
-  unfold middleAttempt
+  unfold pi1Attempt
   simp only [h, ↓reduceDIte]
   exact ⟨_, rfl, rfl, rfl, by simp⟩
 
 variable (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : LeanPcs.CommitmentExtractor)
 
-/-- At a fixed permutation, a frame accepted while M's check fails is π2 failing or a collision. -/
+/-- At a fixed permutation, a frame accepted while π1's check fails is π2 failing or a collision. -/
 theorem break_cases (x : Pre) (h : (gameAt σ d fold pcs x).frame = true ∧
-      (gameAt σ d fold pcs x).middle = false) :
+      (gameAt σ d fold pcs x).pi1 = false) :
     Pi2Fails d fold pcs (traceAt σ d fold x) ∨ Collision (gameAt σ d fold pcs x) := by
   obtain ⟨hframe, hmid⟩ := h
   rcases x with _ | ⟨s, a, calls⟩
@@ -107,7 +107,7 @@ theorem break_cases (x : Pre) (h : (gameAt σ d fold pcs x).frame = true ∧
   have hsome : extractStream d fold s pcs a.data (s.log ++ calls) = some stream' := hstream'
   rw [hsome, Option.bind_some, hC]
   simp only [Option.map_some, Option.getD_some]
-  -- M's claims, as π2's part gives them.
+  -- π1's claims, as π2's part gives them.
   rw [hhash] at htake
   have htake' := PcsUse.flatten_inj (n := 40) (by decide) claimHash_length_mem claimHash_length_mem htake
   have hk : D.length - own.length = 3 := by
@@ -123,13 +123,13 @@ theorem break_cases (x : Pre) (h : (gameAt σ d fold pcs x).frame = true ∧
     have hC3 : C.toList.take 3 = C.toList := List.take_of_length_le (by simp)
     rw [hhl, hC3]
     exact hp
-  -- M's check passes.
+  -- π1's check passes.
   exfalso
   rw [hk] at htk
   have hlen : (a.openings.take 3).length = 3 := by
     have := congrArg List.length htk
     simpa [D] using this
-  obtain ⟨m, hm, hmi, hms, hmo⟩ := middleAttempt_of (i := i) (stream := stream') hlen
+  obtain ⟨m, hm, hmi, hms, hmo⟩ := pi1Attempt_of (i := i) (stream := stream') hlen
   have hfst : (a.openings.take 3).map Prod.fst = C.toList := by rw [List.map_take]; exact htk
   have hwfC : C.toList.all Spec.Frame.wellFormed = true :=
     List.all_eq_true.mpr fun c hc ↦ hwf c (List.mem_of_mem_take (htk ▸ hc))
@@ -140,14 +140,14 @@ theorem break_cases (x : Pre) (h : (gameAt σ d fold pcs x).frame = true ∧
       Bool.not_false, Bool.true_and]
   simp only [gameAt, hi, hsome, hm, hcheck, Bool.true_eq_false] at hmid
 
-/-- The chain's outer reduction follows from π2's soundness on M. -/
+/-- The chain's outer reduction follows from π2's soundness on π1. -/
 theorem outerReduction_of (hpure : RecordedPure d.toProtocol) (h : OuterSound d fold pcs) :
     OuterReduction d fold pcs := by
   intro a q budget
   dsimp only
   unfold probability
   have key : ∀ σ : Equiv.Perm KeccakState,
-      Pr{let o ← atPerm σ (chainGame d fold pcs a)}[o.frame = true ∧ o.middle = false] ≤
+      Pr{let o ← atPerm σ (chainGame d fold pcs a)}[o.frame = true ∧ o.pi1 = false] ≤
         Pr{let o ← atPerm σ (experimentT d fold a)}[Pi2Fails d fold pcs o] +
           Pr{let o ← atPerm σ (chainGame d fold pcs a)}[Collision o] := by
     intro σ

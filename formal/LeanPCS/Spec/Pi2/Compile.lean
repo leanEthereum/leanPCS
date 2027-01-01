@@ -6,7 +6,7 @@ public import LeanPCS.Spec.Frame.H40
 /-!
 # π2: the compiler
 
-`crates/leanvm/rec/src/circuit/compile.rs` (`pi2`, `compile`, `compile_hashing`, `konst`, `be_bits`,
+`crates/leanvm/rec_2/src/circuit/compile.rs` (`pi2`, `compile`, `compile_hashing`, `konst`, `be_bits`,
 `pair_coordinate`): the recorded graph (`Compile.Recording`), expanded, compiled into π2's circuit in rows of 8 (D8t)
 or 32 (S32). The seed and the hashes are the transcript chain's calls (`chainLanes`, a 40-byte state) on
 the template's rows; the stream's hashed bytes and the public input are free bits (a copy in a first block, an XOR
@@ -62,7 +62,7 @@ def pairCoordinate (g : Array Node) (id : Nat) : Option (Nat × Nat) :=
     | .add a b => [(a, b), (b, a)].findSome? fun (z, product) ↦ match node product with
       | .mul c y => [(c, y), (y, c)].findSome? fun (c, y) ↦ match node c with
         | .const l0 l1 l2 =>
-          if (⟨⟨l0⟩, ⟨l1⟩, ⟨l2⟩⟩ : E) == Spec.Pi1.cantorBeta1 && y1Of y == some z then some (z, 0) else none
+          if (⟨⟨l0⟩, ⟨l1⟩, ⟨l2⟩⟩ : E) == Spec.Transcript.cantorBeta1 && y1Of y == some z then some (z, 0) else none
         | _ => none
       | _ => none
     | _ => none

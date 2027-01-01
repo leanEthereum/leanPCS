@@ -5,7 +5,7 @@ public import LeanPCS.Spec.Bytes
 /-!
 # The Fiat–Shamir chain
 
-`crates/evm_link/src/chain.rs`: the one chain every PIOP of this repository runs (M's, π2's, membership's).
+`crates/evm_link/src/chain.rs`: the one chain every PIOP of this repository runs (π1's, π2's, membership's).
 
 * **The chain's hash** (`chainRateWith`, `chain_rate`) is SHAKE256's sponge (Keccak-f[1600], rate 136, capacity 512)
   with its own domain byte `chainDomain = 0x02` in place of SHAKE's `0x1F`: the byte XORed right after the message,

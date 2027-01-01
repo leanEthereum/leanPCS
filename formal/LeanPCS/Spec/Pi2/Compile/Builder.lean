@@ -5,7 +5,7 @@ public import LeanPCS.Spec.Pi2.Compile.Graph
 /-!
 # π2's compiler: the layout framework
 
-`crates/leanvm/rec/src/circuit/layout.rs`: `PolyBuilder`, `Builder` (regions, rows, placed and produced values),
+`crates/leanvm/rec_2/src/circuit/layout.rs`: `PolyBuilder`, `Builder` (regions, rows, placed and produced values),
 `Units`, `pad`, `pad_counts` and `Builder::finish` (the rows laid out in blocks, `σ` from where each value is placed).
 The builder's state also holds every unit kind's (`units.rs`, `keccak.rs`, `keccak8.rs`, `keccak32.rs`), the Rust's
 structs flattened into one state. The circuit is a function of the graph: the witness's words, which the Rust's

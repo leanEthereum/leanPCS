@@ -12,7 +12,7 @@ public import Chain.Natural
 
 π2's verifier with the head it draws (`verifyTWith`) is π2's verifier (`verifyWith_eq`) and commutes with monad
 morphisms (`verifyTWith_natural`). The traced experiment (`expT`) is the honest chain after the setups, generic in the
-monad after M's proof (`restWith`).
+monad after π1's proof (`restWith`).
 -/
 
 open LeanPCS
@@ -156,7 +156,7 @@ end Morphism
 end
 
 open Spec Spec.Pi2 Spec.Field Spec.Keccak Chain.Natural
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup statementOf)
 
 section With
@@ -177,7 +177,7 @@ def checkTWith (T : Target) (st : Setup) (att : Security.Frame.Attempt) : m (Opt
       else pure (some head, false)
   | _, _ => pure (none, false)
 
-/-- M's check over `π`, its reading at Keccak-f[1600] a value (`Security.Middle.checked`). -/
+/-- π1's check over `π`, its reading at Keccak-f[1600] a value (`Security.Pi1.checked`). -/
 def checkedWith (d : Deployment) (r : Reading) (root : Root) (a : Attempt) : m Bool :=
   match Id.run (d.claimsWith r keccakPerm root a.input a.stream) with
   | none => pure false
@@ -189,11 +189,11 @@ def checkedWith (d : Deployment) (r : Reading) (root : Root) (a : Attempt) : m B
 
 end With
 
-/-- The frame's resolved claim, M's key and the input. -/
+/-- The frame's resolved claim, π1's key and the input. -/
 def claimOf (d : Deployment) (i : Input) : Frame.ResolvedClaim := ⟨d.key, i.toList⟩
 
-/-- The honest frame of M's and π2's proofs (`Security.Middle.wrap`'s). -/
-def frameOf (claim : Frame.ResolvedClaim) (proof : Middle.Proof) (pi2 : Spec.Pi2.Proof) : Security.Frame.Attempt :=
+/-- The honest frame of π1's and π2's proofs (`Security.Pi1.wrap`'s). -/
+def frameOf (claim : Frame.ResolvedClaim) (proof : Pi1.Proof) (pi2 : Spec.Pi2.Proof) : Security.Frame.Attempt :=
   ⟨Frame.proofFrame claim (Frame.pcsStatement ((proof.openings.toList ++ pi2.openings).map Prod.fst)) pi2.transcript,
     proof.openings.toList ++ pi2.openings⟩
 
@@ -209,13 +209,13 @@ section Honest
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- The honest run after M's proof over `π`. It runs M's two checks, π2's proof and the traced frame check. -/
-def restWith (d : Deployment) (T : Target) (st : Setup) (i : Input) (proof : Middle.Proof) : m TOut := do
+/-- The honest run after π1's proof over `π`. It runs π1's two checks, π2's proof and the traced frame check. -/
+def restWith (d : Deployment) (T : Target) (st : Setup) (i : Input) (proof : Pi1.Proof) : m TOut := do
   let c := (T.instanceAt st).circuit
   let att : Attempt := ⟨proof, i⟩
   let verified ← checkedWith π d .verifier st.fixed att
   let recorded ← checkedWith π d .recorded st.fixed att
-  if !verified || !recorded then pure ⟨.middleFailure, false, none, c⟩
+  if !verified || !recorded then pure ⟨.pi1Failure, false, none, c⟩
   else
     match ← Spec.Pi2.proveWith π (T.instanceAt st) (T.planAt st.fixed) (claimOf d i).bytes proof.stream with
     | none => pure ⟨.frameFailure, false, none, c⟩
@@ -225,17 +225,17 @@ def restWith (d : Deployment) (T : Target) (st : Setup) (i : Input) (proof : Mid
         let r ← checkTWith π T st (frameOf (claimOf d i) proof pi2)
         pure ⟨if r.2 then .accepted else .frameFailure, true, r.1, c⟩
 
-/-- The honest run after the adversary's choice over `π`, M's honest prover `prove`. It runs the stock prover at
+/-- The honest run after the adversary's choice over `π`, π1's honest prover `prove`. It runs the stock prover at
 Keccak-f[1600], then `prove` and `restWith`. -/
 def honestWith (d : Deployment) (T : Target) (base : StockProver) (st : Setup) (c : Input × Execution)
-    (prove : Bytes → m (Option Middle.Proof)) : m TOut :=
+    (prove : Bytes → m (Option Pi1.Proof)) : m TOut :=
   match Id.run (base keccakPerm d.program c.1 c.2 d.rate) with
   | none => pure ⟨.stockFailure, false, none, (T.instanceAt st).circuit⟩
   | some u =>
     if !acceptsU d.program c.1 u then pure ⟨.stockFailure, false, none, (T.instanceAt st).circuit⟩
     else do
       match ← prove u with
-      | none => pure ⟨.middleFailure, false, none, (T.instanceAt st).circuit⟩
+      | none => pure ⟨.pi1Failure, false, none, (T.instanceAt st).circuit⟩
       | some proof => restWith π d T st c.1 proof
 
 end Honest
@@ -289,7 +289,7 @@ theorem checkedWith_natural (d : Deployment) (r : Reading) (root : Root) (a : At
         PcsUse.Honest.verifyBytesWith_natural φ hpure hbind]
 
 include hpure hbind in
-theorem restWith_natural (d : Deployment) (T : Target) (st : Setup) (i : Input) (proof : Middle.Proof) :
+theorem restWith_natural (d : Deployment) (T : Target) (st : Setup) (i : Input) (proof : Pi1.Proof) :
     φ (restWith π d T st i proof) = restWith (fun x ↦ φ (π x)) d T st i proof := by
   unfold restWith
   simp only [hbind, checkedWith_natural φ hpure hbind]
@@ -308,7 +308,7 @@ theorem restWith_natural (d : Deployment) (T : Target) (st : Setup) (i : Input) 
 
 include hpure hbind in
 theorem honestWith_natural (d : Deployment) (T : Target) (base : StockProver) (st : Setup) (c : Input × Execution)
-    (prove : Bytes → m (Option Middle.Proof)) :
+    (prove : Bytes → m (Option Pi1.Proof)) :
     φ (honestWith π d T base st c prove) = honestWith (fun x ↦ φ (π x)) d T base st c fun u ↦ φ (prove u) := by
   unfold honestWith
   split
@@ -325,7 +325,7 @@ end Morphism
 
 /-! ## The honest chain traced -/
 
-/-- The frame check of a frame naming M's input is the traced check's verdict. -/
+/-- The frame check of a frame naming π1's input is the traced check's verdict. -/
 theorem frameAccepts_eq (d : Deployment) (T : Target) (st : Setup) (att : Security.Frame.Attempt)
     (h : (inputOf d att.data).isSome = true) :
     frameAccepts d (T.instanceAt st) att = Prod.snd <$> checkTWith Rpm.queryPermutation T st att := by
@@ -347,8 +347,8 @@ theorem frameAccepts_eq (d : Deployment) (T : Target) (st : Setup) (att : Securi
           rfl
         · simp only [hr, ↓reduceIte, map_pure]
 
-/-- M's check at Keccak-f[1600] is `checkedWith` over the random permutation. -/
-theorem checked_eq {d : Deployment} (hm : MiddleHonest d) (r : Reading) (root : Root) (a : Attempt) :
+/-- π1's check at Keccak-f[1600] is `checkedWith` over the random permutation. -/
+theorem checked_eq {d : Deployment} (hm : Pi1Honest d) (r : Reading) (root : Root) (a : Attempt) :
     checked d.toProtocol r Frame.keccakPermutation root a = checkedWith Rpm.queryPermutation d r root a := by
   unfold checked checkedWith
   rw [hm.readings, pure_bind]

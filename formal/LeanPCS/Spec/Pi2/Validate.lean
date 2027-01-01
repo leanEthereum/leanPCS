@@ -5,7 +5,7 @@ public import LeanPCS.Spec.Pi2.Cantor
 /-!
 # π2: the circuit's validity
 
-`crates/leanvm/rec/src/pi2/circuit.rs`'s `Circuit::validate`, which `Spec::of` asserts and `contract::Instance::new`
+`crates/leanvm/rec_2/src/pi2/circuit.rs`'s `Circuit::validate`, which `Spec::of` asserts and `contract::Instance::new`
 takes: the sizes, aligned pairs on distinct positions, formulas reading their row, distinct push tags below `2^28`, an
 outside push for every pull-less position and a public term for every outside push (once each), internal pushes in
 `K`, no push to a pull-less position, no formula reading a pull-less cell of its row, `κ` only at expression slots.

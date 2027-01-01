@@ -9,7 +9,7 @@ public import Pi2.Eval.Circuit.Pack
 /-!
 # Bits, bytes and words
 
-What the compiler's packings compute (`crates/leanvm/rec/src/circuit/units.rs`, `Packer::pack`: `Σ b x^e` over bits
+What the compiler's packings compute (`crates/leanvm/rec_2/src/circuit/units.rs`, `Packer::pack`: `Σ b x^e` over bits
 `b` at distinct exponents `e < 64`) read as `K` words (`sum_bits_eq`), and the byte encodings the recorded graph
 reads and writes: a big-endian word of at most 8 bytes (`Spec.Chain.beWord`, `beWord_bit`), the circuit's constant
 bits (`constantBits_getD`).

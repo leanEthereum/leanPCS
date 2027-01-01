@@ -13,7 +13,7 @@ public import Pi2.Eval.Circuit.Bits
 A bit is the word `0` or `1` of `K = GF(2^64)` (`ofBool`). In characteristic two the sum of bits is their exclusive or
 and `a + c + b·c` is χ's `a ⊕ (¬b ∧ c)` (`ofBool_xor`, `ofBool_chi`); a word equal to its square is a bit
 (`eq_ofBool_of_sq`: `b² = b` has the two roots `0, 1` in a field), which is how the circuit's free bits are checked
-(`crates/leanvm/rec/src/circuit/units.rs`, `Bools`).
+(`crates/leanvm/rec_2/src/circuit/units.rs`, `Bools`).
 -/
 
 open LeanPCS

@@ -11,7 +11,7 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Middle (Input digest)
+open LeanPCS.Security.Pi1 (Input digest)
 
 /-- The real public-input and seed operations construct a synchronized initial stock state. -/
 theorem honest_front_start (code : List K) (i : Input) (u : Bytes) :

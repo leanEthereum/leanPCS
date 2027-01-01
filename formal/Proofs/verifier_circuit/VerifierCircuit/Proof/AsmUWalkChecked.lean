@@ -25,7 +25,7 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open LeanPCS.Spec.Verifier (Layout tables opKeccak)
 open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Middle (Input digest)
+open LeanPCS.Security.Pi1 (Input digest)
 
 /-- The bytes of the active front words of a front trace. -/
 def frontBytesU (w : Word → UInt64) (f : FrontTraceU) : Bytes :=

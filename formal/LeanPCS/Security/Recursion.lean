@@ -6,7 +6,7 @@ public import LeanPCS.Spec.Pi2.Verifier
 /-!
 # π2's frame on a recorded verifier
 
-The parts of π2's statements that do not depend on the inner proof that π2 verifies. `Security.Middle` states the
+The parts of π2's statements that do not depend on the inner proof that π2 verifies. `Security.Pi1` states the
 chain with them. They are the setups (the inner proof's fixed table and π2's `σ`), the statement that π2's contract
 returns, the frame's message, π2's soundness bound, the `h40` inputs that a frame's statement compares, and π2's
 completeness bound. In the random-permutation model (`LeanPCS/Security/Rpm.lean`) both setups are leanPCS commitments

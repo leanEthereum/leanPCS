@@ -4,7 +4,7 @@
 //! rejected.
 
 use fiat_shamir_prover::ProverState;
-use leanvm_middle::circuit::Circuit;
+use leanvm_rec_1::circuit::Circuit;
 use leanvm_verifier::{Digest, E, K, Transcript, Tree, VerifierError, derive_config, eq_eval};
 use leanvm_verifier_circuit::Opening;
 use leanvm_verifier_circuit::builder::{Val, Word, record};

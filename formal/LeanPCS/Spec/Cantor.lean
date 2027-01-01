@@ -23,9 +23,9 @@ The repository's Rust files and `docs/pi1.md` that this text names are those of 
 
 @[expose] public section
 
-namespace LeanPCS.Spec.Pi1
+namespace LeanPCS.Spec.Cantor
 
-open Spec.Field
+open Spec.Field Spec.Scalar
 
 /-- `BASIS`: basis vectors computed. -/
 def basisSize : Nat := 32
@@ -115,7 +115,7 @@ section Generic
 
 variable {S : Type} {M : Type → Type} [Monad M] [Channel S M] [Inhabited S]
 
-open Channel
+open Spec.Scalar.Channel
 
 /-- `successors(Some(first), next).take(count)`: `count` terms, and the successor of the last computed too (as
 `Successors::next` does when it yields an item). -/
@@ -149,6 +149,6 @@ def vanishingRatio (w : List S) (r m : Nat) : M S := do
 
 end Generic
 
-end LeanPCS.Spec.Pi1
+end LeanPCS.Spec.Cantor
 
 end

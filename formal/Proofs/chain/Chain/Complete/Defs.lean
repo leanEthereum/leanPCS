@@ -10,10 +10,10 @@ public import Pi2.Eval.Sound.Checks
 public import PcsUse.Sponge
 
 /-!
-# What π2's completeness on M takes
+# What π2's completeness on π1 takes
 
 `AlgebraClaims`: the claims half of a fold's algebra, from its facts (`algebraClaims_values`, `algebraClaims_block`).
-`MiddleHonest` states the facts of M's deployment and of its honest prover (`MiddleProver`) that the proof takes.
+`Pi1Honest` states the facts of π1's deployment and of its honest prover (`Pi1Prover`) that the proof takes.
 -/
 
 open LeanPCS
@@ -65,18 +65,18 @@ theorem algebraClaims_block (ha : Pi2.Complete.AlgebraFactsBlock) : AlgebraClaim
 
 end
 
-open Security Security.Middle Spec Spec.Pi2
+open Security Security.Pi1 Spec Spec.Pi2
 open PcsUse.Honest (FComp embed)
 
-/-- What M's honest prover gives π2's completeness. -/
-structure MiddleProver (d : Deployment) : Prop where
+/-- What π1's honest prover gives π2's completeness. -/
+structure Pi1Prover (d : Deployment) : Prop where
   /-- The honest prover at Keccak-f[1600] draws coins and calls the permutation forward only. -/
-  forward : ∀ root i u, ∃ c : FComp (Option Middle.Proof), embed c = d.honest Frame.keccakPermutation root i u
+  forward : ∀ root i u, ∃ c : FComp (Option Pi1.Proof), embed c = d.honest Frame.keccakPermutation root i u
   /-- The honest prover at Keccak-f[1600] makes at most `9 · 2^30` calls. -/
   cost : ∀ root i u, (d.honest Frame.keccakPermutation root i u).QueryCostAtMost Rpm.permutationCallCost (9 * 2 ^ 30)
 
-/-- What M's deployment and honest prover give π2's completeness. -/
-structure MiddleHonest (d : Deployment) : Prop extends MiddleProver d where
+/-- What π1's deployment and honest prover give π2's completeness. -/
+structure Pi1Honest (d : Deployment) : Prop extends Pi1Prover d where
   /-- The fixed table's shape is valid at leanPCS's rate. -/
   shape : d.fixedShape.Valid ∧ d.fixedShape.logInvRate = Frame.logInvRate
   /-- Both readings at Keccak-f[1600] are values. -/

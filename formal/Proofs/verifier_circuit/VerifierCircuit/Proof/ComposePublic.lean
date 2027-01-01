@@ -38,7 +38,7 @@ def publicPortList (front : List Word) (point : List Ext) (value : Ext) :=
 
 /-- Decode the public ports of the fixed circuit, including the bytecode polynomial's point and value. -/
 theorem public_ports_iff (w : Word → UInt64) (front : List Word) (length : front.length = 4) (point : List Ext)
-    (value : Ext) (input : Security.Middle.Input) (p : List E) (v : E) :
+    (value : Ext) (input : Security.Pi1.Input) (p : List E) (v : E) :
     (publicPortList front point value).toArray.map w = Statement.publicWords input p v ↔
     front.map w = (List.range 4).map
     (fun k => Spec.Keccak.littleEndianLane ((input.toList.drop (8*k)).take 8).reverse 0) ∧

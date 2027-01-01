@@ -66,7 +66,7 @@ def At (p : Nat) (b : Bytes) : Prop := b = (C.d.drop (base + p)).take 40 ∧ bas
 omit C in
 /-- `next_root`'s two reads are one of 40 bytes. -/
 theorem runS_nextRoot (c : Chan) : runS (Spec.Pi2.nextRoot (m := Id)) c =
-    runS (Spec.Pi2.take 40 >>= fun b ↦ Pure.pure ((Pi1.rootHeadOfBytes (b.take 16),
+    runS (Spec.Pi2.take 40 >>= fun b ↦ Pure.pure ((Transcript.rootHeadOfBytes (b.take 16),
       Spec.Chain.scalarOfBytes (b.drop 16)), b)) c := by
   unfold Spec.Pi2.nextRoot
   rw [runS_bind, runS_bind, runS_take, runS_take]

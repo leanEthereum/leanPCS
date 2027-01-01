@@ -31,7 +31,7 @@ statement() {
 
 proofs() {
   step "Proofs/all"
-  (cd Proofs/all && lake build LeanPCS.Spec LeanPCS.Security LeanPCS.Fast LeanPcs Base PcsUse KeccakVmProofs Membership Pi2 Chain Middle \
+  (cd Proofs/all && lake build LeanPCS.Spec LeanPCS.Security LeanPCS.Fast LeanPcs Base PcsUse KeccakVmProofs Membership Pi2 Chain Pi1 \
     VerifierCircuit Stock EipFormal Plain Mldsa Test)
 }
 
@@ -49,18 +49,18 @@ vectors() {
     LEAN_EVM_GRAPH="$tmp/membership.evm" cargo test --release --locked -p evm -- --ignored write_lean_evm_graph
     for n in 8 128 400; do
       guest="$PWD/target/bench/guests/xmss$n.guest"
-      LEANVM_GUEST="$guest" LEAN_MIDDLE_OUT="$tmp/xmss$n" \
-        cargo test --release --locked -p leanvm_rec --test lean_middle_data -- --ignored --exact class
-      LEANVM_GUEST="$guest" LEAN_MIDDLE_OUT="$tmp/xmss$n" \
-        cargo test --release --locked -p leanvm_rec --test lean_middle_data -- --ignored --exact middle_data
+      LEANVM_GUEST="$guest" LEAN_PI1_OUT="$tmp/xmss$n" \
+        cargo test --release --locked -p leanvm_rec_2 --test lean_pi1_data -- --ignored --exact class
+      LEANVM_GUEST="$guest" LEAN_PI1_OUT="$tmp/xmss$n" \
+        cargo test --release --locked -p leanvm_rec_2 --test lean_pi1_data -- --ignored --exact pi1_data
       LEANVM_GUEST="$guest" LEAN_RELEASE_OUT="$tmp/release$n" \
-        cargo test --release --locked -p leanvm_rec --test lean_release_data -- --ignored
+        cargo test --release --locked -p leanvm_rec_2 --test lean_release_data -- --ignored
     done
-    LEAN_SETUP_OUT="$tmp/sample" cargo test --release --locked -p leanvm_middle --test circuit -- --ignored --exact \
+    LEAN_SETUP_OUT="$tmp/sample" cargo test --release --locked -p leanvm_rec_1 --test circuit -- --ignored --exact \
       lean_setup_vector
-    LEAN_SETUP_TWO_TABLES_OUT="$tmp/sample2" cargo test --release --locked -p leanvm_middle --test circuit -- --ignored \
+    LEAN_SETUP_TWO_TABLES_OUT="$tmp/sample2" cargo test --release --locked -p leanvm_rec_1 --test circuit -- --ignored \
       --exact lean_setup_vector_of_two_tables
-    LEAN_PROVER_OUT="$tmp/prover" cargo test --release --locked -p leanvm_middle --test circuit -- --ignored --exact \
+    LEAN_PROVER_OUT="$tmp/prover" cargo test --release --locked -p leanvm_rec_1 --test circuit -- --ignored --exact \
       lean_prover_vector
   )
   step "the deployment's data is the present Rust's"
@@ -68,8 +68,8 @@ vectors() {
     cmp LeanPCS/Spec/Inner/Data/Xmss.lean "$tmp/xmss$n/Xmss.lean"
     cmp LeanPCS/Spec/Inner/Release/Xmss.lean "$tmp/release$n/Xmss.lean"
   done
-  for file in middle.graph middle.run middle_d8t.circuit middle_s32.circuit; do
-    cmp "Proofs/all/Test/MiddleVectors/Xmss/$file" "$tmp/xmss8/$file"
+  for file in pi1.graph pi1.run pi1_d8t.circuit pi1_s32.circuit; do
+    cmp "Proofs/all/Test/Pi1Vectors/Xmss/$file" "$tmp/xmss8/$file"
   done
   (
     cd Proofs/all
@@ -83,11 +83,11 @@ vectors() {
     runner mldsa-wire-check
     runner mldsa-fips204-diff
     runner mldsa-soundness-check
-    runner middle-graph-diff Test/MiddleVectors/Xmss/middle.graph Test/MiddleVectors/Xmss/middle.run
-    runner pi2-circuit-diff graph Test/MiddleVectors/Xmss/middle.graph Test/MiddleVectors/Xmss/middle_d8t.circuit \
-      Test/MiddleVectors/Xmss/middle_s32.circuit
+    runner pi1-graph-diff Test/Pi1Vectors/Xmss/pi1.graph Test/Pi1Vectors/Xmss/pi1.run
+    runner pi2-circuit-diff graph Test/Pi1Vectors/Xmss/pi1.graph Test/Pi1Vectors/Xmss/pi1_d8t.circuit \
+      Test/Pi1Vectors/Xmss/pi1_s32.circuit
     runner pi2-prover-diff Test/Pi2ProverVectors/example.txt
-    runner middle-witness-check xmss
+    runner pi1-witness-check xmss
     for n in 8 128 400; do
       runner evm-graph-diff "$tmp/release$n/d8t.evm"
       runner evm-graph-diff "$tmp/release$n/s32.evm"
@@ -99,10 +99,10 @@ vectors() {
     --replay --guest "$tmp/xmss8" ../target/bench/guests/xmss8.guest
   (
     cd tools
-    runner middle-setup-diff sample "$tmp/sample"
-    runner middle-setup-diff sample "$tmp/sample2"
-    runner middle-setup-diff capacity "$tmp/xmss8" "$tmp/xmss128" "$tmp/xmss400"
-    runner middle-prover-diff "$tmp/prover"
+    runner pi1-setup-diff sample "$tmp/sample"
+    runner pi1-setup-diff sample "$tmp/sample2"
+    runner pi1-setup-diff capacity "$tmp/xmss8" "$tmp/xmss128" "$tmp/xmss400"
+    runner pi1-prover-diff "$tmp/prover"
     runner pi2-release-check
   )
 }

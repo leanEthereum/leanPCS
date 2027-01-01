@@ -26,7 +26,7 @@ attribute [local instance] growthInvariant
 
 theorem exposing_growth (i : Word) : PortsKept (Word.expose i) := growth_expose i
 
-theorem public_growth (i : Security.Middle.Input) : PortsKept (publicWords i) := by
+theorem public_growth (i : Security.Pi1.Input) : PortsKept (publicWords i) := by
   unfold publicWords; repeat first | with_reducible apply exposing_growth | port_step
 
 theorem seed_growth (u : Bytes) (iv : Digest256) (ws : Digest) : PortsKept (Transcript.new u iv ws) := by

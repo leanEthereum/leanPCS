@@ -43,11 +43,11 @@ jobs:
             --bin guest
           mkdir -p target/bench/guests
           target/release/guest 8 2 target/bench/guests/xmss8.guest
-      # The chain, and the circuit and attack tests on M's proof of the guest.
+      # The chain, and the circuit and attack tests on pi1's proof of the guest.
       - name: Test the chain on the guest
         env:
           LEANVM_GUEST: ${{ github.workspace }}/target/bench/guests/xmss8.guest
         run: >-
-          cargo test --release --locked -p leanvm_rec --test middle --test circuit --test review_recursion --
-          --ignored --exact --test-threads 1 chain_d8t chain_s32 middle_d8t middle_drops_the_last_claim_first
+          cargo test --release --locked -p leanvm_rec_2 --test pi1 --test circuit --test review_recursion --
+          --ignored --exact --test-threads 1 chain_d8t chain_s32 pi1_d8t pi1_drops_the_last_claim_first
           the_graph_is_the_rust_verifier_on_any_stream

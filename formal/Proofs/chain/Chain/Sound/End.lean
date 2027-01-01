@@ -21,7 +21,7 @@ open Security
 namespace Chain.Target
 
 open Spec Spec.Pi2 Pi2.Sound
-open LeanPCS.Security.Middle (Budget FrameAdversary probability)
+open LeanPCS.Security.Pi1 (Budget FrameAdversary probability)
 
 variable {T : Target}
 

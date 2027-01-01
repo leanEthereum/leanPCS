@@ -7,7 +7,7 @@ public import LeanPCS.Spec.Pi2.VerifierSpec
 /-!
 # `Pi2.Sound.Algebra`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Sound.Algebra` that `middle-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Sound.Algebra` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Sound.Algebra`), so that the runner compiles no proof module.
 -/
 

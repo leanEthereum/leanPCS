@@ -1,4 +1,4 @@
--- Written by `crates/leanvm/rec/tests/lean_release_data.rs` (`LEAN_RELEASE_OUT`) on any guest of the program.
+-- Written by `crates/leanvm/rec_2/tests/lean_release_data.rs` (`LEAN_RELEASE_OUT`) on any guest of the program.
 module
 
 public import LeanPCS.Spec.Evm.Graph
@@ -3814,7 +3814,7 @@ def s32Graph : Graph where
   msgLen := 32
   inputLen := 746
 
-/-- π2's setup commitment on M in a fold, the root of `σ` (`Pi2Setup::setup`). -/
+/-- π2's setup commitment on π1 in a fold, the root of `σ` (`Pi2Setup::setup`). -/
 def sigma : Spec.Pi2.Fold → Spec.LeanPcs.Commitment
   | .values => ⟨Spec.LeanPcs.digestOfBytes [0x7a, 0x47, 0x97, 0xa2, 0x3c, 0x19, 0x56, 0x6c, 0x38, 0xd4, 0xf8, 0x93,
       0x3c, 0x40, 0xe2, 0x54, 0xb7, 0xa3, 0x92, 0x6d, 0xc2, 0x37, 0x49, 0xd8, 0x58, 0x03, 0x4f, 0xd2, 0x46, 0xaf, 0xb1,
@@ -3823,7 +3823,7 @@ def sigma : Spec.Pi2.Fold → Spec.LeanPcs.Commitment
       0xd7, 0xc5, 0x09, 0x68, 0x58, 0x74, 0x58, 0x16, 0x4e, 0xf7, 0x29, 0x02, 0xca, 0x13, 0xbd, 0x0b, 0x66, 0x6f, 0xa4,
       0x52, 0x9a, 0x3e, 0xe5, 0xd4, 0xd2, 0xce, 0xfc, 0x74]⟩
 
-/-- π2's contract graph on M in a fold. -/
+/-- π2's contract graph on π1 in a fold. -/
 def contract : Spec.Pi2.Fold → Graph
   | .values => d8tGraph
   | .block => s32Graph

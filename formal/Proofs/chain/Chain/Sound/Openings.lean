@@ -24,7 +24,7 @@ namespace Chain.Target
 
 open Spec Spec.Field Spec.Pi2 Pi2.Sound
 open LeanPCS.Security.Recursion (Setup statementOf)
-open LeanPCS.Security.Middle (Budget FrameAdversary reduceFrame)
+open LeanPCS.Security.Pi1 (Budget FrameAdversary reduceFrame)
 open LeanPCS.Security.Frame (recorded)
 open PcsUse (Always always_true)
 open PcsUse.Chain (cost_mono cost_bind cost_pure cost_map)

@@ -9,7 +9,7 @@ public import Chain.Complete.Needs.Cost
 /-!
 # The staged experiment's calls
 
-The frame check's calls and those after M's proof (`checkCalls`, `after0Calls`). The staged experiment makes at most
+The frame check's calls and those after π1's proof (`checkCalls`, `after0Calls`). The staged experiment makes at most
 `Q + 2^35` calls (`costN`), and `pre0` has the facts the bounds take (`preFacts_pre0`).
 -/
 
@@ -38,7 +38,7 @@ attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.Query
 /-- The frame check's calls on at most six openings. -/
 abbrev checkCalls : ℕ := 2 ^ 6 + (6 * LeanPcs.verifierCallBound + 0)
 
-/-- π2's prover's and the frame check's calls after M's proof. -/
+/-- π2's prover's and the frame check's calls after π1's proof. -/
 abbrev after0Calls : ℕ := LeanPcs.Sound.Calls.blocks 132 + (commitMax +
   (LeanPcs.Sound.Calls.blocks (40 + (120 + 40)) + (commitMax +
     (tailCalls + (2 ^ 6 + (commitMax + (openMax + (openMax + (openMax +
@@ -47,7 +47,7 @@ abbrev after0Calls : ℕ := LeanPcs.Sound.Calls.blocks 132 + (commitMax +
 end
 
 open Spec Spec.Pi2
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup)
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
@@ -68,7 +68,7 @@ theorem checkT_cost (hd : Deployed T) (st : Setup) (att : Security.Frame.Attempt
     have hv : (verifyTWith Rpm.queryPermutation (T.instanceAt st) (input.take claimBytesLen)
         (input.drop claimBytesLen)).QueryCostAtMost Rpm.permutationCallCost (2 ^ 6) := by
       have e := Target.reduceFrame_eq (shaped_of hd st) input
-      unfold Security.Middle.reduceFrame at e
+      unfold Security.Pi1.reduceFrame at e
       rw [verifyWith_eq] at e
       have h2 : ((·.map Prod.snd) <$> verifyTWith Rpm.queryPermutation (T.instanceAt st) (input.take claimBytesLen)
           (input.drop claimBytesLen)).QueryCostAtMost Rpm.permutationCallCost (2 ^ 6) := by
@@ -89,7 +89,7 @@ theorem checkT_cost (hd : Deployed T) (st : Setup) (att : Security.Frame.Attempt
       · exact cost_pure _ _
   · exact cost_pure _ _
 
-/-- π2's prover and the frame check, after M's proof. -/
+/-- π2's prover and the frame check, after π1's proof. -/
 theorem after0_cost (hd : Deployed T) (b : B0) (hb : PreOk b) : CostE (after0 T b) after0Calls := by
   have hfold : (instOf T b).spec.fold = T.fold := hd.fold b.setup.fixed
   have hrow : (instOf T b).circuit.logRow = Pi2.Sound.foldLogRow T.fold := hd.logRow b.setup.fixed
@@ -136,9 +136,9 @@ theorem costN (hd : Deployed T) (pre : ExceptT NOut Rpm.Comp B0) (Q : ℕ) (hpre
     omega
   exact cost_map _ (cost_mono h hle)
 
-/-- The run before π2's prover at `pre0` has the facts the bounds take, given M's honest prover's facts, a first
+/-- The run before π2's prover at `pre0` has the facts the bounds take, given π1's honest prover's facts, a first
 shape valid at leanPCS's rate and `Deployed`. -/
-theorem preFacts_pre0 {d : Deployment} (hm : MiddleHonest d)
+theorem preFacts_pre0 {d : Deployment} (hm : Pi1Honest d)
     (hv : T.shape.Valid ∧ T.shape.logInvRate = Frame.logInvRate) (hd : Deployed T) (base : StockProver)
     (a : Setup → Rpm.Comp (Input × Execution)) (Q : ℕ) (hQ : Budget a Q) (hQs : Q < 2 ^ 200) :
     PreFacts T (pre0 d T base a) Q where

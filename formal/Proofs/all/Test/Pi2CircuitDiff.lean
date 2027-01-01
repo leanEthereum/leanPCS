@@ -5,7 +5,7 @@ import Test.Common
 /-!
 # `pi2-circuit-diff`: the Lean compiler against the Rust's
 
-Reads the vectors `crates/leanvm/rec/tests/{lean_middle_data,lean_d8_circuit,lean_pad_counts}.rs` write
+Reads the vectors `crates/leanvm/rec_2/tests/{lean_pi1_data,lean_d8_circuit,lean_pad_counts}.rs` write
 (`LEAN_CIRCUIT_OUT`), runs the Lean transcription (`Spec.Pi2.Compile`) and prints its circuit as
 `tests/support/mod.rs`'s `circuit_text` prints the Rust's: the regions, blocks, ports, calls, hashed claims, `κ`,
 `σ` (by an FNV-1a hash and its Keccak-256) and the digest of `Spec.Pi2.adapt`'s circuit. Every line must
@@ -116,7 +116,7 @@ def parseWord (w : String) : Compile.Word :=
   | 'c' => .const (beBytes 32 (parseHex (dropS w 1)))
   | _ => .stream (nat (dropS w 1))
 
-/-- The recording's text (`lean_middle_data.rs`'s `graph_text`). -/
+/-- The recording's text (`lean_pi1_data.rs`'s `graph_text`). -/
 def parseGraph (lines : Array String) : Recording := Id.run do
   let mut r : Recording := default
   let mut nodes : Array Node := #[]

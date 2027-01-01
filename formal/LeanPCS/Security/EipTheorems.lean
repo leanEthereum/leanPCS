@@ -8,7 +8,7 @@ public import LeanPCS.Security.Contracts
 
 `Security.MembershipTheorems`: membership's end statements at its extractor and simulator, one structure, so that it
 is proved from the hypotheses it uses alone (`EipFormal`). The end statements of the whole of `formal/` are
-`Security.Middle.EipTheorems`.
+`Security.Pi1.EipTheorems`.
 -/
 
 @[expose] public section

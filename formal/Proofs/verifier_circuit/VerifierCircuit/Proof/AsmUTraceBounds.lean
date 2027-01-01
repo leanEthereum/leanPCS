@@ -32,7 +32,7 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open Spec.VerifierCircuit.Universal (Range PoolEncoding)
-open LeanPCS.Security.Middle (Input)
+open LeanPCS.Security.Pi1 (Input)
 
 /-- The Merkle openings of the pool keep the ports of each builder invariant that permutations and shuffles keep. -/
 theorem poolOpeningsPorts {inv : BuilderInvariant} [PermutationInvariant inv] [ShuffleInvariant inv] :

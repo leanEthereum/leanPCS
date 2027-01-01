@@ -30,8 +30,8 @@ Each proof package audits its own modules
 /-- info: 'EipFormal.stock_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms EipFormal.stock_holds
 
-/-- info: 'EipFormal.middle_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms EipFormal.middle_holds
+/-- info: 'EipFormal.pi1_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms EipFormal.pi1_holds
 
 /-- info: 'EipFormal.chain_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms EipFormal.chain_holds

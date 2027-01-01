@@ -1,15 +1,15 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The recursion's pipeline (`leanvm_rec::pipeline`, which `crates/leanvm/rec/tests/pipeline.rs` times on hosts and
+//! The recursion's pipeline (`leanvm_rec_2::pipeline`, which `crates/leanvm/rec_2/tests/pipeline.rs` times on hosts and
 //! Android) for the iOS app: π2 in S32's rows of 32 or D8t's of 8, the low-memory provers. The deployment's setup once, then one cold
 //! proof and `repeat` warm ones; each proof's openings verified and its proofs the first's; the four prints (the
-//! Keccak-256s of M's and π2's streams and openings) are the host's at the same guest. On Apple targets, each step's
+//! Keccak-256s of π1's and π2's streams and openings) are the host's at the same guest. On Apple targets, each step's
 //! footprint and its peak since the step before.
 
 use std::path::Path;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use leanvm_rec::pipeline::{CAPACITY, Guest, Options, Pipeline, Proofs};
+use leanvm_rec_2::pipeline::{CAPACITY, Guest, Options, Pipeline, Proofs};
 
 use crate::{machine, median, memory, phases};
 
@@ -46,16 +46,16 @@ fn prove(file: &Path, log_width: u8, repeat: usize, tx: &mpsc::Sender<String>) -
             log_width,
             fast: false,
             // π2 at `2^23` positions (D8t): its big tables in files, which iOS does not count.
-            files: log_width == leanvm_rec::circuit::compile::LOG_WIDTH,
+            files: log_width == leanvm_rec_2::circuit::compile::LOG_WIDTH,
         },
     )
     .unwrap_or_else(|e| panic!("no deployment of the guest at {}: {e}", file.display()));
     let t = pipeline.times;
     say(pipeline.described.clone());
     say(format!(
-        "setup: M's setup and recorded verifier {:.2} s; π2's circuit, plan, spec, setup \
+        "setup: π1's setup and recorded verifier {:.2} s; π2's circuit, plan, spec, setup \
          commitment and IV {:.2} s; {}",
-        t.middle,
+        t.pi1,
         t.pi2,
         memory()
     ));
@@ -84,14 +84,14 @@ fn prove(file: &Path, log_width: u8, repeat: usize, tx: &mpsc::Sender<String>) -
         let proofs = out.proofs();
         drop(out);
         say(format!(
-            "pass {pass} ({}): total {:.3} s (U {:.3} s; M's circuit {:.3} s, M to its stream {:.3} s, its openings \
+            "pass {pass} ({}): total {:.3} s (U {:.3} s; π1's circuit {:.3} s, π1 to its stream {:.3} s, its openings \
              {:.3} s; π2's witness replayed {:.3} s, its proof {:.3} s, its openings {:.3} s); {}",
             if pass == 0 { "cold" } else { "warm" },
             l.total,
             l.stock,
             l.circuit,
-            l.middle,
-            l.middle_openings,
+            l.pi1,
+            l.pi1_openings,
             l.replayed,
             l.proving,
             l.opening,
@@ -109,13 +109,13 @@ fn prove(file: &Path, log_width: u8, repeat: usize, tx: &mpsc::Sender<String>) -
     for (name, print) in &prints {
         say(format!("{name} keccak {print}"));
     }
-    let m = |f: fn(&leanvm_rec::pipeline::Laps) -> f64| median(laps.iter().map(f).collect());
+    let m = |f: fn(&leanvm_rec_2::pipeline::Laps) -> f64| median(laps.iter().map(f).collect());
     format!(
-        "median of {repeat} warm proofs: total {:.3} s (U {:.3} s, M to its stream {:.3} s, π2's proof {:.3} s, its \
+        "median of {repeat} warm proofs: total {:.3} s (U {:.3} s, π1 to its stream {:.3} s, π2's proof {:.3} s, its \
          openings {:.3} s); prints {}; threads {threads}; {}",
         m(|l| l.total),
         m(|l| l.stock),
-        m(|l| l.middle),
+        m(|l| l.pi1),
         m(|l| l.proving),
         m(|l| l.opening),
         prints.iter().map(|(_, p)| &p[..8]).collect::<Vec<_>>().join("/"),

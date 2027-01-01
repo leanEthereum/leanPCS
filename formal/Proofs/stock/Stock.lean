@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Security.Middle
+public import LeanPCS.Security.Pi1
 public import Stock.Bridge
 public import Stock.Proof
 

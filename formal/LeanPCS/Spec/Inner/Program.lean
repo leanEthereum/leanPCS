@@ -6,7 +6,7 @@ public import LeanPCS.Spec.LeanIsa
 # The program of a bytecode
 
 The decoder of `Spec.LeanIsa.bytecodeWords` gives the program whose bytecode is a list of words. It reads only the slots
-that an instruction uses, and `middle-setup-diff capacity` checks at the deployment that the bytecode of the decoded
+that an instruction uses, and `pi1-setup-diff capacity` checks at the deployment that the bytecode of the decoded
 program is the words that the Rust writes.
 -/
 

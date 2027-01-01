@@ -16,7 +16,7 @@ public import VerifierCircuit.Proof.SizesUStackingFits
 
 The twin of `ComposeRange` for the walk of a range and WHIR on the pool of hash units. `WalkFacts` holds the facts that
 the composition takes from the walk and from WHIR, one field for each fact that the composition of one class takes from
-its walk. `circuitCorrect_at` gives both clauses of `Security.Middle.CircuitCorrect` for the circuit of a
+its walk. `circuitCorrect_at` gives both clauses of `Security.Pi1.CircuitCorrect` for the circuit of a
 range of a capacity. The recordings with no proof and with an honest proof have one topology
 (`walkU_geometry`, `verifyWhirU_geometry`), so the circuit and the serializer of the first serve the second.
 -/
@@ -30,7 +30,7 @@ namespace VerifierCircuit.Proof.ComposeU
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open Spec.VerifierCircuit.Universal (Range PoolEncoding)
 open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Middle (Input digest)
+open LeanPCS.Security.Pi1 (Input digest)
 
 /-- A relation of a recorded front, the raw words, the stock boundary and the stock state at the entry to WHIR. -/
 abbrev Entry := FrontTraceU → (Word → UInt64) → StockBoundary → VerifierProgramState → Prop
@@ -45,7 +45,7 @@ def OpeningExtraction (entry : Entry) (f : FrontTraceU) (o : OpeningTraceU) (w :
 /-- The facts of the walk of the range `r` with the layout `l`, and of WHIR on the pool, for the program `p` and the
 capacity `cap`. Each field is the twin of a field of `ComposeRange`'s `WalkPhases`, `OpeningPhases` and `TraceBounds`,
 or of `merkle_geometry`. -/
-structure WalkFacts (p : LeanIsaProgram) (cap : Security.Middle.Capacity) (r : Range)
+structure WalkFacts (p : LeanIsaProgram) (cap : Security.Pi1.Capacity) (r : Range)
     (l : Spec.Verifier.Layout) (entry : Entry) : Prop where
   /-- The Merkle openings of the pool record one topology for pools that agree up to the hints. -/
   pool : OpeningsTopology Universal.Merkle.openings SamePool
@@ -63,7 +63,7 @@ structure WalkFacts (p : LeanIsaProgram) (cap : Security.Middle.Capacity) (r : R
   /-- The stock front program of a proof within the capacity has an honest recorded front. -/
   replay {i u cut mid} (front : stockRun (stockFront (bytecodeWords p) (digest i))
       (initialStock (bytecodeWords p) (digest i) u) = some (cut,mid))
-    (fit : Security.Middle.fits p cap u = true) :
+    (fit : Security.Pi1.fits p cap u = true) :
     ∃ f, recordedFrontU l r (bytecodeWords p) i u f ∧ Honest f.builder ∧
       f.transcript.cursor.proof = mid.proof ∧ f.transcript.cursor.exhausted = false ∧
       ∀ w, Agrees w f.builder → (f.builder.circuit.ports.toList.take 4).map w = inputWords i ∧
@@ -247,7 +247,7 @@ theorem replay_stock {p cap r l entry} (hr : r.layout (bytecodeWords p) = some l
     {i u cut mid}
     (front : stockRun (stockFront (bytecodeWords p) (digest i)) (initialStock (bytecodeWords p) (digest i) u) =
       some (cut,mid))
-    (fit : Security.Middle.fits p cap u = true) :
+    (fit : Security.Pi1.fits p cap u = true) :
     ∃ f, recordedFrontU l r (bytecodeWords p) i u f ∧ Honest f.builder ∧
       ∀ w, Agrees w f.builder → entry f w cut mid ∧
         u = frontBytes w (activeWords w f.transcript.units.toList 0 f.transcript.front.toList) ++ mid.proof ∧
@@ -274,7 +274,7 @@ theorem recorded_deferred {p cap r l entry} (facts : WalkFacts p cap r l entry) 
     (usedFixed : EncodingWordsPool (encodedU f o) (fun j => j < o.builder.parent.size ∧ Addressable o.builder j))
     (pins : ErasedPinsConsistent o.builder) :
     ∀ input cells, Statement.satisfied p o.builder.finishWithWires.circuit input cells →
-      ∃ u c, (encodedU f o).serialize cells = some (u,c) ∧ Security.Middle.Deferred p input u c := by
+      ∃ u c, (encodedU f o).serialize cells = some (u,c) ∧ Security.Pi1.Deferred p input u c := by
   let code := bytecodeWords p
   let e := encodedU f o
   intro input cells sat
@@ -306,7 +306,7 @@ theorem honest_replay {p cap r l entry} (hc : Range.ofCapacity (bytecodeWords p)
     (hr : r.layout (bytecodeWords p) = some l) (facts : WalkFacts p cap r l entry) {f : FrontTraceU}
     {o : OpeningTraceU} (hf : recordedFrontU l r (bytecodeWords p) (Vector.replicate 32 0) [] f)
     (ho : recordedOpeningU f o) {i : Input} {u : Bytes}
-      (accept : Security.Middle.acceptsU p i u = true) (fit : Security.Middle.fits p cap u = true) :
+      (accept : Security.Pi1.acceptsU p i u = true) (fit : Security.Pi1.fits p cap u = true) :
     ∃ (ff : FrontTraceU) (oo : OpeningTraceU),
       (recordTrace l r (bytecodeWords p) i u).run {} = some ((ff.result,oo.pool,oo.transcript),oo.builder) ∧
       oo.transcript.cursor.finish = true ∧ SameTopology o.builder oo.builder ∧
@@ -340,11 +340,11 @@ theorem honest_replay {p cap r l entry} (hc : Range.ofCapacity (bytecodeWords p)
     simp only [Option.map_some,bytes,live]
 
 /-- The recording of the walk of the range of a capacity with no proof gives a circuit and a serializer with both
-clauses of `Security.Middle.CircuitCorrect`. -/
+clauses of `Security.Pi1.CircuitCorrect`. -/
 theorem circuitCorrect_at {p cap r l entry} (hc : Range.ofCapacity (bytecodeWords p) cap = some r)
     (hr : r.layout (bytecodeWords p) = some l) (facts : WalkFacts p cap r l entry) :
     ∃ c e, Universal.circuit (bytecodeWords p) r = some (c,e) ∧
-      Security.Middle.CircuitCorrect p cap (Statement.satisfied p c) e.serialize := by
+      Security.Pi1.CircuitCorrect p cap (Statement.satisfied p c) e.serialize := by
   obtain ⟨f,hf⟩ := facts.existsRun
   obtain ⟨o,ho⟩ := facts.empty hf
   refine ⟨o.builder.finishWithWires.circuit,encodedU f o,circuit_of_trace hr (trace_of_phases hf ho),

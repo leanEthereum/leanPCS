@@ -4,13 +4,13 @@ name = "leanvm_verifier_circuit"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "The verifier of leanVM as a fixed circuit of the middle proof, and its witness from a leanVM proof"
+description = "The verifier of leanVM as a fixed circuit of pi1, and its witness from a leanVM proof"
 
 [lints]
 workspace = true
 
 [dependencies]
-leanvm_middle.workspace = true
+leanvm_rec_1.workspace = true
 leanvm_statement.workspace = true
 keccak256.workspace = true
 leanvm_verifier.workspace = true

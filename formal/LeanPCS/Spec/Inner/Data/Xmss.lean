@@ -1,15 +1,15 @@
--- Written by `crates/leanvm/rec/tests/lean_middle_data.rs` (`LEAN_MIDDLE_OUT`) on any guest of the program.
+-- Written by `crates/leanvm/rec_2/tests/lean_pi1_data.rs` (`LEAN_PI1_OUT`) on any guest of the program.
 module
 
-public import LeanPCS.Spec.Middle.Layout
+public import LeanPCS.Spec.Pi1.Layout
 
 @[expose] public section
 
 namespace LeanPCS.Spec.Inner.Data.Xmss
 
-open Spec.Field Spec.Middle
+open Spec.Field Spec.Pi1
 
-/-- M's layout at the range of the capacity (`MiddleSetup::layout`). -/
+/-- π1's layout at the range of the capacity (`Pi1Setup::layout`). -/
 def layout : Layout := {
   packs := ⟨10, true⟩,
   gateVars := 18,
@@ -705,7 +705,7 @@ def shape : Bytes := [
   0x00,
   0x1e]
 
-/-- Keccak-256 of the serialized verifier circuit, which M's IV binds. -/
+/-- Keccak-256 of the serialized verifier circuit, which π1's IV binds. -/
 def circuitDigest : Bytes := [
   0xb6,
   0x75,
@@ -740,7 +740,7 @@ def circuitDigest : Bytes := [
   0xde,
   0x6f]
 
-/-- M's IV at `layout.fixed` (`MiddleSetup::iv`). -/
+/-- π1's IV at `layout.fixed` (`Pi1Setup::iv`). -/
 def iv : Bytes := [
   0x73,
   0x24,

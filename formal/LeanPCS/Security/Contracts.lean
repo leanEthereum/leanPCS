@@ -12,7 +12,7 @@ Each deployed PIOP contract computes its verifier's function on every input: the
 verifier rejects (`ContractIsVerifier`). And each verifier the games run over the random permutation is, with
 Keccak-f[1600] itself and the deployed constants, the deployed verifier, and each deployed constant is what the games'
 honest setups commit with Keccak-f[1600] (`MembershipModelIsDeployed`; the chain's is
-`Security.Middle.ModelIsDeployed`), so that the games of `Security.Membership` and `Security.Middle` are about the
+`Security.Pi1.ModelIsDeployed`), so that the games of `Security.Membership` and `Security.Pi1` are about the
 contracts.
 -/
 

@@ -9,7 +9,7 @@ public import PcsUse.WordChain
 /-!
 # A Fiat–Shamir chain of `n` rounds
 
-A verifier on a Keccak chain (`Spec.Pi1.KeccakChannel`) hashes, for each round `j`, its state (40 bytes) and the
+A verifier on a Keccak chain (`Spec.Transcript.KeccakChannel`) hashes, for each round `j`, its state (40 bytes) and the
 stream's bytes read since the last draw (round `j`'s **chunk**), and draws the round's challenges from the hash's rate;
 the next state is the rate's first 40 bytes (`stateOfA`); the first state is the hash of the **label**
 (`name ‖ iv ‖ public input`). A **chain specification** (`ChainSpec`) gives, for each round: its chunk's commitment, if

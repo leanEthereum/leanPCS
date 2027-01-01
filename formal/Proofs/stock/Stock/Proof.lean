@@ -5,8 +5,8 @@ import PcsUse.Basic
 
 /-! # The two stock theorems for a fixed chain program
 
-The pinned theorems of the stock system give `Security.Middle.StockKnowledgeSoundness` and
-`Security.Middle.StockCompleteness` at the stock extractor and prover of `Stock.Bridge`. Specializing the
+The pinned theorems of the stock system give `Security.Pi1.StockKnowledgeSoundness` and
+`Security.Pi1.StockCompleteness` at the stock extractor and prover of `Stock.Bridge`. Specializing the
 adversary preserves its query log. Both games use the same permutation for the adversary and for every
 subsequent prover or verifier call.
 -/
@@ -16,7 +16,7 @@ open LeanPCS
 @[expose] public noncomputable section
 
 namespace Stock
-open Spec Spec.LeanIsa Security Security.Middle
+open Spec Spec.LeanIsa Security Security.Pi1
 open Image.LeanVM (StraightLineExtractor)
 
 private theorem digest_lanes (i : Input) : Image.LeanVM.publicInputDigest (lanes i) = digest i := by
@@ -46,7 +46,7 @@ private theorem soundOf (p : LeanIsaProgram) (E : StraightLineExtractor)
   let choose : Choice → Image.LeanVM.ProgramAndInput × Bytes := fun (i, u) ↦ ((p, lanes i), u)
   let result : Input × Bytes × Security.Rpm.Log × Bool → Image.LeanVM.ExperimentOutcome :=
     fun (i, u, log, ok) ↦ Image.LeanVM.ExperimentOutcome.mk p (lanes i) u ok log
-  let localResult : Input × Bytes × Security.Rpm.Log × Bool → Bool × Input × Option Middle.Execution :=
+  let localResult : Input × Bytes × Security.Rpm.Log × Bool → Bool × Input × Option Pi1.Execution :=
     fun (i, u, log, ok) ↦ (ok, i, fromExtractor E p i log u)
   have bound := h (choose <$> a) q ((LeanPcs.queryCostAtMost_map _ _ _ _).2 hq)
   have same : Image.LeanVM.knowledgeSoundnessExperiment (choose <$> a) = result <$> soundRun p a := by
@@ -79,7 +79,7 @@ private theorem soundOf (p : LeanIsaProgram) (E : StraightLineExtractor)
 open Image.LeanVM.Arithmetization (tableOpcode)
 open Image.LeanVM.Semantics (opcodeCountInRun)
 
-private theorem counts_succ (p : LeanIsaProgram) (e : Middle.Execution) (op : Opcode)
+private theorem counts_succ (p : LeanIsaProgram) (e : Pi1.Execution) (op : Opcode)
     (n : Nat) (r : Registers Field.K) :
     opcodeCountInRun p e.memory op (n + 1) r =
       match p.fetch r.pc, step p e.memory r with
@@ -91,7 +91,7 @@ private theorem counts_succ (p : LeanIsaProgram) (e : Middle.Execution) (op : Op
   simp only [Image.LeanVM.Semantics.opcodeCountInRun._f]
   cases p.fetch r.pc <;> cases step p e.memory r <;> rfl
 
-private theorem counts (p : LeanIsaProgram) (e : Middle.Execution) (n : Nat) (r : Registers Field.K) :
+private theorem counts (p : LeanIsaProgram) (e : Pi1.Execution) (n : Nat) (r : Registers Field.K) :
     rowCounts p e n r = List.ofFn fun j ↦ opcodeCountInRun p e.memory (tableOpcode j) n r := by
   induction n generalizing r with
   | zero => rfl
@@ -116,13 +116,13 @@ private theorem counts (p : LeanIsaProgram) (e : Middle.Execution) (n : Nat) (r 
           · rw [ite_eq_left (hop.mp hh), Nat.add_comm]
           · rw [ite_eq_right (fun h ↦ hh (hop.mpr h)), Nat.zero_add]
 
-private def honestRun (d : Deployment) (a : Security.Rpm.Comp (Input × Middle.Execution)) := do
+private def honestRun (d : Deployment) (a : Security.Rpm.Comp (Input × Pi1.Execution)) := do
   let (i, e) ← a
   let some u ← prover Security.Rpm.queryPermutation d.program i e d.rate | return (i, e, false)
   let ok ← Verifier.verifyWith Security.Rpm.queryPermutation (bytecodeWords d.program) (digest i) u
   pure (i, e, ok)
 
-private def choice (d : Deployment) (c : Input × Middle.Execution) :=
+private def choice (d : Deployment) (c : Input × Pi1.Execution) :=
   Image.LeanVM.CompletenessChoice.mk d.program (lanes c.1) (trace d.program c.2) d.rate
 
 private theorem completeOf (d : Deployment) (h : Image.LeanVM.Completeness)
@@ -133,7 +133,7 @@ private theorem completeOf (d : Deployment) (h : Image.LeanVM.Completeness)
       l.stackLog ≤ 30 → Image.LeanVM.Semantics.Execution.committedSize e ≤ 2 ^ 30) :
     StockCompleteness d prover := by
   intro a q hq
-  let result : Input × Middle.Execution × Bool → Image.LeanVM.CompletenessChoice × Bool :=
+  let result : Input × Pi1.Execution × Bool → Image.LeanVM.CompletenessChoice × Bool :=
     fun (i, e, b) ↦ (choice d (i, e), b)
   have bound := h (choice d <$> a) q ((LeanPcs.queryCostAtMost_map _ _ _ _).2 hq)
   have same : Image.LeanVM.completenessExperiment (choice d <$> a) = result <$> honestRun d a := by

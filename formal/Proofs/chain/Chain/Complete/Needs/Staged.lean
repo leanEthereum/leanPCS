@@ -118,14 +118,14 @@ end
 open Spec Spec.Pi2 Spec.Field Spec.Keccak
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup)
 open PcsUse.Honest (someOr mergeE)
 
 /-- Where the honest run stops. -/
 inductive Stop where
   | setup
-  | middle
+  | pi1
   | scope
   | commit
   | verify
@@ -149,8 +149,8 @@ structure B0 where
   setup : Setup
   /-- The frame's resolved claim. -/
   claim : Frame.ResolvedClaim
-  /-- M's proof. -/
-  proof : Middle.Proof
+  /-- π1's proof. -/
+  proof : Pi1.Proof
   /-- The claim's message. -/
   publicInput : Bytes
 
@@ -200,29 +200,29 @@ def after0 (T : Target) (b : B0) : ExceptT NOut Rpm.Comp NOut := do
 /-- The staged experiment, a run before π2's prover, then `after0`. -/
 def expN (T : Target) (pre : ExceptT NOut Rpm.Comp B0) : ExceptT NOut Rpm.Comp NOut := pre >>= after0 T
 
-/-- The honest run after M's proof, staged. It runs M's two checks, the claim's form, then `after0`. -/
-def honestN (d : Deployment) (T : Target) (st : Setup) (i : Input) (proof : Middle.Proof) :
+/-- The honest run after π1's proof, staged. It runs π1's two checks, the claim's form, then `after0`. -/
+def honestN (d : Deployment) (T : Target) (st : Setup) (i : Input) (proof : Pi1.Proof) :
     ExceptT NOut Rpm.Comp NOut := do
   let att : Attempt := ⟨proof, i⟩
   let verified ← (checkedWith Rpm.queryPermutation d .verifier st.fixed att : Rpm.Comp _)
   let recorded ← (checkedWith Rpm.queryPermutation d .recorded st.fixed att : Rpm.Comp _)
-  if !verified || !recorded then throw ⟨⟨.middleFailure, false, none, (T.instanceAt st).circuit⟩, some .middle⟩
+  if !verified || !recorded then throw ⟨⟨.pi1Failure, false, none, (T.instanceAt st).circuit⟩, some .pi1⟩
   else
     match Spec.Pi2.publicInputOf (claimOf d i).bytes with
     | none => throw (stopOut T st .scope)
     | some publicInput => after0 T ⟨st, claimOf d i, proof, publicInput⟩
 
-/-- The honest run after the adversary's choice, staged. It runs the stock prover, M's honest prover, then
+/-- The honest run after the adversary's choice, staged. It runs the stock prover, π1's honest prover, then
 `honestN`. -/
 def honestS (d : Deployment) (T : Target) (base : StockProver) (st : Setup) (c : Input × Execution) :
     ExceptT NOut Rpm.Comp NOut :=
   match Id.run (base keccakPerm d.program c.1 c.2 d.rate) with
-  | none => throw ⟨⟨.stockFailure, false, none, (T.instanceAt st).circuit⟩, some .middle⟩
+  | none => throw ⟨⟨.stockFailure, false, none, (T.instanceAt st).circuit⟩, some .pi1⟩
   | some u =>
-    if !acceptsU d.program c.1 u then throw ⟨⟨.stockFailure, false, none, (T.instanceAt st).circuit⟩, some .middle⟩
+    if !acceptsU d.program c.1 u then throw ⟨⟨.stockFailure, false, none, (T.instanceAt st).circuit⟩, some .pi1⟩
     else do
       match ← (d.honest Frame.keccakPermutation st.fixed c.1 u : Rpm.Comp _) with
-      | none => throw ⟨⟨.middleFailure, false, none, (T.instanceAt st).circuit⟩, some .middle⟩
+      | none => throw ⟨⟨.pi1Failure, false, none, (T.instanceAt st).circuit⟩, some .pi1⟩
       | some proof => honestN d T st c.1 proof
 
 /-- The staged experiment, by its matches. -/
@@ -241,7 +241,7 @@ theorem claims_zip_length (inst : Instance) (reduced : Reduced) (pw ps pq : Byte
     (((inst.claims reduced).drop inst.innerCalls.length).zip [pw, ps, pq]).length = 3 := by
   simp [Instance.claims]
 
-theorem restWith_eq (d : Deployment) (T : Target) (st : Setup) (i : Input) (proof : Middle.Proof) :
+theorem restWith_eq (d : Deployment) (T : Target) (st : Setup) (i : Input) (proof : Pi1.Proof) :
     restWith Rpm.queryPermutation d T st i proof = (fun r ↦ (mergeE r).out) <$> (honestN d T st i proof).run := by
   unfold restWith honestN
   simp only [liftM, Base.run_lift_bind, map_bind]
@@ -335,7 +335,7 @@ theorem expT_eq_expN0 (d : Deployment) (T : Target) (base : StockProver) (a : Se
     refine bind_congr fun c ↦ ?_
     rw [honestWith_eq]
 
-/-- Before π2's prover, the setups, the adversary's choice, the stock prover, M's run and the claim's form, each stop
+/-- Before π2's prover, the setups, the adversary's choice, the stock prover, π1's run and the claim's form, each stop
 thrown. -/
 def pre0 (d : Deployment) (T : Target) (base : StockProver) (a : Setup → Rpm.Comp (Input × Execution)) :
     ExceptT NOut Rpm.Comp B0 := do
@@ -346,18 +346,18 @@ def pre0 (d : Deployment) (T : Target) (base : StockProver) (a : Setup → Rpm.C
   | some st =>
     let c ← (a st : Rpm.Comp _)
     match Id.run (base keccakPerm d.program c.1 c.2 d.rate) with
-    | none => throw ⟨⟨.stockFailure, false, none, (T.instanceAt st).circuit⟩, some .middle⟩
+    | none => throw ⟨⟨.stockFailure, false, none, (T.instanceAt st).circuit⟩, some .pi1⟩
     | some u =>
-      if !acceptsU d.program c.1 u then throw ⟨⟨.stockFailure, false, none, (T.instanceAt st).circuit⟩, some .middle⟩
+      if !acceptsU d.program c.1 u then throw ⟨⟨.stockFailure, false, none, (T.instanceAt st).circuit⟩, some .pi1⟩
       else do
         match ← (d.honest Frame.keccakPermutation st.fixed c.1 u : Rpm.Comp _) with
-        | none => throw ⟨⟨.middleFailure, false, none, (T.instanceAt st).circuit⟩, some .middle⟩
+        | none => throw ⟨⟨.pi1Failure, false, none, (T.instanceAt st).circuit⟩, some .pi1⟩
         | some proof =>
           let att : Attempt := ⟨proof, c.1⟩
           let verified ← (checkedWith Rpm.queryPermutation d .verifier st.fixed att : Rpm.Comp _)
           let recorded ← (checkedWith Rpm.queryPermutation d .recorded st.fixed att : Rpm.Comp _)
           if !verified || !recorded then
-            throw ⟨⟨.middleFailure, false, none, (T.instanceAt st).circuit⟩, some .middle⟩
+            throw ⟨⟨.pi1Failure, false, none, (T.instanceAt st).circuit⟩, some .pi1⟩
           else
             match Spec.Pi2.publicInputOf (claimOf d c.1).bytes with
             | none => throw (stopOut T st .scope)

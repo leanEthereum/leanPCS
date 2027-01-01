@@ -9,7 +9,7 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # The sum plan only reassociates
 
-`crates/leanvm/rec/src/pi2/verifier.rs`'s `SumPlan::new` (rows of 32 or more): a group's formula is read as a sum of
+`crates/leanvm/rec_2/src/pi2/verifier.rs`'s `SumPlan::new` (rows of 32 or more): a group's formula is read as a sum of
 shared atoms — the row's cells, products of two cells (interned by their sorted key), and sums of two earlier atoms (the
 greedy pairing). On the diagonal `p = q = v` **the atoms of every planned group sum, with its constant, to its formula**
 (`planDiag_of`, `PlanDiag`), the formulas reading their row: `cancelPairs` cancels equal atoms in pairs

@@ -10,8 +10,8 @@ public import Pi2.Eval.Sound.Checks
 π2's games (`Pi2.Sound`) use only the fold, a first setup table, and the recorded graph with its IV at the first
 setup's root. `Target` names these and states π2's setup, instance and games on them.
 
-M's deployment is a target when its compiler is π2's compiler on M's recorded graph at F's root and M's recorded
-reading at Keccak-f[1600] is the graph's run (`Graphed`). `Chain.Bridge` proves π2's soundness on M from π2's
+π1's deployment is a target when its compiler is π2's compiler on π1's recorded graph at F's root and π1's recorded
+reading at Keccak-f[1600] is the graph's run (`Graphed`). `Chain.Bridge` proves π2's soundness on π1 from π2's
 soundness on that target.
 -/
 
@@ -21,7 +21,7 @@ open LeanPCS
 
 namespace Chain
 
-open Security Security.Middle Spec
+open Security Security.Pi1 Spec
 open Pi2.Sound (Reads TraceOutcome)
 
 /-- π2's target is the fold, the first setup's table, and at the first setup's root the recorded graph that π2's
@@ -120,12 +120,12 @@ def Pi2Sound (pcs : LeanPcs.CommitmentExtractor) : Prop :=
 
 end Target
 
-/-- M's deployment as a target at a fold, with M's recorded graph at each F root. -/
+/-- π1's deployment as a target at a fold, with π1's recorded graph at each F root. -/
 def targetOf (d : Deployment) (fold : Spec.Pi2.Fold) (graph : Root → Spec.Record.Graph) : Target :=
   ⟨fold, d.fixedShape, d.fixedWords, graph, d.iv⟩
 
-/-- M's deployment compiles its recorded graph. At each F root the plan and cells are π2's compiler's on the graph
-at M's IV, and M's recorded reading at Keccak-f[1600] is the graph's run. -/
+/-- π1's deployment compiles its recorded graph. At each F root the plan and cells are π2's compiler's on the graph
+at π1's IV, and π1's recorded reading at Keccak-f[1600] is the graph's run. -/
 structure Graphed (d : Deployment) (fold : Spec.Pi2.Fold) (graph : Root → Spec.Record.Graph) : Prop where
   compiled : ∀ f, d.compiled fold f = ⟨(targetOf d fold graph).planAt f, (targetOf d fold graph).cellsAt f⟩
   recorded : ∀ f i stream, (Id.run (d.claimsWith .recorded Spec.keccakPerm f i stream)).map Vector.toList =

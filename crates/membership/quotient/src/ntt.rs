@@ -4,7 +4,7 @@
 // MIT OR Apache-2.0; see AGENTS.md.
 //! [`crate::domain`]'s transforms on rows of eight words, a row's eight products one AVX-512 carry-less product (two
 //! AVX2 + VPCLMULQDQ ones, or NEON PMULLs) where
-//! the build has it (for the provers of `crates/leanvm/middle` and `crates/leanvm/rec`):
+//! the build has it (for the provers of `crates/leanvm/rec_1` and `crates/leanvm/rec_2`):
 //!
 //! - a batch ([`K8`]): eight K-columns, row `i` their entries at position `i`, every layer between rows;
 //! - one K-column, eight positions a row: its layers from 3 up between rows, layers 0..3 inside a row.

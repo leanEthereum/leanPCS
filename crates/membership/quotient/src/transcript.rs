@@ -2,7 +2,7 @@
 // PCS-openings-aggregation, commit 651453c6, `FiatShamirState::keccak` (crates/fiat_shamir/src/lib.rs); new here: the
 // PIOPs' one chain (`evm_link::chain`, SHAKE256's sponge with its own domain byte) on the stream's bytes, a 40-byte
 // state, wide draws. MIT OR Apache-2.0; see AGENTS.md.
-//! The reduction's transcript: the PIOPs' one Fiat–Shamir chain ([`evm_link::chain`], as M's and π2's), which its
+//! The reduction's transcript: the PIOPs' one Fiat–Shamir chain ([`evm_link::chain`], as π1's and π2's), which its
 //! verifier, an EVM contract, computes with EIP-8563's `KECCAKF1600`.
 //!
 //! The state is 40 bytes, first the chain's seed of a label that holds the statement ([`crate::v5z::verifier::label`]:

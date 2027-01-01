@@ -25,9 +25,9 @@ permutation in the model. The identities the verifier requires are collected (`C
 
 @[expose] public section
 
-namespace LeanPCS.Spec.Pi1
+namespace LeanPCS.Spec.Transcript
 
-open Spec.Field Spec.Keccak Spec.Verifier
+open Spec.Field Spec.Keccak Spec.Verifier Spec.Scalar
 
 /-! ## Bytes -/
 
@@ -56,14 +56,14 @@ end With
 /-- `cantor_beta1()`: `β_1` of the Cantor basis, the element of order 3 or it plus one, whichever has its low bit
 clear: `x^((2^64 − 1)/3)` or it plus one. -/
 def cantorBeta1 : E :=
-  let g := gen ^ ((2 ^ 64 - 1) / 3)
+  let g := Spec.Scalar.gen ^ ((2 ^ 64 - 1) / 3)
   if g.c0.lane &&& 1 = 0 then g else g + 1
 
 section Generic
 
 variable {S : Type} {M : Type → Type} [Monad M] [Channel S M] [Inhabited S]
 
-open Channel
+open Spec.Scalar.Channel
 
 /-- `sumcheck_round_poly(count, claim, eq_factor)`: the round polynomial's coefficients, one fixed by the claim.
 Without an eq factor the stream holds `c0, c2, c3, …` and `c1 = claim + Σ c_(≥2)`; with `r` it holds `c1, c2, …` and
@@ -83,7 +83,7 @@ def sumcheck (claim : S) (count : Nat) (equalities : List (Option S)) : M (List 
   let (point, claim) ← equalities.foldlM (fun (point, claim) equality ↦ do
     let message ← sumcheckRoundPoly count claim equality
     let challenge ← sample
-    pure (point.push challenge, ← polyEval message challenge)) ((#[] : Array S), claim)
+    pure (point.push challenge, ← Spec.Scalar.polyEval message challenge)) ((#[] : Array S), claim)
   pure (point.toList, claim)
 
 /-- `pair_point(z) = (z + β_1 y_1, y_1)`, `y_1 = z² + z`: a pair's coordinates at its challenge. -/
@@ -108,7 +108,8 @@ def sumcheckPairs (claim : S) (degree vars : Nat) : M (List S × List S × S) :=
     let message ← pairRoundPoly degree claim
     let z ← sample
     let (y0, y1) ← pairPoint z
-    pure ((point.push y0).push y1, challenges.push z, ← polyEval message z)) ((#[] : Array S), (#[] : Array S), claim)
+    pure ((point.push y0).push y1, challenges.push z, ← Spec.Scalar.polyEval message z))
+      ((#[] : Array S), (#[] : Array S), claim)
   if vars % 2 = 1 then
     let (last, claim) ← sumcheck claim (degree + 1) [none]
     pure ((point ++ last.toArray).toList, (challenges ++ last.toArray).toList, claim)
@@ -220,6 +221,6 @@ instance {m : Type → Type} [Monad m] : Channel E (ChannelM m) where
   requireZero x := modify fun c ↦ { c with zeros := c.zeros.push x }
   reject e := throw e
 
-end LeanPCS.Spec.Pi1
+end LeanPCS.Spec.Transcript
 
 end

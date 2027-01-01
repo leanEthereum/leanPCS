@@ -1,4 +1,4 @@
--- The replay transcribes `crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`,
+-- The replay transcribes `crates/leanvm/rec_2/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`,
 -- `at_t`, `formula_weighted`, `pushes_weighted`, `block_cells`, `block_atoms`, `inverse`, `frobenius`) on the
 -- recorder's symbol (`crates/leanvm/statement/src/evm/record.rs`: `Sym`, `Recorder`) and `pi2/contract.rs`'s
 -- `claim_words`.

@@ -19,7 +19,7 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Security.Middle (Input)
+open LeanPCS.Security.Pi1 (Input)
 
 /-- The facts of a front recording that the honest WHIR on the pool takes besides the readings at its entry (the twin
 of `FrontFacts`, in the form of `LevelsAndLastForward`). The values of the one-hots that the reader of the paths reads

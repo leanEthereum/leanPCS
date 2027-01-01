@@ -5,8 +5,8 @@ public import LeanPCS.Spec.Pi2.Compile.Builder
 /-!
 # π2's compiler: constants and the small units
 
-`crates/leanvm/rec/src/circuit/keccak.rs` (`Constants`: zeros at spare slots, ones from the `one` region, whose
-formula is the constant 1; `Xors`) and `crates/leanvm/rec/src/circuit/units.rs` (`Bools`: free bits, with a copy or
+`crates/leanvm/rec_2/src/circuit/keccak.rs` (`Constants`: zeros at spare slots, ones from the `one` region, whose
+formula is the constant 1; `Xors`) and `crates/leanvm/rec_2/src/circuit/units.rs` (`Bools`: free bits, with a copy or
 with an XOR slot; `Copies`; `Packer`: Horner by windows of 7 bits, the top window of at most 3; `Arith`: `E` units on
 `K`-limbs; `Ports`), in the builder's monad.
 -/

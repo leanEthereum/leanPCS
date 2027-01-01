@@ -8,7 +8,7 @@ public import Test.Common
 /-!
 # `pi2-prover-diff`: π2's Lean honest prover against the Rust's
 
-Reads the vectors `crates/leanvm/rec/tests/lean_pi2_prover.rs` writes (`Test/Pi2ProverVectors/*.txt`):
+Reads the vectors `crates/leanvm/rec_2/tests/lean_pi2_prover.rs` writes (`Test/Pi2ProverVectors/*.txt`):
 
 * **an example** (`lean_pi2_prover_vectors`: the compiler's example circuit, `2^10` and `2^11` positions, a variant
   with a hashed claim): the layout is read and adapted (`Spec.Pi2.adapt`), the setup committed by

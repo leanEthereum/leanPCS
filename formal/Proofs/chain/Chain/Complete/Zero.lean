@@ -45,22 +45,22 @@ end
 
 open OracleComp OracleSpec
 open Spec Spec.Pi2 Spec.Field Spec.Keccak LeanPcs.Field
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup)
 open PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF evalAt_bind evalAt_fwdF
   liftId liftId_pure liftId_bind bridge mem_support_runFrom_bind mem_support_runFrom)
 
 /-! ## The honest run at a function -/
 
-/-- The honest run after M's proof at a function is its run over the function, in `Id`. -/
+/-- The honest run after π1's proof at a function is its run over the function, in `Id`. -/
 theorem evalAt_restWith (g : KeccakState → KeccakState) (d : Deployment) (T : Target) (st : Setup) (i : Input)
-    (proof : Middle.Proof) :
+    (proof : Pi1.Proof) :
     evalAt g (restWith fwdF d T st i proof) = pure (Id.run (restWith (m := Id) g d T st i proof)) := by
   have h1 : (fun y ↦ evalAt g (fwdF y)) = fun y ↦ pure (g y) := funext (evalAt_fwdF g)
   rw [restWith_natural (evalAt g) (PcsUse.Honest.evalAt_morphism_pure g) (evalAt_bind g) fwdF, h1]
   exact (restWith_natural (fun {_} x ↦ liftId x) liftId_pure liftId_bind g d T st i proof).symm
 
-/-- M's check at a function passes. The reading's claims are the openings', and each is well formed and accepted. -/
+/-- π1's check at a function passes. The reading's claims are the openings', and each is well formed and accepted. -/
 theorem checkedWith_true {g : KeccakState → KeccakState} {d : Deployment} {r : Reading} {root : Root} {a : Attempt}
     (h : Id.run (checkedWith (m := Id) g d r root a) = true) :
     ∃ claims, Id.run (d.claimsWith r keccakPerm root a.input a.stream) = some claims ∧
@@ -153,10 +153,10 @@ theorem evalAt_setupWith (g : KeccakState → KeccakState) (T : Target) :
 def Zero (o : TOut) : Prop :=
   o.result = .frameFailure ∧ o.made = true ∧ ∀ h, o.head = some h → h.alpha ∉ Pi2.Complete.alphaBad o.circuit
 
-/-- The honest frame is never rejected for no reason. M's recorded reading is the graph's
+/-- The honest frame is never rejected for no reason. π1's recorded reading is the graph's
 run (`hrec`, `Chain.Graphed.recorded`). -/
 theorem zero {T : Target} (hw : WitnessFacts T) (ha : AlgebraClaims T.fold) (hnz : WitnessNonzero T)
-    (hd : Deployed T) {d : Deployment} (hm : MiddleHonest d)
+    (hd : Deployed T) {d : Deployment} (hm : Pi1Honest d)
     (hrec : ∀ f i stream, (Id.run (d.claimsWith .recorded keccakPerm f i stream)).map Vector.toList =
       (T.graph f).run (T.iv f) i.toList stream)
     (base : StockProver) (a : Setup → Rpm.Comp (Input × Execution)) (Q : ℕ)
@@ -184,7 +184,7 @@ theorem zero {T : Target} (hw : WitnessFacts T) (ha : AlgebraClaims T.fold) (hnz
   obtain ⟨⟨i, e⟩, lq⟩ := q
   obtain ⟨hext1, -⟩ := LeanPcs.Complete.ext_of_support ((Rpm.queryCostAtMost_permutationCallCost_iff _ _).1
     (hQ st)) p.2 (by omega) _ hq
-  -- M's honest prover as a computation of coins and forward calls
+  -- π1's honest prover as a computation of coins and forward calls
   choose prove hprove using hm.forward st.fixed i
   have hembed : honestWith Rpm.queryPermutation d T base st (i, e) (d.honest Frame.keccakPermutation st.fixed i) =
       embed (honestWith fwdF d T base st (i, e) prove) := by

@@ -58,7 +58,7 @@ end
 open Spec Spec.Pi2
 open PcsUse (Always FreshBad)
 open LeanPCS.Security.Frame (recorded)
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup)
 open LeanPcs (PermutationTranscript)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw mergeE)
@@ -118,7 +118,7 @@ theorem alwaysR_pre0 (d : Deployment) (base : StockProver) (a : Setup → Rpm.Co
 open Classical in
 /-- What the chain's bound takes of a fold. Its bad answers `rBad` are at most
 `2^exp + mul · |H| + add` after `|H|` evaluations when the degenerate `α`s are at most `2^26`. On every recorded path
-after M's proof from a run before it (`PreR`), a chain event leaves a capacity collision or a fresh bad answer in the
+after π1's proof from a run before it (`PreR`), a chain event leaves a capacity collision or a fresh bad answer in the
 record. -/
 structure ChainFold (F : Fold) where
   /-- The bad answers. -/
@@ -136,7 +136,7 @@ structure ChainFold (F : Fold) where
     PreR T (.ok b) R → AlwaysR (after0 T b) fun r R' ↦
       ChainEv (mergeE r) → PcsUse.CapBad (R ++ R') ∨ FreshBad (rBad T) (R ++ R')
 
-/-- D8t's chain after M's proof. A chain event is a capacity collision or
+/-- D8t's chain after π1's proof. A chain event is a capacity collision or
 a fresh bad answer of the record. -/
 theorem alwaysR_after0_values (hF : T.fold = .values) (hd : Deployed T) (b : B0) (R : LeanPcs.PermutationTranscript)
     (hb : PreR T (.ok b) R) :

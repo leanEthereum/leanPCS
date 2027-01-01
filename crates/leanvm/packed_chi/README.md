@@ -13,8 +13,8 @@ The argument gives a host protocol terms of its rounds.
 - The verifier gets the target from `round_constants` and the weights at the row point from `factors` and
   `terminal`. Then `cover` adds the weights of the products.
 
-What remains are claims on `B(0) … B(4)` and the raw lanes at the row point. M uses it for its Keccak table
-([`docs/middle.md`](../../../docs/middle.md) §5.2 and §10).
+What remains are claims on `B(0) … B(4)` and the raw lanes at the row point. π1 uses it for its Keccak table
+([`docs/pi1.md`](../../../docs/pi1.md) §5.2 and §10).
 
 ```sh
 cargo test --release -p packed_chi

@@ -20,7 +20,7 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
 open Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Security.Middle (Input)
+open LeanPCS.Security.Pi1 (Input)
 attribute [local instance] growthInvariant
 
 /-- After the levels of WHIR on the pool, the residual entries of each front recording of the range of a capacity have

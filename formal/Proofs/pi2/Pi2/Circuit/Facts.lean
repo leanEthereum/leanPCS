@@ -6,8 +6,8 @@ public import Pi2.Eval.Circuit.Facts
 /-!
 # π2's compiled circuit: the facts, at the deployed circuits
 
-`circuitCheck rows graph iv`, a part of `acceptsCheck` (evaluated by `lake exe middle-witness-check` on the deployed
-circuits: M's recorded verifier, both widths), is the one check the facts below take: the flow of the compiler's run
+`circuitCheck rows graph iv`, a part of `acceptsCheck` (evaluated by `lake exe pi1-witness-check` on the deployed
+circuits: π1's recorded verifier, both widths), is the one check the facts below take: the flow of the compiler's run
 passes `Flow.ok`, and every Keccak-f instance of the run passes its width's instance check. On any witness satisfying
 the compiled circuit `Spec.Pi2.compileLayout rows graph iv`:
 

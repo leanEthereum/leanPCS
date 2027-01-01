@@ -1,0 +1,51 @@
+# Part of this repository. Builds on crates/leanvm/rec_1 and crates/leanvm/statement (which adapts
+# leanVM (https://github.com/leanEthereum/leanVM), commit 42422001), MIT OR Apache-2.0; pi2 (src/pi2) also on
+# crates/membership/quotient (its Cantor basis and transforms) and crates/pcs_claim (its openings).
+# See AGENTS.md.
+[package]
+name = "leanvm_rec_2"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Recursion for pi1's verifier: pi2, a SNARK of pi1's verifier compiled from its recorded graph, and the contract that runs pi2's verifier"
+
+[lints]
+workspace = true
+
+[features]
+# The tests' cheating prover (`pi2::prover::{Cheat, prove_cheating}`): off in the production API; `tests/pi2.rs` turns
+# it on through the dev-dependency on this crate below.
+test-support = []
+
+[dependencies]
+leanvm_statement.workspace = true
+leanvm_rec_1.workspace = true
+# U by the stock prover (`dispatch`, the program as `isa` has it), π1's circuit and its witness from U (the pipeline).
+dispatch.workspace = true
+isa.workspace = true
+leanvm_verifier_circuit.workspace = true
+# The class of a prepared guest from its execution (`guest::class`).
+lean_vm_core.workspace = true
+# The stock prover's execution timed by its span (the pipeline).
+tracing-subscriber.workspace = true
+# The verifying contract's creation code (its deployment's gas).
+evm_link.workspace = true
+# pi2 (src/pi2): crates/membership/quotient's Cantor basis and transforms; leanPCS's commitments and openings.
+quotient.workspace = true
+pcs_claim.workspace = true
+primitives.workspace = true
+leanvm_verifier.workspace = true
+parallel.workspace = true
+# The pipeline's spans (src/pipeline.rs).
+tracing.workspace = true
+# With π2's tables in files, the allocators' freed pages returned between steps (`pi2::prover::Setup::map_files`).
+prover_alloc.workspace = true
+
+[dev-dependencies]
+# The compiler of the zkDSL guest preparer (`examples/zkdsl_guest.rs`).
+zkdsl_compiler.workspace = true
+# This crate with its tests' cheating prover (`test-support`), for the integration tests.
+leanvm_rec_2 = { path = ".", features = ["test-support"] }
+# The allocator of the proving runs: jemalloc, freed pages kept (leanVM's `allocator`).
+bench_harness.workspace = true
+allocator.workspace = true

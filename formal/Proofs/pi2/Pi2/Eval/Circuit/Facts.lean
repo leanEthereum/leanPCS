@@ -5,7 +5,7 @@ public import Pi2.Eval.Circuit.Cert
 /-!
 # `Pi2.Circuit.Facts`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.Facts` that `middle-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.Facts` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.Facts`), so that the runner compiles no proof module.
 -/
 

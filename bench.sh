@@ -5,7 +5,7 @@
 # 1. Zero-knowledge SHAKE256-320 Merkle membership (v5g, docs/membership.md): the prover's time, then the
 #    contract's gas.
 # 2. leanVM by recursion, at XMSS leanXMSS signatures (default 8): the prover's time from the guest's program and
-#    witness to the recursive proof and its openings (U by the stock prover, the middle proof M, π2), then the
+#    witness to the recursive proof and its openings (U by the stock prover, π1, π2), then the
 #    contract's gas, in two variants of π2's circuit: recursion Slow-Prover/Low-Gas in D8t's rows of 8 and recursion
 #    Fast-Prover/High-Gas in S32's rows of 32 with the block fold (docs/recursion.md).
 #    The guest is prepared once, from leanVM at commit 9d50c92a3 (its frontend and signatures,
@@ -76,9 +76,9 @@ fi
 
 echo "== Building"
 quiet "$logs/build-membership" cargo bench --locked -p quotient --bench membership --no-run
-quiet "$logs/build-leanvm" cargo test --release --locked -p leanvm_rec --test pipeline --no-run
+quiet "$logs/build-leanvm" cargo test --release --locked -p leanvm_rec_2 --test pipeline --no-run
 quiet "$logs/build-statements" cargo build --release --locked -p evm --example membership_statement
-quiet "$logs/build-statements-leanvm" cargo build --release --locked -p leanvm_rec --example recursion_statement
+quiet "$logs/build-statements-leanvm" cargo build --release --locked -p leanvm_rec_2 --example recursion_statement
 quiet "$logs/build-mldsa" cargo bench --locked -p mldsa_circuit --bench mldsa --no-run
 quiet "$logs/build-statements-mldsa" cargo build --release --locked -p mldsa_circuit --example mldsa_statement
 quiet "$logs/build-aggregate" cargo build --release --locked -p aggregate
@@ -93,7 +93,7 @@ while [ "$run" -le "$repeat" ]; do
     awk -F: '/^prover total/ { printf "membership %.3f s\n", $2 }' "$logs/membership.$run"
     for rows in 8 32; do
         quiet "$logs/pipeline-$rows.$run" env LEANVM_GUEST="$guest" PI2_ROWS=$rows PIPELINE_REPEAT=5 $pin \
-            cargo test --release --locked -p leanvm_rec --test pipeline -- --ignored --nocapture
+            cargo test --release --locked -p leanvm_rec_2 --test pipeline -- --ignored --nocapture
         awk -v l="$(variant $rows)" '$2 == "s" && $3 == "total" { printf "recursion %s  %.3f s\n", l, $1 }' \
             "$logs/pipeline-$rows.$run"
     done
@@ -134,7 +134,7 @@ quiet "$logs/membership-gas" cargo test --release --locked -p evm -- --ignored -
     v5z::tests::gas_report
 for rows in 8 32; do
     if [ "$rows" = 8 ]; then chain=chain_d8t; else chain=chain_s32; fi
-    quiet "$logs/leanvm-gas-$rows" env LEANVM_GUEST="$guest" cargo test --release --locked -p leanvm_rec --test middle \
+    quiet "$logs/leanvm-gas-$rows" env LEANVM_GUEST="$guest" cargo test --release --locked -p leanvm_rec_2 --test pi1 \
         -- --ignored --nocapture --test-threads 1 --exact "$chain"
 done
 quiet "$logs/mldsa-gas" cargo test --release --locked -p mldsa_circuit --test gas -- --ignored --nocapture

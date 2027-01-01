@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! The fixed circuit verifies a stock execution proof. [`build`] records arithmetic on [`builder::Val`], takes proof
 //! words as free cells and represents verifier checks as constraints. The program and [`Range`] fix the circuit. Its
-//! public ports carry the big-endian input words and the bytecode evaluation point and value. The middle proof checks
+//! public ports carry the big-endian input words and the bytecode evaluation point and value. π1 checks
 //! the evaluation against its fixed table.
 
 #![forbid(unsafe_code)]
@@ -23,7 +23,7 @@ use crate::multilinear::{Placements, dot, eq_eval, eq_kernel, multilinear_eval, 
 use crate::ring_switch::ring_switch;
 use crate::transcript::{Digest, Transcript};
 use crate::whir::Ladder;
-use leanvm_middle::circuit::{Cell, Circuit, StockSource};
+use leanvm_rec_1::circuit::{Cell, Circuit, StockSource};
 use leanvm_verifier::keccak::{INPUT_WORDS, OUTPUT_WORDS};
 use leanvm_verifier::layout::{
     GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, Layout, MAX_TABLE_LOG, MEMORY_0, MEMORY_1, MEMORY_2, MIN_LOG_MEMORY,
@@ -447,7 +447,7 @@ pub fn walk(transcript: &mut Transcript, layout: &Layout, range: &Range, public_
         .chain([ood_value])
         .collect();
 
-    // The middle proof reads the bytecode claim through public ports.
+    // π1 reads the bytecode claim through public ports.
     for value in bus.bytecode_point.iter().chain([&bus.bytecode_value]) {
         value.limbs().iter().for_each(|word| word.public());
     }

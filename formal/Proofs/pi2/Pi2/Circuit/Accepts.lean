@@ -7,7 +7,7 @@ public import Pi2.Eval.Circuit.Accepts
 /-!
 # π2's compiled circuit computes the recorded graph
 
-`acceptsCheck rows graph iv`, a part of `Chain.Target.setupCheck` (evaluated by `lake exe middle-witness-check`),
+`acceptsCheck rows graph iv`, a part of `Chain.Target.setupCheck` (evaluated by `lake exe pi1-witness-check`),
 gathers the checks the end fact takes: the circuit's (`circuitCheck`: the flow and the Keccak-f instances), the
 trace's (it replays the expansion, every live node, the free bits, the ports, the hashed claims) and the graph's
 (`typedOk`, no nonzero check, the stream's length).

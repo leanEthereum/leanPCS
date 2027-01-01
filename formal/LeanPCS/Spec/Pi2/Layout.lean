@@ -5,7 +5,7 @@ public import LeanPCS.Spec.Pi2.Circuit
 /-!
 # π2: the compiler's circuit
 
-`crates/leanvm/rec/src/circuit/spec.rs`: π2's circuit as the circuit compiler writes it, before `pi2::adapt` makes
+`crates/leanvm/rec_2/src/circuit/spec.rs`: π2's circuit as the circuit compiler writes it, before `pi2::adapt` makes
 the PIOP's `Circuit` of it. `N = 2^logN` positions `i = W·y + k` (row `y`, role `k < W = 2^logWidth`). Every position
 pulls its word `w_i` and pushes `P_i = F_i + κ_i` to `σ_i`: `F_i` is the formula of `i`'s role in the region of the
 block holding its row (a row in no block forwards). A `Port` role is a hole: it pushes `Σ_l γ^l · cells[limbs[l]]` to

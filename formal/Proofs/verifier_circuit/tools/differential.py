@@ -1,5 +1,5 @@
 """Compare the Lean and Rust circuits at a small class and at each class directory (--class) that
-`crates/leanvm/rec/tests/lean_middle_data.rs` writes, each at the range of its class alone. Pass --box with two class
+`crates/leanvm/rec_2/tests/lean_pi1_data.rs` writes, each at the range of its class alone. Pass --box with two class
 directories to compare the circuit at the box between the two classes, and --capacity with a class directory and a
 stack log to compare the circuit at the range of that capacity, each with the program of the class directory. Pass --replay to
 replay an honest proof of a fixture and its rejected cases, and --guest with a class directory and its prepared guest to
@@ -63,7 +63,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         crates = {"leanvm_verifier": "verifier", "leanvm_verifier_circuit": "leanvm_verifier_circuit",
-                  "leanvm_middle": "leanvm_middle"}
+                  "leanvm_rec_1": "leanvm_rec_1"}
         compile_runner(["cargo", "build"], "counts.rs", directory / "counts", crates)
         circuits = [("the small class", []), *[(cls.name, [cls.resolve()]) for cls in opts.classes],
                     *[(f"the box {low.name} to {high.name}", [low.resolve(), high.resolve()])

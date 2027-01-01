@@ -63,15 +63,15 @@ theorem deferred_of_stock_phases (code : List K) (i : Digest256) (u : Bytes) (b 
   simp [done]
 
 /-- A stock accepting proof determines a successful front run, a consumed opening and its actual bytecode value. -/
-theorem stock_phases_of_acceptance (p : Spec.LeanIsa.LeanIsaProgram) (i : Security.Middle.Input)
-    (u : Bytes) (accepts : Security.Middle.acceptsU p i u = true) :
+theorem stock_phases_of_acceptance (p : Spec.LeanIsa.LeanIsaProgram) (i : Security.Pi1.Input)
+    (u : Bytes) (accepts : Security.Pi1.acceptsU p i u = true) :
     let code := Spec.LeanIsa.bytecodeWords p
-    let input := Security.Middle.digest i
+    let input := Security.Pi1.digest i
     ∃ b mid last, stockRun (stockFront code input) (initialStock code input u) = some (b,mid) ∧
       stockRun b.opening mid = some ((),last) ∧ last.proof = [] ∧
       multilinearEval (b.code.map ofK) b.claim.bytecodePoint = b.claim.bytecodeValue := by
   let code := Spec.LeanIsa.bytecodeWords p
-  let input := Security.Middle.digest i
+  let input := Security.Pi1.digest i
   change (match stockRun (verifyExecution computedBytecodeValue code input) (initialStock code input u) with
     | some (_,s) => s.proof.isEmpty | none => false) = true at accepts
   rw [stock_execution_split] at accepts

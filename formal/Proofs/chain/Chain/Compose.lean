@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Security.Middle
+public import LeanPCS.Security.Pi1
 
 /-!
 # Events on one probability tree
@@ -14,7 +14,7 @@ open LeanPCS
 
 namespace Chain
 
-open Security Security.Middle
+open Security Security.Pi1
 
 private theorem sum_le {α : Type} (xs : List α) (f g h : α → Rat)
     (le : ∀ x, f x ≤ g x + h x) :

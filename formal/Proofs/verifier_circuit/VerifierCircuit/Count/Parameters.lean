@@ -163,7 +163,7 @@ private theorem flush_sums :
   decide +kernel
 
 /-- The layout of each admitted program of at most `2^27` instructions has the bounds of `LayoutBounds`. -/
-theorem layout_bounds {p : LeanIsaProgram} {cap : Security.Middle.Capacity} {r : Range} {l : Verifier.Layout}
+theorem layout_bounds {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {r : Range} {l : Verifier.Layout}
     (hlog : p.logSize ≤ 27) (hr : Range.ofCapacity (bytecodeWords p) cap = some r)
     (hl : r.layout (bytecodeWords p) = some l) : LayoutBounds r l := by
   have hb : l.logBytecode ≤ 27 := logBytecode_eq hl ▸ hlog

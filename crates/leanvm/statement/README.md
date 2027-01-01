@@ -2,8 +2,8 @@
 
 # leanvm_statement
 
-The verifier pieces generic over the scalar they compute on, shared by `leanvm_middle` (M),
-`leanvm_verifier_circuit` and `leanvm_rec` (π2):
+The verifier pieces generic over the scalar they compute on, shared by `leanvm_rec_1` (π1),
+`leanvm_verifier_circuit` and `leanvm_rec_2` (π2):
 
 - `transcript`: the Fiat–Shamir chain with a 40-byte state on `evm_link::chain` (SHAKE256's sponge with the domain
   byte `0x02`; `ChainChannel`, `ChainWriter`; wide draws, the pair coordinates);

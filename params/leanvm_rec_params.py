@@ -1,12 +1,12 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-"""The recursion of docs/recursion.md: pi2v12's soundness round by round on the circuit of M's verifier, W and Q each
+"""The recursion of docs/recursion.md: pi2v12's soundness round by round on the circuit of pi1's verifier, W and Q each
 binding one codeword (leanPCS's level 0 in the unique-decoding regime), in D8t's rows of 8 (recursion
 Slow-Prover/Low-Gas, N = 2^23) and in S32's rows of 32 with the block fold (recursion Fast-Prover/High-Gas, N = 2^22).
-M's own rounds are in docs/middle.md.
+pi1's own rounds are in docs/pi1.md.
 
     python3 -I params/leanvm_rec_params.py
 
-MEASURED (crates/leanvm/rec, tests/middle.rs): pi2's positions used and its ports, the same at each signature count.
+MEASURED (crates/leanvm/rec_2, tests/pi1.rs): pi2's positions used and its ports, the same at each signature count.
 MODELLED (here): every soundness figure.
 
 pi2's rounds (docs/recursion.md, the linear copy argument with virtual pushes): the copy argument (alpha, gamma) after
@@ -24,7 +24,7 @@ import math
 LOGQ = 192  # |E| = 2^192
 EPS_OPEN = Fraction(1, 2 ** 160)
 
-# MEASURED (tests/middle.rs): pi2's circuit of M's verifier, M's three claims each hashed with its tag (h40).
+# MEASURED (tests/pi1.rs): pi2's circuit of pi1's verifier, pi1's three claims each hashed with its tag (h40).
 POSITIONS = {"D8t": (7_630_808, 23), "S32": (3_543_520, 22)}
 D8T = (23, 8)  # N = 2^23, rows of 8
 S32 = (22, 32)  # N = 2^22, rows of 32

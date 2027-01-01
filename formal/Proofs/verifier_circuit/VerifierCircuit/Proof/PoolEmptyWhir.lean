@@ -21,7 +21,7 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open Spec.VerifierCircuit.Universal (Range)
 open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder FoldState)
-open LeanPCS.Security.Middle (Input)
+open LeanPCS.Security.Pi1 (Input)
 
 /-- The ladder reads as the class `c` of the range at the hints of `b`, and the height hint of each level of `c` is the
 height of the level. -/

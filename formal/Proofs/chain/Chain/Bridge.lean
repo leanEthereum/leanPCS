@@ -4,10 +4,10 @@ public import Chain.Target
 import PcsUse.Basic
 
 /-!
-# M's deployment as π2's target
+# π1's deployment as π2's target
 
-When M's deployment compiles its recorded graph (`Graphed`), the chain's traced experiment is the target's
-(`experimentT_eq_target`), and π2's soundness on the target gives π2's soundness on M (`outerSound_of_target`).
+When π1's deployment compiles its recorded graph (`Graphed`), the chain's traced experiment is the target's
+(`experimentT_eq_target`), and π2's soundness on the target gives π2's soundness on π1 (`outerSound_of_target`).
 -/
 
 open LeanPCS
@@ -16,7 +16,7 @@ open LeanPCS
 
 namespace Chain
 
-open Security Security.Middle Spec
+open Security Security.Pi1 Spec
 
 variable {d : Deployment} {fold : Spec.Pi2.Fold} {graph : Root → Spec.Record.Graph}
 
@@ -62,7 +62,7 @@ theorem publicInputOf_of_inputOf {data : Bytes} {i : Input} (h : inputOf d data 
       · simp [hk, hl] at h
     · simp [hk] at h
 
-/-- π2's soundness on M follows from π2's soundness on M's deployment as a target. -/
+/-- π2's soundness on π1 follows from π2's soundness on π1's deployment as a target. -/
 theorem outerSound_of_target (h : Graphed d fold graph) {pcs : LeanPcs.CommitmentExtractor}
     (hs : (targetOf d fold graph).Pi2Sound pcs) : OuterSound d fold pcs := by
   intro a q budget

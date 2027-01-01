@@ -22,7 +22,7 @@ open Spec Spec.Field Spec.VerifierCircuit Spec.VerifierCircuit.Universal
 open Spec.LeanIsa (LeanIsaProgram bytecodeWords)
 open Statement (circuit)
 
-variable {p : LeanIsaProgram} {cap : Security.Middle.Capacity} {c : Circuit} {e : Universal.PoolEncoding}
+variable {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {c : Circuit} {e : Universal.PoolEncoding}
 
 /-- The recording of `Universal.run` before the compaction. -/
 def record (code : List K) (l : Spec.Verifier.Layout) (r : Universal.Range) (input : Vector UInt8 32)

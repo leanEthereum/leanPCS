@@ -128,7 +128,7 @@ end
 
 open Spec Spec.Pi2 Spec.Field Spec.Keccak
 open Pi2.Sound (quotientShape)
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup)
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
@@ -152,7 +152,7 @@ theorem always_setup {T : Target} (hv : T.shape.Valid) (hd : Deployed T) : Alway
 
 /-- A stop of π2's prover that `NeverEv` does not name is not in `NeverEv`. -/
 theorem not_neverEv_stopB {T : Target} (b : B0) {s : Stop}
-    (hs : s ≠ .setup ∧ s ≠ .middle ∧ s ≠ .scope ∧ s ≠ .commit) : ¬ NeverEv (stopB T b s) := by
+    (hs : s ≠ .setup ∧ s ≠ .pi1 ∧ s ≠ .scope ∧ s ≠ .commit) : ¬ NeverEv (stopB T b s) := by
   rintro ⟨-, h⟩
   obtain ⟨h1, h2, h3, h4⟩ := hs
   simp only [stopB, stopOut, Option.some.injEq] at h
@@ -204,7 +204,7 @@ theorem always_after0 {T : Target} (hd : Deployed T) (b : B0) :
     Always (after0 T b).run fun r ↦ ¬ NeverEv (mergeE r) := by
   have hf := hd.facts b.setup
   obtain ⟨vW, vQ, vS⟩ := pi2Shapes_valid hf
-  have nv : ∀ s : Stop, s ≠ .setup ∧ s ≠ .middle ∧ s ≠ .scope ∧ s ≠ .commit → ¬ NeverEv (stopB T b s) :=
+  have nv : ∀ s : Stop, s ≠ .setup ∧ s ≠ .pi1 ∧ s ≠ .scope ∧ s ≠ .commit → ¬ NeverEv (stopB T b s) :=
     fun s hs ↦ not_neverEv_stopB b hs
   let Q : NOut → Prop := fun o ↦ ¬ NeverEv o
   rw [after0_eq]

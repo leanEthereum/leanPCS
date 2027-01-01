@@ -15,7 +15,7 @@ public import Chain.Complete.Needs.ChainRuns
 /-!
 # The staged experiment's chain events in its record, at a target
 
-The frame check's degenerate `α` is a hit of the record (`frame_hitA`). The chain's degenerate events after M's proof
+The frame check's degenerate `α` is a hit of the record (`frame_hitA`). The chain's degenerate events after π1's proof
 are hits of the record (`alwaysR_after0`).
 -/
 

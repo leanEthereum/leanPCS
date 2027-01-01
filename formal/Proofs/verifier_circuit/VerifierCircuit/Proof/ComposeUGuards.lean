@@ -24,7 +24,7 @@ namespace VerifierCircuit.Proof.ComposeU
 open Spec Field LeanIsa Keccak
 open Spec.Verifier (Layout buildLayout tableLogFloors)
 open VerifierCircuit.Statement (Admitted)
-open LeanPCS.Security.Middle (fits)
+open LeanPCS.Security.Pi1 (fits)
 
 /-- The stack log of a stock layout in closed form. -/
 private theorem stackLog_closed {code : List K} {m : Nat} {rows : List Nat} {L : Layout}

@@ -6,7 +6,7 @@ import PcsUse.Frame
 /-!
 # π2's compiled circuit: a hashed claim's port carries `h40("leanPCS-claim", claim)`
 
-SHAKE256-320 in the circuit (`crates/leanvm/rec/src/circuit/keccak.rs`, `Sponge::shake256_lanes`: one sponge chain on
+SHAKE256-320 in the circuit (`crates/leanvm/rec_2/src/circuit/keccak.rs`, `Sponge::shake256_lanes`: one sponge chain on
 the message, padded with `0x1F … 0x80`, its last instance's first five lanes) holds Spec's SHAKE256-320 (`hash_bits`),
 and the claim's port packs its 40 bytes into five big-endian words (`claimPort_limbs`): Spec's
 `h40("leanPCS-claim", claim)`, limb `l` its bytes `8l .. 8l + 8`.

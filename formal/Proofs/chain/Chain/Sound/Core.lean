@@ -20,7 +20,7 @@ namespace Chain.Target
 
 open Spec Spec.Field Spec.Pi2 Pi2.Piop Pi2.Sound
 open LeanPCS.Security.Recursion (Setup statementOf)
-open LeanPCS.Security.Middle (FrameAdversary)
+open LeanPCS.Security.Pi1 (FrameAdversary)
 open PcsUse (Always always_true)
 
 variable (T : Target)

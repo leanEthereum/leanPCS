@@ -407,9 +407,9 @@ theorem beWord_foldl (l : Bytes) : ∀ (acc : UInt64) (k : Nat), acc.toNat < 256
       List.length_cons, pow_succ]
     ring
 
-theorem beWord_toNat (l : Bytes) (h : l.length ≤ 8) : (Pi1.beWord l).toNat = beNat l := by
+theorem beWord_toNat (l : Bytes) (h : l.length ≤ 8) : (Transcript.beWord l).toNat = beNat l := by
   have := beWord_foldl l 0 0 (by simp) (by omega)
-  simpa [Pi1.beWord] using this
+  simpa [Transcript.beWord] using this
 
 theorem beNat_three {l : Bytes} (h : l.length = 24) :
     beNat l = beNat (l.take 8) * 2 ^ 128 + beNat ((l.drop 8).take 8) * 2 ^ 64 + beNat (l.drop 16) := by
@@ -430,7 +430,7 @@ theorem beNat_lt8 {l : Bytes} (h : l.length = 8) : beNat l < 2 ^ 64 := by
   omega
 
 /-- **A 24-byte scalar** reads the number its bytes make (`next_scalar`). -/
-theorem scalarOfBytes_eq {l : Bytes} (h : l.length = 24) : Pi1.scalarOfBytes l = toE (beNat l) := by
+theorem scalarOfBytes_eq {l : Bytes} (h : l.length = 24) : Transcript.scalarOfBytes l = toE (beNat l) := by
   have ha : (l.take 8).length = 8 := by simp [h]
   have hb : ((l.drop 8).take 8).length = 8 := by simp [h]
   have hc : (l.drop 16).length = 8 := by simp [h]
@@ -439,7 +439,7 @@ theorem scalarOfBytes_eq {l : Bytes} (h : l.length = 24) : Pi1.scalarOfBytes l =
   have ba := beNat_lt8 ha
   have bb := beNat_lt8 hb
   have bc := beNat_lt8 hc
-  unfold Pi1.scalarOfBytes Pi1.eNew toE
+  unfold Transcript.scalarOfBytes Scalar.eNew toE
   rw [hc', e]
   congr 1 <;> congr 1 <;> apply UInt64.toNat_inj.mp
   · rw [beWord_toNat _ (by omega), toNat_toUInt64_mod]; omega
@@ -448,13 +448,13 @@ theorem scalarOfBytes_eq {l : Bytes} (h : l.length = 24) : Pi1.scalarOfBytes l =
 
 /-- **A 24-byte scalar** is the element its bytes encode. -/
 theorem scalarOfBytes_eq_elementOfBytes {l : Bytes} (h : l.length = 24) :
-    Pi1.scalarOfBytes l = elementOfBytes l := by
+    Transcript.scalarOfBytes l = elementOfBytes l := by
   rw [scalarOfBytes_eq h, toE_beNat h]
 
 /-- **A challenge** (`challenge_of`) is the low 192 bits of the word of its 40-byte state's bytes `8 .. 40`. -/
 theorem challengeOf_eq {b : Bytes} (h : b.length = 40) :
-    Pi1.challengeOf b = toE (beNat (b.drop 8) &&& (2 ^ 192 - 1)) := by
-  rw [toE_low (by simp [h]), Pi1.challengeOf, show Pi1.stateBytes - 24 = 16 from rfl, List.drop_drop,
+    Transcript.challengeOf b = toE (beNat (b.drop 8) &&& (2 ^ 192 - 1)) := by
+  rw [toE_low (by simp [h]), Transcript.challengeOf, show Transcript.stateBytes - 24 = 16 from rfl, List.drop_drop,
     List.take_of_length_le (by simp [h]), scalarOfBytes_eq_elementOfBytes (by simp [h])]
 
 end Base.Evm

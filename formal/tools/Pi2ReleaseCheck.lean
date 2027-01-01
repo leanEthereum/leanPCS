@@ -4,10 +4,10 @@ import Test.Common
 import LeanPCS.Spec.Inner.View
 
 /-!
-# `pi2-release-check`: π2's release on M, evaluated
+# `pi2-release-check`: π2's release on π1, evaluated
 
-For both folds, π2's instance on M at the released roots (`Test.Pi2Release.deployed`) and `decide` of each fact of the
-release that data decides: the facts of `Security.Middle.ModelIsDeployed` and of `EipFormal.Hypotheses.views`, which the
+For both folds, π2's instance on π1 at the released roots (`Test.Pi2Release.deployed`) and `decide` of each fact of the
+release that data decides: the facts of `Security.Pi1.ModelIsDeployed` and of `EipFormal.Hypotheses.views`, which the
 replay of the contract takes. A root of `σ` with one changed bit must fail the first fact. `Spec.Inner.Release` holds
 what the Rust writes.
 
@@ -23,7 +23,7 @@ open Test.Pi2Release (deployed)
 
 deriving instance DecidableEq for VerifierSpec
 
-/-- The deployments by name, with M's data, π2's release and the written-out views. -/
+/-- The deployments by name, with π1's data, π2's release and the written-out views. -/
 def classes : List (String × Spec.Inner.Data.Class × Spec.Inner.Release.Class × (Fold → VerifierSpec)) :=
   [("xmss", Spec.Inner.Data.xmss, Spec.Inner.Release.xmss, Spec.Inner.View.xmss)]
 
@@ -48,7 +48,7 @@ def runFold (label : String) (inst : Unit → Instance) (facts : List (String ×
     IO (List String × Bool) := do
   let t0 ← IO.monoMsNow
   let inst ← IO.lazyPure inst
-  let mut lines := [s!"{label}: π2's circuit on M, 2^{inst.circuit.logN} positions ({(← IO.monoMsNow) - t0} ms)"]
+  let mut lines := [s!"{label}: π2's circuit on π1, 2^{inst.circuit.logN} positions ({(← IO.monoMsNow) - t0} ms)"]
   let mut ok := true
   for (what, holds) in facts do
     let t0 ← IO.monoMsNow
@@ -110,7 +110,7 @@ end Print
 
 open Print in
 def viewDef (name label : String) (spec : VerifierSpec) : String :=
-  s!"/-- {label}'s verifier view of π2's circuit on M (`VerifierSpec.of`). -/\ndef {name} : VerifierSpec where\n" ++
+  s!"/-- {label}'s verifier view of π2's circuit on π1 (`VerifierSpec.of`). -/\ndef {name} : VerifierSpec where\n" ++
     String.join ((fields spec).map fun (f, v) ↦ (Format.nest 4 (s!"  {f} := " ++ v)).pretty 120 ++ "\n")
 
 /-- The module `Spec.Inner.View.<Class>` of the class `name`. -/
@@ -119,7 +119,7 @@ def viewModule (name : String) (d8t s32 : VerifierSpec) : String :=
   s!"-- Written by `formal/tools/Pi2ReleaseCheck.lean` (`lake exe pi2-release-check print {name}`).\nmodule\n\n" ++
   s!"public import LeanPCS.Spec.Pi2.VerifierSpec\n\n@[expose] public section\n\nnamespace {ns}\n\n" ++
   "open Spec.Field Spec.Pi2\n\n" ++ viewDef "d8t" "D8t" d8t ++ "\n" ++ viewDef "s32" "S32" s32 ++
-  "\n/-- The verifier view of π2's circuit on M in a fold (`VerifierSpec.of`). -/\ndef view : Fold → VerifierSpec\n" ++
+  "\n/-- The verifier view of π2's circuit on π1 in a fold (`VerifierSpec.of`). -/\ndef view : Fold → VerifierSpec\n" ++
   s!"  | .values => d8t\n  | .block => s32\n\nend {ns}\n\nend\n"
 
 /-- Runs the folds at once and prints their lines in order. -/

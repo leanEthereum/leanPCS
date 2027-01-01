@@ -20,7 +20,7 @@ they create and in which order is part of the recorded graph.
 
 @[expose] public section
 
-namespace LeanPCS.Spec.Pi1
+namespace LeanPCS.Spec.Scalar
 
 open Spec.Field
 
@@ -175,6 +175,6 @@ def log2Ceil (v : Nat) : Nat := if v ≤ 1 then 0 else Nat.log2 (v - 1) + 1
 def trailingZeros (n : Nat) : Nat :=
   if n = 0 then 64 else ((List.range 64).find? fun k ↦ n.testBit k).getD 64
 
-end LeanPCS.Spec.Pi1
+end LeanPCS.Spec.Scalar
 
 end

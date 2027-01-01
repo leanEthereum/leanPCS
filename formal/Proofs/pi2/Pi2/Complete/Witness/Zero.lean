@@ -17,7 +17,7 @@ open LeanPCS
 
 namespace Pi2.Complete
 
-open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi1 Spec.Record Pi2.Circuit Lay LeanPcs.Field
+open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Spec.Record Pi2.Circuit Lay LeanPcs.Field
 
 /-- **An accepted run's zero checks hold.** -/
 theorem graph_zero_of_run {graph : Spec.Record.Graph} {iv P S : Bytes} {claims : List Bytes}

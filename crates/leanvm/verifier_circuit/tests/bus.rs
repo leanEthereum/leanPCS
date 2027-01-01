@@ -8,7 +8,7 @@
 mod classes;
 use classes::{input, program, proof};
 use lean_vm_core::cpu::public_input_bytes;
-use leanvm_middle::circuit::Circuit;
+use leanvm_rec_1::circuit::Circuit;
 use leanvm_verifier::layout::{BUS_BITS, Layout, MIN_LOG_MEMORY, N_TABLES, TABLE_LOG_FLOORS};
 use leanvm_verifier::{E, MAX_STACKED_LOG, Summary, VerifierError, n_xi_powers, verify_execution, xi_form_base};
 use leanvm_verifier_circuit::builder::{Val, record};

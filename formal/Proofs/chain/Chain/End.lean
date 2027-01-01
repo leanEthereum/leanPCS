@@ -7,10 +7,10 @@ public import Chain.Complete.Main
 /-!
 # The chain's end theorems
 
-`Hypotheses` names what π2 on M takes at one fold. M's deployment compiles its recorded graph, M's recorded reading at
+`Hypotheses` names what π2 on π1 takes at one fold. π1's deployment compiles its recorded graph, π1's recorded reading at
 Keccak-f[1600] is a value, the witness check holds at the deployed F root (evaluated) and takes that value at every F
 root (assumed). From them follows the outer reduction at leanPCS's extractor. The chain's completeness also takes the
-facts of M's honest prover (`Complete.MiddleHonest`), with π2's honest prover.
+facts of π1's honest prover (`Complete.Pi1Honest`), with π2's honest prover.
 -/
 
 open LeanPCS
@@ -19,14 +19,14 @@ open LeanPCS
 
 namespace Chain
 
-open Security Security.Middle
+open Security Security.Pi1
 
-/-- What π2 on M takes at one fold. -/
+/-- What π2 on π1 takes at one fold. -/
 structure Hypotheses (d : Deployment) (r : Release) (graph : Root → Spec.Record.Graph) (fold : Spec.Pi2.Fold) :
     Prop where
-  /-- M's deployment compiles its recorded graph and its recorded reading is the graph's run. -/
+  /-- π1's deployment compiles its recorded graph and its recorded reading is the graph's run. -/
   graphed : Graphed d fold graph
-  /-- M's recorded reading at Keccak-f[1600] is a value. -/
+  /-- π1's recorded reading at Keccak-f[1600] is a value. -/
   recorded : RecordedPure d.toProtocol
   /-- The witness check holds at the deployed F root (evaluated). -/
   witness : Complete.witnessCheck (targetOf d fold graph) r.fixedRoot = true
@@ -40,16 +40,16 @@ variable {d : Deployment} {r : Release} {graph : Root → Spec.Record.Graph} {fo
 
 include h
 
-/-- π2's soundness on M at leanPCS's extractor. -/
+/-- π2's soundness on π1 at leanPCS's extractor. -/
 theorem outerSound : OuterSound d fold LeanPcs.pcsExtractor :=
   outerSound_of_checks h.graphed (Complete.setupCheck_all h.witnessUniform h.witness)
 
-/-- **π2 on M**, the outer reduction at leanPCS's extractor. -/
+/-- **π2 on π1**, the outer reduction at leanPCS's extractor. -/
 theorem outerReduction : OuterReduction d fold LeanPcs.pcsExtractor :=
   outerReduction_of d fold _ h.recorded h.outerSound
 
-/-- The chain's completeness with π2's honest prover, from the facts of M's honest prover. -/
-theorem completeness (hm : Complete.MiddleHonest d) (base : StockProver) : ChainCompleteness d fold base plainOuter :=
+/-- The chain's completeness with π2's honest prover, from the facts of π1's honest prover. -/
+theorem completeness (hm : Complete.Pi1Honest d) (base : StockProver) : ChainCompleteness d fold base plainOuter :=
   completeness_of (outerComplete_of h.graphed hm h.witnessUniform h.witness)
 
 end Hypotheses

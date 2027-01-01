@@ -275,7 +275,7 @@ theorem reads_length_le (p : Plan) (w : Array K) : (p.reads w).length ≤ 40 * (
 end
 
 open Spec Spec.Pi2 Spec.Field Spec.Keccak
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup)
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
@@ -301,7 +301,7 @@ theorem verify_cost {T : Target} (hd : Deployed T) (st : Setup) {claim stream : 
     ((T.instanceAt st).verifyWith Rpm.queryPermutation claim stream).QueryCostAtMost Rpm.permutationCallCost
       (2 ^ 6) := by
   have e := Target.reduceFrame_eq (shaped_of hd st) (claim ++ stream)
-  unfold Security.Middle.reduceFrame at e
+  unfold Security.Pi1.reduceFrame at e
   rw [List.take_left' hc, List.drop_left' hc] at e
   rw [e]
   exact cost_map _ (Pi2.Sound.reduceF_cost _ _ _)
@@ -320,7 +320,7 @@ theorem setup_cost {T : Target} (hv : T.shape.Valid ∧ T.shape.logInvRate = Fra
     exact cost_bind (honestCommitment_costM (pi2Shapes_valid (hd.facts ⟨root, default, []⟩)).2.2 rfl
       (Spec.Pi2.setupWords (T.circuitAt root))) fun _ ↦ trivial
 
-/-- M's check over the random permutation verifies three openings. -/
+/-- π1's check over the random permutation verifies three openings. -/
 theorem checkedWith_cost (d : Deployment) (r : Reading) (root : Root) (a : Attempt) :
     (checkedWith Rpm.queryPermutation d r root a).QueryCostAtMost Rpm.permutationCallCost
       (3 * LeanPcs.verifierCallBound + 0) := by
@@ -334,7 +334,7 @@ theorem checkedWith_cost (d : Deployment) (r : Reading) (root : Root) (a : Attem
 
 /-- Before π2's prover, at most `2^31 + Q + 2^34` calls. -/
 theorem pre0_cost {T : Target} (hv : T.shape.Valid ∧ T.shape.logInvRate = Frame.logInvRate) (hd : Deployed T)
-    {d : Deployment} (hm : MiddleHonest d) (base : StockProver) {a : Setup → Rpm.Comp (Input × Execution)} {Q : ℕ}
+    {d : Deployment} (hm : Pi1Honest d) (base : StockProver) {a : Setup → Rpm.Comp (Input × Execution)} {Q : ℕ}
     (hQ : Budget a Q) : CostE (pre0 d T base a) (commitMax + commitMax + (Q + (2 ^ 34 + 0))) := by
   unfold pre0
   refine costE_bind (costE_lift (setup_cost hv hd)) fun s ↦ ?_

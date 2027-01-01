@@ -38,7 +38,7 @@ pub enum Node {
     Low(u32),
     /// Challenge `k` (`1 ≤ k < transcript::WIDE_MAX`) of the wide draw whose hash is the state `.0`
     /// (`transcript::Channel::sample_wide`: the sponge's rate bytes `16 + 24k .. 40 + 24k`; challenge 0 is
-    /// [`Node::Low`]): M's draws, and π2's `α, γ`. Its hash's code copies it out of the sponge
+    /// [`Node::Low`]): π1's draws, and π2's `α, γ`. Its hash's code copies it out of the sponge
     /// (`codegen`'s `WideWord`).
     Wide(u32, u8),
     /// `(v >> shift) mod 2^width` of an integer `v` (an [`Node::Input`] of at most 8 bytes, or bits of one).

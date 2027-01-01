@@ -20,7 +20,7 @@ open Security
 namespace Chain.Complete
 
 open Spec Spec.Pi2
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup)
 open PcsUse.Honest (mergeE AlwaysE AlwaysOk AlwaysR CostE)
 
@@ -36,11 +36,11 @@ def ChainEv (o : NOut) : Prop :=
     (o.stop = some .verify ∨ (o.stop = none ∧ ∃ h, o.out.head = some h ∧ h.alpha ∈ Pi2.Complete.alphaBad o.out.circuit))
 
 /-- The stops that never happen with the frame failing. The setups have no commitment,
-the stock prover or M fails, the claim is not π2's, a commitment is not made, or nothing is made with no stop
+the stock prover or π1 fails, the claim is not π2's, a commitment is not made, or nothing is made with no stop
 named. -/
 def NeverEv (o : NOut) : Prop :=
   o.out.result = .frameFailure ∧
-    (o.stop = some .setup ∨ o.stop = some .middle ∨ o.stop = some .scope ∨ o.stop = some .commit ∨
+    (o.stop = some .setup ∨ o.stop = some .pi1 ∨ o.stop = some .scope ∨ o.stop = some .commit ∨
       (o.stop = none ∧ o.out.made = false))
 
 /-- The staged experiment's outcomes. -/
@@ -56,10 +56,10 @@ def PreR (T : Target) (r : Except NOut B0) (R : LeanPcs.PermutationTranscript) :
       ∃ Rc, Rc <+: R ∧ Pi2.Sound.CommitFacts T.shape T.words b.setup.fixed Rc
 
 /-- What a run before π2's prover gives the bounds, at `Q < 2^200` calls of the adversary. Its stops are the setups',
-M's and the claim's form's, never one of `NeverEv`, its values have `PreOk`, its record has `PreR`, and it makes at
+π1's and the claim's form's, never one of `NeverEv`, its values have `PreOk`, its record has `PreR`, and it makes at
 most `2^31 + Q + 2^34` calls. -/
 structure PreFacts (T : Target) (pre : ExceptT NOut Rpm.Comp B0) (Q : ℕ) : Prop where
-  stop : AlwaysE pre fun o ↦ o.stop = some .setup ∨ o.stop = some .middle ∨ o.stop = some .scope
+  stop : AlwaysE pre fun o ↦ o.stop = some .setup ∨ o.stop = some .pi1 ∨ o.stop = some .scope
   never : AlwaysE pre fun o ↦ ¬ NeverEv o
   ok : AlwaysOk pre PreOk
   record : AlwaysR pre (PreR T)

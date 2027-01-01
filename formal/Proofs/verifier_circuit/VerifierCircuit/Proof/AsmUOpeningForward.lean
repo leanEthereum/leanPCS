@@ -23,7 +23,7 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Security.Middle (Input)
+open LeanPCS.Security.Pi1 (Input)
 
 /-- The honest WHIR on the pool after an honest front, the twin of `opening_replay`. An accepting stock opening from
 the stock state at the entry gives a recording of WHIR that is honest, whose hints agree with the front, and whose raw

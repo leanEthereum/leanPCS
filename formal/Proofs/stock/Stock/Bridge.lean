@@ -13,7 +13,7 @@ open LeanPCS
 @[expose] public noncomputable section
 
 namespace Stock
-open Spec Spec.LeanIsa Security Security.Middle
+open Spec Spec.LeanIsa Security Security.Pi1
 open Image.LeanVM (StraightLineExtractor)
 open Image.LeanVM.Semantics (PublicInput)
 
@@ -22,10 +22,10 @@ abbrev Trace := Image.LeanVM.Semantics.Execution
 def lanes (i : Input) : PublicInput :=
   PublicInput.mk fun j ↦ Field.K.ofLane (digest i)[j]
 
-def trace (p : LeanIsaProgram) (e : Middle.Execution) : Trace p :=
+def trace (p : LeanIsaProgram) (e : Pi1.Execution) : Trace p :=
   Image.LeanVM.Semantics.Execution.mk e.logMemory e.memory e.steps
 
-def execution {p : LeanIsaProgram} (e : Trace p) : Middle.Execution :=
+def execution {p : LeanIsaProgram} (e : Trace p) : Pi1.Execution :=
   ⟨e.logMemorySize, e.memory, e.stepCount⟩
 
 /-- The extractor uses the whole adversary log in its original order. -/

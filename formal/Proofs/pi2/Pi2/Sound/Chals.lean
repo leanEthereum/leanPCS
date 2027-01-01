@@ -237,7 +237,7 @@ theorem verifyWith_eq (inst : Instance) (fold : Spec.Pi2.Fold) (hr : inst.spec.r
       (match publicInputOf claim with
       | none => pure none
       | some publicInput => do
-        let seed ← Spec.Pi1.seedWith π fold.name inst.iv claim
+        let seed ← Spec.Transcript.seedWith π fold.name inst.iv claim
         verifyCore fold inst.spec (statementWords publicInput) stream <$>
           chainWith π seed (segs stream 0 0 (blocksOf fold))) := by
   unfold Instance.verifyWith

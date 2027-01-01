@@ -40,7 +40,7 @@ private def checkCases (dir : System.FilePath) (code : List K) (s : Shape) (rang
     let input ← readInput (caseDir / "input")
     let proof := (← IO.FS.readBinFile (caseDir / "proof")).data.toList
     let s' ← readShape (caseDir / "shape")
-    let accepts := Id.run (Verifier.verifyWith keccakPerm code (Security.Middle.digest input) proof)
+    let accepts := Id.run (Verifier.verifyWith keccakPerm code (Security.Pi1.digest input) proof)
     unless (if accepts then "accept" else "reject") == stock do
       throw <| IO.userError s!"{name}: the Lean stock verifier differs"
     let some c := if s' == s then some c else (Universal.circuit code (range s')).map (·.1)
@@ -79,7 +79,7 @@ def main (args : List String) : IO Unit := do
     throw <| IO.userError "fixed bytecode evaluation differs"
   let pub := _root_.VerifierCircuit.Statement.publicWords input claim.bytecodePoint claim.bytecodeValue
   unless decide (c.Satisfied r.witness pub) do throw <| IO.userError "unsatisfied circuit"
-  let digest := Security.Middle.digest input
+  let digest := Security.Pi1.digest input
   unless Verifier.verifyDeferred code (Verifier.fiatShamirIv code) digest claim bytes &&
       Id.run (Verifier.verifyWith keccakPerm code digest bytes) do throw <| IO.userError "stock verifier rejected"
   IO.println <| s!"{r.witness.size} witness cells agree, {bytes.length} bytes recovered, " ++

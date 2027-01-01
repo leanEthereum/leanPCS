@@ -13,7 +13,7 @@ The channel holds the stream, the bytes read (`cursor`), those absorbed and the 
 24 bytes after `state ← chain(state ‖ stream[absorbed .. cursor])` (its first 40 bytes); a wide draw of two (`α, γ`)
 reads the second from the same hash's rate (`Spec.Chain.challengeAt`, its bytes `40 .. 64`). Scalars, roots and
 challenges are decoded as the recorded verifier's channel decodes them (`Spec.Chain.scalarOfBytes`,
-`Spec.Pi1.rootHeadOfBytes`, `Spec.Chain.challengeOf`); the channel is π2's own (the recording channel is generic over
+`Spec.Transcript.rootHeadOfBytes`, `Spec.Chain.challengeOf`); the channel is π2's own (the recording channel is generic over
 the scalar and collects its zero checks; π2's rejects at once).
 -/
 
@@ -68,7 +68,7 @@ as the second; and the 40 bytes. -/
 def nextRoot : ChanM m ((E × E) × Bytes) := do
   let head ← take 16
   let tail ← take 24
-  return ((Pi1.rootHeadOfBytes head, Spec.Chain.scalarOfBytes tail), head ++ tail)
+  return ((Transcript.rootHeadOfBytes head, Spec.Chain.scalarOfBytes tail), head ++ tail)
 
 /-- The next integer of `n` bytes, big-endian (`next_integer`). -/
 def nextInteger (n : Nat) : ChanM m E := do return ofK (beK (← take n))

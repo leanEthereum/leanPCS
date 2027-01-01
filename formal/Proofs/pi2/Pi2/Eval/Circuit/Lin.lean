@@ -7,7 +7,7 @@ public import LeanPCS.Spec.Pi2.Compile.Builder
 /-!
 # `Pi2.Circuit.Lin`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.Lin` that `middle-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.Lin` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.Lin`), so that the runner compiles no proof module.
 -/
 

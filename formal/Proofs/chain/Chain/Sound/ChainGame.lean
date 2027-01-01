@@ -21,7 +21,7 @@ namespace Chain.Target
 open Spec Spec.Field Spec.Pi2 LeanPcs.Protocol LeanPcs.Field Pi2.Sound
 open Pi2.Chain PcsUse.Rate
 open LeanPCS.Security.Recursion (Setup)
-open LeanPCS.Security.Middle (FrameAdversary)
+open LeanPCS.Security.Pi1 (FrameAdversary)
 open LeanPCS.Security.Frame (recorded)
 open PcsUse (Always RunIn FwdIn always_true)
 

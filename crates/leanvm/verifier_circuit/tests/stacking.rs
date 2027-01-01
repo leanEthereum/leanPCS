@@ -5,7 +5,7 @@
 #[path = "support/program.rs"]
 mod guest;
 use guest::program;
-use leanvm_middle::circuit::Circuit;
+use leanvm_rec_1::circuit::Circuit;
 use leanvm_verifier::layout::{BusBlock, GLOBAL_COLUMN_BASES, Layout, N_TABLES, QKECCAK, TABLE_LOG_FLOORS};
 use leanvm_verifier::{E, MAX_STACKED_LOG, Placement, eq_eval, stack_offsets};
 use leanvm_verifier_circuit::builder::{Val, record};

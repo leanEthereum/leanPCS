@@ -27,7 +27,7 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open Spec.VerifierCircuit.Universal (Range)
 open LeanPCS.Spec.VerifierCircuit.Universal.Whir (Config Ladder Level)
-open LeanPCS.Security.Middle (Input)
+open LeanPCS.Security.Pi1 (Input)
 attribute [local instance] growthInvariant
 
 /-- The first level of a stock ladder opens at least 56 query slots. -/

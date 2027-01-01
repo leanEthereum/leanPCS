@@ -8,7 +8,7 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # D8t: the verifier's pushes and its claim on `Q` are the identity at `t`
 
-`crates/leanvm/rec/src/pi2/verifier.rs`'s `reduce`, D8t (rows below 32, groups by (role, formula)). A group's
+`crates/leanvm/rec_2/src/pi2/verifier.rs`'s `reduce`, D8t (rows below 32, groups by (role, formula)). A group's
 indicators summed, `(n, d) ← (1, d_(p_0))`, then `(n x + d, d x)`, is `Σ_p 1/d_p` (`groupFold_spec`); with the groups
 partitioning the pairs (`Pi2.Piop.Groups`) **the pushes' fraction is `P_v(t)`**: `P_v(t) = v_0 + w_m(t) · A/B` when the
 cells are `w(t + ω_x)` (`pushPoly_eval_values`), its denominator `B` nonzero giving every `d_p ≠ 0`.

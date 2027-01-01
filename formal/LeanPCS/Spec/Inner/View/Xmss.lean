@@ -9,7 +9,7 @@ namespace LeanPCS.Spec.Inner.View.Xmss
 
 open Spec.Field Spec.Pi2
 
-/-- D8t's verifier view of π2's circuit on M (`VerifierSpec.of`). -/
+/-- D8t's verifier view of π2's circuit on π1 (`VerifierSpec.of`). -/
 def d8t : VerifierSpec where
   logN := 23
   logRow := 3
@@ -196,7 +196,7 @@ def d8t : VerifierSpec where
   fold := .values
   runs := []
 
-/-- S32's verifier view of π2's circuit on M (`VerifierSpec.of`). -/
+/-- S32's verifier view of π2's circuit on π1 (`VerifierSpec.of`). -/
 def s32 : VerifierSpec where
   logN := 22
   logRow := 5
@@ -1081,7 +1081,7 @@ def s32 : VerifierSpec where
      [⟨283, [⟨5847396588373319944⟩, ⟨17483020415341759383⟩, ⟨5990295093268380675⟩, ⟨17483020415341759383⟩]⟩],
      [⟨299, []⟩, ⟨301, []⟩], [⟨300, []⟩]]
 
-/-- The verifier view of π2's circuit on M in a fold (`VerifierSpec.of`). -/
+/-- The verifier view of π2's circuit on π1 in a fold (`VerifierSpec.of`). -/
 def view : Fold → VerifierSpec
   | .values => d8t
   | .block => s32

@@ -11,7 +11,7 @@ The flow (`Flow`) and the other certificates the checks read are computed from t
 their creation positions, `finish`'s placement (`Spec.Pi2.Compile.rowMap`) moves them to their final positions. Nothing
 here is trusted: a certificate only matters through the checks it passes.
 
-The definitions alone, without the proofs about them, so that `middle-witness-check` compiles no proof module;
+The definitions alone, without the proofs about them, so that `pi1-witness-check` compiles no proof module;
 `Pi2.Circuit.Cert` joins them to the proofs.
 -/
 

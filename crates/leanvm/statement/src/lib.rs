@@ -1,6 +1,6 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/verifier/src/lib.rs: its
 // errors (those reported here). MIT OR Apache-2.0; see AGENTS.md.
-//! The verifier pieces generic over the scalar they compute on, shared by `leanvm_middle` (M) and `leanvm_rec` (π2).
+//! The verifier pieces generic over the scalar they compute on, shared by `leanvm_rec_1` (π1) and `leanvm_rec_2` (π2).
 //! See `README.md`.
 //!
 //! - [`field`], [`multilinear`], [`scalar`]: the field `E`, multilinear helpers and the scalar a verifier computes on.
@@ -30,9 +30,9 @@ pub enum VerifierError {
     StreamNotConsumed,
     /// New here: the stack claims' batching sumcheck does not close.
     StackBatchTerminal,
-    /// New here (`crates/leanvm/rec`, π2): a denominator of π2's verifier vanishes at its challenges.
+    /// New here (`crates/leanvm/rec_2`, π2): a denominator of π2's verifier vanishes at its challenges.
     RecDegenerate,
-    /// New here (`crates/leanvm/rec`, π2): the proof frame's resolved claim is not π2's (`k = 32`, `m = 32`, 66
+    /// New here (`crates/leanvm/rec_2`, π2): the proof frame's resolved claim is not π2's (`k = 32`, `m = 32`, 66
     /// bytes).
     RecClaim,
 }

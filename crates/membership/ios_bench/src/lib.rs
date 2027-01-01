@@ -8,7 +8,7 @@
 //! kernel's peak physical footprint (`task_vm_info`'s `ledger_phys_footprint_peak`, what iOS's memory limit counts),
 //! with each phase's footprint and peak (`phases`).
 //!
-//! [`recursion::run`] does the same for the recursion's pipeline (`leanvm_rec::pipeline`), from a prepared guest file,
+//! [`recursion::run`] does the same for the recursion's pipeline (`leanvm_rec_2::pipeline`), from a prepared guest file,
 //! and [`lpq_aggregate_bench`] for the aggregation of the benchmarks' openings (`aggregate::run`).
 
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
@@ -315,8 +315,8 @@ pub unsafe extern "C" fn lpq_recursion_bench(
         .into_owned();
     c_run(log, |emit| {
         let log_width = match rows {
-            8 => leanvm_rec::circuit::compile::LOG_WIDTH,
-            32 => leanvm_rec::circuit::compile::S32_LOG_WIDTH,
+            8 => leanvm_rec_2::circuit::compile::LOG_WIDTH,
+            32 => leanvm_rec_2::circuit::compile::S32_LOG_WIDTH,
             _ => panic!("rows of {rows}: 8 or 32"),
         };
         recursion::run(std::path::Path::new(&file), log_width, repeat.max(1) as usize, emit)

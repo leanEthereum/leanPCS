@@ -71,7 +71,7 @@ private theorem finish_sponge {s t : Builder} {f : Build Lanes} {sp : Sponge}
   cases e; exact ⟨lanes,a⟩
 
 /-- The very first transcript permutation is actually emitted and its padding references word zero. -/
-theorem seed_zero_external {i : Security.Middle.Input} {iv : Digest256} {u ds b t a}
+theorem seed_zero_external {i : Security.Pi1.Input} {iv : Digest256} {u ds b t a}
     (pub : (publicWords i).run {} = some (ds,b)) (seed : (Transcript.new u iv ds).run b = some (t,a)) :
     0 ∈ externalSlots a.circuit := by
   change ((Sponge.new iv ds).run b).bind _ = _ at seed

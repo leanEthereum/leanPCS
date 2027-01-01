@@ -9,7 +9,7 @@ public import Pi2.Eval.Circuit.Graph
 /-!
 # π2's compiled circuit: the expanded graph's nodes
 
-`crates/leanvm/rec/src/circuit/compile.rs`'s node loop, checked against the circuit: every live node of the expanded
+`crates/leanvm/rec_2/src/circuit/compile.rs`'s node loop, checked against the circuit: every live node of the expanded
 graph (`Spec.Pi2.Compile.expand`) has its value in the circuit, on any satisfying witness. An element node's three
 limbs (the trace's `limbs`) hold its element; a seed's or a hash's state bits (and the rate's, for a wide draw) hold
 its rate's bits. The graph is read on the public input the statement port spells (`Facts.statementBytes`) and the

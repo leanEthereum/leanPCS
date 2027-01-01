@@ -24,7 +24,7 @@ it satisfy the compiled circuit is not: the builder's state (`Plan.state`), its 
   zero limbs;
 * `oneOk`: some final position pulls a produced value whose formula is the constant one (so `W` is not zero).
 
-The definitions alone, without the proofs about them, so that `middle-witness-check` compiles no proof module;
+The definitions alone, without the proofs about them, so that `pi1-witness-check` compiles no proof module;
 `Pi2.Complete.Witness.Check` joins them to the proofs.
 -/
 

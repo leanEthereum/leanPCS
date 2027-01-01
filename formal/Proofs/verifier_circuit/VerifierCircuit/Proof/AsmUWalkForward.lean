@@ -21,13 +21,13 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open LeanPCS.Spec.Verifier (Layout tables opKeccak)
 open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Middle (Input digest)
+open LeanPCS.Security.Pi1 (Input digest)
 
 /-- The test `fits` of the capacity gives the announced stock layout and rate, with a stack log at most the capacity. -/
-theorem fitsU_announced {p : LeanIsaProgram} {cap : Nat} {u : Bytes} (fit : Security.Middle.fits p cap u = true) :
+theorem fitsU_announced {p : LeanIsaProgram} {cap : Nat} {u : Bytes} (fit : Security.Pi1.fits p cap u = true) :
     ∃ layout rate, Spec.Verifier.announcedLayoutAndRate (bytecodeWords p) u = some (layout, rate) ∧
       layout.stackLog ≤ cap := by
-  unfold Security.Middle.fits at fit
+  unfold Security.Pi1.fits at fit
   split at fit
   · next layout rate h => exact ⟨layout, rate, h, of_decide_eq_true fit⟩
   · cases fit
@@ -38,7 +38,7 @@ theorem walkU_forwardOn {s : Builder} (t : Transcript) (p : LeanIsaProgram) {cap
     {r : Universal.Range} (hr : Universal.Range.ofCapacity (bytecodeWords p) cap = some r) {l : Layout}
     (hl : r.layout (bytecodeWords p) = some l) (input : Digest) (digest : Digest256) (hi : Bounded input s)
     (ni : ∀ w, Agrees w s → input.map w = digest) (reads : t.reads = true)
-    (fit : Security.Middle.fits p cap t.cursor.proof = true) :
+    (fit : Security.Pi1.fits p cap t.cursor.proof = true) :
     ForwardOnU s t (Universal.walk l r input) (stockFront (bytecodeWords p) digest) (fun _ _ => True)
       (fun w res cut => cut.claim = ⟨res.bytecodePoint.map (readExt w), readExt w res.bytecodeValue⟩) := by
   obtain ⟨layout, rate, announced, stackFits⟩ := fitsU_announced fit
@@ -143,7 +143,7 @@ theorem recordedFrontU_replay (p : LeanIsaProgram) {cap : Nat} {r : Universal.Ra
     {mid : VerifierProgramState}
     (front : stockRun (stockFront (bytecodeWords p) (digest i)) (initialStock (bytecodeWords p) (digest i) u) =
       some (cut, mid))
-    (fit : Security.Middle.fits p cap u = true) :
+    (fit : Security.Pi1.fits p cap u = true) :
     ∃ f, recordedFrontU l r (bytecodeWords p) i u f ∧ Honest f.builder ∧
       f.transcript.cursor.proof = mid.proof ∧ f.transcript.cursor.exhausted = false ∧
       ∀ w, Agrees w f.builder → (f.builder.circuit.ports.toList.take 4).map w = inputWords i ∧

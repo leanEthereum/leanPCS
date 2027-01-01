@@ -5,7 +5,7 @@ public import LeanPCS.Spec.Record
 /-!
 # π2: the circuit as its PIOP sees it
 
-`crates/leanvm/rec/src/pi2/circuit.rs`. `N = 2^logN` positions on the Cantor subspace `V_m`, rows of `2^logRow`
+`crates/leanvm/rec_2/src/pi2/circuit.rs`. `N = 2^logN` positions on the Cantor subspace `V_m`, rows of `2^logRow`
 consecutive positions (`i = row · 2^logRow + role`). Every position pulls `(w(ω_i), ω_i)` and pushes
 `(P(ω_i), σ(ω_i))`: `P = w + Σ_p I_p · (E_p + w) + κ`, `I_p` the indicator of pair `p`'s coset, `E_p` its formula on
 the row's cells. `σ` is a setup column of tags (`ω_j`, inside `V_m` for `j < N`, outside for `N ≤ j < 2^28`), `κ` the

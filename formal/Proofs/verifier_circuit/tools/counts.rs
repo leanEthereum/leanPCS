@@ -1,4 +1,4 @@
-use leanvm_middle::circuit::Circuit;
+use leanvm_rec_1::circuit::Circuit;
 use leanvm_verifier::Bytecode;
 use leanvm_verifier_circuit::{
     Range, Shape,

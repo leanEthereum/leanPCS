@@ -15,7 +15,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         crates = {"leanvm_verifier": "verifier", "leanvm_verifier_circuit": "leanvm_verifier_circuit",
-                  "leanvm_middle": "leanvm_middle", "fiat_shamir_prover": "fiat_shamir_prover"}
+                  "leanvm_rec_1": "leanvm_rec_1", "fiat_shamir_prover": "fiat_shamir_prover"}
         test = (repo / "crates/leanvm/verifier_circuit/tests/merkle.rs").read_text().splitlines(keepends=True)
         cases_source = directory / "merkle_cases.rs"
         cases_source.write_text("".join(line for line in test if not line.startswith("//!")))

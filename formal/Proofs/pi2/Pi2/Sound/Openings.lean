@@ -59,7 +59,7 @@ export PcsUse.Chain (cost_mono cost_bind cost_pure cost_map cost_bind_always)
 
 section Sponges
 
-open Spec.Pi1 Spec.Keccak
+open Spec.Transcript Spec.Keccak
 open PcsUse (always_map)
 
 /-- A computation's calls at most `n`. -/

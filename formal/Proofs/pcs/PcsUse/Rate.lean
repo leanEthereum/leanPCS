@@ -11,7 +11,7 @@ public import PcsUse.Rate.Count
 /-!
 # The freshness of a chain sponge's whole rate
 
-A chain's wide draws (π1's `Spec.Pi1.KeccakChannel.sampleWideWith`, membership's `(t, r)`) read up to five challenges
+A chain's wide draws (π1's `Spec.Transcript.KeccakChannel.sampleWideWith`, membership's `(t, r)`) read up to five challenges
 from the sponge's rate after its last permutation, bytes `16 + 24 k` to `40 + 24 k`, beyond the 320-bit digest
 `PcsUse.fresh_le` covers. In the
 random-permutation model the whole rate of a fresh path end is fresh: the two-oracle simulator answers the query

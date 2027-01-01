@@ -4,16 +4,16 @@
 
 The Lean states the deployed protocols of this commit (`LeanPCS/Spec/`: the Rust transcribed, checked against it by the
 differential runners), their security statements (`LeanPCS/Security/`) and proves them (`Proofs/`): membership v5g and
-the three-layer chain that proves a leanVM execution (the stock leanVM proof U, the middle proof M that verifies U, and
-π2v12 in its two folds, D8t's fold values and S32's block fold, that verifies M), every PCS claim opened by leanPCS,
+the three-layer chain that proves a leanVM execution (the stock leanVM proof U, π1 that verifies U, and
+π2v12 in its two folds, D8t's fold values and S32's block fold, that verifies π1), every PCS claim opened by leanPCS,
 every proof a proof frame of the EIP draft; and the ML-DSA-87 benchmark on v5p ("ML-DSA-87 and v5p").
 
 ## What is proved
 
-**`EipFormal.theorems_hold (h : EipFormal.Hypotheses …) : LeanPCS.Security.Middle.EipTheorems …`**
+**`EipFormal.theorems_hold (h : EipFormal.Hypotheses …) : LeanPCS.Security.Pi1.EipTheorems …`**
 (`Proofs/all/EipFormal.lean`): every statement below, at leanPCS's extractor and simulator, membership's extractor and
-simulator, the stock leanVM extractor and prover, M's extractor `EipFormal.middleExtractor`, and π2's honest prover;
-M's deployment, its release and the deployment's data (`EipFormal.Class`) are parameters. `Hypotheses` holds the
+simulator, the stock leanVM extractor and prover, π1's extractor `EipFormal.pi1Extractor`, and π2's honest prover;
+π1's deployment, its release and the deployment's data (`EipFormal.Class`) are parameters. `Hypotheses` holds the
 evaluated checks, one named assumption and facts of the deployment, each with its exact statement ("Hypotheses",
 `Proofs/all/EipFormal/Statement.lean`); what is not proved is in [LIMITATIONS.md](./LIMITATIONS.md). Its axioms are
 Lean's own, pinned by `#guard_msgs in #print axioms`: `[propext, Classical.choice, Quot.sound]`, as are those of the
@@ -22,35 +22,35 @@ three ("Maintaining the proofs").
 
 **`EipFormal.Xmss.theorems_hold`** (`Proofs/all/EipFormal/Xmss.lean`) states `EipFormal.Closed`
 (`Proofs/all/EipFormal/Statement.lean`) at the deployment of the benchmark program, and `EipFormal.closed`
-(`Proofs/all/EipFormal/Closed.lean`) proves it. The deployment has one circuit of M at the capacity
+(`Proofs/all/EipFormal/Closed.lean`) proves it. The deployment has one circuit of π1 at the capacity
 `Spec.Verifier.Whir.maxLogStack` (30), which replays each stock proof of the program that the stock verifier accepts
 with a stack of at most `2^30` words, at each size and rate. The guests of 8, 128 and 400 signatures are such proofs.
-The theorem gives every statement at M's deployment (`EipFormal.deploymentOf`, whose prover is the Spec prover with the
+The theorem gives every statement at π1's deployment (`EipFormal.deploymentOf`, whose prover is the Spec prover with the
 witness of the verifier circuit's generator) and its release (`EipFormal.releaseOf`), for each program and contract
-address. Its hypotheses are the facts that the runners evaluate at the deployment (`EipFormal.MiddleFacts`, `Facts`,
+address. Its hypotheses are the facts that the runners evaluate at the deployment (`EipFormal.Pi1Facts`, `Facts`,
 `Views`, `witness`), membership's two checks and the assumption `witnessUniform`. The runners evaluate the facts at the
-program whose bytecode the Rust writes, since `middle-setup-diff capacity` decodes the bytecode words to a program whose
+program whose bytecode the Rust writes, since `pi1-setup-diff capacity` decodes the bytecode words to a program whose
 bytecode they are
-(`LeanPCS.Spec.Inner.programOf`). The facts fix the program by its IV (`Facts.programIv`) and M's circuit by its digest
-(`MiddleFacts.digest`), each only up to a Keccak-256 collision.
+(`LeanPCS.Spec.Inner.programOf`). The facts fix the program by its IV (`Facts.programIv`) and π1's circuit by its digest
+(`Pi1Facts.digest`), each only up to a Keccak-256 collision.
 
-- **Each part from its own hypotheses.** `LeanPCS.Security.Middle.EipTheorems` has five parts, each proved on its own:
+- **Each part from its own hypotheses.** `LeanPCS.Security.Pi1.EipTheorems` has five parts, each proved on its own:
   `EipFormal.leanPcs_holds : LeanPcsTheorems …` and `stock_holds : StockTheorems …` (U's theorems, proved in
   `Proofs/stock`) from no hypothesis, `membership_holds : MembershipHypotheses → MembershipTheorems …` (`wiring` for
-  completeness and zero knowledge, `index` for the model), `middle_holds : Deployed … → MiddleTheorems …` (M's
+  completeness and zero knowledge, `index` for the model), `pi1_holds : Deployed … → Pi1Theorems …` (π1's
   circuit, its knowledge soundness at both readings and its completeness, proved in `Proofs/verifier_circuit` and
-  `Proofs/middle`) and `chain_holds : ChainHypotheses … → ChainTheorems …` (π2 on M in both folds, from the fields
+  `Proofs/pi1`) and `chain_holds : ChainHypotheses … → ChainTheorems …` (π2 on π1 in both folds, from the fields
   `model`, `views`, `deployed`, `witness`, `witnessUniform`). `theorems_hold` joins them. `Closed` has the same five
-  parts as its fields. M's part takes `MiddleCounts`, the sizes of M's circuit (`Middle.Statement.Counts`) and a
-  program of at most `2^27` instructions, which `MiddleFacts` gives at each deployment (`middleCounts_of`), and π2's
-  part on M takes `Facts`, `Views`, `witness` and
+  parts as its fields. π1's part takes `Pi1Counts`, the sizes of π1's circuit (`Pi1.Statement.Counts`) and a
+  program of at most `2^27` instructions, which `Pi1Facts` gives at each deployment (`pi1Counts_of`), and π2's
+  part on π1 takes `Facts`, `Views`, `witness` and
   `witnessUniform`. If `witnessUniform` failed at some root, π2's part would say nothing, the others would stand. No
-  soundness theorem reads M's prover (`deployed.honest`). M and the chain have no zero knowledge statement.
+  soundness theorem reads π1's prover (`deployed.honest`). π1 and the chain have no zero knowledge statement.
 - **The model.** Every bound is at an adversary of `Q` calls of the permutation `π`, `π⁻¹` (Keccak-f[1600] as a random
   permutation, `LeanPCS/Security/Rpm.lean`): the transcripts' Fiat–Shamir, leanPCS's trees, the setups' commitments and
   membership's frame's `pcs_statement` are calls of it. The relations (membership's `x`'s hash, SHAKE256 with the tag
   `membership-x` read to 80 bytes, and its Merkle path and message of `h40`, SHAKE256-320 with the tags
-  `membership-node`, `membership-msg`), the stock verifier and M at Keccak-f[1600], π2's circuit and the chain's
+  `membership-node`, `membership-msg`), the stock verifier and π1 at Keccak-f[1600], π2's circuit and the chain's
   `pcs_statement` use the fixed Keccak-f[1600] (`LeanPCS.Spec.Frame.keccakPermutation`):
   membership's tree is a SHAKE256-320 of the same padding as leanPCS's, but evaluated outside the games (the relation,
   the circuit, the honest prover's cells), it makes no call of `π` and no bound charges it. In the random-oracle steps
@@ -68,9 +68,9 @@ bytecode they are
   charges it at its game's calls `g`: `frameTerm = g²/2^320`.
 - **Bits** are the worst case over every adversary and every number of calls: `−log₂ sup_T min(1, ε)/T`, `T` the
   game's calls in all (the adversary's `Q` and the honest calls the bound charges: `Q + 2^33` for membership's
-  completeness and zero knowledge, `Q + 1,281,279,282 ≈ Q + 2^30.25` for its knowledge soundness, `Q + 2^41` for M's
+  completeness and zero knowledge, `Q + 1,281,279,282 ≈ Q + 2^30.25` for its knowledge soundness, `Q + 2^41` for π1's
   target, `Q + 2^42` for π2). The collisions (the transcripts' 40-byte chain states, leanPCS's digests, the frame's
-  `h40`) are the quadratic terms, and cost about one bit: M's target 156.98 → 155.99 bits, π2 158.36 → 157.11,
+  `h40`) are the quadratic terms, and cost about one bit: π1's target 156.98 → 155.99 bits, π2 158.36 → 157.11,
   membership 157.98 → 157.32 (the linear terms alone, then all). They are the Lean's charges (`(Q + 2^41)²/2^313`,
   `(Q + 2^42)²/2^315`), which reach 1 near `2^157` calls, not a 320-bit birthday bound.
 - **Extractors.** Knowledge soundness states no running time: an extractor is any function of the statement, the frame
@@ -116,32 +116,32 @@ left ‖ right)` (`LeanPCS.Spec.Membership.Relation`); the circuit pins its five
 - **Zero knowledge is statistical in the model, for uniform coins** (`uniformDraw`); the deployed prover draws them
   from ChaCha12 ("Trusted").
 
-**The chain: the stock leanVM proof U, M and π2, Slow-Prover/Low-Gas and Fast-Prover/High-Gas** (`Proofs/stock`,
-`Proofs/middle`, `Proofs/verifier_circuit`, `Proofs/pi2`, `Proofs/chain`; one fixed program `d.program`, M's
+**The chain: the stock leanVM proof U, π1 and π2, Slow-Prover/Low-Gas and Fast-Prover/High-Gas** (`Proofs/stock`,
+`Proofs/pi1`, `Proofs/verifier_circuit`, `Proofs/pi2`, `Proofs/chain`; one fixed program `d.program`, π1's
 deployment `d` and release `r`; each chain statement for both folds: Slow-Prover/Low-Gas is D8t's `.values`,
-Fast-Prover/High-Gas S32's `.block`). The statements are in `LeanPCS.Security.Middle`. Each layer has its theorems in
-its own model: π2's end at an accepted run of M's recorded verifier (`ChainTheorems`), M's at an accepted U
-(`MiddleTheorems`), and the stock system's at a valid execution (`StockTheorems`). Their composition is assumption 2 of
+Fast-Prover/High-Gas S32's `.block`). The statements are in `LeanPCS.Security.Pi1`. Each layer has its theorems in
+its own model: π2's end at an accepted run of π1's recorded verifier (`ChainTheorems`), π1's at an accepted U
+(`Pi1Theorems`), and the stock system's at a valid execution (`StockTheorems`). Their composition is assumption 2 of
 [LIMITATIONS.md](./LIMITATIONS.md).
 
 | Statement | Theorem | Bound | Hypotheses |
 |---|---|---|---|
 | U's knowledge soundness for the fixed program, in the stock system's own model (`StockKnowledgeSoundness`) | `Stock.stockKnowledgeSoundness` | `(Q+2^14)/2^128 + (Q+2^14)²/2^255` (127.00 bits) | none |
-| U's completeness, for executions in M's scope (`StockCompleteness`) | `Stock.stockCompleteness` | `(Q+2^52)/2^320 + (Q+2^82)²/2^508` | none |
-| M's circuit is the verifier circuit of its program (`CircuitCorrect`) | `VerifierCircuit.Proof.circuitCorrect`, `EipFormal.circuitCorrect_of` | exact | `deployed` |
-| M's knowledge soundness, scalar and recorded verifier (`KnowledgeSoundness … .verifier`, `.recorded`) | `Middle.Proof.Knowledge.knowledgeSoundness`, `recordedKnowledgeSoundness` | `ksBound Q = (Q+2^41)/2^163 + (Q+2^41)/2^157 + (Q+2^41)²/2^313` (155.99 bits), at both readings | `deployed` (not `deployed.honest`) |
-| M's completeness (`Completeness`) | `Middle.Proof.completeness` | `completenessBound Q = (Q+2^34)/2^160 + (Q+2^34)²/2^316 + 3·LeanPCS.Security.LeanPcs.completenessBound(Q+2^33)` (157.8 bits) | `deployed` |
-| π2 on M: an accepted frame whose extracted stream and first three openings M's recorded reading rejects (`OuterReduction`) | `Chain.Hypotheses.outerReduction` | `pi2Bound fold Q + Pr[Collision]`, `pi2Bound fold Q = (Q + 2^42)(pi2RoundError fold + 3/2^160) + (Q + 2^42)²/2^315` (157.11 bits in both folds) | `deployed` (not `deployed.honest`), `witness`, `witnessUniform` |
-| completeness of the honest chain (`ChainCompleteness`) | `Chain.Hypotheses.completeness` | `Recursion.completenessBound fold Q + Pr[middleFailure] + Pr[stockFailure]`, `Recursion.completenessBound fold Q = (Q+2^35)/2^160 + (Q+2^35)²/2^317 + ownClaims·LeanPCS.Security.LeanPcs.completenessBound(Q+2^35)` (158.25 bits) | `deployed`, `witness`, `witnessUniform` |
-| each fold's released contract is π2's verifier on M at the released roots (`ChainTheorems.contract`) | `EipFormal.contract_holds` (`Pi2.Contract.contract_is_verifier`) | exact | `model`, `views`, `deployed` |
+| U's completeness, for executions in π1's scope (`StockCompleteness`) | `Stock.stockCompleteness` | `(Q+2^52)/2^320 + (Q+2^82)²/2^508` | none |
+| π1's circuit is the verifier circuit of its program (`CircuitCorrect`) | `VerifierCircuit.Proof.circuitCorrect`, `EipFormal.circuitCorrect_of` | exact | `deployed` |
+| π1's knowledge soundness, scalar and recorded verifier (`KnowledgeSoundness … .verifier`, `.recorded`) | `Pi1.Proof.Knowledge.knowledgeSoundness`, `recordedKnowledgeSoundness` | `ksBound Q = (Q+2^41)/2^163 + (Q+2^41)/2^157 + (Q+2^41)²/2^313` (155.99 bits), at both readings | `deployed` (not `deployed.honest`) |
+| π1's completeness (`Completeness`) | `Pi1.Proof.completeness` | `completenessBound Q = (Q+2^34)/2^160 + (Q+2^34)²/2^316 + 3·LeanPCS.Security.LeanPcs.completenessBound(Q+2^33)` (157.8 bits) | `deployed` |
+| π2 on π1: an accepted frame whose extracted stream and first three openings π1's recorded reading rejects (`OuterReduction`) | `Chain.Hypotheses.outerReduction` | `pi2Bound fold Q + Pr[Collision]`, `pi2Bound fold Q = (Q + 2^42)(pi2RoundError fold + 3/2^160) + (Q + 2^42)²/2^315` (157.11 bits in both folds) | `deployed` (not `deployed.honest`), `witness`, `witnessUniform` |
+| completeness of the honest chain (`ChainCompleteness`) | `Chain.Hypotheses.completeness` | `Recursion.completenessBound fold Q + Pr[pi1Failure] + Pr[stockFailure]`, `Recursion.completenessBound fold Q = (Q+2^35)/2^160 + (Q+2^35)²/2^317 + ownClaims·LeanPCS.Security.LeanPcs.completenessBound(Q+2^35)` (158.25 bits) | `deployed`, `witness`, `witnessUniform` |
+| each fold's released contract is π2's verifier on π1 at the released roots (`ChainTheorems.contract`) | `EipFormal.contract_holds` (`Pi2.Contract.contract_is_verifier`) | exact | `model`, `views`, `deployed` |
 | the games' constants are the deployed ones (`ModelIsDeployed`) | the hypothesis restated (`ChainTheorems.model`) | exact | `model` (partly evaluated) |
 
-- **Terms no theorem bounds.** `OuterReduction` bounds a break by `pi2Bound` (proved: π2's soundness on M's recorded
+- **Terms no theorem bounds.** `OuterReduction` bounds a break by `pi2Bound` (proved: π2's soundness on π1's recorded
   verifier, `Chain.Target`, `Chain.Sound`) plus `Pr[Collision]`, an `h40` collision at the fixed Keccak-f[1600], which
-  no theorem bounds. Its analogue over `π` is `PcsUse.statementCollision_le`'s. The step from M's recorded reading
-  accepted at Keccak-f[1600] to an accepted U is M's `recordedKnowledgeSoundness` in M's own model. Taking the
+  no theorem bounds. Its analogue over `π` is `PcsUse.statementCollision_le`'s. The step from π1's recorded reading
+  accepted at Keccak-f[1600] to an accepted U is π1's `recordedKnowledgeSoundness` in π1's own model. Taking the
   analogues as the bounds is the Fiat–Shamir heuristic.
-- **From U to an execution.** The stock extractor reads U's calls from the log of `π`. In the chain, M verifies U at
+- **From U to an execution.** The stock extractor reads U's calls from the log of `π`. In the chain, π1 verifies U at
   the fixed Keccak-f[1600] (its Fiat–Shamir, its grind and its Merkle trees), so the log holds none of U's calls. The
   step from an accepted U to a valid execution is therefore not a theorem. It follows from the random-permutation
   assumption at each level ([LIMITATIONS.md](./LIMITATIONS.md), assumption 2), with the stock system's own bound.
@@ -154,13 +154,13 @@ its own model: π2's end at an accepted run of M's recorded verifier (`ChainTheo
 | Term | Bits | Stock term at 160 bits |
 |---|---|---|
 | π2, `pi2Bound fold Q` (proved) | 157.11 | 157.11 |
-| M recorded at Keccak-f[1600], analogue `ksBound Q` | 155.99 | 155.99 |
+| π1 recorded at Keccak-f[1600], analogue `ksBound Q` | 155.99 | 155.99 |
 | `h40` collision at Keccak-f[1600], analogue about `T²/2^320` (`PcsUse.statementCollision_le`) | 160.00 | 160.00 |
 | the accepted-U step, the three terms above summed (assumption 2) | 155.71 | 155.71 |
 | U at Keccak-f[1600], the stock system's bound in its own model (`StockKnowledgeSoundness`), `(Q+2^14)/2^128 + (Q+2^14)²/2^255` | 127.00 | 160.00 (`(Q+2^14)/2^160`) |
 | the frame's execution claim, the four terms summed | 127.00 | 155.66 |
 
-- **Completeness** leaves `Pr[middleFailure]` and `Pr[stockFailure]` free: the honest runs of M and of the stock
+- **Completeness** leaves `Pr[pi1Failure]` and `Pr[stockFailure]` free: the honest runs of π1 and of the stock
   prover at Keccak-f[1600] failing.
 - **One codeword a commitment.** leanPCS's opening analyses its level `0` in the unique-decoding regime, so a word has
   at most one candidate and a commitment is its root alone. The Fiat–Shamir chains of π2 (`Pi2.Chain`) and of
@@ -192,49 +192,49 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
 |---|---|---|---|
 | `membership.wiring`: `Membership.Completeness.wiringCheck = true` | the `b` correction's denominator `Index.bDenominator` is not the zero polynomial | `lake exe eip-check-wiring` (it evaluates `wiringCheck`'s body, `check_eq : check deployedIndex.bDenominator = wiringCheck` by `rfl`; `wiringCheck` alone in `Membership.Completeness.Wiring`) | true (`d0, d1, d2 ≠ 0`) |
 | `membership.index`: `LeanPCS.Security.Contracts.MembershipIndexIsDeployed` | the deployed index commitment `Data.indexCommitment` is leanPCS's commitment with Keccak-f[1600] of the index's words (`keccakCommitment indexShape indexWords`), as the game's setup commits them | `lake exe membership-data-check` (`membershipIndexCheck ()`, which is it decided: `membershipIndexCheck_iff`) | holds (with the circuit's checks) |
-| `witness`: `Chain.Complete.witnessCheck (target k fold) k.data.fixedRoot = true`, both folds | at M's recorded verifier and IV at the deployed fixed root: soundness's `setupCheck` (the compiled circuit computes the recorded graph, `acceptsCheck`; its layout's checks, `layoutCheck`; the block fold's view block-diagonal) and the witness plan's checks (`planCheck`: the honest witness satisfies the circuit) | `lake exe middle-witness-check xmss` (it evaluates `Chain.Eval.witnessCheckAt`, equal to `witnessCheck` by `rfl`: `Chain.Complete.witnessCheck_eq`; with `--points` or a fold label it says `partial` and exits `2` when all it ran holds) | true in both folds |
-| `views : EipFormal.Views k`, that is `inst.spec = k.view fold ∧ (k.release.contract fold).seedPrefix = (k.view fold).fold.name ++ inst.iv` at `inst := (target k fold).instanceAt ⟨k.data.fixedRoot, k.release.sigma fold, []⟩`, both folds | π2's instance on M at the deployment's released roots has the deployment's written-out verifier view (`LeanPCS.Spec.Inner.View.xmss`), and the contract's seed prefix is the fold's name and the instance's IV. With them the deployment's kernel replay (`k.contracts`, `Pi2.Contract.Xmss.isVerifier`) gives the contract's equation (`EipFormal.contract_holds`) | `lake exe pi2-release-check` (from `formal/tools`) | holds in both folds ("Results") |
+| `witness`: `Chain.Complete.witnessCheck (target k fold) k.data.fixedRoot = true`, both folds | at π1's recorded verifier and IV at the deployed fixed root: soundness's `setupCheck` (the compiled circuit computes the recorded graph, `acceptsCheck`; its layout's checks, `layoutCheck`; the block fold's view block-diagonal) and the witness plan's checks (`planCheck`: the honest witness satisfies the circuit) | `lake exe pi1-witness-check xmss` (it evaluates `Chain.Eval.witnessCheckAt`, equal to `witnessCheck` by `rfl`: `Chain.Complete.witnessCheck_eq`; with `--points` or a fold label it says `partial` and exits `2` when all it ran holds) | true in both folds |
+| `views : EipFormal.Views k`, that is `inst.spec = k.view fold ∧ (k.release.contract fold).seedPrefix = (k.view fold).fold.name ++ inst.iv` at `inst := (target k fold).instanceAt ⟨k.data.fixedRoot, k.release.sigma fold, []⟩`, both folds | π2's instance on π1 at the deployment's released roots has the deployment's written-out verifier view (`LeanPCS.Spec.Inner.View.xmss`), and the contract's seed prefix is the fold's name and the instance's IV. With them the deployment's kernel replay (`k.contracts`, `Pi2.Contract.Xmss.isVerifier`) gives the contract's equation (`EipFormal.contract_holds`) | `lake exe pi2-release-check` (from `formal/tools`) | holds in both folds ("Results") |
 
-**Named assumption.** It is about M's fixed root, which the model draws at random but the deployment fixes:
+**Named assumption.** It is about π1's fixed root, which the model draws at random but the deployment fixes:
 
 * `witnessUniform`: `Chain.Complete.WitnessUniform (target k fold) k.data.fixedRoot`, both folds. The check takes,
   at every fixed root, its value at the deployed one. The compiled circuit does depend on the root: the fixed claim's
-  root and M's IV enter it as constants, so its rows and `σ` move with their bits; only the Boolean is assumed not to.
-  It is not proved. `middle-witness-check --points` evaluates the check at five other roots (an all-zero root, a
-  root of one bit, an all-ones root, two pseudo-random ones), true at all ten in the two folds ("Results"). With `witness` it gives `setupCheck` at every root, which π2's soundness on M takes.
+  root and π1's IV enter it as constants, so its rows and `σ` move with their bits; only the Boolean is assumed not to.
+  It is not proved. `pi1-witness-check --points` evaluates the check at five other roots (an all-zero root, a
+  root of one bit, an all-ones root, two pseudo-random ones), true at all ten in the two folds ("Results"). With `witness` it gives `setupCheck` at every root, which π2's soundness on π1 takes.
 
-**Facts of the deployment.** A concrete deployment has these by its definition. `EipFormal.deploymentOf k` is M's
-deployment of `k`. There `EipFormal.closed` proves `deployed` from `EipFormal.MiddleFacts` and `model`
-from `EipFormal.Facts`, which `middle-setup-diff capacity` and `pi2-release-check` evaluate; `deployed.honest`
+**Facts of the deployment.** A concrete deployment has these by its definition. `EipFormal.deploymentOf k` is π1's
+deployment of `k`. There `EipFormal.closed` proves `deployed` from `EipFormal.Pi1Facts` and `model`
+from `EipFormal.Facts`, which `pi1-setup-diff capacity` and `pi2-release-check` evaluate; `deployed.honest`
 holds by the definition of `deploymentOf`.
 
 * `model : ModelIsDeployed d r`: the games' constants are the deployed ones. `pi2-release-check` evaluates, in both
   folds, σ's root as leanPCS's commitment of the setup's words, the instance's fold, its inner calls and its reads.
-  `middle-setup-diff capacity` evaluates F's root as the commitment of the fixed words and `programIv`.
-* `deployed : Deployed d r k`: M's circuit is the verifier circuit of its program at the capacity `k.capacity`, which
-  `Admitted` accepts (`circuit`). M's verifier is the specification's at that circuit (`middle`, `MiddleIs`): the circuit is well formed,
-  `Setup.new` gives the deployed layout at each fixed root, the IV binds the circuit's digest, and M is
-  `Middle.Statement.protocolOf` with M's own prover, so its fixed table, its IV and both readings over every
-  permutation are the specification's. M's prover is the Spec prover (`honest`, `Middle.Statement.IsHonest`,
+  `pi1-setup-diff capacity` evaluates F's root as the commitment of the fixed words and `programIv`.
+* `deployed : Deployed d r k`: π1's circuit is the verifier circuit of its program at the capacity `k.capacity`, which
+  `Admitted` accepts (`circuit`). π1's verifier is the specification's at that circuit (`pi1`, `Pi1Is`): the circuit is well formed,
+  `Setup.new` gives the deployed layout at each fixed root, the IV binds the circuit's digest, and π1 is
+  `Pi1.Statement.protocolOf` with π1's own prover, so its fixed table, its IV and both readings over every
+  permutation are the specification's. π1's prover is the Spec prover (`honest`, `Pi1.Statement.IsHonest`,
   `honestProve`). It makes the setup at the root, takes the witness of the verifier circuit's generator
-  (`LeanPCS.Spec.VerifierCircuit.build`) on the input and the stock proof, and runs `LeanPCS.Spec.Middle.Prover.prove`,
-  the transcription of `crates/leanvm/middle/src/prover.rs`. Only completeness reads it. `middle-prover-diff` checks the
-  Spec prover against the Rust's byte for byte on the sample circuit of the middle tests. In each fold π2 compiles M's recorded verifier `k.data.graph` (`compiled`), the
+  (`LeanPCS.Spec.VerifierCircuit.build`) on the input and the stock proof, and runs `LeanPCS.Spec.Pi1.Prover.prove`,
+  the transcription of `crates/leanvm/rec_1/src/prover.rs`. Only completeness reads it. `pi1-prover-diff` checks the
+  Spec prover against the Rust's byte for byte on the sample circuit of π1's tests. In each fold π2 compiles π1's recorded verifier `k.data.graph` (`compiled`), the
   released fixed root is `k.data.fixedRoot` (`fixedRoot`), and the released roots of σ and the contracts are the
   deployment's `k.release` (`release`). `Setup.new` reads the fixed root only for the layout's `fixed` and the IV
   (`EipFormal.setup_new_root`), so its check at the deployed root gives `setup` at every root. The data are tested, not proved. `differential.py --capacity` checks that the Lean
-  builder's circuit is the Rust's, wire for wire, at the capacity. `middle-setup-diff capacity` checks the
-  circuit's digest (`digest`), and `middle-setup-diff sample` checks `Setup.new` against the Rust on two sample circuits.
-  `middle-graph-diff` checks that `LeanPCS.Spec.Inner.graph` at the deployed root is the Rust's recording node for node,
+  builder's circuit is the Rust's, wire for wire, at the capacity. `pi1-setup-diff capacity` checks the
+  circuit's digest (`digest`), and `pi1-setup-diff sample` checks `Setup.new` against the Rust on two sample circuits.
+  `pi1-graph-diff` checks that `LeanPCS.Spec.Inner.graph` at the deployed root is the Rust's recording node for node,
   with the Rust's IV, and that its run on an honest stream gives the Rust's claims. `pi2-circuit-diff graph` checks that
-  π2's compiler on it gives the Rust's circuits in both folds. `middle-setup-diff capacity` also checks the circuit's
+  π2's compiler on it gives the Rust's circuits in both folds. `pi1-setup-diff capacity` also checks the circuit's
   well-formedness (`wellFormed`) and `Setup.new` at the capacity (`setup`).
 
-**M's prover in the chain.** What π2's completeness takes of M (`Chain.Complete.MiddleHonest`) is proved from
-`deployed` (`EipFormal.middleHonest`). M's prover at Keccak-f[1600] calls the permutation forward only and at most
-`2^33` times (`EipFormal.middleProver`, from `Middle.Proof.Game.forward` and `cost`), the fixed table's shape is valid,
-and both readings at Keccak-f[1600] are values. M's completeness takes the generator's replay
-(`Middle.Statement.Replays`), which `EipFormal.replays` proves from `VerifierCircuit.Proof.ComposeU.buildReplays` at
+**π1's prover in the chain.** What π2's completeness takes of π1 (`Chain.Complete.Pi1Honest`) is proved from
+`deployed` (`EipFormal.pi1Honest`). π1's prover at Keccak-f[1600] calls the permutation forward only and at most
+`2^33` times (`EipFormal.pi1Prover`, from `Pi1.Proof.Game.forward` and `cost`), the fixed table's shape is valid,
+and both readings at Keccak-f[1600] are values. π1's completeness takes the generator's replay
+(`Pi1.Statement.Replays`), which `EipFormal.replays` proves from `VerifierCircuit.Proof.ComposeU.buildReplays` at
 each admitted program and capacity. The verifier circuit's correctness is proved (`VerifierCircuit.Proof.circuitCorrect`)
 at each admitted program and capacity, which `deployed.circuit` gives.
 
@@ -257,26 +257,26 @@ Its 398 stock modules are byte-equal to those of `6a633f64`, the revision of the
 
 | Directory | Lake package | Library | Contents |
 |---|---|---|---|
-| `LeanPCS/Spec/` | `eip-spec` | `LeanPCS.Spec` | computable definitions, Lean core and `Std` only: the fields (`LeanPCS.Spec.Field`: `K`, `E`), Keccak, the ISA (`LeanPCS.Spec.LeanIsa`), leanPCS's verifier and prover (`LeanPCS/Spec/{Verifier,Prover}`, `LeanPCS.Spec.LeanPcs`), `LeanPCS.Spec.Bytes`, `LeanPCS.Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `LeanPCS.Spec.Chacha`, `LeanPCS.Spec.Evm.*` (recorded graphs, `run`), `LeanPCS.Spec.Membership.*`, `LeanPCS.Spec.Record` (the recorded verifier's graph and its run), `LeanPCS.Spec.Inner` (M's recorder and deployment data), `LeanPCS.Spec.Middle`, `LeanPCS.Spec.VerifierCircuit`, `LeanPCS.Spec.Pi2.*`, `LeanPCS.Spec.Plain.*`, `LeanPCS.Spec.Mldsa.*`; `LeanPCS.Spec.Pi1.*` and `LeanPCS.Spec.KeccakVm.*` keep the channel class, the tower field and the transcript helpers that `LeanPCS.Spec.Middle` uses |
-| `LeanPCS/Security/` | `eip-security` | `LeanPCS.Security` | the random-permutation model (`LeanPCS.Security.Rpm`), leanPCS's statements (`LeanPCS.Security.LeanPcs`), and `LeanPCS.Security.{Frame,Membership,Recursion,Contracts,EipTheorems,Middle}` (`LeanPCS.Security.Recursion`: π2's setup and bounds; `LeanPCS.Security.Middle`: M, the chain and `EipTheorems`); the ML-DSA-87 benchmark's (`LeanPCS.Security.Plain`, `LeanPCS.Security.Mldsa`, `LeanPCS.Security.MldsaIndex`) |
+| `LeanPCS/Spec/` | `eip-spec` | `LeanPCS.Spec` | computable definitions, Lean core and `Std` only: the fields (`LeanPCS.Spec.Field`: `K`, `E`), Keccak, the ISA (`LeanPCS.Spec.LeanIsa`), leanPCS's verifier and prover (`LeanPCS/Spec/{Verifier,Prover}`, `LeanPCS.Spec.LeanPcs`), `LeanPCS.Spec.Bytes`, `LeanPCS.Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `LeanPCS.Spec.Chacha`, `LeanPCS.Spec.Evm.*` (recorded graphs, `run`), `LeanPCS.Spec.Membership.*`, `LeanPCS.Spec.Record` (the recorded verifier's graph and its run), `LeanPCS.Spec.Inner` (π1's recorder and deployment data), `LeanPCS.Spec.Pi1`, `LeanPCS.Spec.VerifierCircuit`, `LeanPCS.Spec.Pi2.*`, `LeanPCS.Spec.Plain.*`, `LeanPCS.Spec.Mldsa.*`; `LeanPCS.Spec.Scalar`, `LeanPCS.Spec.Cantor`, `LeanPCS.Spec.Tower`, `LeanPCS.Spec.Transcript` and `LeanPCS.Spec.KeccakVm.*` keep the channel class, the tower field and the transcript helpers that `LeanPCS.Spec.Pi1` uses |
+| `LeanPCS/Security/` | `eip-security` | `LeanPCS.Security` | the random-permutation model (`LeanPCS.Security.Rpm`), leanPCS's statements (`LeanPCS.Security.LeanPcs`), and `LeanPCS.Security.{Frame,Membership,Recursion,Contracts,EipTheorems,Pi1}` (`LeanPCS.Security.Recursion`: π2's setup and bounds; `LeanPCS.Security.Pi1`: π1, the chain and `EipTheorems`); the ML-DSA-87 benchmark's (`LeanPCS.Security.Plain`, `LeanPCS.Security.Mldsa`, `LeanPCS.Security.MldsaIndex`) |
 | `Proofs/fast` | `eip-fast` | `LeanPCS.Fast` | the proved fast forms of the specification's Keccak and `K`'s product, swapped in for compilation (`@[csimp]`), and the copier the runners use (`LeanPCS.Fast.Copy`) |
 | `Proofs/leanpcs` | `leanpcs` | `LeanPcs` | leanPCS's proofs and `LeanPcs.theorems_hold`: extraction (`LeanPcs.Sound`), completeness (`LeanPcs.Complete`), zero knowledge (`LeanPcs.Zk`: the chain in any masked layout and environment, `LeanPcs.Zk.Masked`, at leanPCS's own layout), on WHIR's (`LeanPcs.Protocol.Whir`), the random permutation and the sponges (`LeanPcs.Common`), the fields' facts (`LeanPcs.Field`, …), the honest prover's (`LeanPcs.WhirProver`, on `LeanPCS.Spec.Prover`); the axiom audit (`LeanPcs.AxiomAudit`) |
 | `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the Rust primitives' field and the kernel's product (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
 | `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, the transcripts' Fiat–Shamir chain (`PcsUse.TranscriptChain`, `LeanPCS.Spec.Chain`; costs, counts and births, `PcsUse.Chain`), the words under a commitment along a chain (`PcsUse.WordChain`), honest runs and staged games (`PcsUse.Honest`), membership's masked layouts' requirements (`PcsUse.Zk.Layouts`) |
-| `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the parts of the Keccak VM's arithmetization that `Proofs/middle` reads |
+| `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the parts of the Keccak VM's arithmetization that `Proofs/pi1` reads |
 | `Proofs/membership` | `eip-membership` | `Membership` | membership v5g |
 | `Proofs/pi2` | `eip-pi2` | `Pi2` | π2v12, both folds |
-| `Proofs/chain` | `eip-chain` | `Chain` | the chain's end theorems: π2 on a recorded graph (`Chain.Target`), its instance at M, the reductions and completeness |
-| `Proofs/middle` | `eip-middle` | `Middle` | M's knowledge soundness at both readings and M's completeness; what the end statements read of M in `Middle/Statement/` (`protocolOf`, `claimsWith`, `honestProve`, `IsHonest`, `WellFormed`), what the proofs take of a deployment of M in `Middle/Proof/Parts/` |
+| `Proofs/chain` | `eip-chain` | `Chain` | the chain's end theorems: π2 on a recorded graph (`Chain.Target`), its instance at π1, the reductions and completeness |
+| `Proofs/pi1` | `eip-pi1` | `Pi1` | π1's knowledge soundness at both readings and π1's completeness; what the end statements read of π1 in `Pi1/Statement/` (`protocolOf`, `claimsWith`, `honestProve`, `IsHonest`, `WellFormed`), what the proofs take of a deployment of π1 in `Pi1/Proof/Parts/` |
 | `Proofs/verifier_circuit` | `eip-verifier-circuit` | `VerifierCircuit` | the verifier circuit's correctness, in work |
 | `Proofs/stock` | `eip-stock` | `Stock` | the stock leanVM theorems for the fixed program |
 | `Proofs/plain` | `eip-plain` | `Plain` | v5p's knowledge soundness, any circuit (the ML-DSA-87 benchmark's) |
 | `Proofs/mldsa` | `eip-mldsa` | `Mldsa` | ML-DSA-87 verification as a v5p circuit |
 | `Proofs/all` | `eip-formal` | `EipFormal`, `Test` | the build root: every package, the end statements at a deployment (`EipFormal/Statement.lean`, no proof), `EipFormal.theorems_hold` and its instance `EipFormal.Xmss.theorems_hold`; the runners |
-| `tools/` | `eip-tools` | | the runners that evaluate the facts of the deployment against the Rust (`middle-setup-diff`, `middle-prover-diff`, `pi2-release-check`), on `Proofs/all` |
+| `tools/` | `eip-tools` | | the runners that evaluate the facts of the deployment against the Rust (`pi1-setup-diff`, `pi1-prover-diff`, `pi2-release-check`), on `Proofs/all` |
 
 Proof packages depend as `fast ← leanpcs ← base ← pcs ← membership`, `pcs ← pi2 ← chain ← stock, verifier_circuit` and
-`keccak_vm, pi2, verifier_circuit ← middle`
+`keccak_vm, pi2, verifier_circuit ← pi1`
 (the ML-DSA-87 benchmark: `membership ← plain ← mldsa`).
 Every package has `warningAsError = true` and `autoImplicit = false`, and the module style `module`, `public import`,
 `@[expose] public section`. Every git dependency is pinned at one revision (Lean and Mathlib `v4.36.0`, CompPoly
@@ -295,7 +295,7 @@ cd formal/Proofs/all
 lake update && lake exe cache get          # once: clones every dependency into formal/.packages, Mathlib's cache
 export LEAN_NUM_THREADS=32
 systemd-run --scope -p MemoryMax=56G lake build \
-  LeanPCS.Spec LeanPCS.Security LeanPCS.Fast LeanPcs Base PcsUse KeccakVmProofs Membership Pi2 Chain Middle VerifierCircuit Stock \
+  LeanPCS.Spec LeanPCS.Security LeanPCS.Fast LeanPcs Base PcsUse KeccakVmProofs Membership Pi2 Chain Pi1 VerifierCircuit Stock \
   EipFormal Plain Mldsa Test
 ```
 
@@ -312,14 +312,14 @@ files in place); then bring the sources in by `rsync` (leaving out `.lake` and `
 ## Maintaining the proofs
 
 **One package, one module, one file.** From `Proofs/all`: `lake build Membership` builds one package and what it
-imports (any of `LeanPcs`, `Base`, `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi2`, `Chain`, `Middle`,
+imports (any of `LeanPcs`, `Base`, `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi2`, `Chain`, `Pi1`,
 `VerifierCircuit`, `Stock`, `EipFormal`, `Plain`, `Mldsa`),
 `lake build Membership.Claims.Tau` one module; `lake env lean ../membership/Membership/Claims/Tau.lean` elaborates one
 file against its built imports, and takes options (`-DwarningAsError=false`).
 
 **After a Lean or Mathlib bump.** The pins move together: `lean-toolchain` and every `lakefile.toml`'s revisions. Build
 package by package in dependency order (`LeanPCS.Spec`, `LeanPCS.Security`, `LeanPCS.Fast`, `LeanPcs`, then `Base`,
-`PcsUse`, `KeccakVmProofs`, `Membership`, `Pi2`, `Chain`, `VerifierCircuit`, `Middle`, `Stock`, `Plain`, `Mldsa`,
+`PcsUse`, `KeccakVmProofs`, `Membership`, `Pi2`, `Chain`, `VerifierCircuit`, `Pi1`, `Stock`, `Plain`, `Mldsa`,
 `EipFormal`, `Test`) and repair the first failing package
 before the next: a failure downstream of a broken module says nothing. Within a package repair first the failing modules
 none of whose imports fail. The common breakages are local by construction:
@@ -335,7 +335,7 @@ none of whose imports fail. The common breakages are local by construction:
   `suffices` with the simplified goal: Mathlib's flexible linter, on in every proof package of this repository, rejects
   the others.
 - No `maxHeartbeats` override but where listed, with why, in `tools/lint-allow.txt`: one, scoped to one declaration
-  (`Middle/Proof/RecordBus.lean`'s `sim_bus`, which steps through the whole of the specification's `bus`). Otherwise a
+  (`Pi1/Proof/RecordBus.lean`'s `sim_bus`, which steps through the whole of the specification's `bus`). Otherwise a
   slow proof is split into lemmas, or a large definition is kept from unfolding (`attribute [local irreducible]`, an
   equation lemma), so that elaboration never unfolds it; `set_option diagnostics true` names what it unfolds.
 - An option is set only where the build needs it, scoped by `in` to the declaration that needs it, with a `--` comment
@@ -388,18 +388,18 @@ result is below the table.
 | Runner | Checks | Vectors |
 |---|---|---|
 | `lake exe eip-vectors` | `LeanPCS.Spec.Frame` (`h40`, `pcsStatement`, `wellFormed`, `proofStart`, `statement`, `piopInput`, `blockProves`), leanPCS's SHAKE256-320, the elements' bytes, `LeanPCS.Spec.Evm`'s word of an element, `FIELD_MUL` and Frobenius on it, `LeanPCS.Spec.Chacha`'s words and KDF | checked in: `Test/EipVectors/Data.lean` (`crates/pcs_claim/tests/lean_eip_vectors.rs`, the EIP draft's test cases and more), `Test/Chacha/Data.lean` (`crates/membership/quotient/tests/lean_chacha_vectors.rs`); their `*_lean_is_current` tests fail when stale, `LEAN_WRITE=1` rewrites them |
-| `lake exe evm-graph-diff FILE` | `LeanPCS.Spec.Evm.run` of a deployed contract's graph = its bytecode's return on revm, on the honest proof, flipped bytes, random transcripts, the entry's failures | written on demand (`LEAN_EVM_GRAPH=FILE`): membership's (`crates/membership/evm/src/lean_evm.rs`, `cargo test --release -p evm -- --ignored write_lean_evm_graph`); π2's on a guest, `DIR/d8t.evm` and `DIR/s32.evm` (`LEANVM_GUEST=…/xmssN.guest LEAN_RELEASE_OUT=DIR cargo test --release -p leanvm_rec --test lean_release_data -- --ignored`) |
-| `lake exe pi2-differential xmss DIR` | on a real proof of the guest and on 8 changed inputs (one bit flipped in the message, the key, M's first claim hash, `W`'s root, `Q`'s root, the first and the last value, and the input cut by one byte), in both folds: the bytecode's return on revm = `LeanPCS.Spec.Evm.run` of the released contract (`LeanPCS.Spec.Inner.Release.Class.contract`) = `verifyFrame` of π2's instance on M at the released roots (`Test.Pi2Release.deployed`, by `rfl` the end theorems' instance: `Test/Pi2ReleaseTerm.lean`), and only the real proof gives its statement | π2's files of `evm-graph-diff` on the guest |
+| `lake exe evm-graph-diff FILE` | `LeanPCS.Spec.Evm.run` of a deployed contract's graph = its bytecode's return on revm, on the honest proof, flipped bytes, random transcripts, the entry's failures | written on demand (`LEAN_EVM_GRAPH=FILE`): membership's (`crates/membership/evm/src/lean_evm.rs`, `cargo test --release -p evm -- --ignored write_lean_evm_graph`); π2's on a guest, `DIR/d8t.evm` and `DIR/s32.evm` (`LEANVM_GUEST=…/xmssN.guest LEAN_RELEASE_OUT=DIR cargo test --release -p leanvm_rec_2 --test lean_release_data -- --ignored`) |
+| `lake exe pi2-differential xmss DIR` | on a real proof of the guest and on 8 changed inputs (one bit flipped in the message, the key, π1's first claim hash, `W`'s root, `Q`'s root, the first and the last value, and the input cut by one byte), in both folds: the bytecode's return on revm = `LeanPCS.Spec.Evm.run` of the released contract (`LeanPCS.Spec.Inner.Release.Class.contract`) = `verifyFrame` of π2's instance on π1 at the released roots (`Test.Pi2Release.deployed`, by `rfl` the end theorems' instance: `Test/Pi2ReleaseTerm.lean`), and only the real proof gives its statement | π2's files of `evm-graph-diff` on the guest |
 | `lake exe membership-differential VECTORS [--prover] [--index] [--evm FILE]` | `LeanPCS.Spec.Membership`: the reduction (`verify`) on random and honest streams, the PIOP contract's function (`verifyFrameAt`) on frames with broken headers, keys and lengths, whole proofs through leanPCS's verifier (honest and tampered), the index commitments and `peel` of the vectors' small circuits (`--index`: the deployed one's), ChaCha12's words, the honest prover's KDF key; `--prover`: its whole proof, transcript and three openings byte for byte (with `--full` vectors, the deployed circuit's too, its statement the witness's); `--evm FILE`: `verifyFrame` and `contract` (`Evm.run` of `Data.graph`) = the bytecode's return | written on demand: `cargo run --release -p quotient --example v5z_statement_vectors -- VECTORS [--index] [--full]`; `FILE` as for `evm-graph-diff` |
 | `lake exe membership-data-check` | the deployed circuit (`membership 22`) built in Lean: its rows used, its padded wiring's digest, the pole condition (`peel`), its index commitment by leanPCS's Lean prover = `LeanPCS/Spec/Membership/Data/{Circuit,Index}.lean` (`membershipIndexCheck ()`: `LeanPCS.Security.Contracts.MembershipIndexIsDeployed` decided, the hypothesis `index`) | checked in, generated by `crates/membership/quotient/tests/lean_data.rs` (also `Data/Layout.lean`, the pruned layouts' lanes, checked by `decide`) and `crates/membership/evm/src/lean5.rs` (`Data/Graph.lean`, the contract's graph); `membership_lean_data_is_current` and `graph_lean_is_current` fail when stale |
-| `lake exe pi2-circuit-diff graph G C… \| sponge C… \| pad P` | `LeanPCS.Spec.Pi2.Compile`: the compiler's circuit of the recording `G` at each width = the Rust's, line for line (regions, blocks, ports, calls, `σ`'s hash, the digest); D8t's and S32's sponges; `pad_counts` | checked in: `Test/MiddleVectors/Xmss/{middle.graph,middle_d8t.circuit,middle_s32.circuit}` (M's recorded verifier and its two circuits); others written on demand: `LEAN_CIRCUIT_OUT=DIR cargo test --release -p leanvm_rec --test lean_d8_circuit -- --ignored` (the sponges) and `--test lean_pad_counts` |
-| `lake exe middle-graph-diff GRAPH RUN [xmss]` | `LeanPCS.Spec.Inner.graph LeanPCS.Spec.Inner.fixedRoot`, M's verifier recorded in Lean at the deployed fixed root, = the Rust's recording node for node (the zero checks, the claims' words, the stream's length, the name), `LeanPCS.Spec.Inner.ivAt` = the Rust's IV, and the graph's run on an honest stream = the Rust's three claims | checked in: `Test/MiddleVectors/Xmss/{middle.graph,middle.run}`, and `LeanPCS/Spec/Inner/Data/Xmss.lean` (M's layout, the range's bytes and the circuit digest), written by `crates/leanvm/rec/tests/lean_middle_data.rs` on the guest of 8 signatures at rate 1/2 |
-| `lake exe middle-witness-check [xmss] [--points] [D8t\|S32]` | `Chain.Eval.witnessCheckAt` on M's recorded verifier and IV at the deployed fixed root, both folds (the hypothesis `witness`), and in D8t on the graph with one node that reads a later node, where it must be false; `--points`: at five other roots | checked in: `LeanPCS/Spec/Inner/Data/Xmss.lean` |
-| `python3 Proofs/verifier_circuit/tools/differential.py [--class DIR]… [--capacity DIR LOG]… [--replay] [--guest DIR GUEST]…` | `LeanPCS.Spec.VerifierCircuit.circuit`, the verifier circuit's builder, against the Rust's, the counts and the ordered wiring byte for byte, at a small class, at each class `DIR` and at the range of the capacity `LOG` with the program of `DIR`. `--replay` (a fixture) and `--guest` (a stock proof of the prepared guest at the class `DIR`): the witness of `run`, the proof bytes and the claim of `serialize` and `Circuit.Satisfied` equal the Rust's, and seven proofs that the stock verifier rejects at the class (one flipped byte in a sumcheck message, a Merkle sibling, a leaf row, the grind nonce and the final polynomial, the proof at another height class, a wrong public input) give the Rust's witness and fail `Statement.satisfied` on both sides | written on demand by `LEANVM_GUEST=…/xmssN.guest LEAN_MIDDLE_OUT=DIR cargo test --release -p leanvm_rec --test lean_middle_data -- --ignored --exact class`, on the prepared guests of 8, 128 and 400 signatures |
-| `lake exe middle-setup-diff capacity DIR… \| sample DIR` (from `tools`) | with `capacity`, it evaluates the facts of `EipFormal.MiddleFacts` and of `EipFormal.Facts` but π2's release at the deployment (`Test.Capacity`). The capacity is admitted, the class of each directory's guest is in the range of the capacity, the range's bytes are the deployment's, the Lean circuit of the range is well formed, Keccak-256 of its `LeanPCS.Spec.Middle.serialized` is the deployment's digest, the program's IV is the release's, the bytecode is the words of its decoded program (`LeanPCS.Spec.Inner.programOf`, `bytecodeWords`), M's IV is the deployment's, and `LeanPCS.Spec.Middle.Setup.new` at the deployed root gives the deployed layout and IV and the words of `F` whose leanPCS commitment is that root. One changed bit of the serialized circuit, one changed word of the bytecode, one changed bit of F's words and one changed bit of the range's bytes each fail. With `sample`, `LeanPCS.Spec.Middle.Setup.new` against the Rust's on a sample circuit (the layout, the IV, F's root) | `capacity` as for `differential.py`; `sample` written on demand by `LEAN_SETUP_OUT=DIR cargo test --release -p leanvm_middle --test circuit -- --ignored --exact lean_setup_vector`, and with two tables of `B` by `LEAN_SETUP_TWO_TABLES_OUT=DIR … --exact lean_setup_vector_of_two_tables` |
-| `lake exe middle-prover-diff DIR` (from `tools`) | `LeanPCS.Spec.Middle.Prover.prove`, M's prover, against the Rust's byte for byte on the sample circuit of the middle tests (the stream and the three openings), at the setup of `LeanPCS.Spec.Middle.Setup.new` | written on demand by `LEAN_PROVER_OUT=DIR cargo test --release -p leanvm_middle --test circuit -- --ignored --exact lean_prover_vector` |
-| `lake exe pi2-release-check [xmss \| print xmss]` (from `tools`) | π2's instance on M at the released roots in both folds, with the facts of `ModelIsDeployed` that data decides (σ's root, which a root with one changed bit fails, the fold, no inner call, three hashed claims) and the two facts the contract's replay takes (the verifier view, the seed prefix); `print xmss`: writes the module of the deployment's views | checked in: `LeanPCS/Spec/Inner/Release/Xmss.lean` (`crates/leanvm/rec/tests/lean_release_data.rs`), `LeanPCS/Spec/Inner/View/Xmss.lean` (`pi2-release-check print xmss`) |
-| `lake exe pi2-prover-diff FILE…` | `LeanPCS.Spec.Pi2.proveWitnessWith`, π2's honest prover, against the Rust's byte for byte on the example vectors (the compiler's example circuit at `2^10` and `2^11` positions: the layout, the setup's root, the IV, the stream, the claims and openings) | checked in: `Test/Pi2ProverVectors/example.txt` (`crates/leanvm/rec/tests/lean_pi2_prover.rs`: `lean_pi2_prover_vectors`) |
+| `lake exe pi2-circuit-diff graph G C… \| sponge C… \| pad P` | `LeanPCS.Spec.Pi2.Compile`: the compiler's circuit of the recording `G` at each width = the Rust's, line for line (regions, blocks, ports, calls, `σ`'s hash, the digest); D8t's and S32's sponges; `pad_counts` | checked in: `Test/Pi1Vectors/Xmss/{pi1.graph,pi1_d8t.circuit,pi1_s32.circuit}` (π1's recorded verifier and its two circuits); others written on demand: `LEAN_CIRCUIT_OUT=DIR cargo test --release -p leanvm_rec_2 --test lean_d8_circuit -- --ignored` (the sponges) and `--test lean_pad_counts` |
+| `lake exe pi1-graph-diff GRAPH RUN [xmss]` | `LeanPCS.Spec.Inner.graph LeanPCS.Spec.Inner.fixedRoot`, π1's verifier recorded in Lean at the deployed fixed root, = the Rust's recording node for node (the zero checks, the claims' words, the stream's length, the name), `LeanPCS.Spec.Inner.ivAt` = the Rust's IV, and the graph's run on an honest stream = the Rust's three claims | checked in: `Test/Pi1Vectors/Xmss/{pi1.graph,pi1.run}`, and `LeanPCS/Spec/Inner/Data/Xmss.lean` (π1's layout, the range's bytes and the circuit digest), written by `crates/leanvm/rec_2/tests/lean_pi1_data.rs` on the guest of 8 signatures at rate 1/2 |
+| `lake exe pi1-witness-check [xmss] [--points] [D8t\|S32]` | `Chain.Eval.witnessCheckAt` on π1's recorded verifier and IV at the deployed fixed root, both folds (the hypothesis `witness`), and in D8t on the graph with one node that reads a later node, where it must be false; `--points`: at five other roots | checked in: `LeanPCS/Spec/Inner/Data/Xmss.lean` |
+| `python3 Proofs/verifier_circuit/tools/differential.py [--class DIR]… [--capacity DIR LOG]… [--replay] [--guest DIR GUEST]…` | `LeanPCS.Spec.VerifierCircuit.circuit`, the verifier circuit's builder, against the Rust's, the counts and the ordered wiring byte for byte, at a small class, at each class `DIR` and at the range of the capacity `LOG` with the program of `DIR`. `--replay` (a fixture) and `--guest` (a stock proof of the prepared guest at the class `DIR`): the witness of `run`, the proof bytes and the claim of `serialize` and `Circuit.Satisfied` equal the Rust's, and seven proofs that the stock verifier rejects at the class (one flipped byte in a sumcheck message, a Merkle sibling, a leaf row, the grind nonce and the final polynomial, the proof at another height class, a wrong public input) give the Rust's witness and fail `Statement.satisfied` on both sides | written on demand by `LEANVM_GUEST=…/xmssN.guest LEAN_PI1_OUT=DIR cargo test --release -p leanvm_rec_2 --test lean_pi1_data -- --ignored --exact class`, on the prepared guests of 8, 128 and 400 signatures |
+| `lake exe pi1-setup-diff capacity DIR… \| sample DIR` (from `tools`) | with `capacity`, it evaluates the facts of `EipFormal.Pi1Facts` and of `EipFormal.Facts` but π2's release at the deployment (`Test.Capacity`). The capacity is admitted, the class of each directory's guest is in the range of the capacity, the range's bytes are the deployment's, the Lean circuit of the range is well formed, Keccak-256 of its `LeanPCS.Spec.Pi1.serialized` is the deployment's digest, the program's IV is the release's, the bytecode is the words of its decoded program (`LeanPCS.Spec.Inner.programOf`, `bytecodeWords`), π1's IV is the deployment's, and `LeanPCS.Spec.Pi1.Setup.new` at the deployed root gives the deployed layout and IV and the words of `F` whose leanPCS commitment is that root. One changed bit of the serialized circuit, one changed word of the bytecode, one changed bit of F's words and one changed bit of the range's bytes each fail. With `sample`, `LeanPCS.Spec.Pi1.Setup.new` against the Rust's on a sample circuit (the layout, the IV, F's root) | `capacity` as for `differential.py`; `sample` written on demand by `LEAN_SETUP_OUT=DIR cargo test --release -p leanvm_rec_1 --test circuit -- --ignored --exact lean_setup_vector`, and with two tables of `B` by `LEAN_SETUP_TWO_TABLES_OUT=DIR … --exact lean_setup_vector_of_two_tables` |
+| `lake exe pi1-prover-diff DIR` (from `tools`) | `LeanPCS.Spec.Pi1.Prover.prove`, π1's prover, against the Rust's byte for byte on the sample circuit of π1's tests (the stream and the three openings), at the setup of `LeanPCS.Spec.Pi1.Setup.new` | written on demand by `LEAN_PROVER_OUT=DIR cargo test --release -p leanvm_rec_1 --test circuit -- --ignored --exact lean_prover_vector` |
+| `lake exe pi2-release-check [xmss \| print xmss]` (from `tools`) | π2's instance on π1 at the released roots in both folds, with the facts of `ModelIsDeployed` that data decides (σ's root, which a root with one changed bit fails, the fold, no inner call, three hashed claims) and the two facts the contract's replay takes (the verifier view, the seed prefix); `print xmss`: writes the module of the deployment's views | checked in: `LeanPCS/Spec/Inner/Release/Xmss.lean` (`crates/leanvm/rec_2/tests/lean_release_data.rs`), `LeanPCS/Spec/Inner/View/Xmss.lean` (`pi2-release-check print xmss`) |
+| `lake exe pi2-prover-diff FILE…` | `LeanPCS.Spec.Pi2.proveWitnessWith`, π2's honest prover, against the Rust's byte for byte on the example vectors (the compiler's example circuit at `2^10` and `2^11` positions: the layout, the setup's root, the IV, the stream, the claims and openings) | checked in: `Test/Pi2ProverVectors/example.txt` (`crates/leanvm/rec_2/tests/lean_pi2_prover.rs`: `lean_pi2_prover_vectors`) |
 | `lake exe mldsa-soundness-check`, `mldsa-circuit-check`, `mldsa-wire-check`, `mldsa-fips204-diff`, `plain-differential VECTORS` | ML-DSA-87 and v5p: "ML-DSA-87 and v5p" below | checked in, generated by `crates/mldsa/circuit/tests/{lean_circuit_dump,lean_fips204_vectors}.rs` (`mldsa_circuit_data_is_current`, `mldsa_fips204_lean_is_current` fail when stale); `VECTORS`: `cargo run --release -p quotient --example v5z_statement_vectors -- VECTORS --plain` |
 
 **Compiled with the fast forms.** The statement is compiled as written: `K`'s product bit by bit, the Keccak round as
@@ -422,18 +422,18 @@ rounds from blocks of 64 entries (`Test/Fast/Whir.lean`: an entry of the batched
 the kernel of the first `n − 6` coordinates continued by the last six, the products in the statement's order), so no
 table of `2^n` elements of `E` is made, and the first level's query table is computed entry by entry. Nothing is trusted
 beyond the compiler; no `@[extern]`, `implemented_by` or `native_decide`. These proofs use no Mathlib, and the checks
-`middle-witness-check` and `eip-check-wiring` evaluate are defined apart from their proofs (`Pi2.Eval`, `Chain.Eval`,
+`pi1-witness-check` and `eip-check-wiring` evaluate are defined apart from their proofs (`Pi2.Eval`, `Chain.Eval`,
 `Membership.Completeness.Wiring`; `membership-differential`'s witness decoding, `Membership.F0.Circ.Defs`), so a runner
 compiles only `LeanPCS.Spec`, `Proofs/fast`, `Test/`, those modules and, for `membership-data-check` and
 `mldsa-soundness-check`, `LeanPCS.Security.Contracts` with what it imports (`LeanPCS.Security` imports no Mathlib; `Test/Fast/Contracts.lean`
 copies it with the fast forms): no other proof module and no Mathlib. The statement's costly constants (membership's
-deployed index, its words and its circuit's padded wiring, M's recorded verifier) are functions of `()` or of the root: a compiled constant is evaluated, by the statement's code, when a program that imports it starts. The runners
+deployed index, its words and its circuit's padded wiring, π1's recorded verifier) are functions of `()` or of the root: a compiled constant is evaluated, by the statement's code, when a program that imports it starts. The runners
 compute them with the fast copies, once, when first used.
 
 **Results** (the commit's build; the Rust's vectors written by `--locked` builds; on an AMD EPYC 9355P, 32 cores, at
 most two runners at a time; the time to start (until `main`), the wall time and the peak memory). The rows of
-`evm-graph-diff` on π2, `pi2-differential`, `middle-graph-diff`, `middle-witness-check`, `pi2-circuit-diff graph` on M,
-`pi2-prover-diff`, `differential.py`, `middle-setup-diff`, `middle-prover-diff` and `pi2-release-check` are on an Intel
+`evm-graph-diff` on π2, `pi2-differential`, `pi1-graph-diff`, `pi1-witness-check`, `pi2-circuit-diff graph` on π1,
+`pi2-prover-diff`, `differential.py`, `pi1-setup-diff`, `pi1-prover-diff` and `pi2-release-check` are on an Intel
 Core i9-13900K, their start not measured:
 
 | Runner | Result | Start | Time | Memory |
@@ -446,25 +446,25 @@ Core i9-13900K, their start not measured:
 | `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 545 cases in 7 groups agree, 0 disagree; the 4 honest proofs of the group `Q` (the honest prover's cases) byte for byte, the deployed circuit's included | 0.2 s | 14 min | 23 GB |
 | `membership-data-check` | the circuit (`3,899,810` rows used; peel: `4,194,312` terms resolved) and the index commitment agree | 0.4 s | 25 s | 2.9 GB |
 | `eip-check-wiring` | `wiringCheck: true` | 0.2 s | 58 s | 5.1 GB |
-| `middle-graph-diff Test/MiddleVectors/Xmss/middle.graph Test/MiddleVectors/Xmss/middle.run` | 7 of 7 checks pass: 42,550 nodes, 3 claims, a stream of 3,056 bytes | | 2.9 s | 73 MB |
-| `pi2-circuit-diff graph` on M's recording (`Test/MiddleVectors/Xmss`) | D8t and S32 equal the Rust's (251 and 607 lines) | | 88 s | 2.4 GB |
-| `middle-witness-check xmss` | `witnessCheck` true for D8t and S32 (two tasks); false in D8t when one node reads a later node (a third task) | | 130 s | 3.5 GB |
-| `middle-witness-check --points` | `witnessCheck` true at the five other roots, each in the two folds (10 of 10; load 8 to 16) | | 219 s | 10.7 GB |
+| `pi1-graph-diff Test/Pi1Vectors/Xmss/pi1.graph Test/Pi1Vectors/Xmss/pi1.run` | 7 of 7 checks pass: 42,550 nodes, 3 claims, a stream of 3,056 bytes | | 2.9 s | 73 MB |
+| `pi2-circuit-diff graph` on π1's recording (`Test/Pi1Vectors/Xmss`) | D8t and S32 equal the Rust's (251 and 607 lines) | | 88 s | 2.4 GB |
+| `pi1-witness-check xmss` | `witnessCheck` true for D8t and S32 (two tasks); false in D8t when one node reads a later node (a third task) | | 130 s | 3.5 GB |
+| `pi1-witness-check --points` | `witnessCheck` true at the five other roots, each in the two folds (10 of 10; load 8 to 16) | | 219 s | 10.7 GB |
 | `pi2-circuit-diff sponge`, `pad` | the sixteen sponges (SHAKE256 at 32, 135, 136, 137 and 288 bytes; the chain at 135, 136 and 272; both widths) equal; 202 of 202 cases | 0.7 s | 4.7 s, 20 s | 252 MB |
 | `pi2-prover-diff Test/Pi2ProverVectors/example.txt` | all checks pass (3 cases) | | 22 s | 80 MB |
 | `differential.py --class` (8, 128 and 400 signatures) | the counts and the wiring equal at each class | | Lean 28 to 38 s a class | 1.2 GB |
 | `differential.py --replay --guest` at 8 signatures | the honest replay and 7 rejected cases agree | | Rust 2 s, Lean 336 s | 1.4 GB |
 | `differential.py --guest` at 128 and 400 signatures (on demand) | the honest replay and 7 rejected cases agree at each class | | Rust 3 s and 6 s, Lean 376 s and 343 s | 1.7 GB |
-| `middle-setup-diff capacity` (the guests of 8, 128 and 400 signatures) | 20 of 20 checks pass, among them a serialized circuit, words of F and the range's bytes with one changed bit, which fail; the circuit has 205,663 gates and 9,305 Keccak-f calls | | 303 s | 1.7 GB |
-| `middle-setup-diff sample` | 4 of 4 checks pass on each sample (one and two tables of `B`); with one changed layout word the layout check fails | | 1.7 s, 36 s | 72 MB, 285 MB |
-| `middle-prover-diff` (the sample) | the stream (2,192 bytes) and the three openings equal | | 399 s | 0.86 GB |
+| `pi1-setup-diff capacity` (the guests of 8, 128 and 400 signatures) | 20 of 20 checks pass, among them a serialized circuit, words of F and the range's bytes with one changed bit, which fail; the circuit has 205,663 gates and 9,305 Keccak-f calls | | 303 s | 1.7 GB |
+| `pi1-setup-diff sample` | 4 of 4 checks pass on each sample (one and two tables of `B`); with one changed layout word the layout check fails | | 1.7 s, 36 s | 72 MB, 285 MB |
+| `pi1-prover-diff` (the sample) | the stream (2,192 bytes) and the three openings equal | | 399 s | 0.86 GB |
 | `pi2-release-check` | every fact holds in both folds (7 of 7 each), with the views, and a root of σ with one changed bit fails | | 221 s | 2.8 GB |
 
 A runner starts in under a second: the statement's costly constants are functions (above).
 
 The Rust side: the `*_lean_is_current` checks (`lean_data`, `lean_chacha_vectors`, `lean5`, `lean_eip_vectors`,
 `lean_circuit_dump`, `lean_fips204_vectors`) fail when the checked-in vectors are stale. `check-all.sh vectors`
-compares M's checked-in data (`LeanPCS/Spec/Inner/Data/Xmss.lean`, `LeanPCS/Spec/Inner/Release/Xmss.lean`, `Test/MiddleVectors/Xmss`)
+compares π1's checked-in data (`LeanPCS/Spec/Inner/Data/Xmss.lean`, `LeanPCS/Spec/Inner/Release/Xmss.lean`, `Test/Pi1Vectors/Xmss`)
 with a fresh write of the Rust.
 
 ## Membership v5g: knowledge soundness (`Proofs/membership`)
@@ -583,12 +583,12 @@ is proved") and is **proved with no hypothesis**, `Membership.Se.simExtractable_
 (`Membership/Se/`): a reduction to knowledge soundness that reruns the setup and emulates the simulator's programming
 privately, coupled step by step with the experiment (`PcsUse.Pr_interp_le`, `Se/Main.lean se_le_ideal`).
 
-## The chain: π2's soundness and completeness on M (`Proofs/pi2`, `Proofs/chain`)
+## The chain: π2's soundness and completeness on π1 (`Proofs/pi2`, `Proofs/chain`)
 
-**Soundness** (`Chain.Main`, `Chain.End`): per fold, π2's soundness on M's recorded verifier
+**Soundness** (`Chain.Main`, `Chain.End`): per fold, π2's soundness on π1's recorded verifier
 (`Chain.Target.pi2Sound_of_checks`: the games' bounds `Needs`, proved, and π2's algebra at the compiled circuits,
-`algebra_holds`, from `Checks`), then the outer reduction to M's recorded check and the `h40` term (`Chain.Reduce`,
-`Chain.Outer`). `Checks` comes from `setupCheck` at every fixed root, which `witnessUniform` and `witness` give. M's
+`algebra_holds`, from `Checks`), then the outer reduction to π1's recorded check and the `h40` term (`Chain.Reduce`,
+`Chain.Outer`). `Checks` comes from `setupCheck` at every fixed root, which `witnessUniform` and `witness` give. π1's
 recorded reading at Keccak-f[1600] is a value (`EipFormal.recordedPure`, from `deployed`).
 
 | Module | Contents |
@@ -598,12 +598,12 @@ recorded reading at Keccak-f[1600] is a value (`EipFormal.recordedPure`, from `d
 | `Pi2.Eval`, `Chain.Eval` | the definitions of the evaluated checks (`acceptsCheck`, `layoutCheck`, `planCheck`, `witnessCheckAt`), without proofs |
 | `Pi2.Sound`, `Chain.Sound` | the traced experiment, the chain's bad answers, leanPCS's extraction of the openings, `algebra_holds` |
 | `Pi2.Contract` | π2's verifier replayed against a contract's recorded graph |
-| `Chain.Target`, `Chain.Trace`, `Chain.Bridge` | π2 on a recorded graph, and M's deployment as such a target (`Graphed`, `outerSound_of_target`) |
+| `Chain.Target`, `Chain.Trace`, `Chain.Bridge` | π2 on a recorded graph, and π1's deployment as such a target (`Graphed`, `outerSound_of_target`) |
 | `Chain.Reduce`, `Chain.Outer`, `Chain.Compose`, `Chain.End` | the outer reduction (`outerReduction_of`), the events on one probability tree (`splitEvent`) and the end theorems at one fold (`Chain.Hypotheses`) |
 
 **Completeness** (`Chain.Complete`): `Chain.Hypotheses.completeness`, one proof for both folds, from `witness`,
-`witnessUniform` and `Chain.Complete.MiddleHonest` (`EipFormal.middleHonest`, from `deployed`), the honest
-runs of M and of the stock prover at Keccak-f[1600] failing left as free terms: π2's honest prover in Lean
+`witnessUniform` and `Chain.Complete.Pi1Honest` (`EipFormal.pi1Honest`, from `deployed`), the honest
+runs of π1 and of the stock prover at Keccak-f[1600] failing left as free terms: π2's honest prover in Lean
 (`LeanPCS.Spec.Pi2.proveWith`, byte-equal to the Rust's on the example circuit: `pi2-prover-diff`), its witness from the
 plan (`Pi2.Complete.witnessFacts`), the fold's algebra, the openings' refusals, the chain's degenerate challenges and
 the stops that never happen, each charged on the honest run's `2^35` calls (`Chain.Complete.Needs.*`).

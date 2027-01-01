@@ -16,7 +16,7 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.Keccak Spec.VerifierCircuit Spec.Verifier.Compile
 open LeanPCS.Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open LeanPCS.Security.Middle (Input digest)
+open LeanPCS.Security.Pi1 (Input digest)
 
 def inputWords (i : Input) :=
   (List.range 4).map fun k => Spec.Keccak.littleEndianLane ((i.toList.drop (8*k)).take 8).reverse 0

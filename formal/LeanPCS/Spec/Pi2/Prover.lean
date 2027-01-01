@@ -8,9 +8,9 @@ public import LeanPCS.Spec.Membership.Prover
 /-!
 # π2: the honest prover
 
-`crates/leanvm/rec/src/pi2/prover.rs` (`Setup::new`, `prove`, `h_on_v`, `quotient_on_extension`, `claims`, `open`),
+`crates/leanvm/rec_2/src/pi2/prover.rs` (`Setup::new`, `prove`, `h_on_v`, `quotient_on_extension`, `claims`, `open`),
 `crates/membership/quotient/src/ntt.rs` (`coefficients_cols_of`, `subset_sums`, `values`) and
-`crates/leanvm/rec/src/circuit/plan.rs`: the setup's committed words, the honest prover, and where π2's witness holds
+`crates/leanvm/rec_2/src/circuit/plan.rs`: the setup's committed words, the honest prover, and where π2's witness holds
 the inner proof's stream. For completeness and for the recursion's extractor. Over a permutation `π` (`proveWith`),
 the deployed prover at `π = keccakPerm` (`prove`):
 
@@ -308,7 +308,7 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
   let n := 2 ^ mm
   let qv := (stackVars mm).2.1
   let offset := extensionOffset mm
-  let seed ← Pi1.seedWith π spec.fold.name inst.iv claim
+  let seed ← Transcript.seedWith π spec.fold.name inst.iv claim
   let wNovel := Membership.coefficients mm 0 (Membership.padTo w n)
   let wWords := subsetSums mm wNovel
   let sWords := (setupWords c).toArray

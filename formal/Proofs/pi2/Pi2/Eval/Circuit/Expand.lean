@@ -5,7 +5,7 @@ public import Pi2.Eval.Circuit.Graph
 /-!
 # `Pi2.Circuit.Expand`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.Expand` that `middle-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.Expand` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.Expand`), so that the runner compiles no proof module.
 -/
 
@@ -15,7 +15,7 @@ open LeanPCS
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1 Spec.Record
+open Spec.Field Spec.Record
 
 variable (iv P S : Spec.Bytes)
 

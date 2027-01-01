@@ -6,7 +6,7 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # The linear copy argument with virtual pushes
 
-`docs/recursion.md` §6 (`crates/leanvm/rec/src/pi2/{circuit,verifier}.rs`). Position `i < n` pulls its value `w i` at
+`docs/recursion.md` §6 (`crates/leanvm/rec_2/src/pi2/{circuit,verifier}.rs`). Position `i < n` pulls its value `w i` at
 its own tag `i` and pushes `P i` to the tag `σ i`; the public side's term `j < J` gives `pub j` at the outside tag
 `τ j`. Tags are naturals, their points `ω`. As rational functions of `α`,
 

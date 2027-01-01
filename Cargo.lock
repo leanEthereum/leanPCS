@@ -1217,7 +1217,7 @@ name = "e2e"
 version = "0.1.0"
 dependencies = [
  "aggregate",
- "leanvm_rec",
+ "leanvm_rec_2",
  "pcs_claim",
  "prover_alloc",
 ]
@@ -1663,7 +1663,7 @@ name = "ios_bench"
 version = "0.1.0"
 dependencies = [
  "aggregate",
- "leanvm_rec",
+ "leanvm_rec_2",
  "libc",
  "pcs_claim",
  "primitives",
@@ -1910,7 +1910,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "leanvm_middle"
+name = "leanvm_rec_1"
 version = "0.1.0"
 dependencies = [
  "leanvm_statement",
@@ -1924,7 +1924,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "leanvm_rec"
+name = "leanvm_rec_2"
 version = "0.1.0"
 dependencies = [
  "allocator",
@@ -1933,8 +1933,8 @@ dependencies = [
  "evm_link",
  "isa",
  "lean_vm_core",
- "leanvm_middle",
- "leanvm_rec",
+ "leanvm_rec_1",
+ "leanvm_rec_2",
  "leanvm_statement",
  "leanvm_verifier_circuit",
  "parallel",
@@ -1965,7 +1965,7 @@ dependencies = [
  "isa",
  "keccak256",
  "lean_vm_core",
- "leanvm_middle",
+ "leanvm_rec_1",
  "leanvm_statement",
  "pcs",
  "primitives",

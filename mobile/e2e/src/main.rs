@@ -1,13 +1,13 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! `LEANVM_GUEST=<prepared guest> e2e [--repeat N] [--memory full|medium|low] [--low-memory] [--fast] [--once]
 //! [--sequential]`: the recursion
-//! end to end in one process, from a prepared guest to the leanVM proof of its statement: U, M and π2
-//! (`leanvm_rec::pipeline`), then the aggregation of the frame's openings (`mobile/aggregate`). `PI2_ROWS=32` for
+//! end to end in one process, from a prepared guest to the leanVM proof of its statement: U, π1 and π2
+//! (`leanvm_rec_2::pipeline`), then the aggregation of the frame's openings (`mobile/aggregate`). `PI2_ROWS=32` for
 //! S32's rows (recursion Fast-Prover/High-Gas), `LEANVM_NUM_THREADS` for the pool.
 //!
 //! The first proof is timed from the process's start, its setups included: what a process that proves once pays.
 //! Both setups are mostly one thread's work (π2's circuit and witness plan; the aggregation guest's compilation), so
-//! they are overlapped: the guest compiles on its own thread from the start, and U's and M's proofs run while π2's
+//! they are overlapped: the guest compiles on its own thread from the start, and U's and π1's proofs run while π2's
 //! per-circuit setup is made (`Pipeline::new_proving`). `--sequential` runs them one after the other, as the two
 //! processes of the benchmarks do (the pipeline, then `aggregate`): the baseline. Then `--repeat` warm proofs
 //! (default 3). The proofs are the same bytes either way (their Keccak-256s are printed); the openings are checked
@@ -21,8 +21,8 @@
 use std::time::Instant;
 
 use aggregate::Memory;
-use leanvm_rec::circuit::compile::log_width_from_env;
-use leanvm_rec::pipeline::{CAPACITY, Guest, Options, Pass, Pipeline};
+use leanvm_rec_2::circuit::compile::log_width_from_env;
+use leanvm_rec_2::pipeline::{CAPACITY, Guest, Options, Pass, Pipeline};
 
 #[global_allocator]
 static ALLOCATOR: prover_alloc::ProverAlloc = prover_alloc::ProverAlloc;
@@ -138,10 +138,10 @@ fn main() {
         println!("{described}");
         println!(
             "COLD mode={} threads={threads} memory={memory:?} fast={fast} once={once} total={cold:.3} \
-             proved_at={proved_at:.3} aggregation_from={ready:.3} aggregation={aggregation:.3} middle_setup={:.3} \
+             proved_at={proved_at:.3} aggregation_from={ready:.3} aggregation={aggregation:.3} pi1_setup={:.3} \
              pi2_setup={:.3} guest={guest:.3} pipeline_pass={pass_total:.3}",
             if sequential { "sequential" } else { "overlapped" },
-            t.middle,
+            t.pi1,
             t.pi2,
         );
         // Outside the timing: the aggregate proof verifies and attests the statement.

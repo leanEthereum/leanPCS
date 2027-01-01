@@ -18,9 +18,9 @@ The repository's Rust files that this text names are those of commit `9c933c59a`
 
 @[expose] public section
 
-namespace LeanPCS.Spec.Pi1.Tower
+namespace LeanPCS.Spec.Tower
 
-open Spec.Field
+open Spec.Field Spec.Scalar
 
 /-- `K_BITS`. -/
 def kBits : Nat := 64
@@ -41,7 +41,7 @@ def intoSubfield (e : E) (j : Nat) : E :=
   if j = stages - 1 then e else e ^ ((2 ^ 64 - 1) / (2 ^ (2 ^ (j + 1)) - 1))
 
 /-- `Tower::theta`: `θ_j = x^((2^64 − 1) / (2^(2^(j+1)) − 1))`, a generator of `F_(j+1)^*`. -/
-def theta : Array E := (Array.range stages).map (intoSubfield gen)
+def theta : Array E := (Array.range stages).map (intoSubfield Spec.Scalar.gen)
 
 /-- One level of `leaves_of`: each part `c = c' + θ_j c''` split into `c'' = (c + c^(|F_j|)) / (θ_j + θ_j^(|F_j|))`
 and `c' = c + θ_j c''`. -/
@@ -55,7 +55,7 @@ def splitLevel (parts : Array E) (j : Nat) : Array E :=
 /-- `Tower::leaves`: leaf `w`'s mask over `i < 64`, the `GF(2)` coordinates of `x^i` in the tower basis. -/
 def leaves : Array Nat :=
   (List.range kBits).foldl (fun leaves i ↦
-    let parts := (List.range stages).reverse.foldl splitLevel #[gen ^ i]
+    let parts := (List.range stages).reverse.foldl splitLevel #[Spec.Scalar.gen ^ i]
     (List.range parts.size).foldl (fun leaves w ↦
       if parts.getD w 0 == 1 then leaves.modify w (· ||| 2 ^ i) else leaves) leaves)
     (Array.replicate kBits 0)
@@ -91,7 +91,7 @@ section Generic
 
 variable {S : Type} {M : Type → Type} [Monad M] [Channel S M] [Inhabited S]
 
-open Channel
+open Spec.Scalar.Channel
 
 /-- One level of `target`: each pair `(a, b) ↦ (a + θ_j b) + f_j (a^(|F_j|) + θ_j b^(|F_j|))`. -/
 def targetLevel (nodes : List S) (j : Nat) (f : S) : M (List S) := do
@@ -132,6 +132,6 @@ def ringWeightE (point onePlusR map : List E) : E :=
     g) g
   g.getD 0 0
 
-end LeanPCS.Spec.Pi1.Tower
+end LeanPCS.Spec.Tower
 
 end

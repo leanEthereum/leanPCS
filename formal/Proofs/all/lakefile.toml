@@ -1,5 +1,5 @@
 # The build root: every package of `formal/`, and the end theorem `EipFormal.theorems_hold` (every theorem of
-# `LeanPCS.Security.Middle.EipTheorems`).
+# `LeanPCS.Security.Pi1.EipTheorems`).
 name = "eip-formal"
 version = "0.1.0"
 defaultTargets = ["EipFormal"]
@@ -34,7 +34,7 @@ path = "../../LeanPCS/Security"
 name = "leanpcs"
 path = "../leanpcs"
 
-# The packages below this one: leanPCS's use, membership, π2, the chain, the middle proof M, the verifier circuit and
+# The packages below this one: leanPCS's use, membership, π2, the chain, π1, the verifier circuit and
 # the stock leanVM theorems.
 [[require]]
 name = "eip-base"
@@ -57,8 +57,8 @@ name = "eip-chain"
 path = "../chain"
 
 [[require]]
-name = "eip-middle"
-path = "../middle"
+name = "eip-pi1"
+path = "../pi1"
 
 [[require]]
 name = "eip-verifier-circuit"
@@ -130,29 +130,29 @@ name = "evm-graph-diff"
 root = "Test.EvmGraph"
 
 # π2's verifier (`Instance.verifyFrame`) at the released roots and its released contract (`Evm.run`) against the deployed
-# bytecode on revm, on real proofs and changed inputs (`crates/leanvm/rec/tests/lean_release_data.rs`).
+# bytecode on revm, on real proofs and changed inputs (`crates/leanvm/rec_2/tests/lean_release_data.rs`).
 [[lean_exe]]
 name = "pi2-differential"
 root = "Test.Pi2Differential"
 
-# π2's circuit compiler (`LeanPCS.Spec.Pi2.Compile`) against the Rust's, on M's recorded verifier (`Test/MiddleVectors`)
-# and the vectors of `crates/leanvm/rec/tests/{lean_d8_circuit,lean_pad_counts}.rs`.
+# π2's circuit compiler (`LeanPCS.Spec.Pi2.Compile`) against the Rust's, on π1's recorded verifier (`Test/Pi1Vectors`)
+# and the vectors of `crates/leanvm/rec_2/tests/{lean_d8_circuit,lean_pad_counts}.rs`.
 [[lean_exe]]
 name = "pi2-circuit-diff"
 root = "Test.Pi2CircuitDiff"
 
-# M's recorded verifier (`LeanPCS.Spec.Inner.graph`) at the deployed fixed root against the Rust's, and its run on an
-# honest stream (`Test/MiddleVectors`). It tests the data of the hypotheses `graphed` and `iv` of `EipFormal.Deployed`.
+# π1's recorded verifier (`LeanPCS.Spec.Inner.graph`) at the deployed fixed root against the Rust's, and its run on an
+# honest stream (`Test/Pi1Vectors`). It tests the data of the hypotheses `graphed` and `iv` of `EipFormal.Deployed`.
 [[lean_exe]]
-name = "middle-graph-diff"
-root = "Test.MiddleGraph"
+name = "pi1-graph-diff"
+root = "Test.Pi1Graph"
 
-# π2's evaluated check on M's recorded verifier at the fixed root of the deployment (`xmss`),
+# π2's evaluated check on π1's recorded verifier at the fixed root of the deployment (`xmss`),
 # both folds: the hypothesis `witness` of `EipFormal.Hypotheses`; with `--points`, at other roots (what
 # `witnessUniform` assumes of every root).
 [[lean_exe]]
-name = "middle-witness-check"
-root = "Test.MiddleWitnessCheck"
+name = "pi1-witness-check"
+root = "Test.Pi1WitnessCheck"
 
 # The membership specification against the Rust's vectors (`v5z_statement_vectors`).
 [[lean_exe]]
@@ -166,7 +166,7 @@ name = "membership-data-check"
 root = "Test.MembershipDataCheck"
 
 # π2's honest prover (`LeanPCS.Spec.Pi2.proveWitnessWith`) against the Rust's on the compiler's example circuit
-# (`crates/leanvm/rec/tests/lean_pi2_prover.rs`).
+# (`crates/leanvm/rec_2/tests/lean_pi2_prover.rs`).
 [[lean_exe]]
 name = "pi2-prover-diff"
 root = "Test.Pi2ProverDiff"

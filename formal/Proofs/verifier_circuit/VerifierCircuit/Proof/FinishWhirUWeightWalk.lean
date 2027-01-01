@@ -20,7 +20,7 @@ open LeanPCS
 namespace VerifierCircuit.Proof
 open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile Spec.VerifierCircuit.Universal
 open LeanPCS.Spec.Verifier (Layout)
-open LeanPCS.Security.Middle (Input)
+open LeanPCS.Security.Pi1 (Input)
 open Pins.Front (walk_bind lift_run)
 variable {W : Word → Prop}
 

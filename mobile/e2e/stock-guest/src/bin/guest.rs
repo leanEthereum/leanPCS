@@ -1,10 +1,10 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! `guest COUNT LOG_INV_RATE FILE`: the benchmark guest of COUNT signatures, compiled once, with the witness of its
 //! execution, its public input and its class at the stock rate 2^-LOG_INV_RATE, written to FILE for the pipeline
-//! (`leanvm_rec::guest`).
+//! (`leanvm_rec_2::guest`).
 #[path = "../fixture.rs"]
 mod fixture;
-#[path = "../../../../../crates/leanvm/rec/src/guest.rs"]
+#[path = "../../../../../crates/leanvm/rec_2/src/guest.rs"]
 mod guest;
 
 use isa::Program;

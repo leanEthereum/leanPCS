@@ -21,7 +21,7 @@ open LeanPCS
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1 Spec.Record Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open Spec.Field Spec.Scalar Spec.Transcript Spec.Record Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
 /-- **An element held by three limbs.** -/
 def ElemOk (bv : Nat → K) (L : Array Nat) (x : E) : Prop :=

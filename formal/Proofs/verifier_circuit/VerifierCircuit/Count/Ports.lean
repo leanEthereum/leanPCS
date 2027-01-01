@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Spec.Middle.Layout
+public import LeanPCS.Spec.Pi1.Layout
 public import VerifierCircuit.Count.Bus
 public import VerifierCircuit.Proof.AsmUWalkFacts
 public import VerifierCircuit.Proof.ComposeUVerifier
@@ -21,11 +21,11 @@ namespace VerifierCircuit.Count
 
 open Spec.Field Spec.VerifierCircuit Spec.Keccak
 open Spec.LeanIsa (LeanIsaProgram bytecodeWords)
-open Spec.Middle (inputPorts)
+open Spec.Pi1 (inputPorts)
 open Statement (Admitted circuit)
 open Proof
 
-variable {p : LeanIsaProgram} {cap : Security.Middle.Capacity} {c : Circuit} {e : Universal.PoolEncoding}
+variable {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {c : Circuit} {e : Universal.PoolEncoding}
 
 /-- The circuit comes from the front and opening recorded with empty hints. -/
 theorem circuit_recorded (ha : Admitted p cap) (hc : circuit (bytecodeWords p) cap = some (c, e)) :

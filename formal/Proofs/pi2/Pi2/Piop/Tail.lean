@@ -7,7 +7,7 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # π2's tails after `t`: failures, the claim on `Q` as an optional value, `σ(t)` solved
 
-`crates/leanvm/rec/src/pi2/verifier.rs`: the channel's failures as optional values (`liftOpt`, `failure_bind`), the
+`crates/leanvm/rec_2/src/pi2/verifier.rs`: the channel's failures as optional values (`liftOpt`, `failure_bind`), the
 claim on `Q` (`quotient_claim`) as an optional value (`quotientOpt`: `none` iff `w_m Y₁ Y₂ B C_d c_h = 0`), the
 algebra of solving a check affine in `σ(t)` (`solved_eq_iff`), and `num1_eq`: with `Θ = X v_0 + Y A(v)`, the
 numerator `w_m c_h C_n B + Θ` of the block fold's claim on `Q` is D8t's.

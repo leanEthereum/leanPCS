@@ -1,4 +1,4 @@
-# The parts of the Keccak VM's arithmetization (leanVM `42422001`) that the middle proof's package reads.
+# The parts of the Keccak VM's arithmetization (leanVM `42422001`) that π1's package reads.
 name = "eip-keccak-vm"
 version = "0.1.0"
 defaultTargets = ["KeccakVmProofs"]

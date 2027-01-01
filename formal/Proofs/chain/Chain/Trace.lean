@@ -1,13 +1,13 @@
 module
 
-public import LeanPCS.Security.Middle
+public import LeanPCS.Security.Pi1
 public import Pi2.Sound.Trace
 
 /-!
-# π2 on M, the frame check traced
+# π2 on π1, the frame check traced
 
-The chain's frame check (`Security.Middle.frameAccepts`) checks the frame's input, then runs π2's check at the instance
-compiled from M's recording. `acceptsT` returns what π2's check reads from the permutation. `Pi2Good` holds when M's
+The chain's frame check (`Security.Pi1.frameAccepts`) checks the frame's input, then runs π2's check at the instance
+compiled from π1's recording. `acceptsT` returns what π2's check reads from the permutation. `Pi2Good` holds when π1's
 recorded reading at Keccak-f[1600], on the frame's input and the stream that π2's extractor reads from `W`, returns
 three claims with the `h40` hashes of π2's stream. `Pi2Fails` is an accepted frame with π2's own claims declared last
 where `Pi2Good` does not hold. `OuterSound` bounds it by `Security.Recursion.pi2Bound`.
@@ -19,7 +19,7 @@ open LeanPCS
 
 namespace Chain
 
-open Security Security.Middle
+open Security Security.Pi1
 open Pi2.Sound (Reads TraceOutcome blockOk)
 
 /-- The frame check at an instance, traced. It returns π2's reduction and, where the
@@ -59,7 +59,7 @@ def accepted (d : Deployment) (fold : Spec.Pi2.Fold) (o : TraceOutcome) : Bool :
   | some s => (inputOf d o.attempt.data).isSome && verdict (d.instanceAt fold s) o.attempt o.reads
   | none => false
 
-/-- π2's part holds when M's recorded reading at F's root, on the frame's input and the stream of π2's extractor,
+/-- π2's part holds when π1's recorded reading at F's root, on the frame's input and the stream of π2's extractor,
 returns claims with the `h40` hashes that π2's verifier read from its stream. -/
 def Pi2Good (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : LeanPcs.CommitmentExtractor) (o : TraceOutcome) :
     Prop :=
@@ -77,12 +77,12 @@ def Pi2Fails (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : LeanPcs.CommitmentEx
         (d.instanceAt fold s).claims reduced) ∧
     ¬ Pi2Good d fold pcs o
 
-/-- π2's soundness on M. An adversary of at most `q` calls makes π2 fail with probability at most
+/-- π2's soundness on π1. An adversary of at most `q` calls makes π2 fail with probability at most
 `pi2Bound fold q`. -/
 def OuterSound (d : Deployment) (fold : Spec.Pi2.Fold) (pcs : LeanPcs.CommitmentExtractor) : Prop :=
   ∀ a q, Budget a q → probability (experimentT d fold a) (Pi2Fails d fold pcs) ≤ Recursion.pi2Bound fold q
 
-/-- M's recorded reading with Keccak-f[1600] in the model's monad makes no call and returns its value in `Id`. -/
+/-- π1's recorded reading with Keccak-f[1600] in the model's monad makes no call and returns its value in `Id`. -/
 def RecordedPure (m : Protocol) : Prop :=
   ∀ root i stream, m.claimsWith (n := Rpm.Comp) .recorded Spec.Frame.keccakPermutation root i stream =
     pure (Id.run (m.claimsWith .recorded Spec.keccakPerm root i stream))

@@ -8,7 +8,7 @@ public import LeanPCS.Spec.Frame.Oracle
 /-!
 # π2: the verifier
 
-`crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`, `at_t`, `pushes_weighted`,
+`crates/leanvm/rec_2/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`, `at_t`, `pushes_weighted`,
 `formula_weighted`, `block_cells`, `block_atoms`, `verify`, `public_input_of`, `seed`, `statement`) and
 `pi2/contract.rs` (`claim_words`, `expected_claims`, `Instance::new`, the statement the contract returns), over `E` with
 the chain (`Spec.Chain`) made of a permutation `π` (`Stream`), the deployed chain at `π = keccakPerm` (Keccak-f[1600]).
@@ -111,8 +111,8 @@ def extension : (E × E) × E :=
 def padded (point : List E) (vars : Nat) : List E := point ++ List.replicate (vars - point.length) 0
 
 /-- A pair's coordinates at its challenge `z` (`transcript::pair_point`): `y_1 = z² + z`, `y_0 = z + β_1 y_1`
-(`Pi1.cantorBeta1`). -/
-def pairPoint (z : E) : E × E := let y1 := z * z + z; (z + Pi1.cantorBeta1 * y1, y1)
+(`Transcript.cantorBeta1`). -/
+def pairPoint (z : E) : E × E := let y1 := z * z + z; (z + Transcript.cantorBeta1 * y1, y1)
 
 /-! ## The reduction -/
 
@@ -484,7 +484,7 @@ def Instance.verifyWith (inst : Instance) (claim stream : Bytes) : m (Option Red
   | none => return none
   | some publicInput =>
     let spec := inst.spec
-    let seed ← Pi1.seedWith π spec.fold.name inst.iv claim
+    let seed ← Transcript.seedWith π spec.fold.name inst.iv claim
     let run : ChanM m Reduced := do
       let reduced ← reduceAnyWith π spec (statementWords publicInput)
       finish

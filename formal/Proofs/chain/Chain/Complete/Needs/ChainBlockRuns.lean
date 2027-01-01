@@ -10,7 +10,7 @@ public import Chain.Complete.Needs.Stream
 # π2's honest chain at the block fold and a target, recorded
 
 The block fold's tail after `Q`'s commitment, run (`runC_tailQ_block`) and as a run of its record
-(`always_recorded_tailQ_block`). At the block fold, the chain's degenerate events after M's proof are hits of the record
+(`always_recorded_tailQ_block`). At the block fold, the chain's degenerate events after π1's proof are hits of the record
 (`alwaysR_after0_block`).
 -/
 

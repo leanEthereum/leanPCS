@@ -5,7 +5,7 @@ public import LeanPCS.Spec.Field
 /-! # The verifier circuit
 
 A circuit has cells that hold 64-bit words. Its constraints are gates over `E`, Keccak-f[1600] calls, shuffles,
-constant pins and public ports. `Circuit.Satisfied` is the relation that M proves.
+constant pins and public ports. `Circuit.Satisfied` is the relation that π1 proves.
 -/
 
 @[expose] public section

@@ -21,7 +21,7 @@ The repository's Rust files that this text names are those of commit `9c933c59a`
 
 namespace LeanPCS.Spec.KeccakVm
 
-open Spec.Field Spec.Pi1
+open Spec.Field Spec.Scalar
 
 /-- `BUS_BITS`: the bus carries tuples of `2^4` elements. -/
 def busBits : Nat := 4
@@ -74,7 +74,7 @@ def prod (a b exponent : Nat) : Form := .term [min a b, max a b] (gpow exponent)
 def sepState : E := 1
 
 /-- `SEP_MEM`. -/
-def sepMem : E := Spec.Pi1.gen
+def sepMem : E := Spec.Scalar.gen
 
 /-- `SEP_BYTECODE = g²`. -/
 def sepBytecode : E := eK 4

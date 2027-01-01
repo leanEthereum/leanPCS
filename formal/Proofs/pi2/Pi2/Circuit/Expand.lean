@@ -14,7 +14,7 @@ constant folding, `x + 0`, `x · 1`, `x · 0`, `x + x`), each ring weight expand
 its image's in the expanded graph (`expand_sound`), the recorder's nodes read only earlier ones.
 
 The recorder's state is read through its nodes' values (`Val`): every operation returns a node whose value is the
-operation's on its operands' (`symAdd_res`, `symMul_res`, …, `symWeightAt_res`, against `Spec.Pi1.Tower.ringWeightE`),
+operation's on its operands' (`symAdd_res`, `symMul_res`, …, `symWeightAt_res`, against `Spec.Tower.ringWeightE`),
 and only appends nodes (`Ext`), so values already made stay.
 
 `ring_tower::weight_at` is the Rust function of commit `9c933c59a`. The present recorder makes no ring-weight node.
@@ -26,7 +26,7 @@ open LeanPCS
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1 Spec.Record Spec.Pi2.Compile LeanPcs.Field
+open Spec.Field Spec Spec.Scalar Spec.Record Spec.Pi2.Compile LeanPcs.Field
 
 variable (iv P S : Spec.Bytes)
 
@@ -300,7 +300,7 @@ theorem symBits_res {r : Rec} (hg : Good r) {v : Nat} {x : E} (hv : ValE iv P S 
     rw [show (valuesOf default r.nodes iv P S)[v]! = Val iv P S r v from rfl, hv.2, eBits_min]
     rfl
 
-/-- **Repeated squaring** (`Spec.Pi1.Tower.frob`). -/
+/-- **Repeated squaring** (`Spec.Tower.frob`). -/
 theorem symFrobenius_res : ∀ (t : Nat) {r : Rec}, Good r → ∀ {i : Nat} {x : E}, ValE iv P S r i x →
     Res iv P S (symFrobenius i t) r (Tower.frob x t) := by
   intro t

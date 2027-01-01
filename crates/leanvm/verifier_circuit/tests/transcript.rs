@@ -2,7 +2,7 @@
 //! Random scripts compare circuit challenges and sumcheck polynomials with the stock transcript. The checks also cover
 //! grinding nonces and units that the class switches.
 
-use leanvm_middle::circuit::Violation;
+use leanvm_rec_1::circuit::Violation;
 use leanvm_verifier::{Digest, E, Transcript, VerifierError};
 use leanvm_verifier_circuit::builder::{Val, Word, record};
 use leanvm_verifier_circuit::class::OneHot;

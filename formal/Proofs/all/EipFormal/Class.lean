@@ -3,7 +3,7 @@ module
 public import Pi2.Contract.Main
 public import LeanPCS.Spec.Inner.Deployment
 public import LeanPCS.Spec.Inner.Release
-public import LeanPCS.Security.Middle.Protocol
+public import LeanPCS.Security.Pi1.Protocol
 
 /-!
 # Parameters and published deployments
@@ -18,16 +18,16 @@ open LeanPCS
 
 namespace EipFormal
 
-/-- M's data and capacity and π2's release and views for a guest. -/
+/-- π1's data and capacity and π2's release and views for a guest. -/
 structure Parameters where
-  /-- M's layout, the range's bytes, the circuit digest and the IV. -/
+  /-- π1's layout, the range's bytes, the circuit digest and the IV. -/
   data : Spec.Inner.Data.Class
-  /-- π2's release on M: the program's IV, the roots of σ and the contracts. -/
+  /-- π2's release on π1: the program's IV, the roots of σ and the contracts. -/
   release : Spec.Inner.Release.Class
-  /-- π2's verifier view on M in each fold. -/
+  /-- π2's verifier view on π1 in each fold. -/
   view : Spec.Pi2.Fold → Spec.Pi2.VerifierSpec
-  /-- M's capacity, the largest stack log of the stock proofs that M's circuit replays. -/
-  capacity : Security.Middle.Capacity
+  /-- π1's capacity, the largest stack log of the stock proofs that π1's circuit replays. -/
+  capacity : Security.Pi1.Capacity
 
 /-- A published deployment with its contract certificate. -/
 structure Class extends Parameters where

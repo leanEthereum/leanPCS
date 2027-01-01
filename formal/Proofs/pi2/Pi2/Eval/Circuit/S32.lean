@@ -7,7 +7,7 @@ public import LeanPCS.Spec.Pi2.Compile.Keccak
 /-!
 # `Pi2.Circuit.S32`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.S32` that `middle-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.S32` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.S32`), so that the runner compiles no proof module.
 -/
 

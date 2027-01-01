@@ -7,7 +7,7 @@ public import Pi2.Eval.Circuit.Sem
 /-!
 # π2's compiled circuit: what a satisfying witness is
 
-`crates/leanvm/rec/src/circuit/spec.rs` (`Spec.Pi2.Layout.Circuit`): `N = 2^logN` positions `i = W·row + role`
+`crates/leanvm/rec_2/src/circuit/spec.rs` (`Spec.Pi2.Layout.Circuit`): `N = 2^logN` positions `i = W·row + role`
 (`W = 2^logWidth`). Position `i` pulls its word `w_i` and pushes `P_i`: its own pull if its role forwards (or its row is
 in no block), else its role's formula on its row's cells, plus `κ_i`; a port role is a hole, whose push goes to an
 outside tag. `σ` sends each push to the pull it must equal. **Satisfied** (`Satisfied`): every push that `σ` sends

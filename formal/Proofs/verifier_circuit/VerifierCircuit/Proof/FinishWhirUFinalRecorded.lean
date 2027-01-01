@@ -25,7 +25,7 @@ namespace VerifierCircuit.Proof
 open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
 open Spec.VerifierCircuit.Universal (Range)
 open Spec.VerifierCircuit.Universal.Whir (FoldState Config)
-open LeanPCS.Security.Middle (Input)
+open LeanPCS.Security.Pi1 (Input)
 
 /-- A word that two different gates of the recording read as an operand keeps a compact address, where the first
 output limb of each gate reaches a kept class. It has at least three uses after `live`, so it is no two-use product. -/

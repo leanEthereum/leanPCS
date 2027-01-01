@@ -20,7 +20,7 @@ namespace Chain.Target
 
 open Spec Spec.Pi2 Pi2.Sound
 open LeanPCS.Security.Recursion (Setup statementOf)
-open LeanPCS.Security.Middle (FrameAdversary reduceFrame)
+open LeanPCS.Security.Pi1 (FrameAdversary reduceFrame)
 
 variable (T : Target)
 

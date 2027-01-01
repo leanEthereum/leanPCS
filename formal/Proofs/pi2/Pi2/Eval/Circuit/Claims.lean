@@ -5,7 +5,7 @@ public import Pi2.Eval.Circuit.Expand
 /-!
 # π2's compiled circuit: the checks of the ports and of the hashed claims
 
-`crates/leanvm/rec/src/circuit/compile.rs`'s ports and claim hashes, as evaluable checks against the circuit, its flow
+`crates/leanvm/rec_2/src/circuit/compile.rs`'s ports and claim hashes, as evaluable checks against the circuit, its flow
 and the compiler's trace:
 
 * the statement port's limbs are the statement limbs, each packing the public input's bytes (`stmtPortOk`);
@@ -15,7 +15,7 @@ and the compiler's trace:
   spelled by free bits whose packings equal its limbs, by a zero port of their sums); SHAKE256-320's chain on it;
   its hash's five limbs packed into its port.
 
-The definitions alone, without the proofs about them, so that `middle-witness-check` compiles no proof module;
+The definitions alone, without the proofs about them, so that `pi1-witness-check` compiles no proof module;
 `Pi2.Circuit.Claims` joins them to the proofs.
 -/
 

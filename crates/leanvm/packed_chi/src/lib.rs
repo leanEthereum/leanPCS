@@ -1,6 +1,6 @@
 // Part of this repository. The embedding and its decode map are leanVM's (`leanvm_verifier::keccak`), MIT OR
 // Apache-2.0; see AGENTS.md.
-//! The packed χ argument proves that each call of a list is Keccak-f[1600]. See `docs/middle.md` §5.2 and §10.
+//! The packed χ argument proves that each call of a list is Keccak-f[1600]. See `docs/pi1.md` §5.2 and §10.
 //!
 //! Sixteen calls are a pack. The embedding `ε` of leanVM's Keccak puts one bit of each call of a pack in one word of
 //! `K`, and the decode map `Dec` takes the product of two embeddings to the embedding of the AND of their bits. So a

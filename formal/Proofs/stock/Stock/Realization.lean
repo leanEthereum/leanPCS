@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Security.Middle.Honest
+public import LeanPCS.Security.Pi1.Honest
 public import Stock.Model
 import all Stock.Reference
 public meta import Stock.Transport

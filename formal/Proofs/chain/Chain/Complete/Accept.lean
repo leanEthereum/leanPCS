@@ -279,7 +279,7 @@ end Honest
 end
 
 open Spec Spec.Pi2 Spec.Field Spec.Keccak LeanPcs.Field
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup statementOf)
 
 /-! ## The frame's bytes -/
@@ -330,8 +330,8 @@ theorem proofStart_frame {rc : Frame.ResolvedClaim} {S tr : Bytes} (hk : rc.key.
     List.take_of_length_le (by omega), hz]
   simp [Frame.keyLengths]
 
-/-- The honest frame names M's input. -/
-theorem inputOf_frameOf (d : Deployment) (i : Input) (proof : Middle.Proof) (pi2 : Spec.Pi2.Proof) :
+/-- The honest frame names π1's input. -/
+theorem inputOf_frameOf (d : Deployment) (i : Input) (proof : Pi1.Proof) (pi2 : Spec.Pi2.Proof) :
     inputOf d (frameOf (claimOf d i) proof pi2).data = some i := by
   obtain ⟨hk, hm, hkz, -, -⟩ := claimOf_facts d i
   have hS : (Frame.pcsStatement ((proof.openings.toList ++ pi2.openings).map Prod.fst)).length = 40 :=
@@ -362,10 +362,10 @@ section Honest
 variable (π : KeccakState → Id KeccakState)
 
 /-- The traced check of the honest frame. π2's transcript reduced by π2's
-traced verifier to `head, reduced`, the check draws `head` and returns the block's verdict on M's and π2's openings
+traced verifier to `head, reduced`, the check draws `head` and returns the block's verdict on π1's and π2's openings
 iff the returned statement is the frame's. -/
 theorem checkT_frameOf (T : Target) (st : Setup) {claim : Frame.ResolvedClaim} (hcf : ClaimFacts claim)
-    (proof : Middle.Proof) (pi2 : Spec.Pi2.Proof) {head reduced}
+    (proof : Pi1.Proof) (pi2 : Spec.Pi2.Proof) {head reduced}
     (hT : Id.run (verifyTWith π (T.instanceAt st) claim.bytes pi2.transcript) = some (head, reduced)) :
     Id.run (checkTWith π T st (frameOf claim proof pi2)) =
       if statementOf (T.instanceAt st) reduced =
@@ -396,7 +396,7 @@ theorem proveWitness_openings {π : KeccakState → Id KeccakState} {inst : Inst
   simp [Instance.claims]
 
 /-- The honest frame is accepted at a function, off a degenerate `α`. At `g`,
-π2's setup commitment `g`'s honest one, M's proof with the graph returning its claims and its openings well-formed and
+π2's setup commitment `g`'s honest one, π1's proof with the graph returning its claims and its openings well-formed and
 accepted at `g`, and π2's proof made, the traced frame check draws a head and accepts unless its `α` is in
 `alphaBad`. -/
 theorem honest_accepts {T : Target} (hw : WitnessFacts T) (ha : AlgebraClaims T.fold) (hwz : WitnessNonzero T)
@@ -404,7 +404,7 @@ theorem honest_accepts {T : Target} (hw : WitnessFacts T) (ha : AlgebraClaims T.
     {sc : Spec.LeanPcs.Prover.Committed (T.circuitAt st.fixed).setupShape}
     (hsc : Id.run (Spec.LeanPcs.Prover.commit (M := Id) g (T.circuitAt st.fixed).setupShape
       (setupWords (T.circuitAt st.fixed))) = some sc) (hst : sc.commitment = st.pi2)
-    {claim : Frame.ResolvedClaim} (hcf : ClaimFacts claim) {proof : Middle.Proof}
+    {claim : Frame.ResolvedClaim} (hcf : ClaimFacts claim) {proof : Pi1.Proof}
     (hgraph : (T.graph st.fixed).run (T.iv st.fixed) claim.msg proof.stream = some (proof.openings.toList.map Prod.fst))
     (hop1 : ∀ o ∈ proof.openings.toList, Frame.wellFormed o.1 = true ∧
       Id.run (Spec.LeanPcs.verifyBytesWith (M := Id) (fun x ↦ pure (g x)) Frame.logInvRate o.1 o.2) = true)
@@ -441,7 +441,7 @@ theorem honest_accepts {T : Target} (hw : WitnessFacts T) (ha : AlgebraClaims T.
   have hcheck := checkT_frameOf g T st hcf proof ⟨stream, ((inst.claims reduced).drop
     inst.innerCalls.length).zip [pw, ps, pq]⟩ hT
   refine ⟨head, by rw [hcheck]; split <;> rfl, fun halpha ↦ ?_⟩
-  -- the algebra: π2's claims hold on the committed words, its hashes are M's claims'
+  -- the algebra: π2's claims hold on the committed words, its hashes are π1's claims'
   have hc := ha inst g claim.bytes reads w claim.msg stream wCom qCom head
     (hd.fold st.fixed) hfacts hpo hreads3 (hd.logRow st.fixed) (hd.blockDiag st.fixed)
     (by rw [hreads, Chain.length_flatten_claimHash, List.length_map, hl3]) hsig hholds hsat
@@ -460,7 +460,7 @@ theorem honest_accepts {T : Target} (hw : WitnessFacts T) (ha : AlgebraClaims T.
     simp only [List.map_append, hc1, hcl3]
     rfl
   rw [hcheck, ite_eq_left hstmt]
-  -- the openings: M's and π2's
+  -- the openings: π1's and π2's
   have hscs : sCom = sc := Option.some.inj (hsCom.symm.trans hsc)
   subst hscs
   have h2o := pi2_openings_accepted g hfacts hstr hc hsCom hst.symm hpw hps hpq
@@ -476,7 +476,7 @@ theorem honest_accepts {T : Target} (hw : WitnessFacts T) (ha : AlgebraClaims T.
 
 /-- The honest chain's result is the traced experiment's. -/
 theorem expT_eq {d : Deployment} {fold : Spec.Pi2.Fold} {graph : Root → Spec.Record.Graph} (hg : Graphed d fold graph)
-    (hm : MiddleHonest d) (base : StockProver) (a : Setup → Rpm.Comp (Input × Execution)) :
+    (hm : Pi1Honest d) (base : StockProver) (a : Setup → Rpm.Comp (Input × Execution)) :
     Prod.snd <$> honestChain d fold base plainOuter a = TOut.result <$> expT d (targetOf d fold graph) base a := by
   unfold honestChain expT
   rw [chainSetup_target hg]

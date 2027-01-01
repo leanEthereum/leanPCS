@@ -6,7 +6,7 @@ public import LeanPCS.Spec.Bytes
 /-!
 # `Pi2.Circuit.SpongeMath`: the definitions of the evaluated checks
 
-The definitions of `Pi2.Circuit.SpongeMath` that `middle-witness-check` evaluates, without the proofs about them
+The definitions of `Pi2.Circuit.SpongeMath` that `pi1-witness-check` evaluates, without the proofs about them
 (which stay in `Pi2.Circuit.SpongeMath`), so that the runner compiles no proof module.
 -/
 

@@ -5,7 +5,7 @@ public import Pi2.Piop.Subspace
 /-!
 # The pairs' indicators
 
-`crates/leanvm/rec/src/pi2/circuit.rs` (`coset_constants`, `vanishing`, `pair_constants`) and `pi2/verifier.rs`
+`crates/leanvm/rec_2/src/pi2/circuit.rs` (`coset_constants`, `vanishing`, `pair_constants`) and `pi2/verifier.rs`
 (`Spec::of`, `normalised_constants`, `block_vanishing`): a pair (role `k` of an aligned block of `2^s` rows from
 `firstRow`, rows of `2^r`) holds the positions `(firstRow + y) 2^r + k`, `y < 2^s` (`pairPos`), the coset
 `ω_base + U_s` of `U_s = span(β_r, …, β_(r+s−1))`, `base = firstRow 2^r + k`. Given `CantorOK`:

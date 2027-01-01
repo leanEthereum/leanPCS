@@ -10,7 +10,7 @@ public import Base.Facts
 /-!
 # π2's circuit: what a built polynomial evaluates to
 
-`crates/leanvm/rec/src/circuit/layout.rs`'s `PolyBuilder` (`Spec.Pi2.Compile.PolyBuilder`) keeps one coefficient a
+`crates/leanvm/rec_2/src/circuit/layout.rs`'s `PolyBuilder` (`Spec.Pi2.Compile.PolyBuilder`) keeps one coefficient a
 key and XORs equal terms together. In characteristic two that is their sum, so a built polynomial evaluates to the sum
 of every term ever added (`build_eval`, `sem_linear`, `sem_quadratic`, `sem_add`): the formulas of the compiler's
 regions mean what their construction says, whatever cancels.

@@ -10,7 +10,7 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
   pole condition, zero knowledge over plain WHIR (masked and pruned layouts, padding rows), the contract.
 - [`verifier_circuit.md`](verifier_circuit.md) describes the stock leanVM verifier as a fixed circuit, with the
   builder, the transcript ports, each upstream check, the height class and the Merkle trees.
-- [`middle.md`](middle.md) describes the middle proof M of a stock leanVM proof U, with its circuit, commitments,
+- [`pi1.md`](pi1.md) describes π1 of a stock leanVM proof U, with its circuit, commitments,
   packed χ argument, copy argument, transcript, verifier, prover and soundness.
 - [`recursion.md`](recursion.md): π2v12: the circuit compiler, D8t and S32, the linear copy argument with virtual
   pushes, the block fold of recursion Fast-Prover/High-Gas, soundness, the contract.

@@ -8,7 +8,7 @@ public import Pi2.Eval.Circuit.Sponge
 /-!
 # π2's compiled circuit: the Keccak sponges
 
-`crates/leanvm/rec/src/circuit/keccak.rs`'s `Sponge::absorb`: block `0`'s permutation reads the padded message's
+`crates/leanvm/rec_2/src/circuit/keccak.rs`'s `Sponge::absorb`: block `0`'s permutation reads the padded message's
 first block (and zeros), a later block's reads the previous permutation's outputs XOR the block (at a fused bit's own
 XOR slot, in an XOR unit, or unchanged). `chainOk`, an evaluable check against the circuit and its flow, asks that
 every input cell of each block's Keccak-f instance hold a value whose linear form is that: the message's bit (pad10*1

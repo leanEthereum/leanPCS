@@ -6,7 +6,7 @@
 mod guest;
 use guest::program;
 use lean_vm_core::cpu::{prove, public_input_bytes};
-use leanvm_middle::circuit::{Circuit, Violation};
+use leanvm_rec_1::circuit::{Circuit, Violation};
 use leanvm_verifier::keccak::{INPUT_WORDS, KeccakShape, OUTPUT_WORDS, PRODUCT_BITS};
 use leanvm_verifier::layout::{K_BITS, KECCAK_INW, KECCAK_OUT, Layout, N_TABLES, OP_KECCAK, TABLE_LOG_FLOORS};
 use leanvm_verifier::{

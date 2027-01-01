@@ -2,7 +2,7 @@
 //! The builder records arithmetic over `E` as gates and Keccak-f over words of `K` as permutation calls. A run
 //! produces both the circuit and its witness. The order of operations fixes the wiring.
 
-use leanvm_middle::circuit::{Cell, Circuit, Ext, Gate, Permutation, Shuffle};
+use leanvm_rec_1::circuit::{Cell, Circuit, Ext, Gate, Permutation, Shuffle};
 use leanvm_verifier::{E, STATE_LANES};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -552,7 +552,7 @@ impl Product for Val {
 #[cfg(test)]
 mod tests {
     use crate::builder::{Val, Word, record, shuffle};
-    use leanvm_middle::circuit::Violation;
+    use leanvm_rec_1::circuit::Violation;
     use leanvm_verifier::E;
 
     /// A free cell that joins a constant made after it keeps the constant's pin, so another value breaks it.

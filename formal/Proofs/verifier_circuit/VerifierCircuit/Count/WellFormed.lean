@@ -27,7 +27,7 @@ open Spec.LeanIsa (LeanIsaProgram bytecodeWords)
 open Statement (Admitted circuit)
 open Proof
 
-variable {p : LeanIsaProgram} {cap : Security.Middle.Capacity} {c : Circuit} {e : Universal.PoolEncoding}
+variable {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {c : Circuit} {e : Universal.PoolEncoding}
 
 private abbrev Index := Array Word × Array UInt64
 

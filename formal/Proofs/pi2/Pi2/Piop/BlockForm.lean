@@ -8,7 +8,7 @@ import Base.Facts
 /-!
 # The block fold: forms whose products lie in one half of the row
 
-`crates/leanvm/rec/src/pi2/verifier.rs`'s `pushes_weighted`, `formula_weighted` and `Spec::block_diagonal` (S32's
+`crates/leanvm/rec_2/src/pi2/verifier.rs`'s `pushes_weighted`, `formula_weighted` and `Spec::block_diagonal` (S32's
 block fold, `docs/recursion.md`). A **block form** on arrays of `W` cells is `Σ_(c,d) M_cd p_c q_d + Σ_c L_c p_c +
 k K₀` with `M_cd = 0` unless `c, d` lie in one half of the row (`c, d < h` or `c, d ≥ h`, `h = W/2`): its quadratic
 part reads `p` and `q` within a half, its linear part `p` alone, its constant is weighed `k`.

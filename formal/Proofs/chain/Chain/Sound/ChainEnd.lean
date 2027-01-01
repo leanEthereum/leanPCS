@@ -25,7 +25,7 @@ open Spec Spec.Field Spec.Pi2 Pi2.Piop Pi2.Sound
 open Pi2.Chain PcsUse.Rate
 open PcsUse.Chain (ncard_mono ncard_or_le ncard_exists_mem_le cost_bind cost_map)
 open LeanPcs (PermutationTranscript)
-open LeanPCS.Security.Middle (Budget FrameAdversary)
+open LeanPCS.Security.Pi1 (Budget FrameAdversary)
 
 variable {T : Target}
 

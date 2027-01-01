@@ -6,10 +6,10 @@ import Test.Common
 # `pi2-differential`: π2's verifier and contract on real proofs
 
 `lake exe pi2-differential CLASS DIR` reads `DIR/d8t.evm` and `DIR/s32.evm`, which
-`crates/leanvm/rec/tests/lean_release_data.rs` writes for the deployment `CLASS` (`xmss`): the
+`crates/leanvm/rec_2/tests/lean_release_data.rs` writes for the deployment `CLASS` (`xmss`): the
 contract's input on a real proof of the guest and on changed inputs, each with the return of the deployed bytecode on
 revm. On each case of each fold it checks that the bytecode's return is the return of `Spec.Evm.run` of the released
-contract (`Spec.Inner.Release.Class.contract`) and of `Instance.verifyFrame` of π2's instance on M at the released roots
+contract (`Spec.Inner.Release.Class.contract`) and of `Instance.verifyFrame` of π2's instance on π1 at the released roots
 (`Test.Pi2Release.deployed`), and that only the real proof gives its statement. A frame with another statement or a
 revert fails `LEANPCS_VERIFIER`.
 -/
@@ -43,7 +43,7 @@ def runFold (m : Spec.Inner.Data.Class) (r : Spec.Inner.Release.Class) (fold : F
     (cases : List (Bytes × Option Bytes)) : IO (List (String × Bool)) := do
   let t0 ← IO.monoMsNow
   let inst ← IO.lazyPure fun _ ↦ Test.Pi2Release.deployed m r fold
-  let built := s!"{cases.length} cases, π2's instance on M at the released roots, 2^{inst.circuit.logN} positions"
+  let built := s!"{cases.length} cases, π2's instance on π1 at the released roots, 2^{inst.circuit.logN} positions"
   let header := (s!"{built} ({(← IO.monoMsNow) - t0} ms)", decide (cases.length ≥ 2))
   let honest := (cases.headD ([], none)).2
   let lines ← cases.zipIdx.mapM fun ((data, bytecode), i) ↦ do

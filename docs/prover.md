@@ -5,7 +5,7 @@
 The figures: `AGENTS.md`, "Numbers". At a fixed program, height class and stock rate, a prover change must keep every
 proof byte (and so the calldata, the claims, the
 gas and every soundness argument): the membership bench prints a proof digest and `v5z::tests::proofs_are_pinned` pins
-a toy circuit's; the pipeline prints the Keccak-256s of M's stream and openings and of π2's stream and openings, and
+a toy circuit's; the pipeline prints the Keccak-256s of π1's stream and openings and of π2's stream and openings, and
 asserts every pass's proofs against the first's.
 
 ## Measuring
@@ -15,7 +15,7 @@ Fast-Prover/High-Gas (leanVM at `XMSS=8` signatures, π2 in D8t and in S32), and
 (`mobile/e2e/stock-guest`: leanVM `9d50c92a3`'s frontend and signatures, the program and the witness of its execution
 in one file), builds unpinned, then runs the four provers `REPEAT` times interleaved and reports medians: the
 membership figure is `cargo bench -p quotient --bench membership`'s prover total (one cold proof a run, the index
-excluded), each recursion figure the pipeline's total (`tests/pipeline.rs`: U, M and π2 with their openings, each run
+excluded), each recursion figure the pipeline's total (`tests/pipeline.rs`: U, π1 and π2 with their openings, each run
 itself the median of 5 warm passes), ML-DSA-87's `cargo bench -p mldsa_circuit --bench mldsa`'s (each run the median
 of 3 proofs, the setup excluded). Then it exports each benchmark's statement with the openings of its claims
 (`membership_statement` and `mldsa_statement`, a proof of their own; `recursion_statement`, from the same guest) and
@@ -38,40 +38,40 @@ Phones heat up within one configuration: compare interleaved runs only ([`mobile
   committed in two parts; `T`'s freed memory returned (`prover_alloc::release`) before `W`'s words are made again; the
   index without a codeword, `σ`'s coset values or `D_u D_v`'s coefficients (the `b` correction is added on `q`'s
   values). The peak is at `T`'s commitment (the index, the quotient's buffers and `T`'s data at once).
-- **The recursion** (`leanvm_middle::prover::Memory` for M, `pi2::prover::Memory` for π2): `Low`, the default, keeps
-  no codeword of M's `C1` or `F` (no profile keeps `C2`'s), commits π2's `Q` one part at a time, keeps no π2 codeword
+- **The recursion** (`leanvm_rec_1::prover::Memory` for π1, `pi2::prover::Memory` for π2): `Low`, the default, keeps
+  no codeword of π1's `C1` or `F` (no profile keeps `C2`'s), commits π2's `Q` one part at a time, keeps no π2 codeword
   (the openings' level-0 rows encoded again) and no stack between proofs, and makes `σ` on the extension coset again
   each proof. On the row domain the low-memory prover reads the circuit's 32-bit permutation indices and computes
   their field points as needed, saving one retained field word per position. `Fast` (`PIPELINE_FAST=1`) keeps the
   permutation's field points, the first commitments' codewords for their openings and π2's `Q` stack
-  (faster, about twice the peak). A separate thread replays π2's witness while M opens its commitments.
-  `PIPELINE_FILES` (by default on Android below 3 GiB available) puts the words of M's `C1`, `C2`
+  (faster, about twice the peak). A separate thread replays π2's witness while π1 opens its commitments.
+  `PIPELINE_FILES` (by default on Android below 3 GiB available) puts the words of π1's `C1`, `C2`
   and `F` (`Memory::Files`) and π2's big tables in file mappings (`Setup::map_files`;
-  `pcs_claim::{FileWords, SharedWords}`) so a 4 GB phone can prove. Once M's witness tables are ready, the pipeline
+  `pcs_claim::{FileWords, SharedWords}`) so a 4 GB phone can prove. Once π1's witness tables are ready, the pipeline
   releases the stock prover's and witness builder's unused pages in file-backed mode. Low-memory mode does the same
   when the stock trace has at least as many memory words as π2 has positions, as at 400 signatures in S32.
 - **`crates/prover_alloc`** (`ProverAlloc`, the provers' global allocator): leanVM's jemalloc, and on Linux the
   allocations of at least `DEFAULT_ARENA_MIB` (2 MiB; `set_arena` changes it) from one reserved range, first fit from
   its lowest address, freed ranges coalesced and kept with their pages; `release()` returns jemalloc's freed pages and
   the arena's free ranges. No arena elsewhere (macOS, non-Linux aarch64). The membership prover runs with the arena off;
-  the low-memory pipeline with it on and jemalloc's `retain:false,narenas:1`, so M's freed buffers serve π2.
+  the low-memory pipeline with it on and jemalloc's `retain:false,narenas:1`, so π1's freed buffers serve π2.
 
 ## Where the time goes
 
 About 40% of the membership prover is two kernels near their bounds, their counts fixed by the PCS (Merkle leaves and
 nodes, codeword sizes): **Keccak-f[1600]** eight states a ZMM (`primitives::hash`, SHAKE256-320 shares its rate; about
 100 cycles a permutation a core) and **the additive NTT's butterfly** (leanPCS's encode and `quotient::ntt`, shared by
-the membership prover, M and π2; `vpclmulqdq`-bound). The rest: the commitments' memory sweeps, a cold proof's first
-touches. At 8, 128 and 400 signatures, U uses rate 1/2. M uses 1,024 packs and `2^18` gate rows.
+the membership prover, π1 and π2; `vpclmulqdq`-bound). The rest: the commitments' memory sweeps, a cold proof's first
+touches. At 8, 128 and 400 signatures, U uses rate 1/2. π1 uses 1,024 packs and `2^18` gate rows.
 π2 uses `2^23` positions in D8t and `2^22` in S32.
 At eight signatures, π2 and its openings took about 77% of the chain time in D8t and 62% in S32
-(low memory, i9-13900K, `tests/pipeline.rs`, 8 threads, a quiet machine, load 1.5–5.7). M and its openings took
+(low memory, i9-13900K, `tests/pipeline.rs`, 8 threads, a quiet machine, load 1.5–5.7). π1 and its openings took
 0.319 s and 0.269 s in the two folds.
 On phones the encode and the trees' SHAKE256 dominate (NEON reductions by table lookup, a NEON + scalar Keccak hybrid,
 SHA3's `BCAX` where the core has it).
 
 Measured not to help: keeping every codeword (gigabytes for tens of milliseconds), opening concurrently on OS threads
-(M's three openings: about 0.03 s faster, 300 to 390 MiB more peak).
+(π1's three openings: about 0.03 s faster, 300 to 390 MiB more peak).
 
 ## The aggregation of the openings
 
@@ -84,14 +84,14 @@ Measurements: [`mobile/aggregate/README.md`](../mobile/aggregate/README.md); wha
 ## One process: the recursion and its aggregation (`mobile/e2e`)
 
 A process that proves once pays two setups that the benchmarks leave out. Each is mostly one thread's work: the
-pipeline's per-class setup (M's setup and recorded verifier, π2's compiler, witness plan and setup commitment)
+pipeline's per-class setup (π1's setup and recorded verifier, π2's compiler, witness plan and setup commitment)
 and the aggregation guest's compilation (about 1.0–1.5 s). The pipeline reads the stock rate and the execution
 sizes from the prepared guest. At eight signatures the setup took 1.48 s in S32 and 1.37 s in D8t
 (i9-13900K, 8 threads, load 10.4–36.0, medians of three `per circuit` measurements).
-`mobile/e2e` runs U, M, π2 and the aggregation of the frame's openings in one process and overlaps the setups:
+`mobile/e2e` runs U, π1, π2 and the aggregation of the frame's openings in one process and overlaps the setups:
 
 - the guest compiles on its own thread from the start;
-- U's and M's proofs run while π2's setup is made (`Pipeline::new_proving`).
+- U's and π1's proofs run while π2's setup is made (`Pipeline::new_proving`).
 
 ```sh
 LEANVM_GUEST=<prepared guest> [PI2_ROWS=32] e2e [--repeat N] [--memory full|medium|low] [--fast] [--once] [--sequential]
@@ -104,11 +104,11 @@ do. `--once` proves once, then frees the pipeline's tables and pages before the 
 larger step's (for a phone of 4 GB, with `--memory low`).
 
 From the process's start to the end of the first proof, at eight signatures with `--memory low --once`, the overlap
-took 2.548 s in D8t and 1.841 s in S32. With U's and M's proofs after π2's setup, it took 2.893 s and 2.018 s. The
+took 2.548 s in D8t and 1.841 s in S32. With U's and π1's proofs after π2's setup, it took 2.893 s and 2.018 s. The
 process peak was 1.86 GB and 1.75 GB, against 1.90 GB and 1.71 GB (i9-13900K, 8 threads, three interleaved cold runs
 each, medians, load 3.3–4.6).
 
-One process holds the pipeline's tables while it aggregates. Shipping the per-class artifacts (M's setup, π2's plan,
+One process holds the pipeline's tables while it aggregates. Shipping the per-class artifacts (π1's setup, π2's plan,
 adapted circuit and `σ`'s commitment; the compiled guest) would take the setups off the cold path. That is not done.
 
 ## Checks of the fast paths

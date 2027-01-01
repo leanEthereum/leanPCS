@@ -5,7 +5,7 @@
 
 use Queries::{Distinct, Equal, Repeats, Spread};
 use fiat_shamir_prover::merkle::{hash_pair, hash_words, open};
-use leanvm_middle::circuit::Circuit;
+use leanvm_rec_1::circuit::Circuit;
 use leanvm_verifier::{Digest, E};
 use leanvm_verifier_circuit::builder::{Val, Word, booleans, record};
 use leanvm_verifier_circuit::class::OneHot;

@@ -19,7 +19,7 @@ namespace VerifierCircuit.Count
 open Spec.Field Spec.VerifierCircuit Proof
 open Spec.LeanIsa (LeanIsaProgram bytecodeWords)
 
-theorem recordedU_zero {p : LeanIsaProgram} {cap : Security.Middle.Capacity} {r : Universal.Range}
+theorem recordedU_zero {p : LeanIsaProgram} {cap : Security.Pi1.Capacity} {r : Universal.Range}
     {l : Spec.Verifier.Layout}
     (hc : Universal.Range.ofCapacity (bytecodeWords p) cap = some r)
     (hr : r.layout (bytecodeWords p) = some l) {f : FrontTraceU} {o : OpeningTraceU}

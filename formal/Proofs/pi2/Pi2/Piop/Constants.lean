@@ -5,7 +5,7 @@ public import Pi2.Piop.Indicator
 /-!
 # The verifier's constants are the subspace polynomials
 
-`crates/leanvm/rec/src/pi2/circuit.rs` (`coset_constants`, `vanishing`, `pair_constants`) and `pi2/verifier.rs`
+`crates/leanvm/rec_2/src/pi2/circuit.rs` (`coset_constants`, `vanishing`, `pair_constants`) and `pi2/verifier.rs`
 (`Spec::of`, `normalised_constants`, `block_vanishing`), given `CantorOK`: the blocks' constants are the steps of
 `U_s = span(β_r, …)` (`cosetConstants_map`), `vanishing` is `Z_(U_s)` (`kE_vanishing`), a pair's `z` is
 `Ẑ_s(ω_base)` (`kE_specPair_z`), `block_vanishing`'s entry `s` is `Ẑ_s(t)` (`blockVanishing_getD_of`), so a pair's

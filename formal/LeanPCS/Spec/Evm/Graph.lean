@@ -5,13 +5,13 @@ public import LeanPCS.Spec.Frame.Frame
 /-!
 # Recorded verifier graphs
 
-The language the PIOP contracts are compiled from, and the language of M's recorded verifier, which π2's circuit
+The language the PIOP contracts are compiled from, and the language of π1's recorded verifier, which π2's circuit
 compiles: a straight-line graph of operations on 256-bit EVM words, transcript steps (the chain's hash,
 `Spec.Chain`) and calldata reads, with the values it requires zero and nonzero, and the PCS claims whose
 `pcs_statement` the contract returns.
 
 The nodes are the union of the two recorders' (`crates/membership/evm/src/record.rs`'s `Node`, for membership;
-`crates/leanvm/statement/src/evm/record.rs`'s `Node`, for M and π2), each as the code the generator gives it
+`crates/leanvm/statement/src/evm/record.rs`'s `Node`, for π1 and π2), each as the code the generator gives it
 (`crates/membership/evm/src/codegen.rs`, `crates/leanvm/statement/src/evm/codegen.rs`, their `Dag::code`), with
 calldata offsets made absolute:
 
@@ -60,7 +60,7 @@ inductive Node where
   /-- A state's low 192 bits: a challenge. -/
   | low (h : Nat)
   /-- Challenge `k` (`1 ≤ k < 5`) of the wide draw whose hash is the node `h`: the sponge's rate bytes
-  `16 + 24 k .. 40 + 24 k` after its last permutation, big-endian (M's draws, membership's `r`, π2's `γ`; the
+  `16 + 24 k .. 40 + 24 k` after its last permutation, big-endian (π1's draws, membership's `r`, π2's `γ`; the
   hash's code copies it out of the sponge, `codegen`'s `WideWord`). -/
   | wide (h k : Nat)
   /-- `(v >> shift) mod 2^width` of the word `v` (no mask when `width ≥ 64`). -/

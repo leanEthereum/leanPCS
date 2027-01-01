@@ -10,10 +10,10 @@ public import Pi2.Complete.Witness.Facts
 import Pi2.Complete.Algebra
 
 /-!
-# π2's honest frame on M, from the evaluated checks
+# π2's honest frame on π1, from the evaluated checks
 
 `algebraClaims`: the claims half of each fold's algebra, proved. `Chain.outerComplete_of` gives `Chain.OuterComplete` of
-either fold from M's graph facts, M's honest prover's facts and the witness check.
+either fold from π1's graph facts, π1's honest prover's facts and the witness check.
 -/
 
 open LeanPCS
@@ -33,7 +33,7 @@ theorem algebraClaims : (F : Fold) → AlgebraClaims F
 
 end
 
-open Security Security.Middle Spec Spec.Pi2
+open Security Security.Pi1 Spec Spec.Pi2
 
 /-- The target's circuit facts from `setupCheck` at every first-setup root. -/
 theorem deployed_of {T : Target} (h : ∀ s, T.setupCheck s = true) : Deployed T := by
@@ -51,13 +51,13 @@ end Chain.Complete
 
 namespace Chain
 
-open Security Security.Middle Complete
+open Security Security.Pi1 Complete
 
-/-- π2's honest frame on M's honest proof, of either fold. It takes M's graph
-facts, M's honest prover's facts, the witness check's uniformity in the first setup's root (assumed) and its value
+/-- π2's honest frame on π1's honest proof, of either fold. It takes π1's graph
+facts, π1's honest prover's facts, the witness check's uniformity in the first setup's root (assumed) and its value
 at `root` (evaluated). -/
 theorem outerComplete_of {d : Deployment} {fold : Spec.Pi2.Fold} {graph : Root → Spec.Record.Graph}
-    {base : StockProver} (hg : Graphed d fold graph) (hm : MiddleHonest d) {root : Spec.LeanPcs.Commitment}
+    {base : StockProver} (hg : Graphed d fold graph) (hm : Pi1Honest d) {root : Spec.LeanPcs.Commitment}
     (hu : WitnessUniform (targetOf d fold graph) root) (he : witnessCheck (targetOf d fold graph) root = true) :
     OuterComplete d fold base plainOuter := by
   have hd := deployed_of (setupCheck_all hu he)

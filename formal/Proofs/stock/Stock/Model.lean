@@ -1,6 +1,6 @@
 module
 
-public import LeanPCS.Security.Middle.Honest
+public import LeanPCS.Security.Pi1.Honest
 public meta import Stock.Transport
 import Security.LeanVmCompleteness
 import LeanVM.Arithmetization.Completeness.Skeletons

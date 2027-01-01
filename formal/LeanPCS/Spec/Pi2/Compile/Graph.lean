@@ -8,7 +8,7 @@ public import Std.Data.HashMap
 
 `crates/leanvm/statement/src/evm/record.rs` (`Node`, `Graph`, the recorder's `Sym`: hash-consing, constant folding,
 `x + 0`, `x · 1`, `x · 0`, `x + x` simplified, operands ordered), `crates/leanvm/statement/src/ring_tower.rs`
-(`weight_at`), `crates/leanvm/rec/src/circuit/compile.rs` (`expand`, `live`, `hashed_claims`) and what the compiler
+(`weight_at`), `crates/leanvm/rec_2/src/circuit/compile.rs` (`expand`, `live`, `hashed_claims`) and what the compiler
 reads of the inner recording (`inner::Recording`): the graph, the claims' words, where the stream holds the roots,
 its length, the IV.
 
@@ -54,7 +54,7 @@ def Word.ofRecord : Spec.Record.Word → Word
   | .const w => .const (beBytes 32 w)
   | .stream at_ => .stream at_
 
-/-- The claims the circuit may hash (`compile::HASHED_CLAIMS`): M's three. -/
+/-- The claims the circuit may hash (`compile::HASHED_CLAIMS`): π1's three. -/
 def hashedClaims : List Nat := [0, 1, 2]
 
 /-- **The recording as the compiler reads it**, from a recorded graph and its IV: the roots' offsets are where the
@@ -126,7 +126,7 @@ def symMul (a b : Nat) : RM Nat := do
 /-- `Sym::bits`. -/
 def symBits (v shift width : Nat) : RM Nat := do
   match ← symValue v with
-  | some x => symConst (Spec.Pi1.eBits x shift width)
+  | some x => symConst (Spec.Scalar.eBits x shift width)
   | none => symNew (.bits v shift (min width 255))
 
 /-- `x · x`, `times` times. -/

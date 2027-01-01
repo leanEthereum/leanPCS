@@ -14,7 +14,7 @@ verifier, and `pcs_statement` of the claims is `S` (`frameAccepts`). Everything 
 says (over the permutation for membership, Keccak-f[1600] itself in the recursion, where π2's circuit hashes the inner
 claims).
 
-The games of `Security.Membership`, `Security.Middle` and `Security.Recursion` are built on these, with the adversaries'
+The games of `Security.Membership`, `Security.Pi1` and `Security.Recursion` are built on these, with the adversaries'
 calls recorded (`recorded`) and honest commitments made in the model (`honestCommitment`).
 -/
 

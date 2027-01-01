@@ -23,7 +23,7 @@ globs = ["LeanPCS.Security.Rpm", "LeanPCS.Security.LeanPcs",
   # The deployed protocols' statements.
   "LeanPCS.Security.Frame", "LeanPCS.Security.Membership", "LeanPCS.Security.Recursion",
   "LeanPCS.Security.Contracts", "LeanPCS.Security.EipTheorems",
-  # The middle proof M and the three-layer chain (`Proofs/middle`, `Proofs/chain`).
-  "LeanPCS.Security.Middle", "LeanPCS.Security.Middle.+",
+  # π1 and the three-layer chain (`Proofs/pi1`, `Proofs/chain`).
+  "LeanPCS.Security.Pi1", "LeanPCS.Security.Pi1.+",
   # The ML-DSA-87 benchmark's: v5p (`Proofs/plain`) and its statement (`Proofs/mldsa`).
   "LeanPCS.Security.Plain", "LeanPCS.Security.Mldsa", "LeanPCS.Security.MldsaIndex"]

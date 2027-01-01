@@ -58,7 +58,7 @@ end
 open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Field
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup)
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
@@ -85,10 +85,10 @@ theorem alwaysE_someOr' {α : Type} (x : Rpm.Comp (Option α)) {e : NOut} {P : N
     AlwaysE (someOr x e) P :=
   PcsUse.Honest.alwaysE_someOr x h
 
-/-- Before π2's prover, the stops are the setups', M's and the claim's form's. -/
+/-- Before π2's prover, the stops are the setups', π1's and the claim's form's. -/
 theorem alwaysE_pre0_stop (d : Deployment) (T : Target) (base : StockProver)
     (a : Setup → Rpm.Comp (Input × Execution)) :
-    AlwaysE (pre0 d T base a) fun o ↦ o.stop = some .setup ∨ o.stop = some .middle ∨ o.stop = some .scope := by
+    AlwaysE (pre0 d T base a) fun o ↦ o.stop = some .setup ∨ o.stop = some .pi1 ∨ o.stop = some .scope := by
   unfold pre0
   refine alwaysE_bind (alwaysE_lift _ _) fun s ↦ ?_
   match s with
@@ -111,8 +111,8 @@ theorem alwaysE_pre0_stop (d : Deployment) (T : Target) (base : StockProver)
             · exact alwaysE_pure _ _
 
 theorem alwaysE_preW (T : Target) {pre : ExceptT NOut Rpm.Comp B0}
-    (hstop : AlwaysE pre fun o ↦ o.stop = some .setup ∨ o.stop = some .middle ∨ o.stop = some .scope) {s : Stop}
-    (hs : s ≠ .setup ∧ s ≠ .middle ∧ s ≠ .scope) : AlwaysE (preW T pre) fun o ↦ ¬ o.stop = some s := by
+    (hstop : AlwaysE pre fun o ↦ o.stop = some .setup ∨ o.stop = some .pi1 ∨ o.stop = some .scope) {s : Stop}
+    (hs : s ≠ .setup ∧ s ≠ .pi1 ∧ s ≠ .scope) : AlwaysE (preW T pre) fun o ↦ ¬ o.stop = some s := by
   unfold preW
   refine alwaysE_bind (hstop.mono fun o ho h ↦ ?_) fun _ ↦
     alwaysE_bind (alwaysE_lift _ _) fun _ ↦ alwaysE_pure _ _
@@ -309,7 +309,7 @@ theorem expN_eq_S (pre : ExceptT NOut Rpm.Comp B0) :
   simp only [bind_assoc, pure_bind]
 
 theorem alwaysE_preS {pre : ExceptT NOut Rpm.Comp B0}
-    (hstop : AlwaysE pre fun o ↦ o.stop = some .setup ∨ o.stop = some .middle ∨ o.stop = some .scope) :
+    (hstop : AlwaysE pre fun o ↦ o.stop = some .setup ∨ o.stop = some .pi1 ∨ o.stop = some .scope) :
     AlwaysE (preS T pre) fun z ↦ ¬ z.stop = some .sProve := by
   unfold preS
   refine alwaysE_bind (alwaysE_preW T hstop ⟨by decide, by decide, by decide⟩) fun _ ↦ ?_
@@ -442,7 +442,7 @@ theorem expN_eq_Q (pre : ExceptT NOut Rpm.Comp B0) :
   simp only [bind_assoc, pure_bind]
 
 theorem alwaysE_preQ {pre : ExceptT NOut Rpm.Comp B0}
-    (hstop : AlwaysE pre fun o ↦ o.stop = some .setup ∨ o.stop = some .middle ∨ o.stop = some .scope) :
+    (hstop : AlwaysE pre fun o ↦ o.stop = some .setup ∨ o.stop = some .pi1 ∨ o.stop = some .scope) :
     AlwaysE (preQ T pre) fun z ↦ ¬ z.stop = some .qProve := by
   unfold preQ
   refine alwaysE_bind (alwaysE_preW T hstop ⟨by decide, by decide, by decide⟩) fun _ ↦ ?_

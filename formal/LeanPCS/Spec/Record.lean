@@ -7,19 +7,19 @@ public import Std.Data.HashMap
 /-!
 # The recorded verifier
 
-`crates/leanvm/statement/src/evm/record.rs` (`Node`, `Graph`, `Sym`, `Recorder`) and `crates/leanvm/rec/src/inner.rs`
-(`Recording`): a verifier written against `Spec.Pi1.Channel` and run on the recording scalar. A scalar is a node of a
+`crates/leanvm/statement/src/evm/record.rs` (`Node`, `Graph`, `Sym`, `Recorder`) and `crates/leanvm/rec_2/src/inner.rs`
+(`Recording`): a verifier written against `Spec.Scalar.Channel` and run on the recording scalar. A scalar is a node of a
 graph, its operands earlier nodes. Each operation of the verifier appends its node (hash-consed: one node for each
 distinct operation) and folds constants as the Rust's `Sym` does. Each read of the stream is a node at its byte
 offset, and each challenge is a node of the chain. The graph is what π2's circuit is compiled from. `Spec.Inner`
-records M's verifier.
+records π1's verifier.
 -/
 
 @[expose] public section
 
 namespace LeanPCS.Spec.Record
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi1
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Scalar Spec.Transcript
 
 /-- The public input's four 64-bit words, big-endian, each in limb `0` (`statement_words`). -/
 def publicWords (publicInput : Bytes) : List E :=
@@ -45,7 +45,7 @@ inductive Node where
   | wide (h k : Nat)
   /-- `(v >> shift) mod 2^width` of an integer `v`. -/
   | bits (v shift width : Nat)
-  /-- The ring switch's weight at a point: kernel `kernel` of the graph's kernels, `n` coordinates. M's verifier
+  /-- The ring switch's weight at a point: kernel `kernel` of the graph's kernels, `n` coordinates. π1's verifier
   never makes it, and the Rust's `record::Node` has no such node. -/
   | ringWeight (kernel n : Nat)
   deriving DecidableEq, Hashable, Repr, Inhabited

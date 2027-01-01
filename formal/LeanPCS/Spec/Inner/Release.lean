@@ -3,17 +3,17 @@ module
 public import LeanPCS.Spec.Inner.Release.Xmss
 
 /-!
-# π2's release on M of the deployment
+# π2's release on π1 of the deployment
 
-π2's release on M of the deployment of the program `xmss`, written by `crates/leanvm/rec/tests/lean_release_data.rs` on
-any guest of the program. Its names are also the names of this namespace.
+π2's release on π1 of the deployment of the program `xmss`, written by `crates/leanvm/rec_2/tests/lean_release_data.rs`
+on any guest of the program. Its names are also the names of this namespace.
 -/
 
 @[expose] public section
 
 namespace LeanPCS.Spec.Inner.Release
 
-/-- π2's release on M of a deployment. -/
+/-- π2's release on π1 of a deployment. -/
 structure Class where
   programIv : Spec.Keccak.Digest256
   sigma : Spec.Pi2.Fold → Spec.LeanPcs.Commitment

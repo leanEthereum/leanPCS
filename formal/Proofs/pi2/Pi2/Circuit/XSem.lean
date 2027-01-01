@@ -19,7 +19,7 @@ open LeanPCS
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1 Spec.Record
+open Spec.Field Spec.Record
 
 /-- **A node reads only its operands.** -/
 theorem evalWith_congr (g : Graph) (iv pub stream : Spec.Bytes) (n : Node) {V V' : Array Value}

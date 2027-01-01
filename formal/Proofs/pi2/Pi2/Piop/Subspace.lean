@@ -5,7 +5,7 @@ public import Pi2.Piop.Basic
 /-!
 # Subspace polynomials and the coset sums
 
-`crates/leanvm/rec/src/pi2/circuit.rs` (`vanishing`, `coset_constants`) and `pi2/verifier.rs` (`at_t`'s runs,
+`crates/leanvm/rec_2/src/pi2/circuit.rs` (`vanishing`, `coset_constants`) and `pi2/verifier.rs` (`at_t`'s runs,
 `IndicatorRun`): from vectors `g_0, …, g_(s−1)` of a field of characteristic two, the steps `e_j = Z_j(g_j)` and the
 subspace polynomials `Z_0(x) = x`, `Z_(j+1)(x) = Z_j(x) (Z_j(x) + e_j)` (`subZ`, `stepsOf`). With the span listed as
 the Rust lists it (`spanList`: each vector doubles the list, `Spec.Pi2.spanPoints`):

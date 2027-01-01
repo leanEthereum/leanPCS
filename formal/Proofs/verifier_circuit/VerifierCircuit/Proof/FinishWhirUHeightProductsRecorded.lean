@@ -21,7 +21,7 @@ namespace VerifierCircuit.Proof
 
 open Spec.Field Spec.VerifierCircuit Spec.Verifier.Compile
 open Spec.VerifierCircuit.Universal (Range)
-open LeanPCS.Security.Middle (Input)
+open LeanPCS.Security.Pi1 (Input)
 attribute [local instance] growthInvariant
 
 /-- Each complete recording has a pin state, so two cached words share a copy class only in the class of word 0. -/

@@ -4,7 +4,7 @@ public import Chain.Complete.Zero
 public import Chain.Complete
 
 /-!
-# π2's honest frame on M, from the honest run's bound
+# π2's honest frame on π1, from the honest run's bound
 
 `proposedBound`: the bound of the honest run's stops and degenerate challenges, Security's bound at either fold
 (`proposedBound_eq`). A bound on the honest run's stops (`Needs`) gives `Chain.OuterComplete`
@@ -57,7 +57,7 @@ theorem proposedBound_eq (F : Fold) : proposedBound = completenessBound F := by
 end
 
 open Spec Spec.Pi2
-open Security.Middle
+open Security.Pi1
 open LeanPCS.Security.Recursion (Setup)
 
 /-- The honest run's stops and degenerate challenges. The frame fails, and π2's proof is
@@ -65,15 +65,15 @@ not made or the frame check's `α` is degenerate. -/
 def Stopped (o : TOut) : Prop :=
   o.result = .frameFailure ∧ (o.made = false ∨ ∃ h, o.head = some h ∧ h.alpha ∈ Pi2.Complete.alphaBad o.circuit)
 
-/-- What the PCS layer must bound at a target, for M's deployment and the stock prover.
+/-- What the PCS layer must bound at a target, for π1's deployment and the stock prover.
 It bounds the honest run's stops and degenerate challenges below `2^200` calls of the adversary. -/
 def Needs (d : Deployment) (T : Target) (base : StockProver) (bound : ℕ → ℚ) : Prop :=
   ∀ (a : Setup → Rpm.Comp (Input × Execution)) (Q : ℕ), Budget a Q → Q < 2 ^ 200 →
     Rpm.Pr (Rpm.run (expT d T base a)) Stopped ≤ bound Q
 
-/-- π2's honest frame on M's honest proof, from the honest run's bound. -/
+/-- π2's honest frame on π1's honest proof, from the honest run's bound. -/
 theorem outerComplete_of_needs {d : Deployment} {fold : Fold} {graph : Root → Spec.Record.Graph} {base : StockProver}
-    (hg : Graphed d fold graph) (hm : MiddleHonest d) (hw : WitnessFacts (targetOf d fold graph))
+    (hg : Graphed d fold graph) (hm : Pi1Honest d) (hw : WitnessFacts (targetOf d fold graph))
     (ha : AlgebraClaims fold) (hnz : WitnessNonzero (targetOf d fold graph)) (hd : Deployed (targetOf d fold graph))
     (hn : Needs d (targetOf d fold graph) base (Recursion.completenessBound fold)) :
     OuterComplete d fold base plainOuter := by

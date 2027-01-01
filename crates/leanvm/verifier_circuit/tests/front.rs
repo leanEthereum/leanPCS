@@ -7,7 +7,7 @@
 mod classes;
 use classes::{input, program, proof};
 use lean_vm_core::cpu::public_input_bytes;
-use leanvm_middle::circuit::Circuit;
+use leanvm_rec_1::circuit::Circuit;
 use leanvm_verifier::{E, Summary};
 use leanvm_verifier_circuit::builder::record;
 use leanvm_verifier_circuit::transcript::Transcript;

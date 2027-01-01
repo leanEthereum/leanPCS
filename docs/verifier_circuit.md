@@ -4,7 +4,7 @@
 
 This circuit computes the checked entry point `verify_execution` of the vendored leanVM verifier
 (`crates/upstream/verifier`, leanVM `6a633f64`) for one program and one height class (§4). It accepts exactly the
-proofs of the class that the verifier accepts. M proves it ([`middle.md`](middle.md)). Code is in `crates/leanvm/verifier_circuit`
+proofs of the class that the verifier accepts. π1 proves it ([`pi1.md`](pi1.md)). Code is in `crates/leanvm/verifier_circuit`
 (`build(bytecode, shape, public_input, proof)` gives the circuit and its witness, `circuit(bytecode, shape)` the circuit
 alone and the recorded cell of each witness word, `witness(bytecode, shape, public_input, proof, cells)` the witness
 alone from those cells).
@@ -42,7 +42,7 @@ Upstream's transcript is a duplex sponge on Keccak-f[1600] in overwrite mode (`t
 | grind | the nonce with the tag 4 and one call. Bits `0 … 16` of output lane 3 are zero (`bits(lane, 17)`), and the output gives the next challenge |
 | query indices | `⌊192/depth⌋` windows of `depth` bits from each challenge, low bits first, a window may cross two limbs. Each bit is checked boolean |
 
-The little-endian words of `I` are the byte reversals of the public words `P_k` of [`middle.md`](middle.md) §1. The
+The little-endian words of `I` are the byte reversals of the public words `P_k` of [`pi1.md`](pi1.md) §1. The
 circuit makes them from the 64 bits of each `P_k`.
 
 ## 3. Each upstream check
@@ -56,7 +56,7 @@ circuit makes them from the 64 bits of each `P_k`.
 | `GrindingNonce` | §2, at each level |
 | `MerkleRootMismatch` | the root of §5 joined with the observed root of the level |
 | `WhirFinalQuery`, `WhirTerminal` | the fold of each opened row against the residual at the query point, and the terminal with the basis and the glued claims |
-| `BytecodeValue` | the bytecode point and value are public values. M checks them on its fixed table ([`middle.md`](middle.md) §7) |
+| `BytecodeValue` | the bytecode point and value are public values. π1 checks them on its fixed table ([`pi1.md`](pi1.md) §7) |
 | `ProofExhausted`, `ProofNotConsumed` | the witness reader reads U through the stock reader and calls `finish`. The extractor writes the canonical bytes (§5.4) |
 
 The walk before the opening is `lib.rs::walk`. It ends in the state of upstream `verify_stacked_opening` at its call
@@ -147,7 +147,7 @@ A node that is not live takes an opaque digest of the opening. The root is live 
 The records of §5.2 go from the sorted order to the cap slots. The rows `(index, folded value)` go from the sorted
 order back to the sampled order, padded to `n` with the sentinel index `2^H`. The circuit then checks
 `index = x_i` and uses the folded value in the sampled order. Each permutation is a `Shuffle { from, to }` of records
-of two operands ([`middle.md`](middle.md) §6.3), with `to` a hint.
+of two operands ([`pi1.md`](pi1.md) §6.3), with `to` a hint.
 
 ### 5.4 Extraction
 
@@ -160,13 +160,13 @@ that is not live is never read. So `verify_execution` accepts the bytes.
 ## 6. The public values
 
 The public values are the four words `P_k` of `I`, the limbs of the bytecode point and the limbs of the bytecode value,
-in this order ([`middle.md`](middle.md) §1).
+in this order ([`pi1.md`](pi1.md) §1).
 
 ## 7. Counts
 
 The recursion benchmark runs the leaf aggregation guest. The column counts the full circuit at the deployment
 capacity 30, which is the same at 8, 128 and 400 signatures and at each rate. The chain tests in
-`crates/leanvm/rec/tests/middle.rs` print these counts.
+`crates/leanvm/rec_2/tests/pi1.rs` print these counts.
 
 | Measure | Capacity 30 |
 |---|---:|
@@ -178,6 +178,6 @@ capacity 30, which is the same at 8, 128 and 400 signatures and at each rate. Th
 ## 8. The gate budget
 
 The circuit in §7 fits a gate table of `2^18` rows. Each sorted path contributes constraints for row order,
-shared parents and the cap. Its two permutations contribute shuffle records. M stores one ordinal for each
+shared parents and the cap. Its two permutations contribute shuffle records. π1 stores one ordinal for each
 second-half row and checks the records and their ordinals with the shuffle identity. This takes no ordinal
-gates. M also binds the three limbs of a packed element through its pack table. [Middle proof §§3 and 6](middle.md)
+gates. π1 also binds the three limbs of a packed element through its pack table. [π1 §§3 and 6](pi1.md)
